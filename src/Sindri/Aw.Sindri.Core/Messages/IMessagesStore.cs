@@ -100,4 +100,17 @@ public interface IMessagesStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The thread, SND-MSG-011 when the store holds no such conversation or root, or SND-MSG-025.</returns>
     public ValueTask<Result<StoredThread>> Thread(string conversation, MessageTs thread, CancellationToken cancellationToken);
+
+    /// <summary>Moves local read pointers (read_ts) in one transaction: 'e' in Unread, Mark all read and its Undo. Sends nothing to Slack, writes no ledger event.</summary>
+    /// <param name="marks">The pointers to set.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The pointers moved, SND-MSG-011 when a conversation is not in the store (and none moves), or SND-MSG-025.</returns>
+    public ValueTask<Result<int>> SetReadPointers(IReadOnlyList<ReadMark> marks, CancellationToken cancellationToken);
+
+    /// <summary>Marks a conversation unread from <paramref name="ts"/> ('u'): its read pointer moves to the newest message before it, or to the start.</summary>
+    /// <param name="conversation">The Slack conversation.</param>
+    /// <param name="ts">The first message to show unread.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Where the pointer stands now, SND-MSG-011, or SND-MSG-025.</returns>
+    public ValueTask<Result<MessageTs>> MarkUnreadFrom(string conversation, MessageTs ts, CancellationToken cancellationToken);
 }

@@ -25871,3 +25871,19 @@ static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! sett
 Aw.Sindri.Core.Home.HomeTray
 static Aw.Sindri.Core.Home.HomeTray.Count(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Home.HomeRow!>! rows) -> int
 static Aw.Sindri.Core.Home.HomeTray.Notifies(Aw.Sindri.Core.Home.HomeKind kind) -> bool
+Aw.Sindri.Core.Messages.ReadMark
+Aw.Sindri.Core.Messages.ReadMark.Conversation.get -> string!
+Aw.Sindri.Core.Messages.ReadMark.Conversation.init -> void
+Aw.Sindri.Core.Messages.ReadMark.Ts.get -> Aw.Sindri.Core.Messages.MessageTs
+Aw.Sindri.Core.Messages.ReadMark.Ts.init -> void
+Aw.Sindri.Core.Messages.ReadMark.<Clone>$() -> Aw.Sindri.Core.Messages.ReadMark!
+Aw.Sindri.Core.Messages.ReadMark.Deconstruct(out string! Conversation, out Aw.Sindri.Core.Messages.MessageTs Ts) -> void
+Aw.Sindri.Core.Messages.ReadMark.Equals(Aw.Sindri.Core.Messages.ReadMark? other) -> bool
+Aw.Sindri.Core.Messages.ReadMark.ReadMark(string! Conversation, Aw.Sindri.Core.Messages.MessageTs Ts) -> void
+override Aw.Sindri.Core.Messages.ReadMark.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Messages.ReadMark.GetHashCode() -> int
+override Aw.Sindri.Core.Messages.ReadMark.ToString() -> string!
+static Aw.Sindri.Core.Messages.ReadMark.operator !=(Aw.Sindri.Core.Messages.ReadMark? left, Aw.Sindri.Core.Messages.ReadMark? right) -> bool
+static Aw.Sindri.Core.Messages.ReadMark.operator ==(Aw.Sindri.Core.Messages.ReadMark? left, Aw.Sindri.Core.Messages.ReadMark? right) -> bool
+Aw.Sindri.Core.Messages.IMessagesStore.SetReadPointers(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Messages.ReadMark!>! marks, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Messages.IMessagesStore.MarkUnreadFrom(string! conversation, Aw.Sindri.Core.Messages.MessageTs ts, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Messages.MessageTs>!>
