@@ -25,6 +25,6 @@ public static class MessagesConnectionLookup
             return found.Value;
         }
 
-        return found.Error.Kind == ErrorKind.NotFound ? Results.Success<Connection?>(null) : found.Error;
+        return found.Error.Kind == ErrorKind.NotFound ? Results.Success<Connection?>(value: null) : found.Error;
     }
 }

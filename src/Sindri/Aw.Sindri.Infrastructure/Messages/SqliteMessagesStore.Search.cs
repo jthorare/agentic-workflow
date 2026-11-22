@@ -24,10 +24,10 @@ internal sealed partial class SqliteMessagesStore
     {
         if (!database.Exists)
         {
-            return Results.Success<MessagesStoreSummary?>(null);
+            return Results.Success<MessagesStoreSummary?>(value: null);
         }
 
-        var read = await InRead(session => Translated(SqliteQueries.One(session, new SqlStatement(MessagesReadSql.Summary, null, "summary"), SummaryMapper.Instance, cancellationToken)), cancellationToken).ConfigureAwait(false);
+        var read = await InRead(session => Translated(SqliteQueries.One(session, new SqlStatement(MessagesReadSql.Summary, Bind: null, "summary"), SummaryMapper.Instance, cancellationToken)), cancellationToken).ConfigureAwait(false);
         return read.IsError ? read.Error : Results.Success<MessagesStoreSummary?>(read.Value);
     }
 

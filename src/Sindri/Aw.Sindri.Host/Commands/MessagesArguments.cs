@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Messages;
@@ -82,7 +83,7 @@ internal sealed record MessagesArguments(IReadOnlyList<string> Words, IReadOnlyD
         < 0 => "name the words to find",
         0 => "this verb takes no words",
         1 => "this verb takes one word",
-        _ => $"this verb takes {words.ToString(System.Globalization.CultureInfo.InvariantCulture)} words",
+        _ => $"this verb takes {words.ToString(CultureInfo.InvariantCulture)} words",
     };
 
     private static Error Invalid(string reason, string usage) => SindriErrors.InvalidInput.With($"{reason} (usage: sindri {usage})");
