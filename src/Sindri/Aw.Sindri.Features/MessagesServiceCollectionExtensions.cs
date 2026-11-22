@@ -48,4 +48,13 @@ internal static class MessagesServiceCollectionExtensions
             .AddScoped<IScheduledService, RetainMessagesService>()
             .AddSingleton(RetainMessagesService.BuiltIn);   // the nightly retention pass runs without a profile entry, so PauseService refuses it
     }
+
+    /// <summary>
+    /// Adds the Messages doctor rows `messages:token`, `messages:sync`, `messages:store` and `messages:model` (messages spec §14 M1f). Called right after
+    /// `connections:catchup`, so the rows keep their place in `sindri doctor`.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    internal static IServiceCollection AddMessagesDoctor(this IServiceCollection services) =>
+        services.AddScoped<IDoctorChecks, MessagesDoctor.MessagesDoctorChecks>();
 }
