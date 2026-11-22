@@ -64,6 +64,6 @@ internal sealed class SnoozeMessageRow(HomeRowWrites writes, TimeProvider clock)
 
         var version = found.Value.Version + 1;
         var appended = await writes.Append(EventTypes.HomeRowWoke, new HomeRowWoke(row, version), row, version, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Results.Success(true);
+        return appended.IsError ? appended.Error : Results.Success(value: true);
     }
 }

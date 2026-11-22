@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Kernel.Data;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Messages;
 
 namespace Aw.Sindri.Infrastructure.Messages;
@@ -42,7 +41,4 @@ internal sealed partial class SqliteMessagesStore
             return moved.Value.Count == 0 ? Unknown(conversation) : Results.Success(new MessageTs(moved.Value[0]));
         }, cancellationToken);
     }
-
-    private static Error Unknown(string conversation) =>
-        SindriErrors.MessagesConversationUnknown.With($"Conversation {conversation} is not in messages.db; 'sindri messages conversations' lists the ones it holds.");
 }

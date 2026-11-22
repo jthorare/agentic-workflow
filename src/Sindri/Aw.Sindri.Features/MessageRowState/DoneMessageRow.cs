@@ -43,7 +43,7 @@ internal sealed class DoneMessageRow(HomeRowWrites writes)
             return found.Error;
         }
 
-        var done = new ThreadRow(row.Value, ConversationKind.Dm, string.Empty, default) { Done = found.Value.State == HomeState.Done };
+        var done = new ThreadRow(row.Value, ConversationKind.Dm, string.Empty, Newest: default) { Done = found.Value.State == HomeState.Done };
         if (!MessageTriage.ReturnsAfterDone(done, address))
         {
             return false;
@@ -51,6 +51,6 @@ internal sealed class DoneMessageRow(HomeRowWrites writes)
 
         var version = found.Value.Version + 1;
         var appended = await writes.Append(EventTypes.HomeRowRevived, new HomeRowRevived(row, version), row, version, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Results.Success(true);
+        return appended.IsError ? appended.Error : Results.Success(value: true);
     }
 }
