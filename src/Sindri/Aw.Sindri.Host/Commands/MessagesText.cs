@@ -13,7 +13,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>
 /// The text of the 'sindri messages' reads (messages spec §8.4). Every Slack string (message text, a display name, a conversation name) goes through
 /// <see cref="Mrkdwn.ToDisplay"/>, so a control or bidi character never reaches the terminal, and a line's newlines become indented lines, so a message
-/// can't fake a line of its own. With <c>text</c> false (a session) no message text or name is printed, whatever the body holds.
+/// can't fake a line of its own. With "text" false (a session) no message text or name is printed, whatever the body holds.
 /// </summary>
 internal static class MessagesText
 {

@@ -45,7 +45,7 @@ internal static partial class MessagesTools
     {
         Name = Status,
         Description = "The Slack sync's status: its state words, the path (poll), when it last read Slack, the gap count, the token's scopes and the rate-limit words.",
-        InputSchema = ContextTools.Schema(new JsonObject()),
+        InputSchema = ContextTools.Schema([]),
         Annotations = ReadOnly,
     };
 
