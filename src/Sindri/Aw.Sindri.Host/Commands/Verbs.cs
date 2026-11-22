@@ -141,7 +141,7 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
         || string.Equals(error.Code, SindriErrors.ProfileUnreadable.Code, StringComparison.Ordinal)
         || string.Equals(error.Code, SindriErrors.ProfileUnwritable.Code, StringComparison.Ordinal);
 
-    private static string Line(DoctorCheck c) => $"{Word(c.State),-5} {c.Name,-17} {c.Detail}{(c.Fix is null ? string.Empty : $" (fix: {c.Fix})")}\n";
+    internal static string Line(DoctorCheck c) => $"{Word(c.State),-5} {c.Name,-17} {c.Detail}{(c.Fix is null ? string.Empty : $" (fix: {c.Fix})")}\n";
 
     /// <summary>'profile approve [&lt;hash&gt;]' after approval is gone (#2258 PR 1): says so and exits 0, so an old script keeps going; needs no control plane.</summary>
     internal async Task<int> Approve(string? hashText, CancellationToken ct)

@@ -92,5 +92,16 @@ public sealed class UsageTests
     public void Usage_lists_only_the_onyx_purge_verb() =>
         Assert.Equal(["sindri onyx down --purge"], Lines().Where(static l => l.Contains("sindri onyx", StringComparison.Ordinal)).Select(static l => l[..l.IndexOf("   ", StringComparison.Ordinal)]), StringComparer.Ordinal);
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(MessagesVerbs.StatusUsage)]
+    [InlineData(MessagesVerbs.DoctorUsage)]
+    [InlineData(MessagesVerbs.ListUsage)]
+    [InlineData(MessagesVerbs.ConversationsUsage)]
+    [InlineData(MessagesVerbs.ThreadUsage)]
+    [InlineData(MessagesVerbs.ShowUsage)]
+    [InlineData(MessagesVerbs.SearchUsage)]
+    public void Help_lists_every_messages_read_with_the_usage_its_refusal_names(string usage) =>
+        Assert.Single(Lines(), l => l.StartsWith($"sindri {usage}   ", StringComparison.Ordinal));
+
     private static IEnumerable<string> Lines() => Usage.Text.Split('\n').Select(static l => l.Trim().Replace("usage: ", string.Empty, StringComparison.Ordinal));
 }
