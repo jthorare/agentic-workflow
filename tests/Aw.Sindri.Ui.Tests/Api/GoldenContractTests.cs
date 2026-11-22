@@ -205,6 +205,7 @@ public sealed class GoldenContractTests
         "links-resolve",   // QUERY /sindri/links/resolve (messages spec §9.3, M1g): the conversation's link rows read it with their view (M1l)
         "proposals", "proposals-id", "proposals-id-reject",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views
+        "messages-conversations-id-read", "messages-conversations-id-unread", "messages-lists-unread-read", "messages-lists-unread-unread",   // messages spec §8.2 (M1h): the local read pointers; the CLI calls them now, the page's e, u and Mark all read (M1k) when it lands
     };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

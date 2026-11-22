@@ -4,8 +4,8 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.ApiGoldens;
 
 /// <summary>
-/// The Messages goldens (messages spec §8.2, §14 M1f). <see cref="Built"/> holds the rows whose routes serve the store (lists, conversations, a window and
-/// a thread): they are the "Messages" group of <see cref="ApiScenarios.Groups"/>, run by <see cref="MessagesApiGoldenTests"/>. <see cref="Pending"/> holds
+/// The Messages goldens (messages spec §8.2, §14 M1f). <see cref="Built"/> holds the rows whose routes serve the store (lists, conversations, a window, a
+/// thread and, from M1h, the local read-pointer writes): they are the "Messages" group of <see cref="ApiScenarios.Groups"/>, run by <see cref="MessagesApiGoldenTests"/>. <see cref="Pending"/> holds
 /// status and local search, whose services are still stubs until M1f's second PR; they join the group with their golden files. Every scenario but the
 /// empty list seeds <see cref="MessageSeed"/> through the host's own store; each request is the owner's, except the session row's.
 /// </summary>
@@ -18,6 +18,10 @@ internal static class MessageScenarios
         ("messages-conversations", "some"),
         ("messages-conversations-id-messages", "with-gap"),
         ("messages-threads-id-id", "root-and-replies"),
+        ("messages-conversations-id-read", "read"), ("messages-conversations-id-read", "session"), ("messages-conversations-id-read", "unknown"),
+        ("messages-conversations-id-unread", "unread"),
+        ("messages-lists-unread-read", "all"),
+        ("messages-lists-unread-unread", "undo"),
     ];
 
     /// <summary>The rows of M1f's second PR (status, local search): no golden file yet.</summary>
@@ -51,6 +55,11 @@ internal static class MessageScenarios
         ("messages-conversations", _) => "/sindri/messages/conversations",
         ("messages-conversations-id-messages", _) => "/sindri/messages/conversations/C0HARBOR/messages",
         ("messages-threads-id-id", _) => "/sindri/messages/threads/C0HARBOR/1767771000.000100",
+        ("messages-conversations-id-read", "unknown") => "/sindri/messages/conversations/D0NOWHERE/read",
+        ("messages-conversations-id-read", _) => "/sindri/messages/conversations/D0SAM/read",
+        ("messages-conversations-id-unread", _) => "/sindri/messages/conversations/C0HARBOR/unread",
+        ("messages-lists-unread-read", _) => "/sindri/messages/lists/unread/read",
+        ("messages-lists-unread-unread", _) => "/sindri/messages/lists/unread/unread",
         _ => "/sindri/messages/search?q=fare&scope=local",
     };
 
@@ -68,6 +77,11 @@ internal static class MessageScenarios
             await MessageSeed.Seed(host.App.Services, host.Home, ct);
         }
 
+        if (Pointer(slug) is { } json)
+        {
+            return await Write(host, Path(slug, scenario), json, session: scenario == "session");
+        }
+
         if (scenario != "session-needs-reply")
         {
             return (await host.Http.Ask(Get(Path(slug, scenario), Human(host.Token.Value)))).Body;
@@ -76,6 +90,29 @@ internal static class MessageScenarios
         using (AsSession())   // why: Human reads the scope when it builds the headers, so the request is built inside it
         {
             return (await host.Http.Ask(Get(Path(slug, scenario), Human(host.Token.Value)))).Body;
+        }
+    }
+
+    // The body of a local read-pointer write (M1h), or null for a read: '{ts}' for one conversation, '{conversations: [{id, ts}]}' for Mark all read.
+    private static string? Pointer(string slug) => slug switch
+    {
+        "messages-conversations-id-read" => $$"""{"ts":"{{MessageSeed.SamAsk}}"}""",
+        "messages-conversations-id-unread" => $$"""{"ts":"{{MessageSeed.KimReply}}"}""",
+        "messages-lists-unread-read" => $$"""{"conversations":[{"id":"{{MessageSeed.Sam}}","ts":"{{MessageSeed.SamAsk}}"},{"id":"{{MessageSeed.Harbor}}","ts":"{{MessageSeed.LeeLunch}}"}]}""",
+        "messages-lists-unread-unread" => $$"""{"conversations":[{"id":"{{MessageSeed.Sam}}","ts":"0000000000.000000"}]}""",
+        _ => null,
+    };
+
+    private static async Task<string> Write(GoldenHost host, string path, string json, bool session)
+    {
+        if (!session)
+        {
+            return (await host.Http.Ask(Post(path, json, Human(host.Token.Value)))).Body;
+        }
+
+        using (AsSession())   // why: a session is refused (SND-AUTH-002): the read pointers are the owner's (§8.4)
+        {
+            return (await host.Http.Ask(Post(path, json, Human(host.Token.Value)))).Body;
         }
     }
 }
