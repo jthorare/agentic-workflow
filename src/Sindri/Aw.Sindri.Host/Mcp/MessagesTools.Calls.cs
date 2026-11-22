@@ -134,10 +134,13 @@ internal static partial class MessagesTools
             return conversation.IsError ? conversation.Error : thread.IsError ? thread.Error : before.Error;
         }
 
-        return thread.Value is not null && before.Value is not null
-            ? ContextErrors.McpArgumentsInvalid.With("'before' pages a conversation; a thread shows whole (fix: pass 'thread' or 'before', not both)")
-            : (conversation.Value, thread.Value, before.Value);
+        return OneOf(conversation.Value, thread.Value, before.Value);
     }
+
+    private static Result<(string Conversation, MessageTs? Thread, MessageTs? Before)> OneOf(string conversation, MessageTs? thread, MessageTs? before) =>
+        thread is not null && before is not null
+            ? ContextErrors.McpArgumentsInvalid.With("'before' pages a conversation; a thread shows whole (fix: pass 'thread' or 'before', not both)")
+            : (conversation, thread, before);
 
     private static Result<SearchMessagesRequest> SearchRequest(IDictionary<string, JsonElement>? arguments)
     {
