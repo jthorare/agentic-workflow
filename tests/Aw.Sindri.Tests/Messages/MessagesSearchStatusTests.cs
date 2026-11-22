@@ -35,17 +35,17 @@ public sealed class MessagesSearchStatusTests
     }
 
     [Fact]
-    public async Task Session_search_returns_no_text()
+    public async Task Session_search_is_refused_with_auth_002_and_no_hits()
     {
         await using var host = await Seeded();
 
         var answer = await Read(host, "/sindri/messages/search?q=fare", session: true);
-        var hits = JsonNode.Parse(answer.Body)!["hits"]!.AsArray();
+        var problem = JsonNode.Parse(answer.Body)!;
 
-        Assert.Equal(HttpStatusCode.OK, answer.Status);
-        Assert.Equal(2, hits.Count);
-        Assert.All(hits, h => Assert.Equal<(string, string?)>((string.Empty, null), ((string)h!["text"]!, (string?)h["authorName"])));
+        Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (answer.Status, (string)problem["title"]!));
+        Assert.Null(problem["hits"]);
         Assert.DoesNotContain("fare table", answer.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("C0HARBOR", answer.Body, StringComparison.Ordinal);
     }
 
     [Theory]
