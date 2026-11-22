@@ -57,8 +57,7 @@ public static class MessageTriage
     public static bool ReturnsAfterDone(ThreadRow row, MessageAddress address)
     {
         ArgumentNullException.ThrowIfNull(row);
-        _ = address;
-        throw MessageStubs.NotBuilt("MessageTriage.ReturnsAfterDone", "M1h");
+        return row.Done && address is MessageAddress.Mention or MessageAddress.DirectMessage or MessageAddress.ReplyInMyThread;
     }
 
     // a DM, or a group DM of 3 or fewer people; a group DM whose size is unknown (0) is not small

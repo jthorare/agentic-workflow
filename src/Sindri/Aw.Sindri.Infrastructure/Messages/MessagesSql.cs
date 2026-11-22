@@ -143,4 +143,12 @@ internal static class MessagesSql
     internal const string PurgeDrafts = "DELETE FROM drafts";
 
     internal const string PurgeOutbox = "DELETE FROM outbox";
+
+    /// <summary>The local read pointer ('e', Mark all read and its Undo); Slack's last_read_ts is left to the sync.</summary>
+    internal const string SetReadPointer = "UPDATE conversations SET read_ts = $ts WHERE id = $c";
+
+    /// <summary>'u': the pointer moves to the newest message before $ts, or to the start ('0000000000.000000') when there is none.</summary>
+    internal const string MarkUnreadFrom =
+        "UPDATE conversations SET read_ts = COALESCE((SELECT MAX(ts) FROM messages WHERE conversation = $c AND ts < $ts), '0000000000.000000') " +
+        "WHERE id = $c RETURNING read_ts";
 }

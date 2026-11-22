@@ -4,11 +4,23 @@ using Aw.Sindri.Core.Messages;
 
 namespace Aw.Sindri.Features.MoveReadPointer;
 
-/// <summary>A stub until M1h (messages spec §14): the local read pointer.</summary>
+/// <summary>
+/// Moves one conversation's local read pointer (messages spec §8.2): 'e' in Unread sets it to the ts, 'u' marks unread from the ts. Its only port is
+/// messages.db, so it sends nothing to Slack and writes no Home event (§6.5, W9's local half).
+/// </summary>
+/// <param name="store">messages.db.</param>
 internal sealed class MoveReadPointerService(IMessagesStore store) : IService<MoveReadPointerRequest, MoveReadPointerResponse>
 {
-    private readonly IMessagesStore _store = store;
+    public async ValueTask<Result<MoveReadPointerResponse>> Handle(MoveReadPointerRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Move == ReadPointerMove.Unread)
+        {
+            var unread = await store.MarkUnreadFrom(request.Conversation, request.Ts, cancellationToken).ConfigureAwait(false);
+            return unread.IsError ? unread.Error : Results.Success(new MoveReadPointerResponse(request.Conversation, unread.Value));
+        }
 
-    public ValueTask<Result<MoveReadPointerResponse>> Handle(MoveReadPointerRequest request, CancellationToken cancellationToken) =>
-        throw new NotSupportedException($"MoveReadPointer over {_store.GetType().Name} is not built yet: messages spec §14 phase M1h");
+        var read = await store.SetReadPointers([new ReadMark(request.Conversation, request.Ts)], cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : Results.Success(new MoveReadPointerResponse(request.Conversation, request.Ts));
+    }
 }
