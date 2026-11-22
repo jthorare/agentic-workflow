@@ -68,7 +68,7 @@ public sealed class CliMessagesSessionTests : IDisposable
 
         Assert.Equal(0, code);
         Assert.Equal("session", Assert.Single(api.Calls).Headers[SindriHeaders.Caller]);
-        Assert.Equal($"needs-reply: 1 of 1 row\n  {Key}  channel  question  newest {Reply}\n", Out);
+        Assert.Equal($"needs-reply: 1 of 1 row\n  {Key}  channel  question  newest {CliMessagesVerbsTests.Reply}\n", Out);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -79,7 +79,7 @@ public sealed class CliMessagesSessionTests : IDisposable
         var code = await Session(api).Run(["thread", Harbor, Root], Token);
 
         Assert.Equal(0, code);
-        Assert.Equal($"thread {Harbor} {Root}: the root and 1 reply\n  {Root}  U0ADA  1 reply\n  {Reply}  U0KIM\n", Out);
+        Assert.Equal($"thread {Harbor} {Root}: the root and 1 reply\n  {Root}  U0ADA  1 reply\n  {CliMessagesVerbsTests.Reply}  U0KIM\n", Out);
     }
 
     [Fact, Trait("Lane", "unit")]
