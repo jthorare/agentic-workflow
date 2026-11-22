@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Messages;
+using Aw.Sindri.Features;
 using Aw.Sindri.Features.MessageRowState;
 using Aw.Sindri.Testing;
 

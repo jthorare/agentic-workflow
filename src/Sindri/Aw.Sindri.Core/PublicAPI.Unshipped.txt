@@ -25887,3 +25887,4 @@ static Aw.Sindri.Core.Messages.ReadMark.operator !=(Aw.Sindri.Core.Messages.Read
 static Aw.Sindri.Core.Messages.ReadMark.operator ==(Aw.Sindri.Core.Messages.ReadMark? left, Aw.Sindri.Core.Messages.ReadMark? right) -> bool
 Aw.Sindri.Core.Messages.IMessagesStore.SetReadPointers(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Messages.ReadMark!>! marks, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Messages.IMessagesStore.MarkUnreadFrom(string! conversation, Aw.Sindri.Core.Messages.MessageTs ts, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Messages.MessageTs>!>
+static readonly Aw.Sindri.Core.SindriErrors.MessagesSnoozeOutOfRange -> Aw.Kernel.ErrorDefinition!

@@ -37,7 +37,10 @@ public static partial class SindriErrors
     /// <summary>SND-MSG-034: a Slack message ts is not seconds, a dot and six digits ('1700000000.000100'); the request named a message that can't exist (400).</summary>
     public static readonly ErrorDefinition MessagesTsInvalid = new("SND-MSG-034", ErrorKind.Invalid, "A Slack message ts is seconds, a dot and six digits");
 
+    /// <summary>SND-MSG-013: a snooze in the past, or over 365 days away (messages spec §10, §9.4); pick another time.</summary>
+    public static readonly ErrorDefinition MessagesSnoozeOutOfRange = new("SND-MSG-013", ErrorKind.Invalid, "A snooze is in the past or over 365 days away");
+
     /// <summary>The Messages codes (messages spec §10), for <see cref="All"/>.</summary>
     private static ErrorDefinition[] EveryMessages() =>
-        [MessagesConversationUnknown, MessagesStoreUnusable, MessagesNotConnected, MessagesTokenInvalid, MessagesScopeMissing, MessagesRateLimited, MessagesAppBlocked, MessagesWrongWorkspace, MessagesNotUserToken, MessagesSlackUnreachable, MessagesTsInvalid];
+        [MessagesConversationUnknown, MessagesStoreUnusable, MessagesNotConnected, MessagesTokenInvalid, MessagesScopeMissing, MessagesRateLimited, MessagesAppBlocked, MessagesWrongWorkspace, MessagesNotUserToken, MessagesSlackUnreachable, MessagesTsInvalid, MessagesSnoozeOutOfRange];
 }

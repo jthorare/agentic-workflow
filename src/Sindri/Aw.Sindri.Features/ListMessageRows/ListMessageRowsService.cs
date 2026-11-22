@@ -12,7 +12,8 @@ namespace Aw.Sindri.Features.ListMessageRows;
 /// </summary>
 /// <param name="store">messages.db.</param>
 /// <param name="callers">The caller, for the session filter.</param>
-internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContextAccessor callers) : IService<ListMessageRowsRequest, ListMessageRowsResponse>
+/// <param name="states">Home's Done and snooze state per row (M1h, W9): a Done or snoozed thread leaves Needs reply until it returns.</param>
+internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContextAccessor callers, MessageRowStates states) : IService<ListMessageRowsRequest, ListMessageRowsResponse>
 {
     internal const int MaxLimit = 200;
 
@@ -28,7 +29,7 @@ internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContex
             return rows.Error;
         }
 
-        var all = Triaged(request.List, rows.Value);
+        var all = Triaged(request.List, await states.Mark(rows.Value, cancellationToken).ConfigureAwait(false));
         var start = 0;
         if (request.After is { } after)
         {

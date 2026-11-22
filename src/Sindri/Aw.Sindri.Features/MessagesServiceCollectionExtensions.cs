@@ -9,6 +9,7 @@ using Aw.Sindri.Features.GetMessageThread;
 using Aw.Sindri.Features.ListConversations;
 using Aw.Sindri.Features.ListMessageRows;
 using Aw.Sindri.Features.MarkAllRead;
+using Aw.Sindri.Features.MessageRowState;
 using Aw.Sindri.Features.MoveReadPointer;
 using Aw.Sindri.Features.ResolveLinks;
 using Aw.Sindri.Features.RetainMessages;
@@ -42,6 +43,8 @@ internal static class MessagesServiceCollectionExtensions
             .AddScoped<IValidator<ConnectMessagesRequest>, AcceptAllValidator<ConnectMessagesRequest>>().AddCommand<ConnectMessagesRequest, ConnectMessagesResponse, ConnectMessagesService>()
             .AddScoped<IValidator<MoveReadPointerRequest>, AcceptAllValidator<MoveReadPointerRequest>>().AddCommand<MoveReadPointerRequest, MoveReadPointerResponse, MoveReadPointerService>()
             .AddScoped<IValidator<MarkAllReadRequest>, AcceptAllValidator<MarkAllReadRequest>>().AddCommand<MarkAllReadRequest, MarkAllReadResponse, MarkAllReadService>()
+            .AddScoped<HomeRowWrites>().AddScoped<MessageRowStates>()
+            .AddScoped<DoneMessageRow>().AddScoped<SnoozeMessageRow>()   // M1h: Done and plain snooze on Messages rows; Home's A2 maps its done and snooze routes onto them
             .AddScoped<SyncMessagesService>()
             .AddSingleton<LedgerSnoozes>()
             .AddScoped<IScheduledService, RetainMessagesService>()
