@@ -1,4 +1,6 @@
+using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Messages;
+using Aw.Sindri.Core.Secrets;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -51,6 +53,15 @@ internal static class MessageSeed
             "INSERT INTO users (id, workspace, name, real_name, display_name) VALUES ('U0SAM', 'T0HARBOR', 'sam', 'Sam Lee', 'Sam Lee')",
             "UPDATE conversations SET starred = 1 WHERE id = 'D0SAM'",
             $"UPDATE conversations SET gaps = '[{{\"after\":\"{AdaRoot}\",\"before\":\"{LeeLunch}\",\"missing\":12}}]' WHERE id = 'C0HARBOR'");
+    }
+
+    /// <summary>Writes the slack:messages connection as 'sindri messages connect' leaves it, with its token in the keychain (no secret is stored).</summary>
+    public static async Task Connect(IServiceProvider services, DateTimeOffset at, CancellationToken ct)
+    {
+        var connection = new Connection(ConnectionName.Parse(MessagesConnection.Name).Value, ConnectionKind.Rest, Preset: null,
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["workspace"] = Workspace, ["user"] = "U0JOI" },
+            SecretPointer.Parse("keychain:sindri-connections/slack-messages").Value, ConnectionStatus.Connected, StatusReason: null, "human:cli", at, at, LastRefreshedAt: null);
+        Assert.True((await services.GetRequiredService<IConnectionStore>().Upsert(connection, ct)).IsSuccess);
     }
 
     /// <summary>Runs statements on the home's messages.db, outside the store (the writes the store has no method for yet).</summary>

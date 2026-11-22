@@ -4,10 +4,10 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.ApiGoldens;
 
 /// <summary>
-/// The Messages goldens (messages spec §8.2, §14 M1f). <see cref="Built"/> holds the rows whose routes serve the store (lists, conversations, a window and
-/// a thread): they are the "Messages" group of <see cref="ApiScenarios.Groups"/>, run by <see cref="MessagesApiGoldenTests"/>. <see cref="Pending"/> holds
-/// status and local search, whose services are still stubs until M1f's second PR; they join the group with their golden files. Every scenario but the
-/// empty list seeds <see cref="MessageSeed"/> through the host's own store; each request is the owner's, except the session row's.
+/// The Messages goldens (messages spec §8.2, §14 M1f): <see cref="Built"/> is the "Messages" group of <see cref="ApiScenarios.Groups"/> (lists,
+/// conversations, a window, a thread, the status and local search), run by <see cref="MessagesApiGoldenTests"/> and, for the lists, by
+/// Messages.MessagesReadRouteTests. Every scenario but the empty list seeds <see cref="MessageSeed"/> through the host's own stores (the status row a
+/// slack:messages connection too); each request is the owner's, except the session row's.
 /// </summary>
 internal static class MessageScenarios
 {
@@ -18,17 +18,12 @@ internal static class MessageScenarios
         ("messages-conversations", "some"),
         ("messages-conversations-id-messages", "with-gap"),
         ("messages-threads-id-id", "root-and-replies"),
-    ];
-
-    /// <summary>The rows of M1f's second PR (status, local search): no golden file yet.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> Pending { get; } =
-    [
         ("messages-status", "polling"),
         ("messages-search", "local"),
     ];
 
     /// <summary>The (slug, scenario) pairs of this class: one per list, its empty state and a session's reading.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [.. Built, .. Pending];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = Built;
 
     /// <summary>The list rows only (the first red test of M1f, 'ApiGoldens_messages_lists').</summary>
     public static IReadOnlyList<(string Slug, string Scenario)> Lists { get; } = [.. All.Where(static r => r.Slug == "messages-lists-id")];
@@ -66,6 +61,11 @@ internal static class MessageScenarios
         if (scenario != "needs-reply-empty")
         {
             await MessageSeed.Seed(host.App.Services, host.Home, ct);
+        }
+
+        if (slug == "messages-status")
+        {
+            await MessageSeed.Connect(host.App.Services, host.Now(), ct);
         }
 
         if (scenario != "session-needs-reply")

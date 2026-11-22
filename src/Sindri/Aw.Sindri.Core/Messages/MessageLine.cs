@@ -17,4 +17,7 @@ public sealed record MessageLine(MessageTs Ts, string Author, string Text)
 
     /// <summary>Gets the author's display name from the users table, or null when the store has no row for them; a session's answer carries none (W17).</summary>
     public string? AuthorName { get; init; }
+
+    /// <summary>Gets the conversation the line is in; set on a search hit, null in a window or thread, whose conversation the answer names once.</summary>
+    public string? Conversation { get; init; }
 }

@@ -64,4 +64,14 @@ internal static class MessagesReadSql
         "SELECT json_extract(g.value, '$.after'), json_extract(g.value, '$.before'), COALESCE(json_extract(g.value, '$.missing'), 0) " +
         "FROM conversations c, json_each(c.gaps) g WHERE c.id = $c " +
         "AND (json_extract(g.value, '$.after') BETWEEN $first AND $last OR json_extract(g.value, '$.before') BETWEEN $first AND $last) ORDER BY 1";
+
+    /// <summary>Local search: every phrase of $match (built by <see cref="Fts5Query"/>), best bm25 first, then newest.</summary>
+    internal const string Search =
+        "SELECT m.ts, m.user_id, m.text, m.thread_ts, m.reply_count, m.partial, COALESCE(NULLIF(u.display_name, ''), NULLIF(u.real_name, ''), u.name), " +
+        "m.conversation FROM messages_fts JOIN messages m ON m.id = messages_fts.rowid LEFT JOIN users u ON u.id = m.user_id " +
+        "WHERE messages_fts MATCH $match ORDER BY bm25(messages_fts), m.ts DESC LIMIT $limit";
+
+    /// <summary>The store's counts: conversations, messages and gap markers.</summary>
+    internal const string Summary =
+        "SELECT (SELECT COUNT(*) FROM conversations), (SELECT COUNT(*) FROM messages), (SELECT COALESCE(SUM(json_array_length(gaps)), 0) FROM conversations)";
 }

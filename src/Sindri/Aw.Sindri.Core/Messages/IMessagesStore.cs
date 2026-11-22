@@ -100,4 +100,19 @@ public interface IMessagesStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The thread, SND-MSG-011 when the store holds no such conversation or root, or SND-MSG-025.</returns>
     public ValueTask<Result<StoredThread>> Thread(string conversation, MessageTs thread, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Local search (messages spec §9.8, Release 1): the lines holding every word of <paramref name="text"/>, best match first. The text is plain words: quotes,
+    /// operators and punctuation match as text and never as search syntax. No word, or no messages.db, reads as none.
+    /// </summary>
+    /// <param name="text">What the owner typed.</param>
+    /// <param name="limit">At most this many hits.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The hits, each naming its conversation, or SND-MSG-025.</returns>
+    public ValueTask<Result<IReadOnlyList<MessageLine>>> Search(string text, int limit, CancellationToken cancellationToken);
+
+    /// <summary>What messages.db holds, for the status route and the messages:store doctor row.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The counts, null when there is no messages.db yet, or SND-MSG-025.</returns>
+    public ValueTask<Result<MessagesStoreSummary?>> Summary(CancellationToken cancellationToken);
 }
