@@ -40,7 +40,7 @@ internal sealed class HomeRowWrites(IHomeViewReader view, ILedgerStore ledger, H
             return row.Error;
         }
 
-        return row.Value is { } found ? found : SindriErrors.HomeNotFound.With($"Home has no row {id.Value} yet; the Messages collector raises it");
+        return row.Value is { } found ? Results.Success(found) : SindriErrors.HomeNotFound.With($"Home has no row {id.Value} yet; the Messages collector raises it");
     }
 
     /// <summary>Appends <paramref name="payload"/> as the row's next event.</summary>
@@ -60,6 +60,6 @@ internal sealed class HomeRowWrites(IHomeViewReader view, ILedgerStore ledger, H
 
         var key = string.Create(CultureInfo.InvariantCulture, $"{type}:{id.Value}:v{version}");
         var appended = await ledger.Append(events.Entry(type, payload, key), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : appended.Value.Sequence;
+        return appended.IsError ? appended.Error : Results.Success(appended.Value.Sequence);
     }
 }
