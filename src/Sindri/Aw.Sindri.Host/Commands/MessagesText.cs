@@ -154,7 +154,7 @@ internal static class MessagesText
         MessageList.Unread => "unread",
         MessageList.Later => "later",
         MessageList.Drafts => "drafts",
-        _ => list.ToString(),
+        _ => "list",
     };
 
     private static string Word(ConversationKind kind) => kind switch
@@ -163,7 +163,7 @@ internal static class MessagesText
         ConversationKind.Private => "private",
         ConversationKind.Dm => "dm",
         ConversationKind.Mpim => "group dm",
-        _ => kind.ToString(),
+        _ => "conversation",
     };
 
     private static string ClassWord(MessageClass value) => value switch
@@ -172,7 +172,7 @@ internal static class MessagesText
         MessageClass.ReviewAsk => "review ask",
         MessageClass.Fyi => "fyi",
         MessageClass.None => "none",
-        _ => value.ToString(),
+        _ => "unclassed",
     };
 
     private static string Time(DateTimeOffset at) => at.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture);
