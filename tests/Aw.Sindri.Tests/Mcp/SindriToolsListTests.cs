@@ -5,7 +5,7 @@ using Aw.Sindri.Tests.ContextCalls;
 
 namespace Aw.Sindri.Tests.Mcp;
 
-/// <summary>/sindri/mcp tools/list after API P8: the seven context tools first, then the eleven sindri_* tools (API spec §8; sindri_projects from the Projects page spec §6.2; sindri_todos and sindri_todo from the todo spec §4.4), then the six connection_* tools (connections PR 10a), then the five memory_* tools (agent-first PR 13), then the four workflow reads and workflow_answer (agent-first PR 8 and PR 9).</summary>
+/// <summary>/sindri/mcp tools/list after API P8: the seven context tools first, then the eleven sindri_* tools (API spec §8; sindri_projects from the Projects page spec §6.2; sindri_todos and sindri_todo from the todo spec §4.4), then the six connection_* tools (connections PR 10a), then the five memory_* tools (agent-first PR 13), then the four workflow reads and workflow_answer (agent-first PR 8 and PR 9), and last the six messages_* reads (messages spec §8.4, M1f).</summary>
 public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<PlainMcpHost>
 {
     private static readonly string[] _expected =
@@ -20,6 +20,7 @@ public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<Pla
         "resources_list", "resources_purge",
         "agents_start", "agents_worktree_remove",
         "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",
+        "messages_status", "messages_list", "messages_conversations", "messages_thread", "messages_show", "messages_search",
     ];
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
