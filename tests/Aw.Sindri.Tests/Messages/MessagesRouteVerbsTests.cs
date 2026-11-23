@@ -37,8 +37,8 @@ public sealed class MessagesRouteVerbsTests
         var routes = MessagesRoutes(host);
 
         Assert.NotEmpty(routes);   // the table was read: an empty set would pass every check below
-        Assert.Empty(routes.Where(r => !_verbs.ContainsKey(r) && !_ownerOnly.ContainsKey(r)));
-        Assert.Empty(_verbs.Keys.Concat(_ownerOnly.Keys).Where(r => !routes.Contains(r)));
+        Assert.DoesNotContain(routes, r => !_verbs.ContainsKey(r) && !_ownerOnly.ContainsKey(r));
+        Assert.DoesNotContain(_verbs.Keys.Concat(_ownerOnly.Keys), r => !routes.Contains(r));
     }
 
     [Fact, Trait("Lane", "unit")]
