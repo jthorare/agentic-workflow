@@ -1,7 +1,7 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Messages;
 
-namespace Aw.Sindri.Core.Messages;
+namespace Aw.Sindri.Core.Connections;
 
 /// <summary>Finds the slack:messages connection (messages spec §5.1) for the status route and the doctor rows: a missing one reads as null, not an error.</summary>
 public static class MessagesConnectionLookup

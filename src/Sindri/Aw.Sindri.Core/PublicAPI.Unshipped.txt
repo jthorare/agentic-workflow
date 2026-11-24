@@ -25712,6 +25712,32 @@ Aw.Sindri.Core.Messages.MessageTsJsonConverter
 Aw.Sindri.Core.Messages.MessageTsJsonConverter.MessageTsJsonConverter() -> void
 override Aw.Sindri.Core.Messages.MessageTsJsonConverter.Read(ref System.Text.Json.Utf8JsonReader reader, System.Type! typeToConvert, System.Text.Json.JsonSerializerOptions! options) -> Aw.Sindri.Core.Messages.MessageTs
 override Aw.Sindri.Core.Messages.MessageTsJsonConverter.Write(System.Text.Json.Utf8JsonWriter! writer, Aw.Sindri.Core.Messages.MessageTs value, System.Text.Json.JsonSerializerOptions! options) -> void
+Aw.Sindri.Core.Messages.MessageLine.Conversation.get -> string?
+Aw.Sindri.Core.Messages.MessageLine.Conversation.init -> void
+Aw.Sindri.Core.Messages.IMessagesStore.Search(string! text, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Messages.MessageLine!>!>!>
+Aw.Sindri.Core.Messages.IMessagesStore.Summary(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Messages.MessagesStoreSummary?>!>
+Aw.Sindri.Core.Messages.MessagesStoreSummary
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Conversations.get -> int
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Conversations.init -> void
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Messages.get -> int
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Messages.init -> void
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Gaps.get -> int
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Gaps.init -> void
+Aw.Sindri.Core.Messages.MessagesStoreSummary.<Clone>$() -> Aw.Sindri.Core.Messages.MessagesStoreSummary!
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Deconstruct(out int Conversations, out int Messages, out int Gaps) -> void
+Aw.Sindri.Core.Messages.MessagesStoreSummary.Equals(Aw.Sindri.Core.Messages.MessagesStoreSummary? other) -> bool
+Aw.Sindri.Core.Messages.MessagesStoreSummary.MessagesStoreSummary(int Conversations, int Messages, int Gaps) -> void
+override Aw.Sindri.Core.Messages.MessagesStoreSummary.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Messages.MessagesStoreSummary.GetHashCode() -> int
+override Aw.Sindri.Core.Messages.MessagesStoreSummary.ToString() -> string!
+static Aw.Sindri.Core.Messages.MessagesStoreSummary.operator !=(Aw.Sindri.Core.Messages.MessagesStoreSummary? left, Aw.Sindri.Core.Messages.MessagesStoreSummary? right) -> bool
+static Aw.Sindri.Core.Messages.MessagesStoreSummary.operator ==(Aw.Sindri.Core.Messages.MessagesStoreSummary? left, Aw.Sindri.Core.Messages.MessagesStoreSummary? right) -> bool
+Aw.Sindri.Core.Messages.MessagesSyncWords
+static readonly Aw.Sindri.Core.Messages.MessagesSyncWords.PollEvery -> System.TimeSpan
+static Aw.Sindri.Core.Messages.MessagesSyncWords.Of(bool connected, System.DateTimeOffset? lastRead, System.DateTimeOffset now, System.TimeZoneInfo! zone) -> string!
+static Aw.Sindri.Core.Messages.MessagesSyncWords.IsLive(System.DateTimeOffset lastRead, System.DateTimeOffset now) -> bool
+Aw.Sindri.Core.Connections.MessagesConnectionLookup
+static Aw.Sindri.Core.Connections.MessagesConnectionLookup.Find(Aw.Sindri.Core.Connections.IConnectionStore! connections, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Connections.Connection?>!>
 static readonly Aw.Sindri.Core.SindriErrors.MessagesTsInvalid -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Setup.GitMarker
 Aw.Sindri.Core.Setup.GitMarker.File = 2 -> Aw.Sindri.Core.Setup.GitMarker
