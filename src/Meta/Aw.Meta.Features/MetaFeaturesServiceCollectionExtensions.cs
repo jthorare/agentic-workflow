@@ -27,6 +27,7 @@ using Aw.Meta.Features.OutboxRecord;
 using Aw.Meta.Features.Owner;
 using Aw.Meta.Features.OwnerAnswer;
 using Aw.Meta.Features.OwnerAsk;
+using Aw.Meta.Features.ProblemSync;
 using Aw.Meta.Features.QueueDrop;
 using Aw.Meta.Features.QueueGate;
 using Aw.Meta.Features.ReadEvents;
@@ -100,6 +101,9 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<OutboxRecordService>()
         .AddScoped<IValidator<OutboxRecordRequest>, OutboxRecordValidator>()
         .Validated<OutboxRecordService, OutboxRecordRequest, OutboxRecordResponse>()
+        .AddScoped<SyncProblemsService>()
+        .AddScoped<IValidator<SyncProblemsRequest>, SyncProblemsValidator>()
+        .Validated<SyncProblemsService, SyncProblemsRequest, SyncProblemsResponse>()
         .AddScoped<RefreshLanesService>()
         .Plain<RefreshLanesService, RefreshLanesRequest, LanesResponse>();
 
