@@ -71,6 +71,18 @@ public sealed class MessagesReadRouteTests
     }
 
     [Fact]
+    public async Task A_sessions_conversations_ignore_the_name_filter()
+    {
+        await using var host = await Seeded();
+
+        var filtered = await Read(host, "/sindri/messages/conversations?q=HARB", session: true);
+        var all = await Read(host, "/sindri/messages/conversations", session: true);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (filtered.Status, all.Status));
+        Assert.Equal(all.Body, filtered.Body);   // the owner's same query keeps only #harbor (Conversations_list_starred_first...), so a filtered session list would leak the name
+    }
+
+    [Fact]
     public async Task Needs_reply_lists_the_dm_and_the_thread_that_names_me_oldest_first()
     {
         await using var host = await Seeded();
