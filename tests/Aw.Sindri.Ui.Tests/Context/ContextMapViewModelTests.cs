@@ -169,7 +169,6 @@ public sealed class ContextMapViewModelTests
     [InlineData("index building", Labels.ContextMapNamesBuilding)]
     [InlineData("index damaged", Labels.ContextMapNamesDamaged)]
     [InlineData("not configured", Labels.ContextMapNamesNotConfigured)]
-    [InlineData("files are in no single repo", Labels.ContextMapNamesSeveralRepos)]
     [InlineData("something new", Labels.ContextMapNamesUnknown)]
     [InlineData(null, Labels.ContextMapNamesNotIndexed)]
     public void The_coverage_sentence_says_why_the_function_names_were_not_searched(string? reason, string why)
@@ -178,5 +177,13 @@ public sealed class ContextMapViewModelTests
 
         Assert.EndsWith(" " + why + " See Code index on the System page.", map.Coverage, StringComparison.Ordinal);   // the reason, then where to look (#4122)
         Assert.Equal(string.Equals(why, Labels.ContextMapNamesNotIndexed, StringComparison.Ordinal) ? Labels.ContextMapNamesDetail : why, NamesDetail.For(new SymbolsView("unavailable", reason, [])));
+    }
+
+    [Fact]
+    public void Files_in_several_repos_name_the_reason_with_no_next_step()
+    {
+        var map = Map(node => node["bands"]!["code"]!["symbols"]!["reason"] = "files are in no single repo");
+
+        Assert.EndsWith(" " + Labels.ContextMapNamesSeveralRepos, map.Coverage, StringComparison.Ordinal);   // the Code index card can't join repos, so no "See Code index" (#4184)
     }
 }
