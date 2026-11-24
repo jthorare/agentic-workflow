@@ -125,6 +125,24 @@ public sealed class RetainMessagesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_kept_needs_reply_thread_whose_newest_text_expired_stays_in_the_release_1_list()
+    {
+        // an unanswered DM question 200 days old: the pass keeps its needs_reply, the cap takes its text, and the row reads empty text; it still waits on me
+        await _home.Conversation("T0HARBOR", "D0SAM", ConversationKind.Dm);
+        _ = await _home.Put(new StoredMessage("D0SAM", MessagesHome.Ts(Now.AddDays(-200)), ThreadTs: null, "U0SAM", "can you ship the fare table today?", Mine: false, NamesMe: false));
+        var ran = await Run();
+        Assert.True(ran.IsSuccess);
+        Assert.Equal(0L, _home.Count("SELECT COUNT(*) FROM messages WHERE conversation = 'D0SAM'"));
+
+        var rows = await _home.Store.Rows(MessageList.NeedsReply, Cancel);
+
+        Assert.True(rows.IsSuccess);
+        var row = Assert.Single(rows.Value);
+        Assert.Equal(string.Empty, row.NewestText);
+        Assert.True(MessageTriage.InRelease1NeedsReply(row with { Class = MessageTriage.Classify(row, []) }));
+    }
+
+    [Fact]
     public async Task Retention_deletes_an_old_thread_with_its_fts_rows_and_derived_columns_and_keeps_the_rest()
     {
         // an answered thread 35 days old goes with its FTS rows and gist; a 5-day-old one in the same channel stays
