@@ -86,22 +86,36 @@ internal sealed partial class SqliteMessagesStore
                 return string.Equals(place.Error.Code, SindriErrors.MessagesConversationUnknown.Code, StringComparison.Ordinal) ? Unknown(conversation) : place.Error;
             }
 
-            var lines = await Translated(SqliteQueries.List(session, new SqlStatement(MessagesReadSql.ThreadLines, c => c.Bind("$c", conversation).Bind("$ts", thread.Value), "thread"),
+            var rootOf = await RootOf(session, conversation, thread, cancellationToken).ConfigureAwait(false);
+            if (rootOf.IsError)
+            {
+                return rootOf.Error;
+            }
+
+            var lines = await Translated(SqliteQueries.List(session, new SqlStatement(MessagesReadSql.ThreadLines, c => c.Bind("$c", conversation).Bind("$ts", rootOf.Value), "thread"),
                 LineMapper.Instance, cancellationToken)).ConfigureAwait(false);
             if (lines.IsError)
             {
                 return lines.Error;
             }
 
-            if (lines.Value.FirstOrDefault(l => string.Equals(l.Ts.Value, thread.Value, StringComparison.Ordinal)) is not { } root)
+            if (lines.Value.FirstOrDefault(l => string.Equals(l.Ts.Value, rootOf.Value, StringComparison.Ordinal)) is not { } root)
             {
                 return SindriErrors.MessagesConversationUnknown.With($"messages.db holds no thread {thread.Value} in {conversation}; open the conversation once to load it.");
             }
 
-            var rootTs = place.Value.IsDm ? DmRoot : thread.Value;
+            var rootTs = place.Value.IsDm ? DmRoot : rootOf.Value;
             var rows = await Translated(SqliteQueries.List(session, new SqlStatement(MessagesReadSql.RowOfThread, Bind(conversation, rootTs), "thread row"), ThreadRowMapper.Instance, cancellationToken)).ConfigureAwait(false);
             return rows.IsError ? rows.Error : new StoredThread(root, [.. lines.Value.Where(l => !ReferenceEquals(l, root))], rows.Value.Count == 0 ? null : rows.Value[0]);
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    // A reply's ts reads its thread (a Slack reply permalink): the root is the reply's thread_ts, else the ts itself.
+    private static async ValueTask<Result<string>> RootOf(ISqliteSession session, string conversation, MessageTs ts, CancellationToken cancellationToken)
+    {
+        var roots = await Translated(SqliteQueries.List(session, new SqlStatement(MessagesReadSql.ThreadRootOf, c => c.Bind("$c", conversation).Bind("$ts", ts.Value), "thread root"),
+            TextMapper.Instance, cancellationToken)).ConfigureAwait(false);
+        return roots.IsError ? roots.Error : roots.Value.Count == 0 ? ts.Value : roots.Value[0];
     }
 
     private static Error Unknown(string conversation) =>

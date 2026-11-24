@@ -56,6 +56,9 @@ internal static class MessagesReadSql
     /// <summary>A thread's root and replies, oldest first.</summary>
     internal const string ThreadLines = LineSelect + "WHERE m.conversation = $c AND (m.ts = $ts OR m.thread_ts = $ts) ORDER BY m.ts";
 
+    /// <summary>The thread a message belongs to, when it is a reply (no row for a root's own ts or an unknown ts that has no thread_ts).</summary>
+    internal const string ThreadRootOf = "SELECT thread_ts FROM messages WHERE conversation = $c AND ts = $ts AND thread_ts IS NOT NULL";
+
     /// <summary>
     /// The gaps of a conversation (the sync writes conversations.gaps as a JSON array of {"after": ts, "before": ts, "missing": n}) whose edge falls between
     /// $first and $last, the window's oldest and newest lines.
