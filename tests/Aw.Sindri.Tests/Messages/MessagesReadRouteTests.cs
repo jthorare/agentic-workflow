@@ -183,6 +183,28 @@ public sealed class MessagesReadRouteTests
         Assert.Equal(("U0SAM", "Sam Lee"), ((string)line["author"]!, (string?)line["authorName"]));
     }
 
+    [Theory]
+    [InlineData("/sindri/messages/conversations/C0HARBOR/messages?after=abc")]
+    [InlineData("/sindri/messages/conversations/C0HARBOR/messages?before=1767771000")]
+    public async Task A_window_bound_that_is_not_a_slack_ts_is_api_013(string path)
+    {
+        await using var host = await Seeded();
+
+        var answer = await Read(host, path);
+
+        Assert.Equal((HttpStatusCode.BadRequest, "SND-API-013"), (answer.Status, answer.Code));
+    }
+
+    [Fact]
+    public async Task A_thread_ts_that_is_not_a_slack_ts_is_api_013()
+    {
+        await using var host = await Seeded();
+
+        var answer = await Read(host, "/sindri/messages/threads/C0HARBOR/abc");
+
+        Assert.Equal((HttpStatusCode.BadRequest, "SND-API-013"), (answer.Status, answer.Code));
+    }
+
     [Fact]
     public async Task A_thread_holds_its_root_its_replies_and_its_needs_reply_row()
     {

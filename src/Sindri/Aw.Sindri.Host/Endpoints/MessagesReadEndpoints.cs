@@ -20,6 +20,8 @@ internal static class MessagesReadEndpoints
 {
     private const int DefaultLimit = 50;
 
+    private const string NotATs = "a message ts is seconds, a dot and six digits, such as 1767771000.000100";
+
     internal static RouteGroupBuilder MapMessagesReads(this RouteGroupBuilder group) => group.MapListReads().MapConversationReads();
 
     private static RouteGroupBuilder MapListReads(this RouteGroupBuilder group)
@@ -38,9 +40,13 @@ internal static class MessagesReadEndpoints
         _ = group.MapGet("/messages/conversations", static async (bool? starred, string? q, IService<ListConversationsRequest, ListConversationsResponse> service, CancellationToken ct) =>
             (await service.Handle(new ListConversationsRequest(starred, q), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapGet("/messages/conversations/{conversation}/messages", static async (string conversation, string? before, string? after, int? limit, IService<GetConversationMessagesRequest, GetConversationMessagesResponse> service, CancellationToken ct) =>
-            (await service.Handle(new GetConversationMessagesRequest(conversation, Ts(before), Ts(after), limit ?? DefaultLimit), ct).ConfigureAwait(false)).ToHttpResult());
+            Ts(before, out var older) && Ts(after, out var newer)
+                ? (await service.Handle(new GetConversationMessagesRequest(conversation, older, newer, limit ?? DefaultLimit), ct).ConfigureAwait(false)).ToHttpResult()
+                : ((Result<GetConversationMessagesResponse>)SindriErrors.InvalidQuery.With(NotATs)).ToHttpResult());
         _ = group.MapGet("/messages/threads/{conversation}/{ts}", static async (string conversation, string ts, IService<GetMessageThreadRequest, GetMessageThreadResponse> service, CancellationToken ct) =>
-            (await service.Handle(new GetMessageThreadRequest(conversation, new MessageTs(ts)), ct).ConfigureAwait(false)).ToHttpResult());
+            MessageTs.TryParse(ts, out var thread)
+                ? (await service.Handle(new GetMessageThreadRequest(conversation, thread), ct).ConfigureAwait(false)).ToHttpResult()
+                : ((Result<GetMessageThreadResponse>)SindriErrors.InvalidQuery.With(NotATs)).ToHttpResult());
         _ = group.MapGet("/messages/search", static async (string? q, string? scope, IService<SearchMessagesRequest, SearchMessagesResponse> service, CancellationToken ct) =>
             Scope(scope) is { } known
                 ? (await service.Handle(new SearchMessagesRequest(q ?? string.Empty, known), ct).ConfigureAwait(false)).ToHttpResult()
@@ -65,5 +71,21 @@ internal static class MessagesReadEndpoints
         _ => null,
     };
 
-    private static MessageTs? Ts(string? text) => text is null ? null : new MessageTs(text);
+    // an absent ts is no bound; a present one must be a Slack ts, or the read would match nothing and answer an empty window
+    private static bool Ts(string? text, out MessageTs? ts)
+    {
+        ts = null;
+        if (text is null)
+        {
+            return true;
+        }
+
+        if (!MessageTs.TryParse(text, out var parsed))
+        {
+            return false;
+        }
+
+        ts = parsed;
+        return true;
+    }
 }
