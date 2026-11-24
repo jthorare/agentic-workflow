@@ -156,6 +156,7 @@ internal sealed partial class SqliteMessagesStore
                 RepliedAfterNewest = newestIsMine,
                 NamesMe = reader.GetInt64(9) == 1,
                 NewestText = reader.GetString(10),
+                Members = reader.GetInt32(11),
             };
         }
 

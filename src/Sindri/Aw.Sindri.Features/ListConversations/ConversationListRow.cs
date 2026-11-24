@@ -7,5 +7,5 @@ namespace Aw.Sindri.Features.ListConversations;
 /// <param name="Kind">Its kind.</param>
 /// <param name="Name">Its name; a session's answer carries none (W17).</param>
 /// <param name="Starred">Whether it is starred.</param>
-/// <param name="Unread">How many lines sit past the local read pointer.</param>
+/// <param name="Unread">How many of its threads are in the Unread list.</param>
 public sealed record ConversationListRow(string Conversation, ConversationKind Kind, string? Name, bool Starred, int Unread);

@@ -10,9 +10,14 @@ internal static class MessagesReadSql
     private const string RowSelect =
         "SELECT c.workspace, c.kind, t.conversation, t.thread_ts, COALESCE(t.newest_ts, t.thread_ts), t.my_last_ts IS NOT NULL, " +
         "EXISTS (SELECT 1 FROM messages m WHERE m.conversation = t.conversation AND m.thread_root = t.thread_ts AND m.names_me = 1), " +
-        "t.follow, COALESCE(n.mine, 0), COALESCE(n.names_me, 0), COALESCE(n.text, '') " +
+        "t.follow, COALESCE(n.mine, 0), COALESCE(n.names_me, 0), COALESCE(n.text, ''), " + People + " " +
         "FROM thread_state t JOIN conversations c ON c.id = t.conversation " +
         "LEFT JOIN messages n ON n.conversation = t.conversation AND n.ts = t.newest_ts ";
+
+    // A group DM's size: the people who wrote in it, counting me once even when I never wrote (the store holds no member list, so a silent member is not counted).
+    private const string People =
+        "CASE WHEN c.kind = 'mpim' THEN (SELECT COUNT(DISTINCT CASE WHEN p.mine = 1 THEN 'me' ELSE p.user_id END) + CASE WHEN EXISTS (SELECT 1 FROM messages q WHERE q.conversation = t.conversation AND q.mine = 1) THEN 0 ELSE 1 END " +
+        "FROM messages p WHERE p.conversation = t.conversation) ELSE 0 END";
 
     private const string RowOrder = " ORDER BY COALESCE(t.newest_ts, t.thread_ts), t.conversation, t.thread_ts";
 
@@ -30,11 +35,10 @@ internal static class MessagesReadSql
     /// <summary>One thread's row when it is in Needs reply or Unread.</summary>
     internal const string RowOfThread = RowSelect + "WHERE t.conversation = $c AND t.thread_ts = $root AND (t.needs_reply = 1 OR " + UnreadCondition + ")";
 
-    /// <summary>Every conversation with its unread count: top-level lines from other people past the local pointer.</summary>
+    /// <summary>Every conversation with its unread count: its rows in the Unread list, so the rail and the list agree (a thread whose newest reply is unread counts once).</summary>
     internal const string Conversations =
         "SELECT c.id, c.kind, c.name, c.starred, " +
-        "(SELECT COUNT(*) FROM messages m WHERE m.conversation = c.id AND m.mine = 0 AND (m.thread_ts IS NULL OR m.thread_ts = m.ts) " +
-        "AND m.ts > COALESCE(c.read_ts, c.last_read_ts, '')) " +
+        "(SELECT COUNT(*) FROM thread_state t JOIN messages n ON n.conversation = t.conversation AND n.ts = t.newest_ts WHERE t.conversation = c.id AND " + UnreadCondition + ") " +
         "FROM conversations c ORDER BY c.starred DESC, c.name, c.id";
 
     internal const string ConversationExists = "SELECT EXISTS (SELECT 1 FROM conversations WHERE id = $c)";
