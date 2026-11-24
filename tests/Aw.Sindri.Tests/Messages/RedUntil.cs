@@ -1,5 +1,3 @@
-using Aw.Sindri.Core.Messages;
-
 namespace Aw.Sindri.Tests.Messages;
 
 /// <summary>
