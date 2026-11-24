@@ -2987,3 +2987,8 @@ const Aw.Meta.Core.KvKeys.ProblemSyncPrefix = "problem.sync." -> string!
 static Aw.Meta.Core.KvKeys.ProblemSync(string! session) -> string!
 Aw.Meta.Core.Ports.IRetryGuardFiles
 Aw.Meta.Core.Ports.IRetryGuardFiles.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+static Aw.Meta.Core.Events.MetaEvents.ProblemOpened(System.DateTimeOffset at, string! session, string! key, string! kind, string! resource, string! tool, int failures, int denies, int advisories, int? distinctErrors, string! tier) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemChanged(System.DateTimeOffset at, string! session, string! key, string! kind, string! resource, string! tool, int failures, int denies, int advisories, int? distinctErrors, string! tier, string! previousKind, string! previousTier) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemEscalated(System.DateTimeOffset at, string! session, string! key, string! kind, string! resource, string! tool, int failures, int denies, int advisories, int? distinctErrors, string! tier) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemResolved(System.DateTimeOffset at, string! session, string! key, string! kind, string! resource, string! tool, int failures, int denies, int advisories, string! tier) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemOverridden(System.DateTimeOffset at, string! session, string! hash, string! kind, string! reason, string! overriddenAt) -> Aw.Meta.Core.Events.MetaEvent!

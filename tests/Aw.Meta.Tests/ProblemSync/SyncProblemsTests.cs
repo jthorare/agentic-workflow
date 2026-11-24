@@ -52,7 +52,7 @@ public sealed class SyncProblemsTests
         var opened = Assert.Single(await Written());
         Assert.Equal("problem.opened", opened.Kind);
         Assert.Equal(S1 + "|missing-exe|rg|retry-guard/1", Field(opened, "key"));
-        Assert.Equal(["missing-exe", "rg", "Bash", "1", "0", "0"], new[] { Field(opened, "kind"), Field(opened, "resource"), Field(opened, "tool"), Field(opened, "failures"), Field(opened, "denies"), Field(opened, "advisories") });
+        Assert.Equal(new[] { "missing-exe", "rg", "Bash", "1", "0", "0" }, new[] { Field(opened, "kind"), Field(opened, "resource"), Field(opened, "tool"), Field(opened, "failures"), Field(opened, "denies"), Field(opened, "advisories") });
         Assert.Equal(S1, Field(opened, "session"));
     }
 
@@ -71,10 +71,10 @@ public sealed class SyncProblemsTests
         Guard(S1, new GuardProblem("h1", "unknown", "abc", Failures: 9));
         var toNine = await Sync();
 
-        Assert.Equal([1, 0, 1, 0], [toTwo.Changed, toThree.Changed, toFour.Changed, toNine.Changed]);
+        Assert.Equal(new[] { 1, 0, 1, 0 }, new[] { toTwo.Changed, toThree.Changed, toFour.Changed, toNine.Changed });
         var changed = (await Written()).Where(static e => e.Kind == "problem.changed").ToList();
-        Assert.Equal(["1", "2-3"], [Field(changed[0], "previous_tier"), Field(changed[1], "previous_tier")]);
-        Assert.Equal(["2-3", "4+"], [Field(changed[0], "tier"), Field(changed[1], "tier")]);
+        Assert.Equal(new[] { "1", "2-3" }, new[] { Field(changed[0], "previous_tier"), Field(changed[1], "previous_tier") });
+        Assert.Equal(new[] { "2-3", "4+" }, new[] { Field(changed[0], "tier"), Field(changed[1], "tier") });
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -89,7 +89,7 @@ public sealed class SyncProblemsTests
 
         Assert.Equal(1, changed.Changed);
         var evt = (await Written()).Single(static e => e.Kind == "problem.changed");
-        Assert.Equal(["missing-exe", "unknown"], [Field(evt, "kind"), Field(evt, "previous_kind")]);
+        Assert.Equal(new[] { "missing-exe", "unknown" }, new[] { Field(evt, "kind"), Field(evt, "previous_kind") });
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -103,7 +103,7 @@ public sealed class SyncProblemsTests
         Guard(S1, new GuardProblem("h1", "auth-expired", "github.com", Failures: 1, Advisories: 2, Denies: 5));
         var again = await Sync();
 
-        Assert.Equal([1, 0], [escalated.Escalated, again.Escalated]);
+        Assert.Equal(new[] { 1, 0 }, new[] { escalated.Escalated, again.Escalated });
         Assert.Equal(["problem.opened", "problem.escalated"], await Kinds());
         Assert.Equal("1", Field((await Written())[1], "denies"));
     }
@@ -133,9 +133,9 @@ public sealed class SyncProblemsTests
         Guard(S1, new GuardProblem("h2", "missing-exe", "rg"));
         var recurred = await Sync();
 
-        Assert.Equal([1, 0, 1], [resolved.Resolved, quiet.Resolved, recurred.Opened]);
+        Assert.Equal(new[] { 1, 0, 1 }, new[] { resolved.Resolved, quiet.Resolved, recurred.Opened });
         Assert.Equal(["problem.opened", "problem.resolved", "problem.opened"], await Kinds());
-        Assert.Equal(["rg", "missing-exe"], [Field((await Written())[1], "resource"), Field((await Written())[1], "kind")]);
+        Assert.Equal(new[] { "rg", "missing-exe" }, new[] { Field((await Written())[1], "resource"), Field((await Written())[1], "kind") });
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -147,7 +147,7 @@ public sealed class SyncProblemsTests
 
         Assert.Equal(1, first.Opened);
         var opened = Assert.Single(await Written());
-        Assert.Equal(["3", "3", "1"], [Field(opened, "failures"), Field(opened, "denies"), Field(opened, "advisories")]);
+        Assert.Equal(new[] { "3", "3", "1" }, new[] { Field(opened, "failures"), Field(opened, "denies"), Field(opened, "advisories") });
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -160,7 +160,7 @@ public sealed class SyncProblemsTests
         var resolved = await Sync();
         var again = await Sync();
 
-        Assert.Equal([2, 0], [resolved.Resolved, again.Resolved]);
+        Assert.Equal(new[] { 2, 0 }, new[] { resolved.Resolved, again.Resolved });
         Assert.Equal(2, (await Kinds()).Count(static k => k == "problem.resolved"));
     }
 
@@ -187,10 +187,10 @@ public sealed class SyncProblemsTests
         _files.Put(S1, GuardFiles.Json(S1, [], [second]));
         var rotated = await Sync();
 
-        Assert.Equal([1, 0, 1, 0], [one.Overridden, oneAgain.Overridden, two.Overridden, rotated.Overridden]);
+        Assert.Equal(new[] { 1, 0, 1, 0 }, new[] { one.Overridden, oneAgain.Overridden, two.Overridden, rotated.Overridden });
         var written = (await Written()).Where(static e => e.Kind == "problem.overridden").ToList();
-        Assert.Equal(["h1", "polling the deploy", "2026-11-24T10:00:00Z", "unknown"], [Field(written[0], "hash"), Field(written[0], "reason"), Field(written[0], "at"), Field(written[0], "kind")]);
-        Assert.Equal(["h2", "need the retry", "bad-args"], [Field(written[1], "hash"), Field(written[1], "reason"), Field(written[1], "kind")]);
+        Assert.Equal(new[] { "h1", "polling the deploy", "2026-11-24T10:00:00Z", "unknown" }, new[] { Field(written[0], "hash"), Field(written[0], "reason"), Field(written[0], "at"), Field(written[0], "kind") });
+        Assert.Equal(new[] { "h2", "need the retry", "bad-args" }, new[] { Field(written[1], "hash"), Field(written[1], "reason"), Field(written[1], "kind") });
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -217,7 +217,7 @@ public sealed class SyncProblemsTests
         var one = await Sync(S1);
         var two = await Sync(S2);
 
-        Assert.Equal([1, 0], [one.Resolved, two.Resolved]);
+        Assert.Equal(new[] { 1, 0 }, new[] { one.Resolved, two.Resolved });
         var events = await Written();
         Assert.Equal(2, events.Count(static e => e.Kind == "problem.opened"));
         Assert.Equal([S1 + "|missing-exe|rg|retry-guard/1"], events.Where(static e => e.Kind == "problem.resolved").Select(static e => Field(e, "key")));
@@ -277,7 +277,7 @@ public sealed class SyncProblemsTests
         var first = await Sync();
         var second = await Sync();
 
-        Assert.Equal([1, 0], [first.Opened, second.Opened]);
+        Assert.Equal(new[] { 1, 0 }, new[] { first.Opened, second.Opened });
         Assert.NotEqual("not json at all", (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value);
     }
 
