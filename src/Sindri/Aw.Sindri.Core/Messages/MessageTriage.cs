@@ -33,6 +33,11 @@ public static class MessageTriage
             return MessageClass.None;
         }
 
+        if (row.KeptNeedsReply && row.NewestText.Length == 0)
+        {
+            return MessageClass.DirectQuestion;   // the text is gone, the thread still waits on me: it keeps the class that put it in Needs reply
+        }
+
         if ((row.NamesMe || IsSmallDm(row)) && Asks(Mrkdwn.Parse(row.NewestText).Words(), requestPhrases))
         {
             return MessageClass.DirectQuestion;

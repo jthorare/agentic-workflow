@@ -10,7 +10,7 @@ internal static class MessagesReadSql
     private const string RowSelect =
         "SELECT c.workspace, c.kind, t.conversation, t.thread_ts, COALESCE(t.newest_ts, t.thread_ts), t.my_last_ts IS NOT NULL, " +
         "EXISTS (SELECT 1 FROM messages m WHERE m.conversation = t.conversation AND m.thread_root = t.thread_ts AND m.names_me = 1), " +
-        "t.follow, COALESCE(n.mine, 0), COALESCE(n.names_me, 0), COALESCE(n.text, '') " +
+        "t.follow, COALESCE(n.mine, 0), COALESCE(n.names_me, 0), COALESCE(n.text, ''), t.needs_reply = 1 AND t.text_expired_at IS NOT NULL " +
         "FROM thread_state t JOIN conversations c ON c.id = t.conversation " +
         "LEFT JOIN messages n ON n.conversation = t.conversation AND n.ts = t.newest_ts ";
 

@@ -31,6 +31,9 @@ public sealed record ThreadRow(string Key, ConversationKind Kind, string Convers
     /// <summary>Gets the newest message's text, for the '?' and request-phrase rules; never in a session's answer (W17).</summary>
     public string NewestText { get; init; } = string.Empty;
 
+    /// <summary>Gets a value indicating whether retention took the thread's text while the thread kept waiting on me (needs_reply stays, the newest text is gone).</summary>
+    public bool KeptNeedsReply { get; init; }
+
     /// <summary>Gets a value indicating whether the thread links a PR or issue that waits on me.</summary>
     public bool LinksWaitingOnMe { get; init; }
 

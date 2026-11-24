@@ -25446,6 +25446,8 @@ Aw.Sindri.Core.Messages.ThreadRow.NamesMe.get -> bool
 Aw.Sindri.Core.Messages.ThreadRow.NamesMe.init -> void
 Aw.Sindri.Core.Messages.ThreadRow.Newest.get -> Aw.Sindri.Core.Messages.MessageTs
 Aw.Sindri.Core.Messages.ThreadRow.Newest.init -> void
+Aw.Sindri.Core.Messages.ThreadRow.KeptNeedsReply.get -> bool
+Aw.Sindri.Core.Messages.ThreadRow.KeptNeedsReply.init -> void
 Aw.Sindri.Core.Messages.ThreadRow.NewestIsMine.get -> bool
 Aw.Sindri.Core.Messages.ThreadRow.NewestIsMine.init -> void
 Aw.Sindri.Core.Messages.ThreadRow.NewestText.get -> string!
