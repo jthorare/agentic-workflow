@@ -42,6 +42,9 @@ internal static class RedUntil
         }
     }
 
+    // The words a Messages stub's refusal held (the stubs are all built now, so Core no longer carries MessageStubs).
+    private const string NotBuiltText = " is not built yet: messages spec §14 phase ";
+
     // only a Messages stub's own refusal skips; any other NotSupportedException (System.Text.Json's missing metadata is one) fails the test
-    private static bool IsStub(NotSupportedException e) => e.Message.Contains(MessageStubs.NotBuiltText, StringComparison.Ordinal);
+    private static bool IsStub(NotSupportedException e) => e.Message.Contains(NotBuiltText, StringComparison.Ordinal);
 }
