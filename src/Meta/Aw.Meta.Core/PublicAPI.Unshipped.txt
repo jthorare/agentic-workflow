@@ -2983,3 +2983,7 @@ Aw.Meta.Core.Coordination.LaneAddress.Find(string! team, string! lane, System.Th
 Aw.Meta.Core.Coordination.LaneAddress.LaneAddress(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.ISessionDirectory! live) -> void
 Aw.Meta.Core.Lanes.LiveSession.Address.get -> string?
 Aw.Meta.Core.Lanes.LiveSession.Address.init -> void
+const Aw.Meta.Core.KvKeys.ProblemSyncPrefix = "problem.sync." -> string!
+static Aw.Meta.Core.KvKeys.ProblemSync(string! session) -> string!
+Aw.Meta.Core.Ports.IRetryGuardFiles
+Aw.Meta.Core.Ports.IRetryGuardFiles.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
