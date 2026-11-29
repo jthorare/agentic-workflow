@@ -21,7 +21,7 @@ public sealed record ReviewFacts
     /// <summary>The sha of a "qa passed sha" line right after that OK; null when there is none (no qa requirement).</summary>
     public string? QaSha { get; init; }
 
-    /// <summary>In review.mode counts, the sender of the pull request's first ready that isn't dismissed: only its readies (and readies with no sender name) count; null outside counts mode, with no ready, or when that ready had no sender name.</summary>
+    /// <summary>In review.mode counts, the sender of the pull request's first ready that isn't dismissed: only its readies, by that name or from the socket of that first ready, (and readies with no sender name) count; null outside counts mode, with no ready, or when that ready had no sender name.</summary>
     public string? ReadyOwner { get; init; }
 
     /// <summary>The sender of the newest ready that did not count because <see cref="ReadyOwner"/> owns the readies; null when no such ready came after the one that counts.</summary>
