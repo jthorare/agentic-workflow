@@ -10,7 +10,6 @@ namespace Aw.Sindri.Ui.Views.Context.Whole;
 internal sealed partial class WholeMapCanvas
 {
     private const double Radius = 6;
-    private const double DotRadius = 5;
     private const double TextSize = 12;
     private const double AreaLabelSize = 16;
     private const double EdgeFade = 0.35;   // the mockup's faded edges while a node is hovered or pinned
@@ -25,8 +24,7 @@ internal sealed partial class WholeMapCanvas
         }
 
         var view = Viewport.Width > 0 ? new WholeRect(Viewport.X, Viewport.Y, Viewport.Width, Viewport.Height) : geometry.World;
-        var dots = WholeMapViewModel.UsesDots(Scale);
-        DrawLanes(context, geometry, view, dots);
+        DrawLanes(context, geometry, view);
         if (geometry.Nodes.Count > 0 || geometry.Columns.Count > 0)
         {
             DrawNodeEdges(context, geometry, view);
@@ -35,8 +33,8 @@ internal sealed partial class WholeMapCanvas
                 DrawAreaBands(context, geometry, view);   // after the links, so no line runs through a heading
             }
 
-            DrawHeaders(context, geometry, view, dots);
-            DrawNodes(context, geometry, view, dots);
+            DrawHeaders(context, geometry, view);
+            DrawNodes(context, geometry, view);
         }
     }
 
@@ -45,53 +43,32 @@ internal sealed partial class WholeMapCanvas
 
     private double NodeOpacity(string key) => Strength(key);
 
-    private void DrawHeaders(DrawingContext context, WholeMapGeometry geometry, WholeRect view, bool dots)
+    private void DrawHeaders(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
     {
         var rule = new Pen(Brush("Brush.Hairline"), 1);
         foreach (var column in geometry.Columns.Where(c => c.Rect.Intersects(view)))
         {
             var (colour, _) = WholePalette.For(column.AreaIndex);
             context.DrawLine(rule, new Point(column.Rect.X, column.Rect.Y + WholeMapLayout.HeaderHeight), new Point(column.Rect.Right, column.Rect.Y + WholeMapLayout.HeaderHeight));
-            var text = Text(column.Label, dots ? AreaLabelSize / Math.Max(Scale, 0.25) : AreaLabelSize, Brush(PaletteKey(colour)), column.Rect.Width, bold: true);
-            // The label sits on the header rule and grows up, so a dots-mode label never runs over the first band's title (#1646).
+            var text = Text(column.Label, AreaLabelSize, Brush(PaletteKey(colour)), column.Rect.Width, bold: true);
+            // The label sits on the header rule and grows up, so a label never runs over the first band's title (#1646).
             var labelY = Math.Min(column.Rect.Y, column.Rect.Y + WholeMapLayout.HeaderHeight - text.Height);
             context.DrawText(text, new Point(column.Rect.X, labelY));
         }
     }
 
-    private void DrawNodes(DrawingContext context, WholeMapGeometry geometry, WholeRect view, bool dots)
+    private void DrawNodes(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
     {
         var chip = Brush("Brush.Surface2");
         var ink = Brush("Brush.Ink");
         foreach (var node in geometry.Nodes.Where(n => n.Rect.Intersects(view)))
         {
-            var (colour, pattern) = WholePalette.For(node.AreaIndex);
+            var (colour, _) = WholePalette.For(node.AreaIndex);
             var area = Brush(PaletteKey(colour));
             using (context.PushOpacity(NodeOpacity(node.Key)))
             {
-                if (dots)
-                {
-                    DrawDot(context, node, area, pattern);
-                    continue;
-                }
-
                 DrawKindChip(context, new KindChip(node, area, chip, ink, string.Equals(node.Key, _focus, StringComparison.Ordinal)));
             }
-        }
-    }
-
-    // A dot in its area's colour; the pattern that tells a reused colour apart is a ring or a cross over it.
-    private static void DrawDot(DrawingContext context, PlacedNode node, IBrush fill, WholePattern pattern)
-    {
-        var centre = new Point(node.Rect.CenterX, node.Rect.CenterY);
-        context.DrawEllipse(fill, pen: null, centre, radiusX: DotRadius, radiusY: DotRadius);
-        if (pattern == WholePattern.Ringed)
-        {
-            context.DrawEllipse(brush: null, new Pen(fill, 1), centre, radiusX: DotRadius + 2.5, radiusY: DotRadius + 2.5);
-        }
-        else if (pattern == WholePattern.Hatched)
-        {
-            context.DrawLine(new Pen(Brushes.Black, 1), new Point(centre.X - DotRadius, centre.Y + DotRadius), new Point(centre.X + DotRadius, centre.Y - DotRadius));
         }
     }
 
