@@ -24499,6 +24499,7 @@ static Aw.Sindri.Core.Projects.Truth.ProjectTruth.Empty.get -> Aw.Sindri.Core.Pr
 Aw.Sindri.Core.Projects.Sources.BranchSource
 Aw.Sindri.Core.Projects.Sources.BranchSource.<Clone>$() -> Aw.Sindri.Core.Projects.Sources.BranchSource!
 Aw.Sindri.Core.Projects.Sources.BranchSource.BranchSource(string! Repo, string! Name, bool IsPrefix) -> void
+Aw.Sindri.Core.Projects.Sources.BranchSource.FromLink(string! url) -> Aw.Sindri.Core.Projects.Sources.BranchSource?
 Aw.Sindri.Core.Projects.Sources.BranchSource.Deconstruct(out string! Repo, out string! Name, out bool IsPrefix) -> void
 Aw.Sindri.Core.Projects.Sources.BranchSource.Equals(Aw.Sindri.Core.Projects.Sources.BranchSource? other) -> bool
 Aw.Sindri.Core.Projects.Sources.BranchSource.IsPrefix.get -> bool

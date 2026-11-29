@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 
 namespace Aw.Sindri.Core.Projects;
@@ -75,11 +76,12 @@ public static partial class ProjectDecisions
             return found.Error;
         }
 
-        var refused = Refuse(found.Value, edit);
+        var split = SplitLinks(found.Value, edit);
+        var refused = Refuse(found.Value, split);
         return refused is not null
             ? refused
-            : new ProjectChanged(command, id, found.Value.Version + 1, edit.Name?.Trim(), edit.State, edit.ClearState, edit.Links?.Select(static l => l.Trim()).ToList(), edit.Target, edit.ClearTarget, edit.Notes, edit.ClearNotes,
-                Branches: ProjectSourceRules.Clean(edit.Branches), Items: ProjectSourceRules.Clean(edit.Items));
+            : new ProjectChanged(command, id, found.Value.Version + 1, split.Name?.Trim(), split.State, split.ClearState, split.Links?.Select(static l => l.Trim()).ToList(), split.Target, split.ClearTarget, split.Notes, split.ClearNotes,
+                Branches: ProjectSourceRules.Clean(split.Branches), Items: ProjectSourceRules.Clean(split.Items));
     }
 
     /// <summary>Removes an attached or hand-made project that is still at the version the owner saw.</summary>
@@ -189,15 +191,51 @@ public static partial class ProjectDecisions
 
     private static Result<ProjectAttached> Event(CommandId command, ProjectId id, ProjectDraft draft, string? name)
     {
-        var fields = Fields(draft.State, draft.Links, draft.Notes);
+        var (links, linked) = SplitLinks(draft.Links);
+        var branches = linked.Count == 0 ? draft.Branches : (draft.Branches ?? []).Concat(linked).ToList();
+        var fields = Fields(draft.State, links, draft.Notes);
         if (fields.IsError)
         {
             return fields.Error;
         }
 
-        return ProjectSourceRules.Check(draft.Branches, draft.Items) is { } refused
+        return ProjectSourceRules.Check(branches, draft.Items) is { } refused
             ? refused
-            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: ProjectSourceRules.Clean(draft.Branches), Items: ProjectSourceRules.Clean(draft.Items));
+            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: ProjectSourceRules.Clean(branches), Items: ProjectSourceRules.Clean(draft.Items));
+    }
+
+    // #4499: a tree link or GitHub's branch search is a typed branch source, so a write stores it there and keeps the other links plain; a link whose branch git would refuse stays a link (and a query still refuses it)
+    private static (IReadOnlyList<string>? Links, List<BranchSource> Branches) SplitLinks(IReadOnlyList<string>? links)
+    {
+        var branches = new List<BranchSource>();
+        if (links is null)
+        {
+            return (null, branches);
+        }
+
+        var plain = new List<string>();
+        foreach (var link in links)
+        {
+            if (link is not null && BranchSource.FromLink(link.Trim()) is { } branch && ProjectSourceRules.IsValid(branch))
+            {
+                branches.Add(branch);
+            }
+            else
+            {
+                plain.Add(link!);   // why: a null link reaches LinkError, which refuses it
+            }
+        }
+
+        return (plain, branches);
+    }
+
+    // a change that sends links moves their branch shapes into the typed list: onto the list the change sends, else onto the project's own
+    private static ProjectEdit SplitLinks(ProjectAttachedRow project, ProjectEdit edit)
+    {
+        var (links, linked) = SplitLinks(edit.Links);
+        return linked.Count == 0
+            ? edit
+            : edit with { Links = links, Branches = (edit.Branches ?? project.Branches ?? []).Concat(linked).ToList() };
     }
 
     // #4499: only a list the edit sends is checked; a project keeps the typed sources it already holds
@@ -262,14 +300,9 @@ public static partial class ProjectDecisions
     {
         var trimmed = link?.Trim() ?? string.Empty;
         return !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.Host.Length == 0 ? Invalid("links", $"'{trimmed}' isn't an https url")
-            : (uri.Query.Length > 0 && !IsBranchSearch(uri)) || uri.Fragment.Length > 0 ? Invalid("links", $"'{trimmed}' has a query or fragment (links are plain https urls)")
+            : uri.Query.Length > 0 || uri.Fragment.Length > 0 ? Invalid("links", $"'{trimmed}' has a query or fragment (links are plain https urls)")
             : null;
     }
-
-    // GitHub's own branch search, https://github.com/<owner>/<repo>/branches/all?query=<prefix>, is the one link that may carry a query: it names a branch prefix as a source (#4333)
-    private static bool IsBranchSearch(Uri uri) =>
-        string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase) && uri.AbsolutePath.Trim('/').Split('/') is [{ Length: > 0 }, { Length: > 0 }, "branches", "all"]
-        && uri.Query.StartsWith("?query=", StringComparison.Ordinal) && uri.Query.Length > "?query=".Length && !uri.Query.Contains('&', StringComparison.Ordinal);
 
     private static Error Invalid(string field, string why) => SindriErrors.ProjectInvalid.With($"{field}: {why}");
 
