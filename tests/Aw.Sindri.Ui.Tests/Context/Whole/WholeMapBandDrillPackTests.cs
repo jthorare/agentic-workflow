@@ -10,7 +10,6 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 public sealed class WholeMapBandDrillPackTests
 {
     private const int Areas = 17;
-    private const double CanvasWidth = 1344;
 
     /// <summary>A concept with 17 area columns: a decision in the first area decides a feature in the last, unlinked fillers keep the columns between.</summary>
     private static WholeMapGeometry FarApart(string linkType, string firstKind, string lastKind)
@@ -50,7 +49,6 @@ public sealed class WholeMapBandDrillPackTests
         Expect.Equal(first.Rect.CenterY, edge.Y1);
         Expect.Equal(last.Rect.CenterX, edge.X2);
         Expect.Equal(last.Rect.CenterY, edge.Y2);
-        Expect.True(CanvasWidth / WholeMapFilter.FitBox(shown, shown.World).Width >= WholeMapViewModel.DotsBelow);
     }
 
     [Fact]

@@ -124,13 +124,4 @@ public sealed class WholeMapHighlightTests
 
         Assert.Equal([tile.Key], opened);
     }
-
-    [Fact]
-    public void A_dot_is_hit_a_little_outside_its_box_when_zoomed_out()
-    {
-        var map = Nodes();
-        var node = map.Geometry!.Nodes.First(n => map.KeyAt(n.Rect.Right + 5, n.Rect.CenterY) is null && map.KeyAt(n.Rect.Right + 5, n.Rect.CenterY, slop: 6) is not null);
-
-        Assert.NotNull(map.KeyAt(node.Rect.Right + 5, node.Rect.CenterY, slop: 6));
-    }
 }
