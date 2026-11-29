@@ -24,11 +24,6 @@ internal sealed partial class WholeMapCanvas
             }
         }
 
-        if (WholeMapViewModel.UsesDots(Scale))
-        {
-            return;
-        }
-
         foreach (var pill in WholePillLayout.Place(geometry, drawn, _focus, Scale, PillBox))
         {
             DrawPill(context, pill.Style, pill.X, pill.Y);   // no label lies on another, none under a node (#3678)
