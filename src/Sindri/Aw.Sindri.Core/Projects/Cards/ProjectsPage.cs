@@ -17,4 +17,7 @@ public sealed record ProjectsPage(
 {
     /// <summary>Why the page speaks of Linear (no Linear, or no key), or null: the machine-readable reason beside <see cref="Empty"/>.</summary>
     public ProjectsEmptyCode? EmptyCode { get; init; }
+
+    /// <summary>How <see cref="Empty"/> reads (#4588): an error or a note; null when there is no sentence.</summary>
+    public ProjectsEmptyTone? EmptyTone { get; init; }
 }

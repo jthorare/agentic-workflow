@@ -23,6 +23,9 @@ public sealed record EvaluationContext
     /// <summary>The calling session, stored with the decision's details.</summary>
     public SessionId? SessionId { get; init; }
 
+    /// <summary>The hook call the question came from (AW_HOOK_CALL), stored on the decision row.</summary>
+    public HookCall? HookCall { get; init; }
+
     /// <summary>Reads the images a question sends; null when the process has none to read (a question that names images then throws: it is a wiring bug).</summary>
     public IImageReader? ImageReader { get; init; }
 

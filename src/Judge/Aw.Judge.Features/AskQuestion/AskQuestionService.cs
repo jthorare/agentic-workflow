@@ -29,6 +29,7 @@ internal sealed class AskQuestionService(
             Override = QuestionOverride.For(config, request.Question),
             InputCapChars = config.Providers?.InputCapChars,
             SessionId = request.SessionId,
+            HookCall = request.HookCall,
             ImageReader = images,
             ImageWorkspaces = workspaces,
         };

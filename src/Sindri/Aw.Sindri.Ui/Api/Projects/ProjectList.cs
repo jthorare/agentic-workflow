@@ -8,6 +8,7 @@ namespace Aw.Sindri.Ui.Api.Projects;
 /// <param name="Finished">The Done and Canceled cards.</param>
 /// <param name="Hidden">The cards the owner hid (filled with ?all=true).</param>
 /// <param name="EmptyCode">Why the page speaks of Linear: "linear-missing" or "linear-key-missing"; null otherwise. The app branches on this, never on the sentence.</param>
+/// <param name="EmptyTone">How the sentence reads: "note" for progress the owner needn't act on, "error" (or null, or a word the app doesn't know) for the red look (#4588).</param>
 internal sealed record ProjectList(
     string? Empty,
     string? Viewer,
@@ -15,4 +16,5 @@ internal sealed record ProjectList(
     IReadOnlyList<ProjectCardView> Projects,
     IReadOnlyList<ProjectCardView> Finished,
     IReadOnlyList<ProjectCardView> Hidden,
-    string? EmptyCode = null);
+    string? EmptyCode = null,
+    string? EmptyTone = null);
