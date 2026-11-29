@@ -42,7 +42,7 @@ public sealed class FileHookBudgetStoreContractTests : HookBudgetStoreContract, 
     }
 
     [Fact]
-    public async Task The_sources_hold_the_box_file()
+    public async Task The_sources_hold_the_box_file_and_the_checked_in_defaults()
     {
         var (store, _) = Create(new Dictionary<string, string>(StringComparer.Ordinal));
         _ = Directory.CreateDirectory(Path.Combine(_dir.Path, "policy"));
@@ -52,6 +52,8 @@ public sealed class FileHookBudgetStoreContractTests : HookBudgetStoreContract, 
 
         Assert.Equal("""{"default":{"calls":7}}""", sources.Value.Box);
         Assert.Equal(Path.Combine(_dir.Path, "policy", "hook-budgets.json"), sources.Value.BoxPath);
+        Assert.Contains("\"mandatory\"", sources.Value.Defaults, StringComparison.Ordinal);
+        Assert.Contains("\"block-destructive\"", sources.Value.Defaults, StringComparison.Ordinal);
     }
 
     public void Dispose() => _dir.Dispose();

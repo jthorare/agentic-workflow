@@ -6,14 +6,15 @@ using Aw.Meta.Core.Ports;
 namespace Aw.Meta.Infrastructure.Files;
 
 /// <summary>
-/// IHookBudgetStore over the box's state directory: the budgets from the environment, then policy/hook-budgets.json; the check's
-/// state in meta/hook-costs/state.json (written to a temporary file and renamed into place) and one flag file per session and
-/// hook in meta/hook-costs/over/.
+/// IHookBudgetStore over the box's state directory: the budgets from the environment, then policy/hook-budgets.json, then the
+/// checked-in config/policy/hook-budgets.json built into this assembly; the check's state in meta/hook-costs/state.json (written to
+/// a temporary file and renamed into place) and one flag file per session and hook in meta/hook-costs/over/.
 /// </summary>
 /// <param name="root">The state directory ($AW_STATE_DIR).</param>
 /// <param name="environment">Reads an environment variable.</param>
 internal sealed class FileHookBudgetStore(string root, Func<string, string?> environment) : IHookBudgetStore
 {
+    private const string DefaultsResource = "hook-budgets.json";
     private const string StateFile = "state.json";
 
     private readonly string _box = Path.Combine(root, "policy", "hook-budgets.json");
@@ -32,7 +33,7 @@ internal sealed class FileHookBudgetStore(string root, Func<string, string?> env
             }
         }
 
-        return new HookBudgetSources(overrides, await ReadOrNull(_box, cancellationToken).ConfigureAwait(false), Defaults: null, _box);
+        return new HookBudgetSources(overrides, await ReadOrNull(_box, cancellationToken).ConfigureAwait(false), await Defaults(cancellationToken).ConfigureAwait(false), _box);
     }
 
     public async ValueTask<Result<string?>> State(CancellationToken cancellationToken) =>
@@ -81,6 +82,21 @@ internal sealed class FileHookBudgetStore(string root, Func<string, string?> env
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return null;   // A file that can't be read sets nothing: the next source decides.
+        }
+    }
+
+    private static async ValueTask<string?> Defaults(CancellationToken cancellationToken)
+    {
+        var stream = typeof(FileHookBudgetStore).Assembly.GetManifestResourceStream(DefaultsResource);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        await using (stream.ConfigureAwait(false))
+        {
+            using var reader = new StreamReader(stream);
+            return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

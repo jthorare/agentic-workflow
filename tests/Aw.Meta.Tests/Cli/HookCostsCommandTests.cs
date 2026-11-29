@@ -2,7 +2,7 @@ using Aw.Meta.Tests.HookCosts;
 
 namespace Aw.Meta.Tests.Cli;
 
-// `aw-meta hook-costs` over real files: the report and the options it refuses.
+// `aw-meta hook-costs` over real files: the report, the budget notices (once), the flag files, and the options it refuses.
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class HookCostsCommandTests : IDisposable
 {
@@ -41,7 +41,35 @@ public sealed class HookCostsCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task Json_has_the_rows_and_the_skips()
+    public async Task A_hook_over_the_checked_in_budget_gets_its_notice_once_and_a_flag_file()
+    {
+        Records();
+
+        var first = await _cli.Run("hook-costs");
+        var second = await _cli.Run("hook-costs");
+
+        Assert.Contains("NOTICE hook done-gate is over budget in session sess-a1b2c3: p95 10.002 s > 10 s. To change the budget, set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS, or hooks.done-gate.durationMs in " + Path.Combine(_cli.Env("AW_STATE_DIR"), "policy", "hook-budgets.json"), first.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("NOTICE", second.Out, StringComparison.Ordinal);
+        Assert.Contains("over budget: session sess-a1b2c3 done-gate durationMs 10002 > 10000 (set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS)", second.Out, StringComparison.Ordinal);
+        Assert.Equal("durationMs 10002 10000\n", await File.ReadAllTextAsync(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.done-gate"), TestContext.Current.CancellationToken));
+        Assert.True(File.Exists(Path.Combine(_cli.File("meta"), "hook-costs", "state.json")));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_variable_raises_the_budget_and_the_hook_comes_back_with_one_notice()
+    {
+        Records();
+        _ = await _cli.Run("hook-costs");
+
+        _cli.SetEnv("AW_HOOK_BUDGET_DONE_GATE_DURATIONMS", "20000");
+        var back = await _cli.Run("hook-costs");
+
+        Assert.Contains("NOTICE hook done-gate is back under budget in session sess-a1b2c3: p95 10.002 s <= 20 s", back.Out, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.done-gate")));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Json_has_the_rows_the_skips_and_the_budget_lists()
     {
         Records();
 
@@ -53,7 +81,7 @@ public sealed class HookCostsCommandTests : IDisposable
         Assert.Contains("\"skipped\":{\"cutOff\":1,\"oversize\":0,\"invalid\":0", compact, StringComparison.Ordinal);
         Assert.Contains("\"rows\":[{\"provider\":\"codex\",\"hook\":\"block-destructive\",\"calls\":2,\"unknownTime\":0,", compact, StringComparison.Ordinal);
         Assert.Contains("\"rc\":[{\"rc\":0,\"calls\":1},{\"rc\":2,\"calls\":1}]", compact, StringComparison.Ordinal);
-        Assert.Contains("\"over\":[],\"notices\":[]", compact, StringComparison.Ordinal);
+        Assert.Contains("\"notices\":[{\"session\":\"sess-a1b2c3\",\"hook\":\"done-gate\",\"key\":\"durationMs\",\"over\":true,\"value\":10002,\"limit\":10000,", compact, StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "integration")]
