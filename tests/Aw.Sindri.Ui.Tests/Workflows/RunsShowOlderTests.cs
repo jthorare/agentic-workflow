@@ -93,7 +93,7 @@ public sealed class RunsShowOlderTests
     }
 
     [Fact]
-    public async Task A_stale_Show_older_page_is_dropped_when_the_same_workflow_is_read_again()
+    public async Task A_Show_older_page_read_before_a_same_workflow_re_read_is_still_appended()
     {
         ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
         _f.Server.WorkflowRunsPageAnswer = (_, _) => Runs(more: false, (2, "succeeded"), (1, "succeeded"));
@@ -101,15 +101,55 @@ public sealed class RunsShowOlderTests
         _f.Server.WorkflowRunsPageGate = gate;
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
-        var stale = page.Runs.ShowMore(Url, Token);
-        ServeNewest(more: true, (6, "running"), (5, "succeeded"), (4, "succeeded"));
+        var older = page.Runs.ShowMore(Url, Token);
+        ServeNewest(more: true, (6, "running"), (5, "succeeded"), (4, "succeeded"));   // a run came in: 3 slid off the newest page
 
-        await page.OpenWorkflow(Slug, Token);   // the same workflow again: the page read before it asked for offset 3 of a list that has moved
+        await page.RetryRuns(Token);   // an event re-reads the open workflow while Show older is on the way (#4558)
+        gate.SetResult();
+        await older;
+
+        Assert.Equal(["6", "5", "4", "3", "2", "1"], Ids(page.Runs));   // the page lands, and 3 (pushed off the newest page) is not lost between them
+        Assert.False(page.Runs.HasMore);
+    }
+
+    [Fact]
+    public async Task A_stale_Show_older_page_is_dropped_when_the_workflow_is_left_and_opened_again()
+    {
+        ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
+        _f.Server.WorkflowRunsAnswers["weekly-report"] = Runs(more: false, (99, "succeeded"));
+        _f.Server.WorkflowRunsPageAnswer = (_, _) => Runs(more: false, (2, "succeeded"), (1, "succeeded"));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _f.Server.WorkflowRunsPageGate = gate;
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        var stale = page.Runs.ShowMore(Url, Token);
+
+        await page.OpenWorkflow("weekly-report", Token);
+        await page.OpenWorkflow(Slug, Token);   // A -> B -> A: the page asked for the first A is not the second A's
         gate.SetResult();
         await stale;
 
-        Assert.Equal(["6", "5", "4"], Ids(page.Runs));
+        Assert.Equal(["5", "4", "3"], Ids(page.Runs));
         Assert.True(page.Runs.CanShowMore);
+    }
+
+    [Fact]
+    public async Task Show_older_pressed_during_a_re_read_misses_no_older_run_when_a_newer_one_was_removed()
+    {
+        ServeNewest(more: true, (5, "succeeded"), (4, "succeeded"), (3, "succeeded"));
+        var server = new[] { 4, 3, 2, 1 };   // run 5 was removed since the page was read
+        _f.Server.WorkflowRunsPageAnswer = (_, offset) => Runs(more: false, [.. server.Skip(offset).Select(static n => (n, "succeeded"))]);
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        var reread = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _f.Server.WorkflowGates[Slug] = reread;
+        var reading = page.RetryRuns(Token);   // the re-read is on the way
+
+        await page.Runs.ShowMore(Url, Token);
+
+        Assert.Equal(["5", "4", "3", "2", "1"], Ids(page.Runs));   // 2 is on the server's page after 3, whatever the offset of the old list says
+        reread.SetResult();
+        await reading;
     }
 
     [Fact]
