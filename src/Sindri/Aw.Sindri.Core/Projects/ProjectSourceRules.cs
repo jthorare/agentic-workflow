@@ -36,6 +36,11 @@ internal static class ProjectSourceRules
     internal static IReadOnlyList<string>? Clean(IReadOnlyList<string>? items) =>
         items?.Select(static i => i.Trim()).Distinct(StringComparer.Ordinal).ToList();
 
+    /// <summary>Whether a branch has a repo and a name that pass the rules (a link's branch is moved into the typed list only then).</summary>
+    /// <param name="branch">The branch.</param>
+    /// <returns>True when it passes.</returns>
+    internal static bool IsValid(BranchSource branch) => One(branch) is null;
+
     private static Error? BranchesError(IReadOnlyList<BranchSource>? branches)
     {
         if (branches is null)
