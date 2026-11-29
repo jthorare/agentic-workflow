@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing.Workflow;
+using Temporalio.Exceptions;
 using Temporalio.Testing;
 
 namespace Aw.Sindri.Tests.Workflows;
@@ -64,7 +65,9 @@ public sealed class FrozenBudgetLoadTests
         await using var owned = rig;
         frozen.Fault = SindriErrors.LedgerUnavailable.With("ledger.db: database is locked");
 
-        _ = await Assert.ThrowsAnyAsync<Exception>(() => Load(activities, run, keep: true));
+        var failure = await Assert.ThrowsAsync<ApplicationFailureException>(() => Load(activities, run, keep: true));
+
+        AssertRetried(failure);
     }
 
     [Fact]
@@ -76,7 +79,16 @@ public sealed class FrozenBudgetLoadTests
         rig.Budgets.Tokens = 5000;
         frozen.Fault = SindriErrors.LedgerUnavailable.With("ledger.db: database is locked");
 
-        _ = await Assert.ThrowsAnyAsync<Exception>(() => Load(activities, run, keep: true));
+        var failure = await Assert.ThrowsAsync<ApplicationFailureException>(() => Load(activities, run, keep: true));
+
+        AssertRetried(failure);
+    }
+
+    // The failure Temporal retries: an application failure that is not marked non-retryable, carrying the store's code (GraphFailures.Value).
+    private static void AssertRetried(ApplicationFailureException failure)
+    {
+        Assert.False(failure.NonRetryable);
+        Assert.Equal(SindriErrors.LedgerUnavailable.Code, failure.ErrorType);
     }
 
     [Fact]
