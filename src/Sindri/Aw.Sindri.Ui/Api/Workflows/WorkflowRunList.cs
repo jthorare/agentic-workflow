@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Ui.Api.Workflows;
 
-/// <summary>GET /sindri/workflows/{slug}/runs[?offset=N]: a page of a workflow's runs, newest first.</summary>
+/// <summary>GET /sindri/workflows/{slug}/runs[?before=ID]: a page of a workflow's runs, newest first.</summary>
 /// <param name="Slug">The workflow.</param>
 /// <param name="Runs">The runs; none when it never ran.</param>
 /// <param name="More">True when older runs exist past the ones served (the server serves at most 50 a page; the next page's offset is how many were read).</param>

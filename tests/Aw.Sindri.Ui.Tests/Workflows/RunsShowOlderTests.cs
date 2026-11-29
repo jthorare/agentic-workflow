@@ -40,6 +40,8 @@ public sealed class RunsShowOlderTests
         return new RouteAnswer(HttpStatusCode.OK, new JsonObject { ["slug"] = Slug, ["runs"] = rows, ["more"] = more }.ToJsonString());
     }
 
+    private static string At(int occurrence) => string.Create(CultureInfo.InvariantCulture, $"{Slug}@1:{occurrence}");
+
     private static string[] Ids(RunsViewModel runs) => [.. runs.Rows.Select(static r => r.Id[(r.Id.IndexOf(':', StringComparison.Ordinal) + 1)..])];
 
     private async Task<RunsViewModel> Opened()
@@ -55,7 +57,7 @@ public sealed class RunsShowOlderTests
     public async Task Back_from_a_run_page_re_reads_the_runs_and_keeps_the_pages_shown_so_far()
     {
         ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
-        _f.Server.WorkflowRunsPageAnswer = (_, offset) => offset == 3 ? Runs(more: false, (2, "succeeded"), (1, "succeeded")) : null;
+        _f.Server.WorkflowRunsPageAnswer = (_, before) => string.Equals(before, At(3), StringComparison.Ordinal) ? Runs(more: false, (2, "succeeded"), (1, "succeeded")) : null;
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
         await page.Runs.ShowMore(Url, Token);
@@ -75,7 +77,7 @@ public sealed class RunsShowOlderTests
     {
         ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
         _f.Server.WorkflowRunsAnswers["weekly-report"] = Runs(more: true, (99, "succeeded"), (98, "succeeded"));
-        _f.Server.WorkflowRunsPageAnswer = (slug, offset) => string.Equals(slug, "weekly-report", StringComparison.Ordinal) ? Runs(more: false, (97, "succeeded")) : Runs(more: false, (2, "succeeded"));
+        _f.Server.WorkflowRunsPageAnswer = (slug, _) => string.Equals(slug, "weekly-report", StringComparison.Ordinal) ? Runs(more: false, (97, "succeeded")) : Runs(more: false, (2, "succeeded"));
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _f.Server.WorkflowRunsPageGate = gate;
         var page = await _f.Shown(Token);
@@ -138,7 +140,7 @@ public sealed class RunsShowOlderTests
     {
         ServeNewest(more: true, (5, "succeeded"), (4, "succeeded"), (3, "succeeded"));
         var server = new[] { 4, 3, 2, 1 };   // run 5 was removed since the page was read
-        _f.Server.WorkflowRunsPageAnswer = (_, offset) => Runs(more: false, [.. server.Skip(offset).Select(static n => (n, "succeeded"))]);
+        _f.Server.WorkflowRunsPageAnswer = (_, before) => Runs(more: false, [.. server.Where(n => n < int.Parse(before[(before.LastIndexOf(':') + 1)..], CultureInfo.InvariantCulture)).Select(static n => (n, "succeeded"))]);
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
         var reread = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,7 +149,7 @@ public sealed class RunsShowOlderTests
 
         await page.Runs.ShowMore(Url, Token);
 
-        Assert.Equal(["5", "4", "3", "2", "1"], Ids(page.Runs));   // 2 is on the server's page after 3, whatever the offset of the old list says
+        Assert.Equal(["5", "4", "3", "2", "1"], Ids(page.Runs));   // the page starts after run 3, the oldest shown, so 2 is on it whatever moved above
         reread.SetResult();
         await reading;
     }
@@ -174,13 +176,13 @@ public sealed class RunsShowOlderTests
     public async Task Show_older_runs_reads_past_the_shown_runs_and_appends_them_under_the_same_rows()
     {
         ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
-        _f.Server.WorkflowRunsPageAnswer = (_, offset) => offset == 3 ? Runs(more: false, (2, "succeeded"), (1, "succeeded")) : null;
+        _f.Server.WorkflowRunsPageAnswer = (_, before) => string.Equals(before, At(3), StringComparison.Ordinal) ? Runs(more: false, (2, "succeeded"), (1, "succeeded")) : null;
         var runs = await Opened();
         var first = runs.Rows[0];
 
         await runs.ShowMore(Url, Token);
 
-        Assert.Equal([(Slug, 3)], _f.Server.WorkflowRunsPages);
+        Assert.Equal([(Slug, At(3))], _f.Server.WorkflowRunsPages);
         Assert.Equal(["5", "4", "3", "2", "1"], Ids(runs), StringComparer.Ordinal);
         Assert.Same(first, runs.Rows[0]);   // appended, not rebuilt: the list keeps its scroll
         Assert.Equal((false, false), (runs.HasMore, runs.CanShowMore));
@@ -191,10 +193,10 @@ public sealed class RunsShowOlderTests
     public async Task Each_press_reads_the_page_after_every_run_shown_so_far()
     {
         ServeNewest(more: true, (6, "succeeded"), (5, "succeeded"));
-        _f.Server.WorkflowRunsPageAnswer = (_, offset) => offset switch
+        _f.Server.WorkflowRunsPageAnswer = (_, before) => before switch
         {
-            2 => Runs(more: true, (4, "succeeded"), (3, "succeeded")),
-            4 => Runs(more: false, (2, "succeeded")),
+            _ when string.Equals(before, At(5), StringComparison.Ordinal) => Runs(more: true, (4, "succeeded"), (3, "succeeded")),
+            _ when string.Equals(before, At(3), StringComparison.Ordinal) => Runs(more: false, (2, "succeeded")),
             _ => null,
         };
         var runs = await Opened();
@@ -202,7 +204,7 @@ public sealed class RunsShowOlderTests
         await runs.ShowMore(Url, Token);
         await runs.ShowMore(Url, Token);
 
-        Assert.Equal([(Slug, 2), (Slug, 4)], _f.Server.WorkflowRunsPages);
+        Assert.Equal([(Slug, At(5)), (Slug, At(3))], _f.Server.WorkflowRunsPages);
         Assert.Equal(["6", "5", "4", "3", "2"], Ids(runs), StringComparer.Ordinal);
         Assert.False(runs.HasMore);
     }
@@ -256,7 +258,7 @@ public sealed class RunsShowOlderTests
 
         await runs.ShowMore(Url, Token);
 
-        Assert.Equal([(Slug, 2), (Slug, 2)], _f.Server.WorkflowRunsPages);
+        Assert.Equal([(Slug, At(4)), (Slug, At(4))], _f.Server.WorkflowRunsPages);
         Assert.Equal((false, string.Empty), (runs.IsMoreFailed, runs.MoreFailedText));
         Assert.Equal(["5", "4", "3"], Ids(runs), StringComparer.Ordinal);
     }
