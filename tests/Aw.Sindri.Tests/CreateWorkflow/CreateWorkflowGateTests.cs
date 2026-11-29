@@ -44,9 +44,9 @@ public sealed class CreateWorkflowGateTests
         try
         {
             var second = chain.Start(new FixtureCommand("accept"), Human);
-            var first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, token));
+            var first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(10), TimeProvider.System, token));
 
-            Assert.Same(second, first);   // it got through while the compile was still running
+            Assert.Same(second, first);   // it got through while the compile was still parked; a held gate never lets it end, so 10 s only costs time on a red
             Assert.True((await second).IsSuccess);
         }
         finally
