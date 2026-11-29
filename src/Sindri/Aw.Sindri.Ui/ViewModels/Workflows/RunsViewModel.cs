@@ -107,6 +107,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
     internal async Task Read(Uri url, string slug, string name, CancellationToken cancellationToken)
     {
         var read = ++_reads;
+        IsLoadingMore = false;   // an older page asked for before this read is stale now (ShowMore drops it), so it holds no button
         if (!string.Equals(Slug, slug, StringComparison.Ordinal))
         {
             (_all, _more, StatusFilter, DateFilter) = ([], false, string.Empty, string.Empty);

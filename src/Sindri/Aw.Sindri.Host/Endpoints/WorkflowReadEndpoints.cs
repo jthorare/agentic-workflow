@@ -71,7 +71,7 @@ internal static class WorkflowReadEndpoints
         return new ListTriggerEventsRequest(Text(query, "kind"), Text(query, "connection"), Text(query, "filter"), limit);
     }
 
-    // The app pages past the newest runs (#3305) with ?offset=, as 'sindri wf runs' and workflow_runs do; a value that is not a whole number is refused here, not read as the first page
+    // The app pages past the newest runs (#3305) with ?offset=, as the MCP tool workflow_runs does ('sindri wf runs' has only --before, the run id a page starts after); a value that is not a whole number is refused here, not read as the first page
     private static Result<ListWorkflowRunsRequest> RunsPage(string slug, IQueryCollection query)
     {
         var parsed = Slug(slug);
@@ -137,25 +137,6 @@ internal static class WorkflowReadEndpoints
         return int.TryParse(revision, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1
             ? new GetWorkflowRequest(parsed.Value, number)
             : SindriErrors.InvalidInput.With($"'{revision}' is not a revision ('latest' or a whole number 1 or more)");
-    }
-
-    /// <summary>Binds a runs read (#4334): the slug and the optional ?status=, ?since=, ?until= and ?before= filter values.</summary>
-    /// <param name="slug">The route value.</param>
-    /// <param name="status">A comma-separated status list, or null.</param>
-    /// <param name="since">An ISO-8601 instant, or null.</param>
-    /// <param name="until">An ISO-8601 instant, or null.</param>
-    /// <param name="before">The run id the page starts after, or null.</param>
-    /// <returns>The request, or SND-API invalid input for the slug and SND-GRAPH-134 for a filter value.</returns>
-    internal static Result<ListWorkflowRunsRequest> Runs(string slug, string? status, string? since, string? until, string? before)
-    {
-        var parsed = Slug(slug);
-        if (parsed.IsError)
-        {
-            return parsed.Error;
-        }
-
-        var filter = RunsFilter.Parse(status, since, until, before);
-        return filter.IsError ? filter.Error : new ListWorkflowRunsRequest(parsed.Value) { Filter = filter.Value };
     }
 
     /// <summary>Binds a workflow slug from a route value.</summary>
