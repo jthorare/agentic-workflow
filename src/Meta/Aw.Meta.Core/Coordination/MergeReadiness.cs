@@ -173,7 +173,7 @@ public sealed partial class MergeReadiness(IMetaConfig config, IGateStore gates,
         }
 
         var address = await addresses.Find(team.Team, review.Lane, cancellationToken).ConfigureAwait(false);
-        return Results.Success<ReviewFacts?>(ReviewProof.Collect(all.Value, $"{team.Team}-{review.Lane}", pr, address) with { CountsMode = review.IsCounts });
+        return Results.Success<ReviewFacts?>(ReviewProof.Collect(all.Value, $"{team.Team}-{review.Lane}", pr, address, review.IsCounts));
     }
 
     private static MergeAssessment NeverGated(TeamConfig team, int pr) =>

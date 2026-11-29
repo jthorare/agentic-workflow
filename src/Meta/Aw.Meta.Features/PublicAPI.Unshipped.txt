@@ -1409,5 +1409,43 @@ Aw.Meta.Features.Delegate.DelegateResponse.MovedNotice.get -> string?
 Aw.Meta.Features.Delegate.DelegateResponse.MovedNotice.init -> void
 Aw.Meta.Features.Delegate.DelegateResponse.MovedProblem.get -> string?
 Aw.Meta.Features.Delegate.DelegateResponse.MovedProblem.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.<Clone>$() -> Aw.Meta.Features.ProblemSync.SyncProblemsRequest!
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.SyncProblemsRequest(string! Session) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Deconstruct(out string! Session) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Equals(Aw.Meta.Features.ProblemSync.SyncProblemsRequest? other) -> bool
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Session.get -> string!
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Session.init -> void
+override Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Equals(object? obj) -> bool
+override Aw.Meta.Features.ProblemSync.SyncProblemsRequest.GetHashCode() -> int
+override Aw.Meta.Features.ProblemSync.SyncProblemsRequest.ToString() -> string!
+static Aw.Meta.Features.ProblemSync.SyncProblemsRequest.operator !=(Aw.Meta.Features.ProblemSync.SyncProblemsRequest? left, Aw.Meta.Features.ProblemSync.SyncProblemsRequest? right) -> bool
+static Aw.Meta.Features.ProblemSync.SyncProblemsRequest.operator ==(Aw.Meta.Features.ProblemSync.SyncProblemsRequest? left, Aw.Meta.Features.ProblemSync.SyncProblemsRequest? right) -> bool
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.<Clone>$() -> Aw.Meta.Features.ProblemSync.SyncProblemsResponse!
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.SyncProblemsResponse(int Opened, int Changed, int Escalated, int Resolved, int Overridden, string? Warning = null) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Deconstruct(out int Opened, out int Changed, out int Escalated, out int Resolved, out int Overridden, out string? Warning) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Equals(Aw.Meta.Features.ProblemSync.SyncProblemsResponse? other) -> bool
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Opened.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Opened.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Changed.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Changed.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Escalated.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Escalated.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Resolved.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Resolved.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Overridden.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Overridden.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Warning.get -> string?
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Warning.init -> void
+override Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Equals(object? obj) -> bool
+override Aw.Meta.Features.ProblemSync.SyncProblemsResponse.GetHashCode() -> int
+override Aw.Meta.Features.ProblemSync.SyncProblemsResponse.ToString() -> string!
+static Aw.Meta.Features.ProblemSync.SyncProblemsResponse.operator !=(Aw.Meta.Features.ProblemSync.SyncProblemsResponse? left, Aw.Meta.Features.ProblemSync.SyncProblemsResponse? right) -> bool
+static Aw.Meta.Features.ProblemSync.SyncProblemsResponse.operator ==(Aw.Meta.Features.ProblemSync.SyncProblemsResponse? left, Aw.Meta.Features.ProblemSync.SyncProblemsResponse? right) -> bool
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrides.get -> int
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrides.init -> void
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.init -> void
 Aw.Meta.Features.Health.HealthResponse.StaleBinaries.get -> string?
 Aw.Meta.Features.Health.HealthResponse.StaleBinaries.init -> void

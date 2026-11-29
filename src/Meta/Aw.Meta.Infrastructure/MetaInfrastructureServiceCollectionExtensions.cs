@@ -55,6 +55,7 @@ public static class MetaInfrastructureServiceCollectionExtensions
             .AddSingleton<ILogFiles, FileLogFiles>()
             .AddSingleton<IWorktreeFiles>(_ => new DirectoryWorktreeFiles(environment))
             .AddSingleton<IBugfixRecords>(new FileBugfixRecords(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, "bugfix")))
+            .AddSingleton<IRetryGuardFiles>(new FileRetryGuardFiles(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, "retry-guard")))
             .AddSingleton<IDelay>(sp => new ClockDelay(sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ICommandRunner, SystemCommandRunner>()
             .AddSingleton<IWaiterLauncher, DetachedWaiterLauncher>()
