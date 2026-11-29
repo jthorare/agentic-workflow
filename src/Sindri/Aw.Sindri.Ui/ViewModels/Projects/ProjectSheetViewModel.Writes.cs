@@ -19,6 +19,7 @@ internal sealed partial class ProjectSheetViewModel
 
         var card = one.Project;
         var (branches, items) = (ProjectSourceText.Branches(EditBranches), ProjectSourceText.Items(EditItems));
+        (BranchesInvalid, ItemsInvalid) = (branches.Problem is not null, branches.Problem is null && items.Problem is not null);
         if ((branches.Problem ?? items.Problem) is { } problem)
         {
             SaveError = problem;

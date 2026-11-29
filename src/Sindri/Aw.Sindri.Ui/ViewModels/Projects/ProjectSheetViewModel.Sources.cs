@@ -4,10 +4,18 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 internal sealed partial class ProjectSheetViewModel
 {
     /// <summary>The edit form's typed branches, one per line (#4499).</summary>
-    public string EditBranches { get; set => Set(ref field, value); } = string.Empty;
+    public string EditBranches { get; set
+        {
+            Set(ref field, value);
+            BranchesInvalid = false;
+        } } = string.Empty;
 
     /// <summary>The edit form's typed item ids, one per line (#4499).</summary>
-    public string EditItems { get; set => Set(ref field, value); } = string.Empty;
+    public string EditItems { get; set
+        {
+            Set(ref field, value);
+            ItemsInvalid = false;
+        } } = string.Empty;
 
     /// <summary>Whether the last Save refused a line of the branches box.</summary>
     public bool BranchesInvalid { get; private set => Set(ref field, value); }
