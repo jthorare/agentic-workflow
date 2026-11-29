@@ -66,6 +66,7 @@ stat -c %a "\$1" > "$WORK/seen/\$(basename "\$1").mode" 2> /dev/null || stat -f 
 d="\$(dirname "\$1")"; echo "\$d" > "$WORK/seen/dir"
 stat -c %a "\$d" > "$WORK/seen/dir.mode" 2> /dev/null || stat -f %Lp "\$d" > "$WORK/seen/dir.mode"
 if [ -n "\${FAKE_OPEN_RUN:-}" ]; then ( cd / && "\$1" > /dev/null 2>&1 < /dev/null ); [ -e "\$1" ] && echo kept || echo removed; fi >> "$WORK/seen/run.log"
+[ -n "\${FAKE_OPEN_FAIL:-}" ] && exit 1
 exit 0
 EOF
         ;;
@@ -112,6 +113,13 @@ check "macOS: no Warp YAML written" "$(test -e "$AW_WARP_LAUNCH_DIR/t1-team.yaml
 # the file removes itself as its first line, so a terminal that reads it late has still read it
 FAKE_OPEN_RUN=1 launch "$WORK/fakes-mac" --lanes api
 check "macOS: a run file removes itself before it execs" "$(cat "$WORK/seen/run.log" 2> /dev/null | sort -u | tr '\n' ' ')" "removed "
+# a failed open (#4530): nothing will ever run that lane's file, so the launcher removes it at once and does not wait out the grace
+AW_META_COMMAND_GRACE=5 FAKE_OPEN_FAIL=1; export AW_META_COMMAND_GRACE FAKE_OPEN_FAIL
+t0=$SECONDS; launch "$WORK/fakes-mac" --lanes api; took=$((SECONDS - t0))
+unset FAKE_OPEN_FAIL; export AW_META_COMMAND_GRACE=1
+check "macOS failed open: exit 0, the attach-by-hand line for the lane" "$RC:$(grep -c 'open .* failed; attach by hand' <<< "$OUT")" "0:1"
+check "macOS failed open: the launcher ends before the 5 s grace" "$([ "$took" -lt 4 ] && echo early || echo "waited ${took}s")" "early"
+check "macOS failed open: the private dir is gone" "$([ -n "$(cat "$WORK/seen/dir" 2> /dev/null)" ] && [ ! -e "$(cat "$WORK/seen/dir")" ] && echo gone || echo present)" "gone"
 launch "$WORK/fakes-mac" --lanes api --no-open
 check "macOS --no-open: nothing opens and no dir is left" "$(test -e "$WORK/open.args" && echo opened || echo none):$(ls "$TMPDIR" | wc -l | tr -d ' ')" "none:0"
 launch "$WORK/fakes-mac" --lanes api --dry-run
