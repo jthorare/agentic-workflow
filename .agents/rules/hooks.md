@@ -88,6 +88,7 @@ All hook scripts live in `config/hooks/`:
 | `retry-gate.sh` | PreToolUse (`scripts/install-retry-guard.sh`, every provider; Cursor `preToolUse`) | `.*` |
 | `retry-record.sh` | PostToolUseFailure + PostToolUse (Codex: PostToolUse; Cursor: `postToolUseFailure` + `postToolUse`) | `.*` |
 | `dup-script-gate.sh` | PreToolUse (`scripts/install-dup-script-guard.sh`, every provider; Cursor `preToolUse`) | `Bash\|Write` (Codex `.*`) |
+| `hook-run.sh` | not a hook: the Claude cost wrapper in front of the wrapped lever hooks (`aw_hook_cost_wrapped`, never the Bash safety group); docs/hooks/hook-costs.md | — |
 
 Each provider's `install-hooks.sh` installs them by copying, not symlinking, so they survive repo moves. Claude Code's copies go to `~/.claude/hooks/`, and Codex and Cursor copies go to `~/.agentic-workflow/hooks/`. The script then registers the command in that provider's hook config, wrapped by the adapter for Codex and Cursor.
 
@@ -96,6 +97,24 @@ Each provider's `install-hooks.sh` installs them by copying, not symlinking, so 
 `providers/{claude,codex}/install-hooks.sh --target-dir DIR` installs into DIR as an agent config home (a separate-login home, SB-8): `DIR/settings.json` or `DIR/hooks.json`, scripts under `DIR/hooks/`, and command strings that name `DIR/hooks`. The owner's `~/.claude`, `~/.codex` and state dir are not touched; a missing DIR exits 2 with usage. Test: `providers/tests/install-hooks-target.test.sh`.
 
 Tests (all run under a temp `HOME`): `config/hooks/tests/{codex-adapter,cursor-adapter,failopen,provider-install-hooks,probe-log,judge-health,sindri-nudge,sindri-tasks,meta-hooks,fleet-state}.test.sh`, plus `config/lib/tests/{prompt-sort,install-prompt-sort,trait-check,install-trait-check}.test.sh` (run through the `config/lib/tests/*.test.sh` glob).
+
+## Hook cost records
+
+Every Codex and Cursor hook call, and every call of a wrapped Claude hook, appends one line to
+`$AW_STATE_DIR/hook-costs/<session id>.jsonl`: hook, event, exit code, wall time in microseconds, stdout and stderr bytes.
+Contract, fields and the list of wrapped Claude hooks: `docs/hooks/hook-costs.md`.
+
+- The writer is `config/lib/hook-cost.sh` (`aw_hook_cost_record`), installed at `<hooks>/lib/`. It logs only, like failopen:
+  a subshell, `set +eu`, output discarded, `|| true`, builtins only on the write path. It never stores payload text.
+- Codex and Cursor: `aw_adapter_run` calls it after the hook, from the text it already captured. The `hooks.json` command lines
+  don't change, so Codex trust is kept.
+- Claude Code: `config/hooks/hook-run.sh <id> <script>` sits in front of the ids `aw_hook_cost_wrapped` lists
+  (`config/hooks/adapters/install-lib.sh`). Build a Claude command with `aw_claude_hook_cmd`, never by hand, so a new lever
+  gets the same rule. The Bash safety group and the per-tool hooks are never wrapped: a missing wrapper exits 127, which Claude
+  treats as allow.
+- `aw_install_failopen_lib` lays down `lib/hook-cost.sh`, `hook-run.sh` and `lib/VERSION` (the toolkit commit, the records'
+  `hv`). `providers/claude/install-hooks.sh` copies the same files itself.
+- Off: `AW_HOOK_COST_DISABLE=1`, or `AW_JUDGE_CHILD` set. Test: `config/hooks/tests/hook-costs.test.sh`.
 
 ## Images for the judge
 

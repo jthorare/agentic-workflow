@@ -40,6 +40,8 @@ stage_current() {
   cp "$HOOKS/adapters/"*.sh "$d/adapters/"
   [ "$1" = 1 ] && cp "$LIBDIR/locks.sh" "$d/lib/locks.sh"
   cp "$LIBDIR/failopen.sh" "$d/lib/failopen.sh"
+  # COSTLIB=1: also the hook cost writer (issue 4256), so the adapters append a record; their output must not change.
+  [ "${COSTLIB:-0}" = 1 ] && cp "$LIBDIR/hook-cost.sh" "$d/lib/hook-cost.sh"
   printf '%s' "$d"
 }
 stage_baseline() {
@@ -155,6 +157,14 @@ $INJECT
   esac
   if [ -f "$log" ] && grep -q "$SECRET" "$log"; then
     echo "FAIL: $name — payload content reached the log"; fail=1; return
+  fi
+  # WANT_COSTS=N: the current run appended N hook cost records (issue 4256), none of them with payload content.
+  if [ -n "${WANT_COSTS:-}" ]; then
+    got="$(cat "$st/hook-costs/"*.jsonl 2> /dev/null | wc -l | tr -d ' ')"
+    [ "$got" = "$WANT_COSTS" ] || { echo "FAIL: $name — expected $WANT_COSTS cost records, got $got"; fail=1; return; }
+    if grep -rqF "$SECRET" "$st/hook-costs" 2> /dev/null; then
+      echo "FAIL: $name — payload content reached hook-costs/"; fail=1; return
+    fi
   fi
   echo "PASS: $name (rc=$r1)"
 }
@@ -375,6 +385,7 @@ done
 # --- Provider adapters ---
 EXIT3="$(mktemp -d)/exit3.sh"; printf '#!/usr/bin/env bash\nexit 3\n' > "$EXIT3"
 PRE='{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}'
+PRE_DENY='{"hook_event_name":"PreToolUse","session_id":"sess-fo1","tool_name":"Bash","tool_input":{"command":"git reset --hard '"$SECRET"'"}}'
 for p in codex cursor; do
   HOOK_ARGS="/nonexistent/hook.sh" run_case "$p adapter: hook script missing" "adapters/$p.sh" "$PRE" "$p-adapter hook-script-missing"
   HOOK_ARGS="$EXIT3" run_case "$p adapter: hook exits 3" "adapters/$p.sh" "$PRE" "$p-adapter hook-exit-3"
@@ -382,6 +393,12 @@ for p in codex cursor; do
   HOOK_ARGS="block-destructive.sh" run_case "$p adapter: unparsable host payload" "adapters/$p.sh" "$SECRET {" "$p-adapter input-unparsable"
   HOOK_ARGS="block-destructive.sh" run_case "$p adapter: empty host payload" "adapters/$p.sh" "" "$p-adapter empty-input"
   HOOK_ARGS="block-destructive.sh" run_case "$p adapter: allowing hook logs nothing" "adapters/$p.sh" "$PRE" "-"
+  # With the hook cost writer installed (issue 4256) the adapters stay identical to the baseline and add one record per call.
+  COSTLIB=1 WANT_COSTS=1 HOOK_ARGS="block-destructive.sh" run_case "$p adapter + cost record: allow unchanged" "adapters/$p.sh" "$PRE" "-"
+  COSTLIB=1 WANT_COSTS=1 HOOK_ARGS="block-destructive.sh" run_case "$p adapter + cost record: deny unchanged" "adapters/$p.sh" "$PRE_DENY" "-"
+  COSTLIB=1 WANT_COSTS=1 HOOK_ARGS="$EXIT3" run_case "$p adapter + cost record: hook exits 3 unchanged" "adapters/$p.sh" "$PRE" "$p-adapter hook-exit-3"
+  COSTLIB=1 WANT_COSTS=0 HOOK_ARGS="/nonexistent/hook.sh" run_case "$p adapter + cost record: missing script records nothing" "adapters/$p.sh" "$PRE" "$p-adapter hook-script-missing"
+  COSTLIB=1 WANT_COSTS=0 NO_HOME=1 HOOK_ARGS="block-destructive.sh" run_case "$p adapter + cost record: HOME unset records nothing" "adapters/$p.sh" "$PRE" "-"
 done
 # One bad host payload is one event: the hook behind the adapter doesn't add field-missing.
 HOOK_ARGS="--event beforeShellExecution block-destructive.sh" run_case "cursor adapter: garbage shell payload counts once" adapters/cursor.sh "$SECRET" "cursor-adapter input-unparsable"
