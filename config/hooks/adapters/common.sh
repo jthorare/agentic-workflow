@@ -44,9 +44,34 @@ aw_adapter_capture() {
   ) 2> /dev/null || true
 }
 
+# aw_adapter_cost <provider> <normalized-json> <t0> — one hook cost record (issue 4256, docs/hooks/hook-costs.md) for
+# the call aw_adapter_run just made, from AW_RC, AW_OUT and AW_ERR as captured: no new process, and the host's command
+# line stays as it is (Codex trusts a hook by a hash of it). The hook is the "# aw:<id>" tag when the host passed it as
+# argv, else the script name. config/lib/hook-cost.sh: <hooks>/lib when installed, config/lib in a checkout; when it is
+# missing nothing is recorded. It never prints and never changes AW_RC, AW_OUT or AW_ERR.
+aw_adapter_cost() {
+  local lib="" f hook ev="" sid="" ob eb re_ev re_sid
+  for f in "$AW_ADAPTER_DIR/../lib/hook-cost.sh" "$AW_ADAPTER_DIR/../../lib/hook-cost.sh"; do
+    if [ -f "$f" ]; then lib="$f"; break; fi
+  done
+  [ -n "$lib" ] || return 0
+  hook="$AW_ADAPTER_HOOK_ID"
+  if [ -z "$hook" ]; then hook="${AW_ADAPTER_SCRIPT##*/}"; hook="${hook%.sh}"; fi
+  local LC_ALL=C
+  ob=${#AW_OUT} eb=${#AW_ERR}
+  re_ev='"hook_event_name"[[:space:]]*:[[:space:]]*"([^"]*)"'
+  re_sid='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'
+  [[ $2 =~ $re_ev ]] && ev="${BASH_REMATCH[1]}"
+  [[ $2 =~ $re_sid ]] && sid="${BASH_REMATCH[1]}"
+  # shellcheck source=../../lib/hook-cost.sh
+  { . "$lib" && AW_HOOK_PROVIDER="$1" aw_hook_cost_record "$hook" "$ev" "$sid" "$AW_RC" "$3" "$ob" "$eb"; } > /dev/null 2>&1 || true
+  return 0
+}
+
 AW_ADAPTER_RAW=0
 AW_ADAPTER_EVENT=""
 AW_ADAPTER_SCRIPT=""
+AW_ADAPTER_HOOK_ID=""
 AW_ADAPTER_ARGS=()
 
 # aw_adapter_parse_args "$@" — fills the AW_ADAPTER_* globals. Returns 1 when
@@ -67,6 +92,8 @@ aw_adapter_parse_args() {
   esac
   while [ $# -gt 0 ]; do
     case "$1" in
+      '#') case "${2:-}" in aw:*) AW_ADAPTER_HOOK_ID="${2#aw:}" ;; esac; break ;;
+      '#aw:'*) AW_ADAPTER_HOOK_ID="${1#\#aw:}"; break ;;
       '#'*) break ;;
     esac
     AW_ADAPTER_ARGS+=("$1")
@@ -77,10 +104,10 @@ aw_adapter_parse_args() {
 
 # aw_adapter_run <normalized-json> <provider> — runs the canonical script with
 # the normalized payload on stdin, from the session's working directory.
-# Sets AW_RC, AW_OUT, AW_ERR. A missing/non-executable script fails open
-# (AW_RC=0, empty output).
+# Sets AW_RC, AW_OUT, AW_ERR, then appends the call's cost record (aw_adapter_cost). A missing/non-executable
+# script fails open (AW_RC=0, empty output) and records nothing.
 aw_adapter_run() {
-  local payload="$1" provider="$2" cwd out_f err_f
+  local payload="$1" provider="$2" cwd out_f err_f t0
   AW_RC=0; AW_OUT=""; AW_ERR=""
   if [ ! -f "$AW_ADAPTER_SCRIPT" ]; then
     aw_adapter_failopen "$provider" hook-script-missing
@@ -89,6 +116,7 @@ aw_adapter_run() {
   fi
   cwd="$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)"
   out_f="$(mktemp)"; err_f="$(mktemp)"
+  t0="${EPOCHREALTIME:-}"
   (
     if [ -n "$cwd" ] && [ -d "$cwd" ]; then cd "$cwd" || true; fi
     printf '%s' "$payload" | AW_HOOK_PROVIDER="$provider" \
@@ -98,6 +126,7 @@ aw_adapter_run() {
   AW_OUT="$(cat "$out_f")"
   AW_ERR="$(cat "$err_f")"
   rm -f "$out_f" "$err_f"
+  aw_adapter_cost "$provider" "$payload" "$t0"
 }
 
 # aw_adapter_message — the human-readable reason a canonical script gave for
