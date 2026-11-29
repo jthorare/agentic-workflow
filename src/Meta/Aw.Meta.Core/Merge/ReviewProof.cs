@@ -47,11 +47,14 @@ public static partial class ReviewProof
     // The ready that counts. Outside counts mode, or when the first ready has no sender name, it is the newest ready. In counts
     // mode the sender of the first ready owns the pull request's readies: the newest ready from that sender (or from a sender with
     // no name) counts, and the newest ready from another sender is reported as ignored when it came after the one that counts.
-    // The owner is read from the stored messages: a dismissed message stays in the store, so the first ready is always there.
+    // A dismissed ready never owns: when a lane's mistyped ready came first, meta dismisses it (`aw-meta inbox-dismiss`) and the
+    // first ready that isn't dismissed owns. A dismissed ready still counts as proof, and with every ready dismissed there is no
+    // owner. The owner is read from the stored messages: a dismissed message stays in the store with its resolution.
     private static (InboxMessage? Ready, string? Owner, InboxMessage? Ignored) PickReady(IReadOnlyList<InboxMessage> messages, int pr, bool countsMode)
     {
         var readies = messages.Where(m => m.Class is { Kind: MessageKind.Ready } c && c.Pr == pr).ToList();
-        var owner = countsMode && readies.Count > 0 && readies[0].FromName.Length > 0 ? readies[0].FromName : null;
+        var first = countsMode ? readies.Find(m => m.Resolution?.Kind != MessageResolutionKind.Dismissed) : null;
+        var owner = first is { FromName.Length: > 0 } ? first.FromName : null;
         if (owner is null)
         {
             return (readies.LastOrDefault(), null, null);
