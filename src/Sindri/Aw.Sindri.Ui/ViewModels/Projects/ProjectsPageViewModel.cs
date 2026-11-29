@@ -234,6 +234,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         IsLinearMissing = string.Equals(list.EmptyCode, "linear-missing", StringComparison.Ordinal);
         ShowsLinearNote = list.Projects.Count > 0 && IsLinearMissing;
         IsBanner = list.Projects.Count > 0 && list.Empty is not null && !ShowsLinearNote;
+        BannerIsNote = string.Equals(list.EmptyTone, "note", StringComparison.Ordinal);
         FactsMissing = ProjectRows.FactsMissing(list);
         DefaultView(list);
         _list = list;
