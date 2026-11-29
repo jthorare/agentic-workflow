@@ -16,7 +16,7 @@ internal sealed class RunRowViewModel : ObservableObject
         RevisionText = Labels.WfRunRevision(row.Revision);
         var live = RunStatus.IsLive(row.Status);
         var at = live ? row.StartedAt : row.EndedAt ?? row.StartedAt;   // past a day the row names the day and time, not "1d ago" (#3305)
-        (WhenText, WhenTip) = (Labels.WfRunWhen(live, at, clock), Labels.WfRunMoment(at, clock));
+        WhenText = Labels.WfRunWhen(live, at, clock);
         ErrorText = row.FailureSentence ?? row.Error ?? string.Empty;   // why: Sindri's sentence when it has one, never "node 'check' failed: SND-..." (#3304)
         var (now, local) = (clock.GetUtcNow(), TimeZoneInfo.ConvertTime(row.StartedAt, clock.LocalTimeZone));
         var culture = System.Globalization.CultureInfo.InvariantCulture;
@@ -114,9 +114,6 @@ internal sealed class RunRowViewModel : ObservableObject
 
     /// <summary>"Started 2m ago" while it is live, "Ended 5m ago" after; past a day "Ended yesterday 07:00" or "Ended Mar 1 07:00".</summary>
     public string WhenText { get; }
-
-    /// <summary>The exact moment <see cref="WhenText"/> names, in local time: "Mon 9 Mar 2026 · 07:00:00" (the time's tooltip).</summary>
-    public string WhenTip { get; }
 
     /// <summary>Why it failed: Sindri's sentence, else the error as served; empty otherwise.</summary>
     public string ErrorText { get; }

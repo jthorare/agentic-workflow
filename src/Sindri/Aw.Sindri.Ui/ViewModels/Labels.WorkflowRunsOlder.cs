@@ -63,11 +63,4 @@ internal static partial class Labels
             : local.ToString("MMM d yyyy", CultureInfo.InvariantCulture);
         return day + " " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
     }
-
-    /// <summary>The exact moment, in local time, for a time's tip: "Mon 9 Mar 2026 · 07:00:00".</summary>
-    /// <param name="at">The moment.</param>
-    /// <param name="clock">The clock, with the local time zone.</param>
-    /// <returns>The words.</returns>
-    internal static string WfRunMoment(DateTimeOffset at, TimeProvider clock) =>
-        TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone).ToString("ddd d MMM yyyy · HH:mm:ss", CultureInfo.InvariantCulture);
 }

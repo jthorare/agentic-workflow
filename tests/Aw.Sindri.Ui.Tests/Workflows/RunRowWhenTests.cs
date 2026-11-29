@@ -63,14 +63,7 @@ public sealed class RunRowWhenTests
 
         var row = Ended("2026-03-01T07:00:00Z");
 
-        Assert.Equal(("Ended Mar 1 09:00", "Sun 1 Mar 2026 · 09:00:00"), (row.WhenText, row.WhenTip));
-    }
-
-    [Fact]
-    public void The_tip_gives_the_exact_moment_at_any_age()
-    {
-        Assert.Equal("Mon 9 Mar 2026 · 07:00:00", Ended("2026-03-09T07:00:00Z").WhenTip);
-        Assert.Equal("Tue 10 Mar 2026 · 08:55:00", Ended("2026-03-10T08:55:00Z").WhenTip);
+        Assert.Equal("Ended Mar 1 09:00", row.WhenText);
     }
 
     [Fact]
