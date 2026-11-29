@@ -259,6 +259,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             PrHead = HeadOf(pull),
             CommitsAfterPrHead = git.Ahead,
             Done = inspection.Scope.Done,
+            KeepBranchTrees = inspection.Team.Worktrees.KeepBranchTrees,
             KeepNoPr = !inspection.Scope.IncludeNoPr,
             GatePr = gatePr,
             HeadIsGateMerge = gatePr is not null && git.Committer == GateCommitter,
