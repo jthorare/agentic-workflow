@@ -170,15 +170,15 @@ public sealed class WholeMapFilteredCountsTests
         var map = Show();
 
         Assert.Equal(Whole, map.SizeText);
-        Assert.Equal(14, map.Shown.Nodes.Count);
-        Assert.Contains(map.Shown.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
-        Assert.Equal(14, map.Shown.Nodes.Select(n => n.Rect).Distinct().Count());   // no card sits on another
+        Assert.Equal(14, map.Shown!.Nodes.Count);
+        Assert.Contains(map.Shown!.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
+        Assert.Equal(14, map.Shown!.Nodes.Select(n => n.Rect).Distinct().Count());   // no card sits on another
 
         Filter(map, "search");
-        Assert.DoesNotContain(map.Shown.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
+        Assert.DoesNotContain(map.Shown!.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
         Lift(map, "search");
 
-        Assert.Contains(map.Shown.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
+        Assert.Contains(map.Shown!.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
         Assert.Equal(Whole, map.SizeText);
     }
 }
