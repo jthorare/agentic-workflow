@@ -61,6 +61,9 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     /// <summary>True when there are cards and a sentence: the banner.</summary>
     public bool IsBanner { get; private set => Set(ref field, value); }
 
+    /// <summary>Whether the banner is a plain note, not an error (#4588): the served tone is "note"; a missing or unknown tone keeps the red look.</summary>
+    public bool BannerIsNote { get; private set => Set(ref field, value); }
+
     /// <summary>True when the quiet "Linear not connected" line shows instead of a red box (#3719).</summary>
     public bool ShowsLinearNote { get; private set => Set(ref field, value); }
 
