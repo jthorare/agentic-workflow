@@ -27,7 +27,7 @@ contract: bump `v`.
 ## Fields
 
 ```json
-{"v":1,"ts":1795510634,"hook":"done-gate","hv":"a8e6375f","provider":"codex","event":"Stop","sid":"019a7c2e-codex-0001","rc":0,"us":55087,"out":0,"err":139}
+{"v":1,"ts":1795510634,"hook":"done-gate","hv":"a8e6375f","provider":"codex","event":"Stop","sid":"019a7c2e-codex-0001","rc":0,"us":55087,"out":0,"err":139,"call":"019a7c2e-codex-0001:41210:1795510634.068369"}
 ```
 
 | Field | Type | Meaning |
@@ -43,6 +43,7 @@ contract: bump `v`.
 | `us` | integer or null | Wall time of the hook in microseconds, from `EPOCHREALTIME`. `null` means unknown (no `EPOCHREALTIME`, bash 3.2), never 0. Readers count `null` apart. |
 | `out` | integer or null | Bytes the hook wrote to stdout. |
 | `err` | integer or null | Bytes the hook wrote to stderr. |
+| `call` | string or null | The call's id, `<sid>:<pid>:<t0>`: the exact `AW_HOOK_CALL` value the hook saw (below). `null` only for a value that fails its rule. |
 
 `judge` and `cache` fields stay absent until a later PR, when the hooks report them. A reader ignores a field it does not know.
 
@@ -52,6 +53,23 @@ contract: bump `v`.
   count the captured text the way the adapter reads it, with trailing newlines dropped (`$(cat file)`).
 - **Claude Code** (the wrapper, below): the canonical script only, without the wrapper's start-up. `out` and `err` count every
   byte the script wrote.
+
+## `AW_HOOK_CALL`: tying a judge decision to a record
+
+While records are on, the hook runs with `AW_HOOK_CALL=<sid>:<pid>:<t0>` in its environment. A hook that calls the judge
+passes it on, so a later PR can store it on the decision row. The writer puts the same string in the record's `call`, so a
+reader joins a decision to its record on `decision.hook_call == record.call`. No other join works: a record has no pid, and
+its `ts` is the end of the call in whole seconds.
+
+- `sid`: the session id when it passes the rule above, else `_nosid`.
+- `pid`: the process id of the shell that runs the hook: the wrapper on Claude, the adapter on Codex and Cursor.
+- `t0`: the start time the record's `us` is measured from: `EPOCHREALTIME`, with a dot even where the locale prints a comma. With
+  no `EPOCHREALTIME` (bash 3.2), whole seconds; only there does it fork, a `date +%s`.
+- The shape is `^[A-Za-z0-9._-]{1,128}:[1-9][0-9]{0,9}:[0-9]{1,20}(\.[0-9]{1,9})?$`, what the judge's `HookCall` accepts.
+- Not set with `AW_JUDGE_CHILD` set, with `AW_HOOK_COST_DISABLE=1`, or with `lib/hook-cost.sh` missing. A value the hook's
+  caller had is never passed on in those cases.
+- `aw_hook_cost_call <sid> <t0>` in `config/lib/hook-cost.sh` builds it, with builtins only. `hook-run.sh` exports it to the
+  script; `aw_adapter_run` exports it in the subshell that runs the child hook. The command lines stay as they are.
 
 ## Never stored
 
@@ -63,7 +81,7 @@ reaches `hook-costs/`.
 
 One writer, `aw_hook_cost_record` in `config/lib/hook-cost.sh`, and two call sites.
 
-`aw_hook_cost_record <hook> <event> <sid> <rc> <t0> <out-bytes> <err-bytes>` takes the provider from `AW_HOOK_PROVIDER`
+`aw_hook_cost_record <hook> <event> <sid> <rc> <t0> <out-bytes> <err-bytes> [call]` takes the provider from `AW_HOOK_PROVIDER`
 (default `claude`) and `t0` as an `EPOCHREALTIME` value (empty when unknown). It uses bash builtins only on the write path, so
 it works with `PATH` empty. It runs in a subshell with `set +eu`, its output discarded and `|| true`, as
 `config/lib/failopen.sh` does: nothing it hits can change the caller's exit code or output. Two steps fork and only when they

@@ -114,6 +114,8 @@ Contract, fields and the list of wrapped Claude hooks: `docs/hooks/hook-costs.md
   treats as allow.
 - `aw_install_failopen_lib` lays down `lib/hook-cost.sh`, `hook-run.sh` and `lib/VERSION` (the toolkit commit, the records'
   `hv`). `providers/claude/install-hooks.sh` copies the same files itself.
+- While records are on, the hook runs with `AW_HOOK_CALL=<sid>:<pid>:<t0>`, the same value as the record's `call`. A hook
+  that calls the judge passes it on, so a decision row joins its record. Never put it in a command line.
 - Off: `AW_HOOK_COST_DISABLE=1`, or `AW_JUDGE_CHILD` set. Test: `config/hooks/tests/hook-costs.test.sh`.
 
 ## Images for the judge
