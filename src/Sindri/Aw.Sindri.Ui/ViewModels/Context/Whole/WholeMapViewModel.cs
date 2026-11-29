@@ -107,14 +107,11 @@ internal sealed partial class WholeMapViewModel : ObservableObject
     /// <summary>Whether the note shows.</summary>
     public bool HasNote => ByAreaNote.Length > 0;
 
-    /// <summary>The map's size and age: "412 items · 655 links · built 23 Oct 2026 06:00"; empty before the first answer.</summary>
-    public string SizeText { get; private set; } = string.Empty;
-
     /// <summary>Whether the map is drawn by feature (tiles) rather than node by node.</summary>
     public bool ByArea => Geometry?.ByArea == true;
 
-    /// <summary>The accessible name of the map: the bands top to bottom with what each holds, once they are drawn (#1281: what a screen reader and the UI checks read off the canvas).</summary>
-    public string CanvasName => (IsDrilled ? Shown : Geometry) is { Bands.Count: > 0 } geometry
+    /// <summary>The accessible name of the map: the bands drawn, top to bottom, with what each holds (#1281: what a screen reader and the UI checks read off the canvas). It follows a drill, a search and a zoom on an answer (issue 4306).</summary>
+    public string CanvasName => Shown is { Bands.Count: > 0 } geometry
         ? Labels.ContextWholeCanvasBands(geometry.Bands.OrderBy(b => b.Top).Select(b => (NodeBands.Title(b.Band), b.Meta)))
         : Labels.ContextWholeCanvasName;
 
@@ -185,7 +182,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
         Geometry = WholeMapLayout.Place(answer);
         ForgetHighlight();
         Head = Labels.ContextWholeHead(answer.MapVersion);
-        SizeText = Labels.ContextWholeSize(answer.Counts.Nodes, answer.Counts.Edges, TimeZoneInfo.ConvertTime(answer.AsOf, _zone()));
+        _size = (answer.Counts.Nodes, answer.Counts.Edges, TimeZoneInfo.ConvertTime(answer.AsOf, _zone()));
         Areas = HomedAreas.Tiles(answer.Areas, answer.Nodes ?? [], Geometry.Order, OpenArea);
         (IsReady, IsLoading, IsFailed) = (true, false, false);
         PagesFollow(answer);
