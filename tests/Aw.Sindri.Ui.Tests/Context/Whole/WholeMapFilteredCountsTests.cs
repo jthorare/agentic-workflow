@@ -162,4 +162,23 @@ public sealed class WholeMapFilteredCountsTests
         Assert.Equal(Labels.ContextWholeSizeFiltered((0, 14), (0, 15), _built), map.SizeText);
         Assert.Equal(Labels.ContextWholeCanvasName, map.CanvasName);
     }
+
+    // The issue's other two guesses (#4306): a card under another card, or a map that holds 13. With no search the map draws every item it counts.
+    [Fact]
+    public void With_no_search_every_counted_item_is_drawn_once_and_Pane_layout_is_among_them()
+    {
+        var map = Show();
+
+        Assert.Equal(Whole, map.SizeText);
+        Assert.Equal(14, map.Shown.Nodes.Count);
+        Assert.Contains(map.Shown.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
+        Assert.Equal(14, map.Shown.Nodes.Select(n => n.Rect).Distinct().Count());   // no card sits on another
+
+        Filter(map, "search");
+        Assert.DoesNotContain(map.Shown.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
+        Lift(map, "search");
+
+        Assert.Contains(map.Shown.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
+        Assert.Equal(Whole, map.SizeText);
+    }
 }
