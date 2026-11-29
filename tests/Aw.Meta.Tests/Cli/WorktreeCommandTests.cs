@@ -135,7 +135,10 @@ public sealed class WorktreeCommandTests : IDisposable
         Assert.Equal(1, sweep.Exit);   // git itself refuses the untracked obj/: nothing is forced, and a refusal asks for attention
         Assert.False(Directory.Exists(_trees["merged-clean"]));
         Assert.False(Directory.Exists(_trees["closed-pushed"]));
-        foreach (var kept in new[] { "merged-notes", "merged-untracked-obj", "merged-busy", "merged-locked", "outside-root", "unmerged-open", "unmerged-nopr", "closed-unpushed" })
+        // git refuses the untracked obj/ only after the tree was moved aside (#4552): it is whole at "<path>.removing-<pr>", not half deleted at the lane's path.
+        Assert.False(Directory.Exists(_trees["merged-untracked-obj"]));
+        Assert.NotEmpty(Directory.GetDirectories(Path.GetDirectoryName(_trees["merged-untracked-obj"])!, Path.GetFileName(_trees["merged-untracked-obj"]) + ".removing-*"));
+        foreach (var kept in new[] { "merged-notes", "merged-busy", "merged-locked", "outside-root", "unmerged-open", "unmerged-nopr", "closed-unpushed" })
         {
             Assert.True(Directory.Exists(_trees[kept]), kept);
         }
