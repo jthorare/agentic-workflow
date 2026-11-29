@@ -106,7 +106,7 @@ public sealed class WorkflowWriteCompileGateTests : IDisposable
     }
 
     [Fact]
-    public async Task A_command_waits_less_than_half_a_second_behind_an_apply_ops_that_compiles_slowly()
+    public async Task A_command_does_not_wait_for_the_compile_behind_an_apply_ops_that_compiles_slowly()
     {
         using var inner = new WorkflowWriteRig();
         var slow = new SlowChecker(inner.Checker);
@@ -128,7 +128,7 @@ public sealed class WorkflowWriteCompileGateTests : IDisposable
     }
 
     [Fact]
-    public async Task A_command_waits_less_than_half_a_second_behind_a_replace_that_compiles_slowly()
+    public async Task A_command_does_not_wait_for_the_compile_behind_a_replace_that_compiles_slowly()
     {
         using var inner = new WorkflowWriteRig();
         var slow = new SlowChecker(inner.Checker);
