@@ -10,6 +10,11 @@ internal sealed partial class ProjectSheetViewModel
         set
         {
             Set(ref field, value);
+            if (BranchesInvalid)
+            {
+                SaveError = string.Empty;
+            }
+
             BranchesInvalid = false;
         }
     } = string.Empty;
@@ -21,6 +26,11 @@ internal sealed partial class ProjectSheetViewModel
         set
         {
             Set(ref field, value);
+            if (ItemsInvalid)
+            {
+                SaveError = string.Empty;
+            }
+
             ItemsInvalid = false;
         }
     } = string.Empty;
