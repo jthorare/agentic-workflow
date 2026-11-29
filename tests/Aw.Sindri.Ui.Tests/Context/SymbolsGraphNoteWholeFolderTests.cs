@@ -31,13 +31,13 @@ public sealed class SymbolsGraphNoteWholeFolderTests
     }
 
     [Fact]
-    public async Task A_ts_dash_gets_the_graph_hover_and_a_cs_dash_gets_none()
+    public async Task A_ts_dash_gets_the_graph_hover_and_a_cs_dash_says_it_has_no_functions()
     {
         var map = await Loaded("graph-off", ["A.cs", "Old.ts"]);
 
         var tips = map.Rows.Where(static r => r.IsFile).ToDictionary(static r => r.Path, static r => r.SymbolsTip, StringComparer.Ordinal);
 
-        Assert.Equal((null, GraphOff), (tips["src/tabs/A.cs"], tips["src/tabs/Old.ts"]));
+        Assert.Equal(("No functions or types in this file", GraphOff), (tips["src/tabs/A.cs"], tips["src/tabs/Old.ts"]));
     }
 
     [Fact]
