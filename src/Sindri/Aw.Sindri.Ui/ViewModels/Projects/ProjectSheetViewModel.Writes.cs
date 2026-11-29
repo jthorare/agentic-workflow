@@ -19,6 +19,7 @@ internal sealed partial class ProjectSheetViewModel
 
         var card = one.Project;
         var (branches, items) = (ProjectSourceText.Branches(EditBranches), ProjectSourceText.Items(EditItems));
+        (BranchesInvalid, ItemsInvalid) = (branches.Problem is not null, branches.Problem is null && items.Problem is not null);
         if ((branches.Problem ?? items.Problem) is { } problem)
         {
             SaveError = problem;
@@ -48,9 +49,22 @@ internal sealed partial class ProjectSheetViewModel
             ClearNotes: notes.Length == 0 && !string.IsNullOrEmpty(card.Notes));
     }
 
-    // The typed branches when they differ from the card's (an emptied field is an empty list), else null.
-    private static IReadOnlyList<ProjectBranchView>? ChangedBranches(ProjectCardView card, IReadOnlyList<ProjectBranchView> typed) =>
-        typed.SequenceEqual(card.Branches ?? []) ? null : typed;
+    private static readonly BranchComparer _branchKey = new();
+
+    private sealed class BranchComparer : IEqualityComparer<ProjectBranchView>
+    {
+        public bool Equals(ProjectBranchView? x, ProjectBranchView? y) =>
+            x is not null && y is not null && string.Equals(x.Repo, y.Repo, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Name, y.Name, StringComparison.Ordinal) && x.Prefix == y.Prefix;
+
+        public int GetHashCode(ProjectBranchView obj) => HashCode.Combine(obj.Repo.ToUpperInvariant(), obj.Name, obj.Prefix);
+    }
+
+    // The typed branches, none twice (the server's key: repo without case, name, prefix), when they differ from the card's (an emptied field is an empty list), else null.
+    private static List<ProjectBranchView>? ChangedBranches(ProjectCardView card, IReadOnlyList<ProjectBranchView> typed)
+    {
+        var once = typed.DistinctBy(static b => (b.Repo.ToUpperInvariant(), b.Name, b.Prefix)).ToList();
+        return once.SequenceEqual(card.Branches ?? [], _branchKey) ? null : once;
+    }
 
     // The edited name when the name can be edited and differs, else null.
     private string? EditedName(ProjectCardView card) =>
