@@ -28,7 +28,7 @@ public sealed class ProjectDecisionsTests
     }
 
     [Fact]
-    public void A_link_may_be_githubs_branch_search_but_no_other_link_may_have_a_query()
+    public void A_link_with_a_query_is_refused_and_githubs_branch_search_moves_into_a_typed_prefix()
     {
         var search = Attach(Hand(links: ["https://github.com/acme/api/branches/all?query=feat%2Flogin"]));
         var other = Attach(Hand(links: ["https://github.com/acme/api/branches/all?query=feat&x=1"]));
@@ -36,6 +36,8 @@ public sealed class ProjectDecisionsTests
         var pulls = Attach(Hand(links: ["https://github.com/acme/api/pulls?query=feat"]));
 
         Expect.True(search.IsSuccess);
+        Expect.Equal(0, search.Value.Links.Count);
+        Expect.Equal(1, search.Value.Branches?.Count ?? 0);
         RefusedOn("links", other.Error);
         RefusedOn("links", elsewhere.Error);
         RefusedOn("links", pulls.Error);

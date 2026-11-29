@@ -28,13 +28,18 @@ internal static class ProjectSourceRules
     /// <param name="branches">The typed branches, or null.</param>
     /// <returns>The cleaned list, or null.</returns>
     internal static IReadOnlyList<BranchSource>? Clean(IReadOnlyList<BranchSource>? branches) =>
-        branches?.Select(static b => b with { Repo = b.Repo.Trim() }).DistinctBy(static b => (b.Repo.ToUpperInvariant(), b.Name, b.IsPrefix)).ToList();
+        branches?.Select(static b => b is { Repo: not null } ? b with { Repo = b.Repo.Trim() } : b).DistinctBy(static b => b is { Repo: not null, Name: not null } ? (b.Repo.ToUpperInvariant(), b.Name, b.IsPrefix) : (null, null, false)).ToList();   // a null entry stays, so Check still refuses it
 
     /// <summary>The item ids as stored: trimmed, none twice.</summary>
     /// <param name="items">The typed item ids, or null.</param>
     /// <returns>The cleaned list, or null.</returns>
     internal static IReadOnlyList<string>? Clean(IReadOnlyList<string>? items) =>
         items?.Select(static i => i.Trim()).Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>Whether a branch has a repo and a name that pass the rules (a link's branch is moved into the typed list only then).</summary>
+    /// <param name="branch">The branch.</param>
+    /// <returns>True when it passes.</returns>
+    internal static bool IsValid(BranchSource branch) => One(branch) is null;
 
     private static Error? BranchesError(IReadOnlyList<BranchSource>? branches)
     {

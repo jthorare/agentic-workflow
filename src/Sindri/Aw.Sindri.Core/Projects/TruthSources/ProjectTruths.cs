@@ -24,7 +24,7 @@ public static class ProjectTruths
         var branches = new List<BranchSource>();
         foreach (var link in linkUrls)
         {
-            if (BranchLink(link) is { } branch)
+            if (BranchSource.FromLink(link) is { } branch)
             {
                 branches.Add(branch);
                 continue;
@@ -46,31 +46,6 @@ public static class ProjectTruths
         repos.AddRange(linearRepos);
         repos.AddRange(profileRepos);
         return new ProjectSources([.. repos.Distinct(StringComparer.OrdinalIgnoreCase)], [.. pulls.Distinct(StringComparer.OrdinalIgnoreCase)], [.. branches.Distinct()]);
-    }
-
-    // "https://github.com/o/n/tree/<branch>" is a branch (its name may hold '/'), "https://github.com/o/n/branches/all?query=<prefix>" is GitHub's own branch search, read as a prefix (#4333)
-    private static BranchSource? BranchLink(string url)
-    {
-        if (!url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0)
-        {
-            return null;
-        }
-
-        var parts = uri.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString).ToArray();
-        return parts is [{ Length: > 0 } owner, { Length: > 0 } name, ..] ? BranchOf(owner + "/" + name, parts[2..], uri.Query) : null;
-    }
-
-    // what follows owner/repo: "tree/<branch...>" with no query, or "branches/all" with exactly "?query=<prefix>"
-    private static BranchSource? BranchOf(string repo, string[] rest, string query)
-    {
-        const string Query = "?query=";
-        if (query.Length == 0)
-        {
-            return rest is ["tree", _, ..] ? new BranchSource(repo, string.Join('/', rest[1..]), IsPrefix: false) : null;
-        }
-
-        var prefix = query.StartsWith(Query, StringComparison.Ordinal) && !query.Contains('&', StringComparison.Ordinal) ? Uri.UnescapeDataString(query[Query.Length..]) : string.Empty;
-        return rest is ["branches", "all"] && prefix.Length > 0 ? new BranchSource(repo, prefix, IsPrefix: true) : null;
     }
 
     // a PR counts for a project that names its head branch, or a prefix of it, in the PR's repo
@@ -126,7 +101,7 @@ public static class ProjectTruths
     {
         ArgumentNullException.ThrowIfNull(inputs);
         var (sources, facts) = (inputs.Sources, inputs.Facts);
-        var named = sources.PullUrls.Select(static u => u.TrimEnd('/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var named = sources.PullUrls.Concat(NamedItemUrls(sources, facts.Items)).Select(static u => u.TrimEnd('/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var prs = new List<ProjectTruthPr>();
         var uncheckedCount = 0;
         var blockers = new Blockers([], []);
@@ -147,6 +122,10 @@ public static class ProjectTruths
         var agents = facts.Agents.Count(a => a.Running && a.Repo is { } repo && sources.Repos.Contains(repo, StringComparer.OrdinalIgnoreCase));
         return new ProjectTruth(prs, items.Count(static i => !i.Done), items.Count(static i => i.Done), items.Count, agents, HealthOf(prs, uncheckedCount, inputs.Now, blockers), prs.Exists(static p => p.WaitsOnYou));
     }
+
+    // #4499: the PRs a work item the project names is linked to count for the project, whatever repo they are in
+    private static IEnumerable<string> NamedItemUrls(ProjectSources sources, IReadOnlyList<ProjectTruthItem> items) =>
+        items.Where(i => i.Item is { } id && (sources.Items?.Contains(id.Value, StringComparer.Ordinal) ?? false)).SelectMany(static i => i.LinkUrls);
 
     // #4499: an item counts through a PR link the project covers, or when the project names its id
     private static bool CountsItem(ProjectTruthItem item, ProjectSources sources, HashSet<string> prUrls) =>
