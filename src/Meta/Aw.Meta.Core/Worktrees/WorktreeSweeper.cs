@@ -125,15 +125,28 @@ public sealed class WorktreeSweeper(WorktreeInspector inspector, RepoCommands re
         }
 
         // Move first: git deletes files before it can fail, so a refused in-place remove would leave the lane's path half empty. A refused move changes nothing.
-        var moved = report.Path + ".removing-" + (report.Pr is { } pr ? pr.ToString(CultureInfo.InvariantCulture) : "sweep");
-        var move = await repo.Git(team.Repo, "worktree", "move", report.Path, moved).ConfigureAwait(false);
-        if (move.IsError)
+        var (moved, refusedMove) = await MoveAside(team, report).ConfigureAwait(false);
+        if (refusedMove is not null)
         {
-            return report with { Decision = WorktreeDecision.Kept, Reasons = [MoveRefusedPrefix + move.Error.Message.ReplaceLineEndings(" ")] };
+            return refusedMove;
         }
 
         var removed = await repo.Git(team.Repo, "worktree", "remove", moved).ConfigureAwait(false);
         return removed.IsError ? report with { Decision = WorktreeDecision.Kept, Reasons = [RefusedPrefix + removed.Error.Message.ReplaceLineEndings(" ") + " (left at " + moved + ")"] } : null;
+    }
+
+    // A leftover of an earlier refused remove already sits at "<path>.removing-<n>": it stays where it is, never moved again (the name would grow each sweep).
+    private async ValueTask<(string Moved, WorktreeReport? Refused)> MoveAside(TeamConfig team, WorktreeReport report)
+    {
+        var name = report.Path[(report.Path.LastIndexOf('/') + 1)..];
+        if (name.Contains(".removing-", StringComparison.Ordinal))
+        {
+            return (report.Path, null);
+        }
+
+        var moved = report.Path + ".removing-" + (report.Pr is { } pr ? pr.ToString(CultureInfo.InvariantCulture) : "sweep");
+        var move = await repo.Git(team.Repo, "worktree", "move", report.Path, moved).ConfigureAwait(false);
+        return move.IsError ? (moved, report with { Decision = WorktreeDecision.Kept, Reasons = [MoveRefusedPrefix + move.Error.Message.ReplaceLineEndings(" ")] }) : (moved, null);
     }
 
     // "worktrees merge-run #7: removed 2 (/a, /b); kept 1 (/c: reason; reason)".
