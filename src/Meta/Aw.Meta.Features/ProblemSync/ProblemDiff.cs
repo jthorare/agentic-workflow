@@ -15,51 +15,45 @@ internal sealed record ProblemDiff(ProblemMemory Next, IReadOnlyList<MetaEvent> 
     /// <returns>The new memory and the events.</returns>
     internal static ProblemDiff Compute(string session, ProblemMemory previous, GuardSnapshot? current, DateTimeOffset now)
     {
-        var events = new List<MetaEvent>();
+        var problems = current?.Problems ?? [];
+        var overrides = current?.Overrides ?? [];
         var open = new Dictionary<string, ProblemState>(StringComparer.Ordinal);
-        foreach (var p in current?.Problems ?? [])
+        foreach (var p in problems)
         {
-            open[p.Key] = new ProblemState(p.Kind, p.Resource, p.Tool, p.Failures, p.Denies, p.Advisories);
-            if (!previous.Open.TryGetValue(p.Key, out var before))
-            {
-                events.Add(MetaEvents.ProblemOpened(now, session, p.Key, p.Kind, p.Resource, p.Tool, p.Failures, p.Denies, p.Advisories, p.DistinctErrors, p.Tier));
-                continue;
-            }
-
-            if (!string.Equals(before.Kind, p.Kind, StringComparison.Ordinal) || !string.Equals(before.Tier, p.Tier, StringComparison.Ordinal))
-            {
-                events.Add(MetaEvents.ProblemChanged(now, session, p.Key, p.Kind, p.Resource, p.Tool, p.Failures, p.Denies, p.Advisories, p.DistinctErrors, p.Tier, before.Kind, before.Tier));
-            }
-
-            if (before.Denies == 0 && p.Denies > 0 && p.Advisories > 0)
-            {
-                events.Add(MetaEvents.ProblemEscalated(now, session, p.Key, p.Kind, p.Resource, p.Tool, p.Failures, p.Denies, p.Advisories, p.DistinctErrors, p.Tier));
-            }
+            open[p.Key] = ProblemState.Of(p);
         }
 
-        foreach (var (key, before) in previous.Open.OrderBy(static e => e.Key, StringComparer.Ordinal))
-        {
-            if (!open.ContainsKey(key))
-            {
-                events.Add(MetaEvents.ProblemResolved(now, session, key, before.Kind, before.Resource, before.Tool, before.Failures, before.Denies, before.Advisories, before.Tier));
-            }
-        }
-
-        var seen = new HashSet<string>(previous.SeenOverrides, StringComparer.Ordinal);
-        var held = new List<string>();
-        foreach (var o in current?.Overrides ?? [])
-        {
-            if (!seen.Contains(o.Id))
-            {
-                events.Add(MetaEvents.ProblemOverridden(now, session, o.Hash, o.Kind, o.Reason, o.At));
-            }
-
-            if (!held.Contains(o.Id, StringComparer.Ordinal))
-            {
-                held.Add(o.Id);
-            }
-        }
-
+        List<MetaEvent> events =
+        [
+            .. problems.SelectMany(p => Edges(session, previous, p, now)),
+            .. previous.Open.Where(e => !open.ContainsKey(e.Key)).OrderBy(static e => e.Key, StringComparer.Ordinal).Select(e => MetaEvents.ProblemResolved(now, session, e.Value.Facts(e.Key))),
+            .. overrides.Where(o => !previous.SeenOverrides.Contains(IdOf(o), StringComparer.Ordinal)).Select(o => MetaEvents.ProblemOverridden(now, session, o)),
+        ];
+        List<string> held = [.. overrides.Select(IdOf).Distinct(StringComparer.Ordinal)];
         return new ProblemDiff(new ProblemMemory(open, held), events);
+    }
+
+    // What dedupes an override: the file keeps only the last 20, so the pair (hash, at) names one.
+    private static string IdOf(OverrideFacts o) => o.Hash + "|" + o.At;
+
+    // The edges of one problem the file holds: opened when it was not remembered; otherwise changed on another kind or tier, and
+    // escalated on the first deny after advice.
+    private static IEnumerable<MetaEvent> Edges(string session, ProblemMemory previous, ProblemFacts problem, DateTimeOffset now)
+    {
+        if (!previous.Open.TryGetValue(problem.Key, out var before))
+        {
+            yield return MetaEvents.ProblemOpened(now, session, problem);
+            yield break;
+        }
+
+        if (!string.Equals(before.Kind, problem.Kind, StringComparison.Ordinal) || !string.Equals(before.Tier, problem.Tier, StringComparison.Ordinal))
+        {
+            yield return MetaEvents.ProblemChanged(now, session, problem, before.Kind, before.Tier);
+        }
+
+        if (before.Denies == 0 && problem.Denies > 0 && problem.Advisories > 0)
+        {
+            yield return MetaEvents.ProblemEscalated(now, session, problem);
+        }
     }
 }

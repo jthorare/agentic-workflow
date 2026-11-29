@@ -85,113 +85,82 @@ public static class MetaEvents
     /// <summary>A session's retry guard recorded a problem it had not recorded before.</summary>
     /// <param name="at">When.</param>
     /// <param name="session">The session id.</param>
-    /// <param name="key">The problem key, "session|kind|resource|policy".</param>
-    /// <param name="kind">The problem's kind (missing-exe, auth-expired, bad-args, missing-path, transient, unknown).</param>
-    /// <param name="resource">What to fix: an executable, a host, a path or a call hash.</param>
-    /// <param name="tool">The tool that failed.</param>
-    /// <param name="failures">Failures recorded for the problem.</param>
-    /// <param name="denies">Calls the guard denied.</param>
-    /// <param name="advisories">Calls the guard allowed with advice.</param>
-    /// <param name="distinctErrors">How many different error texts the failures had; null when the guard did not say.</param>
-    /// <param name="tier">The failure tier: 1, 2-3 or 4+.</param>
+    /// <param name="problem">The problem: its key, kind, resource, tool and counts.</param>
     /// <returns>The event.</returns>
-    public static MetaEvent ProblemOpened(DateTimeOffset at, string session, string key, string kind, string resource, string tool, int failures, int denies, int advisories, int? distinctErrors, string tier) =>
-        Problem("problem.opened", at, session, key, kind, resource, tool, failures, denies, advisories, distinctErrors, tier, previousKind: null, previousTier: null);
+    public static MetaEvent ProblemOpened(DateTimeOffset at, string session, ProblemFacts problem) => Problem("problem.opened", at, session, problem, previous: null);
 
     /// <summary>A recorded problem moved to another failure tier or kind.</summary>
     /// <param name="at">When.</param>
     /// <param name="session">The session id.</param>
-    /// <param name="key">The problem key.</param>
-    /// <param name="kind">The problem's kind now.</param>
-    /// <param name="resource">What to fix.</param>
-    /// <param name="tool">The tool that failed.</param>
-    /// <param name="failures">Failures recorded for the problem.</param>
-    /// <param name="denies">Calls the guard denied.</param>
-    /// <param name="advisories">Calls the guard allowed with advice.</param>
-    /// <param name="distinctErrors">How many different error texts the failures had; null when the guard did not say.</param>
-    /// <param name="tier">The failure tier now.</param>
+    /// <param name="problem">The problem as it is now.</param>
     /// <param name="previousKind">The kind before.</param>
     /// <param name="previousTier">The tier before.</param>
     /// <returns>The event.</returns>
-    public static MetaEvent ProblemChanged(DateTimeOffset at, string session, string key, string kind, string resource, string tool, int failures, int denies, int advisories, int? distinctErrors, string tier, string previousKind, string previousTier) =>
-        Problem("problem.changed", at, session, key, kind, resource, tool, failures, denies, advisories, distinctErrors, tier, previousKind, previousTier);
+    public static MetaEvent ProblemChanged(DateTimeOffset at, string session, ProblemFacts problem, string previousKind, string previousTier) =>
+        Problem("problem.changed", at, session, problem, (previousKind, previousTier));
 
     /// <summary>The guard denied a call of a problem it had only advised on so far.</summary>
     /// <param name="at">When.</param>
     /// <param name="session">The session id.</param>
-    /// <param name="key">The problem key.</param>
-    /// <param name="kind">The problem's kind.</param>
-    /// <param name="resource">What to fix.</param>
-    /// <param name="tool">The tool that failed.</param>
-    /// <param name="failures">Failures recorded for the problem.</param>
-    /// <param name="denies">Calls the guard denied.</param>
-    /// <param name="advisories">Calls the guard allowed with advice.</param>
-    /// <param name="distinctErrors">How many different error texts the failures had; null when the guard did not say.</param>
-    /// <param name="tier">The failure tier.</param>
+    /// <param name="problem">The problem.</param>
     /// <returns>The event.</returns>
-    public static MetaEvent ProblemEscalated(DateTimeOffset at, string session, string key, string kind, string resource, string tool, int failures, int denies, int advisories, int? distinctErrors, string tier) =>
-        Problem("problem.escalated", at, session, key, kind, resource, tool, failures, denies, advisories, distinctErrors, tier, previousKind: null, previousTier: null);
+    public static MetaEvent ProblemEscalated(DateTimeOffset at, string session, ProblemFacts problem) => Problem("problem.escalated", at, session, problem, previous: null);
 
-    /// <summary>A recorded problem is gone from the guard's file.</summary>
+    /// <summary>A recorded problem is gone from the guard's file. The event never carries the count of different error texts.</summary>
     /// <param name="at">When.</param>
     /// <param name="session">The session id.</param>
-    /// <param name="key">The problem key.</param>
-    /// <param name="kind">The problem's kind when it was last seen.</param>
-    /// <param name="resource">What to fix.</param>
-    /// <param name="tool">The tool that failed.</param>
-    /// <param name="failures">Failures recorded when it was last seen.</param>
-    /// <param name="denies">Calls the guard denied.</param>
-    /// <param name="advisories">Calls the guard allowed with advice.</param>
-    /// <param name="tier">The failure tier when it was last seen.</param>
+    /// <param name="problem">The problem as it was last seen.</param>
     /// <returns>The event.</returns>
-    public static MetaEvent ProblemResolved(DateTimeOffset at, string session, string key, string kind, string resource, string tool, int failures, int denies, int advisories, string tier) =>
-        Problem("problem.resolved", at, session, key, kind, resource, tool, failures, denies, advisories, distinctErrors: null, tier, previousKind: null, previousTier: null);
+    public static MetaEvent ProblemResolved(DateTimeOffset at, string session, ProblemFacts problem)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        return Problem("problem.resolved", at, session, problem with { DistinctErrors = null }, previous: null);
+    }
 
     /// <summary>The agent repeated a denied call on purpose, with a reason.</summary>
     /// <param name="at">When aw-meta saw it.</param>
     /// <param name="session">The session id.</param>
-    /// <param name="hash">The call hash that was let through.</param>
-    /// <param name="kind">The kind of its problem.</param>
-    /// <param name="reason">The reason the agent gave (at most 120 characters).</param>
-    /// <param name="overriddenAt">When the guard recorded the override (UTC, as the file has it).</param>
+    /// <param name="overridden">The override: the call hash, the kind of its problem, the reason and when the guard recorded it.</param>
     /// <returns>The event.</returns>
-    public static MetaEvent ProblemOverridden(DateTimeOffset at, string session, string hash, string kind, string reason, string overriddenAt) =>
-        new(0, at, "problem.overridden", null, Fields(w =>
+    public static MetaEvent ProblemOverridden(DateTimeOffset at, string session, OverrideFacts overridden)
+    {
+        ArgumentNullException.ThrowIfNull(overridden);
+        return new(0, at, "problem.overridden", Lane: null, Fields(w =>
         {
             w.WriteString("session", session);
-            w.WriteString("hash", hash);
-            w.WriteString("kind", kind);
-            w.WriteString("reason", reason);
-            w.WriteString("at", overriddenAt);
+            w.WriteString("hash", overridden.Hash);
+            w.WriteString("kind", overridden.Kind);
+            w.WriteString("reason", overridden.Reason);
+            w.WriteString("at", overridden.At);
         }));
+    }
 
-    private static MetaEvent Problem(string kind, DateTimeOffset at, string session, string key, string problemKind, string resource, string tool, int failures, int denies, int advisories, int? distinctErrors, string tier, string? previousKind, string? previousTier) =>
-        new(0, at, kind, null, Fields(w =>
+    private static MetaEvent Problem(string kind, DateTimeOffset at, string session, ProblemFacts problem, (string Kind, string Tier)? previous)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        return new(0, at, kind, Lane: null, Fields(w =>
         {
             w.WriteString("session", session);
-            w.WriteString("key", key);
-            w.WriteString("kind", problemKind);
-            w.WriteString("resource", resource);
-            w.WriteString("tool", tool);
-            w.WriteNumber("failures", failures);
-            w.WriteNumber("denies", denies);
-            w.WriteNumber("advisories", advisories);
-            if (distinctErrors is { } distinct)
+            w.WriteString("key", problem.Key);
+            w.WriteString("kind", problem.Kind);
+            w.WriteString("resource", problem.Resource);
+            w.WriteString("tool", problem.Tool);
+            w.WriteNumber("failures", problem.Failures);
+            w.WriteNumber("denies", problem.Denies);
+            w.WriteNumber("advisories", problem.Advisories);
+            if (problem.DistinctErrors is { } distinct)
             {
                 w.WriteNumber("distinct_errors", distinct);
             }
 
-            w.WriteString("tier", tier);
-            if (previousKind is not null)
+            w.WriteString("tier", problem.Tier);
+            if (previous is { } before)
             {
-                w.WriteString("previous_kind", previousKind);
-            }
-
-            if (previousTier is not null)
-            {
-                w.WriteString("previous_tier", previousTier);
+                w.WriteString("previous_kind", before.Kind);
+                w.WriteString("previous_tier", before.Tier);
             }
         }));
+    }
 
     private static MetaEvent Obligation(string kind, DateTimeOffset at, string obligationKey, string from, string lane) =>
         new(0, at, kind, lane, Fields(w =>

@@ -1,11 +1,7 @@
 using System.Text.Json;
+using Aw.Meta.Core.Events;
 
 namespace Aw.Meta.Features.ProblemSync;
-
-/// <summary>The outcome of reading a state file: the snapshot, or why the file cannot be used.</summary>
-/// <param name="Snapshot">What the file says; null when it cannot be used.</param>
-/// <param name="Problem">Why it cannot be used; null when it can.</param>
-internal sealed record GuardParse(GuardSnapshot? Snapshot, string? Problem);
 
 /// <summary>Reads the retry guard's state file (docs/hooks/retry-guard.md): only the fields meta needs, never error text. Fields it does not know are ignored.</summary>
 internal static class GuardFile
@@ -20,19 +16,19 @@ internal static class GuardFile
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return new GuardParse(null, "the retry guard state file is not a JSON object");
+                return new GuardParse(Snapshot: null, "the retry guard state file is not a JSON object");
             }
 
             if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) || number != SupportedVersion)
             {
-                return new GuardParse(null, "the retry guard state file has a version aw-meta does not read (expected 1)");
+                return new GuardParse(Snapshot: null, "the retry guard state file has a version aw-meta does not read (expected 1)");
             }
 
-            return new GuardParse(new GuardSnapshot(Problems(root), Overrides(root)), null);
+            return new GuardParse(new GuardSnapshot(Problems(root), Overrides(root)), Problem: null);
         }
         catch (JsonException)
         {
-            return new GuardParse(null, "the retry guard state file is not valid JSON");
+            return new GuardParse(Snapshot: null, "the retry guard state file is not valid JSON");
         }
     }
 

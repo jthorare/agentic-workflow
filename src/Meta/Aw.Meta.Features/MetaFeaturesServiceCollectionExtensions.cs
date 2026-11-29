@@ -195,6 +195,7 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<OomPolicyCheck>()
         .AddScoped<ScriptStaleCheck>()
         .AddScoped<BinaryStaleCheck>()
+        .AddScoped<OverrideCheck>()
         .AddScoped<HealthService>()
         .Plain<HealthService, HealthRequest, HealthResponse>()
         .AddScoped<UsageService>()

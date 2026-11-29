@@ -13,7 +13,7 @@ internal sealed class FileRetryGuardFiles(string directory) : IRetryGuardFiles
         ArgumentNullException.ThrowIfNull(session);
         if (session.Length == 0 || session.Contains('/', StringComparison.Ordinal) || session.Contains('\\', StringComparison.Ordinal) || session.StartsWith('.'))
         {
-            return Results.Success<string?>(null);   // not a session id the hooks write a file for
+            return Results.Success<string?>(value: null);   // not a session id the hooks write a file for
         }
 
         try
@@ -22,7 +22,7 @@ internal sealed class FileRetryGuardFiles(string directory) : IRetryGuardFiles
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return Results.Success<string?>(null);
+            return Results.Success<string?>(value: null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

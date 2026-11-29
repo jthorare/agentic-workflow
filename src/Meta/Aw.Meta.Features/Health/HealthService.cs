@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Meta.Core;
@@ -21,13 +20,9 @@ namespace Aw.Meta.Features.Health;
 /// <param name="config">The team config, for the thresholds (the defaults without one).</param>
 /// <param name="advisor">Shows the kept heavy reservation and computes the builders advice.</param>
 /// <param name="clock">Dates the summary.</param>
-/// <param name="events">The event log, to count the retry guard overrides; none means none are shown.</param>
-internal sealed class HealthService(HostProbe probe, LaneCheck lanes, OrphanKiller killer, IKeyValueStore values, IMetaConfig config, ResourceAdvisor advisor, TimeProvider clock, IMetaEventStore? events = null)
+internal sealed class HealthService(HostProbe probe, LaneCheck lanes, OrphanKiller killer, IKeyValueStore values, IMetaConfig config, ResourceAdvisor advisor, TimeProvider clock)
     : IService<HealthRequest, HealthResponse>
 {
-    private const int MaxOverrideEvents = 500;
-    private const int LastReasons = 3;
-
     public async ValueTask<Result<HealthResponse>> Handle(HealthRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -66,10 +61,9 @@ internal sealed class HealthService(HostProbe probe, LaneCheck lanes, OrphanKill
 
         // Advisory: lanes whose context can't be measured are left out; a recycle verdict does not make the box unhealthy.
         var context = await lanes.Context(cancellationToken).ConfigureAwait(false);
-        var (overrideCount, overrideReasons) = await Overrides(cancellationToken).ConfigureAwait(false);
         var response = new HealthResponse(
             ProcessGroups.Group(processes), processes.Count, host.Resources, orphans, killed, HostRules.Duplicates(processes), missing, host.Locks, low, NeedsAttention(remaining, low, missing, standing), standing, advice.Value.Heavy, advice.Value.Builders, context)
-        { Consumer = await Consumer(cancellationToken).ConfigureAwait(false), OomPolicy = host.OomPolicy, StaleScripts = host.StaleScripts, StaleBinaries = host.StaleBinaries, ProblemOverrides = overrideCount, ProblemOverrideReasons = overrideReasons };
+        { Consumer = await Consumer(cancellationToken).ConfigureAwait(false), OomPolicy = host.OomPolicy, StaleScripts = host.StaleScripts, StaleBinaries = host.StaleBinaries, ProblemOverrides = host.ProblemOverrides, ProblemOverrideReasons = host.ProblemOverrideReasons };
         var kept = await values.Set(KvKeys.HealthLast, Summary(response, remaining), cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : response;
     }
@@ -79,37 +73,6 @@ internal sealed class HealthService(HostProbe probe, LaneCheck lanes, OrphanKill
     {
         var line = await ConsumerState.Read(values, waiting: null, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         return line.IsError ? null : line.Value.Line;
-    }
-
-    // Advisory, like the consumer line: how often the retry guard was overridden on purpose (problem.overridden, kept 7 days, the newest 500 read) and why, last 3.
-    private async ValueTask<(int Count, IReadOnlyList<string>? Reasons)> Overrides(CancellationToken cancellationToken)
-    {
-        if (events is null)
-        {
-            return (0, null);
-        }
-
-        var page = await events.Read(0, "problem.overridden", lane: null, MaxOverrideEvents, cancellationToken).ConfigureAwait(false);
-        if (page.IsError || page.Value.Events.Count == 0)
-        {
-            return (0, null);
-        }
-
-        IReadOnlyList<string> reasons = [.. page.Value.Events.TakeLast(LastReasons).Select(static e => ReasonOf(e.Fields)).Where(static r => r.Length > 0)];
-        return (page.Value.Events.Count, reasons);
-    }
-
-    private static string ReasonOf(string fields)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(fields);
-            return document.RootElement.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String ? reason.GetString() ?? string.Empty : string.Empty;
-        }
-        catch (JsonException)
-        {
-            return string.Empty;
-        }
     }
 
     private static bool NeedsAttention(int orphans, bool memoryLow, IReadOnlyList<string>? missingLanes, IReadOnlyList<Core.Lanes.LaneHealth>? standing) =>

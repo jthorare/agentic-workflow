@@ -15,21 +15,20 @@ public sealed class ProblemOverrideHealthTests
     private async Task<HealthResponse> Health(bool withEvents = true)
     {
         var service = new HealthService(
-            new HostProbe(_world.Processes, _world.Resources, new OomPolicyCheck(_world.Runner, _world.Paths), new ScriptStaleCheck(_world.Runner, _world.Paths)),
+            new HostProbe(_world.Processes, _world.Resources, new OomPolicyCheck(_world.Runner, _world.Paths), new ScriptStaleCheck(_world.Runner, _world.Paths), new BinaryStaleCheck(_world.Runner, new InMemoryInstalledBinaries(), new InMemoryBuildInfo(), _world.Values, _world.Paths), withEvents ? new OverrideCheck(_events) : null),
             new LaneCheck(_world.Config, new MissingLanes(_world.Sessions, _world.Messages, _world.Lanes), _world.LaneHealth, _world.Context),
             new OrphanKiller(_world.Processes, _world.Log, _world.Clock),
             _world.Values,
             _world.Config,
             Worlds.Advisor(_world),
-            _world.Clock,
-            withEvents ? _events : null);
+            _world.Clock);
         var result = await service.Handle(new HealthRequest(KillOrphans: false), CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
         return result.Value;
     }
 
     private async Task Overridden(string hash, string reason) =>
-        _ = await _events.Append(MetaEvents.ProblemOverridden(_world.Clock.GetUtcNow(), "s-1", hash, "unknown", reason, "2026-11-24T10:00:00Z"), CancellationToken.None);
+        _ = await _events.Append(MetaEvents.ProblemOverridden(_world.Clock.GetUtcNow(), "s-1", new OverrideFacts(hash, "unknown", reason, "2026-11-24T10:00:00Z")), CancellationToken.None);
 
     [Fact, Trait("Lane", "unit")]
     public async Task With_no_override_health_shows_none()

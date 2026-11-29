@@ -4,18 +4,6 @@ using System.Text.Json;
 
 namespace Aw.Meta.Features.ProblemSync;
 
-/// <summary>What meta remembers of one open problem between two syncs.</summary>
-/// <param name="Kind">The problem's kind.</param>
-/// <param name="Resource">What to fix.</param>
-/// <param name="Tool">The tool that failed.</param>
-/// <param name="Failures">Failures recorded.</param>
-/// <param name="Denies">Calls denied.</param>
-/// <param name="Advisories">Calls advised on.</param>
-internal sealed record ProblemState(string Kind, string Resource, string Tool, int Failures, int Denies, int Advisories)
-{
-    internal string Tier => ProblemTier.Of(Failures);
-}
-
 /// <summary>
 /// One session's problem-sync memory, kept as one key-value row: the open problems by key and the overrides already reported
 /// (their ids). A row that does not parse reads as empty, so the next sync rebuilds it from the file.
@@ -80,28 +68,38 @@ internal sealed record ProblemMemory(IReadOnlyDictionary<string, ProblemState> O
                 return Empty;
             }
 
-            var open = new Dictionary<string, ProblemState>(StringComparer.Ordinal);
-            if (root.TryGetProperty("open", out var entries) && entries.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var entry in entries.EnumerateObject().Where(static e => e.Value.ValueKind == JsonValueKind.Object))
-                {
-                    var value = entry.Value;
-                    open[entry.Name] = new ProblemState(Text(value, "kind"), Text(value, "resource"), Text(value, "tool"), Count(value, "failures"), Count(value, "denies"), Count(value, "advisories"));
-                }
-            }
-
-            var seen = new List<string>();
-            if (root.TryGetProperty("seen", out var ids) && ids.ValueKind == JsonValueKind.Array)
-            {
-                seen.AddRange(ids.EnumerateArray().Where(static i => i.ValueKind == JsonValueKind.String).Select(static i => i.GetString() ?? string.Empty));
-            }
-
-            return new ProblemMemory(open, seen);
+            return new ProblemMemory(OpenOf(root), SeenOf(root));
         }
         catch (JsonException)
         {
             return Empty;
         }
+    }
+
+    private static Dictionary<string, ProblemState> OpenOf(JsonElement root)
+    {
+        var open = new Dictionary<string, ProblemState>(StringComparer.Ordinal);
+        if (root.TryGetProperty("open", out var entries) && entries.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var entry in entries.EnumerateObject().Where(static e => e.Value.ValueKind == JsonValueKind.Object))
+            {
+                var value = entry.Value;
+                open[entry.Name] = new ProblemState(Text(value, "kind"), Text(value, "resource"), Text(value, "tool"), Count(value, "failures"), Count(value, "denies"), Count(value, "advisories"));
+            }
+        }
+
+        return open;
+    }
+
+    private static List<string> SeenOf(JsonElement root)
+    {
+        var seen = new List<string>();
+        if (root.TryGetProperty("seen", out var ids) && ids.ValueKind == JsonValueKind.Array)
+        {
+            seen.AddRange(ids.EnumerateArray().Where(static i => i.ValueKind == JsonValueKind.String).Select(static i => i.GetString() ?? string.Empty));
+        }
+
+        return seen;
     }
 
     private static string Text(JsonElement element, string name) =>
