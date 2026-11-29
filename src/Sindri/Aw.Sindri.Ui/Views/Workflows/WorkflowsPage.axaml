@@ -50,7 +50,7 @@
           <Border x:Name="WorkflowDeletedNotice" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="{Binding DeletedNoticeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
             <TextBlock Classes="caption" Text="{Binding DeletedNoticeText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <Button x:Name="WorkflowDeletedDismiss" Grid.Column="2" Content="×" Click="OnDeletedDismiss" Padding="6,0" Background="Transparent" BorderThickness="0" VerticalAlignment="Top"
+          <Button x:Name="WorkflowDeletedDismiss" Grid.Column="2" Content="×" Click="OnDeletedDismiss" AutomationProperties.AutomationId="WorkflowDeletedDismiss" Padding="6,0" Background="Transparent" BorderThickness="0" VerticalAlignment="Top"
                   AutomationProperties.Name="{Binding DeletedDismissText}" ToolTip.Tip="{Binding DeletedDismissText}" />
         </Grid>
       </Border>
