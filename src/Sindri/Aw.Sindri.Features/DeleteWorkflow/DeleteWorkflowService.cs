@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -12,7 +14,7 @@ namespace Aw.Sindri.Features.DeleteWorkflow;
 /// <summary>
 /// Deletes a workflow (Workflows page spec §4.9): it is archived (the store never deletes revisions or runs), then the resources of <c lang="text">workflow:slug</c> and every
 /// <c lang="text">node:slug/id</c> are purged the way <c lang="csharp">PurgeResourcesService</c> purges them (stage, check the runs again, delete). An unknown slug is SND-GRAPH-008, an archived
-/// workflow SND-GRAPH-011, an active one SND-GRAPH-114 and one with a run in flight, live or test, SND-GRAPH-115 (the message names the oldest run). A purge that fails does not
+/// workflow SND-GRAPH-011, an active one SND-GRAPH-114 and one with a run in flight, live or test, SND-GRAPH-115 (the message names the oldest run, and its <c lang="text">runId</c> member carries it, #4545). A purge that fails does not
 /// undo the archive: the answer names the owners whose resources stayed, and where a folder is that could not be put back.
 /// </summary>
 /// <param name="workflows">The workflows.</param>
@@ -71,7 +73,7 @@ internal sealed class DeleteWorkflowService(IWorkflowStore workflows, IWorkflowR
         return record.ArchivedAt is null ? record : SindriErrors.GraphArchived.With($"'{slug.Value}' is already archived");
     }
 
-    /// <summary>Why the workflow can't be deleted now, or null: SND-GRAPH-114 when it is active, SND-GRAPH-115 naming the oldest run in flight.</summary>
+    /// <summary>Why the workflow can't be deleted now, or null: SND-GRAPH-114 when it is active, SND-GRAPH-115 naming the oldest run in flight (in the message and in its runId member).</summary>
     private async ValueTask<Error?> Refusal(WorkflowRecord record, CancellationToken cancellationToken)
     {
         if (record.ActiveRevision is not null)
@@ -85,9 +87,27 @@ internal sealed class DeleteWorkflowService(IWorkflowStore workflows, IWorkflowR
             return inFlight.Error;
         }
 
-        return inFlight.Value.Count > 0
-            ? SindriErrors.GraphDeleteRunInFlight.With($"the run '{inFlight.Value[0].Id.Value}' of '{record.Slug.Value}' is still going; delete the workflow after it ends or cancel the run")
-            : null;
+        if (inFlight.Value.Count == 0)
+        {
+            return null;
+        }
+
+        // why: the app's Open the run reads the id from this member, never from the message's words (#4545)
+        var run = inFlight.Value[0].Id.Value;
+        return SindriErrors.GraphDeleteRunInFlight.With($"the run '{run}' of '{record.Slug.Value}' is still going; delete the workflow after it ends or cancel the run")
+            .WithExtension("runId", Text(run));
+    }
+
+    private static JsonElement Text(string text)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStringValue(text);
+        }
+
+        using var parsed = JsonDocument.Parse(buffer.WrittenMemory);
+        return parsed.RootElement.Clone();
     }
 
     /// <summary>Archives the workflow and writes the lifecycle event. Returns when it was archived.</summary>
