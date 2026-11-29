@@ -24,11 +24,6 @@ internal sealed partial class WholeMapCanvas
             }
         }
 
-        if (WholeMapViewModel.UsesDots(Scale))
-        {
-            return;
-        }
-
         var pills = LabelledPills(geometry, drawn.Where(e => WholeEdgeSelection.ShowsPill(e, drawn.Count, _focus)));
         foreach (var pill in WholePillPlacer.Place(pills, Scale))
         {
