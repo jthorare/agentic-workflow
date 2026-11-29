@@ -223,6 +223,10 @@ OUT="$(bash "$DIR/meta-launch.sh" --no-open --dry-run 2>&1)"; RC=$?
 check "legacy-socket session present: --dry-run prints the check and refuses too" "$RC:$(grep -c '^\[dry-run\] legacy-socket check: tmux -L t1-legacy has-session' <<< "$OUT")" "1:1"
 OUT="$(bash "$DIR/meta-launch.sh" --no-open --lanes ui 2>&1)"; RC=$?
 check "warp viewer, legacy t1-api, --lanes ui: refused (the layout's panes cover every lane)" "$RC:$(grep -c 't1-api' <<< "$OUT"):$(tmux list-sessions -F '#S' 2> /dev/null | grep -c '^t1-')" "1:1:0"
+tmux -L t1-legacy new-session -d -s t1-extra "sleep 600"   # a --lanes lane the team config doesn't name (#4534)
+OUT="$(bash "$DIR/meta-launch.sh" --no-open --lanes extra 2>&1)"; RC=$?
+check "warp viewer, legacy t1-extra, --lanes extra (not in the team): refused, naming it" "$RC:$(grep -c 't1-extra' <<< "$OUT"):$(tmux list-sessions -F '#S' 2> /dev/null | grep -c '^t1-')" "1:1:0"
+tmux -L t1-legacy kill-session -t t1-extra 2> /dev/null
 echo '{"schema":1,"viewer":{"kind":"print"}}' > "$WORK/print.json"
 OUT="$(AW_LAUNCHER_CONFIG="$WORK/print.json" bash "$DIR/meta-launch.sh" --no-open --lanes ui 2>&1)"; RC=$?
 check "print viewer, legacy t1-api, --lanes ui: proceeds (it only attaches the lanes of the run)" "$RC:$(grep -c 'tmux t1-ui: started' <<< "$OUT")" "0:1"
