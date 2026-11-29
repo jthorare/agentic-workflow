@@ -6,8 +6,12 @@ namespace Aw.Meta.Core.Ports;
 public interface IWorktreeFiles
 {
     /// <summary>
-    /// The newest modification time among a directory, its entries and their entries (the top two levels, shallow on purpose),
-    /// leaving out any entry whose name is in <paramref name="skipNames"/> (build outputs, .git) and what is under it.
+    /// The newest modification time among the files in a directory and in its entries' directories (the top two levels, shallow on purpose).
+    /// Only file times count: a directory's own time, the top directory's included, is not counted, though its entries still are.
+    /// Entries whose name is in <paramref name="skipNames"/> (build outputs, .git) or is OS metadata (OsMetadata.IsFileName, .DS_Store) are left out, with what is under them.
+    /// Why (#4515): macOS Finder writes .DS_Store into a folder it shows, and that write bumps the folder's own time, so neither is the lane's work.
+    /// The cost: a change that only deletes or renames files no longer counts, because only a folder's time showed it. That is safe for the sweep:
+    /// a deleted tracked file still shows in git status, which keeps the tree, and a deleted untracked file leaves nothing to lose.
     /// </summary>
     /// <param name="directory">The worktree's directory.</param>
     /// <param name="skipNames">Entry names to skip, compared exactly.</param>

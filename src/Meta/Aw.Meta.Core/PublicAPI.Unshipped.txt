@@ -2999,3 +2999,24 @@ Aw.Meta.Core.Coordination.LaneAddress.Find(string! team, string! lane, System.Th
 Aw.Meta.Core.Coordination.LaneAddress.LaneAddress(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.ISessionDirectory! live) -> void
 Aw.Meta.Core.Lanes.LiveSession.Address.get -> string?
 Aw.Meta.Core.Lanes.LiveSession.Address.init -> void
+Aw.Meta.Core.Worktrees.OsMetadata
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileBrowser(string! command) -> bool
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileName(string! name) -> bool
+Aw.Meta.Core.Ports.IInstalledBinaries
+Aw.Meta.Core.Ports.IInstalledBinaries.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.InstalledBinary!>!>!>
+Aw.Meta.Core.Ports.InstalledBinary
+Aw.Meta.Core.Ports.InstalledBinary.<Clone>$() -> Aw.Meta.Core.Ports.InstalledBinary!
+Aw.Meta.Core.Ports.InstalledBinary.Deconstruct(out string! Name, out string! Revision, out System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Equals(Aw.Meta.Core.Ports.InstalledBinary? other) -> bool
+Aw.Meta.Core.Ports.InstalledBinary.InstalledBinary(string! Name, string! Revision, System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Name.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Name.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Ports.InstalledBinary.Paths.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Revision.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Revision.init -> void
+override Aw.Meta.Core.Ports.InstalledBinary.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.InstalledBinary.GetHashCode() -> int
+override Aw.Meta.Core.Ports.InstalledBinary.ToString() -> string!
+static Aw.Meta.Core.Ports.InstalledBinary.operator !=(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool
+static Aw.Meta.Core.Ports.InstalledBinary.operator ==(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool
