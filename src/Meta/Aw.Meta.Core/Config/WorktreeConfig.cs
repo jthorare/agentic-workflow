@@ -4,7 +4,8 @@ namespace Aw.Meta.Core.Config;
 /// <param name="Roots">Directories whose worktrees may be removed; null means the defaults (~/repos/aw-wt, the repo's .claude/worktrees, and the repo's worktree root when it is set elsewhere). The gate directory always counts.</param>
 /// <param name="BuildOutputs">Directory names whose untracked files don't keep a worktree; null means bin, obj, artifacts, node_modules, dist.</param>
 /// <param name="Enabled">Whether the triggers (merge-run, the watch) remove worktrees; false makes them only report. The explicit worktree-sweep always removes.</param>
-public sealed record WorktreeConfig(IReadOnlyList<string>? Roots = null, IReadOnlyList<string>? BuildOutputs = null, bool Enabled = true)
+/// <param name="KeepBranchTrees">Whether a non-gate worktree on a branch whose pull request ended is kept until the lane's --done names it (#4552); false keeps today's rules.</param>
+public sealed record WorktreeConfig(IReadOnlyList<string>? Roots = null, IReadOnlyList<string>? BuildOutputs = null, bool Enabled = true, bool KeepBranchTrees = false)
 {
     /// <summary>The build output directory names when the config gives none.</summary>
     public static IReadOnlyList<string> DefaultBuildOutputs { get; } = ["bin", "obj", "artifacts", "node_modules", "dist"];
