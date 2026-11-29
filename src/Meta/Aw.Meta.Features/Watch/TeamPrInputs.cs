@@ -41,29 +41,31 @@ internal sealed class TeamPrInputs(RepoCommands repo, IKeyValueStore values, IMe
         return branches.IsError ? branches.Error : new TeamPrFacts(MergeQueued.Parse(handed.Value).Keys.ToHashSet(), ready, branches.Value);
     }
 
-    /// <summary>The pull requests lanes said were ready that the poll's listing (the 50 newest) does not hold and that are not known to have ended: each is read from GitHub, and those found merged or closed are returned. Without this a queued pull request that merged and scrolled out of the listing stayed in the merge queue for good (#3738). A read that fails leaves the pull request for the next poll.</summary>
+    /// <summary>Views from GitHub, one `gh pr view` each, every pull request the team owns that the poll's listing (the 50 newest) does not hold and that is not known to have ended: those a lane said were ready and those in the merge queue. The merged and closed ones let the merge queue drop them (#3738); the open ones join the watch snapshot, so the start line counts them and their head changes are reported (#4554). A view that fails leaves the pull request for the next poll.</summary>
     /// <param name="team">The team config (the repo).</param>
     /// <param name="listed">The numbers the listing holds.</param>
     /// <param name="ended">The numbers already known to have ended.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The ended pull requests found, or the inbox read's error.</returns>
-    internal async ValueTask<Result<IReadOnlyList<PrView>>> EndedOutsideListing(TeamConfig team, IReadOnlySet<int> listed, IReadOnlySet<int> ended, CancellationToken cancellationToken)
+    /// <returns>The pull requests viewed, in any state, or the inbox or merge queue read's error.</returns>
+    internal async ValueTask<Result<IReadOnlyList<PrView>>> OutsideListing(TeamConfig team, IReadOnlySet<int> listed, IReadOnlySet<int> ended, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(team);
+        var handed = await values.Get(KvKeys.MergeQueued, cancellationToken).ConfigureAwait(false);
         var inbound = await messages.Messages(cancellationToken).ConfigureAwait(false);
-        if (inbound.IsError)
+        if (handed.IsError || inbound.IsError)
         {
-            return inbound.Error;
+            return handed.IsError ? handed.Error : inbound.Error;
         }
 
         var found = new List<PrView>();
-        var ready = inbound.Value.Where(m => m.Class is { Kind: MessageKind.Ready, Pr: not null }).Select(m => m.Class.Pr.GetValueOrDefault()).ToHashSet();
-        foreach (var pr in ready.Where(pr => !listed.Contains(pr) && !ended.Contains(pr)).Order())
+        var owned = inbound.Value.Where(m => m.Class is { Kind: MessageKind.Ready, Pr: not null }).Select(m => m.Class.Pr.GetValueOrDefault()).ToHashSet();
+        owned.UnionWith(MergeQueued.Parse(handed.Value).Keys);
+        foreach (var pr in owned.Where(pr => !listed.Contains(pr) && !ended.Contains(pr)).Order())
         {
-            var view = await repo.View(team.Repo, pr, "state").ConfigureAwait(false);
-            if (view.IsSuccess && view.Value.State is PrState.Merged or PrState.Closed)
+            var view = await repo.Summary(team.Repo, pr).ConfigureAwait(false);
+            if (view.IsSuccess)
             {
-                found.Add(new PrView(pr, view.Value.State, IsDraft: false, string.Empty, string.Empty));
+                found.Add(view.Value);
             }
         }
 
