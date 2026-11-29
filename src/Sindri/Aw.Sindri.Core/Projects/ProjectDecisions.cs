@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 
 namespace Aw.Sindri.Core.Projects;
@@ -192,7 +191,7 @@ public static partial class ProjectDecisions
     private static Result<ProjectAttached> Event(CommandId command, ProjectId id, ProjectDraft draft, string? name)
     {
         var (links, linked) = ProjectLinks.Split(draft.Links);
-        IReadOnlyList<BranchSource>? branches = linked.Count == 0 ? draft.Branches : [.. draft.Branches ?? [], .. linked];
+        var branches = linked.Count == 0 ? draft.Branches : [.. draft.Branches ?? [], .. linked];
         var fields = Fields(draft.State, links, draft.Notes);
         if (fields.IsError)
         {
@@ -232,7 +231,7 @@ public static partial class ProjectDecisions
     }
 
     private static Result<IReadOnlyList<string>> Fields(ProjectState? state, IReadOnlyList<string>? links, string? notes) =>
-        FieldError(state, links, notes) is { } error ? error : [.. (links ?? []).Select(static l => l.Trim())];
+        FieldError(state, links, notes) is { } error ? error : (links ?? []).Select(static l => l.Trim()).ToList();
 
     private static Error? FieldError(ProjectState? state, IReadOnlyList<string>? links, string? notes) =>
         StateError(state) ?? NotesError(notes) ?? LinksError(links);
