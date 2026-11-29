@@ -12,7 +12,7 @@ internal sealed partial class ContextPageViewModel
 
     private IReadOnlyList<AnswerFile> _askedFiles = [];
 
-    private int? _questionFiles;   // set by a question whose answer drew no lens node: how many files it named; null when no question asked for the sentence
+    private int? _questionFiles;   // how many files the last question's answer named (0 when none); null when the read on the page is not a question's, or was forgotten
 
     /// <summary>The files the last resolved question returned, in the order the answer gave them.</summary>
     public IReadOnlyList<AnswerFile> AnswerFiles { get; private set; } = [];
