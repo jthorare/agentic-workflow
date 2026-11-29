@@ -799,4 +799,38 @@ check "two waiters: exactly one run started publishing" "$(cat "$WORK/w1.log" "$
 check "two waiters: exactly one publish ran" "$(grep -c '^sindri rev=' "$FAKE_LOG")" "1"
 check "two waiters: the lock is released after" "$([ -e "$B/.lock" ] && echo yes || echo no)" "no"
 
+# #4578: -dirty is per binary. A binary's inputs/<name>.rev ends in -dirty only when a file under its own pathspecs (its .paths) is
+# uncommitted or untracked; build-info keeps the whole build's stamp. Each case publishes into a fresh state dir, so all eight publish.
+g add -A; ccommit -m "clean tree for the per-binary -dirty rows"
+HEADC="$(g rev-parse HEAD)"
+dirty_case() { # dirty_case <label>: publish into a fresh state dir; DB is its build dir
+  export AW_STATE_DIR="$WORK/state-dirty-$1"; B="$AW_STATE_DIR/bin/cs"
+  : > "$FAKE_LOG"; out="$(bash "$INSTALL" --publish 2>&1)"; rc=$?
+  DB="$B/$(stamps | tr -d ' ')"
+}
+dirty_revs() { grep -l -- '-dirty$' "$DB"/inputs/*.rev 2> /dev/null | xargs -n1 basename 2> /dev/null | sed 's/\.rev$//' | LC_ALL=C sort | tr '\n' ' '; }
+
+dirty_case clean
+check "per-binary -dirty: a clean tree publishes" "$rc" "0"
+check "per-binary -dirty: a clean tree stamps no binary -dirty" "$(dirty_revs)" ""
+check "per-binary -dirty: a clean tree stamps each binary with the commit" "$(cat "$DB"/inputs/*.rev | sort -u)" "$HEADC"
+
+echo 'class U {}' > "$REPO/src/Judge/Aw.Judge.Host/Untracked.cs"
+dirty_case judge
+check "per-binary -dirty: an untracked file under src/Judge publishes" "$rc" "0"
+check "per-binary -dirty: aw-readiness's inputs don't hold src/Judge" "$(grep -c '^src/Judge' "$DB/inputs/aw-readiness.paths")" "0"
+check "per-binary -dirty: an untracked file under src/Judge stamps only judge" "$(dirty_revs)" "judge "
+check "per-binary -dirty: judge's .rev is the commit with -dirty" "$(cat "$DB/inputs/judge.rev")" "$HEADC-dirty"
+check "per-binary -dirty: aw-readiness's .rev is the bare commit" "$(cat "$DB/inputs/aw-readiness.rev")" "$HEADC"
+check "per-binary -dirty: build-info keeps the whole build's stamp" "$(grep '^commit=' "$DB/build-info")" "commit=$HEADC-dirty"
+has "per-binary -dirty: says judge is stamped -dirty" "$out" "judge is stamped $HEADC-dirty"
+check "per-binary -dirty: says no other binary is stamped -dirty" "$(printf '%s\n' "$out" | grep -c ' is stamped .*-dirty: ')" "1"
+rm -f "$REPO/src/Judge/Aw.Judge.Host/Untracked.cs"
+
+bump "<!-- a root build file every binary reads -->"
+dirty_case root
+check "per-binary -dirty: Directory.Build.props is in every binary's inputs" "$(grep -lx 'Directory.\*' "$DB"/inputs/*.paths | wc -l | tr -d ' ')" "8"
+check "per-binary -dirty: a change to a root build file stamps every binary" "$(dirty_revs)" "$ALL8"
+g checkout -q -- Directory.Build.props
+
 [ "$fail" = 0 ] && echo "all install-cs tests passed" || { echo "install-cs tests FAILED"; exit 1; }
