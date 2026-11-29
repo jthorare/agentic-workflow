@@ -254,18 +254,27 @@ project_dirs() { # project_dirs <csproj, relative to the checkout>: the project 
   done
   printf '%s\n' $dirs
 }
+input_specs() { # input_specs <csproj>: the git pathspecs of one binary's inputs, one per line: the root build files, the project dir of it
+  # and of every project it references, and the files outside src/ those projects embed. Recorded as inputs/<name>.paths, so aw-meta
+  # health can tell whether origin/main changed them since the build (#4249).
+  local d
+  {
+    printf '%s\n' "${ROOT_BUILD_INPUTS[@]}"
+    for d in $(project_dirs "$1"); do
+      printf '%s\n' "$d"
+      case "$d" in
+        src/Sindri | src/Sindri/*) printf '%s\n' "${SINDRI_EXTRA_INPUTS[@]}" ;;
+        src/Judge | src/Judge/*) printf '%s\n' "${JUDGE_EXTRA_INPUTS[@]}" ;;
+      esac
+    done
+  } | awk '!seen[$0]++'
+}
 input_hash() { # input_hash <csproj> [<publish arg>...]: the hash of one binary's inputs, made as the stamp is: SDK, platform, its
   # publish arguments (#3727: a new one, such as ReadyToRun, must publish it again), the files and their git hashes
-  local proj="$1" list d specs=("${ROOT_BUILD_INPUTS[@]}")
+  local proj="$1" list s specs=()
   shift
+  while IFS= read -r s; do specs+=("$s"); done < <(input_specs "$proj")
   list="$(mktemp "${TMPDIR:-/tmp}/install-cs-bin.XXXXXX")"
-  for d in $(project_dirs "$proj"); do
-    specs+=("$d")
-    case "$d" in
-      src/Sindri | src/Sindri/*) specs+=("${SINDRI_EXTRA_INPUTS[@]}") ;;
-      src/Judge | src/Judge/*) specs+=("${JUDGE_EXTRA_INPUTS[@]}") ;;
-    esac
-  done
   # A git that dies here (killed under memory pressure) stops the publish with a message; it never ends the script silently (#3218).
   git -C "$root" ls-files -z --cached --others --exclude-standard -- "${specs[@]}" > "$list.z" \
     || { rm -f "$list" "$list.z"; die "git ls-files failed while hashing the inputs of $proj (git ended with an error; run it again)"; }
@@ -506,6 +515,8 @@ publish() {
     if [ -n "$from" ]; then
       have="$(cat "$from/inputs/$name.sha256" 2> /dev/null || true)"
       if [ "$have" = "$want" ] && [ -f "$from/inputs/$name.files" ] && reuse "$name" "$from"; then
+        # written fresh, so a binary copied from a build made before #4249 gets its pathspecs too
+        input_specs "$proj" > "$stage/inputs/$name.paths"
         say "reusing $name from $cur"
         return 0
       fi
@@ -525,6 +536,7 @@ publish() {
     done
     printf '%s\n' "$want" > "$stage/inputs/$name.sha256"
     printf '%s\n' "$revision" > "$stage/inputs/$name.rev"
+    input_specs "$proj" > "$stage/inputs/$name.paths"
     rm -rf "$out"
   }
   # reuse <name> <build dir>: pub()'s merge, from the files the earlier publish of <name> left in <build dir> (never moved: the
