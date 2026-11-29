@@ -37,6 +37,10 @@ public sealed class InMemoryCommandRunner : ICommandRunner
 
     private readonly List<(Func<CommandRequest, bool> Match, Func<CommandRequest, Task<CommandResult>> Result)> _script = [];
 
+    // Last rule of every script: the sweep moves a tree aside before it removes it, and a script with no "worktree move" rule lets the move succeed, as git does for a clean tree.
+    private static readonly (Func<CommandRequest, bool> Match, Func<CommandRequest, Task<CommandResult>> Result) _moveDefault =
+        (request => string.Join(' ', request.Argv).Contains("worktree move ", StringComparison.Ordinal), _ => Task.FromResult(new CommandResult(0, string.Empty, string.Empty, TimedOut: false)));
+
     /// <summary>Answers every command whose argument vector, joined by spaces, contains <paramref name="text"/> (earlier rules win).</summary>
     /// <param name="text">What the command line contains.</param>
     /// <param name="stdout">The output.</param>
@@ -91,7 +95,7 @@ public sealed class InMemoryCommandRunner : ICommandRunner
         }
 
         var argv = request.Argv;
-        if (_script.FirstOrDefault(rule => rule.Match(request)) is { Result: { } answer })
+        if (_script.Append(_moveDefault).FirstOrDefault(rule => rule.Match(request)) is { Result: { } answer })
         {
             return await answer(request).WaitAsync(cancellationToken);
         }
