@@ -28,13 +28,13 @@ public sealed class BinaryStaleHealthTests
     {
         _ = _world.Runner.When("rev-parse --verify -q origin/main^{commit}", stdout: main + "\n");
         _ = _world.Runner.When("show origin/main:scripts/meta-build-paths.txt", stdout: "# The files aw-meta is built from\nglobal.json\n\nsrc/Meta\n");
-        _ = _world.Runner.When($"diff --quiet meta1 {main} -- global.json src/Meta", exitCode: metaDiff);
+        _ = _world.Runner.When($"diff --quiet meta1...{main} -- global.json src/Meta", exitCode: metaDiff);
     }
 
     private void Diff(string revision, string paths, int exitCode, string main = Main) =>
-        _world.Runner.When($"diff --quiet {revision} {main} -- {paths}", exitCode: exitCode);
+        _world.Runner.When($"diff --quiet {revision}...{main} -- {paths}", exitCode: exitCode);
 
-    private int Diffs(string revision) => _world.Runner.Lines.Count(l => l.Contains($"diff --quiet {revision} ", StringComparison.Ordinal));
+    private int Diffs(string revision) => _world.Runner.Lines.Count(l => l.Contains($"diff --quiet {revision}...", StringComparison.Ordinal));
 
     [Fact, Trait("Lane", "unit")]
     public async Task A_binary_whose_inputs_changed_on_origin_main_is_named_with_the_install_fix()
@@ -52,7 +52,7 @@ public sealed class BinaryStaleHealthTests
         Assert.DoesNotContain("judge", line, StringComparison.Ordinal);
         Assert.DoesNotContain("aw-meta", line, StringComparison.Ordinal);
         Assert.Contains("Fix: scripts/install-cs.sh", line, StringComparison.Ordinal);
-        Assert.Contains("git -C /kit diff --quiet aaa m41n -- src/Sindri src/Aw.Kernel", _world.Runner.Lines, StringComparer.Ordinal);
+        Assert.Contains("git -C /kit diff --quiet aaa...m41n -- src/Sindri src/Aw.Kernel", _world.Runner.Lines, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -115,6 +115,18 @@ public sealed class BinaryStaleHealthTests
 
         Assert.NotNull(line);
         Assert.Contains("unknown: aw-meta (not stamped with a commit)", line, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_reused_binary_with_no_revision_is_unknown_never_silent()
+    {
+        OriginMain();
+        _ = _binaries.With("judge", "", "src/Judge");
+
+        var line = await Warning();
+
+        Assert.NotNull(line);
+        Assert.Contains("unknown: judge (not stamped with a commit)", line, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -188,8 +200,8 @@ public sealed class BinaryStaleHealthTests
         var moved = new MetaWorld();
         _ = moved.Runner.When("rev-parse --verify -q origin/main^{commit}", stdout: "n3w\n");
         _ = moved.Runner.When("show origin/main:scripts/meta-build-paths.txt", stdout: "src/Meta\n");
-        _ = moved.Runner.When("diff --quiet meta1 n3w -- src/Meta", exitCode: 0);
-        _ = moved.Runner.When("diff --quiet aaa n3w -- src/Sindri", exitCode: 1);
+        _ = moved.Runner.When("diff --quiet meta1...n3w -- src/Meta", exitCode: 0);
+        _ = moved.Runner.When("diff --quiet aaa...n3w -- src/Sindri", exitCode: 1);
         var line = await new BinaryStaleCheck(moved.Runner, _binaries, _build, _world.Values, Paths).Warning(CancellationToken.None);
 
         Assert.NotNull(line);

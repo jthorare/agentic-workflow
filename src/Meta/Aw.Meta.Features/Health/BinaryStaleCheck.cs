@@ -86,7 +86,7 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
             return new Verdict(name, state, $"built at {revision}");
         }
 
-        var run = await runner.Run(new CommandRequest(["git", "-C", toolkit, "diff", "--quiet", revision, main, "--", .. inputs], _timeout), cancellationToken).ConfigureAwait(false);
+        var run = await runner.Run(new CommandRequest(["git", "-C", toolkit, "diff", "--quiet", $"{revision}...{main}", "--", .. inputs], _timeout), cancellationToken).ConfigureAwait(false);
         State? judged = run.IsSuccess && !run.Value.TimedOut ? run.Value.ExitCode switch { 0 => State.Current, 1 => State.Stale, _ => null } : null;
         if (judged is not { } verdict)
         {

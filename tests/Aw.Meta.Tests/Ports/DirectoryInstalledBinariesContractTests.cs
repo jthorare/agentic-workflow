@@ -47,5 +47,26 @@ public sealed class DirectoryInstalledBinariesContractTests : InstalledBinariesC
         Assert.Equal(["src/Judge", "src/Aw.Kernel"], read.Value[0].Paths);
     }
 
+    // install-cs.sh's reuse() copies a .rev only when the earlier build has one, so a binary reused from a build older than .rev has a .sha256
+    // and a .paths but no .rev. It must still be listed (with no revision, which health calls unknown), never left out.
+    [Fact]
+    public async Task A_binary_with_no_rev_file_is_listed_with_no_revision()
+    {
+        var inputs = Path.Combine(_root, "norev", "inputs");
+        _ = Directory.CreateDirectory(inputs);
+        await File.WriteAllTextAsync(Path.Combine(inputs, "judge.sha256"), "0123\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(inputs, "judge.paths"), "src/Judge\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(inputs, "sindri.rev"), "aaa\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(inputs, "sindri.sha256"), "4567\n", TestContext.Current.CancellationToken);
+
+        var read = await new DirectoryInstalledBinaries(inputs).Read(CancellationToken.None);
+
+        Assert.True(read.IsSuccess);
+        Assert.Equal(["judge", "sindri"], read.Value.Select(static b => b.Name));
+        Assert.Equal(string.Empty, read.Value[0].Revision);
+        Assert.Equal(["src/Judge"], read.Value[0].Paths);
+        Assert.Equal("aaa", read.Value[1].Revision);
+    }
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

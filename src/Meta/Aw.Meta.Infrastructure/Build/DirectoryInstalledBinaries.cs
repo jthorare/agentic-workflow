@@ -5,8 +5,10 @@ using Aw.Meta.Core.Ports;
 namespace Aw.Meta.Infrastructure.Build;
 
 /// <summary>
-/// IInstalledBinaries over $AW_STATE_DIR/bin/cs/current/inputs: one &lt;name&gt;.rev per binary (its first line is the commit), and its
-/// &lt;name&gt;.paths when the install wrote one (one git pathspec per line; blank lines are not pathspecs, since an empty one matches the whole tree).
+/// IInstalledBinaries over $AW_STATE_DIR/bin/cs/current/inputs: a binary is any stem of a &lt;name&gt;.sha256, &lt;name&gt;.rev or &lt;name&gt;.paths
+/// file. Its &lt;name&gt;.rev's first line is the commit, or "" when there is no .rev (install-cs.sh reuses a binary from a build older than
+/// .rev without one, and that binary must read as unknown, never be left out). Its &lt;name&gt;.paths, when the install wrote one, holds one git
+/// pathspec per line; blank lines are not pathspecs, since an empty one matches the whole tree.
 /// </summary>
 /// <param name="inputs">The build's inputs directory.</param>
 internal sealed class DirectoryInstalledBinaries(string inputs) : IInstalledBinaries
@@ -22,10 +24,17 @@ internal sealed class DirectoryInstalledBinaries(string inputs) : IInstalledBina
         try
         {
             var found = new List<InstalledBinary>();
-            foreach (var rev in Directory.EnumerateFiles(inputs, "*.rev"))
+            var names = new[] { "*.sha256", "*.rev", "*.paths" }
+                .SelectMany(pattern => Directory.EnumerateFiles(inputs, pattern))
+                .Select(Path.GetFileNameWithoutExtension)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal);
+            foreach (var name in names)
             {
-                var name = Path.GetFileNameWithoutExtension(rev);
-                var revision = (await File.ReadAllLinesAsync(rev, cancellationToken).ConfigureAwait(false)).FirstOrDefault()?.Trim() ?? string.Empty;
+                var rev = Path.Combine(inputs, name + ".rev");
+                var revision = File.Exists(rev)
+                    ? (await File.ReadAllLinesAsync(rev, cancellationToken).ConfigureAwait(false)).FirstOrDefault()?.Trim() ?? string.Empty
+                    : string.Empty;
                 var pathsFile = Path.Combine(inputs, name + ".paths");
                 IReadOnlyList<string>? specs = File.Exists(pathsFile)
                     ? [.. (await File.ReadAllLinesAsync(pathsFile, cancellationToken).ConfigureAwait(false)).Select(static l => l.Trim()).Where(static l => l.Length > 0)]
