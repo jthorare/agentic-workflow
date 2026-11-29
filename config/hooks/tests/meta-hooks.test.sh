@@ -76,6 +76,24 @@ check "loop guard let it through: exit 0, the warning shown as a systemMessage" 
 OUT="$(stop "$P")"
 check "nothing owed: prints nothing" "$OUT" ""
 
+# Retry guard: problem-sync runs only for a session that has a state file, before stop-check, and never changes the stop's outcome.
+RG="$AW_STATE_DIR/retry-guard"; mkdir -p "$RG"
+printf '{"version":1}' > "$RG/s-1.json"
+: > "$CALLS"
+stop "$P"; RC=$?
+check "retry guard file: problem-sync runs with the session, then stop-check" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
+: > "$CALLS"
+STUB_RC=1 STUB_OUT="OWED reply to sindri-api: docs check" stop "$P"; RC=$?
+check "retry guard file, problem-sync failing: the stop is still decided by stop-check alone" "$RC:$(cat "$WORK/err")" "2:OWED reply to sindri-api: docs check"
+rm -f "$RG/s-1.json"
+: > "$CALLS"
+stop "$P"
+check "no retry guard file: problem-sync is not called" "$(cat "$CALLS")" "stop-check --session s-1 --transcript /t/s-1.jsonl"
+printf '{"version":1}' > "$RG/.hid.json"
+: > "$CALLS"
+stop '{"session_id":".hid","transcript_path":"/t/h.jsonl","stop_hook_active":false}'
+check "a session id that is not a plain id: problem-sync is not called" "$(cat "$CALLS")" "stop-check --session .hid --transcript /t/h.jsonl"
+
 STUB_RC=2 stop "$P"; RC=$?
 check "tool error: fails open" "$RC" "0"
 grep -q '"hook":"meta-stop-gate","cause":"meta-exit-2"' "$AW_STATE_DIR/logs/failopen.log" 2> /dev/null

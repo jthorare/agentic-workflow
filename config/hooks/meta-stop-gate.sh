@@ -38,6 +38,14 @@ TRANSCRIPT="$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/nu
 ACTIVE="$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false' 2>/dev/null)"
 [ -n "$SESSION" ] && [ -n "$TRANSCRIPT" ] || { failopen field-missing; exit 0; }
 
+# Retry guard (#4258): a session that has a retry-guard state file gets its problems turned into meta events. Only when the file exists
+# (the ordinary session has none), only for a plain session id, and never blocks or fails the stop: its output is dropped and a failure
+# only logs HOOK-FAILOPEN. stop-check below is unchanged.
+if [[ "$SESSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] && [ -f "${AW_STATE_DIR:-$HOME/.agentic-workflow}/retry-guard/$SESSION.json" ]; then
+  sync_guard=("$META"); command -v timeout > /dev/null 2>&1 && sync_guard=(timeout 10 "$META")
+  AW_LOG_LEVEL=none "${sync_guard[@]}" problem-sync --session "$SESSION" > /dev/null 2>&1 || failopen "problem-sync-exit-$?"
+fi
+
 args=(stop-check --session "$SESSION" --transcript "$TRANSCRIPT")
 [ "$ACTIVE" = "true" ] && args+=(--hook-active)
 OUT="$(AW_LOG_LEVEL=none "$META" "${args[@]}" 2>&1)"
