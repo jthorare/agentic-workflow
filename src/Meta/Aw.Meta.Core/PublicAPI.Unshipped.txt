@@ -3015,6 +3015,8 @@ Aw.Meta.Core.Ports.InstalledBinary.Paths.get -> System.Collections.Generic.IRead
 Aw.Meta.Core.Ports.InstalledBinary.Paths.init -> void
 Aw.Meta.Core.Ports.InstalledBinary.Revision.get -> string!
 Aw.Meta.Core.Ports.InstalledBinary.Revision.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.get -> bool
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.init -> void
 override Aw.Meta.Core.Ports.InstalledBinary.Equals(object? obj) -> bool
 override Aw.Meta.Core.Ports.InstalledBinary.GetHashCode() -> int
 override Aw.Meta.Core.Ports.InstalledBinary.ToString() -> string!

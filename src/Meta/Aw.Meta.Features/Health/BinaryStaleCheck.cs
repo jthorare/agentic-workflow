@@ -77,6 +77,7 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
     // read that file, and an empty list means it names no pathspec.
     private static Verdict? Unjudgeable(InstalledBinary binary) => binary switch
     {
+        { Unreadable: true } => new Verdict(binary.Name, State.Unknown, "its build record can't be read"),
         { Revision: "" or "unknown" } => new Verdict(binary.Name, State.Unknown, "not stamped with a commit"),
         _ when binary.Revision.EndsWith(Dirty, StringComparison.Ordinal) => new Verdict(binary.Name, State.Unknown, $"built from uncommitted changes at {binary.Revision[..^Dirty.Length]}"),
         { Name: Self, Paths: null } => new Verdict(binary.Name, State.Unknown, MetaPathsUnreadable),

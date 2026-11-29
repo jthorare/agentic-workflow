@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Aw.Kernel.Testing;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Infrastructure.Build;
@@ -9,6 +10,8 @@ namespace Aw.Meta.Tests.Ports;
 public sealed class DirectoryInstalledBinariesContractTests : InstalledBinariesContract, IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("aw-meta-inputs-").FullName;
+
+    private string? _unreadable;
 
     protected override IInstalledBinaries Create(IReadOnlyList<(string Name, string Revision, string[]? Paths)>? binaries)
     {
@@ -30,6 +33,18 @@ public sealed class DirectoryInstalledBinariesContractTests : InstalledBinariesC
         }
 
         return new DirectoryInstalledBinaries(inputs);
+    }
+
+    // A .rev with no read permission makes ReadAllLines throw UnauthorizedAccessException. Root ignores file permissions, so the case is
+    // skipped there. Dispose gives the permission back so the temp tree can be deleted.
+    [UnsupportedOSPlatform("windows")]
+    protected override IInstalledBinaries CreateWithUnreadable((string Name, string Revision, string[] Paths) readable, string unreadable)
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "root ignores file permissions");
+        _ = Create([(readable.Name, readable.Revision, readable.Paths), (unreadable, "bbb", ["src/Judge"])]);
+        _unreadable = Path.Combine(_root, "current", "inputs", unreadable + ".rev");
+        File.SetUnixFileMode(_unreadable, UnixFileMode.None);
+        return new DirectoryInstalledBinaries(Path.Combine(_root, "current", "inputs"));
     }
 
     // install-cs.sh writes one pathspec per line with a trailing newline; a blank line is not a pathspec (an empty one would match the whole tree).
@@ -68,5 +83,13 @@ public sealed class DirectoryInstalledBinariesContractTests : InstalledBinariesC
         Assert.Equal("aaa", read.Value[1].Revision);
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        if (_unreadable is not null && !OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(_unreadable, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        Directory.Delete(_root, recursive: true);
+    }
 }

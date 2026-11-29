@@ -23,6 +23,15 @@ public sealed class InMemoryInstalledBinaries : IInstalledBinaries
         return this;
     }
 
+    /// <summary>Records a binary whose .rev or .paths can't be read: listed with no revision and no paths, marked unreadable.</summary>
+    /// <param name="name">The binary's name.</param>
+    /// <returns>This fake.</returns>
+    public InMemoryInstalledBinaries WithUnreadable(string name)
+    {
+        _binaries.Add(new InstalledBinary(name, string.Empty, Paths: null) { Unreadable = true });
+        return this;
+    }
+
     /// <inheritdoc />
     public ValueTask<Result<IReadOnlyList<InstalledBinary>>> Read(CancellationToken cancellationToken) =>
         ValueTask.FromResult<Result<IReadOnlyList<InstalledBinary>>>(Unreadable

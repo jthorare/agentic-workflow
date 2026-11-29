@@ -253,6 +253,23 @@ public sealed class BinaryStaleHealthTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task One_unreadable_build_record_is_unknown_and_the_others_are_still_judged()
+    {
+        OriginMain();
+        _ = _binaries.WithUnreadable("judge").With("sindri", "aaa", "src/Sindri");
+        Diff("aaa", "src/Sindri", exitCode: 1);
+
+        var line = await Warning();
+
+        Assert.NotNull(line);
+        Assert.Contains("stale: sindri (built at aaa)", line, StringComparison.Ordinal);
+        Assert.Contains("unknown: judge (its build record can't be read)", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("the installed build's record can't be read", line, StringComparison.Ordinal);
+        Assert.Contains("Fix: scripts/install-cs.sh", line, StringComparison.Ordinal);
+        Assert.DoesNotContain(_world.Runner.Lines, l => l.Contains("diff --quiet ...", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Without_a_checkout_every_binary_is_unknown_and_nothing_is_compared()
     {
         _ = _binaries.With("judge", "bbb", "src/Judge");
