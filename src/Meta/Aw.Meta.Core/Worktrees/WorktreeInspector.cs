@@ -231,6 +231,10 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             : (status.Value, physical.Value, committer.Value);
     }
 
+    // A process holding a file in the tree, leaving out the OS file browser (#4515).
+    private static List<ProcessLocation> OccupantsOf(IReadOnlyList<ProcessLocation> scan, List<string> places) =>
+        [.. scan.Where(p => !OsMetadata.IsFileBrowser(p.Command) && places.Exists(place => p.Paths.Any(path => WorktreeRoots.Inside(place, path))))];
+
     private static WorktreeFacts Compose(Inspection inspection, WorktreeEntry entry, int? gatePr, PrBranch? pull, GitFacts git)
     {
         var places = new[] { entry.Path, git.Physical }.Select(WorktreeRoots.Normalize).Distinct(StringComparer.Ordinal).ToList();
@@ -247,7 +251,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             HeadMerged = git.NotInMain == 0,
             UnpushedCommits = git.Unpushed,
             DirtyEntries = StatusPorcelain.Significant(git.Status, inspection.Team.Worktrees.EffectiveBuildOutputs),
-            Occupants = [.. inspection.Scan.Where(p => places.Exists(place => p.Paths.Any(path => WorktreeRoots.Inside(place, path))))],
+            Occupants = OccupantsOf(inspection.Scan, places),
             ChangedSinceSweep = git.Changed,
             ChangedSinceEnd = gatePr is null && pull is { State: PrState.Merged or PrState.Closed, EndedAt: { } ended } && !(inspection.Since > ended),
             EndedAtUnknown = gatePr is null && pull is { State: PrState.Merged or PrState.Closed, EndedAt: null },
@@ -259,6 +263,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             PrHead = HeadOf(pull),
             CommitsAfterPrHead = git.Ahead,
             Done = inspection.Scope.Done,
+            KeepBranchTrees = inspection.Team.Worktrees.KeepBranchTrees,
             KeepNoPr = !inspection.Scope.IncludeNoPr,
             GatePr = gatePr,
             HeadIsGateMerge = gatePr is not null && git.Committer == GateCommitter,
