@@ -21,7 +21,7 @@ public sealed record ReviewFacts
     /// <summary>The sha of a "qa passed sha" line right after that OK; null when there is none (no qa requirement).</summary>
     public string? QaSha { get; init; }
 
-    /// <summary>In review.mode counts, the sender of the pull request's first ready that isn't dismissed: only its readies, by that name or from the socket of that first ready, (and readies with no sender name) count; null outside counts mode, with no ready, or when that ready had no sender name.</summary>
+    /// <summary>In review.mode counts, the sender of the pull request's first ready, dismissed or not, that isn't marked not-owner (`inbox-dismiss --not-owner`): only its readies, by that name or from the socket of that first ready, (and readies with no sender name) count; null outside counts mode, with no ready, or when that ready had no sender name.</summary>
     public string? ReadyOwner { get; init; }
 
     /// <summary>The sender of the newest ready that did not count because <see cref="ReadyOwner"/> owns the readies; null when no such ready came after the one that counts.</summary>
@@ -30,7 +30,7 @@ public sealed record ReviewFacts
     /// <summary>The sha on the first line of that ignored ready; null when there is none or it names no sha.</summary>
     public string? IgnoredReadySha { get; init; }
 
-    /// <summary>The sha on the first line of the newest ready message for the pull request that counts; null when there is no such message.</summary>
+    /// <summary>The sha on the first line of the newest ready message for the pull request that counts (a ready marked not-owner never does); null when there is no such message.</summary>
     public string? ReadySha { get; init; }
 
     /// <summary>Whether that ready message has a line that is exactly "0 passed, 0 skipped, 0 failed (build only)" once trimmed, in any case: the lane built and ran no test. In review.mode counts it stands in for a count line that passed tests.</summary>
