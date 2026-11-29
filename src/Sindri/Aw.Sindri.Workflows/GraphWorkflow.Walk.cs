@@ -22,6 +22,7 @@ internal sealed partial class GraphWorkflow
         {
             var id = NodeId.From(step.Node);
             _ = _decided.Add(id);
+            _tokens += step.Tokens;   // a copied step's tokens count toward the budget, as they do in the run page's sum (#4550)
             if (step.Taken.Count > 0)
             {
                 _taken[id] = step.Taken;
