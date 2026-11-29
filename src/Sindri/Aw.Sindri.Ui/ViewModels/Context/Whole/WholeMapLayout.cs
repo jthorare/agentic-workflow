@@ -45,7 +45,7 @@ internal static partial class WholeMapLayout
     /// <summary>The space between the overview's columns and the open columns beside them.</summary>
     internal const double TileGap = 32;
 
-    /// <summary>The window width taken when none is given: wide enough for the three Core groups side by side.</summary>
+    /// <summary>The window width taken when none is given; an opened area's stage comes from it until the real stage size is known.</summary>
     internal const double DefaultWidth = 1440;
 
     /// <summary>The margin around the world.</summary>

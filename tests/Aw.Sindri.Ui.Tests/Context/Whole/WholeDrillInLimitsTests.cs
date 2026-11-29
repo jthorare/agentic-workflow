@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 namespace Aw.Sindri.Ui.Tests.Context.Whole;
 
-/// <summary>The drill-in's limits (#3674, meta's decisions 1 and 5): at most 40 nodes on the canvas, the Core band's columns by window width, the bands by node kind, no zoom below 50%.</summary>
+/// <summary>The drill-in's limits (#3674, meta's decisions 1 and 5): at most 40 nodes on the canvas, the bands by node kind, no zoom below 50%.</summary>
 [Lane(TestLane.Unit)]
 public sealed class WholeDrillInLimitsTests
 {
@@ -14,17 +14,6 @@ public sealed class WholeDrillInLimitsTests
     [InlineData(6891, "List")]
     public void The_canvas_draws_forty_nodes_at_most_and_above_that_the_stage_is_the_list(int nodes, string stage) =>
         Assert.Equal(stage, WholeDrillIn.StageFor(nodes).ToString());
-
-    [Theory]
-    [InlineData(1920, 2)]
-    [InlineData(1390, 2)]
-    [InlineData(1389, 1)]
-    [InlineData(1280, 1)]
-    [InlineData(1138, 1)]
-    [InlineData(1137, 0)]
-    [InlineData(1000, 0)]
-    public void The_core_band_has_two_columns_from_1390_one_from_1138_and_below_that_the_list(double width, int columns) =>
-        Assert.Equal(columns, WholeDrillIn.CoreColumns(width));
 
     [Theory]
     [InlineData("route", "Entry")]

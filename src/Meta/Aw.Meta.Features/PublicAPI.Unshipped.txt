@@ -1409,3 +1409,5 @@ Aw.Meta.Features.Delegate.DelegateResponse.MovedNotice.get -> string?
 Aw.Meta.Features.Delegate.DelegateResponse.MovedNotice.init -> void
 Aw.Meta.Features.Delegate.DelegateResponse.MovedProblem.get -> string?
 Aw.Meta.Features.Delegate.DelegateResponse.MovedProblem.init -> void
+Aw.Meta.Features.Health.HealthResponse.StaleBinaries.get -> string?
+Aw.Meta.Features.Health.HealthResponse.StaleBinaries.init -> void

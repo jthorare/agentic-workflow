@@ -17,7 +17,9 @@
 # Only the binaries whose inputs changed are published (#3041). Each binary has its own input set: the project dirs of its project and
 # of every project it references (the ProjectReference closure), the root build files, and the few files outside src/ that the
 # projects embed (scripts/lib/sindri-build-inputs.sh). A build keeps the hash of each binary's inputs (inputs/<name>.sha256), the
-# top-level files its publish made (inputs/<name>.files) and the commit it was made at (inputs/<name>.rev). A publish compares each
+# top-level files its publish made (inputs/<name>.files) and the commit it was made at (inputs/<name>.rev; <commit>-dirty only when a file
+# under that binary's own inputs is uncommitted or untracked, #4578, while build-info and -p:SourceRevisionId carry the whole build's
+# stamp). A publish compares each
 # hash with the one in the build `current` names; a binary that matches is copied from that build (`install-cs: reusing judge from
 # <stamp>`) in the same order as a publish, so the first file of a name still wins (sindri-ui's libSkiaSharp.so). The stamp still
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
@@ -254,18 +256,27 @@ project_dirs() { # project_dirs <csproj, relative to the checkout>: the project 
   done
   printf '%s\n' $dirs
 }
+input_specs() { # input_specs <csproj>: the git pathspecs of one binary's inputs, one per line: the root build files, the project dir of it
+  # and of every project it references, and the files outside src/ those projects embed. Recorded as inputs/<name>.paths, so aw-meta
+  # health can tell whether origin/main changed them since the build (#4249).
+  local d
+  {
+    printf '%s\n' "${ROOT_BUILD_INPUTS[@]}"
+    for d in $(project_dirs "$1"); do
+      printf '%s\n' "$d"
+      case "$d" in
+        src/Sindri | src/Sindri/*) printf '%s\n' "${SINDRI_EXTRA_INPUTS[@]}" ;;
+        src/Judge | src/Judge/*) printf '%s\n' "${JUDGE_EXTRA_INPUTS[@]}" ;;
+      esac
+    done
+  } | awk '!seen[$0]++'
+}
 input_hash() { # input_hash <csproj> [<publish arg>...]: the hash of one binary's inputs, made as the stamp is: SDK, platform, its
   # publish arguments (#3727: a new one, such as ReadyToRun, must publish it again), the files and their git hashes
-  local proj="$1" list d specs=("${ROOT_BUILD_INPUTS[@]}")
+  local proj="$1" list s specs=()
   shift
+  while IFS= read -r s; do specs+=("$s"); done < <(input_specs "$proj")
   list="$(mktemp "${TMPDIR:-/tmp}/install-cs-bin.XXXXXX")"
-  for d in $(project_dirs "$proj"); do
-    specs+=("$d")
-    case "$d" in
-      src/Sindri | src/Sindri/*) specs+=("${SINDRI_EXTRA_INPUTS[@]}") ;;
-      src/Judge | src/Judge/*) specs+=("${JUDGE_EXTRA_INPUTS[@]}") ;;
-    esac
-  done
   # A git that dies here (killed under memory pressure) stops the publish with a message; it never ends the script silently (#3218).
   git -C "$root" ls-files -z --cached --others --exclude-standard -- "${specs[@]}" > "$list.z" \
     || { rm -f "$list" "$list.z"; die "git ls-files failed while hashing the inputs of $proj (git ended with an error; run it again)"; }
@@ -488,7 +499,7 @@ publish() {
   stage="$base/.stage.$$"
   rm -rf "$stage"; mkdir -p "$stage"
   (cd "$root" && tar -cf - -T "$inputs") | tar -xf - -C "$tree"
-  if [ -n "$dirty" ]; then say "the working tree has uncommitted changes under the build paths; the build is stamped $revision"; fi
+  if [ -n "$dirty" ]; then say "the working tree has uncommitted changes under the build paths; the build is stamped $revision, and each binary is stamped -dirty only when its own inputs hold a change"; fi
 
   local stampargs=(-p:SourceRevisionId="$revision" -p:AwBuildTime="$when")
   # The build `current` names: a binary whose inputs hash equals the one recorded there is copied from it, not published (#3041).
@@ -506,6 +517,8 @@ publish() {
     if [ -n "$from" ]; then
       have="$(cat "$from/inputs/$name.sha256" 2> /dev/null || true)"
       if [ "$have" = "$want" ] && [ -f "$from/inputs/$name.files" ] && reuse "$name" "$from"; then
+        # written fresh, so a binary copied from a build made before #4249 gets its pathspecs too
+        input_specs "$proj" > "$stage/inputs/$name.paths"
         say "reusing $name from $cur"
         return 0
       fi
@@ -524,8 +537,23 @@ publish() {
       [ -e "$stage/$(basename "$f")" ] || cp -R "$f" "$stage/"
     done
     printf '%s\n' "$want" > "$stage/inputs/$name.sha256"
-    printf '%s\n' "$revision" > "$stage/inputs/$name.rev"
+    input_specs "$proj" > "$stage/inputs/$name.paths"
+    binary_rev "$name" "$stage/inputs/$name.paths" "$stage/inputs/$name.rev"
     rm -rf "$out"
+  }
+  # binary_rev <name> <paths file> <rev file>: writes the commit, with -dirty only when a file under this binary's own pathspecs is uncommitted or
+  # untracked (#4578). One change under src/Judge no longer marks the other seven binaries -dirty, so aw-meta health still judges them.
+  binary_rev() {
+    local name="$1" rev="$3" specs=() s st
+    while IFS= read -r s; do specs+=("$s"); done < "$2"
+    st="$(git -C "$root" status --porcelain -- "${specs[@]}" 2> /dev/null)" \
+      || die "git status failed while stamping $name (git ended with an error; run it again)"
+    if [ -n "$st" ]; then
+      say "$name is stamped $commit-dirty: its inputs hold uncommitted changes"
+      printf '%s\n' "$commit-dirty" > "$rev"
+    else
+      printf '%s\n' "$commit" > "$rev"
+    fi
   }
   # reuse <name> <build dir>: pub()'s merge, from the files the earlier publish of <name> left in <build dir> (never moved: the
   # build stays whole). False, with nothing staged for <name>, when one of them is gone.
@@ -536,6 +564,8 @@ publish() {
       [ -e "$stage/$f" ] || cp -R "$src/$f" "$stage/" || return 1
     done < "$src/inputs/$name.files"
     cp "$src/inputs/$name.sha256" "$src/inputs/$name.files" "$stage/inputs/"
+    # The .rev stays the earlier build's commit (the binary is that build's), while pub() writes .paths fresh: the inputs hash matched, so
+    # those pathspecs are this binary's inputs too. With no .rev to copy, aw-meta health lists the binary as unknown (no commit).
     if [ -f "$src/inputs/$name.rev" ]; then cp "$src/inputs/$name.rev" "$stage/inputs/"; fi
   }
   local aot=(-r "$platform" -p:RestoreLockedMode=false)

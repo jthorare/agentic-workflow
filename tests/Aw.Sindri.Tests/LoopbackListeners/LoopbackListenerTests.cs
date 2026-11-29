@@ -19,14 +19,23 @@ public sealed partial class LoopbackListenerTests
         using var held = new TcpListener(IPAddress.Loopback, 0);
         held.Start();
         var heldPort = ((IPEndPoint)held.LocalEndpoint).Port;
-        var calls = 0;
+        var handed = new List<int>();
 
-        var (listener, baseUri) = LoopbackListener.Start(() => ++calls == 1 ? heldPort : FreePort());
+        // #4570: FreePort releases its port before Start binds it, so a parallel test can take it and Start asks once more. The claim
+        // is that the taken port was refused and a later port bound, not how many tries that took.
+        var (listener, baseUri) = LoopbackListener.Start(() =>
+        {
+            var port = handed.Count == 0 ? heldPort : FreePort();
+            handed.Add(port);
+            return port;
+        });
         try
         {
             Assert.True(listener.IsListening);
             Assert.NotEqual(heldPort, baseUri.Port);
-            Assert.Equal(2, calls);
+            Assert.True(handed.Count >= 2, $"Start asked for {handed.Count} port(s); the held one must be refused first");
+            Assert.Equal(heldPort, handed[0]);
+            Assert.Equal(handed[^1], baseUri.Port);
         }
         finally
         {

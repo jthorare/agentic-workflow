@@ -10,6 +10,7 @@ internal sealed class SymbolsColumnViewModel
     private readonly Dictionary<string, FileSymbolsEntry> _files;
     private readonly string? _graphWhy;   // the graph reason sentence, when the graph is off or did not build
     private readonly bool _reasonIsSentence;   // the empty reason is a graph reason: whole sentences, not a "symbols · ..." fragment (#3862)
+    private readonly bool _current;   // the index answers at the map's commit (state ok): a .cs dash means the parser found nothing (#4438)
 
     /// <summary>The column over what the file map served.</summary>
     /// <param name="symbols">The served symbols object.</param>
@@ -36,6 +37,7 @@ internal sealed class SymbolsColumnViewModel
         NoRowTip = graphWhy;
 
         Unavailable = string.Equals(symbols.State, "unavailable", StringComparison.Ordinal);
+        _current = string.Equals(symbols.State, "ok", StringComparison.Ordinal);
         _files = (symbols.Files ?? []).ToDictionary(static f => f.Path, StringComparer.Ordinal);
     }
 
@@ -66,10 +68,10 @@ internal sealed class SymbolsColumnViewModel
         return !path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>The hover text of the dash cell of one file: the graph sentence only when the file needs the code graph, else null (#4418).</summary>
+    /// <summary>The hover text of the dash cell of one file: the graph sentence when the file needs the code graph (#4418); for a .cs file of a current index, that it has no functions or types (#4438); else null.</summary>
     /// <param name="path">The repo-relative path.</param>
-    /// <returns>The graph reason, or null.</returns>
-    internal string? NoRowTipFor(string path) => NeedsGraph(path) ? NoRowTip : null;
+    /// <returns>The graph reason, the no-symbols words, or null.</returns>
+    internal string? NoRowTipFor(string path) => NeedsGraph(path) ? NoRowTip : _current ? Labels.ContextSymbolsNoneInFile : null;
 
     /// <summary>The note line's symbols words: "symbols · from abcdef0, not 1234567 · none in these files"; a graph reason is whole sentences, so it stands alone, after the commits when they differ (#3862). The graph sentence shows only for a dash on a file the C# parser does not read (#4418).</summary>
     /// <param name="column">The column's heading word.</param>

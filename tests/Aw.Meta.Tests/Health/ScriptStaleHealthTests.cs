@@ -115,7 +115,7 @@ public sealed class ScriptStaleHealthTests
     {
         Hashes("heavy.sh", "aaa", "bbb");
         var service = new HealthService(
-            new HostProbe(_world.Processes, _world.Resources, new OomPolicyCheck(_world.Runner, _world.Paths), new ScriptStaleCheck(_world.Runner, Paths)),
+            new HostProbe(_world.Processes, _world.Resources, new OomPolicyCheck(_world.Runner, _world.Paths), new ScriptStaleCheck(_world.Runner, Paths), new BinaryStaleCheck(_world.Runner, new InMemoryInstalledBinaries(), new InMemoryBuildInfo(), _world.Values, _world.Paths)),
             new LaneCheck(_world.Config, new Core.Coordination.MissingLanes(_world.Sessions, _world.Messages, _world.Lanes), _world.LaneHealth, _world.Context),
             new OrphanKiller(_world.Processes, _world.Log, _world.Clock),
             _world.Values,

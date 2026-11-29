@@ -10,10 +10,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 /// </summary>
 internal sealed partial class WholeMapViewModel : ObservableObject
 {
-    /// <summary>Below this zoom the nodes are drawn as dots in their area's colour with one label per area (spec §3.2, about 35 %).</summary>
-    internal const double DotsBelow = 0.35;
-
-    /// <summary>The smallest scale the first open fits to: below it the whole map is too small to read even as dots, so the first open shows less than all of it.</summary>
+    /// <summary>The smallest scale the first open fits to: below it the whole map is too small to read, so the first open shows less than all of it.</summary>
     internal const double FirstOpenFloor = WholeDrillIn.MinZoom;
 
     /// <summary>The largest scale the map is drawn at: a small map is fitted up to twice its size so it fills a large window.</summary>
@@ -143,11 +140,6 @@ internal sealed partial class WholeMapViewModel : ObservableObject
     /// <param name="fit">The scale that shows the whole world.</param>
     /// <returns>The scale to open at.</returns>
     internal static double FirstOpenScale(double fit) => Math.Clamp(fit, FirstOpenFloor, MaxScale);
-
-    /// <summary>Whether nodes are drawn as dots at a scale.</summary>
-    /// <param name="scale">The zoom scale.</param>
-    /// <returns>True below <see cref="DotsBelow"/>.</returns>
-    internal static bool UsesDots(double scale) => scale < DotsBelow;
 
     /// <summary>A read starts: a quiet row over the stage; whatever was drawn stays.</summary>
     internal void Loading()

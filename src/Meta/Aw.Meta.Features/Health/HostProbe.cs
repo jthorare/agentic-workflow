@@ -8,7 +8,8 @@ namespace Aw.Meta.Features.Health;
 /// <param name="resources">Memory, disk and locks.</param>
 /// <param name="oom">Reads systemd's OOM policy for the advisory line.</param>
 /// <param name="stale">Compares the installed heavy scripts with the checkout's for the advisory line.</param>
-internal sealed class HostProbe(IProcessTable processes, IHostResources resources, OomPolicyCheck oom, ScriptStaleCheck stale)
+/// <param name="binaries">Compares the installed C# binaries and aw-meta with origin/main for the advisory line (#4249).</param>
+internal sealed class HostProbe(IProcessTable processes, IHostResources resources, OomPolicyCheck oom, ScriptStaleCheck stale, BinaryStaleCheck binaries)
 {
     internal async ValueTask<Result<HostReading>> Read(CancellationToken cancellationToken)
     {
@@ -20,6 +21,9 @@ internal sealed class HostProbe(IProcessTable processes, IHostResources resource
             return snapshot.IsError ? snapshot.Error : host.IsError ? host.Error : locks.Error;
         }
 
-        return new HostReading(snapshot.Value, host.Value, locks.Value, await oom.Warning(cancellationToken).ConfigureAwait(false), await stale.Warning(cancellationToken).ConfigureAwait(false));
+        return new HostReading(snapshot.Value, host.Value, locks.Value, await oom.Warning(cancellationToken).ConfigureAwait(false), await stale.Warning(cancellationToken).ConfigureAwait(false))
+        {
+            StaleBinaries = await binaries.Warning(cancellationToken).ConfigureAwait(false),
+        };
     }
 }

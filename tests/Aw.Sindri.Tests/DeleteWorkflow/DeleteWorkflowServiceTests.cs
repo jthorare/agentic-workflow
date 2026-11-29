@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
@@ -178,6 +179,42 @@ public sealed class DeleteWorkflowServiceTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_count_that_fails_archives_nothing_and_a_retry_deletes()
+    {
+        await _rig.Seed();
+        _ = Provision("workflow:drift-check");
+        _runs.CountFault = SindriErrors.LedgerUnavailable.With("runs.db: database or disk is full");
+
+        var failed = await _service.Handle(new DeleteWorkflowRequest(Slug, "owner"), Token);
+
+        Assert.True(failed.IsError);
+        Assert.Null((await _rig.Workflows.Get(Id, Token)).Value.ArchivedAt);   // why: the count is read before the archive, so a failing count leaves the workflow as it was
+        Assert.Empty(_rig.Recorded(EventTypes.WorkflowArchived));
+
+        _runs.CountFault = null;
+        var retried = await _service.Handle(new DeleteWorkflowRequest(Slug, "owner"), Token);
+
+        Assert.True(retried.IsSuccess);
+        Assert.Empty(retried.Value.ResourcesStayed);
+        Assert.True(retried.Value.BytesFreed > 0);
+    }
+
+    [Fact]
+    public async Task A_folder_that_cannot_be_put_back_is_named_with_where_it_now_is()
+    {
+        await _rig.Seed();
+        var files = new RestoreFailsFiles(new ResourceFiles(Root), onStage: () => AddRun(1, WorkflowRunStatus.Running, WorkflowRunMode.Live).GetAwaiter().GetResult());
+        var service = new DeleteWorkflowService(_rig.Workflows, _runs, files, _rig.Log);
+
+        var result = await service.Handle(new DeleteWorkflowRequest(Slug, "owner"), Token);   // a run started after the first check, so the purge restores the folder, and the restore fails
+
+        Assert.True(result.IsSuccess);
+        var stayed = Assert.Single(result.Value.ResourcesStayed);
+        Assert.StartsWith("workflow:drift-check", stayed, StringComparison.Ordinal);
+        Assert.Contains("/resources/.purging-0123", stayed, StringComparison.Ordinal);   // the owner stayed, and the answer says where its folder is
+    }
+
     private async Task AddRun(int occurrence, WorkflowRunStatus status, string mode)
     {
         var now = _rig.Harness.Clock.GetUtcNow();
@@ -193,5 +230,26 @@ public sealed class DeleteWorkflowServiceTests : IDisposable
         Assert.True(new ResourceStore(Root).Provision(parsed, plan).IsSuccess);
         File.WriteAllText(Path.Combine(Root, parsed.Folder, "scratch", "note.txt"), "kept");
         return new ResourceFiles(Root).List(parsed).Value.Sum(static e => e.SizeBytes);
+    }
+    private sealed class RestoreFailsFiles(IResourceFiles inner, Action onStage) : IResourceFiles
+    {
+        public Result<IReadOnlyList<ResourceEntry>> List(ResourceOwner? owner) => inner.List(owner);
+
+        public Result<int> Purge(ResourceOwner owner) => inner.Purge(owner);
+
+        public Result<IStagedPurge> Stage(ResourceOwner owner)
+        {
+            onStage();
+            return Results.Success<IStagedPurge>(new Stuck());
+        }
+
+        private sealed class Stuck : IStagedPurge
+        {
+            public int Count => 1;
+
+            public Result<int> Delete() => 1;
+
+            public Result<int> Restore() => SindriErrors.ResourcePurgeFailed.With("Could not put the folder back; it is now at /resources/.purging-0123abcd");
+        }
     }
 }

@@ -134,7 +134,7 @@ internal sealed partial class GraphWorkflow
         _current = node;
         await Record(Row(node, NodeRunStatus.Running), _write).ConfigureAwait(true);
         var outcome = await Park(node, OverBudget(node) ?? await RunBlock(spec, node).ConfigureAwait(true)).ConfigureAwait(true);   // a wait or ask_owner node sleeps here, still running
-        _tokens += outcome.Tokens;
+        _tokens += NodeRunUsage.Counted(outcome.Tokens);
 
         // why: once the block has answered, the node's result is decided; clearing _current first and writing detached means a cancel now cannot overwrite 'succeeded' with 'cancelled'
         _current = null;
