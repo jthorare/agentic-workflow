@@ -9,6 +9,12 @@ internal sealed partial class ProjectSheetViewModel
     /// <summary>The edit form's typed item ids, one per line (#4499).</summary>
     public string EditItems { get; set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Whether the last Save refused a line of the branches box.</summary>
+    public bool BranchesInvalid { get; private set => Set(ref field, value); }
+
+    /// <summary>Whether the last Save refused a line of the items box.</summary>
+    public bool ItemsInvalid { get; private set => Set(ref field, value); }
+
     /// <summary>The typed branches and items as chips (#4499): one chip per branch (owner/name:branch, a trailing * for a prefix) and per item id.</summary>
     public IReadOnlyList<string> Sources { get; private set => Set(ref field, value); } = [];
 

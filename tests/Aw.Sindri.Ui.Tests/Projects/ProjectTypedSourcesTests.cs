@@ -110,6 +110,49 @@ public sealed class ProjectTypedSourcesTests
     }
 
     [Fact]
+    public void A_typed_branch_goes_over_the_wire_as_repo_name_and_prefix()
+    {
+        var change = new ProjectChange(1, Branches: [new ProjectBranchView("acme/api", "fix/", Prefix: true)]);
+
+        var json = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(change, Aw.Sindri.Ui.Api.SindriUiJsonContext.Default.ProjectChange))!;
+
+        Assert.Equal("""{"repo":"acme/api","name":"fix/","prefix":true}""", json["branches"]![0]!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_branch_typed_twice_that_the_card_holds_once_sends_no_branch_change()
+    {
+        _f.Serve(ProjectSheetFixture.Attached, Typed);
+        var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+        sheet.BeginEdit();
+        sheet.EditBranches = "acme/api:feat/login\nACME/API:feat/login\nacme/api:fix/*";
+
+        await sheet.Save(Token);
+
+        var change = Assert.IsType<ProjectChange>(Assert.Single(_f.Server.ProjectWrites).Body);
+        Assert.Null(change.Branches);
+    }
+
+    [Fact]
+    public async Task A_bad_branch_line_marks_the_branches_box_and_a_bad_item_line_marks_the_items_box_until_the_text_changes()
+    {
+        var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+        sheet.BeginEdit();
+        sheet.EditBranches = "feat/login";
+
+        await sheet.Save(Token);
+        var marked = (sheet.BranchesInvalid, sheet.ItemsInvalid);
+        sheet.EditBranches = "acme/api:feat/login";
+        sheet.EditItems = "itm-1";
+        await sheet.Save(Token);
+
+        Assert.Equal((true, false), marked);
+        Assert.Equal((false, true), (sheet.BranchesInvalid, sheet.ItemsInvalid));
+        sheet.EditItems = ItemA;
+        Assert.False(sheet.ItemsInvalid);
+    }
+
+    [Fact]
     public async Task Add_sends_the_typed_lines_as_lists_and_leaves_empty_ones_out()
     {
         var add = Add();
