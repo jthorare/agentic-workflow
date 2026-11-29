@@ -135,9 +135,9 @@ public sealed class WorktreeCommandTests : IDisposable
         Assert.Equal(1, sweep.Exit);   // git itself refuses the untracked obj/: nothing is forced, and a refusal asks for attention
         Assert.False(Directory.Exists(_trees["merged-clean"]));
         Assert.False(Directory.Exists(_trees["closed-pushed"]));
-        // git refuses the untracked obj/ only after the tree was moved aside (#4552): it is whole at "<path>.removing-<pr>", not half deleted at the lane's path.
-        Assert.False(Directory.Exists(_trees["merged-untracked-obj"]));
-        Assert.NotEmpty(Directory.GetDirectories(Path.GetDirectoryName(_trees["merged-untracked-obj"])!, Path.GetFileName(_trees["merged-untracked-obj"]) + ".removing-*"));
+        // git would refuse the untracked obj/, so the clean check keeps the tree at its lane path and nothing is moved aside (#4552).
+        Assert.True(Directory.Exists(_trees["merged-untracked-obj"]));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(_trees["merged-untracked-obj"])!, Path.GetFileName(_trees["merged-untracked-obj"]) + ".removing-*"));
         foreach (var kept in new[] { "merged-notes", "merged-busy", "merged-locked", "outside-root", "unmerged-open", "unmerged-nopr", "closed-unpushed" })
         {
             Assert.True(Directory.Exists(_trees[kept]), kept);
@@ -145,7 +145,7 @@ public sealed class WorktreeCommandTests : IDisposable
 
         Assert.Matches(@"REMOVED\s+\S*merged-clean\b", sweep.Out);
         Assert.Matches(@"KEPT\s+\S*merged-notes\b", sweep.Out);
-        Assert.Contains("refused", sweep.Out, StringComparison.Ordinal);   // the untracked obj/
+        Assert.Contains("git would refuse:", sweep.Out, StringComparison.Ordinal);   // the untracked obj/
         Assert.Contains("merged-clean", WorktreeLab.GitOut(_lab.Repo, "branch", "--list"), StringComparison.Ordinal);   // branches are never deleted
         Assert.DoesNotContain("merged-clean", WorktreeLab.GitOut(_lab.Repo, "worktree", "list"), StringComparison.Ordinal);
         Assert.Contains("worktrees sweep", await File.ReadAllTextAsync(Path.Combine(_lab.Cli.File("meta"), "log.md"), TestContext.Current.CancellationToken), StringComparison.Ordinal);

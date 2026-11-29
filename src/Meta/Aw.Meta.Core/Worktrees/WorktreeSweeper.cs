@@ -9,7 +9,7 @@ namespace Aw.Meta.Core.Worktrees;
 
 /// <summary>
 /// Removes the worktrees the rules allow, one at a time: "git worktree move" puts the tree at "&lt;path&gt;.removing-&lt;pr|sweep&gt;", then
-/// "git worktree remove" deletes it there (never forced, so git itself refuses an unclean one). A refused move leaves the tree whole;
+/// "git worktree remove" deletes it there (never forced). A tree "git status --porcelain" lists anything in is kept at its path first (git would refuse it); a refused move leaves the tree whole;
 /// a refused remove leaves it at the moved path, never half deleted at the lane's path (#4552). Then it prunes. Each removal is judged again just before it. Branches are never deleted. A sweep that cannot judge anything removes nothing.
 /// </summary>
 /// <param name="inspector">Judges the worktrees.</param>
@@ -109,11 +109,12 @@ public sealed class WorktreeSweeper(WorktreeInspector inspector, RepoCommands re
             _ = await repo.Git(team.Repo, "worktree", "prune").ConfigureAwait(false);
         }
 
-        return new SweepOutcome(mode == SweepMode.DryRun, removed, kept, kept.Count(static r => r.Reasons.Any(static x => x.StartsWith(RefusedPrefix, StringComparison.Ordinal) || x.StartsWith(MoveRefusedPrefix, StringComparison.Ordinal))));
+        return new SweepOutcome(mode == SweepMode.DryRun, removed, kept, kept.Count(static r => r.Reasons.Any(static x => x.StartsWith(RefusedPrefix, StringComparison.Ordinal) || x.StartsWith(MoveRefusedPrefix, StringComparison.Ordinal) || x.StartsWith(WouldRefusePrefix, StringComparison.Ordinal))));
     }
 
     private const string RefusedPrefix = "git refused to remove it: ";
     private const string MoveRefusedPrefix = "git refused to move it: ";
+    private const string WouldRefusePrefix = "git would refuse: ";
 
     // Null when removed; else the report, now kept, with why. The verdict is taken again first: a process may have started since the inspection.
     private async ValueTask<WorktreeReport?> Remove(TeamConfig team, WorktreeScope scope, WorktreeReport report, CancellationToken cancellationToken)
@@ -124,7 +125,20 @@ public sealed class WorktreeSweeper(WorktreeInspector inspector, RepoCommands re
             return report with { Decision = WorktreeDecision.Kept, Reasons = again.IsError ? ["could not check it again before removing: " + again.Error.Message] : again.Value.Count == 1 ? again.Value[0].Reasons : ["it was gone before it could be removed"] };
         }
 
-        // Move first: git deletes files before it can fail, so a refused in-place remove would leave the lane's path half empty. A refused move changes nothing.
+        // Git's own clean check comes first (it is the one "git worktree remove" makes before it deletes anything): a tree git would refuse stays whole at its path, moved nowhere.
+        var dirty = await repo.Git(report.Path, "status", "--porcelain").ConfigureAwait(false);
+        if (dirty.IsError)
+        {
+            return report with { Decision = WorktreeDecision.Kept, Reasons = ["could not check it with git status: " + dirty.Error.Message.ReplaceLineEndings(" ")] };
+        }
+
+        var changed = dirty.Value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+        if (changed > 0)
+        {
+            return report with { Decision = WorktreeDecision.Kept, Reasons = [WouldRefusePrefix + changed.ToString(CultureInfo.InvariantCulture) + " uncommitted or untracked file(s)"] };
+        }
+
+        // Then move: git deletes files before it can fail, so a refused in-place remove would leave the lane's path half empty. A refused move changes nothing.
         var (moved, refusedMove) = await MoveAside(team, report).ConfigureAwait(false);
         if (refusedMove is not null)
         {
