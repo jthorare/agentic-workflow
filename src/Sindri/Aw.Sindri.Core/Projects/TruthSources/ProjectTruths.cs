@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Sindri.Core.Health;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Truth;
 using Aw.Sindri.Core.Reviews;
 
@@ -20,8 +21,15 @@ public static class ProjectTruths
         ArgumentNullException.ThrowIfNull(profileRepos);
         var repos = new List<string>();
         var pulls = new List<string>();
+        var branches = new List<BranchSource>();
         foreach (var link in linkUrls)
         {
+            if (BranchLink(link) is { } branch)
+            {
+                branches.Add(branch);
+                continue;
+            }
+
             switch (GithubLink(link))
             {
                 case (_, true):
@@ -37,7 +45,53 @@ public static class ProjectTruths
 
         repos.AddRange(linearRepos);
         repos.AddRange(profileRepos);
-        return new ProjectSources([.. repos.Distinct(StringComparer.OrdinalIgnoreCase)], [.. pulls.Distinct(StringComparer.OrdinalIgnoreCase)]);
+        return new ProjectSources([.. repos.Distinct(StringComparer.OrdinalIgnoreCase)], [.. pulls.Distinct(StringComparer.OrdinalIgnoreCase)], [.. branches.Distinct()]);
+    }
+
+    // "https://github.com/o/n/tree/<branch>" is a branch (its name may hold '/'), "https://github.com/o/n/branches/all?query=<prefix>" is GitHub's own branch search, read as a prefix (#4333)
+    private static BranchSource? BranchLink(string url)
+    {
+        if (!url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0)
+        {
+            return null;
+        }
+
+        var parts = uri.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString).ToArray();
+        return parts is [{ Length: > 0 } owner, { Length: > 0 } name, ..] ? BranchOf(owner + "/" + name, parts[2..], uri.Query) : null;
+    }
+
+    // what follows owner/repo: "tree/<branch...>" with no query, or "branches/all" with exactly "?query=<prefix>"
+    private static BranchSource? BranchOf(string repo, string[] rest, string query)
+    {
+        const string Query = "?query=";
+        if (query.Length == 0)
+        {
+            return rest is ["tree", _, ..] ? new BranchSource(repo, string.Join('/', rest[1..]), IsPrefix: false) : null;
+        }
+
+        var prefix = query.StartsWith(Query, StringComparison.Ordinal) && !query.Contains('&', StringComparison.Ordinal) ? Uri.UnescapeDataString(query[Query.Length..]) : string.Empty;
+        return rest is ["branches", "all"] && prefix.Length > 0 ? new BranchSource(repo, prefix, IsPrefix: true) : null;
+    }
+
+    // a PR counts for a project that names its head branch, or a prefix of it, in the PR's repo
+    private static bool OnNamedBranch(ProjectSources sources, ReviewPull pull) =>
+        pull.HeadRef is { } head && (sources.Branches ?? []).Any(b => string.Equals(b.Repo, pull.Repo, StringComparison.OrdinalIgnoreCase) && (b.IsPrefix ? head.StartsWith(b.Name, StringComparison.Ordinal) : string.Equals(head, b.Name, StringComparison.Ordinal)));
+
+    /// <summary>The sources of <see cref="SourcesOf(IReadOnlyList{string}, IReadOnlyList{string}, IReadOnlyList{string})"/> plus the project's typed branches and work-item ids (#4499).</summary>
+    /// <param name="linkUrls">The urls of the card's links.</param>
+    /// <param name="linearRepos">The Linear card's repos.</param>
+    /// <param name="profileRepos">The repos 'review.projects' names for this project.</param>
+    /// <param name="typedBranches">The typed branch and branch-prefix sources, or null.</param>
+    /// <param name="typedItems">The typed work-item ids, or null.</param>
+    /// <returns>The sources, each list without duplicates.</returns>
+    public static ProjectSources SourcesOf(IReadOnlyList<string> linkUrls, IReadOnlyList<string> linearRepos, IReadOnlyList<string> profileRepos, IReadOnlyList<BranchSource>? typedBranches, IReadOnlyList<string>? typedItems)
+    {
+        var linked = SourcesOf(linkUrls, linearRepos, profileRepos);
+        return linked with
+        {
+            Branches = [.. (linked.Branches ?? []).Concat(typedBranches ?? []).Distinct()],
+            Items = typedItems is { Count: > 0 } ? [.. typedItems.Distinct(StringComparer.Ordinal)] : null,
+        };
     }
 
     // "https://github.com/o/n/pull/N" is a PR of o/n, "https://github.com/o/n" is the repo; anything else is no source
@@ -72,7 +126,7 @@ public static class ProjectTruths
         foreach (var pull in facts.Pulls)
         {
             var url = UrlOf(pull);
-            if (named.Contains(url) || sources.Repos.Contains(pull.Repo, StringComparer.OrdinalIgnoreCase))
+            if (named.Contains(url) || sources.Repos.Contains(pull.Repo, StringComparer.OrdinalIgnoreCase) || OnNamedBranch(sources, pull))
             {
                 var (pr, ciChecked) = Pr(pull, url, facts.Summaries, facts.Owner);
                 prs.Add(pr);
@@ -82,10 +136,14 @@ public static class ProjectTruths
         }
 
         var prUrls = prs.Select(static p => p.Url).Concat(named).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var items = facts.Items.Where(i => i.LinkUrls.Any(u => prUrls.Contains(u.TrimEnd('/')))).ToList();
+        var items = facts.Items.Where(i => CountsItem(i, sources, prUrls)).ToList();
         var agents = facts.Agents.Count(a => a.Running && a.Repo is { } repo && sources.Repos.Contains(repo, StringComparer.OrdinalIgnoreCase));
         return new ProjectTruth(prs, items.Count(static i => !i.Done), items.Count(static i => i.Done), items.Count, agents, HealthOf(prs, uncheckedCount, inputs.Now, blockers), prs.Exists(static p => p.WaitsOnYou));
     }
+
+    // #4499: an item counts through a PR link the project covers, or when the project names its id
+    private static bool CountsItem(ProjectTruthItem item, ProjectSources sources, HashSet<string> prUrls) =>
+        item.LinkUrls.Any(u => prUrls.Contains(u.TrimEnd('/'))) || (item.Item is { } id && (sources.Items?.Contains(id.Value, StringComparer.Ordinal) ?? false));
 
     private static string UrlOf(ReviewPull pull) => (pull.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Repo}/pull/{pull.Number}")).TrimEnd('/');
 
