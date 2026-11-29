@@ -174,6 +174,11 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     /// <returns>A task that completes when the runs are shown or the failure is.</returns>
     internal Task RetryRuns(CancellationToken cancellationToken) => _url is { } url ? Runs.Read(url, Runs.Slug, Runs.Title, cancellationToken) : Task.CompletedTask;
 
+    /// <summary>Reads the open workflow's next page of older runs and appends it (the runs level's Show older runs, #3305).</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that completes when the page is shown or the failure is.</returns>
+    internal Task ShowOlderRuns(CancellationToken cancellationToken) => _url is { } url ? Runs.ShowMore(url, cancellationToken) : Task.CompletedTask;
+
     /// <summary>Reads the open run again (the run level's Try again).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the run is shown or the failure is.</returns>
@@ -229,6 +234,11 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     internal void Back()
     {
         SetLevel(_level is Level.Run or Level.Compare ? Level.Runs : Level.List);
+        if (_level == Level.Runs && _url is { } runsUrl)
+        {
+            _ = Runs.Read(runsUrl, Runs.Slug, Runs.Title, CancellationToken.None);   // a run that ended while its page was open finished on that page only: the table's row catches up (#4504)
+        }
+
         if (_listBehind && _url is { } url)
         {
             // An event came while one run was open: the rows (and the buttons they decide) catch up. The read is not awaited, so until it
@@ -245,6 +255,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         }
 
         _level = level;
+        ForgetDelete();   // the confirm was about the workflow on screen: leaving its level closes it
         CloseEditor();   // the sheet edits the workflow it was opened on: leaving the runs level ends it, so Save never writes to the wrong one
         OnChanged(nameof(IsList));
         OnChanged(nameof(ShowsHeaderNew));

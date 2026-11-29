@@ -187,7 +187,7 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-005` | A condition can't be read |
 | `SND-GRAPH-006` | A cron or timezone can't be read |
 | `SND-GRAPH-007` | This workflow changed since you read it. Read it again and retry |
-| `SND-GRAPH-008` | No such workflow |
+| `SND-GRAPH-008` | No such workflow, or (from the run route with a revision) a revision the workflow does not have |
 | `SND-GRAPH-009` | Another workflow already has that short id |
 | `SND-GRAPH-010` | A workflow with that id already exists |
 | `SND-GRAPH-011` | This workflow is archived; it can't be activated, edited or paused. Its slug stays reserved, so a copy needs another slug |
@@ -204,6 +204,8 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-109` | A run of this workflow can't start the workflow again |
 | `SND-GRAPH-110` | The run is not waiting on an agent at that node, so there is nothing to take over |
 | `SND-GRAPH-111` | That agent node is not taken over, so there is nothing to hand back |
+| `SND-GRAPH-114` | This workflow is active; pause it first, then delete it |
+| `SND-GRAPH-115` | A run of this workflow is still going; delete it after the run ends or cancel the run. The message names the oldest run that is queued, running or waiting (test runs count) |
 | `SND-GRAPH-113` | A prompt field came out empty |
 | `SND-GRAPH-119` | That part of workflows is not built yet: the Workflows page contract routes (`POST .../test`, `POST .../pins`, `GET .../trigger-events`, `GET .../templates`) and the `replace_node` op answer this until their phase lands |
 | `SND-GRAPH-120` | A workflow call is nested too deep: the call would be past `workflow.callDepth` (default 3) |
@@ -213,9 +215,9 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-124` | A `workflow_result` node found no result: the run is not that workflow's, is not finished, or the workflow has no succeeded run |
 | `SND-GRAPH-125` | A re-run from a step was asked of a run that has not ended (queued, running or waiting): wait for it to end or cancel it first |
 | `SND-GRAPH-126` | A re-run from a step was refused: a step before the chosen one failed, never ran, or was skipped only because the run halted, so it has no output to restore; re-run from that step instead |
-| `SND-GRAPH-127` | A re-run from a step was refused: every step the chosen one reads from was skipped in that run, because the branch to it was not taken, so it has no output to read; re-run from a step on the branch that ran |
+| `SND-GRAPH-127` | A re-run from a step was refused: every step the chosen one reads from was skipped in that run, because the branch to it was not taken, so it has no output to read; the message names the skipped step to re-run from instead (the first skipped ancestor whose parent ran), which runs that branch on purpose; with no single such step it says to re-run from a step on the branch that ran |
 | `SND-GRAPH-130` | No question waits at that node |
 | `SND-GRAPH-131` | A reference reads a node that failed and continued |
 | `SND-GRAPH-132` | The setup service ran a workflow other than the hello-sindri one it made, or ran it a second time |
-| `SND-GRAPH-134` | A runs read's filter can't be read: a status that is not running, ended, succeeded, failed, cancelled, queued or waiting; a `since` or `until` that is not an ISO-8601 instant; `since` after `until`; or a `before` run of another workflow (#4334) |
 | `SND-GRAPH-133` | A prompt step's answer said `couldNotAnswer: true`; the message carries the model's `couldNotAnswerWhy` |
+| `SND-GRAPH-134` | A runs read's filter can't be read: a status that is not running, ended, succeeded, failed, cancelled, queued or waiting; a `since` or `until` that is not an ISO-8601 instant; `since` after `until`; or a `before` run of another workflow (#4334) |
