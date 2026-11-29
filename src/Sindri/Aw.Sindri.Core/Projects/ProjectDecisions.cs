@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 
 namespace Aw.Sindri.Core.Projects;
@@ -191,7 +192,7 @@ public static partial class ProjectDecisions
     private static Result<ProjectAttached> Event(CommandId command, ProjectId id, ProjectDraft draft, string? name)
     {
         var (links, linked) = ProjectLinks.Split(draft.Links);
-        var branches = linked.Count == 0 ? draft.Branches : [.. draft.Branches ?? [], .. linked];
+        var branches = ProjectSourceRules.Clean(linked.Count == 0 ? draft.Branches : [.. draft.Branches ?? [], .. linked]);   // #4564: the cap counts what is stored
         var fields = Fields(draft.State, links, draft.Notes);
         if (fields.IsError)
         {
@@ -200,11 +201,11 @@ public static partial class ProjectDecisions
 
         return ProjectSourceRules.Check(branches, draft.Items) is { } refused
             ? refused
-            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: ProjectSourceRules.Clean(branches), Items: ProjectSourceRules.Clean(draft.Items));
+            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: branches, Items: ProjectSourceRules.Clean(draft.Items));
     }
 
     // #4499: only a list the edit sends is checked; a project keeps the typed sources it already holds
-    private static Error? TypedSourcesError(ProjectEdit edit) => ProjectSourceRules.Check(edit.Branches, edit.Items);
+    private static Error? TypedSourcesError(ProjectEdit edit) => ProjectSourceRules.Check(ProjectSourceRules.Clean(edit.Branches), edit.Items);
 
     private static Error? RenameError(ProjectAttachedRow project, string? name) =>
         name is null ? null
@@ -265,6 +266,7 @@ public static partial class ProjectDecisions
     {
         var trimmed = link?.Trim() ?? string.Empty;
         return !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.Host.Length == 0 ? Invalid("links", $"'{trimmed}' isn't an https url")
+            : uri.Query.Length > 0 && BranchSource.FromLink(trimmed) is { IsPrefix: true } ? Invalid("links", $"'{trimmed}' is a branch search whose prefix isn't a valid branch name: remove it or retype it as owner/name:prefix* in Branches")
             : uri.Query.Length > 0 || uri.Fragment.Length > 0 ? Invalid("links", $"'{trimmed}' has a query or fragment (links are plain https urls)")
             : null;
     }
