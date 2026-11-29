@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.DeleteWorkflow;
 /// <param name="ArchivedAt">When it was archived.</param>
 /// <param name="RunsKept">How many runs the workflow has, test runs included; they stay readable.</param>
 /// <param name="BytesFreed">The bytes the purged resources held (an unmeasured resource adds nothing).</param>
-/// <param name="ResourcesStayed">The owners (<c lang="text">workflow:slug</c>, <c lang="text">node:slug/id</c>) whose purge failed, so their resources stay; empty when all went.</param>
+/// <param name="ResourcesStayed">The owners (<c lang="text">workflow:slug</c>, <c lang="text">node:slug/id</c>) whose purge failed, so their resources stay; empty when all went. An owner whose folder was moved aside and could not be put back is followed by a note in brackets saying where the folder is.</param>
 internal sealed record DeleteWorkflowResponse(WorkflowSlug Slug, DateTimeOffset ArchivedAt, int RunsKept, long BytesFreed, IReadOnlyList<string> ResourcesStayed)
 {
     /// <summary>The line 'sindri wf delete' and MCP workflow_delete print: "Deleted nightly-size. 12 runs kept, 1.2 MB freed" (1 MB is 1,000,000 bytes), then the owners that stayed, if any.</summary>
