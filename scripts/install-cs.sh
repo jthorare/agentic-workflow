@@ -17,7 +17,9 @@
 # Only the binaries whose inputs changed are published (#3041). Each binary has its own input set: the project dirs of its project and
 # of every project it references (the ProjectReference closure), the root build files, and the few files outside src/ that the
 # projects embed (scripts/lib/sindri-build-inputs.sh). A build keeps the hash of each binary's inputs (inputs/<name>.sha256), the
-# top-level files its publish made (inputs/<name>.files) and the commit it was made at (inputs/<name>.rev). A publish compares each
+# top-level files its publish made (inputs/<name>.files) and the commit it was made at (inputs/<name>.rev; <commit>-dirty only when a file
+# under that binary's own inputs is uncommitted or untracked, #4578, while build-info and -p:SourceRevisionId carry the whole build's
+# stamp). A publish compares each
 # hash with the one in the build `current` names; a binary that matches is copied from that build (`install-cs: reusing judge from
 # <stamp>`) in the same order as a publish, so the first file of a name still wins (sindri-ui's libSkiaSharp.so). The stamp still
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
@@ -497,7 +499,7 @@ publish() {
   stage="$base/.stage.$$"
   rm -rf "$stage"; mkdir -p "$stage"
   (cd "$root" && tar -cf - -T "$inputs") | tar -xf - -C "$tree"
-  if [ -n "$dirty" ]; then say "the working tree has uncommitted changes under the build paths; the build is stamped $revision"; fi
+  if [ -n "$dirty" ]; then say "the working tree has uncommitted changes under the build paths; the build is stamped $revision, and each binary is stamped -dirty only when its own inputs hold a change"; fi
 
   local stampargs=(-p:SourceRevisionId="$revision" -p:AwBuildTime="$when")
   # The build `current` names: a binary whose inputs hash equals the one recorded there is copied from it, not published (#3041).
@@ -535,9 +537,23 @@ publish() {
       [ -e "$stage/$(basename "$f")" ] || cp -R "$f" "$stage/"
     done
     printf '%s\n' "$want" > "$stage/inputs/$name.sha256"
-    printf '%s\n' "$revision" > "$stage/inputs/$name.rev"
     input_specs "$proj" > "$stage/inputs/$name.paths"
+    binary_rev "$name" "$stage/inputs/$name.paths" "$stage/inputs/$name.rev"
     rm -rf "$out"
+  }
+  # binary_rev <name> <paths file> <rev file>: writes the commit, with -dirty only when a file under this binary's own pathspecs is uncommitted or
+  # untracked (#4578). One change under src/Judge no longer marks the other seven binaries -dirty, so aw-meta health still judges them.
+  binary_rev() {
+    local name="$1" rev="$3" specs=() s st
+    while IFS= read -r s; do specs+=("$s"); done < "$2"
+    st="$(git -C "$root" status --porcelain -- "${specs[@]}" 2> /dev/null)" \
+      || die "git status failed while stamping $name (git ended with an error; run it again)"
+    if [ -n "$st" ]; then
+      say "$name is stamped $commit-dirty: its inputs hold uncommitted changes"
+      printf '%s\n' "$commit-dirty" > "$rev"
+    else
+      printf '%s\n' "$commit" > "$rev"
+    fi
   }
   # reuse <name> <build dir>: pub()'s merge, from the files the earlier publish of <name> left in <build dir> (never moved: the
   # build stays whole). False, with nothing staged for <name>, when one of them is gone.
