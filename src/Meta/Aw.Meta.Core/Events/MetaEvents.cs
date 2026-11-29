@@ -82,6 +82,86 @@ public static class MetaEvents
             w.WriteString("lane", lane);
         }));
 
+    /// <summary>A session's retry guard recorded a problem it had not recorded before.</summary>
+    /// <param name="at">When.</param>
+    /// <param name="session">The session id.</param>
+    /// <param name="problem">The problem: its key, kind, resource, tool and counts.</param>
+    /// <returns>The event.</returns>
+    public static MetaEvent ProblemOpened(DateTimeOffset at, string session, ProblemFacts problem) => Problem("problem.opened", at, session, problem, previous: null);
+
+    /// <summary>A recorded problem moved to another failure tier or kind.</summary>
+    /// <param name="at">When.</param>
+    /// <param name="session">The session id.</param>
+    /// <param name="problem">The problem as it is now.</param>
+    /// <param name="previousKind">The kind before.</param>
+    /// <param name="previousTier">The tier before.</param>
+    /// <returns>The event.</returns>
+    public static MetaEvent ProblemChanged(DateTimeOffset at, string session, ProblemFacts problem, string previousKind, string previousTier) =>
+        Problem("problem.changed", at, session, problem, (previousKind, previousTier));
+
+    /// <summary>The guard denied a call of a problem it had only advised on so far.</summary>
+    /// <param name="at">When.</param>
+    /// <param name="session">The session id.</param>
+    /// <param name="problem">The problem.</param>
+    /// <returns>The event.</returns>
+    public static MetaEvent ProblemEscalated(DateTimeOffset at, string session, ProblemFacts problem) => Problem("problem.escalated", at, session, problem, previous: null);
+
+    /// <summary>A recorded problem is gone from the guard's file. The event never carries the count of different error texts.</summary>
+    /// <param name="at">When.</param>
+    /// <param name="session">The session id.</param>
+    /// <param name="problem">The problem as it was last seen.</param>
+    /// <returns>The event.</returns>
+    public static MetaEvent ProblemResolved(DateTimeOffset at, string session, ProblemFacts problem)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        return Problem("problem.resolved", at, session, problem with { DistinctErrors = null }, previous: null);
+    }
+
+    /// <summary>The agent repeated a denied call on purpose, with a reason.</summary>
+    /// <param name="at">When aw-meta saw it.</param>
+    /// <param name="session">The session id.</param>
+    /// <param name="overridden">The override: the call hash, the kind of its problem, the reason and when the guard recorded it.</param>
+    /// <returns>The event.</returns>
+    public static MetaEvent ProblemOverridden(DateTimeOffset at, string session, OverrideFacts overridden)
+    {
+        ArgumentNullException.ThrowIfNull(overridden);
+        return new(0, at, "problem.overridden", Lane: null, Fields(w =>
+        {
+            w.WriteString("session", session);
+            w.WriteString("hash", overridden.Hash);
+            w.WriteString("kind", overridden.Kind);
+            w.WriteString("reason", overridden.Reason);
+            w.WriteString("at", overridden.At);
+        }));
+    }
+
+    private static MetaEvent Problem(string kind, DateTimeOffset at, string session, ProblemFacts problem, (string Kind, string Tier)? previous)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        return new(0, at, kind, Lane: null, Fields(w =>
+        {
+            w.WriteString("session", session);
+            w.WriteString("key", problem.Key);
+            w.WriteString("kind", problem.Kind);
+            w.WriteString("resource", problem.Resource);
+            w.WriteString("tool", problem.Tool);
+            w.WriteNumber("failures", problem.Failures);
+            w.WriteNumber("denies", problem.Denies);
+            w.WriteNumber("advisories", problem.Advisories);
+            if (problem.DistinctErrors is { } distinct)
+            {
+                w.WriteNumber("distinct_errors", distinct);
+            }
+
+            w.WriteString("tier", problem.Tier);
+            if (previous is { } before)
+            {
+                w.WriteString("previous_kind", before.Kind);
+                w.WriteString("previous_tier", before.Tier);
+            }
+        }));
+    }
+
     private static MetaEvent Obligation(string kind, DateTimeOffset at, string obligationKey, string from, string lane) =>
         new(0, at, kind, lane, Fields(w =>
         {

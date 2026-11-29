@@ -209,7 +209,7 @@ internal sealed partial class ContextPageViewModel
         Choices = choices;
         AnswerFiles = [];
         _answerFilesHidden = 0;
-        StageMessage = string.Empty;
+        _questionFiles = null;
         if (view is null)
         {
             Head = Whole.IsReady ? Whole.Head : string.Empty;   // no neighbourhood: the whole map is what the page shows

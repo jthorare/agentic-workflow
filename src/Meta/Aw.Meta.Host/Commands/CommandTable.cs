@@ -23,6 +23,7 @@ internal static class CommandTable
         SyncInboxCommand.Entry,
         StopCheckCommand.Entry,
         OutboxRecordCommand.Entry,
+        ProblemSyncCommand.Entry,
         InboxCommand.Entry,
         InboxDismissCommand.Entry,
         InboxDeferCommand.Entry,
@@ -63,7 +64,7 @@ internal static class CommandTable
     private static readonly HashSet<string> _teamFree = new(["team-list", "team-migrate", "version"], StringComparer.Ordinal);
 
     // The hook commands run for every session of the box, so they pass through when the team can't be told.
-    private static readonly HashSet<string> _hooks = new(["stop-check", "outbox-record"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _hooks = new(["stop-check", "outbox-record", "problem-sync"], StringComparer.Ordinal);
 
     internal static IReadOnlyList<CommandEntry> Entries => _entries;
 

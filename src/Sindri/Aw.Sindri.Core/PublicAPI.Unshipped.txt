@@ -23979,11 +23979,12 @@ Aw.Sindri.Core.Graph.Blocks.BlockContext.Tokens.get -> long
 Aw.Sindri.Core.Graph.Blocks.BlockContext.CountTokens(long tokens) -> void
 Aw.Sindri.Core.Graph.Runs.NodeRunUsage
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Of(long tokens) -> string?
+static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Counted(long tokens) -> long
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Tokens(string? usage) -> long
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Total(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Graph.Runs.NodeRun!>! rows) -> long
 Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets
-Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Freeze(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, long? tokens, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Frozen(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long?>
+Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Freeze(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, long? tokens, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Frozen(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long?>!>
 Aw.Sindri.Core.Graph.Runs.IRunBudgetSource
 Aw.Sindri.Core.Graph.Runs.IRunBudgetSource.DefaultTokens(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long?>
 Aw.Sindri.Core.Profile.RunBudgetSettings
