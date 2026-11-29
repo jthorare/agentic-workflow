@@ -20,6 +20,7 @@ LIB="$ROOT/config/lib/hook-cost.sh"
 fail=0
 pass=0
 failed=0
+skipped=0
 check() {
   if [ "$2" == "$3" ]; then echo "ok - $1"; pass=$((pass + 1)); else
     echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; failed=$((failed + 1))
@@ -241,7 +242,7 @@ if [ "$(id -u)" != 0 ]; then
   AW_STATE_DIR="$WORK/ro-state" baseline_vs "unwritable folder" sess-ro
   check "unwritable folder: nothing written" "$(ls -A "$WORK/ro-state/hook-costs" | wc -l | tr -d ' ')" "0"
 else
-  echo "skip - unwritable folder (running as root)"
+  echo "skip - unwritable folder (running as root)"; skipped=$((skipped + 1))
 fi
 # A state dir that can't be made: the wrapper still passes everything through.
 : > "$WORK/not-a-dir"
@@ -256,5 +257,85 @@ claude_payload sess-cl1 SessionStart | bash "$H/hook-run.sh" aw:emit "$H/emit.sh
 check "sweep: SessionStart removes a 14-day-old file and marker" "$([ -e "$COSTS/old-sess.jsonl" ] || [ -e "$COSTS/old-sess.jsonl.full" ] && echo kept || echo gone)" "gone"
 check "sweep: a fresh file stays" "$([ -e "$COSTS/new-sess.jsonl" ] && echo kept || echo gone)" "kept"
 
-echo "$pass passed, 0 skipped, $failed failed"
+# --- 13. AW_HOOK_CALL: <sid>:<pid>:<t0>, exported to the hook only while records are on ---
+# envdump.sh <file>: reads stdin, writes the AW_HOOK_CALL it sees ("<unset>" when it has none).
+cat > "$H/envdump.sh" <<'EOF'
+#!/usr/bin/env bash
+cat > /dev/null
+printf '%s' "${AW_HOOK_CALL-<unset>}" > "$1"
+EOF
+chmod +x "$H/envdump.sh"
+RE_CALL='^[A-Za-z0-9._-]{1,128}:[1-9][0-9]{0,9}:[0-9]{1,20}(\.[0-9]{1,9})?$'
+call_ok() { [[ $1 =~ $RE_CALL ]] && echo match || echo "no match: $1"; }
+# rec_call <file>: the call field of the file's last record.
+rec_call() { tail -1 "$1" 2> /dev/null | jq -r '.call // "<none>"' 2> /dev/null; }
+
+claude_payload sess-hc1 Stop | bash "$H/hook-run.sh" aw:envdump "$H/envdump.sh" "$WORK/hc.claude" > /dev/null 2>&1
+got="$(cat "$WORK/hc.claude" 2> /dev/null)"
+check "AW_HOOK_CALL wrapper: the shape the judge accepts" "$(call_ok "$got")" "match"
+check "AW_HOOK_CALL wrapper: starts with the session id" "${got%%:*}" "sess-hc1"
+check "AW_HOOK_CALL wrapper: the record carries the same call" "$(rec_call "$COSTS/sess-hc1.jsonl")" "$got"
+check "AW_HOOK_CALL wrapper: the record's call field joins on sid" "$(tail -1 "$COSTS/sess-hc1.jsonl" 2> /dev/null | jq -r '(.call | split(":")[0]) == .sid')" "true"
+
+printf '{"hook_event_name":"Stop"}' | bash "$H/hook-run.sh" aw:envdump "$H/envdump.sh" "$WORK/hc.nosid" > /dev/null 2>&1
+got="$(cat "$WORK/hc.nosid" 2> /dev/null)"
+check "AW_HOOK_CALL no session id: _nosid" "${got%%:*}" "_nosid"
+check "AW_HOOK_CALL no session id: shape" "$(call_ok "$got")" "match"
+printf '{"hook_event_name":"Stop","session_id":"../../etc"}' | bash "$H/hook-run.sh" aw:envdump "$H/envdump.sh" "$WORK/hc.badsid" > /dev/null 2>&1
+check "AW_HOOK_CALL bad session id: _nosid" "$(cut -d: -f1 "$WORK/hc.badsid" 2> /dev/null)" "_nosid"
+
+for prov in codex cursor; do
+  if [ "$prov" = codex ]; then codex_payload "sess-hc-$prov" Stop; else cursor_payload "sess-hc-$prov" stop; fi \
+    | bash "$H/adapters/$prov.sh" "$H/envdump.sh" "$WORK/hc.$prov" > /dev/null 2>&1
+  got="$(cat "$WORK/hc.$prov" 2> /dev/null)"
+  check "AW_HOOK_CALL $prov adapter: the child sees the shape" "$(call_ok "$got")" "match"
+  check "AW_HOOK_CALL $prov adapter: starts with the session id" "${got%%:*}" "sess-hc-$prov"
+  check "AW_HOOK_CALL $prov adapter: the record carries the same call" "$(rec_call "$COSTS/sess-hc-$prov.jsonl")" "$got"
+done
+
+# Off: records disabled, a judge child, a lib that isn't installed. An AW_HOOK_CALL the caller had is not passed on.
+claude_payload sess-hc2 Stop | AW_HOOK_CALL=stale:1:1 AW_HOOK_COST_DISABLE=1 bash "$H/hook-run.sh" aw:envdump "$H/envdump.sh" "$WORK/hc.off1" > /dev/null 2>&1
+check "AW_HOOK_CALL wrapper: unset with AW_HOOK_COST_DISABLE=1" "$(cat "$WORK/hc.off1" 2> /dev/null)" "<unset>"
+claude_payload sess-hc2 Stop | AW_HOOK_CALL=stale:1:1 AW_JUDGE_CHILD=1 bash "$H/hook-run.sh" aw:envdump "$H/envdump.sh" "$WORK/hc.off2" > /dev/null 2>&1
+check "AW_HOOK_CALL wrapper: unset with AW_JUDGE_CHILD set" "$(cat "$WORK/hc.off2" 2> /dev/null)" "<unset>"
+codex_payload sess-hc2 Stop | AW_HOOK_CALL=stale:1:1 AW_HOOK_COST_DISABLE=1 bash "$H/adapters/codex.sh" "$H/envdump.sh" "$WORK/hc.off3" > /dev/null 2>&1
+check "AW_HOOK_CALL codex adapter: unset with AW_HOOK_COST_DISABLE=1" "$(cat "$WORK/hc.off3" 2> /dev/null)" "<unset>"
+cursor_payload sess-hc2 stop | AW_HOOK_CALL=stale:1:1 AW_JUDGE_CHILD=1 bash "$H/adapters/cursor.sh" "$H/envdump.sh" "$WORK/hc.off4" > /dev/null 2>&1
+check "AW_HOOK_CALL cursor adapter: unset with AW_JUDGE_CHILD set" "$(cat "$WORK/hc.off4" 2> /dev/null)" "<unset>"
+H2="$WORK/hooks-nolib"; mkdir -p "$H2/adapters" "$H2/lib"
+cp "$H"/*.sh "$H2/"; cp "$H/adapters/"*.sh "$H2/adapters/"; cp "$H/lib/failopen.sh" "$H2/lib/"
+claude_payload sess-hc3 Stop | AW_HOOK_CALL=stale:1:1 bash "$H2/hook-run.sh" aw:envdump "$H2/envdump.sh" "$WORK/hc.nolib" > /dev/null 2>&1
+check "AW_HOOK_CALL wrapper: unset when the record lib is missing" "$(cat "$WORK/hc.nolib" 2> /dev/null)" "<unset>"
+
+# The value itself: a comma from EPOCHREALTIME becomes a dot, whole seconds stay whole, a bad sid becomes _nosid.
+hc() { bash -c '. "$1" && aw_hook_cost_call "$2" "$3" && printf "%s|%s" "$AW_HOOK_CALL" "$$"' _ "$LIB" "$1" "$2" 2> /dev/null; }
+out="$(hc sess-v 1795510634,123456)"
+check "aw_hook_cost_call: a comma becomes a dot" "${out%|*}" "sess-v:${out#*|}:1795510634.123456"
+out="$(hc sess-v 1795510634)"
+check "aw_hook_cost_call: whole seconds stay whole" "${out%|*}" "sess-v:${out#*|}:1795510634"
+out="$(hc 'bad sid!' 1795510634.5)"
+check "aw_hook_cost_call: a bad sid is _nosid" "${out%|*}" "_nosid:${out#*|}:1795510634.5"
+out="$(hc sess-v '')"
+check "aw_hook_cost_call: no start time falls back to the clock" "$(call_ok "${out%|*}")" "match"
+out="$(hc sess-v 'garbage')"
+check "aw_hook_cost_call: an unreadable start time falls back to the clock" "$(call_ok "${out%|*}")" "match"
+if LC_ALL=de_DE.UTF-8 bash -c '[[ $EPOCHREALTIME == *,* ]]' 2> /dev/null; then
+  claude_payload sess-hc4 Stop | LC_ALL=de_DE.UTF-8 bash "$H/hook-run.sh" aw:envdump "$H/envdump.sh" "$WORK/hc.de" > /dev/null 2>&1
+  check "AW_HOOK_CALL under a comma locale: a dot, never a comma" "$(call_ok "$(cat "$WORK/hc.de" 2> /dev/null)")" "match"
+else
+  echo "skip - no locale here prints EPOCHREALTIME with a comma (the unit row above covers it)"; skipped=$((skipped + 1))
+fi
+
+# --- 14. The safety command lines don't change (Claude's hand-built group, Codex's adapter lines) ---
+CDI="$WORK/claude-install"; mkdir -p "$CDI"; echo '{}' > "$CDI/settings.json"
+env CLAUDE_DIR="$CDI" bash "$ROOT/providers/claude/install-hooks.sh" > /dev/null 2>&1
+check "safety: Claude Bash group unchanged" "$(jq -c '[.hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[].command]' "$CDI/settings.json")" \
+  '["~/.claude/hooks/block-destructive.sh","~/.claude/hooks/block-push-main.sh","~/.claude/hooks/detect-secrets.sh","~/.claude/hooks/rtk-rewrite.sh"]'
+CXH="$WORK/codex-home"; CXS="$WORK/codex-hooks"; mkdir -p "$CXH"
+env CODEX_HOME="$CXH" AW_HOOKS_DIR="$CXS" bash "$ROOT/providers/codex/install-hooks.sh" > /dev/null 2>&1
+check "safety: Codex lines are adapter + script only" "$(jq -r '[.hooks.PreToolUse[].hooks[].command | select(test("# aw:(block-destructive|block-push-main|detect-secrets)$"))] | join("\n")' "$CXH/hooks.json")" \
+  "$(printf "'%s' '%s' # aw:%s\n" "$CXS/adapters/codex.sh" "$CXS/block-destructive.sh" block-destructive "$CXS/adapters/codex.sh" "$CXS/block-push-main.sh" block-push-main "$CXS/adapters/codex.sh" "$CXS/detect-secrets.sh" detect-secrets)"
+check "safety: no command names AW_HOOK_CALL or the wrapper" "$(cat "$CDI/settings.json" "$CXH/hooks.json" | grep -c 'AW_HOOK_CALL\|hook-run')" "0"
+
+echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
