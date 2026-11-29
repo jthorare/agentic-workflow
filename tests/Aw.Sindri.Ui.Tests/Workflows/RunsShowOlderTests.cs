@@ -71,6 +71,48 @@ public sealed class RunsShowOlderTests
     }
 
     [Fact]
+    public async Task Show_older_runs_works_on_the_next_workflow_while_the_old_workflows_read_is_still_on_the_way()
+    {
+        ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
+        _f.Server.WorkflowRunsAnswers["weekly-report"] = Runs(more: true, (99, "succeeded"), (98, "succeeded"));
+        _f.Server.WorkflowRunsPageAnswer = (slug, offset) => string.Equals(slug, "weekly-report", StringComparison.Ordinal) ? Runs(more: false, (97, "succeeded")) : Runs(more: false, (2, "succeeded"));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _f.Server.WorkflowRunsPageGate = gate;
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        var stale = page.Runs.ShowMore(Url, Token);
+
+        await page.OpenWorkflow("weekly-report", Token);
+
+        Assert.True(page.Runs.CanShowMore);   // the old workflow's read does not hold this one's button
+        gate.SetResult();
+        await stale;
+        Assert.Equal(["99", "98"], Ids(page.Runs));   // and its page never lands here
+        await page.Runs.ShowMore(Url, Token);
+        Assert.Equal(["99", "98", "97"], Ids(page.Runs));
+    }
+
+    [Fact]
+    public async Task A_stale_Show_older_page_is_dropped_when_the_same_workflow_is_read_again()
+    {
+        ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
+        _f.Server.WorkflowRunsPageAnswer = (_, _) => Runs(more: false, (2, "succeeded"), (1, "succeeded"));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _f.Server.WorkflowRunsPageGate = gate;
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        var stale = page.Runs.ShowMore(Url, Token);
+        ServeNewest(more: true, (6, "running"), (5, "succeeded"), (4, "succeeded"));
+
+        await page.OpenWorkflow(Slug, Token);   // the same workflow again: the page read before it asked for offset 3 of a list that has moved
+        gate.SetResult();
+        await stale;
+
+        Assert.Equal(["6", "5", "4"], Ids(page.Runs));
+        Assert.True(page.Runs.CanShowMore);
+    }
+
+    [Fact]
     public async Task Older_runs_on_the_server_offer_Show_older_runs()
     {
         ServeNewest(more: true, (5, "running"), (4, "succeeded"), (3, "failed"));
