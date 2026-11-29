@@ -26,10 +26,12 @@ An unknown key anywhere in the document is refused.
 1. Before a `prompt` or `run_agent` node starts, the run compares its total with the budget.
 2. When the total has reached the budget, the node fails with `SND-GRAPH-135` and the model is not asked. The node's `onFailure` applies as for any failure.
 3. A node that starts under the budget may finish over it.
+4. Only `prompt` and `run_agent` nodes count tokens. Every other node (`http`, `call_tool`, `code` and the rest) adds 0 and is never refused by the budget. A node with no measured usage counts 0.
+5. A re-run from a step starts with the tokens of the steps it copied from the first run. A re-run from `b` after a 600-token `a` starts at 600.
 
 Example: with `"budget": {"tokens": 100}`, a first prompt that uses 120 tokens runs, and the next prompt fails with `SND-GRAPH-135`.
 
-A spec without `budget` takes the profile's `workflow.budget.tokens`. With neither, a run has no cap. `budget.tokens` must be a whole number above 0, or `sindri wf validate` reports `GRAPH-BUDGET-001`. The run page shows "N / M tokens", and `GET /sindri/workflow-runs/{run}` answers `tokens: {used, budget}`.
+A spec without `budget` takes the profile's `workflow.budget.tokens`. With neither, a run has no cap. `budget.tokens` must be a whole number above 0, or `sindri wf validate` reports `GRAPH-BUDGET-001`. The run page shows "N / M tokens", and `GET /sindri/workflow-runs/{run}` answers `tokens: {used, budget}`. The budget shown is the one the run started with, so a later change to the profile does not move it. A run from before the budget was kept (migration 0025) shows its spec's budget, else the profile's current one.
 
 ## Nodes
 
