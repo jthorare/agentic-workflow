@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Shell;
@@ -186,6 +187,12 @@ public sealed class TodoPanelKeysTests : IDisposable
         Assert.True(Ringed(Panel(window)));
         Assert.True(Ringed(Named<TextBlock>(window, "TodoTitle")));
         Assert.False(Ringed(needsYou));
+        Settle(window);
+        FrameFile.Save(window, "home-todo-region-focus");
+        // #4538: the heading is text under the large-text size, so it draws in Brush.Link (5.3:1 on Surface1), not Brush.Primary (3.89:1).
+        Assert.Equal(
+            (Application.Current!.FindResource("Brush.Link") as Avalonia.Media.ISolidColorBrush)?.Color,
+            (Named<TextBlock>(window, "TodoTitle").Foreground as Avalonia.Media.ISolidColorBrush)?.Color);
 
         Key(window, PhysicalKey.Tab);
 
