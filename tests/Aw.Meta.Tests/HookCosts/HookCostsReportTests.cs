@@ -8,11 +8,12 @@ namespace Aw.Meta.Tests.HookCosts;
 public sealed class HookCostsReportTests
 {
     private readonly InMemoryHookCostFiles _files = new();
+    private readonly InMemoryHookBudgetStore _store = new();
     private readonly ManualClock _clock = new(A.At(60));
 
-    private static async Task<HookCostsResponse> Report(HookCostsRequest? request = null)
+    private async Task<HookCostsResponse> Report(HookCostsRequest? request = null)
     {
-        var service = new HookCostsService();
+        var service = new HookCostsService(_files, new HookBudgetCheck(_files, _store, _clock), _clock);
         var result = await service.Handle(request ?? new HookCostsRequest(), CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
         return result.Value;
