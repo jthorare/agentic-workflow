@@ -24,7 +24,7 @@ public sealed class FrozenBudgetLoadTests
         var (id, slug) = await rig.Define(GraphRig.Spec("unlimited", [GraphRig.Node("start", "manual")], []));
         var run = WorkflowRunId.Of(slug, 1, 99);
         _ = (await rig.Runs.Insert(new WorkflowRun(run, id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, DateTimeOffset.UnixEpoch, EndedAt: null), Token)).Value;
-        var frozen = new InMemoryFrozenRunBudgets();
+        var frozen = new InMemoryFrozenRunBudgets(rig.Runs);
         rig.Budgets.Tokens = 1000;
         return (rig, new GraphRunActivities(rig.Runs, rig.Workflows, queue: null!, mirror: null!, itemRepair: null, rig.Budgets, frozen), frozen, run);
     }
