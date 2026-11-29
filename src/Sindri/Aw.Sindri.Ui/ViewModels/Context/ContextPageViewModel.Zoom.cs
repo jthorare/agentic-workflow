@@ -202,6 +202,7 @@ internal sealed partial class ContextPageViewModel
     {
         ForgetSelection();
         Map = null;
+        _questionFiles = null;   // the question went with its read, so the stage has nothing to say about it (#3844)
         Missing = [];
         Choices = [];
         SetProblem(string.Empty);
