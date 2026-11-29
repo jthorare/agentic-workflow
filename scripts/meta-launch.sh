@@ -310,7 +310,11 @@ if [ "$allow_legacy" != 1 ] && [ "$team" != default ]; then
   legacy_found=()
   # The Warp layout has a pane (tmux new -A) for every lane, so with that viewer every lane is checked; print and
   # exec-template and default-terminal only attach to the lanes of this run.
-  if [ "$viewer" = exec-template ] || [ "$viewer" = print ] || [ "$viewer" = default-terminal ]; then legacy_lanes=("${L[@]}"); else legacy_lanes=("${A[@]}"); fi
+  if [ "$viewer" = exec-template ] || [ "$viewer" = print ] || [ "$viewer" = default-terminal ]; then legacy_lanes=("${L[@]}"); else
+    # Warp: every team lane, plus a --lanes lane the team config doesn't name (the layout opens a pane for it too, #4534).
+    legacy_lanes=("${A[@]}")
+    for l in "${L[@]}"; do case " ${A[*]} " in *" $l "*) ;; *) legacy_lanes+=("$l") ;; esac; done
+  fi
   for l in "${legacy_lanes[@]}"; do "${legacy_t[@]}" has-session -t "=$team-$l" 2> /dev/null && legacy_found+=("$team-$l"); done
   if [ "${#legacy_found[@]}" -gt 0 ]; then
     echo "meta-launch: team $team still runs on tmux's default socket (${legacy_found[*]}). Starting its lanes here would run each agent twice on the same transcripts." >&2
