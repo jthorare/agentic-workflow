@@ -12,8 +12,9 @@ public static partial class ReviewProof
     /// <param name="reviewer">The reviewer lane's session name ("team-lane").</param>
     /// <param name="pr">The pull request number.</param>
     /// <param name="address">The sender address of the reviewer lane's running session; null when none was found.</param>
-    /// <returns>The reviewer's standing OK (with its qa line) and the newest ready message with its counts.</returns>
-    public static ReviewFacts Collect(IReadOnlyList<InboxMessage> messages, string reviewer, int pr, string? address)
+    /// <param name="countsMode">Whether the team's review.mode is "counts": the sender of the first ready then owns the pull request's readies (#3854).</param>
+    /// <returns>The reviewer's standing OK (with its qa line) and the newest ready message that counts, with its counts.</returns>
+    public static ReviewFacts Collect(IReadOnlyList<InboxMessage> messages, string reviewer, int pr, string? address, bool countsMode)
     {
         ArgumentNullException.ThrowIfNull(messages);
 
@@ -25,10 +26,14 @@ public static partial class ReviewProof
             standing = Replay(message.Body, pr, standing);
         }
 
-        var ready = messages.LastOrDefault(m => m.Class is { Kind: MessageKind.Ready } c && c.Pr == pr);
+        var (ready, owner, ignored) = PickReady(messages, pr, countsMode);
         return new ReviewFacts
         {
             Reviewer = reviewer,
+            CountsMode = countsMode,
+            ReadyOwner = owner,
+            IgnoredReadyFrom = ignored?.FromName,
+            IgnoredReadySha = ignored is null ? null : ReadySha(ignored.Body),
             OkSha = standing.Ok,
             Hold = standing.Hold,
             QaNotYet = standing.Qa.NotYet,
@@ -37,6 +42,27 @@ public static partial class ReviewProof
             Counts = ready is null ? [] : Counts(ready.Body),
             BuildOnly = ready is not null && IsBuildOnly(ready.Body),
         };
+    }
+
+    // The ready that counts. Outside counts mode, or when the first ready has no sender name, it is the newest ready. In counts
+    // mode the sender of the first ready owns the pull request's readies: the newest ready from that sender (or from a sender with
+    // no name) counts, and the newest ready from another sender is reported as ignored when it came after the one that counts.
+    // A dismissed ready never owns: when a lane's mistyped ready came first, meta dismisses it (`aw-meta inbox-dismiss`) and the
+    // first ready that isn't dismissed owns. A dismissed ready still counts as proof, and with every ready dismissed there is no
+    // owner. The owner is read from the stored messages: a dismissed message stays in the store with its resolution.
+    private static (InboxMessage? Ready, string? Owner, InboxMessage? Ignored) PickReady(IReadOnlyList<InboxMessage> messages, int pr, bool countsMode)
+    {
+        var readies = messages.Where(m => m.Class is { Kind: MessageKind.Ready } c && c.Pr == pr).ToList();
+        var first = countsMode ? readies.Find(m => m.Resolution?.Kind != MessageResolutionKind.Dismissed) : null;
+        var owner = first is { FromName.Length: > 0 } ? first.FromName : null;
+        if (owner is null)
+        {
+            return (readies.LastOrDefault(), null, null);
+        }
+
+        var counted = readies.FindLastIndex(m => m.FromName.Length == 0 || string.Equals(m.FromName, owner, StringComparison.OrdinalIgnoreCase));
+        var other = readies.FindLastIndex(m => m.FromName.Length > 0 && !string.Equals(m.FromName, owner, StringComparison.OrdinalIgnoreCase));
+        return (readies[counted], owner, other > counted ? readies[other] : null);
     }
 
     private readonly record struct Qa(bool NotYet, string? Sha)
