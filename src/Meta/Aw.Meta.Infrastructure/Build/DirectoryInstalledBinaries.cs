@@ -13,7 +13,7 @@ namespace Aw.Meta.Infrastructure.Build;
 /// <param name="inputs">The build's inputs directory.</param>
 internal sealed class DirectoryInstalledBinaries(string inputs) : IInstalledBinaries
 {
-    private static readonly string[] RecordPatterns = ["*.sha256", "*.rev", "*.paths"];
+    private static readonly string[] _recordPatterns = ["*.sha256", "*.rev", "*.paths"];
 
     /// <inheritdoc />
     public async ValueTask<Result<IReadOnlyList<InstalledBinary>>> Read(CancellationToken cancellationToken)
@@ -26,7 +26,7 @@ internal sealed class DirectoryInstalledBinaries(string inputs) : IInstalledBina
         try
         {
             var found = new List<InstalledBinary>();
-            var names = RecordPatterns
+            var names = _recordPatterns
                 .SelectMany(pattern => Directory.EnumerateFiles(inputs, pattern))
                 .Select(Path.GetFileNameWithoutExtension)
                 .OfType<string>()
