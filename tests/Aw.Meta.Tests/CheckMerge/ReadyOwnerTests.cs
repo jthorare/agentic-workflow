@@ -34,13 +34,24 @@ public sealed class ReadyOwnerTests
     }
 
     // One inbound message; an empty name records a sender with no session name.
-    private async Task Inbox(string name, string body)
+    private async Task Inbox(string name, string body) => _ = await Sent(name, body);
+
+    // The same, returning the message id so a test can dismiss or defer it.
+    private async Task<MessageId> Sent(string name, string body)
     {
         var id = MessageId.From(string.Create(CultureInfo.InvariantCulture, $"m-{++_next}"));
         var socket = "uds:/run/" + (name.Length == 0 ? "anon" : name) + ".sock";
         var message = new InboxMessage(id, socket, name, body, A.At(_next), MessageClassifier.Classify(body));
         _ = await _world.Messages.RecordInbound(MetaWorld.Transcript, _next, [message], CancellationToken.None);
+        return id;
     }
+
+    // What `aw-meta inbox-dismiss <id> --reason ...` and `inbox-defer` store on a message.
+    private async Task Dismiss(MessageId id) =>
+        _ = await _world.Messages.Resolve(id, new MessageResolution(MessageResolutionKind.Dismissed, "wrong PR number"), CancellationToken.None);
+
+    private async Task Defer(MessageId id) =>
+        _ = await _world.Messages.Resolve(id, new MessageResolution(MessageResolutionKind.Deferred, "gate running", A.At(1000)), CancellationToken.None);
 
     private void Script()
     {
@@ -179,5 +190,73 @@ public sealed class ReadyOwnerTests
 
         Assert.False(response.Ready);
         Assert.Equal($"the newest ready is at {Old}, the head is {Head}", Detail(response, "ready"));
+    }
+
+    // The undo for a stray first ready: meta dismisses it, the next sender owns the readies, and readies it sent before the
+    // dismiss count. A later stray ready from the dismissed sender is ignored and named.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_dismissed_first_ready_owns_nothing_so_the_next_sender_owns_the_readies()
+    {
+        await Team();
+        var stray = await Sent("t1-ui", ReadyBody(sha: Old));
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-ui", ReadyBody(sha: Old));
+        await Dismiss(stray);
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal(
+            $"ready at {Head}; ignored the ready from t1-ui at {Old}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Dismissing_a_stray_first_ready_lets_the_real_lanes_earlier_ready_count()
+    {
+        await Team();
+        var stray = await Sent("t1-ui", ReadyBody(sha: Old));
+        await Inbox("t1-api", ReadyBody());
+        await Dismiss(stray);
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal($"ready at {Head}", Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_deferred_first_ready_still_owns_the_readies()
+    {
+        await Team();
+        var first = await Sent("t1-api", ReadyBody(sha: Old));
+        await Inbox("t1-ui", ReadyBody());
+        await Defer(first);
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal(
+            $"the newest ready is at {Old}, the head is {Head}; ignored the ready from t1-ui at {Head}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_every_ready_dismissed_there_is_no_owner_and_the_newest_still_counts()
+    {
+        await Team();
+        var first = await Sent("t1-api", ReadyBody(sha: Old));
+        var second = await Sent("t1-ui", ReadyBody());
+        await Dismiss(first);
+        await Dismiss(second);
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal($"ready at {Head}", Detail(response, "ready"));
     }
 }
