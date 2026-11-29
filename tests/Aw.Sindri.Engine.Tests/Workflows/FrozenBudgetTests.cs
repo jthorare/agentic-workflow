@@ -25,7 +25,7 @@ public sealed class FrozenBudgetTests
         Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Final(started.RunId, TimeSpan.FromMinutes(2))).Status);
 
         rig.Budgets.Tokens = 5000;   // the profile changes after the run started
-        var service = new GetWorkflowRunService(rig.Runs, rig.Workflows, new FakeLaunchFiles(), new FakeAgentNodeControl(), rig.Budgets);
+        var service = new GetWorkflowRunService(rig.Runs, rig.Workflows, new FakeLaunchFiles(), new FakeAgentNodeControl(), rig.Budgets, rig.FrozenBudgets);
         var read = await service.Handle(new GetWorkflowRunRequest(started.RunId), TestContext.Current.CancellationToken);
 
         Assert.Equal(new RunTokens(Used: 10, Budget: 1000), read.Value.Tokens);
