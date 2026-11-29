@@ -28,7 +28,7 @@ internal static class ProjectSourceRules
     /// <param name="branches">The typed branches, or null.</param>
     /// <returns>The cleaned list, or null.</returns>
     internal static IReadOnlyList<BranchSource>? Clean(IReadOnlyList<BranchSource>? branches) =>
-        branches?.Select(static b => b with { Repo = b.Repo.Trim() }).DistinctBy(static b => (b.Repo.ToUpperInvariant(), b.Name, b.IsPrefix)).ToList();
+        branches?.Select(static b => b is { Repo: not null } ? b with { Repo = b.Repo.Trim() } : b).DistinctBy(static b => b is { Repo: not null, Name: not null } ? (b.Repo.ToUpperInvariant(), b.Name, b.IsPrefix) : (null, null, false)).ToList();   // a null entry stays, so Check still refuses it
 
     /// <summary>The item ids as stored: trimmed, none twice.</summary>
     /// <param name="items">The typed item ids, or null.</param>
