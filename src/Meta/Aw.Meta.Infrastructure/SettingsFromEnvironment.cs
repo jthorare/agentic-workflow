@@ -26,9 +26,13 @@ internal static class SettingsFromEnvironment
             layout);
     }
 
-    // The toolkit checkout the scripts come from: $AW_TOOLKIT, else ~/.agentic-workflow/toolkit.
-    private static string Toolkit(Func<string, string?> environment, string home) =>
-        environment("AW_TOOLKIT") is { Length: > 0 } set ? set : Path.Combine(home, ".agentic-workflow", "toolkit");
+    // The toolkit checkout the scripts come from: $AW_TOOLKIT, else ~/.agentic-workflow/toolkit; null when that path is no directory
+    // (#4578), as Heavy is null for a missing wrapper, so health says there is no checkout instead of failing a git call in it.
+    private static string? Toolkit(Func<string, string?> environment, string home)
+    {
+        var path = environment("AW_TOOLKIT") is { Length: > 0 } set ? set : Path.Combine(home, ".agentic-workflow", "toolkit");
+        return Directory.Exists(path) ? path : null;
+    }
 
     // Where the installer writes the systemd drop-in: $XDG_CONFIG_HOME, else <home>/.config.
     private static string UserConfig(Func<string, string?> environment, string home) =>

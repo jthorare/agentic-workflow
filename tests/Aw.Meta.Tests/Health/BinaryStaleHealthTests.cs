@@ -93,13 +93,12 @@ public sealed class BinaryStaleHealthTests
         Assert.Equal(0, Diffs("bbb"));
     }
 
-    [Theory, Trait("Lane", "unit")]
-    [InlineData(128, false)]
-    [InlineData(0, true)]
-    public async Task An_unreadable_meta_build_paths_names_that_file_not_an_old_install(int exitCode, bool timedOut)
+    // A timeout on this call is BinaryStaleCacheTests' case: it stops git for the run instead.
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_unreadable_meta_build_paths_names_that_file_not_an_old_install()
     {
         _ = _world.Runner.When("rev-parse --verify -q origin/main^{commit}", stdout: Main + "\n");
-        _ = _world.Runner.When("show origin/main:scripts/meta-build-paths.txt", _ => new CommandResult(exitCode, "src/Meta\n", string.Empty, timedOut));
+        _ = _world.Runner.When("show origin/main:scripts/meta-build-paths.txt", _ => new CommandResult(128, string.Empty, "fatal: path not in origin/main", TimedOut: false));
         _ = _binaries.With("judge", "bbb", paths: null);
 
         var line = await Warning();

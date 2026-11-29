@@ -28,24 +28,22 @@ internal sealed partial class WholeMapViewModel
     /// <summary>What is under a point of the world: a tile first, else the top-most node.</summary>
     /// <param name="x">World x.</param>
     /// <param name="y">World y.</param>
-    /// <param name="slop">How far outside a node still counts, in world px (a dot is small at a low zoom).</param>
     /// <returns>The tile's or node's key; null over nothing.</returns>
-    internal string? KeyAt(double x, double y, double slop = 0)
+    internal string? KeyAt(double x, double y)
     {
         if (Shown is not { } geometry)
         {
             return null;
         }
 
-        var tile = geometry.Tiles.FirstOrDefault(t => Grown(t.Rect, slop).Contains(x, y));
-        return tile?.Key ?? geometry.Nodes.LastOrDefault(n => Grown(n.Rect, slop).Contains(x, y))?.Key;
+        var tile = geometry.Tiles.FirstOrDefault(t => t.Rect.Contains(x, y));
+        return tile?.Key ?? geometry.Nodes.LastOrDefault(n => n.Rect.Contains(x, y))?.Key;
     }
 
     /// <summary>The pointer moved over the world.</summary>
     /// <param name="x">World x.</param>
     /// <param name="y">World y.</param>
-    /// <param name="slop">How far outside a node still counts.</param>
-    internal void PointerMoved(double x, double y, double slop = 0) => Hover(KeyAt(x, y, slop));
+    internal void PointerMoved(double x, double y) => Hover(KeyAt(x, y));
 
     /// <summary>The pointer is over a tile or node, or over nothing.</summary>
     /// <param name="key">The key; null over nothing.</param>
@@ -61,15 +59,14 @@ internal sealed partial class WholeMapViewModel
     /// <summary>A click on the world: a node or tile pins the highlight; a second click on the pinned one goes further (a tile opens its feature, a node is chosen as the starting point); empty canvas lets it go.</summary>
     /// <param name="x">World x.</param>
     /// <param name="y">World y.</param>
-    /// <param name="slop">How far outside a node still counts.</param>
-    internal void PointerClicked(double x, double y, double slop = 0)
+    internal void PointerClicked(double x, double y)
     {
         if (LaneTitleClicked(x, y))
         {
             return;
         }
 
-        var key = KeyAt(x, y, slop);
+        var key = KeyAt(x, y);
         if (key is null)
         {
             _ = ClearPin();
@@ -188,8 +185,6 @@ internal sealed partial class WholeMapViewModel
 
         _ = near.Add(to);
     }
-
-    private static WholeRect Grown(WholeRect rect, double slop) => new(rect.X - slop, rect.Y - slop, rect.Width + (2 * slop), rect.Height + (2 * slop));
 
     // The geometry changed: a hover or pin on something that is no longer drawn lets go, the rest stays.
     private void ForgetHighlight()
