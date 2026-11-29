@@ -17,4 +17,7 @@ public sealed class InMemoryInstalledBinariesContractTests : InstalledBinariesCo
 
         return fake;
     }
+
+    protected override IInstalledBinaries CreateWithUnreadable((string Name, string Revision, string[] Paths) readable, string unreadable) =>
+        new InMemoryInstalledBinaries().With(readable.Name, readable.Revision, readable.Paths).WithUnreadable(unreadable);
 }

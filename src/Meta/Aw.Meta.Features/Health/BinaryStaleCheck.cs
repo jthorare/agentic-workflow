@@ -24,7 +24,12 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
 
     private const string Dirty = "-dirty";
 
+    private const string MetaPathsUnreadable = "origin/main has no readable scripts/meta-build-paths.txt";
+
     private const string KeyPrefix = "health.binary-drift.";
+
+    // With no toolkit checkout there is no origin/main to compare with, so no binary can be judged (unknown is never current).
+    private const string NoToolkit = "unknown: every installed binary (no toolkit checkout to compare with). Fix: set AW_TOOLKIT or link ~/.agentic-workflow/toolkit";
 
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
 
@@ -39,12 +44,12 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
 
     /// <summary>The line naming each stale or unknown binary.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The line, or null when every binary is current or there is no checkout to compare with.</returns>
+    /// <returns>The line, or null when every binary is current.</returns>
     internal async ValueTask<string?> Warning(CancellationToken cancellationToken)
     {
         if (paths.Toolkit is not { Length: > 0 } toolkit)
         {
-            return null;
+            return NoToolkit;
         }
 
         var read = await binaries.Read(cancellationToken).ConfigureAwait(false);
@@ -68,10 +73,15 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
     }
 
     // A binary whose build can't be compared at all: no commit, uncommitted changes, or no recorded inputs. Null when git can compare it.
+    // aw-meta's inputs come from origin/main's scripts/meta-build-paths.txt, not from an install record: null paths mean git couldn't
+    // read that file, and an empty list means it names no pathspec.
     private static Verdict? Unjudgeable(InstalledBinary binary) => binary switch
     {
+        { Unreadable: true } => new Verdict(binary.Name, State.Unknown, "its build record can't be read"),
         { Revision: "" or "unknown" } => new Verdict(binary.Name, State.Unknown, "not stamped with a commit"),
         _ when binary.Revision.EndsWith(Dirty, StringComparison.Ordinal) => new Verdict(binary.Name, State.Unknown, $"built from uncommitted changes at {binary.Revision[..^Dirty.Length]}"),
+        { Name: Self, Paths: null } => new Verdict(binary.Name, State.Unknown, MetaPathsUnreadable),
+        { Name: Self, Paths.Count: 0 } => new Verdict(binary.Name, State.Unknown, "origin/main's scripts/meta-build-paths.txt lists no input paths"),
         { Paths: not { Count: > 0 } } => new Verdict(binary.Name, State.Unknown, "no input paths recorded: installed before #4249"),
         _ => null,
     };
@@ -150,7 +160,7 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
             fixes.Add("scripts/install-meta.sh");
         }
 
-        if (needs.Exists(static v => v.Detail.StartsWith("git can't compare", StringComparison.Ordinal)))
+        if (needs.Exists(static v => v.Detail.StartsWith("git can't compare", StringComparison.Ordinal) || string.Equals(v.Detail, MetaPathsUnreadable, StringComparison.Ordinal)))
         {
             fixes.Insert(0, $"git -C {toolkit} fetch origin");
         }
