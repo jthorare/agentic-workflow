@@ -1,4 +1,5 @@
 using Aw.Meta.Core;
+using Aw.Meta.Core.Commands;
 using Aw.Meta.Features.Health;
 using Aw.Meta.Testing;
 using Aw.Meta.Tests.Reserve;
@@ -90,6 +91,37 @@ public sealed class BinaryStaleHealthTests
         Assert.Contains("unknown: judge (no input paths recorded: installed before #4249)", line, StringComparison.Ordinal);
         Assert.Contains("Fix: scripts/install-cs.sh", line, StringComparison.Ordinal);
         Assert.Equal(0, Diffs("bbb"));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(128, false)]
+    [InlineData(0, true)]
+    public async Task An_unreadable_meta_build_paths_names_that_file_not_an_old_install(int exitCode, bool timedOut)
+    {
+        _ = _world.Runner.When("rev-parse --verify -q origin/main^{commit}", stdout: Main + "\n");
+        _ = _world.Runner.When("show origin/main:scripts/meta-build-paths.txt", _ => new CommandResult(exitCode, "src/Meta\n", string.Empty, timedOut));
+        _ = _binaries.With("judge", "bbb", paths: null);
+
+        var line = await Warning();
+
+        Assert.NotNull(line);
+        Assert.Contains("aw-meta (origin/main has no readable scripts/meta-build-paths.txt)", line, StringComparison.Ordinal);
+        Assert.Contains("judge (no input paths recorded: installed before #4249)", line, StringComparison.Ordinal);
+        Assert.Contains("Fix: git -C /kit fetch origin, then scripts/install-cs.sh, then scripts/install-meta.sh", line, StringComparison.Ordinal);
+        Assert.Equal(0, Diffs("meta1"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_meta_build_paths_with_no_pathspec_is_unknown()
+    {
+        _ = _world.Runner.When("rev-parse --verify -q origin/main^{commit}", stdout: Main + "\n");
+        _ = _world.Runner.When("show origin/main:scripts/meta-build-paths.txt", stdout: "# nothing yet\n\n");
+
+        var line = await Warning();
+
+        Assert.NotNull(line);
+        Assert.Contains("unknown: aw-meta (origin/main's scripts/meta-build-paths.txt lists no input paths)", line, StringComparison.Ordinal);
+        Assert.Equal(0, Diffs("meta1"));
     }
 
     [Fact, Trait("Lane", "unit")]
