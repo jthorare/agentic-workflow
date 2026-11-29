@@ -26,16 +26,18 @@ public sealed class LinkHoverTests
             .Select(e => e.Attribute("Value")?.Value)
             .SingleOrDefault();
 
+    // The style targets :is(TextBlock), not TextBlock: Fluent's Button presents string content as an AccessText (a TextBlock subclass, for its
+    // access key), and a type selector matches only the exact type. The frames tests check the underline on the drawn text.
     [Theory]
-    [InlineData("Views/Shell/ShellStyles.axaml", "Button.accent-link:pointerover TextBlock")]
-    [InlineData("Views/Context/Whole/WholeMapView.axaml", "Button.panel-action:pointerover TextBlock")]
-    [InlineData("Views/Todo/FromElsewhereLine.axaml", "Button.elsewhere-part.action-link:pointerover TextBlock")]
+    [InlineData("Views/Shell/ShellStyles.axaml", "Button.accent-link:pointerover :is(TextBlock)")]
+    [InlineData("Views/Context/Whole/WholeMapView.axaml", "Button.panel-action:pointerover :is(TextBlock)")]
+    [InlineData("Views/Todo/FromElsewhereLine.axaml", "Button.elsewhere-part.action-link:pointerover :is(TextBlock)")]
     public void A_text_link_underlines_under_the_pointer(string file, string selector) =>
         Assert.Equal("Underline", Setter(file, selector, "TextDecorations"));
 
     [Fact]
     public void Connect_Linear_brightens_under_the_pointer() =>
-        Assert.Equal("{DynamicResource Brush.PrimaryHover}", Setter("Views/Todo/FromElsewhereLine.axaml", "Button.elsewhere-part.action-link:pointerover TextBlock", "Foreground"));
+        Assert.Equal("{DynamicResource Brush.PrimaryHover}", Setter("Views/Todo/FromElsewhereLine.axaml", "Button.elsewhere-part.action-link:pointerover :is(TextBlock)", "Foreground"));
 
     // A plain Button with Classes="clickable" got Fluent's grey pointerover box: the class only styles a Border.
     [Fact]
