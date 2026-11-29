@@ -54,6 +54,16 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
         return json.IsError ? json.Error : GhJson.View(json.Value) is { } view ? view : Unexpected("gh pr view");
     }
 
+    /// <summary>Reads one pull request with the fields a `gh pr list` row holds, by running `gh pr view &lt;n&gt; --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName` (#4554).</summary>
+    /// <param name="repo">The repo directory.</param>
+    /// <param name="pr">The pull request number.</param>
+    /// <returns>The pull request, or an error.</returns>
+    public async ValueTask<Result<PrView>> Summary(string repo, int pr)
+    {
+        var json = await Gh(repo, "pr", "view", Number(pr), "--json", "state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName").ConfigureAwait(false);
+        return json.IsError ? json.Error : GhJson.Pull(json.Value, pr) is { } view ? view : Unexpected("gh pr view");
+    }
+
     /// <summary>Reads what a CI gate needs of a pull request: its head, base branch, review decision and merge state.</summary>
     /// <param name="repo">The repo directory.</param>
     /// <param name="pr">The pull request number.</param>

@@ -399,4 +399,8 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" />
   </Style>
+  <!-- Brush.Link to Brush.PrimaryHover is only 1.21:1, so the colour step alone is faint: a text link also underlines under the pointer (#4537). -->
+  <Style Selector="Button.accent-link:pointerover :is(TextBlock)">
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
 </Styles>

@@ -179,6 +179,7 @@ public sealed partial class ContrastTests
     [Theory]
     [InlineData("Views/Shell/ShellStyles.axaml", "Button.accent-link")]
     [InlineData("Views/Todo/FromElsewhereLine.axaml", "Button.elsewhere-part.action-link TextBlock")]
+    [InlineData("Views/Shell/HomePage.axaml", "TextBlock.region-focus")]   // the focused region's heading (#4538): text, so it needs 4.5:1 too
     public void In_card_link_text_rests_in_Brush_Link_with_4_5_to_1_on_cards(string file, string selector)
     {
         var foreground = XDocument.Load(Path.Combine(UiSource.Library, file)).Descendants()
@@ -193,6 +194,14 @@ public sealed partial class ContrastTests
             Assert.True(ratio >= TextAa, string.Create(CultureInfo.InvariantCulture, $"Brush.Link on {surface} is {ratio:F2}:1, below {TextAa}"));
         }
     }
+
+    // The region-focus headings (#4538) are Needs you's section-title and the Todo panel's body-strong title. Both sit under WCAG's large-text size
+    // (18.66 px bold, 24 px regular), so their colour needs 4.5:1, not 3:1: Brush.Primary (3.89:1 on Surface1) can't be their focus colour.
+    [Theory]
+    [InlineData("SectionTitle")]
+    [InlineData("BodyStrong")]
+    public void The_region_focus_headings_are_under_the_large_text_size(string style) =>
+        Assert.True(_tokens.Number($"Type.{style}.Size") < 18.66, $"Type.{style}.Size is large text: the region-focus heading could use 3:1");
 
     // Brush.Clickable.Pressed stays out on purpose: a press is momentary, and its 1.2:1 step over hover cannot also hold 4.5:1 for InkSubtle.
     [Theory]

@@ -47,6 +47,9 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" />
     </Style>
+    <Style Selector="Button.panel-action:pointerover :is(TextBlock)">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
   </UserControl.Styles>
   <!-- The whole map (whole-map spec §3): the size line and, when a feature is cut, a note; the pannable canvas with the mini-map and the zoom pill over it. -->
   <Grid RowDefinitions="Auto,*" RowSpacing="8">

@@ -267,6 +267,7 @@ Aw.Meta.Core.Coordination.RepoCommands
 Aw.Meta.Core.Coordination.RepoCommands.Branches(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.PrBranch!>!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Changed(string! repo, string! range) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Fetch(string! repo, int? pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Coordination.RepoCommands.Summary(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Watch.PrView!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Gh(string! cwd, params string![]! args) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Git(string! cwd, params string![]! args) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Coordination.RepoCommands.List(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Watch.PrView!>!>!>
@@ -1605,6 +1606,7 @@ static Aw.Meta.Core.Gate.TestNames.SummarizedFailures(string! log) -> int?
 static Aw.Meta.Core.Gate.TestVerdict.operator !=(Aw.Meta.Core.Gate.TestVerdict? left, Aw.Meta.Core.Gate.TestVerdict? right) -> bool
 static Aw.Meta.Core.Gate.TestVerdict.operator ==(Aw.Meta.Core.Gate.TestVerdict? left, Aw.Meta.Core.Gate.TestVerdict? right) -> bool
 static Aw.Meta.Core.Github.GhJson.Branches(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.PrBranch!>?
+static Aw.Meta.Core.Github.GhJson.Pull(string! json, int number) -> Aw.Meta.Core.Watch.PrView?
 static Aw.Meta.Core.Github.GhJson.List(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Watch.PrView!>?
 static Aw.Meta.Core.Github.GhJson.MergeCommit(string! json) -> string?
 static Aw.Meta.Core.Github.GhJson.RemoteSha(string! output) -> string?

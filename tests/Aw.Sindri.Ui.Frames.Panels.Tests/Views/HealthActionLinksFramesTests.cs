@@ -17,7 +17,7 @@ namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
 /// <summary>
 /// The System page's in-card actions read as links (#4317): Set up, Open Agents and View job carry the accent-link class, rest in Brush.Link (the colour Connect
-/// Linear uses) and turn Brush.PrimaryHover under the pointer. Before the fix they were row-title only and drew in plain body ink. Each frame is saved before the check.
+/// Linear uses) and turn Brush.PrimaryHover and underline under the pointer (#4537). Before the fix they were row-title only and drew in plain body ink. Each frame is saved before the check.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class HealthActionLinksFramesTests : FrameHost
@@ -52,14 +52,20 @@ public sealed class HealthActionLinksFramesTests : FrameHost
         Assert.True(button.Focusable && button.IsTabStop, $"{what} can't take keyboard focus");
     }
 
-    private static Color? HoverColor(Window window, Button button)
+    private static bool Underlined(Button button) => button.GetVisualDescendants().OfType<TextBlock>().First().TextDecorations is { Count: > 0 };
+
+    // The colour under the pointer, and whether the text underlines there (#4537: Link to PrimaryHover is only 1.21:1, so the underline is the signal).
+    // It also checks the link is not underlined at rest.
+    private static (Color? Color, bool Underlined) Hover(Window window, Button button)
     {
+        Assert.False(Underlined(button), $"{button.Name ?? button.Content as string} is underlined at rest");
         ((IPseudoClasses)button.Classes).Set(":pointerover", value: true);
         Settle(window);
         var presenter = button.GetVisualDescendants().OfType<ContentPresenter>().First(p => string.Equals(p.Name, "PART_ContentPresenter", StringComparison.Ordinal));
-        var color = BrushColor(presenter.Foreground);
+        var hover = (BrushColor(presenter.Foreground), Underlined(button));
         ((IPseudoClasses)button.Classes).Set(":pointerover", value: false);
-        return color;
+        Settle(window);
+        return hover;
     }
 
     [Fact]
@@ -74,7 +80,7 @@ public sealed class HealthActionLinksFramesTests : FrameHost
         Assert.Contains(actions, b => string.Equals(b.Name, "ProfileSetupLink", StringComparison.Ordinal));
         Assert.Contains(actions, b => string.Equals(b.Name, "AgentsLink", StringComparison.Ordinal));
         Assert.All(actions, AssertLink);
-        Assert.All(actions, b => Assert.Equal(TokenColor("Brush.PrimaryHover"), HoverColor(window, b)));
+        Assert.All(actions, b => Assert.Equal(((Color?)TokenColor("Brush.PrimaryHover"), true), Hover(window, b)));
     });
 
     [Fact]
@@ -87,6 +93,6 @@ public sealed class HealthActionLinksFramesTests : FrameHost
 
         var viewJob = Actions(window).First(b => string.Equals(b.Content as string, Labels.ViewJob, StringComparison.Ordinal));
         AssertLink(viewJob);
-        Assert.Equal(TokenColor("Brush.PrimaryHover"), HoverColor(window, viewJob));
+        Assert.Equal(((Color?)TokenColor("Brush.PrimaryHover"), true), Hover(window, viewJob));
     });
 }

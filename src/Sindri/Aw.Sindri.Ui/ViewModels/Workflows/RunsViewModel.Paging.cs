@@ -43,7 +43,7 @@ internal sealed partial class RunsViewModel
             return;
         }
 
-        var slug = Slug;
+        var (slug, generation) = (Slug, _reads);   // every Read bumps _reads: an answer from before the latest Read is stale, same workflow or not
         (IsMoreFailed, MoreFailedText) = (false, string.Empty);   // the old failure line hides while the retry is on its way
         IsLoadingMore = true;
         Result<WorkflowRunList> page;
@@ -51,14 +51,21 @@ internal sealed partial class RunsViewModel
         {
             page = await _api.WorkflowRunsPage(url, slug, _newest.Count + _older.Count, cancellationToken).ConfigureAwait(true);
         }
+        catch (OperationCanceledException)
+        {
+            return;   // cancelled: nothing to show, and the finally frees the button
+        }
         finally
         {
-            IsLoadingMore = false;   // a cancelled read frees the button too
+            if (generation == _reads)
+            {
+                IsLoadingMore = false;   // a cancelled read frees the button too; a stale one leaves the newer Read's state alone
+            }
         }
 
-        if (!string.Equals(slug, Slug, StringComparison.Ordinal))
+        if (generation != _reads)
         {
-            return;   // another workflow was opened since: this page is not its
+            return;   // the workflow was read again (or another was opened) since: this page is not for what is shown now
         }
 
         if (page.IsError)

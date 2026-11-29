@@ -25,6 +25,11 @@
     <Style Selector="Button.elsewhere-part.action-link TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Link}" />
     </Style>
+    <!-- Under the pointer it brightens and underlines, as every text link does (#4537). -->
+    <Style Selector="Button.elsewhere-part.action-link:pointerover :is(TextBlock)">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" />
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
     <Style Selector="Button.elsewhere-part.active TextBlock">
       <Setter Property="TextDecorations" Value="Underline" />
     </Style>
