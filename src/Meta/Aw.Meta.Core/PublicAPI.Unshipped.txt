@@ -161,15 +161,17 @@ Aw.Meta.Core.Config.WorktreeConfig
 Aw.Meta.Core.Config.WorktreeConfig.<Clone>$() -> Aw.Meta.Core.Config.WorktreeConfig!
 Aw.Meta.Core.Config.WorktreeConfig.BuildOutputs.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Meta.Core.Config.WorktreeConfig.BuildOutputs.init -> void
-Aw.Meta.Core.Config.WorktreeConfig.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Roots, out System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs, out bool Enabled) -> void
+Aw.Meta.Core.Config.WorktreeConfig.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Roots, out System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs, out bool Enabled, out bool KeepBranchTrees) -> void
 Aw.Meta.Core.Config.WorktreeConfig.EffectiveBuildOutputs.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Meta.Core.Config.WorktreeConfig.EffectiveRoots(string! repo, string! gatesDirectory, string! home, string? repoRoot) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Meta.Core.Config.WorktreeConfig.Enabled.get -> bool
 Aw.Meta.Core.Config.WorktreeConfig.Enabled.init -> void
+Aw.Meta.Core.Config.WorktreeConfig.KeepBranchTrees.get -> bool
+Aw.Meta.Core.Config.WorktreeConfig.KeepBranchTrees.init -> void
 Aw.Meta.Core.Config.WorktreeConfig.Equals(Aw.Meta.Core.Config.WorktreeConfig? other) -> bool
 Aw.Meta.Core.Config.WorktreeConfig.Roots.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Meta.Core.Config.WorktreeConfig.Roots.init -> void
-Aw.Meta.Core.Config.WorktreeConfig.WorktreeConfig(System.Collections.Generic.IReadOnlyList<string!>? Roots = null, System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs = null, bool Enabled = true) -> void
+Aw.Meta.Core.Config.WorktreeConfig.WorktreeConfig(System.Collections.Generic.IReadOnlyList<string!>? Roots = null, System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs = null, bool Enabled = true, bool KeepBranchTrees = false) -> void
 Aw.Meta.Core.Coordination.GateTree
 Aw.Meta.Core.Coordination.GateTree.GateTree(Aw.Meta.Core.Coordination.RepoCommands! repo) -> void
 Aw.Meta.Core.Coordination.GateTree.Merge(string! tree, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
@@ -230,13 +232,21 @@ Aw.Meta.Core.Coordination.MergeAssessment.Team.init -> void
 Aw.Meta.Core.Coordination.MergeQueueReader
 Aw.Meta.Core.Coordination.MergeReadiness
 Aw.Meta.Core.Coordination.MergeReadiness.Assess(int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Coordination.MergeAssessment!>!>
-Aw.Meta.Core.Coordination.MergeReadiness.MergeReadiness(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Ports.IGateStore! gates, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.ILogFiles! logs, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneAddress! addresses) -> void
+Aw.Meta.Core.Coordination.MergeReadiness.MergeReadiness(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Ports.IGateStore! gates, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.ILogFiles! logs, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneAddress! addresses, Aw.Meta.Core.Coordination.InboxSync? sync = null) -> void
 Aw.Meta.Core.Coordination.MetaSession
 Aw.Meta.Core.Coordination.MetaSession.MetaSession(Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Ports.ISessionDirectory! sessions) -> void
 Aw.Meta.Core.Coordination.MetaSession.Resolve(Aw.Meta.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Config.TeamConfig?>!>
 Aw.Meta.Core.Coordination.MetaSweep
 Aw.Meta.Core.Coordination.MetaSweep.MetaSweep(Aw.Meta.Core.Coordination.InboxSync! sync, Aw.Meta.Core.Coordination.LaneRefresher! refresher, Aw.Meta.Core.Coordination.ObligationReader! reader, Aw.Meta.Core.Coordination.LaneContextReader! context, Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.IProcessLiveness! liveness) -> void
 Aw.Meta.Core.Coordination.MetaSweep.Run(string! transcript, Aw.Meta.Core.Config.TeamConfig! config, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Obligations.Obligation!>!>!>
+Aw.Meta.Core.Coordination.MetaSweep.RecycleWaiterRunning(string! lane, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Meta.Core.Coordination.LaneBeats.RecordGaveUp(string! lane, System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Coordination.LaneBeats.ClearGaveUp(string! lane, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Coordination.RecycleGiveUps
+static Aw.Meta.Core.Coordination.RecycleGiveUps.With(string? stored, string! lane, System.DateTimeOffset at) -> string!
+static Aw.Meta.Core.Coordination.RecycleGiveUps.Without(string? stored, string! lane) -> string!
+static Aw.Meta.Core.Coordination.RecycleGiveUps.Line(string? stored, System.Collections.Generic.IReadOnlyCollection<string!>! teamLanes) -> string?
+const Aw.Meta.Core.KvKeys.RecycleGaveUp = "recycle.gave-up" -> string!
 Aw.Meta.Core.Coordination.ObligationReader
 Aw.Meta.Core.Coordination.ObligationReader.ObligationReader(Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Ports.ILaneStore! lanes, Aw.Meta.Core.Ports.IOwnerStore! owner, Aw.Meta.Core.Ports.IGateStore! gates, Aw.Meta.Core.Ports.IKeyValueStore! values) -> void
 Aw.Meta.Core.Coordination.ObligationReader.Open(string! metaLane, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken, Aw.Meta.Core.Lanes.LaneContext? metaContext = null, bool metaWaiter = false) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Obligations.Obligation!>!>!>
@@ -259,6 +269,7 @@ Aw.Meta.Core.Coordination.RepoCommands
 Aw.Meta.Core.Coordination.RepoCommands.Branches(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.PrBranch!>!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Changed(string! repo, string! range) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Fetch(string! repo, int? pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Coordination.RepoCommands.Summary(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Watch.PrView!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Gh(string! cwd, params string![]! args) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Git(string! cwd, params string![]! args) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Coordination.RepoCommands.List(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Watch.PrView!>!>!>
@@ -1597,6 +1608,7 @@ static Aw.Meta.Core.Gate.TestNames.SummarizedFailures(string! log) -> int?
 static Aw.Meta.Core.Gate.TestVerdict.operator !=(Aw.Meta.Core.Gate.TestVerdict? left, Aw.Meta.Core.Gate.TestVerdict? right) -> bool
 static Aw.Meta.Core.Gate.TestVerdict.operator ==(Aw.Meta.Core.Gate.TestVerdict? left, Aw.Meta.Core.Gate.TestVerdict? right) -> bool
 static Aw.Meta.Core.Github.GhJson.Branches(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.PrBranch!>?
+static Aw.Meta.Core.Github.GhJson.Pull(string! json, int number) -> Aw.Meta.Core.Watch.PrView?
 static Aw.Meta.Core.Github.GhJson.List(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Watch.PrView!>?
 static Aw.Meta.Core.Github.GhJson.MergeCommit(string! json) -> string?
 static Aw.Meta.Core.Github.GhJson.RemoteSha(string! output) -> string?
@@ -2834,6 +2846,10 @@ Aw.Meta.Core.Merge.MergeFacts.MergeConflicts.get -> bool
 Aw.Meta.Core.Merge.MergeFacts.MergeConflicts.init -> void
 Aw.Meta.Core.Worktrees.WorktreeInspector.Using(Aw.Meta.Core.Coordination.RepoCommands! github) -> Aw.Meta.Core.Worktrees.WorktreeInspector!
 Aw.Meta.Core.Worktrees.WorktreeSweeper.Using(Aw.Meta.Core.Coordination.RepoCommands! github) -> Aw.Meta.Core.Worktrees.WorktreeSweeper!
+Aw.Meta.Core.Watch.TransientGhError
+const Aw.Meta.Core.Watch.TransientGhError.Retries = 3 -> int
+static Aw.Meta.Core.Watch.TransientGhError.Backoff(int attempt) -> System.TimeSpan
+static Aw.Meta.Core.Watch.TransientGhError.IsTransient(string! message) -> bool
 Aw.Meta.Core.Config.DelegationConfig
 Aw.Meta.Core.Config.DelegationConfig.<Clone>$() -> Aw.Meta.Core.Config.DelegationConfig!
 Aw.Meta.Core.Config.DelegationConfig.DelegationConfig(System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>? lanes = null) -> void
@@ -2992,3 +3008,26 @@ static Aw.Meta.Core.Events.MetaEvents.ProblemChanged(System.DateTimeOffset at, s
 static Aw.Meta.Core.Events.MetaEvents.ProblemEscalated(System.DateTimeOffset at, string! session, string! key, string! kind, string! resource, string! tool, int failures, int denies, int advisories, int? distinctErrors, string! tier) -> Aw.Meta.Core.Events.MetaEvent!
 static Aw.Meta.Core.Events.MetaEvents.ProblemResolved(System.DateTimeOffset at, string! session, string! key, string! kind, string! resource, string! tool, int failures, int denies, int advisories, string! tier) -> Aw.Meta.Core.Events.MetaEvent!
 static Aw.Meta.Core.Events.MetaEvents.ProblemOverridden(System.DateTimeOffset at, string! session, string! hash, string! kind, string! reason, string! overriddenAt) -> Aw.Meta.Core.Events.MetaEvent!
+Aw.Meta.Core.Worktrees.OsMetadata
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileBrowser(string! command) -> bool
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileName(string! name) -> bool
+Aw.Meta.Core.Ports.IInstalledBinaries
+Aw.Meta.Core.Ports.IInstalledBinaries.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.InstalledBinary!>!>!>
+Aw.Meta.Core.Ports.InstalledBinary
+Aw.Meta.Core.Ports.InstalledBinary.<Clone>$() -> Aw.Meta.Core.Ports.InstalledBinary!
+Aw.Meta.Core.Ports.InstalledBinary.Deconstruct(out string! Name, out string! Revision, out System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Equals(Aw.Meta.Core.Ports.InstalledBinary? other) -> bool
+Aw.Meta.Core.Ports.InstalledBinary.InstalledBinary(string! Name, string! Revision, System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Name.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Name.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Ports.InstalledBinary.Paths.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Revision.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Revision.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.get -> bool
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.init -> void
+override Aw.Meta.Core.Ports.InstalledBinary.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.InstalledBinary.GetHashCode() -> int
+override Aw.Meta.Core.Ports.InstalledBinary.ToString() -> string!
+static Aw.Meta.Core.Ports.InstalledBinary.operator !=(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool
+static Aw.Meta.Core.Ports.InstalledBinary.operator ==(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool

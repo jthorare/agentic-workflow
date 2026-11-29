@@ -58,6 +58,7 @@ public sealed class WorkflowGoldenContractTests
         Assert.Equal("Look for drift", run.Nodes[1].Input!.Value.GetProperty("prompt").GetString());
         Assert.Equal("no drift", run.Nodes[1].Output!.Value.GetProperty("text").GetString());
         Assert.Null(run.Nodes[0].Input);
+        Assert.Equal(new WorkflowRunTokens(Used: 0, Budget: null), run.Tokens);
     }
 
     [Fact]
@@ -68,6 +69,20 @@ public sealed class WorkflowGoldenContractTests
         Assert.True(run.Status == "running" && run.Outputs is null && run.EndedAt is null);
         Assert.Null(run.Nodes[1].Output);
         Assert.Equal(JsonValueKind.Object, run.Nodes[1].Input!.Value.ValueKind);
+    }
+
+    [Fact]
+    public void A_failed_node_run_reads_its_failure_field_for_field()
+    {
+        var run = Read<WorkflowRunView>("workflow-runs-run", "failed");
+
+        var agent = run.Nodes.Single(n => n.Node == "agent");
+        var failure = agent.Failure;
+        Assert.NotNull(failure);
+        Assert.Equal(("SND-LAUNCH-003", "Check the repos", "Choose an agent", "sindri profile set workflow.agent.target <id>"), (failure.Code, failure.Step, failure.FixLabel, failure.FixCommand));
+        Assert.StartsWith("The agent for step Check the repos", failure.Sentence, StringComparison.Ordinal);
+        Assert.Equal((null, agent.Error), (failure.SecondaryLabel, failure.Detail));
+        Assert.Null(run.Nodes.Single(n => n.Node == "start").Failure);
     }
 
     [Fact]
@@ -92,6 +107,8 @@ public sealed class WorkflowGoldenContractTests
 
         var archived = Read<WorkflowArchived>("workflows-slug", "archived");
         Assert.Equal(("morning-check", DateTimeOffset.Parse("2026-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)), (archived.Slug, archived.ArchivedAt));
+        Assert.Equal((0, 0L), (archived.RunsKept, archived.BytesFreed));
+        Assert.Empty(archived.ResourcesStayed);
     }
 
     [Fact]
@@ -120,7 +137,7 @@ public sealed class WorkflowGoldenContractTests
         var cron = read.Groups[0].Blocks.Single(b => b.Type == "schedule").Config.Single(f => f.Name == "cron");
         Assert.Equal(("Runs at", "0 7 * * 1-5", "Every weekday at 7:00"), (cron.Caption, cron.Presets![0].Value, cron.Presets[0].Label));
         Assert.Equal("Summarize {{search.facts}}", prompt.ExampleConfig!.Value.GetProperty("prompt").GetString());
-        Assert.Equal(["http", "memory_search", "skill_catalog", "call_tool", "workflow_result"], read.Groups[1].Blocks.Select(b => b.Type), StringComparer.Ordinal);
+        Assert.Equal(["http", "memory_search", "skill_catalog", "call_tool", "transcript_batch", "transcript_turns", "workflow_result"], read.Groups[1].Blocks.Select(b => b.Type), StringComparer.Ordinal);
         Assert.Equal(["code", "collect", "for_each", "memory_forget", "condition", "only_new", "memory_write", "run_workflow", "wait"], read.Groups[3].Blocks.Select(b => b.Type), StringComparer.Ordinal);
         Assert.Equal(["ask_owner", "create_item", "notify"], read.Groups[4].Blocks.Select(b => b.Type), StringComparer.Ordinal);
     }

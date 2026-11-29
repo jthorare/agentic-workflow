@@ -162,6 +162,12 @@ internal sealed class LedgerDatabase : IDisposable
     /// <summary>The first migration with 'workflow_node_run.started_at' and 'ended_at' and 'workflow.was_activated' (#3683); every workflow and node-run query reads them, so they are always on a file Sindri opens.</summary>
     internal const int NodeTimesAndWasActivatedVersion = 23;
 
+    /// <summary>The first migration with 'proposal', 'proposal_source' and 'proposal_public' (issue 3787, piece 3); reads of an older file find no proposal. The number is renumbered at the final main merge.</summary>
+    internal const int ProposalsVersion = 24;
+
+    /// <summary>The first migration with 'workflow_run.token_budget' (#4550); the frozen-budget store reads and writes it, and a file from before it answers "not recorded".</summary>
+    internal const int RunTokenBudgetVersion = 25;
+
     private static IReadOnlyList<Migration> LoadMigrations()
     {
         var own = EmbeddedMigrations.Load(typeof(LedgerDatabase).Assembly, "Aw.Sindri.Infrastructure.Ledger.Migrations.").Value;

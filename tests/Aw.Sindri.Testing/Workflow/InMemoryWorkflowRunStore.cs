@@ -8,9 +8,13 @@ namespace Aw.Sindri.Testing.Workflow;
 
 /// <summary>The in-memory <see cref="IWorkflowRunStore"/>. Passes <see cref="WorkflowRunStoreContract"/>.</summary>
 /// <param name="clock">The clock the end times come from.</param>
-public sealed class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunStore
+public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunStore
 {
     private readonly Lock _gate = new();
+
+    /// <summary>Gets or sets an error <see cref="Count"/> answers with instead of counting (a test makes the count fail); null counts.</summary>
+    public Error? CountFault { get; set; }
+
     private readonly List<WorkflowRun> _runs = [];
     private readonly Dictionary<WorkflowId, DateTimeOffset> _ticks = [];
     private readonly Dictionary<(WorkflowRunId Run, NodeId Node, int Item), NodeRun> _nodeRuns = [];
@@ -166,6 +170,20 @@ public sealed class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunS
                 .Skip(Math.Max(offset, 0))
                 .Take(Math.Min(Math.Max(limit, 1), RecentPageClamp ?? int.MaxValue))];
             return Ok(recent);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<int>> Count(WorkflowId workflow, CancellationToken cancellationToken)
+    {
+        if (CountFault is { } fault)
+        {
+            return ValueTask.FromResult<Result<int>>(fault);
+        }
+
+        lock (_gate)
+        {
+            return Ok(_runs.Count(r => r.WorkflowId == workflow));
         }
     }
 

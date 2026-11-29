@@ -18,9 +18,11 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="queue">Starts the next queued run when one ends.</param>
 /// <param name="mirror">Appends the events to the ledger.</param>
 /// <param name="itemRepair">Repairs the item links of a run that ended (issue 2588); null does nothing.</param>
-internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunItemRepair? itemRepair = null)
+/// <param name="budgets">The token budget of a run whose spec sets none (#3805); null sets no cap.</param>
+/// <param name="frozen">Where the budget a run started with is kept (#4550), so the run page shows the cap the walk used; null keeps none.</param>
+internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunItemRepair? itemRepair = null, IRunBudgetSource? budgets = null, IFrozenRunBudgets? frozen = null)
 {
-    /// <summary>Reads the spec of the revision the run walks.</summary>
+    /// <summary>Reads the spec of the revision the run walks, with the profile's token budget filled in when the spec sets none.</summary>
     /// <param name="run">The run.</param>
     /// <returns>The spec.</returns>
     [Activity("GraphLoad")]
@@ -28,7 +30,28 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
     {
         var cancel = ActivityExecutionContext.Current.CancellationToken;
         var row = GraphFailures.Value(await runs.Get(run, cancel).ConfigureAwait(false));
-        return GraphFailures.Value(await workflows.GetRevision(row.WorkflowId, row.Revision, cancel).ConfigureAwait(false)).Spec;
+        var spec = GraphFailures.Value(await workflows.GetRevision(row.WorkflowId, row.Revision, cancel).ConfigureAwait(false)).Spec;
+        // why: the default is read here, in an activity, so its value is recorded in the run's history once and a replay or a later profile edit can't move the budget (#3805); the same value is kept on the run (#4550)
+        var tokens = await BudgetOf(run, spec, cancel).ConfigureAwait(false);
+        return spec with { Budget = tokens is { } cap ? new GraphBudget(cap) : null };
+    }
+
+    // The run's budget: the one already kept for it (a retried load), else the spec's, else the profile's now; kept for the run page when it was not.
+    private async Task<long?> BudgetOf(WorkflowRunId run, GraphSpec spec, CancellationToken cancel)
+    {
+        var kept = frozen is null ? null : await frozen.Frozen(run, cancel).ConfigureAwait(false);
+        if (kept is { } earlier)
+        {
+            return earlier > 0 ? earlier : null;
+        }
+
+        var tokens = spec.Budget?.Tokens ?? (budgets is null ? null : await budgets.DefaultTokens(cancel).ConfigureAwait(false));
+        if (frozen is not null)
+        {
+            await frozen.Freeze(run, tokens, cancel).ConfigureAwait(false);
+        }
+
+        return tokens;
     }
 
     /// <summary>The steps a re-run from a step (spec §7.3) took from its source run: the nodes that already have a succeeded or skipped row when the walk starts, and for a succeeded one the branch its row says it took (RerunPlan.Branches). Empty for every other run.</summary>
@@ -49,7 +72,7 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
         // why: each restored step's branch is read from its own copied row, the same way the re-run service read it from the source run; a step with no row never counts as a taken branch
         var nodes = spec.Nodes.ToDictionary(static n => n.Id);
         var from = Chosen(row.Trigger);
-        return [.. rows.GroupBy(static r => r.NodeId).Select(g => new GraphRestoredNode(g.Key.Value, Taken(spec, nodes, g.Key, [.. g], from)))];
+        return [.. rows.GroupBy(static r => r.NodeId).Select(g => new GraphRestoredNode(g.Key.Value, Taken(spec, nodes, g.Key, [.. g], from), NodeRunUsage.Total(g)))];
     }
 
     private static IReadOnlyList<string> Taken(GraphSpec spec, Dictionary<NodeId, GraphNode> nodes, NodeId id, List<NodeRun> rows, NodeId? from)

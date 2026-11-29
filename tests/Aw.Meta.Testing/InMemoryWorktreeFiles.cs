@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Ports;
+using Aw.Meta.Core.Worktrees;
 
 namespace Aw.Meta.Testing;
 
@@ -34,10 +35,10 @@ public sealed class InMemoryWorktreeFiles : IWorktreeFiles
         _trees[directory] = new Dictionary<string, DateTimeOffset>(entries, StringComparer.Ordinal);
     }
 
-    /// <summary>Sets just the directory's own time (a tree with nothing else in it).</summary>
+    /// <summary>Sets the time of one file in the directory (a tree with nothing else in it).</summary>
     /// <param name="directory">The directory.</param>
     /// <param name="time">Its modification time.</param>
-    public void Touch(string directory, DateTimeOffset time) => Arrange(directory, new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal) { [string.Empty] = time });
+    public void Touch(string directory, DateTimeOffset time) => Arrange(directory, new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal) { ["touched"] = time });
 
     /// <inheritdoc />
     public ValueTask<Result<DateTimeOffset>> NewestChange(string directory, IReadOnlyCollection<string> skipNames, CancellationToken cancellationToken)
@@ -53,7 +54,7 @@ public sealed class InMemoryWorktreeFiles : IWorktreeFiles
             return Done.Failed<DateTimeOffset>(MetaErrors.CommandFailed.With("no such directory " + directory));
         }
 
-        var newest = entries.Where(e => Counts(e.Key, skipNames)).Select(e => e.Value).DefaultIfEmpty(DateTimeOffset.MinValue).Max();
+        var newest = entries.Where(e => Counts(e.Key, skipNames) && !IsDirectory(e.Key, entries.Keys)).Select(e => e.Value).DefaultIfEmpty(DateTimeOffset.MinValue).Max();
         return Done.Of(newest);
     }
 
@@ -61,9 +62,11 @@ public sealed class InMemoryWorktreeFiles : IWorktreeFiles
     public ValueTask<Result<string?>> ConfiguredRoot(string repo, CancellationToken cancellationToken) =>
         Failure is { } error ? Done.Failed<string?>(error) : Done.Of(_roots.TryGetValue(repo, out var root) ? root : null);
 
+    private static bool IsDirectory(string relative, IEnumerable<string> keys) => keys.Any(k => k.StartsWith(relative + "/", StringComparison.Ordinal));
+
     private static bool Counts(string relative, IReadOnlyCollection<string> skipNames)
     {
         var parts = relative.Length == 0 ? [] : relative.Split('/');
-        return parts.Length <= 2 && !parts.Any(part => skipNames.Contains(part, StringComparer.Ordinal));
+        return parts.Length is > 0 and <= 2 && !parts.Any(part => skipNames.Contains(part, StringComparer.Ordinal) || OsMetadata.IsFileName(part));
     }
 }

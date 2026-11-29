@@ -15,6 +15,18 @@ internal static class WorkflowRunSql
 
     // why: the recent list is live runs only, filtered in the query so a test row takes no room in a page (spec §3.2: LatestSucceeded and the repair pass read pages of it)
     internal const string Recent = SelectRun + " WHERE workflow_id = $workflow AND mode = 'live' ORDER BY started_at DESC, CAST(substr(id, instr(id, ':') + 1) AS INTEGER) DESC LIMIT $limit OFFSET $offset";
+
+    // why: a delete says how many runs it keeps, so this counts every row of the workflow, test runs included (spec 2026-11-12 §4.9)
+    internal const string CountAll = "SELECT COUNT(*) FROM workflow_run WHERE workflow_id = $workflow";
+    internal const string Occurrence = "CAST(substr(id, instr(id, ':') + 1) AS INTEGER)";
+
+    // why: the filtered runs read (#4334): every filter is in the query, a null parameter turns its filter off, so a filter reaches past the page cap; 'before' keeps the runs after that run in this order
+    internal const string Find = SelectRun + " WHERE workflow_id = $workflow AND mode = 'live'"
+        + " AND ($statuses IS NULL OR instr($statuses, ',' || status || ',') > 0)"
+        + " AND ($since IS NULL OR started_at >= $since) AND ($until IS NULL OR started_at < $until)"
+        + " AND ($beforeAt IS NULL OR started_at < $beforeAt OR (started_at = $beforeAt AND " + Occurrence + " < $beforeOccurrence))"
+        + " ORDER BY started_at DESC, " + Occurrence + " DESC LIMIT $limit OFFSET $offset";
+
     internal const string Running = SelectRun + " WHERE status = 'running' ORDER BY started_at, id";
     internal const string QueuedWorkflows = "SELECT DISTINCT workflow_id FROM workflow_run WHERE status = 'queued' ORDER BY workflow_id";
 
@@ -27,6 +39,11 @@ internal static class WorkflowRunSql
     internal const string FailedUnseen = SelectRun + " WHERE status = 'failed' AND seen_at IS NULL AND mode = 'live' ORDER BY started_at DESC, id DESC LIMIT $limit";
 
     internal const string MarkSeen = "UPDATE workflow_run SET seen_at = $at WHERE id = $id AND seen_at IS NULL AND status = 'failed'";
+
+    // why: the budget a run started with (#4550): the first write wins, and -1 on a read is "none recorded" (a NULL, or no such run), 0 is "started with no cap"
+    internal const string FreezeBudget = "UPDATE workflow_run SET token_budget = $tokens WHERE id = $id AND token_budget IS NULL";
+
+    internal const string FrozenBudget = "SELECT COALESCE(token_budget, -1) FROM workflow_run WHERE id = $id";
 
     internal const string SetItem = "UPDATE workflow_run SET item_id = $item WHERE id = $id AND item_id IS NULL";
 

@@ -50,6 +50,7 @@ public static class MetaInfrastructureServiceCollectionExtensions
             .AddScoped<ITeamCatalog>(sp => new FileTeamCatalog(settings.Layout, sp.GetRequiredService<ISessionDirectory>(), sp.GetRequiredService<JsonSerializerOptions>(), sp.GetRequiredService<TimeProvider>()))
             .AddHostAdapters(HostPlatform.Current, settings.StateDirectory, settings.HeavyLock)
             .AddSingleton<IBuildInfo, AssemblyBuildInfo>()
+            .AddSingleton<IInstalledBinaries>(new DirectoryInstalledBinaries(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, "bin", "cs", "current", "inputs")))
             .AddSingleton<IHeavyReserve>(new FileHeavyReserve(settings.StateDirectory))
             .AddSingleton<ILogFiles, FileLogFiles>()
             .AddSingleton<IWorktreeFiles>(_ => new DirectoryWorktreeFiles(environment))

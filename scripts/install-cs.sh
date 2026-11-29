@@ -17,7 +17,9 @@
 # Only the binaries whose inputs changed are published (#3041). Each binary has its own input set: the project dirs of its project and
 # of every project it references (the ProjectReference closure), the root build files, and the few files outside src/ that the
 # projects embed (scripts/lib/sindri-build-inputs.sh). A build keeps the hash of each binary's inputs (inputs/<name>.sha256), the
-# top-level files its publish made (inputs/<name>.files) and the commit it was made at (inputs/<name>.rev). A publish compares each
+# top-level files its publish made (inputs/<name>.files) and the commit it was made at (inputs/<name>.rev; <commit>-dirty only when a file
+# under that binary's own inputs is uncommitted or untracked, #4578, while build-info and -p:SourceRevisionId carry the whole build's
+# stamp). A publish compares each
 # hash with the one in the build `current` names; a binary that matches is copied from that build (`install-cs: reusing judge from
 # <stamp>`) in the same order as a publish, so the first file of a name still wins (sindri-ui's libSkiaSharp.so). The stamp still
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
@@ -36,7 +38,7 @@
 #
 # Binaries (all published from a copy of the sources, under the box-wide heavy slot when it exists, so the checkout's lock
 # files never change):
-#   sindri       src/Sindri/Aw.Sindri.Host        framework-dependent (the Temporal worker cannot be trimmed)
+#   sindri       src/Sindri/Aw.Sindri.Host        framework-dependent (the Temporal worker cannot be trimmed), ReadyToRun
 #   sindri-ui    src/Sindri/Aw.Sindri.Ui.Desktop  NativeAOT, with its native libraries
 #   sindri-code-runner  src/Sindri/Aw.Sindri.CodeRunner  framework-dependent (it loads an assembly the control plane compiled); no wrapper: sindri starts it from beside itself
 #   judge        src/Judge/Aw.Judge.Host          NativeAOT, with libe_sqlite3.* beside it
@@ -65,9 +67,18 @@
 # The meta gate's slot reserve works the same way: scripts/meta-gate-reserve.sh is copied into each build as <build>/meta-gate-reserve
 # (mode 755, part of the stamp, checked by verify), --link points $AW_STATE_DIR/bin-r1b/meta-gate-reserve at
 # bin/cs/current/meta-gate-reserve, refuses a build without it, and moves a real file there to meta-gate-reserve.pre-repo.
+# The command catalog reader (#4221) too: scripts/aw-commands.sh is copied into each build as <build>/aw-commands and
+# config/commands.toolkit.json as <build>/commands.json (the toolkit catalog it reads from its own folder), both part of the
+# stamp, and --link points <link dir>/aw-commands (~/.local/bin by default) at bin/cs/current/aw-commands, moving a real file
+# there to aw-commands.pre-repo. A tree without scripts/aw-commands.sh ships neither and gets no link.
 # The bounded command runner (#4237) too: scripts/aw-run.sh is copied into each build as <build>/aw-run (mode 755, part of the
 # stamp), and --link points <link dir>/aw-run (~/.local/bin by default) at bin/cs/current/aw-run, moving a real file there to
 # aw-run.pre-repo. A tree without scripts/aw-run.sh ships none and gets no link.
+#
+# The read-only PR watcher (#4221) rides along too, but optionally: when the checkout has scripts/aw-pr-watch.sh it is copied
+# into the build as <build>/aw-pr-watch (mode 755, part of the stamp, checked by verify), and --link points
+# $CLAUDE_LOCAL_BIN/aw-pr-watch (default ~/.local/bin, beside the wrappers) at bin/cs/current/aw-pr-watch. A build without it
+# links nothing and is not refused.
 #
 # The toolkit SDK (src/Toolkit/Aw.Sindri.Toolkit, package id Aw.Sindri.Toolkit): after the publish step (also when the build is
 # current) it is `dotnet pack`ed from a copy of the sources into the folder feed $AW_SINDRI_SDK_FEED (default
@@ -109,6 +120,7 @@ cache="$state/cache/install-cs"
 heavy="$state/bin-r1b/heavy"
 reserve="$state/bin-r1b/meta-gate-reserve"
 link_dir="${CLAUDE_LOCAL_BIN:-$HOME/.local/bin}"
+pr_watch="$link_dir/aw-pr-watch"
 skip_dl="${AW_CS_SKIP_DOWNLOADS:-0}"
 BINARIES=(sindri judge bugfix-state ui-evidence aw-packets aw-readiness)
 
@@ -125,7 +137,7 @@ commit="$(git -C "$root" rev-parse --verify -q HEAD 2> /dev/null || true)"
 [ -n "$commit" ] || die "the C# binaries can only be published from a git checkout"
 # shellcheck source=lib/sindri-build-inputs.sh
 source "$here/lib/sindri-build-inputs.sh"
-PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-run.sh config/lib/heavy-config.sh)
+PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh config/lib/heavy-config.sh)
 sha256() { shasum -a 256 2> /dev/null || sha256sum; }
 # hash_list <list> <header line>...: sha256 (16 hex) of the header lines, the file list and git's hash of each listed file. A git that
 # dies (killed under memory pressure) stops the script with a message; piped into sha256 it ended the script silently (#3218).
@@ -244,22 +256,33 @@ project_dirs() { # project_dirs <csproj, relative to the checkout>: the project 
   done
   printf '%s\n' $dirs
 }
-input_hash() { # input_hash <csproj>: the hash of one binary's inputs, made as the stamp is: SDK, platform, the files and their git hashes
-  local list d specs=("${ROOT_BUILD_INPUTS[@]}")
+input_specs() { # input_specs <csproj>: the git pathspecs of one binary's inputs, one per line: the root build files, the project dir of it
+  # and of every project it references, and the files outside src/ those projects embed. Recorded as inputs/<name>.paths, so aw-meta
+  # health can tell whether origin/main changed them since the build (#4249).
+  local d
+  {
+    printf '%s\n' "${ROOT_BUILD_INPUTS[@]}"
+    for d in $(project_dirs "$1"); do
+      printf '%s\n' "$d"
+      case "$d" in
+        src/Sindri | src/Sindri/*) printf '%s\n' "${SINDRI_EXTRA_INPUTS[@]}" ;;
+        src/Judge | src/Judge/*) printf '%s\n' "${JUDGE_EXTRA_INPUTS[@]}" ;;
+      esac
+    done
+  } | awk '!seen[$0]++'
+}
+input_hash() { # input_hash <csproj> [<publish arg>...]: the hash of one binary's inputs, made as the stamp is: SDK, platform, its
+  # publish arguments (#3727: a new one, such as ReadyToRun, must publish it again), the files and their git hashes
+  local proj="$1" list s specs=()
+  shift
+  while IFS= read -r s; do specs+=("$s"); done < <(input_specs "$proj")
   list="$(mktemp "${TMPDIR:-/tmp}/install-cs-bin.XXXXXX")"
-  for d in $(project_dirs "$1"); do
-    specs+=("$d")
-    case "$d" in
-      src/Sindri | src/Sindri/*) specs+=("${SINDRI_EXTRA_INPUTS[@]}") ;;
-      src/Judge | src/Judge/*) specs+=("${JUDGE_EXTRA_INPUTS[@]}") ;;
-    esac
-  done
   # A git that dies here (killed under memory pressure) stops the publish with a message; it never ends the script silently (#3218).
   git -C "$root" ls-files -z --cached --others --exclude-standard -- "${specs[@]}" > "$list.z" \
-    || { rm -f "$list" "$list.z"; die "git ls-files failed while hashing the inputs of $1 (git ended with an error; run it again)"; }
+    || { rm -f "$list" "$list.z"; die "git ls-files failed while hashing the inputs of $proj (git ended with an error; run it again)"; }
   while IFS= read -r -d '' f; do if [ -f "$root/$f" ]; then printf '%s\n' "$f"; fi; done < "$list.z" | LC_ALL=C sort -u > "$list"
   rm -f "$list.z"
-  hash_list "$list" "$sdk" "$platform"
+  hash_list "$list" "$sdk" "$platform" "$@"
   rm -f "$list"
 }
 
@@ -476,7 +499,7 @@ publish() {
   stage="$base/.stage.$$"
   rm -rf "$stage"; mkdir -p "$stage"
   (cd "$root" && tar -cf - -T "$inputs") | tar -xf - -C "$tree"
-  if [ -n "$dirty" ]; then say "the working tree has uncommitted changes under the build paths; the build is stamped $revision"; fi
+  if [ -n "$dirty" ]; then say "the working tree has uncommitted changes under the build paths; the build is stamped $revision, and each binary is stamped -dirty only when its own inputs hold a change"; fi
 
   local stampargs=(-p:SourceRevisionId="$revision" -p:AwBuildTime="$when")
   # The build `current` names: a binary whose inputs hash equals the one recorded there is copied from it, not published (#3041).
@@ -490,10 +513,12 @@ publish() {
   pub() {
     local name="$1" proj="$2" out f want have; shift 2
     drop_earlier_outputs
-    want="$(input_hash "$proj")"
+    want="$(input_hash "$proj" "$@")"
     if [ -n "$from" ]; then
       have="$(cat "$from/inputs/$name.sha256" 2> /dev/null || true)"
       if [ "$have" = "$want" ] && [ -f "$from/inputs/$name.files" ] && reuse "$name" "$from"; then
+        # written fresh, so a binary copied from a build made before #4249 gets its pathspecs too
+        input_specs "$proj" > "$stage/inputs/$name.paths"
         say "reusing $name from $cur"
         return 0
       fi
@@ -512,8 +537,23 @@ publish() {
       [ -e "$stage/$(basename "$f")" ] || cp -R "$f" "$stage/"
     done
     printf '%s\n' "$want" > "$stage/inputs/$name.sha256"
-    printf '%s\n' "$revision" > "$stage/inputs/$name.rev"
+    input_specs "$proj" > "$stage/inputs/$name.paths"
+    binary_rev "$name" "$stage/inputs/$name.paths" "$stage/inputs/$name.rev"
     rm -rf "$out"
+  }
+  # binary_rev <name> <paths file> <rev file>: writes the commit, with -dirty only when a file under this binary's own pathspecs is uncommitted or
+  # untracked (#4578). One change under src/Judge no longer marks the other seven binaries -dirty, so aw-meta health still judges them.
+  binary_rev() {
+    local name="$1" rev="$3" specs=() s st
+    while IFS= read -r s; do specs+=("$s"); done < "$2"
+    st="$(git -C "$root" status --porcelain -- "${specs[@]}" 2> /dev/null)" \
+      || die "git status failed while stamping $name (git ended with an error; run it again)"
+    if [ -n "$st" ]; then
+      say "$name is stamped $commit-dirty: its inputs hold uncommitted changes"
+      printf '%s\n' "$commit-dirty" > "$rev"
+    else
+      printf '%s\n' "$commit" > "$rev"
+    fi
   }
   # reuse <name> <build dir>: pub()'s merge, from the files the earlier publish of <name> left in <build dir> (never moved: the
   # build stays whole). False, with nothing staged for <name>, when one of them is gone.
@@ -524,12 +564,18 @@ publish() {
       [ -e "$stage/$f" ] || cp -R "$src/$f" "$stage/" || return 1
     done < "$src/inputs/$name.files"
     cp "$src/inputs/$name.sha256" "$src/inputs/$name.files" "$stage/inputs/"
+    # The .rev stays the earlier build's commit (the binary is that build's), while pub() writes .paths fresh: the inputs hash matched, so
+    # those pathspecs are this binary's inputs too. With no .rev to copy, aw-meta health lists the binary as unknown (no commit).
     if [ -f "$src/inputs/$name.rev" ]; then cp "$src/inputs/$name.rev" "$stage/inputs/"; fi
   }
   local aot=(-r "$platform" -p:RestoreLockedMode=false)
-  pub sindri src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj --no-self-contained
-  pub sindri-code-runner src/Sindri/Aw.Sindri.CodeRunner/Aw.Sindri.CodeRunner.csproj --no-self-contained
-  pub ui-evidence src/Evidence/Aw.Evidence.Host/Aw.Evidence.Host.csproj --no-self-contained
+  # sindri stays framework-dependent (the Temporal worker can't be trimmed) but is ReadyToRun-compiled, so a CLI call skips most of the
+  # JIT at start (#3727). ReadyToRun needs a runtime id, and its crossgen pack is restored outside the lock files, as for NativeAOT.
+  pub sindri src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj --no-self-contained "${aot[@]}" -p:PublishReadyToRun=true
+  # The two without a runtime id restore unlocked too: sindri's restore above wrote linux-x64 (or osx-arm64) into every project it shares
+  # with them (Aw.Analyzers at least), and a locked restore (CI=true) refuses the changed runtime ids with NU1004.
+  pub sindri-code-runner src/Sindri/Aw.Sindri.CodeRunner/Aw.Sindri.CodeRunner.csproj --no-self-contained -p:RestoreLockedMode=false
+  pub ui-evidence src/Evidence/Aw.Evidence.Host/Aw.Evidence.Host.csproj --no-self-contained -p:RestoreLockedMode=false
   # Keep sindri-ui BEFORE judge: pub() keeps the first file of a name, so the staged libSkiaSharp.so is sindri-ui's (SkiaSharp.NativeAssets.Linux,
   # which links fontconfig, so Avalonia finds system fonts), not judge's NoDependencies build. check_skia_fontconfig fails the install if that flips.
   pub sindri-ui src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj "${aot[@]}"
@@ -548,12 +594,22 @@ publish() {
   fi
 
   install -m 755 "$tree/scripts/meta-gate-reserve.sh" "$stage/meta-gate-reserve" || die "staging scripts/meta-gate-reserve.sh failed"
+  # The read-only PR watcher (#4221), when the tree has it.
+  if [ -f "$tree/scripts/aw-pr-watch.sh" ]; then
+    install -m 755 "$tree/scripts/aw-pr-watch.sh" "$stage/aw-pr-watch" || die "staging scripts/aw-pr-watch.sh failed"
+  fi
+  if [ -f "$tree/scripts/aw-commands.sh" ]; then
+    install -m 755 "$tree/scripts/aw-commands.sh" "$stage/aw-commands" || die "staging scripts/aw-commands.sh failed"
+    if [ -f "$tree/config/commands.toolkit.json" ]; then
+      install -m 644 "$tree/config/commands.toolkit.json" "$stage/commands.json" || die "staging config/commands.toolkit.json failed"
+    fi
+  fi
   if [ -f "$tree/scripts/aw-run.sh" ]; then
     install -m 755 "$tree/scripts/aw-run.sh" "$stage/aw-run" || die "staging scripts/aw-run.sh failed"
   fi
 
   # 3. "Install didn't take": each binary answers its state-free call, in a scratch state dir and with no inherited environment.
-  verify "$stage" "$revision" "$tree/scripts/heavy.sh" "$tree/scripts/meta-gate-reserve.sh"
+  verify "$stage" "$revision" "$tree/scripts/heavy.sh" "$tree/scripts/meta-gate-reserve.sh" "$tree/scripts/aw-pr-watch.sh"
 
   printf 'commit=%s\nbuilt=%s\n' "$revision" "$when" > "$stage/build-info"
   rm -rf "$tree"; tree=""
@@ -576,8 +632,8 @@ check_skia_fontconfig() { # check_skia_fontconfig <dir>
     || die "install didn't take: the staged libSkiaSharp.so does not need libfontconfig, so it is not sindri-ui's build (judge's NoDependencies one won the stage: keep sindri-ui before judge in the pub lines)"
 }
 
-verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source>
-  local d="$1" rev="$2" src="$3" rsrc="$4" scratch b out rc
+verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <aw-pr-watch source, may be missing>
+  local d="$1" rev="$2" src="$3" rsrc="$4" wsrc="$5" scratch b out rc
   scratch="$(mktemp -d "$cache/verify.XXXXXX")"
   for b in "${BINARIES[@]}" sindri-ui sindri-code-runner; do
     [ -x "$d/$b" ] || { rm -rf "$scratch"; die "install didn't take: $d/$b is missing or not executable"; }
@@ -587,6 +643,9 @@ verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source>
   { [ -x "$d/heavy" ] && cmp -s "$d/heavy" "$src"; } || { rm -rf "$scratch"; die "install didn't take: $d/heavy is missing, not executable or not scripts/heavy.sh"; }
   if grep -q heavy-config "$d/heavy" && [ ! -f "$d/heavy-config.sh" ]; then rm -rf "$scratch"; die "install didn't take: $d/heavy-config.sh is missing"; fi
   { [ -x "$d/meta-gate-reserve" ] && cmp -s "$d/meta-gate-reserve" "$rsrc"; } || { rm -rf "$scratch"; die "install didn't take: $d/meta-gate-reserve is missing, not executable or not scripts/meta-gate-reserve.sh"; }
+  if [ -f "$wsrc" ]; then
+    { [ -x "$d/aw-pr-watch" ] && cmp -s "$d/aw-pr-watch" "$wsrc"; } || { rm -rf "$scratch"; die "install didn't take: $d/aw-pr-watch is missing, not executable or not scripts/aw-pr-watch.sh"; }
+  fi
   mkdir -p "$scratch/state"
   rc=0; out="$(run "$d/sindri" help)" || rc=$?
   [ "$rc" = 0 ] || { rm -rf "$scratch"; die "install didn't take: sindri help exited $rc"; }
@@ -658,6 +717,8 @@ link() {
   if [ "$dry" = 1 ]; then
     say "[dry-run] would link $heavy -> $base/current/heavy"
     say "[dry-run] would link $reserve -> $base/current/meta-gate-reserve"
+    say "[dry-run] would link $pr_watch -> $base/current/aw-pr-watch when the build has it"
+    say "[dry-run] would link $link_dir/aw-commands -> $base/current/aw-commands (when the build carries aw-commands)"
     say "[dry-run] would link $link_dir/aw-run -> $base/current/aw-run (when the build carries aw-run)"
     say "[dry-run] would point $base/current at $stamp, write wrappers for ${BINARIES[*]} into $link_dir, and run ui-evidence install-browser"
     return 0
@@ -679,6 +740,8 @@ link() {
   say "current -> $stamp"
   link_through_current heavy "$heavy"
   link_through_current meta-gate-reserve "$reserve"
+  if [ -x "$base/$stamp/aw-pr-watch" ]; then link_through_current aw-pr-watch "$pr_watch"; fi
+  if [ -x "$base/$stamp/aw-commands" ]; then link_through_current aw-commands "$link_dir/aw-commands"; fi
   if [ -x "$base/$stamp/aw-run" ]; then link_through_current aw-run "$link_dir/aw-run"; fi
   for b in "${BINARIES[@]}"; do write_wrapper "$b"; done
   say "wrappers in $link_dir: ${BINARIES[*]}"

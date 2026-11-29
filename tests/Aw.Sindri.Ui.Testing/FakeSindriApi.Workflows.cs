@@ -11,6 +11,7 @@ internal sealed partial class FakeSindriApi
     private int _workflowCalls;
     private int _workflowNewestCalls;
     private int _workflowRunsCalls;
+    private readonly List<(string Slug, string Before)> _workflowRunsPages = [];
     private int _workflowRunCalls;
     private readonly List<string> _startedWorkflows = [];
     private readonly List<string> _cancelledWorkflowRuns = [];
@@ -19,7 +20,10 @@ internal sealed partial class FakeSindriApi
 
     private readonly List<string> _activatedWorkflows = [];
     private readonly List<string> _pausedWorkflows = [];
+    private readonly List<string> _deletedWorkflows = [];
     private readonly List<AppliedOps> _appliedOps = [];
+    private readonly List<string> _validatedWorkflows = [];
+    private readonly List<int?> _validatedRevisions = [];
     private readonly List<(string Slug, string Template)> _createdWorkflows = [];
 
     /// <summary>POST /sindri/workflows/{slug}/runs's answer: the started body by default (a refusal golden, such as workflows-slug-runs/not-active, to test a refusal).</summary>
@@ -63,6 +67,15 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>GET /sindri/workflows/{slug}/runs's answer per slug; a slug not here answers the SND-GRAPH-008 golden.</summary>
     public Dictionary<string, RouteAnswer> WorkflowRunsAnswers { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>GET /sindri/workflows/{slug}/runs?before=ID's answer for a slug and the run id the page starts after (#3305, #4557); null, or a null answer, serves the SND-GRAPH-008 golden.</summary>
+    public Func<string, string, RouteAnswer?>? WorkflowRunsPageAnswer { get; set; }
+
+    /// <summary>When set, a page read past the newest waits for it before answering (a test holds Show older runs in flight).</summary>
+    public TaskCompletionSource? WorkflowRunsPageGate { get; set; }
+
+    /// <summary>Every page read past the newest, in order: the slug and the offset sent.</summary>
+    public IReadOnlyList<(string Slug, string Before)> WorkflowRunsPages { get { lock (_gate) { return [.. _workflowRunsPages]; } } }
 
     /// <summary>GET /sindri/workflow-runs/{run}'s answer per run id; an id not here answers the SND-GRAPH-101 golden.</summary>
     public Dictionary<string, RouteAnswer> WorkflowRunAnswers { get; } = new(StringComparer.Ordinal);
@@ -135,6 +148,18 @@ internal sealed partial class FakeSindriApi
         await WaitFor(WorkflowGates.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
         var answer = WorkflowRunsAnswers.TryGetValue(slug, out var own) ? own : RouteAnswer.Problem("workflows-slug-runs", "unknown-workflow");
         return Answer<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), answer);
+    }
+
+    public async Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, string before, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _workflowRunsPages.Add((slug, before));
+        }
+
+        await WaitFor(WorkflowRunsPageGate, cancellationToken).ConfigureAwait(false);
+        var answer = WorkflowRunsPageAnswer?.Invoke(slug, before) ?? RouteAnswer.Problem("workflows-slug-runs", "unknown-workflow");
+        return Answer<WorkflowRunList>(api, WorkflowRoutes.Runs(slug, before), answer);
     }
 
     public async Task<Result<WorkflowRunView>> WorkflowRun(Uri api, string runId, CancellationToken cancellationToken)
@@ -237,8 +262,39 @@ internal sealed partial class FakeSindriApi
     /// <summary>The workflows Pause was sent for, in order.</summary>
     public IReadOnlyList<string> PausedWorkflows { get { lock (_gate) { return [.. _pausedWorkflows]; } } }
 
+    /// <summary>DELETE /sindri/workflows/{slug}'s answer.</summary>
+    public RouteAnswer DeleteWorkflowAnswer { get; set; } = RouteAnswer.Api("workflows-slug", "archived");
+
+    /// <summary>Holds DELETE /sindri/workflows/{slug} until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? DeleteWorkflowGate { get; set; }
+
+    /// <summary>The workflows Delete was sent for, in order.</summary>
+    public IReadOnlyList<string> DeletedWorkflows { get { lock (_gate) { return [.. _deletedWorkflows]; } } }
+
+    /// <summary>POST /sindri/workflows/validate's answer: no findings unless a test serves some (#3803).</summary>
+    public RouteAnswer ValidateWorkflowAnswer { get; set; } = RouteAnswer.SpecShaped("workflows-validate", "passed");
+
+    /// <summary>The workflows validate was sent for, in order.</summary>
+    public IReadOnlyList<string> ValidatedWorkflows { get { lock (_gate) { return [.. _validatedWorkflows]; } } }
+
+    /// <summary>The revision each validate asked for (null: the newest), in the order of <see cref="ValidatedWorkflows"/>.</summary>
+    public IReadOnlyList<int?> ValidatedRevisions { get { lock (_gate) { return [.. _validatedRevisions]; } } }
+
     /// <summary>The ops sent, in order.</summary>
     internal IReadOnlyList<AppliedOps> AppliedWorkflowOps { get { lock (_gate) { return [.. _appliedOps]; } } }
+
+    public async Task<Result<WorkflowValidated>> ValidateWorkflow(Uri api, string slug, int? revision, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _validatedWorkflows.Add(slug);
+            _validatedRevisions.Add(revision);
+        }
+
+        var answer = ValidateWorkflowAnswer;   // what was served when the call was made: a held call answers with it late
+        await HoldValidate(cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowValidated>(api, WorkflowRoutes.Validate(), answer);
+    }
 
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>
         Task.FromResult(Answer<WorkflowBlockList>(api, WorkflowRoutes.Blocks(), WorkflowBlocksAnswer));
@@ -285,5 +341,16 @@ internal sealed partial class FakeSindriApi
 
         await WaitFor(WorkflowStateGate, cancellationToken).ConfigureAwait(false);
         return Answer<WorkflowPaused>(api, WorkflowRoutes.Pause(slug), PauseWorkflowAnswer);
+    }
+
+    public async Task<Result<WorkflowArchived>> DeleteWorkflow(Uri api, string slug, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _deletedWorkflows.Add(slug);
+        }
+
+        await WaitFor(DeleteWorkflowGate, cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowArchived>(api, WorkflowRoutes.One(slug), DeleteWorkflowAnswer);
     }
 }

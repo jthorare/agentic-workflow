@@ -43,16 +43,20 @@ internal sealed class WatchPoller(RepoCommands repo, IHostResources resources, I
             return kept.Error;
         }
 
-        var remembered = await Remember(kept.Value, cancellationToken).ConfigureAwait(false);
+        var remembered = await Remember(team, kept.Value, follow, cancellationToken).ConfigureAwait(false);
         if (remembered.IsError)
         {
             return remembered.Error;
         }
 
+        // The team's own pull requests outside the 50-PR listing join the snapshot (#4554): the open ones every poll, an ended one in the
+        // poll that first sees it ended, so its "merged" or "closed" line is printed. With allPrs the snapshot stays the listing.
+        var outside = allPrs ? [] : remembered.Value.Outside;
+
         // Advisory: the queue changes with ready messages, drops and pull requests that end, so every poll follows it (and renews the time).
         _ = await reserved.Apply(team, cancellationToken).ConfigureAwait(false);
-        var snapshot = new WatchSnapshot(kept.Value, main.Value, ResourceRules.DiskLow(disk.Value, team.Resources), ResourceRules.MemoryLow(disk.Value, team.Resources));
-        var (worktrees, queue) = await follow.Run(team, remembered.Value, snapshot, cancellationToken).ConfigureAwait(false);
+        var snapshot = new WatchSnapshot([.. kept.Value, .. outside], main.Value, ResourceRules.DiskLow(disk.Value, team.Resources), ResourceRules.MemoryLow(disk.Value, team.Resources));
+        var (worktrees, queue) = await follow.Run(team, remembered.Value.Added, snapshot, cancellationToken).ConfigureAwait(false);
         // Advisory: a transcript that can't be read leaves the poll's context out instead of failing it.
         return new Polled(snapshot, counts.Value.Total, worktrees, await contexts.ReadOrNull(team, cancellationToken).ConfigureAwait(false)) { Open = counts.Value.Open, Status = counts.Value.Status, Queue = queue };
     }
@@ -61,7 +65,8 @@ internal sealed class WatchPoller(RepoCommands repo, IHostResources resources, I
         prs.IsError ? prs.Error : main.IsError ? main.Error : disk.IsError ? disk.Error : counts.IsError ? counts.Error : null;
 
     // Keeps the pull requests GitHub shows merged or closed, so the merge queue can drop them; returns the ones not seen ended before.
-    private async ValueTask<Result<IReadOnlyList<int>>> Remember(IReadOnlyList<PrView> prs, CancellationToken cancellationToken)
+    // Also those a lane said were ready or queued that the listing no longer holds (#3738, #4554).
+    private async ValueTask<Result<(IReadOnlyList<int> Added, IReadOnlyList<PrView> Outside)>> Remember(TeamConfig team, IReadOnlyList<PrView> listed, PollFollowUps follow, CancellationToken cancellationToken)
     {
         var kept = await values.Get(KvKeys.EndedPrs, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
@@ -69,8 +74,17 @@ internal sealed class WatchPoller(RepoCommands repo, IHostResources resources, I
             return kept.Error;
         }
 
+        var outside = await follow.OutsideListing(team, listed, EndedPrs.Parse(kept.Value), cancellationToken).ConfigureAwait(false);
+        if (outside.IsError)
+        {
+            return outside.Error;
+        }
+
+        // Only the ended ones are remembered; the open ones come back to the caller.
+        IReadOnlyList<PrView> prs = [.. listed, .. outside.Value.Where(static pr => pr.State is PrState.Merged or PrState.Closed)];
+
         var added = EndedPrs.Added(kept.Value, prs);
         var stored = EndedPrs.Merge(kept.Value, prs) is { } ended ? await values.Set(KvKeys.EndedPrs, ended, cancellationToken).ConfigureAwait(false) : Results.Ok();
-        return stored.IsError ? stored.Error : Results.Success(added);
+        return stored.IsError ? stored.Error : Results.Success((added, outside.Value));
     }
 }

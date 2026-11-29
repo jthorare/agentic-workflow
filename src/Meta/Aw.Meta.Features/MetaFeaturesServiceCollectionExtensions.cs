@@ -194,6 +194,7 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<OrphanKiller>()
         .AddScoped<OomPolicyCheck>()
         .AddScoped<ScriptStaleCheck>()
+        .AddScoped<BinaryStaleCheck>()
         .AddScoped<HealthService>()
         .Plain<HealthService, HealthRequest, HealthResponse>()
         .AddScoped<UsageService>()

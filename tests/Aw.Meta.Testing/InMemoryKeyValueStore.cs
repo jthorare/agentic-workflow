@@ -10,6 +10,18 @@ public sealed class InMemoryKeyValueStore : IKeyValueStore
     private readonly Lock _gate = new();
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
 
+    /// <summary>Every key set so far, in ordinal order: lets a test count the rows a feature keeps.</summary>
+    public IReadOnlyList<string> Keys
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _values.Keys.Order(StringComparer.Ordinal)];
+            }
+        }
+    }
+
     /// <inheritdoc />
     public ValueTask<Result<string?>> Get(string key, CancellationToken cancellationToken)
     {

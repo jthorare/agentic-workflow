@@ -2791,6 +2791,8 @@ Aw.Context.Core.Lenses.LensSymbols.AsOfMismatch.get -> bool
 Aw.Context.Core.Lenses.LensSymbols.AsOfMismatch.init -> void
 Aw.Context.Core.Lenses.LensSymbols.Code.get -> string?
 Aw.Context.Core.Lenses.LensSymbols.Code.init -> void
+Aw.Context.Core.Lenses.LensSymbols.Repos.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Context.Core.Lenses.LensSymbols.Repos.init -> void
 Aw.Context.Core.Lenses.LensSymbols.Commit.get -> string?
 Aw.Context.Core.Lenses.LensSymbols.Commit.init -> void
 Aw.Context.Core.Lenses.LensSymbols.Deconstruct(out Aw.Context.Core.Symbols.SymbolsState State, out string? Reason, out System.Collections.Generic.IReadOnlyList<string!>! Items) -> void
@@ -6044,7 +6046,7 @@ static Aw.Context.Core.Extract.RepoFile.operator ==(Aw.Context.Core.Extract.Repo
 static Aw.Context.Core.Graph.AffectedNode.operator !=(Aw.Context.Core.Graph.AffectedNode? left, Aw.Context.Core.Graph.AffectedNode? right) -> bool
 static Aw.Context.Core.Graph.AffectedNode.operator ==(Aw.Context.Core.Graph.AffectedNode? left, Aw.Context.Core.Graph.AffectedNode? right) -> bool
 static Aw.Context.Core.Graph.AnchorMatch.FromText(Aw.Context.Core.Graph.GraphSnapshot! graph, string! question, Aw.Context.Core.Graph.IAliasPins? pins = null) -> Aw.Context.Core.Graph.TextAnchors!
-static Aw.Context.Core.Graph.AnchorMatch.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, string! name, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.ContextRepo!>? repos = null, Aw.Context.Core.Graph.IAliasPins? pins = null) -> Aw.Kernel.Result<Aw.Context.Core.Graph.GraphNode!>!
+static Aw.Context.Core.Graph.AnchorMatch.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, string! name, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.ContextRepo!>? repos = null, Aw.Context.Core.Graph.IAliasPins? pins = null, System.Func<string!, string!>? label = null) -> Aw.Kernel.Result<Aw.Context.Core.Graph.GraphNode!>!
 static Aw.Context.Core.Graph.Cascade.Affects(Aw.Context.Core.Graph.GraphSnapshot! graph, Aw.Context.Core.Graph.NodeKey anchor, int depth) -> Aw.Context.Core.Graph.CascadeResult!
 static Aw.Context.Core.Graph.Cascade.Affects(Aw.Context.Core.Graph.GraphSnapshot! graph, Aw.Context.Core.Graph.NodeKey anchor, int depth, Aw.Context.Core.Engine.CascadeOptions! options) -> Aw.Context.Core.Graph.CascadeResult!
 static Aw.Context.Core.Graph.Cascade.OwnsHops(System.Collections.Generic.IReadOnlyList<string!>! path) -> int
@@ -7288,6 +7290,7 @@ static Aw.Context.Core.Search.MapSearchRules.CheckLimit(int? limit) -> Aw.Kernel
 static Aw.Context.Core.Search.MapSearchRules.Terms(string? q) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!
 Aw.Context.Core.Facade.IContextLenses.Search(Aw.Context.Core.Search.MapSearchQuery! query, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Search.MapSearchView!>!>
 Aw.Context.Core.Map.MapText.Cleaned(string! text, bool singleLine) -> string!
+Aw.Context.Core.Map.MapText.ChoiceLabel(string! label) -> string!
 Aw.Context.Core.Lenses.LensItem.Repo.get -> string?
 Aw.Context.Core.Lenses.LensItem.Repo.init -> void
 Aw.Context.Core.Lenses.LensFile.Repo.get -> string?
@@ -10312,7 +10315,9 @@ Aw.Context.Core.Concepts.PageExpresses
 static Aw.Context.Core.Concepts.PageExpresses.Apply(Aw.Context.Core.Graph.GraphSnapshot! graph) -> Aw.Context.Core.Graph.GraphSnapshot!
 const Aw.Context.Core.Concepts.PageExpresses.MostPerSource = 3 -> int
 Aw.Context.Core.Graph.PageKinds
+static Aw.Context.Core.Graph.PageKinds.ComponentImplemented(System.Collections.Generic.IEnumerable<Aw.Context.Core.Graph.GraphEdge!>! edges) -> System.Collections.Generic.IReadOnlySet<string!>!
 static Aw.Context.Core.Graph.PageKinds.IsPage(Aw.Context.Core.Graph.GraphNode! node, System.Collections.Generic.IEnumerable<Aw.Context.Core.Graph.GraphEdge!>! edges) -> bool
+static Aw.Context.Core.Graph.PageKinds.IsPageIn(Aw.Context.Core.Graph.GraphNode! node, System.Collections.Generic.IReadOnlySet<string!>! componentImplemented) -> bool
 Aw.Context.Core.Graph.PageNames
 static Aw.Context.Core.Graph.PageNames.Offer(Aw.Context.Core.Graph.GraphNode! node) -> string!
 Aw.Context.Core.Engine.ModelKind.ProductSurfaces = 6 -> Aw.Context.Core.Engine.ModelKind
@@ -11287,6 +11292,10 @@ Aw.Context.Core.Records.PullFacts.Reviews.get -> System.Collections.Generic.IRea
 Aw.Context.Core.Records.PullFacts
 Aw.Context.Core.Records.PullFacts.HeadSha.init -> void
 Aw.Context.Core.Records.PullFacts.Reviews.init -> void
+Aw.Context.Core.Records.PullFacts.Mergeable.get -> bool?
+Aw.Context.Core.Records.PullFacts.Mergeable.init -> void
+Aw.Context.Core.Records.PullFacts.HeadRef.get -> string?
+Aw.Context.Core.Records.PullFacts.HeadRef.init -> void
 override Aw.Context.Core.Records.PullFacts.ToString() -> string!
 static Aw.Context.Core.Records.PullFacts.operator !=(Aw.Context.Core.Records.PullFacts? left, Aw.Context.Core.Records.PullFacts? right) -> bool
 static Aw.Context.Core.Records.PullFacts.operator ==(Aw.Context.Core.Records.PullFacts? left, Aw.Context.Core.Records.PullFacts? right) -> bool
@@ -11294,7 +11303,7 @@ override Aw.Context.Core.Records.PullFacts.GetHashCode() -> int
 override Aw.Context.Core.Records.PullFacts.Equals(object? obj) -> bool
 Aw.Context.Core.Records.PullFacts.Equals(Aw.Context.Core.Records.PullFacts? other) -> bool
 Aw.Context.Core.Records.PullFacts.<Clone>$() -> Aw.Context.Core.Records.PullFacts!
-Aw.Context.Core.Records.PullFacts.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, out string? HeadSha, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews) -> void
+Aw.Context.Core.Records.PullFacts.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, out string? HeadSha, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, out bool? Mergeable, out string? HeadRef) -> void
 Aw.Context.Core.Records.StoredRecord.Deconstruct(out Aw.Context.Core.Sources.RecordKey Key, out Aw.Context.Core.Sources.SourceId Source, out Aw.Context.Core.Sources.RecordKind Kind, out Aw.Context.Core.Engine.ContextRepoName? Repo, out Aw.Context.Core.Records.AudienceKey? Audience, out string! Title, out string? Url, out string? Author, out Aw.Context.Core.Records.RecordState? State, out string? StateRaw, out System.DateTimeOffset? CreatedAt, out System.DateTimeOffset? UpdatedAt, out System.DateTimeOffset? ClosedAt, out Aw.Context.Core.Sources.SourceVersion Version, out string! TextHash, out string! Ruleset, out bool Blocked, out System.DateTimeOffset? RemovedAt, out System.DateTimeOffset SyncedAt, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordLink!>! Links, out string? Health, out System.DateOnly? DueAt, out string? Description, out Aw.Context.Core.Records.PullFacts? Pull) -> void
 Aw.Context.Core.Records.StoredRecord.Pull.get -> Aw.Context.Core.Records.PullFacts?
 Aw.Context.Core.Records.StoredRecord.Pull.init -> void
@@ -11307,17 +11316,19 @@ Aw.Context.Core.Records.ReviewedCommit.NewCommits.get -> int?
 static Aw.Context.Core.Records.ReviewedCommit.operator ==(Aw.Context.Core.Records.ReviewedCommit? left, Aw.Context.Core.Records.ReviewedCommit? right) -> bool
 override Aw.Context.Core.Records.ReviewedCommit.GetHashCode() -> int
 Aw.Context.Core.Records.ReviewedCommit.NewCommits.init -> void
+Aw.Context.Core.Records.ReviewedCommit.State.get -> string?
+Aw.Context.Core.Records.ReviewedCommit.State.init -> void
 override Aw.Context.Core.Records.ReviewedCommit.Equals(object? obj) -> bool
 Aw.Context.Core.Records.ReviewedCommit.Equals(Aw.Context.Core.Records.ReviewedCommit? other) -> bool
 Aw.Context.Core.Records.ReviewedCommit.<Clone>$() -> Aw.Context.Core.Records.ReviewedCommit!
-Aw.Context.Core.Records.ReviewedCommit.Deconstruct(out string! Login, out string! Commit, out int? NewCommits) -> void
+Aw.Context.Core.Records.ReviewedCommit.Deconstruct(out string! Login, out string! Commit, out int? NewCommits, out string? State) -> void
 Aw.Context.Core.Records.ReviewedCommit.Login.get -> string!
 Aw.Context.Core.Records.ReviewedCommit.Login.init -> void
 Aw.Context.Core.Sync.RecordItem.Pull.get -> Aw.Context.Core.Records.PullFacts?
 Aw.Context.Core.Sync.RecordItem.Pull.init -> void
 Aw.Context.Core.Records.StoredRecord.StoredRecord(Aw.Context.Core.Sources.RecordKey Key, Aw.Context.Core.Sources.SourceId Source, Aw.Context.Core.Sources.RecordKind Kind, Aw.Context.Core.Engine.ContextRepoName? Repo, Aw.Context.Core.Records.AudienceKey? Audience, string! Title, string? Url, string? Author, Aw.Context.Core.Records.RecordState? State, string? StateRaw, System.DateTimeOffset? CreatedAt, System.DateTimeOffset? UpdatedAt, System.DateTimeOffset? ClosedAt, Aw.Context.Core.Sources.SourceVersion Version, string! TextHash, string! Ruleset, bool Blocked, System.DateTimeOffset? RemovedAt, System.DateTimeOffset SyncedAt, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordLink!>! Links, string? Health = null, System.DateOnly? DueAt = null, string? Description = null, Aw.Context.Core.Records.PullFacts? Pull = null) -> void
-Aw.Context.Core.Records.ReviewedCommit.ReviewedCommit(string! Login, string! Commit, int? NewCommits) -> void
-Aw.Context.Core.Records.PullFacts.PullFacts(System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, string? HeadSha, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews) -> void
+Aw.Context.Core.Records.ReviewedCommit.ReviewedCommit(string! Login, string! Commit, int? NewCommits, string? State = null) -> void
+Aw.Context.Core.Records.PullFacts.PullFacts(System.Collections.Generic.IReadOnlyList<string!>! RequestedReviewers, string? HeadSha, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.ReviewedCommit!>! Reviews, bool? Mergeable = null, string? HeadRef = null) -> void
 Aw.Context.Core.Linear.ILinearLookups
 Aw.Context.Core.Linear.ILinearLookups.Fetch(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamLookups!>!>!>
 Aw.Context.Core.Linear.ILinearLookups.FetchWorkspaceUrlKey(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
@@ -12494,7 +12505,7 @@ static Aw.Context.Core.Engine.AnchorChoice.operator !=(Aw.Context.Core.Engine.An
 static Aw.Context.Core.Engine.AnchorChoice.operator ==(Aw.Context.Core.Engine.AnchorChoice? left, Aw.Context.Core.Engine.AnchorChoice? right) -> bool
 Aw.Context.Core.Results.ContextResult.Suggestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.AnchorChoice!>?
 Aw.Context.Core.Results.ContextResult.Suggestions.init -> void
-static Aw.Context.Core.Graph.AnchorMatch.Choices(System.Collections.Generic.IEnumerable<Aw.Context.Core.Graph.GraphNode!>! nodes) -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.AnchorChoice!>!
+static Aw.Context.Core.Graph.AnchorMatch.Choices(System.Collections.Generic.IEnumerable<Aw.Context.Core.Graph.GraphNode!>! nodes, System.Func<string!, string!>? label = null) -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.AnchorChoice!>!
 static Aw.Context.Core.ContextErrors.IsMissedDeadline(Aw.Kernel.Error! error) -> bool
 static Aw.Context.Core.ContextErrors.MissedDeadline(string! source) -> Aw.Kernel.Error!
 Aw.Context.Core.Extract.MapBuildFiles
@@ -12551,6 +12562,45 @@ Aw.Context.Core.Engine.ContextQuery.Window.get -> Aw.Context.Core.Engine.QueryWi
 Aw.Context.Core.Engine.ContextQuery.Window.init -> void
 Aw.Context.Core.Results.ContextResult.Matches.get -> Aw.Context.Core.Results.RecordMatches?
 Aw.Context.Core.Results.ContextResult.Matches.init -> void
+const Aw.Context.Core.WholeMap.WholeMapRules.AreaPageSize = 50 -> int
+Aw.Context.Core.WholeMap.WholeMapAsk.Page.get -> int
+Aw.Context.Core.WholeMap.WholeMapAsk.Page.init -> void
+Aw.Context.Core.WholeMap.WholeMapAreaInfo.Page.get -> int
+Aw.Context.Core.WholeMap.WholeMapAreaInfo.Page.init -> void
+Aw.Context.Core.WholeMap.WholeMapAreaInfo.Pages.get -> int
+Aw.Context.Core.WholeMap.WholeMapAreaInfo.Pages.init -> void
+Aw.Context.Core.WholeMap.WholeMapQuery.ConceptTab.get -> string?
+Aw.Context.Core.WholeMap.WholeMapQuery.ConceptTab.init -> void
+Aw.Context.Core.WholeMap.WholeMapQuery.Page.get -> int
+Aw.Context.Core.WholeMap.WholeMapQuery.Page.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList
+Aw.Context.Core.WholeMap.WholeMapConceptList.<Clone>$() -> Aw.Context.Core.WholeMap.WholeMapConceptList!
+Aw.Context.Core.WholeMap.WholeMapConceptList.Code.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptList.Code.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.Deconstruct(out string! Tab, out int Page, out int Pages, out int Items, out int Code, out int Features, out int Records) -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.Equals(Aw.Context.Core.WholeMap.WholeMapConceptList? other) -> bool
+Aw.Context.Core.WholeMap.WholeMapConceptList.Features.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptList.Features.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.Items.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptList.Items.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.Page.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptList.Page.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.Pages.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptList.Pages.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.Records.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptList.Records.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.Tab.get -> string!
+Aw.Context.Core.WholeMap.WholeMapConceptList.Tab.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptList.WholeMapConceptList(string! Tab, int Page, int Pages, int Items, int Code, int Features, int Records) -> void
+override Aw.Context.Core.WholeMap.WholeMapConceptList.Equals(object? obj) -> bool
+override Aw.Context.Core.WholeMap.WholeMapConceptList.GetHashCode() -> int
+override Aw.Context.Core.WholeMap.WholeMapConceptList.ToString() -> string!
+static Aw.Context.Core.WholeMap.WholeMapConceptList.operator !=(Aw.Context.Core.WholeMap.WholeMapConceptList? left, Aw.Context.Core.WholeMap.WholeMapConceptList? right) -> bool
+static Aw.Context.Core.WholeMap.WholeMapConceptList.operator ==(Aw.Context.Core.WholeMap.WholeMapConceptList? left, Aw.Context.Core.WholeMap.WholeMapConceptList? right) -> bool
+Aw.Context.Core.WholeMap.WholeMapAsk.ConceptTab.get -> string?
+Aw.Context.Core.WholeMap.WholeMapAsk.ConceptTab.init -> void
+Aw.Context.Core.WholeMap.WholeMapView.ConceptList.get -> Aw.Context.Core.WholeMap.WholeMapConceptList?
+Aw.Context.Core.WholeMap.WholeMapView.ConceptList.init -> void
 Aw.Context.Core.Concepts.ConceptAnswerBasis
 Aw.Context.Core.Concepts.ConceptAnswerBasis.<Clone>$() -> Aw.Context.Core.Concepts.ConceptAnswerBasis!
 Aw.Context.Core.Concepts.ConceptAnswerBasis.ConceptAnswerBasis(int Version, string! Overrides, long Intent) -> void
@@ -12605,3 +12655,4 @@ static Aw.Context.Core.Concepts.ConceptBuilder.CodePathsOf(System.Collections.Ge
 Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.get -> bool
 Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.init -> void
 const Aw.Context.Core.Code.CodeIndexReading.GraphOffReason = "graph-off" -> string!
+const Aw.Context.Core.Code.CodeIndexReading.GraphUnavailableReason = "graph-unavailable" -> string!

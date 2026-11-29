@@ -18,7 +18,15 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         var card = one.Project;
-        var change = EditedChange(card);
+        var (branches, items) = (ProjectSourceText.Branches(EditBranches), ProjectSourceText.Items(EditItems));
+        (BranchesInvalid, ItemsInvalid) = (branches.Problem is not null, branches.Problem is null && items.Problem is not null);
+        if ((branches.Problem ?? items.Problem) is { } problem)
+        {
+            SaveError = problem;
+            return;
+        }
+
+        var change = EditedChange(card) with { Branches = ChangedBranches(card, branches.Value), Items = items.Value.SequenceEqual(card.Items ?? [], StringComparer.Ordinal) ? null : items.Value };
         if (await Send((url, ct) => Api.ChangeProject(url, card.Id, change, ct), cancellationToken).ConfigureAwait(true))
         {
             await Saved(cancellationToken).ConfigureAwait(true);
@@ -39,6 +47,23 @@ internal sealed partial class ProjectSheetViewModel
             ClearTarget: target.Length == 0 && card.Target is not null,
             Notes: NewText(notes, card.Notes),
             ClearNotes: notes.Length == 0 && !string.IsNullOrEmpty(card.Notes));
+    }
+
+    private static readonly BranchComparer _branchKey = new();
+
+    private sealed class BranchComparer : IEqualityComparer<ProjectBranchView>
+    {
+        public bool Equals(ProjectBranchView? x, ProjectBranchView? y) =>
+            x is not null && y is not null && string.Equals(x.Repo, y.Repo, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Name, y.Name, StringComparison.Ordinal) && x.Prefix == y.Prefix;
+
+        public int GetHashCode(ProjectBranchView obj) => HashCode.Combine(obj.Repo.ToUpperInvariant(), obj.Name, obj.Prefix);
+    }
+
+    // The typed branches, none twice (the server's key: repo without case, name, prefix), when they differ from the card's (an emptied field is an empty list), else null.
+    private static List<ProjectBranchView>? ChangedBranches(ProjectCardView card, IReadOnlyList<ProjectBranchView> typed)
+    {
+        var once = typed.DistinctBy(static b => (b.Repo.ToUpperInvariant(), b.Name, b.Prefix)).ToList();
+        return once.SequenceEqual(card.Branches ?? [], _branchKey) ? null : once;
     }
 
     // The edited name when the name can be edited and differs, else null.
