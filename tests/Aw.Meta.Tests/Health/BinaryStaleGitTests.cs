@@ -1,3 +1,4 @@
+using Aw.Meta.Features.Health;
 using Aw.Meta.Infrastructure.Processes;
 using Aw.Meta.Testing;
 using Aw.Meta.Tests.Adapters;
@@ -70,7 +71,7 @@ public sealed class BinaryStaleGitTests : IDisposable
         Git(Repo, "checkout", "--quiet", "main");
         var main = await Commit("src/Judge/judge.cs", "v2-main");
         Git(Repo, "update-ref", "refs/remotes/origin/main", main);
-        Assert.NotEqual(base0, main);
+        Assert.NotEqual(base0, main, StringComparer.Ordinal);
         _ = _binaries.With("judge", built, "src/Judge");
 
         var line = await Warning();

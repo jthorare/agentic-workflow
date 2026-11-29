@@ -62,7 +62,7 @@ public sealed class DirectoryInstalledBinariesContractTests : InstalledBinariesC
         var read = await new DirectoryInstalledBinaries(inputs).Read(CancellationToken.None);
 
         Assert.True(read.IsSuccess);
-        Assert.Equal(["judge", "sindri"], read.Value.Select(static b => b.Name));
+        Assert.Equal(["judge", "sindri"], read.Value.Select(static b => b.Name), StringComparer.Ordinal);
         Assert.Equal(string.Empty, read.Value[0].Revision);
         Assert.Equal(["src/Judge"], read.Value[0].Paths);
         Assert.Equal("aaa", read.Value[1].Revision);
