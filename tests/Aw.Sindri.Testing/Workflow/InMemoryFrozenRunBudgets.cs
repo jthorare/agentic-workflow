@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 
@@ -9,12 +10,20 @@ public sealed class InMemoryFrozenRunBudgets : IFrozenRunBudgets
 {
     private readonly ConcurrentDictionary<string, long> _kept = new(StringComparer.Ordinal);
 
-    public ValueTask Freeze(WorkflowRunId run, long? tokens, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Freeze(WorkflowRunId run, long? tokens, CancellationToken cancellationToken)
     {
+        if (Fault is { } fault)
+        {
+            return ValueTask.FromResult<Result<Unit>>(fault);
+        }
+
         _ = _kept.TryAdd(run.Value, tokens ?? 0L);
-        return ValueTask.CompletedTask;
+        return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 
-    public ValueTask<long?> Frozen(WorkflowRunId run, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(_kept.TryGetValue(run.Value, out var tokens) ? (long?)tokens : null);
+    public ValueTask<Result<long?>> Frozen(WorkflowRunId run, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<long?>>(Fault is { } fault ? fault : _kept.TryGetValue(run.Value, out var tokens) ? (long?)tokens : null);
+
+    /// <summary>Gets or sets an error both calls answer with (a test makes the store fail); null answers normally.</summary>
+    public Error? Fault { get; set; }
 }
