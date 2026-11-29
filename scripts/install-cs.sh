@@ -548,6 +548,8 @@ publish() {
       [ -e "$stage/$f" ] || cp -R "$src/$f" "$stage/" || return 1
     done < "$src/inputs/$name.files"
     cp "$src/inputs/$name.sha256" "$src/inputs/$name.files" "$stage/inputs/"
+    # The .rev stays the earlier build's commit (the binary is that build's), while pub() writes .paths fresh: the inputs hash matched, so
+    # those pathspecs are this binary's inputs too. With no .rev to copy, aw-meta health lists the binary as unknown (no commit).
     if [ -f "$src/inputs/$name.rev" ]; then cp "$src/inputs/$name.rev" "$stage/inputs/"; fi
   }
   local aot=(-r "$platform" -p:RestoreLockedMode=false)
