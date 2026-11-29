@@ -126,7 +126,7 @@ public sealed class WorktreeSweeper(WorktreeInspector inspector, RepoCommands re
         }
 
         // Git's own clean check comes first (it is the one "git worktree remove" makes before it deletes anything): a tree git would refuse stays whole at its path, moved nowhere.
-        var dirty = await repo.Git(report.Path, "status", "--porcelain").ConfigureAwait(false);
+        var dirty = await repo.Git(report.Path, "status", "--porcelain", "--untracked-files=normal").ConfigureAwait(false);
         if (dirty.IsError)
         {
             return report with { Decision = WorktreeDecision.Kept, Reasons = ["could not check it with git status: " + dirty.Error.Message.ReplaceLineEndings(" ")] };

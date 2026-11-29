@@ -57,4 +57,13 @@ public sealed class GitWouldRefuseTests
         var kept = Assert.Single(outcome.Kept, r => string.Equals(r.Path, Lane, StringComparison.Ordinal));
         Assert.Contains(kept.Reasons, r => r.EndsWith("(left at " + Moved + ")", StringComparison.Ordinal));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_clean_check_asks_for_untracked_files_whatever_the_status_config_says()
+    {
+        _ = await Sweep(string.Empty, remove: string.Empty);
+
+        var check = Assert.Single(_world.Runner.Lines, l => l.Contains("status --porcelain", StringComparison.Ordinal) && !l.Contains("--untracked-files=all", StringComparison.Ordinal));
+        Assert.Contains("--untracked-files=normal", check, StringComparison.Ordinal);
+    }
 }
