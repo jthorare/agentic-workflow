@@ -49,8 +49,7 @@ internal sealed partial class WholeMapViewModel
         _searchSet = lit;
         Refocus();
         OnChanged(nameof(NoMatches));
-        OnChanged(nameof(Shown));
-        OnChanged(nameof(Items));
+        FilterChanged();
         if (!zoomed && rects.Count > 0)
         {
             ZoomRequested?.Invoke(this, new ValueEventArgs<WholeRect>(WholeZoomBox.Around(rects)));
@@ -81,7 +80,6 @@ internal sealed partial class WholeMapViewModel
 
         Refocus();
         OnChanged(nameof(NoMatches));
-        OnChanged(nameof(Shown));
-        OnChanged(nameof(Items));
+        FilterChanged();
     }
 }

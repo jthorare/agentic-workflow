@@ -96,12 +96,9 @@ internal static class WholeMapBandDrill
         var shifted = edges.Select(e => e with { X1 = e.X1 + Dx(areaOf[e.From]), X2 = e.X2 + Dx(areaOf[e.To]) }).ToList();
         var width = (2 * WholeMapLayout.Margin) + (Math.Max(1, kept.Count) * WholeMapLayout.ColumnPitch) - WholeMapLayout.ColumnGutter;
         var bands = geometry.Bands
-            .Select(b => b with { Meta = Meta(nodes, b.Band) })
+            .Select(b => b with { Meta = NodeBands.MetaOfDrawn(nodes, [], b.Band) })
             .Where(b => b.Band == band || b.Band == alsoKeep || nodes.Exists(n => NodeBands.Of(n.Kind) == b.Band))
             .ToList();
         return geometry with { Nodes = moved, Tiles = [], Edges = shifted, AreaEdges = [], Columns = columns, Bands = bands, World = geometry.World with { Width = width } };
     }
-
-    private static string Meta(List<PlacedNode> nodes, WholeBand band) =>
-        NodeBands.Meta(nodes.Where(n => NodeBands.Of(n.Kind) == band).GroupBy(n => n.Kind, StringComparer.Ordinal).Select(g => new KeyValuePair<string, int>(g.Key, g.Count())));
 }
