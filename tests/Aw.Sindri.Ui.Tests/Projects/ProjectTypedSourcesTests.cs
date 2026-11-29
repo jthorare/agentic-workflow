@@ -1,9 +1,11 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Projects;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Projects;
 
 namespace Aw.Sindri.Ui.Tests.Projects;
@@ -153,6 +155,40 @@ public sealed class ProjectTypedSourcesTests
         Assert.Equal((false, true), (sheet.BranchesInvalid, sheet.ItemsInvalid));
         sheet.EditItems = ItemA;
         Assert.False(sheet.ItemsInvalid);
+    }
+
+    [Fact]
+    public async Task Fixing_the_marked_box_takes_its_refusal_away_with_the_outline()
+    {
+        var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+        sheet.BeginEdit();
+        sheet.EditBranches = "feat/login";
+        await sheet.Save(Token);
+        var branchRefused = sheet.SaveError.Length > 0;
+        sheet.EditBranches = "acme/api:feat/login";
+        var afterBranchFix = sheet.SaveError;
+        sheet.EditItems = "itm-1";
+        await sheet.Save(Token);
+        var itemRefused = sheet.SaveError.Length > 0;
+
+        sheet.EditItems = ItemA;
+
+        Assert.Equal((true, string.Empty, true, string.Empty), (branchRefused, afterBranchFix, itemRefused, sheet.SaveError));
+    }
+
+    [Fact]
+    public async Task A_server_refusal_stays_when_a_box_is_edited()
+    {
+        _f.Server.ProjectWriteAnswer = RouteAnswer.Problem(HttpStatusCode.BadRequest, "SND-PROJECT-004", "links: more than 10 links");
+        var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+        sheet.BeginEdit();
+        sheet.EditTarget = "2026-02-01";
+        await sheet.Save(Token);
+
+        sheet.EditBranches = "acme/api:feat/login";
+        sheet.EditItems = ItemA;
+
+        Assert.Contains("SND-PROJECT-004", sheet.SaveError, StringComparison.Ordinal);
     }
 
     [Fact]
