@@ -46,6 +46,31 @@ public sealed class RunDetailTokensTests
         Assert.Equal((string.Empty, false), (run.TokensText, run.HasTokens));
     }
 
+    [Fact]
+    public async Task A_run_that_ended_over_its_budget_shows_the_tokens_in_the_failed_colour()
+    {
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 1000 };
+        served["error"] = "SND-GRAPH-135: the run has used 1200 of its 1000-token budget, so 'ask' did not start";
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.True(run.TokensOver);
+    }
+
+    [Fact]
+    public async Task A_run_that_failed_for_another_reason_keeps_the_quiet_colour()
+    {
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 5000 };
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.False(run.TokensOver);
+    }
+
     [Theory]
     [InlineData(0L, 100L, "0 / 100 tokens")]
     [InlineData(150L, 100L, "150 / 100 tokens")]

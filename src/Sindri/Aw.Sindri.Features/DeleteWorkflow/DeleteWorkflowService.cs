@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.DeleteWorkflow;
 /// Deletes a workflow (Workflows page spec §4.9): it is archived (the store never deletes revisions or runs), then the resources of <c lang="text">workflow:slug</c> and every
 /// <c lang="text">node:slug/id</c> are purged the way <c lang="csharp">PurgeResourcesService</c> purges them (stage, check the runs again, delete). An unknown slug is SND-GRAPH-008, an archived
 /// workflow SND-GRAPH-011, an active one SND-GRAPH-114 and one with a run in flight, live or test, SND-GRAPH-115 (the message names the oldest run). A purge that fails does not
-/// undo the archive: the answer names the owners whose resources stayed.
+/// undo the archive: the answer names the owners whose resources stayed, and where a folder is that could not be put back.
 /// </summary>
 /// <param name="workflows">The workflows.</param>
 /// <param name="runs">The runs: a run in flight blocks the delete, and the answer says how many runs stay.</param>
@@ -35,16 +35,17 @@ internal sealed class DeleteWorkflowService(IWorkflowStore workflows, IWorkflowR
             return refused;
         }
 
-        var at = await Archive(record.Value, request.By, cancellationToken).ConfigureAwait(false);
-        if (at.IsError)
-        {
-            return at.Error;
-        }
-
+        // why: the count is read before the archive, so a count that fails leaves the workflow as it was and a retry still deletes (#4541)
         var kept = await runs.Count(record.Value.Id, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
         {
             return kept.Error;
+        }
+
+        var at = await Archive(record.Value, request.By, cancellationToken).ConfigureAwait(false);
+        if (at.IsError)
+        {
+            return at.Error;
         }
 
         // why: the archive stands even when a purge fails; the answer names the owners whose resources stayed instead of failing the delete
@@ -133,36 +134,39 @@ internal sealed class DeleteWorkflowService(IWorkflowStore workflows, IWorkflowR
         var stayed = new List<string>();
         foreach (var owner in owners)
         {
-            if (await TryPurge(record, owner, cancellationToken).ConfigureAwait(false))
+            if (await TryPurge(record, owner, cancellationToken).ConfigureAwait(false) is { } left)
             {
-                freed += mine.Where(e => e.Owner == owner).Sum(static e => e.SizeBytes);
+                stayed.Add(left);
             }
             else
             {
-                stayed.Add(owner.ToString());
+                freed += mine.Where(e => e.Owner == owner).Sum(static e => e.SizeBytes);
             }
         }
 
         return (freed, stayed);
     }
 
-    /// <summary>Stage, check the runs again (a run may have started after the first check), then delete or put back; the same steps as <c lang="csharp">PurgeResourcesService</c>.</summary>
-    private async ValueTask<bool> TryPurge(WorkflowRecord record, ResourceOwner owner, CancellationToken cancellationToken)
+    /// <summary>
+    /// Stage, check the runs again (a run may have started after the first check), then delete or put back; the same steps as <c lang="csharp">PurgeResourcesService</c>.
+    /// Returns null when the owner's folder was deleted, else what to say about the owner: its name, and when the folder could not be put back, where it is now (#4541).
+    /// </summary>
+    private async ValueTask<string?> TryPurge(WorkflowRecord record, ResourceOwner owner, CancellationToken cancellationToken)
     {
         var staged = files.Stage(owner);
         if (staged.IsError)
         {
-            return false;
+            return owner.ToString();
         }
 
         var again = await runs.InFlight(record.Id, cancellationToken).ConfigureAwait(false);
         if (again.IsError || again.Value.Count > 0)
         {
-            _ = staged.Value.Restore();
-            return false;
+            var restored = staged.Value.Restore();
+            return restored.IsError ? $"{owner} (its folder was moved aside and not put back: {restored.Error.Message})" : owner.ToString();
         }
 
-        return staged.Value.Delete().IsSuccess;
+        return staged.Value.Delete().IsSuccess ? null : owner.ToString();
     }
 
     private static bool Belongs(ResourceOwner owner, string slug) => owner.Kind switch
