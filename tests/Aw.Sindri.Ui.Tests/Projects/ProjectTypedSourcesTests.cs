@@ -114,7 +114,7 @@ public sealed class ProjectTypedSourcesTests
     {
         var change = new ProjectChange(1, Branches: [new ProjectBranchView("acme/api", "fix/", Prefix: true)]);
 
-        var json = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(change, Aw.Sindri.Ui.Api.SindriUiJsonContext.Default.ProjectChange))!;
+        var json = JsonNode.Parse(System.Text.Encoding.UTF8.GetString(Aw.Kernel.AwJson.Serialize(change, Aw.Sindri.Ui.Api.SindriApiClient.Json)))!;
 
         Assert.Equal("""{"repo":"acme/api","name":"fix/","prefix":true}""", json["branches"]![0]!.ToJsonString());
     }

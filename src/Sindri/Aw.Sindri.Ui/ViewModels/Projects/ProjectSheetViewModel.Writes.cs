@@ -49,7 +49,7 @@ internal sealed partial class ProjectSheetViewModel
             ClearNotes: notes.Length == 0 && !string.IsNullOrEmpty(card.Notes));
     }
 
-    private static readonly BranchComparer BranchKey = new();
+    private static readonly BranchComparer _branchKey = new();
 
     private sealed class BranchComparer : IEqualityComparer<ProjectBranchView>
     {
@@ -60,10 +60,10 @@ internal sealed partial class ProjectSheetViewModel
     }
 
     // The typed branches, none twice (the server's key: repo without case, name, prefix), when they differ from the card's (an emptied field is an empty list), else null.
-    private static IReadOnlyList<ProjectBranchView>? ChangedBranches(ProjectCardView card, IReadOnlyList<ProjectBranchView> typed)
+    private static List<ProjectBranchView>? ChangedBranches(ProjectCardView card, IReadOnlyList<ProjectBranchView> typed)
     {
         var once = typed.DistinctBy(static b => (b.Repo.ToUpperInvariant(), b.Name, b.Prefix)).ToList();
-        return once.SequenceEqual(card.Branches ?? [], BranchKey) ? null : once;
+        return once.SequenceEqual(card.Branches ?? [], _branchKey) ? null : once;
     }
 
     // The edited name when the name can be edited and differs, else null.
