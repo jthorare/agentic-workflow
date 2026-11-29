@@ -136,7 +136,7 @@ public sealed class RecordSyncRunRereadTests
 
     private static RecordItem Item(RecordKey key, PullFacts facts) => new(
         key, RecordKind.Pr, $"Title of {key.Value}", "words", Author: null, Url: null, RecordState.Open, StateRaw: "open", CreatedAt: null,
-        RecordSamples.Now, ClosedAt: null, SourceVersion.From("v1"), Links: [], Repo: null, RecordSamples.Record("x").Audience, Pull: facts);
+        RecordSamples.Now, ClosedAt: null, SourceVersion.From("v1"), Links: [], Repo: null, RecordSamples.Record(key.Value).Audience, Pull: facts);
 
     private sealed class RereadFeed() : RecordFeed(_source)
     {

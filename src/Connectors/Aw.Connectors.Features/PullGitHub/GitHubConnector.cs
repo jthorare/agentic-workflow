@@ -62,8 +62,60 @@ internal sealed class GitHubConnector(
             : new ConnectorPage(items, [], new Aw.Connectors.Core.SourceCursor(GitHubCursors.Format(cursors)), CursorReset: false);
     }
 
+    private const string PullKeyPrefix = "github:pr/";
+
+    private readonly PullGitHubService _entries = new(reader);
+
     /// <inheritdoc />
-    public ValueTask<Result<ConnectorPage>> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public async ValueTask<Result<ConnectorPage>> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        var items = new List<ConnectorItem>();
+        Error? stopped = null;
+        foreach (var (repo, number) in keys.Select(PullOf).OfType<(string Repo, int Number)>())
+        {
+            var one = await _entries.Reread(repo, number, commentCap, cancellationToken).ConfigureAwait(false);
+            if (one.IsError)
+            {
+                stopped = one.Error;
+                break;
+            }
+
+            if (one.Value.Stopped is { } until)
+            {
+                stopped = ConnectorsErrors.RateLimited.With($"GitHub's rate limit stopped the re-read on {repo}; it lifts at {until.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}");
+                break;
+            }
+
+            if (one.Value.Item is { } item)
+            {
+                items.Add(item);
+            }
+        }
+
+        return stopped is { } error && items.Count == 0
+            ? error
+            : new ConnectorPage(items, [], new Aw.Connectors.Core.SourceCursor(string.Empty), CursorReset: false);
+    }
+
+    // 'github:pr/<owner>/<name>/<number>' of a listed repo, spelled as the profile lists it; null for any other key.
+    private (string Repo, int Number)? PullOf(string key)
+    {
+        if (!key.StartsWith(PullKeyPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var rest = key[PullKeyPrefix.Length..];
+        var slash = rest.LastIndexOf('/');
+        if (slash <= 0 || !int.TryParse(rest.AsSpan(slash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number <= 0)
+        {
+            return null;
+        }
+
+        var named = rest[..slash];
+        return repos.FirstOrDefault(r => string.Equals(r, named, StringComparison.OrdinalIgnoreCase)) is { } repo ? (repo, number) : null;
+    }
 
     /// <inheritdoc />
     public ValueTask<Result<IReadOnlyDictionary<string, string>>> Versions(IReadOnlyList<string> keys, CancellationToken cancellationToken) =>

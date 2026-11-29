@@ -99,10 +99,9 @@ internal sealed partial class SqliteRecordStore
 
             if (before is { Removed: false } && Same(before, write.Record))
             {
-                var side = await WriteChangedSide(session, write, cancellationToken).ConfigureAwait(false);
-                if (side.IsError)
+                if (await KeepUnchanged(session, write, cancellationToken).ConfigureAwait(false) is { } kept)
                 {
-                    return side.Error;
+                    return kept;
                 }
 
                 unchanged++;
@@ -119,6 +118,15 @@ internal sealed partial class SqliteRecordStore
         }
 
         return (written, unchanged, changedOld);
+    }
+
+    // An unchanged record still gets its changed side rows, and its sync time moves: the sync time says when a sync last read it, so the pull request re-read goes round the open ones (#4520).
+    private async ValueTask<Error?> KeepUnchanged(SqliteUnitOfWork session, RecordWrite write, CancellationToken cancellationToken)
+    {
+        var side = await WriteChangedSide(session, write, cancellationToken).ConfigureAwait(false);
+        return side.IsError
+            ? side.Error
+            : await Exec(session, RecordSql.TouchSynced, c => c.Bind("@key", write.Record.Key.Value).Bind("@synced", write.Record.SyncedAt), cancellationToken).ConfigureAwait(false);
     }
 
     private static async ValueTask<Result<ExistingRecord?>> StoredBefore(SqliteUnitOfWork session, RecordKey key, CancellationToken cancellationToken)
@@ -167,7 +175,8 @@ internal sealed partial class SqliteRecordStore
         && string.Equals(stored.TextHash, record.TextHash, StringComparison.Ordinal)
         && string.Equals(stored.Ruleset, record.Ruleset, StringComparison.Ordinal)
         && stored.Blocked == record.Blocked
-        && string.Equals(stored.Audience, record.Audience?.Value, StringComparison.Ordinal);
+        && string.Equals(stored.Audience, record.Audience?.Value, StringComparison.Ordinal)
+        && string.Equals(stored.PullFacts, record.Blocked ? null : PullFactsJson.Write(record.Pull), StringComparison.Ordinal);   // GitHub worked out 'mergeable' or the head since the last read (#4520)
 
     private async ValueTask<Error?> WriteRecord(SqliteUnitOfWork session, RecordBatch batch, RecordWrite write, bool isNew, CancellationToken cancellationToken)
     {

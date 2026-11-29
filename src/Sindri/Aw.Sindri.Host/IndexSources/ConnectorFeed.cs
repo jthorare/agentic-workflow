@@ -45,6 +45,24 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
             : ConnectorsErrors.Invalid.With("the connector's cursor is longer than Context keeps (1024 characters); list fewer repos");
     }
 
+    /// <inheritdoc />
+    public override async ValueTask<Result<IReadOnlyList<RecordItem>>> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (connector is not IPullRereader rereader || keys.Count == 0)
+        {
+            return Kernel.Results.Success<IReadOnlyList<RecordItem>>([]);
+        }
+
+        var read = await rereader.Reread([.. keys.Select(static k => k.Value)], cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        return Kernel.Results.Success<IReadOnlyList<RecordItem>>(Items(read.Value, notBefore: null, before: null));   // a stored record is read again whatever the window
+    }
+
     // The page's records inside the window and the profile, mapped; the rest are counted or dropped.
     private List<RecordItem> Items(ConnectorPage page, DateTimeOffset? notBefore, DateTimeOffset? before)
     {

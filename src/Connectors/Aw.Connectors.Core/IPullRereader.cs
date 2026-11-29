@@ -4,7 +4,7 @@ namespace Aw.Connectors.Core;
 
 /// <summary>
 /// A connector that can read named pull requests again whatever their change time (#4520): GitHub works out 'mergeable' lazily and a PR whose base moved keeps its change time, so the cursor never brings such a
-/// PR back. The sync driver names the open PRs it holds with an unknown 'mergeable' or head branch; each costs one pull request read.
+/// PR back. The sync driver names the open PRs it holds with an unknown 'mergeable' or head branch, or facts over an hour old; each costs the reads a list pull makes for one PR (the pull request, its comments when the list read did not carry them, its reviews).
 /// </summary>
 public interface IPullRereader
 {

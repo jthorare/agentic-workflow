@@ -325,6 +325,7 @@ public sealed class FakeRecordStore : IRecordStore
 
             if (_records.TryGetValue(write.Record.Key, out var existing) && Same(existing, write.Record))
             {
+                _records[write.Record.Key] = existing with { SyncedAt = write.Record.SyncedAt };   // read again unchanged: the sync time moves (#4520)
                 unchanged++;
                 continue;
             }
@@ -341,7 +342,15 @@ public sealed class FakeRecordStore : IRecordStore
 
     private static bool Same(StoredRecord existing, StoredRecord record) =>
         existing.RemovedAt is null && existing.Version == record.Version && existing.TextHash == record.TextHash
-        && existing.Ruleset == record.Ruleset && existing.Blocked == record.Blocked && existing.Audience == record.Audience;
+        && existing.Ruleset == record.Ruleset && existing.Blocked == record.Blocked && existing.Audience == record.Audience
+        && SamePull(existing.Pull, record.Blocked ? null : record.Pull);
+
+    // PullFacts holds lists, so its own equality compares them by reference
+    private static bool SamePull(PullFacts? a, PullFacts? b) =>
+        a is null || b is null
+            ? a is null && b is null
+            : a.RequestedReviewers.SequenceEqual(b.RequestedReviewers, StringComparer.Ordinal) && string.Equals(a.HeadSha, b.HeadSha, StringComparison.Ordinal)
+              && a.Reviews.SequenceEqual(b.Reviews) && a.Mergeable == b.Mergeable && string.Equals(a.HeadRef, b.HeadRef, StringComparison.Ordinal);
 
     // The stored record is strictly newer than the incoming one; an equal time passes, and so does a record with no time on either side.
     private bool Stale(StoredRecord incoming) =>

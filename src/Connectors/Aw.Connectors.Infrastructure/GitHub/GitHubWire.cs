@@ -58,9 +58,13 @@ internal static partial class GitHubWire
     public static string? ReadPath(JsonElement e)
         => e.ValueKind == JsonValueKind.Object && Text(e, "filename") is { Length: > 0 } name ? name : null;
 
-    /// <summary>Reads the merge state of a single pull request.</summary>
+    /// <summary>Reads the merge state of a single pull request, and the same reply as an issue-list entry (#4520; the pull request route has no 'pull_request' marker, so the entry is marked as one here).</summary>
     public static GitHubPullDetail ReadPull(JsonElement e, IReadOnlyList<string> paths)
-        => new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), e.TryGetProperty("head", out var head) && head.ValueKind == JsonValueKind.Object ? Text(head, "sha") : null, NullableFlag(e, "mergeable"), e.TryGetProperty("head", out var headRef) && headRef.ValueKind == JsonValueKind.Object ? Text(headRef, "ref") : null);
+    {
+        var head = e.TryGetProperty("head", out var h) && h.ValueKind == JsonValueKind.Object ? h : (JsonElement?)null;
+        var entry = ReadIssue(e) is { } issue ? issue with { IsPullRequest = true } : null;
+        return new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), head is { } sha ? Text(sha, "sha") : null, NullableFlag(e, "mergeable"), head is { } branch ? Text(branch, "ref") : null, entry);
+    }
 
     /// <summary>Reduces a pull request's review list to each login's latest review: the one with the newest 'submitted_at' (the later entry on a tie), pending and dismissed reviews (GitHub voided the latter) and ones without a login or commit skipped. The commit is the newest review's whatever its state (spec §5.6). The state is the login's newest verdict (APPROVED or CHANGES_REQUESTED, by the same newest rule), so a later COMMENTED review doesn't clear a change request; it is COMMENTED only when the login gave no verdict. Ordered by login.</summary>
     public static IReadOnlyList<(string Login, string Commit, string? State)> LatestReviewStates(IEnumerable<JsonElement> reviews)

@@ -24,7 +24,7 @@ public sealed class GitHubConnectorRereadTests
 
     private static FakeGitHubReader WithPull(bool? mergeable, string? headRef) =>
         new FakeGitHubReader()
-            .Add("acme/widgets", A.GitHubIssue(1012).UpdatedAt(_now.AddDays(-9)).AsPullRequest())
+            .Add("acme/widgets", A.GitHubIssue(12).UpdatedAt(_now.AddDays(-9)).AsPullRequest())
             .AddPull("acme/widgets", 12, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc", Mergeable: mergeable, HeadRef: headRef));
 
     [Fact, Trait("Lane", "unit")]
@@ -50,5 +50,34 @@ public sealed class GitHubConnectorRereadTests
 
         Assert.Empty(page.Items);
         Assert.Empty(reader.Reads);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_read_again_is_the_same_record_a_list_pull_makes_with_its_comments_and_reviews()
+    {
+        var reader = new FakeGitHubReader()
+            .Add("acme/widgets", A.GitHubIssue(12).UpdatedAt(_now.AddDays(-2)).AsPullRequest().WithComments(1))
+            .AddComment("acme/widgets", A.GitHubComment(500).On(12).WithBody("Looks right.").By("bob").UpdatedAt(_now.AddDays(-2)))
+            .AddPull("acme/widgets", 12, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, ["src/a.cs"], HeadSha: "abc", Mergeable: true, HeadRef: "feat/x"))
+            .AddReviews("acme/widgets", 12, new ConnectorReview("bob", "abc", NewCommits: 0, State: "APPROVED"));
+        var connector = Connector(reader, "acme/widgets");
+        var pulled = Assert.Single((await ((IConnector)connector).Pull(after: null, 10, before: null, Ct)).Value.Items);
+
+        var again = Assert.Single((await connector.Reread(["github:pr/acme/widgets/12"], Ct)).Value.Items);
+
+        Assert.Equal((pulled.Text, pulled.Version, pulled.State), (again.Text, again.Version, again.State));
+        Assert.Equal(pulled.Links, again.Links);
+        Assert.Equal(pulled.Pull!.Reviews, again.Pull!.Reviews);
+        Assert.Contains("Looks right.", again.Text, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_read_with_nothing_read_yet_is_the_error()
+    {
+        var reader = WithPull(mergeable: null, headRef: null).Fail(new Kernel.Error("AW-CONNECTORS-009", Kernel.ErrorKind.Unavailable, "rate limited"));
+
+        var read = await Connector(reader, "acme/widgets").Reread(["github:pr/acme/widgets/12"], Ct);
+
+        Assert.True(read.IsError);
     }
 }

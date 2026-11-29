@@ -24,10 +24,10 @@ public abstract class RecordFeed(SourceId source)
     /// <returns>The page; an empty page ends the feed.</returns>
     public abstract ValueTask<Result<RecordPage>> Pull(RecordPull pull, CancellationToken cancellationToken);
 
-    /// <summary>Reads the named records again whatever their change time (#4520). The driver names the open pull requests it holds whose 'mergeable' or head branch is still unknown; a feed that can't re-read one answers none.</summary>
+    /// <summary>Reads the named records again whatever their change time (#4520). The driver names the open pull requests it holds whose 'mergeable' or head branch is still unknown, or whose facts are over an hour old; a feed that can't re-read one answers none.</summary>
     /// <param name="keys">The records to read again.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The records read; none for a feed that does not re-read.</returns>
     public virtual ValueTask<Result<IReadOnlyList<RecordItem>>> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(Aw.Kernel.Results.Success<IReadOnlyList<RecordItem>>([]));
+        ValueTask.FromResult(Results.Success<IReadOnlyList<RecordItem>>([]));
 }
