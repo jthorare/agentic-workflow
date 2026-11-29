@@ -50,7 +50,7 @@ public sealed class SqliteFrozenRunBudgetsTests : IDisposable
     {
         await Record();
 
-        Assert.Null(await _budgets.Frozen(_run, Token));
+        Assert.Null((await _budgets.Frozen(_run, Token)).Value);
     }
 
     [Fact]
@@ -58,10 +58,10 @@ public sealed class SqliteFrozenRunBudgetsTests : IDisposable
     {
         await Record();
 
-        await _budgets.Freeze(_run, 1000, Token);
-        await _budgets.Freeze(_run, 5000, Token);
+        Assert.True((await _budgets.Freeze(_run, 1000, Token)).IsSuccess);
+        Assert.True((await _budgets.Freeze(_run, 5000, Token)).IsSuccess);
 
-        Assert.Equal(1000L, await _budgets.Frozen(_run, Token));
+        Assert.Equal(1000L, (await _budgets.Frozen(_run, Token)).Value);
     }
 
     [Fact]
@@ -69,12 +69,12 @@ public sealed class SqliteFrozenRunBudgetsTests : IDisposable
     {
         await Record();
 
-        await _budgets.Freeze(_run, tokens: null, Token);
-        await _budgets.Freeze(_run, 5000, Token);
+        Assert.True((await _budgets.Freeze(_run, tokens: null, Token)).IsSuccess);
+        Assert.True((await _budgets.Freeze(_run, 5000, Token)).IsSuccess);
 
-        Assert.Equal(0L, await _budgets.Frozen(_run, Token));
+        Assert.Equal(0L, (await _budgets.Frozen(_run, Token)).Value);
     }
 
     [Fact]
-    public async Task A_run_that_does_not_exist_reads_none_recorded() => Assert.Null(await _budgets.Frozen(_run, Token));
+    public async Task A_run_that_does_not_exist_reads_none_recorded() => Assert.Null((await _budgets.Frozen(_run, Token)).Value);
 }
