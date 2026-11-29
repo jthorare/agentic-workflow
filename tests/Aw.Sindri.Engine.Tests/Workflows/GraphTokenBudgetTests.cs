@@ -34,7 +34,7 @@ public sealed class GraphTokenBudgetTests
     }
 
     [Fact]
-    public async Task A_prompt_that_would_start_over_the_budget_fails_with_SND_GRAPH_134_and_never_asks_the_model()
+    public async Task A_prompt_that_would_start_over_the_budget_fails_with_SND_GRAPH_135_and_never_asks_the_model()
     {
         await using var rig = await GraphRig.StartAsync();
         rig.Model.TokensPerAnswer = 120;

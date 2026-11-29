@@ -40,6 +40,11 @@ internal static class WorkflowRunSql
 
     internal const string MarkSeen = "UPDATE workflow_run SET seen_at = $at WHERE id = $id AND seen_at IS NULL AND status = 'failed'";
 
+    // why: the budget a run started with (#4550): the first write wins, and -1 on a read is "none recorded" (a NULL, or no such run), 0 is "started with no cap"
+    internal const string FreezeBudget = "UPDATE workflow_run SET token_budget = $tokens WHERE id = $id AND token_budget IS NULL";
+
+    internal const string FrozenBudget = "SELECT COALESCE(token_budget, -1) FROM workflow_run WHERE id = $id";
+
     internal const string SetItem = "UPDATE workflow_run SET item_id = $item WHERE id = $id AND item_id IS NULL";
 
     internal const string SetEnded = "UPDATE workflow_run SET ended_at = $at WHERE id = $id";

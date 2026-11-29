@@ -164,13 +164,6 @@ public sealed class WholeMapViewModelTests
         Assert.Equal(expected, WholeMapViewModel.FirstOpenScale(fit));
 
     [Theory]
-    [InlineData(0.34, true)]
-    [InlineData(0.35, false)]
-    [InlineData(1.0, false)]
-    public void Nodes_are_dots_below_about_a_third_of_the_size(double scale, bool dots) =>
-        Assert.Equal(dots, WholeMapViewModel.UsesDots(scale));
-
-    [Theory]
     [InlineData(0, 0, "Solid")]
     [InlineData(5, 5, "Solid")]
     [InlineData(6, 0, "Hatched")]

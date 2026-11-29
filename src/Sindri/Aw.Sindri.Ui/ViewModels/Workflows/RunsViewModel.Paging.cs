@@ -5,8 +5,8 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>
 /// Show older runs (<see cref="RunsViewModel"/>, continued; #3305): Sindri serves the newest 50 runs and says when older ones exist; each press reads the page past every
-/// run shown so far and appends it under the rows, so the rows already shown stay and the list keeps its scroll. Pages are by offset, so a run that came in since pushes the
-/// next page down by one: a run already shown is skipped, never listed twice. A re-read of the newest page keeps the older rows, and every run the new page pushed out.
+/// run shown so far and appends it under the rows, so the rows already shown stay and the list keeps its scroll. Each page is asked for by the oldest run shown (?before=), so a
+/// run that came in or went away since moves nothing; a run already shown is still skipped, never listed twice. A re-read of the newest page keeps the older rows, and every run the new page pushed out.
 /// </summary>
 internal sealed partial class RunsViewModel
 {
@@ -43,13 +43,15 @@ internal sealed partial class RunsViewModel
             return;
         }
 
-        var (slug, generation) = (Slug, _reads);   // every Read bumps _reads: an answer from before the latest Read is stale, same workflow or not
+        // Older runs are asked for by the oldest run shown, not by a count: a run that came in or went away since the list was read moves nothing (#4557).
+        var (slug, generation) = (Slug, _pageGeneration);
+        var before = _newest.Concat(_older).Last().Id;
         (IsMoreFailed, MoreFailedText) = (false, string.Empty);   // the old failure line hides while the retry is on its way
         IsLoadingMore = true;
         Result<WorkflowRunList> page;
         try
         {
-            page = await _api.WorkflowRunsPage(url, slug, _newest.Count + _older.Count, cancellationToken).ConfigureAwait(true);
+            page = await _api.WorkflowRunsPage(url, slug, before, cancellationToken).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
@@ -57,15 +59,15 @@ internal sealed partial class RunsViewModel
         }
         finally
         {
-            if (generation == _reads)
+            if (generation == _pageGeneration)
             {
-                IsLoadingMore = false;   // a cancelled read frees the button too; a stale one leaves the newer Read's state alone
+                IsLoadingMore = false;   // a cancelled read frees the button too; another workflow's read leaves this one's state alone
             }
         }
 
-        if (generation != _reads)
+        if (generation != _pageGeneration)
         {
-            return;   // the workflow was read again (or another was opened) since: this page is not for what is shown now
+            return;   // another workflow was opened since (even if the first one was opened again): this page is not for what is shown now
         }
 
         if (page.IsError)
@@ -100,11 +102,14 @@ internal sealed partial class RunsViewModel
     // the last older page while there is one, else the newest page.
     private void Paged(WorkflowRunList newest)
     {
-        if (_older.Count > 0)
+        // A page of older runs on the way counts as older rows shown: the runs the new page pushed off the top stay, and the page, which starts after the oldest of them, lands under them.
+        if (_older.Count > 0 || IsLoadingMore)
         {
             var onTop = newest.Runs.Select(static r => r.Id).ToHashSet(StringComparer.Ordinal);
+            var wasEmpty = _older.Count == 0;
             _older = [.. _newest.Concat(_older).Where(r => onTop.Add(r.Id))];
             _older.ForEach(Keep);
+            _olderMore |= wasEmpty && _older.Count > 0;   // the press that is on the way saw older runs, so a failed page still offers Try again
             _more = _olderMore;
         }
 

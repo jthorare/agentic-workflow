@@ -53,3 +53,7 @@ A person may take the session over. While they hold it, the timeout clock stops.
   ]
 }
 ```
+
+## Tokens
+
+A `run_agent` node counts toward the run's token budget (`budget.tokens`, see the spec page): its tokens are added to the run's total when it ends, a failed node's too. A node that would start once the total has reached the budget fails with `SND-GRAPH-135` and does not run. A node with no measured usage counts 0.

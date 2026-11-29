@@ -172,11 +172,11 @@
         </StackPanel>
         <StackPanel Spacing="2">
           <TextBlock Classes="caption subtle" Text="{Binding BranchesLabel}" AutomationProperties.AccessibilityView="Raw" />
-          <TextBox x:Name="ProjectEditBranches" Text="{Binding EditBranches, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding BranchesLabel}" />
+          <TextBox x:Name="ProjectEditBranches" Classes.field-invalid="{Binding BranchesInvalid}" Text="{Binding EditBranches, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding BranchesLabel}" />
         </StackPanel>
         <StackPanel Spacing="2">
           <TextBlock Classes="caption subtle" Text="{Binding ItemsLabel}" AutomationProperties.AccessibilityView="Raw" />
-          <TextBox x:Name="ProjectEditItems" Text="{Binding EditItems, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding ItemsLabel}" />
+          <TextBox x:Name="ProjectEditItems" Classes.field-invalid="{Binding ItemsInvalid}" Text="{Binding EditItems, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding ItemsLabel}" />
         </StackPanel>
         <StackPanel Spacing="2">
           <TextBlock Classes="caption subtle" Text="{Binding EditNotesLabel}" AutomationProperties.AccessibilityView="Raw" />

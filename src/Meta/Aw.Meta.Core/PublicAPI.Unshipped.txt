@@ -2537,6 +2537,12 @@ Aw.Meta.Core.Merge.ReviewFacts.QaSha.get -> string?
 Aw.Meta.Core.Merge.ReviewFacts.QaSha.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.ReadySha.get -> string?
 Aw.Meta.Core.Merge.ReviewFacts.ReadySha.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.ReadyOwner.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.ReadyOwner.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadyFrom.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadyFrom.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadySha.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadySha.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.Reviewer.get -> string!
 Aw.Meta.Core.Merge.ReviewFacts.Reviewer.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.ReviewFacts() -> void
@@ -2556,7 +2562,7 @@ static Aw.Meta.Core.Merge.CountLine.operator !=(Aw.Meta.Core.Merge.CountLine? le
 static Aw.Meta.Core.Merge.CountLine.operator ==(Aw.Meta.Core.Merge.CountLine? left, Aw.Meta.Core.Merge.CountLine? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator !=(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator ==(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
-static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, string! reviewer, int pr, string? address) -> Aw.Meta.Core.Merge.ReviewFacts!
+static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, string! reviewer, int pr, string? address, bool countsMode) -> Aw.Meta.Core.Merge.ReviewFacts!
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
@@ -2999,6 +3005,82 @@ Aw.Meta.Core.Coordination.LaneAddress.Find(string! team, string! lane, System.Th
 Aw.Meta.Core.Coordination.LaneAddress.LaneAddress(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.ISessionDirectory! live) -> void
 Aw.Meta.Core.Lanes.LiveSession.Address.get -> string?
 Aw.Meta.Core.Lanes.LiveSession.Address.init -> void
+const Aw.Meta.Core.KvKeys.ProblemSyncPrefix = "problem.sync." -> string!
+static Aw.Meta.Core.KvKeys.ProblemSync(string! session) -> string!
+Aw.Meta.Core.Ports.IRetryGuardFiles
+Aw.Meta.Core.Ports.IRetryGuardFiles.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Meta.Core.Events.ProblemFacts
+Aw.Meta.Core.Events.ProblemFacts.<Clone>$() -> Aw.Meta.Core.Events.ProblemFacts!
+Aw.Meta.Core.Events.ProblemFacts.ProblemFacts(string! Key, string! Kind, string! Resource, string! Tool, int Failures, int Denies, int Advisories, int? DistinctErrors) -> void
+Aw.Meta.Core.Events.ProblemFacts.Deconstruct(out string! Key, out string! Kind, out string! Resource, out string! Tool, out int Failures, out int Denies, out int Advisories, out int? DistinctErrors) -> void
+Aw.Meta.Core.Events.ProblemFacts.Equals(Aw.Meta.Core.Events.ProblemFacts? other) -> bool
+Aw.Meta.Core.Events.ProblemFacts.Key.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Key.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Kind.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Kind.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Resource.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Resource.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Tool.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Tool.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Failures.get -> int
+Aw.Meta.Core.Events.ProblemFacts.Failures.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Denies.get -> int
+Aw.Meta.Core.Events.ProblemFacts.Denies.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Advisories.get -> int
+Aw.Meta.Core.Events.ProblemFacts.Advisories.init -> void
+Aw.Meta.Core.Events.ProblemFacts.DistinctErrors.get -> int?
+Aw.Meta.Core.Events.ProblemFacts.DistinctErrors.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Tier.get -> string!
+override Aw.Meta.Core.Events.ProblemFacts.Equals(object? obj) -> bool
+override Aw.Meta.Core.Events.ProblemFacts.GetHashCode() -> int
+override Aw.Meta.Core.Events.ProblemFacts.ToString() -> string!
+static Aw.Meta.Core.Events.ProblemFacts.operator !=(Aw.Meta.Core.Events.ProblemFacts? left, Aw.Meta.Core.Events.ProblemFacts? right) -> bool
+static Aw.Meta.Core.Events.ProblemFacts.operator ==(Aw.Meta.Core.Events.ProblemFacts? left, Aw.Meta.Core.Events.ProblemFacts? right) -> bool
+Aw.Meta.Core.Events.OverrideFacts
+Aw.Meta.Core.Events.OverrideFacts.<Clone>$() -> Aw.Meta.Core.Events.OverrideFacts!
+Aw.Meta.Core.Events.OverrideFacts.OverrideFacts(string! Hash, string! Kind, string! Reason, string! At) -> void
+Aw.Meta.Core.Events.OverrideFacts.Deconstruct(out string! Hash, out string! Kind, out string! Reason, out string! At) -> void
+Aw.Meta.Core.Events.OverrideFacts.Equals(Aw.Meta.Core.Events.OverrideFacts? other) -> bool
+Aw.Meta.Core.Events.OverrideFacts.Hash.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.Hash.init -> void
+Aw.Meta.Core.Events.OverrideFacts.Kind.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.Kind.init -> void
+Aw.Meta.Core.Events.OverrideFacts.Reason.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.Reason.init -> void
+Aw.Meta.Core.Events.OverrideFacts.At.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.At.init -> void
+override Aw.Meta.Core.Events.OverrideFacts.Equals(object? obj) -> bool
+override Aw.Meta.Core.Events.OverrideFacts.GetHashCode() -> int
+override Aw.Meta.Core.Events.OverrideFacts.ToString() -> string!
+static Aw.Meta.Core.Events.OverrideFacts.operator !=(Aw.Meta.Core.Events.OverrideFacts? left, Aw.Meta.Core.Events.OverrideFacts? right) -> bool
+static Aw.Meta.Core.Events.OverrideFacts.operator ==(Aw.Meta.Core.Events.OverrideFacts? left, Aw.Meta.Core.Events.OverrideFacts? right) -> bool
+Aw.Meta.Core.Events.ProblemTier
+static Aw.Meta.Core.Events.ProblemTier.Of(int failures) -> string!
+static Aw.Meta.Core.Events.MetaEvents.ProblemOpened(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemChanged(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem, string! previousKind, string! previousTier) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemEscalated(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemResolved(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemOverridden(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.OverrideFacts! overridden) -> Aw.Meta.Core.Events.MetaEvent!
 Aw.Meta.Core.Worktrees.OsMetadata
 static Aw.Meta.Core.Worktrees.OsMetadata.IsFileBrowser(string! command) -> bool
 static Aw.Meta.Core.Worktrees.OsMetadata.IsFileName(string! name) -> bool
+Aw.Meta.Core.Ports.IInstalledBinaries
+Aw.Meta.Core.Ports.IInstalledBinaries.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.InstalledBinary!>!>!>
+Aw.Meta.Core.Ports.InstalledBinary
+Aw.Meta.Core.Ports.InstalledBinary.<Clone>$() -> Aw.Meta.Core.Ports.InstalledBinary!
+Aw.Meta.Core.Ports.InstalledBinary.Deconstruct(out string! Name, out string! Revision, out System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Equals(Aw.Meta.Core.Ports.InstalledBinary? other) -> bool
+Aw.Meta.Core.Ports.InstalledBinary.InstalledBinary(string! Name, string! Revision, System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Name.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Name.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Ports.InstalledBinary.Paths.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Revision.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Revision.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.get -> bool
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.init -> void
+override Aw.Meta.Core.Ports.InstalledBinary.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.InstalledBinary.GetHashCode() -> int
+override Aw.Meta.Core.Ports.InstalledBinary.ToString() -> string!
+static Aw.Meta.Core.Ports.InstalledBinary.operator !=(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool
+static Aw.Meta.Core.Ports.InstalledBinary.operator ==(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool

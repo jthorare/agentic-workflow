@@ -559,6 +559,9 @@ run_pl; S0="$NB"
 check "per-binary: the first publish builds all eight" "$(pubs)" "$ALL8"
 check "per-binary: the build records a hash per binary" "$(ls "$B/$S0/inputs"/*.sha256 2> /dev/null | wc -l | tr -d ' ')" "8"
 check "per-binary: the build records the file list per binary" "$(ls "$B/$S0/inputs"/*.files 2> /dev/null | wc -l | tr -d ' ')" "8"
+check "per-binary: the build records the input pathspecs per binary (#4249)" "$(ls "$B/$S0/inputs"/*.paths 2> /dev/null | wc -l | tr -d ' ')" "8"
+check "per-binary: judge's pathspecs hold its project dir and its embedded images" "$(grep -cxE 'src/Judge/Aw.Judge.Host|tests/fixtures/judge/images' "$B/$S0/inputs/judge.paths" 2> /dev/null)" "2"
+check "per-binary: every pathspecs file holds the root build files" "$(grep -lx 'global.json' "$B/$S0/inputs"/*.paths 2> /dev/null | wc -l | tr -d ' ')" "8"
 check "per-binary: the judge file list names its libe_sqlite3.so" "$(grep -cx 'libe_sqlite3.so' "$B/$S0/inputs/judge.files" 2> /dev/null)" "1"
 check "per-binary: the ui-evidence file list names its dot folder" "$(grep -cx '.playwright' "$B/$S0/inputs/ui-evidence.files" 2> /dev/null)" "1"
 
@@ -601,6 +604,7 @@ check "judge change: a copied binary is the earlier build's file" "$(cmp -s "$B/
 check "judge change: (f) the staged libSkiaSharp.so is still sindri-ui's (needs fontconfig)" "$(grep -c fontconfig "$B/$S1/libSkiaSharp.so")" "1"
 check "judge change: ui-evidence's Playwright dot folder was copied" "$(cat "$B/$S1/.playwright/package/cli.js" 2> /dev/null)" "driver"
 check "judge change: judge's libe_sqlite3.so is there" "$([ -e "$B/$S1/libe_sqlite3.so" ] && echo yes || echo no)" "yes"
+check "judge change: a copied binary carries its input pathspecs (#4249)" "$(cmp -s "$B/$S0/inputs/sindri.paths" "$B/$S1/inputs/sindri.paths" && echo same || echo differs)" "same"
 check "judge change: the copied binaries carry their hash and file list" "$(cmp -s "$B/$S0/inputs/sindri.sha256" "$B/$S1/inputs/sindri.sha256" && cmp -s "$B/$S0/inputs/sindri.files" "$B/$S1/inputs/sindri.files" && echo same || echo differs)" "same"
 check "judge change: judge's hash changed" "$(differs "$(cat "$B/$S0/inputs/judge.sha256")" "$(cat "$B/$S1/inputs/judge.sha256")")" "yes"
 check "judge change: no stage left" "$(find "$B" -mindepth 1 -maxdepth 1 -name '.stage*' | wc -l | tr -d ' ')" "0"
@@ -794,5 +798,39 @@ check "two waiters: the second exits 0" "$r2" "0"
 check "two waiters: exactly one run started publishing" "$(cat "$WORK/w1.log" "$WORK/w2.log" | grep -c '^install-cs: publishing sindri$')" "1"
 check "two waiters: exactly one publish ran" "$(grep -c '^sindri rev=' "$FAKE_LOG")" "1"
 check "two waiters: the lock is released after" "$([ -e "$B/.lock" ] && echo yes || echo no)" "no"
+
+# #4578: -dirty is per binary. A binary's inputs/<name>.rev ends in -dirty only when a file under its own pathspecs (its .paths) is
+# uncommitted or untracked; build-info keeps the whole build's stamp. Each case publishes into a fresh state dir, so all eight publish.
+g add -A; ccommit -m "clean tree for the per-binary -dirty rows"
+HEADC="$(g rev-parse HEAD)"
+dirty_case() { # dirty_case <label>: publish into a fresh state dir; DB is its build dir
+  export AW_STATE_DIR="$WORK/state-dirty-$1"; B="$AW_STATE_DIR/bin/cs"
+  : > "$FAKE_LOG"; out="$(bash "$INSTALL" --publish 2>&1)"; rc=$?
+  DB="$B/$(stamps | tr -d ' ')"
+}
+dirty_revs() { grep -l -- '-dirty$' "$DB"/inputs/*.rev 2> /dev/null | xargs -n1 basename 2> /dev/null | sed 's/\.rev$//' | LC_ALL=C sort | tr '\n' ' '; }
+
+dirty_case clean
+check "per-binary -dirty: a clean tree publishes" "$rc" "0"
+check "per-binary -dirty: a clean tree stamps no binary -dirty" "$(dirty_revs)" ""
+check "per-binary -dirty: a clean tree stamps each binary with the commit" "$(cat "$DB"/inputs/*.rev | sort -u)" "$HEADC"
+
+echo 'class U {}' > "$REPO/src/Judge/Aw.Judge.Host/Untracked.cs"
+dirty_case judge
+check "per-binary -dirty: an untracked file under src/Judge publishes" "$rc" "0"
+check "per-binary -dirty: aw-readiness's inputs don't hold src/Judge" "$(grep -c '^src/Judge' "$DB/inputs/aw-readiness.paths")" "0"
+check "per-binary -dirty: an untracked file under src/Judge stamps only judge" "$(dirty_revs)" "judge "
+check "per-binary -dirty: judge's .rev is the commit with -dirty" "$(cat "$DB/inputs/judge.rev")" "$HEADC-dirty"
+check "per-binary -dirty: aw-readiness's .rev is the bare commit" "$(cat "$DB/inputs/aw-readiness.rev")" "$HEADC"
+check "per-binary -dirty: build-info keeps the whole build's stamp" "$(grep '^commit=' "$DB/build-info")" "commit=$HEADC-dirty"
+has "per-binary -dirty: says judge is stamped -dirty" "$out" "judge is stamped $HEADC-dirty"
+check "per-binary -dirty: says no other binary is stamped -dirty" "$(printf '%s\n' "$out" | grep -c ' is stamped .*-dirty: ')" "1"
+rm -f "$REPO/src/Judge/Aw.Judge.Host/Untracked.cs"
+
+bump "<!-- a root build file every binary reads -->"
+dirty_case root
+check "per-binary -dirty: Directory.Build.props is in every binary's inputs" "$(grep -lx 'Directory.\*' "$DB"/inputs/*.paths | wc -l | tr -d ' ')" "8"
+check "per-binary -dirty: a change to a root build file stamps every binary" "$(dirty_revs)" "$ALL8"
+g checkout -q -- Directory.Build.props
 
 [ "$fail" = 0 ] && echo "all install-cs tests passed" || { echo "install-cs tests FAILED"; exit 1; }

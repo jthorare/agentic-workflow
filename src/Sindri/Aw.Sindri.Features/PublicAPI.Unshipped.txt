@@ -3875,6 +3875,8 @@ Aw.Sindri.Features.ListProjects.ListProjectsRequest.ListProjectsRequest(bool All
 Aw.Sindri.Features.ListProjects.ListProjectsResponse
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyCode.get -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode?
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyCode.init -> void
+Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyTone.get -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone?
+Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyTone.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.AsOf.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.<Clone>$() -> Aw.Sindri.Features.ListProjects.ListProjectsResponse!

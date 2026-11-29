@@ -13,8 +13,9 @@ namespace Aw.Sindri.Features.GetWorkflowRun;
 /// <param name="workflows">The revision the run walked: it gives the order the node runs are served in (graph order, #3307) and says which nodes are 'run_agent' nodes.</param>
 /// <param name="files">The per-launch files: the held marker says whether a person holds an agent node, when the run can't be asked.</param>
 /// <param name="control">Asks the run's workflow which agent node it waits on and whether it is held: the same query a takeover flips, so a read right after one is current.</param>
-/// <param name="budgets">The profile's token budget, shown for a run whose spec sets none (#3805); null shows none.</param>
-internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IRunBudgetSource? budgets = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
+/// <param name="budgets">The profile's token budget, shown for a run from before its budget was kept and whose spec sets none (#3805); null shows none.</param>
+/// <param name="frozen">The budget the run started with (#4550); null, or a run that has none kept, falls back to the spec's and the profile's.</param>
+internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IRunBudgetSource? budgets = null, IFrozenRunBudgets? frozen = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
 {
     public async ValueTask<Result<GetWorkflowRunResponse>> Handle(GetWorkflowRunRequest request, CancellationToken cancellationToken)
     {
@@ -36,7 +37,7 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         var spec = revision.IsError ? null : revision.Value.Spec;
         var agentNodes = await AgentNodes(found, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
         var titles = StepTitles(spec, nodes.Value);
-        var tokens = await Tokens(spec, nodes.Value, cancellationToken).ConfigureAwait(false);
+        var tokens = await Tokens(request.Run, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
         var slug = WorkflowSlug.From(found.Id.Value[..found.Id.Value.IndexOf('@', StringComparison.Ordinal)]);
         return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
             [.. RunOrder.Of(spec, nodes.Value).Select(n => View(n, agentNodes, titles))],
@@ -62,11 +63,18 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
     private static Dictionary<NodeId, string> StepTitles(GraphSpec? spec, IReadOnlyList<NodeRun> rows) =>
         spec is null || !rows.Any(static r => r.Status == NodeRunStatus.Failed) ? [] : spec.Nodes.ToDictionary(static n => n.Id, StepTitle.Of);
 
-    // #3805: what the run's node runs used, and the budget a run of this revision gets: the spec's, else the profile's as it is now (the walk read the profile once, when the run started)
-    private async ValueTask<RunTokens> Tokens(GraphSpec? spec, IReadOnlyList<NodeRun> rows, CancellationToken cancellationToken)
+    // #3805: what the run's node runs used, and its budget: the one the run started with (#4550), else (a run from before it was kept) the spec's, else the profile's as it is now
+    private async ValueTask<RunTokens> Tokens(WorkflowRunId run, GraphSpec? spec, IReadOnlyList<NodeRun> rows, CancellationToken cancellationToken)
     {
-        var used = rows.Sum(static r => NodeRunUsage.Tokens(r.Usage));
-        return new RunTokens(used, spec?.Budget?.Tokens ?? await Default(cancellationToken).ConfigureAwait(false));
+        var read = frozen is null ? null : await frozen.Frozen(run, cancellationToken).ConfigureAwait(false);
+        var kept = read is { IsSuccess: true } ? read.Value : null;   // a store that can't answer shows what a run from before the budget was kept shows
+        var budget = spec?.Budget?.Tokens ?? await Default(cancellationToken).ConfigureAwait(false);
+        if (kept is { } started)
+        {
+            budget = started > 0 ? started : null;   // 0 is a run that started with no cap
+        }
+
+        return new RunTokens(NodeRunUsage.Total(rows), budget);
     }
 
     private async ValueTask<long?> Default(CancellationToken cancellationToken) => budgets is null ? null : await budgets.DefaultTokens(cancellationToken).ConfigureAwait(false);
