@@ -442,7 +442,8 @@ viewer_exec() {
 # registered for .command files, so no terminal is named here. `open` returns before the app reads the file, so the dir cannot go at
 # once. The file removes itself as its first line (an open file stays readable after unlink, so the shell still runs the rest), and the
 # launcher waits up to AW_META_COMMAND_GRACE seconds (default 20) for every file to be gone, then removes the dir: a file the terminal
-# never started cannot outlive the run. The traps also cover a launcher that is interrupted.
+# never started cannot outlive the run. A lane whose `open` fails has its file removed at once, so it never holds up the wait (#4530).
+# The traps also cover a launcher that is interrupted.
 # Linux: xdg-terminal-exec, else x-terminal-emulator -e (picked above, before any session exists).
 dt_dir=""
 dt_cleanup() {
@@ -469,7 +470,10 @@ viewer_default_terminal() {
         printf '#!/bin/sh\nrm -f -- "$0"\ncd %s || exit 1\nexec %s\n' "$(shq "$repo")" "$line" > "$f" )
       chmod 700 "$f"
       if open "$f"; then echo "viewer default-terminal: window for $s"
-      else echo "meta-launch: viewer default-terminal: open $f failed; attach by hand:" >&2; layout_attach_line "$l"; fi
+      else   # no terminal will ever run this file, so it goes now; the grace wait below counts only files a terminal was handed
+        rm -f -- "$f"
+        echo "meta-launch: viewer default-terminal: open $s.command failed; attach by hand:" >&2; layout_attach_line "$l"
+      fi
     done
     [ "$dry" = 1 ] && return 0
     n=$((grace * 10))
