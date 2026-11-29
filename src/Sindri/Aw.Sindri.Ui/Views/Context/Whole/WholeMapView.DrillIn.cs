@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.Views.Context.Whole;
 /// <summary>The whole map's drill-in (<see cref="WholeMapView"/>, continued; #3674): the area tiles, the concept tabs, the paged lists and their keys, and focus coming back after Esc.</summary>
 internal sealed partial class WholeMapView
 {
-    // The stage changed size: the window's width decides how Core draws, then the world is arranged again.
+    // The stage changed size: the window's width and the stage's size are kept for the layout, then the world is arranged again.
     private void Resized()
     {
         _map?.ViewWidth = TopLevel.GetTopLevel(this)?.ClientSize.Width ?? Bounds.Width;

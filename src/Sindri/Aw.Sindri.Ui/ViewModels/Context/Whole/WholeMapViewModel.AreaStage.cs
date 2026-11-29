@@ -7,7 +7,7 @@ internal sealed partial class WholeMapViewModel
 {
     private int _layoutRun;
 
-    /// <summary>Gets or sets the window width in px, which decides whether Core draws its three groups side by side (the view sets it).</summary>
+    /// <summary>Gets or sets the window width in px: an opened area's stage comes from it while <see cref="ViewStage"/> is not known (the view sets it).</summary>
     internal double ViewWidth { get; set; } = WholeMapLayout.DefaultWidth;
 
     /// <summary>Gets or sets the size in px the canvas fits a map into (0 when not known): the opened area picks the arrangement that fits it biggest (the view sets it).</summary>
