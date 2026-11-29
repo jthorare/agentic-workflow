@@ -8,7 +8,7 @@ namespace Aw.Sindri.Core.Projects.Sources;
 /// <param name="IsPrefix">True for a prefix, false for one exact branch.</param>
 public sealed record BranchSource(string Repo, string Name, [property: JsonPropertyName("prefix")] bool IsPrefix)
 {
-    /// <summary>Reads a GitHub link that names a branch: <c>https://github.com/&lt;o&gt;/&lt;r&gt;/tree/&lt;branch&gt;</c> (the name may hold '/'), or GitHub's branch search <c>https://github.com/&lt;o&gt;/&lt;r&gt;/branches/all?query=&lt;prefix&gt;</c> (a prefix).</summary>
+    /// <summary>Reads a GitHub link that names a branch: https://github.com/&lt;o&gt;/&lt;r&gt;/tree/&lt;branch&gt; (the name may hold '/'), or GitHub's branch search https://github.com/&lt;o&gt;/&lt;r&gt;/branches/all?query=&lt;prefix&gt; (a prefix).</summary>
     /// <param name="url">The link.</param>
     /// <returns>The branch source, or null when the link is neither shape.</returns>
     public static BranchSource? FromLink(string url)

@@ -76,11 +76,11 @@ public static partial class ProjectDecisions
             return found.Error;
         }
 
-        var split = SplitLinks(found.Value, edit);
+        var split = ProjectLinks.Split(found.Value, edit);
         var refused = Refuse(found.Value, split);
         return refused is not null
             ? refused
-            : new ProjectChanged(command, id, found.Value.Version + 1, split.Name?.Trim(), split.State, split.ClearState, split.Links?.Select(static l => l.Trim()).ToList(), split.Target, split.ClearTarget, split.Notes, split.ClearNotes,
+            : new ProjectChanged(command, id, found.Value.Version + 1, split.Name?.Trim(), split.State, split.ClearState, split.Links is { } sent ? [.. sent.Select(static l => l.Trim())] : null, split.Target, split.ClearTarget, split.Notes, split.ClearNotes,
                 Branches: ProjectSourceRules.Clean(split.Branches), Items: ProjectSourceRules.Clean(split.Items));
     }
 
@@ -191,8 +191,8 @@ public static partial class ProjectDecisions
 
     private static Result<ProjectAttached> Event(CommandId command, ProjectId id, ProjectDraft draft, string? name)
     {
-        var (links, linked) = SplitLinks(draft.Links);
-        var branches = linked.Count == 0 ? draft.Branches : (draft.Branches ?? []).Concat(linked).ToList();
+        var (links, linked) = ProjectLinks.Split(draft.Links);
+        IReadOnlyList<BranchSource>? branches = linked.Count == 0 ? draft.Branches : [.. draft.Branches ?? [], .. linked];
         var fields = Fields(draft.State, links, draft.Notes);
         if (fields.IsError)
         {
@@ -202,40 +202,6 @@ public static partial class ProjectDecisions
         return ProjectSourceRules.Check(branches, draft.Items) is { } refused
             ? refused
             : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: ProjectSourceRules.Clean(branches), Items: ProjectSourceRules.Clean(draft.Items));
-    }
-
-    // #4499: a tree link or GitHub's branch search is a typed branch source, so a write stores it there and keeps the other links plain; a link whose branch git would refuse stays a link (and a query still refuses it)
-    private static (IReadOnlyList<string>? Links, List<BranchSource> Branches) SplitLinks(IReadOnlyList<string>? links)
-    {
-        var branches = new List<BranchSource>();
-        if (links is null)
-        {
-            return (null, branches);
-        }
-
-        var plain = new List<string>();
-        foreach (var link in links)
-        {
-            if (link is not null && BranchSource.FromLink(link.Trim()) is { } branch && ProjectSourceRules.IsValid(branch))
-            {
-                branches.Add(branch);
-            }
-            else
-            {
-                plain.Add(link!);   // why: a null link reaches LinkError, which refuses it
-            }
-        }
-
-        return (plain, branches);
-    }
-
-    // a change that sends links moves their branch shapes into the typed list: onto the list the change sends, else onto the project's own
-    private static ProjectEdit SplitLinks(ProjectAttachedRow project, ProjectEdit edit)
-    {
-        var (links, linked) = SplitLinks(edit.Links);
-        return linked.Count == 0
-            ? edit
-            : edit with { Links = links, Branches = (edit.Branches ?? project.Branches ?? []).Concat(linked).ToList() };
     }
 
     // #4499: only a list the edit sends is checked; a project keeps the typed sources it already holds
@@ -266,7 +232,7 @@ public static partial class ProjectDecisions
     }
 
     private static Result<IReadOnlyList<string>> Fields(ProjectState? state, IReadOnlyList<string>? links, string? notes) =>
-        FieldError(state, links, notes) is { } error ? error : (links ?? []).Select(static l => l.Trim()).ToList();
+        FieldError(state, links, notes) is { } error ? error : [.. (links ?? []).Select(static l => l.Trim())];
 
     private static Error? FieldError(ProjectState? state, IReadOnlyList<string>? links, string? notes) =>
         StateError(state) ?? NotesError(notes) ?? LinksError(links);
