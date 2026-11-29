@@ -955,3 +955,5 @@ Aw.Judge.Features.SortPrompt.SortPromptRequest.Images.get -> System.Collections.
 Aw.Judge.Features.SortPrompt.SortPromptRequest.Images.init -> void
 Aw.Judge.Features.AskQuestion.AskQuestionRequest.HookCall.get -> Aw.Judge.Core.Ids.HookCall?
 Aw.Judge.Features.AskQuestion.AskQuestionRequest.HookCall.init -> void
+Aw.Judge.Features.SortPrompt.SortPromptRequest.HookCall.get -> Aw.Judge.Core.Ids.HookCall?
+Aw.Judge.Features.SortPrompt.SortPromptRequest.HookCall.init -> void
