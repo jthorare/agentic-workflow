@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 /// <summary>
 /// The class check of issue 4306: every count text the whole map shows beside the canvas (the count line, each lane heading, the canvas's accessible name)
 /// equals a recount of what <see cref="WholeMapViewModel.Shown"/> holds, for each way the filter gets set (a search, a zoom on an answer), and goes back to
-/// the whole map's totals when the filter ends. Expected values come from <c>Shown</c>, not from pinned strings; one fact pins the filtered wording.
+/// the whole map's totals when the filter ends. Expected values come from Shown, not from pinned strings; one fact pins the filtered wording.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class WholeMapFilteredCountsTests
@@ -105,7 +105,7 @@ public sealed class WholeMapFilteredCountsTests
         var shown = map.Shown!;
         var expected = Labels.ContextWholeCanvasBands(shown.Bands.OrderBy(b => b.Top).Select(b => (NodeBands.Title(b.Band), Recount(shown, b.Band))));
         Assert.Equal(expected, map.CanvasName);
-        Assert.NotEqual(unfiltered, map.CanvasName);
+        Assert.NotEqual(unfiltered, map.CanvasName, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -135,10 +135,10 @@ public sealed class WholeMapFilteredCountsTests
         raised.Clear();
         Lift(map, how);
 
-        Assert.Contains(nameof(WholeMapViewModel.SizeText), set);
-        Assert.Contains(nameof(WholeMapViewModel.CanvasName), set);
-        Assert.Contains(nameof(WholeMapViewModel.SizeText), raised);
-        Assert.Contains(nameof(WholeMapViewModel.CanvasName), raised);
+        Assert.Contains(nameof(WholeMapViewModel.SizeText), set, StringComparer.Ordinal);
+        Assert.Contains(nameof(WholeMapViewModel.CanvasName), set, StringComparer.Ordinal);
+        Assert.Contains(nameof(WholeMapViewModel.SizeText), raised, StringComparer.Ordinal);
+        Assert.Contains(nameof(WholeMapViewModel.CanvasName), raised, StringComparer.Ordinal);
     }
 
     [Fact]
