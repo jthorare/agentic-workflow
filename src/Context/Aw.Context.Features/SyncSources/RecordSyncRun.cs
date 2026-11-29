@@ -21,6 +21,9 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
     /// <summary>The most pages one tick commits.</summary>
     internal const int PagesPerTick = 20;
 
+    /// <summary>The most open pull requests one tick reads again for an unknown 'mergeable' or head branch (#4520), the longest unread first: one pull request read each, so a pull request that stays unknown costs at most this many reads a tick.</summary>
+    internal const int RereadPerTick = 20;
+
     /// <summary>Records per page.</summary>
     internal const int PageSize = 100;
 

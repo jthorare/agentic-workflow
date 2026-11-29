@@ -56,6 +56,43 @@ public abstract class RecordStoreContract<TStore>
         ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Stamps(CancellationToken.None)).DeleteEpoch == before.DeleteEpoch, "a replay removes no vector");
     }
 
+    /// <summary>A record whose only change is its pull request facts (GitHub worked out 'mergeable' since the last read, #4520) is written, not skipped as unchanged.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_record_with_the_same_version_and_text_but_new_pull_facts_is_written()
+    {
+        var store = Create();
+        var key = "github:pr/acme/api/7";
+        var unknown = RecordSamples.Record(key, "v1", RecordSamples.Github) with { Pull = new PullFacts(["bob"], "abc", [], Mergeable: null, HeadRef: null) };
+        var known = unknown with { Pull = new PullFacts(["bob"], "abc", [], Mergeable: false, HeadRef: "feat/x") };
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(unknown, "words")), CancellationToken.None));
+
+        var again = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(unknown, "words")), CancellationToken.None));
+        var changed = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(known, "words")), CancellationToken.None));
+
+        ContractCheck.That(_owner, again == new CommitReport(0, 1, 0), "the same facts are unchanged");
+        ContractCheck.That(_owner, changed == new CommitReport(1, 0, 0), "new facts are a write");
+        var read = ContractCheck.Ok(_owner, await store.Get(RecordKey.From(key), CancellationToken.None));
+        ContractCheck.That(_owner, read?.Pull is { Mergeable: false } facts && string.Equals(facts.HeadRef, "feat/x", StringComparison.Ordinal), "the new facts read back");
+    }
+
+    /// <summary>A record committed again unchanged keeps its row but moves its sync time to the new batch's (#4520): the sync time says when a sync last read it, so the pull request re-read goes round the open ones.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_record_committed_again_unchanged_moves_its_sync_time()
+    {
+        var store = Create();
+        var record = RecordSamples.Record("github:pr/acme/api/8", "v1", RecordSamples.Github);
+        var later = record.SyncedAt.AddHours(2);
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(record, "words")), CancellationToken.None));
+
+        var again = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 2, RecordSamples.Write(record with { SyncedAt = later }, "words")), CancellationToken.None));
+
+        ContractCheck.That(_owner, again == new CommitReport(0, 1, 0), "the record is unchanged");
+        var read = ContractCheck.Ok(_owner, await store.Get(record.Key, CancellationToken.None));
+        ContractCheck.That(_owner, read?.SyncedAt == later, "the sync time moved to the second batch's");
+    }
+
     /// <summary>Every committed page moves the record stamp.</summary>
     /// <returns>A task.</returns>
     [Fact]

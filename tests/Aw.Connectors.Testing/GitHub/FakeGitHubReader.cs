@@ -184,7 +184,8 @@ public sealed class FakeGitHubReader : IGitHubReader
         }
 
         var detail = _pulls.TryGetValue((repo, number), out var found) ? found : new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, []);
-        return ValueTask.FromResult<Result<GitHubPullDetailRead>>(new GitHubPullDetailRead(detail with { Paths = [.. detail.Paths.Take(PageSize * MaxFilePages)] }, RateLimitedUntil: null));
+        var entry = (_issues.TryGetValue(repo, out var list) ? list : []).Find(i => i.Number == number && i.IsPullRequest);
+        return ValueTask.FromResult<Result<GitHubPullDetailRead>>(new GitHubPullDetailRead(detail with { Paths = [.. detail.Paths.Take(PageSize * MaxFilePages)], Entry = entry }, RateLimitedUntil: null));
     }
 
     /// <inheritdoc />

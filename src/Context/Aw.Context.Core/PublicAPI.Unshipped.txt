@@ -12656,3 +12656,4 @@ Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.get -> bool
 Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.init -> void
 const Aw.Context.Core.Code.CodeIndexReading.GraphOffReason = "graph-off" -> string!
 const Aw.Context.Core.Code.CodeIndexReading.GraphUnavailableReason = "graph-unavailable" -> string!
+virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>!>!>

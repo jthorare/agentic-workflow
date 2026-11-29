@@ -22,7 +22,7 @@ internal sealed class GitHubConnector(
     TimeSpan window,
     IService<PullGitHubRequest, PullGitHubResponse> pull,
     IGitHubReader reader,
-    TimeProvider clock) : IConnector
+    TimeProvider clock) : IConnector, IPullRereader
 {
     /// <inheritdoc />
     public ConnectorDescription Describe() => new("github", "GitHub");
@@ -61,6 +61,9 @@ internal sealed class GitHubConnector(
             ? error
             : new ConnectorPage(items, [], new Aw.Connectors.Core.SourceCursor(GitHubCursors.Format(cursors)), CursorReset: false);
     }
+
+    /// <inheritdoc />
+    public ValueTask<Result<ConnectorPage>> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     /// <inheritdoc />
     public ValueTask<Result<IReadOnlyDictionary<string, string>>> Versions(IReadOnlyList<string> keys, CancellationToken cancellationToken) =>
