@@ -221,11 +221,14 @@ public sealed class BinaryStaleHealthTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Without_a_checkout_nothing_is_compared()
+    public async Task Without_a_checkout_every_binary_is_unknown_and_nothing_is_compared()
     {
+        _ = _binaries.With("judge", "bbb", "src/Judge");
         var check = new BinaryStaleCheck(_world.Runner, _binaries, _build, _world.Values, Paths with { Toolkit = null });
 
-        Assert.Null(await check.Warning(CancellationToken.None));
+        var line = await check.Warning(CancellationToken.None);
+
+        Assert.Equal("unknown: every installed binary (no toolkit checkout to compare with). Fix: set AW_TOOLKIT or link ~/.agentic-workflow/toolkit", line);
         Assert.Empty(_world.Runner.Lines);
     }
 

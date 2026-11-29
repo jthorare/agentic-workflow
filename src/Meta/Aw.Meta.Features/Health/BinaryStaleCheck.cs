@@ -26,6 +26,9 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
 
     private const string KeyPrefix = "health.binary-drift.";
 
+    // With no toolkit checkout there is no origin/main to compare with, so no binary can be judged (unknown is never current).
+    private const string NoToolkit = "unknown: every installed binary (no toolkit checkout to compare with). Fix: set AW_TOOLKIT or link ~/.agentic-workflow/toolkit";
+
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
 
     private enum State
@@ -39,12 +42,12 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
 
     /// <summary>The line naming each stale or unknown binary.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The line, or null when every binary is current or there is no checkout to compare with.</returns>
+    /// <returns>The line, or null when every binary is current.</returns>
     internal async ValueTask<string?> Warning(CancellationToken cancellationToken)
     {
         if (paths.Toolkit is not { Length: > 0 } toolkit)
         {
-            return null;
+            return NoToolkit;
         }
 
         var read = await binaries.Read(cancellationToken).ConfigureAwait(false);
