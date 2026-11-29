@@ -49,12 +49,13 @@ internal sealed class WatchPoller(RepoCommands repo, IHostResources resources, I
             return remembered.Error;
         }
 
-        // The team's own open pull requests outside the 50-PR listing join the snapshot (#4554); with allPrs the snapshot stays the listing.
-        var open = allPrs ? [] : remembered.Value.Outside.Where(static pr => pr.State is PrState.Open).ToList();
+        // The team's own pull requests outside the 50-PR listing join the snapshot (#4554): the open ones every poll, an ended one in the
+        // poll that first sees it ended, so its "merged" or "closed" line is printed. With allPrs the snapshot stays the listing.
+        var outside = allPrs ? [] : remembered.Value.Outside;
 
         // Advisory: the queue changes with ready messages, drops and pull requests that end, so every poll follows it (and renews the time).
         _ = await reserved.Apply(team, cancellationToken).ConfigureAwait(false);
-        var snapshot = new WatchSnapshot([.. kept.Value, .. open], main.Value, ResourceRules.DiskLow(disk.Value, team.Resources), ResourceRules.MemoryLow(disk.Value, team.Resources));
+        var snapshot = new WatchSnapshot([.. kept.Value, .. outside], main.Value, ResourceRules.DiskLow(disk.Value, team.Resources), ResourceRules.MemoryLow(disk.Value, team.Resources));
         var (worktrees, queue) = await follow.Run(team, remembered.Value.Added, snapshot, cancellationToken).ConfigureAwait(false);
         // Advisory: a transcript that can't be read leaves the poll's context out instead of failing it.
         return new Polled(snapshot, counts.Value.Total, worktrees, await contexts.ReadOrNull(team, cancellationToken).ConfigureAwait(false)) { Open = counts.Value.Open, Status = counts.Value.Status, Queue = queue };
