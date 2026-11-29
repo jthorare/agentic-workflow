@@ -2,10 +2,11 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Ports;
+using Aw.Meta.Core.Worktrees;
 
 namespace Aw.Meta.Infrastructure.Files;
 
-/// <summary>IWorktreeFiles over the file system: the directory's own time and its entries' times, two levels deep.</summary>
+/// <summary>IWorktreeFiles over the file system: the newest file time in the directory and one level below it (directory times and OS metadata files do not count).</summary>
 internal sealed class DirectoryWorktreeFiles(Func<string, string?> environment) : IWorktreeFiles
 {
     private static readonly Result<string?> _notConfigured = Results.Success<string?>(value: null);
@@ -38,17 +39,20 @@ internal sealed class DirectoryWorktreeFiles(Func<string, string?> environment) 
         ArgumentNullException.ThrowIfNull(skipNames);
         try
         {
-            var newest = Directory.GetLastWriteTimeUtc(directory);
+            var newest = DateTime.MinValue;
             foreach (var first in Directory.EnumerateFileSystemEntries(directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (skipNames.Contains(Path.GetFileName(first), StringComparer.Ordinal))
+                if (Skipped(first, skipNames))
                 {
                     continue;
                 }
 
-                newest = Max(newest, Time(first));
-                if (Directory.Exists(first) && !File.GetAttributes(first).HasFlag(FileAttributes.ReparsePoint))
+                if (!Directory.Exists(first))
+                {
+                    newest = Max(newest, File.GetLastWriteTimeUtc(first));
+                }
+                else if (!File.GetAttributes(first).HasFlag(FileAttributes.ReparsePoint))
                 {
                     newest = Max(newest, Children(first, skipNames));
                 }
@@ -67,16 +71,17 @@ internal sealed class DirectoryWorktreeFiles(Func<string, string?> environment) 
         var newest = DateTime.MinValue;
         foreach (var second in Directory.EnumerateFileSystemEntries(directory))
         {
-            if (!skipNames.Contains(Path.GetFileName(second), StringComparer.Ordinal))
+            if (!Skipped(second, skipNames) && !Directory.Exists(second))
             {
-                newest = Max(newest, Time(second));
+                newest = Max(newest, File.GetLastWriteTimeUtc(second));
             }
         }
 
         return newest;
     }
 
-    private static DateTime Time(string path) => Directory.Exists(path) ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path);
+    private static bool Skipped(string path, IReadOnlyCollection<string> skipNames) =>
+        skipNames.Contains(Path.GetFileName(path), StringComparer.Ordinal) || OsMetadata.IsFileName(Path.GetFileName(path));
 
     private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
 }

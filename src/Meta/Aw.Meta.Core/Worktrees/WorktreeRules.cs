@@ -34,6 +34,7 @@ internal static class WorktreeRules
         else
         {
             Merged(facts, reasons);
+            KeptForLane(facts, reasons);
             if (facts.Discarded is null && facts.FinishedBugfix is null && facts.UnpushedCommits > 0 && !(facts.PrState is null && facts.HeadMerged))
             {
                 reasons.Add(string.Create(CultureInfo.InvariantCulture, $"{facts.UnpushedCommits} commit(s) are on no remote branch"));
@@ -62,10 +63,7 @@ internal static class WorktreeRules
             reasons.Add(string.IsNullOrWhiteSpace(facts.LockReason) ? "locked (git worktree lock)" : "locked (git worktree lock): " + facts.LockReason);
         }
 
-        if (facts.Done && facts.Branch is not null && facts.GatePr is null)
-        {
-            reasons.Add("--done: the tree is on a branch, not detached");
-        }
+        DoneOnBranch(facts, reasons);
 
         if (facts.DirectoryMissing)
         {
@@ -75,6 +73,15 @@ internal static class WorktreeRules
         if (!facts.UnderAllowedRoot)
         {
             reasons.Add("it is outside the allowed worktree roots");
+        }
+    }
+
+    // --done frees a detached tree; with keepBranchTrees on it also frees a branch tree (#4552), so only the off switch refuses it.
+    private static void DoneOnBranch(WorktreeFacts facts, List<string> reasons)
+    {
+        if (facts.Done && facts.Branch is not null && facts.GatePr is null && !facts.KeepBranchTrees)
+        {
+            reasons.Add("--done: the tree is on a branch, not detached");
         }
     }
 
@@ -107,6 +114,15 @@ internal static class WorktreeRules
             {
                 reasons.Add("no previous sweep to compare with");
             }
+        }
+    }
+
+    // With worktrees.keepBranchTrees on, a non-gate tree on a branch whose pull request ended is a lane's reusable tree: only the lane's --done frees it (#4552).
+    private static void KeptForLane(WorktreeFacts facts, List<string> reasons)
+    {
+        if (facts.KeepBranchTrees && !facts.Done && facts.Branch is not null && facts.PrState is PrState.Merged or PrState.Closed)
+        {
+            reasons.Add("kept until the lane's --done names it (worktrees.keepBranchTrees)");
         }
     }
 

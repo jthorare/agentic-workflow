@@ -48,6 +48,10 @@
   <!-- primary: the primary button, the brand mark, the selected nav indicator. Never text (4.44:1) -->
   <Color x:Key="Color.Primary">#5e6ad2</Color>
   <SolidColorBrush x:Key="Brush.Primary" Color="{StaticResource Color.Primary}" />
+  <!-- Link text at rest (#4429): Brush.Primary is 3.6 to 3.9:1 on a card; this holds 5.3 on Surface1, 4.9 on Surface2, 4.5 on Surface3. Hover stays
+       PrimaryHover, with an underline, since the step to it is only 1.21:1 (#4537). -->
+  <Color x:Key="Color.Link">#7480ee</Color>
+  <SolidColorBrush x:Key="Brush.Link" Color="{StaticResource Color.Link}" />
   <!-- primary-hover: links, selected labels, the focus ring (§11.1). Never a button fill -->
   <Color x:Key="Color.PrimaryHover">#828fff</Color>
   <SolidColorBrush x:Key="Brush.PrimaryHover" Color="{StaticResource Color.PrimaryHover}" />
@@ -282,6 +286,15 @@
   <x:Double x:Key="Row.Gap">12</x:Double>
   <x:Double x:Key="Row.Inset">24</x:Double>
   <Thickness x:Key="Row.Inset.Thickness">24,0</Thickness>
+  <!-- Workflows list and runs table (#3683): the lead column (a glyph or a tick) and State, then the runs table's columns and the Compare step column, as GridLength for ColumnDefinitions. -->
+  <x:Double x:Key="Wf.Col.Lead">24</x:Double>
+  <x:Double x:Key="Wf.Col.State">72</x:Double>
+  <GridLength x:Key="Wf.Run.Col.Tick">24</GridLength>
+  <GridLength x:Key="Wf.Run.Col.Time">136</GridLength>
+  <GridLength x:Key="Wf.Run.Col.Trigger">168</GridLength>
+  <GridLength x:Key="Wf.Run.Col.Revision">64</GridLength>
+  <GridLength x:Key="Wf.Run.Col.Duration">80</GridLength>
+  <GridLength x:Key="Wf.Compare.Col.Step">168</GridLength>
   <x:Double x:Key="Peek.Width">440</x:Double>
   <x:Double x:Key="Peek.Header">48</x:Double>
   <x:Double x:Key="Peek.FieldRow">28</x:Double>

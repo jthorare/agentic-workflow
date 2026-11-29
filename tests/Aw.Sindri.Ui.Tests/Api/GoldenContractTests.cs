@@ -141,6 +141,7 @@ public sealed class GoldenContractTests
         ["connections-id"] = As<ConnectionOne>,   // GET /sindri/connections/{name}; removed is DELETE's ConnectionRemoved (_readByScenario)
         ["connections-id-test"] = As<ConnectionTested>,   // POST /sindri/connections/{name}/test
         ["connections-id-rename"] = As<ConnectionRenamed>,   // POST /sindri/connections/{name}/rename (the Rename action)
+        ["connections-id-key"] = As<ConnectionKeyReplaced>,   // PUT /sindri/connections/{name}/key (replace a key connection's key, #4358)
         ["connections-id-signin"] = As<ConnectionAdded>,   // POST /sindri/connections/{name}/signin (the Sign in again action)
         ["home"] = As<HomeView>,   // GET /sindri/home: the Home page's first read (home spec §8, S0)
         ["home-rows-id"] = As<HomeRowOne>,   // GET /sindri/home/rows/{id}: the peek; unknown-row-404 is a ProblemDetails
@@ -160,7 +161,7 @@ public sealed class GoldenContractTests
         [("connections", "added-oauth")] = As<ConnectionAdded>,
         [("connections-id", "removed")] = As<ConnectionRemoved>,
         [("memories", "created")] = As<MemoryCreated>,
-        [("workflows-slug", "archived")] = As<WorkflowArchived>,   // DELETE /workflows/{slug}'s answer; the folder's found is GET's WorkflowView and archive-not-found, replace-stale and not-found are ProblemDetails
+        [("workflows-slug", "archived")] = As<WorkflowArchived>,   // DELETE /workflows/{slug}'s answer; the folder's found is GET's WorkflowView and archive-not-found, archive-active (SND-GRAPH-114), archive-in-flight (SND-GRAPH-115), replace-stale and not-found are ProblemDetails
         [("workflows-slug-runs", "started")] = As<WorkflowRunStarted>,   // POST /workflows/{slug}/runs' answers (Run now); the folder's list-* are GET's WorkflowRunList and its refusals are ProblemDetails
         [("workflows-slug-runs", "queued")] = As<WorkflowRunStarted>,
         [("workflows-slug-runs", "skipped")] = As<WorkflowRunStarted>,

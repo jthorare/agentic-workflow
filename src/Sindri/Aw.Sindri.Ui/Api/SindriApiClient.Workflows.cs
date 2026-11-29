@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.Api;
 
-/// <summary>The workflow reads (<see cref="SindriApiClient"/>, continued; #2258 PR 8a): the reads are GETs; Run now, Cancel run, ops, Activate and Pause are POSTs, each sent once.</summary>
+/// <summary>The workflow reads (<see cref="SindriApiClient"/>, continued; #2258 PR 8a): the reads are GETs; Run now, Cancel run, ops, Activate and Pause are POSTs and Delete is a DELETE, each sent once.</summary>
 internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
@@ -33,12 +33,20 @@ internal sealed partial class SindriApiClient
         Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, int offset, CancellationToken cancellationToken) =>
+        Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug, offset), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowRunView>> WorkflowRun(Uri api, string runId, CancellationToken cancellationToken) =>
         Get<WorkflowRunView>(api, WorkflowRoutes.Run(runId), cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken) =>
         Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RunWorkflowBody(Payload: null), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, CancellationToken cancellationToken) =>
+        Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RunRevisionBody(Payload: null, revision), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken) =>
@@ -104,6 +112,9 @@ internal sealed partial class SindriApiClient
         Call<WorkflowPaused>(api, HttpMethod.Post, WorkflowRoutes.Pause(slug), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowArchived>> DeleteWorkflow(Uri api, string slug, CancellationToken cancellationToken) =>
+        Call<WorkflowArchived>(api, HttpMethod.Delete, WorkflowRoutes.One(slug), cancellationToken);
+
     public Task<Result<WorkflowValidated>> ValidateWorkflow(Uri api, string slug, int? revision, CancellationToken cancellationToken) =>
         Call<WorkflowValidated>(api, HttpMethod.Post, WorkflowRoutes.Validate(), cancellationToken, new CallOptions(Content: AwJson.Serialize(new ValidateWorkflowBody(slug, revision, Spec: null), Json)));
 }

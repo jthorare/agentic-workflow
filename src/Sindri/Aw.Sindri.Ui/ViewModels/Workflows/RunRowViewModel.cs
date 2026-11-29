@@ -15,12 +15,27 @@ internal sealed class RunRowViewModel : ObservableObject
         TriggerText = Labels.WfTriggerWord(row.Trigger);
         RevisionText = Labels.WfRunRevision(row.Revision);
         var live = RunStatus.IsLive(row.Status);
-        WhenText = live
-            ? Labels.JobWhen(running: true, clock.GetUtcNow() - row.StartedAt)
-            : Labels.JobWhen(running: false, clock.GetUtcNow() - (row.EndedAt ?? row.StartedAt));
-        ErrorText = row.Error ?? string.Empty;
+        var at = live ? row.StartedAt : row.EndedAt ?? row.StartedAt;   // past a day the row names the day and time, not "1d ago" (#3305)
+        WhenText = Labels.WfRunWhen(live, at, clock);
+        ErrorText = row.FailureSentence ?? row.Error ?? string.Empty;   // why: Sindri's sentence when it has one, never "node 'check' failed: SND-..." (#3304)
+        var (now, local) = (clock.GetUtcNow(), TimeZoneInfo.ConvertTime(row.StartedAt, clock.LocalTimeZone));
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        StartedAt = row.StartedAt;
+        TimeText = Labels.WfRunTime(row.StartedAt, clock);   // under a day the age, past it the day and time like WhenText (#3305)
+        TimeTip = Labels.WfDayTime(local, seconds: true) + "\n" + Labels.WfExactAge(now - row.StartedAt);
+        TriggerWords = Labels.WfRunTriggerWords(row.Trigger);
+        RevisionShort = string.Create(culture, $"r{row.Revision}");
+        var seconds = row.Seconds ?? (row.EndedAt is { } ended && !live ? (ended - row.StartedAt).TotalSeconds : (double?)null);
+        DurationText = seconds is { } s and >= 0 ? Labels.WfDuration(s) : string.Empty;
+        ResultText = ResultOf(row, word);
         Name = Labels.WfRunRowName(Id, word.ToLowerInvariant(), TriggerText.ToLowerInvariant(), WhenText, ErrorText);
     }
+
+    // A failed row with Sindri's sentence reads it in the Result cell, never "node 'check' failed: SND-..." (#3304); a Starting placeholder has no result yet: the column says what it is.
+    private static string ResultOf(WorkflowRunRowView row, string word) =>
+        string.Equals(row.Status, "failed", StringComparison.Ordinal) && row.FailureSentence is { Length: > 0 } sentence
+            ? sentence
+            : row.Result ?? row.Error ?? (string.Equals(row.Status, "starting", StringComparison.Ordinal) ? word : string.Empty);
 
     /// <summary>True when this Starting placeholder waited 10 s and no run row came: it says the run did not start and offers Retry.</summary>
     public bool DidNotStart { get; private set { Set(ref field, value); OnChanged(nameof(IsShownStatus)); } }
@@ -67,16 +82,40 @@ internal sealed class RunRowViewModel : ObservableObject
     /// <summary>The chip's StateChipView tone: ok, running, waiting, error or neutral.</summary>
     public string ChipToneWord { get; }
 
+    /// <summary>The time cell: "22m ago".</summary>
+    public string TimeText { get; }
+
+    /// <summary>The time cell's tip, two lines: the date and time, then "7h 42m ago".</summary>
+    public string TimeTip { get; }
+
+    /// <summary>The trigger in words: "By hand", "On schedule", "From the CLI", "By an agent".</summary>
+    public string TriggerWords { get; }
+
+    /// <summary>"r2".</summary>
+    public string RevisionShort { get; }
+
+    /// <summary>"10 s", or empty while it runs.</summary>
+    public string DurationText { get; }
+
+    /// <summary>The one-line result.</summary>
+    public string ResultText { get; }
+
+    /// <summary>When it started; the date filter reads it.</summary>
+    internal DateTimeOffset StartedAt { get; }
+
+    /// <summary>True when the run's tick box is on (Compare takes two).</summary>
+    public bool IsSelected { get; set => Set(ref field, value); }
+
     /// <summary>"Manual", "Schedule".</summary>
     public string TriggerText { get; }
 
     /// <summary>"Revision 1".</summary>
     public string RevisionText { get; }
 
-    /// <summary>"Started 2m ago" while it is live, "Ended 5m ago" after.</summary>
+    /// <summary>"Started 2m ago" while it is live, "Ended 5m ago" after; past a day "Ended yesterday 07:00" or "Ended Mar 1 07:00".</summary>
     public string WhenText { get; }
 
-    /// <summary>Why it failed, as served; empty otherwise.</summary>
+    /// <summary>Why it failed: Sindri's sentence, else the error as served; empty otherwise.</summary>
     public string ErrorText { get; }
 
     /// <summary>True when the run has an error.</summary>
