@@ -50,4 +50,12 @@ public sealed record HealthResponse(
     /// <summary>The line naming each installed C# binary, or aw-meta itself, whose inputs changed on origin/main since it was built, or whose state can't be told (issue #4249); null when every one is current. Never raises attention.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? StaleBinaries { get; init; }
+
+    /// <summary>How many times the retry guard was overridden on purpose (problem.overridden events still kept); 0 when never.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ProblemOverrides { get; init; }
+
+    /// <summary>The reasons of the last three overrides, oldest first; null when there are none. Never raises attention.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? ProblemOverrideReasons { get; init; }
 }

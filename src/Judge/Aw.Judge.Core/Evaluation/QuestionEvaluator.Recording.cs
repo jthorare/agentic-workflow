@@ -80,6 +80,8 @@ public sealed partial class QuestionEvaluator
             ChainPosition = settlement.ChainPosition,
             Skipped = [.. run.Skipped],
             Outcome = settlement.Outcome,
+            Usage = settlement.Usage,
+            HookCall = run.HookCall,
             Details = new DecisionDetails
             {
                 // Redact the parsed values first, then cap, so a secret cut at the cap can't survive.

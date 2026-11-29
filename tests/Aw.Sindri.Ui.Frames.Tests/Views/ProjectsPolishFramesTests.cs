@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
@@ -40,6 +42,46 @@ public sealed class ProjectsPolishFramesTests : FrameHost
         var (window, _) = await OnProjects();
 
         Assert.Equal((true, true, false), (Shown(window, "ProjectsLinearNoteText"), Shown(window, "ProjectsConnectNote"), Shown(window, "ProjectsBanner")));
+    });
+
+    private static Color ColorOf(Window window, string key) =>
+        Assert.IsType<ISolidColorBrush>(window.TryFindResource(key, window.ActualThemeVariant, out var brush) ? brush : null, exactMatch: false).Color;
+
+    private static (Color Background, Color Border, Color Dot) BannerLook(Window window)
+    {
+        var banner = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "ProjectsBanner", StringComparison.Ordinal));
+        var dot = banner.GetVisualDescendants().OfType<Ellipse>().Single(e => string.Equals(e.Name, "ProjectsBannerDot", StringComparison.Ordinal));
+        return (Assert.IsType<ISolidColorBrush>(banner.Background, exactMatch: false).Color, Assert.IsType<ISolidColorBrush>(banner.BorderBrush, exactMatch: false).Color, Assert.IsType<ISolidColorBrush>(dot.Fill, exactMatch: false).Color);
+    }
+
+    private async Task<ShellWindow> BannerWith(string sentence, string? tone)
+    {
+        var list = JsonNode.Parse(GoldenFiles.Api("projects", "mixed"))!;
+        list["empty"] = sentence;
+        list["emptyCode"] = null;
+        list["emptyTone"] = tone;
+        Server.ProjectsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+        var (window, _) = await OnProjects();
+        Settle(window);
+        return window;
+    }
+
+    [Fact]
+    public Task Still_syncing_over_the_rows_is_a_neutral_note_not_the_red_banner_4588() => OnUi(async () =>
+    {
+        var window = await BannerWith("Linear is still syncing. Projects you lead show up when it's done.", "note");
+
+        Assert.True(Shown(window, "ProjectsBanner"));
+        Assert.Equal((ColorOf(window, "Brush.Surface1"), ColorOf(window, "Brush.Hairline"), ColorOf(window, "Brush.InkSubtle")), BannerLook(window));
+    });
+
+    [Fact]
+    public Task An_error_over_the_rows_keeps_the_red_banner_4588() => OnUi(async () =>
+    {
+        var window = await BannerWith("Linear and GitHub data unavailable: Context is not answering", "error");
+
+        Assert.True(Shown(window, "ProjectsBanner"));
+        Assert.Equal((ColorOf(window, "Brush.ErrorSoft"), ColorOf(window, "Brush.Error"), ColorOf(window, "Brush.Error")), BannerLook(window));
     });
 
     [Fact]

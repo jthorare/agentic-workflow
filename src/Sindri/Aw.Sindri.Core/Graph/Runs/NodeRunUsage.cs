@@ -15,6 +15,11 @@ public static class NodeRunUsage
     /// <returns>The JSON, or null when the node used none.</returns>
     public static string? Of(long tokens) => tokens > 0 ? "{\"tokens\":" + tokens.ToString(CultureInfo.InvariantCulture) + "}" : null;
 
+    /// <summary>The tokens a node adds to a run's total: the same rule <see cref="Of"/> stores by and <see cref="Tokens"/> reads by, so the walk's running total and a read of the stored rows cannot differ.</summary>
+    /// <param name="tokens">The tokens a node reported.</param>
+    /// <returns>The tokens, or 0 for a count below 1.</returns>
+    public static long Counted(long tokens) => tokens > 0 ? tokens : 0;
+
     /// <summary>The run's token total: the sum over the given node runs. The walk's budget check and the run page both call it, so a re-run's copied rows count the same on both sides.</summary>
     /// <param name="rows">The run's node runs, copied ones included.</param>
     /// <returns>The tokens.</returns>

@@ -178,8 +178,12 @@ internal sealed partial class ContextPageViewModel
         }
     }
 
+    // The one place that raises every page value read from Whole.IsReady (#3844): a value derived from it is computed live, never stored.
     private void ChangedWhole()
     {
+        OnChanged(nameof(MapVisible));
+        OnChanged(nameof(StageMessage));
+        OnChanged(nameof(HasStageMessage));
         OnChanged(nameof(Head));
         OnChanged(nameof(HasHead));
         OnChanged(nameof(HeadDetail));

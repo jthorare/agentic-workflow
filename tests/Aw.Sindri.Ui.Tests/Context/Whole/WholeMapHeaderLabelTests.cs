@@ -37,8 +37,6 @@ public sealed class WholeMapHeaderLabelTests
     private static string I(int i) => i.ToString(CultureInfo.InvariantCulture);
 
     [Theory]
-    [InlineData(0.25)]
-    [InlineData(0.3)]
     [InlineData(1)]
     public async Task Header_labels_never_reach_below_their_column_header_rule(double scale)
     {

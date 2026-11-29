@@ -11,6 +11,9 @@ public sealed record AskQuestionRequest(string Question, string Input)
     /// <summary>The calling session (AW_SESSION_ID), stored with the decision's details.</summary>
     public SessionId? SessionId { get; init; }
 
+    /// <summary>The hook call the question came from (AW_HOOK_CALL), stored on the decision row.</summary>
+    public HookCall? HookCall { get; init; }
+
     /// <summary>The providers allowlist (--providers or AW_JUDGE_PROVIDERS), or null for every provider; rules is always kept.</summary>
     public IReadOnlyList<ProviderName>? AllowedProviders { get; init; }
 }

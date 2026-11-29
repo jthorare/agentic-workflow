@@ -66,7 +66,8 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
     // #3805: what the run's node runs used, and its budget: the one the run started with (#4550), else (a run from before it was kept) the spec's, else the profile's as it is now
     private async ValueTask<RunTokens> Tokens(WorkflowRunId run, GraphSpec? spec, IReadOnlyList<NodeRun> rows, CancellationToken cancellationToken)
     {
-        var kept = frozen is null ? null : await frozen.Frozen(run, cancellationToken).ConfigureAwait(false);
+        var read = frozen is null ? null : await frozen.Frozen(run, cancellationToken).ConfigureAwait(false);
+        var kept = read is { IsSuccess: true } ? read.Value : null;   // a store that can't answer shows what a run from before the budget was kept shows
         var budget = spec?.Budget?.Tokens ?? await Default(cancellationToken).ConfigureAwait(false);
         if (kept is { } started)
         {

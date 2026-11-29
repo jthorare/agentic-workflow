@@ -45,6 +45,9 @@ internal sealed record Settlement
     /// <summary>The sizes of the images the deciding provider sent, when it sent any.</summary>
     public IReadOnlyList<Images.ImageSize>? SentImages { get; init; }
 
+    /// <summary>The tokens and model the deciding provider's CLI reported; null when it reported none, or nothing decided.</summary>
+    public ProviderUsage? Usage { get; init; }
+
     /// <summary>How that opinion compared.</summary>
     public Agreement? Agreement { get; init; }
 }

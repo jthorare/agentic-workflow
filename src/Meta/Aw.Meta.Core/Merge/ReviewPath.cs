@@ -7,6 +7,28 @@ internal static class ReviewPath
 {
     private const string NoCountLine = "the ready message has no \"N passed, M skipped, K failed\" line";
 
+    /// <summary>The ready check: the ready that counts must name the head. In review.mode counts a later ready from a sender other
+    /// than the one that sent the first ready is ignored, and the check says so (#3854).</summary>
+    /// <param name="review">The review facts.</param>
+    /// <param name="pr">The pull request number, as text.</param>
+    /// <param name="head">The pull request's head.</param>
+    /// <returns>The "ready" check.</returns>
+    public static MergeCheck Ready(ReviewFacts review, string pr, string head)
+    {
+        var check = review.ReadySha is null
+            ? new MergeCheck("ready", Ok: false, $"no ready message for #{pr} naming a sha")
+            : ReviewProof.IsHead(review.ReadySha, head)
+                ? new MergeCheck("ready", Ok: true, $"ready at {review.ReadySha}")
+                : new MergeCheck("ready", Ok: false, $"the newest ready is at {review.ReadySha}, the head is {head}");
+        if (review.IgnoredReadyFrom is not { } from)
+        {
+            return check;
+        }
+
+        var at = review.IgnoredReadySha is null ? string.Empty : " at " + review.IgnoredReadySha;
+        return check with { Detail = $"{check.Detail}; ignored the ready from {from}{at}: {review.ReadyOwner} sent the first ready for #{pr}, so only its readies count" };
+    }
+
     /// <summary>The counts check: no failed count, and at least one count line (review.mode counts: tests passed, or the build-only marker).</summary>
     /// <param name="review">The review facts.</param>
     /// <returns>The "counts" check.</returns>
