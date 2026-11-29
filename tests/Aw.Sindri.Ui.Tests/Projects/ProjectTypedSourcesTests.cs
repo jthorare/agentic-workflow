@@ -1,5 +1,8 @@
+using System.Text;
 using System.Text.Json.Nodes;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.ViewModels.Projects;
 
@@ -114,7 +117,7 @@ public sealed class ProjectTypedSourcesTests
     {
         var change = new ProjectChange(1, Branches: [new ProjectBranchView("acme/api", "fix/", Prefix: true)]);
 
-        var json = JsonNode.Parse(System.Text.Encoding.UTF8.GetString(Aw.Kernel.AwJson.Serialize(change, Aw.Sindri.Ui.Api.SindriApiClient.Json)))!;
+        var json = JsonNode.Parse(Encoding.UTF8.GetString(AwJson.Serialize(change, SindriApiClient.Json)))!;
 
         Assert.Equal("""{"repo":"acme/api","name":"fix/","prefix":true}""", json["branches"]![0]!.ToJsonString());
     }
