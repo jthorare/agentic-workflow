@@ -49,12 +49,23 @@ aw_adapter_capture() {
 # line stays as it is (Codex trusts a hook by a hash of it). The hook is the "# aw:<id>" tag when the host passed it as
 # argv, else the script name. config/lib/hook-cost.sh: <hooks>/lib when installed, config/lib in a checkout; when it is
 # missing nothing is recorded. It never prints and never changes AW_RC, AW_OUT or AW_ERR.
-aw_adapter_cost() {
-  local lib="" f hook ev="" sid="" ob eb re_ev re_sid
+# aw_adapter_cost_load — source config/lib/hook-cost.sh once; false when it is missing (records off).
+AW_ADAPTER_COST_LOADED=""
+aw_adapter_cost_load() {
+  local f
+  [ -z "$AW_ADAPTER_COST_LOADED" ] || { [ "$AW_ADAPTER_COST_LOADED" = 1 ]; return; }
+  AW_ADAPTER_COST_LOADED=0
   for f in "$AW_ADAPTER_DIR/../lib/hook-cost.sh" "$AW_ADAPTER_DIR/../../lib/hook-cost.sh"; do
-    if [ -f "$f" ]; then lib="$f"; break; fi
+    # shellcheck source=../../lib/hook-cost.sh
+    if [ -f "$f" ]; then . "$f" > /dev/null 2>&1 && AW_ADAPTER_COST_LOADED=1; break; fi
   done
-  [ -n "$lib" ] || return 0
+  [ "$AW_ADAPTER_COST_LOADED" = 1 ]
+}
+
+# aw_adapter_cost <provider> <normalized-json> <t0> <call>
+aw_adapter_cost() {
+  local hook ev="" sid="" ob eb re_ev re_sid
+  aw_adapter_cost_load || return 0
   hook="$AW_ADAPTER_HOOK_ID"
   if [ -z "$hook" ]; then hook="${AW_ADAPTER_SCRIPT##*/}"; hook="${hook%.sh}"; fi
   local LC_ALL=C
@@ -63,8 +74,7 @@ aw_adapter_cost() {
   re_sid='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'
   [[ $2 =~ $re_ev ]] && ev="${BASH_REMATCH[1]}"
   [[ $2 =~ $re_sid ]] && sid="${BASH_REMATCH[1]}"
-  # shellcheck source=../../lib/hook-cost.sh
-  { . "$lib" && AW_HOOK_PROVIDER="$1" aw_hook_cost_record "$hook" "$ev" "$sid" "$AW_RC" "$3" "$ob" "$eb"; } > /dev/null 2>&1 || true
+  { AW_HOOK_PROVIDER="$1" aw_hook_cost_record "$hook" "$ev" "$sid" "$AW_RC" "$3" "$ob" "$eb" "$4"; } > /dev/null 2>&1 || true
   return 0
 }
 
@@ -107,7 +117,7 @@ aw_adapter_parse_args() {
 # Sets AW_RC, AW_OUT, AW_ERR, then appends the call's cost record (aw_adapter_cost). A missing/non-executable
 # script fails open (AW_RC=0, empty output) and records nothing.
 aw_adapter_run() {
-  local payload="$1" provider="$2" cwd out_f err_f t0
+  local payload="$1" provider="$2" cwd out_f err_f t0 call="" re_sid sid=""
   AW_RC=0; AW_OUT=""; AW_ERR=""
   if [ ! -f "$AW_ADAPTER_SCRIPT" ]; then
     aw_adapter_failopen "$provider" hook-script-missing
@@ -117,7 +127,15 @@ aw_adapter_run() {
   cwd="$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)"
   out_f="$(mktemp)"; err_f="$(mktemp)"
   t0="${EPOCHREALTIME:-}"
+  # AW_HOOK_CALL=<sid>:<pid>:<t0> for the child hook (the judge ties a decision to this call), only while records are on.
+  if aw_adapter_cost_load; then
+    re_sid='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'
+    [[ $payload =~ $re_sid ]] && sid="${BASH_REMATCH[1]}"
+    aw_hook_cost_call "$sid" "$t0"
+    call="${AW_HOOK_CALL:-}"
+  fi
   (
+    if [ -n "$call" ]; then export AW_HOOK_CALL="$call"; else unset AW_HOOK_CALL; fi
     if [ -n "$cwd" ] && [ -d "$cwd" ]; then cd "$cwd" || true; fi
     printf '%s' "$payload" | AW_HOOK_PROVIDER="$provider" \
       bash "$AW_ADAPTER_SCRIPT" ${AW_ADAPTER_ARGS[@]+"${AW_ADAPTER_ARGS[@]}"} > "$out_f" 2> "$err_f"
@@ -126,7 +144,7 @@ aw_adapter_run() {
   AW_OUT="$(cat "$out_f")"
   AW_ERR="$(cat "$err_f")"
   rm -f "$out_f" "$err_f"
-  aw_adapter_cost "$provider" "$payload" "$t0"
+  aw_adapter_cost "$provider" "$payload" "$t0" "$call"
 }
 
 # aw_adapter_message — the human-readable reason a canonical script gave for
