@@ -37,10 +37,11 @@ public sealed class ReadyOwnerTests
     private async Task Inbox(string name, string body) => _ = await Sent(name, body);
 
     // The same, returning the message id so a test can dismiss or defer it.
-    private async Task<MessageId> Sent(string name, string body)
+    // The socket is the sender's name unless a test gives one: a renamed session keeps its socket, and "" records none.
+    private async Task<MessageId> Sent(string name, string body, string? socket = null)
     {
         var id = MessageId.From(string.Create(CultureInfo.InvariantCulture, $"m-{++_next}"));
-        var socket = "uds:/run/" + (name.Length == 0 ? "anon" : name) + ".sock";
+        socket ??= "uds:/run/" + (name.Length == 0 ? "anon" : name) + ".sock";
         var message = new InboxMessage(id, socket, name, body, A.At(_next), MessageClassifier.Classify(body));
         _ = await _world.Messages.RecordInbound(MetaWorld.Transcript, _next, [message], CancellationToken.None);
         return id;
@@ -190,6 +191,57 @@ public sealed class ReadyOwnerTests
 
         Assert.False(response.Ready);
         Assert.Equal($"the newest ready is at {Old}, the head is {Head}", Detail(response, "ready"));
+    }
+
+    // #4607: a recycled lane sends its next ready under another name (its digest prompt) from the same socket. The socket of the
+    // owning ready is the owner too, the same rule as InboxMessage.IsFromLane.
+    private const string ApiSocket = "uds:/run/17693.sock";
+    private const string DigestName = "Read and continue from /home/dev/.agentic-workflow/digests/t1-api-2026-11-29.md, then carry on with the queue";
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_owner_under_another_name_on_the_same_socket_still_owns_its_readies()
+    {
+        await Team();
+        _ = await Sent("t1-api", ReadyBody(sha: Old), ApiSocket);
+        _ = await Sent(DigestName, ReadyBody(), ApiSocket);
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal($"ready at {Head}", Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Another_name_on_another_socket_is_ignored_and_a_long_name_is_cut()
+    {
+        await Team();
+        _ = await Sent("t1-api", ReadyBody(), ApiSocket);
+        _ = await Sent(DigestName, ReadyBody(sha: Old), "uds:/run/20001.sock");
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal(
+            $"ready at {Head}; ignored the ready from {DigestName[..80]}... at {Old}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_no_socket_recorded_only_the_name_says_who_owns()
+    {
+        await Team();
+        _ = await Sent("t1-api", ReadyBody(sha: Old), string.Empty);
+        _ = await Sent("t1-ui", ReadyBody(), string.Empty);
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal(
+            $"the newest ready is at {Old}, the head is {Head}; ignored the ready from t1-ui at {Head}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
     }
 
     // The undo for a stray first ready: meta dismisses it, the next sender owns the readies, and readies it sent before the
