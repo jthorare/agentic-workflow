@@ -64,7 +64,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     /// <summary>"1,200 / 5,000 tokens", "1,200 tokens" with no budget, or empty when the run used none and has no budget (#3805).</summary>
     public string TokensText { get; private set { Set(ref field, value); OnChanged(nameof(HasTokens)); } } = string.Empty;
 
-    /// <summary>True when the run ended because it used its whole token budget (SND-GRAPH-135): the tokens line shows in the failed colour (#4550).</summary>
+    /// <summary>True when the run ended because it used its whole token budget (it used at least the budget, and its error is SND-GRAPH-135): the tokens line shows in the failed colour (#4550).</summary>
     public bool TokensOver { get; private set => Set(ref field, value); }
 
     /// <summary>True when the header shows the run's tokens.</summary>
@@ -208,6 +208,10 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         }
     }
 
+    // why: the run itself is over its cap and its error says so; a parent whose run_workflow child failed on 135 carries the code in its error too, and is not over its own cap
+    private static bool IsOverBudget(WorkflowRunView run) =>
+        run.Tokens is { Budget: { } cap } tokens && tokens.Used >= cap && run.Error?.Contains(OverBudgetCode, StringComparison.Ordinal) == true;
+
     private void Show(WorkflowRunView run)
     {
         var (glyph, word) = Labels.WfChip(run.Status);
@@ -217,7 +221,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         TriggerText = Labels.WfStartedBy(TriggerKindOf(run));
         RevisionText = Labels.WfRunRevision(run.Revision);
         TokensText = Labels.WfRunTokens(run.Tokens);
-        TokensOver = run.Error?.Contains(OverBudgetCode, StringComparison.Ordinal) == true;
+        TokensOver = IsOverBudget(run);
         var live = RunStatus.IsLive(run.Status);
         WhenText = live
             ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)

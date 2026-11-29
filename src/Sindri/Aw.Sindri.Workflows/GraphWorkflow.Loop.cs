@@ -73,7 +73,7 @@ internal sealed partial class GraphWorkflow
             try
             {
                 var result = await Workflow.ExecuteChildWorkflowAsync((GraphIterationWorkflow w) => w.RunAsync(input), options).ConfigureAwait(true);
-                _tokens += result.Tokens;
+                _tokens += NodeRunUsage.Counted(result.Tokens);
                 if (result.Failure is { } failure)
                 {
                     return (failure, skipped);
