@@ -161,15 +161,17 @@ Aw.Meta.Core.Config.WorktreeConfig
 Aw.Meta.Core.Config.WorktreeConfig.<Clone>$() -> Aw.Meta.Core.Config.WorktreeConfig!
 Aw.Meta.Core.Config.WorktreeConfig.BuildOutputs.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Meta.Core.Config.WorktreeConfig.BuildOutputs.init -> void
-Aw.Meta.Core.Config.WorktreeConfig.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Roots, out System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs, out bool Enabled) -> void
+Aw.Meta.Core.Config.WorktreeConfig.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Roots, out System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs, out bool Enabled, out bool KeepBranchTrees) -> void
 Aw.Meta.Core.Config.WorktreeConfig.EffectiveBuildOutputs.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Meta.Core.Config.WorktreeConfig.EffectiveRoots(string! repo, string! gatesDirectory, string! home, string? repoRoot) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Meta.Core.Config.WorktreeConfig.Enabled.get -> bool
 Aw.Meta.Core.Config.WorktreeConfig.Enabled.init -> void
+Aw.Meta.Core.Config.WorktreeConfig.KeepBranchTrees.get -> bool
+Aw.Meta.Core.Config.WorktreeConfig.KeepBranchTrees.init -> void
 Aw.Meta.Core.Config.WorktreeConfig.Equals(Aw.Meta.Core.Config.WorktreeConfig? other) -> bool
 Aw.Meta.Core.Config.WorktreeConfig.Roots.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Meta.Core.Config.WorktreeConfig.Roots.init -> void
-Aw.Meta.Core.Config.WorktreeConfig.WorktreeConfig(System.Collections.Generic.IReadOnlyList<string!>? Roots = null, System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs = null, bool Enabled = true) -> void
+Aw.Meta.Core.Config.WorktreeConfig.WorktreeConfig(System.Collections.Generic.IReadOnlyList<string!>? Roots = null, System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs = null, bool Enabled = true, bool KeepBranchTrees = false) -> void
 Aw.Meta.Core.Coordination.GateTree
 Aw.Meta.Core.Coordination.GateTree.GateTree(Aw.Meta.Core.Coordination.RepoCommands! repo) -> void
 Aw.Meta.Core.Coordination.GateTree.Merge(string! tree, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
@@ -2997,3 +2999,6 @@ Aw.Meta.Core.Coordination.LaneAddress.Find(string! team, string! lane, System.Th
 Aw.Meta.Core.Coordination.LaneAddress.LaneAddress(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.ISessionDirectory! live) -> void
 Aw.Meta.Core.Lanes.LiveSession.Address.get -> string?
 Aw.Meta.Core.Lanes.LiveSession.Address.init -> void
+Aw.Meta.Core.Worktrees.OsMetadata
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileBrowser(string! command) -> bool
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileName(string! name) -> bool

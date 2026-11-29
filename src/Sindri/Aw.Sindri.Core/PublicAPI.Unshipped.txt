@@ -23980,6 +23980,10 @@ Aw.Sindri.Core.Graph.Blocks.BlockContext.CountTokens(long tokens) -> void
 Aw.Sindri.Core.Graph.Runs.NodeRunUsage
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Of(long tokens) -> string?
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Tokens(string? usage) -> long
+static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Total(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Graph.Runs.NodeRun!>! rows) -> long
+Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets
+Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Freeze(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, long? tokens, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Frozen(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long?>
 Aw.Sindri.Core.Graph.Runs.IRunBudgetSource
 Aw.Sindri.Core.Graph.Runs.IRunBudgetSource.DefaultTokens(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long?>
 Aw.Sindri.Core.Profile.RunBudgetSettings
@@ -24499,6 +24503,7 @@ static Aw.Sindri.Core.Projects.Truth.ProjectTruth.Empty.get -> Aw.Sindri.Core.Pr
 Aw.Sindri.Core.Projects.Sources.BranchSource
 Aw.Sindri.Core.Projects.Sources.BranchSource.<Clone>$() -> Aw.Sindri.Core.Projects.Sources.BranchSource!
 Aw.Sindri.Core.Projects.Sources.BranchSource.BranchSource(string! Repo, string! Name, bool IsPrefix) -> void
+static Aw.Sindri.Core.Projects.Sources.BranchSource.FromLink(string! url) -> Aw.Sindri.Core.Projects.Sources.BranchSource?
 Aw.Sindri.Core.Projects.Sources.BranchSource.Deconstruct(out string! Repo, out string! Name, out bool IsPrefix) -> void
 Aw.Sindri.Core.Projects.Sources.BranchSource.Equals(Aw.Sindri.Core.Projects.Sources.BranchSource? other) -> bool
 Aw.Sindri.Core.Projects.Sources.BranchSource.IsPrefix.get -> bool

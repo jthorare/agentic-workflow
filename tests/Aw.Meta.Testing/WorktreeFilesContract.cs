@@ -86,6 +86,30 @@ public abstract class WorktreeFilesContract
         Expect.That(result.IsSuccess && result.Value == _old.AddDays(1), "only the non-skipped entries count");
     }
 
+    /// <summary>A directory's own time does not count, only files' times (#4515: a .DS_Store write bumps its folder).</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_directorys_own_time_does_not_count()
+    {
+        var directory = Arrange(new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal) { [string.Empty] = _old.AddDays(9), ["src/"] = _old.AddDays(8), ["src/a.cs"] = _old, ["b.txt"] = _old.AddDays(1) });
+
+        var result = await Create().NewestChange(directory, _skip, CancellationToken.None);
+
+        Expect.That(result.IsSuccess && result.Value == _old.AddDays(1), "only file times count");
+    }
+
+    /// <summary>OS metadata files do not count, at either level.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_ds_store_file_does_not_count_at_either_level()
+    {
+        var directory = Arrange(new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal) { [".DS_Store"] = _old.AddDays(9), ["src/"] = _old, ["src/.DS_Store"] = _old.AddDays(9), ["src/a.cs"] = _old.AddDays(1) });
+
+        var result = await Create().NewestChange(directory, _skip, CancellationToken.None);
+
+        Expect.That(result.IsSuccess && result.Value == _old.AddDays(1), ".DS_Store is left out");
+    }
+
     /// <summary>A directory that cannot be read is an error, so the caller keeps the worktree.</summary>
     /// <returns>A task.</returns>
     [Fact]
