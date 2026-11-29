@@ -2537,6 +2537,12 @@ Aw.Meta.Core.Merge.ReviewFacts.QaSha.get -> string?
 Aw.Meta.Core.Merge.ReviewFacts.QaSha.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.ReadySha.get -> string?
 Aw.Meta.Core.Merge.ReviewFacts.ReadySha.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.ReadyOwner.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.ReadyOwner.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadyFrom.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadyFrom.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadySha.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadySha.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.Reviewer.get -> string!
 Aw.Meta.Core.Merge.ReviewFacts.Reviewer.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.ReviewFacts() -> void
@@ -2556,7 +2562,7 @@ static Aw.Meta.Core.Merge.CountLine.operator !=(Aw.Meta.Core.Merge.CountLine? le
 static Aw.Meta.Core.Merge.CountLine.operator ==(Aw.Meta.Core.Merge.CountLine? left, Aw.Meta.Core.Merge.CountLine? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator !=(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator ==(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
-static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, string! reviewer, int pr, string? address) -> Aw.Meta.Core.Merge.ReviewFacts!
+static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, string! reviewer, int pr, string? address, bool countsMode) -> Aw.Meta.Core.Merge.ReviewFacts!
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
