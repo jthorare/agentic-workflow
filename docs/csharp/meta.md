@@ -323,8 +323,10 @@ The check that sees the change makes the notice, so a notice shows once: in `hoo
 `health` ran first. `hook-costs` also lists every budget that is over now, on each run.
 
 **Nothing is skipped.** Over budget gives a notice and a flag file; no hook reads the flag yet. A hook that must always run
-gets the notice and never a flag: `block-destructive`, `block-push-main` and `detect-secrets`, a hook listed under
-`mandatory` in either budget file, and a hook that denied (exit code 2) in that session. The calls in `_nosid.jsonl` are
+gets the notice and never a flag: a hook listed under `mandatory` in either budget file, and a hook that denied (exit code 2)
+in that session. The checked-in file lists every hook that can deny: `block-destructive`, `block-push-main`,
+`detect-secrets`, `done-gate`, `scope-gate`, `send-gate`, `retry-gate` and `dup-script-gate`. So one of them has no flag
+in a session where it has not denied yet. The calls in `_nosid.jsonl` are
 reported and not judged, because a budget is per session.
 
 `aw-meta health` shows one advisory line, the first three budgets that are over, and never raises attention for it:

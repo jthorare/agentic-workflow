@@ -41,7 +41,7 @@ public sealed class HookCostsCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task A_hook_over_the_checked_in_budget_gets_its_notice_once_and_a_flag_file()
+    public async Task A_hook_that_can_deny_over_the_checked_in_budget_gets_its_notice_once_and_no_flag_file()
     {
         Records();
 
@@ -50,9 +50,21 @@ public sealed class HookCostsCommandTests : IDisposable
 
         Assert.Contains("NOTICE hook done-gate is over budget in session sess-a1b2c3: p95 10.002 s > 10 s. To change the budget, set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS, or hooks.done-gate.durationMs in " + Path.Combine(_cli.Env("AW_STATE_DIR"), "policy", "hook-budgets.json"), first.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("NOTICE", second.Out, StringComparison.Ordinal);
-        Assert.Contains("over budget: session sess-a1b2c3 done-gate durationMs 10002 > 10000 (set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS)", second.Out, StringComparison.Ordinal);
-        Assert.Equal("durationMs 10002 10000\n", await File.ReadAllTextAsync(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.done-gate"), TestContext.Current.CancellationToken));
+        Assert.Contains("over budget: session sess-a1b2c3 done-gate durationMs 10002 > 10000 (set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS) [must always run: no flag]", second.Out, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.done-gate")));
         Assert.True(File.Exists(Path.Combine(_cli.File("meta"), "hook-costs", "state.json")));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_hook_that_never_denies_gets_a_flag_file_while_it_is_over()
+    {
+        Records();
+        _cli.SetEnv("AW_HOOK_BUDGET_PROMPT_SORT_DURATIONMS", "500");
+
+        var result = await _cli.Run("hook-costs");
+
+        Assert.Contains("over budget: session sess-a1b2c3 prompt-sort durationMs 812 > 500 (set AW_HOOK_BUDGET_PROMPT_SORT_DURATIONMS)", result.Out, StringComparison.Ordinal);
+        Assert.Equal("durationMs 812 500\n", await File.ReadAllTextAsync(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.prompt-sort"), TestContext.Current.CancellationToken));
     }
 
     [Fact, Trait("Lane", "integration")]

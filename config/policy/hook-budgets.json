@@ -24,6 +24,11 @@
   "mandatory": [
     "block-destructive",
     "block-push-main",
-    "detect-secrets"
+    "detect-secrets",
+    "done-gate",
+    "scope-gate",
+    "send-gate",
+    "retry-gate",
+    "dup-script-gate"
   ]
 }
