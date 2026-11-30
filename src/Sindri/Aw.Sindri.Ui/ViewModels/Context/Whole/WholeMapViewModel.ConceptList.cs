@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 /// <summary>
 /// An opened concept's member list (<see cref="WholeMapViewModel"/>, continued; #3674): tabs with the counts the card shows, and the ranked list, 50 a page, through the same list the area stage uses.
-/// A fifth tab, Pages (#4274), is the app's own: it asks the server for no list, it shows the concept's Pages and actions section over the list.
+/// A fifth tab, Pages (#4274), is the app's own: it asks the server for no list, it shows the concept's Pages and actions section in the list's place (#4651).
 /// </summary>
 internal sealed partial class WholeMapViewModel
 {
@@ -19,6 +19,12 @@ internal sealed partial class WholeMapViewModel
 
     /// <summary>Gets a value indicating whether the Pages tab is the chosen one on a concept's list.</summary>
     internal bool IsPagesTab => _pagesTab && IsConceptList;
+
+    /// <summary>
+    /// Gets a value indicating whether the list's body shows under the tab row: the rows, the skeleton, the pager, the empty line and the failure line (#4651).
+    /// False while the Pages tab is chosen: its section takes the list's place, so no row of the list stays on screen or live under it.
+    /// </summary>
+    public bool ShowListBody => !IsPagesTab;
 
     /// <summary>Raised when another tab or page of the concept's list is wanted (the tab and the page, 1-based).</summary>
     internal event EventHandler<ValueEventArgs<(string Tab, int Page)>>? ConceptListRequested;
@@ -60,7 +66,9 @@ internal sealed partial class WholeMapViewModel
     private ConceptTabItem PagesTabOf(int count) => new(PagesTabKey, Labels.ContextWholeConceptTab(PagesTabKey, count), _pagesTab, CanChoose: count > 0);
 
     /// <summary>
-    /// A tab was pressed: the list of that tab, from its first page. A tab that holds nothing, or the one on screen, asks for nothing.
+    /// A tab was pressed: the list of that tab, from its first page. A tab that holds nothing, or the list tab asked for last, asks for nothing.
+    /// The list tab asked for last is the tab of the list being read while a read runs, else the tab of the list on screen (#4641): a press on the tab on screen while
+    /// another tab's list is read asks for its list again, so the older read's answer is dropped; a press on the tab whose own tab change or page turn is read asks for nothing.
     /// Pages asks for no list: its section shows over the list on screen and the concept's pages are read; the list's own tab pressed after it only hides the section again.
     /// The press alone turns the Pages tab on or off (#4641): a list tab hides the section at once, before its list answers, and a list answer that lands later never does.
     /// </summary>
@@ -68,21 +76,25 @@ internal sealed partial class WholeMapViewModel
     internal void ChooseTab(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        if (ConceptTabs.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal)) is not { CanChoose: true, IsSelected: false })
+        if (ConceptTabs.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal)) is not { CanChoose: true } tab)
         {
             return;
         }
 
         if (string.Equals(key, PagesTabKey, StringComparison.Ordinal))
         {
-            SetPagesTab(on: true);
-            ConceptPagesRequested?.Invoke(this, EventArgs.Empty);
+            if (!tab.IsSelected)
+            {
+                SetPagesTab(on: true);
+                ConceptPagesRequested?.Invoke(this, EventArgs.Empty);
+            }
+
             return;
         }
 
-        var listOnScreen = _pagesTab && !ListLoading && string.Equals(key, ConceptTab, StringComparison.Ordinal);   // a list still being read would replace the one on screen: its own tab is asked for again
+        var askedLast = string.Equals(key, ListLoading && _tabReading is { } reading ? reading : ConceptTab, StringComparison.Ordinal);   // the list on screen, or the one being read that replaces it: nothing more to ask for
         SetPagesTab(on: false);
-        if (!listOnScreen)
+        if (!askedLast)
         {
             ConceptListRequested?.Invoke(this, new ValueEventArgs<(string, int)>((key, 1)));
         }
@@ -95,6 +107,7 @@ internal sealed partial class WholeMapViewModel
             _pagesTab = on;
             OnChanged(nameof(ConceptTabs));
             OnChanged(nameof(ShowPages));
+            OnChanged(nameof(ShowListBody));
         }
     }
 

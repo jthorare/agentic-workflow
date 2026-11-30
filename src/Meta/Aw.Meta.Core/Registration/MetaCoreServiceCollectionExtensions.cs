@@ -51,5 +51,6 @@ public static class MetaCoreServiceCollectionExtensions
         .AddScoped<ResourceAdvisor>()
         .AddScoped<WorktreeInspector>()
         .AddScoped<WorktreeSweeper>()
+        .AddScoped<WorktreeKeeper>()
         .AddScoped<HookBudgetCheck>();
 }

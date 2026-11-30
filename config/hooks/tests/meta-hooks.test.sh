@@ -85,14 +85,48 @@ check "retry guard file: problem-sync runs with the session, then stop-check" "$
 : > "$CALLS"
 STUB_RC=1 STUB_OUT="OWED reply to sindri-api: docs check" stop "$P"; RC=$?
 check "retry guard file, problem-sync failing: the stop is still decided by stop-check alone" "$RC:$(cat "$WORK/err")" "2:OWED reply to sindri-api: docs check"
+# A guard file that went away (the guard removed it, or the 24 h sweep did): the marker the last sync left makes the next Stop sync once
+# more, so aw-meta resolves what it remembered. A failed sync keeps the marker for the Stop after it.
+check "retry guard file synced: the marker is left beside it" "$([ -f "$RG/s-1.synced" ] && echo yes || echo no)" "yes"
 rm -f "$RG/s-1.json"
 : > "$CALLS"
+STUB_RC=1 stop "$P"
+check "guard file gone, problem-sync failing: it was called and the marker stays" "$(sed -n 1p "$CALLS"):$([ -f "$RG/s-1.synced" ] && echo kept || echo gone)" "problem-sync --session s-1:kept"
+: > "$CALLS"
+stop "$P"; RC=$?
+check "guard file gone: problem-sync runs once more, then stop-check" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
+check "guard file gone: the marker is removed after the sync" "$([ -e "$RG/s-1.synced" ] && echo kept || echo gone)" "gone"
+: > "$CALLS"
 stop "$P"
-check "no retry guard file: problem-sync is not called" "$(cat "$CALLS")" "stop-check --session s-1 --transcript /t/s-1.jsonl"
+check "no retry guard file and no marker: problem-sync is not called" "$(cat "$CALLS")" "stop-check --session s-1 --transcript /t/s-1.jsonl"
 printf '{"version":1}' > "$RG/.hid.json"
 : > "$CALLS"
 stop '{"session_id":".hid","transcript_path":"/t/h.jsonl","stop_hook_active":false}'
 check "a session id that is not a plain id: problem-sync is not called" "$(cat "$CALLS")" "stop-check --session .hid --transcript /t/h.jsonl"
+check "a session id that is not a plain id: no marker is left" "$([ -e "$RG/.hid.synced" ] && echo left || echo none)" "none"
+# The marker cannot be written (the folder is read-only): the sync still runs and the stop is still decided by stop-check.
+printf '{"version":1}' > "$RG/s-1.json"
+chmod 500 "$RG"
+: > "$CALLS"
+stop "$P"; RC=$?
+chmod 700 "$RG"
+check "marker not writable: problem-sync and stop-check still run, exit 0" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
+rm -f "$RG/s-1.json" "$RG/s-1.synced"
+# HOME and AW_STATE_DIR unset, aw-meta still found through AW_META_BIN: the retry-guard path has no home to stand on, and the hook
+# must not die on the unset variable (set -u).
+: > "$CALLS"
+printf '%s' "$P" > "$WORK/in"
+env -u HOME -u AW_STATE_DIR bash "$HOOKS/meta-stop-gate.sh" 2> "$WORK/err" < "$WORK/in"; RC=$?
+check "HOME and AW_STATE_DIR unset: exit 0, stop-check alone, nothing on stderr" "$RC:$(cat "$CALLS"):$(cat "$WORK/err")" "0:stop-check --session s-1 --transcript /t/s-1.jsonl:"
+# turn-origin's sweep: a marker outlives its guard file (24 h), so a Stop after the sweep still resolves; it goes after 7 days.
+ago() { touch -d "$1 days ago" "$2" 2> /dev/null || touch -t "$(date -v-"$1"d +%Y%m%d%H%M.%S 2> /dev/null)" "$2"; }
+: > "$RG/s-old.json"; : > "$RG/s-old.synced"; : > "$RG/s-ancient.synced"; : > "$RG/s-new.synced"
+ago 2 "$RG/s-old.json"; ago 2 "$RG/s-old.synced"; ago 8 "$RG/s-ancient.synced"
+printf '{"session_id":"s-x","prompt":"hi"}' > "$WORK/in"
+bash "$HOOKS/turn-origin.sh" < "$WORK/in" > /dev/null 2>&1
+check "turn-origin sweep: a 2-day-old guard file goes, its marker stays, an 8-day-old marker goes, a fresh one stays" \
+  "$(cd "$RG" && ls s-old.json s-old.synced s-ancient.synced s-new.synced 2> /dev/null | paste -sd' ')" "s-new.synced s-old.synced"
+rm -f "$RG"/s-*.synced
 
 STUB_RC=2 stop "$P"; RC=$?
 check "tool error: fails open" "$RC" "0"

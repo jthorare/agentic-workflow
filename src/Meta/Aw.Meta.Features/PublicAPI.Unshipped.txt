@@ -1491,3 +1491,39 @@ static Aw.Meta.Features.HookCosts.HookCostsResponse.operator !=(Aw.Meta.Features
 static Aw.Meta.Features.HookCosts.HookCostsResponse.operator ==(Aw.Meta.Features.HookCosts.HookCostsResponse? left, Aw.Meta.Features.HookCosts.HookCostsResponse? right) -> bool
 Aw.Meta.Features.Health.HealthResponse.HookCosts.get -> string?
 Aw.Meta.Features.Health.HealthResponse.HookCosts.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.<Clone>$() -> Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Deconstruct(out string! Path, out string? Reason, out bool Release) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Equals(Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? other) -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.KeepWorktreeRequest(string! Path, string? Reason = null, bool Release = false) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Path.get -> string!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Path.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Reason.get -> string?
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Reason.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Release.get -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Release.init -> void
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Equals(object? obj) -> bool
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.GetHashCode() -> int
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.ToString() -> string!
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.operator !=(Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? right) -> bool
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.operator ==(Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? right) -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.<Clone>$() -> Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Deconstruct(out string! Path, out bool Kept, out string? Reason, out bool WasKept, out string? PreviousReason) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Equals(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? other) -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.KeepWorktreeResponse(string! Path, bool Kept, string? Reason, bool WasKept, string? PreviousReason) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Path.get -> string!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Path.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Kept.get -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Kept.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Reason.get -> string?
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Reason.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.WasKept.get -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.WasKept.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.PreviousReason.get -> string?
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.PreviousReason.init -> void
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Equals(object? obj) -> bool
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.GetHashCode() -> int
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.ToString() -> string!
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.operator !=(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? right) -> bool
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.operator ==(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? right) -> bool
