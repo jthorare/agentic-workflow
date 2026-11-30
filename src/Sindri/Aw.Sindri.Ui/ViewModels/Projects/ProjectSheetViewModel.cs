@@ -125,7 +125,7 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>The state chips: a row, the picked one marked; a press saves the state at once.</summary>
     public IReadOnlyList<ProjectStateChip> StateChips => [.. StateChoices.Select(c => new ProjectStateChip(c, c == SelectedState))];
 
-    /// <summary>True when the card takes edits (attached or hand-made, not hidden).</summary>
+    /// <summary>True when the card takes every edit, its links and target too (attached or hand-made, not hidden); a led card has <see cref="CanEditSources"/> only.</summary>
     public bool CanEdit { get; private set => Set(ref field, value); }
 
     /// <summary>True when the name is editable (hand-made).</summary>
@@ -238,7 +238,7 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>Opens the edit form with the card's values.</summary>
     internal void BeginEdit()
     {
-        if (_one is not { } one || !CanEdit)
+        if (_one is not { } one || !CanEditSources)
         {
             return;
         }

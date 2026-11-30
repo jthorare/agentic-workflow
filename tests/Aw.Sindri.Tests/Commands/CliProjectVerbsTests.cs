@@ -563,6 +563,32 @@ public sealed class CliProjectVerbsTests : IDisposable
         Assert.Contains($"  item: {ItemA}\n", text, StringComparison.Ordinal);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cli_project_show_of_a_led_project_prints_its_typed_sources(bool json)
+    {
+        const string Key = "linear:project/6f2a9c1e-7b34-4d58-9e0a-3c5d8b1f2a47";
+        var card = Card(Key, "Checkout rewrite") with
+        {
+            Origin = ProjectOrigin.Led,
+            Branches = [new Core.Projects.Sources.BranchSource("acme/api", "feat/login", IsPrefix: false), new Core.Projects.Sources.BranchSource("acme/api", "fix/", IsPrefix: true)],
+            Items = [ItemA],
+        };
+        var api = new RoutedApi().On($"/sindri/projects/{Uri.EscapeDataString(Key)}", HttpStatusCode.OK, Shown(card, hidden: false));
+        string[] expected = json
+            ? ["\"origin\":\"led\"", "\"branches\":[{\"repo\":\"acme/api\",\"name\":\"feat/login\",\"prefix\":false},{\"repo\":\"acme/api\",\"name\":\"fix/\",\"prefix\":true}]", $"\"items\":[\"{ItemA}\"]"]
+            : ["  branch: acme/api feat/login\n", "  branch prefix: acme/api fix/\n", $"  item: {ItemA}\n"];
+
+        string[] args = json ? ["project", "show", Key, "--json"] : ["project", "show", Key];
+
+        var code = await Verbs(api).Run(args, Token);
+
+        var text = _out.ToString().ReplaceLineEndings("\n");
+        Assert.Equal(0, code);
+        Assert.All(expected, part => Assert.Contains(part, text, StringComparison.Ordinal));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Usage_names_the_typed_source_flags() =>
         Assert.All(_sourceFlags, flag => Assert.Contains(flag, Usage.Text, StringComparison.Ordinal));
