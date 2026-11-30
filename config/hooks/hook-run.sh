@@ -42,30 +42,45 @@ if [ -f "$_lib" ] && . "$_lib" 2> /dev/null; then _have_lib=1; aw_hook_cost_call
 if [ "$_have_lib" = 1 ] && [ -n "${AW_HOOK_CALL:-}" ]; then export AW_HOOK_CALL; else unset AW_HOOK_CALL; fi
 _call="${AW_HOOK_CALL:-}"
 
-_rc="" _ob="" _eb="" _pid=""
+# TERM and INT (the host's timeout kill) go on to the script, so its own trap runs; the wrapper then ends with the
+# script and exits with what it returned, 143 or 130 when the signal ended it. A signal that comes before the script's
+# pid is known is sent once it is. The shells between the wrapper and the script only note a signal (`trap :`), so a
+# signal sent to the whole process group still leaves the exit code and the record.
+_rc="" _ob="" _eb="" _pid="" _sig=""
+trap '_sig=TERM; [ -z "$_pid" ] || kill -TERM "$_pid" 2> /dev/null' TERM
+trap '_sig=INT; [ -z "$_pid" ] || kill -INT "$_pid" 2> /dev/null' INT
 exec 8>&1 9>&2
 exec 6< <(
+  trap : TERM INT
   exec 5>&1
   {
+    trap : TERM INT
     printf '%s' "$_in" 2> /dev/null 5>&- 7>&- 8>&- 9>&- \
       | {
         printf 'p %s\n' "${BASHPID:-$(exec sh -c 'echo "$PPID"')}" >&5
         exec "$_script" "$@" 2>&7 5>&- 7>&- 8>&- 9>&-
       } \
-      | { LC_ALL=C; _slurp _x; printf '%s' "$_x" >&8; printf 'o %s\n' "${#_x}" >&5; } 7>&-
+      | { trap : TERM INT; LC_ALL=C; _slurp _x; printf '%s' "$_x" >&8; printf 'o %s\n' "${#_x}" >&5; } 7>&-
     printf 'r %s\n' "${PIPESTATUS[1]}" >&5
-  } 7>&1 | { LC_ALL=C; _slurp _x; printf '%s' "$_x" >&9; printf 'e %s\n' "${#_x}" >&5; }
+  } 7>&1 | { trap : TERM INT; LC_ALL=C; _slurp _x; printf '%s' "$_x" >&9; printf 'e %s\n' "${#_x}" >&5; }
 )
 while IFS= read -r _l <&6; do
   case "$_l" in
-    'p '*) _pid="${_l#p }" ;;
+    'p '*)
+      _pid="${_l#p }"
+      case "$_pid" in '' | *[!0-9]*) _pid="" ;; esac
+      [ -z "$_sig" ] || [ -z "$_pid" ] || kill "-$_sig" "$_pid" 2> /dev/null
+      ;;
     'r '*) _rc="${_l#r }" ;;
     'o '*) _ob="${_l#o }" ;;
     'e '*) _eb="${_l#e }" ;;
   esac
 done
+_pid=""
 exec 6<&- 8>&- 9>&-
-case "$_rc" in '' | *[!0-9]*) _rc=1 ;; esac
+case "$_rc" in
+  '' | *[!0-9]*) case "$_sig" in TERM) _rc=143 ;; INT) _rc=130 ;; *) _rc=1 ;; esac ;;
+esac
 
 if [ "$_have_lib" = 1 ]; then
   AW_HOOK_PROVIDER=claude aw_hook_cost_record "$_id" "$_ev" "$_sid" "$_rc" "$_t0" "$_ob" "$_eb" "$_call"
