@@ -93,4 +93,37 @@ public sealed class HookPermissionPolicyTests
         Assert.Equal(["done-gate", "my-new-hook"], plan.Hooks.Kept);
         Assert.Contains("Note: " + Assert.Single(plan.Hooks.Notes), SandboxPlanRenderer.Show(plan), StringComparison.Ordinal);
     }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/hook-run.sh aw:scope-gate /home/o/.claude/hooks/scope-gate.sh # aw:scope-gate", "scope-gate")]
+    [InlineData("/home/o/.claude/hooks/hook-run.sh aw:send-gate /home/o/.claude/hooks/send-gate.sh # aw:send-gate", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/hook-run.sh aw:send-gate /home/o/.claude/hooks/send-gate.sh", "send-gate")]
+    public void Dropped_hook_is_matched_inside_the_cost_wrapper(string command, string hook) =>
+        Assert.True(DroppedHooks.Names(command, hook));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/external-write-guard.sh # aw:external-write-guard", "external-write-guard")]
+    [InlineData("/home/o/.claude/hooks/record-teammate-name.sh # aw:record-teammate-name", "record-teammate-name")]
+    [InlineData("/opt/renamed/guard # aw:external-write-guard", "external-write-guard")]
+    public void Dropped_hook_is_matched_in_its_bare_tagged_form(string command, string hook) =>
+        Assert.True(DroppedHooks.Names(command, hook));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/send-gate.sh", "send-gate")]
+    [InlineData("send-gate.sh", "send-gate")]
+    [InlineData("bash \"$HOME/.claude/hooks/scope-gate.sh\" --strict", "scope-gate")]
+    [InlineData("sh '/home/o/my hooks/scope-gate.sh'", "scope-gate")]
+    public void Dropped_hook_is_matched_by_its_script_file_name_without_a_tag(string command, string hook) =>
+        Assert.True(DroppedHooks.Names(command, hook));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/block-destructive.sh # aw:block-destructive", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/my-send-gate.sh", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/send-gate.sh.bak", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/send-gate/run.sh", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/notify.sh # aw:send-gate-report", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/notify.sh # raw:send-gate", "send-gate")]
+    [InlineData("", "send-gate")]
+    public void A_command_that_only_resembles_the_hook_is_not_matched(string command, string hook) =>
+        Assert.False(DroppedHooks.Names(command, hook));
 }
