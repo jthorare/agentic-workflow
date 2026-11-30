@@ -73,6 +73,19 @@ public sealed class RunDetailTokensTests
     }
 
     [Fact]
+    public async Task A_parent_at_its_own_budget_whose_child_run_hit_the_budget_keeps_the_quiet_colour()
+    {
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 1000 };
+        served["error"] = "node 'sub' failed: SND-GRAPH-102: the called run nightly@1-1 failed: node 'ask' failed: SND-GRAPH-135: the run has used 600 of its 500-token budget, so 'ask' did not start";
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.False(run.TokensOver);
+    }
+
+    [Fact]
     public async Task A_run_that_failed_for_another_reason_keeps_the_quiet_colour()
     {
         var served = Golden("workflow-runs-run", "failed");
