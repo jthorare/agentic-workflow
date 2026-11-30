@@ -88,4 +88,48 @@ public sealed class WorkflowsDeleteLeftoversTests
         Assert.Equal(reads + 1, _f.Server.WorkflowsCalls);
         Assert.Equal("Sindri says Morning check is active, but the list still shows it off, so nothing was paused. Press Pause again in a moment.", page.DeleteNoteText);
     }
+
+    [Fact]
+    public async Task A_115_after_this_confirms_Pause_says_the_workflow_is_off_now()
+    {
+        var page = await Opened(active: 1);
+        page.RequestDelete();
+        ServeState(active: null);   // what the list says once the pause landed
+        await page.PauseFromDelete(Token);
+        Assert.True(page.IsDeleteOffForm);
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+
+        await page.ConfirmDelete(Token);
+
+        // the person asked for a delete and got a pause: the refusal says what state that left (#4593)
+        Assert.Equal("A run of Morning check is still going. Delete it after the run ends. It is off now.", page.DeleteConfirmText);
+    }
+
+    [Fact]
+    public async Task A_115_on_a_workflow_that_was_already_off_does_not_say_it_is_off_now()
+    {
+        var page = await Opened(active: null);
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+        page.RequestDelete();
+
+        await page.ConfirmDelete(Token);
+
+        Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);
+    }
+
+    [Fact]
+    public async Task The_off_now_sentence_is_gone_when_the_confirm_opens_again()
+    {
+        var page = await Opened(active: 1);
+        page.RequestDelete();
+        ServeState(active: null);
+        await page.PauseFromDelete(Token);
+        page.CancelDelete();
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+        page.RequestDelete();
+
+        await page.ConfirmDelete(Token);
+
+        Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);   // this confirm paused nothing: the header's Off chip already says it
+    }
 }
