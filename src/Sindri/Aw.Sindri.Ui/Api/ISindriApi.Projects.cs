@@ -26,9 +26,9 @@ internal partial interface ISindriApi
     /// <returns>The rows (or the one line Context failed with), the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<ProjectLinearList>> LinearProjects(Uri api, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/projects/{id}/change (projects page spec §5.3, desk): edit, set or clear the state, or save the notes. A led card takes notes only.</summary>
+    /// <summary>POST /sindri/projects/{id}/change (projects page spec §5.3, desk): edit, set or clear the state, or save the notes. A led card takes notes, branches and items only (#4509).</summary>
     /// <param name="api">The base URL.</param>
-    /// <param name="id">A "prj_…" id, or a led project's "linear:project/&lt;uuid&gt;" key (its notes).</param>
+    /// <param name="id">A "prj_…" id, or a led project's "linear:project/&lt;uuid&gt;" key (its notes and typed sources).</param>
     /// <param name="change">The version the page showed and what to change.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The accepted write; SND-PROJECT-409 when the card changed since, -004 for a field the card doesn't take, -404; or SND-UI-002/003.</returns>
