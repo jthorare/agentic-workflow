@@ -21,6 +21,16 @@ internal sealed partial class WorkflowsPageViewModel
         NotifyDeleting();
     }
 
+    // A delete landed. A notice still there is another delete's that was on the way at the same time (a notice goes when a workflow opens), so it is kept: each delete
+    // has its line, a line about resources that stayed goes first, and the box keeps its attention look when any line needs action (#4659).
+    private void AddDeletedNotice(string text, bool needsAction)
+    {
+        DeletedNoticeText = !HasDeletedNotice ? text
+            : needsAction && !DeletedNoticeNeedsAction ? text + "\n" + DeletedNoticeText
+            : DeletedNoticeText + "\n" + text;
+        DeletedNoticeNeedsAction |= needsAction;
+    }
+
     private void NotifyDeleting()
     {
         OnChanged(nameof(IsDeleting));

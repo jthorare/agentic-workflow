@@ -90,6 +90,7 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>
     /// The list's notice after a delete: "Deleted Nightly size check. Its 12 runs are kept. 1.2 MB freed.", leaving out the parts that are zero, and the resources that stayed. No Undo.
     /// It stays until its close button is pressed or a workflow opens. A slow delete sets it while another workflow is open: it then waits for the list.
+    /// Two deletes on the way at once each add their line: none overwrites the other, and a line about resources that stayed is first (#4659).
     /// </summary>
     public string DeletedNoticeText { get; private set { Set(ref field, value); OnChanged(nameof(HasDeletedNotice)); } } = string.Empty;
 
@@ -178,8 +179,7 @@ internal sealed partial class WorkflowsPageViewModel
             SetLevel(Level.List);
         }
 
-        DeletedNoticeText = Labels.WfDeleted(name, gone.RunsKept, gone.BytesFreed, gone.ResourcesStayed);
-        DeletedNoticeNeedsAction = gone.ResourcesStayed.Count > 0;
+        AddDeletedNotice(Labels.WfDeleted(name, gone.RunsKept, gone.BytesFreed, gone.ResourcesStayed), gone.ResourcesStayed.Count > 0);
         await ReadList(url, cancellationToken).ConfigureAwait(true);
     }
 
