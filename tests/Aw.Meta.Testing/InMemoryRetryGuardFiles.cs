@@ -24,8 +24,18 @@ public sealed class InMemoryRetryGuardFiles : IRetryGuardFiles
     public void Break(string session) => _ = _broken.Add(session);
 
     /// <inheritdoc />
-    public ValueTask<Result<string?>> Read(string session, CancellationToken cancellationToken) =>
-        _broken.Contains(session)
+    public ValueTask<Result<string?>> Read(string session, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        // As the file adapter: an id the hooks never write a file for (empty, a leading dot, a path) has no file, whatever was put.
+        if (session.Length == 0 || session.StartsWith('.') || session.Contains('/', StringComparison.Ordinal) || session.Contains('\\', StringComparison.Ordinal))
+        {
+            return Done.Of<string?>(value: null);
+        }
+
+        return _broken.Contains(session)
             ? Done.Failed<string?>(MetaErrors.LogUnreadable.With("the state file of " + session + " cannot be read"))
             : Done.Of(_files.GetValueOrDefault(session));
+    }
 }
