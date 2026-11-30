@@ -74,6 +74,8 @@ case "$swift" in
 esac
 contains "tiler asks LaunchServices for the .command handler" "$swift" "urlForApplication(toOpen"
 contains "tiler has the AW_LAYOUT_BUNDLE override" "$swift" "AW_LAYOUT_BUNDLE"
+contains "tiler probes with a real file in the temp directory" "$swift" "temporaryDirectory.appendingPathComponent(\"aw-layout-probe.command\")"
+contains "tiler logs when it falls back" "$swift" "no default .command handler found"
 contains "tiler falls back to Terminal" "$swift" "com.apple.Terminal"
 case "$install_src" in
   *"os.setsid"*) echo "not ok - installer detaches with os.setsid before the mover runs"; fail=1 ;;

@@ -41,6 +41,7 @@ func logLine(_ message: String) {
 /// Columns narrower than this wrap onto a second row. 800px keeps a terminal usable on the 5120-wide display.
 let minimumColumnWidth: CGFloat = 800
 let fallbackTerminalBundle = "com.apple.Terminal"
+var loggedTerminalFallback = false
 
 /// The terminal to tile: AW_LAYOUT_BUNDLE when set, else the app LaunchServices opens .command files with
 /// (the app the launchers pick), else Terminal. Read on every tile request so a changed default applies at once.
@@ -48,10 +49,18 @@ func terminalBundleID() -> String {
   if let override = ProcessInfo.processInfo.environment["AW_LAYOUT_BUNDLE"], !override.isEmpty {
     return override
   }
-  let probe = URL(fileURLWithPath: "/tmp/aw-layout-probe.command")
+  // LaunchServices wants a real file. The empty probe stays in the temp directory: it is harmless and cheap to keep.
+  let probe = FileManager.default.temporaryDirectory.appendingPathComponent("aw-layout-probe.command")
+  if !FileManager.default.fileExists(atPath: probe.path) {
+    FileManager.default.createFile(atPath: probe.path, contents: Data())
+  }
   if let appURL = NSWorkspace.shared.urlForApplication(toOpen: probe),
      let bundleID = Bundle(url: appURL)?.bundleIdentifier {
     return bundleID
+  }
+  if !loggedTerminalFallback {
+    loggedTerminalFallback = true
+    logLine("no default .command handler found, using \(fallbackTerminalBundle)")
   }
   return fallbackTerminalBundle
 }
