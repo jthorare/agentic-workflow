@@ -556,6 +556,25 @@ check "wd: the failopen timeout rows are still logged" "$(($(wd_rows) - ${before
 # A call id of another shape names no file.
 claude_payload sess-k5 Stop | AW_HOOK_CALL='../../x' bash "$H/wdhook.sh" timeout > /dev/null 2>&1
 check "wd: a call id of another shape writes nothing" "$(wd_left)$([ -e "$AW_STATE_DIR/x" ] && echo escaped)" "0"
+for bad in 'a/b:1:1.5' '..:1:1.5/..' $'sess-k5:1:1.5\n' $'sess\nk5:1:1.5' 'sess-k5:0:1.5' 'sess-k5:1' ' sess-k5:1:1.5'; do
+  claude_payload sess-k5 Stop | AW_HOOK_CALL="$bad" bash "$H/wdhook.sh" timeout > /dev/null 2>&1
+done
+check "wd: a slash, a newline, a zero pid, a missing part or a space writes nothing" "$(wd_left)" "0"
+# Records off for the session (its .full marker): no marker, though the call still has its id.
+: > "$COSTS/sess-k9.jsonl.full"; : > "$COSTS/_nosid.jsonl.full"
+claude_payload sess-k9 Stop | AW_HOOK_CALL='sess-k9:12:1.5' bash "$H/wdhook.sh" timeout > /dev/null 2>&1
+claude_payload sess-k9 Stop | AW_HOOK_CALL='_nosid:12:1.5' bash "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "wd: a session past its .full marker gets no marker" "$(wd_left)" "0"
+rm -f "$COSTS/sess-k9.jsonl.full" "$COSTS/_nosid.jsonl.full" "$COSTS/wd/sess-k9:12:1.5" "$COSTS/wd/_nosid:12:1.5"
+# No state folder to name (HOME and AW_STATE_DIR unset or empty): nothing is written, and the hook's result is the same.
+out="$(cd "$WORK" && claude_payload sess-k5 Stop | env -u HOME -u AW_STATE_DIR AW_HOOK_CALL='sess-k5:12:1.5' bash "$H/wdhook.sh" timeout 2>&1)"; rc=$?
+out2="$(cd "$WORK" && claude_payload sess-k5 Stop | env HOME= AW_STATE_DIR= AW_HOOK_CALL='sess-k5:12:1.5' bash "$H/wdhook.sh" timeout 2>&1)"; rc2=$?
+check "wd: HOME and AW_STATE_DIR unset or empty: exit 0, silent, nothing written" "$rc:$rc2:${#out}:${#out2}:$(wd_left):$([ -e /hook-costs ] || [ -e "$WORK/hook-costs" ] && echo stray)" "0:0:0:0:0:"
+# An unwritable hook-costs folder: the marker fails, the hook's exit code and output stay.
+rmdir "$COSTS/wd"; chmod 500 "$COSTS"
+out="$(claude_payload sess-k5 Stop | AW_HOOK_CALL='sess-k5:12:1.5' bash -c 'set -eu; . "$1/lib/failopen.sh"; aw_failopen wdhook timeout; echo done' _ "$H" 2>&1)"; rc=$?
+chmod 700 "$COSTS"; mkdir -p "$COSTS/wd"; rm -f "$COSTS/wd/sess-k5:12:1.5"
+check "wd: under set -eu with the marker unwritable the caller goes on, silent" "$rc:$out" "0:done"
 # A symlink at the marker folder is never followed.
 mv "$COSTS/wd" "$WORK/wd-real"; mkdir -p "$WORK/wd-else"; ln -s "$WORK/wd-else" "$COSTS/wd"
 claude_payload sess-k6 Stop | bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
