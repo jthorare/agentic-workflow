@@ -11,7 +11,8 @@ internal static class HookBudgetRules
     internal static IReadOnlyList<HookMeasure> Measures(IReadOnlyList<HookCostRecord> records, HookBudgetTable table)
     {
         var measures = new List<HookMeasure>();
-        foreach (var group in records.GroupBy(static r => r.Hook, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal))
+        // A call the budget skip answered did not run the hook: it moves no figure, so a skipped hook stays over for its session.
+        foreach (var group in records.Where(static r => !r.BudgetSkip).GroupBy(static r => r.Hook, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal))
         {
             var (hook, calls) = (group.Key, group.ToList());
             // A hook that denied (exit 2) is one that can deny: it must always run, whatever the lists say.

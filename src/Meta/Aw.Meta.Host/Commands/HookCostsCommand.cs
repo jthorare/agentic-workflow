@@ -6,7 +6,8 @@ using Aw.Meta.Features.HookCosts;
 namespace Aw.Meta.Host.Commands;
 
 /// <summary>
-/// The 'hook-costs' command: what the hooks cost per provider and hook (calls, p50 and p95 wall time, bytes, exit codes), read from
+/// The 'hook-costs' command: what the hooks cost per provider and hook (calls, p50 and p95 wall time, bytes, exit codes, and
+/// "skip:N" for the calls the budget skip answered instead of the hook), read from
 /// the per-session records, then where they stand against the budgets. Advisory: exit 0, 2 on a bad option. Needs no team.
 /// </summary>
 internal static class HookCostsCommand
@@ -65,7 +66,7 @@ internal static class HookCostsCommand
     private static string Row(HookCostRow row) =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"{row.Provider,-8} {row.Hook,-24} {row.Calls,6} {Millis(row.P50Ms),10} {Millis(row.P95Ms),10} {row.UnknownTime,7} {row.OutBytes,10} {row.ErrBytes,10}  {string.Join(' ', row.Rc.Select(static c => $"{(c.Rc is { } rc ? Number(rc) : "?")}:{Number(c.Calls)}"))}");
+            $"{row.Provider,-8} {row.Hook,-24} {row.Calls,6} {Millis(row.P50Ms),10} {Millis(row.P95Ms),10} {row.UnknownTime,7} {row.OutBytes,10} {row.ErrBytes,10}  {string.Join(' ', row.Rc.Select(static c => $"{(c.Rc is { } rc ? Number(rc) : "?")}:{Number(c.Calls)}").Concat(row.BudgetSkips > 0 ? [$"skip:{Number(row.BudgetSkips)}"] : []))}");
 
     private static string Millis(double? value) => value is { } millis ? millis.ToString("0.0", CultureInfo.InvariantCulture) : "-";
 
