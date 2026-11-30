@@ -19,7 +19,7 @@ failopen() {
 pass() { cat > /dev/null 2>&1; exit 0; }
 [ -n "${AW_JUDGE_CHILD:-}" ] && pass
 [ -n "${AW_META_TEAM:-}" ] && [ -n "${AW_META_LANE:-}" ] || pass
-META="${AW_META_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-meta}"
+META="${AW_META_BIN:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/bin/aw-meta}"
 [ -x "$META" ] || pass
 INPUT="$(cat 2> /dev/null || true)"
 EVENT="$(printf '%s' "$INPUT" | jq -r '.hook_event_name // empty' 2> /dev/null)" || { failopen input-unparsable; exit 0; }
