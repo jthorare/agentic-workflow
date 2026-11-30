@@ -44,10 +44,21 @@ public sealed class RunCalledRunFailureTests
         called["id"] = Called;
         called["slug"] = "nightly";
         _f.Server.WorkflowRunAnswers[Called] = new RouteAnswer(HttpStatusCode.OK, called.ToJsonString());
+        _f.Server.WorkflowAnswers["nightly"] = CalledWorkflow(archivedAt: null);
+        _f.Server.WorkflowRunsAnswers["nightly"] = RouteAnswer.Api("workflows-slug-runs", "list-three");
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
         await page.OpenRun(RunId, Token);
         return page;
+    }
+
+    // The called workflow as Sindri serves it; a deleted workflow is archived and still answers, with the time it was archived.
+    private static RouteAnswer CalledWorkflow(string? archivedAt)
+    {
+        var found = Golden("workflows-slug", "found");
+        found["slug"] = "nightly";
+        found["archivedAt"] = archivedAt;
+        return new RouteAnswer(HttpStatusCode.OK, found.ToJsonString());
     }
 
     [Fact]
@@ -104,6 +115,53 @@ public sealed class RunCalledRunFailureTests
         await other;
 
         Assert.Equal((true, Slug), (page.IsRuns, page.Runs.Slug));
+    }
+
+    [Fact]
+    public async Task A_called_workflow_that_no_longer_exists_keeps_the_parent_run_open_and_says_so()
+    {
+        var page = await OnTheParentRun();
+        _ = _f.Server.WorkflowAnswers.Remove("nightly");   // GET /sindri/workflows/nightly answers 404 SND-GRAPH-008
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, RunId, false), (page.IsRun, page.Run.Id, page.Run.IsFailed));
+        Assert.Equal((true, "That run's workflow was deleted."), (page.Run.Failure!.HasOpenNote, page.Run.Failure.OpenNote));
+    }
+
+    [Fact]
+    public async Task A_called_run_that_is_gone_keeps_the_parent_run_open_and_says_so()
+    {
+        var page = await OnTheParentRun();
+        _ = _f.Server.WorkflowRunAnswers.Remove(Called);   // GET /sindri/workflow-runs/nightly@1:7 answers 404 SND-GRAPH-101
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, RunId, false), (page.IsRun, page.Run.Id, page.Run.IsFailed));
+        Assert.Equal((true, "That run is no longer kept."), (page.Run.Failure!.HasOpenNote, page.Run.Failure.OpenNote));
+    }
+
+    [Fact]
+    public async Task A_deleted_workflow_whose_run_is_gone_says_the_workflow_was_deleted()
+    {
+        var page = await OnTheParentRun();
+        _f.Server.WorkflowAnswers["nightly"] = CalledWorkflow("2026-01-01T00:00:00.0000000Z");
+        _ = _f.Server.WorkflowRunAnswers.Remove(Called);
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((RunId, "That run's workflow was deleted."), (page.Run.Id, page.Run.Failure!.OpenNote));
+    }
+
+    [Fact]
+    public async Task A_deleted_workflow_whose_run_is_kept_still_opens_the_run()
+    {
+        var page = await OnTheParentRun();
+        _f.Server.WorkflowAnswers["nightly"] = CalledWorkflow("2026-01-01T00:00:00.0000000Z");
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, Called, false), (page.IsRun, page.Run.Id, page.Run.IsFailed));
     }
 
     [Fact]
