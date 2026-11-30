@@ -173,7 +173,7 @@ public sealed class RunCalledRunFailureTests
         await page.OpenFailedStep(Token);
 
         Assert.Equal((Called, "Back to " + parent + "'s run"), (page.Run.Id, page.CrumbName));
-        Assert.Equal(page.Runs.Title, page.CrumbText);
+        Assert.Equal("Back to " + parent + "'s run", page.CrumbText);   // the words on the button say where it goes too, never the called workflow's name
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class RunCalledRunFailureTests
 
         Assert.Equal((true, RunId, Slug), (page.IsRun, page.Run.Id, page.Runs.Slug));
         Assert.Null(page.ReturnToParentRun(Token));
-        Assert.Equal("Back to " + page.Runs.Title, page.CrumbName);
+        Assert.Equal((page.Runs.Title, "Back to " + page.Runs.Title), (page.CrumbText, page.CrumbName));
     }
 
     [Fact]
