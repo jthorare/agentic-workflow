@@ -134,6 +134,30 @@ internal sealed partial class RunsViewModel
         _all.Add(row);
     }
 
+    /// <summary>True when the run is on an older page (Show older runs): a re-read of the newest page does not bring its row again, so the row keeps the status it was loaded with.</summary>
+    /// <param name="runId">The run.</param>
+    /// <returns>True for a run of an older page.</returns>
+    internal bool IsOnOlderPage(string runId) => _older.Exists(r => string.Equals(r.Id, runId, StringComparison.Ordinal));
+
+    /// <summary>A run of an older page was read by id (#4689): when its status moved, its row is drawn again from what was read, in its place, and the head counts it as it is now.</summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="run">The run as Sindri serves it now.</param>
+    internal void Reread(string runId, WorkflowRunView run)
+    {
+        var (at, shown) = (_older.FindIndex(r => string.Equals(r.Id, runId, StringComparison.Ordinal)), _all.FindIndex(r => string.Equals(r.Id, runId, StringComparison.Ordinal)));
+        if (at < 0 || shown < 0 || string.Equals(_older[at].Status, run.Status, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _older[at] = _older[at] with { Status = run.Status, EndedAt = run.EndedAt, Error = run.Error };
+        var row = new RunRowViewModel(_older[at], _clock) { IsSelected = _ticked.Contains(runId) };
+        Watch(row);
+        _all[shown] = row;
+        Apply();
+        Recount();
+    }
+
     private HashSet<string> Known() => new(_newest.Concat(_older).Select(static r => r.Id), StringComparer.Ordinal);
 
     private void Recount()

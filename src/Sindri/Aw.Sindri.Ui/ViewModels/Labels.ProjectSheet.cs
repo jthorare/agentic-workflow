@@ -27,6 +27,9 @@ internal static partial class Labels
     /// <summary>The Edit button.</summary>
     internal const string ProjectEdit = "Edit";
 
+    /// <summary>The line in the edit form of a Linear project the owner leads (#4509).</summary>
+    internal const string ProjectLedEditInLinear = "You lead this project in Linear. Branches, work items and notes are kept here; edit everything else in Linear.";
+
     /// <summary>The Set state button.</summary>
     internal const string ProjectSetState = "Set state";
 

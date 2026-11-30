@@ -18,7 +18,7 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
     /// <summary>
     /// Locks the worktree with a reason. A tree that is already locked is unlocked first, so the new reason replaces the old one.
     /// A tree already locked with this same reason is left as it is: no git call changes it.
-    /// When the new lock fails after the unlock, the old lock is put back and the failure says so.
+    /// When the new lock fails after the unlock, the old lock is put back and the failure says so; when that fails too, the failure holds both git errors.
     /// </summary>
     /// <param name="team">The team config.</param>
     /// <param name="path">The worktree's directory.</param>
@@ -68,7 +68,7 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
         string[] old = entry.LockReason is { } reason ? ["worktree", "lock", "--reason", reason, entry.Path] : ["worktree", "lock", entry.Path];
         var restored = await repo.Git(team.Repo, old).ConfigureAwait(false);
         return MetaErrors.CommandFailed.With(restored.IsError
-            ? $"{failure.Message} (the old keep could not be put back, so the tree is unlocked now: run aw-meta worktree-keep {entry.Path} --reason <text> again)"
+            ? $"{failure.Message} (the old keep could not be put back either: {restored.Error.Message}; the tree is unlocked now: run aw-meta worktree-keep {entry.Path} --reason <text> again)"
             : $"{failure.Message} (the old keep is back)");
     }
 
