@@ -187,6 +187,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
         (IsReady, IsLoading, IsFailed) = (true, false, false);
         PagesFollow(answer);
         Changed();
+        NotePagesShown();   // a Why drill that stayed open over the read lists the new answer's pages
     }
 
     /// <summary>Opens a feature (a click on its tile, Enter on its entry in the list): on the overview the page reads it in full; on a node-level map the camera goes to its column.</summary>

@@ -254,8 +254,8 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
             return;
         }
 
-        _level = level;
-        ForgetDelete();   // the confirm was about the workflow on screen: leaving its level closes it
+        (var left, _level) = (_level, level);
+        ForgetDelete(left == Level.List);   // the confirm was about the workflow on screen: leaving its level closes it. The notice goes only when the list is left
         CloseEditor();   // the sheet edits the workflow it was opened on: leaving the runs level ends it, so Save never writes to the wrong one
         OnChanged(nameof(IsList));
         OnChanged(nameof(ShowsHeaderNew));

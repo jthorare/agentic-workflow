@@ -46,6 +46,16 @@ internal sealed partial class WorkflowsPage
         }
     }
 
+    // the delete notice's ×: the notice goes; focus moves to the page's New workflow button, the next stop, so it is not lost with the button
+    private void OnDeletedDismiss(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel page)
+        {
+            page.DismissDeletedNotice();
+            _ = WorkflowsNewHeader.Focus(NavigationMethod.Tab);
+        }
+    }
+
     // Esc closes the confirm; Ctrl+Enter presses Delete in the off form (the footer says both)
     private async void OnDeleteConfirmKey(object? sender, KeyEventArgs e)
     {

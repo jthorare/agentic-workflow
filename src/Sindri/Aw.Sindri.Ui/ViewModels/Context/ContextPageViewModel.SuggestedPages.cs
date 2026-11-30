@@ -25,8 +25,9 @@ internal sealed partial class ContextPageViewModel
         return reading?.New;
     }
 
-    // The owner opened the concept's Pages section (its scoped map was read): the suggested pages the section shows count as seen, and the card's own keys with them, so a map read
-    // newer than the cards marks what the owner saw, not only the cards' older keys (the store's next read forgets any the map dropped). The card loses the line.
+    // The concept's Pages section showed its pages (Whole.PagesShown, the one caller: the Pages tab of the concept's list, or a Why drill; never a read of the concept alone, #4274):
+    // the suggested pages the section shows count as seen, and the card's own keys with them, so a map read newer than the cards marks what the owner saw, not only the cards' older
+    // keys (the store's next read forgets any the map dropped). The card loses the line first, so it is gone by the time the store holds the keys.
     private async Task MarkSuggestedSeen(string conceptId)
     {
         if (Ports.Prefs is not { } prefs || Concepts.Find(conceptId) is not { } tile)
@@ -36,8 +37,8 @@ internal sealed partial class ContextPageViewModel
 
         var key = SuggestedPagesSeen.KeyOf(_repo ?? string.Empty, conceptId);
         var shown = ShownSuggested(tile);   // read here: the preferences queue runs the change later, off the UI thread
-        await prefs.Update(p => p with { SeenPages = SuggestedPagesSeen.Opened(p.SeenPages, key, shown) }).ConfigureAwait(true);
         Concepts.ClearNewSuggested(conceptId);
+        await prefs.Update(p => p with { SeenPages = SuggestedPagesSeen.Opened(p.SeenPages, key, shown) }).ConfigureAwait(true);
     }
 
     // The section's suggested keys first, as the server's list stops at the first 200, then the card's.

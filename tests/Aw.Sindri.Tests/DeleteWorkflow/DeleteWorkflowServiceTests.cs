@@ -98,6 +98,8 @@ public sealed class DeleteWorkflowServiceTests : IDisposable
 
         Assert.Equal("SND-GRAPH-115", result.Error.Code);
         Assert.Contains(WorkflowRunId.Of(Slug, 1, 1).Value, result.Error.Message, StringComparison.Ordinal);
+        var runId = Assert.Single(result.Error.Extensions!, e => string.Equals(e.Key, "runId", StringComparison.Ordinal));
+        Assert.Equal(WorkflowRunId.Of(Slug, 1, 1).Value, runId.Value.GetString());   // the app opens the run from this member, not from the words (#4545)
         Assert.Null((await _rig.Workflows.Get(Id, Token)).Value.ArchivedAt);
         Assert.True(Directory.Exists(Path.Combine(Root, "workflow", "drift-check")));
     }

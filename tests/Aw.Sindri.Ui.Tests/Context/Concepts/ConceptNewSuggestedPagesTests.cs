@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Context.Whole;
 using Aw.Sindri.Ui.ViewModels;
@@ -19,11 +20,23 @@ public sealed class ConceptNewSuggestedPagesTests
     private const string Payroll = "concept:payroll";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    // A concept open answers the concept's member list (#3674), which names its pages; the same answer serves the Pages tab's read of the concept's own map.
+    private static RouteAnswer ConceptAnswer() =>
+        new(HttpStatusCode.OK, Encoding.UTF8.GetString(AwJson.Serialize(PagesSectionTests.Scheduling() with { ConceptList = new WholeConceptList("all", 1, 1, 10, 6, 3, 1) }, SindriApiClient.Json)));
+
     private static FakeSindriApi Serving(params string[]? keys)
     {
-        var api = new FakeSindriApi { WholeMapAnswer = query => query.Concept is null ? ContextAnswers.WholeMap(query) : RouteAnswer.Api("context-whole", "concept-open") };
+        var api = new FakeSindriApi { WholeMapAnswer = query => query.Concept is null ? ContextAnswers.WholeMap(query) : ConceptAnswer() };
         Rebuild(api, keys);
         return api;
+    }
+
+    // The owner opens the concept and its Pages tab: the section shows the pages, which is what counts them as seen (#4274; a concept open alone no longer does).
+    private static async Task OpenPagesSection(ContextPageViewModel page)
+    {
+        await page.OpenConcept(Billing, Token);
+        page.Whole.ChooseTab("pages");
+        await page.ConceptPagesRead;
     }
 
     private static void Rebuild(FakeSindriApi api, params string[]? keys) =>
@@ -63,7 +76,7 @@ public sealed class ConceptNewSuggestedPagesTests
         Rebuild(api, "p/a", "p/b");
         await page.ReadMapTop(Token);
 
-        await page.OpenConcept(Billing, Token);
+        await OpenPagesSection(page);
         page.CloseConcept();
         Expect.True(!Card(page).HasNewSuggested);
 
@@ -78,7 +91,7 @@ public sealed class ConceptNewSuggestedPagesTests
         var page = await ConceptPage.Shown(api, new Preferences(new InMemoryPreferencesStore()));
         Rebuild(api, "p/a", "p/b");
         await page.ReadMapTop(Token);
-        await page.OpenConcept(Billing, Token);
+        await OpenPagesSection(page);
         page.CloseConcept();
 
         Rebuild(api, "p/a", "p/b", "p/c");
@@ -138,16 +151,12 @@ public sealed class ConceptNewSuggestedPagesTests
     }
 
     [Fact]
-    public async Task Opening_a_concept_marks_seen_the_suggested_pages_its_section_shows()
+    public async Task Opening_the_pages_section_marks_seen_the_suggested_pages_it_shows()
     {
-        var api = Serving("surface:screen/week");
-        var scheduling = PagesSectionTests.Scheduling();   // a newer map: the section lists week and availability as suggested, the card only knew week
-        api.WholeMapAnswer = query => query.Concept is null
-            ? ContextAnswers.WholeMap(query)
-            : new RouteAnswer(HttpStatusCode.OK, Encoding.UTF8.GetString(AwJson.Serialize(scheduling, SindriApiClient.Json)));
+        var api = Serving("surface:screen/week");   // a newer map: the section lists week and availability as suggested, the card only knew week
         var page = await ConceptPage.Shown(api, new Preferences(new InMemoryPreferencesStore()));
 
-        await page.OpenConcept(Billing, Token);
+        await OpenPagesSection(page);
         page.CloseConcept();
         Rebuild(api, "surface:screen/week", "surface:screen/availability");
         await page.ReadMapTop(Token);
