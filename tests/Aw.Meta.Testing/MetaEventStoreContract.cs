@@ -79,19 +79,37 @@ public abstract class MetaEventStoreContract
     [Fact]
     public async Task ReadNewest_returns_the_last_events_oldest_first()
     {
+        // One Create per test: an adapter's second Create may open the same database, so the empty read comes before the appends.
         var store = await Create();
+        var empty = await store.ReadNewest(kind: null, lane: null, max: 2, cancellationToken: _none);
         _ = await store.Append(Event(1), _none);
         var second = await store.Append(Event(2), _none);
         var third = await store.Append(Event(3), _none);
 
         var newest = await store.ReadNewest(kind: null, lane: null, max: 2, cancellationToken: _none);
         var all = await store.ReadNewest(kind: null, lane: null, max: 100, cancellationToken: _none);
-        var empty = await (await Create()).ReadNewest(kind: null, lane: null, max: 2, cancellationToken: _none);
 
         Expect.That(newest.Value.Select(e => e.Id).SequenceEqual([second.Value, third.Value]), "max keeps the newest events, in id order");
         Expect.That(newest.Value[1] == new MetaEvent(third.Value, A.At(3), "obligation.opened", "api", "{\"id\":\"m1\"}"), "an event reads back whole");
         Expect.That(all.Value.Count == 3, "a max above the count returns every event");
         Expect.That(empty.IsSuccess && empty.Value.Count == 0, "an empty store returns none");
+    }
+
+    /// <summary>ReadNewest with a max of zero or below returns no event.</summary>
+    /// <param name="max">The max.</param>
+    /// <returns>A task.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task ReadNewest_with_a_max_of_zero_or_below_returns_none(int max)
+    {
+        var store = await Create();
+        _ = await store.Append(Event(1), _none);
+        _ = await store.Append(Event(2), _none);
+
+        var read = await store.ReadNewest(kind: null, lane: null, max, _none);
+
+        Expect.That(read.IsSuccess && read.Value.Count == 0, "no event");
     }
 
     /// <summary>ReadNewest applies the kind and lane filters before it takes the newest.</summary>
