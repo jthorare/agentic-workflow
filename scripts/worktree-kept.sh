@@ -27,6 +27,8 @@
 #     AW_WORKTREE_KEPT_SOFT=1 turns that into a warning and runs the command without a keep.
 #  4. TERM and HUP go on to the command as sent. INT goes on as INT and then TERM, since a command started in the
 #     background of a script ignores INT. The wrapper waits for the command, releases, and exits with its code.
+#  5. Start the wrapper with `cmd &` or `setsid nohup ... &` and bash sets INT and HUP to ignored before the script runs.
+#     A script can't trap a signal that was ignored at entry, so only TERM reaches the wrapper then. Stop such a run with TERM.
 # aw-meta is found on PATH. Its output goes to stderr, so stdout holds only the command's output. No tmux, no terminal.
 # Exit: the command's own code (128 + the signal number when a signal ended it, 127 when it was not found), 2 on a usage
 # error or when no tree could be found, 3 when the keep failed and the command was not run.
@@ -68,20 +70,40 @@ lock_line() {
 in_steps=0
 steps_begin() {
   [ -n "$kd" ] && [ "$in_steps" -eq 0 ] || return 0
-  mkdir -p "$kd" || return 0
-  in_steps=1
   if command -v flock > /dev/null 2>&1; then
-    exec 9> "$kd/lock" && flock 9
+    # The last release removes aw-kept/lock and aw-kept/ while it holds the lock. A waiter that locked the removed file
+    # holds a lock on nothing, so after flock it checks that the path is still the file it locked, and starts over when not.
+    # Only that swapped-file case loops without end. A folder or file that can't be made or opened (a read-only git dir)
+    # gets 5 tries, since a release may have removed the folder a moment ago, then the run goes on unlocked.
+    local fails=0
+    while :; do
+      if mkdir -p "$kd" 2> /dev/null && { exec 9> "$kd/lock"; } 2> /dev/null; then
+        flock 9 || { exec 9>&-; return 0; }
+        [ "$kd/lock" -ef /dev/fd/9 ] && break
+        exec 9>&-
+      else
+        fails=$((fails + 1))
+        [ "$fails" -lt 5 ] || { exec 9>&-; return 0; }
+      fi
+      sleep 0.05
+    done
+    in_steps=1
     return 0
   fi
+  mkdir -p "$kd" || return 0
+  in_steps=1
   # No flock (macOS): the lock is the folder lock.d, made by mkdir, with its owner's pid in lock.d/pid.
   # A leftover is a folder whose owner is dead, or that has had no pid file for 3 s (its owner died before it wrote one).
   # Only the holder of the claim folder lock.claim.<owner> may remove a leftover, and it reads the owner again first.
   # Why two waiters can't both take one leftover: mkdir gives the claim for owner D to one of them. A lock.d of D is
   # removed only under that claim, so while the claim holder still reads D, the folder is D's old one and nobody else
   # removes it. A waiter that read D earlier and gets the claim later reads a new owner (or none) and removes nothing.
+  # The same holds for a claim: a live claimer writes its pid within a few file calls, so a claim that a waiter has read
+  # with no pid for 3 s in a row is a dead waiter's, and a fresh claim is never that old.
+  # (One gap: a live claimer stalled for over 3 s between its mkdir and its pid write, by SIGSTOP or heavy swap, can lose its
+  # claim and then remove a newer owner's lock.d. It takes two such stalls in a row.)
   # After the removal every waiter is back at the plain mkdir, which one of them wins.
-  local owner claim empty=0
+  local owner claim empty=0 cempty=0
   until mkdir "$kd/lock.d" 2> /dev/null; do
     owner="$(cat "$kd/lock.d/pid" 2> /dev/null)"
     if [ -z "$owner" ]; then empty=$((empty + 1)); else empty=0; fi
@@ -91,12 +113,16 @@ steps_begin() {
         echo $$ > "$claim/pid"
         if [ "$(cat "$kd/lock.d/pid" 2> /dev/null)" = "$owner" ]; then rm -f "$kd/lock.d/pid"; rmdir "$kd/lock.d" 2> /dev/null; fi
         rm -f "$claim/pid"; rmdir "$claim" 2> /dev/null
-        empty=0
+        empty=0; cempty=0
         continue
       fi
       # A claim whose holder died stays: remove it when its pid is dead. The claim is held for a few file calls only.
       owner="$(cat "$claim/pid" 2> /dev/null)"
-      if [ -n "$owner" ] && ! kill -0 "$owner" 2> /dev/null; then rm -f "$claim/pid"; rmdir "$claim" 2> /dev/null; fi
+      # A claim with no pid file for 3 s is a waiter killed between its mkdir and its pid: remove it, as lock.d is.
+      if [ -z "$owner" ]; then cempty=$((cempty + 1)); else cempty=0; fi
+      if { [ -n "$owner" ] && ! kill -0 "$owner" 2> /dev/null; } || [ "$cempty" -gt 30 ]; then
+        rm -f "$claim/pid"; rmdir "$claim" 2> /dev/null; cempty=0
+      fi
     fi
     sleep 0.1
   done
@@ -145,6 +171,9 @@ release() {
     fi
     rm -f "$kd/by-wrapper"
   fi
+  # The last one out removes the lock file and the state folder, so a tree that is done holds no leftover. rmdir leaves
+  # a folder that still holds a file, and a waiter on the removed lock file starts over (see steps_begin).
+  if [ "$live" -eq 0 ] && command -v flock > /dev/null 2>&1; then rm -f "$kd/lock"; rmdir "$kd" 2> /dev/null; fi
   steps_end
 }
 got_signal=0
