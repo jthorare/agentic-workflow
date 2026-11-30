@@ -52,7 +52,8 @@ internal sealed class HookCostsService(IHookCostFiles files, HookBudgetCheck bud
     private static bool Wanted(HookCostFile file, string? session, DateTimeOffset? from) =>
         (session is null || string.Equals(file.Session, session, StringComparison.Ordinal)) && (from is null || file.Modified >= from);
 
-    // A record with no time (a bash with no clock) stays in: its file was written inside the window.
+    // A record with no time (a bash with no clock) stays in: its file was written inside the window. HookCostLines leaves out a
+    // record whose ts is no date, so FromUnixTimeSeconds never throws here.
     private static bool InWindow(HookCostRecord record, DateTimeOffset? from) =>
         from is null || record.Ts is not { } ts || DateTimeOffset.FromUnixTimeSeconds(ts) >= from;
 }

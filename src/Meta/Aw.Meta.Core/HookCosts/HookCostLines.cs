@@ -12,9 +12,12 @@ public static class HookCostLines
     private const int Version = 1;
     private const int MaxNameLength = 64;
 
+    // The last second of the year 9999, the last one a DateTimeOffset holds. A ts outside 0..this comes from a broken writer.
+    private const long MaxUnixSeconds = 253_402_300_799;
+
     /// <summary>Parses the text of one session file.</summary>
     /// <param name="text">The file's text.</param>
-    /// <returns>The records in file order, and the count of lines left out: a last line with no line end, a line over 4 KiB, a line that is not a version 1 record.</returns>
+    /// <returns>The records in file order, and the count of lines left out: a last line with no line end, a line over 4 KiB, a line that is not a version 1 record (a ts that is no date makes it one).</returns>
     public static HookCostBatch Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -63,8 +66,13 @@ public static class HookCostLines
                 return null;
             }
 
-            var rc = Number(root, "rc");
-            return new HookCostRecord(provider, hook, Number(root, "ts"), rc is >= int.MinValue and <= int.MaxValue ? (int)rc : null, Number(root, "us") is >= 0 and var us ? us : null, Number(root, "out") ?? 0, Number(root, "err") ?? 0) { BudgetSkip = Number(root, "skip") == 1 };
+            var (rc, ts) = (Number(root, "rc"), Number(root, "ts"));
+            if (ts is < 0 or > MaxUnixSeconds)
+            {
+                return null;
+            }
+
+            return new HookCostRecord(provider, hook, ts, rc is >= int.MinValue and <= int.MaxValue ? (int)rc : null, Number(root, "us") is >= 0 and var us ? us : null, Number(root, "out") ?? 0, Number(root, "err") ?? 0) { BudgetSkip = Number(root, "skip") == 1, WatchdogKill = Number(root, "wd") == 1 };
         }
         catch (JsonException)
         {

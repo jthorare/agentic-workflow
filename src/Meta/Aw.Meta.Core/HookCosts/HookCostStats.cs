@@ -22,18 +22,19 @@ public static class HookCostStats
         ];
     }
 
-    /// <summary>The nearest-rank percentile of the timed calls, in microseconds.</summary>
+    /// <summary>The nearest-rank percentile of the timed calls, in microseconds. A call the hook's watchdog ended is left out: it lasted as long as the watchdog allows, whatever the hook did.</summary>
     /// <param name="records">The records.</param>
     /// <param name="percent">1 to 100.</param>
-    /// <returns>The percentile, or null when no call was timed.</returns>
+    /// <returns>The percentile, or null when no such call was timed.</returns>
     public static long? PercentileUs(IEnumerable<HookCostRecord> records, int percent)
     {
         ArgumentNullException.ThrowIfNull(records);
-        long[] timed = [.. records.Where(static r => r.Us is not null).Select(static r => r.Us ?? 0).Order()];
+        long[] timed = [.. records.Where(static r => r.Us is not null && !r.WatchdogKill).Select(static r => r.Us ?? 0).Order()];
         return timed.Length == 0 ? null : timed[Math.Clamp((int)Math.Ceiling(percent / 100d * timed.Length) - 1, 0, timed.Length - 1)];
     }
 
-    // The figures are over the calls the hook ran; a call the budget skip answered is only counted.
+    // The figures are over the calls the hook ran; a call the budget skip answered is only counted. A call the watchdog ended is
+    // a call (its time and bytes are in the sums) and is in no percentile.
     private static HookCostRow Row(string provider, string hook, List<HookCostRecord> all)
     {
         List<HookCostRecord> calls = [.. all.Where(static r => !r.BudgetSkip)];
@@ -55,6 +56,7 @@ public static class HookCostStats
             [.. codes])
         {
             BudgetSkips = all.Count - calls.Count,
+            WatchdogKills = calls.Count(static r => r.WatchdogKill),
         };
     }
 }

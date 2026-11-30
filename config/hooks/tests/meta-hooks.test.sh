@@ -119,7 +119,7 @@ printf '%s' "$P" > "$WORK/in"
 env -u HOME -u AW_STATE_DIR bash "$HOOKS/meta-stop-gate.sh" 2> "$WORK/err" < "$WORK/in"; RC=$?
 check "HOME and AW_STATE_DIR unset: exit 0, stop-check alone, nothing on stderr" "$RC:$(cat "$CALLS"):$(cat "$WORK/err")" "0:stop-check --session s-1 --transcript /t/s-1.jsonl:"
 # turn-origin's sweep: a marker outlives its guard file (24 h), so a Stop after the sweep still resolves; it goes after 7 days.
-ago() { touch -d "$1 days ago" "$2" 2> /dev/null || touch -t "$(date -v-"$1"d +%Y%m%d%H%M.%S 2> /dev/null)" "$2"; }
+ago() { touch -t "$(date -v-"$1"d +%Y%m%d%H%M.%S 2> /dev/null || date -d "$1 days ago" +%Y%m%d%H%M.%S)" "$2"; }   # BSD date -v, GNU date -d (BSD touch has no relative -d)
 : > "$RG/s-old.json"; : > "$RG/s-old.synced"; : > "$RG/s-ancient.synced"; : > "$RG/s-new.synced"
 ago 2 "$RG/s-old.json"; ago 2 "$RG/s-old.synced"; ago 8 "$RG/s-ancient.synced"
 printf '{"session_id":"s-x","prompt":"hi"}' > "$WORK/in"

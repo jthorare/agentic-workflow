@@ -3,7 +3,7 @@ namespace Aw.Meta.Core.HookCosts;
 /// <summary>The lines a read left out, by reason.</summary>
 /// <param name="CutOff">Last lines with no line end: a write cut short.</param>
 /// <param name="Oversize">Lines over 4 KiB.</param>
-/// <param name="Invalid">Lines that are not a version 1 record.</param>
+/// <param name="Invalid">Lines that are not a version 1 record, or whose ts is no date (under 0, or past the year 9999).</param>
 public sealed record HookCostSkips(int CutOff, int Oversize, int Invalid)
 {
     /// <summary>No line left out.</summary>

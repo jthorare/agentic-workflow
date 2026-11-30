@@ -7,7 +7,7 @@ internal static class HookBudgetText
 {
     private const long MillisPerSecond = 1000;
 
-    /// <summary>The observed value against the budget: "p95 12.1 s > 10 s", "out 70000 B > 65536 B", "calls 6000 > 5000".</summary>
+    /// <summary>The observed value against the budget: "p95 12.1 s > 10 s", "out 70000 B > 65536 B", "calls 6000 > 5000", "watchdog kills 4 > 3".</summary>
     internal static string Observed(string key, long value, long limit) => Compared(key, value, limit, ">");
 
     /// <summary>The hook went over a budget; <paramref name="skipped"/> when the wrapper skips it from now on.</summary>
@@ -25,6 +25,7 @@ internal static class HookBudgetText
     {
         HookBudgetKeys.DurationMs => $"p95 {Duration(value)} {sign} {Duration(limit)}",
         HookBudgetKeys.OutBytes => string.Create(CultureInfo.InvariantCulture, $"out {value} B {sign} {limit} B"),
+        HookBudgetKeys.WatchdogKills => string.Create(CultureInfo.InvariantCulture, $"watchdog kills {value} {sign} {limit}"),
         _ => string.Create(CultureInfo.InvariantCulture, $"{key} {value} {sign} {limit}"),
     };
 
