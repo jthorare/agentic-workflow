@@ -16,6 +16,18 @@ internal sealed partial class RunDetailViewModel
         return failedNode?.Failure is { } failed ? new RunFailureViewModel(failed, run.Error ?? failed.Detail, clipboard, clock, failedNode.Node) : null;
     }
 
+    // why: every read of the open run builds its card again, and a workflow event of any workflow is such a read; the line under "Open that run" was put there by a press,
+    // so it stays while the card is about the same called run (#4672). Another run empties the page first (Empty), so the line never follows the person there.
+    private static RunFailureViewModel? KeepingNote(RunFailureViewModel? shown, RunFailureViewModel? next)
+    {
+        if (shown is { HasOpenNote: true } && next is not null && string.Equals(shown.CalledRun, next.CalledRun, StringComparison.Ordinal))
+        {
+            next.OpenNote = shown.OpenNote;
+        }
+
+        return next;
+    }
+
     // The block type of each node of the revision the page read; a run of another revision may name a node by another type, so only the read revision's types are used.
     private static Dictionary<string, string> NodeTypes(WorkflowView? shape)
     {

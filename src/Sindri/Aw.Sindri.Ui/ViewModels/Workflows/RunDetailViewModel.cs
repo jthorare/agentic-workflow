@@ -221,7 +221,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
             ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)
             : Labels.JobWhen(running: false, clock.GetUtcNow() - (run.EndedAt ?? run.StartedAt));
         ErrorText = run.Error ?? string.Empty;
-        Failure = FailureOf(run);
+        Failure = KeepingNote(Failure, FailureOf(run));
         OutputsText = WorkflowJson.Pretty(run.Outputs);
         var types = NodeTypes(Shape);
         Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty)))];
