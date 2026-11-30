@@ -48,6 +48,7 @@ Every message a lane sends you opens an **obligation**: you owe that lane a repl
 - **Notices** (untagged) open no reply and never block a lane's stop (`inbox --all` shows them `settled`). An untagged message is a notice when its first line starts `FYI:`, `NOTICE:`, `main moved` or `LANE MAP v<N>`, or it is a bare ack (`ack`, `thanks`, `noted`, `got it`, `roger`) under 240 bytes. It is never a notice when it is a protocol line or holds `please` or `?`.
 - A non-Claude lane answers with a final line `REPLY TO META: <reply>`; that opens your reply obligation like any message. `lane-send` exit 1 means the message is stored but the lane can't act on it (launch-only, or its hooks aren't running).
 - A pure FYI that needs no reply: `aw-meta inbox-dismiss <id> --reason "<why>"`.
+- A ready a lane sent for the wrong pull request: `aw-meta inbox-dismiss <id> --not-owner`. `merge-check` then drops that ready. A plain dismiss does not: the first ready owns the pull request's readies, dismissed or not.
 - Work in flight (a gate, a review): `aw-meta inbox-defer <id> --reason "<what>" --until +30m`. It reopens when due.
 
 ## Start (or after any restart)

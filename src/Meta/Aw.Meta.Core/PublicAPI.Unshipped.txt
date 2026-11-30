@@ -827,6 +827,8 @@ Aw.Meta.Core.Messages.MessageResolution.Equals(Aw.Meta.Core.Messages.MessageReso
 Aw.Meta.Core.Messages.MessageResolution.Kind.get -> Aw.Meta.Core.Messages.MessageResolutionKind
 Aw.Meta.Core.Messages.MessageResolution.Kind.init -> void
 Aw.Meta.Core.Messages.MessageResolution.MessageResolution(Aw.Meta.Core.Messages.MessageResolutionKind Kind, string! Reason, System.DateTimeOffset? Until = null) -> void
+Aw.Meta.Core.Messages.MessageResolution.NotOwner.get -> bool
+Aw.Meta.Core.Messages.MessageResolution.NotOwner.init -> void
 Aw.Meta.Core.Messages.MessageResolution.Reason.get -> string!
 Aw.Meta.Core.Messages.MessageResolution.Reason.init -> void
 Aw.Meta.Core.Messages.MessageResolution.Until.get -> System.DateTimeOffset?

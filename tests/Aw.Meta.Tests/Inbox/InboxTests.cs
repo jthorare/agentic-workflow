@@ -92,6 +92,53 @@ public sealed class InboxTests
         Assert.Equal(MetaErrors.MessageNotFound.Code, result.Error.Code);
     }
 
+    // #4608: `inbox-dismiss <id> --not-owner` is a dismissal that also stores the not-owner mark; the reason is optional.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_not_owner_dismissal_stores_the_mark_and_stops_being_owed_like_a_dismissal()
+    {
+        await _world.Ready();
+        await Receive(("m1", "t1-ui", "ready #190 079c2541"));
+
+        var result = await Dismiss().Handle(new DismissInboxRequest(MessageId.From("m1"), " ", NotOwner: true), CancellationToken.None);
+        var stored = (await _world.Messages.Messages(CancellationToken.None)).Value.Single();
+
+        Assert.Equal("m1", result.Value.Id.Value);
+        Assert.Equal(new MessageResolution(MessageResolutionKind.Dismissed, "not the owner of this pull request") { NotOwner = true }, stored.Resolution);
+        Assert.Equal(["dismissed"], (await Items(all: true)).Select(i => i.State), StringComparer.Ordinal);
+        Assert.Empty(await Items(all: false));
+        Assert.Empty(await _world.Open());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_not_owner_dismissal_keeps_a_given_reason()
+    {
+        await _world.Ready();
+        await Receive(("m1", "t1-ui", "ready #190 079c2541"));
+
+        _ = await Dismiss().Handle(new DismissInboxRequest(MessageId.From("m1"), " meant #191 ", NotOwner: true), CancellationToken.None);
+        var stored = (await _world.Messages.Messages(CancellationToken.None)).Value.Single();
+
+        Assert.Equal(new MessageResolution(MessageResolutionKind.Dismissed, "meant #191") { NotOwner = true }, stored.Resolution);
+    }
+
+    // A dismissal replaces the stored resolution whole, so a plain dismiss after a not-owner one clears the mark.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_plain_dismissal_after_a_not_owner_one_replaces_it_and_clears_the_mark()
+    {
+        await _world.Ready();
+        await Receive(("m1", "t1-ui", "ready #190 079c2541"));
+
+        _ = await Dismiss().Handle(new DismissInboxRequest(MessageId.From("m1"), "meant #191", NotOwner: true), CancellationToken.None);
+        _ = await Dismiss().Handle(new DismissInboxRequest(MessageId.From("m1"), "it was the owner after all"), CancellationToken.None);
+        var stored = (await _world.Messages.Messages(CancellationToken.None)).Value.Single();
+
+        Assert.Equal(new MessageResolution(MessageResolutionKind.Dismissed, "it was the owner after all"), stored.Resolution);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_not_owner_dismissal_needs_no_reason() =>
+        Assert.True(new DismissInboxValidator().Validate(new DismissInboxRequest(MessageId.From("m1"), "  ", NotOwner: true)).IsSuccess);
+
     [Fact, Trait("Lane", "unit")]
     public void A_dismissal_needs_a_reason() =>
         Assert.True(new DismissInboxValidator().Validate(new DismissInboxRequest(MessageId.From("m1"), "  ")).IsError);
