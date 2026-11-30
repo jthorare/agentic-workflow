@@ -168,6 +168,35 @@ public sealed class RunCalledRunFailureTests
     }
 
     [Fact]
+    public async Task The_line_under_Open_that_run_stays_when_the_same_run_is_read_again()
+    {
+        // #4672 item 10: a workflow event of any workflow reads the open run again (Show on the run level); the line the person just read must not go with no press
+        var page = await OnTheParentRun();
+        _ = _f.Server.WorkflowRunAnswers.Remove(Called);
+        await page.OpenFailedStep(Token);
+
+        await page.Show(Url, Token);
+
+        Assert.Equal((RunId, true, "That run is no longer kept."), (page.Run.Id, page.Run.Failure!.HasOpenNote, page.Run.Failure.OpenNote));
+    }
+
+    [Fact]
+    public async Task The_line_under_Open_that_run_does_not_follow_the_person_to_another_run()
+    {
+        var page = await OnTheParentRun();
+        _ = _f.Server.WorkflowRunAnswers.Remove(Called);
+        await page.OpenFailedStep(Token);
+        var other = Golden("workflow-runs-run", "failed");
+        other["id"] = "morning-check@1:2";
+        _f.Server.WorkflowRunAnswers["morning-check@1:2"] = new RouteAnswer(HttpStatusCode.OK, other.ToJsonString());
+
+        page.Back();
+        await page.OpenRun("morning-check@1:2", Token);
+
+        Assert.Equal(("morning-check@1:2", false), (page.Run.Id, page.Run.Failure!.HasOpenNote));
+    }
+
+    [Fact]
     public async Task A_deleted_workflow_whose_run_is_gone_says_the_workflow_was_deleted()
     {
         var page = await OnTheParentRun();
