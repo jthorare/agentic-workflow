@@ -100,7 +100,7 @@ public abstract class RecordStoreContract<TStore>
     {
         var store = Create();
         var record = RecordSamples.Record("github:pr/acme/api/9", "v1", RecordSamples.Github);
-        var other = RecordSamples.Record("ENG-9");
+        var other = RecordSamples.Record("linear:issue/9");
         var later = RecordSamples.Now.AddHours(2);
         _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(record, "words")), CancellationToken.None));
         _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Linear, 1, RecordSamples.Write(other, "words")), CancellationToken.None));
