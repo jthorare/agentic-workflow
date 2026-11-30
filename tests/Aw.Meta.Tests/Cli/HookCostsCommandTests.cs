@@ -70,9 +70,9 @@ public sealed class HookCostsCommandTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task Enforce_skip_in_the_box_file_puts_the_skip_line_in_an_advisory_hooks_flag_and_never_makes_one_for_a_gate()
     {
-        // Five timed calls of an advisory hook over its checked-in budget (1.5 s), beside the fixture's done-gate, which is over too.
+        // Twenty timed calls of an advisory hook over its checked-in budget (1.5 s), beside the fixture's done-gate, which is over too.
         Records();
-        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-tasks.jsonl"), string.Concat(Enumerable.Repeat(HookCostLine.Of("sindri-tasks", us: 2_000_000), 5)), TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-tasks.jsonl"), string.Concat(Enumerable.Repeat(HookCostLine.Of("sindri-tasks", us: 2_000_000), 20)), TestContext.Current.CancellationToken);
         _ = Directory.CreateDirectory(_cli.File("policy"));
         await File.WriteAllTextAsync(Path.Combine(_cli.File("policy"), "hook-budgets.json"), """{"hooks":{"sindri-tasks":{"enforce":"skip"},"done-gate":{"enforce":"skip"},"prompt-sort":{"enforce":"skip","durationMs":500}}}""", TestContext.Current.CancellationToken);
 
