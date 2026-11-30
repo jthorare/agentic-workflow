@@ -49,6 +49,8 @@ public sealed partial class ContrastTests
         ("Attention", "Surface1", 8.2, TextAa),
         ("Attention", "AttentionSoft", 7.4, TextAa),   // the attn chip
         ("Error", "ErrorSoft", 5.0, TextAa),   // the fail chip
+        ("Ink", "ErrorSoft", 16.4, TextAa),   // a failed run's card: its heading and sentence (#4691)
+        ("InkSubtle", "ErrorSoft", 5.4, TextAa),   // the note under "Open that run" on that card (#4691)
         ("Success", "SuccessSoft", 6.5, TextAa),   // the ok chip
         ("InkMuted", "Surface2", 11.5, TextAa),   // the neutral chip
         ("Ink", "AttentionSoft.Hover", 13.8, TextAa),   // a Needs You row's text under the pointer (#2611)
@@ -193,6 +195,31 @@ public sealed partial class ContrastTests
             var ratio = Wcag.Contrast(BrushColor("Link"), Background(surface));
             Assert.True(ratio >= TextAa, string.Create(CultureInfo.InvariantCulture, $"Brush.Link on {surface} is {ratio:F2}:1, below {TextAa}"));
         }
+    }
+
+    // The note under "Open that run" on a failed run's card (#4691): a subtle caption (InkSubtle) on the card's opaque ErrorSoft fill, 5.38:1,
+    // so it keeps its colour. This pins which two brushes the pair is, so a new fill or a dimmer note colour has to come back here.
+    [Fact]
+    public void The_note_under_Open_that_run_holds_4_5_to_1_on_the_failure_card()
+    {
+        var name = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Name";
+        var note = XDocument.Load(Path.Combine(UiSource.Library, "Views", "Workflows", "WorkflowsPage.axaml")).Descendants()
+            .Single(e => string.Equals(e.Attribute(name)?.Value, "RunFailureOpenNote", StringComparison.Ordinal));
+        var fill = XDocument.Load(Path.Combine(UiSource.Library, "Views", "Controls", "ControlStyles.axaml")).Descendants()
+            .Where(e => e.Attribute("Selector")?.Value.Split(',').Select(part => part.Trim()).Contains("Border.run-failure", StringComparer.Ordinal) ?? false)
+            .SelectMany(style => style.Elements())
+            .Single(e => string.Equals(e.Attribute("Property")?.Value, "Background", StringComparison.Ordinal)).Attribute("Value")?.Value;
+        var ink = XDocument.Load(Path.Combine(UiSource.Library, "Views", "SindriApp.axaml")).Descendants()
+            .Where(e => string.Equals(e.Attribute("Selector")?.Value, "TextBlock.subtle", StringComparison.Ordinal))
+            .SelectMany(style => style.Elements())
+            .Single(e => string.Equals(e.Attribute("Property")?.Value, "Foreground", StringComparison.Ordinal)).Attribute("Value")?.Value;
+
+        Assert.Equal("caption subtle", note.Attribute("Classes")?.Value);
+        Assert.Contains(note.Ancestors(), e => string.Equals(e.Attribute("Classes")?.Value, "run-failure", StringComparison.Ordinal));
+        Assert.Equal("{DynamicResource Brush.ErrorSoft}", fill);
+        Assert.Equal("{DynamicResource Brush.InkSubtle}", ink);
+        var ratio = Wcag.Contrast(BrushColor("InkSubtle"), BrushColor("ErrorSoft"));
+        Assert.True(ratio >= TextAa, string.Create(CultureInfo.InvariantCulture, $"the note is {ratio:F2}:1 on the failure card, below {TextAa}"));
     }
 
     // The region-focus headings (#4538) are Needs you's section-title and the Todo panel's body-strong title. Both sit under WCAG's large-text size
