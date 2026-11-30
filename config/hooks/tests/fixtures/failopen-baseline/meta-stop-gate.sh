@@ -14,12 +14,12 @@ failopen() { :; }   # baseline: the hook without its fail-open logging
 # own socket). Anything else: no team selected. Mirrors scripts/meta-team-lib.sh.
 if [ -z "${AW_META_TEAM:-}" ] && [ -n "${TMUX:-}" ]; then
   sock="${TMUX%%,*}"; sock="${sock##*/}"
-  mroot="${AW_STATE_DIR:-$HOME/.agentic-workflow}/meta"
+  mroot="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/meta"
   if [[ "$sock" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ "$sock" != default ] && { [ -f "$mroot/teams/$sock/team.json" ] || [ "$(jq -r 'if (.team | type) == "string" then .team else empty end' "$mroot/team.json" 2> /dev/null)" = "$sock" ]; }; then
     export AW_META_TEAM="$sock"
   fi
 fi
-META="${AW_META_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-meta}"
+META="${AW_META_BIN:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/bin/aw-meta}"
 [ -x "$META" ] || exit 0   # not installed: nothing to gate
 
 INPUT="$(cat 2>/dev/null || true)"

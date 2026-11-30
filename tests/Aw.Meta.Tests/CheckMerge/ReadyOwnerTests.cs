@@ -11,7 +11,9 @@ namespace Aw.Meta.Tests.CheckMerge;
 
 // #3854: in review.mode counts the lane that sent a pull request's first ready owns its readies. A later ready for that pull
 // request from another sender (a lane that typed the wrong number) does not count, and the ready check says it was ignored.
-// A ready with no sender name, and every ready outside counts mode, keep the newest-ready rule.
+// A ready with no sender name, and every ready outside counts mode, keep the newest-ready rule. The owner is matched by name or
+// by the socket of its first ready (#4607). The first ready owns whether or not meta dismissed it; only a ready marked not-owner
+// is dropped (#4608).
 public sealed class ReadyOwnerTests
 {
     private const string Head = "0123456789abcdef0123456789abcdef01234567";
@@ -37,10 +39,11 @@ public sealed class ReadyOwnerTests
     private async Task Inbox(string name, string body) => _ = await Sent(name, body);
 
     // The same, returning the message id so a test can dismiss or defer it.
-    private async Task<MessageId> Sent(string name, string body)
+    // The socket is the sender's name unless a test gives one: a renamed session keeps its socket, and "" records none.
+    private async Task<MessageId> Sent(string name, string body, string? socket = null)
     {
         var id = MessageId.From(string.Create(CultureInfo.InvariantCulture, $"m-{++_next}"));
-        var socket = "uds:/run/" + (name.Length == 0 ? "anon" : name) + ".sock";
+        socket ??= "uds:/run/" + (name.Length == 0 ? "anon" : name) + ".sock";
         var message = new InboxMessage(id, socket, name, body, A.At(_next), MessageClassifier.Classify(body));
         _ = await _world.Messages.RecordInbound(MetaWorld.Transcript, _next, [message], CancellationToken.None);
         return id;
@@ -48,7 +51,11 @@ public sealed class ReadyOwnerTests
 
     // What `aw-meta inbox-dismiss <id> --reason ...` and `inbox-defer` store on a message.
     private async Task Dismiss(MessageId id) =>
-        _ = await _world.Messages.Resolve(id, new MessageResolution(MessageResolutionKind.Dismissed, "wrong PR number"), CancellationToken.None);
+        _ = await _world.Messages.Resolve(id, new MessageResolution(MessageResolutionKind.Dismissed, "seen; holding for qa"), CancellationToken.None);
+
+    // What `aw-meta inbox-dismiss <id> --not-owner` stores: a dismissal with the not-owner mark.
+    private async Task NotOwner(MessageId id) =>
+        _ = await _world.Messages.Resolve(id, new MessageResolution(MessageResolutionKind.Dismissed, "wrong PR number") { NotOwner = true }, CancellationToken.None);
 
     private async Task Defer(MessageId id) =>
         _ = await _world.Messages.Resolve(id, new MessageResolution(MessageResolutionKind.Deferred, "gate running", A.At(1000)), CancellationToken.None);
@@ -192,16 +199,104 @@ public sealed class ReadyOwnerTests
         Assert.Equal($"the newest ready is at {Old}, the head is {Head}", Detail(response, "ready"));
     }
 
-    // The undo for a stray first ready: meta dismisses it, the next sender owns the readies, and readies it sent before the
-    // dismiss count. A later stray ready from the dismissed sender is ignored and named.
+    // #4607: a recycled lane sends its next ready under another name (its digest prompt) from the same socket. The socket of the
+    // owning ready is the owner too, the same rule as InboxMessage.IsFromLane.
+    private const string ApiSocket = "uds:/run/17693.sock";
+    private const string DigestName = "Read and continue from /home/dev/.agentic-workflow/digests/t1-api-2026-11-29.md, then carry on with the queue";
+
     [Fact, Trait("Lane", "unit")]
-    public async Task A_dismissed_first_ready_owns_nothing_so_the_next_sender_owns_the_readies()
+    public async Task The_owner_under_another_name_on_the_same_socket_still_owns_its_readies()
+    {
+        await Team();
+        _ = await Sent("t1-api", ReadyBody(sha: Old), ApiSocket);
+        _ = await Sent(DigestName, ReadyBody(), ApiSocket);
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal($"ready at {Head}", Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Another_name_on_another_socket_is_ignored_and_a_long_name_is_cut()
+    {
+        await Team();
+        _ = await Sent("t1-api", ReadyBody(), ApiSocket);
+        _ = await Sent(DigestName, ReadyBody(sha: Old), "uds:/run/20001.sock");
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal(
+            $"ready at {Head}; ignored the ready from {DigestName[..80]}... at {Old}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_no_socket_recorded_only_the_name_says_who_owns()
+    {
+        await Team();
+        _ = await Sent("t1-api", ReadyBody(sha: Old), string.Empty);
+        _ = await Sent("t1-ui", ReadyBody(), string.Empty);
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal(
+            $"the newest ready is at {Old}, the head is {Head}; ignored the ready from t1-ui at {Head}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
+    // #4608: the FIRST ready owns, dismissed or not. Meta dismisses readies as routine bookkeeping ("seen; holding for qa"), so a
+    // dismissal says nothing about who owns. Only the not-owner mark (`inbox-dismiss --not-owner`) drops a ready: it never owns
+    // and is no proof for the pull request.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_routinely_dismissed_first_ready_still_owns_so_a_later_stray_does_not_count()
+    {
+        await Team();
+        var first = await Sent("t1-api", ReadyBody(sha: Old));
+        await Dismiss(first);
+        await Inbox("t1-ui", ReadyBody(sha: Old, counts: "10 passed, 0 skipped, 3 failed"));
+        await Inbox("t1-api", ReadyBody());
+        Script();
+
+        var response = await Check();
+
+        Assert.True(response.Ready);
+        Assert.Equal($"ready at {Head}", Detail(response, "ready"));
+        Assert.Equal("1 count line(s), 0 failed", Detail(response, "counts"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_plainly_dismissed_stray_first_ready_still_owns_until_it_is_marked_not_owner()
+    {
+        await Team();
+        var stray = await Sent("t1-ui", ReadyBody(sha: Old));
+        await Inbox("t1-api", ReadyBody());
+        await Dismiss(stray);
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal(
+            $"the newest ready is at {Old}, the head is {Head}; ignored the ready from t1-api at {Head}: t1-ui sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
+    // The undo for a stray first ready: meta marks it not-owner, the next sender owns the readies, and readies it sent before
+    // the mark count. A later stray ready from the marked sender is ignored and named.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_first_ready_marked_not_owner_owns_nothing_so_the_next_sender_owns_the_readies()
     {
         await Team();
         var stray = await Sent("t1-ui", ReadyBody(sha: Old));
         await Inbox("t1-api", ReadyBody());
         await Inbox("t1-ui", ReadyBody(sha: Old));
-        await Dismiss(stray);
+        await NotOwner(stray);
         Script();
 
         var response = await Check();
@@ -213,18 +308,33 @@ public sealed class ReadyOwnerTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Dismissing_a_stray_first_ready_lets_the_real_lanes_earlier_ready_count()
+    public async Task Marking_a_stray_first_ready_not_owner_lets_the_real_lanes_earlier_ready_count()
     {
         await Team();
         var stray = await Sent("t1-ui", ReadyBody(sha: Old));
         await Inbox("t1-api", ReadyBody());
-        await Dismiss(stray);
+        await NotOwner(stray);
         Script();
 
         var response = await Check();
 
         Assert.True(response.Ready);
         Assert.Equal($"ready at {Head}", Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_ready_marked_not_owner_is_no_proof_even_when_it_is_the_newest_and_names_the_head()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody(sha: Old));
+        var stray = await Sent(string.Empty, ReadyBody());
+        await NotOwner(stray);
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal($"the newest ready is at {Old}, the head is {Head}", Detail(response, "ready"));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -245,7 +355,7 @@ public sealed class ReadyOwnerTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task With_every_ready_dismissed_there_is_no_owner_and_the_newest_still_counts()
+    public async Task With_every_ready_dismissed_the_first_still_owns()
     {
         await Team();
         var first = await Sent("t1-api", ReadyBody(sha: Old));
@@ -256,7 +366,40 @@ public sealed class ReadyOwnerTests
 
         var response = await Check();
 
-        Assert.True(response.Ready);
+        Assert.False(response.Ready);
+        Assert.Equal(
+            $"the newest ready is at {Old}, the head is {Head}; ignored the ready from t1-ui at {Head}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_every_ready_marked_not_owner_there_is_no_ready_at_all()
+    {
+        await Team();
+        var first = await Sent("t1-api", ReadyBody(sha: Old));
+        var second = await Sent("t1-ui", ReadyBody());
+        await NotOwner(first);
+        await NotOwner(second);
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal("no ready message for #190 naming a sha", Detail(response, "ready"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Outside_counts_mode_a_ready_marked_not_owner_is_no_proof_either()
+    {
+        await Team(ReviewConfig.OkMode);
+        await Inbox("t1-ideas", $"OK #190 at {Head}");
+        await Inbox("t1-api", ReadyBody());
+        var stray = await Sent("t1-ui", ReadyBody(sha: Old));
+        await NotOwner(stray);
+        Script();
+
+        var response = await Check();
+
         Assert.Equal($"ready at {Head}", Detail(response, "ready"));
     }
 }

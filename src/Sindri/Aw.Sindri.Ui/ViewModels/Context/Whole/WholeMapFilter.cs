@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 
-/// <summary>A search's filter on the whole map: the pure decision of what stays drawn. The kept nodes and tiles, the edges between them, and the columns and bands that still hold one; the rest is gone, not dimmed.</summary>
+/// <summary>A search's filter on the whole map: the pure decision of what stays drawn. The kept nodes and tiles, the edges between them, and the columns and bands that still hold one, each band counting what it still holds; the rest is gone, not dimmed.</summary>
 internal static class WholeMapFilter
 {
     /// <summary>The geometry cut down to some keys. The world stays whole, so lanes and coordinates do not move.</summary>
@@ -22,7 +22,9 @@ internal static class WholeMapFilter
             Edges = [.. geometry.Edges.Where(e => keep.Contains(e.From) && keep.Contains(e.To))],
             AreaEdges = [.. geometry.AreaEdges.Where(e => keep.Contains(e.From) && keep.Contains(e.To))],
             Columns = [.. geometry.Columns.Where(c => areas.Contains(c.AreaIndex))],
-            Bands = [.. geometry.Bands.Where(b => tileBands.Contains(b.Band) || nodes.Exists(n => n.Rect.CenterY >= b.Top && n.Rect.CenterY <= b.Top + b.Height))],
+            Bands = [.. geometry.Bands
+                .Where(b => tileBands.Contains(b.Band) || nodes.Exists(n => n.Rect.CenterY >= b.Top && n.Rect.CenterY <= b.Top + b.Height))
+                .Select(b => b with { Meta = NodeBands.MetaOfDrawn(nodes, tiles, b.Band) })],   // a heading counts what is drawn, not the whole map (issue 4306)
         };
     }
 
