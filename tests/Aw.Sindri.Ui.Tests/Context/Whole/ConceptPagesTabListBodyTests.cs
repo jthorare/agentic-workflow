@@ -116,7 +116,7 @@ public sealed class ConceptPagesTabListBodyTests
         List<string> bad = [.. actions.Where(static a => a.Detail.Contains(" ·", StringComparison.Ordinal)).Select(static a => a.Detail)];
 
         Expect.True(bad.Count == 0, "a detail can break before a separator: " + string.Join(" | ", bad));
-        Expect.True(actions.All(static a => a.Detail.Contains(" · ", StringComparison.Ordinal)), "every detail joins its parts with a no-break space, the dot, a space");
-        Expect.True(actions.All(static a => !a.RowName.Contains(' ', StringComparison.Ordinal)), "the accessible name reads with plain spaces, as before");
+        Expect.True(actions.TrueForAll(static a => a.Detail.Contains(" · ", StringComparison.Ordinal)), "every detail joins its parts with a no-break space, the dot, a space");
+        Expect.True(actions.TrueForAll(static a => !a.RowName.Contains(' ', StringComparison.Ordinal)), "the accessible name reads with plain spaces, as before");
     }
 }
