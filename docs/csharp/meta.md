@@ -350,8 +350,10 @@ the skip off there at once.
 A hook that must always run
 gets the notice and never a flag: a hook listed under `mandatory` in either budget file, and a hook that denied (exit code 2)
 in that session. The checked-in file lists every hook that can deny: `block-destructive`, `block-push-main`,
-`detect-secrets`, `done-gate`, `scope-gate`, `send-gate`, `retry-gate` and `dup-script-gate`. So one of them has no flag
-in a session where it has not denied yet. The calls in `_nosid.jsonl` are
+`detect-secrets`, `done-gate`, `scope-gate`, `send-gate`, `retry-gate`, `dup-script-gate`, `trait-check-edit`,
+`trait-check-stop`, `meta-stop-gate`, `meta-lane-gate`, `outbox-flush` and `external-write-guard`. So one of them has no
+flag in a session where it has not denied yet. `config/hooks/tests/hook-budget-skip.test.sh` reads the hook scripts and
+fails when one that can deny (an `exit 2`, a deny or a block answer) is not on the list. The calls in `_nosid.jsonl` are
 reported and not judged, because a budget is per session.
 
 `aw-meta health` shows one advisory line, the first three budgets that are over, and never raises attention for it:
