@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
@@ -30,13 +31,14 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
         Server.WorkflowsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
     }
 
-    // morning-check, served active or off, opened on its runs
-    private async Task<(Window Window, ShellViewModel Shell)> Opened(int? active)
+    // morning-check, served active or off, opened on its runs in a window of the given width
+    private async Task<(Window Window, ShellViewModel Shell)> Opened(int? active, double width = 1280)
     {
         ServeMorningCheck(active);
         Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", "found");
         Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Api("workflows-slug-runs", "list-three");
-        var (window, shell) = await Connected(width: 1280, height: 900);
+        var (window, shell) = await Connected(width: width, height: 900);
+        Assert.True(Math.Abs(window.Bounds.Width - width) < 0.5, string.Create(CultureInfo.InvariantCulture, $"the window is {window.Bounds.Width:0.#} wide, not the {width:0.#} the test asked for"));
         shell.GoTo(PageId.Workflows);
         await Until(window, () => shell.Workflows.Rows.Count > 0, "the Workflows page never read the list");
         await shell.Workflows.OpenWorkflow(Slug, CancellationToken.None);
@@ -91,6 +93,15 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
         }
 
         return shown;
+    }
+
+    // The confirm's inner right edge, in the window: the right edge of the panel's content, inside the panel's own inset. The button row ends there.
+    private static double ConfirmInnerRight(Window window)
+    {
+        Settle(window);
+        var content = Named<Border>(window, "WorkflowDeleteConfirm").Child ?? throw new InvalidOperationException("The Delete confirm has no content.");
+        var right = content.TranslatePoint(new Point(x: content.Bounds.Width, y: 0), window) ?? throw new InvalidOperationException("The Delete confirm is not in the window.");
+        return right.X;
     }
 
     private static double DeleteLeft(Window window) => Place(window, "WorkflowDeleteYes").X;
@@ -160,6 +171,23 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
         await Until(window, () => Visible(window, "WorkflowDeleteYes") && Visible(window, "WorkflowDeleteOpenRun"), "the Delete form never came back after the cancel");
         DeleteStays(delete, DeleteLeft(window), "the Delete form that waits for the run");
         EndsBeforeDelete(LeftGroup(window), delete, "the Delete form that waits for the run");
+    });
+
+    // Delete is at the right edge of the confirm (#4694): a place that looks meant, and still one fixed place that no button of the left group reaches.
+    // 1000 is the narrowest window the app allows (Size.WindowMinWidth, UiPreferences.MinWidth).
+    [Theory]
+    [InlineData(UiPreferences.MinWidth)]
+    [InlineData(1280)]
+    public Task Delete_ends_at_the_right_edge_of_the_confirm(double width) => OnUi(async () =>
+    {
+        var (window, shell) = await Opened(active: null, width);
+        shell.Workflows.RequestDelete();
+        await Until(window, () => Visible(window, "WorkflowDeleteYes"), "the confirm never showed Delete");
+
+        var delete = Place(window, "WorkflowDeleteYes");
+        var edge = ConfirmInnerRight(window);
+
+        Assert.True(Math.Abs(delete.Right - edge) <= 1, string.Create(CultureInfo.InvariantCulture, $"at {width:0.#} wide Delete is at x {delete.X:0.#} to {delete.Right:0.#}; the confirm's inner right edge is at x {edge:0.#}, so Delete is not right-aligned to it"));
     });
 
     // the runs as served from now on, with the 115's run (the last row of the golden) in the given status
