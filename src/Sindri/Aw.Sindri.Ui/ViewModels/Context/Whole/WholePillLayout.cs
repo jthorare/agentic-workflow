@@ -27,7 +27,7 @@ internal static class WholePillLayout
         {
             var style = WholeEdgeStyle.Of(edge);
             var (width, height) = box(style.Pill);
-            if (byKey.TryGetValue(edge.From, out var from) && byKey.TryGetValue(edge.To, out var to) && LinkLabelPlacer.Place(from, to, width, height, rects) is { } at)
+            if (byKey.TryGetValue(edge.From, out var from) && byKey.TryGetValue(edge.To, out var to) && LinkLabelPlacer.Place(from, to, width, height, rects, (edge.X1, edge.Y1, edge.X2, edge.Y2)) is { } at)
             {
                 pills.Add(new WholePill(style, at.CenterX, at.CenterY));
             }

@@ -15,15 +15,18 @@ internal static class LinkLabelPlacer
     /// <param name="width">The label's width.</param>
     /// <param name="height">The label's height.</param>
     /// <param name="nodes">Every obstacle on the canvas: each node and each heading strip (#4442).</param>
+    /// <param name="line">The line the canvas draws for the link, which a slid label follows; null for the line between the two nodes' centres.</param>
     /// <returns>The label's rectangle: centred on the stretch, or slid along it off what lies on the centre; null when no place on a stretch is free.</returns>
-    internal static WholeRect? Place(WholeRect from, WholeRect to, double width, double height, IReadOnlyList<WholeRect> nodes)
+    internal static WholeRect? Place(WholeRect from, WholeRect to, double width, double height, IReadOnlyList<WholeRect> nodes, (double X1, double Y1, double X2, double Y2)? line = null)
     {
         ArgumentNullException.ThrowIfNull(nodes);
+        var drawn = line ?? (from.CenterX, from.CenterY, to.CenterX, to.CenterY);
+        (double X1, double Y1, double X2, double Y2) turnedDrawn = (drawn.Y1, drawn.X1, drawn.Y2, drawn.X2);   // x and y swapped, like the nodes below
 
         // The stretch between two nodes side by side is the stretch between two nodes one above the other with x and y swapped.
         var (turnedFrom, turnedTo) = (Turned(from), Turned(to));
         var centred = Centred(turnedFrom, turnedTo, (height, width)).Select(Turned).Concat(Centred(from, to, (width, height)));
-        var slid = Slid(turnedFrom, turnedTo, (height, width), nodes.Select(Turned)).Select(Turned).Concat(Slid(from, to, (width, height), nodes));
+        var slid = Slid(turnedFrom, turnedTo, (height, width), nodes.Select(Turned), turnedDrawn).Select(Turned).Concat(Slid(from, to, (width, height), nodes, drawn));
         return FirstFree(centred, nodes) ?? FirstFree(slid, nodes);   // both centres first: a label that had a place keeps it
     }
 
@@ -67,28 +70,30 @@ internal static class LinkLabelPlacer
     }
 
     // The label slid along the gap (#4581): 8 px above and 8 px below each obstacle that lies on the label's way (nearer when a node's own 8 px leave less),
-    // nearest to the middle first, and on the line between the two nodes' centres.
-    private static IEnumerable<WholeRect> Slid(WholeRect a, WholeRect b, (double Width, double Height) label, IEnumerable<WholeRect> obstacles)
+    // nearest to the middle first, and on the line drawn for the link.
+    private static IEnumerable<WholeRect> Slid(WholeRect a, WholeRect b, (double Width, double Height) label, IEnumerable<WholeRect> obstacles, (double X1, double Y1, double X2, double Y2) drawn)
     {
         if (Gap(a, b, label.Height) is not { } gap)
         {
             yield break;
         }
 
-        var (first, last) = (LeftAt(a, b, label, gap.Low), LeftAt(a, b, label, gap.High));
+        // A drawn line that does not rise has no place for each height: the line between the centres does (a gap has the centres at different heights).
+        var line = Math.Abs(drawn.Y2 - drawn.Y1) > 1e-9 ? drawn : (a.CenterX, a.CenterY, b.CenterX, b.CenterY);
+        var (first, last) = (LeftAt(line, label, gap.Low), LeftAt(line, label, gap.High));
         var (left, right) = (Math.Min(first, last), Math.Max(first, last) + label.Width);
         var crossing = obstacles.Where(o => o.Bottom > gap.Low && o.Y < gap.High + label.Height && o.Right > left && o.X < right);
         var tops = crossing.SelectMany(o => (double[])[o.Y - label.Height - (Clearance / 2), o.Bottom + (Clearance / 2)]).Select(y => Math.Clamp(y, gap.Low, gap.High)).Distinct().OrderBy(y => Math.Abs(y - gap.Middle));
         foreach (var y in tops)
         {
-            yield return new WholeRect(LeftAt(a, b, label, y), y, label.Width, label.Height);
+            yield return new WholeRect(LeftAt(line, label, y), y, label.Width, label.Height);
         }
     }
 
-    // The left edge of a label whose top is at y and whose centre lies on the line between the two nodes' centres (a gap has the centres at different heights).
-    private static double LeftAt(WholeRect a, WholeRect b, (double Width, double Height) label, double y)
+    // The left edge of a label whose top is at y and whose centre lies on the line.
+    private static double LeftAt((double X1, double Y1, double X2, double Y2) line, (double Width, double Height) label, double y)
     {
-        var along = (y + (label.Height / 2) - a.CenterY) / (b.CenterY - a.CenterY);
-        return a.CenterX + ((b.CenterX - a.CenterX) * along) - (label.Width / 2);
+        var along = (y + (label.Height / 2) - line.Y1) / (line.Y2 - line.Y1);
+        return line.X1 + ((line.X2 - line.X1) * along) - (label.Width / 2);
     }
 }
