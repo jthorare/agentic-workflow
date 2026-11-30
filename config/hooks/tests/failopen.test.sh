@@ -240,6 +240,10 @@ run_case "meta-stop-gate: empty stdin" meta-stop-gate.sh "" "meta-stop-gate empt
 run_case "meta-stop-gate: no transcript_path" meta-stop-gate.sh '{"session_id":"s1"}' "meta-stop-gate field-missing" AW_META_BIN="$FAKE_BIN/aw-meta"
 run_case "meta-stop-gate: aw-meta errors" meta-stop-gate.sh "$META_STOP" "meta-stop-gate meta-exit-2" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 run_case "meta-stop-gate: nothing owed logs nothing" meta-stop-gate.sh "$META_STOP" "-" AW_META_BIN="$FAKE_BIN/aw-meta"
+# HOME, AW_STATE_DIR and AW_META_BIN all unset (#4613): no path to aw-meta is left, so the hook has nothing to gate and
+# exits 0. An empty AW_META_BIN reads as unset in the hook's ${AW_META_BIN:-...}. The second row takes the tmux team lookup too.
+NO_HOME=1 WANT_RC=0 run_case "meta-stop-gate: HOME, AW_STATE_DIR and AW_META_BIN unset" meta-stop-gate.sh "$META_STOP" "-" AW_META_BIN=
+NO_HOME=1 WANT_RC=0 run_case "meta-stop-gate: HOME, AW_STATE_DIR and AW_META_BIN unset, on a tmux socket" meta-stop-gate.sh "$META_STOP" "-" AW_META_BIN= TMUX=/tmp/tmux-0/teamx,1,0
 run_case "meta-outbox: empty stdin" meta-outbox.sh "" "meta-outbox empty-input" AW_META_BIN="$FAKE_BIN/aw-meta"
 run_case "meta-outbox: aw-meta errors" meta-outbox.sh "$META_SEND" "meta-outbox meta-exit-2" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 run_case "meta-outbox: recorded send logs nothing" meta-outbox.sh "$META_SEND" "-" AW_META_BIN="$FAKE_BIN/aw-meta"
