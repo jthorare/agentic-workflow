@@ -41,10 +41,12 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WfDeleteActive(string name) => $"{name} is active. Pause it, then delete it.";
 
-    /// <summary>The confirm while a run is going (SND-GRAPH-115).</summary>
+    /// <summary>The confirm while a run is going (SND-GRAPH-115). When this confirm's own Pause turned the workflow off, it says so: the person asked for a delete, not a pause (#4593).</summary>
     /// <param name="name">The workflow's name.</param>
+    /// <param name="pausedHere">True when the confirm's Pause turned the workflow off.</param>
     /// <returns>The words.</returns>
-    internal static string WfDeleteInFlight(string name) => $"A run of {name} is still going. Delete it after the run ends.";
+    internal static string WfDeleteInFlight(string name, bool pausedHere) =>
+        $"A run of {name} is still going. Delete it after the run ends." + (pausedHere ? " It is off now." : string.Empty);
 
     /// <summary>The pause form's note when Sindri said the workflow is active (SND-GRAPH-114) and the list, read again, still shows it off: Pause sent nothing (#4593).</summary>
     /// <param name="name">The workflow's name.</param>

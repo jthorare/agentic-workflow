@@ -47,7 +47,7 @@ internal sealed partial class WorkflowsPageViewModel
     {
         DeleteForm.Off => Labels.WfDeleteConfirm(Runs.Title),
         DeleteForm.Active => Labels.WfDeleteActive(Runs.Title),
-        DeleteForm.InFlight => Labels.WfDeleteInFlight(Runs.Title),
+        DeleteForm.InFlight => Labels.WfDeleteInFlight(Runs.Title, _deletePausedHere),
         DeleteForm.Closed => string.Empty,
         _ => string.Empty,
     };
@@ -252,6 +252,7 @@ internal sealed partial class WorkflowsPageViewModel
 
         _deleteForm = form;
         _deleteSaidActive = false;
+        _deletePausedHere &= form is DeleteForm.Off or DeleteForm.InFlight;   // a closed confirm, or one that must pause again, paused nothing yet
         OnChanged(nameof(IsConfirmingDelete));
         OnChanged(nameof(IsDeleteOffForm));
         OnChanged(nameof(IsDeleteActiveForm));

@@ -9,6 +9,9 @@ internal sealed partial class WorkflowsPageViewModel
     // true when the pause form came from Sindri's 114 answer and not from the list's row: the row may be behind (#4593)
     private bool _deleteSaidActive;
 
+    // true once this confirm's own Pause turned the workflow off: a 115 refusal after it says "It is off now." (#4593)
+    private bool _deletePausedHere;
+
     /// <summary>True while the open workflow's delete is on the way: the red button shows "Deleting…" and is off, and a second press does nothing.</summary>
     public bool IsDeleting => _deleting.Contains(Runs.Slug);
 
@@ -39,10 +42,12 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         DeleteNoteText = string.Empty;
+        var wasActive = OpenRow is { IsActive: true };
         await Pause(cancellationToken).ConfigureAwait(true);
         if (IsDeleteActiveForm && OpenRow is { IsActive: false })
         {
             SetDeleteForm(DeleteForm.Off);
+            _deletePausedHere = wasActive;   // a row that was off before the press was not paused by it
         }
     }
 
