@@ -178,6 +178,14 @@ public sealed class WorktreeRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_lock_reason_with_a_line_break_is_printed_on_one_line()
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "usb disk\nback on monday" });
+
+        Assert.Contains("locked (git worktree lock): usb disk back on monday", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_worktree_outside_the_allowed_roots_is_kept() => AssertKept(Judge(Merged() with { UnderAllowedRoot = false }), "allowed");
 
     [Fact, Trait("Lane", "unit")]

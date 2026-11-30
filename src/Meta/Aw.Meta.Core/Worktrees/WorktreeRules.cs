@@ -60,7 +60,7 @@ internal static class WorktreeRules
 
         if (facts.Locked)
         {
-            reasons.Add(string.IsNullOrWhiteSpace(facts.LockReason) ? "locked (git worktree lock)" : "locked (git worktree lock): " + facts.LockReason);
+            reasons.Add(string.IsNullOrWhiteSpace(facts.LockReason) ? "locked (git worktree lock)" : "locked (git worktree lock): " + OneLine(facts.LockReason));
         }
 
         DoneOnBranch(facts, reasons);
@@ -262,4 +262,7 @@ internal static class WorktreeRules
     private static string Sha7(string sha) => sha.Length > 7 ? sha[..7] : sha;
 
     private static string Short(string command) => command.Length > 60 ? command[..60] + "..." : command;
+
+    // A reason set by hand with "git worktree lock --reason" may hold a line break; a kept line stays one line.
+    private static string OneLine(string text) => string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 }
