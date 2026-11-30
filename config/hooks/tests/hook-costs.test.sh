@@ -337,5 +337,43 @@ check "safety: Codex lines are adapter + script only" "$(jq -r '[.hooks.PreToolU
   "$(printf "'%s' '%s' # aw:%s\n" "$CXS/adapters/codex.sh" "$CXS/block-destructive.sh" block-destructive "$CXS/adapters/codex.sh" "$CXS/block-push-main.sh" block-push-main "$CXS/adapters/codex.sh" "$CXS/detect-secrets.sh" detect-secrets)"
 check "safety: no command names AW_HOOK_CALL or the wrapper" "$(cat "$CDI/settings.json" "$CXH/hooks.json" | grep -c 'AW_HOOK_CALL\|hook-run')" "0"
 
+# --- 15. A capture that can't be written (a full TMPDIR): the hook's output and exit code still pass (issue 4621) ---
+# nofile <out> <err> <cmd...>: run the command where every write to a regular file fails (file size limit 0, SIGXFSZ
+# ignored, so a write returns an error as on a full disk); its stdout and stderr leave through pipes. Prints the exit code.
+nofile() {
+  local o="$1" e="$2"; shift 2
+  { { ( trap '' XFSZ; ulimit -f 0; exec "$@" ) 2>&3 3>&- 4>&-; echo "$?" >&4; } | cat > "$o"; } 3>&1 4> "$WORK/nf.rc" | cat > "$e"
+  cat "$WORK/nf.rc"
+}
+# count-stdin.sh: prints how many bytes it read on stdin (a done-gate block is JSON on stdout with exit 0).
+cat > "$H/count-stdin.sh" <<'EOF'
+#!/usr/bin/env bash
+n="$(wc -c)"
+printf '{"decision":"block","stdin":%s}' "${n//[^0-9]/}"
+EOF
+chmod +x "$H/count-stdin.sh"
+claude_payload sess-nf Stop > "$WORK/nf.json"
+rc="$(nofile "$WORK/nf.o" "$WORK/nf.e" bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 7 4 3 < "$WORK/nf.json")"
+check "no file writes: exit code kept" "$rc" "3"
+check "no file writes: stdout still passes" "$(cat "$WORK/nf.o")" "ooooooo"
+check "no file writes: stderr still passes" "$(cat "$WORK/nf.e")" "eeee"
+{ claude_payload sess-nf Stop | head -c 60; head -c 200000 "$WORK/big.o" | tr -d '"\\'; printf '"}'; } > "$WORK/nf.big.json"
+want="$(wc -c < "$WORK/nf.big.json" | tr -d ' ')"
+rc="$(nofile "$WORK/nf.o" "$WORK/nf.e" bash "$H/hook-run.sh" aw:count "$H/count-stdin.sh" < "$WORK/nf.big.json")"
+check "no file writes: a block (JSON on stdout, exit 0) comes out, with a 200 KB payload read whole" "$rc:$(cat "$WORK/nf.o")" "0:{\"decision\":\"block\",\"stdin\":$want}"
+check "no file writes: the wrapper prints nothing of its own" "$(wc -c < "$WORK/nf.e" | tr -d ' ')" "0"
+# A TMPDIR that is a file, or missing: the same output, and the record still counts the bytes.
+: > "$WORK/tmp-is-a-file"
+for t in "$WORK/tmp-is-a-file" "$WORK/no-such-tmp"; do
+  claude_payload "sess-tmp-${t##*/}" Stop > "$WORK/p.json"
+  out="$(TMPDIR="$t" bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 7 4 3 < "$WORK/p.json" 2> "$WORK/err")"; rc=$?
+  check "TMPDIR ${t##*/}: rc / stdout / stderr kept" "$rc:$out:$(cat "$WORK/err")" "3:ooooooo:eeee"
+  check "TMPDIR ${t##*/}: recorded with byte counts" "$(field "$COSTS/sess-tmp-${t##*/}.jsonl" '[.rc, .out, .err] | map(tostring) | join(",")')" "3,7,4"
+done
+# The hook's stdin is the payload byte for byte (no newline added).
+printf 'a b' > "$WORK/arg.o"; : > "$WORK/arg.e"
+bash "$H/hook-run.sh" aw:catf "$H/catf.sh" "$WORK/arg.o" "$WORK/arg.e" 0 "$WORK/exact.stdin" < "$WORK/in.json" > /dev/null 2>&1
+check "wrapper: the script's stdin is the payload byte for byte" "$(cmp -s "$WORK/in.json" "$WORK/exact.stdin" && echo same)" "same"
+
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
