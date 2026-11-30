@@ -111,6 +111,20 @@ public sealed class RunCalledRunFailureTests
         Assert.True(page.IsRuns, "the page did not go back up to the workflow");
     }
 
+    [Theory]
+    [InlineData("nightly")]
+    [InlineData("@1:7")]
+    public async Task A_called_run_id_with_no_workflow_in_it_opens_the_step(string served)
+    {
+        // #4672 item 7: a run id is "<slug>@<revision>:<n>"; one with no slug before an '@' names no workflow to open, and must not throw
+        var page = await OnTheParentRun(NodeError, served);
+
+        await page.OpenFailedStep(Token);
+
+        Assert.True(page.IsRuns, "the page did not go back up to the workflow");
+        Assert.Equal(Slug, page.Runs.Slug);
+    }
+
     [Fact]
     public async Task Back_while_the_called_workflow_is_read_keeps_the_page_where_the_person_went()
     {
