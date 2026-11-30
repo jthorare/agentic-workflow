@@ -565,7 +565,18 @@ With `worktrees.enabled: false` the two automatic triggers only report ("would r
 
 **Keeping a tree for a queued job.** Rule 4 sees only a process that runs now. A queued job (before and after
 screenshots, a gate script behind the heavy lock) has no process in the tree yet. A `merge-run` sweep then removes the
-tree under it (#4604). The owning lane prevents that with two commands:
+tree under it (#4604). The owning lane prevents that when it starts the job through `scripts/worktree-kept.sh`:
+
+1. Start the queued job as `scripts/worktree-kept.sh [--tree <path>] --reason "<what is queued>" -- <command...>`.
+   The wrapper keeps the tree, runs the command and releases the tree when the command ends, also on TERM and INT.
+   `--tree` defaults to the worktree of the current directory. A detached start works the same:
+   `setsid nohup scripts/worktree-kept.sh --reason "gate for #123" -- bash gate.sh > gate.log 2>&1 < /dev/null &`.
+2. Read the exit code: it is the command's own. Exit 3 means the keep failed and the command did not run.
+   `AW_WORKTREE_KEPT_SOFT=1` runs the command anyway, with a warning.
+3. Start a second job in the same tree through the wrapper too. It finds the lock, prints "already kept" with the
+   reason, and releases nothing. The first job's release still frees the tree for both.
+
+The two hand commands stay as the fallback, for a job the wrapper can't start:
 
 1. Run `aw-meta worktree-keep <path> --reason "<what is queued>"` before you queue a job in the tree.
 2. Run `aw-meta worktree-keep <path> --release` when the job ends.
