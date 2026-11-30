@@ -9,7 +9,13 @@ internal static class RecordSql
     /// <summary>The page commit's transaction is a write session, so the freed pages of every delete are zeroed (spec §4.5).</summary>
     internal const string SecureDelete = "PRAGMA secure_delete = ON";
 
-    internal const string Existing = "SELECT version, text_hash, ruleset, blocked, removed_at, audience_key, updated_at FROM source_record WHERE key = @key";
+    internal const string Existing = "SELECT version, text_hash, ruleset, blocked, removed_at, audience_key, updated_at, pull_facts FROM source_record WHERE key = @key";
+
+    /// <summary>An unchanged record was read again: its sync time moves, nothing else (#4520).</summary>
+    internal const string TouchSynced = "UPDATE source_record SET synced_at = @synced WHERE key = @key";
+
+    /// <summary>A sync asked its feed for a stored record and got none back: its sync time moves, so the re-read asks for others next (#4520). Never a tombstone or another source's record.</summary>
+    internal const string TouchAsked = "UPDATE source_record SET synced_at = @synced WHERE key = @key AND source = @source AND removed_at IS NULL";
 
     internal const string UpsertRecord =
         "INSERT INTO source_record (key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, text_hash, ruleset, blocked, removed_at, synced_at, health, due_at, description, pull_facts) " +

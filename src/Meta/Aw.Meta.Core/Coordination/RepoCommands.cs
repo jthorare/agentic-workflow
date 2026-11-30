@@ -37,6 +37,14 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <returns>The trimmed output, or AW-META-012 / AW-META-009.</returns>
     public ValueTask<Result<string>> Git(string cwd, params string[] args) => Run(cwd, ["git", .. args]);
 
+    /// <summary>
+    /// Lists the repo's worktrees with "git worktree list --porcelain", the whole output kept. Any other call keeps the last 64 KB of its
+    /// output, and a list of some 500 worktrees is longer: cut, it lost the main worktree and the trees git lists first (issue 4604).
+    /// </summary>
+    /// <param name="repo">A directory of the repo.</param>
+    /// <returns>The porcelain output, or AW-META-012 / AW-META-009.</returns>
+    public ValueTask<Result<string>> WorktreeList(string repo) => Run(repo, ["git", "worktree", "list", "--porcelain"], int.MaxValue);
+
     /// <summary>Runs gh in a directory.</summary>
     /// <param name="cwd">The working directory.</param>
     /// <param name="args">The arguments after "gh".</param>
@@ -225,9 +233,9 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
         return json.IsError ? json.Error : GhJson.MergeCommit(json.Value) is { } sha ? sha : Unexpected("gh pr view --json mergeCommit");
     }
 
-    private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv)
+    private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv, int tailCharacters = CommandRequest.DefaultTailCharacters)
     {
-        var ran = await runner.Run(new CommandRequest(argv, _limit) { Cwd = cwd }, _cancellation).ConfigureAwait(false);
+        var ran = await runner.Run(new CommandRequest(argv, _limit) { Cwd = cwd, TailCharacters = tailCharacters }, _cancellation).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;

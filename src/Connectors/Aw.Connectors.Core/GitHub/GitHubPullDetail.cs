@@ -9,4 +9,5 @@ namespace Aw.Connectors.Core.GitHub;
 /// <param name="HeadSha">The head commit ('head.sha'), or null when the reply had none.</param>
 /// <param name="Mergeable">'mergeable': false when GitHub found a conflict, null while it has not worked it out (or on a reply without it).</param>
 /// <param name="HeadRef">The head branch name ('head.ref'), or null when the reply had none.</param>
-public sealed record GitHubPullDetail(bool Merged, bool Draft, DateTimeOffset? MergedAt, IReadOnlyList<string> Paths, IReadOnlyList<string>? RequestedReviewers = null, string? HeadSha = null, bool? Mergeable = null, string? HeadRef = null);
+/// <param name="Entry">The same pull request as an issue-list entry (title, body, author, dates, comment count), read from the same reply, so a pull request can be re-read with this one call (#4520); null when the reply lacked the fields the cursor needs.</param>
+public sealed record GitHubPullDetail(bool Merged, bool Draft, DateTimeOffset? MergedAt, IReadOnlyList<string> Paths, IReadOnlyList<string>? RequestedReviewers = null, string? HeadSha = null, bool? Mergeable = null, string? HeadRef = null, GitHubIssue? Entry = null);

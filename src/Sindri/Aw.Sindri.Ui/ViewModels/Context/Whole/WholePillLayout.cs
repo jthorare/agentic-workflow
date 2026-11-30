@@ -15,10 +15,7 @@ internal static class WholePillLayout
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(drawn);
         ArgumentNullException.ThrowIfNull(box);
-        // Obstacles (#4442): every node and every heading strip, so a label never covers a layer's title.
-        var rects = geometry.Nodes.Select(n => n.Rect).ToList();
-        rects.AddRange(geometry.Bands.Select(b => new WholeRect(0, b.LaneTop, geometry.World.Width, WholeMapLayout.LaneLabel)));
-        rects.AddRange((geometry.AreaBands ?? []).Where(b => !b.Sub).Select(b => b.Rect));
+        var rects = Obstacles(geometry);
         var byKey = new Dictionary<string, WholeRect>(StringComparer.Ordinal);
         foreach (var node in geometry.Nodes)
         {
@@ -30,12 +27,30 @@ internal static class WholePillLayout
         {
             var style = WholeEdgeStyle.Of(edge);
             var (width, height) = box(style.Pill);
-            if (byKey.TryGetValue(edge.From, out var from) && byKey.TryGetValue(edge.To, out var to) && LinkLabelPlacer.Place(from, to, width, height, rects) is { } at)
+            if (byKey.TryGetValue(edge.From, out var from) && byKey.TryGetValue(edge.To, out var to) && LinkLabelPlacer.Place(from, to, (width, height), rects, (edge.X1, edge.Y1, edge.X2, edge.Y2)) is { } at)
             {
                 pills.Add(new WholePill(style, at.CenterX, at.CenterY));
             }
         }
 
         return WholePillPlacer.Place(pills, scale, rects);
+    }
+
+    /// <summary>
+    /// Everything a link label must keep off (#4442, #4581): every node and every heading strip the canvas draws. The one list: a new kind of heading goes in
+    /// here, and LinkLabelObstaclesTests checks every layout against it.
+    /// </summary>
+    /// <param name="geometry">The map's geometry.</param>
+    /// <returns>The nodes, each band's heading row, each column's header and each heading of an opened area (its sub-groups' too).</returns>
+    internal static IReadOnlyList<WholeRect> Obstacles(WholeMapGeometry geometry)
+    {
+        ArgumentNullException.ThrowIfNull(geometry);
+        return
+        [
+            .. geometry.Nodes.Select(n => n.Rect),
+            .. geometry.Bands.Select(b => new WholeRect(0, b.LaneTop, geometry.World.Width, WholeMapLayout.LaneLabel)),
+            .. geometry.Columns.Select(c => new WholeRect(c.Rect.X, c.Rect.Y, c.Rect.Width, WholeMapLayout.HeaderHeight)),
+            .. (geometry.AreaBands ?? []).Select(b => b.Rect),
+        ];
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Aw.Meta.Tests.Cli;
@@ -71,6 +72,97 @@ public sealed class WorktreeKeepCommandTests : IDisposable
 
         Assert.True(second.Exit == 0, second.Out + second.Err);
         Assert.Matches(@"^released: \S*feat \(was not kept\)\s*$", second.Out);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Keeping_again_with_the_same_reason_says_unchanged_and_leaves_the_lock()
+    {
+        await Open();
+        _ = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        var again = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        Assert.True(again.Exit == 0, again.Out + again.Err);
+        Assert.Matches(@"^kept: \S*feat \(shots queued\); unchanged\s*$", again.Out);
+        Assert.Contains("locked shots queued", Porcelain(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_reason_git_quotes_reads_back_as_typed_in_the_list_the_sweep_the_merge_and_the_replaced_text()
+    {
+        const string Typed = "k\u00e4se \"shots\" in c:\\tmp";
+        await Open();
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", Typed);
+
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.Contains("locked \"k\\303\\244se \\\"shots\\\" in c:\\\\tmp\"", Porcelain(), StringComparison.Ordinal);   // what git stores and prints
+        var list = await _lab.Cli.Run("worktree-list");
+        var sweep = await _lab.Cli.Run("worktree-sweep", "--dry-run");
+        Assert.Contains("locked (git worktree lock): " + Typed, list.Out, StringComparison.Ordinal);
+        Assert.Contains("locked (git worktree lock): " + Typed, sweep.Out, StringComparison.Ordinal);
+
+        Assert.Equal(0, (await _lab.Cli.Run("gate-run", "7")).Exit);
+        var merge = await _lab.Cli.Run("merge-run", "7");
+
+        Assert.True(merge.Out.Contains("locked (git worktree lock): " + Typed, StringComparison.Ordinal), merge.Out + merge.Err);
+
+        var same = await _lab.Cli.Run("worktree-keep", _feat, "--reason", Typed);
+        var other = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "perf run queued", "--json");
+
+        Assert.EndsWith("; unchanged", same.Out.TrimEnd(), StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(other.Out);
+        Assert.Equal(Typed, document.RootElement.GetProperty("previousReason").GetString());
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("-")]
+    [InlineData("--")]
+    [InlineData("--force")]
+    [InlineData("-f until the shots land")]
+    public async Task A_reason_that_starts_with_a_dash_reaches_git_as_the_reason(string reason)
+    {
+        await Open();
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", reason);
+
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.EndsWith("feat (" + reason + ")", keep.Out.TrimEnd(), StringComparison.Ordinal);
+        Assert.Contains("\nlocked " + reason + "\n", Porcelain() + "\n", StringComparison.Ordinal);
+        Assert.True(Directory.Exists(_feat));
+
+        var release = await _lab.Cli.Run("worktree-keep", _feat, "--release");
+
+        Assert.True(release.Exit == 0, release.Out + release.Err);
+        Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
+    }
+
+    // Issue 4604: the command runner keeps the last 64 KiB of a command's output, and "git worktree list --porcelain" passes that with
+    // some 500 worktrees. The list then lost its head: the main worktree and the trees listed first.
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tree_at_the_head_of_a_worktree_list_longer_than_64_KiB_is_still_found()
+    {
+        await Open();
+        var head = WorktreeLab.GitOut(_lab.Repo, "rev-parse", "HEAD");
+        for (var i = 0; i < 500; i++)
+        {
+            // git lists a worktree from its admin directory alone, so 500 of those stand in for 500 checkouts. git sorts by path: "feat" comes before "zz-".
+            var name = string.Create(CultureInfo.InvariantCulture, $"zz-fake-{i:D3}");
+            var admin = Path.Combine(_lab.Repo, ".git", "worktrees", name);
+            _ = Directory.CreateDirectory(admin);
+            await File.WriteAllTextAsync(Path.Combine(admin, "gitdir"), Path.Combine(_lab.Root, name + "-" + new string('x', 80), ".git") + "\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(admin, "HEAD"), head + "\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(admin, "commondir"), "../..\n", TestContext.Current.CancellationToken);
+        }
+
+        var listed = Porcelain();
+        Assert.True(listed.Length > 64 * 1024, string.Create(CultureInfo.InvariantCulture, $"the list is {listed.Length} characters"));
+        Assert.True(listed.IndexOf("worktree " + _feat + "\n", StringComparison.Ordinal) < listed.Length - (64 * 1024), "the kept tree is not in the first part of the list");
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.Contains("locked shots queued", Porcelain(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

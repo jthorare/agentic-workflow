@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Projects.Cards;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.TruthSources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 using Aw.Sindri.Core.Reviews;
@@ -46,5 +47,17 @@ public sealed class ProjectTruthPageTests
         Assert.Equal(_repos, asked.Repos.Order(StringComparer.Ordinal).ToArray());
         _ = Assert.Single(attached.Projects.Single(static c => c.Key == "prj_a").Truth.OpenPrs);
         Assert.Empty(attached.Projects.Single(static c => c.Key == "prj_b").Truth.OpenPrs);
+    }
+
+    [Fact]
+    public async Task A_repo_that_only_a_branch_source_names_is_in_the_facts_read()
+    {
+        var card = Card("prj_a") with { Branches = [new BranchSource("acme/web", "feat/", IsPrefix: true)] };
+        var page = new ProjectsPage(Empty: null, Viewer: null, [], [card], [], []);
+        var facts = new CountingFacts();
+
+        _ = await ProjectTruthPage.Attach(page, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal), facts, Token);
+
+        Assert.Equal(["acme/web"], Assert.Single(facts.Asked).Repos);
     }
 }

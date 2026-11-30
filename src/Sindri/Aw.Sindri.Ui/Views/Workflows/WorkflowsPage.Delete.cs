@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -55,6 +57,20 @@ internal sealed partial class WorkflowsPage
             {
                 _ = WorkflowDeleteCancel.Focus(NavigationMethod.Tab);   // the pressed button left with its form; focus starts on Cancel again
             }
+            else
+            {
+                Dispatcher.UIThread.Post(() => RefocusCancelRun(page), DispatcherPriority.Loaded);   // after the button's IsEnabled binding ran
+            }
+        }
+    }
+
+    // A refused or unsure cancel keeps the run form. The pressed button was off while its call was on the way, and a focused button that goes off can drop focus:
+    // with none, Esc and Tab no longer reach the confirm. Focus returns to the button, unless the person moved it meanwhile or the form is gone (#4682).
+    private void RefocusCancelRun(WorkflowsPageViewModel page)
+    {
+        if (page.IsDeleteInFlightForm && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+        {
+            _ = WorkflowDeleteCancelRun.Focus(NavigationMethod.Tab);
         }
     }
 
@@ -65,7 +81,41 @@ internal sealed partial class WorkflowsPage
         if (DataContext is WorkflowsPageViewModel page)
         {
             page.DismissDeletedNotice();
-            _ = (page.ShowsEmpty ? WorkflowsNew : WorkflowsNewHeader).Focus(NavigationMethod.Tab);
+            FocusNewWorkflow(page);
+            page.PropertyChanged -= OnListReadAfterDismiss;
+            if (page.IsListReadOnTheWay)
+            {
+                page.PropertyChanged += OnListReadAfterDismiss;   // the list read after the delete is still on the way: the pick is made again when it lands (#4659)
+            }
+        }
+    }
+
+    private void FocusNewWorkflow(WorkflowsPageViewModel page) => _ = (page.ShowsEmpty ? WorkflowsNew : WorkflowsNewHeader).Focus(NavigationMethod.Tab);
+
+    // Once, when the list read that was on the way at the × has answered. It listens only while that read is out: a handler left on after it would move focus at
+    // some later, unrelated read (#4682). When focus is still on a New workflow button (or the button it was on just hid and left none), it goes to the one that
+    // shows now; focus the person moved elsewhere stays where it is. Posted, so the buttons' IsVisible bindings ran first. While the New workflow form is open the
+    // person acted, so nothing is moved.
+    private void OnListReadAfterDismiss(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not WorkflowsPageViewModel page || page.IsListReadOnTheWay || !string.Equals(e.PropertyName, nameof(WorkflowsPageViewModel.IsListReadOnTheWay), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        page.PropertyChanged -= OnListReadAfterDismiss;
+        if (!page.IsCreating)
+        {
+            Dispatcher.UIThread.Post(() => RefocusNewWorkflow(page), DispatcherPriority.Loaded);
+        }
+    }
+
+    private void RefocusNewWorkflow(WorkflowsPageViewModel page)
+    {
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        if (focused is null || ReferenceEquals(focused, WorkflowsNewHeader) || ReferenceEquals(focused, WorkflowsNew))
+        {
+            FocusNewWorkflow(page);
         }
     }
 

@@ -34,6 +34,21 @@ public sealed class KeepWorktreeValidatorTests
     [Fact, Trait("Lane", "unit")]
     public void A_reason_of_two_lines_is_refused() => AssertInvalid(new KeepWorktreeRequest("/wt/a", "shots\nqueued"), "one line");
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("shots\u001b[31m queued", "U+001B")]
+    [InlineData("shots\tqueued", "U+0009")]
+    [InlineData("shots\u0000queued", "U+0000")]
+    [InlineData("shots\u007fqueued", "U+007F")]
+    [InlineData("shots\u0085queued", "U+0085")]
+    public void A_reason_with_a_control_character_is_refused_and_the_text_names_it(string reason, string named)
+    {
+        AssertInvalid(new KeepWorktreeRequest("/wt/a", reason), "control character");
+        AssertInvalid(new KeepWorktreeRequest("/wt/a", reason), named);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_reason_with_non_ASCII_text_is_valid() => Assert.True(_validator.Validate(new KeepWorktreeRequest("/wt/a", "k\u00e4se \U0001F680 queued")).IsSuccess);
+
     [Fact, Trait("Lane", "unit")]
     public void A_reason_at_the_length_limit_is_valid_and_one_character_more_is_refused()
     {
