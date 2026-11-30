@@ -38,23 +38,11 @@ contains "setup.sh runs the installer" "$setup" 'scripts/warp-screen-layout/inst
 out="$(bash "$INSTALL" 2>&1)"; rc=$?
 check "non-dry install exits 0" "$rc" "0"
 if [ "$(uname -s)" != "Darwin" ]; then contains "non-dry install skips on non-macOS" "$out" "skipped on"; fi
-# On a Mac with Warp.app the installer writes the startup block into the test HOME.
-if [ "$(uname -s)" = "Darwin" ] && [ -d /Applications/Warp.app ]; then
+# On a Mac with swiftc the installer writes the startup block into the test HOME.
+if [ "$(uname -s)" = "Darwin" ] && command -v swiftc >/dev/null 2>&1; then
   if [ -e "$HOME/.zshrc" ]; then echo "ok - non-dry install wrote ~/.zshrc"; else echo "not ok - non-dry install wrote no ~/.zshrc"; fail=1; fi
 else
   if [ -e "$HOME/.zshrc" ]; then echo "not ok - non-dry install wrote ~/.zshrc"; fail=1; else echo "ok - non-dry install wrote no ~/.zshrc"; fi
-fi
-
-# A uname stub says Darwin; with no Warp.app the installer skips and writes nothing.
-if [ -d /Applications/Warp.app ]; then
-  echo "ok - skipped the no-Warp stub run (Warp.app is installed here)"
-else
-  stub="$WORK/stub"; mkdir -p "$stub"
-  printf '#!/bin/sh\necho Darwin\n' >"$stub/uname"; chmod +x "$stub/uname"
-  out="$(PATH="$stub:$PATH" bash "$INSTALL" 2>&1)"; rc=$?
-  check "Darwin without Warp.app exits 0" "$rc" "0"
-  contains "Darwin without Warp.app says so" "$out" "Warp.app is not installed"
-  if [ -e "$HOME/.zshrc" ] || [ -e "$HOME/Applications" ]; then echo "not ok - no-Warp run wrote into HOME"; fail=1; else echo "ok - no-Warp run wrote nothing"; fi
 fi
 
 # setup.sh only runs the installer with --with-warp-layout.
@@ -75,6 +63,18 @@ tap_slice="$(printf '%s\n' "$swift" | awk '
 contains "failed tap asks for Accessibility" "$tap_slice" "showPermissionPromptOnce"
 
 install_src="$(cat "$ROOT/scripts/warp-screen-layout/install.sh")"
+case "$install_src" in
+  *"Warp.app is not installed"*) echo "not ok - installer still skips when Warp.app is missing"; fail=1 ;;
+  *) echo "ok - installer does not require Warp.app" ;;
+esac
+# The tiler matches the default terminal (the app that opens .command files), not a fixed Warp id.
+case "$swift" in
+  *'let warpBundlePrefix = "dev.warp.Warp"'*) echo "not ok - tiler hard-codes the Warp bundle id"; fail=1 ;;
+  *) echo "ok - tiler does not hard-code the Warp bundle id" ;;
+esac
+contains "tiler asks LaunchServices for the .command handler" "$swift" "urlForApplication(toOpen"
+contains "tiler has the AW_LAYOUT_BUNDLE override" "$swift" "AW_LAYOUT_BUNDLE"
+contains "tiler falls back to Terminal" "$swift" "com.apple.Terminal"
 case "$install_src" in
   *"os.setsid"*) echo "not ok - installer detaches with os.setsid before the mover runs"; fail=1 ;;
   *) echo "ok - installer does not setsid before the mover runs" ;;
