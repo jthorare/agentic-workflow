@@ -11,7 +11,10 @@ internal static class GitQuoted
 {
     /// <summary>Decodes a quoted value: the escapes become bytes, and the bytes are read as UTF-8.</summary>
     /// <param name="value">The value as git printed it.</param>
-    /// <returns>The decoded text; <paramref name="value"/> itself when it is not a well-formed quoted string.</returns>
+    /// <returns>
+    /// The decoded text; <paramref name="value"/> itself when it is not a well-formed quoted string. Octal bytes that are not valid
+    /// UTF-8 decode to U+FFFD, the replacement character.
+    /// </returns>
     internal static string Unquote(string value)
     {
         ArgumentNullException.ThrowIfNull(value);

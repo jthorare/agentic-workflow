@@ -1,3 +1,4 @@
+using Aw.Meta.Core.Worktrees;
 using Aw.Meta.Features.WorktreeKeep;
 
 namespace Aw.Meta.Host.Commands;
@@ -29,7 +30,7 @@ internal static class WorktreeKeepCommand
             return $"kept: {response.Path} ({response.Reason}); unchanged";
         }
 
-        var replaced = !response.WasKept ? string.Empty : response.PreviousReason is { } old ? $"; replaced \"{old}\"" : "; replaced a lock with no reason";
+        var replaced = !response.WasKept ? string.Empty : response.PreviousReason is { } old ? $"; replaced \"{LockReasonText.OneLine(old)}\"" : "; replaced a lock with no reason";
         return $"kept: {response.Path} ({response.Reason}){replaced}";
     }
 }

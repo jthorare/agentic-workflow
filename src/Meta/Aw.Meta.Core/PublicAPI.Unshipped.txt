@@ -3350,3 +3350,5 @@ Aw.Meta.Core.Worktrees.WorktreeKeeper.WorktreeKeeper(Aw.Meta.Core.Coordination.R
 Aw.Meta.Core.Worktrees.WorktreeKeeper.Keep(Aw.Meta.Core.Config.TeamConfig! team, string! path, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Worktrees.KeepOutcome!>!>
 Aw.Meta.Core.Worktrees.WorktreeKeeper.Release(Aw.Meta.Core.Config.TeamConfig! team, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Worktrees.KeepOutcome!>!>
 Aw.Meta.Core.Coordination.RepoCommands.WorktreeList(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Meta.Core.Worktrees.LockReasonText
+static Aw.Meta.Core.Worktrees.LockReasonText.OneLine(string! reason) -> string!
