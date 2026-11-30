@@ -114,6 +114,28 @@ public sealed class WorktreeKeepCommandTests : IDisposable
         Assert.Equal(Typed, document.RootElement.GetProperty("previousReason").GetString());
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("-")]
+    [InlineData("--")]
+    [InlineData("--force")]
+    [InlineData("-f until the shots land")]
+    public async Task A_reason_that_starts_with_a_dash_reaches_git_as_the_reason(string reason)
+    {
+        await Open();
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", reason);
+
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.EndsWith("feat (" + reason + ")", keep.Out.TrimEnd(), StringComparison.Ordinal);
+        Assert.Contains("\nlocked " + reason + "\n", Porcelain() + "\n", StringComparison.Ordinal);
+        Assert.True(Directory.Exists(_feat));
+
+        var release = await _lab.Cli.Run("worktree-keep", _feat, "--release");
+
+        Assert.True(release.Exit == 0, release.Out + release.Err);
+        Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task The_shared_checkout_and_a_path_that_is_no_worktree_are_refused()
     {
