@@ -95,7 +95,7 @@ internal static partial class Labels
 
     /// <summary>
     /// The notice after a delete, with no zero parts (#4545): "Deleted Nightly size check." alone when nothing was kept or freed, then "Its 12 runs are kept." when there are runs and
-    /// "1.2 MB freed." when bytes were freed (1 MB is 1,000,000 bytes), then the owners whose resources stayed. An owner whose folder was moved aside and not put back (its entry has a
+    /// "1.2 MB freed." when bytes were freed (1 MB is 1,000,000 bytes), then the owners whose resources stayed, with the purge command for each. An owner whose folder was moved aside and not put back (its entry has a
     /// note in brackets naming where the folder is) gets "move it back by hand", since a purge can't find it; the others get the purge command.
     /// </summary>
     /// <param name="name">The workflow's name, as the confirm said it.</param>
@@ -120,7 +120,8 @@ internal static partial class Labels
         var plain = stayed.Where(static s => !IsMovedAside(s)).ToList();
         if (plain.Count > 0)
         {
-            parts.Add("These resources stayed: " + string.Join(", ", plain) + ". Run 'sindri resources purge <owner>' to try again.");
+            // one command per owner, each with the owner in it: 'sindri resources purge' takes one owner, and "<owner>" could not be typed as it stood (#4659)
+            parts.Add("These resources stayed: " + string.Join(", ", plain) + ". Run " + string.Join(" and ", plain.Select(static o => $"'sindri resources purge {o}'")) + " to try again.");
         }
 
         if (aside.Count > 0)
