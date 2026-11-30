@@ -46,13 +46,26 @@ internal sealed partial class WorkflowsPage
         }
     }
 
-    // the delete notice's ×: the notice goes; focus moves to the page's New workflow button, the next stop, so it is not lost with the button
+    private async void OnDeleteCancelRun(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel page)
+        {
+            await page.CancelDeleteRun(CancellationToken.None).ConfigureAwait(true);
+            if (page.IsDeleteOffForm)
+            {
+                _ = WorkflowDeleteCancel.Focus(NavigationMethod.Tab);   // the pressed button left with its form; focus starts on Cancel again
+            }
+        }
+    }
+
+    // the delete notice's ×: the notice goes; focus moves to the page's New workflow button, the next stop, so it is not lost with the button.
+    // After the last workflow was deleted the header's button is hidden and the empty state shows its own (#4593)
     private void OnDeletedDismiss(object? sender, RoutedEventArgs e)
     {
         if (DataContext is WorkflowsPageViewModel page)
         {
             page.DismissDeletedNotice();
-            _ = WorkflowsNewHeader.Focus(NavigationMethod.Tab);
+            _ = (page.ShowsEmpty ? WorkflowsNew : WorkflowsNewHeader).Focus(NavigationMethod.Tab);
         }
     }
 
