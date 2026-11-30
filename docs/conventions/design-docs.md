@@ -62,7 +62,7 @@ Nothing else is needed: Sindri reads the doc where it lives (below), and `sindri
 
 | Root | Where | What is read |
 |---|---|---|
-| `aw` | `~/.agentic-workflow` (the profile's `context.sources.library.stateDir`) | `*.md` with `aw-doc: 1` under `<repo-slug>/plans/**`, `<repo-slug>/proof/*/` and `<repo-slug>/system-design/*/`. Tool state (`bin*/`, `cache/`, `skill-evals/`, `digests/`, `meta/`, logs) is never opened |
+| `aw` | `~/.agentic-workflow` (the profile's `context.sources.library.stateDir`; without that key `AW_SINDRI_LIBRARY_STATE_DIR`, else `AW_STATE_DIR`. The Sindri aot-smoke sets the first to an empty folder, so it reads no doc of the box) | `*.md` with `aw-doc: 1` under `<repo-slug>/plans/**`, `<repo-slug>/proof/*/` and `<repo-slug>/system-design/*/`. Tool state (`bin*/`, `cache/`, `skill-evals/`, `digests/`, `meta/`, logs) is never opened |
 | a vault's name | each `context.sources.library.vaults[].path` | every `*.md` with `aw-doc: 1`, minus `.obsidian/`, `.trash/`, any dot folder and the vault's `deny` globs |
 | `repo:<name>` | each profile repo | its doc globs (`docs/**/*.md` covers `docs/superpowers/specs/`); the ones with front matter are itemized |
 
