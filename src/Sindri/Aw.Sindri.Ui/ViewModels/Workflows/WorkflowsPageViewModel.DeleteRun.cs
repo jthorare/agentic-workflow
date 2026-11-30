@@ -27,7 +27,7 @@ internal sealed partial class WorkflowsPageViewModel
     public string DeleteCancelRunText => IsCancellingDeleteRun ? Labels.WfCancelRunBusy : Labels.WfDeleteCancelRun;
 
     /// <summary>True when Cancel the run can be pressed: the 115 answer named the run and no cancel is on the way. Without a run id it is off, as Open the run is, and the note says why.</summary>
-    public bool CanCancelDeleteRun => CanOpenDeleteRun && !IsCancellingDeleteRun;
+    public bool CanCancelDeleteRun => IsDeleteInFlightForm && DeleteRunId.Length > 0 && !IsCancellingDeleteRun;
 
     /// <summary>True while the open workflow has a run whose cancel was accepted and that has not ended: Delete is off, so a press can't get the 115 again and send a second cancel.</summary>
     public bool IsWaitingForDeleteRun => _awaitedRuns.ContainsKey(Runs.Slug);
@@ -71,9 +71,11 @@ internal sealed partial class WorkflowsPageViewModel
         NotifyDeleteRun();
     }
 
-    // the form names another run, or a cancel started or ended: the run form's buttons and the confirm's close follow
+    // the form names another run, a cancel started or ended, or a run is awaited or no longer: the form's run buttons and the confirm's close follow
     private void NotifyDeleteRun()
     {
+        OnChanged(nameof(ShowsDeleteOpenRun));
+        OnChanged(nameof(CanOpenDeleteRun));
         OnChanged(nameof(IsCancellingDeleteRun));
         OnChanged(nameof(DeleteCancelRunText));
         OnChanged(nameof(CanCancelDeleteRun));
@@ -123,6 +125,7 @@ internal sealed partial class WorkflowsPageViewModel
         {
             ShowDeleteRunNews();
             NotifyDeleting();
+            NotifyDeleteRun();   // the waiting form's Open the run
         }
     }
 
@@ -161,6 +164,7 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         NotifyDeleting();
+        NotifyDeleteRun();   // Open the run leaves the Delete form with the wait
     }
 
     // The line under the Delete form's sentence: "waiting" while the open workflow's cancelled run is awaited, nothing otherwise. Any move of the confirm sets it again.

@@ -104,11 +104,17 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>The run the in-flight form opens, from the 115 answer's runId member; empty otherwise.</summary>
     public string DeleteRunId { get; private set; } = string.Empty;
 
-    /// <summary>True when the form shows Open the run.</summary>
-    public bool ShowsDeleteOpenRun => IsDeleteInFlightForm;
+    /// <summary>
+    /// True when the form shows Open the run: the run form, and the Delete form while it waits for a cancelled run to end. A run that never ends holds Delete, so the
+    /// form that says "waiting" gives the way to that run (#4682).
+    /// </summary>
+    public bool ShowsDeleteOpenRun => IsDeleteInFlightForm || (IsDeleteOffForm && IsWaitingForDeleteRun);
 
-    /// <summary>True when Open the run can be pressed: the 115 answer named the run. When it did not, the button is off and the note says why.</summary>
-    public bool CanOpenDeleteRun => IsDeleteInFlightForm && DeleteRunId.Length > 0;
+    /// <summary>True when Open the run can be pressed: the 115 answer named the run, or the form waits for a run. When the 115 named none, the button is off and the note says why.</summary>
+    public bool CanOpenDeleteRun => DeleteRunToOpen.Length > 0;
+
+    // the run Open the run opens: the one the 115 answer named in the run form, the awaited one in the Delete form that waits; empty otherwise
+    private string DeleteRunToOpen => IsDeleteInFlightForm ? DeleteRunId : IsDeleteOffForm && _awaitedRuns.TryGetValue(Runs.Slug, out var awaited) ? awaited : string.Empty;
 
     /// <summary>Opens the confirm in the form the open workflow's row says (active or off). Sends nothing.</summary>
     internal void RequestDelete()
@@ -191,7 +197,7 @@ internal sealed partial class WorkflowsPageViewModel
         DeletedNoticeNeedsAction = false;
     }
 
-    /// <summary>The in-flight form's Open the run: closes the confirm and opens the run that is still going.</summary>
+    /// <summary>Open the run, in the run form and in the Delete form that waits for a cancelled run: closes the confirm and opens the run that is still going.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the run is shown.</returns>
     internal Task OpenDeleteRun(CancellationToken cancellationToken)
@@ -201,7 +207,7 @@ internal sealed partial class WorkflowsPageViewModel
             return Task.CompletedTask;
         }
 
-        var run = DeleteRunId;
+        var run = DeleteRunToOpen;
         SetDeleteForm(DeleteForm.Closed);
         return OpenRun(run, cancellationToken);
     }
@@ -264,7 +270,6 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(DeleteCancelText));
         NotifyDeleting();   // the confirm may be another workflow's now
         OnChanged(nameof(DeleteRunId));
-        OnChanged(nameof(CanOpenDeleteRun));
         NotifyDeleteRun();
     }
 

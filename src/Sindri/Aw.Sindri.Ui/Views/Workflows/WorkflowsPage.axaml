@@ -213,7 +213,7 @@
           <Border x:Name="WorkflowDeleteNote" IsVisible="{Binding HasDeleteNote}" AutomationProperties.Name="{Binding DeleteNoteText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption invalid" Text="{Binding DeleteNoteText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <!-- After Cancel the run (#4593): the cancel was sent, or the run had already ended. News, not a refusal, so it is not red. -->
+          <!-- After Cancel the run (#4593): the cancel was sent, or the run had already ended. News, not a refusal, so it is not red. While it says "waiting", the row keeps Open the run (#4682). -->
           <Border x:Name="WorkflowDeleteRunNews" IsVisible="{Binding HasDeleteRunNews}" AutomationProperties.Name="{Binding DeleteRunNewsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
             <TextBlock Classes="caption" Text="{Binding DeleteRunNewsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
@@ -221,7 +221,7 @@
             <Button x:Name="WorkflowDeleteCancel" Classes="command-control" Content="{Binding DeleteCancelText}" IsEnabled="{Binding CanCloseDelete}" Click="OnDeleteCancel" AutomationProperties.Name="{Binding DeleteCancelText}" />
             <Button x:Name="WorkflowDeleteYes" Classes="command-control destructive" IsVisible="{Binding IsDeleteOffForm}" IsEnabled="{Binding CanConfirmDelete}" Content="{Binding DeleteYesText}" Click="OnDeleteYes" AutomationProperties.Name="{Binding DeleteYesText}" />
             <Button x:Name="WorkflowDeletePause" Classes="command-control primary" IsVisible="{Binding IsDeleteActiveForm}" Content="{Binding DeletePauseText}" Click="OnDeletePause" AutomationProperties.Name="{Binding DeletePauseText}" />
-            <Button x:Name="WorkflowDeleteOpenRun" Classes="command-control primary" IsVisible="{Binding IsDeleteInFlightForm}" IsEnabled="{Binding CanOpenDeleteRun}" Content="{Binding DeleteOpenRunText}" Click="OnDeleteOpenRun" AutomationProperties.Name="{Binding DeleteOpenRunText}" />
+            <Button x:Name="WorkflowDeleteOpenRun" Classes="command-control primary" IsVisible="{Binding ShowsDeleteOpenRun}" IsEnabled="{Binding CanOpenDeleteRun}" Content="{Binding DeleteOpenRunText}" Click="OnDeleteOpenRun" AutomationProperties.Name="{Binding DeleteOpenRunText}" />
             <Button x:Name="WorkflowDeleteCancelRun" Classes="command-control" IsVisible="{Binding IsDeleteInFlightForm}" IsEnabled="{Binding CanCancelDeleteRun}" Content="{Binding DeleteCancelRunText}" Click="OnDeleteCancelRun" AutomationProperties.AutomationId="WorkflowDeleteCancelRun" AutomationProperties.Name="{Binding DeleteCancelRunText}" />
           </StackPanel>
           <TextBlock Classes="caption subtle" Text="{Binding DeleteKeysText}" IsVisible="{Binding IsDeleteOffForm}" AutomationProperties.AccessibilityView="Raw" />
