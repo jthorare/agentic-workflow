@@ -2,6 +2,7 @@ using System.Net;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
@@ -124,5 +125,24 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
         open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         await Until(window, () => shell.Workflows.IsRun && string.Equals(shell.Workflows.Run.Id, RunId, StringComparison.Ordinal), "Open the run never opened the cancelled run");
+    });
+
+    [Fact]
+    public Task A_refused_cancel_leaves_focus_on_Cancel_the_run_so_Esc_still_reaches_the_confirm() => OnUi(async () =>
+    {
+        var (window, shell) = await RunForm();
+        Server.CancelWorkflowRunAnswer = RouteAnswer.Refused();
+        Server.CancelWorkflowRunGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelRun = Named<Button>(window, "WorkflowDeleteCancelRun");
+        Assert.True(cancelRun.Focus(NavigationMethod.Tab));
+
+        cancelRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));   // a keyboard press: the button has focus and goes off while its call is on the way
+        await Until(window, () => !cancelRun.IsEffectivelyEnabled, "Cancel the run never went off while its call was on the way");
+        Server.CancelWorkflowRunGate.SetResult();
+        await Until(window, () => Visible(window, "WorkflowDeleteNote") && cancelRun.IsEffectivelyEnabled, "the refusal never showed in the run form");
+
+        // the form stays, so focus must still be in it: with none, Esc and Tab no longer reach the confirm (#4682)
+        Assert.True(shell.Workflows.IsDeleteInFlightForm);
+        await Until(window, () => ReferenceEquals(window.FocusManager?.GetFocusedElement(), cancelRun), "focus was lost when Cancel the run went off: after the refusal nothing in the confirm has focus");
     });
 }
