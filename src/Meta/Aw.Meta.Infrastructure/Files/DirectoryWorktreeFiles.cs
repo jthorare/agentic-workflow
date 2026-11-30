@@ -33,11 +33,19 @@ internal sealed class DirectoryWorktreeFiles(Func<string, string?> environment) 
         }
     }
 
-    // Red (issue 4604): the lock file's time is not read yet.
+    // "git worktree lock" writes the reason into <git dir>/locked and never touches the file again, so its time is when the lock was set.
     public ValueTask<DateTimeOffset?> LockSetAt(string gitDirectory, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(gitDirectory);
-        return ValueTask.FromResult<DateTimeOffset?>(null);
+        try
+        {
+            var file = Path.Combine(gitDirectory, "locked");
+            return ValueTask.FromResult<DateTimeOffset?>(File.Exists(file) ? new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero) : null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return ValueTask.FromResult<DateTimeOffset?>(null);
+        }
     }
 
     public ValueTask<Result<DateTimeOffset>> NewestChange(string directory, IReadOnlyCollection<string> skipNames, CancellationToken cancellationToken)
