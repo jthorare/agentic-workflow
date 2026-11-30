@@ -138,4 +138,16 @@ public sealed class WorkflowsDeleteRunFormTests
         Assert.Equal([Slug], _f.Server.ActivatedWorkflows);
         Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);   // it is on again: the sentence would be false (#4659)
     }
+
+    [Fact]
+    public async Task A_cancel_that_got_no_answer_says_it_is_unsure_as_Pause_and_Delete_do()
+    {
+        var page = await RunForm();
+        _f.Server.Down = true;
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.StartsWith("Sindri didn't answer, so the cancel may have been sent; check the run before you press again. ", page.DeleteNoteText, StringComparison.Ordinal);   // not "Couldn't cancel": it may have (#4659)
+        Assert.Equal((true, true), (page.IsDeleteInFlightForm, page.CanCancelDeleteRun));
+    }
 }
