@@ -168,6 +168,45 @@ public sealed class OwnerCopyCredentialSourceTests
         Assert.True(File.Exists(prepared.Handle.Value + "/.credentials.json"));
     }
 
+    // The four dropped hooks as the lever installers write them (config/hooks/adapters/install-lib.sh): two inside the cost wrapper, all tagged; and one kept guard.
+    private static readonly string _ownerSettingsWithDroppedHooks = string.Join(
+        '\n',
+        """{""",
+        """  "model": "opus",""",
+        """  "hooks": {""",
+        """    "PreToolUse": [""",
+        """      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/block-destructive.sh # aw:block-destructive" } ] },""",
+        """      { "matcher": ".*", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/external-write-guard.sh # aw:external-write-guard" } ] },""",
+        """      { "matcher": "Agent", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/record-teammate-name.sh # aw:record-teammate-name" } ] },""",
+        """      { "matcher": "Agent", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/hook-run.sh aw:scope-gate /home/o/.claude/hooks/scope-gate.sh # aw:scope-gate" } ] },""",
+        """      { "matcher": "SendMessage", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/hook-run.sh aw:send-gate /home/o/.claude/hooks/send-gate.sh # aw:send-gate" } ] }""",
+        """    ]""",
+        """  }""",
+        """}""");
+
+    private static readonly string[] _droppedHooks = ["external-write-guard", "record-teammate-name", "scope-gate", "send-gate"];
+
+    // The host file the session sees at a path: the last mount that covers it wins, as the binds are applied in order.
+    private static string HostPathOf(PreparedLogin prepared, string sandboxPath)
+    {
+        var mount = prepared.Mounts.Last(m => string.Equals(sandboxPath, m.SandboxPath, StringComparison.Ordinal) || sandboxPath.StartsWith(m.SandboxPath + "/", StringComparison.Ordinal));
+        return mount.HostPath + sandboxPath[mount.SandboxPath.Length..];
+    }
+
+    [Fact]
+    public async Task Prepared_claude_home_registers_no_dropped_hook()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        await File.WriteAllTextAsync(home.Root + "/.claude/settings.json", _ownerSettingsWithDroppedHooks, TestContext.Current.CancellationToken);
+
+        var prepared = (await home.Source().Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value;
+
+        var settings = await File.ReadAllTextAsync(HostPathOf(prepared, home.Root + "/.claude-run/settings.json"), TestContext.Current.CancellationToken);
+        Assert.All(_droppedHooks, hook => Assert.DoesNotContain(hook, settings, StringComparison.Ordinal));
+        Assert.Contains("block-destructive.sh", settings, StringComparison.Ordinal);
+        Assert.Contains("\"model\"", settings, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_files_the_cli_writes_in_the_agent_home_are_not_bound_read_only()
     {
