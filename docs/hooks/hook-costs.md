@@ -48,6 +48,10 @@ contract: bump `v`.
 | `skip` | `1`, or absent | Present only on a call the budget skip answered: the hook did not run (see "Budget skip"). Such a record has `rc` 0, `out` 0 and `err` 0, and `us` is the time the check took. |
 | `wd` | `1`, or absent | Present only on a call the hook's own watchdog ended (see "Watchdog kills"). Such a record has `rc` 0, and `us` is about the watchdog's budget. |
 
+A line is left out and counted as invalid when its `ts` is neither absent, `null` nor a whole number from 0 to 253402300799 (the last second of
+the year 9999): `99999999999999999999` and `2.5e11` are invalid lines, `0` is a record dated 1970. A line whose `wd` is present and not `1`
+is invalid too.
+
 `judge` and `cache` fields stay absent until a later PR, when the hooks report them. A reader ignores a field it does not know.
 `skip` and `wd` came in that way, so `v` is still `1`.
 
@@ -247,6 +251,32 @@ To run the hook again sooner:
 - Or raise the budget: the same run removes the flag.
 - Or set `AW_HOOK_SKIP_DISABLE=1` in the session's environment: no hook is skipped there, at once.
 - Deleting the flag file works until the next `aw-meta health` or `aw-meta hook-costs`, which writes it again.
+
+## `aw-meta hook-costs`: text and `--json`
+
+The text table has one row per provider and hook, the most total wall time first, with the columns `provider`, `hook`, `calls`,
+`p50 ms`, `p95 ms`, `total ms`, `untimed`, `killed`, `out B`, `err B` and `rc`. After it come one `over budget:` line per budget a
+hook is over, and one `NOTICE` line per change this run saw. An over line ends in `[skipped: hooks.<hook>.enforce is skip]` when the
+hooks' wrapper skips the hook in that session (`aw-meta health` writes `skipped` in the same place), and in `[must always run: no flag]`
+for a hook with no flag file.
+
+`--json` prints one object with these fields:
+
+| Field | Type | What it holds |
+|-------|------|---------------|
+| `sessions` | number | Session files read. |
+| `records` | number | Records the rows sum. |
+| `skipped` | object | Lines left out: `cutOff`, `oversize`, `invalid` and `total`. |
+| `rows` | array | One row per provider and hook: `provider`, `hook`, `calls`, `unknownTime`, `p50Ms`, `p95Ms`, `totalMs`, `outBytes`, `errBytes`, `rc` (an array of `{rc, calls}`), `budgetSkips` and `watchdogKills`. |
+| `over` | array | Every budget a hook is over now: `session`, `hook`, `key`, `value`, `limit`, `flag` (an over flag file exists), `since` and `skipped` (the wrapper skips the hook in that session). |
+| `notices` | array | The changes this run saw, each told once: `session`, `hook`, `key`, `over` (false when the hook came back under), `value`, `limit` and `text`. |
+
+`aw-meta` keeps what it judged in `$AW_STATE_DIR/meta/hook-costs/state.json`. That folder is the box's, not a team's: every team's
+`aw-meta health` shows the same `hooks:` line, and `team-migrate` leaves the folder where it is, because the hooks' wrapper reads the
+flags at `meta/hook-costs/over/`. The state also holds the size and write time of each over session's file and a fingerprint of the
+budget settings: a session whose file and settings did not change is not read again. Two flags that would share one file name
+(session `a` with hook `b.c`, session `a.b` with hook `c`) get one file: the first by session and hook keeps it, the other has `flag`
+false and its notice says so.
 
 ## Fixture
 
