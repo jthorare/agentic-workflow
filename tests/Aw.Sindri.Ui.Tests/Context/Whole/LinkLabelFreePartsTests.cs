@@ -98,7 +98,7 @@ public sealed class LinkLabelFreePartsTests
                     continue;   // left out, or on the middle of its stretch (the place it had before #4581)
                 }
 
-                (double X1, double Y1, double X2, double Y2) line = (edge.X1, edge.Y1, edge.X2, edge.Y2);
+                var line = (edge.X1, edge.Y1, edge.X2, edge.Y2);
                 var upright = OffTheMiddleOfItsFreePart(label, (from, to), obstacles, line);
                 var sideways = OffTheMiddleOfItsFreePart(Turned(label), (Turned(from), Turned(to)), [.. obstacles.Select(Turned)], (line.Y1, line.X1, line.Y2, line.X2));
                 Assert.True(

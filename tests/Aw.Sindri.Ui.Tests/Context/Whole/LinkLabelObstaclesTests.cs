@@ -110,7 +110,7 @@ public sealed class LinkLabelObstaclesTests
 
         var placed = LinkLabelPlacer.Place(from, to, 42, 20, [from, to, far]);
 
-        Assert.Equal<WholeRect?>(new WholeRect(159, 184, 42, 20), placed);
+        Assert.Equal(new WholeRect(159, 184, 42, 20), placed);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class LinkLabelObstaclesTests
 
         var placed = LinkLabelPlacer.Place(from, to, 42, 20, [from, to, strip]);
 
-        Assert.Equal<WholeRect?>(new WholeRect(159, 149, 42, 20), placed);   // the middle of the free part (#4677): 21 px under the node, 21 px above the strip
+        Assert.Equal(new WholeRect(159, 149, 42, 20), placed);   // the middle of the free part (#4677): 21 px under the node, 21 px above the strip
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class LinkLabelObstaclesTests
 
         var placed = LinkLabelPlacer.Place(from, to, 42, 20, [from, to, strip]);
 
-        Assert.Equal<WholeRect?>(new WholeRect(159, 214, 42, 20), placed);   // the middle of the free part (#4677): 26 px under the strip, 26 px above the node
+        Assert.Equal(new WholeRect(159, 214, 42, 20), placed);   // the middle of the free part (#4677): 26 px under the strip, 26 px above the node
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class LinkLabelObstaclesTests
 
         var placed = LinkLabelPlacer.Place(from, to, 42, 20, [from, to, strip]);
 
-        Assert.Equal<WholeRect?>(new WholeRect(159, 136, 42, 20), placed);
+        Assert.Equal(new WholeRect(159, 136, 42, 20), placed);
     }
 
     [Fact]
