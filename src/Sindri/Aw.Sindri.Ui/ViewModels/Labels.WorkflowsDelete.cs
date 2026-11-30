@@ -21,6 +21,9 @@ internal static partial class Labels
     /// <summary>The confirm's button that closes it and changes nothing. Focus starts on it.</summary>
     internal const string WfDeleteCancel = "Cancel";
 
+    /// <summary>The same button in the run form: "Cancel" beside "Cancel the run" read as two cancels (#4659).</summary>
+    internal const string WfDeleteClose = "Close";
+
     /// <summary>The active form's button: pauses the workflow, then the confirm shows its first form in place.</summary>
     internal const string WfDeletePause = "Pause";
 
@@ -29,6 +32,23 @@ internal static partial class Labels
 
     /// <summary>The in-flight form's second button: cancels the run that is still going, so the delete can go through (#4593).</summary>
     internal const string WfDeleteCancelRun = "Cancel the run";
+
+    /// <summary>The Delete form's line after Cancel the run was accepted, while the run is still going: Delete is off until it has ended (#4659).</summary>
+    internal const string WfDeleteRunWaiting = "Cancel sent. Waiting for the run to end.";
+
+    /// <summary>The same line when the run is not among the runs the page shows (a filter, or an older page), so the page can't see it end: Delete is on again.</summary>
+    internal const string WfDeleteRunUnseen = "Cancel sent. The run isn't in the runs shown here, so check it before you delete.";
+
+    /// <summary>The same line once the run has ended: "The run was cancelled.", or how else it ended.</summary>
+    /// <param name="status">The run's served status.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeleteRunEnded(string status) =>
+        string.Equals(status, "cancelled", StringComparison.Ordinal) ? "The run was cancelled." : $"The run ended as {status}.";
+
+    /// <summary>The run form's note when Cancel the run got no answer from Sindri: the cancel may have been sent (#4659).</summary>
+    /// <param name="error">The failure.</param>
+    /// <returns>The words.</returns>
+    internal static string WfDeleteCancelUnsure(Error error) => "Sindri didn't answer, so the cancel may have been sent; check the run before you press again. " + InstanceRefused(error);
 
     /// <summary>The off form's footer: the two keys.</summary>
     internal const string WfDeleteKeys = "Ctrl+Enter deletes · Esc closes";
@@ -56,6 +76,17 @@ internal static partial class Labels
     /// <returns>The sentence.</returns>
     internal static string WfDeletePauseStale(string name) => $"Sindri says {name} is active, but the list still shows it off, so nothing was paused. Press Pause again in a moment.";
 
+    /// <summary>The pause form's note when the list could not be read again after a 114: Pause sent nothing (#4659).</summary>
+    internal const string WfDeletePauseUnread = "Couldn't read the list again, so nothing was paused. Press Pause again.";
+
+    /// <summary>The pause form's note when another read of the list started before this one answered, so its answer was dropped: Pause sent nothing (#4659).</summary>
+    internal const string WfDeletePauseReplaced = "Another read of the list took this one's place, so nothing was paused. Press Pause again.";
+
+    /// <summary>The pause form's note when the list, read again, no longer holds the workflow (#4659).</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeletePauseGone(string name) => $"{name} is no longer in the list, so there is nothing to pause. Close this.";
+
     /// <summary>The notice's close button, named for screen readers.</summary>
     internal const string WfDeletedDismiss = "Dismiss";
 
@@ -64,7 +95,7 @@ internal static partial class Labels
 
     /// <summary>
     /// The notice after a delete, with no zero parts (#4545): "Deleted Nightly size check." alone when nothing was kept or freed, then "Its 12 runs are kept." when there are runs and
-    /// "1.2 MB freed." when bytes were freed (1 MB is 1,000,000 bytes), then the owners whose resources stayed. An owner whose folder was moved aside and not put back (its entry has a
+    /// "1.2 MB freed." when bytes were freed (1 MB is 1,000,000 bytes), then the owners whose resources stayed, with the purge command for each. An owner whose folder was moved aside and not put back (its entry has a
     /// note in brackets naming where the folder is) gets "move it back by hand", since a purge can't find it; the others get the purge command.
     /// </summary>
     /// <param name="name">The workflow's name, as the confirm said it.</param>
@@ -89,7 +120,8 @@ internal static partial class Labels
         var plain = stayed.Where(static s => !IsMovedAside(s)).ToList();
         if (plain.Count > 0)
         {
-            parts.Add("These resources stayed: " + string.Join(", ", plain) + ". Run 'sindri resources purge <owner>' to try again.");
+            // one command per owner, each with the owner in it: 'sindri resources purge' takes one owner, and "<owner>" could not be typed as it stood (#4659)
+            parts.Add("These resources stayed: " + string.Join(", ", plain) + ". Run " + string.Join(" and ", plain.Select(static o => $"'sindri resources purge {o}'")) + " to try again.");
         }
 
         if (aside.Count > 0)

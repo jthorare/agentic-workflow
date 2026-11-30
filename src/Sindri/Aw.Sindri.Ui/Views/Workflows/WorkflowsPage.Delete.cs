@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -65,7 +67,37 @@ internal sealed partial class WorkflowsPage
         if (DataContext is WorkflowsPageViewModel page)
         {
             page.DismissDeletedNotice();
-            _ = (page.ShowsEmpty ? WorkflowsNew : WorkflowsNewHeader).Focus(NavigationMethod.Tab);
+            FocusNewWorkflow(page);
+            page.PropertyChanged -= OnListReadAfterDismiss;
+            page.PropertyChanged += OnListReadAfterDismiss;   // the list read after the delete may still be on the way: the pick is made again when it lands (#4659)
+        }
+    }
+
+    private void FocusNewWorkflow(WorkflowsPageViewModel page) => _ = (page.ShowsEmpty ? WorkflowsNew : WorkflowsNewHeader).Focus(NavigationMethod.Tab);
+
+    // Once, at the next list read after the ×: every list read says ShowsEmpty again. When focus is still on a New workflow button (or the button it was on just hid
+    // and left none), it goes to the one that shows now; focus the person moved elsewhere stays where it is. Posted, so the buttons' IsVisible bindings ran first.
+    // Opening the New workflow form says ShowsEmpty too: the person acted, so nothing is moved then.
+    private void OnListReadAfterDismiss(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not WorkflowsPageViewModel page || !string.Equals(e.PropertyName, nameof(WorkflowsPageViewModel.ShowsEmpty), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        page.PropertyChanged -= OnListReadAfterDismiss;
+        if (!page.IsCreating)
+        {
+            Dispatcher.UIThread.Post(() => RefocusNewWorkflow(page), DispatcherPriority.Loaded);
+        }
+    }
+
+    private void RefocusNewWorkflow(WorkflowsPageViewModel page)
+    {
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        if (focused is null || ReferenceEquals(focused, WorkflowsNewHeader) || ReferenceEquals(focused, WorkflowsNew))
+        {
+            FocusNewWorkflow(page);
         }
     }
 

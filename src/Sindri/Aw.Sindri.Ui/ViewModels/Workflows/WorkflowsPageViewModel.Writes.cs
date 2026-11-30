@@ -248,7 +248,7 @@ internal sealed partial class WorkflowsPageViewModel
             await ReadList(url, cancellationToken).ConfigureAwait(true);
             if (here)
             {
-                await Runs.Read(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
+                await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
             }
         }
     }
@@ -259,6 +259,7 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(CanActivate));
         OnChanged(nameof(CanPause));
         OnChanged(nameof(CanDelete));
+        OnChanged(nameof(DeleteConfirmText));   // its "It is off now." follows the row
         NotifySaved();
     }
 

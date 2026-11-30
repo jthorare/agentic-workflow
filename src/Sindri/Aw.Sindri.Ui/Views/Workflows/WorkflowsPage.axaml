@@ -119,8 +119,8 @@
               <TextBlock x:Name="WorkflowsAgentCommand" Classes="caption mono" Text="{Binding AgentRouteCommand}" VerticalAlignment="Center" />
             </StackPanel>
           </StackPanel>
-          <!-- The column heads (frame wf-list): the same cell widths as a row's, so a dropped column leaves no gap. -->
-          <StackPanel x:Name="WorkflowColumns" Orientation="Horizontal" Spacing="16" Margin="16,0" Height="28" IsVisible="{Binding !IsReading}">
+          <!-- The column heads (frame wf-list): the same cell widths as a row's, so a dropped column leaves no gap. Hidden while the list has no rows (#4659). -->
+          <StackPanel x:Name="WorkflowColumns" Orientation="Horizontal" Spacing="16" Margin="16,0" Height="28" IsVisible="{Binding ShowsColumns}">
             <TextBlock Width="{StaticResource Wf.Col.Lead}" />
             <TextBlock Classes="caption subtle column-head" Text="Name" Width="{Binding Columns.Name}" VerticalAlignment="Center" />
             <TextBlock Classes="caption subtle column-head" Text="Trigger" Width="{Binding Columns.Trigger}" IsVisible="{Binding Columns.ShowsTrigger}" VerticalAlignment="Center" />
@@ -218,7 +218,7 @@
             <TextBlock Classes="caption" Text="{Binding DeleteRunNewsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="WorkflowDeleteCancel" Classes="command-control" Content="{Binding DeleteCancelText}" IsEnabled="{Binding !IsDeleting}" Click="OnDeleteCancel" AutomationProperties.Name="{Binding DeleteCancelText}" />
+            <Button x:Name="WorkflowDeleteCancel" Classes="command-control" Content="{Binding DeleteCancelText}" IsEnabled="{Binding CanCloseDelete}" Click="OnDeleteCancel" AutomationProperties.Name="{Binding DeleteCancelText}" />
             <Button x:Name="WorkflowDeleteYes" Classes="command-control destructive" IsVisible="{Binding IsDeleteOffForm}" IsEnabled="{Binding CanConfirmDelete}" Content="{Binding DeleteYesText}" Click="OnDeleteYes" AutomationProperties.Name="{Binding DeleteYesText}" />
             <Button x:Name="WorkflowDeletePause" Classes="command-control primary" IsVisible="{Binding IsDeleteActiveForm}" Content="{Binding DeletePauseText}" Click="OnDeletePause" AutomationProperties.Name="{Binding DeletePauseText}" />
             <Button x:Name="WorkflowDeleteOpenRun" Classes="command-control primary" IsVisible="{Binding IsDeleteInFlightForm}" IsEnabled="{Binding CanOpenDeleteRun}" Content="{Binding DeleteOpenRunText}" Click="OnDeleteOpenRun" AutomationProperties.Name="{Binding DeleteOpenRunText}" />

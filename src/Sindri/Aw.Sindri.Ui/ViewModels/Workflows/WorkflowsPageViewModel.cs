@@ -160,7 +160,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         await ReadList(url, cancellationToken).ConfigureAwait(true);
         if (_level == Level.Runs)
         {
-            await Runs.Read(url, Runs.Slug, Runs.Title, cancellationToken).ConfigureAwait(true);
+            await ReadRuns(url, Runs.Slug, Runs.Title, cancellationToken).ConfigureAwait(true);
         }
     }
 
@@ -172,7 +172,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     /// <summary>Reads the open workflow's runs again (the runs level's Try again).</summary>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>A task that completes when the runs are shown or the failure is.</returns>
-    internal Task RetryRuns(CancellationToken cancellationToken) => _url is { } url ? Runs.Read(url, Runs.Slug, Runs.Title, cancellationToken) : Task.CompletedTask;
+    internal Task RetryRuns(CancellationToken cancellationToken) => _url is { } url ? ReadRuns(url, Runs.Slug, Runs.Title, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Reads the open workflow's next page of older runs and appends it (the runs level's Show older runs, #3305).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -214,7 +214,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
             Run.ForgetStarting();   // another workflow: the run page no longer awaits the old one's run (Runs.Read clears its own)
         }
 
-        var read = Runs.Read(url, slug, name, cancellationToken);   // sets the slug before its first await, so the buttons below read the right row
+        var read = ReadRuns(url, slug, name, cancellationToken);   // sets the slug before its first await, so the buttons below read the right row
         ForgetStateNote();
         return read;
     }
@@ -236,7 +236,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         SetLevel(_level is Level.Run or Level.Compare ? Level.Runs : Level.List);
         if (_level == Level.Runs && _url is { } runsUrl)
         {
-            _ = Runs.Read(runsUrl, Runs.Slug, Runs.Title, CancellationToken.None);   // a run that ended while its page was open finished on that page only: the table's row catches up (#4504)
+            _ = ReadRuns(runsUrl, Runs.Slug, Runs.Title, CancellationToken.None);   // a run that ended while its page was open finished on that page only: the table's row catches up (#4504)
         }
 
         if (_listBehind && _url is { } url)
