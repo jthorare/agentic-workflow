@@ -9,24 +9,33 @@ internal static class LinkLabelPlacer
     /// <summary>The room a label keeps beyond its own size: 8 px on each side.</summary>
     internal const double Clearance = 16;
 
-    /// <summary>Places a label.</summary>
+    /// <summary>Places a label; a slid one follows the line between the two nodes' centres.</summary>
     /// <param name="from">The link's first node.</param>
     /// <param name="to">The link's second node.</param>
     /// <param name="width">The label's width.</param>
     /// <param name="height">The label's height.</param>
     /// <param name="nodes">Every obstacle on the canvas: each node and each heading strip (#4442).</param>
-    /// <param name="line">The line the canvas draws for the link, which a slid label follows; null for the line between the two nodes' centres.</param>
     /// <returns>The label's rectangle: centred on the stretch, or slid along it off what lies on the centre; null when no place on a stretch is free.</returns>
-    internal static WholeRect? Place(WholeRect from, WholeRect to, double width, double height, IReadOnlyList<WholeRect> nodes, (double X1, double Y1, double X2, double Y2)? line = null)
+    internal static WholeRect? Place(WholeRect from, WholeRect to, double width, double height, IReadOnlyList<WholeRect> nodes) =>
+        Place(from, to, (width, height), nodes, (from.CenterX, from.CenterY, to.CenterX, to.CenterY));
+
+    /// <summary>Places a label; a slid one follows the line the canvas draws for the link (#4581).</summary>
+    /// <param name="from">The link's first node.</param>
+    /// <param name="to">The link's second node.</param>
+    /// <param name="label">The label's width and height.</param>
+    /// <param name="nodes">Every obstacle on the canvas: each node and each heading strip (#4442).</param>
+    /// <param name="drawn">The line the canvas draws for the link.</param>
+    /// <returns>The label's rectangle: centred on the stretch, or slid along it off what lies on the centre; null when no place on a stretch is free.</returns>
+    internal static WholeRect? Place(WholeRect from, WholeRect to, (double Width, double Height) label, IReadOnlyList<WholeRect> nodes, (double X1, double Y1, double X2, double Y2) drawn)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        var drawn = line ?? (from.CenterX, from.CenterY, to.CenterX, to.CenterY);
-        (double X1, double Y1, double X2, double Y2) turnedDrawn = (drawn.Y1, drawn.X1, drawn.Y2, drawn.X2);   // x and y swapped, like the nodes below
 
         // The stretch between two nodes side by side is the stretch between two nodes one above the other with x and y swapped.
         var (turnedFrom, turnedTo) = (Turned(from), Turned(to));
-        var centred = Centred(turnedFrom, turnedTo, (height, width)).Select(Turned).Concat(Centred(from, to, (width, height)));
-        var slid = Slid(turnedFrom, turnedTo, (height, width), nodes.Select(Turned), turnedDrawn).Select(Turned).Concat(Slid(from, to, (width, height), nodes, drawn));
+        (double Width, double Height) turnedLabel = (label.Height, label.Width);
+        (double X1, double Y1, double X2, double Y2) turnedDrawn = (drawn.Y1, drawn.X1, drawn.Y2, drawn.X2);
+        var centred = Centred(turnedFrom, turnedTo, turnedLabel).Select(Turned).Concat(Centred(from, to, label));
+        var slid = Slid(turnedFrom, turnedTo, turnedLabel, nodes.Select(Turned), turnedDrawn).Select(Turned).Concat(Slid(from, to, label, nodes, drawn));
         return FirstFree(centred, nodes) ?? FirstFree(slid, nodes);   // both centres first: a label that had a place keeps it
     }
 
