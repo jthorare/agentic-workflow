@@ -7,7 +7,8 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 
 /// <summary>
 /// #4581: on every layout the whole map draws (columns, columns beside tiles, an opened area with sub-groups), no link label covers a node or a heading strip,
-/// <see cref="WholePillLayout.Obstacles"/> is the one list that holds every strip, and a label slides along its gap before it is left out.
+/// <see cref="WholePillLayout.Obstacles"/> is the one list that holds every strip, and a label slides along its gap before it is left out. #4677: a slid label
+/// sits in the middle of the free part it lands in, and a link whose line passes through a third node has no slid label.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class LinkLabelObstaclesTests
@@ -121,7 +122,7 @@ public sealed class LinkLabelObstaclesTests
 
         var placed = LinkLabelPlacer.Place(from, to, 42, 20, [from, to, strip]);
 
-        Assert.Equal(new WholeRect(159, 162, 42, 20), placed);   // 8 px above the strip, more than 8 px under the node
+        Assert.Equal(new WholeRect(159, 149, 42, 20), placed);   // the middle of the free part (#4677): 21 px under the node, 21 px above the strip
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public sealed class LinkLabelObstaclesTests
 
         var placed = LinkLabelPlacer.Place(from, to, 42, 20, [from, to, strip]);
 
-        Assert.Equal(new WholeRect(159, 196, 42, 20), placed);   // 8 px under the strip
+        Assert.Equal(new WholeRect(159, 214, 42, 20), placed);   // the middle of the free part (#4677): 26 px under the strip, 26 px above the node
     }
 
     [Fact]
@@ -160,21 +161,22 @@ public sealed class LinkLabelObstaclesTests
     [Fact]
     public void A_slid_label_stays_on_the_line_between_the_two_nodes()
     {
-        // The link runs from (50, 14) down and right to (110, 214). The strip on 100 to 124 takes the middle; the label slides to 132, where the line is at x 88.4.
+        // The link runs from (50, 14) down and right to (110, 214). The strip on 100 to 124 takes the middle; the label slides to 152, the middle of the free
+        // part under the strip (#4677; that middle is 48 px off the gap's, the one above the strip 50 px), where the line is at x 94.4.
         var (from, to) = (new WholeRect(0, 0, 100, 28), new WholeRect(60, 200, 100, 28));
         var strip = new WholeRect(0, 100, 400, 24);
 
         var placed = LinkLabelPlacer.Place(from, to, 40, 20, [from, to, strip]);
 
         _ = Assert.NotNull(placed);
-        Assert.Equal(132, placed.Value.Y, 3);
-        Assert.Equal(88.4, placed.Value.CenterX, 3);
+        Assert.Equal(152, placed.Value.Y, 3);
+        Assert.Equal(94.4, placed.Value.CenterX, 3);
     }
 
     [Fact]
-    public void A_label_between_two_nodes_side_by_side_slides_past_a_node_on_its_way()
+    public void A_label_between_two_nodes_side_by_side_slides_past_a_heading_on_its_way()
     {
-        // The run is 100 to 400 and a third node lies on 200 to 300: the middle (220 to 280) is taken, both sides are free.
+        // The run is 100 to 400 and a heading lies on 200 to 300: the middle (220 to 280) is taken, both sides are free.
         var (left, right) = (new WholeRect(0, 100, 100, 28), new WholeRect(400, 100, 100, 28));
         var between = new WholeRect(200, 90, 100, 50);
 
@@ -182,9 +184,23 @@ public sealed class LinkLabelObstaclesTests
 
         _ = Assert.NotNull(placed);
         var rect = placed.Value;
-        Assert.False(rect.Intersects(between), $"the label at {Show(rect)} covers the node at {Show(between)}");
+        Assert.False(rect.Intersects(between), $"the label at {Show(rect)} covers the heading at {Show(between)}");
         Assert.True(rect.X >= left.Right + 8 && rect.Right <= right.X - 8, $"the label at {Show(rect)} is not 8 px off its nodes");
         Assert.Equal(114, rect.CenterY, 3);
+        Assert.Equal(120, rect.X, 3);   // the middle of the free part (#4677): 20 px right of the node, 20 px left of the heading
+    }
+
+    [Fact]
+    public void A_label_between_two_nodes_side_by_side_is_left_out_when_a_third_node_lies_on_its_line()
+    {
+        // The same run, but what lies on 200 to 300 is a node the line passes through: a label beside it would read as that node's (#4677).
+        var (left, right) = (new WholeRect(0, 100, 100, 28), new WholeRect(400, 100, 100, 28));
+        var between = new WholeRect(200, 90, 100, 50);
+        List<WholeRect> nodes = [left, right, between];
+
+        var placed = LinkLabelPlacer.Place(left, right, (60, 14), (nodes, nodes), (left.Right, left.CenterY, right.X, right.CenterY));
+
+        Assert.False(placed.HasValue, $"a label is drawn at {Show(placed.GetValueOrDefault())}, beside the node at {Show(between)} that the link runs behind");
     }
 
     private static string Show(WholeRect r) => string.Create(CultureInfo.InvariantCulture, $"({r.X:0.#}, {r.Y:0.#}, {r.Width:0.#} x {r.Height:0.#})");
