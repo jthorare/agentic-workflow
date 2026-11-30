@@ -11,4 +11,7 @@ public sealed record SortPromptRequest(string Prompt, SessionId? Session = null,
 {
     /// <summary>The absolute paths of the images the prompt names (the hook's 'images' field), read best effort: one that can't be read or that Jev can't take is dropped and noted on the sort's decision row.</summary>
     public IReadOnlyList<string> Images { get; init; } = [];
+
+    /// <summary>The hook call the sort came from (AW_HOOK_CALL), stored on the sort's decision row.</summary>
+    public HookCall? HookCall { get; init; }
 }

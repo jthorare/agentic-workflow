@@ -1,0 +1,6 @@
+{"v":1,"ts":1795510634,"hook":"done-gate","hv":"eeafd73e","provider":"claude","event":"Stop","sid":"sess-a1b2c3","rc":0,"us":55087,"out":0,"err":0,"call":"sess-a1b2c3:41049:1795510634.068369"}
+{"v":1,"ts":1795510640,"hook":"prompt-sort","hv":"eeafd73e","provider":"claude","event":"UserPromptSubmit","sid":"sess-a1b2c3","rc":0,"us":812004,"out":214,"err":0,"call":"sess-a1b2c3:41056:1795510639.311452"}
+{"v":1,"ts":1795510641,"hook":"sindri-tasks","hv":"eeafd73e","provider":"claude","event":"UserPromptSubmit","sid":"sess-a1b2c3","rc":0,"us":31877,"out":0,"err":0,"call":"sess-a1b2c3:41063:1795510641.091579"}
+{"v":1,"ts":1795510702,"hook":"scope-gate","hv":"eeafd73e","provider":"claude","event":"PreToolUse","sid":"sess-a1b2c3","rc":2,"us":4120553,"out":0,"err":139,"call":"sess-a1b2c3:41070:1795510698.002903"}
+{"v":1,"ts":1795510790,"hook":"done-gate","hv":"eeafd73e","provider":"claude","event":"Stop","sid":"sess-a1b2c3","rc":0,"us":10002311,"out":0,"err":0,"call":"sess-a1b2c3:41077:1795510780.121145"}
+{"v":1,"ts":1795510791,"hook":"trait-check-stop","hv":"eeafd73e","provider":"claude","event":"Stop","sid":"sess-a1b2c3","rc":0,"us":null,"out":0,"err":0,"call":"sess-a1b2c3:41084:1795510791"}

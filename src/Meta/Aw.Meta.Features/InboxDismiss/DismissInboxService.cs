@@ -6,17 +6,23 @@ using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Features.InboxDismiss;
 
-/// <summary>Closes a message's reply obligation without a reply, keeping the reason.</summary>
+/// <summary>Closes a message's reply obligation without a reply, keeping the reason; with NotOwner it also stores the not-owner mark (#4608).</summary>
 /// <param name="messages">Stores the resolution.</param>
 /// <param name="obligations">Writes obligation.closed; null to write none.</param>
 internal sealed class DismissInboxService(IMessageStore messages, ObligationEventWriter? obligations = null) : IService<DismissInboxRequest, DismissInboxResponse>
 {
+    // The stored reason of a not-owner dismissal given without one.
+    internal const string NotOwnerReason = "not the owner of this pull request";
+
     public async ValueTask<Result<DismissInboxResponse>> Handle(DismissInboxRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         // Only a reply that is owed now closes: a second dismiss, an answered message and a notice were never open, or closed already.
         var owed = obligations is not null && await obligations.IsOwed(request.Id.Value, cancellationToken).ConfigureAwait(false);
-        var resolved = await messages.Resolve(request.Id, new MessageResolution(MessageResolutionKind.Dismissed, request.Reason.Trim()), cancellationToken).ConfigureAwait(false);
+        // The resolution replaces the stored one whole: a plain dismiss after a not-owner one clears the mark.
+        var reason = request.NotOwner && string.IsNullOrWhiteSpace(request.Reason) ? NotOwnerReason : request.Reason.Trim();
+        var resolution = new MessageResolution(MessageResolutionKind.Dismissed, reason) { NotOwner = request.NotOwner };
+        var resolved = await messages.Resolve(request.Id, resolution, cancellationToken).ConfigureAwait(false);
         if (resolved.IsError)
         {
             return resolved.Error;

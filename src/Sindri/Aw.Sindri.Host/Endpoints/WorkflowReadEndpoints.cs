@@ -71,7 +71,7 @@ internal static class WorkflowReadEndpoints
         return new ListTriggerEventsRequest(Text(query, "kind"), Text(query, "connection"), Text(query, "filter"), limit);
     }
 
-    // The app pages past the newest runs (#3305) with ?offset=, as the MCP tool workflow_runs does ('sindri wf runs' has only --before, the run id a page starts after); a value that is not a whole number is refused here, not read as the first page
+    // The app pages past the newest runs with ?before=, the run id a page starts after (#4557), as 'sindri wf runs --before' does; only the MCP tool workflow_runs still sends ?offset=; a value that is not a whole number is refused here, not read as the first page
     private static Result<ListWorkflowRunsRequest> RunsPage(string slug, IQueryCollection query)
     {
         var parsed = Slug(slug);

@@ -12,4 +12,13 @@ internal sealed record HostReading(HostSnapshot Snapshot, HostResources Resource
 {
     /// <summary>The line naming each installed binary that is stale or unknown against origin/main (#4249); null when all are current.</summary>
     public string? StaleBinaries { get; init; }
+
+    /// <summary>The line naming the hooks over a budget (issue 4256); null when none is, or when the records are not read.</summary>
+    public string? HookCosts { get; init; }
+
+    /// <summary>How many times the retry guard was overridden on purpose (problem.overridden events still kept); 0 when never or when the event log is not read.</summary>
+    public int ProblemOverrides { get; init; }
+
+    /// <summary>The reasons of the last three overrides, oldest first; null when there are none.</summary>
+    public IReadOnlyList<string>? ProblemOverrideReasons { get; init; }
 }
