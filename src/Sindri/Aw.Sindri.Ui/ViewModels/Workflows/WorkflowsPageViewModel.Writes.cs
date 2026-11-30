@@ -266,7 +266,7 @@ internal sealed partial class WorkflowsPageViewModel
     private void ForgetStateNote()
     {
         StateNoticeText = string.Empty;
-        ForgetDelete();
+        ForgetDelete(noticeToo: true);   // the list's notice is old news once a workflow opens
         _savedWhileOff = 0;
         NotifyStateButtons();
     }
