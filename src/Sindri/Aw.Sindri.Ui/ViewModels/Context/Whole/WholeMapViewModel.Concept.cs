@@ -108,7 +108,7 @@ internal sealed partial class WholeMapViewModel
         (_overview, _beforeZoom, IsAreaOpen, AreaTitle) = (null, null, false, string.Empty);
         (HitKeys, IsZoomed, MoreTouchedText, _zoomSet) = (new HashSet<string>(StringComparer.Ordinal), false, string.Empty, null);
         (SearchActive, NoMatches, _searchSet) = (false, false, null);
-        (_drilled, _drillOwn, _drillCut) = (null, false, null);
+        (_drilled, _drillOwn, _drillCut, _pagesTab) = (null, false, null, false);
         _ = Panel.Close();
         (Answer, Geometry) = (null, null);
         Areas = [];

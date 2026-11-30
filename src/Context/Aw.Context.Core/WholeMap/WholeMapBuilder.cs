@@ -158,7 +158,8 @@ public static class WholeMapBuilder
     }
 
     // One tab of a concept's member list (#3674): the members and the code their features are implemented by, ranked (most links among the list first, then kind and key), one page of 50.
-    // The tab counts always cover the whole concept, so the card's count and the list agree.
+    // The tab counts always cover the whole concept, so the card's count and the list agree. Every tab and page also names the concept's pages (#4274), so the app can count them on
+    // its Pages tab; their nodes come with the concept's own map, which that tab reads.
     private static Result<WholeMapView> OpenedConceptList(WholeMapAsk ask, WholeMapView overview, (ConceptIndex Concepts, List<GraphEdge> Edges) graph, (AreaIndex Areas, MapText Text) how)
     {
         var key = ask.Concept ?? string.Empty;
@@ -183,6 +184,7 @@ public static class WholeMapBuilder
             Edges = Edges([.. inside.Where(e => shownKeys.Contains(e.From.Value) && shownKeys.Contains(e.To.Value))]),
             Counts = Counts(mine, inside.Count),
             ConceptList = list,
+            Pages = ConceptScope.Pages(graph.Concepts, graph.Edges, key, ask.PageRank),
         };
     }
 
