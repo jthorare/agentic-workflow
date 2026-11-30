@@ -14,10 +14,12 @@ SESSIONS_DIR="${AW_JUDGE_SESSIONS_DIR:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/
 
 RETRY_DIR="${AW_STATE_DIR:-$HOME/.agentic-workflow}/retry-guard"
 
-# Also the retry guard's per-session state files (issue 4248), on the same 24 h rule.
+# Also the retry guard's per-session state files (issue 4248), on the same 24 h rule. The <session>.synced markers meta-stop-gate.sh
+# leaves beside them stay 7 days, as long as the events they close: the Stop after a swept file still resolves its problems (#4258).
 sweep_old_sessions() {
   [ -d "$SESSIONS_DIR" ] && find "$SESSIONS_DIR" -maxdepth 1 -name '*.json' -mtime +0 -delete 2>/dev/null
   [ -d "$RETRY_DIR" ] && find "$RETRY_DIR" -maxdepth 1 -name '*.json' -mtime +0 -delete 2>/dev/null
+  [ -d "$RETRY_DIR" ] && find "$RETRY_DIR" -maxdepth 1 -name '*.synced' -mtime +6 -delete 2>/dev/null
   return 0
 }
 

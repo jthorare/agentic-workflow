@@ -20,6 +20,9 @@ file 0600. A session id must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`, or the 
   `config/lib/locks.sh` makes, retried every 50 ms for 2 s, a dead holder reclaimed). A writer writes the whole file to
   `<file>.tmp.<pid>` and renames it over the file, so a reader never sees half a file. Readers take no lock.
 - turn-origin's 24 h sweep removes files older than a day, as it does for `judge/sessions`.
+- `<session id>.synced` is an empty marker `meta-stop-gate.sh` leaves when it runs `aw-meta problem-sync` on the file. At the first
+  Stop after the file went away, the hook syncs once more and removes the marker (`docs/csharp/meta.md` "Retry guard problems").
+  The sweep removes a marker after 7 days. The retry guard's own hooks never read it.
 - A file that does not parse, or has another `version`, is removed. The hook then logs one `HOOK-FAILOPEN` line (cause
   `state-unreadable`) and allows the call. The next failure starts a new file.
 

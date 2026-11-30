@@ -63,7 +63,7 @@ internal sealed partial class ContextPageViewModel
             return;
         }
 
-        Whole.ListReading();
+        Whole.ListReading(tab);   // the view model knows which tab is asked for last: a press on another tab, the one on screen too, asks again (#4641)
         var asked = ++_listRead;
         var read = await Ports.Api.WholeMap(api, new WholeMapQuery("nodes", Area: null, [], MapVersion: null, Draft: false, Repo: _repo, Concept: concept, Page: page, ConceptTab: tab), cancellationToken).ConfigureAwait(true);
         if (asked != _listRead)
