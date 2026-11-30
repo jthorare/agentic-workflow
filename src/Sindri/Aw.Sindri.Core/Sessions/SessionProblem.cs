@@ -10,7 +10,7 @@ public sealed record SessionProblem(string Source, string Code, string Text)
     [System.Text.Json.Serialization.JsonIgnore]
     public UnavailableReason? Reason { get; init; }
 
-    /// <summary>True on the collector's row for a pass that overran its budget: listed, but no health problem (slow is not broken); not served.</summary>
+    /// <summary>True on a row for a read that ran past its time: the collector's row for a pass that overran its budget, and a source's row for a read that ran past its share of the pass (#4603). Listed, but no health problem (slow is not broken); not served.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsOverrun { get; init; }
 }

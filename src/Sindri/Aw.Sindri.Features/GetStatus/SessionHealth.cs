@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.GetStatus;
 /// collector the owner turned off in launcher.json (the owner's choice, read as watching off instead, #4316) is counted and listed. Two kinds are
 /// health problems as well, through the same rows a flagged card uses (#4010), so the banner never says "Everything is running." beside a broken
 /// collector: a source that couldn't be read, and a collector that can't run (SND-SESSION-002). A pass that overran its budget (SessionProblem.IsOverrun,
-/// set only on the collector's overrun row) is counted but is not one: slow is not broken, though that row shares SND-SESSION-001 with a failed source.
+/// set on the collector's overrun row and on a source's late row, #4603) is counted but is not one: slow is not broken, though those rows share SND-SESSION-001 with a failed source.
 /// </summary>
 internal static class SessionHealth
 {
@@ -35,7 +35,7 @@ internal static class SessionHealth
 
     private static bool IsHealthProblem(SessionProblem problem) => IsUnreadSource(problem) || IsCollectorDown(problem);
 
-    // SND-SESSION-001 is shared: a source that couldn't be read is a health problem, the overrun row is not.
+    // SND-SESSION-001 is shared: a source that couldn't be read is a health problem, the overrun row and a late source's row are not.
     private static bool IsUnreadSource(SessionProblem problem) => IsCode(problem, SindriErrors.SessionSourceFailed) && !problem.IsOverrun;
 
     private static bool IsCollectorDown(SessionProblem problem) => IsCode(problem, SindriErrors.SessionsUnavailable) && !IsTurnedOff(problem);

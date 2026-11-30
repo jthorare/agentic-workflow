@@ -165,6 +165,10 @@ export AW_SINDRI_HOME="$work/home" AW_SINDRI_PORT=0 AW_SINDRI_APP_NO_MCP=1   # n
 # PATH (a CI runner has none, and the step said "Install Claude Code, Codex or Cursor." there). Nothing registers, so it never runs.
 mkdir -p "$work/stub-bin" && printf '#!/bin/sh\nexit 1\n' >"$work/stub-bin/claude" && chmod +x "$work/stub-bin/claude"
 export AW_SINDRI_CLAUDE_BIN="$work/stub-bin/claude"
+# Session watching off, through a launcher.json of the smoke's own (#4603): the collector otherwise reads this box's live agent processes and the tmux
+# server they run under every 2 s, and one slow or failed read turned the status below 'health degraded'. It also keeps the box's own launcher.json out of the run.
+printf '{ "schema": 1, "sessions": { "enabled": false } }\n' >"$work/launcher.json"
+export AW_LAUNCHER_CONFIG="$work/launcher.json"
 export AW_SINDRI_SKILLS_DIR="$work/no-skills"   # a folder that does not exist: the doctor's skills row says so the same way wherever the smoke runs, not by the checkout or toolkit it happens to find
 mkdir -p "$AW_SINDRI_HOME/profile"
 : >"$AW_SINDRI_HOME/.prover-scratch"   # the smoke runs as the prover in a home it created (setup-once spec §4 item 6): the marker lets it confirm, as sindri-prove.sh does

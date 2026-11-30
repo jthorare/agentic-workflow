@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Testing;
@@ -35,5 +36,26 @@ public sealed class CollectorLateSourceTests
         var row = Assert.Single(problems);
         Assert.Equal(("tmux", "SND-SESSION-001"), (row.Source, row.Code));
         Assert.Empty(SessionHealth.Problems(problems));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_tmux_read_that_throws_is_still_a_health_problem()
+    {
+        var table = new FakeProcessTable();
+        var hosts = new SessionHosts(table, new FakeUnixSockets(), new ThrowingTmuxServers(), new FakeTeamNames(), new FakeTerminalNames(), new FakeLaunchFiles());
+        var c = new CollectorHarness(processes: table, hosts: hosts);
+        _ = table.With(Proc(400, 1, "tmux: server", ticks: 90))
+            .With(Proc(410, 400, "claude", argv0: "claude"), SessionHostData.Env(("TMUX", Socket + ",400,0")), cwd: "/w/api");
+
+        _ = await c.Pass(_budget);
+
+        var health = Assert.Single(SessionHealth.Problems(c.Snapshot.Current!.Problems));
+        Assert.Equal(("SND-SESSION-001", "The tmux source couldn't be read in the last pass"), (health.Code, health.Text));
+    }
+
+    /// <summary>A tmux whose read throws: a broken source, not a slow one.</summary>
+    private sealed class ThrowingTmuxServers : ITmuxServers
+    {
+        public Aw.Kernel.Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken) => throw new InvalidOperationException("broken");
     }
 }
