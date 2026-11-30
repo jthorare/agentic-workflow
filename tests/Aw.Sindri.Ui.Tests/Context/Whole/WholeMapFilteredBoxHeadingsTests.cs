@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -41,7 +40,7 @@ public sealed class WholeMapFilteredBoxHeadingsTests
         foreach (var box in (WholeRect[])[map.FitBox!.Value, .. asked])
         {
             var cut = string.Join(", ", LeftOut(shown, box));
-            Assert.True(cut.Length == 0, string.Create(CultureInfo.InvariantCulture, $"{how}: the box {box} leaves out the heading of {cut}"));
+            Assert.True(cut.Length == 0, $"{how}: the box {box} leaves out the heading of {cut}");
         }
     }
 
@@ -63,7 +62,7 @@ public sealed class WholeMapFilteredBoxHeadingsTests
 
             Assert.NotEmpty(map.Shown!.Columns);
             _ = Assert.Single(asked);
-            HoldsEveryHeading(map, asked, string.Create(CultureInfo.InvariantCulture, $"{draft}, a search on {key}"));
+            HoldsEveryHeading(map, asked, $"{draft}, a search on {key}");
         }
     }
 
@@ -85,7 +84,7 @@ public sealed class WholeMapFilteredBoxHeadingsTests
 
             Assert.NotEmpty(map.Shown!.Columns);
             _ = Assert.Single(asked);
-            HoldsEveryHeading(map, asked, string.Create(CultureInfo.InvariantCulture, $"{draft}, a zoom on {key}"));
+            HoldsEveryHeading(map, asked, $"{draft}, a zoom on {key}");
         }
     }
 
@@ -105,7 +104,7 @@ public sealed class WholeMapFilteredBoxHeadingsTests
             map.DrillInto(band);
 
             Assert.True(map.IsDrilled);
-            HoldsEveryHeading(map, [], string.Create(CultureInfo.InvariantCulture, $"{draft}, a drill into {band}"));
+            HoldsEveryHeading(map, [], $"{draft}, a drill into {band}");
             Assert.True(map.ExitDrill());
         }
     }

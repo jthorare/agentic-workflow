@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -33,7 +32,7 @@ public sealed class WholeMapZoomHeadingsFitTests
         var shown = map.Shown!;
         Assert.NotEmpty(shown.Columns);
         var cut = string.Join(", ", WholeMapFilteredBoxHeadingsTests.LeftOut(shown, box));
-        Assert.True(cut.Length == 0, string.Create(CultureInfo.InvariantCulture, $"the zoom box {box} leaves out the heading of {cut}"));
+        Assert.True(cut.Length == 0, $"the zoom box {box} leaves out the heading of {cut}");
     }
 
     [Fact]

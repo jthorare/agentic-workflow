@@ -93,7 +93,7 @@ public sealed class WholeMapSearchFilterTests
 
         map.ApplySearch([Hit(match)], hitAreas: [], zoomed: false);
 
-        Assert.Equal(WholeMapFilter.BoxAround(map.Shown!, [.. map.Shown.Nodes.Select(n => n.Rect)]), map.FitBox);
+        Assert.Equal(WholeMapFilter.BoxAround(map.Shown!, [.. map.Shown!.Nodes.Select(n => n.Rect)]), map.FitBox);
         Assert.NotEqual(map.Geometry.World, map.FitBox);
     }
 
