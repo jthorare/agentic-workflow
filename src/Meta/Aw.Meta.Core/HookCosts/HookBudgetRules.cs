@@ -4,10 +4,12 @@ namespace Aw.Meta.Core.HookCosts;
 internal static class HookBudgetRules
 {
     /// <summary>
-    /// The timed calls a hook needs in a session before a budget breach may skip it. With fewer calls the p95 is the slowest
-    /// call, so one timeout would switch the hook off for the whole session. The over notice and the flag don't wait for it.
+    /// The timed calls a hook needs in a session before a budget breach may skip it. The p95 is the nearest-rank one
+    /// (HookCostStats.PercentileUs: the call at ceil(0.95 * n)), so for every n under 20 it is the slowest call, and one slow
+    /// call would switch the hook off for the whole session. 20 is the smallest n where it is the second slowest. The over
+    /// notice and the flag don't wait for it.
     /// </summary>
-    internal const int MinTimedCallsToSkip = 5;
+    internal const int MinTimedCallsToSkip = 20;
 
     private const int DenyExitCode = 2;
     private const int Percentile = 95;

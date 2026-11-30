@@ -157,9 +157,9 @@ when all of these hold:
 2. The payload has a session id that passes the record's rule.
 3. `$AW_STATE_DIR/meta/hook-costs/over/<session>.<hook>` is a regular file whose first line is `enforce skip`. `aw-meta`
    writes that line when three things hold. The hook is over a budget in that session. Its `enforce` setting is `skip`.
-   And the session holds at least 5 timed calls of the hook (`MinTimedCallsToSkip` in `HookBudgetRules.cs`): calls the
-   hook ran, with a known time. With fewer calls the p95 is the slowest call, so one timeout would turn the hook off for
-   the whole session. The over notice and the flag file don't wait for the five calls; only the skip line does.
+   And the session holds at least 20 timed calls of the hook (`MinTimedCallsToSkip` in `HookBudgetRules.cs`): calls the
+   hook ran, with a known time. Under 20 calls the p95 is the slowest call, so one slow call would turn the hook off for
+   the whole session. The over notice and the flag file don't wait for the 20 calls; only the skip line does.
 4. `AW_HOOK_SKIP_DISABLE` is not `1` in the session's environment.
 
 Any doubt runs the hook: no state folder, a symlink at the flag's path, a flag that can't be read.

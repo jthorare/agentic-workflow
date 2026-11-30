@@ -335,8 +335,8 @@ not set.
 `AW_HOOK_BUDGET_<HOOK>_ENFORCE` counts only in the environment of the process that runs `aw-meta`; the hooks never read
 it. Prefer the owner's file: two callers of `aw-meta` with different values rewrite the flag back and forth.
 
-With `skip`, the flag of a hook that is over starts with the line `enforce skip`, once the session holds at least 5 timed
-calls of the hook. With fewer calls the p95 is the slowest call, and one timeout must not turn a hook off. The hooks' wrapper reads that line and
+With `skip`, the flag of a hook that is over starts with the line `enforce skip`, once the session holds at least 20 timed
+calls of the hook. Under 20 calls the p95 is the slowest call, and one slow call must not turn a hook off. The hooks' wrapper reads that line and
 stops running the hook for the rest of that session (`docs/hooks/hook-costs.md` "Budget skip"). The notice says so:
 "The hook is skipped for the rest of this session". Three rules hold whatever a file or a variable says:
 
