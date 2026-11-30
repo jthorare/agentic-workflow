@@ -52,19 +52,36 @@ internal static class HookBudgetRules
         var measures = Measures(session.Records, table);
         var over = new List<HookOverEntry>();
         var notices = new List<HookBudgetNotice>();
-        foreach (var measure in measures.Where(static m => m.IsOver))
+        var overMeasures = measures.Where(static m => m.IsOver).ToList();
+        // The wrapper skips a hook that may be skipped (its setting, not mandatory) when it is over a budget that may skip it and the session holds enough timed calls.
+        HashSet<string> skipped = [.. overMeasures.Where(static m => !m.Mandatory && CanSkip(m.Key)).Select(static m => m.Hook).Distinct(StringComparer.Ordinal).Where(hook => table.Skips(hook) && EnoughToSkip(session.Records, hook))];
+        foreach (var measure in overMeasures)
         {
             var known = before.FirstOrDefault(e => Same(e, measure));
-            var entry = new HookOverEntry(session.Session, measure.Hook, measure.Key, measure.Value, measure.Limit ?? 0, !measure.Mandatory, known?.Since ?? at);
+            var entry = new HookOverEntry(session.Session, measure.Hook, measure.Key, measure.Value, measure.Limit ?? 0, !measure.Mandatory, known?.Since ?? at) { Skipped = !measure.Mandatory && skipped.Contains(measure.Hook) };
             over.Add(entry);
-            if (known is null)
+            if (Told(entry, known, table) is { } notice)
             {
-                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath, entry.Flag && CanSkip(entry.Key) && table.Skips(entry.Hook) && EnoughToSkip(session.Records, entry.Hook))));
+                notices.Add(notice);
             }
         }
 
         notices.AddRange(before.Where(e => !over.Exists(o => SameBudget(o, e))).Select(gone => CameBack(gone, measures)));
         return (over, notices);
+    }
+
+    // A budget that is over now and was not before gets one notice; one that was over, and is skipped now when it was not, gets one as well
+    // (the setting was turned on for a hook already over, or the twentieth timed call came).
+    private static HookBudgetNotice? Told(HookOverEntry entry, HookOverEntry? known, HookBudgetTable table)
+    {
+        if (known is null)
+        {
+            return new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath, entry.Skipped && CanSkip(entry.Key)));
+        }
+
+        return entry.Skipped && !known.Skipped && CanSkip(entry.Key)
+            ? new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.NowSkipped(entry))
+            : null;
     }
 
     // The notice for an entry that is no longer over: with what the hook shows now, or the kept value when it has no measure left.
