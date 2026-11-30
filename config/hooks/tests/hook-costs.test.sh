@@ -15,6 +15,7 @@
 #   - a 4 MiB piped payload is read in blocks;
 #   - an old bare Claude hook line becomes the wrapped one on reinstall, one entry.
 #   - a hook its own watchdog ended (failopen cause `timeout`) gets "wd":1 on its record, through the wrapper and an adapter.
+#   - the marker's two sides agree under a UTF-8 locale, through a symlinked hook-costs folder and with PATH empty at the rm.
 # Runs on a temp HOME and AW_STATE_DIR; never touches the real state dir or a provider config.
 # Run: bash config/hooks/tests/hook-costs.test.sh
 set -uo pipefail
@@ -588,6 +589,58 @@ check "wd: a per-tool call sweeps no marker" "$(wd_left)" "2"
 claude_payload sess-k8 SessionStart | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
 check "wd: SessionStart sweeps the marker older than 14 days" "$(ls -A "$COSTS/wd" | tr '\n' ' ')" "sess-new:1:1.5 "
 rm -f "$COSTS/wd/sess-new:1:1.5"
+
+# --- 21. The marker's two sides agree: the locale, a symlinked hook-costs folder, PATH empty at the rm (issue 4630) ---
+# 21a. Both sides check the call id under LC_ALL=C. A UTF-8 locale takes "é" for a letter of [A-Za-z]: the write side
+#      then made a marker the read side (always LC_ALL=C) never matched, and it waited for the 14-day sweep.
+U8=""
+for l in $(locale -a 2> /dev/null | grep -iE '^[a-z]{2}_[A-Z]{2}\.utf-?8$'); do
+  if [ "$(LC_ALL="$l" bash -c 'echo ok' 2>&1)" = ok ]; then U8="$l"; break; fi
+done
+if [ -n "$U8" ]; then
+  claude_payload sess-u1 Stop | LC_ALL="$U8" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+  check "locale: an ASCII session id under a UTF-8 locale gets wd 1" "$(field "$COSTS/sess-u1.jsonl" '[.sid, .wd] | map(tostring) | join(",")')" "sess-u1,1"
+  check "locale: its marker is removed" "$(wd_left)" "0"
+  rm -f "$COSTS/_nosid.jsonl"
+  claude_payload 'sess-é1' Stop | LC_ALL="$U8" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+  check "locale: a non-ASCII session id is _nosid on both sides, and the record gets wd 1" \
+    "$(field "$COSTS/_nosid.jsonl" '[.sid, (.call | split(":")[0]), .wd] | map(tostring) | join(",")')" "null,_nosid,1"
+  check "locale: a non-ASCII session id leaves no marker behind" "$(wd_left)" "0"
+  claude_payload sess-u2 Stop | LC_ALL="$U8" AW_HOOK_CALL='sess-é2:12:1.5' bash "$H/wdhook.sh" timeout > /dev/null 2>&1
+  check "locale: a non-ASCII call id writes no marker under a UTF-8 locale" "$(wd_left)" "0"
+  out="$(LC_ALL="$U8" bash -c '. "$1"; aw_hook_cost_call "sess-é3" 1795510634.5; printf "%s|%s|%s" "${AW_HOOK_CALL%%:*}" "${LC_ALL:-unset}" "$2"' _ "$LIB" "$U8" 2>&1)"
+  check "locale: aw_hook_cost_call refuses a non-ASCII sid and leaves the caller's LC_ALL as it was" "$out" "_nosid|$U8|$U8"
+  out="$(env -u LC_ALL LANG="$U8" bash -c '. "$1"; aw_hook_cost_call "sess-é3" 1795510634.5; printf "%s|%s" "${AW_HOOK_CALL%%:*}" "${LC_ALL-unset}"' _ "$LIB" 2>&1)"
+  check "locale: with LC_ALL unset it stays unset" "$out" "_nosid|unset"
+  rm -f "$COSTS/wd/"* 2> /dev/null
+else
+  echo "skip - the marker under a UTF-8 locale (no xx_XX.UTF-8 locale on this box)"; skipped=$((skipped + 1))
+fi
+
+# A caller's LC_ALL that names no locale of the box: putting it back must not print bash's setlocale warning again.
+out="$(LC_ALL=xx_YY.UTF-8 bash -c '. "$1"; aw_hook_cost_call sess-u4 1795510634.5 2> "$2"; printf "%s|%s" "${AW_HOOK_CALL%%:*}" "$LC_ALL"' _ "$LIB" "$WORK/lc.err" 2> /dev/null)"
+check "locale: an LC_ALL the box does not have is put back with no warning" "$out|$(wc -c < "$WORK/lc.err" | tr -d ' ')" "sess-u4|xx_YY.UTF-8|0"
+
+# 21b. A symlinked hook-costs folder: the record writer follows it, so the marker follows it too.
+LSTATE="$WORK/state-link"; mkdir -p "$LSTATE" "$WORK/costs-real"; ln -s "$WORK/costs-real" "$LSTATE/hook-costs"
+claude_payload sess-l1 Stop | AW_STATE_DIR="$LSTATE" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "symlinked hook-costs: the record is written through the link and says wd 1" "$(field "$WORK/costs-real/sess-l1.jsonl" '[.hook, .wd] | map(tostring) | join(",")')" "wdhook,1"
+check "symlinked hook-costs: the marker is removed" "$(ls -A "$WORK/costs-real/wd" 2> /dev/null | wc -l | tr -d ' ')" "0"
+check "symlinked hook-costs: the link is still a link" "$([ -L "$LSTATE/hook-costs" ] && echo link || echo other)" "link"
+# A link that points nowhere: the writer writes nothing, and the marker side never makes the target.
+DSTATE="$WORK/state-dangling"; mkdir -p "$DSTATE"; ln -s "$WORK/costs-none" "$DSTATE/hook-costs"
+claude_payload sess-l2 Stop | AW_STATE_DIR="$DSTATE" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1; rc=$?
+check "dangling hook-costs link: exit 0 and the target is never made" "$rc:$([ -e "$WORK/costs-none" ] && echo made || echo none)" "0:none"
+
+# 21c. PATH empty when the record is written: the `rm` of the marker can't run. The record still says wd 1; the marker
+#      stays for the 14-day sweep and marks no other call (a call id is never used twice).
+mkdir -p "$COSTS/wd"; : > "$COSTS/wd/sess-np:12:1.5"
+bash -c '. "$1" && PATH="" && aw_hook_cost_record wdhook Stop sess-np 0 "" 0 0 "sess-np:12:1.5"; echo "rc=$?"' _ "$LIB" > "$WORK/np.out" 2>&1
+check "PATH empty at the marker rm: the writer returns 0 and prints nothing" "$(cat "$WORK/np.out")" "rc=0"
+check "PATH empty at the marker rm: the record says wd 1" "$(field "$COSTS/sess-np.jsonl" '[.hook, .rc, .wd] | map(tostring) | join(",")')" "wdhook,0,1"
+bash -c '. "$1" && aw_hook_cost_record wdhook Stop sess-np 0 "" 0 0 "sess-np:13:1.5"' _ "$LIB" > /dev/null 2>&1
+check "PATH empty at the marker rm: the marker left behind marks no other call" "$(tail -n 1 "$COSTS/sess-np.jsonl" | jq -r 'has("wd")')" "false"
+rm -f "$COSTS/wd/sess-np:12:1.5"
 
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
