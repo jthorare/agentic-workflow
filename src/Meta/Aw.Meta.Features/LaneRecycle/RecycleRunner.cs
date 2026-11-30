@@ -22,7 +22,12 @@ namespace Aw.Meta.Features.LaneRecycle;
 internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, ILaneFiles files, IRunningLog log, IDelay delay, TimeProvider clock, RecycleSettler settler)
 {
     internal const string ClearLine = "/clear";
+
+    // The input box frame is a rule of '─' over a "❯ " prompt row (PromptRow.Find reads it); with the line wrapped under 40 columns the
+    // check in PaneSubmitter can't tell the typed text from a wrapped fragment, so nothing is typed below it (#4598).
     internal const int MinPaneWidth = 40;
+    private const string FixWidth = "160";
+    private const string FixHeight = "40";
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(180);
     private const string WaitSeconds = "180";
     internal static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
@@ -39,6 +44,12 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
     internal async ValueTask<Result<LaneRecycleResponse>> Run(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var started = clock.GetUtcNow();
+        var narrow = await CheckWidth(plan, cancellationToken).ConfigureAwait(false);
+        if (narrow.IsError)
+        {
+            return narrow.Error;
+        }
+
         var cleared = await pane.Submit(plan.Session, ClearLine, cancellationToken, exact: true).ConfigureAwait(false);
         if (cleared.IsError && !IsInputBoxMisread(cleared.Error))
         {
@@ -68,6 +79,16 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
         var continued = await pane.Submit(plan.Session, plan.ContinueLine, cancellationToken).ConfigureAwait(false);
         var outcome = await Settle(plan, started, continued.IsError ? ContinueWarning(newSession) : null, cancellationToken).ConfigureAwait(false);
         return await LogRecycle(plan, newSession, outcome, cancellationToken).ConfigureAwait(false);
+    }
+
+    // A pane too narrow for the input box gets no keys. A pane tmux can't measure is left to the submit check, as before.
+    private async ValueTask<Result<Unit>> CheckWidth(RecyclePlan plan, CancellationToken cancellationToken)
+    {
+        var width = await pane.Width(plan.Session, cancellationToken).ConfigureAwait(false);
+        return width.IsSuccess && width.Value is { } columns && columns < MinPaneWidth
+            ? MetaErrors.PaneTooNarrow.With(
+                $"tmux session {plan.Session} is {columns.ToString(CultureInfo.InvariantCulture)} columns wide and Claude's input box needs at least {MinPaneWidth.ToString(CultureInfo.InvariantCulture)}; nothing was typed. Widen it, then run lane-recycle again: tmux -L {plan.Team} resize-window -t {plan.Session} -x {FixWidth} -y {FixHeight}")
+            : Results.Ok();
     }
 
     private readonly record struct Outcome(string? ContinueWarning, string? SettleWarning, IReadOnlyList<string> Settled);

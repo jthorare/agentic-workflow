@@ -22,6 +22,12 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
 
     private const int LastLineCount = 5;
 
+    /// <summary>Reads the session's pane width in columns.</summary>
+    /// <param name="session">The tmux session name.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The width, or null when tmux can't say.</returns>
+    public ValueTask<Result<int?>> Width(string session, CancellationToken cancellationToken) => pane.Width(session, cancellationToken);
+
     /// <summary>Types the line, presses Enter and verifies.</summary>
     /// <param name="session">The tmux session name.</param>
     /// <param name="line">The line.</param>
