@@ -270,9 +270,9 @@ internal sealed partial class WorkflowsPage : UserControl
     // Back lands on the level it returns to: the first row's focus stop (the workflow row itself, or a run row's button), else the first thing on that level that takes focus (Try again, Run now), never the Back button it just hid.
     private void OnBack(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not WorkflowsPageViewModel page)
+        if (DataContext is not WorkflowsPageViewModel page || page.GoBackToParentRun())
         {
-            return;
+            return;   // no page, or a run opened through "Open that run": its crumb goes back to the parent run (#4672)
         }
 
         page.Back();
