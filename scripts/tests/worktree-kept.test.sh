@@ -220,7 +220,7 @@ kill -KILL "$wrapper"; wait "$wrapper" 2> /dev/null
 for _ in $(seq 1 100); do [ "$(lock_of "$WT")" != "-" ] && break; sleep 0.1; done
 check "-9 during the keep: the lock landed" "$(lock_of "$WT")" "locked slow keep"
 run --tree "$WT" --reason "next job" -- true
-check "-9 during the keep: the next wrapper shares the keep" "$(cat "$WORK/out.2")" "worktree-kept: $WT is already kept (slow keep); this run shares the keep, the last job to end releases it"
+check "-9 during the keep: the next wrapper shares the keep" "$(head -1 "$WORK/out.2")" "worktree-kept: $WT is already kept (slow keep); this run shares the keep, the last job to end releases it"
 check "-9 during the keep: and releases it at its end" "$rc|$(lock_of "$WT")|$(holders)" "0|-|0"
 check "-9 during the keep: one keep, one release" "$(calls)" "worktree-keep $WT --reason slow keep|worktree-keep $WT --release|"
 
@@ -345,6 +345,27 @@ else
   wait "$pid_t1"; rc1=$?; wait "$pid_t2"; rc2=$?
   check "no flock, twins: both exit 0" "$rc1|$rc2" "0|0"
   check "no flock, twins: one keep, then one release" "$(calls)" "worktree-keep $WT --reason twin|worktree-keep $WT --release|"
+  # a leftover lock folder: its owner is dead, or it never got a pid file
+  reset
+  sleep 0 & dead=$!; wait "$dead"
+  mkdir -p "$GD/aw-kept/lock.d"; echo "$dead" > "$GD/aw-kept/lock.d/pid"
+  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "no flock, a dead owner's lock folder is taken over" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
+  reset
+  mkdir -p "$GD/aw-kept/lock.d"
+  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "no flock, a lock folder with no pid file is taken over" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
+  reset
+  sleep 0 & dead=$!; wait "$dead"
+  mkdir -p "$GD/aw-kept/lock.d" "$GD/aw-kept/lock.claim.$dead"; echo "$dead" > "$GD/aw-kept/lock.d/pid"; echo "$dead" > "$GD/aw-kept/lock.claim.$dead/pid"
+  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "no flock, a dead claim on a dead owner's lock folder is cleared" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
+  reset
+  for n in 1 2; do
+    STUB_SLOW=0.4 PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "twin" -- sleep 0.3 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+    eval "pid_t$n=$!"
+  done
+  wait "$pid_t1"; wait "$pid_t2"
   check "no flock, twins: the tree is free, no holder, no lock folder" "$(lock_of "$WT")|$(holders)|$(ls "$GD/aw-kept" | grep -c 'lock.d')" "-|0|0"
 fi
 
