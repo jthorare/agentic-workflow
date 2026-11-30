@@ -173,6 +173,8 @@ block loses no lane. `R` is the percentage of the split the new block takes: wit
 right-hand lanes get 67, then 50, and end the same height. A team of one lane runs `rex new` only.
 
 - With no `rex` on `PATH` the launch stops (exit 1) with one line that names Superlogical's Linux install and `rex server install`.
+- A `rex ls --json` answer that is not `{"sessions": [...]}` with a string `label` and `session_id` per row stops the launch
+  (exit 1). The error shows the first line of the answer, and the launcher makes no session.
 - A `rex new` or `rex split` that fails, or returns no id, stops the launch (exit 1). The error names the lane and the command. It
   says the session may be half built and names `rex kill <session id>`.
 - `--no-open` and `--dry-run` run no `rex`; `--dry-run` prints each command.

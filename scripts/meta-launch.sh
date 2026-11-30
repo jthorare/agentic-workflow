@@ -513,6 +513,7 @@ viewer_default_terminal() {
 # server only, and the Rex app (macOS) shows the server's sessions, so the output names the session to open and never a window.
 # The calls, from Superlogical's CLI reference (not yet run against a real rex):
 #   rex ls --json                                   .sessions[] {session_id, label}: a session labelled <team> is kept, no second one
+#                                                   (any other shape is refused: exit 1, no session made)
 #   rex new <team> --cwd <repo> --json -- <argv>    .session_id
 #   rex split -s <sid> --split=right --cwd <repo> --json -- <argv>                         .block_ids[0]
 #   rex split -s <sid> -b <block> --split=below --ratio R --cwd <repo> --json -- <argv>    .block_ids[0], the next anchor
@@ -534,6 +535,11 @@ viewer_rex() {
     cmd=("${rex_c[@]}" ls --json)
     if out="$("${cmd[@]}" < /dev/null)"; then rc=0; else rc=$?; fi
     if [ "$rc" != 0 ]; then echo "meta-launch: viewer rex: ${cmd[*]} failed (exit $rc); no Rex session was made" >&2; return 1; fi
+    # Fail closed on the shape (nobody ran this against a real rex): an answer read as "no session" by mistake makes a second one on every rerun.
+    if ! jq -e 'type == "object" and (.sessions | type == "array") and all(.sessions[]; type == "object" and (.label | type == "string") and (.session_id | type == "string"))' <<< "$out" > /dev/null 2>&1; then
+      echo "meta-launch: viewer rex: ${cmd[*]} gave an answer aw-meta-launch can't read (it wants {\"sessions\": [{\"session_id\": \"...\", \"label\": \"...\"}]}); no Rex session was made; first line: $(printf '%s\n' "$out" | head -n 1)" >&2
+      return 1
+    fi
     have="$(jq -r --arg t "$team" '[.sessions[]? | select((.label // "" | tostring | ascii_downcase) == $t) | .session_id | strings][0] // empty' <<< "$out" 2> /dev/null || true)"
     if [ -n "$have" ]; then
       echo "viewer rex: session $team exists ($have), so no second one is made: open session $team in the Rex app. A block whose lane ended does not come back; to rebuild, run \`rex kill $have\`, then rerun"
