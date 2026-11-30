@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
@@ -82,6 +83,21 @@ public sealed class ProjectsPolishFramesTests : FrameHost
 
         Assert.True(Shown(window, "ProjectsBanner"));
         Assert.Equal((ColorOf(window, "Brush.ErrorSoft"), ColorOf(window, "Brush.Error"), ColorOf(window, "Brush.Error")), BannerLook(window));
+    });
+
+    private static Border BannerOf(Window window) =>
+        window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "ProjectsBanner", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("note")]
+    [InlineData("error")]
+    public Task The_banner_keeps_its_own_padding_and_not_the_shell_banner_class_4620(string tone) => OnUi(async () =>
+    {
+        var window = await BannerWith("Linear is still syncing.", tone);
+
+        var banner = BannerOf(window);
+
+        Assert.Equal((false, new Thickness(24, 10)), (banner.Classes.Contains("banner"), banner.Padding));
     });
 
     [Fact]
