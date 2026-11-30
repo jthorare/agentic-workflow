@@ -73,10 +73,10 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     public string PageTitle => _level switch { Level.Runs => Runs.Title, Level.Run => Run.Id, Level.Compare => Runs.Title, Level.List => Labels.Workflows, _ => Labels.Workflows };
 
     /// <summary>The crumb's accessible name: where it goes ("Back to Workflows"; "Back to Morning check's run" on a run opened through "Open that run").</summary>
-    public string CrumbName => ReturnRun is { } back ? Labels.WfBackToRunOf(back.Title) : Labels.WfBackTo(CrumbText);
+    public string CrumbName => ReturnRun is null ? Labels.WfBackTo(CrumbText) : CrumbText;
 
-    /// <summary>The crumb above the title: "Workflows" from a workflow's runs, the workflow's name from a run.</summary>
-    public string CrumbText => _level is Level.Run or Level.Compare ? Runs.Title : Labels.Workflows;
+    /// <summary>The crumb above the title: "Workflows" from a workflow's runs, the workflow's name from a run; on a run opened through "Open that run" it says where it goes, as its accessible name does (#4672).</summary>
+    public string CrumbText => ReturnRun is { } back ? Labels.WfBackToRunOf(back.Title) : _level is Level.Run or Level.Compare ? Runs.Title : Labels.Workflows;
 
     private void NotifyCrumb()
     {

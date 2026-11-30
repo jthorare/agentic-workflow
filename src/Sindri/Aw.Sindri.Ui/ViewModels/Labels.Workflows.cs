@@ -151,7 +151,7 @@ internal static partial class Labels
     /// <returns>"Back to Workflows".</returns>
     internal static string WfBackTo(string place) => "Back to " + place;
 
-    /// <summary>The crumb's accessible name on a run opened through "Open that run": it goes back to the run the press came from (#4672).</summary>
+    /// <summary>The crumb's words and accessible name on a run opened through "Open that run": it goes back to the run the press came from (#4672).</summary>
     /// <param name="workflow">The name of that run's workflow.</param>
     /// <returns>"Back to Morning check's run".</returns>
     internal static string WfBackToRunOf(string workflow) => "Back to " + workflow + "'s run";
