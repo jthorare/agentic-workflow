@@ -157,6 +157,41 @@ public sealed class RunCalledRunFailureTests
         Assert.Equal((true, Slug), (page.IsRuns, page.Runs.Slug));
     }
 
+    // "Open that run" pressed, its two pre-reads answered, and its read of the called workflow's runs held: the page is on the called workflow's runs level, the run not opened yet.
+    // The run pre-read is held first so the workflow gate can be set after the workflow pre-read went through it (one gate per slug holds both reads of that workflow).
+    private async Task<(Task Opening, TaskCompletionSource Held)> HeldOnTheCalledWorkflow(WorkflowsPageViewModel page)
+    {
+        var (preRead, held) = (new TaskCompletionSource(), new TaskCompletionSource());
+        _f.Server.WorkflowRunGates[Called] = preRead;
+        var opening = page.OpenFailedStep(Token);
+        _f.Server.WorkflowGates["nightly"] = held;
+        preRead.SetResult();
+        for (var i = 0; i < 500 && !(page.IsRuns && string.Equals(page.Runs.Slug, "nightly", StringComparison.Ordinal)); i++)
+        {
+            await Task.Delay(10, Token);
+        }
+
+        Assert.True(page.IsRuns && string.Equals(page.Runs.Slug, "nightly", StringComparison.Ordinal), "the page never reached the called workflow's runs");
+        Assert.False(opening.IsCompleted, "the read of the called workflow's runs was not held");
+        return (opening, held);
+    }
+
+    [Fact]
+    public async Task Another_workflow_opened_after_the_pre_reads_while_the_called_workflows_runs_are_read_stays_open()
+    {
+        // #4672 item 6: the pre-reads answered, so the first guard (still on the parent run) has passed; only the guard after the awaited OpenWorkflow keeps the page here
+        var page = await OnTheParentRun();
+        var (opening, held) = await HeldOnTheCalledWorkflow(page);
+
+        var other = page.OpenWorkflow(Slug, Token);
+        held.SetResult();
+        await opening;
+        await other;
+
+        Assert.Equal((true, Slug), (page.IsRuns, page.Runs.Slug));
+        Assert.NotEqual(Called, page.Run.Id, StringComparer.Ordinal);
+    }
+
     [Fact]
     public async Task A_called_workflow_that_no_longer_exists_keeps_the_parent_run_open_and_says_so()
     {
