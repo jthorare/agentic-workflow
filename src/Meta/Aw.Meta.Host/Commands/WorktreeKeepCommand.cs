@@ -7,7 +7,7 @@ internal static class WorktreeKeepCommand
 {
     internal static CommandEntry Entry { get; } = new(
         "worktree-keep",
-        new CommandSpec("worktree-keep <path> (--reason <text> | --release) [--json]", [], ["reason"], ["release"], Positionals: 1),
+        new CommandSpec("worktree-keep <path> (--reason <text> | --release) [--json]", [], ["reason"], ["release"], Positionals: 1) { FreeText = ["reason"] },
         NeedsConfig: true,
         static context => CommandOutput.Call<KeepWorktreeRequest, KeepWorktreeResponse>(
             context,

@@ -84,9 +84,17 @@ internal sealed record CommandLine(IReadOnlyList<string> Positionals, IReadOnlyD
             return $"unknown option --{name}";
         }
 
-        var hasValue = i + 1 < args.Count && args[i + 1].Length > 0 && !args[i + 1].StartsWith("--", StringComparison.Ordinal);
+        var hasValue = i + 1 < args.Count && args[i + 1].Length > 0 && (!args[i + 1].StartsWith("--", StringComparison.Ordinal) || FreeText(args[i + 1], name, spec));
         return hasValue && values.TryAdd(name, args[++i]) ? null : $"--{name} needs one non-empty value";
     }
+
+    // Whether a value that starts with "--" is the text of a free-text option, and not one of the command's own options.
+    private static bool FreeText(string value, string option, CommandSpec spec) =>
+        spec.FreeText.Contains(option, StringComparer.Ordinal)
+        && !(value.Length > 2 && Known(value[2..], spec));
+
+    private static bool Known(string name, CommandSpec spec) =>
+        name == CommandSpec.JsonFlag || spec.Flags.Concat(spec.Required).Concat(spec.Optional).Concat(spec.Repeated).Contains(name, StringComparer.Ordinal);
 
     private static string Check(CommandSpec spec, CommandLine line)
     {
