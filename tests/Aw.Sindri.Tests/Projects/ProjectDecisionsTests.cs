@@ -319,7 +319,7 @@ public sealed class ProjectDecisionsTests
     }
 
     [Fact]
-    public void A_led_project_takes_notes_only_so_any_other_field_is_SND_PROJECT_004()
+    public void A_led_project_refuses_every_field_Linear_owns_with_SND_PROJECT_004()
     {
         ProjectEdit[] others =
         [
@@ -330,7 +330,7 @@ public sealed class ProjectDecisionsTests
         {
             var refused = ProjectDecisions.LedNotes(_command, ProjectRows.LinearKey, current: null, edit, seenVersion: 0).Error;
             Expect.Equal(SindriErrors.ProjectInvalid.Code, refused.Code);
-            Assert.Contains("a project you lead only takes notes here; edit it in Linear", refused.Message, StringComparison.Ordinal);
+            Assert.Contains("a project you lead takes notes, branches and work items here; edit everything else in Linear", refused.Message, StringComparison.Ordinal);
         });
     }
 

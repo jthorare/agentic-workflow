@@ -519,16 +519,30 @@ public sealed class CliProjectVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Cli_project_edit_of_a_led_project_with_a_branch_sends_it_and_shows_the_servers_refusal()
+    public async Task Cli_project_edit_of_a_led_project_sends_its_typed_sources_and_prints_the_change()
     {
         const string Key = "linear:project/6f2a9c1e-7b34-4d58-9e0a-3c5d8b1f2a47";
-        var api = new RoutedApi().OnRaw($"/sindri/projects/{Uri.EscapeDataString(Key)}/change", HttpStatusCode.BadRequest, """{"type":"about:blank","title":"SND-PROJECT-004","status":400,"detail":"a project you lead only takes notes here; edit it in Linear"}""");
+        var api = new RoutedApi().On($"/sindri/projects/{Uri.EscapeDataString(Key)}/change", HttpStatusCode.OK, Accepted(Key, 1, Key, 12));
 
-        var code = await Verbs(api).Run(["project", "edit", Key, "--version", "0", "--branch", "acme/api:feat/x"], Token);
+        var code = await Verbs(api).Run(["project", "edit", Key, "--version", "0", "--branch", "acme/api:feat/login", "--branch-prefix", "acme/api:fix/", "--clear-items"], Token);
+
+        Assert.Equal(0, code);
+        Assert.Contains("\"branches\":[{\"repo\":\"acme/api\",\"name\":\"feat/login\",\"prefix\":false},{\"repo\":\"acme/api\",\"name\":\"fix/\",\"prefix\":true}]", api.Calls[^1].Body, StringComparison.Ordinal);
+        Assert.Contains("\"items\":[]", api.Calls[^1].Body, StringComparison.Ordinal);
+        Assert.Contains(Key, _out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Cli_project_edit_of_a_led_project_with_a_link_shows_the_servers_refusal()
+    {
+        const string Key = "linear:project/6f2a9c1e-7b34-4d58-9e0a-3c5d8b1f2a47";
+        var api = new RoutedApi().OnRaw($"/sindri/projects/{Uri.EscapeDataString(Key)}/change", HttpStatusCode.BadRequest, """{"type":"about:blank","title":"SND-PROJECT-004","status":400,"detail":"a project you lead takes notes, branches and work items here; edit everything else in Linear"}""");
+
+        var code = await Verbs(api).Run(["project", "edit", Key, "--version", "0", "--link", "https://example.com/a"], Token);
 
         Assert.Equal(2, code);
-        Assert.Contains("\"branches\":[", api.Calls[^1].Body, StringComparison.Ordinal);
         Assert.Contains("SND-PROJECT-004", _error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("edit everything else in Linear", _error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
