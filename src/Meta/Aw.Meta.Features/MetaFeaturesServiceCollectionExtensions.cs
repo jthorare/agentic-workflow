@@ -11,6 +11,7 @@ using Aw.Meta.Features.DelegateDrop;
 using Aw.Meta.Features.GateRerun;
 using Aw.Meta.Features.GateRun;
 using Aw.Meta.Features.Health;
+using Aw.Meta.Features.HookCosts;
 using Aw.Meta.Features.Inbox;
 using Aw.Meta.Features.InboxDefer;
 using Aw.Meta.Features.InboxDismiss;
@@ -41,6 +42,7 @@ using Aw.Meta.Features.SyncInbox;
 using Aw.Meta.Features.Team;
 using Aw.Meta.Features.Usage;
 using Aw.Meta.Features.Watch;
+using Aw.Meta.Features.WorktreeKeep;
 using Aw.Meta.Features.WorktreeList;
 using Aw.Meta.Features.WorktreeSweep;
 using Microsoft.Extensions.DependencyInjection;
@@ -200,6 +202,8 @@ public static class MetaFeaturesServiceCollectionExtensions
         .Plain<HealthService, HealthRequest, HealthResponse>()
         .AddScoped<UsageService>()
         .Plain<UsageService, UsageRequest, UsageResponse>()
+        .AddScoped<HookCostsService>()
+        .Plain<HookCostsService, HookCostsRequest, HookCostsResponse>()
         .AddScoped<RouteService>()
         .Plain<RouteService, RouteRequest, RouteResponse>()
         .AddScoped<UsageWaitService>()
@@ -220,7 +224,10 @@ public static class MetaFeaturesServiceCollectionExtensions
         .Plain<ListWorktreesService, ListWorktreesRequest, ListWorktreesResponse>()
         .AddScoped<SweepWorktreesService>()
         .AddScoped<IValidator<SweepWorktreesRequest>, SweepWorktreesValidator>()
-        .Validated<SweepWorktreesService, SweepWorktreesRequest, SweepWorktreesResponse>();
+        .Validated<SweepWorktreesService, SweepWorktreesRequest, SweepWorktreesResponse>()
+        .AddScoped<KeepWorktreeService>()
+        .AddScoped<IValidator<KeepWorktreeRequest>, KeepWorktreeValidator>()
+        .Validated<KeepWorktreeService, KeepWorktreeRequest, KeepWorktreeResponse>();
 
     // Exposes an already registered service as its IService.
     private static IServiceCollection Plain<TService, TRequest, TResponse>(this IServiceCollection services)

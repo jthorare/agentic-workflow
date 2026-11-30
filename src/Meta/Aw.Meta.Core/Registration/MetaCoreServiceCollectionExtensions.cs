@@ -1,4 +1,5 @@
 using Aw.Meta.Core.Coordination;
+using Aw.Meta.Core.HookCosts;
 using Aw.Meta.Core.Poll;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Core.Routing;
@@ -49,5 +50,7 @@ public static class MetaCoreServiceCollectionExtensions
         .AddScoped<HeavyReservation>()
         .AddScoped<ResourceAdvisor>()
         .AddScoped<WorktreeInspector>()
-        .AddScoped<WorktreeSweeper>();
+        .AddScoped<WorktreeSweeper>()
+        .AddScoped<WorktreeKeeper>()
+        .AddScoped<HookBudgetCheck>();
 }

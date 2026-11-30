@@ -19,5 +19,9 @@ public sealed class FileRetryGuardFilesContractTests : RetryGuardFilesContract, 
         }
     );
 
+    // A folder where the file should be: opening it as a file fails with "access denied" on every OS, whoever runs the test.
+    protected override void Break(IRetryGuardFiles files, string session) =>
+        _ = Directory.CreateDirectory(Path.Combine(_dir.Path, "retry-guard", session + ".json"));
+
     public void Dispose() => _dir.Dispose();
 }

@@ -46,7 +46,7 @@ public sealed class RepoScopeTests
         Assert.Equal(["action:schedule/book-shift", "code:src/a/Schedule.tsx", "feature:self-scheduling", "surface:screen/schedule"], scoped.Nodes.Select(n => n.Key.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.DoesNotContain(scoped.Edges, e => e.From.Value == "surface:screen/roster");
         Assert.Equal(["action:schedule/book-shift"], AnchorMatch.FromText(scoped, "how do I book a shift?").Anchors.Select(k => k.Value), StringComparer.Ordinal);
-        Assert.Equal("feature:self-scheduling", AnchorMatch.Resolve(scoped, "Self scheduling").Value.Key.Value, StringComparer.Ordinal);
+        Assert.Equal("feature:self-scheduling", AnchorMatch.Resolve(scoped, "Self scheduling", AnchorScrub.None).Value.Key.Value, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

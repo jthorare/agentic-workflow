@@ -6,7 +6,7 @@ using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
 
-/// <summary>Delete on a workflow's runs (Workflows page spec §4.9, #3306, #3312): one confirm with three forms, sent once, the list read again after, and the notice says what was kept and freed.</summary>
+/// <summary>Delete on a workflow's runs (Workflows page spec §4.9, #3306, #3312, #4545): one confirm with three forms, sent once, the list read again after, and the notice says what was kept and freed.</summary>
 [Lane(TestLane.Unit)]
 public sealed class WorkflowsDeleteTests
 {
@@ -105,6 +105,7 @@ public sealed class WorkflowsDeleteTests
     public async Task Delete_sends_once_returns_to_the_list_reads_it_again_and_says_what_was_kept()
     {
         var page = await OpenedOff();
+        var name = NameOf(page);
         var reads = _f.Server.WorkflowsCalls;
         page.RequestDelete();
 
@@ -113,21 +114,105 @@ public sealed class WorkflowsDeleteTests
         Assert.Equal([Slug], _f.Server.DeletedWorkflows);
         Assert.Equal(reads + 1, _f.Server.WorkflowsCalls);
         Assert.Equal((false, true, false), (page.IsConfirmingDelete, page.IsList, page.IsDeleting));
-        Assert.Equal("Deleted morning-check. 0 runs kept, 0.0 MB freed", page.DeletedNoticeText);
-        Assert.True(page.HasDeletedNotice);
+        Assert.Equal($"Deleted {name}.", page.DeletedNoticeText);   // the name the confirm said, not the slug, and no "0 runs kept, 0.0 MB freed" (#4545)
+        Assert.Equal((true, false), (page.HasDeletedNotice, page.DeletedNoticeNeedsAction));
     }
+
+    [Theory]
+    [InlineData(12, 1_200_000, "Its 12 runs are kept. 1.2 MB freed.")]
+    [InlineData(1, 0, "Its 1 run is kept.")]
+    [InlineData(0, 2_500_000, "2.5 MB freed.")]
+    [InlineData(3, 40_000, "Its 3 runs are kept. Under 0.1 MB freed.")]
+    public async Task The_notice_says_only_the_parts_that_are_not_zero(int runsKept, long bytesFreed, string tail)
+    {
+        var page = await OpenedOff();
+        var name = NameOf(page);
+        _f.Server.DeleteWorkflowAnswer = Archived(runsKept, bytesFreed, "[]");
+        page.RequestDelete();
+
+        await page.ConfirmDelete(Token);
+
+        Assert.Equal($"Deleted {name}. {tail}", page.DeletedNoticeText);
+    }
+
+    private static RouteAnswer Archived(int runsKept, long bytesFreed, string stayed) => new(HttpStatusCode.OK, string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $$"""{"slug":"morning-check","archivedAt":"2026-01-01T00:00:00Z","runsKept":{{runsKept}},"bytesFreed":{{bytesFreed}},"resourcesStayed":{{stayed}}}"""));
 
     [Fact]
     public async Task The_notice_names_the_resources_that_stayed()
     {
         var page = await OpenedOff();
-        _f.Server.DeleteWorkflowAnswer = new RouteAnswer(HttpStatusCode.OK,
-            """{"slug":"morning-check","archivedAt":"2026-01-01T00:00:00Z","runsKept":12,"bytesFreed":1200000,"resourcesStayed":["node:morning-check/a"]}""");
+        var name = NameOf(page);
+        _f.Server.DeleteWorkflowAnswer = Archived(12, 1_200_000, """["node:morning-check/a"]""");
         page.RequestDelete();
 
         await page.ConfirmDelete(Token);
 
-        Assert.Equal("Deleted morning-check. 12 runs kept, 1.2 MB freed. These resources stayed: node:morning-check/a; run 'sindri resources purge <owner>' to try again", page.DeletedNoticeText);
+        Assert.Equal($"Deleted {name}. Its 12 runs are kept. 1.2 MB freed. These resources stayed: node:morning-check/a. Run 'sindri resources purge <owner>' to try again.", page.DeletedNoticeText);
+        Assert.True(page.DeletedNoticeNeedsAction);
+    }
+
+    [Fact]
+    public async Task A_folder_moved_aside_and_not_put_back_says_to_move_it_back_by_hand_not_to_purge()
+    {
+        const string Aside = "workflow:morning-check (its folder was moved aside and not put back: Could not put 'workflow/morning-check' back; it is at '/r/.purging-1': busy)";
+        var page = await OpenedOff();
+        var name = NameOf(page);
+        _f.Server.DeleteWorkflowAnswer = Archived(0, 0, $$"""["{{Aside}}"]""");
+        page.RequestDelete();
+
+        await page.ConfirmDelete(Token);
+
+        // why: a purge looks only at the owner's path, and this folder now sits at .purging-1 (#4545)
+        Assert.Equal($"Deleted {name}. Move these folders back by hand, a purge can't find them: {Aside}.", page.DeletedNoticeText);
+        Assert.DoesNotContain("resources purge", page.DeletedNoticeText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_close_button_dismisses_the_notice_and_the_page_stays_on_the_list()
+    {
+        var page = await OpenedOff();
+        _f.Server.DeleteWorkflowAnswer = Archived(0, 0, """["node:morning-check/a"]""");
+        page.RequestDelete();
+        await page.ConfirmDelete(Token);
+
+        page.DismissDeletedNotice();
+
+        Assert.Equal((false, false, true), (page.HasDeletedNotice, page.DeletedNoticeNeedsAction, page.IsList));
+    }
+
+    [Fact]
+    public async Task The_notice_goes_when_a_workflow_opens()
+    {
+        var page = await OpenedOff();
+        page.RequestDelete();
+        await page.ConfirmDelete(Token);
+
+        await page.OpenWorkflow("weekly-report", Token);
+
+        Assert.False(page.HasDeletedNotice);
+    }
+
+    [Fact]
+    public async Task A_slow_delete_does_not_pull_the_person_off_the_workflow_they_opened_meanwhile()
+    {
+        var page = await OpenedOff();
+        _f.Server.DeleteWorkflowGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        page.RequestDelete();
+
+        var sent = page.ConfirmDelete(Token);
+        await page.OpenWorkflow("weekly-report", Token);
+        var reads = _f.Server.WorkflowsCalls;
+        _f.Server.DeleteWorkflowGate.SetResult();
+        await sent;
+
+        Assert.Equal((true, false, "weekly-report"), (page.IsRuns, page.IsList, page.Runs.Slug));   // still on the workflow they opened (#4545)
+        Assert.Equal(reads + 1, _f.Server.WorkflowsCalls);   // the list is read again all the same
+        Assert.True(page.HasDeletedNotice);   // and the notice waits on the list
+
+        page.Leave();
+
+        Assert.Equal((true, true), (page.IsList, page.HasDeletedNotice));   // back on the list the notice is still there: nobody has seen it yet (#4545)
     }
 
     [Fact]
@@ -205,11 +290,29 @@ public sealed class WorkflowsDeleteTests
 
         Assert.Equal((true, true, false), (page.IsConfirmingDelete, page.IsDeleteInFlightForm, page.IsDeleteOffForm));
         Assert.Equal($"A run of {NameOf(page)} is still going. Delete it after the run ends.", page.DeleteConfirmText);
-        Assert.Equal("morning-check@1:1", page.DeleteRunId);
+        Assert.Equal("morning-check@1:1", page.DeleteRunId);   // from the answer's runId member
+        Assert.Equal((true, false), (page.CanOpenDeleteRun, page.HasDeleteNote));
 
         await page.OpenDeleteRun(Token);
 
         Assert.Equal((true, false), (page.IsRun, page.IsConfirmingDelete));
+    }
+
+    [Fact]
+    public async Task A_115_that_names_no_run_id_turns_Open_the_run_off_and_says_why()
+    {
+        var page = await OpenedOff();
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-GRAPH-115", "the run 'morning-check@1:1' of 'morning-check' is still going");   // the id is in the words only
+        page.RequestDelete();
+
+        await page.ConfirmDelete(Token);
+
+        Assert.Equal((true, string.Empty, false), (page.IsDeleteInFlightForm, page.DeleteRunId, page.CanOpenDeleteRun));   // the words are never read for the id (#4545)
+        Assert.Equal("Sindri didn't say which run is going, so Open the run is off. Find the run in this workflow's runs.", page.DeleteNoteText);
+
+        await page.OpenDeleteRun(Token);
+
+        Assert.Equal((false, true), (page.IsRun, page.IsConfirmingDelete));
     }
 
     [Fact]

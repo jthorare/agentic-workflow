@@ -43,7 +43,7 @@ public sealed class WholeMapConceptListTests
     {
         var map = Concept(List());
 
-        Assert.Equal(["All 2147", "Code 1980", "Features 71", "Records 96"], map.ConceptTabs.Select(t => t.Text), StringComparer.Ordinal);
+        Assert.Equal(["All 2147", "Code 1980", "Features 71", "Records 96", "Pages 0"], map.ConceptTabs.Select(t => t.Text), StringComparer.Ordinal);   // Pages is the app's fifth tab (#4274); this answer names no page
         Assert.Equal(["all"], map.ConceptTabs.Where(t => t.IsSelected).Select(t => t.Key), StringComparer.Ordinal);
         Assert.True(map.IsConceptList);
         Assert.True(map.ShowAreaList);

@@ -22,12 +22,13 @@ public sealed class GetWorkflowRunTokensTests
     private readonly InMemoryWorkflowRunStore _runs;
     private readonly InMemoryWorkflowStore _workflows;
     private readonly Budget _budgets = new();
-    private readonly InMemoryFrozenRunBudgets _frozen = new();
+    private readonly InMemoryFrozenRunBudgets _frozen;
 
     public GetWorkflowRunTokensTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
         _workflows = new InMemoryWorkflowStore(_clock);
+        _frozen = new InMemoryFrozenRunBudgets(_runs);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

@@ -74,12 +74,12 @@ internal static partial class Labels
     internal const string ContextWholeConceptEmpty = "No files in this concept yet.";
 
     /// <summary>One tab over a concept's list.</summary>
-    /// <param name="tab">all, code, feature or record.</param>
+    /// <param name="tab">all, code, feature, record or pages.</param>
     /// <param name="count">How many items the tab holds.</param>
-    /// <returns>"Code 1980".</returns>
+    /// <returns>"Code 1980", "Pages 3".</returns>
     internal static string ContextWholeConceptTab(string tab, int count)
     {
-        var name = tab switch { "code" => "Code", "feature" => "Features", "record" => "Records", _ => "All" };
+        var name = tab switch { "code" => "Code", "feature" => "Features", "record" => "Records", "pages" => "Pages", _ => "All" };
         return string.Create(CultureInfo.InvariantCulture, $"{name} {count}");
     }
 
