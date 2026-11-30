@@ -32,7 +32,7 @@ public sealed class WorkflowsDeletePauseNoteTests
     public async Task A_list_read_that_fails_is_what_the_note_says_not_that_the_list_shows_it_off()
     {
         var page = await PauseFormOverAStaleRow();
-        _f.Server.Down = true;
+        _f.Server.GoDown();
 
         await page.PauseFromDelete(Token);
 

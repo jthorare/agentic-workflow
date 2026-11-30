@@ -143,7 +143,7 @@ public sealed class WorkflowsDeleteRunFormTests
     public async Task A_cancel_that_got_no_answer_says_it_is_unsure_as_Pause_and_Delete_do()
     {
         var page = await RunForm();
-        _f.Server.Down = true;
+        _f.Server.GoDown();
 
         await page.CancelDeleteRun(Token);
 
