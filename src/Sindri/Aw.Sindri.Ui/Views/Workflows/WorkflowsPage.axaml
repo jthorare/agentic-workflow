@@ -218,13 +218,10 @@
             <TextBlock Classes="caption" Text="{Binding DeleteRunNewsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
           <!-- The red Delete has its own column, after the one that holds Cancel, Pause, Open the run and Cancel the run. One press turns a form into another in
-               place, so Delete must never show under a button that was just pressed: the second click of a double click on Pause would delete (#4681).
-               The first column keeps a width wider than Cancel and Pause together, so Delete starts past where Pause was, and at the same place in every form. -->
-          <Grid ColumnSpacing="8" HorizontalAlignment="Left">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" MinWidth="240" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+               place, so Delete must never show under a button that was just pressed: the second click of a double click on Pause or Cancel the run would delete
+               (#4681). The first column has a fixed width, so Delete starts at the same x in every form, past the widest group any form shows. 440 is that
+               group at 1.5x text size: Close 57 + Open the run 102 + Cancel the run 111 + two gaps of 8 = 286 at 1x, times 1.5 = 429, plus 11 to spare. -->
+          <Grid ColumnDefinitions="440,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button x:Name="WorkflowDeleteCancel" Classes="command-control" Content="{Binding DeleteCancelText}" IsEnabled="{Binding CanCloseDelete}" Click="OnDeleteCancel" AutomationProperties.Name="{Binding DeleteCancelText}" />
               <Button x:Name="WorkflowDeletePause" Classes="command-control primary" IsVisible="{Binding IsDeleteActiveForm}" Content="{Binding DeletePauseText}" Click="OnDeletePause" AutomationProperties.Name="{Binding DeletePauseText}" />
