@@ -143,7 +143,7 @@ public sealed class RunReturnHeldReadTests
     }
 
     // The person gives the held way back up: up to the called workflow's runs, over to the other run of Morning check, and through its "Open that run" to the run it called.
-    private async Task<string> ThroughTheOtherOpenThatRun(WorkflowsPageViewModel page)
+    private static async Task<string> ThroughTheOtherOpenThatRun(WorkflowsPageViewModel page)
     {
         page.Back();
         await page.OpenWorkflow(Slug, Token);
