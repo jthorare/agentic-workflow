@@ -3,13 +3,24 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): from a failed run to the step that failed.</summary>
 internal sealed partial class WorkflowsPageViewModel
 {
-    /// <summary>Opens the workflow on the step the failed run stopped at: back to the workflow's graph with that step selected, and its settings open when the workflow can be edited.</summary>
+    /// <summary>
+    /// Opens the workflow on the step the failed run stopped at: back to the workflow's graph with that step selected, and its settings open when the workflow can be edited.
+    /// A step that failed because the run it called failed opens that run instead.
+    /// </summary>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>A task that completes when the step is selected (and its sheet open).</returns>
+    /// <returns>A task that completes when the step is selected (and its sheet open), or the called run is shown.</returns>
     internal async Task OpenFailedStep(CancellationToken cancellationToken)
     {
         if (Run.Failure is not { } failure)
         {
+            return;
+        }
+
+        if (failure.CalledRun is { } called)
+        {
+            // why: the called run is another workflow's, so its workflow is opened first: the run page then draws that workflow's graph and Back goes to its runs (#4656)
+            await OpenWorkflow(called[..called.IndexOf('@', StringComparison.Ordinal)], cancellationToken).ConfigureAwait(true);
+            await OpenRun(called, cancellationToken).ConfigureAwait(true);
             return;
         }
 

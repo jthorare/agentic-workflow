@@ -4,8 +4,8 @@ using Aw.Meta.Core.Ports;
 namespace Aw.Meta.Features.Health;
 
 /// <summary>
-/// Counts how often the retry guard was overridden on purpose (problem.overridden events, kept 7 days, the newest 500 read) and
-/// reads the reasons of the last three, for the advisory line. A log that can't be read shows none.
+/// Counts how often the retry guard was overridden on purpose (problem.overridden events, kept 7 days, the newest 500 read, so
+/// the count stops at 500) and reads the reasons of the last three, for the advisory line. A log that can't be read shows none.
 /// </summary>
 /// <param name="events">The event log.</param>
 internal sealed class OverrideCheck(IMetaEventStore events)
@@ -16,14 +16,14 @@ internal sealed class OverrideCheck(IMetaEventStore events)
     /// <summary>The count of overrides and the last three reasons, oldest first; 0 and null when there are none.</summary>
     internal async ValueTask<(int Count, IReadOnlyList<string>? Reasons)> Read(CancellationToken cancellationToken)
     {
-        var page = await events.Read(0, "problem.overridden", lane: null, MaxOverrideEvents, cancellationToken).ConfigureAwait(false);
-        if (page.IsError || page.Value.Events.Count == 0)
+        var newest = await events.ReadNewest("problem.overridden", lane: null, MaxOverrideEvents, cancellationToken).ConfigureAwait(false);
+        if (newest.IsError || newest.Value.Count == 0)
         {
             return (0, null);
         }
 
-        IReadOnlyList<string> reasons = [.. page.Value.Events.TakeLast(LastReasons).Select(static e => ReasonOf(e.Fields)).Where(static r => r.Length > 0)];
-        return (page.Value.Events.Count, reasons);
+        IReadOnlyList<string> reasons = [.. newest.Value.TakeLast(LastReasons).Select(static e => ReasonOf(e.Fields)).Where(static r => r.Length > 0)];
+        return (newest.Value.Count, reasons);
     }
 
     private static string ReasonOf(string fields)
