@@ -216,7 +216,6 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
 
         var read = Runs.Read(url, slug, name, cancellationToken);   // sets the slug before its first await, so the buttons below read the right row
         ForgetStateNote();
-        DismissDeletedNotice();   // the list's notice is old news once a workflow opens
         return read;
     }
 
@@ -255,13 +254,8 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
             return;
         }
 
-        if (_level == Level.List)
-        {
-            DismissDeletedNotice();   // the list is left with its notice read. A move TO the list keeps it: a slow delete sets it while another workflow is open (#4545)
-        }
-
-        _level = level;
-        ForgetDelete();   // the confirm was about the workflow on screen: leaving its level closes it
+        (var left, _level) = (_level, level);
+        ForgetDelete(left == Level.List);   // the confirm was about the workflow on screen: leaving its level closes it. The notice goes only when the list is left
         CloseEditor();   // the sheet edits the workflow it was opened on: leaving the runs level ends it, so Save never writes to the wrong one
         OnChanged(nameof(IsList));
         OnChanged(nameof(ShowsHeaderNew));

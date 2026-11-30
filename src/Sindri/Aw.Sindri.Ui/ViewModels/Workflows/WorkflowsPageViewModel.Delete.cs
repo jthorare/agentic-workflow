@@ -280,11 +280,16 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(CanOpenDeleteRun));
     }
 
-    // another workflow was opened or the level moved: the confirm was about the old one. The list's notice stays: a move back to the list is where it is read, and
-    // it goes when the list is left (SetLevel) or a workflow opens (OpenWorkflow)
-    private void ForgetDelete()
+    // another workflow was opened or the level moved: the confirm was about the old one. The list's notice goes only when the list is left with it read or a workflow
+    // opens (noticeToo). A move TO the list keeps it: a slow delete sets it while another workflow is open, and the list is where it is read (#4545)
+    private void ForgetDelete(bool noticeToo)
     {
         DeleteNoteText = string.Empty;
+        if (noticeToo)
+        {
+            DismissDeletedNotice();
+        }
+
         SetDeleteForm(DeleteForm.Closed);
         OnChanged(nameof(CanDelete));
     }
