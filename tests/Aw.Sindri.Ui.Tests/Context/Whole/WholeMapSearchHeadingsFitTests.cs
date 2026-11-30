@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -36,12 +37,12 @@ public sealed class WholeMapSearchHeadingsFitTests
         var shown = map.Shown!;
         Assert.InRange(shown.Nodes.Count, 1, whole - 1);
         Assert.NotEmpty(shown.Columns);
-        Assert.NotNull(map.FitBox);
+        Assert.True(map.FitBox.HasValue);
         var box = map.FitBox!.Value;
         Assert.All(shown.Columns, column =>
         {
             var heading = new WholeRect(column.Rect.X, column.Rect.Y, column.Rect.Width, WholeMapLayout.HeaderHeight);
-            Assert.True(Holds(box, heading), FormattableString.Invariant($"the fit box {box} leaves out the heading strip {heading} of column {column.Key}: the box's top is {box.Y}, the heading's top is {heading.Y}"));
+            Assert.True(Holds(box, heading), string.Create(CultureInfo.InvariantCulture, $"the fit box {box} leaves out the heading strip {heading} of column {column.Key}: the box's top is {box.Y}, the heading's top is {heading.Y}"));
         });
     }
 }
