@@ -17,6 +17,9 @@ namespace Aw.Sindri.Features.GetWorkflowRun;
 /// <param name="frozen">The budget the run started with (#4550); null, or a run that has none kept, falls back to the spec's and the profile's.</param>
 internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IRunBudgetSource? budgets = null, IFrozenRunBudgets? frozen = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
 {
+    private const string CodeHead = "SND-";
+    private const string OverBudgetCode = "SND-GRAPH-135: ";
+
     public async ValueTask<Result<GetWorkflowRunResponse>> Handle(GetWorkflowRunRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -37,7 +40,7 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         var spec = revision.IsError ? null : revision.Value.Spec;
         var agentNodes = await AgentNodes(found, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
         var titles = StepTitles(spec, nodes.Value);
-        var tokens = await Tokens(request.Run, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
+        var tokens = await Tokens(found, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
         var slug = WorkflowSlug.From(found.Id.Value[..found.Id.Value.IndexOf('@', StringComparison.Ordinal)]);
         return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
             [.. RunOrder.Of(spec, nodes.Value).Select(n => View(n, agentNodes, titles))],
@@ -64,9 +67,9 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         spec is null || !rows.Any(static r => r.Status == NodeRunStatus.Failed) ? [] : spec.Nodes.ToDictionary(static n => n.Id, StepTitle.Of);
 
     // #3805: what the run's node runs used, and its budget: the one the run started with (#4550), else (a run from before it was kept) the spec's, else the profile's as it is now
-    private async ValueTask<RunTokens> Tokens(WorkflowRunId run, GraphSpec? spec, IReadOnlyList<NodeRun> rows, CancellationToken cancellationToken)
+    private async ValueTask<RunTokens> Tokens(WorkflowRun run, GraphSpec? spec, IReadOnlyList<NodeRun> rows, CancellationToken cancellationToken)
     {
-        var read = frozen is null ? null : await frozen.Frozen(run, cancellationToken).ConfigureAwait(false);
+        var read = frozen is null ? null : await frozen.Frozen(run.Id, cancellationToken).ConfigureAwait(false);
         var kept = read is { IsSuccess: true } ? read.Value : null;   // a store that can't answer shows what a run from before the budget was kept shows
         var budget = spec?.Budget?.Tokens ?? await Default(cancellationToken).ConfigureAwait(false);
         if (kept is { } started)
@@ -74,7 +77,15 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
             budget = started > 0 ? started : null;   // 0 is a run that started with no cap
         }
 
-        return new RunTokens(NodeRunUsage.Total(rows), budget);
+        return new RunTokens(NodeRunUsage.Total(rows), budget, EndedOnItsOwnBudget(run.Error));
+    }
+
+    // why: a run's error starts with engine words and a node id ("node 'ask' failed: ", "... failed on item 2: "), and a node id is lowercase, so the first "SND-" starts the run's own code.
+    // A run whose called run ended on that run's budget carries SND-GRAPH-135 deeper ("node 'sub' failed: SND-GRAPH-102: the called run ... SND-GRAPH-135: ..."): not its own (#4657)
+    private static bool EndedOnItsOwnBudget(string? error)
+    {
+        var own = error is null ? -1 : error.IndexOf(CodeHead, StringComparison.Ordinal);
+        return own >= 0 && string.CompareOrdinal(error, own, OverBudgetCode, 0, OverBudgetCode.Length) == 0;
     }
 
     private async ValueTask<long?> Default(CancellationToken cancellationToken) => budgets is null ? null : await budgets.DefaultTokens(cancellationToken).ConfigureAwait(false);
