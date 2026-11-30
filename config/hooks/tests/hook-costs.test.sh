@@ -15,6 +15,7 @@
 #   - a 4 MiB piped payload is read in blocks;
 #   - an old bare Claude hook line becomes the wrapped one on reinstall, one entry.
 #   - a hook its own watchdog ended (failopen cause `timeout`) gets "wd":1 on its record, through the wrapper and an adapter.
+#   - the marker's two sides agree under a UTF-8 locale, through a symlinked hook-costs folder and with PATH empty at the rm.
 # Runs on a temp HOME and AW_STATE_DIR; never touches the real state dir or a provider config.
 # Run: bash config/hooks/tests/hook-costs.test.sh
 set -uo pipefail
