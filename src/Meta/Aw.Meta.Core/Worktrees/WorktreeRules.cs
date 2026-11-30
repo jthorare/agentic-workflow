@@ -60,7 +60,7 @@ internal static class WorktreeRules
 
         if (facts.Locked)
         {
-            reasons.Add(string.IsNullOrWhiteSpace(facts.LockReason) ? "locked (git worktree lock)" : "locked (git worktree lock): " + facts.LockReason);
+            reasons.Add(string.IsNullOrWhiteSpace(facts.LockReason) ? "locked (git worktree lock)" : "locked (git worktree lock): " + LockReasonText.OneLine(facts.LockReason));
         }
 
         DoneOnBranch(facts, reasons);

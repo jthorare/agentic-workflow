@@ -39,7 +39,7 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True for the active form: Cancel and Pause.</summary>
     public bool IsDeleteActiveForm => _deleteForm == DeleteForm.Active;
 
-    /// <summary>True for the in-flight form: Cancel, Open the run and Cancel the run.</summary>
+    /// <summary>True for the in-flight form: Close, Open the run and Cancel the run.</summary>
     public bool IsDeleteInFlightForm => _deleteForm == DeleteForm.InFlight;
 
     /// <summary>The confirm's sentence for its form, naming the workflow.</summary>
@@ -47,7 +47,7 @@ internal sealed partial class WorkflowsPageViewModel
     {
         DeleteForm.Off => Labels.WfDeleteConfirm(Runs.Title),
         DeleteForm.Active => Labels.WfDeleteActive(Runs.Title),
-        DeleteForm.InFlight => Labels.WfDeleteInFlight(Runs.Title, _deletePausedHere),
+        DeleteForm.InFlight => Labels.WfDeleteInFlight(Runs.Title, _deletePausedHere && OpenRow is { IsActive: false }),   // off now only while the row says so (#4659)
         DeleteForm.Closed => string.Empty,
         _ => string.Empty,
     };
@@ -65,8 +65,8 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>The ⋯ button's accessible name.</summary>
     public string MoreText => Labels.WfMore;
 
-    /// <summary>The confirm's Cancel.</summary>
-    public string DeleteCancelText => Labels.WfDeleteCancel;
+    /// <summary>The confirm's Cancel; "Close" in the run form, whose other button is Cancel the run (#4659).</summary>
+    public string DeleteCancelText => IsDeleteInFlightForm ? Labels.WfDeleteClose : Labels.WfDeleteCancel;
 
     /// <summary>The active form's Pause.</summary>
     public string DeletePauseText => IsChangingState ? Labels.WfPauseBusy : Labels.WfDeletePause;
@@ -78,8 +78,8 @@ internal sealed partial class WorkflowsPageViewModel
     public string DeletedDismissText => Labels.WfDeletedDismiss;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>True when the red button can be pressed.</summary>
-    public bool CanConfirmDelete => IsDeleteOffForm && !IsDeleting;
+    /// <summary>True when the red button can be pressed: no delete is on the way, and no run whose cancel was sent is still going.</summary>
+    public bool CanConfirmDelete => IsDeleteOffForm && !IsDeleting && !IsWaitingForDeleteRun;
 
     /// <summary>What the confirm says when Delete was refused for another reason or got no answer; empty otherwise.</summary>
     public string DeleteNoteText { get; private set { Set(ref field, value); OnChanged(nameof(HasDeleteNote)); } } = string.Empty;
@@ -89,21 +89,20 @@ internal sealed partial class WorkflowsPageViewModel
 
     /// <summary>
     /// The list's notice after a delete: "Deleted Nightly size check. Its 12 runs are kept. 1.2 MB freed.", leaving out the parts that are zero, and the resources that stayed. No Undo.
+    /// A delete that was refused or got no answer after its confirm was left says so here too: "Couldn't delete Nightly size check. …" (#4682).
     /// It stays until its close button is pressed or a workflow opens. A slow delete sets it while another workflow is open: it then waits for the list.
+    /// Two deletes on the way at once each add their line: none overwrites the other, and a line about resources that stayed is first (#4659).
     /// </summary>
     public string DeletedNoticeText { get; private set { Set(ref field, value); OnChanged(nameof(HasDeletedNotice)); } } = string.Empty;
 
     /// <summary>True when the list shows the notice.</summary>
     public bool HasDeletedNotice => DeletedNoticeText.Length > 0;
 
-    /// <summary>True when the notice says some resources stayed: it shows in the attention tint.</summary>
+    /// <summary>True when the notice says some resources stayed, or that a delete did not go through: it shows in the attention tint.</summary>
     public bool DeletedNoticeNeedsAction { get; private set => Set(ref field, value); }
 
     /// <summary>The run the in-flight form opens, from the 115 answer's runId member; empty otherwise.</summary>
     public string DeleteRunId { get; private set; } = string.Empty;
-
-    /// <summary>True when Open the run can be pressed: the 115 answer named the run. When it did not, the button is off and the note says why.</summary>
-    public bool CanOpenDeleteRun => IsDeleteInFlightForm && DeleteRunId.Length > 0;
 
     /// <summary>Opens the confirm in the form the open workflow's row says (active or off). Sends nothing.</summary>
     internal void RequestDelete()
@@ -117,12 +116,12 @@ internal sealed partial class WorkflowsPageViewModel
         SetDeleteForm(OpenRow is { IsActive: true } ? DeleteForm.Active : DeleteForm.Off);
     }
 
-    /// <summary>Closes the confirm (Cancel, Esc). Nothing is deleted.</summary>
+    /// <summary>Closes the confirm (Cancel or Close, Esc). Nothing is deleted.</summary>
     internal void CancelDelete()
     {
-        if (IsDeleting)
+        if (!CanCloseDelete)
         {
-            return;   // the delete is on the way: its answer closes the confirm
+            return;   // the delete or the run's cancel is on the way: its answer moves the confirm, and says what came of it
         }
 
         DeleteNoteText = string.Empty;
@@ -145,18 +144,15 @@ internal sealed partial class WorkflowsPageViewModel
         var slug = Runs.Slug;
         var name = Runs.Title.Length > 0 ? Runs.Title : slug;   // the notice names the workflow as the confirm did
         DeleteNoteText = string.Empty;
-        ForgetDeleteRunNews();
+        ShowDeleteRunNews();
         SetDeleting(slug, deleting: true);
         try
         {
             var deleted = await Api.DeleteWorkflow(url, slug, cancellationToken).ConfigureAwait(true);
             if (deleted.IsError)
             {
-                if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsConfirmingDelete)   // a refusal is said only where its confirm still is
-                {
-                    await DeleteRefused(url, deleted.Error, cancellationToken).ConfigureAwait(true);
-                }
-
+                var here = string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsConfirmingDelete;   // a refusal is said in its confirm only where that still is; else in the list's notice (#4682)
+                await (here ? DeleteRefused(url, deleted.Error, cancellationToken) : DeleteRefusedAway(url, name, deleted.Error, cancellationToken)).ConfigureAwait(true);
                 return;
             }
 
@@ -178,8 +174,7 @@ internal sealed partial class WorkflowsPageViewModel
             SetLevel(Level.List);
         }
 
-        DeletedNoticeText = Labels.WfDeleted(name, gone.RunsKept, gone.BytesFreed, gone.ResourcesStayed);
-        DeletedNoticeNeedsAction = gone.ResourcesStayed.Count > 0;
+        AddDeletedNotice(Labels.WfDeleted(name, gone.RunsKept, gone.BytesFreed, gone.ResourcesStayed), gone.ResourcesStayed.Count > 0);
         await ReadList(url, cancellationToken).ConfigureAwait(true);
     }
 
@@ -188,21 +183,6 @@ internal sealed partial class WorkflowsPageViewModel
     {
         DeletedNoticeText = string.Empty;
         DeletedNoticeNeedsAction = false;
-    }
-
-    /// <summary>The in-flight form's Open the run: closes the confirm and opens the run that is still going.</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>A task that completes when the run is shown.</returns>
-    internal Task OpenDeleteRun(CancellationToken cancellationToken)
-    {
-        if (!CanOpenDeleteRun)
-        {
-            return Task.CompletedTask;
-        }
-
-        var run = DeleteRunId;
-        SetDeleteForm(DeleteForm.Closed);
-        return OpenRun(run, cancellationToken);
     }
 
     // 008 or 011: the workflow is already gone, so the list is read again; 114: the workflow is active after all (the list was stale), so the list is read again and the Pause form shows; 115: the run form, naming the run;
@@ -252,7 +232,7 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         _deleteForm = form;
-        ForgetDeleteRunNews();
+        ShowDeleteRunNews();
         _deleteSaidActive = false;
         _deletePausedHere &= form is DeleteForm.Off or DeleteForm.InFlight;   // a closed confirm, or one that must pause again, paused nothing yet
         OnChanged(nameof(IsConfirmingDelete));
@@ -260,10 +240,10 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(IsDeleteActiveForm));
         OnChanged(nameof(IsDeleteInFlightForm));
         OnChanged(nameof(DeleteConfirmText));
+        OnChanged(nameof(DeleteCancelText));
         NotifyDeleting();   // the confirm may be another workflow's now
         OnChanged(nameof(DeleteRunId));
-        OnChanged(nameof(CanOpenDeleteRun));
-        OnChanged(nameof(CanCancelDeleteRun));
+        NotifyDeleteRun();
     }
 
     // another workflow was opened or the level moved: the confirm was about the old one. The list's notice goes only when the list is left with it read or a workflow

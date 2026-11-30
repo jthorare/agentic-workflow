@@ -129,4 +129,19 @@ public abstract class GitHubReaderContract
         Assert.True(detail.Draft);
         Assert.Equal(paths.Take(300), detail.Paths, StringComparer.Ordinal);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_read_carries_its_head_branch_its_merge_flag_and_its_entry_from_the_same_reply()
+    {
+        var reader = Reader(
+            [A.GitHubIssue(12).UpdatedAt(T.AddHours(1)).AsPullRequest().WithBody("Fixes the save.")],
+            [],
+            new Dictionary<int, GitHubPullDetail> { [12] = new(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc", Mergeable: false, HeadRef: "feat/x") });
+
+        var detail = (await reader.PullRequest(Repo, 12, Ct)).Value.Detail!;
+
+        Assert.Equal(("feat/x", false), (detail.HeadRef, detail.Mergeable));
+        var entry = Assert.IsType<GitHubIssue>(detail.Entry);
+        Assert.Equal((12, "Fixes the save.", T.AddHours(1)), (entry.Number, entry.Body, entry.UpdatedAt));
+    }
 }
