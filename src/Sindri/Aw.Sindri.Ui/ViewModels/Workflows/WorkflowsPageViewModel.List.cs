@@ -9,6 +9,9 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>The list's columns at its width.</summary>
     public ColumnPlan Columns { get; private set; } = ColumnPlan.Wide;
 
+    /// <summary>True when the column heads show: the list was read and has rows. An empty list has its empty state, and heads over no rows say nothing (#4659).</summary>
+    public bool ShowsColumns => !IsReading && Rows.Count > 0;
+
     /// <summary>The list was laid out at this width: rows drop or keep their columns.</summary>
     /// <param name="width">The list's width.</param>
     internal void SetListWidth(double width)
@@ -60,6 +63,7 @@ internal sealed partial class WorkflowsPageViewModel
         (IsEmpty, EmptyText) = rows.Count == 0 ? (true, Labels.WfNone) : (false, string.Empty);
         OnChanged(nameof(ShowsEmpty));
         OnChanged(nameof(ShowsHeaderNew));
+        OnChanged(nameof(ShowsColumns));
         NotifyCreate();   // a short id the list now holds is taken
         NotifyStateButtons();
     }

@@ -119,8 +119,8 @@
               <TextBlock x:Name="WorkflowsAgentCommand" Classes="caption mono" Text="{Binding AgentRouteCommand}" VerticalAlignment="Center" />
             </StackPanel>
           </StackPanel>
-          <!-- The column heads (frame wf-list): the same cell widths as a row's, so a dropped column leaves no gap. -->
-          <StackPanel x:Name="WorkflowColumns" Orientation="Horizontal" Spacing="16" Margin="16,0" Height="28" IsVisible="{Binding !IsReading}">
+          <!-- The column heads (frame wf-list): the same cell widths as a row's, so a dropped column leaves no gap. Hidden while the list has no rows (#4659). -->
+          <StackPanel x:Name="WorkflowColumns" Orientation="Horizontal" Spacing="16" Margin="16,0" Height="28" IsVisible="{Binding ShowsColumns}">
             <TextBlock Width="{StaticResource Wf.Col.Lead}" />
             <TextBlock Classes="caption subtle column-head" Text="Name" Width="{Binding Columns.Name}" VerticalAlignment="Center" />
             <TextBlock Classes="caption subtle column-head" Text="Trigger" Width="{Binding Columns.Trigger}" IsVisible="{Binding Columns.ShowsTrigger}" VerticalAlignment="Center" />
