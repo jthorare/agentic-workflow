@@ -89,6 +89,7 @@ internal sealed partial class WorkflowsPageViewModel
 
     /// <summary>
     /// The list's notice after a delete: "Deleted Nightly size check. Its 12 runs are kept. 1.2 MB freed.", leaving out the parts that are zero, and the resources that stayed. No Undo.
+    /// A delete that was refused or got no answer after its confirm was left says so here too: "Couldn't delete Nightly size check. …" (#4682).
     /// It stays until its close button is pressed or a workflow opens. A slow delete sets it while another workflow is open: it then waits for the list.
     /// Two deletes on the way at once each add their line: none overwrites the other, and a line about resources that stayed is first (#4659).
     /// </summary>
@@ -97,7 +98,7 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True when the list shows the notice.</summary>
     public bool HasDeletedNotice => DeletedNoticeText.Length > 0;
 
-    /// <summary>True when the notice says some resources stayed: it shows in the attention tint.</summary>
+    /// <summary>True when the notice says some resources stayed, or that a delete did not go through: it shows in the attention tint.</summary>
     public bool DeletedNoticeNeedsAction { get; private set => Set(ref field, value); }
 
     /// <summary>The run the in-flight form opens, from the 115 answer's runId member; empty otherwise.</summary>
@@ -153,11 +154,8 @@ internal sealed partial class WorkflowsPageViewModel
             var deleted = await Api.DeleteWorkflow(url, slug, cancellationToken).ConfigureAwait(true);
             if (deleted.IsError)
             {
-                if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsConfirmingDelete)   // a refusal is said only where its confirm still is
-                {
-                    await DeleteRefused(url, deleted.Error, cancellationToken).ConfigureAwait(true);
-                }
-
+                var here = string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsConfirmingDelete;   // a refusal is said in its confirm only where that still is; else in the list's notice (#4682)
+                await (here ? DeleteRefused(url, deleted.Error, cancellationToken) : DeleteRefusedAway(url, name, deleted.Error, cancellationToken)).ConfigureAwait(true);
                 return;
             }
 

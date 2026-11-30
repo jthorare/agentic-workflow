@@ -1,3 +1,6 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
+
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): what the Delete confirm remembers per workflow (#4593).</summary>
@@ -30,6 +33,28 @@ internal sealed partial class WorkflowsPageViewModel
             : DeletedNoticeText + "\n" + text;
         DeletedNoticeNeedsAction |= needsAction;
     }
+
+    // The delete was refused, or got no answer, after its confirm was left: another workflow is open, or the level moved. The confirm that would say so is gone and the
+    // form on screen is another's, so the list's notice says it, in the attention look (#4682). No form opens. The list is read again when it is behind what Sindri
+    // said (already gone, or active after all) or when the delete may have applied (no answer), as the confirm does.
+    private async Task DeleteRefusedAway(Uri url, string name, Error error, CancellationToken cancellationToken)
+    {
+        var gone = Is(error, DeleteNotFoundCode) || Is(error, DeleteArchivedCode);
+        AddDeletedNotice(WhyNotDeleted(name, error, gone), needsAction: !gone);
+        if (gone || Is(error, DeleteActiveCode) || Is(error, SindriUiErrors.Unreachable.Code))
+        {
+            await ReadList(url, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private static string WhyNotDeleted(string name, Error error, bool gone) =>
+        gone ? Labels.WfDeleteAwayGone(name)
+        : Is(error, DeleteActiveCode) ? Labels.WfDeleteAwayActive(name)
+        : Is(error, DeleteInFlightCode) ? Labels.WfDeleteAwayInFlight(name)
+        : Is(error, SindriUiErrors.Unreachable.Code) ? Labels.WfDeleteAwayUnsure(name, error)
+        : Labels.WfDeleteAwayRefused(name, error);
+
+    private static bool Is(Error error, string code) => string.Equals(error.Code, code, StringComparison.Ordinal);
 
     private void NotifyDeleting()
     {
