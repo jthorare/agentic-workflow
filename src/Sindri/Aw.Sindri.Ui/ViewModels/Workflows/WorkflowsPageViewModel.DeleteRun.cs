@@ -13,8 +13,11 @@ internal sealed partial class WorkflowsPageViewModel
     // per workflow, the run whose cancel was accepted and that was not yet seen ended: that workflow's Delete is held, whatever the page shows meanwhile
     private readonly Dictionary<string, string> _awaitedRuns = new(StringComparer.Ordinal);
 
-    /// <summary>True while Cancel the run's call is on the way: the button shows "Cancelling…" and is off, and a second press does nothing.</summary>
-    public bool IsCancellingDeleteRun { get; private set { Set(ref field, value); OnChanged(nameof(DeleteCancelRunText)); OnChanged(nameof(CanCancelDeleteRun)); OnChanged(nameof(CanCloseDelete)); } }
+    // the runs whose cancel call is on the way. One run's "Cancelling…" is never another workflow's (#4659)
+    private readonly HashSet<string> _cancellingRuns = new(StringComparer.Ordinal);
+
+    /// <summary>True while the cancel of the run this form names is on the way: the button shows "Cancelling…" and is off, and a second press does nothing.</summary>
+    public bool IsCancellingDeleteRun => _cancellingRuns.Contains(DeleteRunId);
 
     /// <summary>True when the confirm can be closed (Cancel or Close, Esc): not while its delete or its run's cancel is on the way, whose answer the form is there to show (#4659).</summary>
     public bool CanCloseDelete => !IsDeleting && !IsCancellingDeleteRun;
@@ -49,7 +52,7 @@ internal sealed partial class WorkflowsPageViewModel
 
         var (slug, run) = (Runs.Slug, DeleteRunId);
         DeleteNoteText = string.Empty;
-        IsCancellingDeleteRun = true;
+        SetCancellingRun(run, cancelling: true);
         try
         {
             var cancelled = await Api.CancelWorkflowRun(url, run, cancellationToken).ConfigureAwait(true);
@@ -57,8 +60,23 @@ internal sealed partial class WorkflowsPageViewModel
         }
         finally
         {
-            IsCancellingDeleteRun = false;
+            SetCancellingRun(run, cancelling: false);
         }
+    }
+
+    private void SetCancellingRun(string run, bool cancelling)
+    {
+        _ = cancelling ? _cancellingRuns.Add(run) : _cancellingRuns.Remove(run);
+        NotifyDeleteRun();
+    }
+
+    // the form names another run, or a cancel started or ended: the run form's buttons and the confirm's close follow
+    private void NotifyDeleteRun()
+    {
+        OnChanged(nameof(IsCancellingDeleteRun));
+        OnChanged(nameof(DeleteCancelRunText));
+        OnChanged(nameof(CanCancelDeleteRun));
+        OnChanged(nameof(CanCloseDelete));
     }
 
     private async Task LandRunCancel(Uri url, string slug, string run, Result<WorkflowRunCancelled> cancelled, CancellationToken cancellationToken)

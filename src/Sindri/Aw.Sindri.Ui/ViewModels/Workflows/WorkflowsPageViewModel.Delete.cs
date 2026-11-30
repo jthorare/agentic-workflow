@@ -264,7 +264,7 @@ internal sealed partial class WorkflowsPageViewModel
         NotifyDeleting();   // the confirm may be another workflow's now
         OnChanged(nameof(DeleteRunId));
         OnChanged(nameof(CanOpenDeleteRun));
-        OnChanged(nameof(CanCancelDeleteRun));
+        NotifyDeleteRun();
     }
 
     // another workflow was opened or the level moved: the confirm was about the old one. The list's notice goes only when the list is left with it read or a workflow
