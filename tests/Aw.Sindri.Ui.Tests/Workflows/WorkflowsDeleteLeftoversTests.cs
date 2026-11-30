@@ -197,4 +197,57 @@ public sealed class WorkflowsDeleteLeftoversTests
         Assert.Empty(_f.Server.CancelledWorkflowRuns);
         Assert.Equal("Sindri didn't say which run is going, so Open the run is off. Find the run in this workflow's runs.", page.DeleteNoteText);   // the one reason covers both buttons
     }
+
+    // both workflows as the list serves them: active (1) or off (null)
+    private void ServeStates(int? morning, int? weekly)
+    {
+        var list = Golden("workflows", "list-two");
+        list["workflows"]![0]!["activeRevision"] = morning;
+        list["workflows"]![1]!["activeRevision"] = weekly;
+        _f.ServeList(list);
+    }
+
+    [Fact]
+    public async Task A_stale_rows_list_read_that_lands_on_another_workflows_pause_form_pauses_nothing()
+    {
+        ServeStates(morning: null, weekly: 1);
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-active");
+        page.RequestDelete();
+        await page.ConfirmDelete(Token);   // Morning check: the 114's pause form over a row that says off
+        Assert.True(page.IsDeleteActiveForm);
+        _f.Server.WorkflowsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pausing = page.PauseFromDelete(Token);   // its list read is on the way
+
+        page.Back();
+        await page.OpenWorkflow(Other, Token);
+        page.RequestDelete();   // Weekly report is active: its own pause form
+        _f.Server.WorkflowsGate.SetResult();
+        await pausing;
+
+        Assert.Empty(_f.Server.PausedWorkflows);   // the press was Morning check's: it never pauses the workflow opened since (#4593 review)
+        Assert.Equal((Other, true, false, false), (page.Runs.Slug, page.IsDeleteActiveForm, page.IsDeleteOffForm, page.HasDeleteNote));
+    }
+
+    [Fact]
+    public async Task A_pause_that_lands_on_another_workflows_pause_form_leaves_that_form_alone()
+    {
+        ServeStates(morning: 1, weekly: 1);
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+        _f.Server.WorkflowStateGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pausing = page.PauseFromDelete(Token);   // Morning check's pause is on the way
+
+        page.Back();
+        await page.OpenWorkflow(Other, Token);
+        page.RequestDelete();   // Weekly report's pause form
+        ServeStates(morning: null, weekly: null);   // the list read after the pause shows Weekly report off too (paused elsewhere meanwhile)
+        _f.Server.WorkflowStateGate.SetResult();
+        await pausing;
+
+        Assert.Equal([Slug], _f.Server.PausedWorkflows);
+        Assert.Equal((Other, true, false), (page.Runs.Slug, page.IsDeleteActiveForm, page.IsDeleteOffForm));   // not flipped to Delete by Morning check's answer (#4593 review)
+    }
 }
