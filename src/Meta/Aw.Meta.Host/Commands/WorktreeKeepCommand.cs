@@ -24,6 +24,11 @@ internal static class WorktreeKeepCommand
             return response.WasKept ? $"released: {response.Path}" : $"released: {response.Path} (was not kept)";
         }
 
+        if (response.WasKept && string.Equals(response.PreviousReason, response.Reason, StringComparison.Ordinal))
+        {
+            return $"kept: {response.Path} ({response.Reason}); unchanged";
+        }
+
         var replaced = !response.WasKept ? string.Empty : response.PreviousReason is { } old ? $"; replaced \"{old}\"" : "; replaced a lock with no reason";
         return $"kept: {response.Path} ({response.Reason}){replaced}";
     }

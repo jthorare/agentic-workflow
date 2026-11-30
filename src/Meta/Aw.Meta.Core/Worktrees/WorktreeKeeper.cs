@@ -15,7 +15,10 @@ namespace Aw.Meta.Core.Worktrees;
 /// <param name="files">Reads the repo's configured worktree root.</param>
 public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktreeFiles files)
 {
-    /// <summary>Locks the worktree with a reason. A tree that is already locked is unlocked first, so the new reason replaces the old one.</summary>
+    /// <summary>
+    /// Locks the worktree with a reason. A tree that is already locked is unlocked first, so the new reason replaces the old one.
+    /// A tree already locked with this same reason is left as it is: no git call changes it.
+    /// </summary>
     /// <param name="team">The team config.</param>
     /// <param name="path">The worktree's directory.</param>
     /// <param name="reason">Why it is kept, on one line.</param>
@@ -33,6 +36,12 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
         }
 
         var entry = found.Value;
+        if (entry.Locked && string.Equals(entry.LockReason, reason, StringComparison.Ordinal))
+        {
+            // The tree is already kept for this reason: no unlock and no lock, so no sweep can run between the two.
+            return new KeepOutcome(entry.Path, WasKept: true, entry.LockReason);
+        }
+
         if (entry.Locked)
         {
             var unlocked = await repo.Git(team.Repo, "worktree", "unlock", entry.Path).ConfigureAwait(false);
