@@ -202,6 +202,9 @@ when all of these hold:
    hook ran, with a known time. Under 20 calls the p95 is the slowest call, so one slow call would turn the hook off for
    the whole session. The over notice and the flag file don't wait for the 20 calls; only the skip line does.
 4. `AW_HOOK_SKIP_DISABLE` is not `1` in the session's environment.
+5. Records are on: `AW_HOOK_COST_DISABLE` is not `1` and `AW_JUDGE_CHILD` is not set. `AW_HOOK_COST_DISABLE=1` turns the
+   whole feature off, the skip too, so the hook runs. Each skipped call then has its record, and `skip:N` in
+   `aw-meta hook-costs` counts them all.
 
 Any doubt runs the hook: no state folder, a symlink at the flag's path, a flag that can't be read.
 
@@ -220,8 +223,9 @@ lines:
   such row per skipped call of a launch. The hook did not break: the cause `budget-skip` says the owner's setting
   skipped it.
 
-With `AW_HOOK_COST_DISABLE=1`, or after the session file's `.full` marker, the skip still applies and writes no record.
-Then only the failopen row shows it, and `skip:N` in `aw-meta hook-costs` counts too few.
+One skipped call has no record: a call in a session past its `.full` marker (the size cap). The hook is still over
+its budget in that session, so the skip applies. The record file takes no more lines, so that call gets the failopen
+row only, and `skip:N` in `aw-meta hook-costs` leaves it out. A session reaches the cap after about 20000 calls.
 
 On Claude Code only the wrapped hooks pass the check ("Which Claude hooks are wrapped"). All three advisory hooks are
 wrapped.

@@ -7,7 +7,8 @@
 #   - no flag, a flag with no skip line, another session's flag, a symlink, AW_HOOK_SKIP_DISABLE=1: the hook runs;
 #   - a hook on the mandatory list of config/policy/hook-budgets.json runs whatever the flag says, and so does any hook
 #     that is not on its advisory list; the lib's list is that advisory list;
-#   - the check forks nothing when there is no flag (PATH empty).
+#   - the check forks nothing when there is no flag (PATH empty);
+#   - records off (AW_HOOK_COST_DISABLE=1, AW_JUDGE_CHILD) means no skip; past a .full marker the skip applies, uncounted.
 # Runs on a temp HOME and AW_STATE_DIR. Run: bash config/hooks/tests/hook-budget-skip.test.sh
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

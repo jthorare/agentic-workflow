@@ -28,7 +28,8 @@
 #   aw_hook_cost_skip <hook> <event> <sid> <t0> [call]
 #
 # the opt-in budget skip (issue 4256 PR 4; docs/hooks/hook-costs.md "Budget skip"): true when the caller must NOT run the
-# hook. Both callers ask it right before they would run the hook, and on true they exit 0 and print nothing.
+# hook. Both callers ask it right before they would run the hook, and on true they exit 0 and print nothing. Never true
+# while records are off (AW_JUDGE_CHILD set or AW_HOOK_COST_DISABLE=1).
 
 _AW_HOOK_COST_LIB="${BASH_SOURCE[0]%/*}"
 
@@ -84,12 +85,15 @@ aw_hook_cost_advisory() {
 #   - the hook is advisory (above): no file and no variable can make a mandatory hook skip;
 #   - the payload has a usable session id (checked under LC_ALL=C, as the writer checks it), and AW_HOOK_SKIP_DISABLE
 #     is not 1;
+#   - records are on: with AW_HOOK_COST_DISABLE=1 or AW_JUDGE_CHILD set the whole feature is off, so nothing is skipped
+#     (a skip with no record would make `skip:N` in `aw-meta hook-costs` count too few);
 #   - the over flag $AW_STATE_DIR/meta/hook-costs/over/<sid>.<hook> is a regular file whose first line is "enforce skip".
 #     aw-meta's budget check writes that line only for a hook that is over a budget in this session and whose enforce
 #     setting is skip (docs/csharp/meta.md "Hook costs and budgets").
 # With no flag it costs one case, one match and one file test: builtins only, no fork. On a skip it appends the call's
 # cost record with "skip":1 (rc 0, no bytes) and one failopen `budget-skip` row, the way a hook logs its own fail-open
-# causes. Any doubt (unreadable flag, a symlink, no state dir) is false: the hook runs.
+# causes. Any doubt (unreadable flag, a symlink, no state dir) is false: the hook runs. A session past its .full marker
+# is still skipped (the hook is over its budget there); that call gets the failopen row and no record.
 _aw_hook_cost_sid_ok() {
   local had="${LC_ALL+x}" old="${LC_ALL-}" rc=1
   LC_ALL=C
@@ -102,6 +106,7 @@ aw_hook_cost_skip() {
   hook="${hook#aw:}"
   aw_hook_cost_advisory "$hook" || return 1
   [ "${AW_HOOK_SKIP_DISABLE:-}" != 1 ] || return 1
+  [ -z "${AW_JUDGE_CHILD:-}" ] && [ "${AW_HOOK_COST_DISABLE:-}" != 1 ] || return 1
   _aw_hook_cost_sid_ok "$sid" || return 1
   if [ -n "${AW_STATE_DIR:-}" ]; then
     root="$AW_STATE_DIR"
