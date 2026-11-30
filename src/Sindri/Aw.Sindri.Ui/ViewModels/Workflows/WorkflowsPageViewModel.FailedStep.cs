@@ -42,7 +42,7 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
-        var (parent, slug) = (Run.Id, called[..called.IndexOf('@', StringComparison.Ordinal)]);
+        var (parent, parentTitle, slug) = (Run.Id, Runs.Title, called[..called.IndexOf('@', StringComparison.Ordinal)]);
         var workflowRead = Api.Workflow(url, slug, cancellationToken);
         var runRead = Api.WorkflowRun(url, called, cancellationToken);
         await Task.WhenAll(workflowRead, runRead).ConfigureAwait(true);
@@ -62,6 +62,7 @@ internal sealed partial class WorkflowsPageViewModel
         if (IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
         {
             await OpenRun(called, cancellationToken).ConfigureAwait(true);   // why: Back, or another workflow opened during the read, is where the person went: the run does not pull the page back (#4672)
+            RememberReturn(parent, parentTitle, called);   // the crumb of this page goes back to the run the press came from
         }
     }
 

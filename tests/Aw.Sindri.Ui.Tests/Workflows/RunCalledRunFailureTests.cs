@@ -177,6 +177,44 @@ public sealed class RunCalledRunFailureTests
     }
 
     [Fact]
+    public async Task The_crumb_of_a_run_opened_through_Open_that_run_goes_back_to_the_parent_run_once()
+    {
+        var page = await OnTheParentRun();
+        await page.OpenFailedStep(Token);
+
+        var back = page.ReturnToParentRun(Token);
+        Assert.NotNull(back);
+        await back;
+
+        Assert.Equal((true, RunId, Slug), (page.IsRun, page.Run.Id, page.Runs.Slug));
+        Assert.Null(page.ReturnToParentRun(Token));
+        Assert.Equal("Back to " + page.Runs.Title, page.CrumbName);
+    }
+
+    [Fact]
+    public async Task The_way_back_to_the_parent_run_ends_when_the_person_goes_elsewhere()
+    {
+        var page = await OnTheParentRun();
+        await page.OpenFailedStep(Token);
+
+        page.Back();   // up to the called workflow's runs
+        await page.OpenRun(Called, Token);   // and to the same run again, from its row
+
+        Assert.Equal((true, Called), (page.IsRun, page.Run.Id));
+        Assert.Null(page.ReturnToParentRun(Token));
+        Assert.Equal("Back to " + page.Runs.Title, page.CrumbName);
+    }
+
+    [Fact]
+    public async Task A_run_opened_from_its_row_has_no_way_back_to_another_run()
+    {
+        var page = await OnTheParentRun();
+
+        Assert.False(page.GoBackToParentRun());
+        Assert.True(page.IsRun, "the page left the run");
+    }
+
+    [Fact]
     public async Task Another_failed_step_still_opens_the_step()
     {
         _f.ServeRun("failed");
