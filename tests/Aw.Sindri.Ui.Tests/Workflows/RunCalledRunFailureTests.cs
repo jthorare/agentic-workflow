@@ -98,7 +98,7 @@ public sealed class RunCalledRunFailureTests
         await opening;
 
         Assert.False(page.IsRun, "the page went to the called run after the person left");
-        Assert.NotEqual(Called, page.Run.Id);
+        Assert.NotEqual(Called, page.Run.Id, StringComparer.Ordinal);
     }
 
     [Fact]
