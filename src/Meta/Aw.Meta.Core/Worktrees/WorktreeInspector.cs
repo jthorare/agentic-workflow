@@ -82,7 +82,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         var directory = team.Repo;
         var fetched = fetch ? await repo.Fetch(directory, pr: null).ConfigureAwait(false) : Results.Ok();
         var main = fetched.IsError ? Results.Failure<string>(fetched.Error) : await repo.Sha(directory, "origin/main").ConfigureAwait(false);
-        var listed = main.IsError ? Results.Failure<string>(main.Error) : await repo.Git(directory, "worktree", "list", "--porcelain").ConfigureAwait(false);
+        var listed = main.IsError ? Results.Failure<string>(main.Error) : await repo.WorktreeList(directory).ConfigureAwait(false);
         var pulls = listed.IsError ? Results.Failure<IReadOnlyList<PrBranch>>(listed.Error) : await repo.Branches(directory).ConfigureAwait(false);
         var scan = pulls.IsError ? Results.Failure<IReadOnlyList<ProcessLocation>>(pulls.Error) : await processes.Locations(cancellationToken).ConfigureAwait(false);
         return scan.IsError

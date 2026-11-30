@@ -148,8 +148,22 @@ public sealed class WorkflowsDeleteTests
 
         await page.ConfirmDelete(Token);
 
-        Assert.Equal($"Deleted {name}. Its 12 runs are kept. 1.2 MB freed. These resources stayed: node:morning-check/a. Run 'sindri resources purge <owner>' to try again.", page.DeletedNoticeText);
+        Assert.Equal($"Deleted {name}. Its 12 runs are kept. 1.2 MB freed. These resources stayed: node:morning-check/a. Run 'sindri resources purge node:morning-check/a' to try again.", page.DeletedNoticeText);   // the command works as typed (#4659)
         Assert.True(page.DeletedNoticeNeedsAction);
+    }
+
+    [Fact]
+    public async Task The_notice_gives_one_purge_command_per_owner_that_stayed()
+    {
+        var page = await OpenedOff();
+        var name = NameOf(page);
+        _f.Server.DeleteWorkflowAnswer = Archived(0, 0, """["workflow:morning-check","node:morning-check/a"]""");
+        page.RequestDelete();
+
+        await page.ConfirmDelete(Token);
+
+        // why: 'sindri resources purge' takes one owner
+        Assert.Equal($"Deleted {name}. These resources stayed: workflow:morning-check, node:morning-check/a. Run 'sindri resources purge workflow:morning-check' and 'sindri resources purge node:morning-check/a' to try again.", page.DeletedNoticeText);
     }
 
     [Fact]

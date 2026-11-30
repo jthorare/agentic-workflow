@@ -2,6 +2,7 @@ using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Results;
+using Aw.Context.Core.Sources;
 using Aw.Context.Core.Sync;
 using Aw.Context.Core.Trust;
 using Aw.Kernel;
@@ -20,6 +21,14 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
 {
     /// <summary>The most pages one tick commits.</summary>
     internal const int PagesPerTick = 20;
+
+    /// <summary>The most open pull requests one tick reads again (#4520), the longest unread first.</summary>
+    internal const int RereadPerTick = 20;
+
+    /// <summary>How old an open pull request's stored facts may get before a tick reads it again (#4520): GitHub works out 'mergeable' again when its base moves, which leaves the change time alone.</summary>
+    internal static readonly TimeSpan RereadAfter = TimeSpan.FromHours(1);
+
+    private const int RereadListPage = 500;
 
     /// <summary>Records per page.</summary>
     internal const int PageSize = 100;
@@ -63,7 +72,73 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
             position = after;
         }
 
-        return Row(code: null);
+        var reread = await Reread(cancellationToken).ConfigureAwait(false);
+        return reread.IsError ? Failed(reread.Error) : Row(code: null);
+    }
+
+    /// <summary>
+    /// Reads again the open pull requests whose stored 'mergeable', head branch or pull facts are unknown, or whose facts are <see cref="RereadAfter"/> old (#4520): the cursor brings a pull request back only
+    /// when its change time moves, and neither GitHub working out 'mergeable' nor a base branch moving under it moves that time. At most <see cref="RereadPerTick"/>, the longest unread first;
+    /// the commit moves each one's sync time, so the next tick asks for others. That holds for a key the feed went through and gave no record for as well (its repo left the profile, its read failed):
+    /// left alone it would stay the longest unread and take a place in every tick. A read that failed is the tick's code after the others' records are committed. A blocked record keeps no pull facts, so it is never asked.
+    /// </summary>
+    private async ValueTask<Result<Unit>> Reread(CancellationToken cancellationToken)
+    {
+        var due = await RereadDue(cancellationToken).ConfigureAwait(false);
+        if (due.IsError)
+        {
+            return due.Error;
+        }
+
+        if (due.Value.Count == 0)
+        {
+            return Unit.Value;
+        }
+
+        var read = await feed.Reread(due.Value, cancellationToken).ConfigureAwait(false);
+        var page = new RecordPage(read.Items, [], SourceCursor.From("reread"), CursorReset: false);
+        var batch = RecordBatches.From(feed.Source, page, context.Scrubbers, clock.GetUtcNow()) with { Guard = feed.Guard };   // no position: the cursor stays where the pulls left it
+        var answered = batch.Records.Select(static w => w.Record.Key).ToHashSet();
+        batch = batch with { Touched = [.. due.Value.Take(read.Asked).Where(k => !answered.Contains(k))] };
+        if (batch.Records.Count + batch.Touched.Count > 0)
+        {
+            var committed = await store.Commit(batch, cancellationToken).ConfigureAwait(false);
+            if (committed.IsError)
+            {
+                return committed.Error;
+            }
+
+            _fetched += read.Items.Count;
+            _written += committed.Value.Written;
+            _unchanged += committed.Value.Unchanged;
+        }
+
+        return read.Failed is { } failed ? failed : Unit.Value;
+    }
+
+    private async ValueTask<Result<IReadOnlyList<RecordKey>>> RereadDue(CancellationToken cancellationToken)
+    {
+        var staleBefore = clock.GetUtcNow() - RereadAfter;
+        var due = new List<StoredRecord>();
+        RecordKey? after = null;
+        while (true)
+        {
+            var listed = await store.List(new RecordFilter(feed.Source, Repo: null, RecordKind.Pr, States: [RecordState.Open]), after, RereadListPage, cancellationToken).ConfigureAwait(false);
+            if (listed.IsError)
+            {
+                return listed.Error;
+            }
+
+            due.AddRange(listed.Value.Where(r => !r.Blocked && (r.Pull is not { Mergeable: not null, HeadRef: not null } || r.SyncedAt <= staleBefore)));
+            if (listed.Value.Count < RereadListPage)
+            {
+                break;
+            }
+
+            after = listed.Value[^1].Key;
+        }
+
+        return Results.Success<IReadOnlyList<RecordKey>>([.. due.OrderBy(static r => r.SyncedAt).ThenBy(static r => r.Key.Value, StringComparer.Ordinal).Take(RereadPerTick).Select(static r => r.Key)]);
     }
 
     /// <summary>Pulls and commits one page; the position after it, or null when an Incremental pull found nothing.</summary>

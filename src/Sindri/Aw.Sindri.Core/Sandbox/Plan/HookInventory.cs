@@ -22,6 +22,7 @@ public static class HookInventory
         new("bin-r1b", StatePathKind.ReadOnly, "the heavy wrapper"),
         new("meta", StatePathKind.Absent, "meta-outbox, meta-stop-gate and meta-lane-gate do nothing without it, by design"),
         new("bin/aw-meta", StatePathKind.Absent, "meta hooks exit at once when aw-meta is not executable"),
+        new("hook-costs", StatePathKind.Absent, "hook-run (lib/hook-cost.sh) and lib/failopen.sh write nothing without it, by design: a Step keeps no hook cost records, so the watchdog marker hook-costs/wd/<call> that done-gate, prompt-sort, sindri-tasks and sindri-nudge leave on a timeout is skipped too"),
         new("sindri-app", StatePathKind.Absent, "sindri-tasks exits at once in a Step (AW_SINDRI_CHILD), and Sindri's home there is an empty tmpfs, so no fix-tasks are read"),
     ];
 

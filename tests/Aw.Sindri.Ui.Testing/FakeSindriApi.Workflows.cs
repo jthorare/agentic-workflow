@@ -32,6 +32,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>POST /sindri/workflow-runs/{run}/cancel's answer: the cancelled body by default.</summary>
     public RouteAnswer CancelWorkflowRunAnswer { get; set; } = RouteAnswer.SpecShaped("workflow-runs-run-cancel", "cancelled");
 
+    /// <summary>Holds POST /sindri/workflow-runs/{run}/cancel until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? CancelWorkflowRunGate { get; set; }
+
     /// <summary>POST /sindri/workflow-runs/{run}/seen's answer: the marked body by default (a ProblemDetails to test a failed mark).</summary>
     public RouteAnswer MarkWorkflowRunSeenAnswer { get; set; } = RouteAnswer.Api("workflow-runs-run-seen", "marked");
 
@@ -181,14 +184,15 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowRunStarted>(api, WorkflowRoutes.Runs(slug), StartWorkflowRunAnswer);
     }
 
-    public Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken)
+    public async Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _cancelledWorkflowRuns.Add(runId);
         }
 
-        return Task.FromResult(Answer<WorkflowRunCancelled>(api, WorkflowRoutes.Cancel(runId), CancelWorkflowRunAnswer));
+        await WaitFor(CancelWorkflowRunGate, cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowRunCancelled>(api, WorkflowRoutes.Cancel(runId), CancelWorkflowRunAnswer);
     }
 
     public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken)

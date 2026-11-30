@@ -15,7 +15,11 @@ namespace Aw.Meta.Core.Worktrees;
 /// <param name="files">Reads the repo's configured worktree root.</param>
 public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktreeFiles files)
 {
-    /// <summary>Locks the worktree with a reason. A tree that is already locked is unlocked first, so the new reason replaces the old one.</summary>
+    /// <summary>
+    /// Locks the worktree with a reason. A tree that is already locked is unlocked first, so the new reason replaces the old one.
+    /// A tree already locked with this same reason is left as it is: no git call changes it.
+    /// When the new lock fails after the unlock, the old lock is put back and the failure says so.
+    /// </summary>
     /// <param name="team">The team config.</param>
     /// <param name="path">The worktree's directory.</param>
     /// <param name="reason">Why it is kept, on one line.</param>
@@ -33,6 +37,12 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
         }
 
         var entry = found.Value;
+        if (entry.Locked && string.Equals(entry.LockReason, reason, StringComparison.Ordinal))
+        {
+            // The tree is already kept for this reason: no unlock and no lock, so no sweep can run between the two.
+            return new KeepOutcome(entry.Path, WasKept: true, entry.LockReason);
+        }
+
         if (entry.Locked)
         {
             var unlocked = await repo.Git(team.Repo, "worktree", "unlock", entry.Path).ConfigureAwait(false);
@@ -45,11 +55,21 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
         var locked = await repo.Git(team.Repo, "worktree", "lock", "--reason", reason, entry.Path).ConfigureAwait(false);
         if (locked.IsError)
         {
-            // git has no call that swaps a lock's reason, so the old lock is already gone here.
-            return entry.Locked ? MetaErrors.CommandFailed.With(locked.Error.Message + " (the old lock is released: run worktree-keep again)") : locked.Error;
+            return entry.Locked ? await PutBack(team, entry, locked.Error).ConfigureAwait(false) : locked.Error;
         }
 
         return new KeepOutcome(entry.Path, entry.Locked, entry.LockReason);
+    }
+
+    // git has no call that swaps a lock's reason, so the old lock is gone when the new one fails. A tree with no lock is one a sweep
+    // may take under a queued job: the old lock goes back (with its reason, or with none when it had none) and the failure stands.
+    private async ValueTask<Error> PutBack(TeamConfig team, WorktreeEntry entry, Error failure)
+    {
+        string[] old = entry.LockReason is { } reason ? ["worktree", "lock", "--reason", reason, entry.Path] : ["worktree", "lock", entry.Path];
+        var restored = await repo.Git(team.Repo, old).ConfigureAwait(false);
+        return MetaErrors.CommandFailed.With(restored.IsError
+            ? $"{failure.Message} (the old keep could not be put back, so the tree is unlocked now: run aw-meta worktree-keep {entry.Path} --reason <text> again)"
+            : $"{failure.Message} (the old keep is back)");
     }
 
     /// <summary>Unlocks the worktree. A tree that is not locked is left as it is.</summary>
@@ -75,7 +95,7 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
     // The worktree git lists for the path, when it is one a sweep could remove.
     private async ValueTask<Result<WorktreeEntry>> Find(TeamConfig team, string path, CancellationToken cancellationToken)
     {
-        var listed = await repo.Git(team.Repo, "worktree", "list", "--porcelain").ConfigureAwait(false);
+        var listed = await repo.WorktreeList(team.Repo).ConfigureAwait(false);
         if (listed.IsError)
         {
             return listed.Error;
