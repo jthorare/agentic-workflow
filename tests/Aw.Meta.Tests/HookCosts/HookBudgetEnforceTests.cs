@@ -26,7 +26,7 @@ public sealed class HookBudgetEnforceTests
     // Timed calls of two seconds each, over the one-second budget.
     private static string Calls(string hook, int count) => string.Concat(Enumerable.Repeat(HookCostLine.Of(hook, us: 2_000_000), count));
 
-    private async Task<HookBudgetOutcome> Check(string hook = "prompt-sort", int calls = 5)
+    private async Task<HookBudgetOutcome> Check(string hook = "prompt-sort", int calls = 20)
     {
         _files.Put("s-1", Calls(hook, calls), _clock.GetUtcNow());
         var result = await new HookBudgetCheck(_files, _store, _clock).Run(CancellationToken.None);
@@ -54,12 +54,12 @@ public sealed class HookBudgetEnforceTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Under_five_timed_calls_the_flag_has_no_skip_line_and_the_notice_does_not_say_skipped()
+    public async Task Under_twenty_timed_calls_the_flag_has_no_skip_line_and_the_notice_does_not_say_skipped()
     {
-        // With few calls the p95 is the slowest call: one timeout must not switch a hook off for the session.
+        // Under 20 calls the p95 is the slowest call: one slow call must not switch a hook off for the session.
         _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
 
-        var outcome = await Check(calls: 4);
+        var outcome = await Check(calls: 19);
 
         Assert.Equal(Budget, Assert.Single(_store.Flags).Text);
         var notice = Assert.Single(outcome.Notices);
@@ -68,22 +68,22 @@ public sealed class HookBudgetEnforceTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task The_fifth_timed_call_brings_the_skip_line_without_a_second_notice()
+    public async Task The_twentieth_timed_call_brings_the_skip_line_without_a_second_notice()
     {
         _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
-        _ = await Check(calls: 4);
+        _ = await Check(calls: 19);
 
-        var fifth = await Check(calls: 5);
+        var twentieth = await Check(calls: 20);
 
-        Assert.Empty(fifth.Notices);
+        Assert.Empty(twentieth.Notices);
         Assert.Equal(SkipLine + Budget, Assert.Single(_store.Flags).Text);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Untimed_and_skipped_calls_do_not_count_toward_the_five()
+    public async Task Untimed_and_skipped_calls_do_not_count_toward_the_twenty()
     {
         _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
-        _files.Put("s-1", Calls("prompt-sort", 4) + HookCostLine.Of("prompt-sort", us: null) + HookCostLine.Of("prompt-sort", us: 300, skip: true), _clock.GetUtcNow());
+        _files.Put("s-1", Calls("prompt-sort", 19) + HookCostLine.Of("prompt-sort", us: null) + HookCostLine.Of("prompt-sort", us: 300, skip: true), _clock.GetUtcNow());
 
         var result = await new HookBudgetCheck(_files, _store, _clock).Run(CancellationToken.None);
 
@@ -108,7 +108,7 @@ public sealed class HookBudgetEnforceTests
         _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"},"sindri-tasks":{"enforce":"notice"}}}""";
         _store.Environment["AW_HOOK_BUDGET_PROMPT_SORT_ENFORCE"] = "notice";
         _store.Environment["AW_HOOK_BUDGET_SINDRI_TASKS_ENFORCE"] = "skip";
-        _files.Put("s-2", Calls("sindri-tasks", 5), _clock.GetUtcNow());
+        _files.Put("s-2", Calls("sindri-tasks", 20), _clock.GetUtcNow());
 
         _ = await Check();
 

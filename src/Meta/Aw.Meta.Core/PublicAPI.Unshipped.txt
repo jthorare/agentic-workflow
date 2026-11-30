@@ -3328,6 +3328,11 @@ Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.get -> bool
 Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.init -> void
 Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.get -> int
 Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.WatchdogKill.get -> bool
+Aw.Meta.Core.HookCosts.HookCostRecord.WatchdogKill.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.get -> int
+Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.init -> void
+const Aw.Meta.Core.HookCosts.HookBudgetKeys.WatchdogKills = "watchdogKills" -> string!
 static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!
 Aw.Meta.Core.Worktrees.KeepOutcome
 Aw.Meta.Core.Worktrees.KeepOutcome.<Clone>$() -> Aw.Meta.Core.Worktrees.KeepOutcome!

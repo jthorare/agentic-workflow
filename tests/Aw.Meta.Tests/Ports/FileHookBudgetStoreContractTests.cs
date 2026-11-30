@@ -42,6 +42,19 @@ public sealed class FileHookBudgetStoreContractTests : HookBudgetStoreContract, 
     }
 
     [Fact]
+    public async Task Two_flags_with_one_file_name_save_and_the_first_one_is_written()
+    {
+        // Session "sess-a" with hook "b.gate" and session "sess-a.b" with hook "gate" both name the file "sess-a.b.gate".
+        var (store, flags) = Create(new Dictionary<string, string>(StringComparer.Ordinal));
+
+        var saved = await store.Save("{}", [new HookOverFlag("sess-a", "b.gate", "calls 9 8\n"), new HookOverFlag("sess-a.b", "gate", "calls 7 6\n")], CancellationToken.None);
+
+        Assert.True(saved.IsSuccess, saved.IsError ? saved.Error.Message : string.Empty);
+        Assert.Equal(["sess-a.b.gate=calls 9 8\n"], flags());
+        Assert.Equal("{}", await File.ReadAllTextAsync(Path.Combine(_dir.Path, "meta", "hook-costs", "state.json"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task The_sources_hold_the_box_file_and_the_checked_in_defaults()
     {
         var (store, _) = Create(new Dictionary<string, string>(StringComparer.Ordinal));

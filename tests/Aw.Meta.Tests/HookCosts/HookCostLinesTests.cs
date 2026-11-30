@@ -61,4 +61,25 @@ public sealed class HookCostLinesTests
         Assert.Equal(2, batch.Records.Count);
         Assert.Equal(new HookCostSkips(CutOff: 0, Oversize: 0, Invalid: 1), batch.Skips);
     }
+
+    // 253402300799 is the last second of the year 9999, the last one a date can hold: a larger ts comes from a broken writer.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(253402300800)]
+    [InlineData(long.MaxValue)]
+    [InlineData(-1)]
+    public void A_record_whose_ts_is_no_date_is_skipped_and_counted(long ts)
+    {
+        var batch = HookCostLines.Parse(HookCostLine.Of("done-gate", us: 1_000) + HookCostLine.Of("done-gate", us: 2_000, ts: ts));
+
+        Assert.Equal(1_000, Assert.Single(batch.Records).Us);
+        Assert.Equal(new HookCostSkips(CutOff: 0, Oversize: 0, Invalid: 1), batch.Skips);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_last_second_a_date_can_hold_is_still_a_record()
+    {
+        var batch = HookCostLines.Parse(HookCostLine.Of("done-gate", us: 1_000, ts: 253402300799));
+
+        Assert.Equal(253402300799, Assert.Single(batch.Records).Ts);
+    }
 }
