@@ -1,3 +1,7 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Workflows;
+
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): from a failed run to the step that failed.</summary>
@@ -18,14 +22,7 @@ internal sealed partial class WorkflowsPageViewModel
 
         if (failure.CalledRun is { } called)
         {
-            // why: the called run is another workflow's, so its workflow is opened first: the run page then draws that workflow's graph and Back goes to its runs (#4656)
-            var slug = called[..called.IndexOf('@', StringComparison.Ordinal)];
-            await OpenWorkflow(slug, cancellationToken).ConfigureAwait(true);
-            if (IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
-            {
-                await OpenRun(called, cancellationToken).ConfigureAwait(true);   // why: Back, or another workflow opened during the read, is where the person went: the run does not pull the page back (#4672)
-            }
-
+            await OpenCalledRun(called, cancellationToken).ConfigureAwait(true);
             return;
         }
 
@@ -35,4 +32,47 @@ internal sealed partial class WorkflowsPageViewModel
             await OpenSettings(cancellationToken).ConfigureAwait(true);
         }
     }
+
+    // The called run is another workflow's, so its workflow is opened first: the run page then draws that workflow's graph and Back goes to its runs (#4656).
+    // Both are read before the page moves: a workflow or run that is gone keeps the person on this run, with a line under the button saying which (#4672).
+    private async Task OpenCalledRun(string called, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        var (parent, slug) = (Run.Id, called[..called.IndexOf('@', StringComparison.Ordinal)]);
+        var workflowRead = Api.Workflow(url, slug, cancellationToken);
+        var runRead = Api.WorkflowRun(url, called, cancellationToken);
+        await Task.WhenAll(workflowRead, runRead).ConfigureAwait(true);
+        var note = GoneNote(await workflowRead.ConfigureAwait(true), await runRead.ConfigureAwait(true));
+        if (!IsRun || !string.Equals(Run.Id, parent, StringComparison.Ordinal))
+        {
+            return;   // why: the person left this run during the reads: nothing pulls the page back
+        }
+
+        if (note is not null)
+        {
+            Run.Failure?.OpenNote = note;
+            return;
+        }
+
+        await OpenWorkflow(slug, cancellationToken).ConfigureAwait(true);
+        if (IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+        {
+            await OpenRun(called, cancellationToken).ConfigureAwait(true);   // why: Back, or another workflow opened during the read, is where the person went: the run does not pull the page back (#4672)
+        }
+    }
+
+    // A deleted workflow is archived and still answers, and its runs stay readable: only a workflow Sindri does not know, or a deleted one whose run is gone too, reads as deleted.
+    // Any other failed read (Sindri down) says nothing here: the run page it opens shows that failure with Try again.
+    private static string? GoneNote(Result<WorkflowView> workflow, Result<WorkflowRunView> run)
+    {
+        var runGone = run.IsError && Missing(run.Error);
+        var workflowGone = workflow.IsError ? Missing(workflow.Error) : runGone && workflow.Value.ArchivedAt is not null;
+        return workflowGone ? Labels.WfCalledWorkflowDeleted : runGone ? Labels.WfCalledRunGone : null;
+    }
+
+    private static bool Missing(Error error) => error.Kind == ErrorKind.NotFound || error.IsNotFound();
 }

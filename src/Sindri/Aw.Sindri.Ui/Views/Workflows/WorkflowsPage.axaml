@@ -464,6 +464,7 @@
           <Button x:Name="RunFailureOpen" Classes="copy" Click="OnOpenFailedStep" HorizontalAlignment="Left" IsVisible="{Binding Run.Failure.HasOpenFix, FallbackValue=False}" AutomationProperties.Name="{Binding Run.Failure.OpenText}">
             <TextBlock Classes="caption" Text="{Binding Run.Failure.OpenText}" AutomationProperties.AccessibilityView="Raw" />
           </Button>
+          <TextBlock x:Name="RunFailureOpenNote" Classes="caption subtle" Text="{Binding Run.Failure.OpenNote}" TextWrapping="Wrap" IsVisible="{Binding Run.Failure.HasOpenNote, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
           <Expander x:Name="RunFailureDetails" Header="{Binding Run.Failure.DetailsHeading}" AutomationProperties.Name="{Binding Run.Failure.DetailsHeading}">
             <SelectableTextBlock Classes="caption mono" Text="{Binding Run.Failure.DetailText}" TextWrapping="Wrap" />
           </Expander>
