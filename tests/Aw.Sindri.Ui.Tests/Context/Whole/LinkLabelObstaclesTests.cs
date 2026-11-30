@@ -55,7 +55,7 @@ public sealed class LinkLabelObstaclesTests
             var obstacles = WholePillLayout.Obstacles(geometry);
 
             // No focus, then each node hovered: a hovered node shows the labels of all its links, the ones to other columns too.
-            foreach (var focus in geometry.Nodes.Select(n => n.Key).Prepend<string?>(null))
+            foreach (var focus in (string?[])[null, .. geometry.Nodes.Select(n => n.Key)])
             {
                 var drawn = WholeEdgeSelection.Visible(geometry.Edges, geometry.Nodes, focus);
                 foreach (var pill in WholePillLayout.Place(geometry, drawn, focus, scale, words => WholePillPlacer.SizeOf(words, scale)))
