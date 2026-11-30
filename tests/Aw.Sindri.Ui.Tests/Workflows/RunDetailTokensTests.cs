@@ -64,7 +64,7 @@ public sealed class RunDetailTokensTests
     {
         var served = Golden("workflow-runs-run", "failed");
         served["tokens"] = new JsonObject { ["used"] = 100, ["budget"] = 1000 };
-        served["error"] = "node 'sub' failed: SND-GRAPH-135: the run has used 1200 of its 1000-token budget, so 'ask' did not start";
+        served["error"] = "node 'sub' failed: SND-GRAPH-102: the called run nightly@1-1 failed: node 'ask' failed: SND-GRAPH-135: the run has used 1200 of its 1000-token budget, so 'ask' did not start";
         _f.ServeRun(served);
 
         var run = await _f.OpenedRun(Token);
