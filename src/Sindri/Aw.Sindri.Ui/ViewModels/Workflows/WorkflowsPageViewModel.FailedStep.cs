@@ -60,12 +60,17 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         await OpenWorkflow(slug, cancellationToken).ConfigureAwait(true);
-        if (IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+        if (StillOn(slug, parent))
         {
             await OpenRun(called, cancellationToken).ConfigureAwait(true);   // why: Back, or another workflow opened during the read, is where the person went: the run does not pull the page back (#4672)
             RememberReturn(parent, parentTitle, called);   // the crumb of this page goes back to the run the press came from
         }
     }
+
+    // True while the page is where an awaited OpenWorkflow left it: on that workflow's runs, and the run page behind it still holds the run the person came from.
+    // why: another run opened and left during the read puts the level and the slug back as they were, but the run page then holds that other run (#4672)
+    private bool StillOn(string slug, string cameFrom) =>
+        IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && string.Equals(Run.Id, cameFrom, StringComparison.Ordinal);
 
     // A deleted workflow is archived and still answers, and its runs stay readable: only a workflow Sindri does not know, or a deleted one whose run is gone too, reads as deleted.
     // Any other failed read (Sindri down) says nothing here: the run page it opens shows that failure with Try again.

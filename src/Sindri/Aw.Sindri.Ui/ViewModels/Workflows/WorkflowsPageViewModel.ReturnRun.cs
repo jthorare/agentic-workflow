@@ -24,7 +24,7 @@ internal sealed partial class WorkflowsPageViewModel
             return false;
         }
 
-        await Return(back.Run, back.Slug, cancellationToken).ConfigureAwait(true);
+        await Return(back.Run, back.Slug, back.Called, cancellationToken).ConfigureAwait(true);
         return true;
     }
 
@@ -41,10 +41,10 @@ internal sealed partial class WorkflowsPageViewModel
         return true;
     }
 
-    private async Task Return(string run, string slug, CancellationToken cancellationToken)
+    private async Task Return(string run, string slug, string called, CancellationToken cancellationToken)
     {
         await OpenWorkflow(slug, cancellationToken).ConfigureAwait(true);   // leaves the run level, which forgets the hop
-        if (IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+        if (StillOn(slug, called))
         {
             await OpenRun(run, cancellationToken).ConfigureAwait(true);
         }
