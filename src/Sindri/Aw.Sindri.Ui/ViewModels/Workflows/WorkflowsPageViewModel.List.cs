@@ -1,11 +1,15 @@
 using System.Globalization;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
-/// <summary>The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): the list's rows, their order and groups, and the columns they keep at the list's width (#3683).</summary>
+/// <summary>The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): the read of the list, its rows, their order and groups, and the columns they keep at the list's width (#3683).</summary>
 internal sealed partial class WorkflowsPageViewModel
 {
+    private int _listReadsOut;   // the list reads that have not answered yet
+
     /// <summary>The list's columns at its width.</summary>
     public ColumnPlan Columns { get; private set; } = ColumnPlan.Wide;
 
@@ -66,5 +70,48 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(ShowsColumns));
         NotifyCreate();   // a short id the list now holds is taken
         NotifyStateButtons();
+    }
+
+    /// <summary>True while a read of the list is on the way. The delete notice's close waits for it before it picks where focus goes (#4659, #4682).</summary>
+    internal bool IsListReadOnTheWay => _listReadsOut > 0;
+
+    private async Task ReadList(Uri url, CancellationToken cancellationToken)
+    {
+        var read = ++_reads;
+        _listBehind = false;
+        CountListRead(by: 1);
+        try
+        {
+            var list = await Api.Workflows(url, cancellationToken).ConfigureAwait(true);
+            if (read != _reads)
+            {
+                return;   // a newer read was asked for since, or the page was left: its answer is the one to show
+            }
+
+            if (list.IsSuccess)
+            {
+                ShowList(list.Value);
+                return;
+            }
+
+            Fail(list.Error);
+        }
+        finally
+        {
+            CountListRead(by: -1);   // after the rows are shown, so whoever waits for the read sees its answer
+        }
+    }
+
+    private void CountListRead(int by)
+    {
+        _listReadsOut += by;
+        OnChanged(nameof(IsListReadOnTheWay));
+    }
+
+    private void Fail(Error error)
+    {
+        var unreadable = string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
+        (IsReading, IsUnreadable) = (false, unreadable);
+        (IsFailed, FailedText) = unreadable ? (false, string.Empty) : (true, Labels.WfFailed(error));
     }
 }

@@ -32,6 +32,33 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True while the open workflow has a run whose cancel was accepted and that has not ended: Delete is off, so a press can't get the 115 again and send a second cancel.</summary>
     public bool IsWaitingForDeleteRun => _awaitedRuns.ContainsKey(Runs.Slug);
 
+    /// <summary>
+    /// True when the form shows Open the run: the run form, and the Delete form while it waits for a cancelled run to end. A run that never ends holds Delete, so the
+    /// form that says "waiting" gives the way to that run (#4682).
+    /// </summary>
+    public bool ShowsDeleteOpenRun => IsDeleteInFlightForm || (IsDeleteOffForm && IsWaitingForDeleteRun);
+
+    /// <summary>True when Open the run can be pressed: the 115 answer named the run, or the form waits for a run. When the 115 named none, the button is off and the note says why.</summary>
+    public bool CanOpenDeleteRun => DeleteRunToOpen.Length > 0;
+
+    // the run Open the run opens: the one the 115 answer named in the run form, the awaited one in the Delete form that waits; empty otherwise
+    private string DeleteRunToOpen => IsDeleteInFlightForm ? DeleteRunId : IsDeleteOffForm && _awaitedRuns.TryGetValue(Runs.Slug, out var awaited) ? awaited : string.Empty;
+
+    /// <summary>Open the run, in the run form and in the Delete form that waits for a cancelled run: closes the confirm and opens the run that is still going.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that completes when the run is shown.</returns>
+    internal Task OpenDeleteRun(CancellationToken cancellationToken)
+    {
+        if (!CanOpenDeleteRun)
+        {
+            return Task.CompletedTask;
+        }
+
+        var run = DeleteRunToOpen;
+        SetDeleteForm(DeleteForm.Closed);
+        return OpenRun(run, cancellationToken);
+    }
+
     /// <summary>What the Delete form says after Cancel the run: waiting for the run to end, then how it ended; empty otherwise. Not a refusal, so it is not in the refusal's red.</summary>
     public string DeleteRunNewsText { get; private set { Set(ref field, value); OnChanged(nameof(HasDeleteRunNews)); } } = string.Empty;
 

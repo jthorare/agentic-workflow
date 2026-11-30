@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
 
@@ -31,7 +30,6 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
 
     // True when an event on one run's level skipped the list read; Back reads it then.
     private bool _listBehind;
-    private int _listReadsOut;   // the list reads that have not answered yet
 
     /// <summary>The page over its ports.</summary>
     /// <param name="api">The API.</param>
@@ -271,48 +269,5 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         OnChanged(nameof(DetailChipGlyph));
         OnChanged(nameof(DetailChipTone));
         NotifyStateButtons();
-    }
-
-    /// <summary>True while a read of the list is on the way. The delete notice's close waits for it before it picks where focus goes (#4659, #4682).</summary>
-    internal bool IsListReadOnTheWay => _listReadsOut > 0;
-
-    private async Task ReadList(Uri url, CancellationToken cancellationToken)
-    {
-        var read = ++_reads;
-        _listBehind = false;
-        CountListRead(1);
-        try
-        {
-            var list = await Api.Workflows(url, cancellationToken).ConfigureAwait(true);
-            if (read != _reads)
-            {
-                return;   // a newer read was asked for since, or the page was left: its answer is the one to show
-            }
-
-            if (list.IsSuccess)
-            {
-                ShowList(list.Value);
-                return;
-            }
-
-            Fail(list.Error);
-        }
-        finally
-        {
-            CountListRead(-1);   // after the rows are shown, so whoever waits for the read sees its answer
-        }
-    }
-
-    private void CountListRead(int by)
-    {
-        _listReadsOut += by;
-        OnChanged(nameof(IsListReadOnTheWay));
-    }
-
-    private void Fail(Error error)
-    {
-        var unreadable = string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
-        (IsReading, IsUnreadable) = (false, unreadable);
-        (IsFailed, FailedText) = unreadable ? (false, string.Empty) : (true, Labels.WfFailed(error));
     }
 }

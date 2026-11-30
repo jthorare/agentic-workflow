@@ -59,7 +59,7 @@ internal sealed partial class RunsViewModel
     /// <summary>The run with this id among every run read (the newest page and the older pages shown), whether or not a filter hides it; null when it was not read.</summary>
     /// <param name="runId">The run.</param>
     /// <returns>The run's row, or null.</returns>
-    internal RunRowViewModel? Served(string runId) => _all.FirstOrDefault(r => string.Equals(r.Id, runId, StringComparison.Ordinal));
+    internal RunRowViewModel? Served(string runId) => _all.Find(r => string.Equals(r.Id, runId, StringComparison.Ordinal));
 
     /// <summary>"Compare 2".</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
