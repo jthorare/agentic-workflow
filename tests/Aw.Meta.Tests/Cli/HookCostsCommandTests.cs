@@ -68,6 +68,35 @@ public sealed class HookCostsCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task Enforce_skip_in_the_box_file_puts_the_skip_line_in_an_advisory_hooks_flag_and_never_makes_one_for_a_gate()
+    {
+        Records();
+        _ = Directory.CreateDirectory(_cli.File("policy"));
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("policy"), "hook-budgets.json"), """{"hooks":{"prompt-sort":{"enforce":"skip","durationMs":500},"done-gate":{"enforce":"skip"}}}""", TestContext.Current.CancellationToken);
+
+        var result = await _cli.Run("hook-costs");
+
+        var over = Path.Combine(_cli.File("meta"), "hook-costs", "over");
+        Assert.Contains("NOTICE hook prompt-sort is over budget in session sess-a1b2c3: p95 812 ms > 500 ms.", result.Out, StringComparison.Ordinal);
+        Assert.Contains("The hook is skipped for the rest of this session (hooks.prompt-sort.enforce is skip)", result.Out, StringComparison.Ordinal);
+        Assert.Equal("enforce skip\ndurationMs 812 500\n", await File.ReadAllTextAsync(Path.Combine(over, "sess-a1b2c3.prompt-sort"), TestContext.Current.CancellationToken));
+        Assert.Equal("sess-a1b2c3.prompt-sort", Path.GetFileName(Assert.Single(Directory.EnumerateFiles(over))));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Skipped_calls_show_as_skip_in_the_row_and_as_budgetSkips_in_json()
+    {
+        _ = Directory.CreateDirectory(_cli.File("hook-costs"));
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-skip.jsonl"), HookCostLine.Of("prompt-sort", us: 812_004) + HookCostLine.Of("prompt-sort", us: 300, skip: true) + HookCostLine.Of("prompt-sort", us: 300, skip: true), TestContext.Current.CancellationToken);
+
+        var text = await _cli.Run("hook-costs");
+        var json = await _cli.Run("hook-costs", "--json");
+
+        Assert.Matches(@"(?m)^claude\s+prompt-sort\s+1\s+812\.0\s+812\.0\s+0\s+0\s+0\s+0:1 skip:2$", text.Out);
+        Assert.Contains("\"budgetSkips\":2", json.Out.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task The_variable_raises_the_budget_and_the_hook_comes_back_with_one_notice()
     {
         Records();
