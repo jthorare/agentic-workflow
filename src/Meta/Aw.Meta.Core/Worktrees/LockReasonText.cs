@@ -19,7 +19,9 @@ public static class LockReasonText
     public static string OneLine(string reason)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        var joined = string.Join(' ', reason.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        // Trim only spaces and tabs around a line break: StringSplitOptions.TrimEntries also trims U+0085, U+2028 and U+2029 (they
+        // are white space), which would drop a trailing one before it is escaped.
+        var joined = string.Join(' ', reason.Split(['\r', '\n']).Select(part => part.Trim(' ', '\t')).Where(part => part.Length > 0));
         if (!joined.Any(Escaped))
         {
             return joined;
