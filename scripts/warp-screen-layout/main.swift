@@ -1,10 +1,10 @@
-// Tiles on-screen Warp windows into equal sections of the display under the pointer.
+// Tiles on-screen windows of the default terminal into equal sections of the display under the pointer.
 //
 //   Control-Option-1 ... Control-Option-9  -> that many sections
 //   Control-Option-0                       -> 10 sections
 //
 // Two processes share this binary. The key listener is a normal app so macOS delivers
-// the shortcut. The mover is started with --worker from a Warp or Cursor terminal so it
+// the shortcut. The mover is started with --worker from the default terminal or Cursor so it
 // inherits that app's Accessibility access. A login item does not receive the grant.
 // The listener forwards the count over /tmp/warp-screen-layout.sock. The mover also
 // watches the keyboard directly.
@@ -40,7 +40,21 @@ func logLine(_ message: String) {
 
 /// Columns narrower than this wrap onto a second row. 800px keeps a terminal usable on the 5120-wide display.
 let minimumColumnWidth: CGFloat = 800
-let warpBundlePrefix = "dev.warp.Warp"
+let fallbackTerminalBundle = "com.apple.Terminal"
+
+/// The terminal to tile: AW_LAYOUT_BUNDLE when set, else the app LaunchServices opens .command files with
+/// (the app the launchers pick), else Terminal. Read on every tile request so a changed default applies at once.
+func terminalBundleID() -> String {
+  if let override = ProcessInfo.processInfo.environment["AW_LAYOUT_BUNDLE"], !override.isEmpty {
+    return override
+  }
+  let probe = URL(fileURLWithPath: "/tmp/aw-layout-probe.command")
+  if let appURL = NSWorkspace.shared.urlForApplication(toOpen: probe),
+     let bundleID = Bundle(url: appURL)?.bundleIdentifier {
+    return bundleID
+  }
+  return fallbackTerminalBundle
+}
 
 @_silgen_name("_AXUIElementGetWindow")
 func copyAXWindowID(_ element: AXUIElement, _ identifier: UnsafeMutablePointer<CGWindowID>) -> AXError
@@ -168,10 +182,11 @@ func setFrame(_ element: AXUIElement, _ frame: CGRect) -> AXError {
   return sizeError
 }
 
-func warpApplications() -> [NSRunningApplication] {
-  NSWorkspace.shared.runningApplications.filter { app in
-    if app.localizedName == "Warp" { return true }
-    return app.bundleIdentifier?.hasPrefix(warpBundlePrefix) == true
+func terminalApplications() -> [NSRunningApplication] {
+  let bundleID = terminalBundleID()
+  return NSWorkspace.shared.runningApplications.filter { app in
+    guard let id = app.bundleIdentifier else { return false }
+    return id == bundleID || id.hasPrefix(bundleID + ".")
   }
 }
 
@@ -190,7 +205,7 @@ func zOrderByWindowID() -> [CGWindowID: Int] {
 func windows(on screen: NSScreen) -> [PlacedWindow] {
   let order = zOrderByWindowID()
   var placed: [PlacedWindow] = []
-  for app in warpApplications() {
+  for app in terminalApplications() {
     let element = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(element, 1)
     var value: CFTypeRef?
@@ -206,7 +221,7 @@ func windows(on screen: NSScreen) -> [PlacedWindow] {
       let zOrder = copyAXWindowID(window, &windowID) == .success ? (order[windowID] ?? Int.max) : Int.max
       placed.append(PlacedWindow(
         element: window,
-        title: stringAttribute(window, kAXTitleAttribute) ?? "Warp",
+        title: stringAttribute(window, kAXTitleAttribute) ?? "Terminal",
         frame: frame,
         zOrder: zOrder
       ))
@@ -262,7 +277,7 @@ func tile(sections: Int, apply: Bool) {
   let all = windows(on: screen)
   let chosen = windowsToPlace(all, sections: sections)
   let timestamp = ISO8601DateFormatter().string(from: Date())
-  print("\(timestamp) \(apply ? "apply" : "plan") \(sections) sections, \(chosen.count) of \(all.count) Warp windows")
+  print("\(timestamp) \(apply ? "apply" : "plan") \(sections) sections, \(chosen.count) of \(all.count) windows of \(terminalBundleID())")
   for (index, window) in chosen.enumerated() {
     let slot = frames[index]
     print("  [\(index)] \(describe(window.frame)) -> \(describe(slot))  \(window.title)")
@@ -277,7 +292,7 @@ func tile(sections: Int, apply: Bool) {
     }
   }
   if all.count > chosen.count {
-    print("  left \(all.count - chosen.count) Warp windows where they were")
+    print("  left \(all.count - chosen.count) windows where they were")
   }
   fflush(stdout)
 }
