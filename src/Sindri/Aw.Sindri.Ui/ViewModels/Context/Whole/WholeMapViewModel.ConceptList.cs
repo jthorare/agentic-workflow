@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 /// <summary>
 /// An opened concept's member list (<see cref="WholeMapViewModel"/>, continued; #3674): tabs with the counts the card shows, and the ranked list, 50 a page, through the same list the area stage uses.
-/// A fifth tab, Pages (#4274), is the app's own: it asks the server for no list, it shows the concept's Pages and actions section over the list.
+/// A fifth tab, Pages (#4274), is the app's own: it asks the server for no list, it shows the concept's Pages and actions section in the list's place (#4651).
 /// </summary>
 internal sealed partial class WholeMapViewModel
 {
@@ -19,6 +19,12 @@ internal sealed partial class WholeMapViewModel
 
     /// <summary>Gets a value indicating whether the Pages tab is the chosen one on a concept's list.</summary>
     internal bool IsPagesTab => _pagesTab && IsConceptList;
+
+    /// <summary>
+    /// Gets a value indicating whether the list's body shows under the tab row: the rows, the skeleton, the pager, the empty line and the failure line (#4651).
+    /// False while the Pages tab is chosen: its section takes the list's place, so no row of the list stays on screen or live under it.
+    /// </summary>
+    public bool ShowListBody => !IsPagesTab;
 
     /// <summary>Raised when another tab or page of the concept's list is wanted (the tab and the page, 1-based).</summary>
     internal event EventHandler<ValueEventArgs<(string Tab, int Page)>>? ConceptListRequested;
@@ -95,6 +101,7 @@ internal sealed partial class WholeMapViewModel
             _pagesTab = on;
             OnChanged(nameof(ConceptTabs));
             OnChanged(nameof(ShowPages));
+            OnChanged(nameof(ShowListBody));
         }
     }
 
