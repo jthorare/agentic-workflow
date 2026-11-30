@@ -50,6 +50,13 @@ _have_lib=0
 # shellcheck source=../lib/hook-cost.sh
 if [ -f "$_lib" ] && . "$_lib" 2> /dev/null; then _have_lib=1; aw_hook_cost_call "$_sid" "$_t0"; fi
 if [ "$_have_lib" = 1 ] && [ -n "${AW_HOOK_CALL:-}" ]; then export AW_HOOK_CALL; else unset AW_HOOK_CALL; fi
+# The opt-in budget skip (aw_hook_cost_skip in lib/hook-cost.sh, docs/hooks/hook-costs.md "Budget skip"): an advisory
+# hook that is over a budget in this session, with enforce set to skip, is not run. The lib wrote the record and the
+# failopen `budget-skip` row; exit 0 and print nothing. Never true for a hook that is not on the lib's advisory list.
+if [ "$_have_lib" = 1 ] && declare -F aw_hook_cost_skip > /dev/null \
+  && AW_HOOK_PROVIDER=claude aw_hook_cost_skip "$_id" "$_ev" "$_sid" "$_t0" "${AW_HOOK_CALL:-}"; then
+  exit 0
+fi
 _call="${AW_HOOK_CALL:-}"
 
 # TERM and INT (the host's timeout kill) go on to the script, so its own trap runs; the wrapper then ends with the
