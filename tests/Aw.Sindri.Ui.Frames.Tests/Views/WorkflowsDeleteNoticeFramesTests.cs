@@ -88,6 +88,26 @@ public sealed class WorkflowsDeleteNoticeFramesTests : FrameHost
         await Until(window, () => HasFocus(window, "WorkflowsNew"), "focus was lost with the close button: it never reached the empty state's New workflow");
     });
 
+    [Fact]
+    public Task Closing_the_notice_before_the_list_read_after_the_delete_lands_still_ends_on_the_empty_states_New_workflow() => OnUi(async () =>
+    {
+        Server.DeleteWorkflowAnswer = new RouteAnswer(HttpStatusCode.OK, """{"slug":"morning-check","archivedAt":"2026-01-01T00:00:00Z","runsKept":0,"bytesFreed":0,"resourcesStayed":[]}""");
+        var (window, shell) = await OpenedOff();
+        shell.Workflows.RequestDelete();
+        Server.WorkflowsAnswer = RouteAnswer.Api("workflows", "list-empty");
+        Server.WorkflowsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);   // the list read after the delete stays on the way
+        var deleting = shell.Workflows.ConfirmDelete(CancellationToken.None);
+        await Until(window, () => shell.Workflows.IsList && Visible(window, "WorkflowDeletedNoticeBox"), "the delete notice never showed on the list");
+
+        await PressCloseFromTheKeyboard(window);
+        await Until(window, () => HasFocus(window, "WorkflowsNewHeader"), "focus never reached the header's New workflow while the old rows still showed");
+        Server.WorkflowsGate.SetResult();
+        await deleting;
+
+        // the read lands, the list is empty, the header's New workflow hides: the pick made at the click is made again (#4659)
+        await Until(window, () => shell.Workflows.ShowsEmpty && HasFocus(window, "WorkflowsNew"), "focus was lost when the list read landed: the header's New workflow hid and the empty state's never took focus");
+    });
+
     private static Color Tint(string key) =>
         Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var value) && value is ISolidColorBrush brush ? brush.Color : throw new InvalidOperationException($"{key} is not a brush token");
 
