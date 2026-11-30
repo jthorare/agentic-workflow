@@ -7,8 +7,6 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>One run with every node's status, input, output and error. Nodes keep the order they were served in, grouped by node id.</summary>
 internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider clock, IClipboard? clipboard = null) : ObservableObject
 {
-    private const string OverBudgetCode = "SND-GRAPH-135";
-
     private int _reads;
     private Uri? _url;
     private string? _toMarkSeen;
@@ -207,10 +205,6 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
             _ = await api.MarkWorkflowRunSeen(url, run.Id, cancellationToken).ConfigureAwait(true);   // best effort: a failed mark leaves the Home row, the page shows the run as read
         }
     }
-
-    // why: the run itself is over its cap and its error says so; a parent whose run_workflow child failed on 135 carries the code in its error too, and is not over its own cap
-    private static bool IsOverBudget(WorkflowRunView run) =>
-        run.Tokens is { Budget: { } cap } tokens && tokens.Used >= cap && run.Error?.Contains(OverBudgetCode, StringComparison.Ordinal) == true;
 
     private void Show(WorkflowRunView run)
     {
