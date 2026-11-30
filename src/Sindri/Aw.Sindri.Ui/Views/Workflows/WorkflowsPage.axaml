@@ -19,6 +19,10 @@
     <Style Selector="Border.bar.empty"><Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" /></Style>
     <Style Selector="TextBlock.invalid"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Error}" /></Style>
+    <!-- The delete notice's two looks (#4545). The app-wide QueueStyles rule paints every Border.callout in the attention tint, so the plain notice names its own quiet
+         fill here; only a notice with resources that stayed takes the tint. -->
+    <Style Selector="Border.deleted-notice"><Setter Property="Background" Value="{DynamicResource Brush.Surface2}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" /></Style>
+    <Style Selector="Border.deleted-notice.attn"><Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" /></Style>
   </UserControl.Styles>
   <StackPanel x:Name="WorkflowsRoot" Spacing="{StaticResource Size.PanelGap}">
     <Grid ColumnDefinitions="*,Auto">
@@ -43,7 +47,7 @@
     <StackPanel x:Name="WorkflowsListLevel" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding IsList}">
       <!-- After a delete (spec §4.9, #4545): a callout with a glyph, what was kept and freed and what stayed, and a close. No Undo. It goes on close or when a workflow opens;
            it takes the attention tint when some resources stayed. -->
-      <Border x:Name="WorkflowDeletedNoticeBox" Classes="callout" Classes.attn="{Binding DeletedNoticeNeedsAction}" Margin="0" IsVisible="{Binding HasDeletedNotice}">
+      <Border x:Name="WorkflowDeletedNoticeBox" Classes="callout deleted-notice" Classes.attn="{Binding DeletedNoticeNeedsAction}" Margin="0" IsVisible="{Binding HasDeletedNotice}">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.XS}">
           <TextBlock Classes="caption" Text="✓" Foreground="{DynamicResource Brush.Success}" IsVisible="{Binding !DeletedNoticeNeedsAction}" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
           <TextBlock Classes="caption" Text="!" Foreground="{DynamicResource Brush.Attention}" IsVisible="{Binding DeletedNoticeNeedsAction}" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
