@@ -117,6 +117,9 @@ Contract, fields and the list of wrapped Claude hooks: `docs/hooks/hook-costs.md
 - While records are on, the hook runs with `AW_HOOK_CALL=<sid>:<pid>:<t0>`, the same value as the record's `call`. A hook
   that calls the judge passes it on, so a decision row joins its record. Never put it in a command line.
 - Off: `AW_HOOK_COST_DISABLE=1`, or `AW_JUDGE_CHILD` set. Both turn the budget skip off too. Test: `config/hooks/tests/hook-costs.test.sh`.
+- A hook that starts another watchdog hook (`done-gate`, `prompt-sort`, `sindri-tasks`, `sindri-nudge`) starts it through
+  the cost wrapper, or with `AW_HOOK_CALL` unset (`env -u AW_HOOK_CALL`). A bare inner hook inherits the outer call's id, so
+  the inner watchdog's kill would put `"wd":1` on the outer call's record.
 
 ## Images for the judge
 
