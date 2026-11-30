@@ -132,4 +132,69 @@ public sealed class WorkflowsDeleteLeftoversTests
 
         Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);   // this confirm paused nothing: the header's Off chip already says it
     }
+
+    // an off workflow whose delete Sindri refused with the given 115 answer: the run form
+    private async Task<WorkflowsPageViewModel> RunForm(RouteAnswer refusal)
+    {
+        var page = await Opened(active: null);
+        _f.Server.DeleteWorkflowAnswer = refusal;
+        page.RequestDelete();
+        await page.ConfirmDelete(Token);
+        Assert.True(page.IsDeleteInFlightForm);
+        return page;
+    }
+
+    [Fact]
+    public async Task Cancel_the_run_cancels_the_run_the_115_named_and_offers_the_delete_again()
+    {
+        var page = await RunForm(RouteAnswer.Problem("workflows-slug", "archive-in-flight"));
+        Assert.Equal((true, "Cancel the run"), (page.CanCancelDeleteRun, page.DeleteCancelRunText));
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.Equal([RunId], _f.Server.CancelledWorkflowRuns);
+        Assert.Equal((true, true, false), (page.IsConfirmingDelete, page.IsDeleteOffForm, page.IsCancellingDeleteRun));
+        Assert.Equal(("Cancel sent. The run ends as cancelled when its workflow stops.", false), (page.DeleteRunNewsText, page.HasDeleteNote));
+        Assert.Empty(_f.Server.DeletedWorkflows.Skip(1));   // the owner still presses Delete
+
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Api("workflows-slug", "archived");
+        await page.ConfirmDelete(Token);
+
+        Assert.Equal((true, true, false), (page.IsList, page.HasDeletedNotice, page.HasDeleteRunNews));
+    }
+
+    [Fact]
+    public async Task Cancel_the_run_on_a_run_that_already_ended_says_so_and_offers_the_delete_again()
+    {
+        var page = await RunForm(RouteAnswer.Problem("workflows-slug", "archive-in-flight"));
+        _f.Server.CancelWorkflowRunAnswer = RouteAnswer.Problem("workflow-runs-run-cancel", "already-ended");
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.Equal((true, "That run already ended, so there was nothing to cancel."), (page.IsDeleteOffForm, page.DeleteRunNewsText));
+    }
+
+    [Fact]
+    public async Task A_cancel_that_is_refused_is_said_in_the_run_form_which_stays()
+    {
+        var page = await RunForm(RouteAnswer.Problem("workflows-slug", "archive-in-flight"));
+        _f.Server.CancelWorkflowRunAnswer = RouteAnswer.Refused();
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.Equal((true, true, false), (page.IsDeleteInFlightForm, page.CanCancelDeleteRun, page.HasDeleteRunNews));
+        Assert.StartsWith("Couldn't cancel the run. ", page.DeleteNoteText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Cancel_the_run_is_off_with_Open_the_run_when_the_115_named_no_run()
+    {
+        var page = await RunForm(RouteAnswer.Problem(System.Net.HttpStatusCode.Conflict, "SND-GRAPH-115", "a run is still going"));
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.Equal((false, false, true), (page.CanCancelDeleteRun, page.CanOpenDeleteRun, page.IsDeleteInFlightForm));
+        Assert.Empty(_f.Server.CancelledWorkflowRuns);
+        Assert.Equal("Sindri didn't say which run is going, so Open the run is off. Find the run in this workflow's runs.", page.DeleteNoteText);   // the one reason covers both buttons
+    }
 }

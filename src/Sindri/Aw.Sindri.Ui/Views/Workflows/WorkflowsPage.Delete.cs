@@ -46,6 +46,18 @@ internal sealed partial class WorkflowsPage
         }
     }
 
+    private async void OnDeleteCancelRun(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel page)
+        {
+            await page.CancelDeleteRun(CancellationToken.None).ConfigureAwait(true);
+            if (page.IsDeleteOffForm)
+            {
+                _ = WorkflowDeleteCancel.Focus(NavigationMethod.Tab);   // the pressed button left with its form; focus starts on Cancel again
+            }
+        }
+    }
+
     // the delete notice's ×: the notice goes; focus moves to the page's New workflow button, the next stop, so it is not lost with the button
     private void OnDeletedDismiss(object? sender, RoutedEventArgs e)
     {

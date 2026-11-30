@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>
 /// The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): Delete, the last item of the header's ⋯ menu (Workflows page spec §4.9, #3306). It always opens one confirm
-/// with three forms: off (Delete, red), active (Pause, then the first form in place) and a run going (Open the run). The call is sent once; after it the list is read again and
+/// with three forms: off (Delete, red), active (Pause, then the first form in place) and a run going (Open the run, Cancel the run). The call is sent once; after it the list is read again and
 /// a notice names what was kept and freed; the page returns to the list only when it still shows that workflow. The server decides: a 114 or 115 answer turns the confirm into that form.
 /// </summary>
 internal sealed partial class WorkflowsPageViewModel
@@ -39,7 +39,7 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True for the active form: Cancel and Pause.</summary>
     public bool IsDeleteActiveForm => _deleteForm == DeleteForm.Active;
 
-    /// <summary>True for the in-flight form: Cancel and Open the run.</summary>
+    /// <summary>True for the in-flight form: Cancel, Open the run and Cancel the run.</summary>
     public bool IsDeleteInFlightForm => _deleteForm == DeleteForm.InFlight;
 
     /// <summary>The confirm's sentence for its form, naming the workflow.</summary>
@@ -145,6 +145,7 @@ internal sealed partial class WorkflowsPageViewModel
         var slug = Runs.Slug;
         var name = Runs.Title.Length > 0 ? Runs.Title : slug;   // the notice names the workflow as the confirm did
         DeleteNoteText = string.Empty;
+        ForgetDeleteRunNews();
         SetDeleting(slug, deleting: true);
         try
         {
@@ -251,6 +252,7 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         _deleteForm = form;
+        ForgetDeleteRunNews();
         _deleteSaidActive = false;
         _deletePausedHere &= form is DeleteForm.Off or DeleteForm.InFlight;   // a closed confirm, or one that must pause again, paused nothing yet
         OnChanged(nameof(IsConfirmingDelete));
@@ -261,6 +263,7 @@ internal sealed partial class WorkflowsPageViewModel
         NotifyDeleting();   // the confirm may be another workflow's now
         OnChanged(nameof(DeleteRunId));
         OnChanged(nameof(CanOpenDeleteRun));
+        OnChanged(nameof(CanCancelDeleteRun));
     }
 
     // another workflow was opened or the level moved: the confirm was about the old one. The list's notice goes only when the list is left with it read or a workflow

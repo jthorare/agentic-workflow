@@ -27,6 +27,9 @@ internal static partial class Labels
     /// <summary>The in-flight form's button: opens the run that is still going.</summary>
     internal const string WfDeleteOpenRun = "Open the run";
 
+    /// <summary>The in-flight form's second button: cancels the run that is still going, so the delete can go through (#4593).</summary>
+    internal const string WfDeleteCancelRun = "Cancel the run";
+
     /// <summary>The off form's footer: the two keys.</summary>
     internal const string WfDeleteKeys = "Ctrl+Enter deletes · Esc closes";
 
