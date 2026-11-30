@@ -41,7 +41,7 @@ internal static class HookBudgetRules
             over.Add(entry);
             if (known is null)
             {
-                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath)));
+                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath, entry.Flag && table.Skips(entry.Hook))));
             }
         }
 

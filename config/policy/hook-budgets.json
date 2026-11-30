@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "description": "Per-session hook budgets (#4256, docs/csharp/meta.md \"Hook costs and budgets\"). durationMs is the p95 wall time of the hook's calls in one session, outBytes the stdout bytes it wrote in the session, calls how often it ran. 0 means no budget. A hook over a budget gets a notice from `aw-meta hook-costs` and a line in `aw-meta health`; nothing is skipped. Per box: AW_HOOK_BUDGET_<HOOK>_<KEY> beats $AW_STATE_DIR/policy/hook-budgets.json, which beats this file.",
+  "description": "Per-session hook budgets (#4256, docs/csharp/meta.md \"Hook costs and budgets\"). durationMs is the p95 wall time of the hook's calls in one session, outBytes the stdout bytes it wrote in the session, calls how often it ran. 0 means no budget. A hook over a budget gets a notice from `aw-meta hook-costs` and a line in `aw-meta health`. Nothing is skipped unless a hook entry says \"enforce\": \"skip\" (default \"notice\"; set it in the box file or AW_HOOK_BUDGET_<HOOK>_ENFORCE, never here): then the hooks' wrapper skips that hook for the rest of a session in which it is over. Only a hook listed under advisory can be skipped (this file's list only), never one under mandatory. Per box: AW_HOOK_BUDGET_<HOOK>_<KEY> beats $AW_STATE_DIR/policy/hook-budgets.json, which beats this file.",
   "default": {
     "durationMs": 5000,
     "outBytes": 262144,
@@ -21,6 +21,12 @@
     "retry-gate": { "durationMs": 250 },
     "dup-script-gate": { "durationMs": 250 }
   },
+  "advisory": [
+    "judge-health",
+    "prompt-sort",
+    "sindri-nudge",
+    "sindri-tasks"
+  ],
   "mandatory": [
     "block-destructive",
     "block-push-main",

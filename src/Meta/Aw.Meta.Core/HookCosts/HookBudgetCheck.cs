@@ -7,7 +7,8 @@ namespace Aw.Meta.Core.HookCosts;
 /// Judges each session's hook cost records against the budgets, off every hook's path: it runs when `aw-meta hook-costs` or
 /// `aw-meta health` runs. It reads the sessions whose file changed since the last check and those with a budget still over,
 /// keeps the result in state.json, writes one over flag per session and hook (never for a hook that must always run), and
-/// returns one notice per budget that went over or came back. Nothing here skips or stops a hook.
+/// returns one notice per budget that went over or came back. Nothing here skips or stops a hook: a flag whose first line is
+/// "enforce skip" (an advisory hook the owner set to skip) is what the hooks' wrapper reads to skip the hook's later calls.
 /// </summary>
 /// <param name="files">The session files.</param>
 /// <param name="store">The budgets, the kept state and the flags.</param>
@@ -47,7 +48,7 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
         var outcome = Judge(before, live, read.Value, table.Value, now);
         if (read.Value.Count > 0 || outcome.Over.Count != before.Over.Count)
         {
-            var saved = await store.Save(HookBudgetStateJson.Write(new HookBudgetState(now, outcome.Over)), HookBudgetStateJson.Flags(outcome.Over), cancellationToken).ConfigureAwait(false);
+            var saved = await store.Save(HookBudgetStateJson.Write(new HookBudgetState(now, outcome.Over)), HookBudgetStateJson.Flags(outcome.Over, table.Value.Skips), cancellationToken).ConfigureAwait(false);
             if (saved.IsError)
             {
                 return saved.Error;
@@ -103,7 +104,7 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
 
     private async ValueTask<Result<HookBudgetTable>> Table(IReadOnlyList<HookSessionRead> sessions, CancellationToken cancellationToken)
     {
-        string[] variables = [.. sessions.SelectMany(static s => s.Records).Select(static r => r.Hook).Distinct(StringComparer.Ordinal).SelectMany(static hook => HookBudgetKeys.All.Select(key => HookBudgetKeys.Variable(hook, key)))];
+        string[] variables = [.. sessions.SelectMany(static s => s.Records).Select(static r => r.Hook).Distinct(StringComparer.Ordinal).SelectMany(static hook => HookBudgetKeys.All.Select(key => HookBudgetKeys.Variable(hook, key)).Append(HookBudgetTable.EnforceVariable(hook)))];
         var sources = await store.Sources(variables, cancellationToken).ConfigureAwait(false);
         if (sources.IsError)
         {
