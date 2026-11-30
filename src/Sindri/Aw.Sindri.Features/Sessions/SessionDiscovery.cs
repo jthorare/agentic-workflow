@@ -104,7 +104,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
             return environment.ContainsKey("AW_JUDGE_CHILD");
         }
 
-        pass.Note("environment");
+        pass.Note("environment", outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);
         _ = unknown.Add((pid, process.StartTicks));
         return true;   // left out of this pass either way; the service keeps what it showed before
     }

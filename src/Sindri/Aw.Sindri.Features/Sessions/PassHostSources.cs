@@ -69,7 +69,7 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
         var (outcome, result) = pass.Run("tmux", _serverOf.GetValueOrDefault(socket), token => tmux.Read(socket, token));
         if (outcome != SourceOutcome.Done)
         {
-            pass.Note("tmux");
+            pass.Note("tmux", outcome);
             return null;
         }
 
