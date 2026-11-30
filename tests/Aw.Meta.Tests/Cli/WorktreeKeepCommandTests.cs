@@ -74,6 +74,19 @@ public sealed class WorktreeKeepCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task Keeping_again_with_the_same_reason_says_unchanged_and_leaves_the_lock()
+    {
+        await Open();
+        _ = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        var again = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        Assert.True(again.Exit == 0, again.Out + again.Err);
+        Assert.Matches(@"^kept: \S*feat \(shots queued\); unchanged\s*$", again.Out);
+        Assert.Contains("locked shots queued", Porcelain(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task The_shared_checkout_and_a_path_that_is_no_worktree_are_refused()
     {
         await Open();

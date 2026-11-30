@@ -64,6 +64,16 @@ public sealed class KeepWorktreeTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Keep_with_the_reason_the_tree_already_has_makes_no_lock_and_no_unlock_call()
+    {
+        var result = await Run(Main + Tree(Lane, locked: "shots queued"), new KeepWorktreeRequest(Lane, " shots queued "));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new KeepWorktreeResponse(Lane, Kept: true, "shots queued", WasKept: true, PreviousReason: "shots queued"), result.Value);
+        Assert.Empty(LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Keep_trims_the_reason()
     {
         var result = await Run(Main + Tree(Lane), new KeepWorktreeRequest(Lane, "  shots queued "));
