@@ -433,5 +433,30 @@ else
   echo "skip - signals through the wrapper (no perl to start it with INT at its default)"; skipped=$((skipped + 1))
 fi
 
+# --- 17. A large piped stdin payload is read in blocks, not byte by byte (issue 4621) ---
+# The bound is a ratio measured in the same run, so a loaded box can't flake it: the wrapped call on a 4 MiB payload
+# takes under half of what one byte-by-byte bash read of that payload takes (the old read; about 10x apart).
+if [ -n "${EPOCHREALTIME:-}" ] && { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" = 4 ] && [ "${BASH_VERSINFO[1]}" -ge 1 ]; }; }; then
+  { claude_payload sess-bigin PostToolUse | head -c 60; i=0; while [ $i -lt 4 ]; do tr -d '"\\' < "$WORK/big.o"; i=$((i + 1)); done; printf '"}'; } > "$WORK/bigin.json"
+  # best_us <cmd...>: the fastest of 3 runs with the payload on a pipe, in microseconds.
+  best_us() {
+    local best="" a b d n=0
+    while [ $n -lt 3 ]; do
+      a="${EPOCHREALTIME/[.,]/}"; cat "$WORK/bigin.json" | "$@" > /dev/null 2>&1; b="${EPOCHREALTIME/[.,]/}"
+      d=$((b - a)); if [ -z "$best" ] || [ "$d" -lt "$best" ]; then best="$d"; fi
+      n=$((n + 1))
+    done
+    echo "$best"
+  }
+  ref="$(best_us bash -c 'IFS= read -r -d "" x')"
+  got="$(best_us bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0)"
+  check "4 MiB stdin: the wrapped call takes under half of a byte-by-byte read ($got us against $ref us)" "$([ $((got * 2)) -lt "$ref" ] && echo fast || echo slow)" "fast"
+  cat "$WORK/bigin.json" | bash "$H/hook-run.sh" aw:catf "$H/catf.sh" "$WORK/arg.o" "$WORK/arg.e" 0 "$WORK/bigin.stdin" > /dev/null 2>&1
+  check "4 MiB stdin: the script reads it byte for byte" "$(cmp -s "$WORK/bigin.json" "$WORK/bigin.stdin" && echo same)" "same"
+  check "4 MiB stdin: recorded under its session and event" "$(tail -1 "$COSTS/sess-bigin.jsonl" 2> /dev/null | jq -r '[.hook, .event] | join(",")')" "catf,PostToolUse"
+else
+  echo "skip - large stdin timing (needs EPOCHREALTIME and read -N, bash 5)"; skipped=$((skipped + 1))
+fi
+
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
