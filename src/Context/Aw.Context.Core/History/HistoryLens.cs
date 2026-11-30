@@ -15,26 +15,29 @@ public static class HistoryLens
     /// <summary>Resolves the anchors in the snapshot and reads each one's own scope (no cascade).</summary>
     /// <param name="graph">The graph the caller may see.</param>
     /// <param name="anchors">Node keys, aliases or labels.</param>
+    /// <param name="scrub">The scrubber a refusal's choice labels and detail leave through (#4196).</param>
     /// <returns>The scope; an anchor that names no node goes to 'MissingAnchors'. None resolving is SND-CONTEXT-003, an ambiguous name 037, no anchor at all SND-CONTEXT-006.</returns>
-    public static Result<HistoryScope> Resolve(GraphSnapshot graph, IReadOnlyList<string> anchors) => Resolve(graph, anchors, WalkOptions.Serial);
+    public static Result<HistoryScope> Resolve(GraphSnapshot graph, IReadOnlyList<string> anchors, AnchorScrub scrub) => Resolve(graph, anchors, WalkOptions.Serial, scrub);
 
     /// <summary>Resolves the anchors as above, running the per-anchor walks over <paramref name="walk"/>'s cores; the answer is the same at any degree.</summary>
     /// <param name="graph">The graph the caller may see.</param>
     /// <param name="anchors">Node keys, aliases or labels.</param>
     /// <param name="walk">How many anchors' walks may run at once.</param>
+    /// <param name="scrub">The scrubber a refusal's choice labels and detail leave through (#4196).</param>
     /// <returns>The scope, or the same errors as above.</returns>
-    public static Result<HistoryScope> Resolve(GraphSnapshot graph, IReadOnlyList<string> anchors, WalkOptions walk)
+    public static Result<HistoryScope> Resolve(GraphSnapshot graph, IReadOnlyList<string> anchors, WalkOptions walk, AnchorScrub scrub)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(anchors);
         ArgumentNullException.ThrowIfNull(walk);
+        ArgumentNullException.ThrowIfNull(scrub);
         var distinct = anchors.Distinct(StringComparer.Ordinal).ToList();
         if (QueryRules.CheckAnchors(distinct, "history") is { } refused)
         {
             return refused;
         }
 
-        var resolved = AnchorSet.Resolve(graph, distinct, depth: 0, options: null, walk);
+        var resolved = AnchorSet.Resolve(graph, new AnchorAsk(distinct, Depth: 0, Cascade: null, walk, scrub));
         if (resolved.IsError)
         {
             return resolved.Error;

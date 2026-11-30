@@ -42,7 +42,7 @@ internal sealed class GetLensesService(MapReader reader, LensBasisReader bases, 
         }
 
         var read = await reader.ReadViewAt(request.Scope, request.Read, cancellationToken).ConfigureAwait(false);
-        var anchor = read.IsError ? read.Error : AnchorMatch.Resolve(read.Value.Graph, request.Anchor, request.Scope.Repos, label: new MapText(built.Value).ChoiceLabel);
+        var anchor = read.IsError ? read.Error : AnchorMatch.Resolve(read.Value.Graph, request.Anchor, new MapText(built.Value).Anchors, request.Scope.Repos);
         if (read.IsError || anchor.IsError)
         {
             return read.IsError ? read.Error : anchor.Error;
