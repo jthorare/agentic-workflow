@@ -22,6 +22,7 @@ namespace Aw.Meta.Features.LaneRecycle;
 internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, ILaneFiles files, IRunningLog log, IDelay delay, TimeProvider clock, RecycleSettler settler)
 {
     internal const string ClearLine = "/clear";
+    internal const int MinPaneWidth = 40;
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(180);
     private const string WaitSeconds = "180";
     internal static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
