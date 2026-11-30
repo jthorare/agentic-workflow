@@ -66,7 +66,9 @@ internal sealed partial class WholeMapViewModel
     private ConceptTabItem PagesTabOf(int count) => new(PagesTabKey, Labels.ContextWholeConceptTab(PagesTabKey, count), _pagesTab, CanChoose: count > 0);
 
     /// <summary>
-    /// A tab was pressed: the list of that tab, from its first page. A tab that holds nothing, or the one on screen, asks for nothing.
+    /// A tab was pressed: the list of that tab, from its first page. A tab that holds nothing, or the list tab asked for last, asks for nothing.
+    /// The list tab asked for last is the tab of the list being read while a read runs, else the tab of the list on screen (#4641): a press on the tab on screen while
+    /// another tab's list is read asks for its list again, so the older read's answer is dropped; a press on the tab whose own tab change or page turn is read asks for nothing.
     /// Pages asks for no list: its section shows over the list on screen and the concept's pages are read; the list's own tab pressed after it only hides the section again.
     /// The press alone turns the Pages tab on or off (#4641): a list tab hides the section at once, before its list answers, and a list answer that lands later never does.
     /// </summary>
@@ -74,21 +76,25 @@ internal sealed partial class WholeMapViewModel
     internal void ChooseTab(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        if (ConceptTabs.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal)) is not { CanChoose: true, IsSelected: false })
+        if (ConceptTabs.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal)) is not { CanChoose: true } tab)
         {
             return;
         }
 
         if (string.Equals(key, PagesTabKey, StringComparison.Ordinal))
         {
-            SetPagesTab(on: true);
-            ConceptPagesRequested?.Invoke(this, EventArgs.Empty);
+            if (!tab.IsSelected)
+            {
+                SetPagesTab(on: true);
+                ConceptPagesRequested?.Invoke(this, EventArgs.Empty);
+            }
+
             return;
         }
 
-        var listOnScreen = _pagesTab && !ListLoading && string.Equals(key, ConceptTab, StringComparison.Ordinal);   // a list still being read would replace the one on screen: its own tab is asked for again
+        var askedLast = string.Equals(key, ListLoading && _tabReading is { } reading ? reading : ConceptTab, StringComparison.Ordinal);   // the list on screen, or the one being read that replaces it: nothing more to ask for
         SetPagesTab(on: false);
-        if (!listOnScreen)
+        if (!askedLast)
         {
             ConceptListRequested?.Invoke(this, new ValueEventArgs<(string, int)>((key, 1)));
         }

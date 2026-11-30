@@ -42,6 +42,7 @@ using Aw.Meta.Features.SyncInbox;
 using Aw.Meta.Features.Team;
 using Aw.Meta.Features.Usage;
 using Aw.Meta.Features.Watch;
+using Aw.Meta.Features.WorktreeKeep;
 using Aw.Meta.Features.WorktreeList;
 using Aw.Meta.Features.WorktreeSweep;
 using Microsoft.Extensions.DependencyInjection;
@@ -223,7 +224,10 @@ public static class MetaFeaturesServiceCollectionExtensions
         .Plain<ListWorktreesService, ListWorktreesRequest, ListWorktreesResponse>()
         .AddScoped<SweepWorktreesService>()
         .AddScoped<IValidator<SweepWorktreesRequest>, SweepWorktreesValidator>()
-        .Validated<SweepWorktreesService, SweepWorktreesRequest, SweepWorktreesResponse>();
+        .Validated<SweepWorktreesService, SweepWorktreesRequest, SweepWorktreesResponse>()
+        .AddScoped<KeepWorktreeService>()
+        .AddScoped<IValidator<KeepWorktreeRequest>, KeepWorktreeValidator>()
+        .Validated<KeepWorktreeService, KeepWorktreeRequest, KeepWorktreeResponse>();
 
     // Exposes an already registered service as its IService.
     private static IServiceCollection Plain<TService, TRequest, TResponse>(this IServiceCollection services)

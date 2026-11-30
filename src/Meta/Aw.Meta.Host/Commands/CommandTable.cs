@@ -48,6 +48,7 @@ internal static class CommandTable
         WorktreeListCommand.Entry,
         EventsCommand.Entry,
         WorktreeSweepCommand.Entry,
+        WorktreeKeepCommand.Entry,
         LaneSendCommand.Entry,
         LanesContextCommand.Entry,
         LaneRecycleCommand.Entry,

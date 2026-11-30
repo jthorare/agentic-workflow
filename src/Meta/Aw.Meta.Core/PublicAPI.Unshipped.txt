@@ -3328,3 +3328,24 @@ Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.get -> bool
 Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.init -> void
 Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.get -> int
 Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.init -> void
+static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!
+Aw.Meta.Core.Worktrees.KeepOutcome
+Aw.Meta.Core.Worktrees.KeepOutcome.<Clone>$() -> Aw.Meta.Core.Worktrees.KeepOutcome!
+Aw.Meta.Core.Worktrees.KeepOutcome.Deconstruct(out string! Path, out bool WasKept, out string? PreviousReason) -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.Equals(Aw.Meta.Core.Worktrees.KeepOutcome? other) -> bool
+Aw.Meta.Core.Worktrees.KeepOutcome.KeepOutcome(string! Path, bool WasKept, string? PreviousReason) -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.Path.get -> string!
+Aw.Meta.Core.Worktrees.KeepOutcome.Path.init -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.WasKept.get -> bool
+Aw.Meta.Core.Worktrees.KeepOutcome.WasKept.init -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.PreviousReason.get -> string?
+Aw.Meta.Core.Worktrees.KeepOutcome.PreviousReason.init -> void
+override Aw.Meta.Core.Worktrees.KeepOutcome.Equals(object? obj) -> bool
+override Aw.Meta.Core.Worktrees.KeepOutcome.GetHashCode() -> int
+override Aw.Meta.Core.Worktrees.KeepOutcome.ToString() -> string!
+static Aw.Meta.Core.Worktrees.KeepOutcome.operator !=(Aw.Meta.Core.Worktrees.KeepOutcome? left, Aw.Meta.Core.Worktrees.KeepOutcome? right) -> bool
+static Aw.Meta.Core.Worktrees.KeepOutcome.operator ==(Aw.Meta.Core.Worktrees.KeepOutcome? left, Aw.Meta.Core.Worktrees.KeepOutcome? right) -> bool
+Aw.Meta.Core.Worktrees.WorktreeKeeper
+Aw.Meta.Core.Worktrees.WorktreeKeeper.WorktreeKeeper(Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.MetaPaths! paths, Aw.Meta.Core.Ports.IWorktreeFiles! files) -> void
+Aw.Meta.Core.Worktrees.WorktreeKeeper.Keep(Aw.Meta.Core.Config.TeamConfig! team, string! path, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Worktrees.KeepOutcome!>!>
+Aw.Meta.Core.Worktrees.WorktreeKeeper.Release(Aw.Meta.Core.Config.TeamConfig! team, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Worktrees.KeepOutcome!>!>
