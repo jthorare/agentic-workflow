@@ -80,7 +80,14 @@ contains "tiler honours AW_LAUNCHER_CONFIG" "$swift" 'AW_LAUNCHER_CONFIG'
 contains "tiler parses launcher.json with JSONSerialization" "$swift" 'JSONSerialization'
 contains "warp kind keeps the Warp bundle id prefix" "$swift" '"dev.warp.Warp"'
 contains "warp kind keeps the Warp name rule" "$swift" 'localizedName == "Warp"'
-contains "rex kind tiles nothing" "$swift" 'nothing to tile'
+case "$swift" in
+  *"nothing to tile"*) echo "not ok - rex kind still tiles nothing"; fail=1 ;;
+  *) echo "ok - rex kind no longer tiles nothing" ;;
+esac
+contains "rex matches the app name Rex" "$swift" 'localizedName == "Rex"'
+contains "rex matches names that start with Rex and a space" "$swift" 'hasPrefix("Rex ")'
+contains "rex logs the matched app and its bundle id" "$swift" 'rex: matched'
+contains "rex logs when no Rex app runs" "$swift" 'rex: no running app named Rex*'
 contains "an unreadable launcher.json is logged" "$swift" 'cannot read the viewer kind from'
 n="$(printf '%s\n' "$swift" | grep -c 'resolveTarget()')"
 check "one resolve per tile (definition plus one call)" "$n" "2"
