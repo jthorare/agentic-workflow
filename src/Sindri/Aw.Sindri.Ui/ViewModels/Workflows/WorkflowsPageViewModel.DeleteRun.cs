@@ -111,8 +111,8 @@ internal sealed partial class WorkflowsPageViewModel
 
     private async Task LandRunCancel(Uri url, string slug, string run, Result<WorkflowRunCancelled> cancelled, CancellationToken cancellationToken)
     {
-        var here = string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsDeleteInFlightForm && string.Equals(DeleteRunId, run, StringComparison.Ordinal);
-        var ended = cancelled.IsError && string.Equals(cancelled.Error.Code, RunAlreadyEnded, StringComparison.Ordinal);
+        var here = IsRunFormOf(slug, run);
+        var ended = cancelled.IsError && Is(cancelled.Error, RunAlreadyEnded);
         if (cancelled.IsError && !ended)
         {
             if (here)   // a refusal is said only where its form still is
@@ -128,20 +128,24 @@ internal sealed partial class WorkflowsPageViewModel
             AwaitRun(slug, run);   // the cancel went out whatever the page shows now: that workflow's Delete waits for the run
         }
 
-        if (!here)
+        if (here)
         {
-            return;
+            SetDeleteForm(DeleteForm.Off);   // its line says "waiting" while the run is awaited
+            DeleteRunNewsText = ended ? Labels.WfCancelEnded : DeleteRunNewsText;
         }
 
-        SetDeleteForm(DeleteForm.Off);   // its line says "waiting" while the run is awaited
-        if (ended)
+        if (!ended && ShowsRunsOf(slug))
         {
-            DeleteRunNewsText = Labels.WfCancelEnded;
-            return;
+            // the run may have stopped already. Also when the answer landed after the run form was left and that workflow's runs are shown again (#4682)
+            await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
         }
-
-        await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);   // the run may have stopped already
     }
+
+    private bool ShowsRunsOf(string slug) => IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal);
+
+    // true while the page shows that workflow's run form, naming that run: the form the cancel was pressed in
+    private bool IsRunFormOf(string slug, string run) =>
+        string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsDeleteInFlightForm && string.Equals(DeleteRunId, run, StringComparison.Ordinal);
 
     // That workflow's Delete waits for the run from now on. The answer can land after its run form was left and the workflow's Delete form was opened again:
     // that form is told at once, so Delete is drawn off and the line says "waiting", and does not look on and do nothing until the next runs read (#4682).
