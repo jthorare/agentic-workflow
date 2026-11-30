@@ -79,8 +79,10 @@ aw_failopen() {
   return 0
 }
 
-# aw_failopen_wd_mark — the watchdog marker for the running call (see the header). Nothing without AW_HOOK_CALL, a call
-# id of another shape, or a state folder. Never follows a symlink; never prints or fails.
+# aw_failopen_wd_mark — the watchdog marker for the running call (see the header). Nothing without AW_HOOK_CALL, with a
+# call id of another shape (the judge's HookCall shape, so the value can't name a file outside wd/), with no state
+# folder (AW_STATE_DIR and HOME unset or empty), or for a session past its .full marker. Never follows a symlink; never
+# prints or fails, also under the caller's set -eu.
 aw_failopen_wd_mark() {
   local call="${AW_HOOK_CALL:-}" root
   [[ $call =~ ^[A-Za-z0-9._-]{1,128}:[1-9][0-9]{0,9}:[0-9]{1,20}(\.[0-9]{1,9})?$ ]] || return 0
@@ -91,6 +93,8 @@ aw_failopen_wd_mark() {
   else
     return 0
   fi
+  # Records are off for a session past its size cap (<sid>.jsonl.full): no record will come for this marker.
+  [ ! -e "$root/${call%%:*}.jsonl.full" ] || return 0
   (
     umask 077
     [ ! -L "$root" ] && [ ! -L "$root/wd" ] || exit 0

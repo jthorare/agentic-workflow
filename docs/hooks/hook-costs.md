@@ -93,9 +93,20 @@ command line changed, and no exit code. A hook added later with its own watchdog
 
 What gets no `wd`:
 
-- A call with no `AW_HOOK_CALL`: records are off, or the hook runs bare. No marker is written, and no record either.
-- A call the host's timeout ended. The wrapper records `rc` 143 or 130 there, and the hook's watchdog did not fire.
-- A marker folder that is a symlink: nothing is written through it.
+- A call with no `AW_HOOK_CALL`: records are off (`AW_HOOK_COST_DISABLE=1`, `AW_JUDGE_CHILD`), or the hook runs bare.
+  No marker is written, and no record either.
+- A session past its size cap (`<session>.jsonl.full`): no marker and no record.
+- A call the host's timeout ended. The wrapper records `rc` 143 or 130 there, and the hook's watchdog did not fire. It
+  stays an ordinary timed call, inside the p95.
+- An `AW_HOOK_CALL` of another shape than `<sid>:<pid>:<t0>` (a `/`, a newline, a missing part): nothing is written
+  and nothing is read. The shape is the one under "`AW_HOOK_CALL`" above.
+- No state folder (`AW_STATE_DIR` and `HOME` unset or empty), or a marker folder that is a symlink: nothing is written.
+
+One case gets a `wd` it should not have. The watchdog fires in the same instant the hook ends by itself: the marker
+is there, so the record says `wd` 1 for a call that finished. The fail-open log has a `timeout` row for it too.
+
+The marker never changes a hook's result. `aw_failopen` makes it in a subshell with its output discarded, and a failed
+`mkdir` or write is ignored.
 
 A marker whose record was never written stays until the `SessionStart` sweep removes it, 14 days later. A marker has
 no content, and a call id is never used twice, so a stale one marks no other call.

@@ -135,7 +135,7 @@ aw_hook_cost_record() {
     if [[ $call =~ ^[A-Za-z0-9._-]{1,128}:[1-9][0-9]{0,9}:[0-9]{1,20}(\.[0-9]{1,9})?$ ]]; then call_j="\"$call\""; else call_j=null; fi
 
     # "wd":1 marks a call the hook's own watchdog ended: aw_failopen left hook-costs/wd/<call> at the kill. One file test
-    # per record; the rm forks only on a kill. The marker goes even when the record is not written (.full).
+    # per record; the rm forks only on a kill. A marker made just before the session's .full marker appeared goes too.
     wd_j=""
     if [ "$call_j" != null ] && [ -f "$dir/wd/$call" ] && [ ! -L "$dir/wd/$call" ]; then
       [ -n "$skip_j" ] || wd_j=',"wd":1'
