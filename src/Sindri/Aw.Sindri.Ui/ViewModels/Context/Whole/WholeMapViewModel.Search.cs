@@ -50,9 +50,9 @@ internal sealed partial class WholeMapViewModel
         Refocus();
         OnChanged(nameof(NoMatches));
         FilterChanged();
-        if (!zoomed && rects.Count > 0)
+        if (!zoomed && rects.Count > 0 && Shown is { } shown)
         {
-            ZoomRequested?.Invoke(this, new ValueEventArgs<WholeRect>(WholeZoomBox.Around(rects)));
+            ZoomRequested?.Invoke(this, new ValueEventArgs<WholeRect>(WholeMapFilter.BoxAround(shown, rects)));   // with the drawn columns' headings (issue 4610)
         }
     }
 
