@@ -108,6 +108,23 @@ public sealed class WorkflowsDeleteNoticeFramesTests : FrameHost
         await Until(window, () => shell.Workflows.ShowsEmpty && HasFocus(window, "WorkflowsNew"), "focus was lost when the list read landed: the header's New workflow hid and the empty state's never took focus");
     });
 
+    [Fact]
+    public Task A_later_read_of_the_list_does_not_pull_focus_to_New_workflow_long_after_the_notice_was_closed() => OnUi(async () =>
+    {
+        var (window, shell) = await Deleted("[]");   // the list read after the delete has landed before the close
+        await PressCloseFromTheKeyboard(window);
+        await Until(window, () => HasFocus(window, "WorkflowsNewHeader"), "focus never reached the header's New workflow after the close");
+        _ = window.FocusManager?.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);   // later the person clicks away: nothing has focus
+        Settle(window);
+        Assert.True(window.FocusManager?.GetFocusedElement() is null, "the test could not take focus off the New workflow button");
+
+        await shell.Workflows.Retry(CancellationToken.None);   // an unrelated read of the list, any time later
+        Settle(window);
+
+        // the close's one-shot pick was for the list read that was on the way at the click; none was, so a later read must not move focus (#4682)
+        Assert.True(window.FocusManager?.GetFocusedElement() is null, "a later list read pulled focus to New workflow: the close's handler was still listening");
+    });
+
     private static Color Tint(string key) =>
         Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var value) && value is ISolidColorBrush brush ? brush.Color : throw new InvalidOperationException($"{key} is not a brush token");
 
