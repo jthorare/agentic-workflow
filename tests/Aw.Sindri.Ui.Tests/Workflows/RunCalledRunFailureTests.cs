@@ -193,6 +193,26 @@ public sealed class RunCalledRunFailureTests
     }
 
     [Fact]
+    public async Task Another_run_opened_and_left_while_the_called_workflows_runs_are_read_keeps_the_page_on_the_runs()
+    {
+        // #4672 item 8: level and slug are as the press left them, but the person opened another run of the called workflow and came back: the page is theirs now
+        var page = await OnTheParentRun();
+        var (opening, held) = await HeldOnTheCalledWorkflow(page);
+        var another = Golden("workflow-runs-run", "finished");
+        another["id"] = "nightly@1:8";
+        another["slug"] = "nightly";
+        _f.Server.WorkflowRunAnswers["nightly@1:8"] = new RouteAnswer(HttpStatusCode.OK, another.ToJsonString());
+
+        await page.OpenRun("nightly@1:8", Token);
+        page.Back();
+        held.SetResult();
+        await opening;
+
+        Assert.True(page.IsRuns, "the page was pulled to the called run after the person opened another run and went back");
+        Assert.NotEqual(Called, page.Run.Id, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_called_workflow_that_no_longer_exists_keeps_the_parent_run_open_and_says_so()
     {
         var page = await OnTheParentRun();
