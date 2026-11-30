@@ -46,8 +46,10 @@ contract: bump `v`.
 | `call` | string or null | The call's id, `<sid>:<pid>:<t0>`: the exact `AW_HOOK_CALL` value the hook saw (below). `null` only for a value that fails its rule. |
 
 | `skip` | `1`, or absent | Present only on a call the budget skip answered: the hook did not run (see "Budget skip"). Such a record has `rc` 0, `out` 0 and `err` 0, and `us` is the time the check took. |
+| `wd` | `1`, or absent | Present only on a call the hook's own watchdog ended (see "Watchdog kills"). Such a record has `rc` 0, and `us` is about the watchdog's budget. |
 
 `judge` and `cache` fields stay absent until a later PR, when the hooks report them. A reader ignores a field it does not know.
+`skip` and `wd` came in that way, so `v` is still `1`.
 
 ### What `us`, `out` and `err` cover
 
@@ -72,6 +74,45 @@ its `ts` is the end of the call in whole seconds.
   caller had is never passed on in those cases.
 - `aw_hook_cost_call <sid> <t0>` in `config/lib/hook-cost.sh` builds it, with builtins only. `hook-run.sh` exports it to the
   script; `aw_adapter_run` exports it in the subshell that runs the child hook. The command lines stay as they are.
+
+## Watchdog kills
+
+Four hooks end themselves after a wall-clock budget: `done-gate` (10000 ms), `prompt-sort` (4000 ms), `sindri-nudge`
+(4000 ms) and `sindri-tasks` (1500 ms). The hook kills its own work, logs the fail-open cause `timeout` and exits 0. So
+its record has `rc` 0 and a `us` near the budget: the same as a slow call that ended by itself. `"wd":1` tells the two
+apart (issue 4630).
+
+1. At the kill the hook calls `aw_failopen <hook> timeout` (`config/lib/failopen.sh`), as before. With `AW_HOOK_CALL`
+   set, that call also makes the empty file `$AW_STATE_DIR/hook-costs/wd/<AW_HOOK_CALL>`. The folder is 0700.
+2. `aw_hook_cost_record` tests for the file named by the record's `call`. When it is there, the record gets `"wd":1`
+   and the file is removed.
+
+The test is one `[ -f ]` per record. Only a kill forks: one `mkdir` the first time, one `rm`. No hook script and no
+command line changed, and no exit code. A hook added later with its own watchdog gets the field when it logs the cause
+`timeout` through `aw_failopen`.
+
+What gets no `wd`:
+
+- A call with no `AW_HOOK_CALL`: records are off (`AW_HOOK_COST_DISABLE=1`, `AW_JUDGE_CHILD`), or the hook runs bare.
+  No marker is written, and no record either.
+- A session past its size cap (`<session>.jsonl.full`): no marker and no record.
+- A call the host's timeout ended. The wrapper records `rc` 143 or 130 there, and the hook's watchdog did not fire. It
+  stays an ordinary timed call, inside the p95.
+- An `AW_HOOK_CALL` of another shape than `<sid>:<pid>:<t0>` (a `/`, a newline, a missing part): nothing is written
+  and nothing is read. The shape is the one under "`AW_HOOK_CALL`" above.
+- No state folder (`AW_STATE_DIR` and `HOME` unset or empty), or a marker folder that is a symlink: nothing is written.
+
+One case gets a `wd` it should not have. The watchdog fires in the same instant the hook ends by itself: the marker
+is there, so the record says `wd` 1 for a call that finished. The fail-open log has a `timeout` row for it too.
+
+The marker never changes a hook's result. `aw_failopen` makes it in a subshell with its output discarded, and a failed
+`mkdir` or write is ignored.
+
+A marker whose record was never written stays until the `SessionStart` sweep removes it, 14 days later. A marker has
+no content, and a call id is never used twice, so a stale one marks no other call.
+
+`aw-meta` counts these calls apart, out of the p50 and p95, against the `watchdogKills` budget (`docs/csharp/meta.md`
+"Hook costs and budgets").
 
 ## Never stored
 
@@ -157,9 +198,9 @@ when all of these hold:
 2. The payload has a session id that passes the record's rule.
 3. `$AW_STATE_DIR/meta/hook-costs/over/<session>.<hook>` is a regular file whose first line is `enforce skip`. `aw-meta`
    writes that line when three things hold. The hook is over a budget in that session. Its `enforce` setting is `skip`.
-   And the session holds at least 5 timed calls of the hook (`MinTimedCallsToSkip` in `HookBudgetRules.cs`): calls the
-   hook ran, with a known time. With fewer calls the p95 is the slowest call, so one timeout would turn the hook off for
-   the whole session. The over notice and the flag file don't wait for the five calls; only the skip line does.
+   And the session holds at least 20 timed calls of the hook (`MinTimedCallsToSkip` in `HookBudgetRules.cs`): calls the
+   hook ran, with a known time. Under 20 calls the p95 is the slowest call, so one slow call would turn the hook off for
+   the whole session. The over notice and the flag file don't wait for the 20 calls; only the skip line does.
 4. `AW_HOOK_SKIP_DISABLE` is not `1` in the session's environment.
 
 Any doubt runs the hook: no state folder, a symlink at the flag's path, a flag that can't be read.
@@ -189,8 +230,15 @@ wrapped.
 call. A skip reads one line of the flag with `read`, then pays for the record and one `date` for the failopen row.
 
 **How long it lasts, and the way back.** A flag is per session id and hook, so the hook runs again in a new session. A
-resumed session keeps its id and stays skipped. A skipped call moves no budget figure, so the hook stays over, and skipped, until its session ends. To run the hook again
-sooner:
+resumed session keeps its id and stays skipped. Nothing detects the end of a session. A skipped call is out of the p95
+and every other budget figure, so the hook never comes back under its budget by itself. The flag stays until one of these:
+
+- The retention sweep removes the session's cost file, 14 days after its last write. The next `aw-meta health` or
+  `aw-meta hook-costs` then removes the flag.
+- The budget is raised (below).
+- `enforce` goes back to `notice` (below).
+
+To run the hook again sooner:
 
 - Set `enforce` back to `notice`. The next `aw-meta health` or `aw-meta hook-costs` rewrites the flag without the skip
   line. Prefer the box file (`hooks.<hook>.enforce`). `AW_HOOK_BUDGET_<HOOK>_ENFORCE` counts only in the environment of

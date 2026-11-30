@@ -16,7 +16,7 @@ public interface IHookBudgetStore
     /// <returns>The text of state.json, or null when nothing was kept yet.</returns>
     public ValueTask<Result<string?>> State(CancellationToken cancellationToken);
 
-    /// <summary>Keeps the state and makes the flag files exactly <paramref name="flags"/>: a flag not listed is removed.</summary>
+    /// <summary>Keeps the state and makes the flag files exactly <paramref name="flags"/>: a flag not listed is removed. Of two flags with one file name (&lt;session&gt;.&lt;hook&gt;) the first is kept.</summary>
     /// <param name="state">The text of state.json.</param>
     /// <param name="flags">Every flag that should exist.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
