@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 
 namespace Aw.Sindri.Core.Projects.Cards;
@@ -65,7 +66,7 @@ public static class ProjectCards
         {
             ledCount++;
             _ = hideRows.TryGetValue(fact.Key, out var hide);
-            var card = Led(fact, hide?.Version ?? 0, hide?.Notes);
+            var card = Typed(Led(fact, hide?.Version ?? 0, hide?.Notes), hide?.Branches, hide?.Items);
             if (hide is { Hidden: true })
             {
                 lists.Hidden.Add(card);
@@ -140,10 +141,13 @@ public static class ProjectCards
     private static List<ProjectLink> OwnerLinks(ProjectAttachedRow row) => [.. row.Links.Select(static l => new ProjectLink(l, l))];
 
     // #4499: the typed sources ride on the card when the owner set any; none is null, so a card without them serializes as before
-    private static ProjectCard Typed(ProjectCard card, ProjectAttachedRow row) => card with
+    private static ProjectCard Typed(ProjectCard card, ProjectAttachedRow row) => Typed(card, row.Branches, row.Items);
+
+    // #4509: a led card's typed sources come from its hide row
+    private static ProjectCard Typed(ProjectCard card, IReadOnlyList<BranchSource>? branches, IReadOnlyList<string>? items) => card with
     {
-        Branches = row.Branches is { Count: > 0 } branches ? branches : null,
-        Items = row.Items is { Count: > 0 } items ? items : null,
+        Branches = branches is { Count: > 0 } ? branches : null,
+        Items = items is { Count: > 0 } ? items : null,
     };
 
     private static ProjectCard HandMade(ProjectAttachedRow row) =>
