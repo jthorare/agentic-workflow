@@ -190,7 +190,7 @@ public sealed class WholeMapViewModelTests
         Assert.True(map.Zoom([.. some, "feature:not.on.the.map"]));
 
         Assert.Equal((true, true), (map.IsZoomed, map.HitKeys.SetEquals(some)));
-        Assert.Equal(WholeZoomBox.Around([.. map.Geometry.Nodes.Where(n => some.Contains(n.Key)).Select(n => n.Rect)]), Assert.Single(asked));
+        Assert.Equal(WholeMapFilter.BoxAround(map.Shown!, [.. map.Shown!.Nodes.Where(n => some.Contains(n.Key)).Select(n => n.Rect)]), Assert.Single(asked));
         map.Unzoom();
         Assert.Equal((false, 0, 1), (map.IsZoomed, map.HitKeys.Count, fits));
     }
