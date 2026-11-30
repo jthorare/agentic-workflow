@@ -71,6 +71,17 @@ internal static partial class Labels
     /// <returns>The sentence.</returns>
     internal static string WfDeletePauseStale(string name) => $"Sindri says {name} is active, but the list still shows it off, so nothing was paused. Press Pause again in a moment.";
 
+    /// <summary>The pause form's note when the list could not be read again after a 114: Pause sent nothing (#4659).</summary>
+    internal const string WfDeletePauseUnread = "Couldn't read the list again, so nothing was paused. Press Pause again.";
+
+    /// <summary>The pause form's note when another read of the list started before this one answered, so its answer was dropped: Pause sent nothing (#4659).</summary>
+    internal const string WfDeletePauseReplaced = "Another read of the list took this one's place, so nothing was paused. Press Pause again.";
+
+    /// <summary>The pause form's note when the list, read again, no longer holds the workflow (#4659).</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeletePauseGone(string name) => $"{name} is no longer in the list, so there is nothing to pause. Close this.";
+
     /// <summary>The notice's close button, named for screen readers.</summary>
     internal const string WfDeletedDismiss = "Dismiss";
 
