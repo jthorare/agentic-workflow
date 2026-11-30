@@ -573,8 +573,11 @@ tree under it (#4604). The owning lane prevents that when it starts the job thro
    `setsid nohup scripts/worktree-kept.sh --reason "gate for #123" -- bash gate.sh > gate.log 2>&1 < /dev/null &`.
 2. Read the exit code: it is the command's own. Exit 3 means the keep failed and the command did not run.
    `AW_WORKTREE_KEPT_SOFT=1` runs the command anyway, with a warning.
-3. Start a second job in the same tree through the wrapper too. It finds the lock, prints "already kept" with the
-   reason, and releases nothing. The first job's release still frees the tree for both.
+3. Start every other job in the same tree through the wrapper too. Several jobs in one tree share the keep; the last
+   one to end releases it. Each wrapper writes a holder file under the tree's git dir (`aw-kept/<pid>`), and a holder
+   whose process is gone no longer counts.
+4. Expect no release for a lock set before any wrapper started (`git worktree lock`, or a bare
+   `aw-meta worktree-keep`). The wrapper prints "already kept" with the reason and leaves that lock in place.
 
 The two hand commands stay as the fallback, for a job the wrapper can't start:
 
