@@ -149,9 +149,11 @@ in which it is over.
 `hook-run.sh` (Claude) and `aw_adapter_run` (Codex, Cursor) call it right before they would run the hook. It says skip only
 when all of these hold:
 
-1. The hook is on the lib's advisory list (`aw_hook_cost_advisory`): `judge-health`, `prompt-sort`, `sindri-nudge` and
-   `sindri-tasks`. These hooks only add context and never deny. The list is the `advisory` list of
-   `config/policy/hook-budgets.json`; `config/hooks/tests/hook-budget-skip.test.sh` pins the two together.
+1. The hook is on the lib's advisory list (`aw_hook_cost_advisory`): `judge-health`, `sindri-nudge` and `sindri-tasks`.
+   These hooks only print context for the model. They never deny, and they write nothing another hook reads. The list is
+   the `advisory` list of `config/policy/hook-budgets.json`; `config/hooks/tests/hook-budget-skip.test.sh` pins the two
+   together. `prompt-sort` is not on it: `judge prompt-sort` writes the session's sort file, and `done-gate` reads
+   `requirements.uiEvidence` from that file. A skipped `prompt-sort` would take away a gate's input.
 2. The payload has a session id that passes the record's rule.
 3. `$AW_STATE_DIR/meta/hook-costs/over/<session>.<hook>` is a regular file whose first line is `enforce skip`. `aw-meta`
    writes that line when the hook is over a budget in that session and its `enforce` setting is `skip`.
@@ -159,7 +161,7 @@ when all of these hold:
 
 Any doubt runs the hook: no state folder, a symlink at the flag's path, a flag that can't be read.
 
-**A mandatory hook is never skipped.** The lib has no list of mandatory hooks to get wrong: it skips only the four names
+**A mandatory hook is never skipped.** The lib has no list of mandatory hooks to get wrong: it skips only the three names
 above, so the safety group, the gates and every hook added later always run. No file and no environment variable changes
 that. `aw-meta` also never writes a flag for a hook on the `mandatory` list. The suite forges a skip flag for every name on
 that list and checks that the hook still runs and still denies, through the wrapper and through the Codex adapter.
@@ -169,9 +171,9 @@ lines:
 
 - One cost record with `"skip":1`, `rc` 0 and no bytes.
 - One row in `failopen.log` with cause `budget-skip`, the way a hook logs its other fail-open causes:
-  `{"ts":"…Z","event":"HOOK-FAILOPEN","hook":"prompt-sort","cause":"budget-skip","provider":"claude"}`.
+  `{"ts":"…Z","event":"HOOK-FAILOPEN","hook":"sindri-tasks","cause":"budget-skip","provider":"claude"}`.
 
-On Claude Code only the wrapped hooks pass the check ("Which Claude hooks are wrapped"). All four advisory hooks are
+On Claude Code only the wrapped hooks pass the check ("Which Claude hooks are wrapped"). All three advisory hooks are
 wrapped.
 
 **Cost.** With no flag the check is one `case`, one match and one file test: builtins only, no fork, no `jq`, no `aw-meta`

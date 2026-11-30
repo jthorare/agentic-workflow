@@ -23,7 +23,6 @@
   },
   "advisory": [
     "judge-health",
-    "prompt-sort",
     "sindri-nudge",
     "sindri-tasks"
   ],

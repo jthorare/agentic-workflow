@@ -329,15 +329,16 @@ The check that sees the change makes the notice, so a notice shows once: in `hoo
 not set.
 
 ```json
-{ "hooks": { "prompt-sort": { "enforce": "skip" } } }
+{ "hooks": { "sindri-tasks": { "enforce": "skip" } } }
 ```
 
 With `skip`, the flag of a hook that is over starts with the line `enforce skip`. The hooks' wrapper reads that line and
 stops running the hook for the rest of that session (`docs/hooks/hook-costs.md` "Budget skip"). The notice says so:
 "The hook is skipped for the rest of this session". Three rules hold whatever a file or a variable says:
 
-- Only a hook on the `advisory` list of the checked-in file can be skipped: `judge-health`, `prompt-sort`, `sindri-nudge`
-  and `sindri-tasks`. The owner's file can't add to that list.
+- Only a hook on the `advisory` list of the checked-in file can be skipped: `judge-health`, `sindri-nudge` and
+  `sindri-tasks`. The owner's file can't add to that list. `prompt-sort` is not on it, because `done-gate` reads the sort
+  file that `prompt-sort` makes the judge write.
 - A hook that must always run never gets a flag, so it is never skipped.
 - A skipped call is no call of the hook. Its record has `"skip":1`. `hook-costs` shows such calls as `skip:N` at the end
   of the row (`budgetSkips` in `--json`), outside `calls`, the percentiles and the bytes. They move no budget, so the hook

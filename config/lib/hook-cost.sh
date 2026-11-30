@@ -57,10 +57,12 @@ aw_hook_cost_call() {
 
 # aw_hook_cost_advisory <hook>: true for the hooks a budget may skip. This is the "advisory" list of
 # config/policy/hook-budgets.json, word for word (config/hooks/tests/hook-budget-skip.test.sh pins the two together):
-# hooks that only add context and never deny. Every other hook always runs: the safety group, the gates, any new hook.
+# hooks that only print context for the model, never deny, and write nothing another hook reads. Every other hook always
+# runs: the safety group, the gates, any new hook. prompt-sort is NOT on it: `judge prompt-sort` writes the session's
+# sort file, and done-gate reads requirements.uiEvidence from that file, so skipping it would drop a gate's input.
 aw_hook_cost_advisory() {
   case "${1:-}" in
-    judge-health | prompt-sort | sindri-nudge | sindri-tasks) return 0 ;;
+    judge-health | sindri-nudge | sindri-tasks) return 0 ;;
   esac
   return 1
 }
