@@ -26,27 +26,42 @@ internal sealed partial class ProjectSheetViewModel
             return;
         }
 
-        var change = EditedChange(card) with { Branches = ChangedBranches(card, branches.Value), Items = items.Value.SequenceEqual(card.Items ?? [], StringComparer.Ordinal) ? null : items.Value };
+        var change = EditedChange(card, branches.Value, items.Value);
+        if (EditsInLinear && IsEmpty(change))
+        {
+            IsEditing = false;   // nothing was edited
+            return;
+        }
+
         if (await Send((url, ct) => Api.ChangeProject(url, card.Id, change, ct), cancellationToken).ConfigureAwait(true))
         {
             await Saved(cancellationToken).ConfigureAwait(true);
         }
     }
 
-    // The form's fields as a change: only what differs from the card read, an emptied target or notes as a clear.
+    // The form's fields with its typed sources: a list goes along only when it differs from the card's.
+    private ProjectChange EditedChange(ProjectCardView card, IReadOnlyList<ProjectBranchView> branches, IReadOnlyList<string> items) =>
+        EditedChange(card) with { Branches = ChangedBranches(card, branches), Items = items.SequenceEqual(card.Items ?? [], StringComparer.Ordinal) ? null : items };
+
+    // The form's fields as a change: only what differs from the card read, an emptied target or notes as a clear. A led card sends its notes only: its name, links and target are Linear's (#4509).
     private ProjectChange EditedChange(ProjectCardView card)
     {
-        var target = EditTarget.Trim();
         var notes = EditNotes.Trim();
+        var change = new ProjectChange(card.Version, Notes: NewText(notes, card.Notes), ClearNotes: notes.Length == 0 && !string.IsNullOrEmpty(card.Notes));
+        if (!CanEdit)
+        {
+            return change;
+        }
+
+        var target = EditTarget.Trim();
         var links = EditLinks.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new ProjectChange(
-            card.Version,
-            Name: EditedName(card),
-            Links: links.SequenceEqual(OwnerLinks(card), StringComparer.Ordinal) ? null : links,
-            Target: NewText(target, card.Target),
-            ClearTarget: target.Length == 0 && card.Target is not null,
-            Notes: NewText(notes, card.Notes),
-            ClearNotes: notes.Length == 0 && !string.IsNullOrEmpty(card.Notes));
+        return change with
+        {
+            Name = EditedName(card),
+            Links = links.SequenceEqual(OwnerLinks(card), StringComparer.Ordinal) ? null : links,
+            Target = NewText(target, card.Target),
+            ClearTarget = target.Length == 0 && card.Target is not null,
+        };
     }
 
     private static readonly BranchComparer _branchKey = new();

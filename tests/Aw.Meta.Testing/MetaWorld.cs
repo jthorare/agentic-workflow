@@ -106,7 +106,7 @@ public sealed class MetaWorld
     public MetaPaths Paths { get; } = new("/state/meta", "/state/meta/gates", "/bin/heavy", "gh");
 
     /// <summary>The worktree inspector over <see cref="Runner"/> and <see cref="Locations"/>.</summary>
-    public WorktreeInspector Inspector => new(Repo, Locations, Paths, Values, WorktreeFiles, BugfixRecords);
+    public WorktreeInspector Inspector => new(Repo, Locations, Paths, Values, WorktreeFiles, BugfixRecords, Clock);
 
     /// <summary>The worktree sweeper over the fakes.</summary>
     public WorktreeSweeper Sweeper => new(Inspector, Repo, Log, Values, Clock);
