@@ -1,6 +1,8 @@
 using System.Net;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -91,5 +93,35 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
         Assert.True(Named<Button>(window, "WorkflowDeleteYes").IsEffectivelyEnabled);
         Assert.True(cancelRun.Width > 0 && delete.Width > 0, "a button was not laid out");
         Assert.False(cancelRun.Intersects(delete), "Delete shows where Cancel the run was: the second click of a double click on it deletes the workflow");
+    });
+
+    // the runs as served from now on, with the 115's run (the last row of the golden) in the given status
+    private void ServeRunAs(string status)
+    {
+        var runs = Golden("workflows-slug-runs", "list-three");
+        runs["runs"]![2]!["status"] = status;
+        Server.WorkflowRunsAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, runs.ToJsonString());
+    }
+
+    [Fact]
+    public Task The_Delete_form_that_waits_for_a_cancelled_run_shows_Open_the_run_and_it_opens_the_run() => OnUi(async () =>
+    {
+        var (window, shell) = await RunForm();
+        ServeRunAs("waiting");   // the cancel is accepted, the run has not stopped
+
+        await shell.Workflows.CancelDeleteRun(CancellationToken.None);
+        await Until(window, () => Visible(window, "WorkflowDeleteYes") && Visible(window, "WorkflowDeleteRunNews"), "the Delete form never came back after the cancel");
+
+        // Delete is held while the run goes, so the form keeps the way to the run (#4682); Cancel the run is not offered twice
+        Assert.Equal("Cancel sent. Waiting for the run to end.", AutomationProperties.GetName(Named<Border>(window, "WorkflowDeleteRunNews")));
+        Assert.False(Named<Button>(window, "WorkflowDeleteYes").IsEffectivelyEnabled);
+        Assert.False(Visible(window, "WorkflowDeleteCancelRun"));
+        var open = Named<Button>(window, "WorkflowDeleteOpenRun");
+        Assert.Equal((true, true, "Open the run"), (open.IsEffectivelyVisible, open.IsEffectivelyEnabled, AutomationProperties.GetName(open)));
+        Assert.False(Place(window, "WorkflowDeleteOpenRun").Intersects(Place(window, "WorkflowDeleteYes")), "Open the run and Delete are drawn over each other");
+
+        open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        await Until(window, () => shell.Workflows.IsRun && string.Equals(shell.Workflows.Run.Id, RunId, StringComparison.Ordinal), "Open the run never opened the cancelled run");
     });
 }
