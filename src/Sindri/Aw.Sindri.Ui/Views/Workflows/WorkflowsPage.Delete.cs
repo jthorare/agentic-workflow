@@ -58,13 +58,14 @@ internal sealed partial class WorkflowsPage
         }
     }
 
-    // the delete notice's ×: the notice goes; focus moves to the page's New workflow button, the next stop, so it is not lost with the button
+    // the delete notice's ×: the notice goes; focus moves to the page's New workflow button, the next stop, so it is not lost with the button.
+    // After the last workflow was deleted the header's button is hidden and the empty state shows its own (#4593)
     private void OnDeletedDismiss(object? sender, RoutedEventArgs e)
     {
         if (DataContext is WorkflowsPageViewModel page)
         {
             page.DismissDeletedNotice();
-            _ = WorkflowsNewHeader.Focus(NavigationMethod.Tab);
+            _ = (page.ShowsEmpty ? WorkflowsNew : WorkflowsNewHeader).Focus(NavigationMethod.Tab);
         }
     }
 
