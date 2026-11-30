@@ -111,4 +111,31 @@ public sealed class WorkflowsDeleteRunFormTests
         await cancelling;
         Assert.Equal((true, true, "Cancel sent. Waiting for the run to end."), (page.IsDeleteOffForm, page.CanCloseDelete, page.DeleteRunNewsText));
     }
+
+    private void ServeMorningCheck(int? active)
+    {
+        var list = Golden("workflows", "list-two");
+        list["workflows"]![0]!["activeRevision"] = active;
+        _f.ServeList(list);
+    }
+
+    [Fact]
+    public async Task It_is_off_now_goes_when_the_headers_Activate_turns_the_workflow_on_again()
+    {
+        ServeMorningCheck(active: 1);
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+        ServeMorningCheck(active: null);
+        await page.PauseFromDelete(Token);
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+        await page.ConfirmDelete(Token);
+        Assert.EndsWith(" It is off now.", page.DeleteConfirmText, StringComparison.Ordinal);
+
+        ServeMorningCheck(active: 1);
+        await page.Activate(Token);   // the header's Activate is beside the open form
+
+        Assert.Equal([Slug], _f.Server.ActivatedWorkflows);
+        Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);   // it is on again: the sentence would be false (#4659)
+    }
 }
