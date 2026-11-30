@@ -43,6 +43,7 @@ public static class HookInventory
             "answers 'allow' to every tool call it doesn't match, so with it every tool would pass 'dontAsk'; its external writes stay refused by the deny rule 'gh:*' and by 'dontAsk' for tools outside the Step's list"),
         Keep("fleet-state", "SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Notification, Stop, SessionEnd", "writes this session's state file for Sindri's session collector; answers nothing"),
         Keep("git-context", "SessionStart", "prints git context; answers nothing"),
+        Keep("hook-run", "in front of each wrapped hook (Claude Code)", "the cost wrapper: runs the wrapped hook, passes its output and exit code through unchanged and appends one cost record; answers nothing itself"),
         Keep("judge-health", "SessionStart", "warns when the judge is degraded; answers nothing"),
         Keep("meta-board-line", "UserPromptSubmit, PostToolUse", "acts only in a Meta lane (does nothing in a Sindri launch); prints the team board line as context; answers nothing"),
         Keep("meta-lane-gate", "UserPromptSubmit, SessionStart, PostToolUse, Stop (Codex and Cursor lanes)", "acts only in a Meta lane (does nothing in a Sindri launch); blocks a stop, answers no permission"),

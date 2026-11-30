@@ -219,6 +219,7 @@ SB-5a's rendered settings put it into effect.
 | `dup-script-gate` | PreToolUse Bash\|Write | no | no | keep | points at a catalog helper as context (advisory) or denies a duplicate script (exit 2, block mode): a guard that tightens; answers no permission |
 | `external-write-guard` | PreToolUse * | allow | no | **drop** | answers 'allow' to every tool call it doesn't match, so with it every tool would pass 'dontAsk'; its external writes stay refused by the deny rule 'gh:*' and by 'dontAsk' for tools outside the Step's list |
 | `git-context` | SessionStart | no | no | keep | prints git context; answers nothing |
+| `hook-run` | in front of each wrapped hook (Claude Code) | no | no | keep | the cost wrapper: runs the wrapped hook, passes its output and exit code through unchanged and appends one cost record; answers nothing itself |
 | `judge-health` | SessionStart | no | no | keep | warns when the judge is degraded; answers nothing |
 | `meta-board-line` | UserPromptSubmit, PostToolUse | no | no | keep | acts only in a Meta lane (does nothing in a Sindri launch); prints the team board line as context; answers nothing |
 | `meta-lane-gate` | UserPromptSubmit, SessionStart, PostToolUse, Stop (Codex and Cursor lanes) | no | no | keep | acts only in a Meta lane (does nothing in a Sindri launch); blocks a stop, answers no permission |
