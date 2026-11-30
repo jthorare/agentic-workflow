@@ -57,6 +57,20 @@ internal sealed partial class WorkflowsPage
             {
                 _ = WorkflowDeleteCancel.Focus(NavigationMethod.Tab);   // the pressed button left with its form; focus starts on Cancel again
             }
+            else
+            {
+                Dispatcher.UIThread.Post(() => RefocusCancelRun(page), DispatcherPriority.Loaded);   // after the button's IsEnabled binding ran
+            }
+        }
+    }
+
+    // A refused or unsure cancel keeps the run form. The pressed button was off while its call was on the way, and a focused button that goes off can drop focus:
+    // with none, Esc and Tab no longer reach the confirm. Focus returns to the button, unless the person moved it meanwhile or the form is gone (#4682).
+    private void RefocusCancelRun(WorkflowsPageViewModel page)
+    {
+        if (page.IsDeleteInFlightForm && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+        {
+            _ = WorkflowDeleteCancelRun.Focus(NavigationMethod.Tab);
         }
     }
 
