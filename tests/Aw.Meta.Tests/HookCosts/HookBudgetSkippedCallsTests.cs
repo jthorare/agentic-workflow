@@ -47,17 +47,18 @@ public sealed class HookBudgetSkippedCallsTests
         var files = new InMemoryHookCostFiles();
         var store = new InMemoryHookBudgetStore
         {
-            Defaults = """{"default":{"durationMs":1000,"calls":3},"advisory":["prompt-sort"]}""",
+            Defaults = """{"default":{"durationMs":1000,"calls":10},"advisory":["prompt-sort"]}""",
             Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""",
         };
         var clock = new ManualClock(A.At(60));
-        files.Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000), clock.GetUtcNow());
+        var ran = string.Concat(Enumerable.Repeat(HookCostLine.Of("prompt-sort", us: 2_000_000), 5));
+        files.Put("s-1", ran, clock.GetUtcNow());
         var first = await new HookBudgetCheck(files, store, clock).Run(CancellationToken.None);
         clock.Advance(TimeSpan.FromMinutes(1));
 
         // The wrapper now skips the hook: fifty fast records marked skip. Counted in, they would pull the p95 under the budget
         // and push the calls over theirs.
-        files.Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000) + string.Concat(Enumerable.Repeat(HookCostLine.Of("prompt-sort", us: 300, skip: true), 50)), clock.GetUtcNow());
+        files.Put("s-1", ran + string.Concat(Enumerable.Repeat(HookCostLine.Of("prompt-sort", us: 300, skip: true), 50)), clock.GetUtcNow());
         var second = await new HookBudgetCheck(files, store, clock).Run(CancellationToken.None);
 
         Assert.True(first.IsSuccess && second.IsSuccess);
