@@ -42,9 +42,10 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         DeleteNoteText = string.Empty;
+        var slug = Runs.Slug;
         var wasActive = OpenRow is { IsActive: true };
         await Pause(cancellationToken).ConfigureAwait(true);
-        if (IsDeleteActiveForm && OpenRow is { IsActive: false })
+        if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsDeleteActiveForm && OpenRow is { IsActive: false })   // only the form of the workflow that was paused
         {
             SetDeleteForm(DeleteForm.Off);
             _deletePausedHere = wasActive;   // a row that was off before the press was not paused by it
@@ -60,10 +61,16 @@ internal sealed partial class WorkflowsPageViewModel
             return true;
         }
 
+        var slug = Runs.Slug;
         await ReadList(url, cancellationToken).ConfigureAwait(true);
-        if (!IsDeleteActiveForm || OpenRow is { IsActive: true })
+        if (!IsDeleteActiveForm || !string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
         {
-            return IsDeleteActiveForm;
+            return false;   // the confirm closed, or another workflow's is open now: the press was not about it, so nothing is paused there
+        }
+
+        if (OpenRow is { IsActive: true })
+        {
+            return true;
         }
 
         DeleteNoteText = Labels.WfDeletePauseStale(Runs.Title);
