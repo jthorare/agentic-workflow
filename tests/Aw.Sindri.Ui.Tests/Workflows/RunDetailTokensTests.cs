@@ -85,6 +85,20 @@ public sealed class RunDetailTokensTests
         Assert.False(run.TokensOver);
     }
 
+    [Fact]
+    public async Task A_run_that_hit_its_budget_inside_a_loop_shows_the_tokens_in_the_failed_colour()
+    {
+        // a loop failure names its node and item once, then the bare error
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 1000 };
+        served["error"] = "node 'ask' failed on item 2: SND-GRAPH-135: the run has used 1200 of its 1000-token budget, so 'ask' did not start";
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.True(run.TokensOver);
+    }
+
     [Theory]
     [InlineData(5000L)]
     [InlineData(null)]
