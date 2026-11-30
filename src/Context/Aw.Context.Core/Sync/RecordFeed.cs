@@ -23,4 +23,10 @@ public abstract class RecordFeed(SourceId source)
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The page; an empty page ends the feed.</returns>
     public abstract ValueTask<Result<RecordPage>> Pull(RecordPull pull, CancellationToken cancellationToken);
+
+    /// <summary>Reads the named records again whatever their change time (#4520). The driver names the open pull requests it holds whose 'mergeable' or head branch is still unknown, or whose facts are over an hour old; a feed that can't re-read answers <see cref="RecordReread.None"/>.</summary>
+    /// <param name="keys">The records to read again.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The records read, how many of the keys the feed went through, and the error a read ended with.</returns>
+    public virtual ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken) => ValueTask.FromResult(RecordReread.None);
 }

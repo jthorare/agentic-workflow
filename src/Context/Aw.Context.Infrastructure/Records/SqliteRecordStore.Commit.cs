@@ -71,6 +71,11 @@ internal sealed partial class SqliteRecordStore
             return records.Error;
         }
 
+        if (await TouchAsked(session, batch, cancellationToken).ConfigureAwait(false) is { } untouched)
+        {
+            return untouched;
+        }
+
         var tombstones = await Tombstone(session, batch, cancellationToken).ConfigureAwait(false);
         return tombstones.IsError
             ? tombstones.Error
@@ -99,10 +104,9 @@ internal sealed partial class SqliteRecordStore
 
             if (before is { Removed: false } && Same(before, write.Record))
             {
-                var side = await WriteChangedSide(session, write, cancellationToken).ConfigureAwait(false);
-                if (side.IsError)
+                if (await KeepUnchanged(session, write, cancellationToken).ConfigureAwait(false) is { } kept)
                 {
-                    return side.Error;
+                    return kept;
                 }
 
                 unchanged++;
@@ -167,7 +171,8 @@ internal sealed partial class SqliteRecordStore
         && string.Equals(stored.TextHash, record.TextHash, StringComparison.Ordinal)
         && string.Equals(stored.Ruleset, record.Ruleset, StringComparison.Ordinal)
         && stored.Blocked == record.Blocked
-        && string.Equals(stored.Audience, record.Audience?.Value, StringComparison.Ordinal);
+        && string.Equals(stored.Audience, record.Audience?.Value, StringComparison.Ordinal)
+        && string.Equals(stored.PullFacts, record.Blocked ? null : PullFactsJson.Write(record.Pull), StringComparison.Ordinal);   // GitHub worked out 'mergeable' or the head since the last read (#4520)
 
     private async ValueTask<Error?> WriteRecord(SqliteUnitOfWork session, RecordBatch batch, RecordWrite write, bool isNew, CancellationToken cancellationToken)
     {
