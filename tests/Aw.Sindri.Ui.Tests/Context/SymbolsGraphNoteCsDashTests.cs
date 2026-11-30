@@ -10,15 +10,15 @@ namespace Aw.Sindri.Ui.Tests.Context;
 
 /// <summary>
 /// With the code graph off, the "other languages need the code graph" sentence is true only of a dash on a file the C# parser does not read.
-/// A .cs file with no functions also shows a dash, but the parser read it and found nothing: no graph sentence, in the note or on hover (#4418).
-/// Its hover says that instead: "No functions or types in this file" (#4438).
+/// A .cs file with no functions also shows a dash, and the graph has nothing to do with it: no graph sentence, in the note or on hover (#4418).
+/// Its hover says what the index holds instead: "The index has no functions or types for this file" (#4438, #4586).
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class SymbolsGraphNoteCsDashTests
 {
     private const string GraphOff = "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
 
-    private const string NoneInFile = "No functions or types in this file";
+    private const string NoneInFile = "The index has no functions or types for this file";
 
     private const string AMethod = """{"path":"src/tabs/A.cs","symbols":[{"ref":"r1","name":"Run","kind":"method","path":"src/tabs/A.cs","startLine":1,"endLine":2,"signature":null,"exported":true}],"commit":"7c3e1a2","asOfCommit":null,"state":"ok"}""";
 

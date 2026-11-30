@@ -37,7 +37,7 @@ public sealed class SymbolsGraphNoteWholeFolderTests
 
         var tips = map.Rows.Where(static r => r.IsFile).ToDictionary(static r => r.Path, static r => r.SymbolsTip, StringComparer.Ordinal);
 
-        Assert.Equal(("No functions or types in this file", GraphOff), (tips["src/tabs/A.cs"], tips["src/tabs/Old.ts"]));
+        Assert.Equal(("The index has no functions or types for this file", GraphOff), (tips["src/tabs/A.cs"], tips["src/tabs/Old.ts"]));
     }
 
     [Fact]

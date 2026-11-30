@@ -23,8 +23,8 @@ internal static partial class Labels
     /// <summary>Why the column is empty when the code graph is on and no listed file has symbols: the note line under the table.</summary>
     internal const string ContextSymbolsNoneIndexed = "none in these files";
 
-    /// <summary>A .cs file's dash hover text when the index is current: the C# parser read the file and found nothing to name (#4438).</summary>
-    internal const string ContextSymbolsNoneInFile = "No functions or types in this file";
+    /// <summary>A .cs file's dash hover text when the index is at the map's commit (#4438). It says what the index holds, not that the file is empty: the index may have skipped the file, and the answer does not say which (#4586).</summary>
+    internal const string ContextSymbolsNoneInFile = "The index has no functions or types for this file";
 
     /// <summary>A file's symbols cell when the index has no row for it.</summary>
     internal const string ContextSymbolsNoRow = "—";
