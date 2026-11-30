@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# The opt-in budget skip (issue 4256 PR 4, docs/hooks/hook-costs.md "Budget skip"): aw_hook_cost_skip in
+# config/lib/hook-cost.sh, called by the Claude wrapper (config/hooks/hook-run.sh) and by aw_adapter_run (Codex, Cursor).
+#   - an advisory hook whose over flag for this session starts with "enforce skip" is not run: exit 0, nothing printed,
+#     one failopen `budget-skip` row, one cost record with "skip":1;
+#   - no flag, a flag with no skip line, another session's flag, a symlink, AW_HOOK_SKIP_DISABLE=1: the hook runs;
+#   - a hook on the mandatory list of config/policy/hook-budgets.json runs whatever the flag says, and so does any hook
+#     that is not on its advisory list; the lib's list is that advisory list;
+#   - the check forks nothing when there is no flag (PATH empty).
+# Runs on a temp HOME and AW_STATE_DIR. Run: bash config/hooks/tests/hook-budget-skip.test.sh
+set -uo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HOOKS="$(cd "$DIR/.." && pwd)"
+ROOT="$(cd "$HOOKS/../.." && pwd)"
+BUDGETS="$ROOT/config/policy/hook-budgets.json"
+fail=0 pass=0 failed=0 skipped=0
+check() {
+  if [ "$2" == "$3" ]; then echo "ok - $1"; pass=$((pass + 1)); else
+    echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; failed=$((failed + 1))
+  fi
+}
+
+WORK="$(mktemp -d)"
+trap 'rm -r -f "$WORK"' EXIT
+export HOME="$WORK/home"; mkdir -p "$HOME"
+export AW_STATE_DIR="$WORK/state"
+unset AW_JUDGE_CHILD AW_HOOK_COST_DISABLE AW_HOOK_COST_MAX_BYTES AW_HOOK_PROVIDER AW_PROVIDER AW_HOOK_CAPTURE_DIR AW_LOG_DIR AW_HOOK_SKIP_DISABLE TMUX TMUX_PANE
+for v in $(compgen -e | grep '^AW_META_\|^AW_HOOK_BUDGET_'); do unset "$v"; done
+COSTS="$AW_STATE_DIR/hook-costs"
+OVER="$AW_STATE_DIR/meta/hook-costs/over"
+LOG="$AW_STATE_DIR/logs/failopen.log"
+mkdir -p "$OVER"
+
+# An installed-style hooks dir: hooks, adapters/, lib/.
+H="$WORK/hooks"
+mkdir -p "$H/adapters" "$H/lib" "$WORK/bin"
+cp "$HOOKS"/*.sh "$H/"
+cp "$HOOKS/adapters/"*.sh "$H/adapters/"
+cp "$ROOT/config/lib/"*.sh "$H/lib/"
+printf 'testver1\n' > "$H/lib/VERSION"
+# mark.sh <marker> <rc>: leaves a marker, prints "ran" to stdout and "err" to stderr, exits rc.
+cat > "$H/mark.sh" <<'EOS'
+#!/usr/bin/env bash
+cat > /dev/null
+: > "$1"
+printf 'ran'
+printf 'err' >&2
+exit "${2:-0}"
+EOS
+# A judge that leaves a marker and answers prompt-sort with a scaffold note.
+cat > "$WORK/bin/judge" <<EOS
+#!/usr/bin/env bash
+cat > /dev/null
+: > "$WORK/judge.ran"
+printf '{"context":"SCAFFOLD"}\n'
+EOS
+chmod +x "$H"/*.sh "$H/adapters/"*.sh "$WORK/bin/judge"
+export PATH="$WORK/bin:$PATH"
+
+payload() { printf '{"hook_event_name":"%s","session_id":"%s","cwd":"%s","prompt":"sort this real prompt please"}' "$2" "$1" "$WORK"; }
+flag() { printf '%s' "$3" > "$OVER/$1.$2"; }   # flag <sid> <hook> <text>
+SKIP=$'enforce skip\ndurationMs 5000 4000\n'
+last() { tail -n 1 "$COSTS/$1.jsonl" 2> /dev/null | jq -r "$2 | tostring" 2> /dev/null; }   # last <sid> <jq path>
+rows() { local n; n="$(grep -c "\"hook\":\"$1\",\"cause\":\"budget-skip\",\"provider\":\"$2\"" "$LOG" 2> /dev/null)"; echo "${n:-0}"; }
+lines() { local n; n="$(wc -l < "$COSTS/$1.jsonl" 2> /dev/null | tr -d ' ')"; echo "${n:-0}"; }
+# sort_run <sid> [VAR=value...]: prompt-sort through the Claude wrapper; sets rc, out, err and ran (yes/no: the judge was called).
+sort_run() {
+  local sid="$1"; shift
+  rm -f "$WORK/judge.ran"
+  out="$(payload "$sid" UserPromptSubmit | env "$@" bash "$H/hook-run.sh" aw:prompt-sort "$H/prompt-sort.sh" 2> "$WORK/err")"; rc=$?
+  err="$(cat "$WORK/err")"
+  if [ -e "$WORK/judge.ran" ]; then ran=yes; else ran=no; fi
+}
+
+# --- 1. No flag: prompt-sort runs as before ---
+sort_run sess-a
+check "no flag: prompt-sort ran the judge" "$ran rc=$rc out=$out" "yes rc=0 out=SCAFFOLD"
+check "no flag: the record has no skip" "$(last sess-a .skip)" "null"
+
+# --- 2. A flag without the skip line (enforce is notice): still runs ---
+flag sess-a prompt-sort $'durationMs 5000 4000\n'
+sort_run sess-a
+check "flag without the skip line: prompt-sort still ran" "$ran rc=$rc out=$out" "yes rc=0 out=SCAFFOLD"
+check "flag without the skip line: no failopen row" "$(rows prompt-sort claude)" "0"
+
+# --- 3. Over flag + enforce skip: exit 0, nothing printed, failopen budget-skip, a record marked skip ---
+flag sess-a prompt-sort "$SKIP"
+before="$(lines sess-a)"
+sort_run sess-a
+check "skip: exit 0, nothing on stdout or stderr, judge not called" "$ran rc=$rc out=[$out] err=[$err]" "no rc=0 out=[] err=[]"
+check "skip: one failopen budget-skip row for prompt-sort" "$(rows prompt-sort claude)" "1"
+check "skip: one more cost record" "$(($(lines sess-a) - before))" "1"
+check "skip: the record is marked" "$(last sess-a '[.hook, .skip, .rc, .out, .err, .provider, .event]|join(" ")')" "prompt-sort 1 0 0 0 claude UserPromptSubmit"
+check "skip: the record is a v1 record with a call id" "$(last sess-a '[.v, (.call|type)]|join(" ")')" "1 string"
+
+# --- 4. Per session, per hook ---
+sort_run sess-b
+check "another session is not skipped" "$ran out=$out" "yes out=SCAFFOLD"
+rm -f "$WORK/m"; payload sess-a UserPromptSubmit | bash "$H/hook-run.sh" aw:sindri-tasks "$H/mark.sh" "$WORK/m" 0 > /dev/null 2>&1
+check "another hook of the session is not skipped" "$([ -e "$WORK/m" ] && echo ran)" "ran"
+
+# --- 5. The ways back ---
+sort_run sess-a AW_HOOK_SKIP_DISABLE=1
+check "AW_HOOK_SKIP_DISABLE=1: the hook runs" "$ran out=$out" "yes out=SCAFFOLD"
+mv "$OVER/sess-a.prompt-sort" "$WORK/real-flag"; ln -s "$WORK/real-flag" "$OVER/sess-a.prompt-sort"
+sort_run sess-a
+check "a symlink at the flag's path is not read: the hook runs" "$ran" "yes"
+rm -f "$OVER/sess-a.prompt-sort"
+sort_run sess-a
+check "flag removed: the hook runs again" "$ran out=$out" "yes out=SCAFFOLD"
+flag _nosid prompt-sort "$SKIP"
+rm -f "$WORK/judge.ran"
+printf '{"hook_event_name":"UserPromptSubmit","prompt":"sort this real prompt please"}' | bash "$H/hook-run.sh" aw:prompt-sort "$H/prompt-sort.sh" > /dev/null 2>&1
+check "a call with no session id is never skipped" "$([ -e "$WORK/judge.ran" ] && echo ran)" "ran"
+check "so far: one budget-skip row in the failopen log" "$(grep -c 'budget-skip' "$LOG" 2> /dev/null)" "1"
+
+# --- 6. A mandatory hook is never skipped, whatever the flag says (the whole list of the checked-in file) ---
+MANDATORY="$(jq -r '.mandatory[]' "$BUDGETS")"
+ADVISORY="$(jq -r '.advisory // [] | .[]' "$BUDGETS")"
+check "the checked-in file lists the safety group and the gates as mandatory" \
+  "$(printf '%s\n' $MANDATORY | sort | tr '\n' ' ')" "block-destructive block-push-main detect-secrets done-gate dup-script-gate retry-gate scope-gate send-gate "
+for h in $MANDATORY trait-check-edit trait-check-stop turn-origin external-write-guard; do
+  flag sess-m "$h" "$SKIP"
+  rm -f "$WORK/m"
+  out="$(payload sess-m PreToolUse | bash "$H/hook-run.sh" "aw:$h" "$H/mark.sh" "$WORK/m" 2 2> /dev/null)"; rc=$?
+  check "claude wrapper: $h runs with a skip flag (deny kept)" "$([ -e "$WORK/m" ] && echo ran) rc=$rc out=$out skip=$(last sess-m .skip)" "ran rc=2 out=ran skip=null"
+  rm -f "$WORK/m"
+  payload sess-m PreToolUse | bash "$H/adapters/codex.sh" "$H/mark.sh" "$WORK/m" 2 '#' "aw:$h" > /dev/null 2>&1
+  check "codex adapter: $h runs with a skip flag" "$([ -e "$WORK/m" ] && echo ran) rc=$(last sess-m .rc) skip=$(last sess-m .skip)" "ran rc=2 skip=null"
+done
+check "no mandatory hook got a failopen budget-skip row" "$(grep -c 'budget-skip' "$LOG" 2> /dev/null)" "1"
+# The real safety hook, with a forged flag, still denies.
+flag sess-m block-destructive "$SKIP"
+printf '{"hook_event_name":"PreToolUse","session_id":"sess-m","tool_name":"Bash","tool_input":{"command":"git reset --hard HEAD~3"}}' \
+  | bash "$H/hook-run.sh" aw:block-destructive "$H/block-destructive.sh" > /dev/null 2>&1; rc=$?
+check "block-destructive with a skip flag still denies" "$rc" "2"
+
+# --- 7. The lib's list is the checked-in advisory list, and shares nothing with the mandatory list ---
+# shellcheck source=../../lib/hook-cost.sh
+. "$H/lib/hook-cost.sh"
+is_adv() { if declare -F aw_hook_cost_advisory > /dev/null && aw_hook_cost_advisory "$1"; then echo yes; else echo no; fi; }
+check "the checked-in file has an advisory list" "$([ -n "$ADVISORY" ] && echo yes || echo no)" "yes"
+for h in $ADVISORY; do check "lib: $h is advisory" "$(is_adv "$h")" "yes"; done
+for h in $MANDATORY; do check "lib: $h (mandatory) is not advisory" "$(is_adv "$h")" "no"; done
+ALL_IDS="$(grep -rhoE 'aw:[a-z][a-z0-9-]*' "$ROOT/scripts"/install-*.sh "$ROOT/providers"/*/install-hooks.sh "$ROOT/config/hooks/adapters/install-lib.sh" | sed 's/^aw://' | sort -u)"
+others=""
+for h in $ALL_IDS; do
+  case " $(printf '%s ' $ADVISORY)" in *" $h "*) continue ;; esac
+  [ "$(is_adv "$h")" = no ] || others="$others $h"
+done
+check "lib: no other installed hook id is advisory" "$others" ""
+check "the advisory and mandatory lists share no hook" "$(comm -12 <(printf '%s\n' $ADVISORY | sort) <(printf '%s\n' $MANDATORY | sort) | wc -l | tr -d ' ')" "0"
+check "the checked-in file turns skip on for no hook" "$(jq '[.hooks[] | select(has("enforce"))] | length' "$BUDGETS")" "0"
+
+# --- 8. Codex adapter: an advisory hook with a skip flag is not run, and the adapter prints nothing ---
+flag sess-c sindri-tasks "$SKIP"
+rm -f "$WORK/m"
+got="$(payload sess-c UserPromptSubmit | bash "$H/adapters/codex.sh" "$H/mark.sh" "$WORK/m" 0 '#' aw:sindri-tasks 2>&1)"; rc=$?
+check "codex adapter: the skipped hook did not run" "$([ -e "$WORK/m" ] && echo ran || echo skipped) rc=$rc" "skipped rc=0"
+check "codex adapter: prints nothing for the skipped hook" "[$got]" "[]"
+check "codex adapter: the record is marked" "$(last sess-c '[.hook, .skip, .rc, .provider]|join(" ")')" "sindri-tasks 1 0 codex"
+check "codex adapter: one failopen budget-skip row" "$(rows sindri-tasks codex)" "1"
+
+# --- 9. The check forks nothing when there is no flag ---
+check "PATH empty, no flag: not skipped, no error" \
+  "$(PATH='' "$BASH" -c '. "$1/lib/hook-cost.sh"; aw_hook_cost_skip prompt-sort Stop sess-none "" ""; echo "rc=$?"' _ "$H" 2>&1)" "rc=1"
+
+echo "$pass passed, $skipped skipped, $failed failed"
+exit "$fail"
