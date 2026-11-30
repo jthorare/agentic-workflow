@@ -121,4 +121,19 @@ public sealed class WorkflowsDeleteRunWaitTests
         Assert.Equal([RunId], _f.Server.CancelledWorkflowRuns);
         Assert.Equal((true, Waiting), (page.IsDeleteOffForm, page.DeleteRunNewsText));
     }
+
+    [Fact]
+    public async Task A_status_filter_on_the_runs_table_does_not_hide_the_awaited_run_from_the_watch()
+    {
+        var page = await WaitingForm();
+        page.Runs.SetStatusFilter("failed");   // the table shows failed runs only: the waiting run is read, and filtered out
+
+        await page.Show(Url, Token);
+
+        Assert.Equal((false, Waiting), (page.CanConfirmDelete, page.DeleteRunNewsText));   // the run still goes: a filter must not turn Delete on (#4682)
+        ServeRunAs("cancelled");
+        await page.Show(Url, Token);
+
+        Assert.Equal((true, "The run was cancelled."), (page.CanConfirmDelete, page.DeleteRunNewsText));   // and its end is seen behind the filter, not "isn't in the runs shown here"
+    }
 }
