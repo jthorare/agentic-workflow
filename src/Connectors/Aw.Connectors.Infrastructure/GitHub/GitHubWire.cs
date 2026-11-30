@@ -66,19 +66,19 @@ internal static partial class GitHubWire
         return new(Flag(e, "merged"), Flag(e, "draft"), Date(e, "merged_at"), paths, RequestedLogins(e), head is { } sha ? Text(sha, "sha") : null, NullableFlag(e, "mergeable"), head is { } branch ? Text(branch, "ref") : null, entry);
     }
 
-    /// <summary>Reduces a pull request's review list to each login's latest review: the one with the newest 'submitted_at' (the later entry on a tie), pending and dismissed reviews (GitHub voided the latter) and ones without a login or commit skipped. The commit is the newest review's whatever its state (spec §5.6). The state is the login's newest verdict (APPROVED or CHANGES_REQUESTED, by the same newest rule), so a later COMMENTED review doesn't clear a change request; it is COMMENTED only when the login gave no verdict. Ordered by login.</summary>
+    /// <summary>Reduces a pull request's review list to each login's latest review: the one with the newest 'submitted_at' (the later entry on a tie), pending and dismissed reviews (GitHub voided the latter) and ones without a login or commit skipped. The commit is the newest review's whatever its state (spec §5.6). The state follows GitHub GraphQL's 'latestReviews': it comes from the login's newest APPROVED, CHANGES_REQUESTED or DISMISSED review (by the same newest rule), so a later COMMENTED review doesn't clear a change request, and a dismissed newest one leaves no verdict (null): the verdict before it does not come back (#4528). It is COMMENTED only when the login gave no verdict and had none dismissed. Ordered by login.</summary>
     public static IReadOnlyList<(string Login, string Commit, string? State)> LatestReviewStates(IEnumerable<JsonElement> reviews)
     {
         Dictionary<string, (string Commit, DateTimeOffset At, string? State)> latest = new(StringComparer.Ordinal);
-        Dictionary<string, (DateTimeOffset At, string State)> verdicts = new(StringComparer.Ordinal);
+        Dictionary<string, (DateTimeOffset At, string? State)> verdicts = new(StringComparer.Ordinal);
         foreach (var (login, commit, at, state) in Settled(reviews))
         {
-            if (!latest.TryGetValue(login, out var seen) || at >= seen.At)
+            if (!IsDismissed(state) && IsNewest(latest, login, at, static r => r.At))
             {
                 latest[login] = (commit, at, state);
             }
 
-            if (VerdictOf(state) is { } verdict && (!verdicts.TryGetValue(login, out var held) || at >= held.At))
+            if (SetsVerdict(state, out var verdict) && IsNewest(verdicts, login, at, static v => v.At))
             {
                 verdicts[login] = (at, verdict);
             }
@@ -87,12 +87,12 @@ internal static partial class GitHubWire
         return [.. latest.OrderBy(static kv => kv.Key, StringComparer.Ordinal).Select(kv => (kv.Key, kv.Value.Commit, verdicts.TryGetValue(kv.Key, out var v) ? v.State : kv.Value.State))];
     }
 
-    // the reviews that count: an object with a login and a commit, not pending and not dismissed
+    // the reviews that count: an object with a login and a commit, not pending; a dismissed one ends a verdict but is never the latest review
     private static IEnumerable<(string Login, string Commit, DateTimeOffset At, string? State)> Settled(IEnumerable<JsonElement> reviews)
     {
         foreach (var review in reviews)
         {
-            if (review.ValueKind == JsonValueKind.Object && !IsSkippedState(Text(review, "state"))
+            if (review.ValueKind == JsonValueKind.Object && !string.Equals(Text(review, "state"), "PENDING", StringComparison.OrdinalIgnoreCase)
                 && Author(review) is { Length: > 0 } login && Text(review, "commit_id") is { Length: > 0 } commit)
             {
                 yield return (login, commit, Date(review, "submitted_at") ?? DateTimeOffset.MinValue, Text(review, "state"));
@@ -110,12 +110,22 @@ internal static partial class GitHubWire
     public static int? AheadBy(JsonElement e)
         => e.ValueKind == JsonValueKind.Object && Long(e, "ahead_by") is { } n ? (int)Math.Clamp(n, 0, int.MaxValue) : null;
 
+    // a review at 'at' replaces what the login holds when it is no older (the later entry wins a tie)
+    private static bool IsNewest<T>(Dictionary<string, T> held, string login, DateTimeOffset at, Func<T, DateTimeOffset> when)
+        => !held.TryGetValue(login, out var seen) || at >= when(seen);
+
+    // an approval or a change request sets the login's verdict to its state; a dismissal sets it to none (null), as GraphQL 'latestReviews' does
+    private static bool SetsVerdict(string? state, out string? verdict)
+    {
+        verdict = VerdictOf(state);
+        return verdict is not null || IsDismissed(state);
+    }
+
+    private static bool IsDismissed(string? state) => string.Equals(state, "DISMISSED", StringComparison.OrdinalIgnoreCase);
+
     // a verdict is an approval or a change request; a COMMENTED review is neither and stands on GitHub beside an earlier verdict
     private static string? VerdictOf(string? state)
         => string.Equals(state, "APPROVED", StringComparison.OrdinalIgnoreCase) || string.Equals(state, "CHANGES_REQUESTED", StringComparison.OrdinalIgnoreCase) ? state : null;
-
-    private static bool IsSkippedState(string? state)
-        => string.Equals(state, "PENDING", StringComparison.OrdinalIgnoreCase) || string.Equals(state, "DISMISSED", StringComparison.OrdinalIgnoreCase);
 
     // A team request is a 'requested_teams' entry with no login; only people are listed here.
     private static List<string> RequestedLogins(JsonElement e)

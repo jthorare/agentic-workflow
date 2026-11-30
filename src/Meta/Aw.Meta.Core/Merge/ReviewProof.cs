@@ -44,24 +44,30 @@ public static partial class ReviewProof
         };
     }
 
-    // The ready that counts. Outside counts mode, or when the first ready has no sender name, it is the newest ready. In counts
-    // mode the sender of the first ready owns the pull request's readies: the newest ready from that sender (or from a sender with
-    // no name) counts, and the newest ready from another sender is reported as ignored when it came after the one that counts.
-    // A dismissed ready never owns: when a lane's mistyped ready came first, meta dismisses it (`aw-meta inbox-dismiss`) and the
-    // first ready that isn't dismissed owns. A dismissed ready still counts as proof, and with every ready dismissed there is no
-    // owner. The owner is read from the stored messages: a dismissed message stays in the store with its resolution.
+    // The ready that counts. A ready marked not-owner (`aw-meta inbox-dismiss <id> --not-owner`) is dropped first, in every mode:
+    // it was meant for another pull request, so it never owns and is no proof; with every ready marked there is no ready. Outside
+    // counts mode, or when the first ready has no sender name, the newest ready counts. In counts mode the sender of the first
+    // ready owns the pull request's readies: the newest ready from that sender, by name or from the socket of that first ready
+    // (or from a sender with no name) counts, and the newest ready from another sender is reported as ignored when it came after
+    // the one that counts. The first ready owns whether or not it was dismissed or deferred: meta dismisses readies as routine
+    // bookkeeping ("seen; holding for qa"), so a dismissal says nothing about who owns (#4608). The mark is read from the stored
+    // messages: a dismissed message stays in the store with its resolution.
     private static (InboxMessage? Ready, string? Owner, InboxMessage? Ignored) PickReady(IReadOnlyList<InboxMessage> messages, int pr, bool countsMode)
     {
-        var readies = messages.Where(m => m.Class is { Kind: MessageKind.Ready } c && c.Pr == pr).ToList();
-        var first = countsMode ? readies.Find(m => m.Resolution?.Kind != MessageResolutionKind.Dismissed) : null;
-        var owner = first is { FromName.Length: > 0 } ? first.FromName : null;
-        if (owner is null)
+        var readies = messages.Where(m => m.Class is { Kind: MessageKind.Ready } c && c.Pr == pr && m.Resolution is not { NotOwner: true }).ToList();
+        var first = countsMode ? readies.FirstOrDefault() : null;
+        if (first is not { FromName.Length: > 0 })
         {
             return (readies.LastOrDefault(), null, null);
         }
 
-        var counted = readies.FindLastIndex(m => m.FromName.Length == 0 || string.Equals(m.FromName, owner, StringComparison.OrdinalIgnoreCase));
-        var other = readies.FindLastIndex(m => m.FromName.Length > 0 && !string.Equals(m.FromName, owner, StringComparison.OrdinalIgnoreCase));
+        var owner = first.FromName;
+
+        // The owner is its name or the socket of its first ready (#4607): a recycled lane sends under its digest prompt from the
+        // same socket. A ready with no sender name always counts.
+        bool IsOwners(InboxMessage m) => m.FromName.Length == 0 || m.IsFromLane(owner, first.From, StringComparison.OrdinalIgnoreCase);
+        var counted = readies.FindLastIndex(IsOwners);
+        var other = readies.FindLastIndex(m => !IsOwners(m));
         return (readies[counted], owner, other > counted ? readies[other] : null);
     }
 
