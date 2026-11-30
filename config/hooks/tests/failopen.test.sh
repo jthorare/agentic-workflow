@@ -247,6 +247,9 @@ NO_HOME=1 WANT_RC=0 run_case "meta-stop-gate: HOME, AW_STATE_DIR and AW_META_BIN
 run_case "meta-outbox: empty stdin" meta-outbox.sh "" "meta-outbox empty-input" AW_META_BIN="$FAKE_BIN/aw-meta"
 run_case "meta-outbox: aw-meta errors" meta-outbox.sh "$META_SEND" "meta-outbox meta-exit-2" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 run_case "meta-outbox: recorded send logs nothing" meta-outbox.sh "$META_SEND" "-" AW_META_BIN="$FAKE_BIN/aw-meta"
+# Like meta-stop-gate (#4613): with HOME, AW_STATE_DIR and AW_META_BIN all unset there is no aw-meta to record with, exit 0.
+NO_HOME=1 WANT_RC=0 run_case "meta-outbox: HOME, AW_STATE_DIR and AW_META_BIN unset" meta-outbox.sh "$META_SEND" "-" AW_META_BIN=
+NO_HOME=1 WANT_RC=0 run_case "meta-outbox: HOME, AW_STATE_DIR and AW_META_BIN unset, on a tmux socket" meta-outbox.sh "$META_SEND" "-" AW_META_BIN= TMUX=/tmp/tmux-0/teamx,1,0
 # --- meta-lane-gate.sh (non-Claude lane hook) and session-id-report.sh (SessionStart), in a lane ---
 LANE="AW_META_TEAM=t1 AW_META_LANE=api AW_META_LANE_PID=$$ AW_META_LANE_AGENT=codex AW_META_LANE_PROC=codex"
 META_LANE_PROMPT='{"hook_event_name":"UserPromptSubmit","session_id":"s1","prompt":"hi"}'
@@ -268,6 +271,9 @@ run_case "meta-board-line: board-line errors" meta-board-line.sh "$META_LANE_PRO
 # shellcheck disable=SC2086
 run_case "meta-board-line: unchanged board logs nothing" meta-board-line.sh "$META_LANE_PROMPT" "-" $LANE AW_META_BIN="$FAKE_BIN/aw-meta"
 run_case "meta-board-line: outside a lane logs nothing" meta-board-line.sh "$SECRET" "-" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
+# In a lane session with HOME, AW_STATE_DIR and AW_META_BIN all unset (#4613): no aw-meta to ask, exit 0.
+# shellcheck disable=SC2086
+NO_HOME=1 WANT_RC=0 run_case "meta-board-line: a lane session, HOME, AW_STATE_DIR and AW_META_BIN unset" meta-board-line.sh "$META_LANE_PROMPT" "-" $LANE AW_META_BIN=
 # shellcheck disable=SC2086
 run_case "meta-lane-gate: outside a lane logs nothing" meta-lane-gate.sh "$SECRET" "-" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 # shellcheck disable=SC2086
