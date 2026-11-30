@@ -14,7 +14,10 @@ internal sealed partial class WorkflowsPageViewModel
     private readonly Dictionary<string, string> _awaitedRuns = new(StringComparer.Ordinal);
 
     /// <summary>True while Cancel the run's call is on the way: the button shows "Cancelling…" and is off, and a second press does nothing.</summary>
-    public bool IsCancellingDeleteRun { get; private set { Set(ref field, value); OnChanged(nameof(DeleteCancelRunText)); OnChanged(nameof(CanCancelDeleteRun)); } }
+    public bool IsCancellingDeleteRun { get; private set { Set(ref field, value); OnChanged(nameof(DeleteCancelRunText)); OnChanged(nameof(CanCancelDeleteRun)); OnChanged(nameof(CanCloseDelete)); } }
+
+    /// <summary>True when the confirm can be closed (Cancel or Close, Esc): not while its delete or its run's cancel is on the way, whose answer the form is there to show (#4659).</summary>
+    public bool CanCloseDelete => !IsDeleting && !IsCancellingDeleteRun;
 
     /// <summary>The in-flight form's Cancel the run.</summary>
     public string DeleteCancelRunText => IsCancellingDeleteRun ? Labels.WfCancelRunBusy : Labels.WfDeleteCancelRun;

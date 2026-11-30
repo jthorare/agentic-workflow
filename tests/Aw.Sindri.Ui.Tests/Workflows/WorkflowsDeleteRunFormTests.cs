@@ -106,9 +106,9 @@ public sealed class WorkflowsDeleteRunFormTests
 
         page.CancelDelete();
 
-        Assert.Equal((true, true), (page.IsConfirmingDelete, page.IsCancellingDeleteRun));   // the run is being cancelled: the form stays to say what came of it (#4659)
+        Assert.Equal((true, true, false), (page.IsConfirmingDelete, page.IsCancellingDeleteRun, page.CanCloseDelete));   // the run is being cancelled: the form stays to say what came of it (#4659)
         _f.Server.CancelWorkflowRunGate.SetResult();
         await cancelling;
-        Assert.Equal((true, "Cancel sent. Waiting for the run to end."), (page.IsDeleteOffForm, page.DeleteRunNewsText));
+        Assert.Equal((true, true, "Cancel sent. Waiting for the run to end."), (page.IsDeleteOffForm, page.CanCloseDelete, page.DeleteRunNewsText));
     }
 }

@@ -26,6 +26,7 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(IsDeleting));
         OnChanged(nameof(DeleteYesText));
         OnChanged(nameof(CanConfirmDelete));
+        OnChanged(nameof(CanCloseDelete));
     }
 
     /// <summary>

@@ -120,9 +120,9 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>Closes the confirm (Cancel or Close, Esc). Nothing is deleted.</summary>
     internal void CancelDelete()
     {
-        if (IsDeleting)
+        if (!CanCloseDelete)
         {
-            return;   // the delete is on the way: its answer closes the confirm
+            return;   // the delete or the run's cancel is on the way: its answer moves the confirm, and says what came of it
         }
 
         DeleteNoteText = string.Empty;
