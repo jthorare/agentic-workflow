@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "viewer": {
+    "kind": "rex",
+    "argv": ["rex", "new", "{title}", "--", "{cmd...}"]
+  }
+}

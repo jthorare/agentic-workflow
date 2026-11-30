@@ -118,6 +118,43 @@ public sealed class LauncherInitTests : IDisposable
     }
 
     [Fact]
+    public void A_rex_viewer_loads_without_name_or_argv_and_refuses_either()
+    {
+        static Result<LauncherConfig> Read(string viewer) => LauncherConfigFile.Read(LauncherStartup.Builtins(), System.Text.Encoding.UTF8.GetBytes($$"""{ "schema": 1, "viewer": {{viewer}} }"""));
+
+        var bare = Read("""{ "kind": "rex" }""");
+        var named = Read("""{ "kind": "rex", "name": "Rex" }""");
+        var argv = Read("""{ "kind": "rex", "argv": ["rex", "new", "{cmd...}"] }""");
+
+        Expect.True(bare.IsSuccess, bare.IsError ? bare.Error.Message : string.Empty);
+        Expect.Equal("rex", bare.Value.Viewer?.Kind);
+        Expect.True(named.IsError && argv.IsError);
+        Expect.Equal(SindriErrors.LauncherInvalid.Code, named.Error.Code);
+        Expect.True(named.Error.Message.Contains("rex and print take neither", StringComparison.Ordinal), named.Error.Message);
+        Expect.True(argv.Error.Message.Contains("rex and print take neither", StringComparison.Ordinal), argv.Error.Message);
+    }
+
+    [Fact]
+    public async Task Show_says_rex_is_aw_meta_launchs_viewer_and_sindri_prints()
+    {
+        await File.WriteAllTextAsync(FilePath, """{ "schema": 1, "viewer": { "kind": "rex" } }""", TestContext.Current.CancellationToken);
+
+        var report = (await Setup(Detection(_gui, "xterm")).Show(only: null, CancellationToken.None)).Value;
+
+        Expect.Equal(("rex (aw-meta-launch's viewer; Sindri prints the attach command)", "file"), (report.Terminal, report.TerminalSource));
+        Expect.True(report.Problems.Count == 0, string.Join("; ", report.Problems));
+    }
+
+    [Fact]
+    public async Task Init_with_viewer_rex_is_refused_and_names_aw_meta_launch()
+    {
+        var refused = await Setup(Detection(_gui, "xterm")).Init(new LaunchInitRequest("rex", Force: false, ToStdout: false), CancellationToken.None);
+
+        Expect.True(refused.IsError && refused.Error.Message.Contains("aw-meta-launch --init-launcher --viewer rex", StringComparison.Ordinal), refused.IsError ? refused.Error.Message : "written");
+        Expect.True(!File.Exists(FilePath));
+    }
+
+    [Fact]
     public async Task Init_refuses_an_existing_file_without_force_exit_1()
     {
         await File.WriteAllTextAsync(FilePath, Aider, TestContext.Current.CancellationToken);
