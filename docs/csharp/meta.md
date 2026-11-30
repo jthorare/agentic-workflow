@@ -796,7 +796,7 @@ It never starts a server: every call carries `--autostart=false`. The calls, in 
 
 The launcher then prints `open session <team> in the Rex app`. A failed `rex` call stops the launch (exit 1), names the lane and
 the command, and names `rex kill <session id>` for the half-built session. `--no-open` and `--dry-run` run no `rex`.
-The sequence comes from Superlogical's CLI reference. It was rechecked against their docs on 2026-11-30. Nobody has run it
+The sequence comes from Superlogical's CLI reference. We rechecked it against their docs on 2026-11-30. Nobody has run it
 against a real `rex` yet.
 Sindri reads the same file and accepts the kind. It has no Rex viewer, so its own launches print the attach command (issue 4698).
 Details: `docs/csharp/sindri-launcher.md` "The rex viewer".
