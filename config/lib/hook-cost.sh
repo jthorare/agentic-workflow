@@ -4,7 +4,7 @@
 # Sourced, never executed. bash 3.2 compatible. Two callers: aw_adapter_run (config/hooks/adapters/common.sh, every
 # Codex and Cursor hook) and config/hooks/hook-run.sh (the wrapped Claude hooks). Installed at <hooks>/lib/hook-cost.sh.
 #
-#   aw_hook_cost_record <hook> <event> <sid> <rc> <t0> <out-bytes> <err-bytes> [call]
+#   aw_hook_cost_record <hook> <event> <sid> <rc> <t0> <out-bytes> <err-bytes> [call] [skip]
 #
 # appends one JSON line to ${AW_STATE_DIR:-$HOME/.agentic-workflow}/hook-costs/<sid>.jsonl (or _nosid.jsonl):
 #   {"v":1,"ts":…,"hook":"done-gate","hv":"…","provider":"claude","event":"Stop","sid":"…","rc":0,"us":55087,"out":0,"err":139,"call":"…"}
@@ -21,6 +21,11 @@
 # only to mkdir a missing folder and for the size check on about 1 write in 64 (wc -c). Only ids, counts and codes are
 # written, each reduced to a fixed character set: never payload text. A symlink, FIFO or device at the file path is never
 # opened. Off with AW_JUDGE_CHILD set (the judge's own model call) or AW_HOOK_COST_DISABLE=1.
+#
+#   aw_hook_cost_skip <hook> <event> <sid> <t0> [call]
+#
+# the opt-in budget skip (issue 4256 PR 4; docs/hooks/hook-costs.md "Budget skip"): true when the caller must NOT run the
+# hook. Both callers ask it right before they would run the hook, and on true they exit 0 and print nothing.
 
 _AW_HOOK_COST_LIB="${BASH_SOURCE[0]%/*}"
 
@@ -50,13 +55,61 @@ aw_hook_cost_call() {
   return 0
 }
 
+# aw_hook_cost_advisory <hook>: true for the hooks a budget may skip. This is the "advisory" list of
+# config/policy/hook-budgets.json, word for word (config/hooks/tests/hook-budget-skip.test.sh pins the two together):
+# hooks that only add context and never deny. Every other hook always runs: the safety group, the gates, any new hook.
+aw_hook_cost_advisory() {
+  case "${1:-}" in
+    judge-health | prompt-sort | sindri-nudge | sindri-tasks) return 0 ;;
+  esac
+  return 1
+}
+
+# aw_hook_cost_skip <hook> <event> <sid> <t0> [call]: true (0) only when ALL of these hold, else false (1) = run the hook:
+#   - the hook is advisory (above): no file and no variable can make a mandatory hook skip;
+#   - the payload has a usable session id, and AW_HOOK_SKIP_DISABLE is not 1;
+#   - the over flag $AW_STATE_DIR/meta/hook-costs/over/<sid>.<hook> is a regular file whose first line is "enforce skip".
+#     aw-meta's budget check writes that line only for a hook that is over a budget in this session and whose enforce
+#     setting is skip (docs/csharp/meta.md "Hook costs and budgets").
+# With no flag it costs one case, one match and one file test: builtins only, no fork. On a skip it appends the call's
+# cost record with "skip":1 (rc 0, no bytes) and one failopen `budget-skip` row, the way a hook logs its own fail-open
+# causes. Any doubt (unreadable flag, a symlink, no state dir) is false: the hook runs.
+aw_hook_cost_skip() {
+  local hook="${1:-}" sid="${3:-}" root f line=""
+  hook="${hook#aw:}"
+  aw_hook_cost_advisory "$hook" || return 1
+  [ "${AW_HOOK_SKIP_DISABLE:-}" != 1 ] || return 1
+  [[ $sid =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || return 1
+  if [ -n "${AW_STATE_DIR:-}" ]; then
+    root="$AW_STATE_DIR"
+  elif [ -n "${HOME:-}" ]; then
+    root="$HOME/.agentic-workflow"
+  else
+    return 1
+  fi
+  f="$root/meta/hook-costs/over/$sid.$hook"
+  [ -f "$f" ] && [ ! -L "$f" ] || return 1
+  { IFS= read -r line < "$f"; } 2> /dev/null
+  [ "$line" = "enforce skip" ] || return 1
+  aw_hook_cost_record "$hook" "${2:-}" "$sid" 0 "${4:-}" 0 0 "${5:-}" skip
+  (
+    set +eu
+    # shellcheck source=failopen.sh
+    [ -f "$_AW_HOOK_COST_LIB/failopen.sh" ] && . "$_AW_HOOK_COST_LIB/failopen.sh" \
+      && AW_PROVIDER="${AW_HOOK_PROVIDER:-${AW_PROVIDER:-claude}}" aw_failopen "$hook" budget-skip
+  ) > /dev/null 2>&1 || true
+  return 0
+}
+
 aw_hook_cost_record() {
   (
     set +eu
     [ -z "${AW_JUDGE_CHILD:-}" ] || exit 0
     [ "${AW_HOOK_COST_DISABLE:-}" != 1 ] || exit 0
     LC_ALL=C
-    hook="${1:-unknown}" event="${2:-}" sid="${3:-}" rc="${4:-}" t0="${5:-}" ob="${6:-}" eb="${7:-}" call="${8:-}"
+    hook="${1:-unknown}" event="${2:-}" sid="${3:-}" rc="${4:-}" t0="${5:-}" ob="${6:-}" eb="${7:-}" call="${8:-}" skip_j=""
+    # "skip":1 marks a call the budget skip did not run (aw_hook_cost_skip); the field is absent on every other record.
+    [ "${9:-}" != skip ] || skip_j=',"skip":1'
     provider="${AW_HOOK_PROVIDER:-claude}"
     if [ -n "${AW_STATE_DIR:-}" ]; then
       dir="$AW_STATE_DIR/hook-costs"
@@ -106,8 +159,8 @@ aw_hook_cost_record() {
       mkdir -p "$dir" || exit 0
     fi
     if [ -L "$f" ] || { [ -e "$f" ] && [ ! -f "$f" ]; }; then exit 0; fi
-    printf '{"v":1,"ts":%s,"hook":"%s","hv":%s,"provider":"%s","event":%s,"sid":%s,"rc":%s,"us":%s,"out":%s,"err":%s,"call":%s}\n' \
-      "$ts" "$hook" "$hv_j" "$provider" "$event_j" "$sid_j" "$rc" "$us" "$ob" "$eb" "$call_j" >> "$f" || exit 0
+    printf '{"v":1,"ts":%s,"hook":"%s","hv":%s,"provider":"%s","event":%s,"sid":%s,"rc":%s,"us":%s,"out":%s,"err":%s,"call":%s%s}\n' \
+      "$ts" "$hook" "$hv_j" "$provider" "$event_j" "$sid_j" "$rc" "$us" "$ob" "$eb" "$call_j" "$skip_j" >> "$f" || exit 0
 
     # The size cap, checked on about 1 write in 64 so the common path never forks.
     if [ $((RANDOM % 64)) -eq 0 ]; then
