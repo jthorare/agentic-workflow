@@ -375,5 +375,63 @@ printf 'a b' > "$WORK/arg.o"; : > "$WORK/arg.e"
 bash "$H/hook-run.sh" aw:catf "$H/catf.sh" "$WORK/arg.o" "$WORK/arg.e" 0 "$WORK/exact.stdin" < "$WORK/in.json" > /dev/null 2>&1
 check "wrapper: the script's stdin is the payload byte for byte" "$(cmp -s "$WORK/in.json" "$WORK/exact.stdin" && echo same)" "same"
 
+# --- 16. TERM and INT reach the wrapped hook (the host's timeout kill), and nothing stays in TMPDIR (issue 4621) ---
+# sig.sh <mark> [trap]: waits on a 60 s sleep. With "trap": on TERM it ends the sleep, writes "term" to <mark>, prints
+# "bye" and exits 7; on INT the same with "int" and exit 9. Without: no trap, so the signal ends it. Pids in <mark>.pids.
+cat > "$H/sig.sh" <<'EOF2'
+#!/usr/bin/env bash
+cat > /dev/null
+sleep 60 > /dev/null 2>&1 &
+c=$!
+if [ "${2:-}" = trap ]; then
+  trap 'kill "$c" 2> /dev/null; printf term > "$1"; printf bye; exit 7' TERM
+  trap 'kill "$c" 2> /dev/null; printf int > "$1"; printf bye; exit 9' INT
+fi
+printf '%s %s\n' "$$" "$c" > "$1.pids"
+wait "$c"
+EOF2
+chmod +x "$H/sig.sh"
+mkdir -p "$WORK/tmpd"
+# signal_wrapped <name> <signal> [trap]: start the wrapped sig.sh, send <signal> to the wrapper's pid once the hook
+# waits, and give the wrapper 20 s to end. Sets sw_rc (142: it had to be killed) and sw_secs; leaves no process behind.
+signal_wrapped() {
+  local m="$WORK/sig.$1" wp i=0 hp sp
+  claude_payload "sess-sig-$1" Stop > "$WORK/p.json"
+  # perl resets INT first: a bash background job starts with INT ignored, and then nothing below it could trap INT.
+  TMPDIR="$WORK/tmpd" perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$H/hook-run.sh" aw:sig "$H/sig.sh" "$m" ${3:+"$3"} < "$WORK/p.json" > "$m.o" 2> "$m.e" &
+  wp=$!
+  while [ ! -s "$m.pids" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  read -r hp sp < "$m.pids"
+  local t0=$SECONDS
+  kill "-$2" "$wp" 2> /dev/null
+  i=0
+  while kill -0 "$wp" 2> /dev/null; do
+    if [ "$i" -ge 400 ]; then kill -9 "$wp" 2> /dev/null; wait "$wp" 2> /dev/null; sw_rc=142; break; fi
+    sleep 0.05; i=$((i + 1))
+  done
+  if [ "$i" -lt 400 ]; then wait "$wp" 2> /dev/null; sw_rc=$?; fi
+  sw_secs=$((SECONDS - t0))
+  sleep 0.2
+  sw_hook="$(kill -0 "$hp" 2> /dev/null && echo alive || echo gone)"
+  kill -9 "$hp" 2> /dev/null
+  kill -9 "$sp" 2> /dev/null
+}
+if command -v perl > /dev/null 2>&1; then
+  signal_wrapped term TERM trap
+  check "TERM: the hook's own TERM trap ran" "$(cat "$WORK/sig.term" 2> /dev/null)" "term"
+  check "TERM: the wrapper exits with what the hook returned" "$sw_rc" "7"
+  check "TERM: what the hook printed in its trap passes" "$(cat "$WORK/sig.term.o" 2> /dev/null)" "bye"
+  check "TERM: the wrapper ends with the hook, not after its 60 s" "$([ "$sw_secs" -lt 20 ] && echo fast || echo "$sw_secs s")" "fast"
+  check "TERM: the call is recorded with the hook's exit code" "$(field "$COSTS/sess-sig-term.jsonl" '[.hook, .rc] | map(tostring) | join(",")')" "sig,7"
+  signal_wrapped int INT trap
+  check "INT: the hook's own INT trap ran, exit code kept" "$(cat "$WORK/sig.int" 2> /dev/null):$sw_rc" "int:9"
+  signal_wrapped plain TERM
+  check "TERM, a hook with no trap: it dies of the signal" "$sw_hook" "gone"
+  check "TERM, a hook with no trap: exit 143" "$sw_rc" "143"
+  check "TMPDIR: the wrapper leaves no file behind" "$(ls -A "$WORK/tmpd" | wc -l | tr -d ' ')" "0"
+else
+  echo "skip - signals through the wrapper (no perl to start it with INT at its default)"; skipped=$((skipped + 1))
+fi
+
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
