@@ -35,9 +35,9 @@ public sealed class HookCostsCommandTests : IDisposable
 
         Assert.Equal(0, result.Exit);
         Assert.Contains("hook costs: 12 records in 3 session files; skipped lines: 1 cut off, 0 over 4 KiB, 0 invalid", result.Out, StringComparison.Ordinal);
-        Assert.Matches(@"(?m)^claude\s+done-gate\s+2\s+55\.1\s+10002\.3\s+0\s+0\s+0\s+0:2$", result.Out);
-        Assert.Matches(@"(?m)^claude\s+trait-check-stop\s+1\s+-\s+-\s+1\s+0\s+0\s+0:1$", result.Out);
-        Assert.Matches(@"(?m)^codex\s+block-destructive\s+2\s+\S+\s+\S+\s+0\s+0\s+88\s+0:1 2:1$", result.Out);
+        Assert.Matches(@"(?m)^claude\s+done-gate\s+2\s+55\.1\s+10002\.3\s+0\s+0\s+0\s+0\s+0:2$", result.Out);
+        Assert.Matches(@"(?m)^claude\s+trait-check-stop\s+1\s+-\s+-\s+1\s+0\s+0\s+0\s+0:1$", result.Out);
+        Assert.Matches(@"(?m)^codex\s+block-destructive\s+2\s+\S+\s+\S+\s+0\s+0\s+0\s+88\s+0:1 2:1$", result.Out);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -96,8 +96,27 @@ public sealed class HookCostsCommandTests : IDisposable
         var text = await _cli.Run("hook-costs");
         var json = await _cli.Run("hook-costs", "--json");
 
-        Assert.Matches(@"(?m)^claude\s+prompt-sort\s+1\s+812\.0\s+812\.0\s+0\s+0\s+0\s+0:1 skip:2$", text.Out);
+        Assert.Matches(@"(?m)^claude\s+prompt-sort\s+1\s+812\.0\s+812\.0\s+0\s+0\s+0\s+0\s+0:1 skip:2$", text.Out);
         Assert.Contains("\"budgetSkips\":2", json.Out.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Watchdog_kills_have_their_own_column_json_field_over_line_and_notice_and_stay_out_of_the_p95()
+    {
+        // The checked-in budgets: done-gate 10 s, 3 kills a session. Four kills at 10.002 s and two calls of 55 ms.
+        _ = Directory.CreateDirectory(_cli.File("hook-costs"));
+        var kill = HookCostLine.Of("done-gate", us: 10_002_000, wd: true);
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-wd.jsonl"), HookCostLine.Of("done-gate", us: 55_000) + HookCostLine.Of("done-gate", us: 55_000) + kill + kill + kill + kill, TestContext.Current.CancellationToken);
+
+        var text = await _cli.Run("hook-costs");
+        var json = await _cli.Run("hook-costs", "--json");
+
+        Assert.Matches(@"(?m)^provider\s+hook\s+calls\s+p50 ms\s+p95 ms\s+untimed\s+killed\s+out B\s+err B\s+rc$", text.Out);
+        Assert.Matches(@"(?m)^claude\s+done-gate\s+6\s+55\.0\s+55\.0\s+0\s+4\s+0\s+0\s+0:6$", text.Out);
+        Assert.Contains("over budget: session sess-wd done-gate watchdogKills 4 > 3 (set AW_HOOK_BUDGET_DONE_GATE_WATCHDOGKILLS) [must always run: no flag]", text.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("durationMs", text.Out, StringComparison.Ordinal);
+        Assert.Contains("NOTICE hook done-gate is over budget in session sess-wd: watchdog kills 4 > 3. To change the budget, set AW_HOOK_BUDGET_DONE_GATE_WATCHDOGKILLS, or hooks.done-gate.watchdogKills in ", text.Out, StringComparison.Ordinal);
+        Assert.Contains("\"watchdogKills\":4", json.Out.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

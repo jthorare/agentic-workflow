@@ -12,6 +12,9 @@ public static class HookBudgetKeys
     /// <summary>How often the hook ran.</summary>
     public const string Calls = "calls";
 
+    /// <summary>How often the hook's own watchdog ended a call.</summary>
+    public const string WatchdogKills = "watchdogKills";
+
     private const string Prefix = "AW_HOOK_BUDGET_";
 
     /// <summary>Every key.</summary>

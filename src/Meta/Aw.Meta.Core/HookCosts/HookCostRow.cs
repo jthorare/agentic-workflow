@@ -15,4 +15,7 @@ public sealed record HookCostRow(string Provider, string Hook, int Calls, int Un
 {
     /// <summary>The calls the budget skip answered instead of the hook. They are not in <see cref="Calls"/> or any other figure of the row.</summary>
     public int BudgetSkips { get; init; }
+
+    /// <summary>The calls the hook's own watchdog ended. They are in <see cref="Calls"/>, the bytes and <see cref="TotalMs"/>, and in no percentile.</summary>
+    public int WatchdogKills { get; init; }
 }
