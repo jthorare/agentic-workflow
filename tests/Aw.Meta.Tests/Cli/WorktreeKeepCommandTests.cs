@@ -1,0 +1,112 @@
+using System.Text.Json;
+
+namespace Aw.Meta.Tests.Cli;
+
+/// <summary>Issue 4604 over real git: a tree kept with worktree-keep outlives the merge-run sweep of its pull request, and goes with the first sweep after its release.</summary>
+[System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+public sealed class WorktreeKeepCommandTests : IDisposable
+{
+    private readonly WorktreeLab _lab = new();
+    private string _feat = string.Empty;
+
+    // Pull request 7 (branch feat) is open with a worktree; `gh pr merge 7` lands its head on main and flips it to MERGED, as GitHub would.
+    private async Task Open()
+    {
+        await _lab.Init();
+        var head = await _lab.Branch("feat", pr: 7);
+        _feat = _lab.Tree("feat");
+        await _lab.Team(roots: [_lab.Root]);
+        await _lab.Gh((7, "OPEN", "feat"));
+        await File.WriteAllTextAsync(
+            Path.Combine(_lab.GhState, "merge-7.sh"),
+            $"git -C '{_lab.Repo}' push -q origin {head}:refs/heads/main && sed -i.bak 's/\"state\":\"OPEN\"/\"state\":\"MERGED\"/' '{_lab.GhState}/view-7.json' && sed -i.bak 's/\"number\":7,\"state\":\"OPEN\"/\"number\":7,\"state\":\"MERGED\"/' '{_lab.GhState}/list.json'\n",
+            TestContext.Current.CancellationToken);
+    }
+
+    private string Porcelain() => WorktreeLab.GitOut(_lab.Repo, "worktree", "list", "--porcelain");
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_kept_tree_outlives_its_merge_and_goes_with_the_first_sweep_after_its_release()
+    {
+        await Open();
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.Matches(@"^kept: \S*feat \(shots queued\)\s*$", keep.Out);
+        Assert.Contains("locked shots queued", Porcelain(), StringComparison.Ordinal);
+
+        Assert.Equal(0, (await _lab.Cli.Run("gate-run", "7")).Exit);
+        var merge = await _lab.Cli.Run("merge-run", "7");
+
+        Assert.True(merge.Out.Contains("MERGED #7", StringComparison.Ordinal), merge.Out + merge.Err);
+        Assert.Matches(@"kept 1 \(\S*feat: locked \(git worktree lock\): shots queued", merge.Out);
+        Assert.True(Directory.Exists(_feat));
+
+        var release = await _lab.Cli.Run("worktree-keep", _feat, "--release");
+
+        Assert.True(release.Exit == 0, release.Out + release.Err);
+        Assert.Matches(@"^released: \S*feat\s*$", release.Out);
+        Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
+
+        var sweep = await _lab.Cli.Run("worktree-sweep", "--pr", "7");
+
+        Assert.False(Directory.Exists(_feat), sweep.Out + sweep.Err);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Keeping_twice_replaces_the_reason_and_releasing_twice_is_ok()
+    {
+        await Open();
+        _ = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        var again = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "perf run queued");
+
+        Assert.True(again.Exit == 0, again.Out + again.Err);
+        Assert.Matches("^kept: \\S*feat \\(perf run queued\\); replaced \"shots queued\"\\s*$", again.Out);
+        Assert.Contains("locked perf run queued", Porcelain(), StringComparison.Ordinal);
+
+        _ = await _lab.Cli.Run("worktree-keep", _feat, "--release");
+        var second = await _lab.Cli.Run("worktree-keep", _feat, "--release");
+
+        Assert.True(second.Exit == 0, second.Out + second.Err);
+        Assert.Matches(@"^released: \S*feat \(was not kept\)\s*$", second.Out);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_shared_checkout_and_a_path_that_is_no_worktree_are_refused()
+    {
+        await Open();
+
+        var main = await _lab.Cli.Run("worktree-keep", _lab.Repo, "--reason", "shots queued");
+        var none = await _lab.Cli.Run("worktree-keep", _lab.Cli.File("elsewhere"), "--reason", "shots queued");
+
+        Assert.Equal(2, main.Exit);
+        Assert.StartsWith("AW-META-029: ", main.Err, StringComparison.Ordinal);
+        Assert.Equal(2, none.Exit);
+        Assert.StartsWith("AW-META-029: ", none.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_keep_without_a_reason_and_a_release_with_one_are_usage_errors()
+    {
+        await Open();
+
+        var bare = await _lab.Cli.Run("worktree-keep", _feat);
+        var both = await _lab.Cli.Run("worktree-keep", _feat, "--release", "--reason", "shots queued");
+        var json = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued", "--json");
+
+        Assert.Equal(2, bare.Exit);
+        Assert.StartsWith("AW-META-001: ", bare.Err, StringComparison.Ordinal);
+        Assert.Equal(2, both.Exit);
+        Assert.StartsWith("AW-META-001: ", both.Err, StringComparison.Ordinal);
+        Assert.Equal(0, json.Exit);
+        using var document = JsonDocument.Parse(json.Out);
+        Assert.True(document.RootElement.GetProperty("kept").GetBoolean());
+        Assert.Equal("shots queued", document.RootElement.GetProperty("reason").GetString());
+        Assert.False(document.RootElement.GetProperty("wasKept").GetBoolean());
+    }
+
+    public void Dispose() => _lab.Dispose();
+}

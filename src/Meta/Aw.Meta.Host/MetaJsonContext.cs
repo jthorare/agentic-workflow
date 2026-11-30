@@ -41,6 +41,7 @@ using Aw.Meta.Features.SyncInbox;
 using Aw.Meta.Features.Team;
 using Aw.Meta.Features.Usage;
 using Aw.Meta.Features.Watch;
+using Aw.Meta.Features.WorktreeKeep;
 using Aw.Meta.Features.WorktreeList;
 using Aw.Meta.Features.WorktreeSweep;
 
@@ -82,6 +83,7 @@ namespace Aw.Meta.Host;
 [JsonSerializable(typeof(WatchResponse))]
 [JsonSerializable(typeof(ListWorktreesResponse))]
 [JsonSerializable(typeof(SweepWorktreesResponse))]
+[JsonSerializable(typeof(KeepWorktreeResponse))]
 [JsonSerializable(typeof(LaneSendResponse))]
 [JsonSerializable(typeof(LanesContextResponse))]
 [JsonSerializable(typeof(LaneRecycleResponse))]
