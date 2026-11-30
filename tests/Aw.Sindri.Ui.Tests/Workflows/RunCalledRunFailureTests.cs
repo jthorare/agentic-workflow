@@ -314,6 +314,38 @@ public sealed class RunCalledRunFailureTests
     }
 
     [Fact]
+    public async Task A_parent_run_that_is_gone_keeps_the_called_run_open_and_says_so()
+    {
+        // #4672 item 9: the way back reads the parent run before the page moves, as "Open that run" reads the called run
+        var page = await OnTheParentRun();
+        await page.OpenFailedStep(Token);
+        _ = _f.Server.WorkflowRunAnswers.Remove(RunId);   // GET /sindri/workflow-runs/morning-check@1:1 answers 404 SND-GRAPH-101
+
+        Assert.True(await page.ReturnToParentRun(Token), "the page had no way back to the parent run");
+
+        Assert.Equal((true, Called, false), (page.IsRun, page.Run.Id, page.Run.IsFailed));
+        Assert.Equal((true, "The run you came from is no longer kept."), (page.Run.HasNotice, page.Run.NoticeText));
+        Assert.False(await page.ReturnToParentRun(Token), "the way back to a run that is gone is still offered");
+        Assert.Equal("Back to " + page.Runs.Title, page.CrumbName);
+    }
+
+    [Fact]
+    public async Task The_way_back_does_not_pull_the_page_when_the_person_left_during_the_parent_runs_read()
+    {
+        var page = await OnTheParentRun();
+        await page.OpenFailedStep(Token);
+        var gate = new TaskCompletionSource();
+        _f.Server.WorkflowRunGates[RunId] = gate;
+
+        var returning = page.ReturnToParentRun(Token);
+        page.Back();   // up to the called workflow's runs
+        gate.SetResult();
+        await returning;
+
+        Assert.Equal((true, "nightly"), (page.IsRuns, page.Runs.Slug));
+    }
+
+    [Fact]
     public async Task The_way_back_to_the_parent_run_ends_when_the_person_goes_elsewhere()
     {
         var page = await OnTheParentRun();
