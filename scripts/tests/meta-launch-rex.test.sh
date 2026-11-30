@@ -51,7 +51,8 @@ done
 #   server status   exit $FAKE_REX_STATUS_RC (default 0; 4 is rex's "the server could not be reached")
 #   ls --json       $WORK/rex-ls.json, else no sessions; exit $FAKE_REX_LS_RC
 #   new             {"session_id":"session:0001"}; FAKE_REX_NEW=empty answers {} and FAKE_REX_NEW=fail exits 1
-#   split           {"block_ids":["block:000<n>"]} for the n-th split; the split numbered $FAKE_REX_SPLIT_FAIL_ON exits 1
+#   split           {"block_ids":["block:000<n>"]} for the n-th split; the split numbered $FAKE_REX_SPLIT_FAIL_ON exits 1,
+#                   the one numbered $FAKE_REX_SPLIT_EMPTY_ON answers without a block id
 mkdir -p "$WORK/fakes-rex" "$WORK/fakes-none"
 cat > "$WORK/fakes-rex/rex" <<EOF
 #!/bin/sh
@@ -68,6 +69,7 @@ case "\$1" in
   split)
     n=\$(( \$(cat "$WORK/rex.n" 2> /dev/null || echo 0) + 1 )); echo "\$n" > "$WORK/rex.n"
     if [ "\${FAKE_REX_SPLIT_FAIL_ON:-}" = "\$n" ]; then echo "rex: split failed" >&2; exit 1; fi
+    if [ "\${FAKE_REX_SPLIT_EMPTY_ON:-}" = "\$n" ]; then echo '{"block_ids":[]}'; exit 0; fi
     printf '{"anchor_block_id":"block:anchor","block_ids":["block:000%s"],"split_ids":["split:000%s"],"revision":2}\n' "\$n" "\$n" ;;
   *) echo "fake rex: unexpected call: \$*" >&2; exit 2 ;;
 esac
@@ -154,6 +156,23 @@ launch "$WORK/fakes-rex"
 unset FAKE_REX_LS_RC
 check "rex ls fails: exit 1, no session made" "$RC:$(ncalls):$(grep -c 'rex --autostart=false ls --json' <<< "$OUT")" "1:2:1"
 
+# ---- rex ls answers in a shape the launcher can't read: refuse, never make a second session by mistake ----
+bad_ls() { # <name> <answer> <first line>
+  printf '%s\n' "$2" > "$WORK/rex-ls.json"
+  launch "$WORK/fakes-rex"
+  rm -f "$WORK/rex-ls.json"
+  check "rex ls answers $1: exit 1, no rex new" "$RC:$(calls)" "1:$PROBE"
+  check "rex ls answers $1: the error says it can't read the answer, shows its first line only, and that no session was made" \
+    "$(grep -c "rex --autostart=false ls --json gave an answer aw-meta-launch can't read.*first line: $3\$" <<< "$OUT"):$(grep -c 'no Rex session was made' <<< "$OUT"):$(grep -c 'SECOND LINE' <<< "$OUT")" "1:1:0"
+}
+bad_ls "a top-level array" '[]' '\[\]'
+bad_ls "rows with id and name keys" '{"sessions":[{"id":"session:abcd","name":"t1"}]}
+SECOND LINE' '{"sessions":\[{"id":"session:abcd","name":"t1"}\]}'
+bad_ls "text that is not JSON" 'SESSION  LABEL
+SECOND LINE t1' 'SESSION  LABEL'
+bad_ls "an object without sessions" '{"items":[]}' '{"items":\[\]}'
+bad_ls "a row whose label is not a string" '{"sessions":[{"session_id":"session:abcd","label":null}]}' '{"sessions":\[{"session_id":"session:abcd","label":null}\]}'
+
 # ---- a split fails in the middle ----
 FAKE_REX_SPLIT_FAIL_ON=2; export FAKE_REX_SPLIT_FAIL_ON
 launch "$WORK/fakes-rex"
@@ -162,6 +181,11 @@ check "failing split: exit 1 and no later split runs" "$RC:$(ncalls)" "1:5"
 check "failing split: the error names the lane and the command" "$(grep -c 'lane ui: rex --autostart=false split .* failed' <<< "$OUT")" "1"
 check "failing split: the error says the session may be half built and how to remove it" "$(grep -c 'session t1 may be half built.*rex kill session:0001' <<< "$OUT")" "1"
 check "failing split: no claim that the session is ready" "$(grep -c 'open session t1 in the Rex app' <<< "$OUT")" "0"
+
+FAKE_REX_SPLIT_EMPTY_ON=1; export FAKE_REX_SPLIT_EMPTY_ON
+launch "$WORK/fakes-rex"
+unset FAKE_REX_SPLIT_EMPTY_ON
+check "split without a block id: exit 1, the missing id is named, no later split runs" "$RC:$(ncalls):$(grep -c 'lane api: rex --autostart=false split .* returned no block id' <<< "$OUT")" "1:4:1"
 
 # ---- rex new fails, or answers without an id ----
 FAKE_REX_NEW=fail; export FAKE_REX_NEW
