@@ -130,7 +130,8 @@ internal sealed partial class WorkflowsPageViewModel
     private static string RunCancelFailed(Error error) =>
         string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) ? Labels.WfDeleteCancelUnsure(error) : Labels.WfCancelRefused(error);
 
-    // Every read of the open workflow's runs goes through here, so a run whose cancel was sent is seen when it has ended.
+    // Every read of the open workflow's runs that the page makes goes through here, so a run whose cancel was sent is seen when it has ended. The one read that does
+    // not is the graph editor's own after a graph edit (GraphEditViewModel.ReadPage, which holds the runs and not the page): the page's next read sees the run.
     private async Task ReadRuns(Uri url, string slug, string name, CancellationToken cancellationToken)
     {
         await Runs.Read(url, slug, name, cancellationToken).ConfigureAwait(true);
@@ -138,7 +139,8 @@ internal sealed partial class WorkflowsPageViewModel
     }
 
     // The runs were read: when the awaited run is no longer going, Delete is on again and the line says how the run ended. A read still on the way or one that failed
-    // says nothing about the run. A run that is not among the rows (a filter, an older page) can't be watched, so Delete is on and the line says to check it.
+    // says nothing about the run. The run is looked for among every run read, not the table's rows: a status or date filter hides rows, not what Sindri served (#4682).
+    // A run that was not read (it is on an older page that is not shown) can't be watched, so Delete is on and the line says to check it.
     private void SeeAwaitedRun(string slug)
     {
         if (!string.Equals(Runs.Slug, slug, StringComparison.Ordinal) || Runs.IsReading || Runs.IsFailed || !_awaitedRuns.TryGetValue(slug, out var run))
@@ -146,7 +148,7 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
-        var row = Runs.Rows.FirstOrDefault(r => string.Equals(r.Id, run, StringComparison.Ordinal));
+        var row = Runs.Served(run);
         if (row is not null && RunStatus.IsLive(row.Status))
         {
             return;

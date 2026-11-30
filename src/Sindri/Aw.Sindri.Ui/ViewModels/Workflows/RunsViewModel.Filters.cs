@@ -56,6 +56,11 @@ internal sealed partial class RunsViewModel
     /// <summary>The ticked runs, newest first, whether or not a filter hides them.</summary>
     internal IReadOnlyList<RunRowViewModel> Ticked => [.. _all.Where(r => r.IsSelected)];
 
+    /// <summary>The run with this id among every run read (the newest page and the older pages shown), whether or not a filter hides it; null when it was not read.</summary>
+    /// <param name="runId">The run.</param>
+    /// <returns>The run's row, or null.</returns>
+    internal RunRowViewModel? Served(string runId) => _all.FirstOrDefault(r => string.Equals(r.Id, runId, StringComparison.Ordinal));
+
     /// <summary>"Compare 2".</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string CompareText => Labels.WfCompare(2);
