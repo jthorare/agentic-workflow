@@ -251,6 +251,36 @@ public sealed class RunCalledRunFailureTests
     }
 
     [Fact]
+    public async Task Open_that_run_is_off_once_its_reads_said_the_run_is_gone_and_stays_off_when_the_run_is_read_again()
+    {
+        // #4672 item 12: the button stays where it is, turned off, so the line under it is the only thing left to read; a second press reads nothing
+        var page = await OnTheParentRun();
+        Assert.True(page.Run.Failure!.CanOpen, "the button is off before any press");
+        _ = _f.Server.WorkflowRunAnswers.Remove(Called);
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, false), (page.Run.Failure!.HasOpenFix, page.Run.Failure.CanOpen));
+        var reads = _f.Server.WorkflowRunCalls;
+        await page.OpenFailedStep(Token);
+        Assert.Equal(reads, _f.Server.WorkflowRunCalls);
+
+        await page.Show(Url, Token);
+
+        Assert.Equal((true, false, "That run is no longer kept."), (page.Run.Failure!.HasOpenFix, page.Run.Failure.CanOpen, page.Run.Failure.OpenNote));
+    }
+
+    [Fact]
+    public async Task Open_that_run_is_off_once_its_reads_said_the_workflow_was_deleted()
+    {
+        var page = await OnTheParentRun();
+        _ = _f.Server.WorkflowAnswers.Remove("nightly");
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, false), (page.Run.Failure!.HasOpenFix, page.Run.Failure.CanOpen));
+    }
+
+    [Fact]
     public async Task The_line_under_Open_that_run_does_not_follow_the_person_to_another_run()
     {
         var page = await OnTheParentRun();
