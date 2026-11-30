@@ -45,6 +45,8 @@ contract: bump `v`.
 | `err` | integer or null | Bytes the hook wrote to stderr. |
 | `call` | string or null | The call's id, `<sid>:<pid>:<t0>`: the exact `AW_HOOK_CALL` value the hook saw (below). `null` only for a value that fails its rule. |
 
+| `skip` | `1`, or absent | Present only on a call the budget skip answered: the hook did not run (see "Budget skip"). Such a record has `rc` 0, `out` 0 and `err` 0, and `us` is the time the check took. |
+
 `judge` and `cache` fields stay absent until a later PR, when the hooks report them. A reader ignores a field it does not know.
 
 ### What `us`, `out` and `err` cover
@@ -115,6 +117,54 @@ per-tool hooks (`context-guard`, `external-write-guard`, `retry-record`, `fleet-
 missing wrapper exits 127, a non-blocking error, so the call goes through. And a hook on every Bash call would pay ~7 ms each
 time. `git-context` and `prism-context` stay unwrapped too: their installer adds them only when absent, so a wrap would reach
 fresh installs only.
+
+## Budget skip
+
+Off by default. A hook over its budget only gets a notice (`docs/csharp/meta.md` "Hook costs and budgets"). The owner can
+turn the skip on for one advisory hook. Then the wrapper and the adapters stop running that hook for the rest of a session
+in which it is over.
+
+**What must hold.** `aw_hook_cost_skip <hook> <event> <sid> <t0> [call]` in `config/lib/hook-cost.sh` is the one check.
+`hook-run.sh` (Claude) and `aw_adapter_run` (Codex, Cursor) call it right before they would run the hook. It says skip only
+when all of these hold:
+
+1. The hook is on the lib's advisory list (`aw_hook_cost_advisory`): `judge-health`, `prompt-sort`, `sindri-nudge` and
+   `sindri-tasks`. These hooks only add context and never deny. The list is the `advisory` list of
+   `config/policy/hook-budgets.json`; `config/hooks/tests/hook-budget-skip.test.sh` pins the two together.
+2. The payload has a session id that passes the record's rule.
+3. `$AW_STATE_DIR/meta/hook-costs/over/<session>.<hook>` is a regular file whose first line is `enforce skip`. `aw-meta`
+   writes that line when the hook is over a budget in that session and its `enforce` setting is `skip`.
+4. `AW_HOOK_SKIP_DISABLE` is not `1` in the session's environment.
+
+Any doubt runs the hook: no state folder, a symlink at the flag's path, a flag that can't be read.
+
+**A mandatory hook is never skipped.** The lib has no list of mandatory hooks to get wrong: it skips only the four names
+above, so the safety group, the gates and every hook added later always run. No file and no environment variable changes
+that. `aw-meta` also never writes a flag for a hook on the `mandatory` list. The suite forges a skip flag for every name on
+that list and checks that the hook still runs and still denies, through the wrapper and through the Codex adapter.
+
+**What a skipped call does.** The caller exits 0 and prints nothing, as if the hook had nothing to say. The lib writes two
+lines:
+
+- One cost record with `"skip":1`, `rc` 0 and no bytes.
+- One row in `failopen.log` with cause `budget-skip`, the way a hook logs its other fail-open causes:
+  `{"ts":"…Z","event":"HOOK-FAILOPEN","hook":"prompt-sort","cause":"budget-skip","provider":"claude"}`.
+
+On Claude Code only the wrapped hooks pass the check ("Which Claude hooks are wrapped"). All four advisory hooks are
+wrapped.
+
+**Cost.** With no flag the check is one `case`, one match and one file test: builtins only, no fork, no `jq`, no `aw-meta`
+call. A skip reads one line of the flag with `read`, then pays for the record and one `date` for the failopen row.
+
+**How long it lasts, and the way back.** A flag is per session and hook, so the hook runs again in the next session. A
+skipped call moves no budget figure, so the hook stays over, and skipped, until its session ends. To run the hook again
+sooner:
+
+- Set `enforce` back to `notice` (the box file, or `AW_HOOK_BUDGET_<HOOK>_ENFORCE=notice` where `aw-meta` runs). The next
+  `aw-meta health` or `aw-meta hook-costs` rewrites the flag without the skip line.
+- Or raise the budget: the same run removes the flag.
+- Or set `AW_HOOK_SKIP_DISABLE=1` in the session's environment: no hook is skipped there, at once.
+- Deleting the flag file works until the next `aw-meta health` or `aw-meta hook-costs`, which writes it again.
 
 ## Fixture
 

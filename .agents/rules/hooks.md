@@ -172,6 +172,7 @@ A hook **fails open** when its own error turns into an allow or a let-through: j
   - `done-gate`: `transcript-unreadable`, `no-assistant-line`, `transcript-line-unparsable`, `judge-ask-check-exit-<N>`, `judge-brief-exit-<N>` (but not "no brief for …"), `timeout` (the hook outlived `AW_DONE_GATE_BUDGET_MS`, default 10000; it exits 0 and prints nothing)
   - `outbox-flush`: `outbox-unreadable`
   - `prompt-sort`, `sindri-nudge`, `sindri-tasks`: `timeout` (the hook or its CLI outlived its budget and the hook printed nothing)
+  - `judge-health`, `prompt-sort`, `sindri-nudge`, `sindri-tasks`: `budget-skip` (logged by `config/lib/hook-cost.sh`, not the hook: the hook is over its budget in this session with `enforce` set to `skip`, so the wrapper or the adapter did not run it; `docs/hooks/hook-costs.md` "Budget skip")
   - `meta-stop-gate`: `meta-exit-<N>` (aw-meta erroring; exit 1 is its block, not a failure)
   - `meta-outbox`: `meta-exit-<N>`
   - `meta-lane-gate`: `lane-inbox-exit-<N>`, `lane-reply-exit-<N>`, `lane-stop-check-exit-<N>` (exit 1 is its block, not a failure), each followed by `-AW-META-NNN` when aw-meta printed a coded error (the code only, never its text), and `lane-name-invalid`
