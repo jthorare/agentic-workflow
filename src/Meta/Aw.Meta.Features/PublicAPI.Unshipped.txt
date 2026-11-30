@@ -1447,6 +1447,8 @@ static Aw.Meta.Features.ProblemSync.SyncProblemsResponse.operator !=(Aw.Meta.Fea
 static Aw.Meta.Features.ProblemSync.SyncProblemsResponse.operator ==(Aw.Meta.Features.ProblemSync.SyncProblemsResponse? left, Aw.Meta.Features.ProblemSync.SyncProblemsResponse? right) -> bool
 Aw.Meta.Features.Health.HealthResponse.ProblemOverrides.get -> int
 Aw.Meta.Features.Health.HealthResponse.ProblemOverrides.init -> void
+Aw.Meta.Features.Health.HealthResponse.ProblemOverridesCapped.get -> bool
+Aw.Meta.Features.Health.HealthResponse.ProblemOverridesCapped.init -> void
 Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.init -> void
 Aw.Meta.Features.Health.HealthResponse.StaleBinaries.get -> string?
