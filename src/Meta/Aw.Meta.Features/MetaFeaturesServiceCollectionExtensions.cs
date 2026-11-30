@@ -226,7 +226,8 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<IValidator<SweepWorktreesRequest>, SweepWorktreesValidator>()
         .Validated<SweepWorktreesService, SweepWorktreesRequest, SweepWorktreesResponse>()
         .AddScoped<KeepWorktreeService>()
-        .Plain<KeepWorktreeService, KeepWorktreeRequest, KeepWorktreeResponse>();
+        .AddScoped<IValidator<KeepWorktreeRequest>, KeepWorktreeValidator>()
+        .Validated<KeepWorktreeService, KeepWorktreeRequest, KeepWorktreeResponse>();
 
     // Exposes an already registered service as its IService.
     private static IServiceCollection Plain<TService, TRequest, TResponse>(this IServiceCollection services)

@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Commands;
 using Aw.Meta.Core.Config;
+using Aw.Meta.Core.Worktrees;
 using Aw.Meta.Features.WorktreeKeep;
 using Aw.Meta.Testing;
 
@@ -24,8 +25,10 @@ public sealed class KeepWorktreeTests
     {
         _ = _world.Runner.When("worktree list --porcelain", porcelain).When("worktree lock", string.Empty).When("worktree unlock", string.Empty);
         await _world.Ready();
-        return await new KeepWorktreeService().Handle(request, CancellationToken.None);
+        return await Service().Handle(request, CancellationToken.None);
     }
+
+    private KeepWorktreeService Service() => new(_world.Config, new WorktreeKeeper(_world.Repo, _world.Paths, _world.WorktreeFiles));
 
     private List<string> LockCalls() => [.. _world.Runner.Lines.Where(static l => l.Contains("worktree lock", StringComparison.Ordinal) || l.Contains("worktree unlock", StringComparison.Ordinal))];
 
@@ -113,7 +116,7 @@ public sealed class KeepWorktreeTests
         _ = _world.Runner.When("worktree list --porcelain", "worktree /bare\nHEAD aaaaaaa\nbranch refs/heads/main\n" + Tree("/work")).When("worktree lock", string.Empty);
         _ = await _world.Config.Save(new TeamConfig("t1", "/work", ["meta", "api"], "meta"), CancellationToken.None);
 
-        var result = await new KeepWorktreeService().Handle(new KeepWorktreeRequest("/work", "shots queued"), CancellationToken.None);
+        var result = await Service().Handle(new KeepWorktreeRequest("/work", "shots queued"), CancellationToken.None);
 
         Assert.Equal(MetaErrors.WorktreeNotKeepable.Code, result.Error.Code);
         Assert.Contains("shared checkout", result.Error.Message, StringComparison.Ordinal);
@@ -149,7 +152,7 @@ public sealed class KeepWorktreeTests
     [Fact, Trait("Lane", "unit")]
     public async Task Without_a_team_config_nothing_is_run()
     {
-        var result = await new KeepWorktreeService().Handle(new KeepWorktreeRequest(Lane, "shots queued"), CancellationToken.None);
+        var result = await Service().Handle(new KeepWorktreeRequest(Lane, "shots queued"), CancellationToken.None);
 
         Assert.Equal(MetaErrors.NoTeamConfig.Code, result.Error.Code);
         Assert.Empty(_world.Runner.Lines);
