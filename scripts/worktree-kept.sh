@@ -80,8 +80,10 @@ steps_begin() {
   # Why two waiters can't both take one leftover: mkdir gives the claim for owner D to one of them. A lock.d of D is
   # removed only under that claim, so while the claim holder still reads D, the folder is D's old one and nobody else
   # removes it. A waiter that read D earlier and gets the claim later reads a new owner (or none) and removes nothing.
+  # The same holds for a claim: a live claimer writes its pid within a few file calls, so a claim that a waiter has read
+  # with no pid for 3 s in a row is a dead waiter's, and a fresh claim is never that old.
   # After the removal every waiter is back at the plain mkdir, which one of them wins.
-  local owner claim empty=0
+  local owner claim empty=0 cempty=0
   until mkdir "$kd/lock.d" 2> /dev/null; do
     owner="$(cat "$kd/lock.d/pid" 2> /dev/null)"
     if [ -z "$owner" ]; then empty=$((empty + 1)); else empty=0; fi
@@ -91,12 +93,16 @@ steps_begin() {
         echo $$ > "$claim/pid"
         if [ "$(cat "$kd/lock.d/pid" 2> /dev/null)" = "$owner" ]; then rm -f "$kd/lock.d/pid"; rmdir "$kd/lock.d" 2> /dev/null; fi
         rm -f "$claim/pid"; rmdir "$claim" 2> /dev/null
-        empty=0
+        empty=0; cempty=0
         continue
       fi
       # A claim whose holder died stays: remove it when its pid is dead. The claim is held for a few file calls only.
       owner="$(cat "$claim/pid" 2> /dev/null)"
-      if [ -n "$owner" ] && ! kill -0 "$owner" 2> /dev/null; then rm -f "$claim/pid"; rmdir "$claim" 2> /dev/null; fi
+      # A claim with no pid file for 3 s is a waiter killed between its mkdir and its pid: remove it, as lock.d is.
+      if [ -z "$owner" ]; then cempty=$((cempty + 1)); else cempty=0; fi
+      if { [ -n "$owner" ] && ! kill -0 "$owner" 2> /dev/null; } || [ "$cempty" -gt 30 ]; then
+        rm -f "$claim/pid"; rmdir "$claim" 2> /dev/null; cempty=0
+      fi
     fi
     sleep 0.1
   done
