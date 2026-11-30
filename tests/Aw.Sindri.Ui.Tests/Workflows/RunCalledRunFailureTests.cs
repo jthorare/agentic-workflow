@@ -75,6 +75,38 @@ public sealed class RunCalledRunFailureTests
     }
 
     [Fact]
+    public async Task Back_while_the_called_workflow_is_read_keeps_the_page_where_the_person_went()
+    {
+        var page = await OnTheParentRun();
+        var gate = new TaskCompletionSource();
+        _f.Server.WorkflowGates["nightly"] = gate;
+
+        var opening = page.OpenFailedStep(Token);
+        page.Back();
+        gate.SetResult();
+        await opening;
+
+        Assert.False(page.IsRun, "the page went to the called run after the person left");
+        Assert.NotEqual(Called, page.Run.Id);
+    }
+
+    [Fact]
+    public async Task Another_workflow_opened_while_the_called_one_is_read_stays_open()
+    {
+        var page = await OnTheParentRun();
+        var gate = new TaskCompletionSource();
+        _f.Server.WorkflowGates["nightly"] = gate;
+
+        var opening = page.OpenFailedStep(Token);
+        var other = page.OpenWorkflow(Slug, Token);
+        gate.SetResult();
+        await opening;
+        await other;
+
+        Assert.Equal((true, Slug), (page.IsRuns, page.Runs.Slug));
+    }
+
+    [Fact]
     public async Task Another_failed_step_still_opens_the_step()
     {
         _f.ServeRun("failed");
