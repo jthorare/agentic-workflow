@@ -10,7 +10,8 @@
 # stdout and stdin are its own; a start under `setsid nohup` with no terminal. Several jobs in one tree share the keep
 # (one holder file per wrapper under <git-dir>/aw-kept): the first to end leaves the lock, the last one releases; two
 # wrappers started in the same instant make one keep and one release; a holder file of a dead pid is dropped; a wrapper
-# killed with -9 does not pin the tree; a lock set by hand is never released, also with a stale by-wrapper file; a box
+# killed with -9 does not pin the tree once its job is gone, and its job holds the keep while it runs; TERM or -9 while
+# aw-meta makes the keep leaves no lock that nobody owns; a leftover lock folder is taken over; a lock set by hand is never released, also with a stale by-wrapper file; a box
 # with no flock.
 # Run: bash scripts/tests/worktree-kept.test.sh
 set -uo pipefail
@@ -184,6 +185,44 @@ check "kill -9: the lock and the holder file stay" "$(lock_of "$WT")|$(holders)"
 run --tree "$WT" --reason "next job" -- true
 check "kill -9: the next wrapper releases the tree" "$rc|$(lock_of "$WT")|$(holders)" "0|-|0"
 check "kill -9: one keep by the killed wrapper, one release by the next" "$(calls)" "worktree-keep $WT --reason killed job|worktree-keep $WT --release|"
+
+# --- a wrapper killed with -9 whose job still runs: the job holds the keep until it ends ---
+reset
+hold k "job a"
+kill -KILL "$pid_k"; wait "$pid_k" 2> /dev/null
+job="$(cat "$WORK/out.k.pid")"
+run --tree "$WT" --reason "job b" -- true
+check "kill -9, job alive: the job still runs" "$(kill -0 "$job" 2> /dev/null && echo alive || echo gone)" "alive"
+check "kill -9, job alive: a second wrapper's end leaves the lock and the holder" "$rc|$(lock_of "$WT")|$(holders)" "0|locked job a|1"
+check "kill -9, job alive: no release" "$(calls)" "worktree-keep $WT --reason job a|"
+: > "$WORK/out.k.go"
+for _ in $(seq 1 100); do kill -0 "$job" 2> /dev/null || break; sleep 0.1; done
+run --tree "$WT" --reason "job c" -- true
+check "kill -9, job ended: a later wrapper's end releases the tree" "$rc|$(lock_of "$WT")|$(holders)" "0|-|0"
+check "kill -9, job ended: one keep, one release" "$(calls)" "worktree-keep $WT --reason job a|worktree-keep $WT --release|"
+
+# --- TERM while aw-meta makes the keep: the command does not run and the lock does not stay ---
+reset
+STUB_SLOW=1 PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "slow keep" -- bash -c 'echo ran > "$1"' _ "$WORK/out.ran" > "$WORK/out.1" 2> "$WORK/out.2" &
+wrapper=$!
+for _ in $(seq 1 100); do [ "$(calls)" = "worktree-keep $WT --reason slow keep|" ] && break; sleep 0.1; done
+kill -TERM "$wrapper"; wait "$wrapper"; rc=$?
+check "TERM during the keep: exit 143, the command did not run" "$rc|$([ -e "$WORK/out.ran" ] && echo ran || echo not-run)" "143|not-run"
+check "TERM during the keep: the tree is free, no holder" "$(lock_of "$WT")|$(holders)" "-|0"
+check "TERM during the keep: one keep, then one release" "$(calls)" "worktree-keep $WT --reason slow keep|worktree-keep $WT --release|"
+
+# --- -9 while aw-meta makes the keep: the lock lands with no wrapper alive; the next wrapper owns and releases it ---
+reset
+STUB_SLOW=1 PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "slow keep" -- true > "$WORK/out.1" 2> "$WORK/out.2" &
+wrapper=$!
+for _ in $(seq 1 100); do [ "$(calls)" = "worktree-keep $WT --reason slow keep|" ] && break; sleep 0.1; done
+kill -KILL "$wrapper"; wait "$wrapper" 2> /dev/null
+for _ in $(seq 1 100); do [ "$(lock_of "$WT")" != "-" ] && break; sleep 0.1; done
+check "-9 during the keep: the lock landed" "$(lock_of "$WT")" "locked slow keep"
+run --tree "$WT" --reason "next job" -- true
+check "-9 during the keep: the next wrapper shares the keep" "$(cat "$WORK/out.2")" "worktree-kept: $WT is already kept (slow keep); this run shares the keep, the last job to end releases it"
+check "-9 during the keep: and releases it at its end" "$rc|$(lock_of "$WT")|$(holders)" "0|-|0"
+check "-9 during the keep: one keep, one release" "$(calls)" "worktree-keep $WT --reason slow keep|worktree-keep $WT --release|"
 
 # --- a lock set by hand is never released: two jobs, and a stale by-wrapper file of an older keep ---
 reset
