@@ -53,4 +53,46 @@ public sealed class WorkflowsDeleteRunFormTests
 
         Assert.Equal((true, "Close", "Cancel the run"), (page.IsDeleteInFlightForm, page.DeleteCancelText, page.DeleteCancelRunText));   // one cancel in the row, not two (#4659)
     }
+
+    [Fact]
+    public async Task Cancel_the_run_holds_Delete_until_the_run_has_ended()
+    {
+        var page = await RunForm();
+        ServeRunAs("waiting");   // the cancel is accepted, the run has not stopped yet
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.Equal((true, false, "Cancel sent. Waiting for the run to end."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+        await page.ConfirmDelete(Token);   // a press now would only get the 115 again, and a second cancel after it (#4659)
+        Assert.Equal((1, 1), (_f.Server.DeletedWorkflows.Count, _f.Server.CancelledWorkflowRuns.Count));
+
+        ServeRunAs("cancelled");
+        await page.Show(Url, Token);   // what the page does when the event stream says a run moved
+
+        Assert.Equal((true, true, "The run was cancelled."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+    }
+
+    [Fact]
+    public async Task A_run_that_ended_another_way_after_the_cancel_says_how_and_turns_Delete_on()
+    {
+        var page = await RunForm();
+        ServeRunAs("failed");
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.Equal((true, true, "The run ended as failed."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+    }
+
+    [Fact]
+    public async Task Delete_stays_held_when_the_confirm_is_closed_and_opened_again_before_the_run_ended()
+    {
+        var page = await RunForm();
+        ServeRunAs("waiting");
+        await page.CancelDeleteRun(Token);
+
+        page.CancelDelete();
+        page.RequestDelete();
+
+        Assert.Equal((true, false, "Cancel sent. Waiting for the run to end."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+    }
 }
