@@ -3324,3 +3324,7 @@ Aw.Meta.Core.HookCosts.HookBudgetCheck
 Aw.Meta.Core.HookCosts.HookBudgetCheck.HookBudgetCheck(Aw.Meta.Core.Ports.IHookCostFiles! files, Aw.Meta.Core.Ports.IHookBudgetStore! store, System.TimeProvider! clock) -> void
 Aw.Meta.Core.HookCosts.HookBudgetCheck.Run(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.HookCosts.HookBudgetOutcome!>!>
 Aw.Meta.Core.Ports.IMetaEventStore.ReadNewest(string? kind, string? lane, int max, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Events.MetaEvent!>!>!>
+Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.get -> bool
+Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.get -> int
+Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.init -> void

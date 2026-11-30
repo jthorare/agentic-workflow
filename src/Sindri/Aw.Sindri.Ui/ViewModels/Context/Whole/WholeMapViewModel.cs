@@ -187,6 +187,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
         (IsReady, IsLoading, IsFailed) = (true, false, false);
         PagesFollow(answer);
         Changed();
+        NotePagesShown();   // a Why drill that stayed open over the read lists the new answer's pages
     }
 
     /// <summary>Opens a feature (a click on its tile, Enter on its entry in the list): on the overview the page reads it in full; on a node-level map the camera goes to its column.</summary>
@@ -262,7 +263,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
 
     private void Changed()
     {
-        foreach (var name in (string[])[nameof(IsReady), nameof(IsLoading), nameof(IsFailed), nameof(FailedText), nameof(Head), nameof(ByAreaNote), nameof(HasNote), nameof(SizeText), nameof(ByArea), nameof(Areas), nameof(IsAreaOpen), nameof(AreaTitle), nameof(IsZoomed), nameof(Crumbs), nameof(ShowCrumbs), nameof(MoreTouchedText), nameof(HasMoreTouched), nameof(Items), nameof(SelectedItem), nameof(CanvasName), nameof(BandButtons), nameof(ShowBandButtons), nameof(IsDrilled), nameof(ShowPages), nameof(ShowAreaList), nameof(ListLoading), nameof(IsListFailed), nameof(IsSearchList), nameof(ShowAreaTiles), nameof(ShowStageTools), nameof(AreaTiles), nameof(AreaTilesHead), nameof(IsConceptList), nameof(ConceptTabs), nameof(ShowConceptEmpty), nameof(HasAreaPages), nameof(AreaPageText), nameof(CanPreviousPage), nameof(CanNextPage), nameof(ShowAreaBar), nameof(AreaBarText), nameof(ShowMoreOutOfView), nameof(MoreOutOfViewText)])
+        foreach (var name in (string[])[nameof(IsReady), nameof(IsLoading), nameof(IsFailed), nameof(FailedText), nameof(Head), nameof(ByAreaNote), nameof(HasNote), nameof(SizeText), nameof(ByArea), nameof(Areas), nameof(IsAreaOpen), nameof(AreaTitle), nameof(IsZoomed), nameof(Crumbs), nameof(ShowCrumbs), nameof(MoreTouchedText), nameof(HasMoreTouched), nameof(Items), nameof(SelectedItem), nameof(CanvasName), nameof(BandButtons), nameof(ShowBandButtons), nameof(IsDrilled), nameof(ShowPages), nameof(ShowAreaList), nameof(ShowListBody), nameof(ListLoading), nameof(IsListFailed), nameof(IsSearchList), nameof(ShowAreaTiles), nameof(ShowStageTools), nameof(AreaTiles), nameof(AreaTilesHead), nameof(IsConceptList), nameof(ConceptTabs), nameof(ShowConceptEmpty), nameof(HasAreaPages), nameof(AreaPageText), nameof(CanPreviousPage), nameof(CanNextPage), nameof(ShowAreaBar), nameof(AreaBarText), nameof(ShowMoreOutOfView), nameof(MoreOutOfViewText)])
         {
             OnChanged(name);
         }

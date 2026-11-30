@@ -14,8 +14,8 @@ internal sealed partial class GraphRig
     /// <summary>The profile's 'workflow.budget.tokens' as the run activities read it; null sets no cap.</summary>
     public DefaultBudget Budgets { get; } = new();
 
-    /// <summary>Where the run activities keep the budget a run started with (#4550).</summary>
-    public InMemoryFrozenRunBudgets FrozenBudgets { get; } = new();
+    /// <summary>Where the run activities keep the budget a run started with (#4550); it keeps one only for a run that has a row in <see cref="Runs"/>, as the ledger does.</summary>
+    public InMemoryFrozenRunBudgets FrozenBudgets => field ??= new InMemoryFrozenRunBudgets(Runs);
 
     /// <summary>A model that answers "ok" with a fixed token count and counts how often it was asked.</summary>
     internal sealed class CountingModel : IGraphModelPort

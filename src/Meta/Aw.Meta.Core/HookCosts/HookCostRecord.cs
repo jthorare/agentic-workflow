@@ -8,4 +8,8 @@ namespace Aw.Meta.Core.HookCosts;
 /// <param name="Us">The wall time in microseconds; null means unknown, never 0.</param>
 /// <param name="Out">Bytes written to stdout (0 when not recorded).</param>
 /// <param name="Err">Bytes written to stderr (0 when not recorded).</param>
-public sealed record HookCostRecord(string Provider, string Hook, long? Ts, int? Rc, long? Us, long Out, long Err);
+public sealed record HookCostRecord(string Provider, string Hook, long? Ts, int? Rc, long? Us, long Out, long Err)
+{
+    /// <summary>Whether the hook did not run: the budget skip answered for it (the record's "skip":1). Such a call is counted apart and is in no time, byte or budget figure.</summary>
+    public bool BudgetSkip { get; init; }
+}
