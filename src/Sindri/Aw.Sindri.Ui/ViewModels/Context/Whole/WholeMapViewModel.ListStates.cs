@@ -59,6 +59,11 @@ internal sealed partial class WholeMapViewModel
             return false;
         }
 
+        if (!ShowListBody)
+        {
+            return true;   // the Pages tab is chosen: the list is not on screen, so its pages do not turn (#4651)
+        }
+
         if (next)
         {
             NextPage();
