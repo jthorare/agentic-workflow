@@ -48,7 +48,13 @@ internal sealed class FileHookBudgetStore(string root, Func<string, string?> env
         try
         {
             _ = Directory.CreateDirectory(over);
-            var wanted = flags.Where(static f => Safe(f.Session) && Safe(f.Hook)).ToDictionary(static f => $"{f.Session}.{f.Hook}", static f => f.Text, StringComparer.Ordinal);
+            // Two flags can share a file name (session "a" with hook "b.c", session "a.b" with hook "c"): the first one is written.
+            var wanted = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var flag in flags.Where(static f => Safe(f.Session) && Safe(f.Hook)))
+            {
+                _ = wanted.TryAdd($"{flag.Session}.{flag.Hook}", flag.Text);
+            }
+
             foreach (var stale in Directory.EnumerateFiles(over).Where(path => !wanted.ContainsKey(Path.GetFileName(path))))
             {
                 File.Delete(stale);

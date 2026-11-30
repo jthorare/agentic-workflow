@@ -141,7 +141,7 @@ internal sealed partial class WorkflowsPageViewModel
     {
         if (_url is { } url && slug.Length > 0 && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
         {
-            await Runs.Read(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
+            await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
         }
     }
 

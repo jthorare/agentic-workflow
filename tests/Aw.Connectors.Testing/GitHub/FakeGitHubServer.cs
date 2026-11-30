@@ -204,7 +204,8 @@ public sealed class FakeGitHubServer : HttpMessageHandler
     private JsonObject PullJson(string repo, int number)
     {
         var d = Detail(repo, number);
-        return new JsonObject
+        var entry = _issues.Find(e => e.Repo == repo && e.Issue.IsPullRequest && e.Issue.Number == number).Issue;
+        var json = new JsonObject
         {
             ["number"] = number,
             ["merged"] = d.Merged,
@@ -212,8 +213,26 @@ public sealed class FakeGitHubServer : HttpMessageHandler
             ["merged_at"] = d.MergedAt?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
             ["requested_reviewers"] = new JsonArray([.. (d.RequestedReviewers ?? []).Select(static l => (JsonNode)new JsonObject { ["login"] = l })]),
             ["requested_teams"] = new JsonArray(new JsonObject { ["slug"] = "core" }),
-            ["head"] = new JsonObject { ["sha"] = d.HeadSha },
+            ["head"] = new JsonObject { ["sha"] = d.HeadSha, ["ref"] = d.HeadRef },
         };
+        if (d.Mergeable is { } mergeable)
+        {
+            json["mergeable"] = mergeable;
+        }
+
+        if (entry is not null)
+        {
+            // the pull request route carries the issue fields too, as GitHub's does (without the list's 'pull_request' marker)
+            var fields = (JsonObject)ToJson(entry);
+            _ = fields.Remove("pull_request");
+            foreach (var (name, value) in fields.ToList())
+            {
+                _ = fields.Remove(name);
+                json[name] = value;
+            }
+        }
+
+        return json;
     }
 
     private static HttpResponseMessage Json(JsonNode body)

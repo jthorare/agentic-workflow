@@ -26,30 +26,18 @@ public static class StepFailures
         ArgumentNullException.ThrowIfNull(step);
         ArgumentNullException.ThrowIfNull(error);
         var at = error.IndexOf(Separator, StringComparison.Ordinal);
-        if (at <= 0 || FailureSentences.Find(error[..at]) is not { } row)
+        if (at <= 0)
         {
             return null;
         }
 
         var message = error[(at + Separator.Length)..];
-        if (string.Equals(row.Code, _runnerMissing.Code, StringComparison.Ordinal) && Array.Exists(_runnerMissingLeads, lead => message.StartsWith(lead, StringComparison.Ordinal)))
+        if (CalledRunFailures.Describe(step, error[..at], message, error) is { } called)
         {
-            return new StepFailure(row.Code, step, _runnerMissing.Template, _runnerMissing.FixLabel, _runnerMissing.FixCommand, SecondaryLabel: null, error);
+            return called;   // why: SND-GRAPH-102 has no row; a called run's end is told from its message (#4656)
         }
 
-        var values = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["step"] = step,
-            ["message"] = string.Equals(row.Code, CodeThrew, StringComparison.Ordinal) ? WithoutExceptionType(message) : message,
-        };
-        if (raw is not null)
-        {
-            values["answer"] = raw;
-        }
-
-        return Fills(row.Template, values)
-            ? new StepFailure(row.Code, step, FailureSentences.Say(row.Code, values), Label(row.FixLabel, step), row.FixCommand, Label(row.SecondaryLabel, step), error)
-            : null;
+        return FailureSentences.Find(error[..at]) is { } row ? Say(row, step, message, error, raw) : null;
     }
 
     /// <summary>The sentence and fix for a run's error ("node '&lt;id&gt;' failed: &lt;code&gt;: &lt;message&gt;", or a loop item's or a stranded continue's), for the run list.</summary>
@@ -76,6 +64,29 @@ public static class StepFailures
         }
 
         return null;
+    }
+
+    // The row's sentence with the step's title and the error's message filled in.
+    private static StepFailure? Say(FailureSentence row, string step, string message, string error, string? raw)
+    {
+        if (string.Equals(row.Code, _runnerMissing.Code, StringComparison.Ordinal) && Array.Exists(_runnerMissingLeads, lead => message.StartsWith(lead, StringComparison.Ordinal)))
+        {
+            return new StepFailure(row.Code, step, _runnerMissing.Template, _runnerMissing.FixLabel, _runnerMissing.FixCommand, SecondaryLabel: null, error);
+        }
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["step"] = step,
+            ["message"] = string.Equals(row.Code, CodeThrew, StringComparison.Ordinal) ? WithoutExceptionType(message) : message,
+        };
+        if (raw is not null)
+        {
+            values["answer"] = raw;
+        }
+
+        return Fills(row.Template, values)
+            ? new StepFailure(row.Code, step, FailureSentences.Say(row.Code, values), Label(row.FixLabel, step), row.FixCommand, Label(row.SecondaryLabel, step), error)
+            : null;
     }
 
     // why: sindri-code-runner writes "<type>: <message>" for an exception the code threw; the type stays in Details, the owner reads the message

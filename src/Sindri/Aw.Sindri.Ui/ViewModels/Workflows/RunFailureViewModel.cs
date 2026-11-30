@@ -10,6 +10,9 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// </summary>
 internal sealed class RunFailureViewModel : ObservableObject
 {
+    private const string CalledRunCode = "SND-GRAPH-102";
+    private const string CalledRunLead = "the called run ";
+
     private readonly string? _command;
 
     /// <summary>The header of one failed run.</summary>
@@ -26,6 +29,7 @@ internal sealed class RunFailureViewModel : ObservableObject
         DetailText = detail;
         Name = Labels.WfFailureName(HeadingText, SentenceText);
         Node = node;
+        CalledRun = CalledRunOf(failure);
         HasOpenFix = _command is not { Length: > 0 } && failure.FixLabel is { Length: > 0 };   // "Open Check": a label with no command
         OpenText = HasOpenFix ? failure.FixLabel! : string.Empty;   // why: HasOpenFix holds, so the label is set
         Fix = clipboard is not null && _command is { Length: > 0 } command
@@ -45,7 +49,10 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The id of the node that failed.</summary>
     internal string Node { get; }
 
-    /// <summary>True when the fix has a label but no command: its button opens the failed step.</summary>
+    /// <summary>The run the failed step called, when the step failed because that run did (#4656): the open button goes to it instead of the step. Null for any other failure.</summary>
+    internal string? CalledRun { get; }
+
+    /// <summary>True when the fix has a label but no command: its button opens the failed step, or the run the step called.</summary>
     public bool HasOpenFix { get; }
 
     /// <summary>The open button's words (the fix's label); empty with no such fix.</summary>
@@ -69,4 +76,19 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes once the clipboard answered.</returns>
     internal Task CopyFix(CancellationToken cancellationToken) => Fix is { } fix && _command is { } command ? fix.Run(command, cancellationToken) : Task.CompletedTask;
+
+    // why: the served failure has no field for the called run; the engine's text names it ("SND-GRAPH-102: the called run nightly@1:7 failed: ..."), and a run id is "<slug>@<revision>:<n>"
+    private static string? CalledRunOf(StepFailureView failure)
+    {
+        var lead = string.Equals(failure.Code, CalledRunCode, StringComparison.Ordinal) ? failure.Detail.IndexOf(CalledRunLead, StringComparison.Ordinal) : -1;
+        if (lead < 0)
+        {
+            return null;
+        }
+
+        var start = lead + CalledRunLead.Length;
+        var end = failure.Detail.IndexOf(' ', start);
+        var run = end < 0 ? failure.Detail[start..] : failure.Detail[start..end];
+        return run.IndexOf('@', StringComparison.Ordinal) > 0 ? run : null;
+    }
 }

@@ -12,4 +12,7 @@ public sealed record HookCostRecord(string Provider, string Hook, long? Ts, int?
 {
     /// <summary>Whether the hook did not run: the budget skip answered for it (the record's "skip":1). Such a call is counted apart and is in no time, byte or budget figure.</summary>
     public bool BudgetSkip { get; init; }
+
+    /// <summary>Whether the hook's own watchdog ended the call (the record's "wd":1). Such a call is a call of the hook, counted apart, and its time is in no percentile.</summary>
+    public bool WatchdogKill { get; init; }
 }

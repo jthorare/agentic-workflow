@@ -130,4 +130,16 @@ public sealed class HookCostsReportTests
         Assert.Equal(1, report.Sessions);
         Assert.Equal("new-call", Assert.Single(report.Rows).Hook);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Since_counts_a_record_whose_ts_is_no_date_as_invalid_and_reports_the_rest()
+    {
+        var now = _clock.GetUtcNow();
+        _files.Put("s-1", HookCostLine.Of("done-gate", us: 1_000, ts: now.AddMinutes(-5).ToUnixTimeSeconds()) + HookCostLine.Of("broken", us: 1_000, ts: 253402300800), now);
+
+        var report = await Report(new HookCostsRequest(Since: TimeSpan.FromHours(24)));
+
+        Assert.Equal("done-gate", Assert.Single(report.Rows).Hook);
+        Assert.Equal(new HookCostSkips(CutOff: 0, Oversize: 0, Invalid: 1), report.Skipped);
+    }
 }

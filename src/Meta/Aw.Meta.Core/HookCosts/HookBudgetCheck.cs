@@ -8,7 +8,7 @@ namespace Aw.Meta.Core.HookCosts;
 /// `aw-meta health` runs. It reads the sessions whose file changed since the last check and those with a budget still over,
 /// keeps the result in state.json, writes one over flag per session and hook (never for a hook that must always run), and
 /// returns one notice per budget that went over or came back. Nothing here skips or stops a hook: a flag whose first line is
-/// "enforce skip" (an advisory hook the owner set to skip) is what the hooks' wrapper reads to skip the hook's later calls.
+/// "enforce skip" (an advisory hook the owner set to skip, over a budget other than the watchdog kill one) is what the hooks' wrapper reads to skip the hook's later calls.
 /// </summary>
 /// <param name="files">The session files.</param>
 /// <param name="store">The budgets, the kept state and the flags.</param>

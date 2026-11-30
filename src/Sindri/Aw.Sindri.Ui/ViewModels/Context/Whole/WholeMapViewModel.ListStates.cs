@@ -5,6 +5,7 @@ internal sealed partial class WholeMapViewModel
 {
     private Action? _retry;
     private string? _lastChosen;
+    private string? _tabReading;   // the tab of the concept's list being read (#4641): it counts only while ListLoading holds, so it ends wherever that goes false
 
     /// <summary>Raised when focus belongs on a tile or row again (the key of the item): Esc came back to the list or tiles it was opened from.</summary>
     internal event EventHandler<ValueEventArgs<string>>? FocusReturned;
@@ -24,10 +25,14 @@ internal sealed partial class WholeMapViewModel
     /// <summary>Gets the failure line of a list.</summary>
     public string ListFailedText { get; } = Labels.ContextWholeListFailed;
 
+    /// <summary>A list's next page is being read: a list with no tabs.</summary>
+    internal void ListReading() => ListReading(tab: null);
+
     /// <summary>A list's next tab or page is being read.</summary>
-    internal void ListReading()
+    /// <param name="tab">The tab of the concept's list being read (a tab change or a page turn); null for a list with no tabs.</param>
+    internal void ListReading(string? tab)
     {
-        (ListLoading, IsListFailed, _retry) = (true, false, null);
+        (ListLoading, IsListFailed, _retry, _tabReading) = (true, false, null, tab);
         Changed();
     }
 
@@ -36,7 +41,7 @@ internal sealed partial class WholeMapViewModel
     internal void ListReadFailed(Action retry)
     {
         ArgumentNullException.ThrowIfNull(retry);
-        (ListLoading, IsListFailed, _retry) = (false, true, retry);
+        (ListLoading, IsListFailed, _retry, _tabReading) = (false, true, retry, null);
         Changed();
     }
 
@@ -57,6 +62,11 @@ internal sealed partial class WholeMapViewModel
         if (!ShowAreaList)
         {
             return false;
+        }
+
+        if (!ShowListBody)
+        {
+            return true;   // the Pages tab is chosen: the list is not on screen, so its pages do not turn (#4651)
         }
 
         if (next)

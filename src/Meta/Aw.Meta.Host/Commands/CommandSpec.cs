@@ -14,5 +14,11 @@ internal sealed record CommandSpec(string Usage, string[] Required, string[] Opt
     /// <summary>Options with a value that may be given more than once (delegate --label a --label b).</summary>
     internal string[] Repeated { get; init; } = [];
 
+    /// <summary>
+    /// Options whose value is free text and may start with "--" (worktree-keep --reason "--force is next"). A value that is exactly one
+    /// of the command's own options is still read as that option, so "--reason --release" is a reason with no value.
+    /// </summary>
+    internal string[] FreeText { get; init; } = [];
+
     internal static CommandSpec None(string usage) => new(usage, [], [], []);
 }

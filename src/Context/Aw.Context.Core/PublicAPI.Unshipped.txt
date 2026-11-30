@@ -6046,7 +6046,7 @@ static Aw.Context.Core.Extract.RepoFile.operator ==(Aw.Context.Core.Extract.Repo
 static Aw.Context.Core.Graph.AffectedNode.operator !=(Aw.Context.Core.Graph.AffectedNode? left, Aw.Context.Core.Graph.AffectedNode? right) -> bool
 static Aw.Context.Core.Graph.AffectedNode.operator ==(Aw.Context.Core.Graph.AffectedNode? left, Aw.Context.Core.Graph.AffectedNode? right) -> bool
 static Aw.Context.Core.Graph.AnchorMatch.FromText(Aw.Context.Core.Graph.GraphSnapshot! graph, string! question, Aw.Context.Core.Graph.IAliasPins? pins = null) -> Aw.Context.Core.Graph.TextAnchors!
-static Aw.Context.Core.Graph.AnchorMatch.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, string! name, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.ContextRepo!>? repos = null, Aw.Context.Core.Graph.IAliasPins? pins = null, System.Func<string!, string!>? label = null) -> Aw.Kernel.Result<Aw.Context.Core.Graph.GraphNode!>!
+static Aw.Context.Core.Graph.AnchorMatch.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, string! name, Aw.Context.Core.Graph.AnchorScrub! scrub, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.ContextRepo!>? repos = null, Aw.Context.Core.Graph.IAliasPins? pins = null) -> Aw.Kernel.Result<Aw.Context.Core.Graph.GraphNode!>!
 static Aw.Context.Core.Graph.Cascade.Affects(Aw.Context.Core.Graph.GraphSnapshot! graph, Aw.Context.Core.Graph.NodeKey anchor, int depth) -> Aw.Context.Core.Graph.CascadeResult!
 static Aw.Context.Core.Graph.Cascade.Affects(Aw.Context.Core.Graph.GraphSnapshot! graph, Aw.Context.Core.Graph.NodeKey anchor, int depth, Aw.Context.Core.Engine.CascadeOptions! options) -> Aw.Context.Core.Graph.CascadeResult!
 static Aw.Context.Core.Graph.Cascade.OwnsHops(System.Collections.Generic.IReadOnlyList<string!>! path) -> int
@@ -6155,7 +6155,7 @@ static Aw.Context.Core.History.HistoryIncidents.operator !=(Aw.Context.Core.Hist
 static Aw.Context.Core.History.HistoryIncidents.operator ==(Aw.Context.Core.History.HistoryIncidents? left, Aw.Context.Core.History.HistoryIncidents? right) -> bool
 static Aw.Context.Core.History.HistoryLens.Coverage(Aw.Context.Core.History.HistoryScope! scope, Aw.Context.Core.Lenses.LensBasis! basis) -> Aw.Context.Core.Lenses.LensCoverage!
 static Aw.Context.Core.History.HistoryLens.Edges(Aw.Context.Core.History.HistoryScope! scope, System.Collections.Generic.IEnumerable<Aw.Context.Core.Graph.NodeKey>! found) -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Lenses.LensEdge!>!
-static Aw.Context.Core.History.HistoryLens.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, System.Collections.Generic.IReadOnlyList<string!>! anchors) -> Aw.Kernel.Result<Aw.Context.Core.History.HistoryScope!>!
+static Aw.Context.Core.History.HistoryLens.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, System.Collections.Generic.IReadOnlyList<string!>! anchors, Aw.Context.Core.Graph.AnchorScrub! scrub) -> Aw.Kernel.Result<Aw.Context.Core.History.HistoryScope!>!
 static Aw.Context.Core.History.HistoryLens.Searched(Aw.Context.Core.History.HistoryScope! scope, Aw.Context.Core.Lenses.LensBasis! basis, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Lenses.SearchedSource!>! intentSources, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Lenses.SearchedSource!>! history, (int Intent, int Files) found) -> Aw.Context.Core.Lenses.LensSearched!
 static Aw.Context.Core.History.HistoryRecord.operator !=(Aw.Context.Core.History.HistoryRecord? left, Aw.Context.Core.History.HistoryRecord? right) -> bool
 static Aw.Context.Core.History.HistoryRecord.operator ==(Aw.Context.Core.History.HistoryRecord? left, Aw.Context.Core.History.HistoryRecord? right) -> bool
@@ -8255,7 +8255,7 @@ static Aw.Context.Core.Walks.BoundedParallel.MapSync<TIn, TOut>(System.Collectio
 static Aw.Context.Core.Walks.WalkOptions.Of(int degree) -> Aw.Context.Core.Walks.WalkOptions!
 static Aw.Context.Core.Walks.WalkOptions.Serial.get -> Aw.Context.Core.Walks.WalkOptions!
 static Aw.Context.Core.Code.CodeLensBuilder.Build(Aw.Context.Core.Lenses.LensBasis! basis, Aw.Context.Core.Graph.GraphSnapshot! graph, System.Collections.Generic.IReadOnlyList<string!>! anchors, Aw.Context.Core.Walks.WalkOptions! walk) -> Aw.Kernel.Result<Aw.Context.Core.Code.CodeView!>!
-static Aw.Context.Core.History.HistoryLens.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, System.Collections.Generic.IReadOnlyList<string!>! anchors, Aw.Context.Core.Walks.WalkOptions! walk) -> Aw.Kernel.Result<Aw.Context.Core.History.HistoryScope!>!
+static Aw.Context.Core.History.HistoryLens.Resolve(Aw.Context.Core.Graph.GraphSnapshot! graph, System.Collections.Generic.IReadOnlyList<string!>! anchors, Aw.Context.Core.Walks.WalkOptions! walk, Aw.Context.Core.Graph.AnchorScrub! scrub) -> Aw.Kernel.Result<Aw.Context.Core.History.HistoryScope!>!
 static Aw.Context.Core.History.HistoryLens.Coverage(Aw.Context.Core.History.HistoryScope! scope, Aw.Context.Core.Lenses.LensBasis! basis, Aw.Context.Core.Walks.WalkOptions! walk) -> Aw.Context.Core.Lenses.LensCoverage!
 Aw.Context.Core.Engine.RepoRole
 Aw.Context.Core.Engine.RepoRole.<Clone>$() -> Aw.Context.Core.Engine.RepoRole!
@@ -12505,7 +12505,7 @@ static Aw.Context.Core.Engine.AnchorChoice.operator !=(Aw.Context.Core.Engine.An
 static Aw.Context.Core.Engine.AnchorChoice.operator ==(Aw.Context.Core.Engine.AnchorChoice? left, Aw.Context.Core.Engine.AnchorChoice? right) -> bool
 Aw.Context.Core.Results.ContextResult.Suggestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.AnchorChoice!>?
 Aw.Context.Core.Results.ContextResult.Suggestions.init -> void
-static Aw.Context.Core.Graph.AnchorMatch.Choices(System.Collections.Generic.IEnumerable<Aw.Context.Core.Graph.GraphNode!>! nodes, System.Func<string!, string!>? label = null) -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.AnchorChoice!>!
+static Aw.Context.Core.Graph.AnchorMatch.Choices(System.Collections.Generic.IEnumerable<Aw.Context.Core.Graph.GraphNode!>! nodes, System.Func<string!, string!>? label) -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Engine.AnchorChoice!>!
 static Aw.Context.Core.ContextErrors.IsMissedDeadline(Aw.Kernel.Error! error) -> bool
 static Aw.Context.Core.ContextErrors.MissedDeadline(string! source) -> Aw.Kernel.Error!
 Aw.Context.Core.Extract.MapBuildFiles
@@ -12656,3 +12656,31 @@ Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.get -> bool
 Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.init -> void
 const Aw.Context.Core.Code.CodeIndexReading.GraphOffReason = "graph-off" -> string!
 const Aw.Context.Core.Code.CodeIndexReading.GraphUnavailableReason = "graph-unavailable" -> string!
+virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
+Aw.Context.Core.Sync.RecordReread
+Aw.Context.Core.Sync.RecordReread.<Clone>$() -> Aw.Context.Core.Sync.RecordReread!
+Aw.Context.Core.Sync.RecordReread.RecordReread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>! Items, int Asked, Aw.Kernel.Error? Failed) -> void
+Aw.Context.Core.Sync.RecordReread.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>! Items, out int Asked, out Aw.Kernel.Error? Failed) -> void
+Aw.Context.Core.Sync.RecordReread.Equals(Aw.Context.Core.Sync.RecordReread? other) -> bool
+override Aw.Context.Core.Sync.RecordReread.Equals(object? obj) -> bool
+override Aw.Context.Core.Sync.RecordReread.GetHashCode() -> int
+override Aw.Context.Core.Sync.RecordReread.ToString() -> string!
+static Aw.Context.Core.Sync.RecordReread.operator !=(Aw.Context.Core.Sync.RecordReread? left, Aw.Context.Core.Sync.RecordReread? right) -> bool
+static Aw.Context.Core.Sync.RecordReread.operator ==(Aw.Context.Core.Sync.RecordReread? left, Aw.Context.Core.Sync.RecordReread? right) -> bool
+Aw.Context.Core.Sync.RecordReread.Items.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>!
+Aw.Context.Core.Sync.RecordReread.Items.init -> void
+Aw.Context.Core.Sync.RecordReread.Asked.get -> int
+Aw.Context.Core.Sync.RecordReread.Asked.init -> void
+Aw.Context.Core.Sync.RecordReread.Failed.get -> Aw.Kernel.Error?
+Aw.Context.Core.Sync.RecordReread.Failed.init -> void
+static Aw.Context.Core.Sync.RecordReread.None.get -> Aw.Context.Core.Sync.RecordReread!
+Aw.Context.Core.Records.RecordBatch.Touched.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!
+Aw.Context.Core.Records.RecordBatch.Touched.init -> void
+Aw.Context.Core.Graph.AnchorScrub
+Aw.Context.Core.Graph.AnchorScrub.AnchorScrub(System.Func<string!, string!>! label, System.Func<string!, string!>! detail) -> void
+Aw.Context.Core.Graph.AnchorScrub.Detail(string! text) -> string!
+Aw.Context.Core.Graph.AnchorScrub.Label(string! text) -> string!
+static Aw.Context.Core.Graph.AnchorScrub.None.get -> Aw.Context.Core.Graph.AnchorScrub!
+Aw.Context.Core.Lenses.LensBasis.Scrub.get -> Aw.Context.Core.Graph.AnchorScrub!
+Aw.Context.Core.Lenses.LensBasis.Scrub.init -> void
+Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!

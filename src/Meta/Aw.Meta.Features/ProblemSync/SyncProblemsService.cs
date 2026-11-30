@@ -11,9 +11,11 @@ namespace Aw.Meta.Features.ProblemSync;
 /// Turns one session's retry guard state file into problem events, on edges only: it compares the open problem keys of the file
 /// with the set kept in the key-value store for that session and appends problem.opened, problem.changed, problem.escalated,
 /// problem.resolved and problem.overridden for the differences. A second run on the same file appends nothing. Two runs at once
-/// claim the edge by compare-and-set on the stored row, and only the one that wins appends. A file that is missing means no
-/// open problems; a file that cannot be read or has another version writes nothing and returns a warning, so the retry guard's
-/// own fail-open still works. The events carry the key, kind, resource, tool and counts, never error text.
+/// claim the edge by compare-and-set on the stored row, and only the one that wins appends. The row is written before the events,
+/// so an event is written at most once: a process killed between the two, or an append that fails, loses those events (appending
+/// first would let two runs at once append the same edge). A file that is missing means no open problems; a file that cannot be
+/// read, has another version or has no problems object writes nothing and returns a warning, so the retry guard's own fail-open
+/// still works. The events carry the key, kind, resource, tool and counts, never error text.
 /// </summary>
 /// <param name="files">The retry guard's state files.</param>
 /// <param name="values">Holds each session's last open set.</param>

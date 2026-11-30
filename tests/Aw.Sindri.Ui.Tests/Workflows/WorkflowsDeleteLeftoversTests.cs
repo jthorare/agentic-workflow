@@ -154,7 +154,7 @@ public sealed class WorkflowsDeleteLeftoversTests
 
         Assert.Equal([RunId], _f.Server.CancelledWorkflowRuns);
         Assert.Equal((true, true, false), (page.IsConfirmingDelete, page.IsDeleteOffForm, page.IsCancellingDeleteRun));
-        Assert.Equal(("Cancel sent. The run ends as cancelled when its workflow stops.", false), (page.DeleteRunNewsText, page.HasDeleteNote));
+        Assert.Equal(("The run ended as succeeded.", false), (page.DeleteRunNewsText, page.HasDeleteNote));   // the runs golden serves that run as ended: Delete is on at once (#4659; the wait is in WorkflowsDeleteRunFormTests)
         Assert.Empty(_f.Server.DeletedWorkflows.Skip(1));   // the owner still presses Delete
 
         _f.Server.DeleteWorkflowAnswer = RouteAnswer.Api("workflows-slug", "archived");

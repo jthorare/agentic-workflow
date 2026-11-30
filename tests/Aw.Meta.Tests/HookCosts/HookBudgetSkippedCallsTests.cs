@@ -47,11 +47,11 @@ public sealed class HookBudgetSkippedCallsTests
         var files = new InMemoryHookCostFiles();
         var store = new InMemoryHookBudgetStore
         {
-            Defaults = """{"default":{"durationMs":1000,"calls":10},"advisory":["prompt-sort"]}""",
+            Defaults = """{"default":{"durationMs":1000,"calls":30},"advisory":["prompt-sort"]}""",
             Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""",
         };
         var clock = new ManualClock(A.At(60));
-        var ran = string.Concat(Enumerable.Repeat(HookCostLine.Of("prompt-sort", us: 2_000_000), 5));
+        var ran = string.Concat(Enumerable.Repeat(HookCostLine.Of("prompt-sort", us: 2_000_000), 20));
         files.Put("s-1", ran, clock.GetUtcNow());
         var first = await new HookBudgetCheck(files, store, clock).Run(CancellationToken.None);
         clock.Advance(TimeSpan.FromMinutes(1));

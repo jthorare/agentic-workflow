@@ -170,6 +170,11 @@ export AW_SINDRI_CLAUDE_BIN="$work/stub-bin/claude"
 printf '{ "schema": 1, "sessions": { "enabled": false } }\n' >"$work/launcher.json"
 export AW_LAUNCHER_CONFIG="$work/launcher.json"
 export AW_SINDRI_SKILLS_DIR="$work/no-skills"   # a folder that does not exist: the doctor's skills row says so the same way wherever the smoke runs, not by the checkout or toolkit it happens to find
+# The library's 'aw' root is this empty folder, not the box's $AW_STATE_DIR (~/.agentic-workflow): a plan.md any project wrote under the real
+# <repo>/plans/ made the doctor row "1 design doc" and the relink "0 of 1 records" (#4683). AW_STATE_DIR itself stays: serve finds the pinned
+# temporal and graphify under its cache/. The profile keeps no context: section, which the doctor's context:sources row prints.
+mkdir -p "$work/library-state"
+export AW_SINDRI_LIBRARY_STATE_DIR="$work/library-state"
 mkdir -p "$AW_SINDRI_HOME/profile"
 : >"$AW_SINDRI_HOME/.prover-scratch"   # the smoke runs as the prover in a home it created (setup-once spec §4 item 6): the marker lets it confirm, as sindri-prove.sh does
 mkdir -p "$work/repo"   # the repo 'smoke' the mcp() helper names in X-Sindri-Repo (sindri_request files against the profile's repo)

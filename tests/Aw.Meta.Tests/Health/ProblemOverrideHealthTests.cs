@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Events;
 using Aw.Meta.Features.Health;
@@ -51,6 +52,21 @@ public sealed class ProblemOverrideHealthTests
 
         Assert.Equal(4, health.ProblemOverrides);
         Assert.Equal(["second", "third", "fourth"], health.ProblemOverrideReasons);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Past_500_overrides_health_counts_and_shows_the_newest_ones()
+    {
+        for (var number = 1; number <= 501; number++)
+        {
+            var text = number.ToString(CultureInfo.InvariantCulture);
+            await Overridden("h" + text, "reason " + text);
+        }
+
+        var health = await Health();
+
+        Assert.Equal(500, health.ProblemOverrides);
+        Assert.Equal(["reason 499", "reason 500", "reason 501"], health.ProblemOverrideReasons);
     }
 
     [Fact, Trait("Lane", "unit")]
