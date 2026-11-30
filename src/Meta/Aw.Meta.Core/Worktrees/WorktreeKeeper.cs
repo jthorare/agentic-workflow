@@ -84,7 +84,7 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
     // The worktree git lists for the path, when it is one a sweep could remove.
     private async ValueTask<Result<WorktreeEntry>> Find(TeamConfig team, string path, CancellationToken cancellationToken)
     {
-        var listed = await repo.Git(team.Repo, "worktree", "list", "--porcelain").ConfigureAwait(false);
+        var listed = await repo.WorktreeList(team.Repo).ConfigureAwait(false);
         if (listed.IsError)
         {
             return listed.Error;
