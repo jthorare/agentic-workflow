@@ -10,11 +10,16 @@
 #
 # What it does:
 #  1. Finds the tree: --tree (a subdirectory names its worktree), else the worktree of the current directory.
-#  2. Reads `git worktree list --porcelain`. A tree with no lock: runs `aw-meta worktree-keep <tree> --reason <text>`,
-#     then the command, then `aw-meta worktree-keep <tree> --release` when the command ends, also on TERM, INT and HUP.
-#     A tree that is already locked (another job's keep, or a `git worktree lock` set by hand): leaves the lock alone,
-#     prints one line with its reason on stderr, runs the command and releases nothing. So a second or nested job in
-#     one tree never frees the first job's keep. The first job's release still frees the tree for both.
+#  2. Writes a holder file <git-dir>/aw-kept/<pid> for this run, then reads `git worktree list --porcelain`.
+#     A tree with no lock: runs `aw-meta worktree-keep <tree> --reason <text>` and notes the lock in aw-kept/by-wrapper.
+#     A tree a wrapper locked: adds no lock and shares the keep. Several jobs in one tree share the keep; the last one
+#     to end releases it (`aw-meta worktree-keep <tree> --release`), also on TERM, INT and HUP.
+#     A tree locked before any wrapper started (a `git worktree lock` or a bare `aw-meta worktree-keep` set by hand):
+#     leaves the lock alone, prints one line with its reason on stderr, runs the command and releases nothing.
+#     A holder whose pid is gone is dropped when the holders are counted, so a wrapper killed with -9 does not pin the
+#     tree: the next wrapper to end releases it. Start, end and count run under a lock on aw-kept/lock (flock, or a
+#     lock folder where there is no flock), so two wrappers that start or end in the same instant make one keep and
+#     one release.
 #  3. A keep that fails (aw-meta refuses the main checkout, a gate tree or a path that is no worktree; aw-meta is not on
 #     PATH) prints aw-meta's message and exits 3. The command does not run: a job in an unkept tree is the bug.
 #     AW_WORKTREE_KEPT_SOFT=1 turns that into a warning and runs the command without a keep.
@@ -49,55 +54,118 @@ elif top="$(git -C "$tree" rev-parse --show-toplevel 2> /dev/null)" && [ -n "$to
 fi
 # A --tree that git does not know stays as given: aw-meta refuses it below, with its own message.
 
-# The lock of this tree, as git prints it: nothing when there is none, "locked" or "locked <reason>" when there is one.
-lock_line="$(git -C "$tree" worktree list --porcelain 2> /dev/null | awk -v t="$tree" '
-  /^worktree / { cur = substr($0, 10) }
-  /^locked/ && cur == t { print; exit }')"
+# The state of the keep: <git-dir>/aw-kept/ holds one file per running wrapper (its pid), by-wrapper (the lock line a
+# wrapper's keep made) and the lock for these steps. No state folder for a path git does not know.
+kd=""
+if gd="$(git -C "$tree" rev-parse --absolute-git-dir 2> /dev/null)" && [ -n "$gd" ]; then kd="$gd/aw-kept"; fi
+lock_line() {
+  git -C "$tree" worktree list --porcelain 2> /dev/null | awk -v t="$tree" '
+    /^worktree / { cur = substr($0, 10) }
+    /^locked/ && cur == t { print; exit }'
+}
+in_steps=0
+steps_begin() {
+  [ -n "$kd" ] && [ "$in_steps" -eq 0 ] || return 0
+  mkdir -p "$kd" || return 0
+  in_steps=1
+  if command -v flock > /dev/null 2>&1; then
+    exec 9> "$kd/lock" && flock 9
+    return 0
+  fi
+  local tries=0 owner
+  until mkdir "$kd/lock.d" 2> /dev/null; do
+    owner="$(cat "$kd/lock.d/pid" 2> /dev/null)"
+    tries=$((tries + 1))
+    # A dead owner, or a folder that stays over a minute, is a leftover: take it.
+    if { [ -n "$owner" ] && ! kill -0 "$owner" 2> /dev/null; } || [ "$tries" -gt 600 ]; then rm -f "$kd/lock.d/pid"; rmdir "$kd/lock.d" 2> /dev/null; continue; fi
+    sleep 0.1
+  done
+  echo $$ > "$kd/lock.d/pid"
+}
+steps_end() {
+  [ "$in_steps" -eq 1 ] || return 0
+  in_steps=0
+  if command -v flock > /dev/null 2>&1; then flock -u 9 2> /dev/null; exec 9>&-; return 0; fi
+  rm -f "$kd/lock.d/pid"; rmdir "$kd/lock.d" 2> /dev/null
+  return 0
+}
 
-took=0
-if [ -n "$lock_line" ]; then
-  held="${lock_line#locked}"; held="${held# }"
-  echo "$me: $tree is already kept (${held:-no reason}); this run releases nothing" >&2
+child=""
+holder=0
+# release: this run leaves. The last live holder releases a lock a wrapper made; a lock set by hand stays.
+release() {
+  [ "$holder" -eq 1 ] || { steps_end; return 0; }
+  holder=0
+  steps_begin
+  rm -f "$kd/$$"
+  local f pid live=0 now
+  for f in "$kd"/[0-9]*; do
+    [ -e "$f" ] || continue
+    pid="${f##*/}"
+    case "$pid" in *[!0-9]*) continue ;; esac
+    if kill -0 "$pid" 2> /dev/null; then live=$((live + 1)); else rm -f "$f"; fi
+  done
+  if [ "$live" -eq 0 ] && [ -f "$kd/by-wrapper" ]; then
+    now="$(lock_line)"
+    if [ -n "$now" ] && [ "$now" = "$(cat "$kd/by-wrapper")" ]; then
+      aw-meta worktree-keep "$tree" --release >&2 < /dev/null || echo "$me: warning: the release failed; run: aw-meta worktree-keep $tree --release" >&2
+    fi
+    rm -f "$kd/by-wrapper"
+  fi
+  steps_end
+}
+got_signal=0
+pass_on() {
+  got_signal=1
+  # No command yet: stop here; the EXIT trap leaves the keep in order.
+  [ -n "$child" ] || exit "$2"
+  kill -s "$1" "$child" 2> /dev/null
+  if [ "$1" = INT ]; then kill -s TERM "$child" 2> /dev/null; fi
+  return 0
+}
+trap release EXIT
+trap 'pass_on TERM 143' TERM
+trap 'pass_on INT 130' INT
+trap 'pass_on HUP 129' HUP
+
+steps_begin
+if [ -n "$kd" ] && [ -d "$kd" ]; then : > "$kd/$$" && holder=1; fi
+line="$(lock_line)"
+# A by-wrapper file that does not match the lock is a leftover of an older keep: the lock now is someone else's.
+if [ -n "$kd" ] && [ -f "$kd/by-wrapper" ] && [ "$line" != "$(cat "$kd/by-wrapper")" ]; then rm -f "$kd/by-wrapper"; fi
+if [ -n "$line" ]; then
+  held="${line#locked}"; held="${held# }"
+  if [ -n "$kd" ] && [ -f "$kd/by-wrapper" ]; then
+    echo "$me: $tree is already kept (${held:-no reason}); this run shares the keep, the last job to end releases it" >&2
+  else
+    echo "$me: $tree is already kept (${held:-no reason}); this run releases nothing" >&2
+  fi
 else
   if command -v aw-meta > /dev/null 2>&1; then
-    aw-meta worktree-keep "$tree" --reason "$reason" >&2 < /dev/null; keep_rc=$?
+    aw-meta worktree-keep "$tree" --reason "$reason" >&2 < /dev/null 9>&-; keep_rc=$?
     why="the keep failed (aw-meta exit $keep_rc)"
   else
     keep_rc=127
     why="aw-meta is not on PATH"
   fi
   if [ "$keep_rc" -eq 0 ]; then
-    took=1
-  elif [ "${AW_WORKTREE_KEPT_SOFT:-0}" = 1 ]; then
-    echo "$me: warning: $why; running the command in an unkept tree" >&2
+    [ "$holder" -eq 1 ] && lock_line > "$kd/by-wrapper"
   else
-    echo "$me: $why; the command was not run" >&2
-    exit 3
+    [ "$holder" -eq 1 ] && rm -f "$kd/$$"
+    holder=0
+    if [ "${AW_WORKTREE_KEPT_SOFT:-0}" = 1 ]; then
+      echo "$me: warning: $why; running the command in an unkept tree" >&2
+    else
+      echo "$me: $why; the command was not run" >&2
+      exit 3
+    fi
   fi
 fi
-
-child=""
-release() {
-  [ "$took" -eq 1 ] || return 0
-  took=0
-  aw-meta worktree-keep "$tree" --release >&2 < /dev/null || echo "$me: warning: the release failed; run: aw-meta worktree-keep $tree --release" >&2
-}
-got_signal=0
-pass_on() {
-  got_signal=1
-  [ -n "$child" ] || return 0
-  kill -s "$1" "$child" 2> /dev/null
-  if [ "$1" = INT ]; then kill -s TERM "$child" 2> /dev/null; fi
-  return 0
-}
-trap release EXIT
-trap 'pass_on TERM' TERM
-trap 'pass_on INT' INT
-trap 'pass_on HUP' HUP
+steps_end
 
 # In the background, so a signal reaches the traps while the command runs. `<&0` keeps the caller's stdin: bash gives a
 # background command /dev/null otherwise.
-"$@" <&0 &
+"$@" <&0 9>&- &
 child=$!
 wait "$child"; rc=$?
 # A trapped signal ends `wait` early: wait again until the command is gone, then read its real exit code.
