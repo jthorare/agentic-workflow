@@ -157,6 +157,8 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 
 An unknown slug is `SND-GRAPH-008` (404), an unknown run `SND-GRAPH-101`, a slug or run id of the wrong shape invalid input. "Who changed it last" is the `createdBy` of the newest revision (`owner` or `session:<id>`). Node payloads the store cut at its size limit come back as a string. `truncated: true` on the node run means its output was cut; a cut input alone leaves it false. Over MCP, names, descriptions, node titles and every string of a node config (prompts), failure text, trigger payloads, outputs and node inputs and outputs are fenced as untrusted. `IWorkflowRunStore.Recent` is the new store read behind the run list. The route's `offset` skips that many of the newest runs and `limit` caps the page at 50; a value that is not a whole number (offset 0 or more, limit 1 or more) is invalid input, not the first page. The app's runs list pages with it: Show older runs reads the page past every run shown so far (#3305).
 
+A failed node run of the run read carries `failure` (`code`, `step`, `sentence`, `fixLabel`, `fixCommand`, `secondaryLabel`, `detail`, `calledRun`). `calledRun` is the id of the run a `run_workflow` step called when the step failed because that run failed or was cancelled (`CalledRunFailures`), and null for any other failure. The app's "Open that run" button opens that id and reads no run id out of `detail` (#4672).
+
 ### Filtering and paging the runs read (#4334)
 
 The runs read takes four optional values, the same on the route's query, the MCP arguments and the CLI flags. The store applies them in its SQL (`IWorkflowRunStore.Find`), before the page cap, so a filter reaches runs older than the newest 50.

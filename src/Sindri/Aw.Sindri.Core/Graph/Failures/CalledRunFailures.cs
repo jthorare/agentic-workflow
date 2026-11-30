@@ -39,8 +39,11 @@ internal static class CalledRunFailures
         // why: the first words name the status of the run this step called; the reason after them is that run's own (#4672)
         var lead = cancelled ? Cancelled : Failed;
         var reason = colon < 0 ? null : Reason(message[(colon + Separator.Length)..]);
-        return new StepFailure(Code, step, reason is null ? lead : lead + " " + reason, OpenLabel, FixCommand: null, SecondaryLabel: null, error);
+        return new StepFailure(Code, step, reason is null ? lead : lead + " " + reason, OpenLabel, FixCommand: null, SecondaryLabel: null, error) { CalledRun = Called(message) };
     }
+
+    // why: the run id is served as its own field, so the app opens the run and reads no error text (#4672). Status answered, so a space ends the id.
+    private static string Called(string message) => message[Lead.Length..message.IndexOf(' ', Lead.Length)];
 
     // The word after the run id ("failed", "cancelled", or another block's words), and where the called run's own error starts (-1 when there is none).
     private static string? Status(string message, out int colon)
