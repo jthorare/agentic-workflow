@@ -20,9 +20,10 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
-        if (failure.CalledRun is { } called)
+        // why: a run id is "<slug>@<revision>:<n>"; one with no slug before the '@' names no workflow to open, so the button opens the step like any other failure (#4672)
+        if (failure.CalledRun is { } called && called.IndexOf('@', StringComparison.Ordinal) is > 0 and var at)
         {
-            await OpenCalledRun(called, cancellationToken).ConfigureAwait(true);
+            await OpenCalledRun(called, called[..at], cancellationToken).ConfigureAwait(true);
             return;
         }
 
@@ -35,14 +36,14 @@ internal sealed partial class WorkflowsPageViewModel
 
     // The called run is another workflow's, so its workflow is opened first: the run page then draws that workflow's graph and Back goes to its runs (#4656).
     // Both are read before the page moves: a workflow or run that is gone keeps the person on this run, with a line under the button saying which (#4672).
-    private async Task OpenCalledRun(string called, CancellationToken cancellationToken)
+    private async Task OpenCalledRun(string called, string slug, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
         {
             return;
         }
 
-        var (parent, parentTitle, slug) = (Run.Id, Runs.Title, called[..called.IndexOf('@', StringComparison.Ordinal)]);
+        var (parent, parentTitle) = (Run.Id, Runs.Title);
         var workflowRead = Api.Workflow(url, slug, cancellationToken);
         var runRead = Api.WorkflowRun(url, called, cancellationToken);
         await Task.WhenAll(workflowRead, runRead).ConfigureAwait(true);
