@@ -58,6 +58,12 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The open button's words (the fix's label); empty with no such fix.</summary>
     public string OpenText { get; }
 
+    /// <summary>Why the open button did not go to the run the step called ("That run's workflow was deleted."), shown under it; empty otherwise (#4672).</summary>
+    public string OpenNote { get; internal set { Set(ref field, value); OnChanged(nameof(HasOpenNote)); } } = string.Empty;
+
+    /// <summary>True when there is a line under the open button.</summary>
+    public bool HasOpenNote => OpenNote.Length > 0;
+
     /// <summary>True when the fix copies a command.</summary>
     public bool HasCopyFix => Fix is not null;
 
