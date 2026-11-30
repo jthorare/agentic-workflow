@@ -10,11 +10,8 @@ internal sealed partial class RunDetailViewModel
     private const string NodeHead = "node '";
     private const string Separator = ": ";
 
-    // why: the run itself is over its cap and it ended on its own SND-GRAPH-135
-    private static bool IsOverBudget(WorkflowRunView run) =>
-        run.Tokens is { Budget: { } cap } tokens && tokens.Used >= cap && EndedOnItsOwnBudget(run.Error);
-
-    // why: a parent whose run_workflow child failed on 135 carries the child's code deeper in its error ("node 'sub' failed: SND-GRAPH-102: the called run ... SND-GRAPH-135: ..."),
+    // why: the budget served is not compared: a run from before its budget was kept is served the profile's budget as it is now, which may be higher than the one the run ended on (#4601).
+    // A parent whose run_workflow child failed on 135 carries the child's code deeper in its error ("node 'sub' failed: SND-GRAPH-102: the called run ... SND-GRAPH-135: ..."),
     // so only the code right after the run's own node prefix counts ("node 'ask' failed: ", "... failed on item 2: ", "... no 'out' edge to continue on: "; #4601)
     private static bool EndedOnItsOwnBudget(string? error)
     {
