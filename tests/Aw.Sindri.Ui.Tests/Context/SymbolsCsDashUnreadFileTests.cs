@@ -24,7 +24,7 @@ public sealed class SymbolsCsDashUnreadFileTests
     [Fact]
     public async Task A_cs_dash_of_an_index_at_another_commit_gets_no_hover()
     {
-        var map = await Loaded(["A.cs", "Empty.cs"], "catching-up", "1234567", true, AMethod);
+        var map = await Loaded(["A.cs", "Empty.cs"], reason: "catching-up", asOfCommit: "1234567", asOfMismatch: true, AMethod);
 
         var empty = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Empty.cs", StringComparison.Ordinal));
 
@@ -36,7 +36,7 @@ public sealed class SymbolsCsDashUnreadFileTests
     [Fact]
     public async Task A_cs_dash_whose_own_row_is_not_ok_gets_no_hover()
     {
-        var map = await Loaded(["A.cs", "Empty.cs"], null, null, false, AMethod, """{"path":"src/tabs/Empty.cs","symbols":[],"commit":"7c3e1a2","asOfCommit":"1234567","state":"stale"}""");
+        var map = await Loaded(["A.cs", "Empty.cs"], reason: null, asOfCommit: null, asOfMismatch: false, AMethod, """{"path":"src/tabs/Empty.cs","symbols":[],"commit":"7c3e1a2","asOfCommit":"1234567","state":"stale"}""");
 
         var empty = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Empty.cs", StringComparison.Ordinal));
 
@@ -48,7 +48,7 @@ public sealed class SymbolsCsDashUnreadFileTests
     [Fact]
     public async Task A_cs_dash_at_a_matching_commit_never_says_the_file_is_empty()
     {
-        var map = await Loaded(["A.cs", "Empty.cs"], null, null, false, AMethod);
+        var map = await Loaded(["A.cs", "Empty.cs"], reason: null, asOfCommit: null, asOfMismatch: false, AMethod);
 
         var empty = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Empty.cs", StringComparison.Ordinal));
         var tip = empty.SymbolsTip;
@@ -60,7 +60,7 @@ public sealed class SymbolsCsDashUnreadFileTests
     [Fact]
     public async Task A_ts_dash_keeps_the_graph_sentence_with_the_graph_off()
     {
-        var map = await Loaded(["A.cs", "Old.ts"], "graph-off", null, false, AMethod);
+        var map = await Loaded(["A.cs", "Old.ts"], reason: "graph-off", asOfCommit: null, asOfMismatch: false, AMethod);
 
         var old = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Old.ts", StringComparison.Ordinal));
 
