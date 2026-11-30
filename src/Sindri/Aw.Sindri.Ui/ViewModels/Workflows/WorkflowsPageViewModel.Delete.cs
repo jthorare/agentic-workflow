@@ -47,7 +47,7 @@ internal sealed partial class WorkflowsPageViewModel
     {
         DeleteForm.Off => Labels.WfDeleteConfirm(Runs.Title),
         DeleteForm.Active => Labels.WfDeleteActive(Runs.Title),
-        DeleteForm.InFlight => Labels.WfDeleteInFlight(Runs.Title, _deletePausedHere),
+        DeleteForm.InFlight => Labels.WfDeleteInFlight(Runs.Title, _deletePausedHere && OpenRow is { IsActive: false }),   // off now only while the row says so (#4659)
         DeleteForm.Closed => string.Empty,
         _ => string.Empty,
     };
