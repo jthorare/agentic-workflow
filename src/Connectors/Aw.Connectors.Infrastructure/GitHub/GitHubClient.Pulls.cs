@@ -38,6 +38,12 @@ internal sealed partial class GitHubClient
             return ConnectorsErrors.BadReply.With("GitHub's pull request was not a JSON object.");
         }
 
+        var withoutPaths = GitHubWire.ReadPull(detail, []);
+        if (knownHead is { Length: > 0 } && string.Equals(withoutPaths.HeadSha, knownHead, StringComparison.Ordinal))
+        {
+            return new GitHubPullDetailRead(withoutPaths, RateLimitedUntil: null);   // paths change only with the head: the caller keeps the ones it has
+        }
+
         var paths = await ReadPaths(pull, cancellationToken).ConfigureAwait(false);
         return paths.IsError
             ? paths.Error
