@@ -33,7 +33,7 @@ public abstract class FrozenRunBudgetsContract
         var budgets = Create();
         await Record();
 
-        Expect.Equal<long?>(expected: null, (await budgets.Frozen(Run, Token)).Value);
+        Expect.Equal(expected: null, (await budgets.Frozen(Run, Token)).Value);
     }
 
     /// <summary>A retried load cannot move the budget the run started with.</summary>
@@ -47,7 +47,7 @@ public abstract class FrozenRunBudgetsContract
         Expect.True((await budgets.Freeze(Run, 1000, Token)).IsSuccess);
         Expect.True((await budgets.Freeze(Run, 5000, Token)).IsSuccess);
 
-        Expect.Equal<long?>(1000L, (await budgets.Frozen(Run, Token)).Value);
+        Expect.Equal(1000L, (await budgets.Frozen(Run, Token)).Value);
     }
 
     /// <summary>No cap is kept as 0, which is a recorded value: a later default does not replace it.</summary>
@@ -61,13 +61,13 @@ public abstract class FrozenRunBudgetsContract
         Expect.True((await budgets.Freeze(Run, tokens: null, Token)).IsSuccess);
         Expect.True((await budgets.Freeze(Run, 5000, Token)).IsSuccess);
 
-        Expect.Equal<long?>(0L, (await budgets.Frozen(Run, Token)).Value);
+        Expect.Equal(0L, (await budgets.Frozen(Run, Token)).Value);
     }
 
     /// <summary>A run with no row has no budget recorded.</summary>
     /// <returns>The test.</returns>
     [Fact]
-    public async Task A_run_that_does_not_exist_reads_none_recorded() => Expect.Equal<long?>(expected: null, (await Create().Frozen(Run, Token)).Value);
+    public async Task A_run_that_does_not_exist_reads_none_recorded() => Expect.Equal(expected: null, (await Create().Frozen(Run, Token)).Value);
 
     /// <summary>The budget is a column of the run's row: with no row the write succeeds and keeps nothing, also once the row appears.</summary>
     /// <returns>The test.</returns>
@@ -77,9 +77,9 @@ public abstract class FrozenRunBudgetsContract
         var budgets = Create();
 
         Expect.True((await budgets.Freeze(Run, 1000, Token)).IsSuccess);
-        Expect.Equal<long?>(expected: null, (await budgets.Frozen(Run, Token)).Value);
+        Expect.Equal(expected: null, (await budgets.Frozen(Run, Token)).Value);
 
         await Record();
-        Expect.Equal<long?>(expected: null, (await budgets.Frozen(Run, Token)).Value);
+        Expect.Equal(expected: null, (await budgets.Frozen(Run, Token)).Value);
     }
 }
