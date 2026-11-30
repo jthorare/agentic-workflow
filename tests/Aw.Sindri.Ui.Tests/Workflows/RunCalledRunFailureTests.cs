@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
@@ -299,6 +300,13 @@ public sealed class RunCalledRunFailureTests
         Assert.Equal((Called, "Back to " + parent + "'s run"), (page.Run.Id, page.CrumbName));
         Assert.Equal("Back to " + parent + "'s run", page.CrumbText);   // the words on the button say where it goes too, never the called workflow's name
     }
+
+    [Theory]
+    [InlineData("Morning check", "Back to Morning check's run")]
+    [InlineData("Morning checks", "Back to Morning checks' run")]
+    [InlineData("STATUS", "Back to STATUS' run")]
+    public void The_way_back_names_the_parent_workflow_in_the_possessive(string workflow, string expected) =>
+        Assert.Equal(expected, Labels.WfBackToRunOf(workflow));   // #4672 item 11: never "Morning checks's run"
 
     [Fact]
     public async Task The_crumb_of_a_run_opened_through_Open_that_run_goes_back_to_the_parent_run_once()
