@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Aw.Meta.Tests.Cli;
@@ -134,6 +135,34 @@ public sealed class WorktreeKeepCommandTests : IDisposable
 
         Assert.True(release.Exit == 0, release.Out + release.Err);
         Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
+    }
+
+    // Issue 4604: the command runner keeps the last 64 KiB of a command's output, and "git worktree list --porcelain" passes that with
+    // some 500 worktrees. The list then lost its head: the main worktree and the trees listed first.
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tree_at_the_head_of_a_worktree_list_longer_than_64_KiB_is_still_found()
+    {
+        await Open();
+        var head = WorktreeLab.GitOut(_lab.Repo, "rev-parse", "HEAD");
+        for (var i = 0; i < 500; i++)
+        {
+            // git lists a worktree from its admin directory alone, so 500 of those stand in for 500 checkouts. git sorts by path: "feat" comes before "zz-".
+            var name = string.Create(CultureInfo.InvariantCulture, $"zz-fake-{i:D3}");
+            var admin = Path.Combine(_lab.Repo, ".git", "worktrees", name);
+            _ = Directory.CreateDirectory(admin);
+            await File.WriteAllTextAsync(Path.Combine(admin, "gitdir"), Path.Combine(_lab.Root, name + "-" + new string('x', 80), ".git") + "\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(admin, "HEAD"), head + "\n", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(admin, "commondir"), "../..\n", TestContext.Current.CancellationToken);
+        }
+
+        var listed = Porcelain();
+        Assert.True(listed.Length > 64 * 1024, string.Create(CultureInfo.InvariantCulture, $"the list is {listed.Length} characters"));
+        Assert.True(listed.IndexOf("worktree " + _feat + "\n", StringComparison.Ordinal) < listed.Length - (64 * 1024), "the kept tree is not in the first part of the list");
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.Contains("locked shots queued", Porcelain(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

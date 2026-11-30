@@ -74,6 +74,15 @@ public sealed class KeepWorktreeTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_worktree_list_is_read_whole_and_not_cut_to_the_default_output_tail()
+    {
+        _ = await Run(Main + Tree(Lane), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        var list = Assert.Single(_world.Runner.Requests, static r => string.Join(' ', r.Argv).Contains("worktree list --porcelain", StringComparison.Ordinal));
+        Assert.Equal(int.MaxValue, list.TailCharacters);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Keep_trims_the_reason()
     {
         var result = await Run(Main + Tree(Lane), new KeepWorktreeRequest(Lane, "  shots queued "));
