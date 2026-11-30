@@ -13,7 +13,7 @@ public sealed class AnchorMatchTests
     [InlineData("Tabs", "feature:tabs.tab-manager")]
     public void A_key_an_alias_or_a_label_resolves_to_its_node(string name, string expected)
     {
-        var node = AnchorMatch.Resolve(FixtureGraph.Applied(), name);
+        var node = AnchorMatch.Resolve(FixtureGraph.Applied(), name, AnchorScrub.None);
 
         Assert.Equal(expected, node.Value.Key.Value);
     }
@@ -23,7 +23,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("feature:staff.self-scheduling", "Staff self scheduling").Node("feature:staff.pay", "Staff pay").Build();
 
-        var node = AnchorMatch.Resolve(graph, "scheduling, staff");
+        var node = AnchorMatch.Resolve(graph, "scheduling, staff", AnchorScrub.None);
 
         Assert.Equal("feature:staff.self-scheduling", node.Value.Key.Value);
     }
@@ -33,7 +33,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("feature:a", "Staff self scheduling").Node("feature:b", "Staff open scheduling").Build();
 
-        var node = AnchorMatch.Resolve(graph, "staff scheduling");
+        var node = AnchorMatch.Resolve(graph, "staff scheduling", AnchorScrub.None);
 
         Assert.Equal(ContextErrors.UnknownAnchor.Code, node.Error.Code);
     }
@@ -43,7 +43,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("code:src/a/__tests__/widget.test.ts", "widget.test.ts").Node("feature:widget", "Widget").Build();
 
-        var node = AnchorMatch.Resolve(graph, "widget gadget");
+        var node = AnchorMatch.Resolve(graph, "widget gadget", AnchorScrub.None);
 
         Assert.Equal(ContextErrors.UnknownAnchor.Code, node.Error.Code);
         Assert.True(node.Error.Message.IndexOf("feature:widget", StringComparison.Ordinal) < node.Error.Message.IndexOf("code:src/a", StringComparison.Ordinal));
@@ -54,7 +54,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("feature:a", "Same").Node("feature:b", "same").Build();
 
-        var node = AnchorMatch.Resolve(graph, "Same");
+        var node = AnchorMatch.Resolve(graph, "Same", AnchorScrub.None);
 
         Assert.Equal(ContextErrors.AmbiguousAnchor.Code, node.Error.Code);
         Assert.Contains("feature:a", node.Error.Message, StringComparison.Ordinal);
@@ -64,7 +64,7 @@ public sealed class AnchorMatchTests
     [Fact, Trait("Lane", "unit")]
     public void An_unknown_name_is_SND_CONTEXT_003_with_suggestions()
     {
-        var node = AnchorMatch.Resolve(FixtureGraph.Applied(), "orientation toggles");
+        var node = AnchorMatch.Resolve(FixtureGraph.Applied(), "orientation toggles", AnchorScrub.None);
 
         Assert.Equal(ContextErrors.UnknownAnchor.Code, node.Error.Code);
         Assert.Contains("feature:layout.split-pane.orientation", node.Error.Message, StringComparison.Ordinal);
@@ -75,7 +75,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("feature:a", "Same").Node("feature:b", "same").Build();
 
-        var node = AnchorMatch.Resolve(graph, "Same");
+        var node = AnchorMatch.Resolve(graph, "Same", AnchorScrub.None);
 
         Assert.Equal(["feature:a", "feature:b"], Members(node.Error, "candidates"));
         Assert.Equal("'Same' is the name of 2 nodes: feature:a, feature:b (fix: ask by key)", node.Error.Message);
@@ -87,8 +87,8 @@ public sealed class AnchorMatchTests
         var longKey = "feature:" + new string('x', 250);
         var graph = new GraphBuilder().Node("feature:a", "Same pane").Node(longKey, "same pane").Build();
 
-        var ambiguous = AnchorMatch.Resolve(graph, "Same pane");
-        var unknown = AnchorMatch.Resolve(graph, "pane thing");
+        var ambiguous = AnchorMatch.Resolve(graph, "Same pane", AnchorScrub.None);
+        var unknown = AnchorMatch.Resolve(graph, "pane thing", AnchorScrub.None);
 
         Assert.Equal(["feature:a"], Members(ambiguous.Error, "candidates"));
         Assert.Contains(longKey, ambiguous.Error.Message, StringComparison.Ordinal);
@@ -105,7 +105,7 @@ public sealed class AnchorMatchTests
             builder = builder.Node("feature:n" + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture), "Same");
         }
 
-        var node = AnchorMatch.Resolve(builder.Build(), "Same");
+        var node = AnchorMatch.Resolve(builder.Build(), "Same", AnchorScrub.None);
 
         Assert.Equal(120, Members(node.Error, "candidates").Count);   // why: no cap, so a list past 100 is whole
         Assert.Contains("feature:n119", node.Error.Message, StringComparison.Ordinal);
@@ -114,7 +114,7 @@ public sealed class AnchorMatchTests
     [Fact, Trait("Lane", "unit")]
     public void SND_CONTEXT_003_carries_the_suggested_anchors_as_a_typed_list_matching_its_detail()
     {
-        var node = AnchorMatch.Resolve(FixtureGraph.Applied(), "orientation toggles");
+        var node = AnchorMatch.Resolve(FixtureGraph.Applied(), "orientation toggles", AnchorScrub.None);
 
         var suggested = Members(node.Error, "suggestedAnchors");
         Assert.Contains(suggested, k => string.Equals(k, "feature:layout.split-pane.orientation", StringComparison.Ordinal));
@@ -127,7 +127,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("feature:a", "Alpha").Build();
 
-        var node = AnchorMatch.Resolve(graph, "zzz");
+        var node = AnchorMatch.Resolve(graph, "zzz", AnchorScrub.None);
 
         Assert.Equal(ContextErrors.UnknownAnchor.Code, node.Error.Code);
         Assert.DoesNotContain(node.Error.Extensions ?? Kernel.ErrorExtensions.Empty, m => m.Key == "suggestedAnchors");
@@ -138,7 +138,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("action:tab-manager.restore-layout", "Tab layout and restore").Node("concept:tabs.tab-groups", "Tab groups").Build();
 
-        var node = AnchorMatch.Resolve(graph, "how are tabs restored");
+        var node = AnchorMatch.Resolve(graph, "how are tabs restored", AnchorScrub.None);
 
         Assert.Equal(ContextErrors.UnknownAnchor.Code, node.Error.Code);
         Assert.Equal(Members(node.Error, "suggestedAnchors"), [.. Choices(node.Error, "choices").Select(c => c.Key)]);
@@ -151,7 +151,7 @@ public sealed class AnchorMatchTests
     {
         var graph = new GraphBuilder().Node("feature:a", "Same").Node("concept:b", "same").Build();
 
-        var node = AnchorMatch.Resolve(graph, "Same");
+        var node = AnchorMatch.Resolve(graph, "Same", AnchorScrub.None);
 
         Assert.Equal(ContextErrors.AmbiguousAnchor.Code, node.Error.Code);
         Assert.Equal([("concept:b", "same", "concept"), ("feature:a", "Same", "feature")], Choices(node.Error, "choices"));
@@ -164,7 +164,7 @@ public sealed class AnchorMatchTests
     {
         var label = new string('a', length);
 
-        var choice = Assert.Single(AnchorMatch.Choices(new GraphBuilder().Node("feature:a", label).Build().Nodes));
+        var choice = Assert.Single(AnchorMatch.Choices(new GraphBuilder().Node("feature:a", label).Build().Nodes, label: null));
 
         Assert.Equal(label, choice.Label);
     }
@@ -176,7 +176,7 @@ public sealed class AnchorMatchTests
     {
         var label = new string('a', length);
 
-        var choice = Assert.Single(AnchorMatch.Choices(new GraphBuilder().Node("feature:a", label).Build().Nodes));
+        var choice = Assert.Single(AnchorMatch.Choices(new GraphBuilder().Node("feature:a", label).Build().Nodes, label: null));
 
         Assert.Equal(new string('a', 199) + "…", choice.Label);   // why: a title cut with no mark looked whole (#3045)
     }
