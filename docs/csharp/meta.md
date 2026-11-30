@@ -282,7 +282,8 @@ the owner when a hook costs more than its budget.
 **Reading.** One file per session, so two sessions never mix. `_nosid.jsonl` holds the calls with no session id and is its own
 file. Only regular, non-empty files named by a session id are read: a symlink is never followed. Three kinds of line are left
 out and counted in the report's first line: a last line with no line end (a write cut short), a line over 4 KiB, and a line
-that is not a version 1 record. A record whose `us` is `null` has an unknown time: it counts as a call and is shown under
+that is not a version 1 record. A record whose `ts` is no date (under 0, or above 253402300799, the year 9999) counts
+as such a line. A record whose `us` is `null` has an unknown time: it counts as a call and is shown under
 `untimed`, and it is in no percentile. Time and bytes stay in separate columns; nothing is converted to tokens or money.
 
 **Budgets.** Three keys per hook, each judged per session:
@@ -311,6 +312,8 @@ whose file changed since the last check and the sessions with a budget still ove
 - `$AW_STATE_DIR/meta/hook-costs/over/<session>.<hook>`: one flag file per session and hook that is over, with one
   `<key> <value> <limit>` line per budget. Its first line is `enforce skip` when the hook is skipped (below). A flag is
   removed when the hook comes back, or when the 14-day sweep removed the session's file.
+  Two flags can share a file name, when a hook's name has a dot (session `a` with hook `b.c`, session `a.b` with hook
+  `c`). Then the first one is written.
 
 **Notices.** A hook that goes over a budget in a session gets one notice, and one more when it comes back. A check that sees
 no change prints none. Each notice names the hook, the observed value against the budget, and the setting to change:
