@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The opt-in budget skip (issue 4256 PR 4, docs/hooks/hook-costs.md "Budget skip"): aw_hook_cost_skip in
 # config/lib/hook-cost.sh, called by the Claude wrapper (config/hooks/hook-run.sh) and by aw_adapter_run (Codex, Cursor).
+#   - prompt-sort is not advisory (done-gate reads the sort file it makes the judge write): a skip flag never stops it;
 #   - an advisory hook whose over flag for this session starts with "enforce skip" is not run: exit 0, nothing printed,
 #     one failopen `budget-skip` row, one cost record with "skip":1;
 #   - no flag, a flag with no skip line, another session's flag, a symlink, AW_HOOK_SKIP_DISABLE=1: the hook runs;
@@ -63,55 +64,70 @@ SKIP=$'enforce skip\ndurationMs 5000 4000\n'
 last() { tail -n 1 "$COSTS/$1.jsonl" 2> /dev/null | jq -r "$2 | tostring" 2> /dev/null; }   # last <sid> <jq path>
 rows() { local n; n="$(grep -c "\"hook\":\"$1\",\"cause\":\"budget-skip\",\"provider\":\"$2\"" "$LOG" 2> /dev/null)"; echo "${n:-0}"; }
 lines() { local n; n="$(wc -l < "$COSTS/$1.jsonl" 2> /dev/null | tr -d ' ')"; echo "${n:-0}"; }
-# sort_run <sid> [VAR=value...]: prompt-sort through the Claude wrapper; sets rc, out, err and ran (yes/no: the judge was called).
-sort_run() {
+# tasks_run <sid> [VAR=value...]: an advisory hook (id aw:sindri-tasks, script mark.sh) through the Claude wrapper; sets rc,
+# out, err and ran (yes/no: the script ran).
+tasks_run() {
   local sid="$1"; shift
-  rm -f "$WORK/judge.ran"
-  out="$(payload "$sid" UserPromptSubmit | env "$@" bash "$H/hook-run.sh" aw:prompt-sort "$H/prompt-sort.sh" 2> "$WORK/err")"; rc=$?
+  rm -f "$WORK/m"
+  out="$(payload "$sid" UserPromptSubmit | env "$@" bash "$H/hook-run.sh" aw:sindri-tasks "$H/mark.sh" "$WORK/m" 0 2> "$WORK/err")"; rc=$?
   err="$(cat "$WORK/err")"
+  if [ -e "$WORK/m" ]; then ran=yes; else ran=no; fi
+}
+# sort_run <sid>: the real prompt-sort through the Claude wrapper; sets rc, out and ran (yes/no: the judge was called).
+sort_run() {
+  rm -f "$WORK/judge.ran"
+  out="$(payload "$1" UserPromptSubmit | bash "$H/hook-run.sh" aw:prompt-sort "$H/prompt-sort.sh" 2> /dev/null)"; rc=$?
   if [ -e "$WORK/judge.ran" ]; then ran=yes; else ran=no; fi
 }
 
-# --- 1. No flag: prompt-sort runs as before ---
-sort_run sess-a
-check "no flag: prompt-sort ran the judge" "$ran rc=$rc out=$out" "yes rc=0 out=SCAFFOLD"
+# --- 1. No flag: the hook runs as before ---
+tasks_run sess-a
+check "no flag: the hook ran" "$ran rc=$rc out=$out err=$err" "yes rc=0 out=ran err=err"
 check "no flag: the record has no skip" "$(last sess-a .skip)" "null"
 
 # --- 2. A flag without the skip line (enforce is notice): still runs ---
-flag sess-a prompt-sort $'durationMs 5000 4000\n'
-sort_run sess-a
-check "flag without the skip line: prompt-sort still ran" "$ran rc=$rc out=$out" "yes rc=0 out=SCAFFOLD"
-check "flag without the skip line: no failopen row" "$(rows prompt-sort claude)" "0"
+flag sess-a sindri-tasks $'durationMs 5000 4000\n'
+tasks_run sess-a
+check "flag without the skip line: the hook still ran" "$ran rc=$rc out=$out" "yes rc=0 out=ran"
+check "flag without the skip line: no failopen row" "$(rows sindri-tasks claude)" "0"
 
 # --- 3. Over flag + enforce skip: exit 0, nothing printed, failopen budget-skip, a record marked skip ---
-flag sess-a prompt-sort "$SKIP"
+flag sess-a sindri-tasks "$SKIP"
 before="$(lines sess-a)"
-sort_run sess-a
-check "skip: exit 0, nothing on stdout or stderr, judge not called" "$ran rc=$rc out=[$out] err=[$err]" "no rc=0 out=[] err=[]"
-check "skip: one failopen budget-skip row for prompt-sort" "$(rows prompt-sort claude)" "1"
+tasks_run sess-a
+check "skip: exit 0, nothing on stdout or stderr, the hook did not run" "$ran rc=$rc out=[$out] err=[$err]" "no rc=0 out=[] err=[]"
+check "skip: one failopen budget-skip row for sindri-tasks" "$(rows sindri-tasks claude)" "1"
 check "skip: one more cost record" "$(($(lines sess-a) - before))" "1"
-check "skip: the record is marked" "$(last sess-a '[.hook, .skip, .rc, .out, .err, .provider, .event]|join(" ")')" "prompt-sort 1 0 0 0 claude UserPromptSubmit"
+check "skip: the record is marked" "$(last sess-a '[.hook, .skip, .rc, .out, .err, .provider, .event]|join(" ")')" "sindri-tasks 1 0 0 0 claude UserPromptSubmit"
 check "skip: the record is a v1 record with a call id" "$(last sess-a '[.v, (.call|type)]|join(" ")')" "1 string"
 
 # --- 4. Per session, per hook ---
-sort_run sess-b
-check "another session is not skipped" "$ran out=$out" "yes out=SCAFFOLD"
-rm -f "$WORK/m"; payload sess-a UserPromptSubmit | bash "$H/hook-run.sh" aw:sindri-tasks "$H/mark.sh" "$WORK/m" 0 > /dev/null 2>&1
-check "another hook of the session is not skipped" "$([ -e "$WORK/m" ] && echo ran)" "ran"
+tasks_run sess-b
+check "another session is not skipped" "$ran out=$out" "yes out=ran"
+rm -f "$WORK/m2"; payload sess-a UserPromptSubmit | bash "$H/hook-run.sh" aw:sindri-nudge "$H/mark.sh" "$WORK/m2" 0 > /dev/null 2>&1
+check "another hook of the session is not skipped" "$([ -e "$WORK/m2" ] && echo ran)" "ran"
 
 # --- 5. The ways back ---
-sort_run sess-a AW_HOOK_SKIP_DISABLE=1
-check "AW_HOOK_SKIP_DISABLE=1: the hook runs" "$ran out=$out" "yes out=SCAFFOLD"
-mv "$OVER/sess-a.prompt-sort" "$WORK/real-flag"; ln -s "$WORK/real-flag" "$OVER/sess-a.prompt-sort"
-sort_run sess-a
+tasks_run sess-a AW_HOOK_SKIP_DISABLE=1
+check "AW_HOOK_SKIP_DISABLE=1: the hook runs" "$ran out=$out" "yes out=ran"
+mv "$OVER/sess-a.sindri-tasks" "$WORK/real-flag"; ln -s "$WORK/real-flag" "$OVER/sess-a.sindri-tasks"
+tasks_run sess-a
 check "a symlink at the flag's path is not read: the hook runs" "$ran" "yes"
-rm -f "$OVER/sess-a.prompt-sort"
-sort_run sess-a
-check "flag removed: the hook runs again" "$ran out=$out" "yes out=SCAFFOLD"
-flag _nosid prompt-sort "$SKIP"
-rm -f "$WORK/judge.ran"
-printf '{"hook_event_name":"UserPromptSubmit","prompt":"sort this real prompt please"}' | bash "$H/hook-run.sh" aw:prompt-sort "$H/prompt-sort.sh" > /dev/null 2>&1
-check "a call with no session id is never skipped" "$([ -e "$WORK/judge.ran" ] && echo ran)" "ran"
+rm -f "$OVER/sess-a.sindri-tasks"
+tasks_run sess-a
+check "flag removed: the hook runs again" "$ran out=$out" "yes out=ran"
+flag _nosid sindri-tasks "$SKIP"
+rm -f "$WORK/m"
+printf '{"hook_event_name":"UserPromptSubmit","prompt":"sort this real prompt please"}' | bash "$H/hook-run.sh" aw:sindri-tasks "$H/mark.sh" "$WORK/m" 0 > /dev/null 2>&1
+check "a call with no session id is never skipped" "$([ -e "$WORK/m" ] && echo ran)" "ran"
+
+# --- 5b. prompt-sort is not advisory: `judge prompt-sort` writes the session's sort file, and done-gate reads its
+# requirements from it, so a skipped prompt-sort would drop a gate's input. A skip flag changes nothing for it. ---
+sort_run sess-p
+check "prompt-sort, no flag: ran the judge" "$ran rc=$rc out=$out" "yes rc=0 out=SCAFFOLD"
+flag sess-p prompt-sort "$SKIP"
+sort_run sess-p
+check "prompt-sort with a skip flag still runs the judge" "$ran rc=$rc out=$out skip=$(last sess-p .skip)" "yes rc=0 out=SCAFFOLD skip=null"
 check "so far: one budget-skip row in the failopen log" "$(grep -c 'budget-skip' "$LOG" 2> /dev/null)" "1"
 
 # --- 6. A mandatory hook is never skipped, whatever the flag says (the whole list of the checked-in file) ---
@@ -154,7 +170,8 @@ check "block-destructive with a skip flag still denies" "$rc" "2"
 # shellcheck source=../../lib/hook-cost.sh
 . "$H/lib/hook-cost.sh"
 is_adv() { if declare -F aw_hook_cost_advisory > /dev/null && aw_hook_cost_advisory "$1"; then echo yes; else echo no; fi; }
-check "the checked-in file has an advisory list" "$([ -n "$ADVISORY" ] && echo yes || echo no)" "yes"
+check "the checked-in advisory list is the three hooks that only print context" "$(printf '%s\n' $ADVISORY | sort | tr '\n' ' ')" "judge-health sindri-nudge sindri-tasks "
+check "lib: prompt-sort is not advisory" "$(is_adv prompt-sort)" "no"
 for h in $ADVISORY; do check "lib: $h is advisory" "$(is_adv "$h")" "yes"; done
 for h in $MANDATORY; do check "lib: $h (mandatory) is not advisory" "$(is_adv "$h")" "no"; done
 ALL_IDS="$(grep -rhoE 'aw:[a-z][a-z0-9-]*' "$ROOT/scripts"/install-*.sh "$ROOT/providers"/*/install-hooks.sh "$ROOT/config/hooks/adapters/install-lib.sh" | sed 's/^aw://' | sort -u)"
@@ -178,7 +195,7 @@ check "codex adapter: one failopen budget-skip row" "$(rows sindri-tasks codex)"
 
 # --- 9. The check forks nothing when there is no flag ---
 check "PATH empty, no flag: not skipped, no error" \
-  "$(PATH='' "$BASH" -c '. "$1/lib/hook-cost.sh"; aw_hook_cost_skip prompt-sort Stop sess-none "" ""; echo "rc=$?"' _ "$H" 2>&1)" "rc=1"
+  "$(PATH='' "$BASH" -c '. "$1/lib/hook-cost.sh"; aw_hook_cost_skip sindri-tasks Stop sess-none "" ""; echo "rc=$?"' _ "$H" 2>&1)" "rc=1"
 
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"

@@ -70,17 +70,21 @@ public sealed class HookCostsCommandTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task Enforce_skip_in_the_box_file_puts_the_skip_line_in_an_advisory_hooks_flag_and_never_makes_one_for_a_gate()
     {
+        // Five timed calls of an advisory hook over its checked-in budget (1.5 s), beside the fixture's done-gate, which is over too.
         Records();
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-tasks.jsonl"), string.Concat(Enumerable.Repeat(HookCostLine.Of("sindri-tasks", us: 2_000_000), 5)), TestContext.Current.CancellationToken);
         _ = Directory.CreateDirectory(_cli.File("policy"));
-        await File.WriteAllTextAsync(Path.Combine(_cli.File("policy"), "hook-budgets.json"), """{"hooks":{"prompt-sort":{"enforce":"skip","durationMs":500},"done-gate":{"enforce":"skip"}}}""", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("policy"), "hook-budgets.json"), """{"hooks":{"sindri-tasks":{"enforce":"skip"},"done-gate":{"enforce":"skip"},"prompt-sort":{"enforce":"skip","durationMs":500}}}""", TestContext.Current.CancellationToken);
 
         var result = await _cli.Run("hook-costs");
 
         var over = Path.Combine(_cli.File("meta"), "hook-costs", "over");
-        Assert.Contains("NOTICE hook prompt-sort is over budget in session sess-a1b2c3: p95 812 ms > 500 ms.", result.Out, StringComparison.Ordinal);
-        Assert.Contains("The hook is skipped for the rest of this session (hooks.prompt-sort.enforce is skip)", result.Out, StringComparison.Ordinal);
-        Assert.Equal("enforce skip\ndurationMs 812 500\n", await File.ReadAllTextAsync(Path.Combine(over, "sess-a1b2c3.prompt-sort"), TestContext.Current.CancellationToken));
-        Assert.Equal("sess-a1b2c3.prompt-sort", Path.GetFileName(Assert.Single(Directory.EnumerateFiles(over))));
+        Assert.Contains("NOTICE hook sindri-tasks is over budget in session sess-tasks: p95 2 s > 1.5 s.", result.Out, StringComparison.Ordinal);
+        Assert.Contains("The hook is skipped for the rest of this session (hooks.sindri-tasks.enforce is skip)", result.Out, StringComparison.Ordinal);
+        Assert.Equal("enforce skip\ndurationMs 2000 1500\n", await File.ReadAllTextAsync(Path.Combine(over, "sess-tasks.sindri-tasks"), TestContext.Current.CancellationToken));
+        // prompt-sort is over and set to skip, but it is not advisory: its flag has no skip line. done-gate gets no flag at all.
+        Assert.Equal("durationMs 812 500\n", await File.ReadAllTextAsync(Path.Combine(over, "sess-a1b2c3.prompt-sort"), TestContext.Current.CancellationToken));
+        Assert.Equal(["sess-a1b2c3.prompt-sort", "sess-tasks.sindri-tasks"], Directory.EnumerateFiles(over).Select(static path => Path.GetFileName(path) ?? string.Empty).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

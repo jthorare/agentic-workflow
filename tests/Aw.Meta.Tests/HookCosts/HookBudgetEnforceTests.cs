@@ -158,7 +158,8 @@ public sealed class HookBudgetEnforceTests
         string[] advisory = [.. root.GetProperty("advisory").EnumerateArray().Select(static name => name.GetString() ?? string.Empty)];
         string[] mandatory = [.. root.GetProperty("mandatory").EnumerateArray().Select(static name => name.GetString() ?? string.Empty)];
 
-        Assert.NotEmpty(advisory);
+        // prompt-sort is not on it: the judge writes the session's sort file for it, and done-gate reads that file.
+        Assert.Equal(["judge-health", "sindri-nudge", "sindri-tasks"], advisory.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Empty(advisory.Intersect(mandatory, StringComparer.Ordinal));
         Assert.DoesNotContain(root.GetProperty("hooks").EnumerateObject(), static hook => hook.Value.TryGetProperty("enforce", out _));
         Assert.False(root.GetProperty("default").TryGetProperty("enforce", out _));
