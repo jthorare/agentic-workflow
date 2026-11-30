@@ -56,10 +56,10 @@ internal sealed class RunFailureViewModel : ObservableObject
     public string OpenText { get; }
 
     /// <summary>Why the open button did not go to the run the step called ("That run's workflow was deleted."), shown under it; empty otherwise (#4672).</summary>
-    public string OpenNote { get; internal set { Set(ref field, value); OnChanged(nameof(HasOpenNote)); } } = string.Empty;
+    public string OpenNote { get; internal set { Set(ref field, value); OnChanged(nameof(HasOpenNote)); OnChanged(nameof(CanOpen)); } } = string.Empty;
 
     /// <summary>False once the open button's reads said the run it goes to, or that run's workflow, is gone: the button stays and is off, and the line under it says why (#4672).</summary>
-    public bool CanOpen => true;
+    public bool CanOpen => !HasOpenNote;
 
     /// <summary>True when there is a line under the open button.</summary>
     public bool HasOpenNote => OpenNote.Length > 0;

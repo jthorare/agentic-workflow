@@ -15,9 +15,9 @@ internal sealed partial class WorkflowsPageViewModel
     /// <returns>A task that completes when the step is selected (and its sheet open), or the called run is shown.</returns>
     internal async Task OpenFailedStep(CancellationToken cancellationToken)
     {
-        if (Run.Failure is not { } failure)
+        if (Run.Failure is not { CanOpen: true } failure)
         {
-            return;
+            return;   // no failed step, or the button's reads already said where it goes is gone: the button is off (#4672)
         }
 
         // why: a run id is "<slug>@<revision>:<n>"; one with no slug before the '@' names no workflow to open, so the button opens the step like any other failure (#4672)
