@@ -74,7 +74,7 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, a page read past the newest waits for it before answering (a test holds Show older runs in flight).</summary>
     public TaskCompletionSource? WorkflowRunsPageGate { get; set; }
 
-    /// <summary>Every page read past the newest, in order: the slug and the offset sent.</summary>
+    /// <summary>Every page read past the newest, in order: the slug and the run id sent as before.</summary>
     public IReadOnlyList<(string Slug, string Before)> WorkflowRunsPages { get { lock (_gate) { return [.. _workflowRunsPages]; } } }
 
     /// <summary>GET /sindri/workflow-runs/{run}'s answer per run id; an id not here answers the SND-GRAPH-101 golden.</summary>

@@ -13,3 +13,4 @@ src/Aw.Kernel.Telemetry
 src/Redaction
 src/Aw.Analyzers
 src/Meta
+config/policy/hook-budgets.json

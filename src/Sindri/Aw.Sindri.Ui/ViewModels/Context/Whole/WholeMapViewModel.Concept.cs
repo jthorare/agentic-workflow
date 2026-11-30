@@ -113,7 +113,7 @@ internal sealed partial class WholeMapViewModel
         (Answer, Geometry) = (null, null);
         Areas = [];
         ForgetHighlight();
-        (Head, SizeText, ByAreaNote) = (string.Empty, string.Empty, string.Empty);
+        (Head, _size, ByAreaNote) = (string.Empty, null, string.Empty);
         (IsReady, IsLoading, IsFailed) = (false, false, false);
     }
 }

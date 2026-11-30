@@ -13,7 +13,7 @@ internal static class MessageSql
         "VALUES ($id, $from_socket, $from_name, $body, $at, $kind, $pr, $lane)";
 
     internal static readonly SqlStatement All = new(
-        "SELECT id, from_socket, from_name, body, at, kind, pr, lane, resolution, resolution_reason, resolution_until, shown_at " +
+        "SELECT id, from_socket, from_name, body, at, kind, pr, lane, resolution, resolution_reason, resolution_until, shown_at, not_owner " +
         "FROM messages ORDER BY at ASC, seq ASC",
         Subject: "messages");
 
@@ -42,8 +42,9 @@ internal static class MessageSql
         "message " + m.Id.Value);
 
     internal static SqlStatement Resolve(MessageId id, MessageResolution resolution) => new(
-        "UPDATE messages SET resolution = $resolution, resolution_reason = $reason, resolution_until = $until WHERE id = $id",
-        c => c.Bind("$resolution", resolution.Kind.ToString()).Bind("$reason", resolution.Reason).BindTime("$until", resolution.Until).Bind("$id", id.Value),
+        "UPDATE messages SET resolution = $resolution, resolution_reason = $reason, resolution_until = $until, not_owner = $not_owner WHERE id = $id",
+        c => c.Bind("$resolution", resolution.Kind.ToString()).Bind("$reason", resolution.Reason).BindTime("$until", resolution.Until)
+            .Bind("$not_owner", resolution.NotOwner ? 1L : 0L).Bind("$id", id.Value),
         "message " + id.Value);
 
     internal static SqlStatement MarkShown(MessageId id, DateTimeOffset at) => new(
@@ -70,7 +71,7 @@ internal static class MessageSql
             r.IsDBNull(7) ? null : r.GetString(7));
         var resolution = r.IsDBNull(8)
             ? null
-            : new MessageResolution(Enum.Parse<MessageResolutionKind>(r.GetString(8)), r.GetString(9), r.ReadTime(10));
+            : new MessageResolution(Enum.Parse<MessageResolutionKind>(r.GetString(8)), r.GetString(9), r.ReadTime(10)) { NotOwner = r.GetInt64(12) != 0 };
         return new InboxMessage(MessageId.From(r.GetString(0)), r.GetString(1), r.GetString(2), r.GetString(3), SqliteRead.GetTimestamp(r, 4), classification)
         {
             Resolution = resolution,

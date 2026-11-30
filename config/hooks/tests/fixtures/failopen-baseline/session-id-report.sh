@@ -74,14 +74,18 @@ own_agent() {
 
 # Only the lane's own agent reports its id: not a nested instance (codex exec, cursor-agent -p), and never a Claude lane's.
 if [ "$lane_mode" = 1 ] && ! own_agent; then lane_mode=0; fi
-STATE="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
+STATE="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}"
+# No state directory (AW_STATE_DIR and HOME both unset, #4627): $STATE is /.agentic-workflow, and nothing is made or written under
+# it. Only a place its own variable names still gets the id: AW_META_DIR for the lane, AW_SINDRI_HOME for a Sindri launch.
+NO_STATE=0; [ -n "${AW_STATE_DIR:-}" ] || [ -n "${HOME:-}" ] || NO_STATE=1
+if [ "$NO_STATE" = 1 ] && [ -z "${AW_META_DIR:-}" ]; then lane_mode=0; fi
 if [ "$lane_mode" = 1 ]; then
   safe_name "$AW_META_LANE" || { failopen lane-name-invalid; exit 0; }
   write_id "${AW_META_DIR:-$STATE/meta}/lane-sessions" "$AW_META_LANE" || failopen write-failed
   # a new session starts with no reply marker or owed checksum (meta-lane-gate.sh)
   unlink "${AW_META_DIR:-$STATE/meta}/lane-sessions/$AW_META_LANE.replied" 2> /dev/null; unlink "${AW_META_DIR:-$STATE/meta}/lane-sessions/$AW_META_LANE.owed" 2> /dev/null
 fi
-if [ -n "${AW_SINDRI_LAUNCH:-}" ]; then
+if [ -n "${AW_SINDRI_LAUNCH:-}" ] && { [ "$NO_STATE" = 0 ] || [ -n "${AW_SINDRI_HOME:-}" ]; }; then
   if safe_name "$AW_SINDRI_LAUNCH"; then
     write_id "${AW_SINDRI_HOME:-$STATE/sindri-app}/launches" "$AW_SINDRI_LAUNCH.session-id" || failopen write-failed
   else

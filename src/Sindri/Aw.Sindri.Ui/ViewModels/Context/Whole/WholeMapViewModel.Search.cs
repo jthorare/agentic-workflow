@@ -49,11 +49,19 @@ internal sealed partial class WholeMapViewModel
         _searchSet = lit;
         Refocus();
         OnChanged(nameof(NoMatches));
-        OnChanged(nameof(Shown));
-        OnChanged(nameof(Items));
-        if (!zoomed && rects.Count > 0)
+        FilterChanged();
+        if (!zoomed)
         {
-            ZoomRequested?.Invoke(this, new ValueEventArgs<WholeRect>(WholeZoomBox.Around(rects)));
+            AskZoom(rects);
+        }
+    }
+
+    // The camera is asked to go to the matches' cards, in a box that also holds the drawn columns' headings (issue 4610); no cards, no move.
+    private void AskZoom(List<WholeRect> rects)
+    {
+        if (rects.Count > 0 && Shown is { } shown)
+        {
+            ZoomRequested?.Invoke(this, new ValueEventArgs<WholeRect>(WholeMapFilter.BoxAround(shown, rects)));
         }
     }
 
@@ -81,7 +89,6 @@ internal sealed partial class WholeMapViewModel
 
         Refocus();
         OnChanged(nameof(NoMatches));
-        OnChanged(nameof(Shown));
-        OnChanged(nameof(Items));
+        FilterChanged();
     }
 }

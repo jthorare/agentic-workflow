@@ -47,7 +47,7 @@ internal sealed partial class GraphIterationWorkflow
         _agents = new GraphAgentLoop(_run, _agentLaunchAttempts, Announce);
         try
         {
-            var spec = await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.LoadAsync(_run), _write).ConfigureAwait(true);
+            var spec = await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.LoadAsync(_run, keep: false), _write).ConfigureAwait(true);
             var found = LoopBody.Find(spec, input.ForEach);
             if (found.IsError)
             {
@@ -157,7 +157,7 @@ internal sealed partial class GraphIterationWorkflow
         await Record(Row(node, item, NodeRunStatus.Running)).ConfigureAwait(true);
         var outcome = OverBudget(node) ?? await RunBlock(node, item).ConfigureAwait(true);
         outcome = await Park(node, outcome).ConfigureAwait(true);
-        _spent += outcome.Tokens;
+        _spent += NodeRunUsage.Counted(outcome.Tokens);
 
         // why: as in the run's walk, once the block has answered the node's result is decided, so the write is not cancelled with the workflow
         _current = null;
