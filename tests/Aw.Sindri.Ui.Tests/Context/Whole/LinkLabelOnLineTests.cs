@@ -1,34 +1,40 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 namespace Aw.Sindri.Ui.Tests.Context.Whole;
 
 /// <summary>
 /// #4581: a link label that slid off the middle of its stretch lies on the line the canvas draws for its link. The column map draws a link from centre to centre;
-/// an opened area draws one between two columns from the nodes' sides, so there the two lines differ everywhere but at the middle.
+/// an opened area draws one between two columns from the nodes' sides, so there the two lines differ everywhere but at the middle. #4677: the label slides off a
+/// heading only; a link whose line passes through a third node has no slid label, so the case below runs across a sub-group heading and behind no node.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class LinkLabelOnLineTests
 {
-    // A slid label's centre is on the drawn line by arithmetic; 1 px is room for rounding only, far under the 25 px the centres' line is off in the case below.
+    // A slid label's centre is on the drawn line by arithmetic; 1 px is room for rounding only, far under the 16 px the centres' line is off in the case below.
     private const double Tolerance = 1;
 
-    private static WholeNode Node(string label, string kind) => new($"code:{label}", label, kind, "area", [], "trusted", "deterministic", 1, Confirmed: false);
+    private static PlacedNode Placed(string label, string kind, WholeRect rect) => new($"code:{label}", label, kind, 0, rect, Confirmed: true);
 
-    // An opened area: seven routes, four Core nodes in one column, one table. The link runs from the last route (row 7) up to the table (row 1), across Core.
-    // Its line is drawn from (156, 350) to (392.8, 86); the middle of the run (x 254.4 to 294.4, y 208 to 228) lies on the fourth Core node (y 204 to 232).
-    private static WholeMapGeometry RouteToTable()
+    // An opened area: a route in the seventh row (336 to 364), Core with a "Services and rules" heading on 212 to 232, a table in the first row (72 to 100).
+    // The link runs from the route up to the table, across Core: its line is drawn from (156, 350) to (454, 86). The middle of the run (x 285 to 325,
+    // y 208 to 228) lies on the heading, and the line passes through no node: SvcA ends at x 308 and the line is right of x 438 at its height.
+    internal static WholeMapGeometry RouteToTable()
     {
-        List<WholeNode> nodes =
+        var route = new WholeRect(16, 336, 140, 28);
+        var table = new WholeRect(454, 72, 140, 28);
+        List<PlacedNode> nodes = [Placed("RouteG", "route", route), Placed("SvcA", "code", new WholeRect(168, 72, 140, 28)), Placed("TableA", "table", table)];
+        List<PlacedAreaBand> headings =
         [
-            Node("RouteA", "route"), Node("RouteB", "route"), Node("RouteC", "route"), Node("RouteD", "route"), Node("RouteE", "route"), Node("RouteF", "route"), Node("RouteG", "route"),
-            Node("SvcA", "code"), Node("SvcB", "code"), Node("SvcC", "code"), Node("SvcD", "code"),
-            Node("TableA", "table"),
+            new("Entry points", "routes", 1, new WholeRect(16, 0, 140, 38), Sub: false),
+            new("Core", "what the area does", 1, new WholeRect(168, 0, 274, 38), Sub: false),
+            new("Requests", string.Empty, 1, new WholeRect(168, 48, 140, 20), Sub: true),
+            new("Services and rules", string.Empty, 0, new WholeRect(168, 212, 274, 20), Sub: true),
+            new("Data and effects", "tables", 1, new WholeRect(454, 0, 140, 38), Sub: false),
         ];
-        List<WholeEdge> links = [new("code:RouteG", "code:TableA", "reads", "l", "deterministic", 1, Confirmed: true)];
-        return AreaCanvasLayout.Place(nodes, links, 1440, 3000, 3000);
+        PlacedEdge link = new("code:RouteG", "code:TableA", "reads", Confirmed: true, route.Right, route.CenterY, table.X, table.CenterY);
+        return new WholeMapGeometry(new WholeRect(0, 0, 610, 380), ByArea: false, [], [], nodes, [], [link], [], [], headings);
     }
 
     [Fact]
@@ -41,8 +47,9 @@ public sealed class LinkLabelOnLineTests
 
         var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (40, 20)));
 
-        // The setup: the line is drawn from the route's right side to the table's left side, and the label slid off the middle of the run.
+        // The setup: the line is drawn from the route's right side to the table's left side, and the label slid off the middle of the run, which a heading takes.
         Assert.Equal((route.Right, route.CenterY, table.X, table.CenterY), (edge.X1, edge.Y1, edge.X2, edge.Y2));
+        Assert.Contains(geometry.AreaBands ?? [], b => b.Rect.Contains((route.Right + table.X) / 2, (route.CenterY + table.CenterY) / 2));
         Assert.True(Math.Abs(pill.X - ((route.Right + table.X) / 2)) > 20, $"the label at ({Show(pill.X)}, {Show(pill.Y)}) did not slide off the middle of the run");
         var off = Distance(pill.X, pill.Y, edge);
         Assert.True(off <= Tolerance, $"the label's centre ({Show(pill.X)}, {Show(pill.Y)}) is {Show(off)} px off the line drawn from ({Show(edge.X1)}, {Show(edge.Y1)}) to ({Show(edge.X2)}, {Show(edge.Y2)})");
