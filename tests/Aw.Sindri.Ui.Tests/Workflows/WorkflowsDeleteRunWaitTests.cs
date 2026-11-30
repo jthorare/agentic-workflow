@@ -101,4 +101,24 @@ public sealed class WorkflowsDeleteRunWaitTests
 
         Assert.Equal((true, true, "The run was cancelled."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
     }
+
+    [Fact]
+    public async Task A_second_press_of_Cancel_the_run_sends_no_second_cancel()
+    {
+        var page = await RunForm();
+        ServeRunAs("waiting");
+        _f.Server.CancelWorkflowRunGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = page.CancelDeleteRun(Token);
+
+        await page.CancelDeleteRun(Token);   // the double press: the first call is still on the way
+
+        Assert.Equal((false, "Cancelling…"), (page.CanCancelDeleteRun, page.DeleteCancelRunText));
+        Assert.Equal([RunId], _f.Server.CancelledWorkflowRuns);
+        _f.Server.CancelWorkflowRunGate.SetResult();
+        await first;
+        await page.CancelDeleteRun(Token);   // and a press after the answer: the run form is gone, the Delete form waits
+
+        Assert.Equal([RunId], _f.Server.CancelledWorkflowRuns);
+        Assert.Equal((true, Waiting), (page.IsDeleteOffForm, page.DeleteRunNewsText));
+    }
 }
