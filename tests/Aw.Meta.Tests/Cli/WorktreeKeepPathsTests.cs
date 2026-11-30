@@ -145,5 +145,35 @@ public sealed class WorktreeKeepPathsTests : IDisposable
         Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
     }
 
+    // Review of #4673: the decoded reason of a hand-set lock went to the terminal raw, a line break and an ESC included.
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_hand_set_reason_with_a_line_break_and_an_escape_byte_prints_on_one_line_with_the_byte_escaped()
+    {
+        await Open();
+        WorktreeLab.Git(_lab.Repo, "worktree", "lock", "--reason", "usb disk\nback on monday\u001b[0m", _feat);
+
+        var list = await _lab.Cli.Run("worktree-list", "--no-fetch");
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        Assert.Contains(@"locked (git worktree lock): usb disk back on monday\x1B[0m", list.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', list.Out);
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.Matches(@"^kept: \S*feat \(shots queued\); replaced ""usb disk back on monday\\x1B\[0m""\s*$", keep.Out);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_typed_reason_with_an_escape_byte_is_a_usage_error_and_locks_nothing()
+    {
+        await Open();
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots\u001b[31m queued");
+
+        Assert.True(keep.Exit == 2, keep.Out + keep.Err);
+        Assert.StartsWith("AW-META-001: ", keep.Err, StringComparison.Ordinal);
+        Assert.Contains("control character", keep.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', keep.Err);
+        Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
+    }
+
     public void Dispose() => _lab.Dispose();
 }

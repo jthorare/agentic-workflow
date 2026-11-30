@@ -186,6 +186,14 @@ public sealed class WorktreeRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_control_character_in_a_lock_reason_is_printed_as_an_escape()
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "usb\u001b[31m disk\twith a tab\u007f" });
+
+        Assert.Contains(@"locked (git worktree lock): usb\x1B[31m disk\twith a tab\x7F", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_worktree_outside_the_allowed_roots_is_kept() => AssertKept(Judge(Merged() with { UnderAllowedRoot = false }), "allowed");
 
     [Fact, Trait("Lane", "unit")]
