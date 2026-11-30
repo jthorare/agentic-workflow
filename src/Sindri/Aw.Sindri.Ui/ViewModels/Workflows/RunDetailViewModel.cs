@@ -65,6 +65,9 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     /// <summary>True when Sindri says the run ended on its own token budget ('tokens.overBudget', whatever budget is served): the tokens line shows in the failed colour (#4550, #4601, #4657).</summary>
     public bool TokensOver { get; private set => Set(ref field, value); }
 
+    /// <summary>True when the run's tokens are at or over its budget and Sindri does not say the run ended on it: the tokens line shows in the attention colour and says "at its budget" (#4690).</summary>
+    public bool TokensAtBudget { get; private set => Set(ref field, value); }
+
     /// <summary>True when the header shows the run's tokens.</summary>
     public bool HasTokens => TokensText.Length > 0;
 
@@ -216,6 +219,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         RevisionText = Labels.WfRunRevision(run.Revision);
         TokensText = Labels.WfRunTokens(run.Tokens);
         TokensOver = run.Tokens is { OverBudget: true };   // Sindri says it; the app reads no error text (#4657)
+        TokensAtBudget = false;   // stub (#4690)
         var live = RunStatus.IsLive(run.Status);
         WhenText = live
             ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)
