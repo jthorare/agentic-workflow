@@ -616,6 +616,10 @@ else
   echo "skip - the marker under a UTF-8 locale (no xx_XX.UTF-8 locale on this box)"; skipped=$((skipped + 1))
 fi
 
+# A caller's LC_ALL that names no locale of the box: putting it back must not print bash's setlocale warning again.
+out="$(LC_ALL=xx_YY.UTF-8 bash -c '. "$1"; aw_hook_cost_call sess-u4 1795510634.5 2> "$2"; printf "%s|%s" "${AW_HOOK_CALL%%:*}" "$LC_ALL"' _ "$LIB" "$WORK/lc.err" 2> /dev/null)"
+check "locale: an LC_ALL the box does not have is put back with no warning" "$out|$(wc -c < "$WORK/lc.err" | tr -d ' ')" "sess-u4|xx_YY.UTF-8|0"
+
 # 21b. A symlinked hook-costs folder: the record writer follows it, so the marker follows it too.
 LSTATE="$WORK/state-link"; mkdir -p "$LSTATE" "$WORK/costs-real"; ln -s "$WORK/costs-real" "$LSTATE/hook-costs"
 claude_payload sess-l1 Stop | AW_STATE_DIR="$LSTATE" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
