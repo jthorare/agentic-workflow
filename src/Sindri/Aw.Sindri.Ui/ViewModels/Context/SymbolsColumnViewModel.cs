@@ -10,7 +10,7 @@ internal sealed class SymbolsColumnViewModel
     private readonly Dictionary<string, FileSymbolsEntry> _files;
     private readonly string? _graphWhy;   // the graph reason sentence, when the graph is off or did not build
     private readonly bool _reasonIsSentence;   // the empty reason is a graph reason: whole sentences, not a "symbols · ..." fragment (#3862)
-    private readonly bool _current;   // the index answers at the map's commit (state ok): a .cs dash means the parser found nothing (#4438)
+    private readonly bool _current;   // the index answers at the map's commit (state ok, no commit mismatch): only then does a .cs dash say what the index holds (#4438, #4586)
 
     /// <summary>The column over what the file map served.</summary>
     /// <param name="symbols">The served symbols object.</param>
@@ -37,7 +37,8 @@ internal sealed class SymbolsColumnViewModel
         NoRowTip = graphWhy;
 
         Unavailable = string.Equals(symbols.State, "unavailable", StringComparison.Ordinal);
-        _current = string.Equals(symbols.State, "ok", StringComparison.Ordinal);
+        // A catching-up index answers "ok" while it is at another commit: the file may be newer than the index (#4586).
+        _current = string.Equals(symbols.State, "ok", StringComparison.Ordinal) && !symbols.AsOfMismatch;
         _files = (symbols.Files ?? []).ToDictionary(static f => f.Path, StringComparer.Ordinal);
     }
 
@@ -59,7 +60,7 @@ internal sealed class SymbolsColumnViewModel
     /// <summary>Whether the index cannot answer: every cell says the caption instead of names.</summary>
     internal bool Unavailable { get; }
 
-    /// <summary>Whether a file needs the code graph for names: true for every path the C# parser does not read (not a .cs file). A .cs dash means the parser read the file and found no functions (#4418).</summary>
+    /// <summary>Whether a file needs the code graph for names: true for every path the C# parser does not read (not a .cs file). A .cs dash means the index has no functions for the file, read or skipped (#4418, #4586).</summary>
     /// <param name="path">The repo-relative path.</param>
     /// <returns>True when only the code graph could name this file's functions.</returns>
     internal static bool NeedsGraph(string path)
@@ -68,10 +69,21 @@ internal sealed class SymbolsColumnViewModel
         return !path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>The hover text of the dash cell of one file: the graph sentence when the file needs the code graph (#4418); for a .cs file of a current index, that it has no functions or types (#4438); else null.</summary>
+    /// <summary>The hover text of the dash cell of one file: the graph sentence when the file needs the code graph (#4418); for a .cs file, that the index has no functions or types for it (#4438), only when the index is at the map's commit and the file's own row, if it has one, is ok (#4586); else null.</summary>
     /// <param name="path">The repo-relative path.</param>
     /// <returns>The graph reason, the no-symbols words, or null.</returns>
-    internal string? NoRowTipFor(string path) => NeedsGraph(path) ? NoRowTip : _current ? Labels.ContextSymbolsNoneInFile : null;
+    internal string? NoRowTipFor(string path)
+    {
+        if (NeedsGraph(path))
+        {
+            return NoRowTip;
+        }
+
+        return _current && !RowInDoubt(path) ? Labels.ContextSymbolsNoneInFile : null;
+    }
+
+    // The file has its own row and that row is not ok (stale): the row describes another commit, so its dash proves nothing (#4586).
+    private bool RowInDoubt(string path) => _files.TryGetValue(path, out var file) && !string.Equals(file.State, "ok", StringComparison.Ordinal);
 
     /// <summary>The note line's symbols words: "symbols · from abcdef0, not 1234567 · none in these files"; a graph reason is whole sentences, so it stands alone, after the commits when they differ (#3862). The graph sentence shows only for a dash on a file the C# parser does not read (#4418).</summary>
     /// <param name="column">The column's heading word.</param>
