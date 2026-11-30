@@ -65,7 +65,8 @@ passes it on, so a later PR can store it on the decision row. The writer puts th
 reader joins a decision to its record on `decision.hook_call == record.call`. No other join works: a record has no pid, and
 its `ts` is the end of the call in whole seconds.
 
-- `sid`: the session id when it passes the rule above, else `_nosid`.
+- `sid`: the session id when it passes the rule above, else `_nosid`. The lib checks the rule under `LC_ALL=C`, as the
+  writer does, so a non-ASCII id is `_nosid` in every locale.
 - `pid`: the process id of the shell that runs the hook: the wrapper on Claude, the adapter on Codex and Cursor.
 - `t0`: the start time the record's `us` is measured from: `EPOCHREALTIME`, with a dot even where the locale prints a comma. With
   no `EPOCHREALTIME` (bash 3.2), whole seconds; only there does it fork, a `date +%s`.
@@ -96,11 +97,17 @@ What gets no `wd`:
 - A call with no `AW_HOOK_CALL`: records are off (`AW_HOOK_COST_DISABLE=1`, `AW_JUDGE_CHILD`), or the hook runs bare.
   No marker is written, and no record either.
 - A session past its size cap (`<session>.jsonl.full`): no marker and no record.
-- A call the host's timeout ended. The wrapper records `rc` 143 or 130 there, and the hook's watchdog did not fire. It
-  stays an ordinary timed call, inside the p95.
+- A call the host's timeout ended. The hook's watchdog did not fire, so the call stays an ordinary timed call, inside
+  the p95. Its `rc` is what the hook returned. `done-gate`, `prompt-sort` and `sindri-tasks` trap `TERM`, end their
+  work and exit 0, so their record has `rc` 0. A hook with no trap for the signal ends by it, and the record has `rc`
+  143 (`TERM`) or 130 (`INT`).
 - An `AW_HOOK_CALL` of another shape than `<sid>:<pid>:<t0>` (a `/`, a newline, a missing part): nothing is written
-  and nothing is read. The shape is the one under "`AW_HOOK_CALL`" above.
-- No state folder (`AW_STATE_DIR` and `HOME` unset or empty), or a marker folder that is a symlink: nothing is written.
+  and nothing is read. The shape is the one under "`AW_HOOK_CALL`" above. Both sides check it under `LC_ALL=C`, so a
+  call id with a non-ASCII character makes no marker in any locale.
+- No state folder (`AW_STATE_DIR` and `HOME` unset or empty), or a `wd` folder that is a symlink: nothing is written.
+
+Both sides follow a `hook-costs` folder that is a symlink to a folder: the marker goes where the records go.
+A link that points nowhere gets no marker and no record.
 
 One case gets a `wd` it should not have. The watchdog fires in the same instant the hook ends by itself: the marker
 is there, so the record says `wd` 1 for a call that finished. The fail-open log has a `timeout` row for it too.
@@ -183,8 +190,8 @@ fresh installs only.
 ## Budget skip
 
 Off by default: a hook's `enforce` setting is `notice`, so a hook over its budget only gets a notice
-(`docs/csharp/meta.md` "Hook costs and budgets"). The owner can set `enforce` to `skip` for one advisory hook. Then the wrapper and the adapters stop running that hook for the rest of a session
-in which it is over.
+(`docs/csharp/meta.md` "Hook costs and budgets"). The owner can set `enforce` to `skip` for one advisory hook. Then the wrapper and the adapters stop running that hook in a session
+in which it is over. The skip lasts as long as the session's flag stays ("How long it lasts, and the way back").
 
 **What must hold.** `aw_hook_cost_skip <hook> <event> <sid> <t0> [call]` in `config/lib/hook-cost.sh` is the one check.
 `hook-run.sh` (Claude) and `aw_adapter_run` (Codex, Cursor) call it right before they would run the hook. It says skip only
@@ -202,6 +209,9 @@ when all of these hold:
    hook ran, with a known time. Under 20 calls the p95 is the slowest call, so one slow call would turn the hook off for
    the whole session. The over notice and the flag file don't wait for the 20 calls; only the skip line does.
 4. `AW_HOOK_SKIP_DISABLE` is not `1` in the session's environment.
+5. Records are on: `AW_HOOK_COST_DISABLE` is not `1` and `AW_JUDGE_CHILD` is not set. `AW_HOOK_COST_DISABLE=1` turns the
+   whole feature off, the skip too, so the hook runs. Each skipped call then has its record, and `skip:N` in
+   `aw-meta hook-costs` counts them all.
 
 Any doubt runs the hook: no state folder, a symlink at the flag's path, a flag that can't be read.
 
@@ -220,8 +230,9 @@ lines:
   such row per skipped call of a launch. The hook did not break: the cause `budget-skip` says the owner's setting
   skipped it.
 
-With `AW_HOOK_COST_DISABLE=1`, or after the session file's `.full` marker, the skip still applies and writes no record.
-Then only the failopen row shows it, and `skip:N` in `aw-meta hook-costs` counts too few.
+One skipped call has no record: a call in a session past its `.full` marker (the size cap). The hook is still over
+its budget in that session, so the skip applies. The record file takes no more lines, so that call gets the failopen
+row only, and `skip:N` in `aw-meta hook-costs` leaves it out. A session reaches the cap after about 20000 calls.
 
 On Claude Code only the wrapped hooks pass the check ("Which Claude hooks are wrapped"). All three advisory hooks are
 wrapped.
