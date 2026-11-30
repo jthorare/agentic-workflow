@@ -14,7 +14,7 @@ contract: bump `v`.
   rule). A call whose payload has no such id goes to `_nosid.jsonl`, with `"sid":null`.
 - The writer opens only a regular file, or creates one. A symlink, FIFO or device at the file's path is never opened, so
   the call writes nothing. An unwritable folder also writes nothing. None of these change what the hook prints or exits with.
-- One line per call, about 150 bytes, appended with one `printf >>`. Lines stay far under `PIPE_BUF`, so parallel hooks of one
+- One line per call, about 210 bytes (the example below is 209), appended with one `printf >>`. Lines stay far under `PIPE_BUF`, so parallel hooks of one
   session never mix their lines.
 - **Size cap.** Past `AW_HOOK_COST_MAX_BYTES` (default 4194304, 4 MiB) a session file gets a `<file>.full` marker, and from then
   on the writer stops at one `[ -e ]` test. The size is checked on about 1 write in 64 (one `wc -c`), so a file can pass the cap
@@ -92,8 +92,29 @@ apply: `mkdir` the first time the folder is missing, and the sampled `wc -c` of 
    `hooks.json` do not change, so the hash Codex trusts a hook by stays the same.
 2. **Claude Code: the wrapped hooks only.** `config/hooks/hook-run.sh <id> <script> [args...]` sits in front of the script in
    the command line. It reads stdin once, runs the script with that text on its stdin, and passes stdout, stderr and the exit
-   code through unchanged. A missing script still exits 127. The script's stdin gets one trailing newline added (a bash
-   here-string), which a JSON reader ignores.
+   code through unchanged. A missing script still exits 127.
+
+### How the wrapper passes output
+
+The wrapper uses pipes only, never a temp file (issue 4621). A full or unwritable `TMPDIR` can't empty a hook's output, and a
+killed wrapper leaves no file behind.
+
+- **stdin.** The payload reaches the script through a pipe, byte for byte, with no newline added.
+- **stdout and stderr.** One reader per stream prints the text to the wrapper's own stdout or stderr and counts its bytes. A
+  reader keeps the text until the stream ends, then prints it once.
+- **Exit code.** The script's own. `1` when the result pipe ends without one.
+- **`TERM` and `INT`.** The wrapper sends the signal on to the script's pid, so the script's own trap runs. The wrapper ends
+  when the script does and exits with what the script returned: `143` or `130` when the signal ended it. The wrapper still writes the record.
+  Whether Claude Code signals the one pid or the process group at a hook timeout is unknown; both give the same result.
+
+Limits:
+
+- The wrapper drops a NUL byte in the payload or in the output. bash can't hold one in a variable. The 10 wrapped hooks read and
+  write JSON, which has none.
+- The wrapper returns when both streams end. A script that leaves a background process with its stdout or stderr open keeps
+  the wrapper waiting for that process. The wrapped hooks send such output to `/dev/null` or a file.
+- bash older than 4.1 (macOS `/bin/bash` 3.2) reads the payload one byte per call. That takes about 0.35 s for 1 MiB,
+  against 0.05 s. Only bash 5.2 has run the signal tests.
 
 ### Which Claude hooks are wrapped
 
