@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Aw.Sindri.Ui.Api.Projects;
 
-/// <summary>POST /sindri/projects/{id}/change's body (projects page spec §5.3): the version the sheet showed and what to change. A field left out stays as it was, so nulls and false flags are not written: a led card takes notes only, and any other field on it is SND-PROJECT-004.</summary>
+/// <summary>POST /sindri/projects/{id}/change's body (projects page spec §5.3): the version the sheet showed and what to change. A field left out stays as it was, so nulls and false flags are not written: a led card takes notes, branches and items only (#4509), and any other field on it is SND-PROJECT-004.</summary>
 /// <param name="Version">The card's version as the page showed it.</param>
 /// <param name="Name">A new name (hand-made projects only), or null.</param>
 /// <param name="State">A new state word ("backlog", "planned", "inProgress", "paused", "done", "canceled"), or null.</param>
