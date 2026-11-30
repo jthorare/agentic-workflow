@@ -96,7 +96,7 @@ internal sealed partial class WorkflowsPageViewModel
 
         if (!ended)
         {
-            _awaitedRuns[slug] = run;   // the cancel went out whatever the page shows now: that workflow's Delete waits for the run
+            AwaitRun(slug, run);   // the cancel went out whatever the page shows now: that workflow's Delete waits for the run
         }
 
         if (!here)
@@ -112,6 +112,18 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);   // the run may have stopped already
+    }
+
+    // That workflow's Delete waits for the run from now on. The answer can land after its run form was left and the workflow's Delete form was opened again:
+    // that form is told at once, so Delete is drawn off and the line says "waiting", and does not look on and do nothing until the next runs read (#4682).
+    private void AwaitRun(string slug, string run)
+    {
+        _awaitedRuns[slug] = run;
+        if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+        {
+            ShowDeleteRunNews();
+            NotifyDeleting();
+        }
     }
 
     // no answer at all is not a refusal: the cancel may have gone out, so the note says to check the run (#4659)
