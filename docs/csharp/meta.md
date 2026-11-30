@@ -575,7 +575,7 @@ tree under it (#4604). The owning lane prevents that when it starts the job thro
    `AW_WORKTREE_KEPT_SOFT=1` runs the command anyway, with a warning.
 3. Start every other job in the same tree through the wrapper too. Several jobs in one tree share the keep; the last
    one to end releases it. Each wrapper writes a holder file under the tree's git dir (`aw-kept/<pid>`), and a holder
-   counts while its wrapper or its command runs. A job whose wrapper was killed with -9 still holds the keep.
+   counts while its wrapper or its command runs. After a `kill -9` of its wrapper, a running job still holds the keep.
 4. Expect no release for a lock set before any wrapper started (`git worktree lock`, or a bare
    `aw-meta worktree-keep`). The wrapper prints "already kept" with the reason and leaves that lock in place.
 
