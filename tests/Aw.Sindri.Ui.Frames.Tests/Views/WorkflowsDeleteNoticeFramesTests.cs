@@ -114,7 +114,7 @@ public sealed class WorkflowsDeleteNoticeFramesTests : FrameHost
         var (window, shell) = await Deleted("[]");   // the list read after the delete has landed before the close
         await PressCloseFromTheKeyboard(window);
         await Until(window, () => HasFocus(window, "WorkflowsNewHeader"), "focus never reached the header's New workflow after the close");
-        _ = window.FocusManager?.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);   // later the person clicks away: nothing has focus
+        _ = window.FocusManager?.Focus(element: null, NavigationMethod.Unspecified, KeyModifiers.None);   // later the person clicks away: nothing has focus
         Settle(window);
         Assert.Null(window.FocusManager?.GetFocusedElement());   // the set-up: focus is off the New workflow button
 

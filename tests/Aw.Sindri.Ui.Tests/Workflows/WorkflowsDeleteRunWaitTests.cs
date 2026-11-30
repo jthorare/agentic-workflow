@@ -142,7 +142,7 @@ public sealed class WorkflowsDeleteRunWaitTests
     {
         var page = await WaitingForm();
         var runs = Golden("workflows-slug-runs", "list-three");
-        runs["runs"]!.AsArray().RemoveAt(2);   // the awaited run is no longer served: newer runs pushed it to an older page
+        runs["runs"]!.AsArray().RemoveAt(index: 2);   // the awaited run is no longer served: newer runs pushed it to an older page
         _f.Server.WorkflowRunsAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, runs.ToJsonString());
 
         await page.Show(Url, Token);

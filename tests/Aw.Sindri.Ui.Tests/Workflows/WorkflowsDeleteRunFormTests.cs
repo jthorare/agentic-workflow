@@ -144,7 +144,8 @@ public sealed class WorkflowsDeleteRunFormTests
         await page.Activate(Token);   // the header's Activate is beside the open form
 
         Assert.Equal([Slug], _f.Server.ActivatedWorkflows);
-        Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", shown.LastOrDefault());   // the form on screen follows the row, not only the property (#4682)
+        Assert.NotEmpty(shown);
+        Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", shown[^1]);   // the form on screen follows the row, not only the property (#4682)
         Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);   // it is on again: the sentence would be false (#4659)
     }
 
