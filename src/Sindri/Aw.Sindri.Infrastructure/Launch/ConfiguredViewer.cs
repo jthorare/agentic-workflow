@@ -49,7 +49,7 @@ internal sealed class ConfiguredViewer(ReloadingAgentCatalog catalog, Func<Viewe
         "warp" => "Warp",
         "default-terminal" => "Default terminal",
         "exec-template" => name,
-        _ => null,
+        _ => null,   // 'print', also what a 'rex' file gives here: no window opened, so no label
     };
 
     private async ValueTask<(ITerminalViewer Viewer, string Source, string? Name)> Current(CancellationToken cancellationToken)
