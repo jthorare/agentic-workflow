@@ -346,6 +346,21 @@ else
   echo "skip - no flock on this box"
 fi
 
+# --- a git dir that can't be written: the wrapper goes on unlocked to the keep, it does not wait ---
+reset
+if [ "$(id -u)" = 0 ]; then
+  echo "skip - running as root, chmod does not stop a write"
+else
+  mkdir -p "$GD/aw-kept"; : > "$LOG"
+  chmod a-w "$GD" "$GD/aw-kept"
+  PATH="$STUB_PATH" timeout 6 bash "$SCRIPT" --tree "$WT" --reason ro -- echo RAN > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  chmod u+w "$GD" "$GD/aw-kept"
+  check "read-only git dir: the wrapper does not hang" "$([ "$rc" = 124 ] && echo hung || echo done)" "done"
+  # No holder file can be written, so the wrapper has nothing to release by: the keep stays (as before the lock loop).
+  check "read-only git dir: the keep is made and the command runs" "$(cat "$WORK/out.1")|$(calls)" "RAN|worktree-keep $WT --reason ro|"
+  reset
+fi
+
 # --- a box with no flock (macOS): the same keep, shared keep and release ---
 reset
 mkdir -p "$WORK/tools"
