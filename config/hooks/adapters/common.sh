@@ -115,9 +115,10 @@ aw_adapter_parse_args() {
 # aw_adapter_run <normalized-json> <provider> — runs the canonical script with
 # the normalized payload on stdin, from the session's working directory.
 # Sets AW_RC, AW_OUT, AW_ERR, then appends the call's cost record (aw_adapter_cost). A missing/non-executable
-# script fails open (AW_RC=0, empty output) and records nothing.
+# script fails open (AW_RC=0, empty output) and records nothing. An advisory hook the budget skip applies to
+# (aw_hook_cost_skip, docs/hooks/hook-costs.md "Budget skip") is not run: AW_RC=0, empty output, the lib records it.
 aw_adapter_run() {
-  local payload="$1" provider="$2" cwd out_f err_f t0 call="" re_sid sid=""
+  local payload="$1" provider="$2" cwd out_f err_f t0 call="" re_sid sid="" re_ev ev="" hook
   AW_RC=0; AW_OUT=""; AW_ERR=""
   if [ ! -f "$AW_ADAPTER_SCRIPT" ]; then
     aw_adapter_failopen "$provider" hook-script-missing
@@ -133,6 +134,16 @@ aw_adapter_run() {
     [[ $payload =~ $re_sid ]] && sid="${BASH_REMATCH[1]}"
     aw_hook_cost_call "$sid" "$t0"
     call="${AW_HOOK_CALL:-}"
+    if declare -F aw_hook_cost_skip > /dev/null; then
+      hook="$AW_ADAPTER_HOOK_ID"
+      if [ -z "$hook" ]; then hook="${AW_ADAPTER_SCRIPT##*/}"; hook="${hook%.sh}"; fi
+      re_ev='"hook_event_name"[[:space:]]*:[[:space:]]*"([^"]*)"'
+      [[ $payload =~ $re_ev ]] && ev="${BASH_REMATCH[1]}"
+      if AW_HOOK_PROVIDER="$provider" aw_hook_cost_skip "$hook" "$ev" "$sid" "$t0" "$call"; then
+        rm -f "$out_f" "$err_f"
+        return 0
+      fi
+    fi
   fi
   (
     if [ -n "$call" ]; then export AW_HOOK_CALL="$call"; else unset AW_HOOK_CALL; fi

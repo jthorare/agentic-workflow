@@ -64,7 +64,7 @@ public static class HookCostLines
             }
 
             var rc = Number(root, "rc");
-            return new HookCostRecord(provider, hook, Number(root, "ts"), rc is >= int.MinValue and <= int.MaxValue ? (int)rc : null, Number(root, "us") is >= 0 and var us ? us : null, Number(root, "out") ?? 0, Number(root, "err") ?? 0);
+            return new HookCostRecord(provider, hook, Number(root, "ts"), rc is >= int.MinValue and <= int.MaxValue ? (int)rc : null, Number(root, "us") is >= 0 and var us ? us : null, Number(root, "out") ?? 0, Number(root, "err") ?? 0) { BudgetSkip = Number(root, "skip") == 1 };
         }
         catch (JsonException)
         {

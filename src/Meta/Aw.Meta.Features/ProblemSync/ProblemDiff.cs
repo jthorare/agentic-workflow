@@ -33,7 +33,7 @@ internal sealed record ProblemDiff(ProblemMemory Next, IReadOnlyList<MetaEvent> 
         return new ProblemDiff(new ProblemMemory(open, held), events);
     }
 
-    // What dedupes an override: the file keeps only the last 20, so the pair (hash, at) names one.
+    // What dedupes an override: the file keeps only the last 50, so the pair (hash, at) names one.
     private static string IdOf(OverrideFacts o) => o.Hash + "|" + o.At;
 
     // The edges of one problem the file holds: opened when it was not remembered; otherwise changed on another kind or tier, and

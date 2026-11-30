@@ -183,7 +183,7 @@
         </Panel>
         <!-- The pages in no concept, over the concept cards on the right; the close button and Esc close it. -->
         <Panel IsVisible="{Binding ShowNoConcept}" HorizontalAlignment="Right">
-          <wv:PagesSectionView x:Name="NoConceptPages" DataContext="{Binding NoConceptPages}" VerticalAlignment="Stretch" Margin="14" />
+          <wv:PagesSectionView x:Name="NoConceptPages" DataContext="{Binding NoConceptPages}" Width="440" VerticalAlignment="Stretch" Margin="14" />
         </Panel>
         <!-- The page's first state: the whole map, read when the page opens (whole-map spec §3.1); a query's neighbourhood replaces it for now. -->
         <Panel x:Name="WholeMapHost" IsVisible="{Binding ShowWhole}">

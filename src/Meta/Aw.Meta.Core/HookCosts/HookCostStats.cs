@@ -33,8 +33,10 @@ public static class HookCostStats
         return timed.Length == 0 ? null : timed[Math.Clamp((int)Math.Ceiling(percent / 100d * timed.Length) - 1, 0, timed.Length - 1)];
     }
 
-    private static HookCostRow Row(string provider, string hook, List<HookCostRecord> calls)
+    // The figures are over the calls the hook ran; a call the budget skip answered is only counted.
+    private static HookCostRow Row(string provider, string hook, List<HookCostRecord> all)
     {
+        List<HookCostRecord> calls = [.. all.Where(static r => !r.BudgetSkip)];
         var codes = calls
             .GroupBy(static r => r.Rc)
             .OrderBy(static g => g.Key is null)
@@ -50,6 +52,9 @@ public static class HookCostStats
             calls.Sum(static r => r.Us ?? 0) / MicrosPerMilli,
             calls.Sum(static r => r.Out),
             calls.Sum(static r => r.Err),
-            [.. codes]);
+            [.. codes])
+        {
+            BudgetSkips = all.Count - calls.Count,
+        };
     }
 }

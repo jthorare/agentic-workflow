@@ -3,6 +3,12 @@ namespace Aw.Meta.Core.HookCosts;
 /// <summary>The pure budget decisions: what a session's records show per hook and key, and what changed since the last check.</summary>
 internal static class HookBudgetRules
 {
+    /// <summary>
+    /// The timed calls a hook needs in a session before a budget breach may skip it. With fewer calls the p95 is the slowest
+    /// call, so one timeout would switch the hook off for the whole session. The over notice and the flag don't wait for it.
+    /// </summary>
+    internal const int MinTimedCallsToSkip = 5;
+
     private const int DenyExitCode = 2;
     private const int Percentile = 95;
     private const double MicrosPerMilli = 1000d;
@@ -11,7 +17,8 @@ internal static class HookBudgetRules
     internal static IReadOnlyList<HookMeasure> Measures(IReadOnlyList<HookCostRecord> records, HookBudgetTable table)
     {
         var measures = new List<HookMeasure>();
-        foreach (var group in records.GroupBy(static r => r.Hook, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal))
+        // A call the budget skip answered did not run the hook: it moves no figure, so a skipped hook stays over for its session.
+        foreach (var group in records.Where(static r => !r.BudgetSkip).GroupBy(static r => r.Hook, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal))
         {
             var (hook, calls) = (group.Key, group.ToList());
             // A hook that denied (exit 2) is one that can deny: it must always run, whatever the lists say.
@@ -28,6 +35,10 @@ internal static class HookBudgetRules
         return measures;
     }
 
+    /// <summary>Whether the session holds enough timed calls of the hook to skip it: calls the hook ran, with a known time.</summary>
+    internal static bool EnoughToSkip(IReadOnlyList<HookCostRecord> records, string hook) =>
+        records.Where(r => !r.BudgetSkip && r.Us is not null && string.Equals(r.Hook, hook, StringComparison.Ordinal)).Skip(MinTimedCallsToSkip - 1).Any();
+
     /// <summary>The session's over entries now, and one notice per budget that went over or came back since <paramref name="before"/>.</summary>
     internal static (IReadOnlyList<HookOverEntry> Over, IReadOnlyList<HookBudgetNotice> Notices) Judge(HookSessionRead session, IReadOnlyList<HookOverEntry> before, HookBudgetTable table, DateTimeOffset at)
     {
@@ -41,7 +52,7 @@ internal static class HookBudgetRules
             over.Add(entry);
             if (known is null)
             {
-                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath)));
+                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath, entry.Flag && table.Skips(entry.Hook) && EnoughToSkip(session.Records, entry.Hook))));
             }
         }
 
