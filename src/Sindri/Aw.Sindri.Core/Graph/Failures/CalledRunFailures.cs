@@ -25,19 +25,11 @@ internal static class CalledRunFailures
     /// <returns>The failure, or null when the error is not a called run's end (a wait that ran out, a bad slug, another block's failure).</returns>
     internal static StepFailure? Describe(string step, string code, string message, string error)
     {
-        if (!string.Equals(code, Code, StringComparison.Ordinal) || !message.StartsWith(Lead, StringComparison.Ordinal))
+        if (!string.Equals(code, Code, StringComparison.Ordinal) || Status(message, out var colon) is not { } status)
         {
             return null;
         }
 
-        var space = message.IndexOf(' ', Lead.Length);
-        var colon = message.IndexOf(Separator, Lead.Length, StringComparison.Ordinal);
-        if (space < 0 || (colon >= 0 && colon < space))
-        {
-            return null;
-        }
-
-        var status = colon < 0 ? message[(space + 1)..] : message[(space + 1)..colon];
         var cancelled = string.Equals(status, "cancelled", StringComparison.Ordinal);
         if (!cancelled && !string.Equals(status, "failed", StringComparison.Ordinal))
         {
@@ -46,6 +38,25 @@ internal static class CalledRunFailures
 
         var why = colon < 0 ? null : Why(message[(colon + Separator.Length)..]);
         return new StepFailure(Code, step, why ?? (cancelled ? Cancelled : Failed), OpenLabel, FixCommand: null, SecondaryLabel: null, error);
+    }
+
+    // The word after the run id ("failed", "cancelled", or another block's words), and where the called run's own error starts (-1 when there is none).
+    private static string? Status(string message, out int colon)
+    {
+        colon = -1;
+        if (!message.StartsWith(Lead, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var space = message.IndexOf(' ', Lead.Length);
+        colon = message.IndexOf(Separator, Lead.Length, StringComparison.Ordinal);
+        if (space < 0 || (colon >= 0 && colon < space))
+        {
+            return null;
+        }
+
+        return colon < 0 ? message[(space + 1)..] : message[(space + 1)..colon];
     }
 
     // The called run's error is a run's error ("node '<id>' failed: <code>: <message>"), so the first ": " that starts a code with a sentence wins, as in StepFailures.ForRun.
