@@ -3327,3 +3327,4 @@ Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.get -> bool
 Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.init -> void
 Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.get -> int
 Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.init -> void
+static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!

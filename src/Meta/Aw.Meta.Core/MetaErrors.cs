@@ -89,7 +89,10 @@ public static class MetaErrors
     /// <summary>AW-META-028.</summary>
     public static readonly ErrorDefinition StackExtensionMissing = new("AW-META-028", ErrorKind.Conflict, "The pull request is stacked and the gh stack extension is not installed");
 
+    /// <summary>AW-META-029: worktree-keep names a path no sweep would remove (not a worktree of the team repo, the main worktree, the shared checkout, a gate tree, outside the roots).</summary>
+    public static readonly ErrorDefinition WorktreeNotKeepable = new("AW-META-029", ErrorKind.Invalid, "The path is not a worktree that can be kept");
+
     /// <summary>Every Meta error, for ErrorCatalogue.Validate.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
-        [Invalid, NoTeamConfig, ConfigInvalid, TranscriptUnreadable, MessageNotFound, QuestionNotFound, GateStepNotFound, LogUnwritable, CommandNotStarted, HostUnreadable, ConfigExists, CommandFailed, LogUnreadable, LaneVariablesUnset, LaneNotRecorded, UnknownLane, ClaudeLane, QueueEntryNotFound, TeamAmbiguous, TeamMigrationRefused, RecycleRefused, RecycleTimedOut, BoardContended, NoRequiredChecks, WorktreeRootInRepo, WorktreeHomeUnknown, EventInvalid, StackExtensionMissing];
+        [Invalid, NoTeamConfig, ConfigInvalid, TranscriptUnreadable, MessageNotFound, QuestionNotFound, GateStepNotFound, LogUnwritable, CommandNotStarted, HostUnreadable, ConfigExists, CommandFailed, LogUnreadable, LaneVariablesUnset, LaneNotRecorded, UnknownLane, ClaudeLane, QueueEntryNotFound, TeamAmbiguous, TeamMigrationRefused, RecycleRefused, RecycleTimedOut, BoardContended, NoRequiredChecks, WorktreeRootInRepo, WorktreeHomeUnknown, EventInvalid, StackExtensionMissing, WorktreeNotKeepable];
 }
