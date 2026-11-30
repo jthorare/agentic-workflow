@@ -62,6 +62,7 @@ internal sealed partial class WholeMapViewModel
     /// <summary>
     /// A tab was pressed: the list of that tab, from its first page. A tab that holds nothing, or the one on screen, asks for nothing.
     /// Pages asks for no list: its section shows over the list on screen and the concept's pages are read; the list's own tab pressed after it only hides the section again.
+    /// The press alone turns the Pages tab on or off (#4641): a list tab hides the section at once, before its list answers, and a list answer that lands later never does.
     /// </summary>
     /// <param name="key">all, code, feature, record or pages.</param>
     internal void ChooseTab(string key)
@@ -79,7 +80,7 @@ internal sealed partial class WholeMapViewModel
             return;
         }
 
-        var listOnScreen = _pagesTab && string.Equals(key, ConceptTab, StringComparison.Ordinal);
+        var listOnScreen = _pagesTab && !ListLoading && string.Equals(key, ConceptTab, StringComparison.Ordinal);   // a list still being read would replace the one on screen: its own tab is asked for again
         SetPagesTab(on: false);
         if (!listOnScreen)
         {
@@ -107,7 +108,7 @@ internal sealed partial class WholeMapViewModel
         Answer = answer;
         (ListLoading, IsListFailed) = (false, false);
         Geometry = null;
-        var underPages = _pagesTab && string.Equals(list.Tab, ConceptTab, StringComparison.Ordinal);   // the same tab read again (a page turn, a newer map): the Pages tab stays chosen
+        var underPages = _pagesTab;   // a list answer never turns the Pages tab off, a press of a list tab does (ChooseTab): a page turn, a newer map or an older tab's late answer lands under the section
         (_pagesTab, ConceptTab, ConceptPage) = (underPages, list.Tab, list.Page);
         (AreaKey, AreaPage, AreaPages, AreaLaidOut) = (string.Empty, list.Page, list.Pages, Task.CompletedTask);
         ByAreaNote = string.Empty;
