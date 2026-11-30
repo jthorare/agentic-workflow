@@ -82,6 +82,7 @@ public sealed class WorkflowGoldenContractTests
         Assert.Equal(("SND-LAUNCH-003", "Check the repos", "Choose an agent", "sindri profile set workflow.agent.target <id>"), (failure.Code, failure.Step, failure.FixLabel, failure.FixCommand));
         Assert.StartsWith("The agent for step Check the repos", failure.Sentence, StringComparison.Ordinal);
         Assert.Equal((null, agent.Error), (failure.SecondaryLabel, failure.Detail));
+        Assert.Null(failure.CalledRun);   // served as null for a failure that is not a called run's end (#4672)
         Assert.Null(run.Nodes.Single(n => n.Node == "start").Failure);
     }
 

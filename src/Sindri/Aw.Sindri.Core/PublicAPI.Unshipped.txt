@@ -24012,6 +24012,8 @@ static readonly Aw.Sindri.Core.SindriErrors.GraphDeleteActive -> Aw.Kernel.Error
 static readonly Aw.Sindri.Core.SindriErrors.GraphDeleteRunInFlight -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Graph.Failures.StepFailure
 Aw.Sindri.Core.Graph.Failures.StepFailure.<Clone>$() -> Aw.Sindri.Core.Graph.Failures.StepFailure!
+Aw.Sindri.Core.Graph.Failures.StepFailure.CalledRun.get -> string?
+Aw.Sindri.Core.Graph.Failures.StepFailure.CalledRun.init -> void
 Aw.Sindri.Core.Graph.Failures.StepFailure.Code.get -> string!
 Aw.Sindri.Core.Graph.Failures.StepFailure.Code.init -> void
 Aw.Sindri.Core.Graph.Failures.StepFailure.Deconstruct(out string! Code, out string! Step, out string! Sentence, out string? FixLabel, out string? FixCommand, out string? SecondaryLabel, out string! Detail) -> void

@@ -66,6 +66,27 @@ public sealed class CalledRunFailureTests
     }
 
     [Theory]
+    [InlineData(OverBudget, "budget-child@1:552358708")]
+    [InlineData("SND-GRAPH-102: the called run nightly@1:7 failed", "nightly@1:7")]
+    [InlineData("SND-GRAPH-102: the called run nightly@1:7 cancelled", "nightly@1:7")]
+    [InlineData("SND-GRAPH-102: the called run middle@1:3 failed: node 'sub' failed: " + OverBudget, "middle@1:3")]
+    public void The_failure_names_the_run_the_step_called_as_its_own_field(string error, string called)
+        => Assert.Equal(called, StepFailures.Describe("Run workflow", error)?.CalledRun);   // #4672: the app opens this run and reads no error text for it
+
+    [Fact]
+    public void A_runs_error_on_a_step_whose_called_run_failed_names_that_run_too()
+        => Assert.Equal("budget-child@1:552358708", StepFailures.ForRun("node 'sub' failed: " + OverBudget, _titles)?.CalledRun);
+
+    [Fact]
+    public void A_failure_that_is_not_a_called_runs_end_names_no_called_run()
+    {
+        var failure = StepFailures.Describe("Check", "SND-CODE-004: InvalidOperationException: the called run nightly@1:7 failed");
+
+        Assert.NotNull(failure);
+        Assert.Null(failure.CalledRun);
+    }
+
+    [Theory]
     [InlineData("SND-GRAPH-102: the called run nightly@1:7 did not end within 600 seconds (it keeps running; fix: raise 'waitSeconds', or leave 'wait' off)")]
     [InlineData("SND-GRAPH-102: 'Nightly' is not a workflow slug (lowercase letters, digits and '-'; fix: use the name 'sindri workflow list' shows)")]
     public void Another_block_failure_keeps_no_sentence(string error) => Assert.Null(StepFailures.Describe("Run workflow", error));

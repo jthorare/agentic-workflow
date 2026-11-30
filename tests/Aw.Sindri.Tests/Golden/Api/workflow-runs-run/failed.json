@@ -45,7 +45,8 @@
         "fixLabel": "Choose an agent",
         "fixCommand": "sindri profile set workflow.agent.target <id>",
         "secondaryLabel": null,
-        "detail": "SND-LAUNCH-003: the agent target 'claude-code' is not installed"
+        "detail": "SND-LAUNCH-003: the agent target 'claude-code' is not installed",
+        "calledRun": null
       },
       "seconds": 0
     }

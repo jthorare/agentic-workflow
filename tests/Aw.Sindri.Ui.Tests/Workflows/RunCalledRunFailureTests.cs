@@ -23,7 +23,10 @@ public sealed class RunCalledRunFailureTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     // The failed golden, with its failed step turned into a 'run_workflow' step whose called run failed, as Sindri serves it.
-    private async Task<WorkflowsPageViewModel> OnTheParentRun()
+    private Task<WorkflowsPageViewModel> OnTheParentRun() => OnTheParentRun(NodeError, Called);
+
+    // The same with the failure's engine text and its served 'calledRun' given: the field decides where the button goes, the text does not (#4672).
+    private async Task<WorkflowsPageViewModel> OnTheParentRun(string detail, string? calledRun)
     {
         var served = Golden("workflow-runs-run", "failed");
         served["error"] = "node 'agent' failed: " + NodeError;
@@ -37,7 +40,8 @@ public sealed class RunCalledRunFailureTests
             ["fixLabel"] = "Open that run",
             ["fixCommand"] = null,
             ["secondaryLabel"] = null,
-            ["detail"] = NodeError,
+            ["detail"] = detail,
+            ["calledRun"] = calledRun,
         };
         _f.ServeRun(served);
         var called = Golden("workflow-runs-run", "finished");
@@ -83,6 +87,28 @@ public sealed class RunCalledRunFailureTests
 
         Assert.True(page.IsRun, "the page left the run level");
         Assert.Equal((Called, "nightly"), (page.Run.Id, page.Runs.Slug));
+    }
+
+    [Fact]
+    public async Task Open_that_run_goes_to_the_served_called_run_whatever_the_engine_text_says()
+    {
+        var page = await OnTheParentRun("SND-GRAPH-102: the run this step started did not succeed", Called);
+
+        await page.OpenFailedStep(Token);
+
+        Assert.True(page.IsRun, "the page left the run level");
+        Assert.Equal((Called, "nightly"), (page.Run.Id, page.Runs.Slug));
+    }
+
+    [Fact]
+    public async Task A_failure_served_with_no_called_run_opens_the_step_whatever_the_engine_text_says()
+    {
+        var page = await OnTheParentRun(NodeError, calledRun: null);
+
+        Assert.Null(page.Run.Failure?.CalledRun);
+        await page.OpenFailedStep(Token);
+
+        Assert.True(page.IsRuns, "the page did not go back up to the workflow");
     }
 
     [Fact]
