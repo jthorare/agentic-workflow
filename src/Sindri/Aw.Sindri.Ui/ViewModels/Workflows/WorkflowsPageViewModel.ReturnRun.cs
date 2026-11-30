@@ -16,12 +16,30 @@ internal sealed partial class WorkflowsPageViewModel
 
     /// <summary>The crumb's press on a run opened through "Open that run": back to the run the press came from.</summary>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>A task that completes when the parent run is shown, or null when this page was not opened that way: the crumb then goes up one level (<see cref="Back"/>).</returns>
-    internal Task? ReturnToParentRun(CancellationToken cancellationToken) => ReturnRun is { } back ? Return(back.Run, back.Slug, cancellationToken) : null;
+    /// <returns>True once the way back ran (the parent run is shown, unless the person went elsewhere during its reads); false at once when this page was not opened that way: the crumb then goes up one level (<see cref="Back"/>).</returns>
+    internal async Task<bool> ReturnToParentRun(CancellationToken cancellationToken)
+    {
+        if (ReturnRun is not { } back)
+        {
+            return false;
+        }
+
+        await Return(back.Run, back.Slug, cancellationToken).ConfigureAwait(true);
+        return true;
+    }
 
     /// <summary>The crumb's press, for the view: starts the way back to the parent run when there is one.</summary>
     /// <returns>True when the page is on its way back to the parent run; false when the crumb goes up one level as usual.</returns>
-    internal bool GoBackToParentRun() => ReturnToParentRun(CancellationToken.None) is not null;   // why: the reads answer with a Result and never throw, so the view does not wait for them
+    internal bool GoBackToParentRun()
+    {
+        if (ReturnRun is null)
+        {
+            return false;
+        }
+
+        _ = ReturnToParentRun(CancellationToken.None);   // why: the reads answer with a Result and never throw, so the view does not wait for them
+        return true;
+    }
 
     private async Task Return(string run, string slug, CancellationToken cancellationToken)
     {

@@ -182,12 +182,10 @@ public sealed class RunCalledRunFailureTests
         var page = await OnTheParentRun();
         await page.OpenFailedStep(Token);
 
-        var back = page.ReturnToParentRun(Token);
-        Assert.NotNull(back);
-        await back;
+        Assert.True(await page.ReturnToParentRun(Token), "the page had no way back to the parent run");
 
         Assert.Equal((true, RunId, Slug), (page.IsRun, page.Run.Id, page.Runs.Slug));
-        Assert.Null(page.ReturnToParentRun(Token));
+        Assert.False(await page.ReturnToParentRun(Token), "the way back to the parent run is still offered");
         Assert.Equal((page.Runs.Title, "Back to " + page.Runs.Title), (page.CrumbText, page.CrumbName));
     }
 
@@ -201,7 +199,7 @@ public sealed class RunCalledRunFailureTests
         await page.OpenRun(Called, Token);   // and to the same run again, from its row
 
         Assert.Equal((true, Called), (page.IsRun, page.Run.Id));
-        Assert.Null(page.ReturnToParentRun(Token));
+        Assert.False(await page.ReturnToParentRun(Token), "the way back to the parent run is still offered");
         Assert.Equal("Back to " + page.Runs.Title, page.CrumbName);
     }
 
