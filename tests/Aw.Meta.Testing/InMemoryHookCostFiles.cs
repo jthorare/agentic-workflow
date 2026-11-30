@@ -9,6 +9,9 @@ public sealed class InMemoryHookCostFiles : IHookCostFiles
 {
     private readonly Dictionary<string, (string Text, DateTimeOffset Modified)> _files = new(StringComparer.Ordinal);
 
+    /// <summary>How often a session's file was read.</summary>
+    public int Reads { get; private set; }
+
     /// <summary>Writes a session's file.</summary>
     /// <param name="session">The file's name without .jsonl.</param>
     /// <param name="text">The file's text.</param>
@@ -24,8 +27,11 @@ public sealed class InMemoryHookCostFiles : IHookCostFiles
         Done.Of<IReadOnlyList<HookCostFile>>([.. _files.Where(static f => Usable(f.Key, f.Value.Text)).Select(static f => new HookCostFile(f.Key, f.Value.Modified)).OrderBy(static f => f.Session, StringComparer.Ordinal)]);
 
     /// <inheritdoc />
-    public ValueTask<Result<string?>> Read(string session, CancellationToken cancellationToken) =>
-        Done.Of(_files.TryGetValue(session, out var file) && Usable(session, file.Text) ? file.Text : null);
+    public ValueTask<Result<string?>> Read(string session, CancellationToken cancellationToken)
+    {
+        Reads++;
+        return Done.Of(_files.TryGetValue(session, out var file) && Usable(session, file.Text) ? file.Text : null);
+    }
 
     private static bool Usable(string session, string text) => HookCostSession.IsValid(session) && text.Length > 0;
 }

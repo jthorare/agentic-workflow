@@ -8,4 +8,8 @@ namespace Aw.Meta.Core.HookCosts;
 /// <param name="Limit">The budget.</param>
 /// <param name="Flag">Whether an over flag file exists for it. Never for a hook that must always run: the safety group, a hook listed as mandatory, a hook seen to deny (exit 2).</param>
 /// <param name="Since">When the check first saw it over.</param>
-public sealed record HookOverEntry(string Session, string Hook, string Key, long Value, long Limit, bool Flag, DateTimeOffset Since);
+public sealed record HookOverEntry(string Session, string Hook, string Key, long Value, long Limit, bool Flag, DateTimeOffset Since)
+{
+    /// <summary>Whether the hooks' wrapper skips the hook in this session: its flag's first line is "enforce skip". True on every entry of a skipped hook.</summary>
+    public bool Skipped { get; init; }
+}
