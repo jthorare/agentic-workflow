@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
@@ -85,7 +86,11 @@ internal sealed partial class WorkflowsPageViewModel
         var ended = cancelled.IsError && string.Equals(cancelled.Error.Code, RunAlreadyEnded, StringComparison.Ordinal);
         if (cancelled.IsError && !ended)
         {
-            DeleteNoteText = here ? Labels.WfCancelRefused(cancelled.Error) : DeleteNoteText;   // a refusal is said only where its form still is
+            if (here)   // a refusal is said only where its form still is
+            {
+                DeleteNoteText = RunCancelFailed(cancelled.Error);
+            }
+
             return;
         }
 
@@ -108,6 +113,10 @@ internal sealed partial class WorkflowsPageViewModel
 
         await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);   // the run may have stopped already
     }
+
+    // no answer at all is not a refusal: the cancel may have gone out, so the note says to check the run (#4659)
+    private static string RunCancelFailed(Error error) =>
+        string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) ? Labels.WfDeleteCancelUnsure(error) : Labels.WfCancelRefused(error);
 
     // Every read of the open workflow's runs goes through here, so a run whose cancel was sent is seen when it has ended.
     private async Task ReadRuns(Uri url, string slug, string name, CancellationToken cancellationToken)

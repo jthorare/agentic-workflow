@@ -45,6 +45,11 @@ internal static partial class Labels
     internal static string WfDeleteRunEnded(string status) =>
         string.Equals(status, "cancelled", StringComparison.Ordinal) ? "The run was cancelled." : $"The run ended as {status}.";
 
+    /// <summary>The run form's note when Cancel the run got no answer from Sindri: the cancel may have been sent (#4659).</summary>
+    /// <param name="error">The failure.</param>
+    /// <returns>The words.</returns>
+    internal static string WfDeleteCancelUnsure(Error error) => "Sindri didn't answer, so the cancel may have been sent; check the run before you press again. " + InstanceRefused(error);
+
     /// <summary>The off form's footer: the two keys.</summary>
     internal const string WfDeleteKeys = "Ctrl+Enter deletes · Esc closes";
 
