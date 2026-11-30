@@ -35,7 +35,7 @@ public sealed class LinkLabelObstaclesTests
         return WholeMapLayout.PlaceMixed(full with { Detail = "areas", Nodes = null, Edges = null }, [WholeMapLayoutTests.Draft("area-open")]);
     }
 
-    private static List<(string Name, WholeMapGeometry Geometry)> Layouts() =>
+    internal static List<(string Name, WholeMapGeometry Geometry)> Layouts() =>
     [
         ("the column map (nodes-small)", WholeMapLayout.Place(WholeMapLayoutTests.Draft("nodes-small"))),
         ("the column map (concept-open)", WholeMapLayout.Place(WholeMapLayoutTests.Draft("concept-open"))),
