@@ -3360,4 +3360,6 @@ Aw.Meta.Core.Worktrees.WorktreeKeeper.Release(Aw.Meta.Core.Config.TeamConfig! te
 Aw.Meta.Core.Coordination.RepoCommands.WorktreeList(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Worktrees.LockReasonText
 static Aw.Meta.Core.Worktrees.LockReasonText.OneLine(string! reason) -> string!
-Aw.Meta.Core.Coordination.PaneSubmitter.Width(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
+const Aw.Meta.Core.Coordination.PaneSubmitter.MinPaneWidth = 40 -> int
+Aw.Meta.Core.Coordination.PaneSubmitter.CheckWidth(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Ports.ILanePane.Socket(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>

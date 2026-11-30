@@ -57,7 +57,7 @@ public sealed class RecycleNarrowPaneTests
     [Fact, Trait("Lane", "unit")]
     public async Task A_pane_at_the_minimum_width_still_recycles()
     {
-        await Ready(RecycleRunner.MinPaneWidth);
+        await Ready(PaneSubmitter.MinPaneWidth);
 
         var result = await Service(() => _world.LaneSessions.Set("t1-api", "s-new")).Handle(new LaneRecycleRequest("api", Digest, DryRun: false), CancellationToken.None);
 

@@ -68,6 +68,12 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
             shown.IsSuccess && shown.Value.ExitCode == 0 && int.TryParse(shown.Value.Stdout.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var width) ? width : null);
     }
 
+    public async ValueTask<Result<string?>> Socket(CancellationToken cancellationToken)
+    {
+        var name = await SocketName(cancellationToken).ConfigureAwait(false);
+        return Results.Success<string?>(name.IsError ? null : name.Value);
+    }
+
     public async ValueTask<Result<Unit>> Type(string session, string text, CancellationToken cancellationToken) =>
         await Keys(session, ["send-keys", "-t", Target(session), "-l", text], cancellationToken).ConfigureAwait(false);
 

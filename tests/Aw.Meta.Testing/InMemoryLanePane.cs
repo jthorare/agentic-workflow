@@ -81,6 +81,12 @@ public sealed class InMemoryLanePane : ILanePane
     public ValueTask<Result<int?>> Width(string session, CancellationToken cancellationToken) =>
         Done.Of<int?>(_panes.ContainsKey(session) ? _widths.GetValueOrDefault(session, DefaultWidth) : null);
 
+    /// <summary>The socket name <see cref="Socket"/> answers with.</summary>
+    public string SocketName { get; set; } = "t1";
+
+    /// <inheritdoc />
+    public ValueTask<Result<string?>> Socket(CancellationToken cancellationToken) => Done.Of<string?>(SocketName);
+
     /// <inheritdoc />
     public ValueTask<Result<Unit>> Type(string session, string text, CancellationToken cancellationToken)
     {
