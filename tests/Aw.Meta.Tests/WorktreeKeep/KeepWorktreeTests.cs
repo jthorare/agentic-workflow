@@ -178,8 +178,35 @@ public sealed class KeepWorktreeTests
         Assert.DoesNotContain("old lock", result.Error.Message, StringComparison.Ordinal);
     }
 
+    // qa on #4673: the reason is replaced by unlock, then lock. A failed new lock left the tree with no lock, and a sweep could take it.
     [Fact, Trait("Lane", "unit")]
-    public async Task A_relock_git_refuses_says_the_old_lock_is_gone_and_what_to_run()
+    public async Task A_relock_git_refuses_puts_the_old_reason_back_and_is_still_the_failure()
+    {
+        _ = _world.Runner.When("worktree lock --reason shots queued", string.Empty, exitCode: 1);
+
+        var result = await Run(Main + Tree(Lane, locked: "old job"), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.True(result.IsError);
+        Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
+        Assert.Contains("failed: worktree lock --reason shots queued", result.Error.Message, StringComparison.Ordinal);
+        Assert.EndsWith("(the old keep is back)", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(["git worktree unlock " + Lane, "git worktree lock --reason shots queued " + Lane, "git worktree lock --reason old job " + Lane], LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_relock_git_refuses_puts_a_lock_with_no_reason_back_with_no_reason()
+    {
+        _ = _world.Runner.When("worktree lock --reason shots queued", string.Empty, exitCode: 1);
+
+        var result = await Run(Main + Tree(Lane, locked: string.Empty), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.True(result.IsError);
+        Assert.EndsWith("(the old keep is back)", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(["git worktree unlock " + Lane, "git worktree lock --reason shots queued " + Lane, "git worktree lock " + Lane], LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task When_the_old_lock_can_not_be_put_back_either_the_text_says_the_tree_is_unlocked_and_what_to_run()
     {
         _ = _world.Runner.When("worktree lock", string.Empty, exitCode: 1);
 
@@ -187,8 +214,10 @@ public sealed class KeepWorktreeTests
 
         Assert.True(result.IsError);
         Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
-        Assert.EndsWith("(the old lock is released: run worktree-keep again)", result.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(["git worktree unlock " + Lane, "git worktree lock --reason shots queued " + Lane], LockCalls());
+        Assert.Contains("the tree is unlocked now", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("aw-meta worktree-keep " + Lane + " --reason", result.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("the old keep is back", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(["git worktree unlock " + Lane, "git worktree lock --reason shots queued " + Lane, "git worktree lock --reason old job " + Lane], LockCalls());
     }
 
     [Fact, Trait("Lane", "unit")]
