@@ -24,7 +24,14 @@ internal static class GuardFile
                 return new GuardParse(Snapshot: null, "the retry guard state file has a version aw-meta does not read (expected 1)");
             }
 
-            return new GuardParse(new GuardSnapshot(Problems(root), Overrides(root)), Problem: null);
+            // The guard always writes "problems", empty when nothing is open. Without it the file is not the guard's: reading it as
+            // "nothing open" would resolve every remembered problem.
+            if (!root.TryGetProperty("problems", out var problems) || problems.ValueKind != JsonValueKind.Object)
+            {
+                return new GuardParse(Snapshot: null, "the retry guard state file has no problems object");
+            }
+
+            return new GuardParse(new GuardSnapshot(Problems(problems), Overrides(root)), Problem: null);
         }
         catch (JsonException)
         {
@@ -32,14 +39,9 @@ internal static class GuardFile
         }
     }
 
-    private static List<ProblemFacts> Problems(JsonElement root)
+    private static List<ProblemFacts> Problems(JsonElement problems)
     {
         var merged = new SortedDictionary<string, ProblemFacts>(StringComparer.Ordinal);
-        if (!root.TryGetProperty("problems", out var problems) || problems.ValueKind != JsonValueKind.Object)
-        {
-            return [];
-        }
-
         foreach (var entry in problems.EnumerateObject().OrderBy(static e => e.Name, StringComparer.Ordinal))
         {
             var value = entry.Value;
