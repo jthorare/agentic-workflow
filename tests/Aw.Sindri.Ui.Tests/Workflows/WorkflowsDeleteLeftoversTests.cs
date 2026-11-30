@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
@@ -50,5 +51,41 @@ public sealed class WorkflowsDeleteLeftoversTests
         _f.Server.DeleteWorkflowGate.SetResult();
         await sent;
         _ = Assert.Single(_f.Server.DeletedWorkflows);
+    }
+
+    // Sindri answers the delete with a 114 while the list still serves the workflow off: the pause form shows over a stale row
+    private async Task<WorkflowsPageViewModel> PauseFormOverAStaleRow()
+    {
+        var page = await Opened(active: null);
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-active");
+        page.RequestDelete();
+        await page.ConfirmDelete(Token);
+        Assert.True(page.IsDeleteActiveForm);
+        return page;
+    }
+
+    [Fact]
+    public async Task Pause_after_a_114_on_a_stale_row_reads_the_list_again_and_pauses()
+    {
+        var page = await PauseFormOverAStaleRow();
+        ServeState(active: 1);   // the list caught up since the 114
+
+        await page.PauseFromDelete(Token);
+
+        Assert.Equal([Slug], _f.Server.PausedWorkflows);   // it did nothing before: the row still said off (#4593)
+    }
+
+    [Fact]
+    public async Task Pause_after_a_114_says_why_when_the_list_still_shows_the_workflow_off()
+    {
+        var page = await PauseFormOverAStaleRow();
+        var reads = _f.Server.WorkflowsCalls;
+
+        await page.PauseFromDelete(Token);
+
+        Assert.Empty(_f.Server.PausedWorkflows);
+        Assert.Equal((true, false), (page.IsDeleteActiveForm, page.IsDeleteOffForm));   // never the Delete form again: Sindri would answer 114 once more
+        Assert.Equal(reads + 1, _f.Server.WorkflowsCalls);
+        Assert.Equal("Sindri says Morning check is active, but the list still shows it off, so nothing was paused. Press Pause again in a moment.", page.DeleteNoteText);
     }
 }
