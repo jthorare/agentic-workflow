@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Features.Sessions;
@@ -56,6 +57,6 @@ public sealed class CollectorLateSourceTests
     /// <summary>A tmux whose read throws: a broken source, not a slow one.</summary>
     private sealed class ThrowingTmuxServers : ITmuxServers
     {
-        public Aw.Kernel.Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken) => throw new InvalidOperationException("broken");
+        public Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken) => throw new InvalidOperationException("broken");
     }
 }
