@@ -48,7 +48,7 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
         var outcome = Judge(before, live, read.Value, table.Value, now);
         if (read.Value.Count > 0 || outcome.Over.Count != before.Over.Count)
         {
-            var saved = await store.Save(HookBudgetStateJson.Write(new HookBudgetState(now, outcome.Over)), HookBudgetStateJson.Flags(outcome.Over, table.Value.Skips), cancellationToken).ConfigureAwait(false);
+            var saved = await store.Save(HookBudgetStateJson.Write(new HookBudgetState(now, outcome.Over)), HookBudgetStateJson.Flags(outcome.Over, Skipped(read.Value, table.Value)), cancellationToken).ConfigureAwait(false);
             if (saved.IsError)
             {
                 return saved.Error;
@@ -57,6 +57,10 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
 
         return outcome;
     }
+
+    // The session and hook pairs the wrapper may skip: the hook's setting allows it, and the session holds enough timed calls of it.
+    private static Func<string, string, bool> Skipped(IReadOnlyList<HookSessionRead> read, HookBudgetTable table) =>
+        (session, hook) => table.Skips(hook) && read.FirstOrDefault(s => string.Equals(s.Session, session, StringComparison.Ordinal)) is { } found && HookBudgetRules.EnoughToSkip(found.Records, hook);
 
     // The sessions to read: a file written since the last check began, and every session with a budget still over (a changed budget shows at once).
     private static List<string> Due(IReadOnlyList<HookCostFile> listed, HashSet<string> live, HookBudgetState before) =>

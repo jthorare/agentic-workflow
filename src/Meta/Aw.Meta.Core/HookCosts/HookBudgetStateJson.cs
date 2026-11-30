@@ -72,13 +72,13 @@ internal static class HookBudgetStateJson
     /// <summary>The first line of a flag whose hook the wrapper skips while the flag exists (config/lib/hook-cost.sh reads it).</summary>
     internal const string SkipLine = "enforce skip\n";
 
-    /// <summary>One flag per session and hook with a flagged entry; its text is one "key value limit" line per budget, after the skip line when <paramref name="skips"/> says the hook is skipped.</summary>
-    internal static IReadOnlyList<HookOverFlag> Flags(IReadOnlyList<HookOverEntry> over, Func<string, bool> skips) =>
+    /// <summary>One flag per session and hook with a flagged entry; its text is one "key value limit" line per budget, after the skip line when <paramref name="skips"/> says the hook is skipped in that session.</summary>
+    internal static IReadOnlyList<HookOverFlag> Flags(IReadOnlyList<HookOverEntry> over, Func<string, string, bool> skips) =>
     [
         .. over
             .Where(static e => e.Flag)
             .GroupBy(static e => (e.Session, e.Hook))
-            .Select(g => new HookOverFlag(g.Key.Session, g.Key.Hook, (skips(g.Key.Hook) ? SkipLine : string.Empty) + string.Concat(g.Select(static e => string.Create(CultureInfo.InvariantCulture, $"{e.Key} {e.Value} {e.Limit}\n"))))),
+            .Select(g => new HookOverFlag(g.Key.Session, g.Key.Hook, (skips(g.Key.Session, g.Key.Hook) ? SkipLine : string.Empty) + string.Concat(g.Select(static e => string.Create(CultureInfo.InvariantCulture, $"{e.Key} {e.Value} {e.Limit}\n"))))),
     ];
 
     private static HookOverEntry? Entry(JsonElement entry)
