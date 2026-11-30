@@ -193,11 +193,15 @@ internal sealed partial class WorkflowsPageViewModel
             }
         }
 
-        if (status is not null && RunStatus.IsLive(status))
+        if (status is null || !RunStatus.IsLive(status))
         {
-            return;
+            EndAwaitedRun(slug, status);
         }
+    }
 
+    // The awaited run is no longer going (status set) or can't be watched (null): the wait ends, Delete is on again and the line says which.
+    private void EndAwaitedRun(string slug, string? status)
+    {
         _ = _awaitedRuns.Remove(slug);
         if (IsDeleteOffForm)
         {
