@@ -67,4 +67,38 @@ public sealed class WorkflowsDeleteRunWaitTests
         Assert.Equal((true, false, Waiting), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
         Assert.Contains(nameof(WorkflowsPageViewModel.CanConfirmDelete), told, StringComparer.Ordinal);
     }
+
+    // the cancel was accepted and the run has not ended: the Delete form waits
+    private async Task<WorkflowsPageViewModel> WaitingForm()
+    {
+        var page = await RunForm();
+        ServeRunAs("waiting");
+        await page.CancelDeleteRun(Token);
+        Assert.Equal((true, false, Waiting), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+        return page;
+    }
+
+    [Fact]
+    public async Task The_runs_read_after_Run_now_sees_the_awaited_run_end()
+    {
+        var page = await WaitingForm();
+        ServeRunAs("cancelled");
+        _f.Server.StartWorkflowRunAnswer = RouteAnswer.SpecShaped("workflows-slug-runs", "queued");   // a queued run stays on the runs level, so the form stays open
+
+        await page.RunNow(Token);
+
+        Assert.Equal([Slug], _f.Server.StartedWorkflows);
+        Assert.Equal((true, true, "The run was cancelled."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));   // every runs read looks for the run's end (#4682)
+    }
+
+    [Fact]
+    public async Task The_runs_read_after_the_editors_Reload_sees_the_awaited_run_end()
+    {
+        var page = await WaitingForm();
+        ServeRunAs("cancelled");
+
+        await page.ReloadEditor(Token);
+
+        Assert.Equal((true, true, "The run was cancelled."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+    }
 }
