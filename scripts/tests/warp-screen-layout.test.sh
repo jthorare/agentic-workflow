@@ -74,6 +74,17 @@ case "$swift" in
 esac
 contains "tiler asks LaunchServices for the .command handler" "$swift" "urlForApplication(toOpen"
 contains "tiler has the AW_LAYOUT_BUNDLE override" "$swift" "AW_LAYOUT_BUNDLE"
+# The tiler follows the launcher's pick: launcher.json viewer kind first, then the .command handler.
+contains "tiler reads launcher.json" "$swift" 'launcher.json'
+contains "tiler honours AW_LAUNCHER_CONFIG" "$swift" 'AW_LAUNCHER_CONFIG'
+contains "tiler parses launcher.json with JSONSerialization" "$swift" 'JSONSerialization'
+contains "warp kind keeps the Warp bundle id prefix" "$swift" '"dev.warp.Warp"'
+contains "warp kind keeps the Warp name rule" "$swift" 'localizedName == "Warp"'
+contains "rex kind tiles nothing" "$swift" 'nothing to tile'
+contains "an unreadable launcher.json is logged" "$swift" 'cannot read the viewer kind from'
+n="$(printf '%s\n' "$swift" | grep -c 'resolveTarget()')"
+check "one resolve per tile (definition plus one call)" "$n" "2"
+contains "zshrc block says your terminal" "$(cat "$ROOT/scripts/warp-screen-layout/install.sh")" "inherits your terminal's or Cursor's Accessibility access"
 contains "tiler probes with a real file in the temp directory" "$swift" "temporaryDirectory.appendingPathComponent(\"aw-layout-probe.command\")"
 contains "tiler logs when it falls back" "$swift" "no default .command handler found"
 contains "tiler falls back to Terminal" "$swift" "com.apple.Terminal"
