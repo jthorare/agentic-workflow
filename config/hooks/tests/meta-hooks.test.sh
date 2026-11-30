@@ -112,6 +112,12 @@ stop "$P"; RC=$?
 chmod 700 "$RG"
 check "marker not writable: problem-sync and stop-check still run, exit 0" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
+# HOME and AW_STATE_DIR unset, aw-meta still found through AW_META_BIN: the retry-guard path has no home to stand on, and the hook
+# must not die on the unset variable (set -u).
+: > "$CALLS"
+printf '%s' "$P" > "$WORK/in"
+env -u HOME -u AW_STATE_DIR bash "$HOOKS/meta-stop-gate.sh" 2> "$WORK/err" < "$WORK/in"; RC=$?
+check "HOME and AW_STATE_DIR unset: exit 0, stop-check alone, nothing on stderr" "$RC:$(cat "$CALLS"):$(cat "$WORK/err")" "0:stop-check --session s-1 --transcript /t/s-1.jsonl:"
 # turn-origin's sweep: a marker outlives its guard file (24 h), so a Stop after the sweep still resolves; it goes after 7 days.
 ago() { touch -d "$1 days ago" "$2" 2> /dev/null || touch -t "$(date -v-"$1"d +%Y%m%d%H%M.%S 2> /dev/null)" "$2"; }
 : > "$RG/s-old.json"; : > "$RG/s-old.synced"; : > "$RG/s-ancient.synced"; : > "$RG/s-new.synced"
