@@ -10,7 +10,8 @@
 # launcher.json (scripts/launcher-lib.sh; docs/csharp/sindri-launcher.md) changes two things, and with no file nothing
 # changes: the viewer (warp, the layout above; exec-template, one window per lane running the file's argv; print, one
 # `tmux attach` line per lane; default-terminal, one window per lane in the user's registered terminal: macOS `open` on a
-# private .command file per lane, Linux xdg-terminal-exec, else x-terminal-emulator -e, else a refusal naming both) and, when team.json has no "agent", each lane's agent (meta.lanesAgent, meta.lanes.<lane>;
+# private .command file per lane, Linux xdg-terminal-exec, else x-terminal-emulator -e, else a refusal naming both; rex, one Rex session labelled <team> on the
+# local Rex server, a block per lane, seen from the Rex app, see viewer_rex below) and, when team.json has no "agent", each lane's agent (meta.lanesAgent, meta.lanes.<lane>;
 # Claude Code by default). team.json "agent" sets every lane, including the meta lane, and wins over those two fields.
 # team.json routing.lanes.<lane> {agent?, model?} (aw-meta route --apply) then puts that lane on its routed agent and model,
 # and a lane routed that way is exempt from the one-agent rule below.
@@ -19,7 +20,7 @@
 # would run a second claude on the same transcripts. The owner stops the old team, then relaunches; --allow-legacy skips the check (the meta session never passes it).
 #   meta-launch.sh [--team <name>] [--lanes a,b,...] [--no-open] [--dry-run] [--allow-legacy]
 #   meta-launch.sh [--team <name>] [--lanes a,b,...] --print-layout   print the team layout (lane_shell, layout_build below) as JSON; starts and opens nothing
-#   meta-launch.sh --init-launcher [--viewer warp|print|default-terminal|<terminal id>] [--force] [--stdout]   write launcher.json for this box
+#   meta-launch.sh --init-launcher [--viewer warp|print|default-terminal|rex|<terminal id>] [--force] [--stdout]   write launcher.json for this box (rex is never picked without --viewer)
 #   AW_META_CONFIG      team config (default $AW_STATE_DIR/meta/teams/<team>/team.json, or the legacy $AW_STATE_DIR/meta/team.json; `aw-meta team-init` writes it)
 #   AW_META_TEAM        the team to launch (same as --team); with one team on disk, or a legacy config, none is needed (scripts/meta-team-lib.sh)
 #   AW_LAUNCHER_CONFIG  the launcher file (default $AW_STATE_DIR/launcher.json); passed on to each lane's session
@@ -86,7 +87,7 @@ init_launcher() {
   term_by_id() { jq -c --arg k "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" '.terminals[] | select((.id | ascii_downcase) == $k or (.name | ascii_downcase) == $k)' "$LAUNCHER_TERMINALS"; }
   if [ -n "$init_viewer" ]; then
     case "$init_viewer" in
-      print|warp|default-terminal) kind="$init_viewer"; why="from --viewer" ;;
+      print|warp|default-terminal|rex) kind="$init_viewer"; why="from --viewer" ;;
       *) row="$(term_by_id "$init_viewer")"
          [ -n "$row" ] || { echo "meta-launch: unknown --viewer '$init_viewer' (warp, print, or: $(jq -r '[.terminals[].id] | join(", ")' "$LAUNCHER_TERMINALS"))" >&2; return 2; }
          kind=exec-template; why="from --viewer" ;;
@@ -247,6 +248,21 @@ if [ "$viewer" = default-terminal ] && [ "$(uname -s)" != Darwin ] && [ "$open" 
     exit 1
   fi
 fi
+# The rex viewer needs the rex CLI and a Rex server that already runs; with either missing, refuse before any session exists.
+# Every rex call carries --autostart=false: this launcher never starts a server (a bare `rex server status` would).
+# --no-open and --dry-run run no rex, so they need neither.
+rex_c=(rex --autostart=false)
+if [ "$viewer" = rex ] && [ "$open" = 1 ] && [ "$dry" = 0 ]; then
+  if ! command -v rex > /dev/null 2>&1; then
+    echo "meta-launch: viewer rex: rex is not on PATH. Install the Rex server (Superlogical's Linux install, https://www.superlogical.com/rex/docs/linux/installation), run \`rex server install\`, then rerun; or pick another viewer (aw-meta-launch --init-launcher --viewer print --force)" >&2
+    exit 1
+  fi
+  rex_rc=0; "${rex_c[@]}" server status > /dev/null 2>&1 < /dev/null || rex_rc=$?
+  if [ "$rex_rc" != 0 ]; then
+    echo "meta-launch: viewer rex: the Rex server is not reachable (\`${rex_c[*]} server status\` exited $rex_rc). Run \`rex server install\` once (a systemd user unit starts the server), then rerun; this launcher never starts one" >&2
+    exit 1
+  fi
+fi
 for l in "${L[@]}"; do
   a="$(agent_of "$l")"
   [ "$a" = claude-code ] && continue
@@ -309,8 +325,8 @@ if [ "$allow_legacy" != 1 ] && [ "$team" != default ]; then
   [ "$dry" = 1 ] && echo "[dry-run] legacy-socket check: $legacy_s has-session -t =$team-<lane> for each lane (refuses if any exists)"
   legacy_found=()
   # The Warp layout has a pane (tmux new -A) for every lane, so with that viewer every lane is checked; print and
-  # exec-template and default-terminal only attach to the lanes of this run.
-  if [ "$viewer" = exec-template ] || [ "$viewer" = print ] || [ "$viewer" = default-terminal ]; then legacy_lanes=("${L[@]}"); else
+  # exec-template, default-terminal and rex only attach to the lanes of this run.
+  if [ "$viewer" = exec-template ] || [ "$viewer" = print ] || [ "$viewer" = default-terminal ] || [ "$viewer" = rex ]; then legacy_lanes=("${L[@]}"); else
     # Warp: every team lane, plus a --lanes lane the team config doesn't name (the layout opens a pane for it too, #4534).
     legacy_lanes=("${A[@]}")
     for l in "${L[@]}"; do case " ${A[*]} " in *" $l "*) ;; *) legacy_lanes+=("$l") ;; esac; done
@@ -491,10 +507,72 @@ viewer_default_terminal() {
   return 0
 }
 
+# Rex adapter (#4589): one Rex session labelled <team> on the local Rex server, in the layout's arrangement: the first open lane
+# is the session's first block, the second is split to its right, each further one is split below the block before it. Every block
+# runs its lane's join argv (the host stays tmux, so a closed block loses nothing). Rex has no window here: the Linux build is the
+# server only, and the Rex app (macOS) shows the server's sessions, so the output names the session to open and never a window.
+# The calls, from Superlogical's CLI reference (not yet run against a real rex):
+#   rex ls --json                                   .sessions[] {session_id, label}: a session labelled <team> is kept, no second one
+#   rex new <team> --cwd <repo> --json -- <argv>    .session_id
+#   rex split -s <sid> --split=right --cwd <repo> --json -- <argv>                         .block_ids[0]
+#   rex split -s <sid> -b <block> --split=below --ratio R --cwd <repo> --json -- <argv>    .block_ids[0], the next anchor
+# R is the percentage the new block takes of the block it splits: with n lanes still to place, this one included, n/(n+1), rounded,
+# so the right-hand blocks end the same height (three of them: 67, then 50). Targets are the ids rex returned, never labels (two
+# sessions can share a label). A call that fails or returns no id stops the launch (exit 1): the session may be half built.
+rex_q() { local a s=""; for a in "$@"; do s="$s $(shq "$a")"; done; printf '%s' "${s# }"; }
+viewer_rex() {
+  local l a i n r k out rc have id why fix sid="" blk="" lanes=() w=() cmd=()
+  while IFS= read -r l; do lanes+=("$l"); done < <(layout_lanes open .lane)
+  [ "${#lanes[@]}" -gt 0 ] || return 0
+  [ "$dry" = 1 ] || [ "$open" = 1 ] || return 0
+  k=$(( ${#lanes[@]} - 1 ))
+  if [ "$dry" = 1 ]; then
+    echo "[dry-run] rex: ${rex_c[*]} server status"
+    echo "[dry-run] rex: ${rex_c[*]} ls --json   (a session labelled $team is kept: nothing below runs)"
+    sid="<session id>"; blk="<block id>"
+  else
+    cmd=("${rex_c[@]}" ls --json)
+    if out="$("${cmd[@]}" < /dev/null)"; then rc=0; else rc=$?; fi
+    if [ "$rc" != 0 ]; then echo "meta-launch: viewer rex: ${cmd[*]} failed (exit $rc); no Rex session was made" >&2; return 1; fi
+    have="$(jq -r --arg t "$team" '[.sessions[]? | select((.label // "" | tostring | ascii_downcase) == $t) | .session_id | strings][0] // empty' <<< "$out" 2> /dev/null || true)"
+    if [ -n "$have" ]; then
+      echo "viewer rex: session $team exists ($have), so no second one is made: open session $team in the Rex app. A block whose lane ended does not come back; to rebuild, run \`rex kill $have\`, then rerun"
+      return 0
+    fi
+  fi
+  for i in "${!lanes[@]}"; do
+    l="${lanes[$i]}"; w=(); while IFS= read -r -d '' a; do w+=("$a"); done < <(layout_argv "$l" join)
+    if [ "$i" = 0 ]; then cmd=("${rex_c[@]}" new "$team" --cwd "$repo" --json -- "${w[@]}")
+    elif [ "$i" = 1 ]; then cmd=("${rex_c[@]}" split -s "$sid" --split=right --cwd "$repo" --json -- "${w[@]}")
+    else
+      n=$((k - i + 1)); r=$(( (200 * n + n + 1) / (2 * (n + 1)) ))
+      cmd=("${rex_c[@]}" split -s "$sid" -b "$blk" --split=below --ratio "$r" --cwd "$repo" --json -- "${w[@]}")
+    fi
+    if [ "$dry" = 1 ]; then echo "[dry-run] rex: $(rex_q "${cmd[@]}")"; continue; fi
+    if out="$("${cmd[@]}" < /dev/null)"; then rc=0; else rc=$?; fi
+    id=""
+    if [ "$rc" = 0 ]; then
+      if [ "$i" = 0 ]; then id="$(jq -r '.session_id | strings' <<< "$out" 2> /dev/null || true)"
+      else id="$(jq -r '.block_ids[0] | strings' <<< "$out" 2> /dev/null || true)"; fi
+    fi
+    if [ -z "$id" ]; then
+      if [ "$rc" != 0 ]; then why="failed (exit $rc)"; elif [ "$i" = 0 ]; then why="returned no session id"; else why="returned no block id"; fi
+      if [ -n "$sid" ]; then fix="remove it with \`rex kill $sid\`"; else fix="look for it with \`rex ls\` and remove it with \`rex kill <session id>\`"; fi
+      echo "meta-launch: viewer rex: lane $l: $(rex_q "${cmd[@]}") $why. The Rex session $team may be half built: $fix, then rerun. The lanes run in tmux; attach by hand: tmux -L $team attach -t =$team-<lane>" >&2
+      return 1
+    fi
+    if [ "$i" = 0 ]; then sid="$id"; else blk="$id"; fi
+    echo "viewer rex: block for $team-$l"
+  done
+  [ "$dry" = 1 ] && return 0
+  echo "viewer rex: session $team ($sid) holds ${#lanes[@]} lane(s): open session $team in the Rex app (from another machine, connect the app to this server first)"
+}
+
 # The adapter for each viewer kind; a kind with no adapter of its own gets Warp's (the reader refuses an unknown kind first).
 case "$viewer" in
   print) viewer_print ;;
   exec-template) viewer_exec ;;
   default-terminal) viewer_default_terminal ;;
+  rex) viewer_rex || exit 1 ;;
   *) viewer_warp ;;
 esac
