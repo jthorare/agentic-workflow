@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Projects;
 using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.Facts;
@@ -174,7 +175,7 @@ public sealed class LedTypedSourcesTests
     private static ProjectsPage Page(LinearProjectFact[] facts, IReadOnlyList<ProjectHiddenRow> hidden) =>
         ProjectCards.Build(new ProjectPageInputs([], hidden, new ProjectFactsSnapshot(Owner: null, facts, facts, ["ENG"], FirstReadDone: true), Results.Success<IReadOnlyList<ProjectSourceFreshness>>([]), LinearConfigured: true), _now, all: false);
 
-    private Aw.Sindri.Core.Ledger.LedgerEvent Recorded(ProjectLedNoted noted) => Views.Recorded.Of(_h.Slice.Events, EventTypes.ProjectLedNoted, noted, 1);
+    private LedgerEvent Recorded(ProjectLedNoted noted) => Views.Recorded.Of(_h.Slice.Events, EventTypes.ProjectLedNoted, noted, 1);
 
     private static ReviewPull Pull(int number, string head) =>
         new("acme/api", number, "PR", "sam", Draft: false, _now.AddDays(-5), _now.AddDays(-1), "abc", [], [], ReviewersRead: true, [], "https://github.com/acme/api/pull/" + number.ToString(System.Globalization.CultureInfo.InvariantCulture), Mergeable: null, HeadRef: head);
