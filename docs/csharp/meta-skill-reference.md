@@ -69,6 +69,17 @@ request, nothing unpushed, no process inside). Give each team its own `worktrees
 
 The full contract is in `docs/csharp/meta.md`.
 
+## A ready for the wrong pull request
+
+In `review.mode: "counts"` the lane that sent a pull request's first ready owns its readies: `merge-check` ignores a ready from
+another lane. A plain `inbox-dismiss` does not change that, so the first ready owns the pull request, dismissed or not.
+
+When a lane sent a ready with the wrong pull request number, mark it: `aw-meta inbox-dismiss <id> --not-owner`. `merge-check` then
+drops that ready: it neither owns nor counts.
+
+Don't dismiss or defer a marked ready again. A later plain `inbox-dismiss` or `inbox-defer` replaces the whole resolution, so the
+mark is gone and the ready counts again, with no line that says so.
+
 ## Worktrees
 
 Nobody removes worktrees by hand. `aw-meta` does it on **triggers**, never on a timer (work builds up over time, and a
