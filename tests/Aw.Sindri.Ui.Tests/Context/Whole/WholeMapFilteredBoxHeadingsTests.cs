@@ -13,7 +13,7 @@ public sealed class WholeMapFilteredBoxHeadingsTests
 {
     private static readonly TimeZoneInfo _utc = TimeZoneInfo.Utc;
 
-    // The map on a draft, with every box it asks the camera for collected.
+    // The map on a draft, with every box it asks the camera for collected. An open area draws tiles and no column, so its drafts hold no heading: the box only has to exist.
     private static (WholeMapViewModel Map, List<WholeRect> Asked) Show(string draft)
     {
         var map = new WholeMapViewModel(() => _utc);
@@ -60,7 +60,6 @@ public sealed class WholeMapFilteredBoxHeadingsTests
 
             map.ApplySearch([new MapSearchHit(key, "feature", key, Area: null)], hitAreas: [], zoomed: false);
 
-            Assert.NotEmpty(map.Shown!.Columns);
             _ = Assert.Single(asked);
             HoldsEveryHeading(map, asked, $"{draft}, a search on {key}");
         }
@@ -82,7 +81,6 @@ public sealed class WholeMapFilteredBoxHeadingsTests
 
             Assert.True(map.Zoom([key]));
 
-            Assert.NotEmpty(map.Shown!.Columns);
             _ = Assert.Single(asked);
             HoldsEveryHeading(map, asked, $"{draft}, a zoom on {key}");
         }
