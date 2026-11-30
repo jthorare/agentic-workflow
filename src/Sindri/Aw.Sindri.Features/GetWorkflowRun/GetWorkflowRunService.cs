@@ -13,9 +13,8 @@ namespace Aw.Sindri.Features.GetWorkflowRun;
 /// <param name="workflows">The revision the run walked: it gives the order the node runs are served in (graph order, #3307) and says which nodes are 'run_agent' nodes.</param>
 /// <param name="files">The per-launch files: the held marker says whether a person holds an agent node, when the run can't be asked.</param>
 /// <param name="control">Asks the run's workflow which agent node it waits on and whether it is held: the same query a takeover flips, so a read right after one is current.</param>
-/// <param name="budgets">The profile's token budget, shown for a run from before its budget was kept and whose spec sets none (#3805); null shows none.</param>
-/// <param name="frozen">The budget the run started with (#4550); null, or a run that has none kept, falls back to the spec's and the profile's.</param>
-internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IRunBudgetSource? budgets = null, IFrozenRunBudgets? frozen = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
+/// <param name="frozen">The budget the run started with (#4550); null, or a run that has none kept, shows its spec's budget, else none: never the profile's as it is now (#4657).</param>
+internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IFrozenRunBudgets? frozen = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
 {
     private const string CodeHead = "SND-";
     private const string OverBudgetCode = "SND-GRAPH-135: ";
@@ -66,12 +65,13 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
     private static Dictionary<NodeId, string> StepTitles(GraphSpec? spec, IReadOnlyList<NodeRun> rows) =>
         spec is null || !rows.Any(static r => r.Status == NodeRunStatus.Failed) ? [] : spec.Nodes.ToDictionary(static n => n.Id, StepTitle.Of);
 
-    // #3805: what the run's node runs used, and its budget: the one the run started with (#4550), else (a run from before it was kept) the spec's, else the profile's as it is now
+    // #3805: what the run's node runs used, and its budget: the one the run started with (#4550). A run with none kept (started before migration 0025, or not loaded yet) shows the budget
+    // of the revision it walked, which does not change, else none: the profile's budget as it is now is not one the run ever had (#4657)
     private async ValueTask<RunTokens> Tokens(WorkflowRun run, GraphSpec? spec, IReadOnlyList<NodeRun> rows, CancellationToken cancellationToken)
     {
         var read = frozen is null ? null : await frozen.Frozen(run.Id, cancellationToken).ConfigureAwait(false);
         var kept = read is { IsSuccess: true } ? read.Value : null;   // a store that can't answer shows what a run from before the budget was kept shows
-        var budget = spec?.Budget?.Tokens ?? await Default(cancellationToken).ConfigureAwait(false);
+        var budget = spec?.Budget?.Tokens;
         if (kept is { } started)
         {
             budget = started > 0 ? started : null;   // 0 is a run that started with no cap
@@ -87,8 +87,6 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         var own = error is null ? -1 : error.IndexOf(CodeHead, StringComparison.Ordinal);
         return own >= 0 && string.CompareOrdinal(error, own, OverBudgetCode, 0, OverBudgetCode.Length) == 0;
     }
-
-    private async ValueTask<long?> Default(CancellationToken cancellationToken) => budgets is null ? null : await budgets.DefaultTokens(cancellationToken).ConfigureAwait(false);
 
     // The agent state of the run's rows. The candidates are the 'run_agent' nodes of the revision the run walked whose row runs now (item 0: a run_agent node runs once). The run's workflow says which
     // one it waits on and whether it is held; when it can't be asked (Temporal down, no workflow), the held marker of the node's launch files answers instead. A revision the store can't give leaves no
