@@ -46,6 +46,34 @@ public sealed class ProjectLedSheetTests
     }
 
     [Fact]
+    public async Task A_led_sheet_draws_its_typed_sources_as_chips_under_its_Linear_link()
+    {
+        _f.Serve(ProjectSheetFixture.Led, Led);
+
+        var sheet = await _f.Opened(ProjectSheetFixture.Led, Token);
+
+        Assert.Equal(["acme/api:feat/login", ItemA], sheet.Sources);
+        Assert.Equal(Labels.OpenIn("Linear"), sheet.Links[0].Text);
+        Assert.Equal((null, true, false), (sheet.OriginChip, sheet.CanHide, sheet.CanRemove));
+    }
+
+    [Fact]
+    public async Task A_led_row_on_the_page_keeps_its_typed_sources_and_reads_as_it_did_without_them()
+    {
+        var projects = new ProjectsFixture();
+
+        var card = await projects.FirstCard(c =>
+        {
+            c["branches"] = new JsonArray(new JsonObject { ["repo"] = "acme/api", ["name"] = "fix/", ["prefix"] = true });
+            c["items"] = new JsonArray(ItemA);
+        }, Token);
+
+        Assert.Equal([new ProjectBranchView("acme/api", "fix/", Prefix: true)], card.Card.Branches);
+        Assert.Equal([ItemA], card.Card.Items);
+        Assert.Equal(("Checkout rewrite", "Checkout rewrite, In progress, at risk, 12 open issues"), (card.Name, card.AccessibleName));
+    }
+
+    [Fact]
     public async Task A_led_sheet_opens_the_form_with_its_typed_lines_and_notes_and_offers_no_link_target_or_name_field()
     {
         _f.Serve(ProjectSheetFixture.Led, Led);
