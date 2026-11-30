@@ -21,6 +21,9 @@ internal static partial class Labels
     /// <summary>The confirm's button that closes it and changes nothing. Focus starts on it.</summary>
     internal const string WfDeleteCancel = "Cancel";
 
+    /// <summary>The same button in the run form: "Cancel" beside "Cancel the run" read as two cancels (#4659).</summary>
+    internal const string WfDeleteClose = "Close";
+
     /// <summary>The active form's button: pauses the workflow, then the confirm shows its first form in place.</summary>
     internal const string WfDeletePause = "Pause";
 

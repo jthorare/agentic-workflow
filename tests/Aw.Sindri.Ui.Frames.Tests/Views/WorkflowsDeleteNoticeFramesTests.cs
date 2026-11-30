@@ -158,6 +158,7 @@ public sealed class WorkflowsDeleteNoticeFramesTests : FrameHost
         Assert.Equal((true, true), (Named<Button>(window, "WorkflowDeleteOpenRun").IsEffectivelyEnabled, Named<Button>(window, "WorkflowDeleteCancelRun").IsEffectivelyEnabled));
         Assert.Equal("Open the run", AutomationProperties.GetName(Named<Button>(window, "WorkflowDeleteOpenRun")));
         Assert.Equal("Cancel the run", AutomationProperties.GetName(Named<Button>(window, "WorkflowDeleteCancelRun")));
+        Assert.Equal("Close", AutomationProperties.GetName(Named<Button>(window, "WorkflowDeleteCancel")));   // not a second "Cancel" beside it (#4659)
         Assert.False(Visible(window, "WorkflowDeleteNote"));
     });
 

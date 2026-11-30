@@ -39,7 +39,7 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True for the active form: Cancel and Pause.</summary>
     public bool IsDeleteActiveForm => _deleteForm == DeleteForm.Active;
 
-    /// <summary>True for the in-flight form: Cancel, Open the run and Cancel the run.</summary>
+    /// <summary>True for the in-flight form: Close, Open the run and Cancel the run.</summary>
     public bool IsDeleteInFlightForm => _deleteForm == DeleteForm.InFlight;
 
     /// <summary>The confirm's sentence for its form, naming the workflow.</summary>
@@ -65,8 +65,8 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>The ⋯ button's accessible name.</summary>
     public string MoreText => Labels.WfMore;
 
-    /// <summary>The confirm's Cancel.</summary>
-    public string DeleteCancelText => Labels.WfDeleteCancel;
+    /// <summary>The confirm's Cancel; "Close" in the run form, whose other button is Cancel the run (#4659).</summary>
+    public string DeleteCancelText => IsDeleteInFlightForm ? Labels.WfDeleteClose : Labels.WfDeleteCancel;
 
     /// <summary>The active form's Pause.</summary>
     public string DeletePauseText => IsChangingState ? Labels.WfPauseBusy : Labels.WfDeletePause;
@@ -117,7 +117,7 @@ internal sealed partial class WorkflowsPageViewModel
         SetDeleteForm(OpenRow is { IsActive: true } ? DeleteForm.Active : DeleteForm.Off);
     }
 
-    /// <summary>Closes the confirm (Cancel, Esc). Nothing is deleted.</summary>
+    /// <summary>Closes the confirm (Cancel or Close, Esc). Nothing is deleted.</summary>
     internal void CancelDelete()
     {
         if (IsDeleting)
@@ -260,6 +260,7 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(IsDeleteActiveForm));
         OnChanged(nameof(IsDeleteInFlightForm));
         OnChanged(nameof(DeleteConfirmText));
+        OnChanged(nameof(DeleteCancelText));
         NotifyDeleting();   // the confirm may be another workflow's now
         OnChanged(nameof(DeleteRunId));
         OnChanged(nameof(CanOpenDeleteRun));
