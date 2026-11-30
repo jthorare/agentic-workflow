@@ -82,4 +82,28 @@ public sealed class WorkflowsDeleteTwoAtOnceTests
         Assert.EndsWith("\nDeleted Morning check.", page.DeletedNoticeText, StringComparison.Ordinal);
         Assert.True(page.DeletedNoticeNeedsAction);
     }
+
+    private static RouteAnswer RunGoing(string run) =>
+        new(HttpStatusCode.Conflict, $$"""{"type":"about:blank","title":"SND-GRAPH-115","status":409,"detail":"a run is still going","runId":"{{run}}","traceId":"<trace>"}""");
+
+    [Fact]
+    public async Task One_workflows_cancel_on_the_way_does_not_turn_off_another_workflows_Cancel_the_run()
+    {
+        var page = await OpenedBothOff();
+        _f.Server.DeleteWorkflowAnswer = RunGoing(RunId);
+        page.RequestDelete();
+        await page.ConfirmDelete(Token);
+        _f.Server.CancelWorkflowRunGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelling = page.CancelDeleteRun(Token);   // Morning check's run is being cancelled
+
+        await page.OpenWorkflow(Other, Token);
+        _f.Server.DeleteWorkflowAnswer = RunGoing("weekly-report@1:1");
+        page.RequestDelete();
+        await page.ConfirmDelete(Token);
+
+        Assert.Equal((true, "Cancel the run", true), (page.IsDeleteInFlightForm, page.DeleteCancelRunText, page.CanCancelDeleteRun));   // not "Cancelling…": that is the other run's (#4659)
+        _f.Server.CancelWorkflowRunGate.SetResult();
+        await cancelling;
+        Assert.Equal((true, "weekly-report@1:1", false), (page.IsDeleteInFlightForm, page.DeleteRunId, page.HasDeleteNote));   // the other answer left this form alone
+    }
 }
