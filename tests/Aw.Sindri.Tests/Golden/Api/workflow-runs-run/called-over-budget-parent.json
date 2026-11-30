@@ -1,0 +1,61 @@
+{
+  "id": "morning-check@1:1",
+  "slug": "morning-check",
+  "revision": 1,
+  "status": "failed",
+  "trigger": {
+    "kind": "manual"
+  },
+  "outputs": null,
+  "error": "node 'call' failed: SND-GRAPH-102: the called run nightly@1:1 failed: node 'ask_more' failed: SND-GRAPH-135: the run has used 548 of its 100-token budget, so 'ask_more' did not start",
+  "itemId": null,
+  "startedAt": "2026-01-01T00:01:00.0000000Z",
+  "endedAt": "2026-01-01T00:00:00.0000000Z",
+  "nodes": [
+    {
+      "node": "start",
+      "itemIndex": 0,
+      "status": "succeeded",
+      "input": null,
+      "output": {
+        "kind": "manual"
+      },
+      "truncated": false,
+      "error": null,
+      "agent": null,
+      "raw": null,
+      "seconds": null
+    },
+    {
+      "node": "call",
+      "itemIndex": 0,
+      "status": "failed",
+      "input": {
+        "workflow": "nightly",
+        "wait": true
+      },
+      "output": null,
+      "truncated": false,
+      "error": "SND-GRAPH-102: the called run nightly@1:1 failed: node 'ask_more' failed: SND-GRAPH-135: the run has used 548 of its 100-token budget, so 'ask_more' did not start",
+      "agent": null,
+      "raw": null,
+      "failure": {
+        "code": "SND-GRAPH-102",
+        "step": "Run workflow",
+        "sentence": "The run it called failed. A step didn't start: the run used its whole token budget.",
+        "fixLabel": "Open that run",
+        "fixCommand": null,
+        "secondaryLabel": null,
+        "detail": "SND-GRAPH-102: the called run nightly@1:1 failed: node 'ask_more' failed: SND-GRAPH-135: the run has used 548 of its 100-token budget, so 'ask_more' did not start",
+        "calledRun": "nightly@1:1"
+      },
+      "seconds": 0
+    }
+  ],
+  "tokens": {
+    "used": 0,
+    "budget": null,
+    "overBudget": false
+  },
+  "triggerKind": "manual"
+}
