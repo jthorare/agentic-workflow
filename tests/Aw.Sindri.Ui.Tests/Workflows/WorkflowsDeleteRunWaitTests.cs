@@ -136,4 +136,18 @@ public sealed class WorkflowsDeleteRunWaitTests
 
         Assert.Equal((true, "The run was cancelled."), (page.CanConfirmDelete, page.DeleteRunNewsText));   // and its end is seen behind the filter, not "isn't in the runs shown here"
     }
+
+    [Fact]
+    public async Task A_run_that_is_not_among_the_runs_read_turns_Delete_on_and_says_to_check_it()
+    {
+        var page = await WaitingForm();
+        var runs = Golden("workflows-slug-runs", "list-three");
+        runs["runs"]!.AsArray().RemoveAt(2);   // the awaited run is no longer served: newer runs pushed it to an older page
+        _f.Server.WorkflowRunsAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, runs.ToJsonString());
+
+        await page.Show(Url, Token);
+
+        // the page can't see that run end, so it does not hold Delete for good: it says to check the run
+        Assert.Equal((true, true, "Cancel sent. The run isn't in the runs shown here, so check it before you delete."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+    }
 }
