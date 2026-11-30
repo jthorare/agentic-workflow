@@ -6,7 +6,7 @@ namespace Aw.Meta.Core.HookCosts;
 /// <param name="Key">The budget key (durationMs, outBytes, calls or watchdogKills).</param>
 /// <param name="Value">What was observed: the p95 in milliseconds, the stdout bytes, the calls or the calls the watchdog ended.</param>
 /// <param name="Limit">The budget.</param>
-/// <param name="Flag">Whether an over flag file exists for it. Never for a hook that must always run: the safety group, a hook listed as mandatory, a hook seen to deny (exit 2).</param>
+/// <param name="Flag">Whether an over flag file exists for it. Never for a hook that must always run: the safety group, a hook listed as mandatory, a hook seen to deny (exit 2); nor when another hook's flag already has the file name (&lt;session&gt;.&lt;hook&gt;).</param>
 /// <param name="Since">When the check first saw it over.</param>
 public sealed record HookOverEntry(string Session, string Hook, string Key, long Value, long Limit, bool Flag, DateTimeOffset Since)
 {

@@ -24,7 +24,7 @@ public sealed class InMemoryHookCostFiles : IHookCostFiles
 
     /// <inheritdoc />
     public ValueTask<Result<IReadOnlyList<HookCostFile>>> List(CancellationToken cancellationToken) =>
-        Done.Of<IReadOnlyList<HookCostFile>>([.. _files.Where(static f => Usable(f.Key, f.Value.Text)).Select(static f => new HookCostFile(f.Key, f.Value.Modified)).OrderBy(static f => f.Session, StringComparer.Ordinal)]);
+        Done.Of<IReadOnlyList<HookCostFile>>([.. _files.Where(static f => Usable(f.Key, f.Value.Text)).Select(static f => new HookCostFile(f.Key, f.Value.Modified) { Size = System.Text.Encoding.UTF8.GetByteCount(f.Value.Text) }).OrderBy(static f => f.Session, StringComparer.Ordinal)]);
 
     /// <inheritdoc />
     public ValueTask<Result<string?>> Read(string session, CancellationToken cancellationToken)

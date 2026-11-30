@@ -15,6 +15,10 @@ internal static class HookBudgetText
         $"hook {entry.Hook} is over budget in session {entry.Session}: {Observed(entry.Key, entry.Value, entry.Limit)}. To change the budget, set {HookBudgetKeys.Variable(entry.Hook, entry.Key)}, or hooks.{entry.Hook}.{entry.Key} in {boxPath}"
         + (skipped ? $". The hook is skipped for the rest of this session (hooks.{entry.Hook}.enforce is skip); to run it again, set {HookBudgetTable.EnforceVariable(entry.Hook)}=notice or hooks.{entry.Hook}.enforce to notice" : string.Empty);
 
+    /// <summary>The hook was already over a budget, and the wrapper skips it from now on.</summary>
+    internal static string NowSkipped(HookOverEntry entry) =>
+        $"hook {entry.Hook} is over budget in session {entry.Session} and is now skipped for the rest of this session (hooks.{entry.Hook}.enforce is skip): {Observed(entry.Key, entry.Value, entry.Limit)}. To run it again, set {HookBudgetTable.EnforceVariable(entry.Hook)}=notice or hooks.{entry.Hook}.enforce to notice";
+
     /// <summary>The hook came back under a budget (or the budget is gone: limit 0).</summary>
     internal static string CameBack(HookOverEntry entry, long value, long limit) =>
         limit > 0
