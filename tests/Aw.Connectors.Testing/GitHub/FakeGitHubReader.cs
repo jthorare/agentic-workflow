@@ -187,7 +187,10 @@ public sealed class FakeGitHubReader : IGitHubReader
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, CancellationToken cancellationToken)
+    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, CancellationToken cancellationToken) => PullRequest(repo, number, knownHead: null, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, string? knownHead, CancellationToken cancellationToken)
     {
         _reads.Add(string.Create(CultureInfo.InvariantCulture, $"pull {repo}#{number}"));
         if (_failure is not null)

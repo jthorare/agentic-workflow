@@ -67,9 +67,13 @@ internal sealed class GitHubConnector(
     private readonly PullGitHubService _entries = new(reader);
 
     /// <inheritdoc />
-    public async ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken)
+    public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) => Reread(keys, new Dictionary<string, string>(StringComparer.Ordinal), cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<PullReread> Reread(IReadOnlyList<string> keys, IReadOnlyDictionary<string, string> knownHeads, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(knownHeads);
         var items = new List<ConnectorItem>();
         Error? failed = null;
         var asked = 0;

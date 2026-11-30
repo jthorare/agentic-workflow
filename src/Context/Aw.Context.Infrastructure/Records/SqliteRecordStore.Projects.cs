@@ -34,6 +34,8 @@ internal sealed partial class SqliteRecordStore
         }
     }
 
+    public ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     // why: a project's PRs come from a second statement so the per-project counts stay one probe each; a PR key is 'github:pr/<owner>/<name>/<n>', so the repo is the key without its prefix and number
     private static ProjectRow WithPrs(ProjectRow row, IEnumerable<ProjectPr> prs)
     {

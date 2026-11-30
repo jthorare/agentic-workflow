@@ -274,6 +274,9 @@ public sealed class FakeRecordStore : IRecordStore
         }
     }
 
+    /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     private ProjectRow ProjectRowOf(StoredRecord project, RecordAudience audience)
     {
         var lead = project.Links.Where(l => l.Kind == RecordLinkKind.LedBy).OrderBy(l => l.ToRef, StringComparer.Ordinal).FirstOrDefault();

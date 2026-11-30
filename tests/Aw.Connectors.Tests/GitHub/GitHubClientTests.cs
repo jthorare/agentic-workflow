@@ -98,6 +98,21 @@ public sealed class GitHubClientTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_whose_head_is_the_known_one_skips_its_files_route_and_a_new_head_reads_it()
+    {
+        _ = _server.AddPull(Repo, 12, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, ["a.cs"], HeadSha: "abc"));
+
+        var same = (await Client().PullRequest(Repo, 12, "abc", Ct)).Value.Detail!;
+        var sameRequests = _server.Requests.Select(static r => r.Uri.AbsolutePath).ToList();
+        var moved = (await Client().PullRequest(Repo, 12, "old", Ct)).Value.Detail!;
+
+        Assert.Equal(["/repos/acme/widgets/pulls/12"], sameRequests, StringComparer.Ordinal);
+        Assert.Empty(same.Paths);
+        Assert.Equal("abc", same.HeadSha);
+        Assert.Equal(["a.cs"], moved.Paths);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_rate_limit_on_the_files_route_means_no_detail()
     {
         var reset = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero);
