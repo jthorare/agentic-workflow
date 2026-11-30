@@ -568,7 +568,7 @@ screenshots, a gate script behind the heavy lock) has no process in the tree yet
 tree under it (#4604). The owning lane prevents that when it starts the job through `scripts/worktree-kept.sh`:
 
 1. Start the queued job as `scripts/worktree-kept.sh [--tree <path>] --reason "<what is queued>" -- <command...>`.
-   The wrapper keeps the tree, runs the command and releases the tree when the command ends, also on TERM and INT.
+   The wrapper keeps the tree, runs the command and releases the tree when the command ends, also on TERM and INT. Started with `&`, the wrapper has INT and HUP ignored, so only TERM stops it.
    `--tree` defaults to the worktree of the current directory. A detached start works the same:
    `setsid nohup scripts/worktree-kept.sh --reason "gate for #123" -- bash gate.sh > gate.log 2>&1 < /dev/null &`.
 2. Read the exit code: it is the command's own. Exit 3 means the keep failed and the command did not run.

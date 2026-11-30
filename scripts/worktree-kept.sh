@@ -27,6 +27,8 @@
 #     AW_WORKTREE_KEPT_SOFT=1 turns that into a warning and runs the command without a keep.
 #  4. TERM and HUP go on to the command as sent. INT goes on as INT and then TERM, since a command started in the
 #     background of a script ignores INT. The wrapper waits for the command, releases, and exits with its code.
+#  5. Start the wrapper with `cmd &` or `setsid nohup ... &` and bash sets INT and HUP to ignored before the script runs.
+#     A script can't trap a signal that was ignored at entry, so only TERM reaches the wrapper then. Stop such a run with TERM.
 # aw-meta is found on PATH. Its output goes to stderr, so stdout holds only the command's output. No tmux, no terminal.
 # Exit: the command's own code (128 + the signal number when a signal ended it, 127 when it was not found), 2 on a usage
 # error or when no tree could be found, 3 when the keep failed and the command was not run.
