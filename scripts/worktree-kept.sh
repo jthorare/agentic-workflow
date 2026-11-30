@@ -73,8 +73,18 @@ steps_begin() {
   if command -v flock > /dev/null 2>&1; then
     # The last release removes aw-kept/lock and aw-kept/ while it holds the lock. A waiter that locked the removed file
     # holds a lock on nothing, so after flock it checks that the path is still the file it locked, and starts over when not.
-    until mkdir -p "$kd" 2> /dev/null && exec 9> "$kd/lock" && flock 9 && [ "$kd/lock" -ef /dev/fd/9 ]; do
-      exec 9>&- 2> /dev/null
+    # Only that swapped-file case loops without end. A folder or file that can't be made or opened (a read-only git dir)
+    # gets 5 tries, since a release may have removed the folder a moment ago, then the run goes on unlocked.
+    local fails=0
+    while :; do
+      if mkdir -p "$kd" 2> /dev/null && { exec 9> "$kd/lock"; } 2> /dev/null; then
+        flock 9 || { exec 9>&-; return 0; }
+        [ "$kd/lock" -ef /dev/fd/9 ] && break
+        exec 9>&-
+      else
+        fails=$((fails + 1))
+        [ "$fails" -lt 5 ] || { exec 9>&-; return 0; }
+      fi
       sleep 0.05
     done
     in_steps=1
@@ -90,6 +100,8 @@ steps_begin() {
   # removes it. A waiter that read D earlier and gets the claim later reads a new owner (or none) and removes nothing.
   # The same holds for a claim: a live claimer writes its pid within a few file calls, so a claim that a waiter has read
   # with no pid for 3 s in a row is a dead waiter's, and a fresh claim is never that old.
+  # (One gap: a live claimer stalled for over 3 s between its mkdir and its pid write, by SIGSTOP or heavy swap, can lose its
+  # claim and then remove a newer owner's lock.d. It takes two such stalls in a row.)
   # After the removal every waiter is back at the plain mkdir, which one of them wins.
   local owner claim empty=0 cempty=0
   until mkdir "$kd/lock.d" 2> /dev/null; do
