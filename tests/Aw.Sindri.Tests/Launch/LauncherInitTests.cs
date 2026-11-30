@@ -138,6 +138,10 @@ public sealed class LauncherInitTests : IDisposable
     public async Task Show_says_rex_is_aw_meta_launchs_viewer_and_sindri_prints()
     {
         await File.WriteAllTextAsync(FilePath, """{ "schema": 1, "viewer": { "kind": "rex" } }""", TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);   // why: a group-writable launcher.json is a problem of its own (umask 002 boxes)
+        }
 
         var report = (await Setup(Detection(_gui, "xterm")).Show(only: null, CancellationToken.None)).Value;
 

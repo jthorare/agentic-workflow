@@ -10,7 +10,6 @@ internal sealed class PrintViewer(string source = "file", string? note = null) :
     /// <summary>The probe detail for 'viewer.kind: rex' (#4698): Sindri has no Rex viewer, and says what it does in its place.</summary>
     internal const string RexNote = "viewer.kind rex is aw-meta-launch's viewer: Sindri opens no Rex block and prints the attach command";
 
-
     /// <inheritdoc/>
     public string Kind => "print";
 
