@@ -22,8 +22,17 @@ _id="${1:-}"
 _script="${2:-}"
 [ $# -ge 2 ] && shift 2 || shift $#
 [ -n "$_id" ] || { _id="${_script##*/}"; _id="${_id%.sh}"; }
-# _slurp <var>: all of stdin into <var>.
-_slurp() { IFS= read -r -d '' "$1" || true; }
+# _slurp <var>: all of stdin into <var>. `read -N` (bash 4.1+) reads a pipe in blocks; `read -d ''` reads it one
+# byte per call (0.35 s for 1 MiB) and is the bash 3.2 fallback. Under LC_ALL=C a byte is a character, so bytes that
+# are no valid text in the caller's locale pass too.
+if [ "${BASH_VERSINFO[0]:-3}" -gt 4 ] || { [ "${BASH_VERSINFO[0]:-3}" = 4 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 1 ]; }; then
+  _slurp() { IFS= read -r -N 2147483647 "$1" || true; }
+else
+  _slurp() { IFS= read -r -d '' "$1" || true; }
+fi
+# LC_ALL=C for the read and the two matches only; the script runs with the caller's LC_ALL.
+_lc_set="${LC_ALL+x}" _lc="${LC_ALL-}"
+LC_ALL=C
 _in=""
 _slurp _in
 
@@ -32,6 +41,7 @@ _re_sid='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'
 _ev="" _sid=""
 [[ $_in =~ $_re_ev ]] && _ev="${BASH_REMATCH[1]}"
 [[ $_in =~ $_re_sid ]] && _sid="${BASH_REMATCH[1]}"
+if [ -n "$_lc_set" ]; then LC_ALL="$_lc"; else unset LC_ALL; fi
 case "${BASH_SOURCE[0]}" in */*) _lib="${BASH_SOURCE[0]%/*}" ;; *) _lib=. ;; esac
 _lib="$_lib/lib/hook-cost.sh"
 # AW_HOOK_CALL=<sid>:<pid>:<t0> for the hook (the judge ties a decision row to this call), only while records are on; an

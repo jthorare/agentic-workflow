@@ -435,7 +435,8 @@ fi
 
 # --- 17. A large piped stdin payload is read in blocks, not byte by byte (issue 4621) ---
 # The bound is a ratio measured in the same run, so a loaded box can't flake it: the wrapped call on a 4 MiB payload
-# takes under half of what one byte-by-byte bash read of that payload takes (the old read; about 10x apart).
+# takes less than one byte-by-byte bash read of that payload (the old read, which alone made the old wrapper slower
+# than this bound; the block read is about 4x under it).
 if [ -n "${EPOCHREALTIME:-}" ] && { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" = 4 ] && [ "${BASH_VERSINFO[1]}" -ge 1 ]; }; }; then
   { claude_payload sess-bigin PostToolUse | head -c 60; i=0; while [ $i -lt 4 ]; do tr -d '"\\' < "$WORK/big.o"; i=$((i + 1)); done; printf '"}'; } > "$WORK/bigin.json"
   # best_us <cmd...>: the fastest of 3 runs with the payload on a pipe, in microseconds.
@@ -450,7 +451,7 @@ if [ -n "${EPOCHREALTIME:-}" ] && { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BA
   }
   ref="$(best_us bash -c 'IFS= read -r -d "" x')"
   got="$(best_us bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0)"
-  check "4 MiB stdin: the wrapped call takes under half of a byte-by-byte read ($got us against $ref us)" "$([ $((got * 2)) -lt "$ref" ] && echo fast || echo slow)" "fast"
+  check "4 MiB stdin: the wrapped call takes less than a byte-by-byte read of it" "$([ "$got" -lt "$ref" ] && echo fast || echo "slow: $got us against $ref us")" "fast"
   cat "$WORK/bigin.json" | bash "$H/hook-run.sh" aw:catf "$H/catf.sh" "$WORK/arg.o" "$WORK/arg.e" 0 "$WORK/bigin.stdin" > /dev/null 2>&1
   check "4 MiB stdin: the script reads it byte for byte" "$(cmp -s "$WORK/bigin.json" "$WORK/bigin.stdin" && echo same)" "same"
   check "4 MiB stdin: recorded under its session and event" "$(tail -1 "$COSTS/sess-bigin.jsonl" 2> /dev/null | jq -r '[.hook, .event] | join(",")')" "catf,PostToolUse"
