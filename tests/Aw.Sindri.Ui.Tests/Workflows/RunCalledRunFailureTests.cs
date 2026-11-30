@@ -165,6 +165,18 @@ public sealed class RunCalledRunFailureTests
     }
 
     [Fact]
+    public async Task The_crumb_of_a_run_opened_through_Open_that_run_says_it_goes_back_to_the_parent_run()
+    {
+        var page = await OnTheParentRun();
+        var parent = page.Runs.Title;
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((Called, "Back to " + parent + "'s run"), (page.Run.Id, page.CrumbName));
+        Assert.Equal(page.Runs.Title, page.CrumbText);
+    }
+
+    [Fact]
     public async Task Another_failed_step_still_opens_the_step()
     {
         _f.ServeRun("failed");
