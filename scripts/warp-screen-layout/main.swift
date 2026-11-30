@@ -49,7 +49,7 @@ enum TileTarget {
   case bundle(String)
   /// Warp, matched by its bundle id prefix or its name so the Preview and Dev builds still match.
   case warp
-  /// The launcher puts the lanes in one Rex session: blocks, not windows.
+  /// Rex, matched by app name because its bundle id is not documented: "Rex" or a name that starts with "Rex ".
   case rex
 
   var label: String {
@@ -69,7 +69,8 @@ enum TileTarget {
       if app.localizedName == "Warp" { return true }
       return app.bundleIdentifier?.hasPrefix("dev.warp.Warp") == true
     case .rex:
-      return false
+      if app.localizedName == "Rex" { return true }
+      return app.localizedName?.hasPrefix("Rex ") == true
     }
   }
 }
@@ -121,7 +122,7 @@ func commandHandlerBundleID() -> String {
 }
 
 /// The terminal to tile, in the launcher's order: AW_LAYOUT_BUNDLE; else the viewer kind in launcher.json
-/// (warp -> Warp, rex -> nothing, anything else -> the .command handler); else the .command handler.
+/// (warp -> Warp, rex -> Rex by name, anything else -> the .command handler); else the .command handler.
 func resolveTarget() -> TileTarget {
   if let override = ProcessInfo.processInfo.environment["AW_LAYOUT_BUNDLE"], !override.isEmpty {
     return .bundle(override)
@@ -338,13 +339,13 @@ func showPermissionPromptOnce() {
 
 func tile(sections: Int, apply: Bool) {
   let target = resolveTarget()
-  if case .rex = target {
-    logLine("viewer rex: lanes are blocks in one Rex session, nothing to tile")
-    return
-  }
   guard AXIsProcessTrusted() else {
     fputs("Accessibility permission is off. Enable Warp Screen Layout in System Settings > Privacy & Security > Accessibility.\n", stderr)
     showPermissionPromptOnce()
+    return
+  }
+  if case .rex = target, terminalApplications(target).isEmpty {
+    logLine("rex: no running app named Rex*")
     return
   }
   guard let screen = screenUnderPointer() else {
@@ -353,6 +354,10 @@ func tile(sections: Int, apply: Bool) {
   }
   let frames = sectionFrames(count: sections, on: screen)
   let all = windows(on: screen, target: target)
+  if case .rex = target {
+    let matched = terminalApplications(target).map { "\($0.localizedName ?? "Rex") (\($0.bundleIdentifier ?? "no bundle id"))" }
+    logLine("rex: matched \(matched.joined(separator: ", ")), \(all.count) windows")
+  }
   let chosen = windowsToPlace(all, sections: sections)
   let timestamp = ISO8601DateFormatter().string(from: Date())
   print("\(timestamp) \(apply ? "apply" : "plan") \(sections) sections, \(chosen.count) of \(all.count) windows of \(target.label)")
