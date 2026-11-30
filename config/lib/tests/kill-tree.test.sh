@@ -77,7 +77,7 @@ check "sourcing prints nothing" "$( (. "$LIB") 2>&1)" ""
 # to the lib that misses a hook's copy fails here.
 def="$(grep -E '^_aw_kill_tree\(\)' "$LIB" 2> /dev/null)"
 check "the lib holds a one-line definition" "$([ -n "$def" ] && echo y)" "y"
-for h in done-gate prompt-sort sindri-tasks; do
+for h in done-gate prompt-sort sindri-tasks meta-stop-gate; do
   check "$h: sources lib/kill-tree.sh" "$(grep -c 'lib/kill-tree\.sh' "$HOOKS/$h.sh" | awk '$1 > 0 { print "y" }')" "y"
   check "$h: its fallback is the lib's definition" \
     "$([ -n "$def" ] && grep -F -- "$def" "$HOOKS/$h.sh" > /dev/null && echo y)" "y"
