@@ -263,12 +263,20 @@ fi
 rex_c=(rex --autostart=false)
 if [ "$viewer" = rex ] && [ "$open" = 1 ] && [ "$dry" = 0 ]; then
   if ! command -v rex > /dev/null 2>&1; then
-    echo "meta-launch: viewer rex: rex is not on PATH. Install the Rex server (Superlogical's Linux install, https://www.superlogical.com/rex/docs/linux/installation), run \`rex server install\`, then rerun; or pick another viewer (aw-meta-launch --init-launcher --viewer print --force)" >&2
+    if [ "$(uname -s)" = Darwin ]; then
+      echo "meta-launch: viewer rex: rex is not on PATH. The Rex app ships the CLI: put the \`rex\` the Rex app installs on PATH, then rerun; or pick another viewer (aw-meta-launch --init-launcher --viewer print --force)" >&2
+    else
+      echo "meta-launch: viewer rex: rex is not on PATH. Install the Rex server (Superlogical's Linux install, https://www.superlogical.com/rex/docs/linux/installation), run \`rex server install\`, then rerun; or pick another viewer (aw-meta-launch --init-launcher --viewer print --force)" >&2
+    fi
     exit 1
   fi
   rex_rc=0; "${rex_c[@]}" server status > /dev/null 2>&1 < /dev/null || rex_rc=$?
   if [ "$rex_rc" != 0 ]; then
-    echo "meta-launch: viewer rex: the Rex server is not reachable (\`${rex_c[*]} server status\` exited $rex_rc). Run \`rex server install\` once (a systemd user unit starts the server), then rerun; this launcher never starts one" >&2
+    if [ "$(uname -s)" = Darwin ]; then
+      echo "meta-launch: viewer rex: the Rex server is not reachable (\`${rex_c[*]} server status\` exited $rex_rc). On a Mac, open the Rex app (Rex.app runs the server), then rerun; this launcher never starts one" >&2
+    else
+      echo "meta-launch: viewer rex: the Rex server is not reachable (\`${rex_c[*]} server status\` exited $rex_rc). Run \`rex server install\` once (a systemd user unit starts the server), then rerun; this launcher never starts one" >&2
+    fi
     exit 1
   fi
 fi

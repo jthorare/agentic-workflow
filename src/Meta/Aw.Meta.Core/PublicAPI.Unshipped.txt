@@ -3096,6 +3096,8 @@ Aw.Meta.Core.Ports.HookCostFile.Session.get -> string!
 Aw.Meta.Core.Ports.HookCostFile.Session.init -> void
 Aw.Meta.Core.Ports.HookCostFile.Modified.get -> System.DateTimeOffset
 Aw.Meta.Core.Ports.HookCostFile.Modified.init -> void
+Aw.Meta.Core.Ports.HookCostFile.Size.get -> long
+Aw.Meta.Core.Ports.HookCostFile.Size.init -> void
 override Aw.Meta.Core.Ports.HookCostFile.Equals(object? obj) -> bool
 override Aw.Meta.Core.Ports.HookCostFile.GetHashCode() -> int
 override Aw.Meta.Core.Ports.HookCostFile.ToString() -> string!
@@ -3262,6 +3264,8 @@ Aw.Meta.Core.HookCosts.HookOverEntry.Flag.get -> bool
 Aw.Meta.Core.HookCosts.HookOverEntry.Flag.init -> void
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.get -> System.DateTimeOffset
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.get -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.init -> void
 override Aw.Meta.Core.HookCosts.HookOverEntry.Equals(object? obj) -> bool
 override Aw.Meta.Core.HookCosts.HookOverEntry.GetHashCode() -> int
 override Aw.Meta.Core.HookCosts.HookOverEntry.ToString() -> string!

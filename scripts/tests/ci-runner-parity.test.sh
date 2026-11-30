@@ -63,7 +63,7 @@ exec "$real_find" "\$@"
 SH
 chmod +x "$SHIM/sed" "$SHIM/touch" "$SHIM/find"
 
-for s in scripts/tests/check-skill-requires.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/eval-av-fakes.test.sh config/hooks/tests/meta-hooks.test.sh scripts/tests/meta-start-lock-guard.test.sh; do
+for s in scripts/tests/check-skill-requires.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/eval-av-fakes.test.sh config/hooks/tests/meta-hooks.test.sh scripts/tests/meta-start-lock-guard.test.sh config/hooks/tests/hook-costs.test.sh; do
   if native_bsd_tools; then native_skip "$s with BSD-style sed, touch and find"; continue; fi
   if out="$(cd "$ROOT" && env -u AW_META_LANE -u AW_META_TEAM -u TMUX PATH="$SHIM:$PATH" bash "$s" 2>&1)"; then
     ok "$s passes with BSD-style sed, touch and find"
