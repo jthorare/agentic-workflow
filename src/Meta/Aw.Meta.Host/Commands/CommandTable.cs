@@ -58,10 +58,11 @@ internal static class CommandTable
         UsageCommand.Entry,
         RouteCommand.Entry,
         UsageWaitCommand.Entry,
+        HookCostsCommand.Entry,
     ];
 
     // Commands that work across teams: they never need one selected.
-    private static readonly HashSet<string> _teamFree = new(["team-list", "team-migrate", "version"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _teamFree = new(["team-list", "team-migrate", "version", "hook-costs"], StringComparer.Ordinal);
 
     // The hook commands run for every session of the box, so they pass through when the team can't be told.
     private static readonly HashSet<string> _hooks = new(["stop-check", "outbox-record", "problem-sync"], StringComparer.Ordinal);

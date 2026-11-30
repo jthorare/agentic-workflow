@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- The schema migrations, loaded by Aw.Kernel.Data's EmbeddedMigrations under MetaDatabase.ResourcePrefix. -->
     <EmbeddedResource Include="Sqlite/Migrations/*.sql" LogicalName="Aw.Meta.Infrastructure.Sqlite.Migrations.%(Filename)%(Extension)" />
+    <!-- The checked-in hook budget defaults (issue 4256): the last of the three budget sources, read by FileHookBudgetStore. -->
+    <EmbeddedResource Include="../../../config/policy/hook-budgets.json" LogicalName="hook-budgets.json" Link="Files/hook-budgets.json" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(AwBuildTime)' != ''">

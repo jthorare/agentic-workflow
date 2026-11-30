@@ -164,11 +164,13 @@ Aw.Meta.Features.InboxDefer.DeferInboxResponse.Until.get -> System.DateTimeOffse
 Aw.Meta.Features.InboxDefer.DeferInboxResponse.Until.init -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.<Clone>$() -> Aw.Meta.Features.InboxDismiss.DismissInboxRequest!
-Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Deconstruct(out Aw.Meta.Core.Ids.MessageId Id, out string! Reason) -> void
-Aw.Meta.Features.InboxDismiss.DismissInboxRequest.DismissInboxRequest(Aw.Meta.Core.Ids.MessageId Id, string! Reason) -> void
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Deconstruct(out Aw.Meta.Core.Ids.MessageId Id, out string! Reason, out bool NotOwner) -> void
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.DismissInboxRequest(Aw.Meta.Core.Ids.MessageId Id, string! Reason, bool NotOwner = false) -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Equals(Aw.Meta.Features.InboxDismiss.DismissInboxRequest? other) -> bool
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Id.get -> Aw.Meta.Core.Ids.MessageId
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Id.init -> void
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.NotOwner.get -> bool
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.NotOwner.init -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Reason.get -> string!
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Reason.init -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxResponse
@@ -1449,3 +1451,43 @@ Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.get -> System.Coll
 Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.init -> void
 Aw.Meta.Features.Health.HealthResponse.StaleBinaries.get -> string?
 Aw.Meta.Features.Health.HealthResponse.StaleBinaries.init -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest
+Aw.Meta.Features.HookCosts.HookCostsRequest.<Clone>$() -> Aw.Meta.Features.HookCosts.HookCostsRequest!
+Aw.Meta.Features.HookCosts.HookCostsRequest.Deconstruct(out string? Session, out System.TimeSpan? Since, out int? Top) -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Equals(Aw.Meta.Features.HookCosts.HookCostsRequest? other) -> bool
+Aw.Meta.Features.HookCosts.HookCostsRequest.HookCostsRequest(string? Session = null, System.TimeSpan? Since = null, int? Top = null) -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Session.get -> string?
+Aw.Meta.Features.HookCosts.HookCostsRequest.Session.init -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Since.get -> System.TimeSpan?
+Aw.Meta.Features.HookCosts.HookCostsRequest.Since.init -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Top.get -> int?
+Aw.Meta.Features.HookCosts.HookCostsRequest.Top.init -> void
+override Aw.Meta.Features.HookCosts.HookCostsRequest.Equals(object? obj) -> bool
+override Aw.Meta.Features.HookCosts.HookCostsRequest.GetHashCode() -> int
+override Aw.Meta.Features.HookCosts.HookCostsRequest.ToString() -> string!
+static Aw.Meta.Features.HookCosts.HookCostsRequest.operator !=(Aw.Meta.Features.HookCosts.HookCostsRequest? left, Aw.Meta.Features.HookCosts.HookCostsRequest? right) -> bool
+static Aw.Meta.Features.HookCosts.HookCostsRequest.operator ==(Aw.Meta.Features.HookCosts.HookCostsRequest? left, Aw.Meta.Features.HookCosts.HookCostsRequest? right) -> bool
+Aw.Meta.Features.HookCosts.HookCostsResponse
+Aw.Meta.Features.HookCosts.HookCostsResponse.<Clone>$() -> Aw.Meta.Features.HookCosts.HookCostsResponse!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Deconstruct(out int Sessions, out int Records, out Aw.Meta.Core.HookCosts.HookCostSkips! Skipped, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRow!>! Rows, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>! Over, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>! Notices) -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Equals(Aw.Meta.Features.HookCosts.HookCostsResponse? other) -> bool
+Aw.Meta.Features.HookCosts.HookCostsResponse.HookCostsResponse(int Sessions, int Records, Aw.Meta.Core.HookCosts.HookCostSkips! Skipped, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRow!>! Rows, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>! Over, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>! Notices) -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Sessions.get -> int
+Aw.Meta.Features.HookCosts.HookCostsResponse.Sessions.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Records.get -> int
+Aw.Meta.Features.HookCosts.HookCostsResponse.Records.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Skipped.get -> Aw.Meta.Core.HookCosts.HookCostSkips!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Skipped.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Rows.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRow!>!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Rows.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Over.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Over.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Notices.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Notices.init -> void
+override Aw.Meta.Features.HookCosts.HookCostsResponse.Equals(object? obj) -> bool
+override Aw.Meta.Features.HookCosts.HookCostsResponse.GetHashCode() -> int
+override Aw.Meta.Features.HookCosts.HookCostsResponse.ToString() -> string!
+static Aw.Meta.Features.HookCosts.HookCostsResponse.operator !=(Aw.Meta.Features.HookCosts.HookCostsResponse? left, Aw.Meta.Features.HookCosts.HookCostsResponse? right) -> bool
+static Aw.Meta.Features.HookCosts.HookCostsResponse.operator ==(Aw.Meta.Features.HookCosts.HookCostsResponse? left, Aw.Meta.Features.HookCosts.HookCostsResponse? right) -> bool
+Aw.Meta.Features.Health.HealthResponse.HookCosts.get -> string?
+Aw.Meta.Features.Health.HealthResponse.HookCosts.init -> void

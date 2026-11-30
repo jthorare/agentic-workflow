@@ -68,7 +68,7 @@ internal sealed partial class WholeMapViewModel
         ByAreaNote = string.Empty;
         ForgetHighlight();
         Head = Labels.ContextWholeHead(answer.MapVersion);
-        SizeText = Labels.ContextWholeSize(answer.Counts.Nodes, answer.Counts.Edges, TimeZoneInfo.ConvertTime(answer.AsOf, _zone()));
+        _size = (answer.Counts.Nodes, answer.Counts.Edges, TimeZoneInfo.ConvertTime(answer.AsOf, _zone()));
         Areas = [];
         (IsReady, IsLoading, IsFailed) = (true, false, false);
         PagesFollow(answer);

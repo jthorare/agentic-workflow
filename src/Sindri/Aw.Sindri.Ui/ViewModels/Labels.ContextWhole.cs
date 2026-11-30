@@ -123,6 +123,14 @@ internal static partial class Labels
     internal static string ContextWholeSize(int items, int links, DateTimeOffset builtAt) =>
         string.Create(CultureInfo.InvariantCulture, $"{items} items · {links} links · built {builtAt:d MMM yyyy HH:mm}");
 
+    /// <summary>The size line while a search or a zoom on an answer filters the map (issue 4306): what is drawn of the whole map.</summary>
+    /// <param name="items">The items drawn, and the map's items.</param>
+    /// <param name="links">The links drawn, and the map's links.</param>
+    /// <param name="builtAt">When the map was built, in local time.</param>
+    /// <returns>"13 of 412 items · 12 of 655 links · built 23 Oct 2026 06:00".</returns>
+    internal static string ContextWholeSizeFiltered((int Shown, int All) items, (int Shown, int All) links, DateTimeOffset builtAt) =>
+        string.Create(CultureInfo.InvariantCulture, $"{items.Shown} of {items.All} items · {links.Shown} of {links.All} links · built {builtAt:d MMM yyyy HH:mm}");
+
     /// <summary>A tile's count.</summary>
     /// <param name="members">How many items.</param>
     /// <returns>"34 items".</returns>

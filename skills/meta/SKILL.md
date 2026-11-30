@@ -47,7 +47,7 @@ Every message a lane sends you opens an **obligation**: you owe that lane a repl
 - **Tag every message** you send on its first line, and put the same rule in every lane's kickoff prompt (`prompts/<lane>.md`): `STATUS:` for a line that needs nothing back (`STATUS: review clean on #123`), `ACTION:` for one that does (`ACTION: rebase #12 on main, it conflicts in EndpointTable`). A `STATUS:` line opens no reply even with a `?` in it, and the watch never wakes you for one: it prints `STATUS <n> new (lanes: a, b)` at most every 15 min, or adds it to the next `INBOX` line. Read them with `aw-meta inbox --status` (it marks them read). The protocol lines (`ready #`, `OK #`, `NOT OK #`, `HOLD #`, `DIGEST READY`, owner lines) are action with or without a tag, so `STATUS: ready #12 <sha>` still queues the pull request.
 - **Notices** (untagged) open no reply and never block a lane's stop (`inbox --all` shows them `settled`). An untagged message is a notice when its first line starts `FYI:`, `NOTICE:`, `main moved` or `LANE MAP v<N>`, or it is a bare ack (`ack`, `thanks`, `noted`, `got it`, `roger`) under 240 bytes. It is never a notice when it is a protocol line or holds `please` or `?`.
 - A non-Claude lane answers with a final line `REPLY TO META: <reply>`; that opens your reply obligation like any message. `lane-send` exit 1 means the message is stored but the lane can't act on it (launch-only, or its hooks aren't running).
-- A pure FYI that needs no reply: `aw-meta inbox-dismiss <id> --reason "<why>"`.
+- A pure FYI that needs no reply: `aw-meta inbox-dismiss <id> --reason "<why>"`. Wrong PR: `--not-owner`.
 - Work in flight (a gate, a review): `aw-meta inbox-defer <id> --reason "<what>" --until +30m`. It reopens when due.
 
 ## Start (or after any restart)

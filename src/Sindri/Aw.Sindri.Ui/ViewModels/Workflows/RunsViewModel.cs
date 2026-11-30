@@ -28,7 +28,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
     private readonly ISindriApi _api = api;
     private readonly TimeProvider _clock = clock;
     private int _reads;
-    private int _pageGeneration;   // bumped when another workflow is opened, never by a re-read of the same one (#4558)
+    private int _pageGeneration;   // bumped when another workflow is opened or a re-read says it is off, never by a good re-read of the same one (#4558, #4580)
     private List<RunRowViewModel> _all = [];
     private bool _more;   // the server holds runs older than the ones read (it serves the newest 50): the filters and the count only see these
     private readonly HashSet<string> _ticked = new(StringComparer.Ordinal);   // ticked run ids survive a re-read
@@ -170,6 +170,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
         {
             Rows.Clear();
             ForgetOlder();
+            (_pageGeneration, IsLoadingMore) = (_pageGeneration + 1, false);   // an older page asked for before it was turned off is dropped when it lands (#4580)
             (IsFailed, FailedText, IsEmpty, EmptyText, Head) = (false, string.Empty, true, Labels.WfRunsOff, string.Empty);
             CanRun = false;
         }

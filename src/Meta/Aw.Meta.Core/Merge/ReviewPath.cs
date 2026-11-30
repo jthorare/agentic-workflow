@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Meta.Core.Messages;
 
 namespace Aw.Meta.Core.Merge;
 
@@ -8,7 +9,7 @@ internal static class ReviewPath
     private const string NoCountLine = "the ready message has no \"N passed, M skipped, K failed\" line";
 
     /// <summary>The ready check: the ready that counts must name the head. In review.mode counts a later ready from a sender other
-    /// than the one that sent the first ready is ignored, and the check says so (#3854).</summary>
+    /// than the one that sent the first ready is ignored, and the check says so (#3854); a long sender name (a digest prompt) is cut like a message preview.</summary>
     /// <param name="review">The review facts.</param>
     /// <param name="pr">The pull request number, as text.</param>
     /// <param name="head">The pull request's head.</param>
@@ -26,7 +27,7 @@ internal static class ReviewPath
         }
 
         var at = review.IgnoredReadySha is null ? string.Empty : " at " + review.IgnoredReadySha;
-        return check with { Detail = $"{check.Detail}; ignored the ready from {from}{at}: {review.ReadyOwner} sent the first ready for #{pr}, so only its readies count" };
+        return check with { Detail = $"{check.Detail}; ignored the ready from {MessagePreview.Of(from)}{at}: {MessagePreview.Of(review.ReadyOwner ?? string.Empty)} sent the first ready for #{pr}, so only its readies count" };
     }
 
     /// <summary>The counts check: no failed count, and at least one count line (review.mode counts: tests passed, or the build-only marker).</summary>

@@ -11,6 +11,7 @@ using Aw.Meta.Features.DelegateDrop;
 using Aw.Meta.Features.GateRerun;
 using Aw.Meta.Features.GateRun;
 using Aw.Meta.Features.Health;
+using Aw.Meta.Features.HookCosts;
 using Aw.Meta.Features.Inbox;
 using Aw.Meta.Features.InboxDefer;
 using Aw.Meta.Features.InboxDismiss;
@@ -91,6 +92,7 @@ namespace Aw.Meta.Host;
 [JsonSerializable(typeof(UsageResponse))]
 [JsonSerializable(typeof(RouteResponse))]
 [JsonSerializable(typeof(UsageWaitResponse))]
+[JsonSerializable(typeof(HookCostsResponse))]
 [JsonSerializable(typeof(SyncInboxRequest))]
 [JsonSerializable(typeof(SyncInboxResponse))]
 internal sealed partial class MetaJsonContext : JsonSerializerContext;
