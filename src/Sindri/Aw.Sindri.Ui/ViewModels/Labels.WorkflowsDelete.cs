@@ -27,6 +27,9 @@ internal static partial class Labels
     /// <summary>The in-flight form's button: opens the run that is still going.</summary>
     internal const string WfDeleteOpenRun = "Open the run";
 
+    /// <summary>The in-flight form's second button: cancels the run that is still going, so the delete can go through (#4593).</summary>
+    internal const string WfDeleteCancelRun = "Cancel the run";
+
     /// <summary>The off form's footer: the two keys.</summary>
     internal const string WfDeleteKeys = "Ctrl+Enter deletes · Esc closes";
 
@@ -41,10 +44,17 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WfDeleteActive(string name) => $"{name} is active. Pause it, then delete it.";
 
-    /// <summary>The confirm while a run is going (SND-GRAPH-115).</summary>
+    /// <summary>The confirm while a run is going (SND-GRAPH-115). When this confirm's own Pause turned the workflow off, it says so: the person asked for a delete, not a pause (#4593).</summary>
     /// <param name="name">The workflow's name.</param>
+    /// <param name="pausedHere">True when the confirm's Pause turned the workflow off.</param>
     /// <returns>The words.</returns>
-    internal static string WfDeleteInFlight(string name) => $"A run of {name} is still going. Delete it after the run ends.";
+    internal static string WfDeleteInFlight(string name, bool pausedHere) =>
+        $"A run of {name} is still going. Delete it after the run ends." + (pausedHere ? " It is off now." : string.Empty);
+
+    /// <summary>The pause form's note when Sindri said the workflow is active (SND-GRAPH-114) and the list, read again, still shows it off: Pause sent nothing (#4593).</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeletePauseStale(string name) => $"Sindri says {name} is active, but the list still shows it off, so nothing was paused. Press Pause again in a moment.";
 
     /// <summary>The notice's close button, named for screen readers.</summary>
     internal const string WfDeletedDismiss = "Dismiss";
