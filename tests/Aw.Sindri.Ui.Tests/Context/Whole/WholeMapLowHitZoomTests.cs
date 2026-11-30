@@ -55,7 +55,7 @@ public sealed class WholeMapLowHitZoomTests
         var want = FitOf(WholeZoomBox.Around([card]));
         var (left, top) = ((card.X * got.Scale) + got.X, (card.Y * got.Scale) + got.Y);
         var (right, bottom) = (left + (card.Width * got.Scale), top + (card.Height * got.Scale));
-        var where = $"scale {got.Scale:0.###} (a card box gives {want.Scale:0.###}); the hit card is at stage x {left:0}..{right:0}, y {top:0}..{bottom:0} of {_stage.Width:0} x {_stage.Height:0}; the asked box is {asked}";
+        var where = string.Create(CultureInfo.InvariantCulture, $"scale {got.Scale:0.###} (a card box gives {want.Scale:0.###}); the hit card is at stage x {left:0}..{right:0}, y {top:0}..{bottom:0} of {_stage.Width:0} x {_stage.Height:0}; the asked box is {asked}");
 
         Assert.True(Math.Abs(got.Scale - want.Scale) < 1e-9, "the zoom is not the card box's: " + where);
         Assert.True(left >= 0 && top >= 0 && right <= _stage.Width && bottom <= _stage.Height, "the hit card is off the stage: " + where);
@@ -98,6 +98,6 @@ public sealed class WholeMapLowHitZoomTests
         var neighbour = columns.Single(c => c.Key == NeighbourArea);
         Assert.True(columns.Single(c => c.Key == TallArea).Rect.X < neighbour.Rect.X, "the neighbour's column is drawn right of the tall one");
         var box = asked[^1];
-        Assert.True(box.Right < neighbour.Rect.X, $"the box {box} reaches the column that holds only a neighbour, at x {neighbour.Rect.X}");
+        Assert.True(box.Right < neighbour.Rect.X, string.Create(CultureInfo.InvariantCulture, $"the box {box} reaches the column that holds only a neighbour, at x {neighbour.Rect.X}"));
     }
 }
