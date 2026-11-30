@@ -32,14 +32,19 @@ internal static class HookBudgetRules
 
             measures.Add(new HookMeasure(hook, HookBudgetKeys.OutBytes, calls.Sum(static r => r.Out), table.Limit(hook, HookBudgetKeys.OutBytes), mandatory));
             measures.Add(new HookMeasure(hook, HookBudgetKeys.Calls, calls.Count, table.Limit(hook, HookBudgetKeys.Calls), mandatory));
+            // The calls the hook's watchdog ended have their own budget: they are out of the p95 above (HookCostStats.PercentileUs).
+            measures.Add(new HookMeasure(hook, HookBudgetKeys.WatchdogKills, calls.Count(static r => r.WatchdogKill), table.Limit(hook, HookBudgetKeys.WatchdogKills), mandatory));
         }
 
         return measures;
     }
 
-    /// <summary>Whether the session holds enough timed calls of the hook to skip it: calls the hook ran, with a known time.</summary>
+    /// <summary>Whether the session holds enough timed calls of the hook to skip it: calls the hook ran to its end, with a known time (the calls behind the p95).</summary>
     internal static bool EnoughToSkip(IReadOnlyList<HookCostRecord> records, string hook) =>
-        records.Where(r => !r.BudgetSkip && r.Us is not null && string.Equals(r.Hook, hook, StringComparison.Ordinal)).Skip(MinTimedCallsToSkip - 1).Any();
+        records.Where(r => !r.BudgetSkip && !r.WatchdogKill && r.Us is not null && string.Equals(r.Hook, hook, StringComparison.Ordinal)).Skip(MinTimedCallsToSkip - 1).Any();
+
+    /// <summary>Whether being over this budget may skip the hook. The watchdog kill budget never does: it only tells the owner.</summary>
+    internal static bool CanSkip(string key) => !string.Equals(key, HookBudgetKeys.WatchdogKills, StringComparison.Ordinal);
 
     /// <summary>The session's over entries now, and one notice per budget that went over or came back since <paramref name="before"/>.</summary>
     internal static (IReadOnlyList<HookOverEntry> Over, IReadOnlyList<HookBudgetNotice> Notices) Judge(HookSessionRead session, IReadOnlyList<HookOverEntry> before, HookBudgetTable table, DateTimeOffset at)
@@ -54,7 +59,7 @@ internal static class HookBudgetRules
             over.Add(entry);
             if (known is null)
             {
-                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath, entry.Flag && table.Skips(entry.Hook) && EnoughToSkip(session.Records, entry.Hook))));
+                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath, entry.Flag && CanSkip(entry.Key) && table.Skips(entry.Hook) && EnoughToSkip(session.Records, entry.Hook))));
             }
         }
 
