@@ -95,7 +95,9 @@ public sealed class WorkflowsDeleteNoticeFramesTests : FrameHost
 
     // the notice's glyph: the one of "✓" and "!" that is drawn
     private static string Glyph(Border box) =>
-        Assert.Single(box.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text ?? string.Empty).Where(static g => g is "✓" or "!"));
+        Assert.Single(
+            box.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text ?? string.Empty),
+            static g => string.Equals(g, "✓", StringComparison.Ordinal) || string.Equals(g, "!", StringComparison.Ordinal));
 
     [Fact]
     public Task A_notice_with_resources_that_stayed_takes_the_attention_tint_and_the_bang() => OnUi(async () =>
