@@ -189,8 +189,15 @@ wrapped.
 call. A skip reads one line of the flag with `read`, then pays for the record and one `date` for the failopen row.
 
 **How long it lasts, and the way back.** A flag is per session id and hook, so the hook runs again in a new session. A
-resumed session keeps its id and stays skipped. A skipped call moves no budget figure, so the hook stays over, and skipped, until its session ends. To run the hook again
-sooner:
+resumed session keeps its id and stays skipped. Nothing detects the end of a session. A skipped call is out of the p95
+and every other budget figure, so the hook never comes back under its budget by itself. The flag stays until one of these:
+
+- The retention sweep removes the session's cost file, 14 days after its last write. The next `aw-meta health` or
+  `aw-meta hook-costs` then removes the flag.
+- The budget is raised (below).
+- `enforce` goes back to `notice` (below).
+
+To run the hook again sooner:
 
 - Set `enforce` back to `notice`. The next `aw-meta health` or `aw-meta hook-costs` rewrites the flag without the skip
   line. Prefer the box file (`hooks.<hook>.enforce`). `AW_HOOK_BUDGET_<HOOK>_ENFORCE` counts only in the environment of

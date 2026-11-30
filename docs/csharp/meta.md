@@ -349,7 +349,8 @@ stops running the hook for the rest of that session (`docs/hooks/hook-costs.md` 
 - A hook that must always run never gets a flag, so it is never skipped.
 - A skipped call is no call of the hook. Its record has `"skip":1`. `hook-costs` shows such calls as `skip:N` at the end
   of the row (`budgetSkips` in `--json`), outside `calls`, the percentiles and the bytes. They move no budget, so the hook
-  stays over, and skipped, until its session ends.
+  stays over, and skipped. Nothing detects the end of a session: the flag goes when the 14-day sweep removed the
+  session's file, when the budget is raised, or when `enforce` goes back to `notice`. A resumed session stays skipped.
 
 To run the hook again, set `enforce` back to `notice` or raise the budget, then run `aw-meta health` or
 `aw-meta hook-costs`: that check rewrites or removes the flag. `AW_HOOK_SKIP_DISABLE=1` in a session's environment turns
