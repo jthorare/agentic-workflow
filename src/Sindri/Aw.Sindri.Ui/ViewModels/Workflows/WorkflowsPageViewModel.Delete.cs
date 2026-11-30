@@ -78,9 +78,6 @@ internal sealed partial class WorkflowsPageViewModel
     public string DeletedDismissText => Labels.WfDeletedDismiss;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>True while Delete's call is on the way: the red button shows "Deleting…" and is off, and a second press does nothing.</summary>
-    public bool IsDeleting { get; private set { Set(ref field, value); OnChanged(nameof(DeleteYesText)); OnChanged(nameof(CanConfirmDelete)); } }
-
     /// <summary>True when the red button can be pressed.</summary>
     public bool CanConfirmDelete => IsDeleteOffForm && !IsDeleting;
 
@@ -148,7 +145,7 @@ internal sealed partial class WorkflowsPageViewModel
         var slug = Runs.Slug;
         var name = Runs.Title.Length > 0 ? Runs.Title : slug;   // the notice names the workflow as the confirm did
         DeleteNoteText = string.Empty;
-        IsDeleting = true;
+        SetDeleting(slug, deleting: true);
         try
         {
             var deleted = await Api.DeleteWorkflow(url, slug, cancellationToken).ConfigureAwait(true);
@@ -166,7 +163,7 @@ internal sealed partial class WorkflowsPageViewModel
         }
         finally
         {
-            IsDeleting = false;
+            SetDeleting(slug, deleting: false);
         }
     }
 
@@ -275,7 +272,7 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(IsDeleteActiveForm));
         OnChanged(nameof(IsDeleteInFlightForm));
         OnChanged(nameof(DeleteConfirmText));
-        OnChanged(nameof(CanConfirmDelete));
+        NotifyDeleting();   // the confirm may be another workflow's now
         OnChanged(nameof(DeleteRunId));
         OnChanged(nameof(CanOpenDeleteRun));
     }
