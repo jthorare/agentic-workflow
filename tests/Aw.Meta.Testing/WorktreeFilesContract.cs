@@ -24,6 +24,45 @@ public abstract class WorktreeFilesContract
     /// <returns>The repo directory.</returns>
     protected abstract string ArrangeRoot(string? fileRoot, string? environmentRoot);
 
+    /// <summary>A worktree's git directory, with a "locked" file of the given time in it, or with none.</summary>
+    /// <param name="lockedAt">The lock file's modification time; null means no lock file.</param>
+    /// <returns>The git directory.</returns>
+    protected abstract string ArrangeLock(DateTimeOffset? lockedAt);
+
+    /// <summary>The lock file's modification time is when the lock was set.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task The_time_of_the_lock_file_is_when_the_lock_was_set()
+    {
+        var gitDirectory = ArrangeLock(_old.AddHours(5));
+
+        var at = await Create().LockSetAt(gitDirectory, CancellationToken.None);
+
+        Expect.That(at == _old.AddHours(5), "the lock file's time is returned");
+    }
+
+    /// <summary>No lock file gives null, not an error.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_git_directory_with_no_lock_file_has_no_lock_time()
+    {
+        var gitDirectory = ArrangeLock(lockedAt: null);
+
+        var at = await Create().LockSetAt(gitDirectory, CancellationToken.None);
+
+        Expect.That(at is null, "no lock file reads as null");
+    }
+
+    /// <summary>A git directory that does not exist gives null, not an error.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_git_directory_that_does_not_exist_has_no_lock_time()
+    {
+        var at = await Create().LockSetAt("/no/such/git-dir-for-aw-meta", CancellationToken.None);
+
+        Expect.That(at is null, "a missing directory reads as null");
+    }
+
     /// <summary>Nothing set gives null, not an error.</summary>
     /// <returns>A task.</returns>
     [Fact]

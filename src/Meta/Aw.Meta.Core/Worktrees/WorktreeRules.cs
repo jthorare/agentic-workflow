@@ -60,7 +60,7 @@ internal static class WorktreeRules
 
         if (facts.Locked)
         {
-            reasons.Add(string.IsNullOrWhiteSpace(facts.LockReason) ? "locked (git worktree lock)" : "locked (git worktree lock): " + LockReasonText.OneLine(facts.LockReason));
+            reasons.Add(LockedReason(facts));
         }
 
         DoneOnBranch(facts, reasons);
@@ -75,6 +75,25 @@ internal static class WorktreeRules
             reasons.Add("it is outside the allowed worktree roots");
         }
     }
+
+    // Rule 5's text: "locked for 3 h (git worktree lock): shots queued". The age is a note for whoever reads the line (issue 4604):
+    // no lock expires, and a lock of any age keeps the tree.
+    private static string LockedReason(WorktreeFacts facts)
+    {
+        var locked = "locked" + LockAge(facts.LockedFor) + " (git worktree lock)";
+        return string.IsNullOrWhiteSpace(facts.LockReason) ? locked : locked + ": " + LockReasonText.OneLine(facts.LockReason);
+    }
+
+    // Whole minutes under an hour, whole hours under two days, whole days after. Nothing under a minute (a lock just set), for an
+    // unknown time, or for a lock file dated after now (a clock that moved back).
+    private static string LockAge(TimeSpan? lockedFor) => lockedFor switch
+    {
+        null => string.Empty,
+        { } age when age < TimeSpan.FromMinutes(1) => string.Empty,
+        { } age when age < TimeSpan.FromHours(1) => string.Create(CultureInfo.InvariantCulture, $" for {(int)age.TotalMinutes} min"),
+        { } age when age < TimeSpan.FromHours(48) => string.Create(CultureInfo.InvariantCulture, $" for {(int)age.TotalHours} h"),
+        { } age => string.Create(CultureInfo.InvariantCulture, $" for {(int)age.TotalDays} d"),
+    };
 
     // --done frees a detached tree; with keepBranchTrees on it also frees a branch tree (#4552), so only the off switch refuses it.
     private static void DoneOnBranch(WorktreeFacts facts, List<string> reasons)
