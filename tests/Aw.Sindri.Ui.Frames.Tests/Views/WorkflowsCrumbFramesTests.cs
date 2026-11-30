@@ -74,9 +74,9 @@ public sealed class WorkflowsCrumbFramesTests : FrameHost
     public Task A_long_crumb_ends_in_an_ellipsis_and_keeps_its_whole_name() => OnUi(async () =>
     {
         // #4672 item 11: on a run's page the crumb is the workflow's name ("Back to <name>'s run" after Open that run); a long one must not push the title out
-        var name = "Morning check of every repository the team owns, with the weekly drift report and the release notes";
+        const string Name = "Morning check of every repository the team owns, with the weekly drift report and the release notes";
         var list = Golden("workflows", "list-two");
-        list["workflows"]![0]!["name"] = name;
+        list["workflows"]![0]!["name"] = Name;
         Server.WorkflowsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
         Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", "found");
         Server.WorkflowRunAnswers[RunId] = RouteAnswer.Api("workflow-runs-run", "finished");
@@ -87,10 +87,10 @@ public sealed class WorkflowsCrumbFramesTests : FrameHost
 
         var crumb = Named<Button>(window, "WorkflowsBack");
         var words = crumb.GetVisualDescendants().OfType<TextBlock>().First();
-        Assert.Equal(name, crumb.Content);
+        Assert.Equal(Name, crumb.Content);
         Assert.True(crumb.Bounds.Width <= 360.5, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the crumb is {crumb.Bounds.Width} wide"));
         Assert.True(words.TextLayout.TextLines.Any(static l => l.HasCollapsed), "the long crumb was not shortened");
-        Assert.Equal("Back to " + name, AutomationProperties.GetName(crumb));
-        Assert.Equal("Back to " + name, ToolTip.GetTip(crumb));
+        Assert.Equal("Back to " + Name, AutomationProperties.GetName(crumb));
+        Assert.Equal("Back to " + Name, ToolTip.GetTip(crumb));
     });
 }
