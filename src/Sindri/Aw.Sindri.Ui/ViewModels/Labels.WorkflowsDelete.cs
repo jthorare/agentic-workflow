@@ -33,6 +33,18 @@ internal static partial class Labels
     /// <summary>The in-flight form's second button: cancels the run that is still going, so the delete can go through (#4593).</summary>
     internal const string WfDeleteCancelRun = "Cancel the run";
 
+    /// <summary>The Delete form's line after Cancel the run was accepted, while the run is still going: Delete is off until it has ended (#4659).</summary>
+    internal const string WfDeleteRunWaiting = "Cancel sent. Waiting for the run to end.";
+
+    /// <summary>The same line when the run is not among the runs the page shows (a filter, or an older page), so the page can't see it end: Delete is on again.</summary>
+    internal const string WfDeleteRunUnseen = "Cancel sent. The run isn't in the runs shown here, so check it before you delete.";
+
+    /// <summary>The same line once the run has ended: "The run was cancelled.", or how else it ended.</summary>
+    /// <param name="status">The run's served status.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeleteRunEnded(string status) =>
+        string.Equals(status, "cancelled", StringComparison.Ordinal) ? "The run was cancelled." : $"The run ended as {status}.";
+
     /// <summary>The off form's footer: the two keys.</summary>
     internal const string WfDeleteKeys = "Ctrl+Enter deletes · Esc closes";
 

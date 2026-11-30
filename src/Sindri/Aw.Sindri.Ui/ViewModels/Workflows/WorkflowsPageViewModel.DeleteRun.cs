@@ -1,11 +1,18 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Workflows;
+
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>
-/// The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): Cancel the run in the Delete confirm's in-flight form (#4593). Sindri's 115 answer offers "or cancel the run",
-/// so the form cancels the run it names, through the call the run page's Cancel run sends, and then shows the Delete form again.
+/// The Workflows page (<see cref="WorkflowsPageViewModel"/>, continued): Cancel the run in the Delete confirm's in-flight form (#4593, #4659). Sindri's 115 answer offers
+/// "or cancel the run", so the form cancels the run it names, through the call the run page's Cancel run sends. An accepted cancel is not an ended run: the Delete form
+/// comes back with Delete off and waits; each read of the workflow's runs (the page reads them again when the event stream says a run moved) looks for the run's end.
 /// </summary>
 internal sealed partial class WorkflowsPageViewModel
 {
+    // per workflow, the run whose cancel was accepted and that was not yet seen ended: that workflow's Delete is held, whatever the page shows meanwhile
+    private readonly Dictionary<string, string> _awaitedRuns = new(StringComparer.Ordinal);
+
     /// <summary>True while Cancel the run's call is on the way: the button shows "Cancelling…" and is off, and a second press does nothing.</summary>
     public bool IsCancellingDeleteRun { get; private set { Set(ref field, value); OnChanged(nameof(DeleteCancelRunText)); OnChanged(nameof(CanCancelDeleteRun)); } }
 
@@ -15,17 +22,20 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True when Cancel the run can be pressed: the 115 answer named the run and no cancel is on the way. Without a run id it is off, as Open the run is, and the note says why.</summary>
     public bool CanCancelDeleteRun => CanOpenDeleteRun && !IsCancellingDeleteRun;
 
-    /// <summary>What the Delete form says after Cancel the run: the cancel was sent, or the run had already ended; empty otherwise. Not a refusal, so it is not in the refusal's red.</summary>
+    /// <summary>True while the open workflow has a run whose cancel was accepted and that has not ended: Delete is off, so a press can't get the 115 again and send a second cancel.</summary>
+    public bool IsWaitingForDeleteRun => _awaitedRuns.ContainsKey(Runs.Slug);
+
+    /// <summary>What the Delete form says after Cancel the run: waiting for the run to end, then how it ended; empty otherwise. Not a refusal, so it is not in the refusal's red.</summary>
     public string DeleteRunNewsText { get; private set { Set(ref field, value); OnChanged(nameof(HasDeleteRunNews)); } } = string.Empty;
 
     /// <summary>True when the Delete form holds the cancel's news.</summary>
     public bool HasDeleteRunNews => DeleteRunNewsText.Length > 0;
 
     /// <summary>
-    /// The in-flight form's Cancel the run: asks the run the 115 answer named to stop. Sent once. A delivered cancel, or a run that had already ended, shows the Delete form again
-    /// with a line saying which; the owner still presses Delete. Any other refusal is said in the form, which stays.
+    /// The in-flight form's Cancel the run: asks the run the 115 answer named to stop. Sent once. A delivered cancel shows the Delete form again with Delete off until the run
+    /// has ended; a run that had already ended shows it with Delete on. The owner still presses Delete. Any other refusal is said in the form, which stays.
     /// </summary>
-    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <param name="cancellationToken">Cancels the call and the read.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
     internal async Task CancelDeleteRun(CancellationToken cancellationToken)
     {
@@ -34,26 +44,13 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
-        var run = DeleteRunId;
+        var (slug, run) = (Runs.Slug, DeleteRunId);
         DeleteNoteText = string.Empty;
         IsCancellingDeleteRun = true;
         try
         {
             var cancelled = await Api.CancelWorkflowRun(url, run, cancellationToken).ConfigureAwait(true);
-            if (!IsDeleteInFlightForm || !string.Equals(DeleteRunId, run, StringComparison.Ordinal))
-            {
-                return;   // the confirm was closed or is about another run now: the answer is not its news
-            }
-
-            var ended = cancelled.IsError && string.Equals(cancelled.Error.Code, RunAlreadyEnded, StringComparison.Ordinal);
-            if (cancelled.IsError && !ended)
-            {
-                DeleteNoteText = Labels.WfCancelRefused(cancelled.Error);
-                return;
-            }
-
-            SetDeleteForm(DeleteForm.Off);
-            DeleteRunNewsText = ended ? Labels.WfCancelEnded : Labels.WfCancelSent;
+            await LandRunCancel(url, slug, run, cancelled, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
@@ -61,6 +58,67 @@ internal sealed partial class WorkflowsPageViewModel
         }
     }
 
-    // the news is about one press of Cancel the run: any move of the confirm, or a new Delete, drops it
-    private void ForgetDeleteRunNews() => DeleteRunNewsText = string.Empty;
+    private async Task LandRunCancel(Uri url, string slug, string run, Result<WorkflowRunCancelled> cancelled, CancellationToken cancellationToken)
+    {
+        var here = string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsDeleteInFlightForm && string.Equals(DeleteRunId, run, StringComparison.Ordinal);
+        var ended = cancelled.IsError && string.Equals(cancelled.Error.Code, RunAlreadyEnded, StringComparison.Ordinal);
+        if (cancelled.IsError && !ended)
+        {
+            DeleteNoteText = here ? Labels.WfCancelRefused(cancelled.Error) : DeleteNoteText;   // a refusal is said only where its form still is
+            return;
+        }
+
+        if (!ended)
+        {
+            _awaitedRuns[slug] = run;   // the cancel went out whatever the page shows now: that workflow's Delete waits for the run
+        }
+
+        if (!here)
+        {
+            return;
+        }
+
+        SetDeleteForm(DeleteForm.Off);   // its line says "waiting" while the run is awaited
+        if (ended)
+        {
+            DeleteRunNewsText = Labels.WfCancelEnded;
+            return;
+        }
+
+        await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);   // the run may have stopped already
+    }
+
+    // Every read of the open workflow's runs goes through here, so a run whose cancel was sent is seen when it has ended.
+    private async Task ReadRuns(Uri url, string slug, string name, CancellationToken cancellationToken)
+    {
+        await Runs.Read(url, slug, name, cancellationToken).ConfigureAwait(true);
+        SeeAwaitedRun(slug);
+    }
+
+    // The runs were read: when the awaited run is no longer going, Delete is on again and the line says how the run ended. A read still on the way or one that failed
+    // says nothing about the run. A run that is not among the rows (a filter, an older page) can't be watched, so Delete is on and the line says to check it.
+    private void SeeAwaitedRun(string slug)
+    {
+        if (!string.Equals(Runs.Slug, slug, StringComparison.Ordinal) || Runs.IsReading || Runs.IsFailed || !_awaitedRuns.TryGetValue(slug, out var run))
+        {
+            return;
+        }
+
+        var row = Runs.Rows.FirstOrDefault(r => string.Equals(r.Id, run, StringComparison.Ordinal));
+        if (row is not null && RunStatus.IsLive(row.Status))
+        {
+            return;
+        }
+
+        _ = _awaitedRuns.Remove(slug);
+        if (IsDeleteOffForm)
+        {
+            DeleteRunNewsText = row is null ? Labels.WfDeleteRunUnseen : Labels.WfDeleteRunEnded(row.Status);
+        }
+
+        NotifyDeleting();
+    }
+
+    // The line under the Delete form's sentence: "waiting" while the open workflow's cancelled run is awaited, nothing otherwise. Any move of the confirm sets it again.
+    private void ShowDeleteRunNews() => DeleteRunNewsText = IsDeleteOffForm && IsWaitingForDeleteRun ? Labels.WfDeleteRunWaiting : string.Empty;
 }

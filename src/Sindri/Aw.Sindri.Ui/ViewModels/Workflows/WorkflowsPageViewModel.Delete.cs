@@ -78,8 +78,8 @@ internal sealed partial class WorkflowsPageViewModel
     public string DeletedDismissText => Labels.WfDeletedDismiss;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>True when the red button can be pressed.</summary>
-    public bool CanConfirmDelete => IsDeleteOffForm && !IsDeleting;
+    /// <summary>True when the red button can be pressed: no delete is on the way, and no run whose cancel was sent is still going.</summary>
+    public bool CanConfirmDelete => IsDeleteOffForm && !IsDeleting && !IsWaitingForDeleteRun;
 
     /// <summary>What the confirm says when Delete was refused for another reason or got no answer; empty otherwise.</summary>
     public string DeleteNoteText { get; private set { Set(ref field, value); OnChanged(nameof(HasDeleteNote)); } } = string.Empty;
@@ -145,7 +145,7 @@ internal sealed partial class WorkflowsPageViewModel
         var slug = Runs.Slug;
         var name = Runs.Title.Length > 0 ? Runs.Title : slug;   // the notice names the workflow as the confirm did
         DeleteNoteText = string.Empty;
-        ForgetDeleteRunNews();
+        ShowDeleteRunNews();
         SetDeleting(slug, deleting: true);
         try
         {
@@ -252,7 +252,7 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         _deleteForm = form;
-        ForgetDeleteRunNews();
+        ShowDeleteRunNews();
         _deleteSaidActive = false;
         _deletePausedHere &= form is DeleteForm.Off or DeleteForm.InFlight;   // a closed confirm, or one that must pause again, paused nothing yet
         OnChanged(nameof(IsConfirmingDelete));
