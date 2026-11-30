@@ -117,9 +117,24 @@ check "so far: one budget-skip row in the failopen log" "$(grep -c 'budget-skip'
 # --- 6. A mandatory hook is never skipped, whatever the flag says (the whole list of the checked-in file) ---
 MANDATORY="$(jq -r '.mandatory[]' "$BUDGETS")"
 ADVISORY="$(jq -r '.advisory // [] | .[]' "$BUDGETS")"
-check "the checked-in file lists the safety group and the gates as mandatory" \
-  "$(printf '%s\n' $MANDATORY | sort | tr '\n' ' ')" "block-destructive block-push-main detect-secrets done-gate dup-script-gate retry-gate scope-gate send-gate "
-for h in $MANDATORY trait-check-edit trait-check-stop turn-origin external-write-guard; do
+# Every hook script that can deny is on the list. "Can deny" is read from the scripts: an `exit 2` (the hosts' block), a
+# permissionDecision deny or a decision block. A script's id is its name, but for the ones in ids_of.
+ids_of() {
+  case "$1" in
+    trait-check) echo "trait-check-edit trait-check-stop" ;;   # one script, installed under two ids
+    *) echo "$1" ;;
+  esac
+}
+DENIERS="$(grep -lE '(^|[;&|[:space:]])exit 2([;[:space:]]|$)|permissionDecision\\?":\\?"deny|"decision"[^,}]*"block"' "$HOOKS"/*.sh | sed 's|.*/||; s|\.sh$||' | sort)"
+check "the scan finds the hook scripts that can deny" "$(printf '%s\n' $DENIERS | grep -c .)" "12"
+missing=""
+for s in $DENIERS; do
+  for h in $(ids_of "$s"); do
+    case " $(printf '%s ' $MANDATORY)" in *" $h "*) ;; *) missing="$missing $h" ;; esac
+  done
+done
+check "every hook script that can deny is on the mandatory list" "$missing" ""
+for h in $MANDATORY turn-origin; do
   flag sess-m "$h" "$SKIP"
   rm -f "$WORK/m"
   out="$(payload sess-m PreToolUse | bash "$H/hook-run.sh" "aw:$h" "$H/mark.sh" "$WORK/m" 2 2> /dev/null)"; rc=$?
