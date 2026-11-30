@@ -169,6 +169,59 @@ public sealed class KeepWorktreeTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_first_lock_git_refuses_says_nothing_about_an_old_lock()
+    {
+        _ = _world.Runner.When("worktree lock", string.Empty, exitCode: 1);
+
+        var result = await Run(Main + Tree(Lane), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.DoesNotContain("old lock", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_relock_git_refuses_says_the_old_lock_is_gone_and_what_to_run()
+    {
+        _ = _world.Runner.When("worktree lock", string.Empty, exitCode: 1);
+
+        var result = await Run(Main + Tree(Lane, locked: "old job"), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.True(result.IsError);
+        Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
+        Assert.EndsWith("(the old lock is released: run worktree-keep again)", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(["git worktree unlock " + Lane, "git worktree lock --reason shots queued " + Lane], LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_unlock_git_refuses_before_a_relock_is_an_error_and_no_lock_is_tried()
+    {
+        _ = _world.Runner.When("worktree unlock", string.Empty, exitCode: 1);
+
+        var result = await Run(Main + Tree(Lane, locked: "old job"), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.True(result.IsError);
+        Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
+        Assert.Equal(["git worktree unlock " + Lane], LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_lock_with_no_reason_is_replaced()
+    {
+        var result = await Run(Main + Tree(Lane, locked: string.Empty), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.Equal(new KeepWorktreeResponse(Lane, Kept: true, "shots queued", WasKept: true, PreviousReason: null), result.Value);
+        Assert.Equal(["git worktree unlock " + Lane, "git worktree lock --reason shots queued " + Lane], LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_quoted_reason_that_equals_the_typed_one_is_unchanged()
+    {
+        var result = await Run(Main + Tree(Lane, locked: @"""k\303\244se \""shots\"""""), new KeepWorktreeRequest(Lane, "k\u00e4se \"shots\""));
+
+        Assert.Equal("k\u00e4se \"shots\"", result.Value.PreviousReason);
+        Assert.Empty(LockCalls());
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Without_a_team_config_nothing_is_run()
     {
         var result = await Service().Handle(new KeepWorktreeRequest(Lane, "shots queued"), CancellationToken.None);
