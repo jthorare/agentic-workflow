@@ -268,6 +268,38 @@ public sealed class SyncProblemsTests
         Assert.Empty(await Written());
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("{\"version\":1}")]
+    [InlineData("{\"version\":1,\"problems\":[]}")]
+    [InlineData("{\"version\":1,\"problems\":null,\"overrides\":[]}")]
+    public async Task A_version_1_file_with_no_problems_object_keeps_what_the_store_held_and_warns(string text)
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        _ = await Sync();
+        var before = (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value;
+
+        _files.Put(S1, text);
+        var response = await Sync();
+
+        Assert.NotNull(response.Warning);
+        Assert.Equal(0, response.Resolved);
+        Assert.Equal(["problem.opened"], await Kinds());
+        Assert.Equal(before, (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_version_1_file_with_an_empty_problems_object_resolves_what_the_store_held()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        _ = await Sync();
+
+        _files.Put(S1, "{\"version\":1,\"problems\":{}}");
+        var response = await Sync();
+
+        Assert.Null(response.Warning);
+        Assert.Equal(1, response.Resolved);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_corrupted_store_row_is_rebuilt_from_the_file_and_the_sync_goes_on()
     {

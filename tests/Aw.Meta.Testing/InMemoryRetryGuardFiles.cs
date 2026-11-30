@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Meta.Core;
 using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Testing;
@@ -7,6 +8,7 @@ namespace Aw.Meta.Testing;
 public sealed class InMemoryRetryGuardFiles : IRetryGuardFiles
 {
     private readonly Dictionary<string, string> _files = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _broken = new(StringComparer.Ordinal);
 
     /// <summary>Writes a session's state file.</summary>
     /// <param name="session">The session id.</param>
@@ -17,6 +19,13 @@ public sealed class InMemoryRetryGuardFiles : IRetryGuardFiles
     /// <param name="session">The session id.</param>
     public void Remove(string session) => _ = _files.Remove(session);
 
+    /// <summary>Makes a session's state file fail every read, as a file the process may not open does.</summary>
+    /// <param name="session">The session id.</param>
+    public void Break(string session) => _ = _broken.Add(session);
+
     /// <inheritdoc />
-    public ValueTask<Result<string?>> Read(string session, CancellationToken cancellationToken) => Done.Of(_files.GetValueOrDefault(session));
+    public ValueTask<Result<string?>> Read(string session, CancellationToken cancellationToken) =>
+        _broken.Contains(session)
+            ? Done.Failed<string?>(MetaErrors.LogUnreadable.With("the state file of " + session + " cannot be read"))
+            : Done.Of(_files.GetValueOrDefault(session));
 }
