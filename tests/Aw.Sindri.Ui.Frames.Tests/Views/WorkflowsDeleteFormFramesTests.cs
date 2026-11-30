@@ -1,0 +1,214 @@
+using System.Globalization;
+using System.Net;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Shell;
+using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
+
+namespace Aw.Sindri.Ui.Frames.Tests.Views;
+
+/// <summary>
+/// The Delete confirm's button row in the real page (#4681, #4682). One press turns a form into another in place, so where a button sits matters: the red Delete must
+/// not show up under a button that was just pressed, or the second click of a double click deletes. The place tests compare x ranges only and hold under the
+/// headless font and under Skia (AW_UI_FRAMES=1).
+/// </summary>
+[Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
+public sealed class WorkflowsDeleteFormFramesTests : FrameHost
+{
+    private void ServeMorningCheck(int? active)
+    {
+        var list = Golden("workflows", "list-two");
+        list["workflows"]![0]!["activeRevision"] = active;
+        Server.WorkflowsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+    }
+
+    // morning-check, served active or off, opened on its runs
+    private async Task<(Window Window, ShellViewModel Shell)> Opened(int? active)
+    {
+        ServeMorningCheck(active);
+        Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", "found");
+        Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Api("workflows-slug-runs", "list-three");
+        var (window, shell) = await Connected(width: 1280, height: 900);
+        shell.GoTo(PageId.Workflows);
+        await Until(window, () => shell.Workflows.Rows.Count > 0, "the Workflows page never read the list");
+        await shell.Workflows.OpenWorkflow(Slug, CancellationToken.None);
+        return (window, shell);
+    }
+
+    // the off workflow's delete is refused with the 115 golden, which names the run: the run form
+    private async Task<(Window Window, ShellViewModel Shell)> RunForm()
+    {
+        Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+        var (window, shell) = await Opened(active: null);
+        shell.Workflows.RequestDelete();
+        await shell.Workflows.ConfirmDelete(CancellationToken.None);
+        await Until(window, () => Visible(window, "WorkflowDeleteOpenRun") && Visible(window, "WorkflowDeleteCancelRun"), "the confirm never showed the run form's two buttons");
+        return (window, shell);
+    }
+
+    // where a shown button is, in the window
+    private static Rect Place(Window window, string name)
+    {
+        Settle(window);
+        var button = Named<Button>(window, name);
+        Assert.True(button.IsEffectivelyVisible, name + " is not shown");
+        var at = button.TranslatePoint(default, window) ?? throw new InvalidOperationException(name + " is not in the window.");
+        return new Rect(at, button.Bounds.Size);
+    }
+
+    private static readonly string[] _leftGroupNames = ["WorkflowDeleteCancel", "WorkflowDeletePause", "WorkflowDeleteOpenRun", "WorkflowDeleteCancelRun"];
+
+    // The lane measures text with the headless stand-in font unless AW_UI_FRAMES=1 turns Skia on, so a button here is not as wide as in the app. With realWidths the
+    // left group's buttons get the widths the app gives them at 1.5x text size: 1.5 times the 13 px Inter widths at 1x (Cancel / Close 57, "Pausing…" 80,
+    // Open the run 102, Cancel the run 111). The row is then as wide as it gets on screen whatever font measures it: Close + Open the run + Cancel the run end at x 422.
+    private static void WidenToTheApps(Window window, bool realWidths)
+    {
+        if (realWidths)
+        {
+            Named<Button>(window, "WorkflowDeleteCancel").MinWidth = 86;
+            Named<Button>(window, "WorkflowDeletePause").MinWidth = 120;
+            Named<Button>(window, "WorkflowDeleteOpenRun").MinWidth = 153;
+            Named<Button>(window, "WorkflowDeleteCancelRun").MinWidth = 167;
+        }
+    }
+
+    // the x range, in the window, of every button the form shows beside Delete
+    private static List<(string Name, double Left, double Right)> LeftGroup(Window window)
+    {
+        var shown = new List<(string Name, double Left, double Right)>();
+        foreach (var name in _leftGroupNames.Where(n => Visible(window, n)))
+        {
+            var place = Place(window, name);
+            shown.Add((name, place.X, place.Right));
+        }
+
+        return shown;
+    }
+
+    private static double DeleteLeft(Window window) => Place(window, "WorkflowDeleteYes").X;
+
+    // x ranges only: the rows above the buttons differ from form to form, so a different y proves nothing about a second click
+    private static void EndsBeforeDelete(List<(string Name, double Left, double Right)> group, double deleteLeft, string form)
+    {
+        foreach (var (name, left, right) in group)
+        {
+            Assert.True(right <= deleteLeft, string.Create(CultureInfo.InvariantCulture, $"{form}: {name} is at x {left:0.#} to {right:0.#}, past Delete's left edge at x {deleteLeft:0.#}: the second click of a double click there lands on Delete (#4681)"));
+        }
+    }
+
+    private static void DeleteStays(double was, double now, string form) =>
+        Assert.True(Math.Abs(was - now) < 0.5, string.Create(CultureInfo.InvariantCulture, $"{form}: Delete's left edge is at x {now:0.#}; it was at x {was:0.#} in the Delete form before, so it moves from form to form"));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Delete_is_past_every_button_of_the_pause_form_and_the_run_form_and_stays_there_when_the_run_had_ended(bool realWidths) => OnUi(async () =>
+    {
+        var (window, shell) = await Opened(active: 1);
+        WidenToTheApps(window, realWidths);
+        shell.Workflows.RequestDelete();
+        await Until(window, () => Visible(window, "WorkflowDeletePause"), "the confirm never showed Pause");
+        var pauseForm = LeftGroup(window);
+
+        ServeMorningCheck(active: null);
+        await shell.Workflows.PauseFromDelete(CancellationToken.None);   // the first click of a double click on Pause
+        await Until(window, () => Visible(window, "WorkflowDeleteYes"), "the confirm never showed Delete after the pause");
+        var delete = DeleteLeft(window);
+        EndsBeforeDelete(pauseForm, delete, "the pause form");
+        EndsBeforeDelete(LeftGroup(window), delete, "the Delete form after Pause");
+
+        Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+        await shell.Workflows.ConfirmDelete(CancellationToken.None);
+        await Until(window, () => Visible(window, "WorkflowDeleteOpenRun") && Visible(window, "WorkflowDeleteCancelRun"), "the confirm never showed the run form's two buttons");
+        EndsBeforeDelete(LeftGroup(window), delete, "the run form");
+
+        Server.CancelWorkflowRunAnswer = RouteAnswer.Problem("workflow-runs-run-cancel", "already-ended");   // the run had ended: Delete is on at once, where Cancel the run was pressed
+        await shell.Workflows.CancelDeleteRun(CancellationToken.None);
+        await Until(window, () => Visible(window, "WorkflowDeleteYes"), "the confirm never showed Delete after the cancel");
+        Assert.True(Named<Button>(window, "WorkflowDeleteYes").IsEffectivelyEnabled);
+        DeleteStays(delete, DeleteLeft(window), "the Delete form after a run that had ended");
+        EndsBeforeDelete(LeftGroup(window), delete, "the Delete form after a run that had ended");
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Delete_is_past_every_button_of_the_run_form_and_stays_there_while_it_waits_for_the_run(bool realWidths) => OnUi(async () =>
+    {
+        var (window, shell) = await Opened(active: null);
+        WidenToTheApps(window, realWidths);
+        shell.Workflows.RequestDelete();
+        await Until(window, () => Visible(window, "WorkflowDeleteYes"), "the confirm never showed Delete");
+        var delete = DeleteLeft(window);
+        EndsBeforeDelete(LeftGroup(window), delete, "the Delete form");
+
+        Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+        await shell.Workflows.ConfirmDelete(CancellationToken.None);
+        await Until(window, () => Visible(window, "WorkflowDeleteOpenRun") && Visible(window, "WorkflowDeleteCancelRun"), "the confirm never showed the run form's two buttons");
+        EndsBeforeDelete(LeftGroup(window), delete, "the run form");
+
+        ServeRunAs("waiting");   // the cancel is accepted, the run has not stopped: Delete shows again, off, with Open the run beside Cancel
+        await shell.Workflows.CancelDeleteRun(CancellationToken.None);
+        await Until(window, () => Visible(window, "WorkflowDeleteYes") && Visible(window, "WorkflowDeleteOpenRun"), "the Delete form never came back after the cancel");
+        DeleteStays(delete, DeleteLeft(window), "the Delete form that waits for the run");
+        EndsBeforeDelete(LeftGroup(window), delete, "the Delete form that waits for the run");
+    });
+
+    // the runs as served from now on, with the 115's run (the last row of the golden) in the given status
+    private void ServeRunAs(string status)
+    {
+        var runs = Golden("workflows-slug-runs", "list-three");
+        runs["runs"]![2]!["status"] = status;
+        Server.WorkflowRunsAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, runs.ToJsonString());
+    }
+
+    [Fact]
+    public Task The_Delete_form_that_waits_for_a_cancelled_run_shows_Open_the_run_and_it_opens_the_run() => OnUi(async () =>
+    {
+        var (window, shell) = await RunForm();
+        ServeRunAs("waiting");   // the cancel is accepted, the run has not stopped
+
+        await shell.Workflows.CancelDeleteRun(CancellationToken.None);
+        await Until(window, () => Visible(window, "WorkflowDeleteYes") && Visible(window, "WorkflowDeleteRunNews"), "the Delete form never came back after the cancel");
+
+        // Delete is held while the run goes, so the form keeps the way to the run (#4682); Cancel the run is not offered twice
+        Assert.Equal("Cancel sent. Waiting for the run to end.", AutomationProperties.GetName(Named<Border>(window, "WorkflowDeleteRunNews")));
+        Assert.False(Named<Button>(window, "WorkflowDeleteYes").IsEffectivelyEnabled);
+        Assert.False(Visible(window, "WorkflowDeleteCancelRun"));
+        var open = Named<Button>(window, "WorkflowDeleteOpenRun");
+        Assert.Equal((true, true), (open.IsEffectivelyVisible, open.IsEffectivelyEnabled));
+        Assert.Equal("Open the run", AutomationProperties.GetName(open));
+        Assert.False(Place(window, "WorkflowDeleteOpenRun").Intersects(Place(window, "WorkflowDeleteYes")), "Open the run and Delete are drawn over each other");
+
+        open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        await Until(window, () => shell.Workflows.IsRun && string.Equals(shell.Workflows.Run.Id, RunId, StringComparison.Ordinal), "Open the run never opened the cancelled run");
+    });
+
+    [Fact]
+    public Task A_refused_cancel_leaves_focus_on_Cancel_the_run_so_Esc_still_reaches_the_confirm() => OnUi(async () =>
+    {
+        var (window, shell) = await RunForm();
+        Server.CancelWorkflowRunAnswer = RouteAnswer.Refused();
+        Server.CancelWorkflowRunGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelRun = Named<Button>(window, "WorkflowDeleteCancelRun");
+        Assert.True(cancelRun.Focus(NavigationMethod.Tab));
+
+        cancelRun.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));   // a keyboard press: the button has focus and goes off while its call is on the way
+        await Until(window, () => !cancelRun.IsEffectivelyEnabled, "Cancel the run never went off while its call was on the way");
+        Server.CancelWorkflowRunGate.SetResult();
+        await Until(window, () => Visible(window, "WorkflowDeleteNote") && cancelRun.IsEffectivelyEnabled, "the refusal never showed in the run form");
+
+        // the form stays, so focus must still be in it: with none, Esc and Tab no longer reach the confirm (#4682)
+        Assert.True(shell.Workflows.IsDeleteInFlightForm);
+        await Until(window, () => ReferenceEquals(window.FocusManager?.GetFocusedElement(), cancelRun), "focus was lost when Cancel the run went off: after the refusal nothing in the confirm has focus");
+    });
+}

@@ -89,6 +89,7 @@ internal sealed partial class WorkflowsPageViewModel
 
     /// <summary>
     /// The list's notice after a delete: "Deleted Nightly size check. Its 12 runs are kept. 1.2 MB freed.", leaving out the parts that are zero, and the resources that stayed. No Undo.
+    /// A delete that was refused or got no answer after its confirm was left says so here too: "Couldn't delete Nightly size check. …" (#4682).
     /// It stays until its close button is pressed or a workflow opens. A slow delete sets it while another workflow is open: it then waits for the list.
     /// Two deletes on the way at once each add their line: none overwrites the other, and a line about resources that stayed is first (#4659).
     /// </summary>
@@ -97,14 +98,11 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True when the list shows the notice.</summary>
     public bool HasDeletedNotice => DeletedNoticeText.Length > 0;
 
-    /// <summary>True when the notice says some resources stayed: it shows in the attention tint.</summary>
+    /// <summary>True when the notice says some resources stayed, or that a delete did not go through: it shows in the attention tint.</summary>
     public bool DeletedNoticeNeedsAction { get; private set => Set(ref field, value); }
 
     /// <summary>The run the in-flight form opens, from the 115 answer's runId member; empty otherwise.</summary>
     public string DeleteRunId { get; private set; } = string.Empty;
-
-    /// <summary>True when Open the run can be pressed: the 115 answer named the run. When it did not, the button is off and the note says why.</summary>
-    public bool CanOpenDeleteRun => IsDeleteInFlightForm && DeleteRunId.Length > 0;
 
     /// <summary>Opens the confirm in the form the open workflow's row says (active or off). Sends nothing.</summary>
     internal void RequestDelete()
@@ -153,11 +151,8 @@ internal sealed partial class WorkflowsPageViewModel
             var deleted = await Api.DeleteWorkflow(url, slug, cancellationToken).ConfigureAwait(true);
             if (deleted.IsError)
             {
-                if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsConfirmingDelete)   // a refusal is said only where its confirm still is
-                {
-                    await DeleteRefused(url, deleted.Error, cancellationToken).ConfigureAwait(true);
-                }
-
+                var here = string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsConfirmingDelete;   // a refusal is said in its confirm only where that still is; else in the list's notice (#4682)
+                await (here ? DeleteRefused(url, deleted.Error, cancellationToken) : DeleteRefusedAway(url, name, deleted.Error, cancellationToken)).ConfigureAwait(true);
                 return;
             }
 
@@ -188,21 +183,6 @@ internal sealed partial class WorkflowsPageViewModel
     {
         DeletedNoticeText = string.Empty;
         DeletedNoticeNeedsAction = false;
-    }
-
-    /// <summary>The in-flight form's Open the run: closes the confirm and opens the run that is still going.</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>A task that completes when the run is shown.</returns>
-    internal Task OpenDeleteRun(CancellationToken cancellationToken)
-    {
-        if (!CanOpenDeleteRun)
-        {
-            return Task.CompletedTask;
-        }
-
-        var run = DeleteRunId;
-        SetDeleteForm(DeleteForm.Closed);
-        return OpenRun(run, cancellationToken);
     }
 
     // 008 or 011: the workflow is already gone, so the list is read again; 114: the workflow is active after all (the list was stale), so the list is read again and the Pause form shows; 115: the run form, naming the run;
@@ -263,7 +243,6 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(DeleteCancelText));
         NotifyDeleting();   // the confirm may be another workflow's now
         OnChanged(nameof(DeleteRunId));
-        OnChanged(nameof(CanOpenDeleteRun));
         NotifyDeleteRun();
     }
 

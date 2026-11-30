@@ -133,9 +133,19 @@ public sealed class WorkflowsDeleteRunFormTests
         Assert.EndsWith(" It is off now.", page.DeleteConfirmText, StringComparison.Ordinal);
 
         ServeMorningCheck(active: 1);
+        var shown = new List<string>();   // what the view reads each time it is told the sentence changed: a bound text only follows a change it is told about
+        page.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(WorkflowsPageViewModel.DeleteConfirmText), StringComparison.Ordinal))
+            {
+                shown.Add(page.DeleteConfirmText);
+            }
+        };
         await page.Activate(Token);   // the header's Activate is beside the open form
 
         Assert.Equal([Slug], _f.Server.ActivatedWorkflows);
+        Assert.NotEmpty(shown);
+        Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", shown[^1]);   // the form on screen follows the row, not only the property (#4682)
         Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);   // it is on again: the sentence would be false (#4659)
     }
 
@@ -149,5 +159,28 @@ public sealed class WorkflowsDeleteRunFormTests
 
         Assert.StartsWith("Sindri didn't answer, so the cancel may have been sent; check the run before you press again. ", page.DeleteNoteText, StringComparison.Ordinal);   // not "Couldn't cancel": it may have (#4659)
         Assert.Equal((true, true), (page.IsDeleteInFlightForm, page.CanCancelDeleteRun));
+    }
+
+    [Fact]
+    public async Task A_second_press_of_Pause_in_the_delete_form_sends_one_pause_and_deletes_nothing()
+    {
+        ServeMorningCheck(active: 1);
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+        _f.Server.WorkflowStateGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = page.PauseFromDelete(Token);
+
+        await page.PauseFromDelete(Token);   // the double press: the first pause is still on the way
+
+        Assert.Equal([Slug], _f.Server.PausedWorkflows);
+        Assert.True(page.IsDeleteActiveForm);
+        ServeMorningCheck(active: null);
+        _f.Server.WorkflowStateGate.SetResult();
+        await first;
+
+        Assert.Equal([Slug], _f.Server.PausedWorkflows);
+        Assert.Empty(_f.Server.DeletedWorkflows);   // the second press was a Pause press: it never reaches Delete (#4681)
+        Assert.True(page.IsDeleteOffForm);
     }
 }

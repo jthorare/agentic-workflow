@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
 
@@ -270,31 +269,5 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         OnChanged(nameof(DetailChipGlyph));
         OnChanged(nameof(DetailChipTone));
         NotifyStateButtons();
-    }
-
-    private async Task ReadList(Uri url, CancellationToken cancellationToken)
-    {
-        var read = ++_reads;
-        _listBehind = false;
-        var list = await Api.Workflows(url, cancellationToken).ConfigureAwait(true);
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for since, or the page was left: its answer is the one to show
-        }
-
-        if (list.IsSuccess)
-        {
-            ShowList(list.Value);
-            return;
-        }
-
-        Fail(list.Error);
-    }
-
-    private void Fail(Error error)
-    {
-        var unreadable = string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
-        (IsReading, IsUnreadable) = (false, unreadable);
-        (IsFailed, FailedText) = unreadable ? (false, string.Empty) : (true, Labels.WfFailed(error));
     }
 }

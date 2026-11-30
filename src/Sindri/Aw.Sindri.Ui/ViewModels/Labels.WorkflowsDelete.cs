@@ -36,8 +36,8 @@ internal static partial class Labels
     /// <summary>The Delete form's line after Cancel the run was accepted, while the run is still going: Delete is off until it has ended (#4659).</summary>
     internal const string WfDeleteRunWaiting = "Cancel sent. Waiting for the run to end.";
 
-    /// <summary>The same line when the run is not among the runs the page shows (a filter, or an older page), so the page can't see it end: Delete is on again.</summary>
-    internal const string WfDeleteRunUnseen = "Cancel sent. The run isn't in the runs shown here, so check it before you delete.";
+    /// <summary>The same line when the run is not among the runs the page loaded (it is on an older page that Show older runs has not read), so the page can't see it end: Delete is on again. A filter that hides the run's row does not make it this case.</summary>
+    internal const string WfDeleteRunUnseen = "Cancel sent. The run isn't in the runs loaded here, so check it before you delete.";
 
     /// <summary>The same line once the run has ended: "The run was cancelled.", or how else it ended.</summary>
     /// <param name="status">The run's served status.</param>
@@ -134,6 +134,33 @@ internal static partial class Labels
 
     // why: the server writes an owner alone ("node:slug/id", no spaces) or followed by " (" and a note saying where its moved-aside folder is (DeleteWorkflowResponse's contract)
     private static bool IsMovedAside(string stayed) => stayed.Contains(" (", StringComparison.Ordinal);
+
+    /// <summary>The list's notice when a delete was refused after its confirm was left (#4682): the confirm's "Couldn't delete the workflow.", naming the workflow, since it is no longer on screen.</summary>
+    /// <param name="name">The workflow's name, as the confirm said it.</param>
+    /// <param name="error">The refusal.</param>
+    /// <returns>The words.</returns>
+    internal static string WfDeleteAwayRefused(string name, Error error) => $"Couldn't delete {name}. " + InstanceRefused(error);
+
+    /// <summary>The same notice when the delete got no answer from Sindri: it may have applied, and the list is read again.</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <param name="error">The failure.</param>
+    /// <returns>The words.</returns>
+    internal static string WfDeleteAwayUnsure(string name, Error error) => $"Sindri didn't answer, so {name} may have been deleted; check the list. " + InstanceRefused(error);
+
+    /// <summary>The same notice for SND-GRAPH-114: the pause form's sentence, as one line.</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeleteAwayActive(string name) => $"Couldn't delete {name}: it is active. Pause it, then delete it.";
+
+    /// <summary>The same notice for SND-GRAPH-115: the run form's sentence, as one line.</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeleteAwayInFlight(string name) => $"Couldn't delete {name}: a run of it is still going. Delete it after the run ends.";
+
+    /// <summary>The same notice when the workflow was already gone (deleted from the CLI or another window).</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeleteAwayGone(string name) => $"{name} was already deleted.";
 
     /// <summary>The note in the confirm when Delete was refused for another reason or failed.</summary>
     /// <param name="error">The failure.</param>
