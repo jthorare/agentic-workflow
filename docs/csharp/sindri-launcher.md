@@ -155,7 +155,7 @@ The shared fixtures under `tests/fixtures/launcher/` carry a `default-terminal` 
 ## The rex viewer
 
 `{ "kind": "rex" }` puts a team in one [Rex](https://www.superlogical.com/rex/docs) session instead of terminal windows (issue 4589).
-It takes no `name` or `argv`; the bash reader and the schema refuse both. Only `aw-meta-launch` reads it.
+It takes no `name` or `argv`; the schema, the bash reader and the C# reader refuse both. Only `aw-meta-launch` opens Rex.
 
 Rex on Linux is a server only. No Rex window opens on a Linux box. The Rex Mac app shows the server's sessions over SSH or
 Tailscale, so the launcher prints `open session <team> in the Rex app`. It never says a window opened.
@@ -184,8 +184,15 @@ right-hand lanes get 67, then 50, and end the same height. A team of one lane ru
 The command sequence comes from Superlogical's CLI reference. Nobody has run it against a real `rex` yet: the suite
 `scripts/tests/meta-launch-rex.test.sh` uses a fake. The first run on a box with Rex is the owner's check.
 
-**Sindri (C#).** The C# reader does not know the kind yet: `sindri launch show` refuses a file with `viewer.kind: rex`. The C# port
-is a separate issue, as issue 4518 was for `default-terminal`. For that reason `tests/fixtures/launcher/` has no `rex` row yet.
+**Sindri (C#).** The C# reader accepts the kind (issue 4698). Sindri has no Rex viewer. Its own launches open nothing and
+print the attach command, as the `print` kind does. `launch.started` records the viewer kind `print`.
+
+`sindri launch show` prints `Terminal: rex (aw-meta-launch's viewer; Sindri prints the attach command) (file)`. The probe's
+terminal has the kind `print` and a `detail` with the same sentence. `sindri launch init --viewer rex` stops with an error that
+names `aw-meta-launch --init-launcher --viewer rex --force`. Sindri's detection never picks the kind.
+
+The shared fixtures under `tests/fixtures/launcher/` carry two rows. `viewer-rex.json` is valid for both readers.
+`viewer-rex-with-argv.json` is invalid, and the bash reader refuses it.
 
 ## The team layout
 
