@@ -26,6 +26,9 @@ internal static class SessionProblems
 
     internal static SessionProblem Source(string source) => new(source, SindriErrors.SessionSourceFailed.Code, $"The {source} source couldn't be read in the last pass");
 
+    /// <summary>A source whose read ran past its share of the pass: listed like a failed source, but slow is not broken, so it is no health problem (#4603).</summary>
+    internal static SessionProblem Late(string source) => new(source, SindriErrors.SessionSourceFailed.Code, $"The {source} source was too slow in the last pass") { IsOverrun = true };
+
     internal static SessionProblem Overrun { get; } = new("collector", SindriErrors.SessionSourceFailed.Code, "A pass took longer than its 500 ms budget") { IsOverrun = true };
 
     /// <summary>The overruns in a row from which the overrun row names the kept list's age.</summary>

@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Sessions;
 namespace Aw.Sindri.Features.Sessions;
 
 /// <summary>
-/// The sources of one pass, each read on its own task under its own deadline. A source that times out or throws is one problem row and an empty answer for the rest of
+/// The sources of one pass, each read on its own task under its own deadline. A source that times out (the late row) or throws (the failed row) is one problem row and an empty answer for the rest of
 /// the pass; one whose earlier read is still running is not started again (no pile-up) and is reported the same way.
 /// </summary>
 internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan budget, List<SessionProblem> problems, TimeProvider time, CancellationToken shutdown)
@@ -94,7 +94,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan bu
             return ok.Value;
         }
 
-        Note(name);
+        Note(name, outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);   // an answer that is an error is a failed read, not a late one
         return [];
     }
 
@@ -106,7 +106,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan bu
             return value ?? fallback;   // a source that answers "nothing" (no cwd) is not a problem
         }
 
-        Note(name);
+        Note(name, outcome);
         return fallback;
     }
 
@@ -119,7 +119,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan bu
             return value ?? fallback;
         }
 
-        Note(name);
+        Note(name, outcome);
         return fallback;
     }
 
@@ -139,11 +139,21 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan bu
         }
     }
 
-    internal void Note(string name)
+    /// <summary>
+    /// The source's one problem row of this pass. A read that ran past its share (<see cref="SourceOutcome.TimedOut"/>) is the late row, which is listed and is no
+    /// health problem (#4603: slow is not broken); any other outcome is the failed row, and it replaces a late row of the same source.
+    /// </summary>
+    internal void Note(string name, SourceOutcome outcome)
     {
-        if (!problems.Exists(p => string.Equals(p.Source, name, StringComparison.Ordinal)))
+        var late = outcome == SourceOutcome.TimedOut;
+        var at = problems.FindIndex(p => string.Equals(p.Source, name, StringComparison.Ordinal));
+        if (at < 0)
         {
-            problems.Add(SessionProblems.Source(name));
+            problems.Add(late ? SessionProblems.Late(name) : SessionProblems.Source(name));
+        }
+        else if (!late && problems[at].IsOverrun)
+        {
+            problems[at] = SessionProblems.Source(name);
         }
     }
 }

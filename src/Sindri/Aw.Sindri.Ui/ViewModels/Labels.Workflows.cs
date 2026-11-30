@@ -151,6 +151,12 @@ internal static partial class Labels
     /// <returns>"Back to Workflows".</returns>
     internal static string WfBackTo(string place) => "Back to " + place;
 
+    /// <summary>The crumb's words and accessible name on a run opened through "Open that run": it goes back to the run the press came from (#4672).</summary>
+    /// <param name="workflow">The name of that run's workflow.</param>
+    /// <returns>"Back to Morning check's run"; after a name that ends in s, "Back to Morning checks' run".</returns>
+    internal static string WfBackToRunOf(string workflow) =>
+        "Back to " + workflow + (workflow.EndsWith('s') || workflow.EndsWith('S') ? "' run" : "'s run");
+
     /// <summary>The heading over a run's outputs.</summary>
     internal const string WfOutputsHeading = "What the run produced";
 

@@ -44,9 +44,9 @@ internal sealed class AttachProjectLookup(IViewReader views, IProjectFacts facts
             return SindriErrors.ProjectNotSynced.With($"Sindri doesn't sync that project. It syncs these Linear teams: {string.Join(", ", snapshot.Teams)}. Add the team to `context.sources.linear.teams`.");
         }
 
-        // notes the owner wrote while leading it are kept when it is attached after it stopped being led
+        // notes and typed sources the owner set while leading it are kept when it is attached after it stopped being led
         var led = await views.Get<ProjectHiddenRow>(ViewNames.ProjectHidden, found.Key, cancellationToken).ConfigureAwait(false);
-        return led.IsError ? led.Error : new AttachContext(found.Key, found.Title, found.LeadIsOwner, attached.Value, led.Value?.Notes);
+        return led.IsError ? led.Error : new AttachContext(found.Key, found.Title, found.LeadIsOwner, attached.Value, led.Value?.Notes, led.Value?.Branches, led.Value?.Items);
     }
 
     private static bool Names(LinearProjectFact fact, LinearProjectRef typed) =>

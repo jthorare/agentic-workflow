@@ -100,7 +100,7 @@ public sealed class LedProjectNotesTests
         var result = await _h.Change().Handle(Change(new ProjectEdit(Notes: "x", State: ProjectState.Done)), Token);
 
         Expect.Equal(SindriErrors.ProjectInvalid.Code, result.Error.Code);
-        Assert.Contains("only takes notes here", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("edit everything else in Linear", result.Error.Message, StringComparison.Ordinal);
         Assert.Empty(_h.Slice.Store.Events);
     }
 

@@ -11,7 +11,7 @@ using Aw.Sindri.Ui.ViewModels.Context;
 
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
-/// <summary>Files view, graph off, a folder with A.cs and Empty.cs: hovering Empty.cs's dash says it has no functions or types (#4438).</summary>
+/// <summary>Files view, graph off, a folder with A.cs and Empty.cs: hovering Empty.cs's dash says the index has no functions or types for it (#4438, #4586).</summary>
 [Lane(TestLane.Integration)]
 public sealed class FileMapCsDashTipTests : FrameHost
 {
