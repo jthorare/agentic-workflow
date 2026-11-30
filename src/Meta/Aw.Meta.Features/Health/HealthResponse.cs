@@ -51,6 +51,10 @@ public sealed record HealthResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? StaleBinaries { get; init; }
 
+    /// <summary>The line naming the hooks over a budget in a session, each with the variable that changes the budget (issue 4256); null when none is. Never raises attention.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? HookCosts { get; init; }
+
     /// <summary>How many times the retry guard was overridden on purpose (problem.overridden events still kept); 0 when never.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int ProblemOverrides { get; init; }

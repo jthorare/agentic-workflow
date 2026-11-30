@@ -1,0 +1,65 @@
+namespace Aw.Meta.Core.HookCosts;
+
+/// <summary>The pure budget decisions: what a session's records show per hook and key, and what changed since the last check.</summary>
+internal static class HookBudgetRules
+{
+    private const int DenyExitCode = 2;
+    private const int Percentile = 95;
+    private const double MicrosPerMilli = 1000d;
+
+    /// <summary>One session's records measured against the budgets, per hook and key. A hook with no timed call has no durationMs measure.</summary>
+    internal static IReadOnlyList<HookMeasure> Measures(IReadOnlyList<HookCostRecord> records, HookBudgetTable table)
+    {
+        var measures = new List<HookMeasure>();
+        foreach (var group in records.GroupBy(static r => r.Hook, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal))
+        {
+            var (hook, calls) = (group.Key, group.ToList());
+            // A hook that denied (exit 2) is one that can deny: it must always run, whatever the lists say.
+            var mandatory = table.Mandatory(hook) || calls.Exists(static r => r.Rc == DenyExitCode);
+            if (HookCostStats.PercentileUs(calls, Percentile) is { } us)
+            {
+                measures.Add(new HookMeasure(hook, HookBudgetKeys.DurationMs, (long)Math.Round(us / MicrosPerMilli, MidpointRounding.AwayFromZero), table.Limit(hook, HookBudgetKeys.DurationMs), mandatory));
+            }
+
+            measures.Add(new HookMeasure(hook, HookBudgetKeys.OutBytes, calls.Sum(static r => r.Out), table.Limit(hook, HookBudgetKeys.OutBytes), mandatory));
+            measures.Add(new HookMeasure(hook, HookBudgetKeys.Calls, calls.Count, table.Limit(hook, HookBudgetKeys.Calls), mandatory));
+        }
+
+        return measures;
+    }
+
+    /// <summary>The session's over entries now, and one notice per budget that went over or came back since <paramref name="before"/>.</summary>
+    internal static (IReadOnlyList<HookOverEntry> Over, IReadOnlyList<HookBudgetNotice> Notices) Judge(HookSessionRead session, IReadOnlyList<HookOverEntry> before, HookBudgetTable table, DateTimeOffset at)
+    {
+        var measures = Measures(session.Records, table);
+        var over = new List<HookOverEntry>();
+        var notices = new List<HookBudgetNotice>();
+        foreach (var measure in measures.Where(static m => m.IsOver))
+        {
+            var known = before.FirstOrDefault(e => Same(e, measure));
+            var entry = new HookOverEntry(session.Session, measure.Hook, measure.Key, measure.Value, measure.Limit ?? 0, !measure.Mandatory, known?.Since ?? at);
+            over.Add(entry);
+            if (known is null)
+            {
+                notices.Add(new HookBudgetNotice(entry.Session, entry.Hook, entry.Key, Over: true, entry.Value, entry.Limit, HookBudgetText.WentOver(entry, table.BoxPath)));
+            }
+        }
+
+        notices.AddRange(before.Where(e => !over.Exists(o => SameBudget(o, e))).Select(gone => CameBack(gone, measures)));
+        return (over, notices);
+    }
+
+    // The notice for an entry that is no longer over: with what the hook shows now, or the kept value when it has no measure left.
+    private static HookBudgetNotice CameBack(HookOverEntry gone, IReadOnlyList<HookMeasure> measures)
+    {
+        var measure = measures.FirstOrDefault(m => Same(gone, m));
+        var (value, limit) = (measure?.Value ?? gone.Value, measure?.Limit ?? 0);
+        return new HookBudgetNotice(gone.Session, gone.Hook, gone.Key, Over: false, value, limit, HookBudgetText.CameBack(gone, value, limit));
+    }
+
+    private static bool SameBudget(HookOverEntry left, HookOverEntry right) =>
+        string.Equals(left.Hook, right.Hook, StringComparison.Ordinal) && string.Equals(left.Key, right.Key, StringComparison.Ordinal);
+
+    private static bool Same(HookOverEntry entry, HookMeasure measure) =>
+        string.Equals(entry.Hook, measure.Hook, StringComparison.Ordinal) && string.Equals(entry.Key, measure.Key, StringComparison.Ordinal);
+}
