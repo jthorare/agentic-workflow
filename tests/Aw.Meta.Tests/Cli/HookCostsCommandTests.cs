@@ -41,7 +41,7 @@ public sealed class HookCostsCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task A_hook_over_the_checked_in_budget_gets_its_notice_once_and_a_flag_file()
+    public async Task A_hook_that_can_deny_over_the_checked_in_budget_gets_its_notice_once_and_no_flag_file()
     {
         Records();
 
@@ -50,9 +50,54 @@ public sealed class HookCostsCommandTests : IDisposable
 
         Assert.Contains("NOTICE hook done-gate is over budget in session sess-a1b2c3: p95 10.002 s > 10 s. To change the budget, set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS, or hooks.done-gate.durationMs in " + Path.Combine(_cli.Env("AW_STATE_DIR"), "policy", "hook-budgets.json"), first.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("NOTICE", second.Out, StringComparison.Ordinal);
-        Assert.Contains("over budget: session sess-a1b2c3 done-gate durationMs 10002 > 10000 (set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS)", second.Out, StringComparison.Ordinal);
-        Assert.Equal("durationMs 10002 10000\n", await File.ReadAllTextAsync(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.done-gate"), TestContext.Current.CancellationToken));
+        Assert.Contains("over budget: session sess-a1b2c3 done-gate durationMs 10002 > 10000 (set AW_HOOK_BUDGET_DONE_GATE_DURATIONMS) [must always run: no flag]", second.Out, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.done-gate")));
         Assert.True(File.Exists(Path.Combine(_cli.File("meta"), "hook-costs", "state.json")));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_hook_that_never_denies_gets_a_flag_file_while_it_is_over()
+    {
+        Records();
+        _cli.SetEnv("AW_HOOK_BUDGET_PROMPT_SORT_DURATIONMS", "500");
+
+        var result = await _cli.Run("hook-costs");
+
+        Assert.Contains("over budget: session sess-a1b2c3 prompt-sort durationMs 812 > 500 (set AW_HOOK_BUDGET_PROMPT_SORT_DURATIONMS)", result.Out, StringComparison.Ordinal);
+        Assert.Equal("durationMs 812 500\n", await File.ReadAllTextAsync(Path.Combine(_cli.File("meta"), "hook-costs", "over", "sess-a1b2c3.prompt-sort"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Enforce_skip_in_the_box_file_puts_the_skip_line_in_an_advisory_hooks_flag_and_never_makes_one_for_a_gate()
+    {
+        // Five timed calls of an advisory hook over its checked-in budget (1.5 s), beside the fixture's done-gate, which is over too.
+        Records();
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-tasks.jsonl"), string.Concat(Enumerable.Repeat(HookCostLine.Of("sindri-tasks", us: 2_000_000), 5)), TestContext.Current.CancellationToken);
+        _ = Directory.CreateDirectory(_cli.File("policy"));
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("policy"), "hook-budgets.json"), """{"hooks":{"sindri-tasks":{"enforce":"skip"},"done-gate":{"enforce":"skip"},"prompt-sort":{"enforce":"skip","durationMs":500}}}""", TestContext.Current.CancellationToken);
+
+        var result = await _cli.Run("hook-costs");
+
+        var over = Path.Combine(_cli.File("meta"), "hook-costs", "over");
+        Assert.Contains("NOTICE hook sindri-tasks is over budget in session sess-tasks: p95 2 s > 1.5 s.", result.Out, StringComparison.Ordinal);
+        Assert.Contains("The hook is skipped for the rest of this session (hooks.sindri-tasks.enforce is skip)", result.Out, StringComparison.Ordinal);
+        Assert.Equal("enforce skip\ndurationMs 2000 1500\n", await File.ReadAllTextAsync(Path.Combine(over, "sess-tasks.sindri-tasks"), TestContext.Current.CancellationToken));
+        // prompt-sort is over and set to skip, but it is not advisory: its flag has no skip line. done-gate gets no flag at all.
+        Assert.Equal("durationMs 812 500\n", await File.ReadAllTextAsync(Path.Combine(over, "sess-a1b2c3.prompt-sort"), TestContext.Current.CancellationToken));
+        Assert.Equal(["sess-a1b2c3.prompt-sort", "sess-tasks.sindri-tasks"], Directory.EnumerateFiles(over).Select(static path => Path.GetFileName(path) ?? string.Empty).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Skipped_calls_show_as_skip_in_the_row_and_as_budgetSkips_in_json()
+    {
+        _ = Directory.CreateDirectory(_cli.File("hook-costs"));
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-skip.jsonl"), HookCostLine.Of("prompt-sort", us: 812_004) + HookCostLine.Of("prompt-sort", us: 300, skip: true) + HookCostLine.Of("prompt-sort", us: 300, skip: true), TestContext.Current.CancellationToken);
+
+        var text = await _cli.Run("hook-costs");
+        var json = await _cli.Run("hook-costs", "--json");
+
+        Assert.Matches(@"(?m)^claude\s+prompt-sort\s+1\s+812\.0\s+812\.0\s+0\s+0\s+0\s+0:1 skip:2$", text.Out);
+        Assert.Contains("\"budgetSkips\":2", json.Out.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]
