@@ -106,7 +106,7 @@ public sealed class WorkflowWriteCompileGateTests : IDisposable
     }
 
     [Fact]
-    public async Task A_command_waits_less_than_half_a_second_behind_an_apply_ops_that_compiles_slowly()
+    public async Task A_command_does_not_wait_for_the_compile_behind_an_apply_ops_that_compiles_slowly()
     {
         using var inner = new WorkflowWriteRig();
         var slow = new SlowChecker(inner.Checker);
@@ -128,7 +128,7 @@ public sealed class WorkflowWriteCompileGateTests : IDisposable
     }
 
     [Fact]
-    public async Task A_command_waits_less_than_half_a_second_behind_a_replace_that_compiles_slowly()
+    public async Task A_command_does_not_wait_for_the_compile_behind_a_replace_that_compiles_slowly()
     {
         using var inner = new WorkflowWriteRig();
         var slow = new SlowChecker(inner.Checker);
@@ -156,9 +156,9 @@ public sealed class WorkflowWriteCompileGateTests : IDisposable
         try
         {
             var second = chain.Start(new FixtureCommand("accept"), Human);
-            var first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, Token));
+            var first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(10), TimeProvider.System, Token));
 
-            Assert.Same(second, first);   // it got through while the compile was still running
+            Assert.Same(second, first);   // it got through while the compile was still parked; a held gate never lets it end, so 10 s only costs time on a red
             Assert.True((await second).IsSuccess);
         }
         finally

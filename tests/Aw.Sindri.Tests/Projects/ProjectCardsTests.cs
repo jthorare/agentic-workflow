@@ -337,6 +337,54 @@ public sealed class ProjectCardsTests
     }
 
     [Fact]
+    public void Build_tones_the_still_syncing_sentence_as_a_note_4588()
+    {
+        var page = Page(firstRead: false);
+
+        Expect.Equal(("Linear is still syncing. Projects you lead show up when it's done.", ProjectsEmptyTone.Note), (page.Empty, page.EmptyTone));
+    }
+
+    [Fact]
+    public void Build_tones_the_unavailable_sentence_as_an_error_4588()
+    {
+        var page = Page(factsResult: SindriErrors.ProjectFactsUnavailable.With("context is down"));
+
+        Expect.Equal((true, ProjectsEmptyTone.Error), (page.Empty is { } sentence && sentence.StartsWith("Linear and GitHub data unavailable: ", StringComparison.Ordinal), page.EmptyTone));
+    }
+
+    [Fact]
+    public void Build_tones_the_missing_key_sentence_as_an_error_4588()
+    {
+        var page = PageWith(configured: true, tokenMissing: true, firstRead: false);
+
+        Expect.Equal(ProjectsEmptyTone.Error, page.EmptyTone);
+    }
+
+    [Fact]
+    public void Build_tones_no_projects_yet_and_leading_nothing_as_notes_4588()
+    {
+        (string Case, ProjectsPage Page)[] cases =
+        [
+            ("no Linear", Page(configured: false)),
+            ("leads nothing, owner named", Page()),
+            ("leads nothing, owner unnamed", Page(owner: new ProjectPerson("linear:user/me", Name: null))),
+        ];
+
+        foreach (var (name, page) in cases)
+        {
+            Expect.Equal((name, true, ProjectsEmptyTone.Note), (name, page.Empty is not null, page.EmptyTone));
+        }
+    }
+
+    [Fact]
+    public void Build_has_no_tone_when_there_is_no_sentence_4588()
+    {
+        var page = Page([Fact()]);
+
+        Expect.True(page is { Empty: null, EmptyTone: null });
+    }
+
+    [Fact]
     public void Build_writes_the_freshness_line_in_source_order_with_minutes_and_hours()
     {
         var freshness = Synced(

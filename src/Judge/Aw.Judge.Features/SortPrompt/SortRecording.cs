@@ -18,4 +18,7 @@ internal sealed record SortRecording(string Prompt, string Sent, SessionId? Sess
 
     /// <summary>What was dropped on the way, one line each; kept on the row as 'imagesDropped'.</summary>
     public IReadOnlyList<string> ImagesDropped { get; init; } = [];
+
+    /// <summary>The hook call the sort came from (AW_HOOK_CALL), kept on the decision row.</summary>
+    public HookCall? HookCall { get; init; }
 }

@@ -56,7 +56,7 @@ public sealed class WholeMapSearchTests
         map.ApplySearch([Hit(edge.From)], hitAreas: [], zoomed: false);
 
         var node = map.Geometry.Nodes.First(n => n.Key == edge.From);
-        Assert.Equal(WholeZoomBox.Around([node.Rect]), Assert.Single(asked));
+        Assert.Equal(WholeMapFilter.BoxAround(map.Shown!, [node.Rect]), Assert.Single(asked));
         Assert.False(map.NoMatches);
     }
 

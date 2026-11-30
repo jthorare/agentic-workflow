@@ -19,6 +19,10 @@
     <Style Selector="Border.bar.empty"><Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" /></Style>
     <Style Selector="TextBlock.invalid"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Error}" /></Style>
+    <!-- The delete notice's two looks (#4545). The app-wide QueueStyles rule paints every Border.callout in the attention tint, so the plain notice names its own quiet
+         fill here; only a notice with resources that stayed takes the tint. -->
+    <Style Selector="Border.deleted-notice"><Setter Property="Background" Value="{DynamicResource Brush.Surface2}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" /></Style>
+    <Style Selector="Border.deleted-notice.attn"><Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" /></Style>
   </UserControl.Styles>
   <StackPanel x:Name="WorkflowsRoot" Spacing="{StaticResource Size.PanelGap}">
     <Grid ColumnDefinitions="*,Auto">
@@ -41,9 +45,18 @@
 
     <!-- Level 1: the workflows. -->
     <StackPanel x:Name="WorkflowsListLevel" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding IsList}">
-      <!-- After a delete (spec §4.9): what was kept and freed, and what stayed. No Undo. -->
-      <Border x:Name="WorkflowDeletedNotice" IsVisible="{Binding HasDeletedNotice}" AutomationProperties.Name="{Binding DeletedNoticeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
-        <TextBlock Classes="caption" Text="{Binding DeletedNoticeText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+      <!-- After a delete (spec §4.9, #4545): a callout with a glyph, what was kept and freed and what stayed, and a close. No Undo. It goes on close or when a workflow opens;
+           it takes the attention tint when some resources stayed. -->
+      <Border x:Name="WorkflowDeletedNoticeBox" Classes="callout deleted-notice" Classes.attn="{Binding DeletedNoticeNeedsAction}" Margin="0" IsVisible="{Binding HasDeletedNotice}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.XS}">
+          <TextBlock Classes="caption" Text="✓" Foreground="{DynamicResource Brush.Success}" IsVisible="{Binding !DeletedNoticeNeedsAction}" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock Classes="caption" Text="!" Foreground="{DynamicResource Brush.Attention}" IsVisible="{Binding DeletedNoticeNeedsAction}" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+          <Border x:Name="WorkflowDeletedNotice" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="{Binding DeletedNoticeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
+            <TextBlock Classes="caption" Text="{Binding DeletedNoticeText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="WorkflowDeletedDismiss" Grid.Column="2" Content="×" Click="OnDeletedDismiss" AutomationProperties.AutomationId="WorkflowDeletedDismiss" Padding="6,0" Background="Transparent" BorderThickness="0" VerticalAlignment="Top"
+                  AutomationProperties.Name="{Binding DeletedDismissText}" ToolTip.Tip="{Binding DeletedDismissText}" />
+        </Grid>
       </Border>
       <Border x:Name="WorkflowsPurposeName" AutomationProperties.Name="{Binding Purpose}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="body muted" Text="{Binding Purpose}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -192,7 +205,7 @@
           </Button.Flyout>
         </Button>
       </StackPanel>
-      <!-- The delete confirm (spec §4.9): one sentence for its form and its one fix button. Focus starts on Cancel, Ctrl+Enter presses Delete, Esc closes; Tab stays inside. -->
+      <!-- The delete confirm (spec §4.9): one sentence for its form and its fix button (the run form has two: Open the run and Cancel the run, #4593). Focus starts on Cancel, Ctrl+Enter presses Delete, Esc closes; Tab stays inside. -->
       <Border x:Name="WorkflowDeleteConfirm" Classes="panel" IsVisible="{Binding IsConfirmingDelete}" KeyDown="OnDeleteConfirmKey" KeyboardNavigation.TabNavigation="Cycle"
               AutomationProperties.Name="{Binding DeleteConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
         <StackPanel Spacing="8" Margin="16,8">
@@ -200,11 +213,16 @@
           <Border x:Name="WorkflowDeleteNote" IsVisible="{Binding HasDeleteNote}" AutomationProperties.Name="{Binding DeleteNoteText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption invalid" Text="{Binding DeleteNoteText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
+          <!-- After Cancel the run (#4593): the cancel was sent, or the run had already ended. News, not a refusal, so it is not red. -->
+          <Border x:Name="WorkflowDeleteRunNews" IsVisible="{Binding HasDeleteRunNews}" AutomationProperties.Name="{Binding DeleteRunNewsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
+            <TextBlock Classes="caption" Text="{Binding DeleteRunNewsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button x:Name="WorkflowDeleteCancel" Classes="command-control" Content="{Binding DeleteCancelText}" IsEnabled="{Binding !IsDeleting}" Click="OnDeleteCancel" AutomationProperties.Name="{Binding DeleteCancelText}" />
             <Button x:Name="WorkflowDeleteYes" Classes="command-control destructive" IsVisible="{Binding IsDeleteOffForm}" IsEnabled="{Binding CanConfirmDelete}" Content="{Binding DeleteYesText}" Click="OnDeleteYes" AutomationProperties.Name="{Binding DeleteYesText}" />
             <Button x:Name="WorkflowDeletePause" Classes="command-control primary" IsVisible="{Binding IsDeleteActiveForm}" Content="{Binding DeletePauseText}" Click="OnDeletePause" AutomationProperties.Name="{Binding DeletePauseText}" />
-            <Button x:Name="WorkflowDeleteOpenRun" Classes="command-control primary" IsVisible="{Binding IsDeleteInFlightForm}" Content="{Binding DeleteOpenRunText}" Click="OnDeleteOpenRun" AutomationProperties.Name="{Binding DeleteOpenRunText}" />
+            <Button x:Name="WorkflowDeleteOpenRun" Classes="command-control primary" IsVisible="{Binding IsDeleteInFlightForm}" IsEnabled="{Binding CanOpenDeleteRun}" Content="{Binding DeleteOpenRunText}" Click="OnDeleteOpenRun" AutomationProperties.Name="{Binding DeleteOpenRunText}" />
+            <Button x:Name="WorkflowDeleteCancelRun" Classes="command-control" IsVisible="{Binding IsDeleteInFlightForm}" IsEnabled="{Binding CanCancelDeleteRun}" Content="{Binding DeleteCancelRunText}" Click="OnDeleteCancelRun" AutomationProperties.AutomationId="WorkflowDeleteCancelRun" AutomationProperties.Name="{Binding DeleteCancelRunText}" />
           </StackPanel>
           <TextBlock Classes="caption subtle" Text="{Binding DeleteKeysText}" IsVisible="{Binding IsDeleteOffForm}" AutomationProperties.AccessibilityView="Raw" />
         </StackPanel>

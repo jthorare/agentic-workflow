@@ -17,6 +17,7 @@ internal static class Composition
             .AddSingleton(AwJson.CreateOptions(JudgeJsonContext.Default))   // the Kernel JSON profile: the config file and Core's stored-input JSON
             .AddKernelTelemetry(TelemetryOptions.FromEnvironment("judge", environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSingleton(CallingSession.From(environment("AW_SESSION_ID")))
+            .AddSingleton(CallingHook.From(environment("AW_HOOK_CALL")))
             .AddSingleton(new ProvidersVariable(environment("AW_JUDGE_PROVIDERS")))
             .AddSingleton(new JevImagesVariable(environment(Core.Config.JevImagesSetting.Variable)))
             .AddJudgeCore()

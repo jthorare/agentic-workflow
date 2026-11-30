@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Tests.Workflows;
 /// the rows shown (the shown rows stay the same objects, so the list keeps its scroll), says so while it loads and when it fails, and keeps the older rows on a re-read.
 /// </summary>
 [Lane(TestLane.Unit)]
-public sealed class RunsShowOlderTests
+public sealed partial class RunsShowOlderTests
 {
     private readonly WorkflowsFixture _f = new();
 

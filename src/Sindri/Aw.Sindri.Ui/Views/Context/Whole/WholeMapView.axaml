@@ -164,7 +164,8 @@
         </Grid>
       </Border>
 
-      <!-- The Pages and actions section (pages spec §3.4, mockup section A): a concept's Why drill lists its pages on the right; the node panel opens over it. -->
+      <!-- The Pages and actions section (pages spec §3.4, mockup section A): the Pages tab of an opened concept's list (#4274), or a concept's Why drill, lists its pages on the right,
+           over the list or the canvas; the node panel opens over it. -->
       <Panel IsVisible="{Binding ShowPages}" HorizontalAlignment="Right">
         <wv:PagesSectionView x:Name="WholePages" DataContext="{Binding Pages}" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="14,14,14,56" />
       </Panel>

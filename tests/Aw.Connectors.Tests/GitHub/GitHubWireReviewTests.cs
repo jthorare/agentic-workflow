@@ -136,6 +136,54 @@ public sealed class GitHubWireReviewTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_dismissed_newest_change_request_leaves_no_verdict_and_the_older_change_request_does_not_come_back()
+    {
+        var latest = GitHubWire.LatestReviewStates(
+        [
+            Review("bob", "CHANGES_REQUESTED", "c1", "2026-11-01T10:00:00Z"),
+            Review("bob", "DISMISSED", "c2", "2026-11-01T11:00:00Z"),
+        ]);
+
+        Assert.Equal([("bob", "c1", null)], latest);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_dismissed_change_request_after_an_approval_leaves_no_verdict_and_the_approval_does_not_come_back()
+    {
+        var latest = GitHubWire.LatestReviewStates(
+        [
+            Review("bob", "APPROVED", "c1", "2026-11-01T10:00:00Z"),
+            Review("bob", "DISMISSED", "c2", "2026-11-01T11:00:00Z"),
+        ]);
+
+        Assert.Equal([("bob", "c1", null)], latest);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_approval_after_a_dismissed_review_is_the_verdict()
+    {
+        var latest = GitHubWire.LatestReviewStates(
+        [
+            Review("bob", "DISMISSED", "c1", "2026-11-01T10:00:00Z"),
+            Review("bob", "APPROVED", "c2", "2026-11-01T11:00:00Z"),
+        ]);
+
+        Assert.Equal([("bob", "c2", (string?)"APPROVED")], latest);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_dismissed_older_review_keeps_the_newer_change_request()
+    {
+        var latest = GitHubWire.LatestReviewStates(
+        [
+            Review("bob", "DISMISSED", "c1", "2026-11-01T10:00:00Z"),
+            Review("bob", "CHANGES_REQUESTED", "c2", "2026-11-01T11:00:00Z"),
+        ]);
+
+        Assert.Equal([("bob", "c2", (string?)"CHANGES_REQUESTED")], latest);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void The_newer_review_wins_even_when_it_is_listed_before_the_older_one()
     {
         var latest = GitHubWire.LatestReviews(

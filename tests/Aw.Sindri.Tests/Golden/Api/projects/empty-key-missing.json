@@ -31,5 +31,6 @@
   "projects": [],
   "finished": [],
   "hidden": [],
-  "emptyCode": "linear-key-missing"
+  "emptyCode": "linear-key-missing",
+  "emptyTone": "error"
 }

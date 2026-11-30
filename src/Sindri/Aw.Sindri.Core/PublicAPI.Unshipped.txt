@@ -14141,9 +14141,14 @@ Aw.Sindri.Core.Projects.Cards.ProjectOrigin.Led = 0 -> Aw.Sindri.Core.Projects.C
 Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode
 Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode.LinearKeyMissing = 1 -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode
 Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode.LinearMissing = 0 -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode
+Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone
+Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone.Error = 0 -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone
+Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone.Note = 1 -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone
 Aw.Sindri.Core.Projects.Cards.ProjectsPage
 Aw.Sindri.Core.Projects.Cards.ProjectsPage.EmptyCode.get -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode?
 Aw.Sindri.Core.Projects.Cards.ProjectsPage.EmptyCode.init -> void
+Aw.Sindri.Core.Projects.Cards.ProjectsPage.EmptyTone.get -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone?
+Aw.Sindri.Core.Projects.Cards.ProjectsPage.EmptyTone.init -> void
 Aw.Sindri.Core.Projects.Cards.ProjectsPage.<Clone>$() -> Aw.Sindri.Core.Projects.Cards.ProjectsPage!
 Aw.Sindri.Core.Projects.Cards.ProjectsPage.Deconstruct(out string? Empty, out string? Viewer, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectCard!>! Projects, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectCard!>! Finished, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectCard!>! Hidden) -> void
 Aw.Sindri.Core.Projects.Cards.ProjectsPage.Empty.get -> string?
@@ -23987,11 +23992,12 @@ Aw.Sindri.Core.Graph.Blocks.BlockContext.Tokens.get -> long
 Aw.Sindri.Core.Graph.Blocks.BlockContext.CountTokens(long tokens) -> void
 Aw.Sindri.Core.Graph.Runs.NodeRunUsage
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Of(long tokens) -> string?
+static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Counted(long tokens) -> long
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Tokens(string? usage) -> long
 static Aw.Sindri.Core.Graph.Runs.NodeRunUsage.Total(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Graph.Runs.NodeRun!>! rows) -> long
 Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets
-Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Freeze(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, long? tokens, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Frozen(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long?>
+Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Freeze(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, long? tokens, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Runs.IFrozenRunBudgets.Frozen(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long?>!>
 Aw.Sindri.Core.Graph.Runs.IRunBudgetSource
 Aw.Sindri.Core.Graph.Runs.IRunBudgetSource.DefaultTokens(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long?>
 Aw.Sindri.Core.Profile.RunBudgetSettings

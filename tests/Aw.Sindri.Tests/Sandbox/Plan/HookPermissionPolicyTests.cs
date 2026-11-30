@@ -17,6 +17,7 @@ public sealed class HookPermissionPolicyTests
     [InlineData("external-write-guard", HookTreatment.Drop)]
     [InlineData("fleet-state", HookTreatment.Keep)]
     [InlineData("git-context", HookTreatment.Keep)]
+    [InlineData("hook-run", HookTreatment.Keep)]
     [InlineData("judge-health", HookTreatment.Keep)]
     [InlineData("meta-board-line", HookTreatment.Keep)]
     [InlineData("meta-lane-gate", HookTreatment.Keep)]

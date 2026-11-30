@@ -6,6 +6,36 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>The run page's view model (<see cref="RunDetailViewModel"/>, continued): what a read of the run is turned into: its node types and statuses, its trigger's word, and the failure callout.</summary>
 internal sealed partial class RunDetailViewModel
 {
+    private const string OverBudgetCode = "SND-GRAPH-135";
+    private const string NodeHead = "node '";
+    private const string Separator = ": ";
+
+    // why: the budget served is not compared: a run from before its budget was kept is served the profile's budget as it is now, which may be higher than the one the run ended on (#4601).
+    // A parent whose run_workflow child failed on 135 carries the child's code deeper in its error ("node 'sub' failed: SND-GRAPH-102: the called run ... SND-GRAPH-135: ..."),
+    // so only the code right after the run's own node prefix counts ("node 'ask' failed: ", "... failed on item 2: ", "... no 'out' edge to continue on: "; #4601)
+    private static bool EndedOnItsOwnBudget(string? error)
+    {
+        if (error is null)
+        {
+            return false;
+        }
+
+        var own = 0;
+        if (error.StartsWith(NodeHead, StringComparison.Ordinal))
+        {
+            var close = error.IndexOf('\'', NodeHead.Length);
+            var at = close < 0 ? -1 : error.IndexOf(Separator, close, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return false;
+            }
+
+            own = at + Separator.Length;
+        }
+
+        return string.CompareOrdinal(error, own, OverBudgetCode + Separator, 0, OverBudgetCode.Length + Separator.Length) == 0;
+    }
+
     // The served word tells a CLI or agent start from one by hand (#3683).
     private static string? TriggerKindOf(WorkflowRunView run) => run.TriggerKind is { Length: > 0 } served ? served : KindOf(run.Trigger);
 

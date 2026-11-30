@@ -113,11 +113,7 @@ public static class MergeGate
     {
         var pr = facts.Pr.ToString(CultureInfo.InvariantCulture);
         var ok = ReviewPath.Review(review, pr, facts.CurrentHead);
-        var ready = review.ReadySha is null
-            ? new MergeCheck("ready", Ok: false, $"no ready message for #{pr} naming a sha")
-            : ReviewProof.IsHead(review.ReadySha, facts.CurrentHead)
-                ? new MergeCheck("ready", Ok: true, $"ready at {review.ReadySha}")
-                : new MergeCheck("ready", Ok: false, $"the newest ready is at {review.ReadySha}, the head is {facts.CurrentHead}");
+        var ready = ReviewPath.Ready(review, pr, facts.CurrentHead);
         var counts = ReviewPath.Counts(review);
         return [ok, ready, counts, Order(facts), new MergeCheck("draft", !facts.IsDraft, facts.IsDraft ? "the pull request is a draft" : "ready for review")];
     }

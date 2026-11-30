@@ -24,23 +24,29 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
 {
     /// <summary>Reads the spec of the revision the run walks, with the profile's token budget filled in when the spec sets none.</summary>
     /// <param name="run">The run.</param>
+    /// <param name="keep">True for the run's own load, which keeps the budget it resolved for the run page; false for a batch of a loop, which reads the spec only and never moves the budget the run started with.</param>
     /// <returns>The spec.</returns>
     [Activity("GraphLoad")]
-    public async Task<GraphSpec> LoadAsync(WorkflowRunId run)
+    public async Task<GraphSpec> LoadAsync(WorkflowRunId run, bool keep = true)
     {
         var cancel = ActivityExecutionContext.Current.CancellationToken;
         var row = GraphFailures.Value(await runs.Get(run, cancel).ConfigureAwait(false));
         var spec = GraphFailures.Value(await workflows.GetRevision(row.WorkflowId, row.Revision, cancel).ConfigureAwait(false)).Spec;
+        if (!keep)
+        {
+            return spec;   // why: a batch gets its budget in its input (the parent's); it must not resolve or keep one of its own (#4550)
+        }
+
         // why: the default is read here, in an activity, so its value is recorded in the run's history once and a replay or a later profile edit can't move the budget (#3805); the same value is kept on the run (#4550)
         var tokens = await BudgetOf(run, spec, cancel).ConfigureAwait(false);
         return spec with { Budget = tokens is { } cap ? new GraphBudget(cap) : null };
     }
 
     // The run's budget: the one already kept for it (a retried load), else the spec's, else the profile's now; kept for the run page when it was not.
+    // A store that fails fails the load, which Temporal retries: recomputing from today's profile after a failed read, or going on without a kept budget, would show the page a cap the walk did not use.
     private async Task<long?> BudgetOf(WorkflowRunId run, GraphSpec spec, CancellationToken cancel)
     {
-        var kept = frozen is null ? null : await frozen.Frozen(run, cancel).ConfigureAwait(false);
-        if (kept is { } earlier)
+        if (frozen is not null && GraphFailures.Value(await frozen.Frozen(run, cancel).ConfigureAwait(false)) is { } earlier)
         {
             return earlier > 0 ? earlier : null;
         }
@@ -48,7 +54,7 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
         var tokens = spec.Budget?.Tokens ?? (budgets is null ? null : await budgets.DefaultTokens(cancel).ConfigureAwait(false));
         if (frozen is not null)
         {
-            await frozen.Freeze(run, tokens, cancel).ConfigureAwait(false);
+            _ = GraphFailures.Value(await frozen.Freeze(run, tokens, cancel).ConfigureAwait(false));
         }
 
         return tokens;

@@ -132,6 +132,21 @@ public sealed class CliWorkflowWritesTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Wf_delete_says_to_move_a_folder_back_by_hand_when_it_was_moved_aside_and_not_put_back()
+    {
+        const string Aside = "workflow:drift-check (its folder was moved aside and not put back: Could not put 'workflow/drift-check' back; it is at '/r/.purging-1': busy)";
+        var api = new Api(HttpStatusCode.OK, Body(new DeleteWorkflowResponse(_slug, DateTimeOffset.UnixEpoch, RunsKept: 0, BytesFreed: 0, ResourcesStayed: [Aside, "node:drift-check/a"])));
+
+        _ = await Verbs(_up, api).Delete(["drift-check"], Token);
+
+        // why: a purge looks only at the owner's path, so the purge hint is for node:drift-check/a alone; the moved-aside folder is named with where it is (#4545)
+        Assert.Equal(
+            "Deleted drift-check. 0 runs kept, 0.0 MB freed. These resources stayed: node:drift-check/a; run 'sindri resources purge <owner>' to try again. "
+            + "Move these folders back by hand, a purge can't find them: " + Aside + "\n",
+            _out.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Wf_delete_of_an_active_workflow_prints_the_servers_114_and_exits_2()
     {
         var api = new Api(HttpStatusCode.Conflict, "{\"type\":\"about:blank\",\"title\":\"SND-GRAPH-114\",\"status\":409,\"detail\":\"'drift-check' is active; pause it first, then delete it\"}");

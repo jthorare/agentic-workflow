@@ -40,6 +40,8 @@ stage_current() {
   cp "$HOOKS/adapters/"*.sh "$d/adapters/"
   [ "$1" = 1 ] && cp "$LIBDIR/locks.sh" "$d/lib/locks.sh"
   cp "$LIBDIR/failopen.sh" "$d/lib/failopen.sh"
+  # COSTLIB=1: also the hook cost writer (issue 4256), so the adapters append a record; their output must not change.
+  [ "${COSTLIB:-0}" = 1 ] && cp "$LIBDIR/hook-cost.sh" "$d/lib/hook-cost.sh"
   printf '%s' "$d"
 }
 stage_baseline() {
@@ -156,6 +158,14 @@ $INJECT
   if [ -f "$log" ] && grep -q "$SECRET" "$log"; then
     echo "FAIL: $name — payload content reached the log"; fail=1; return
   fi
+  # WANT_COSTS=N: the current run appended N hook cost records (issue 4256), none of them with payload content.
+  if [ -n "${WANT_COSTS:-}" ]; then
+    got="$(cat "$st/hook-costs/"*.jsonl 2> /dev/null | wc -l | tr -d ' ')"
+    [ "$got" = "$WANT_COSTS" ] || { echo "FAIL: $name — expected $WANT_COSTS cost records, got $got"; fail=1; return; }
+    if grep -rqF "$SECRET" "$st/hook-costs" 2> /dev/null; then
+      echo "FAIL: $name — payload content reached hook-costs/"; fail=1; return
+    fi
+  fi
   echo "PASS: $name (rc=$r1)"
 }
 
@@ -230,9 +240,16 @@ run_case "meta-stop-gate: empty stdin" meta-stop-gate.sh "" "meta-stop-gate empt
 run_case "meta-stop-gate: no transcript_path" meta-stop-gate.sh '{"session_id":"s1"}' "meta-stop-gate field-missing" AW_META_BIN="$FAKE_BIN/aw-meta"
 run_case "meta-stop-gate: aw-meta errors" meta-stop-gate.sh "$META_STOP" "meta-stop-gate meta-exit-2" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 run_case "meta-stop-gate: nothing owed logs nothing" meta-stop-gate.sh "$META_STOP" "-" AW_META_BIN="$FAKE_BIN/aw-meta"
+# HOME, AW_STATE_DIR and AW_META_BIN all unset (#4613): no path to aw-meta is left, so the hook has nothing to gate and
+# exits 0. An empty AW_META_BIN reads as unset in the hook's ${AW_META_BIN:-...}. The second row takes the tmux team lookup too.
+NO_HOME=1 WANT_RC=0 run_case "meta-stop-gate: HOME, AW_STATE_DIR and AW_META_BIN unset" meta-stop-gate.sh "$META_STOP" "-" AW_META_BIN=
+NO_HOME=1 WANT_RC=0 run_case "meta-stop-gate: HOME, AW_STATE_DIR and AW_META_BIN unset, on a tmux socket" meta-stop-gate.sh "$META_STOP" "-" AW_META_BIN= TMUX=/tmp/tmux-0/teamx,1,0
 run_case "meta-outbox: empty stdin" meta-outbox.sh "" "meta-outbox empty-input" AW_META_BIN="$FAKE_BIN/aw-meta"
 run_case "meta-outbox: aw-meta errors" meta-outbox.sh "$META_SEND" "meta-outbox meta-exit-2" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 run_case "meta-outbox: recorded send logs nothing" meta-outbox.sh "$META_SEND" "-" AW_META_BIN="$FAKE_BIN/aw-meta"
+# Like meta-stop-gate (#4613): with HOME, AW_STATE_DIR and AW_META_BIN all unset there is no aw-meta to record with, exit 0.
+NO_HOME=1 WANT_RC=0 run_case "meta-outbox: HOME, AW_STATE_DIR and AW_META_BIN unset" meta-outbox.sh "$META_SEND" "-" AW_META_BIN=
+NO_HOME=1 WANT_RC=0 run_case "meta-outbox: HOME, AW_STATE_DIR and AW_META_BIN unset, on a tmux socket" meta-outbox.sh "$META_SEND" "-" AW_META_BIN= TMUX=/tmp/tmux-0/teamx,1,0
 # --- meta-lane-gate.sh (non-Claude lane hook) and session-id-report.sh (SessionStart), in a lane ---
 LANE="AW_META_TEAM=t1 AW_META_LANE=api AW_META_LANE_PID=$$ AW_META_LANE_AGENT=codex AW_META_LANE_PROC=codex"
 META_LANE_PROMPT='{"hook_event_name":"UserPromptSubmit","session_id":"s1","prompt":"hi"}'
@@ -254,6 +271,9 @@ run_case "meta-board-line: board-line errors" meta-board-line.sh "$META_LANE_PRO
 # shellcheck disable=SC2086
 run_case "meta-board-line: unchanged board logs nothing" meta-board-line.sh "$META_LANE_PROMPT" "-" $LANE AW_META_BIN="$FAKE_BIN/aw-meta"
 run_case "meta-board-line: outside a lane logs nothing" meta-board-line.sh "$SECRET" "-" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
+# In a lane session with HOME, AW_STATE_DIR and AW_META_BIN all unset (#4613): no aw-meta to ask, exit 0.
+# shellcheck disable=SC2086
+NO_HOME=1 WANT_RC=0 run_case "meta-board-line: a lane session, HOME, AW_STATE_DIR and AW_META_BIN unset" meta-board-line.sh "$META_LANE_PROMPT" "-" $LANE AW_META_BIN=
 # shellcheck disable=SC2086
 run_case "meta-lane-gate: outside a lane logs nothing" meta-lane-gate.sh "$SECRET" "-" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 # shellcheck disable=SC2086
@@ -269,6 +289,53 @@ run_case "session-id-report: a lane name that is a path" session-id-report.sh '{
 # shellcheck disable=SC2086
 run_case "session-id-report: a recorded id logs nothing" session-id-report.sh '{"session_id":"abc-123"}' "-" $LANE
 run_case "session-id-report: outside a lane logs nothing" session-id-report.sh "$SECRET" "-"
+# HOME and AW_STATE_DIR unset in a lane session (#4627): both hooks exit 0. With AW_META_DIR set the lane state still has a place, so
+# they carry on: meta-lane-gate finds no aw-meta (AW_META_BIN unset too) and session-id-report records the id there.
+NO_STATE_META="$(mktemp -d)"
+# shellcheck disable=SC2086
+NO_HOME=1 WANT_RC=0 run_case "meta-lane-gate: AW_META_DIR set, HOME, AW_STATE_DIR and AW_META_BIN unset" meta-lane-gate.sh "$META_LANE_PROMPT" "-" $LANE AW_META_DIR="$NO_STATE_META" AW_META_BIN=
+# shellcheck disable=SC2086
+NO_HOME=1 WANT_RC=0 run_case "session-id-report: AW_META_DIR set, HOME and AW_STATE_DIR unset" session-id-report.sh '{"session_id":"abc-123"}' "-" $LANE AW_META_DIR="$NO_STATE_META"
+if [ "$(cat "$NO_STATE_META/lane-sessions/api" 2> /dev/null)" = abc-123 ]; then
+  echo "PASS: session-id-report: AW_META_DIR set, HOME and AW_STATE_DIR unset records the id under AW_META_DIR"
+else
+  echo "FAIL: session-id-report: AW_META_DIR set, HOME and AW_STATE_DIR unset — no id under AW_META_DIR"; fail=1
+fi
+# With no state directory at all the default path would be /.agentic-workflow. Neither hook may make, write or remove anything
+# under it: mkdir, mktemp and unlink are stubs that record such a call and refuse it (every write in the hooks follows a mkdir).
+ROOTW_BIN="$(mktemp -d)"
+for tool in mkdir mktemp unlink; do
+  cat > "$ROOTW_BIN/$tool" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do case "\$a" in /.agentic-workflow*) printf '%s %s\n' "$tool" "\$a" >> "\$ROOTW_LOG"; exit 1 ;; esac; done
+exec "$(type -P "$tool")" "\$@"
+EOF
+  chmod +x "$ROOTW_BIN/$tool"
+done
+# no_root_write <name> <hook> <stdin> [VAR=value ...]: exit 0, no output, no recorded call.
+no_root_write() {
+  local name="$1" hook="$2" input="$3"; shift 3
+  local cur t rc
+  cur="$(stage_current 1)"; t="$(mktemp -d)"
+  printf '%s' "$input" > "$t/in"
+  bounded "$t/1" "$t/in" env -u HOME -u AW_STATE_DIR ROOTW_LOG="$t/log" PATH="$ROOTW_BIN:$FAKE_BIN:$BASE_PATH" "$@" bash "$cur/$hook"
+  rc="$(cat "$t/1.r")"
+  if [ "$rc" != 0 ] || [ -s "$t/1.o" ] || [ -s "$t/1.e" ]; then
+    echo "FAIL: $name — expected exit 0 and no output, got rc=$rc out=$(cat "$t/1.o") err=$(sed "s#$cur#<stage>#g" "$t/1.e")"; fail=1; return
+  fi
+  if [ -s "$t/log" ]; then
+    echo "FAIL: $name — touched the root directory: $(paste -sd';' "$t/log")"; fail=1; return
+  fi
+  echo "PASS: $name (rc=$rc)"
+}
+# shellcheck disable=SC2086
+no_root_write "meta-lane-gate: a prompt, no state directory: nothing under /" meta-lane-gate.sh "$META_LANE_PROMPT" $LANE AW_META_BIN="$FAKE_BIN/aw-meta"
+# shellcheck disable=SC2086
+no_root_write "meta-lane-gate: a stop with a reply, no state directory: nothing under /" meta-lane-gate.sh "$META_LANE_STOP" $LANE AW_META_BIN="$FAKE_BIN/aw-meta"
+# shellcheck disable=SC2086
+no_root_write "session-id-report: a reported id, no state directory: nothing under /" session-id-report.sh '{"hook_event_name":"SessionStart","session_id":"abc-123"}' $LANE
+no_root_write "session-id-report: a nested agent, no state directory: nothing under /" session-id-report.sh '{"hook_event_name":"SessionStart","session_id":"abc-123"}' AW_META_TEAM=t1 AW_META_LANE=api
+no_root_write "session-id-report: a Sindri launch, no state directory: nothing under /" session-id-report.sh '{"session_id":"abc-123"}' AW_SINDRI_LAUNCH=launch-9
 
 # --- sindri-tasks.sh (UserPromptSubmit): logs nothing, so its baseline is itself ---
 WANT_RC=0 run_case "sindri-tasks: unparsable stdin" sindri-tasks.sh "$SECRET {" "-"
@@ -339,7 +406,8 @@ OUTBOX2="$(mktemp -d)"; printf 'not json\n' > "$OUTBOX2/s1.jsonl"
 CLAIM2="$(mktemp)"; echo '{"type":"assistant","message":{"content":[{"type":"text","text":"All done."}]}}' > "$CLAIM2"
 hostile() {
   local label="$1" hook="$2" input="$3"; shift 3
-  NO_HOME=1 run_case "$label, HOME unset" "$hook" "$input" "?" "$@"
+  # NO_HOME_RC: the exit code the HOME-unset row must have (unset = only the comparison with the baseline copy).
+  NO_HOME=1 WANT_RC="${NO_HOME_RC:-}" run_case "$label, HOME unset" "$hook" "$input" "?" "$@"
   CASE_PATH="$FAKE_BIN:$NO_DATE" run_case "$label, date missing" "$hook" "$input" "?" "$@"
   FIFO_LOG=1 run_case "$label, log is a FIFO" "$hook" "$input" "?" "$@"
 }
@@ -355,14 +423,15 @@ hostile "meta-stop-gate: aw-meta errors" meta-stop-gate.sh "$META_STOP" AW_META_
 hostile "meta-outbox: aw-meta errors" meta-outbox.sh "$META_SEND" AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 # shellcheck disable=SC2086
 hostile "meta-board-line: aw-meta errors" meta-board-line.sh "$META_LANE_PROMPT" $LANE AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
+# meta-lane-gate and session-id-report with HOME and AW_STATE_DIR unset (#4627): no state directory, so they exit 0.
 # shellcheck disable=SC2086
-hostile "meta-lane-gate: aw-meta errors at stop" meta-lane-gate.sh "$META_LANE_STOP" $LANE AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
+NO_HOME_RC=0 hostile "meta-lane-gate: aw-meta errors at stop" meta-lane-gate.sh "$META_LANE_STOP" $LANE AW_META_BIN="$FAKE_BIN/aw-meta" META_MODE=2
 # shellcheck disable=SC2086
-hostile "meta-lane-gate: unreadable payload" meta-lane-gate.sh "$SECRET" $LANE AW_META_BIN="$FAKE_BIN/aw-meta"
+NO_HOME_RC=0 hostile "meta-lane-gate: unreadable payload" meta-lane-gate.sh "$SECRET" $LANE AW_META_BIN="$FAKE_BIN/aw-meta"
 # shellcheck disable=SC2086
-hostile "session-id-report: unreadable payload" session-id-report.sh "$SECRET" $LANE
+NO_HOME_RC=0 hostile "session-id-report: unreadable payload" session-id-report.sh "$SECRET" $LANE
 # shellcheck disable=SC2086
-hostile "session-id-report: a reported id" session-id-report.sh '{"session_id":"abc-123"}' $LANE
+NO_HOME_RC=0 hostile "session-id-report: a reported id" session-id-report.sh '{"session_id":"abc-123"}' $LANE
 hostile "outbox-flush: outbox unreadable" outbox-flush.sh '{"session_id":"s1","teammate_name":"t"}' AW_OUTBOX_DIR="$OUTBOX2"
 for h in block-destructive block-push-main detect-secrets; do
   hostile "$h: Bash call without a command" "$h.sh" '{"tool_name":"Bash","tool_input":{"cmd":"x"}}'
@@ -375,6 +444,7 @@ done
 # --- Provider adapters ---
 EXIT3="$(mktemp -d)/exit3.sh"; printf '#!/usr/bin/env bash\nexit 3\n' > "$EXIT3"
 PRE='{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}'
+PRE_DENY='{"hook_event_name":"PreToolUse","session_id":"sess-fo1","tool_name":"Bash","tool_input":{"command":"git reset --hard '"$SECRET"'"}}'
 for p in codex cursor; do
   HOOK_ARGS="/nonexistent/hook.sh" run_case "$p adapter: hook script missing" "adapters/$p.sh" "$PRE" "$p-adapter hook-script-missing"
   HOOK_ARGS="$EXIT3" run_case "$p adapter: hook exits 3" "adapters/$p.sh" "$PRE" "$p-adapter hook-exit-3"
@@ -382,6 +452,12 @@ for p in codex cursor; do
   HOOK_ARGS="block-destructive.sh" run_case "$p adapter: unparsable host payload" "adapters/$p.sh" "$SECRET {" "$p-adapter input-unparsable"
   HOOK_ARGS="block-destructive.sh" run_case "$p adapter: empty host payload" "adapters/$p.sh" "" "$p-adapter empty-input"
   HOOK_ARGS="block-destructive.sh" run_case "$p adapter: allowing hook logs nothing" "adapters/$p.sh" "$PRE" "-"
+  # With the hook cost writer installed (issue 4256) the adapters stay identical to the baseline and add one record per call.
+  COSTLIB=1 WANT_COSTS=1 HOOK_ARGS="block-destructive.sh" run_case "$p adapter + cost record: allow unchanged" "adapters/$p.sh" "$PRE" "-"
+  COSTLIB=1 WANT_COSTS=1 HOOK_ARGS="block-destructive.sh" run_case "$p adapter + cost record: deny unchanged" "adapters/$p.sh" "$PRE_DENY" "-"
+  COSTLIB=1 WANT_COSTS=1 HOOK_ARGS="$EXIT3" run_case "$p adapter + cost record: hook exits 3 unchanged" "adapters/$p.sh" "$PRE" "$p-adapter hook-exit-3"
+  COSTLIB=1 WANT_COSTS=0 HOOK_ARGS="/nonexistent/hook.sh" run_case "$p adapter + cost record: missing script records nothing" "adapters/$p.sh" "$PRE" "$p-adapter hook-script-missing"
+  COSTLIB=1 WANT_COSTS=0 NO_HOME=1 HOOK_ARGS="block-destructive.sh" run_case "$p adapter + cost record: HOME unset records nothing" "adapters/$p.sh" "$PRE" "-"
 done
 # One bad host payload is one event: the hook behind the adapter doesn't add field-missing.
 HOOK_ARGS="--event beforeShellExecution block-destructive.sh" run_case "cursor adapter: garbage shell payload counts once" adapters/cursor.sh "$SECRET" "cursor-adapter input-unparsable"

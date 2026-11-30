@@ -93,7 +93,7 @@ public sealed class WholeMapSearchFilterTests
 
         map.ApplySearch([Hit(match)], hitAreas: [], zoomed: false);
 
-        Assert.Equal(WholeZoomBox.Around([.. map.Shown!.Nodes.Select(n => n.Rect)]), map.FitBox);
+        Assert.Equal(WholeMapFilter.BoxAround(map.Shown!, [.. map.Shown!.Nodes.Select(n => n.Rect)]), map.FitBox);
         Assert.NotEqual(map.Geometry.World, map.FitBox);
     }
 
@@ -147,7 +147,7 @@ public sealed class WholeMapSearchFilterTests
         Assert.True(zoomed);
         Assert.Equal(keep.Order(StringComparer.Ordinal), shown.Nodes.Select(n => n.Key).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.All(shown.Edges, e => Assert.True(keep.Contains(e.From) && keep.Contains(e.To)));
-        Assert.Equal(WholeZoomBox.Around([.. shown.Nodes.Select(n => n.Rect)]), map.FitBox);
+        Assert.Equal(WholeMapFilter.BoxAround(shown, [.. shown.Nodes.Select(n => n.Rect)]), map.FitBox);
 
         map.Unzoom();
 

@@ -74,12 +74,12 @@ internal static partial class Labels
     internal const string ContextWholeConceptEmpty = "No files in this concept yet.";
 
     /// <summary>One tab over a concept's list.</summary>
-    /// <param name="tab">all, code, feature or record.</param>
+    /// <param name="tab">all, code, feature, record or pages.</param>
     /// <param name="count">How many items the tab holds.</param>
-    /// <returns>"Code 1980".</returns>
+    /// <returns>"Code 1980", "Pages 3".</returns>
     internal static string ContextWholeConceptTab(string tab, int count)
     {
-        var name = tab switch { "code" => "Code", "feature" => "Features", "record" => "Records", _ => "All" };
+        var name = tab switch { "code" => "Code", "feature" => "Features", "record" => "Records", "pages" => "Pages", _ => "All" };
         return string.Create(CultureInfo.InvariantCulture, $"{name} {count}");
     }
 
@@ -122,6 +122,14 @@ internal static partial class Labels
     /// <returns>"412 items · 655 links · built 23 Oct 2026 06:00".</returns>
     internal static string ContextWholeSize(int items, int links, DateTimeOffset builtAt) =>
         string.Create(CultureInfo.InvariantCulture, $"{items} items · {links} links · built {builtAt:d MMM yyyy HH:mm}");
+
+    /// <summary>The size line while a search or a zoom on an answer filters the map (issue 4306): what is drawn of the whole map.</summary>
+    /// <param name="items">The items drawn, and the map's items.</param>
+    /// <param name="links">The links drawn, and the map's links.</param>
+    /// <param name="builtAt">When the map was built, in local time.</param>
+    /// <returns>"13 of 412 items · 12 of 655 links · built 23 Oct 2026 06:00".</returns>
+    internal static string ContextWholeSizeFiltered((int Shown, int All) items, (int Shown, int All) links, DateTimeOffset builtAt) =>
+        string.Create(CultureInfo.InvariantCulture, $"{items.Shown} of {items.All} items · {links.Shown} of {links.All} links · built {builtAt:d MMM yyyy HH:mm}");
 
     /// <summary>A tile's count.</summary>
     /// <param name="members">How many items.</param>

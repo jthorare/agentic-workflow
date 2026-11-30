@@ -5,8 +5,8 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>
 /// Show older runs (<see cref="RunsViewModel"/>, continued; #3305): Sindri serves the newest 50 runs and says when older ones exist; each press reads the page past every
-/// run shown so far and appends it under the rows, so the rows already shown stay and the list keeps its scroll. Pages are by offset, so a run that came in since pushes the
-/// next page down by one: a run already shown is skipped, never listed twice. A re-read of the newest page keeps the older rows, and every run the new page pushed out.
+/// run shown so far and appends it under the rows, so the rows already shown stay and the list keeps its scroll. Each page is asked for by the oldest run shown (?before=), so a
+/// run that came in or went away since moves nothing; a run already shown is still skipped, never listed twice. A re-read of the newest page keeps the older rows, and every run the new page pushed out.
 /// </summary>
 internal sealed partial class RunsViewModel
 {

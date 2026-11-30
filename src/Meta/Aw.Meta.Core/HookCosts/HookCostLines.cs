@@ -1,0 +1,84 @@
+using System.Text;
+using System.Text.Json;
+
+namespace Aw.Meta.Core.HookCosts;
+
+/// <summary>Reads a session file's text into records. A line it can't use is left out and counted, never guessed at.</summary>
+public static class HookCostLines
+{
+    /// <summary>The longest line read, in bytes. A record is about 150 bytes.</summary>
+    public const int MaxLineBytes = 4096;
+
+    private const int Version = 1;
+    private const int MaxNameLength = 64;
+
+    /// <summary>Parses the text of one session file.</summary>
+    /// <param name="text">The file's text.</param>
+    /// <returns>The records in file order, and the count of lines left out: a last line with no line end, a line over 4 KiB, a line that is not a version 1 record.</returns>
+    public static HookCostBatch Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var records = new List<HookCostRecord>();
+        var (cutOff, oversize, invalid) = (0, 0, 0);
+        var start = 0;
+        while (start < text.Length)
+        {
+            var end = text.IndexOf('\n', start);
+            var line = text.AsMemory(start, (end < 0 ? text.Length : end) - start);
+            start = end < 0 ? text.Length : end + 1;
+            if (line.Span.IsWhiteSpace())
+            {
+                continue;
+            }
+
+            if (end < 0)
+            {
+                cutOff++;
+            }
+            else if (Encoding.UTF8.GetByteCount(line.Span) > MaxLineBytes)
+            {
+                oversize++;
+            }
+            else if (Record(line) is { } record)
+            {
+                records.Add(record);
+            }
+            else
+            {
+                invalid++;
+            }
+        }
+
+        return new HookCostBatch(records, new HookCostSkips(cutOff, oversize, invalid));
+    }
+
+    private static HookCostRecord? Record(ReadOnlyMemory<char> line)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || Number(root, "v") != Version || Name(root, "hook") is not { } hook || Name(root, "provider") is not { } provider)
+            {
+                return null;
+            }
+
+            var rc = Number(root, "rc");
+            return new HookCostRecord(provider, hook, Number(root, "ts"), rc is >= int.MinValue and <= int.MaxValue ? (int)rc : null, Number(root, "us") is >= 0 and var us ? us : null, Number(root, "out") ?? 0, Number(root, "err") ?? 0) { BudgetSkip = Number(root, "skip") == 1 };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // A hook or provider name: the record contract's characters only, so a name is safe in a flag file's name.
+    private static string? Name(JsonElement root, string property) =>
+        root.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 and <= MaxNameLength } name
+        && name.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or ':' or '-')
+            ? name
+            : null;
+
+    private static long? Number(JsonElement root, string property) =>
+        root.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
+}

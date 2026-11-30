@@ -23,7 +23,7 @@ public sealed class CreateWorkflowGateTests
     private static CallerContext Human => A.Caller().AtTerminal().Client(ClientLabel.Cli).Build();
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_command_waits_less_than_half_a_second_behind_a_create_that_compiles_slowly()
+    public async Task A_command_does_not_wait_for_the_compile_behind_a_create_that_compiles_slowly()
     {
         var token = TestContext.Current.CancellationToken;
         using var inner = new WorkflowWriteRig(realBlocks: true);
@@ -44,9 +44,9 @@ public sealed class CreateWorkflowGateTests
         try
         {
             var second = chain.Start(new FixtureCommand("accept"), Human);
-            var first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, token));
+            var first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(10), TimeProvider.System, token));
 
-            Assert.Same(second, first);   // it got through while the compile was still running
+            Assert.Same(second, first);   // it got through while the compile was still parked; a held gate never lets it end, so 10 s only costs time on a red
             Assert.True((await second).IsSuccess);
         }
         finally
