@@ -150,4 +150,41 @@ public sealed class WorkflowsDeleteRunWaitTests
         // the page can't see that run end, so it does not hold Delete for good: it says to check the run
         Assert.Equal((true, true, "Cancel sent. The run isn't in the runs shown here, so check it before you delete."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
     }
+
+    [Fact]
+    public async Task The_waiting_Delete_form_offers_Open_the_run_which_opens_the_cancelled_run()
+    {
+        var page = await WaitingForm();
+
+        // a cancelled run that never ends holds Delete: the form gives the way to it, as the run form did (#4682). Cancel the run is not offered twice.
+        Assert.Equal((true, true, false), (page.ShowsDeleteOpenRun, page.CanOpenDeleteRun, page.CanCancelDeleteRun));
+        await page.OpenDeleteRun(Token);
+
+        Assert.Equal((true, RunId, false), (page.IsRun, page.Run.Id, page.IsConfirmingDelete));
+    }
+
+    [Fact]
+    public async Task Open_the_run_leaves_the_Delete_form_when_the_run_has_ended()
+    {
+        var page = await WaitingForm();
+        var told = Told(page);
+        ServeRunAs("cancelled");
+
+        await page.Show(Url, Token);
+
+        Assert.Equal((true, true, false, false), (page.IsDeleteOffForm, page.CanConfirmDelete, page.ShowsDeleteOpenRun, page.CanOpenDeleteRun));
+        Assert.Contains(nameof(WorkflowsPageViewModel.ShowsDeleteOpenRun), told, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_Delete_form_that_waits_for_no_run_has_no_Open_the_run()
+    {
+        var page = await RunForm();
+        Assert.Equal((true, true), (page.ShowsDeleteOpenRun, page.CanOpenDeleteRun));   // the run form's own
+        _f.Server.CancelWorkflowRunAnswer = RouteAnswer.Problem("workflow-runs-run-cancel", "already-ended");
+
+        await page.CancelDeleteRun(Token);
+
+        Assert.Equal((true, true, false, false), (page.IsDeleteOffForm, page.CanConfirmDelete, page.ShowsDeleteOpenRun, page.CanOpenDeleteRun));
+    }
 }

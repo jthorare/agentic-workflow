@@ -104,6 +104,9 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>The run the in-flight form opens, from the 115 answer's runId member; empty otherwise.</summary>
     public string DeleteRunId { get; private set; } = string.Empty;
 
+    /// <summary>True when the form shows Open the run.</summary>
+    public bool ShowsDeleteOpenRun => IsDeleteInFlightForm;
+
     /// <summary>True when Open the run can be pressed: the 115 answer named the run. When it did not, the button is off and the note says why.</summary>
     public bool CanOpenDeleteRun => IsDeleteInFlightForm && DeleteRunId.Length > 0;
 
