@@ -19,8 +19,13 @@ internal sealed partial class WorkflowsPageViewModel
         if (failure.CalledRun is { } called)
         {
             // why: the called run is another workflow's, so its workflow is opened first: the run page then draws that workflow's graph and Back goes to its runs (#4656)
-            await OpenWorkflow(called[..called.IndexOf('@', StringComparison.Ordinal)], cancellationToken).ConfigureAwait(true);
-            await OpenRun(called, cancellationToken).ConfigureAwait(true);
+            var slug = called[..called.IndexOf('@', StringComparison.Ordinal)];
+            await OpenWorkflow(slug, cancellationToken).ConfigureAwait(true);
+            if (IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+            {
+                await OpenRun(called, cancellationToken).ConfigureAwait(true);   // why: Back, or another workflow opened during the read, is where the person went: the run does not pull the page back (#4672)
+            }
+
             return;
         }
 
