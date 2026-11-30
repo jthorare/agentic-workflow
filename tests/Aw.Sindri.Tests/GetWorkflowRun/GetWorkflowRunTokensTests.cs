@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.GetWorkflowRun;
 
-/// <summary>#3805: the run read's 'tokens' holds what the run's node runs used, summed over their usage, and its budget: the spec's, else the profile's, else null.</summary>
+/// <summary>#3805: the run read's 'tokens' holds what the run's node runs used, summed over their usage, and its budget: the one the run started with, else its spec's, else null (never the profile's as it is now, #4657).</summary>
 [Lane(TestLane.Unit)]
 public sealed class GetWorkflowRunTokensTests
 {
@@ -45,15 +45,6 @@ public sealed class GetWorkflowRunTokensTests
     }
 
     [Fact]
-    public async Task A_spec_without_a_budget_shows_the_profiles()
-    {
-        await Insert(budget: null, ("first", NodeRunUsage.Of(70)));
-        _budgets.Tokens = 1000;
-
-        Assert.Equal(new RunTokens(Used: 70, Budget: 1000), await Read());
-    }
-
-    [Fact]
     public async Task With_neither_the_budget_is_null()
     {
         await Insert(budget: null, ("first", NodeRunUsage.Of(70)));
@@ -71,12 +62,13 @@ public sealed class GetWorkflowRunTokensTests
     }
 
     [Fact]
-    public async Task A_run_with_no_kept_budget_and_no_spec_budget_shows_the_profiles_as_it_is_now()
+    public async Task A_run_with_no_kept_budget_and_no_spec_budget_shows_none_whatever_the_profile_says_now()
     {
+        // #4657: a run from before its budget was kept never had the profile's budget of today; "548 / 100,000 tokens" on such a run was a budget it never ran under
         await Insert(budget: null, ("first", NodeRunUsage.Of(70)));
         _budgets.Tokens = 5000;
 
-        Assert.Equal(new RunTokens(Used: 70, Budget: 5000), await Read());
+        Assert.Equal(new RunTokens(Used: 70, Budget: null), await Read());
     }
 
     [Fact]
