@@ -378,7 +378,7 @@ public sealed class RunCalledRunFailureTests
         var returning = page.ReturnToParentRun(Token);
         page.Back();   // up to the called workflow's runs
         gate.SetResult();
-        await returning;
+        Assert.True(await returning, "the page had no way back to the parent run");
 
         Assert.Equal((true, "nightly"), (page.IsRuns, page.Runs.Slug));
     }
