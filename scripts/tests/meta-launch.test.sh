@@ -835,8 +835,7 @@ check "init-launcher: Warp installed and a terminals.json terminal on PATH: Warp
 printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/alacritty"; chmod +x "$WORK/warpbin/alacritty"
 OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERMINAL=alacritty AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
 check "init-launcher: Warp installed, \$TERMINAL is alacritty: alacritty" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$OUT")" '["exec-template","Alacritty"]'
-mkdir -p "$WORK/fake-warp.app"
-OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_WARP_APP="$WORK/fake-warp.app" AW_LAUNCHER_CONFIG="$INIT" bash -c 'uname() { echo Darwin; }; export -f uname; exec bash "$0" --init-launcher --stdout' "$DIR/meta-launch.sh" 2>&1)"
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash -c 'uname() { echo Darwin; }; export -f uname; exec bash "$0" --init-launcher --stdout' "$DIR/meta-launch.sh" 2>&1)"
 check "init-launcher: macOS with Warp.app present: default-terminal" "$(jq -c .viewer <<< "$OUT")" '{"kind":"default-terminal"}'
 
 # ---- run-2 fixes (PR 261) ----

@@ -151,7 +151,7 @@ check "Linux --no-open: no terminal is run" "$(ls "$WORK"/*.calls 2> /dev/null |
 
 # ---- --viewer and --init-launcher ----
 INIT="$WORK/init.json"
-init() { env -i HOME="$HOME" PATH="$1:$FARM" AW_LAUNCHER_CONFIG="$INIT" AW_WARP_APP="$WORK/NoWarp.app" "${@:2}" 2>&1 | jq -c .viewer 2> /dev/null; true; }
+init() { env -i HOME="$HOME" PATH="$1:$FARM" AW_LAUNCHER_CONFIG="$INIT" "${@:2}" 2>&1 | jq -c .viewer 2> /dev/null; true; }
 check "--init-launcher --viewer default-terminal forces it" "$(init "$WORK/fakes-lin-xdg" DISPLAY=:0 bash "$DIR/meta-launch.sh" --init-launcher --stdout --viewer default-terminal)" '{"kind":"default-terminal"}'
 check "--init-launcher on macOS without Warp picks default-terminal" "$(init "$WORK/fakes-mac" bash "$DIR/meta-launch.sh" --init-launcher --stdout)" '{"kind":"default-terminal"}'
 rm -f "$INIT"

@@ -7,6 +7,7 @@ PATH # executable search path (OS)
 SHELL # the user's login shell, set by the OS (the lane drops to it when its agent exits)
 LANG # the locale, set by the OS or shell
 TERM # set by the terminal
+TERMINAL # the terminal program name, set by the user's desktop or shell (read by meta-launch.sh --init-launcher)
 USER # login name (OS)
 LOGNAME # login name (OS), read when USER is unset
 SUDO_USER # the account that ran sudo (sudo sets it)

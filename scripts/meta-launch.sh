@@ -24,7 +24,6 @@
 #   AW_META_CONFIG      team config (default $AW_STATE_DIR/meta/teams/<team>/team.json, or the legacy $AW_STATE_DIR/meta/team.json; `aw-meta team-init` writes it)
 #   AW_META_TEAM        the team to launch (same as --team); with one team on disk, or a legacy config, none is needed (scripts/meta-team-lib.sh)
 #   AW_LAUNCHER_CONFIG  the launcher file (default $AW_STATE_DIR/launcher.json); passed on to each lane's session
-#   AW_WARP_APP         the Warp app --init-launcher looks for on macOS (default /Applications/Warp.app; tests)
 #   AW_META_COMMAND_GRACE  seconds the default-terminal viewer waits on macOS for each lane's .command file to start (default 20), then removes its temp dir
 #   AW_WARP_LAUNCH_DIR  default ${XDG_DATA_HOME:-~/.local/share}/warp-terminal/launch_configurations (Linux),
 #                       ~/.warp/launch_configurations (macOS)

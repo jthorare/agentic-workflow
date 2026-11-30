@@ -225,7 +225,7 @@ check "no run printed 'window for'" "$(grep -c 'window for' <<< "$ALL_OUT")" "0"
 
 # ---- --viewer and --init-launcher ----
 INIT="$WORK/init.json"
-init() { env -i HOME="$HOME" PATH="$1:$FARM" AW_LAUNCHER_CONFIG="$INIT" AW_WARP_APP="$WORK/NoWarp.app" "${@:2}" 2>&1 | jq -c .viewer 2> /dev/null; true; }
+init() { env -i HOME="$HOME" PATH="$1:$FARM" AW_LAUNCHER_CONFIG="$INIT" "${@:2}" 2>&1 | jq -c .viewer 2> /dev/null; true; }
 check "--init-launcher --viewer rex writes the kind" "$(init "$WORK/fakes-rex" DISPLAY=:0 bash "$DIR/meta-launch.sh" --init-launcher --stdout --viewer rex)" '{"kind":"rex"}'
 check "--init-launcher never picks rex by itself, with rex on PATH" "$(init "$WORK/fakes-rex" DISPLAY=:0 bash "$DIR/meta-launch.sh" --init-launcher --stdout | grep -c '"rex"')" "0"
 rm -f "$INIT"
