@@ -61,6 +61,9 @@ internal sealed class SqliteMetaEventStore(MetaDatabase database) : IMetaEventSt
         }
     }
 
+    public ValueTask<Result<IReadOnlyList<MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) =>
+        database.Query(MetaEventSql.ReadNewest(kind, lane, max), MetaEventSql.ReadEvent, cancellationToken);
+
     public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) =>
         database.Write(async work => await SqliteQueries.Execute(work, MetaEventSql.Prune(olderThan), cancellationToken).ConfigureAwait(false), cancellationToken);
 }
