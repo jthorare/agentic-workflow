@@ -117,7 +117,8 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
         Assert.False(Named<Button>(window, "WorkflowDeleteYes").IsEffectivelyEnabled);
         Assert.False(Visible(window, "WorkflowDeleteCancelRun"));
         var open = Named<Button>(window, "WorkflowDeleteOpenRun");
-        Assert.Equal((true, true, "Open the run"), (open.IsEffectivelyVisible, open.IsEffectivelyEnabled, AutomationProperties.GetName(open)));
+        Assert.Equal((true, true), (open.IsEffectivelyVisible, open.IsEffectivelyEnabled));
+        Assert.Equal("Open the run", AutomationProperties.GetName(open));
         Assert.False(Place(window, "WorkflowDeleteOpenRun").Intersects(Place(window, "WorkflowDeleteYes")), "Open the run and Delete are drawn over each other");
 
         open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
