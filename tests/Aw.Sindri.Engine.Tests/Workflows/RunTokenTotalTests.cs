@@ -25,7 +25,7 @@ public sealed class RunTokenTotalTests
 
     private static async Task<RunTokens> Page(GraphRig rig, WorkflowRunId run)
     {
-        var service = new GetWorkflowRunService(rig.Runs, rig.Workflows, new FakeLaunchFiles(), new FakeAgentNodeControl(), rig.Budgets, rig.FrozenBudgets);
+        var service = new GetWorkflowRunService(rig.Runs, rig.Workflows, new FakeLaunchFiles(), new FakeAgentNodeControl(), rig.FrozenBudgets);
         return (await service.Handle(new GetWorkflowRunRequest(run), Token)).Value.Tokens;
     }
 

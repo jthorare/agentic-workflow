@@ -6,36 +6,6 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>The run page's view model (<see cref="RunDetailViewModel"/>, continued): what a read of the run is turned into: its node types and statuses, its trigger's word, and the failure callout.</summary>
 internal sealed partial class RunDetailViewModel
 {
-    private const string OverBudgetCode = "SND-GRAPH-135";
-    private const string NodeHead = "node '";
-    private const string Separator = ": ";
-
-    // why: the budget served is not compared: a run from before its budget was kept is served the profile's budget as it is now, which may be higher than the one the run ended on (#4601).
-    // A parent whose run_workflow child failed on 135 carries the child's code deeper in its error ("node 'sub' failed: SND-GRAPH-102: the called run ... SND-GRAPH-135: ..."),
-    // so only the code right after the run's own node prefix counts ("node 'ask' failed: ", "... failed on item 2: ", "... no 'out' edge to continue on: "; #4601)
-    private static bool EndedOnItsOwnBudget(string? error)
-    {
-        if (error is null)
-        {
-            return false;
-        }
-
-        var own = 0;
-        if (error.StartsWith(NodeHead, StringComparison.Ordinal))
-        {
-            var close = error.IndexOf('\'', NodeHead.Length);
-            var at = close < 0 ? -1 : error.IndexOf(Separator, close, StringComparison.Ordinal);
-            if (at < 0)
-            {
-                return false;
-            }
-
-            own = at + Separator.Length;
-        }
-
-        return string.CompareOrdinal(error, own, OverBudgetCode + Separator, 0, OverBudgetCode.Length + Separator.Length) == 0;
-    }
-
     // The served word tells a CLI or agent start from one by hand (#3683).
     private static string? TriggerKindOf(WorkflowRunView run) => run.TriggerKind is { Length: > 0 } served ? served : KindOf(run.Trigger);
 
@@ -44,6 +14,18 @@ internal sealed partial class RunDetailViewModel
     {
         var failedNode = FailedNode(run);
         return failedNode?.Failure is { } failed ? new RunFailureViewModel(failed, run.Error ?? failed.Detail, clipboard, clock, failedNode.Node) : null;
+    }
+
+    // why: every read of the open run builds its card again, and a workflow event of any workflow is such a read; the line under "Open that run" was put there by a press,
+    // so it stays while the card is about the same called run (#4672). Another run empties the page first (Empty), so the line never follows the person there.
+    private static RunFailureViewModel? KeepingNote(RunFailureViewModel? shown, RunFailureViewModel? next)
+    {
+        if (shown is { HasOpenNote: true } && next is not null && string.Equals(shown.CalledRun, next.CalledRun, StringComparison.Ordinal))
+        {
+            next.OpenNote = shown.OpenNote;
+        }
+
+        return next;
     }
 
     // The block type of each node of the revision the page read; a run of another revision may name a node by another type, so only the read revision's types are used.

@@ -12,6 +12,9 @@ internal static partial class Labels
     /// <summary>Under "Open that run", when the called run is no longer there to read.</summary>
     internal const string WfCalledRunGone = "That run is no longer kept.";
 
+    /// <summary>On a run opened through "Open that run", when its crumb was pressed and the run the person came from is no longer there to read (#4672).</summary>
+    internal const string WfParentRunGone = "The run you came from is no longer kept.";
+
     /// <summary>A failed run's heading.</summary>
     /// <param name="step">The failed step's title, as served.</param>
     /// <returns>The words.</returns>

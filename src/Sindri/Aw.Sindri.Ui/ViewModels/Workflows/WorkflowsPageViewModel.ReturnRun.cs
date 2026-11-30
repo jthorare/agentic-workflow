@@ -24,7 +24,7 @@ internal sealed partial class WorkflowsPageViewModel
             return false;
         }
 
-        await Return(back.Run, back.Slug, cancellationToken).ConfigureAwait(true);
+        await Return(back.Run, back.Slug, back.Called, cancellationToken).ConfigureAwait(true);
         return true;
     }
 
@@ -41,10 +41,30 @@ internal sealed partial class WorkflowsPageViewModel
         return true;
     }
 
-    private async Task Return(string run, string slug, CancellationToken cancellationToken)
+    // The parent run is read before the page moves, as "Open that run" reads the called run: one that is gone keeps the person on this run with a line, and the crumb goes up
+    // one level again. Any other failed read (Sindri down) says nothing here: the run page it opens shows that failure with Try again (#4672).
+    private async Task Return(string run, string slug, string called, CancellationToken cancellationToken)
     {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        var parent = await Api.WorkflowRun(url, run, cancellationToken).ConfigureAwait(true);
+        if (ReturnRun is null)
+        {
+            return;   // why: the person left this run during the read: nothing pulls the page back
+        }
+
+        if (parent.IsError && Missing(parent.Error))
+        {
+            ForgetReturn();
+            Run.Note(Labels.WfParentRunGone);
+            return;
+        }
+
         await OpenWorkflow(slug, cancellationToken).ConfigureAwait(true);   // leaves the run level, which forgets the hop
-        if (IsRuns && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+        if (StillOn(slug, called))
         {
             await OpenRun(run, cancellationToken).ConfigureAwait(true);
         }

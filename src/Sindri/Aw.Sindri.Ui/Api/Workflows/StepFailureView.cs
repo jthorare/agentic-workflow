@@ -8,4 +8,5 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 /// <param name="FixCommand">The command the fix runs, or null when it has none.</param>
 /// <param name="SecondaryLabel">A second action's words, or null.</param>
 /// <param name="Detail">The engine's own text, for Details.</param>
-internal sealed record StepFailureView(string Code, string Step, string Sentence, string? FixLabel, string? FixCommand, string? SecondaryLabel, string Detail);
+/// <param name="CalledRun">The id of the run the step called, when the step failed because that run did (#4672); null for any other failure.</param>
+internal sealed record StepFailureView(string Code, string Step, string Sentence, string? FixLabel, string? FixCommand, string? SecondaryLabel, string Detail, string? CalledRun = null);

@@ -10,9 +10,6 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// </summary>
 internal sealed class RunFailureViewModel : ObservableObject
 {
-    private const string CalledRunCode = "SND-GRAPH-102";
-    private const string CalledRunLead = "the called run ";
-
     private readonly string? _command;
 
     /// <summary>The header of one failed run.</summary>
@@ -29,7 +26,7 @@ internal sealed class RunFailureViewModel : ObservableObject
         DetailText = detail;
         Name = Labels.WfFailureName(HeadingText, SentenceText);
         Node = node;
-        CalledRun = CalledRunOf(failure);
+        CalledRun = failure.CalledRun is { Length: > 0 } called ? called : null;   // served by Sindri (#4672); the app reads no run id out of the engine's text
         HasOpenFix = _command is not { Length: > 0 } && failure.FixLabel is { Length: > 0 };   // "Open Check": a label with no command
         OpenText = HasOpenFix ? failure.FixLabel! : string.Empty;   // why: HasOpenFix holds, so the label is set
         Fix = clipboard is not null && _command is { Length: > 0 } command
@@ -59,7 +56,10 @@ internal sealed class RunFailureViewModel : ObservableObject
     public string OpenText { get; }
 
     /// <summary>Why the open button did not go to the run the step called ("That run's workflow was deleted."), shown under it; empty otherwise (#4672).</summary>
-    public string OpenNote { get; internal set { Set(ref field, value); OnChanged(nameof(HasOpenNote)); } } = string.Empty;
+    public string OpenNote { get; internal set { Set(ref field, value); OnChanged(nameof(HasOpenNote)); OnChanged(nameof(CanOpen)); } } = string.Empty;
+
+    /// <summary>False once the open button's reads said the run it goes to, or that run's workflow, is gone: the button stays and is off, and the line under it says why (#4672).</summary>
+    public bool CanOpen => !HasOpenNote;
 
     /// <summary>True when there is a line under the open button.</summary>
     public bool HasOpenNote => OpenNote.Length > 0;
@@ -82,19 +82,4 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes once the clipboard answered.</returns>
     internal Task CopyFix(CancellationToken cancellationToken) => Fix is { } fix && _command is { } command ? fix.Run(command, cancellationToken) : Task.CompletedTask;
-
-    // why: the served failure has no field for the called run; the engine's text names it ("SND-GRAPH-102: the called run nightly@1:7 failed: ..."), and a run id is "<slug>@<revision>:<n>"
-    private static string? CalledRunOf(StepFailureView failure)
-    {
-        var lead = string.Equals(failure.Code, CalledRunCode, StringComparison.Ordinal) ? failure.Detail.IndexOf(CalledRunLead, StringComparison.Ordinal) : -1;
-        if (lead < 0)
-        {
-            return null;
-        }
-
-        var start = lead + CalledRunLead.Length;
-        var end = failure.Detail.IndexOf(' ', start);
-        var run = end < 0 ? failure.Detail[start..] : failure.Detail[start..end];
-        return run.IndexOf('@', StringComparison.Ordinal) > 0 ? run : null;
-    }
 }
