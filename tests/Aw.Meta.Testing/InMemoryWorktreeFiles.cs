@@ -22,6 +22,21 @@ public sealed class InMemoryWorktreeFiles : IWorktreeFiles
         _roots[repo] = root;
     }
 
+    private readonly Dictionary<string, DateTimeOffset> _locks = new(StringComparer.Ordinal);
+
+    /// <summary>Sets when the lock of the worktree with this git directory was set (the time of its "locked" file).</summary>
+    /// <param name="gitDirectory">The worktree's own git directory.</param>
+    /// <param name="time">When the lock was set.</param>
+    public void SetLock(string gitDirectory, DateTimeOffset time)
+    {
+        ArgumentNullException.ThrowIfNull(gitDirectory);
+        _locks[gitDirectory] = time;
+    }
+
+    /// <inheritdoc />
+    public ValueTask<DateTimeOffset?> LockSetAt(string gitDirectory, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<DateTimeOffset?>(Failure is null && _locks.TryGetValue(gitDirectory, out var time) ? time : null);
+
     /// <summary>When set, every call fails with this error.</summary>
     public Error? Failure { get; set; }
 
