@@ -5,7 +5,11 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing.Workflow;
+using Temporalio.Client;
+using Temporalio.Exceptions;
 using Temporalio.Testing;
+using Temporalio.Worker;
+using Temporalio.Workflows;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -24,7 +28,7 @@ public sealed class FrozenBudgetLoadTests
         var (id, slug) = await rig.Define(GraphRig.Spec("unlimited", [GraphRig.Node("start", "manual")], []));
         var run = WorkflowRunId.Of(slug, 1, 99);
         _ = (await rig.Runs.Insert(new WorkflowRun(run, id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, DateTimeOffset.UnixEpoch, EndedAt: null), Token)).Value;
-        var frozen = new InMemoryFrozenRunBudgets();
+        var frozen = new InMemoryFrozenRunBudgets(rig.Runs);
         rig.Budgets.Tokens = 1000;
         return (rig, new GraphRunActivities(rig.Runs, rig.Workflows, queue: null!, mirror: null!, itemRepair: null, rig.Budgets, frozen), frozen, run);
     }
@@ -58,13 +62,36 @@ public sealed class FrozenBudgetLoadTests
     }
 
     [Fact]
+    public async Task A_load_scheduled_with_the_run_alone_as_before_keep_existed_keeps_the_budget()
+    {
+        var (rig, activities, frozen, run) = await Setup();
+        await using var owned = rig;
+        var queue = $"old-load-{run.Value}";
+        using var worker = new TemporalWorker(rig.Client, new TemporalWorkerOptions(queue).AddWorkflow<OldLoadWorkflow>().AddAllActivities(activities));
+
+        var (tokens, payloads) = await worker.ExecuteAsync(async () =>
+        {
+            var handle = await rig.Client.StartWorkflowAsync((OldLoadWorkflow w) => w.RunAsync(run), new WorkflowOptions($"old-load-{run.Value}", queue));
+            var loaded = await handle.GetResultAsync();
+            var history = await handle.FetchHistoryAsync();
+            return (loaded, history.Events.Single(static e => e.ActivityTaskScheduledEventAttributes is not null).ActivityTaskScheduledEventAttributes.Input.Payloads_.Count);
+        }, Token);
+
+        Assert.Equal(1, payloads);   // the worker got one argument, as a history recorded before 'keep' holds
+        Assert.Equal(1000L, tokens);   // keep = true resolved the profile's budget into the spec; keep = false returns the spec as stored, with none
+        Assert.Equal(1000L, (await frozen.Frozen(run, Token)).Value);
+    }
+
+    [Fact]
     public async Task A_budget_that_cannot_be_kept_fails_the_load_so_it_is_retried()
     {
         var (rig, activities, frozen, run) = await Setup();
         await using var owned = rig;
         frozen.Fault = SindriErrors.LedgerUnavailable.With("ledger.db: database is locked");
 
-        _ = await Assert.ThrowsAnyAsync<Exception>(() => Load(activities, run, keep: true));
+        var failure = await Assert.ThrowsAsync<ApplicationFailureException>(() => Load(activities, run, keep: true));
+
+        AssertRetried(failure);
     }
 
     [Fact]
@@ -76,7 +103,16 @@ public sealed class FrozenBudgetLoadTests
         rig.Budgets.Tokens = 5000;
         frozen.Fault = SindriErrors.LedgerUnavailable.With("ledger.db: database is locked");
 
-        _ = await Assert.ThrowsAnyAsync<Exception>(() => Load(activities, run, keep: true));
+        var failure = await Assert.ThrowsAsync<ApplicationFailureException>(() => Load(activities, run, keep: true));
+
+        AssertRetried(failure);
+    }
+
+    // The failure Temporal retries: an application failure that is not marked non-retryable, carrying the store's code (GraphFailures.Value).
+    private static void AssertRetried(ApplicationFailureException failure)
+    {
+        Assert.False(failure.NonRetryable);
+        Assert.Equal(SindriErrors.LedgerUnavailable.Code, failure.ErrorType);
     }
 
     [Fact]
@@ -98,5 +134,26 @@ public sealed class FrozenBudgetLoadTests
     {
         Assert.Equal(counted, NodeRunUsage.Counted(reported));
         Assert.Equal(counted, NodeRunUsage.Tokens(NodeRunUsage.Of(reported)));
+    }
+
+    /// <summary>
+    /// Schedules 'GraphLoad' by name with the run alone: the input a workflow started before the activity had 'keep' recorded, and replays. Temporalio refuses an activity
+    /// only when it gets fewer payloads than the method has required parameters and fills the missing trailing ones from their defaults, so the load runs with keep = true;
+    /// an SDK bump that stops doing so turns this red (#4601).
+    /// </summary>
+    [Workflow("OldGraphLoad")]
+    internal sealed class OldLoadWorkflow
+    {
+        private readonly ActivityOptions _once = new() { StartToCloseTimeout = TimeSpan.FromSeconds(30), RetryPolicy = new Temporalio.Common.RetryPolicy { MaximumAttempts = 1 } };
+
+        /// <summary>Loads the run's spec the old way.</summary>
+        /// <param name="run">The run.</param>
+        /// <returns>The budget of the loaded spec; 0 when it has none.</returns>
+        [WorkflowRun]
+        public async Task<long> RunAsync(WorkflowRunId run)
+        {
+            var spec = await Workflow.ExecuteActivityAsync<GraphSpec>("GraphLoad", [run], _once).ConfigureAwait(true);
+            return spec.Budget?.Tokens ?? 0L;
+        }
     }
 }

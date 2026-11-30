@@ -23,7 +23,7 @@ public sealed class CreateWorkflowGateTests
     private static CallerContext Human => A.Caller().AtTerminal().Client(ClientLabel.Cli).Build();
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_command_waits_less_than_half_a_second_behind_a_create_that_compiles_slowly()
+    public async Task A_command_does_not_wait_for_the_compile_behind_a_create_that_compiles_slowly()
     {
         var token = TestContext.Current.CancellationToken;
         using var inner = new WorkflowWriteRig(realBlocks: true);
