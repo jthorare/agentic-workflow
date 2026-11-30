@@ -24,6 +24,17 @@ public sealed class InMemoryWorktreeFilesContractTests : WorktreeFilesContract
         return repo;
     }
 
+    protected override string ArrangeLock(DateTimeOffset? lockedAt)
+    {
+        var gitDirectory = "/fake/repo/.git/worktrees/tree-" + (++_directories).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (lockedAt is { } at)
+        {
+            _fake.SetLock(gitDirectory, at);
+        }
+
+        return gitDirectory;
+    }
+
     protected override string Arrange(IReadOnlyDictionary<string, DateTimeOffset> entries)
     {
         var directory = "/fake/tree-" + (++_directories).ToString(System.Globalization.CultureInfo.InvariantCulture);

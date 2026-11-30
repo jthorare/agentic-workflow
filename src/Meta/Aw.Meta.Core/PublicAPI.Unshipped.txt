@@ -1075,6 +1075,7 @@ Aw.Meta.Core.Config.WorktreeRoot
 static Aw.Meta.Core.Config.WorktreeRoot.Resolve(string? configured, string! repo, string! home) -> Aw.Kernel.Result<string!>!
 static Aw.Meta.Core.Worktrees.RepoWorktreeRoot.ResolveOrNull(Aw.Meta.Core.Ports.IWorktreeFiles! files, string! repo, string! home, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Meta.Core.Ports.IWorktreeFiles
+Aw.Meta.Core.Ports.IWorktreeFiles.LockSetAt(string! gitDirectory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
 Aw.Meta.Core.Ports.IWorktreeFiles.ConfiguredRoot(string! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Meta.Core.Ports.IWorktreeFiles.NewestChange(string! directory, System.Collections.Generic.IReadOnlyCollection<string!>! skipNames, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.DateTimeOffset>!>
 Aw.Meta.Core.Ports.ProcessLocation
