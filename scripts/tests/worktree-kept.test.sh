@@ -331,6 +331,21 @@ reset
 run --help
 check "--help: exit 0 and the usage line on stdout" "$rc|$(grep -c '^usage: worktree-kept.sh' "$WORK/out.1")" "0|1"
 
+# --- the last release leaves no lock file and no state folder (flock path); a waiter on the removed file still gets one keep ---
+reset
+if command -v flock > /dev/null 2>&1; then
+  for n in 1 2 3; do
+    STUB_SLOW=0.2 PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "tidy" -- sleep 0.2 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+    eval "pid_t$n=$!"
+  done
+  wait "$pid_t1"; r1=$?; wait "$pid_t2"; r2=$?; wait "$pid_t3"; r3=$?
+  check "flock, three at once: all exit 0" "$r1|$r2|$r3" "0|0|0"
+  check "flock: the tree is free and aw-kept is gone" "$(lock_of "$WT")|$([ -e "$GD/aw-kept" ] && echo left || echo gone)" "-|gone"
+  check "flock: every keep was released" "$(grep -c -- '--reason' "$LOG")|$(grep -c -- '--release' "$LOG")" "1|1"
+else
+  echo "skip - no flock on this box"
+fi
+
 # --- a box with no flock (macOS): the same keep, shared keep and release ---
 reset
 mkdir -p "$WORK/tools"

@@ -70,12 +70,18 @@ lock_line() {
 in_steps=0
 steps_begin() {
   [ -n "$kd" ] && [ "$in_steps" -eq 0 ] || return 0
-  mkdir -p "$kd" || return 0
-  in_steps=1
   if command -v flock > /dev/null 2>&1; then
-    exec 9> "$kd/lock" && flock 9
+    # The last release removes aw-kept/lock and aw-kept/ while it holds the lock. A waiter that locked the removed file
+    # holds a lock on nothing, so after flock it checks that the path is still the file it locked, and starts over when not.
+    until mkdir -p "$kd" 2> /dev/null && exec 9> "$kd/lock" && flock 9 && [ "$kd/lock" -ef /dev/fd/9 ]; do
+      exec 9>&- 2> /dev/null
+      sleep 0.05
+    done
+    in_steps=1
     return 0
   fi
+  mkdir -p "$kd" || return 0
+  in_steps=1
   # No flock (macOS): the lock is the folder lock.d, made by mkdir, with its owner's pid in lock.d/pid.
   # A leftover is a folder whose owner is dead, or that has had no pid file for 3 s (its owner died before it wrote one).
   # Only the holder of the claim folder lock.claim.<owner> may remove a leftover, and it reads the owner again first.
@@ -153,6 +159,9 @@ release() {
     fi
     rm -f "$kd/by-wrapper"
   fi
+  # The last one out removes the lock file and the state folder, so a tree that is done holds no leftover. rmdir leaves
+  # a folder that still holds a file, and a waiter on the removed lock file starts over (see steps_begin).
+  if [ "$live" -eq 0 ] && command -v flock > /dev/null 2>&1; then rm -f "$kd/lock"; rmdir "$kd" 2> /dev/null; fi
   steps_end
 }
 got_signal=0
