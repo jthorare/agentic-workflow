@@ -14,6 +14,7 @@
 #   - TERM and INT sent to the wrapper reach the hook, alone and through a real watchdog hook (sindri-tasks.sh);
 #   - a 4 MiB piped payload is read in blocks;
 #   - an old bare Claude hook line becomes the wrapped one on reinstall, one entry.
+#   - a hook its own watchdog ended (failopen cause `timeout`) gets "wd":1 on its record, through the wrapper and an adapter.
 # Runs on a temp HOME and AW_STATE_DIR; never touches the real state dir or a provider config.
 # Run: bash config/hooks/tests/hook-costs.test.sh
 set -uo pipefail
@@ -484,6 +485,9 @@ check "watchdog hook, budget spent: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | w
 check "watchdog hook, budget spent: back well before git's 30 s" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
 check "watchdog hook, budget spent: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
 check "watchdog hook, budget spent: recorded" "$(field "$COSTS/sess-wd1.jsonl" '[.hook, .event, .rc, .out] | map(tostring) | join(",")')" "sindri-tasks,UserPromptSubmit,0,0"
+# The hook exits 0 after its watchdog's kill, so only "wd":1 tells the record from a slow clean call (issue 4630).
+check "watchdog hook, budget spent: the record says wd 1" "$(field "$COSTS/sess-wd1.jsonl" '.wd')" "1"
+check "watchdog hook, budget spent: the marker is gone" "$(ls -A "$COSTS/wd" 2> /dev/null | wc -l | tr -d ' ')" "0"
 # (b) The host's timeout: TERM to the wrapper reaches the hook, whose TERM trap ends its script and the git under it.
 : > "$HANG/git.pid"
 printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd2","prompt":"hi"}' > "$WORK/wd.json"
@@ -502,6 +506,7 @@ check "watchdog hook, TERM: the wrapper exits 0 as the hook's TERM trap does" "$
 check "watchdog hook, TERM: back at once, not at the 25 s budget" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
 check "watchdog hook, TERM: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
 check "watchdog hook, TERM: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | wc -c | tr -d ' ')" "0"
+check "watchdog hook, TERM: the host's kill is no watchdog kill, the record has no wd" "$(field "$COSTS/sess-wd2.jsonl" 'has("wd")')" "false"
 
 # --- 19. An old bare hook line becomes the wrapped one on reinstall: one entry, where it stood (issue 4621) ---
 CDU="$WORK/claude-upgrade"; mkdir -p "$CDU/hooks"
@@ -519,6 +524,51 @@ check "upgrade: a second install changes nothing" "$(jq '[.. | .command? // empt
 printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-up","prompt":"hi"}' \
   | sh -c "$(jq -r '.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | .command' "$CDU/settings.json")" > /dev/null 2>&1; rc=$?
 check "upgrade: the wrapped line runs and records" "$rc:$(field "$COSTS/sess-up.jsonl" .hook)" "0:sindri-tasks"
+
+# --- 20. Watchdog kills: `aw_failopen <hook> timeout` marks the call, the record says "wd":1 (issue 4630) ---
+# wdhook.sh <cause>: a hook that logs one fail-open cause the way the watchdog hooks do, then exits 0.
+cat > "$H/wdhook.sh" <<'EOF'
+#!/usr/bin/env bash
+cat > /dev/null
+( set +eu; . "$(dirname "${BASH_SOURCE[0]}")/lib/failopen.sh" && aw_failopen wdhook "$1" ) > /dev/null 2>&1 || true
+exit 0
+EOF
+chmod +x "$H/wdhook.sh"
+wd_left() { ls -A "$COSTS/wd" 2> /dev/null | wc -l | tr -d ' '; }
+claude_payload sess-k1 Stop | bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "wd: a timeout cause through the wrapper gives wd 1" "$(field "$COSTS/sess-k1.jsonl" '[.hook, .rc, .wd] | map(tostring) | join(",")')" "wdhook,0,1"
+check "wd: v stays 1 and call keeps its shape" "$(field "$COSTS/sess-k1.jsonl" '[.v, (.call | test("^sess-k1:[0-9]+:[0-9.]+$"))] | map(tostring) | join(",")')" "1,true"
+check "wd: the marker is removed with the record" "$(wd_left)" "0"
+check "wd: the marker folder is 0700" "$(stat -c %a "$COSTS/wd" 2> /dev/null || stat -f %Lp "$COSTS/wd")" "700"
+claude_payload sess-k2 Stop | bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" judge-exit-1 > /dev/null 2>&1
+check "wd: another fail-open cause leaves no wd field" "$(field "$COSTS/sess-k2.jsonl" 'has("wd")')" "false"
+claude_payload sess-k3 Stop | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "wd: a clean call has no wd field" "$(field "$COSTS/sess-k3.jsonl" 'has("wd")')" "false"
+codex_payload sess-k4 Stop | bash "$H/adapters/codex.sh" "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "wd: the Codex adapter records wd 1 too" "$(field "$COSTS/sess-k4.jsonl" '[.provider, .wd] | map(tostring) | join(",")')" "codex,1"
+# No AW_HOOK_CALL (a bare hook, or records off): no marker, and the failopen row is still written.
+wd_rows() { grep -c '"hook":"wdhook","cause":"timeout"' "$AW_STATE_DIR/logs/failopen.log" 2> /dev/null; }
+before="$(wd_rows)"
+claude_payload sess-k5 Stop | env -u AW_HOOK_CALL bash "$H/wdhook.sh" timeout > /dev/null 2>&1
+claude_payload sess-k5 Stop | AW_HOOK_COST_DISABLE=1 bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "wd: no call id, no marker" "$(wd_left)" "0"
+check "wd: the failopen timeout rows are still logged" "$(($(wd_rows) - ${before:-0}))" "2"
+# A call id of another shape names no file.
+claude_payload sess-k5 Stop | AW_HOOK_CALL='../../x' bash "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "wd: a call id of another shape writes nothing" "$(wd_left)$([ -e "$AW_STATE_DIR/x" ] && echo escaped)" "0"
+# A symlink at the marker folder is never followed.
+mv "$COSTS/wd" "$WORK/wd-real"; mkdir -p "$WORK/wd-else"; ln -s "$WORK/wd-else" "$COSTS/wd"
+claude_payload sess-k6 Stop | bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "wd: a symlinked marker folder gets no file and the record no wd" "$(ls -A "$WORK/wd-else" | wc -l | tr -d ' '):$(field "$COSTS/sess-k6.jsonl" 'has("wd")')" "0:false"
+rm -f "$COSTS/wd"; mv "$WORK/wd-real" "$COSTS/wd"
+# A marker whose record was never written is swept after 14 days, by a session's start only.
+: > "$COSTS/wd/sess-old:1:1.5"; touch -t 202001010000 "$COSTS/wd/sess-old:1:1.5"
+: > "$COSTS/wd/sess-new:1:1.5"
+claude_payload sess-k7 Stop | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "wd: a per-tool call sweeps no marker" "$(wd_left)" "2"
+claude_payload sess-k8 SessionStart | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "wd: SessionStart sweeps the marker older than 14 days" "$(ls -A "$COSTS/wd" | tr '\n' ' ')" "sess-new:1:1.5 "
+rm -f "$COSTS/wd/sess-new:1:1.5"
 
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
