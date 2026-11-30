@@ -29,5 +29,5 @@ public abstract class RecordFeed(SourceId source)
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The records read; none for a feed that does not re-read.</returns>
     public virtual ValueTask<Result<IReadOnlyList<RecordItem>>> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(Results.Success<IReadOnlyList<RecordItem>>([]));
+        ValueTask.FromResult(Kernel.Results.Success<IReadOnlyList<RecordItem>>([]));
 }
