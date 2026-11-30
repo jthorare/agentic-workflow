@@ -68,6 +68,25 @@ public sealed class WorkflowsDeleteRunWaitTests
         Assert.Contains(nameof(WorkflowsPageViewModel.CanConfirmDelete), told, StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_cancel_answer_that_lands_on_the_reopened_Delete_form_reads_the_runs_so_a_run_that_already_stopped_turns_Delete_on()
+    {
+        var page = await RunForm();
+        _f.Server.CancelWorkflowRunGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelling = page.CancelDeleteRun(Token);
+        page.Back();
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+        var reads = _f.Server.WorkflowRunsCalls;
+        ServeRunAs("cancelled");   // the run stopped by the time the cancel answers
+
+        _f.Server.CancelWorkflowRunGate.SetResult();
+        await cancelling;
+
+        Assert.Equal(reads + 1, _f.Server.WorkflowRunsCalls);   // as on the form the cancel was pressed in: the run may have stopped already (#4682)
+        Assert.Equal((true, true, "The run was cancelled."), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+    }
+
     // the cancel was accepted and the run has not ended: the Delete form waits
     private async Task<WorkflowsPageViewModel> WaitingForm()
     {
