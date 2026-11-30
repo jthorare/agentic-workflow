@@ -356,8 +356,8 @@ else
   PATH="$STUB_PATH" timeout 6 bash "$SCRIPT" --tree "$WT" --reason ro -- echo RAN > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
   chmod u+w "$GD" "$GD/aw-kept"
   check "read-only git dir: the wrapper does not hang" "$([ "$rc" = 124 ] && echo hung || echo done)" "done"
-  # No holder file can be written, so the wrapper has nothing to release by: the keep stays (as before the lock loop).
-  check "read-only git dir: the keep is made and the command runs" "$(cat "$WORK/out.1")|$(calls)" "RAN|worktree-keep $WT --reason ro|"
+  # The stub can't lock in a read-only git dir either, so the keep fails: exit 3, the command not run (as before the lock loop).
+  check "read-only git dir: the keep is tried, then exit 3 and the command is not run" "$rc|$(cat "$WORK/out.1")|$(calls)" "3||worktree-keep $WT --reason ro|"
   reset
 fi
 
