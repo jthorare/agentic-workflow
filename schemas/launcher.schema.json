@@ -21,7 +21,8 @@
       "warp",
       "exec-template",
       "print",
-      "default-terminal"
+      "default-terminal",
+      "rex"
     ],
     "host": [
       "kind"
@@ -274,7 +275,8 @@
             "warp",
             "exec-template",
             "print",
-            "default-terminal"
+            "default-terminal",
+            "rex"
           ]
         }
       },
@@ -299,6 +301,14 @@
           "properties": {
             "kind": {
               "const": "default-terminal"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "rex"
             }
           },
           "additionalProperties": false
@@ -722,7 +732,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Attaches, or creates a plain session: tmux -L <socket> new -A -s <session> (default-terminal)."
+                "description": "Attaches, or creates a plain session: tmux -L <socket> new -A -s <session> (default-terminal, rex)."
               },
               "shell": {
                 "type": "string",
