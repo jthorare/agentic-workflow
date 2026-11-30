@@ -133,9 +133,18 @@ public sealed class WorkflowsDeleteRunFormTests
         Assert.EndsWith(" It is off now.", page.DeleteConfirmText, StringComparison.Ordinal);
 
         ServeMorningCheck(active: 1);
+        var shown = new List<string>();   // what the view reads each time it is told the sentence changed: a bound text only follows a change it is told about
+        page.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(WorkflowsPageViewModel.DeleteConfirmText), StringComparison.Ordinal))
+            {
+                shown.Add(page.DeleteConfirmText);
+            }
+        };
         await page.Activate(Token);   // the header's Activate is beside the open form
 
         Assert.Equal([Slug], _f.Server.ActivatedWorkflows);
+        Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", shown.LastOrDefault());   // the form on screen follows the row, not only the property (#4682)
         Assert.Equal("A run of Morning check is still going. Delete it after the run ends.", page.DeleteConfirmText);   // it is on again: the sentence would be false (#4659)
     }
 
