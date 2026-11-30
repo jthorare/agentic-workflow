@@ -93,6 +93,29 @@ public abstract class RecordStoreContract<TStore>
         ContractCheck.That(_owner, read?.SyncedAt == later, "the sync time moved to the second batch's");
     }
 
+    /// <summary>A key a sync asked its feed for and got no record back (#4520) moves its sync time to the batch's and nothing else: no write, no stamp; a key that is not stored or is another source's is left alone.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_touched_key_moves_its_sync_time_and_writes_nothing()
+    {
+        var store = Create();
+        var record = RecordSamples.Record("github:pr/acme/api/9", "v1", RecordSamples.Github);
+        var other = RecordSamples.Record("ENG-9");
+        var later = RecordSamples.Now.AddHours(2);
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(record, "words")), CancellationToken.None));
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Linear, 1, RecordSamples.Write(other, "words")), CancellationToken.None));
+        var before = ContractCheck.Ok(_owner, await store.Stamps(CancellationToken.None));
+
+        var touched = ContractCheck.Ok(_owner, await store.Commit(
+            new RecordBatch(RecordSamples.Github, [], [], Position: null, later) { Touched = [record.Key, other.Key, RecordKey.From("github:pr/acme/api/404")] }, CancellationToken.None));
+
+        ContractCheck.That(_owner, touched == new CommitReport(0, 0, 0), "a touch is no write");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Get(record.Key, CancellationToken.None))?.SyncedAt == later, "the sync time moved to the batch's");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Get(other.Key, CancellationToken.None))?.SyncedAt == other.SyncedAt, "another source's record keeps its sync time");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Get(RecordKey.From("github:pr/acme/api/404"), CancellationToken.None)) is null, "a key that is not stored stays unstored");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Stamps(CancellationToken.None)).RecordStamp == before.RecordStamp, "the record stamp stays");
+    }
+
     /// <summary>Every committed page moves the record stamp.</summary>
     /// <returns>A task.</returns>
     [Fact]

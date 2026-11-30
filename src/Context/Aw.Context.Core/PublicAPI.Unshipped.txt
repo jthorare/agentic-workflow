@@ -12656,4 +12656,23 @@ Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.get -> bool
 Aw.Context.Core.Symbols.CodeIndexHead.GraphOff.init -> void
 const Aw.Context.Core.Code.CodeIndexReading.GraphOffReason = "graph-off" -> string!
 const Aw.Context.Core.Code.CodeIndexReading.GraphUnavailableReason = "graph-unavailable" -> string!
-virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>!>!>
+virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
+Aw.Context.Core.Sync.RecordReread
+Aw.Context.Core.Sync.RecordReread.<Clone>$() -> Aw.Context.Core.Sync.RecordReread!
+Aw.Context.Core.Sync.RecordReread.RecordReread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>! Items, int Asked, Aw.Kernel.Error? Failed) -> void
+Aw.Context.Core.Sync.RecordReread.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>! Items, out int Asked, out Aw.Kernel.Error? Failed) -> void
+Aw.Context.Core.Sync.RecordReread.Equals(Aw.Context.Core.Sync.RecordReread? other) -> bool
+override Aw.Context.Core.Sync.RecordReread.Equals(object? obj) -> bool
+override Aw.Context.Core.Sync.RecordReread.GetHashCode() -> int
+override Aw.Context.Core.Sync.RecordReread.ToString() -> string!
+static Aw.Context.Core.Sync.RecordReread.operator !=(Aw.Context.Core.Sync.RecordReread? left, Aw.Context.Core.Sync.RecordReread? right) -> bool
+static Aw.Context.Core.Sync.RecordReread.operator ==(Aw.Context.Core.Sync.RecordReread? left, Aw.Context.Core.Sync.RecordReread? right) -> bool
+Aw.Context.Core.Sync.RecordReread.Items.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sync.RecordItem!>!
+Aw.Context.Core.Sync.RecordReread.Items.init -> void
+Aw.Context.Core.Sync.RecordReread.Asked.get -> int
+Aw.Context.Core.Sync.RecordReread.Asked.init -> void
+Aw.Context.Core.Sync.RecordReread.Failed.get -> Aw.Kernel.Error?
+Aw.Context.Core.Sync.RecordReread.Failed.init -> void
+static Aw.Context.Core.Sync.RecordReread.None.get -> Aw.Context.Core.Sync.RecordReread!
+Aw.Context.Core.Records.RecordBatch.Touched.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!
+Aw.Context.Core.Records.RecordBatch.Touched.init -> void

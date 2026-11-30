@@ -67,7 +67,7 @@ internal sealed class GitHubConnector(
     private readonly PullGitHubService _entries = new(reader);
 
     /// <inheritdoc />
-    public async ValueTask<Result<ConnectorPage>> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken)
+    public async ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(keys);
         var items = new List<ConnectorItem>();
@@ -93,9 +93,7 @@ internal sealed class GitHubConnector(
             }
         }
 
-        return stopped is { } error && items.Count == 0
-            ? error
-            : new ConnectorPage(items, [], new Aw.Connectors.Core.SourceCursor(string.Empty), CursorReset: false);
+        return new PullReread(items, Asked: 0, items.Count == 0 ? stopped : null);
     }
 
     // 'github:pr/<owner>/<name>/<number>' of a listed repo, spelled as the profile lists it; null for any other key.

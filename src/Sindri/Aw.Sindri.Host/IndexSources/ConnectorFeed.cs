@@ -38,7 +38,7 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
         }
 
         var page = read.Value;
-        var items = Items(page, pull.NotBefore, pull.Before);
+        var items = Items(page.Items, pull.NotBefore, pull.Before);
         var removed = page.Removed.Select(static key => RecordKey.TryFrom(key, out var k) ? (RecordKey?)k : null).OfType<RecordKey>().ToList();
         return ContextCursor.TryFrom(page.Next.Value, out var next)
             ? new RecordPage(items, removed, next, page.CursorReset)
@@ -46,28 +46,23 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
     }
 
     /// <inheritdoc />
-    public override async ValueTask<Result<IReadOnlyList<RecordItem>>> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
+    public override async ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(keys);
         if (connector is not IPullRereader rereader || keys.Count == 0)
         {
-            return Kernel.Results.Success<IReadOnlyList<RecordItem>>([]);
+            return RecordReread.None;
         }
 
         var read = await rereader.Reread([.. keys.Select(static k => k.Value)], cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error;
-        }
-
-        return Kernel.Results.Success<IReadOnlyList<RecordItem>>(Items(read.Value, notBefore: null, before: null));   // a stored record is read again whatever the window
+        return new RecordReread(Items(read.Items, notBefore: null, before: null), read.Asked, read.Failed);   // a stored record is read again whatever the window
     }
 
     // The page's records inside the window and the profile, mapped; the rest are counted or dropped.
-    private List<RecordItem> Items(ConnectorPage page, DateTimeOffset? notBefore, DateTimeOffset? before)
+    private List<RecordItem> Items(IReadOnlyList<ConnectorItem> read, DateTimeOffset? notBefore, DateTimeOffset? before)
     {
-        var items = new List<RecordItem>(page.Items.Count);
-        foreach (var item in page.Items.Where(i => (notBefore is not { } start || i.UpdatedAt >= start) && (before is not { } end || i.UpdatedAt < end)))
+        var items = new List<RecordItem>(read.Count);
+        foreach (var item in read.Where(i => (notBefore is not { } start || i.UpdatedAt >= start) && (before is not { } end || i.UpdatedAt < end)))
         {
             if (place(item) is not { } placement)
             {

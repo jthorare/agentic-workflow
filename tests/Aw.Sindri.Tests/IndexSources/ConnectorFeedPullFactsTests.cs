@@ -50,7 +50,7 @@ public sealed class ConnectorFeedPullFactsTests
 
         var read = await feed.Reread([RecordKey.From("github:pr/acme/widgets/12")], Ct);
 
-        var pull = Assert.IsType<PullFacts>(Assert.Single(read.Value).Pull);
+        var pull = Assert.IsType<PullFacts>(Assert.Single(read.Items).Pull);
         Assert.Equal((false, "feat/x"), (pull.Mergeable, pull.HeadRef));
     }
 
@@ -61,7 +61,19 @@ public sealed class ConnectorFeedPullFactsTests
 
         var read = await feed.Reread([RecordKey.From("github:pr/acme/widgets/12")], Ct);
 
-        Assert.Empty(read.Value);
+        Assert.Empty(read.Items);
+        Assert.Equal(0, read.Asked);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_read_again_from_a_repo_the_profile_no_longer_places_gives_no_record_and_still_counts_as_asked()
+    {
+        var feed = new ConnectorFeed(SourceId.From("github"), new OnePage(Pr(new ConnectorPullFacts([], "headC", [], Mergeable: false, HeadRef: "feat/x"))), new ProfileRepoMap(["acme/other"], [ContextRepoName.From("other")]).Place);
+
+        var read = await feed.Reread([RecordKey.From("github:pr/acme/widgets/12")], Ct);
+
+        Assert.Empty(read.Items);
+        Assert.Equal(1, read.Asked);
     }
 
     private sealed class NoReread : IConnector
@@ -77,8 +89,8 @@ public sealed class ConnectorFeedPullFactsTests
 
     private sealed class OnePage(ConnectorItem item) : IConnector, IPullRereader
     {
-        public ValueTask<Result<ConnectorPage>> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<ConnectorPage>>(new ConnectorPage([item], [], new Connectors.Core.SourceCursor("next"), CursorReset: false));
+        public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new PullReread([item], keys.Count, Failed: null));
 
         public ConnectorDescription Describe() => new("github", "GitHub");
 

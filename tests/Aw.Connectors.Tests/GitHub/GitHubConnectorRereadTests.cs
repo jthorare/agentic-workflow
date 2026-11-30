@@ -32,7 +32,7 @@ public sealed class GitHubConnectorRereadTests
     {
         var reader = WithPull(mergeable: false, headRef: "feat/x");
 
-        var page = (await Connector(reader, "acme/widgets").Reread(["github:pr/acme/widgets/12"], Ct)).Value;
+        var page = await Connector(reader, "acme/widgets").Reread(["github:pr/acme/widgets/12"], Ct);
 
         var item = Assert.Single(page.Items);
         Assert.Equal("github:pr/acme/widgets/12", item.Key);
@@ -46,10 +46,12 @@ public sealed class GitHubConnectorRereadTests
     {
         var reader = WithPull(mergeable: true, headRef: "main-fix");
 
-        var page = (await Connector(reader, "acme/widgets").Reread(["github:pr/other/repo/12", "github:issue/acme/widgets/12", "github:pr/acme/widgets/notanumber"], Ct)).Value;
+        var page = await Connector(reader, "acme/widgets").Reread(["github:pr/other/repo/12", "github:issue/acme/widgets/12", "github:pr/acme/widgets/notanumber"], Ct);
 
         Assert.Empty(page.Items);
         Assert.Empty(reader.Reads);
+        Assert.Equal(3, page.Asked);   // gone through, so the caller moves their sync time
+        Assert.Null(page.Failed);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -63,7 +65,7 @@ public sealed class GitHubConnectorRereadTests
         var connector = Connector(reader, "acme/widgets");
         var pulled = Assert.Single((await ((IConnector)connector).Pull(after: null, 10, before: null, Ct)).Value.Items);
 
-        var again = Assert.Single((await connector.Reread(["github:pr/acme/widgets/12"], Ct)).Value.Items);
+        var again = Assert.Single((await connector.Reread(["github:pr/acme/widgets/12"], Ct)).Items);
 
         Assert.Equal((pulled.Text, pulled.Version, pulled.State), (again.Text, again.Version, again.State));
         Assert.Equal(pulled.Links, again.Links);
@@ -78,6 +80,38 @@ public sealed class GitHubConnectorRereadTests
 
         var read = await Connector(reader, "acme/widgets").Reread(["github:pr/acme/widgets/12"], Ct);
 
-        Assert.True(read.IsError);
+        Assert.Empty(read.Items);
+        Assert.Equal("AW-CONNECTORS-009", read.Failed?.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_whose_read_fails_in_the_middle_does_not_stop_the_ones_after_it_and_its_error_is_reported()
+    {
+        var reader = WithPull(mergeable: null, headRef: null)
+            .Add("acme/widgets", A.GitHubIssue(11).UpdatedAt(_now.AddDays(-9)).AsPullRequest())
+            .Add("acme/widgets", A.GitHubIssue(13).UpdatedAt(_now.AddDays(-9)).AsPullRequest())
+            .FailPull("acme/widgets", 12, new Kernel.Error("AW-CONNECTORS-005", Kernel.ErrorKind.Unavailable, "GitHub answered 502"));
+
+        var read = await Connector(reader, "acme/widgets").Reread(["github:pr/acme/widgets/11", "github:pr/acme/widgets/12", "github:pr/acme/widgets/13"], Ct);
+
+        Assert.Equal(["github:pr/acme/widgets/11", "github:pr/acme/widgets/13"], read.Items.Select(static i => i.Key), StringComparer.Ordinal);
+        Assert.Equal("AW-CONNECTORS-005", read.Failed?.Code);
+        Assert.Equal(3, read.Asked);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_rate_limit_stops_the_read_and_the_keys_from_it_on_are_not_counted_as_asked()
+    {
+        var reader = WithPull(mergeable: null, headRef: null)
+            .Add("acme/widgets", A.GitHubIssue(11).UpdatedAt(_now.AddDays(-9)).AsPullRequest())
+            .Add("acme/widgets", A.GitHubIssue(13).UpdatedAt(_now.AddDays(-9)).AsPullRequest())
+            .FailPull("acme/widgets", 12, new Kernel.Error("AW-CONNECTORS-009", Kernel.ErrorKind.RateLimited, "rate limited"));
+
+        var read = await Connector(reader, "acme/widgets").Reread(["github:pr/acme/widgets/11", "github:pr/acme/widgets/12", "github:pr/acme/widgets/13"], Ct);
+
+        Assert.Equal("github:pr/acme/widgets/11", Assert.Single(read.Items).Key);
+        Assert.Equal("AW-CONNECTORS-009", read.Failed?.Code);
+        Assert.Equal(1, read.Asked);
+        Assert.DoesNotContain("pull acme/widgets#13", reader.Reads, StringComparer.Ordinal);
     }
 }

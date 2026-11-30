@@ -95,17 +95,12 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
         }
 
         var read = await feed.Reread(due.Value, cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
+        if (read.Items.Count == 0)
         {
-            return read.Error;
+            return read.Failed is { } failed ? failed : Unit.Value;
         }
 
-        if (read.Value.Count == 0)
-        {
-            return Unit.Value;
-        }
-
-        var page = new RecordPage(read.Value, [], SourceCursor.From("reread"), CursorReset: false);
+        var page = new RecordPage(read.Items, [], SourceCursor.From("reread"), CursorReset: false);
         var batch = RecordBatches.From(feed.Source, page, context.Scrubbers, clock.GetUtcNow()) with { Guard = feed.Guard };   // no position: the cursor stays where the pulls left it
         var committed = await store.Commit(batch, cancellationToken).ConfigureAwait(false);
         if (committed.IsError)
@@ -113,7 +108,7 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
             return committed.Error;
         }
 
-        _fetched += read.Value.Count;
+        _fetched += read.Items.Count;
         _written += committed.Value.Written;
         _unchanged += committed.Value.Unchanged;
         return Unit.Value;

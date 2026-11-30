@@ -134,6 +134,68 @@ public sealed class RecordSyncRunRereadTests
         Assert.Equal(_clock.GetUtcNow(), (await _store.Get(RecordKey.From("github:pr/acme/api/1"), Ct)).Value!.SyncedAt);
     }
 
+    [Fact]
+    public async Task Twenty_one_due_keys_of_a_repo_the_feed_gives_no_record_for_do_not_keep_a_listed_repos_pull_request_from_being_asked_by_the_second_tick()
+    {
+        // acme/gone left the profile: its 21 records stay stored as open, the longest unread, and the feed answers none of them
+        var gone = Enumerable.Range(1, 21).Select(static n => Pr(n, RecordState.Open, Facts(mergeable: true, headRef: "b"), syncedMinutesAgo: 180) with { Key = RecordKey.From(Key(n, "acme/gone")) });
+        await Seed([.. gone, Pr(1, RecordState.Open, Facts(mergeable: true, headRef: "b"), syncedMinutesAgo: 120)]);
+        var feed = new RereadFeed { Answer = static key => key.Value.StartsWith("github:pr/acme/api/", StringComparison.Ordinal) ? Item(key, Facts(mergeable: false, headRef: "b")) : null };
+
+        _ = await Run(feed).Execute(Ct);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        var second = await Run(feed).Execute(Ct);
+
+        Assert.Null(second.Code);
+        Assert.Equal(RecordSyncRun.RereadPerTick, feed.Ticks[0].Count);
+        Assert.All(feed.Ticks[0], static key => Assert.StartsWith("github:pr/acme/gone/", key, StringComparison.Ordinal));
+        Assert.Equal(2, feed.Ticks[1].Count);   // the one acme/gone key the first tick had no place for, and the listed repo's
+        Assert.Contains(Key(1), feed.Ticks[1], StringComparer.Ordinal);
+        Assert.False((await _store.Get(RecordKey.From(Key(1)), Ct)).Value!.Pull!.Mergeable);
+    }
+
+    [Fact]
+    public async Task A_read_that_failed_for_one_key_keeps_the_records_read_is_the_ticks_code_and_the_failed_key_is_not_first_on_the_next_tick()
+    {
+        await Seed(
+            Pr(1, RecordState.Open, Facts(mergeable: null, headRef: null), syncedMinutesAgo: 30),
+            Pr(2, RecordState.Open, Facts(mergeable: null, headRef: null), syncedMinutesAgo: 20),
+            Pr(3, RecordState.Open, Facts(mergeable: true, headRef: "feat/c"), syncedMinutesAgo: 58));   // due on the second tick only, when its facts are over an hour old
+        var feed = new RereadFeed
+        {
+            Answer = static key => Number(key) == 1 ? null : Item(key, Facts(mergeable: false, headRef: "feat/b")),
+            Fail = new Error("AW-CONNECTORS-005", ErrorKind.Unavailable, "GitHub answered 502 for acme/api#1"),
+        };
+
+        var row = await Run(feed).Execute(Ct);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        _ = await Run(feed).Execute(Ct);
+
+        Assert.Equal("AW-CONNECTORS-005", row.Code);
+        Assert.Equal([Key(1), Key(2)], feed.Ticks[0], StringComparer.Ordinal);
+        Assert.False((await _store.Get(RecordKey.From(Key(2)), Ct)).Value!.Pull!.Mergeable);
+        Assert.Equal([Key(3), Key(1)], feed.Ticks[1], StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_key_the_feed_did_not_get_to_keeps_its_sync_time()
+    {
+        await Seed(
+            Pr(1, RecordState.Open, Facts(mergeable: null, headRef: null), syncedMinutesAgo: 30),
+            Pr(2, RecordState.Open, Facts(mergeable: null, headRef: null), syncedMinutesAgo: 20));
+        var feed = new RereadFeed { Through = 1, Fail = new Error("AW-CONNECTORS-009", ErrorKind.RateLimited, "rate limited") };   // the limit stopped the read after the first key
+
+        var row = await Run(feed).Execute(Ct);
+
+        Assert.Equal("AW-CONNECTORS-009", row.Code);
+        Assert.Equal(_clock.GetUtcNow(), (await _store.Get(RecordKey.From(Key(1)), Ct)).Value!.SyncedAt);
+        Assert.Equal(RecordSamples.Now.AddMinutes(-20), (await _store.Get(RecordKey.From(Key(2)), Ct)).Value!.SyncedAt);
+    }
+
+    private static string Key(int number, string repo = "acme/api") => string.Create(CultureInfo.InvariantCulture, $"github:pr/{repo}/{number}");
+
+    private static int Number(RecordKey key) => int.Parse(key.Value.AsSpan(key.Value.LastIndexOf('/') + 1), CultureInfo.InvariantCulture);
+
     private static RecordItem Item(RecordKey key, PullFacts facts) => new(
         key, RecordKind.Pr, $"Title of {key.Value}", "words", Author: null, Url: null, RecordState.Open, StateRaw: "open", CreatedAt: null,
         RecordSamples.Now, ClosedAt: null, SourceVersion.From("v1"), Links: [], Repo: null, RecordSamples.Record(key.Value).Audience, Pull: facts);
@@ -142,25 +204,25 @@ public sealed class RecordSyncRunRereadTests
     {
         public List<string> Asked { get; } = [];
 
-        public int Calls { get; private set; }
+        public List<IReadOnlyList<string>> Ticks { get; } = [];
 
-        public Func<RecordKey, RecordItem>? Answer { get; init; }
+        public int Calls => Ticks.Count;
+
+        public Func<RecordKey, RecordItem?>? Answer { get; init; }
 
         public Error? Fail { get; init; }
+
+        /// <summary>How many of the keys the feed says it went through; null for all of them.</summary>
+        public int? Through { get; init; }
 
         public override ValueTask<Result<RecordPage>> Pull(RecordPull pull, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<RecordPage>>(new RecordPage([], [], SourceCursor.From("0"), CursorReset: false));
 
-        public override ValueTask<Result<IReadOnlyList<RecordItem>>> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
+        public override ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
         {
-            Calls++;
-            Asked.AddRange(keys.Select(static k => k.Value));
-            if (Fail is { } error)
-            {
-                return ValueTask.FromResult<Result<IReadOnlyList<RecordItem>>>(error);
-            }
-
-            return ValueTask.FromResult(Results.Success<IReadOnlyList<RecordItem>>([.. keys.Where(_ => Answer is not null).Select(k => Answer!(k))]));
+            Ticks.Add([.. keys.Select(static k => k.Value)]);
+            Asked.AddRange(Ticks[^1]);
+            return ValueTask.FromResult(new RecordReread([.. keys.Select(k => Answer?.Invoke(k)).OfType<RecordItem>()], Through ?? keys.Count, Fail));
         }
     }
 }
