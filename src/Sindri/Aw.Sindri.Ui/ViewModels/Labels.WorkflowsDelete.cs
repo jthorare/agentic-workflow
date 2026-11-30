@@ -46,6 +46,11 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WfDeleteInFlight(string name) => $"A run of {name} is still going. Delete it after the run ends.";
 
+    /// <summary>The pause form's note when Sindri said the workflow is active (SND-GRAPH-114) and the list, read again, still shows it off: Pause sent nothing (#4593).</summary>
+    /// <param name="name">The workflow's name.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WfDeletePauseStale(string name) => $"Sindri says {name} is active, but the list still shows it off, so nothing was paused. Press Pause again in a moment.";
+
     /// <summary>The notice's close button, named for screen readers.</summary>
     internal const string WfDeletedDismiss = "Dismiss";
 

@@ -6,6 +6,9 @@ internal sealed partial class WorkflowsPageViewModel
     // the workflows whose delete is on the way. One delete never turns off another workflow's Delete (#4593)
     private readonly HashSet<string> _deleting = new(StringComparer.Ordinal);
 
+    // true when the pause form came from Sindri's 114 answer and not from the list's row: the row may be behind (#4593)
+    private bool _deleteSaidActive;
+
     /// <summary>True while the open workflow's delete is on the way: the red button shows "Deleting…" and is off, and a second press does nothing.</summary>
     public bool IsDeleting => _deleting.Contains(Runs.Slug);
 
@@ -20,5 +23,45 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(IsDeleting));
         OnChanged(nameof(DeleteYesText));
         OnChanged(nameof(CanConfirmDelete));
+    }
+
+    /// <summary>
+    /// The active form's Pause: pauses the workflow, then shows the off form in place. The owner still presses Delete. After a 114 on a row that still says off, the list is
+    /// read again first; when it still says off, nothing is sent and the confirm says why.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the call and the reads.</param>
+    /// <returns>A task that completes when the form is shown.</returns>
+    internal async Task PauseFromDelete(CancellationToken cancellationToken)
+    {
+        if (!IsDeleteActiveForm || !await RowSaysActive(cancellationToken).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        DeleteNoteText = string.Empty;
+        await Pause(cancellationToken).ConfigureAwait(true);
+        if (IsDeleteActiveForm && OpenRow is { IsActive: false })
+        {
+            SetDeleteForm(DeleteForm.Off);
+        }
+    }
+
+    // Pause goes by the list's row. The pause form of a 114 can sit over a row that still says off: read the list again, and when the row is still off say so
+    // instead of doing nothing (#4593). A pause form the row itself opened needs no read.
+    private async Task<bool> RowSaysActive(CancellationToken cancellationToken)
+    {
+        if (!_deleteSaidActive || OpenRow is { IsActive: true } || _url is not { } url)
+        {
+            return true;
+        }
+
+        await ReadList(url, cancellationToken).ConfigureAwait(true);
+        if (!IsDeleteActiveForm || OpenRow is { IsActive: true })
+        {
+            return IsDeleteActiveForm;
+        }
+
+        DeleteNoteText = Labels.WfDeletePauseStale(Runs.Title);
+        return false;
     }
 }

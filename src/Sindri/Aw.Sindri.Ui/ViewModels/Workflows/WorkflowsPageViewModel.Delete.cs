@@ -189,23 +189,6 @@ internal sealed partial class WorkflowsPageViewModel
         DeletedNoticeNeedsAction = false;
     }
 
-    /// <summary>The active form's Pause: pauses the workflow, then shows the off form in place. The owner still presses Delete.</summary>
-    /// <param name="cancellationToken">Cancels the call and the reads.</param>
-    /// <returns>A task that completes when the form is shown.</returns>
-    internal async Task PauseFromDelete(CancellationToken cancellationToken)
-    {
-        if (!IsDeleteActiveForm)
-        {
-            return;
-        }
-
-        await Pause(cancellationToken).ConfigureAwait(true);
-        if (IsDeleteActiveForm && OpenRow is { IsActive: false })
-        {
-            SetDeleteForm(DeleteForm.Off);
-        }
-    }
-
     /// <summary>The in-flight form's Open the run: closes the confirm and opens the run that is still going.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the run is shown.</returns>
@@ -228,6 +211,7 @@ internal sealed partial class WorkflowsPageViewModel
         if (string.Equals(error.Code, DeleteActiveCode, StringComparison.Ordinal))
         {
             SetDeleteForm(DeleteForm.Active);
+            _deleteSaidActive = true;   // Sindri's word, not the row's: Pause reads the row again when it is behind
             await ReadList(url, cancellationToken).ConfigureAwait(true);
             return;
         }
@@ -267,6 +251,7 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         _deleteForm = form;
+        _deleteSaidActive = false;
         OnChanged(nameof(IsConfirmingDelete));
         OnChanged(nameof(IsDeleteOffForm));
         OnChanged(nameof(IsDeleteActiveForm));
