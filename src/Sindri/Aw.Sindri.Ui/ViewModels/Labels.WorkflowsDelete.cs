@@ -36,8 +36,8 @@ internal static partial class Labels
     /// <summary>The Delete form's line after Cancel the run was accepted, while the run is still going: Delete is off until it has ended (#4659).</summary>
     internal const string WfDeleteRunWaiting = "Cancel sent. Waiting for the run to end.";
 
-    /// <summary>The same line when the run is not among the runs the page read (it is on an older page that is not shown), so the page can't see it end: Delete is on again.</summary>
-    internal const string WfDeleteRunUnseen = "Cancel sent. The run isn't in the runs shown here, so check it before you delete.";
+    /// <summary>The same line when the run is not among the runs the page loaded (it is on an older page that Show older runs has not read), so the page can't see it end: Delete is on again. A filter that hides the run's row does not make it this case.</summary>
+    internal const string WfDeleteRunUnseen = "Cancel sent. The run isn't in the runs loaded here, so check it before you delete.";
 
     /// <summary>The same line once the run has ended: "The run was cancelled.", or how else it ended.</summary>
     /// <param name="status">The run's served status.</param>
