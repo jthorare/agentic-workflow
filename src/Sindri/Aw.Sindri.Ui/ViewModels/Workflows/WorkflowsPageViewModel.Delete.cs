@@ -92,7 +92,7 @@ internal sealed partial class WorkflowsPageViewModel
 
     /// <summary>
     /// The list's notice after a delete: "Deleted Nightly size check. Its 12 runs are kept. 1.2 MB freed.", leaving out the parts that are zero, and the resources that stayed. No Undo.
-    /// It stays until its close button is pressed or a workflow opens.
+    /// It stays until its close button is pressed or a workflow opens. A slow delete sets it while another workflow is open: it then waits for the list.
     /// </summary>
     public string DeletedNoticeText { get; private set { Set(ref field, value); OnChanged(nameof(HasDeletedNotice)); } } = string.Empty;
 
@@ -280,11 +280,11 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(CanOpenDeleteRun));
     }
 
-    // another workflow was opened or the level moved: the confirm was about the old one, and the list's notice is old news once a workflow opens
+    // another workflow was opened or the level moved: the confirm was about the old one. The list's notice stays: a move back to the list is where it is read, and
+    // it goes when the list is left (SetLevel) or a workflow opens (OpenWorkflow)
     private void ForgetDelete()
     {
         DeleteNoteText = string.Empty;
-        DismissDeletedNotice();
         SetDeleteForm(DeleteForm.Closed);
         OnChanged(nameof(CanDelete));
     }

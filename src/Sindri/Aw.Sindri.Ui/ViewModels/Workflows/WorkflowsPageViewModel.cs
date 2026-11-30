@@ -216,6 +216,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
 
         var read = Runs.Read(url, slug, name, cancellationToken);   // sets the slug before its first await, so the buttons below read the right row
         ForgetStateNote();
+        DismissDeletedNotice();   // the list's notice is old news once a workflow opens
         return read;
     }
 
@@ -252,6 +253,11 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         if (_level == level)
         {
             return;
+        }
+
+        if (_level == Level.List)
+        {
+            DismissDeletedNotice();   // the list is left with its notice read. A move TO the list keeps it: a slow delete sets it while another workflow is open (#4545)
         }
 
         _level = level;
