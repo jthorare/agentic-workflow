@@ -87,6 +87,34 @@ public sealed class WorktreeKeepCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task A_reason_git_quotes_reads_back_as_typed_in_the_list_the_sweep_the_merge_and_the_replaced_text()
+    {
+        const string Typed = "k\u00e4se \"shots\" in c:\\tmp";
+        await Open();
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", Typed);
+
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.Contains("locked \"k\\303\\244se \\\"shots\\\" in c:\\\\tmp\"", Porcelain(), StringComparison.Ordinal);   // what git stores and prints
+        var list = await _lab.Cli.Run("worktree-list");
+        var sweep = await _lab.Cli.Run("worktree-sweep", "--dry-run");
+        Assert.Contains("locked (git worktree lock): " + Typed, list.Out, StringComparison.Ordinal);
+        Assert.Contains("locked (git worktree lock): " + Typed, sweep.Out, StringComparison.Ordinal);
+
+        Assert.Equal(0, (await _lab.Cli.Run("gate-run", "7")).Exit);
+        var merge = await _lab.Cli.Run("merge-run", "7");
+
+        Assert.True(merge.Out.Contains("locked (git worktree lock): " + Typed, StringComparison.Ordinal), merge.Out + merge.Err);
+
+        var same = await _lab.Cli.Run("worktree-keep", _feat, "--reason", Typed);
+        var other = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "perf run queued", "--json");
+
+        Assert.EndsWith("; unchanged", same.Out.TrimEnd(), StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(other.Out);
+        Assert.Equal(Typed, document.RootElement.GetProperty("previousReason").GetString());
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task The_shared_checkout_and_a_path_that_is_no_worktree_are_refused()
     {
         await Open();
