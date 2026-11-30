@@ -10,7 +10,7 @@ internal sealed class SymbolsColumnViewModel
     private readonly Dictionary<string, FileSymbolsEntry> _files;
     private readonly string? _graphWhy;   // the graph reason sentence, when the graph is off or did not build
     private readonly bool _reasonIsSentence;   // the empty reason is a graph reason: whole sentences, not a "symbols · ..." fragment (#3862)
-    private readonly bool _current;   // the index answers at the map's commit (state ok, no commit mismatch): only then does a .cs dash say what the index holds (#4438, #4586)
+    private readonly bool _current;   // the index answers at the map's commit (state ok, no commit mismatch): only then does a .cs dash, or the note line, say what the index holds (#4438, #4586, #4707)
 
     /// <summary>The column over what the file map served.</summary>
     /// <param name="symbols">The served symbols object.</param>
@@ -25,20 +25,20 @@ internal sealed class SymbolsColumnViewModel
             Caption = Labels.ContextSymbolsFrom(commit);
         }
 
+        // A catching-up index answers "ok" while it is at another commit: the files may be newer than the index (#4586, #4707). Set before the empty reason, which reads it.
+        _current = string.Equals(symbols.State, "ok", StringComparison.Ordinal) && !symbols.AsOfMismatch;
         var graphWhy = GraphWhy(symbols.Reason);
         _graphWhy = graphWhy;
         if (string.Equals(symbols.State, "ok", StringComparison.Ordinal) && symbols.Files is { Count: 0 })
         {
-            // An index that answers with no rows: say why, on the note line under the table, where a sentence has room (#3996). Graph off or down = only C# files get names (the real app's .ts names come from the graph layer); graph on = the files have no functions.
-            EmptyReason = graphWhy ?? Labels.ContextSymbolsNoneIndexed;
+            // An index that answers with no rows: say why, on the note line under the table, where a sentence has room (#3996). Graph off or down = only C# files get names (the real app's .ts names come from the graph layer); graph on = the files have no functions, said only by an index at the map's commit (#4707).
+            EmptyReason = graphWhy ?? NoneClaim;
             _reasonIsSentence = graphWhy is not null;
         }
 
         NoRowTip = graphWhy;
 
         Unavailable = string.Equals(symbols.State, "unavailable", StringComparison.Ordinal);
-        // A catching-up index answers "ok" while it is at another commit: the file may be newer than the index (#4586).
-        _current = string.Equals(symbols.State, "ok", StringComparison.Ordinal) && !symbols.AsOfMismatch;
         _files = (symbols.Files ?? []).ToDictionary(static f => f.Path, StringComparer.Ordinal);
     }
 
@@ -48,7 +48,7 @@ internal sealed class SymbolsColumnViewModel
     /// <summary>The whole as-of words ("from abcdef0, not 1234567") when the index and the map are at different commits, for the note line; else null (#3996).</summary>
     internal string? AsOfNote { get; }
 
-    /// <summary>Why an index that answers has no names for these files ("none in these files"), or null when it has some (#3996).</summary>
+    /// <summary>Why an index that answers has no names for these files ("none in these files", only when the index is at the map's commit, #4707; or the graph reason), or null when it has some or is at another commit with the graph on (#3996).</summary>
     internal string? EmptyReason { get; }
 
     /// <summary>The hover text of a dash cell: why the file has no names, when that is known (the code graph is off or did not build), else null (#3996).</summary>
@@ -85,7 +85,10 @@ internal sealed class SymbolsColumnViewModel
     // The file has its own row and that row is not ok (stale): the row describes another commit, so its dash proves nothing (#4586).
     private bool RowInDoubt(string path) => _files.TryGetValue(path, out var file) && !string.Equals(file.State, "ok", StringComparison.Ordinal);
 
-    /// <summary>The note line's symbols words: "symbols · from abcdef0, not 1234567 · none in these files"; a graph reason is whole sentences, so it stands alone, after the commits when they differ (#3862). The graph sentence shows only for a dash on a file the C# parser does not read (#4418).</summary>
+    // The one place that says "none in these files": only an index at the map's commit read these files, so only its "no rows" is a fact about them. An index at another commit may predate them (#4707). The .cs hover reads the same value (#4586).
+    private string? NoneClaim => _current ? Labels.ContextSymbolsNoneIndexed : null;
+
+    /// <summary>The note line's symbols words: "symbols · none in these files" when the index is at the map's commit, "symbols · from abcdef0, not 1234567" with no claim about the files when it is not (#4707); a graph reason is whole sentences, so it stands alone, after the commits when they differ (#3862). The graph sentence shows only for a dash on a file the C# parser does not read (#4418).</summary>
     /// <param name="column">The column's heading word.</param>
     /// <param name="entries">The entries shown: with the graph off or down, a mixed folder (some .cs, some .ts) needs the sentence for its non-.cs dashes, and a folder of only .cs files never does.</param>
     /// <returns>The words, or empty when there is nothing to say.</returns>
@@ -98,7 +101,7 @@ internal sealed class SymbolsColumnViewModel
             return AsOfNote is null ? sentence : Labels.Dots(column, AsOfNote) + ". " + sentence;
         }
 
-        var none = _reasonIsSentence ? Labels.ContextSymbolsNoneIndexed : EmptyReason;
+        var none = _reasonIsSentence ? NoneClaim : EmptyReason;
         return AsOfNote is null && none is null ? string.Empty : Labels.Dots(column, AsOfNote, none);
     }
 
