@@ -32,6 +32,11 @@ public sealed class FakeRecordStore : IRecordStore
             }
 
             var (written, unchanged) = Apply(batch.Records, batch.Guard);
+            foreach (var asked in batch.Touched.Where(k => _records.TryGetValue(k, out var stored) && stored.Source == batch.Source && stored.RemovedAt is null))
+            {
+                _records[asked] = _records[asked] with { SyncedAt = batch.At };   // asked for and not answered: only the sync time moves (#4520)
+            }
+
             var tombstoned = Tombstone(batch.Removed, batch.At);
 
             if (batch.Position is { } position)

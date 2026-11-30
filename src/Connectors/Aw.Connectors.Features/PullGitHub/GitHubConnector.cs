@@ -71,30 +71,37 @@ internal sealed class GitHubConnector(
     {
         ArgumentNullException.ThrowIfNull(keys);
         var items = new List<ConnectorItem>();
-        Error? stopped = null;
-        foreach (var (repo, number) in keys.Select(PullOf).OfType<(string Repo, int Number)>())
+        Error? failed = null;
+        var asked = 0;
+        foreach (var key in keys)
         {
-            var one = await _entries.Reread(repo, number, commentCap, cancellationToken).ConfigureAwait(false);
-            if (one.IsError)
+            // A key of no listed repo is gone through without a read. A failed read is reported and the next key is still read; only a rate limit ends the read.
+            if (PullOf(key) is (var repo, var number))
             {
-                stopped = one.Error;
-                break;
+                var one = await _entries.Reread(repo, number, commentCap, cancellationToken).ConfigureAwait(false);
+                var error = Problem(one, repo);
+                failed ??= error;
+                if (error is { Kind: ErrorKind.RateLimited })
+                {
+                    break;
+                }
+
+                if (error is null && one.Value.Item is { } item)
+                {
+                    items.Add(item);
+                }
             }
 
-            if (one.Value.Stopped is { } until)
-            {
-                stopped = ConnectorsErrors.RateLimited.With($"GitHub's rate limit stopped the re-read on {repo}; it lifts at {until.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}");
-                break;
-            }
-
-            if (one.Value.Item is { } item)
-            {
-                items.Add(item);
-            }
+            asked++;
         }
 
-        return new PullReread(items, Asked: 0, items.Count == 0 ? stopped : null);
+        return new PullReread(items, asked, failed);
     }
+
+    private static Error? Problem(Result<PullGitHubService.RereadPull> one, string repo) =>
+        one.IsError ? one.Error
+        : one.Value.Stopped is { } until ? ConnectorsErrors.RateLimited.With($"GitHub's rate limit stopped the re-read on {repo}; it lifts at {until.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}")
+        : null;
 
     // 'github:pr/<owner>/<name>/<number>' of a listed repo, spelled as the profile lists it; null for any other key.
     private (string Repo, int Number)? PullOf(string key)

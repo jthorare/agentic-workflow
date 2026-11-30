@@ -71,6 +71,11 @@ internal sealed partial class SqliteRecordStore
             return records.Error;
         }
 
+        if (await TouchAsked(session, batch, cancellationToken).ConfigureAwait(false) is { } untouched)
+        {
+            return untouched;
+        }
+
         var tombstones = await Tombstone(session, batch, cancellationToken).ConfigureAwait(false);
         return tombstones.IsError
             ? tombstones.Error
@@ -118,15 +123,6 @@ internal sealed partial class SqliteRecordStore
         }
 
         return (written, unchanged, changedOld);
-    }
-
-    // An unchanged record still gets its changed side rows, and its sync time moves: the sync time says when a sync last read it, so the pull request re-read goes round the open ones (#4520).
-    private async ValueTask<Error?> KeepUnchanged(SqliteUnitOfWork session, RecordWrite write, CancellationToken cancellationToken)
-    {
-        var side = await WriteChangedSide(session, write, cancellationToken).ConfigureAwait(false);
-        return side.IsError
-            ? side.Error
-            : await Exec(session, RecordSql.TouchSynced, c => c.Bind("@key", write.Record.Key.Value).Bind("@synced", write.Record.SyncedAt), cancellationToken).ConfigureAwait(false);
     }
 
     private static async ValueTask<Result<ExistingRecord?>> StoredBefore(SqliteUnitOfWork session, RecordKey key, CancellationToken cancellationToken)

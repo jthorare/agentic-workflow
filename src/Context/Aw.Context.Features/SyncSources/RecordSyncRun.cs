@@ -79,7 +79,8 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
     /// <summary>
     /// Reads again the open pull requests whose stored 'mergeable', head branch or pull facts are unknown, or whose facts are <see cref="RereadAfter"/> old (#4520): the cursor brings a pull request back only
     /// when its change time moves, and neither GitHub working out 'mergeable' nor a base branch moving under it moves that time. At most <see cref="RereadPerTick"/>, the longest unread first;
-    /// the commit moves each one's sync time, so the next tick asks for others. A blocked record keeps no pull facts, so it is never asked.
+    /// the commit moves each one's sync time, so the next tick asks for others. That holds for a key the feed went through and gave no record for as well (its repo left the profile, its read failed):
+    /// left alone it would stay the longest unread and take a place in every tick. A read that failed is the tick's code after the others' records are committed. A blocked record keeps no pull facts, so it is never asked.
     /// </summary>
     private async ValueTask<Result<Unit>> Reread(CancellationToken cancellationToken)
     {
@@ -95,23 +96,24 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
         }
 
         var read = await feed.Reread(due.Value, cancellationToken).ConfigureAwait(false);
-        if (read.Items.Count == 0)
-        {
-            return read.Failed is { } failed ? failed : Unit.Value;
-        }
-
         var page = new RecordPage(read.Items, [], SourceCursor.From("reread"), CursorReset: false);
         var batch = RecordBatches.From(feed.Source, page, context.Scrubbers, clock.GetUtcNow()) with { Guard = feed.Guard };   // no position: the cursor stays where the pulls left it
-        var committed = await store.Commit(batch, cancellationToken).ConfigureAwait(false);
-        if (committed.IsError)
+        var answered = batch.Records.Select(static w => w.Record.Key).ToHashSet();
+        batch = batch with { Touched = [.. due.Value.Take(read.Asked).Where(k => !answered.Contains(k))] };
+        if (batch.Records.Count + batch.Touched.Count > 0)
         {
-            return committed.Error;
+            var committed = await store.Commit(batch, cancellationToken).ConfigureAwait(false);
+            if (committed.IsError)
+            {
+                return committed.Error;
+            }
+
+            _fetched += read.Items.Count;
+            _written += committed.Value.Written;
+            _unchanged += committed.Value.Unchanged;
         }
 
-        _fetched += read.Items.Count;
-        _written += committed.Value.Written;
-        _unchanged += committed.Value.Unchanged;
-        return Unit.Value;
+        return read.Failed is { } failed ? failed : Unit.Value;
     }
 
     private async ValueTask<Result<IReadOnlyList<RecordKey>>> RereadDue(CancellationToken cancellationToken)
