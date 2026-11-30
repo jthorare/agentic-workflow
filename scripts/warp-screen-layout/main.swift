@@ -43,12 +43,67 @@ let minimumColumnWidth: CGFloat = 800
 let fallbackTerminalBundle = "com.apple.Terminal"
 var loggedTerminalFallback = false
 
-/// The terminal to tile: AW_LAYOUT_BUNDLE when set, else the app LaunchServices opens .command files with
-/// (the app the launchers pick), else Terminal. Read on every tile request so a changed default applies at once.
-func terminalBundleID() -> String {
-  if let override = ProcessInfo.processInfo.environment["AW_LAYOUT_BUNDLE"], !override.isEmpty {
-    return override
+/// What to tile. Resolved once per tile request and passed down, so the window search and the log line agree.
+enum TileTarget {
+  /// Windows of this app: the bundle id itself or a child id (id + ".").
+  case bundle(String)
+  /// Warp, matched by its bundle id prefix or its name so the Preview and Dev builds still match.
+  case warp
+  /// The launcher puts the lanes in one Rex session: blocks, not windows.
+  case rex
+
+  var label: String {
+    switch self {
+    case .bundle(let id): return id
+    case .warp: return "dev.warp.Warp"
+    case .rex: return "rex"
+    }
   }
+
+  func matches(_ app: NSRunningApplication) -> Bool {
+    switch self {
+    case .bundle(let bundleID):
+      guard let id = app.bundleIdentifier else { return false }
+      return id == bundleID || id.hasPrefix(bundleID + ".")
+    case .warp:
+      if app.localizedName == "Warp" { return true }
+      return app.bundleIdentifier?.hasPrefix("dev.warp.Warp") == true
+    case .rex:
+      return false
+    }
+  }
+}
+
+/// The launcher's config file, the same path the launchers read: AW_LAUNCHER_CONFIG, else $AW_STATE_DIR/launcher.json,
+/// else ~/.agentic-workflow/launcher.json.
+func launcherConfigPath() -> String {
+  let env = ProcessInfo.processInfo.environment
+  if let path = env["AW_LAUNCHER_CONFIG"], !path.isEmpty { return path }
+  if let dir = env["AW_STATE_DIR"], !dir.isEmpty { return dir + "/launcher.json" }
+  return NSHomeDirectory() + "/.agentic-workflow/launcher.json"
+}
+
+/// The viewer kind in launcher.json, or nil when there is no file, no viewer, or the file can't be read.
+/// An unreadable file is logged and treated like no file; this never throws.
+func launcherViewerKind() -> String? {
+  let path = launcherConfigPath()
+  guard FileManager.default.fileExists(atPath: path) else { return nil }
+  guard let data = FileManager.default.contents(atPath: path),
+        let object = try? JSONSerialization.jsonObject(with: data),
+        let document = object as? [String: Any] else {
+    logLine("cannot read the viewer kind from \(path): not a JSON object, using the .command handler")
+    return nil
+  }
+  guard let viewer = document["viewer"] as? [String: Any] else { return nil }
+  guard let kind = viewer["kind"] as? String else {
+    logLine("cannot read the viewer kind from \(path): viewer.kind is not a string, using the .command handler")
+    return nil
+  }
+  return kind
+}
+
+/// The app LaunchServices opens .command files with (what the default-terminal viewer uses), else Terminal.
+func commandHandlerBundleID() -> String {
   // LaunchServices wants a real file. The empty probe stays in the temp directory: it is harmless and cheap to keep.
   let probe = FileManager.default.temporaryDirectory.appendingPathComponent("aw-layout-probe.command")
   if !FileManager.default.fileExists(atPath: probe.path) {
@@ -63,6 +118,19 @@ func terminalBundleID() -> String {
     logLine("no default .command handler found, using \(fallbackTerminalBundle)")
   }
   return fallbackTerminalBundle
+}
+
+/// The terminal to tile, in the launcher's order: AW_LAYOUT_BUNDLE; else the viewer kind in launcher.json
+/// (warp -> Warp, rex -> nothing, anything else -> the .command handler); else the .command handler.
+func resolveTarget() -> TileTarget {
+  if let override = ProcessInfo.processInfo.environment["AW_LAYOUT_BUNDLE"], !override.isEmpty {
+    return .bundle(override)
+  }
+  switch launcherViewerKind() ?? "" {
+  case "warp": return .warp
+  case "rex": return .rex
+  default: return .bundle(commandHandlerBundleID())
+  }
 }
 
 @_silgen_name("_AXUIElementGetWindow")
@@ -191,12 +259,8 @@ func setFrame(_ element: AXUIElement, _ frame: CGRect) -> AXError {
   return sizeError
 }
 
-func terminalApplications() -> [NSRunningApplication] {
-  let bundleID = terminalBundleID()
-  return NSWorkspace.shared.runningApplications.filter { app in
-    guard let id = app.bundleIdentifier else { return false }
-    return id == bundleID || id.hasPrefix(bundleID + ".")
-  }
+func terminalApplications(_ target: TileTarget) -> [NSRunningApplication] {
+  NSWorkspace.shared.runningApplications.filter { target.matches($0) }
 }
 
 func zOrderByWindowID() -> [CGWindowID: Int] {
@@ -211,10 +275,10 @@ func zOrderByWindowID() -> [CGWindowID: Int] {
   return order
 }
 
-func windows(on screen: NSScreen) -> [PlacedWindow] {
+func windows(on screen: NSScreen, target: TileTarget) -> [PlacedWindow] {
   let order = zOrderByWindowID()
   var placed: [PlacedWindow] = []
-  for app in terminalApplications() {
+  for app in terminalApplications(target) {
     let element = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(element, 1)
     var value: CFTypeRef?
@@ -273,6 +337,11 @@ func showPermissionPromptOnce() {
 }
 
 func tile(sections: Int, apply: Bool) {
+  let target = resolveTarget()
+  if case .rex = target {
+    logLine("viewer rex: lanes are blocks in one Rex session, nothing to tile")
+    return
+  }
   guard AXIsProcessTrusted() else {
     fputs("Accessibility permission is off. Enable Warp Screen Layout in System Settings > Privacy & Security > Accessibility.\n", stderr)
     showPermissionPromptOnce()
@@ -283,10 +352,10 @@ func tile(sections: Int, apply: Bool) {
     return
   }
   let frames = sectionFrames(count: sections, on: screen)
-  let all = windows(on: screen)
+  let all = windows(on: screen, target: target)
   let chosen = windowsToPlace(all, sections: sections)
   let timestamp = ISO8601DateFormatter().string(from: Date())
-  print("\(timestamp) \(apply ? "apply" : "plan") \(sections) sections, \(chosen.count) of \(all.count) windows of \(terminalBundleID())")
+  print("\(timestamp) \(apply ? "apply" : "plan") \(sections) sections, \(chosen.count) of \(all.count) windows of \(target.label)")
   for (index, window) in chosen.enumerated() {
     let slot = frames[index]
     print("  [\(index)] \(describe(window.frame)) -> \(describe(slot))  \(window.title)")

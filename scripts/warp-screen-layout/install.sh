@@ -86,7 +86,7 @@ zshrc="$HOME/.zshrc"
 block=$(cat <<EOF
 $marker
 # Control-Option-1 through 0 tiles open windows of the default terminal.
-# The mover has to start from a terminal so it inherits Warp or Cursor Accessibility access.
+# The mover has to start from a terminal so it inherits your terminal's or Cursor's Accessibility access.
 if ! pgrep -f "Warp Screen Layout --worker" >/dev/null 2>&1; then
   nohup "$MOVER/Contents/MacOS/$BIN_NAME" --worker >>"\$HOME/Library/Logs/warp-screen-layout.log" 2>&1 &
   disown
