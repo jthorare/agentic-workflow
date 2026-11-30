@@ -11,6 +11,7 @@ using Aw.Meta.Features.DelegateDrop;
 using Aw.Meta.Features.GateRerun;
 using Aw.Meta.Features.GateRun;
 using Aw.Meta.Features.Health;
+using Aw.Meta.Features.HookCosts;
 using Aw.Meta.Features.Inbox;
 using Aw.Meta.Features.InboxDefer;
 using Aw.Meta.Features.InboxDismiss;
@@ -200,6 +201,8 @@ public static class MetaFeaturesServiceCollectionExtensions
         .Plain<HealthService, HealthRequest, HealthResponse>()
         .AddScoped<UsageService>()
         .Plain<UsageService, UsageRequest, UsageResponse>()
+        .AddScoped<HookCostsService>()
+        .Plain<HookCostsService, HookCostsRequest, HookCostsResponse>()
         .AddScoped<RouteService>()
         .Plain<RouteService, RouteRequest, RouteResponse>()
         .AddScoped<UsageWaitService>()

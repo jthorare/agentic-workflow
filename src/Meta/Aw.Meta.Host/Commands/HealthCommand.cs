@@ -37,6 +37,7 @@ internal static class HealthCommand
                 .. health.OomPolicy is { } oom ? [$"oom policy: {oom}"] : Array.Empty<string>(),
                 .. health.StaleScripts is { } stale ? [$"stale scripts: {stale}"] : Array.Empty<string>(),
                 .. health.StaleBinaries is { } binaries ? [$"installed binaries: {binaries}"] : Array.Empty<string>(),
+                .. health.HookCosts is { } hooks ? [$"hooks: {hooks}"] : Array.Empty<string>(),
                 health.Attention ? "HEALTH ATTENTION" : "HEALTH OK",
             ]);
 
