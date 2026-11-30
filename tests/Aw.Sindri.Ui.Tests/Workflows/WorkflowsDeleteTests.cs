@@ -209,6 +209,10 @@ public sealed class WorkflowsDeleteTests
         Assert.Equal((true, false, "weekly-report"), (page.IsRuns, page.IsList, page.Runs.Slug));   // still on the workflow they opened (#4545)
         Assert.Equal(reads + 1, _f.Server.WorkflowsCalls);   // the list is read again all the same
         Assert.True(page.HasDeletedNotice);   // and the notice waits on the list
+
+        page.Leave();
+
+        Assert.Equal((true, true), (page.IsList, page.HasDeletedNotice));   // back on the list the notice is still there: nobody has seen it yet (#4545)
     }
 
     [Fact]
