@@ -10,6 +10,10 @@
 #   - the wrapper keeps exit 0 / 1 / 2 / 127 and a safety hook's deny stderr;
 #   - a .full marker stops writes, and the cap makes one;
 #   - an unwritable folder, a FIFO or a symlink at the file path changes nothing.
+#   - with every file write failing (a full TMPDIR) the wrapper still passes stdout, stderr and the exit code;
+#   - TERM and INT sent to the wrapper reach the hook, alone and through a real watchdog hook (sindri-tasks.sh);
+#   - a 4 MiB piped payload is read in blocks;
+#   - an old bare Claude hook line becomes the wrapped one on reinstall, one entry.
 # Runs on a temp HOME and AW_STATE_DIR; never touches the real state dir or a provider config.
 # Run: bash config/hooks/tests/hook-costs.test.sh
 set -uo pipefail
@@ -31,7 +35,7 @@ WORK="$(mktemp -d)"
 trap 'chmod -R u+rwX "$WORK" 2> /dev/null; rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
 export AW_STATE_DIR="$WORK/state"
-unset AW_JUDGE_CHILD AW_HOOK_COST_DISABLE AW_HOOK_COST_MAX_BYTES AW_HOOK_PROVIDER AW_PROVIDER AW_HOOK_CAPTURE_DIR TMUX TMUX_PANE
+unset AW_JUDGE_CHILD AW_HOOK_COST_DISABLE AW_HOOK_COST_MAX_BYTES AW_HOOK_PROVIDER AW_PROVIDER AW_HOOK_CAPTURE_DIR TMUX TMUX_PANE AW_SINDRI_CHILD AW_HOOK_WD_INNER AW_HOOK_WD_TMP AW_SINDRI_TASKS_BUDGET_MS
 for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done
 COSTS="$AW_STATE_DIR/hook-costs"
 
@@ -336,6 +340,185 @@ env CODEX_HOME="$CXH" AW_HOOKS_DIR="$CXS" bash "$ROOT/providers/codex/install-ho
 check "safety: Codex lines are adapter + script only" "$(jq -r '[.hooks.PreToolUse[].hooks[].command | select(test("# aw:(block-destructive|block-push-main|detect-secrets)$"))] | join("\n")' "$CXH/hooks.json")" \
   "$(printf "'%s' '%s' # aw:%s\n" "$CXS/adapters/codex.sh" "$CXS/block-destructive.sh" block-destructive "$CXS/adapters/codex.sh" "$CXS/block-push-main.sh" block-push-main "$CXS/adapters/codex.sh" "$CXS/detect-secrets.sh" detect-secrets)"
 check "safety: no command names AW_HOOK_CALL or the wrapper" "$(cat "$CDI/settings.json" "$CXH/hooks.json" | grep -c 'AW_HOOK_CALL\|hook-run')" "0"
+
+# --- 15. A capture that can't be written (a full TMPDIR): the hook's output and exit code still pass (issue 4621) ---
+# nofile <out> <err> <cmd...>: run the command where every write to a regular file fails (file size limit 0, SIGXFSZ
+# ignored, so a write returns an error as on a full disk); its stdout and stderr leave through pipes. Prints the exit code.
+nofile() {
+  local o="$1" e="$2"; shift 2
+  { { ( trap '' XFSZ; ulimit -f 0; exec "$@" ) 2>&3 3>&- 4>&-; echo "$?" >&4; } | cat > "$o"; } 3>&1 4> "$WORK/nf.rc" | cat > "$e"
+  cat "$WORK/nf.rc"
+}
+# count-stdin.sh: prints how many bytes it read on stdin (a done-gate block is JSON on stdout with exit 0).
+cat > "$H/count-stdin.sh" <<'EOF'
+#!/usr/bin/env bash
+n="$(wc -c)"
+printf '{"decision":"block","stdin":%s}' "${n//[^0-9]/}"
+EOF
+chmod +x "$H/count-stdin.sh"
+claude_payload sess-nf Stop > "$WORK/nf.json"
+rc="$(nofile "$WORK/nf.o" "$WORK/nf.e" bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 7 4 3 < "$WORK/nf.json")"
+check "no file writes: exit code kept" "$rc" "3"
+check "no file writes: stdout still passes" "$(cat "$WORK/nf.o")" "ooooooo"
+check "no file writes: stderr still passes" "$(cat "$WORK/nf.e")" "eeee"
+{ claude_payload sess-nf Stop | head -c 60; head -c 200000 "$WORK/big.o" | tr -d '"\\'; printf '"}'; } > "$WORK/nf.big.json"
+want="$(wc -c < "$WORK/nf.big.json" | tr -d ' ')"
+rc="$(nofile "$WORK/nf.o" "$WORK/nf.e" bash "$H/hook-run.sh" aw:count "$H/count-stdin.sh" < "$WORK/nf.big.json")"
+check "no file writes: a block (JSON on stdout, exit 0) comes out, with a 200 KB payload read whole" "$rc:$(cat "$WORK/nf.o")" "0:{\"decision\":\"block\",\"stdin\":$want}"
+check "no file writes: the wrapper prints nothing of its own" "$(wc -c < "$WORK/nf.e" | tr -d ' ')" "0"
+# A TMPDIR that is a file, or missing: the same output, and the record still counts the bytes.
+: > "$WORK/tmp-is-a-file"
+for t in "$WORK/tmp-is-a-file" "$WORK/no-such-tmp"; do
+  claude_payload "sess-tmp-${t##*/}" Stop > "$WORK/p.json"
+  out="$(TMPDIR="$t" bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 7 4 3 < "$WORK/p.json" 2> "$WORK/err")"; rc=$?
+  check "TMPDIR ${t##*/}: rc / stdout / stderr kept" "$rc:$out:$(cat "$WORK/err")" "3:ooooooo:eeee"
+  check "TMPDIR ${t##*/}: recorded with byte counts" "$(field "$COSTS/sess-tmp-${t##*/}.jsonl" '[.rc, .out, .err] | map(tostring) | join(",")')" "3,7,4"
+done
+# The hook's stdin is the payload byte for byte (no newline added).
+printf 'a b' > "$WORK/arg.o"; : > "$WORK/arg.e"
+bash "$H/hook-run.sh" aw:catf "$H/catf.sh" "$WORK/arg.o" "$WORK/arg.e" 0 "$WORK/exact.stdin" < "$WORK/in.json" > /dev/null 2>&1
+check "wrapper: the script's stdin is the payload byte for byte" "$(cmp -s "$WORK/in.json" "$WORK/exact.stdin" && echo same)" "same"
+
+# --- 16. TERM and INT reach the wrapped hook (the host's timeout kill), and nothing stays in TMPDIR (issue 4621) ---
+# sig.sh <mark> [trap]: waits on a 60 s sleep. With "trap": on TERM it ends the sleep, writes "term" to <mark>, prints
+# "bye" and exits 7; on INT the same with "int" and exit 9. Without: no trap, so the signal ends it. Pids in <mark>.pids.
+cat > "$H/sig.sh" <<'EOF2'
+#!/usr/bin/env bash
+cat > /dev/null
+sleep 60 > /dev/null 2>&1 &
+c=$!
+if [ "${2:-}" = trap ]; then
+  trap 'kill "$c" 2> /dev/null; printf term > "$1"; printf bye; exit 7' TERM
+  trap 'kill "$c" 2> /dev/null; printf int > "$1"; printf bye; exit 9' INT
+fi
+printf '%s %s\n' "$$" "$c" > "$1.pids"
+wait "$c"
+EOF2
+chmod +x "$H/sig.sh"
+mkdir -p "$WORK/tmpd"
+# signal_wrapped <name> <signal> [trap]: start the wrapped sig.sh, send <signal> to the wrapper's pid once the hook
+# waits, and give the wrapper 20 s to end. Sets sw_rc (142: it had to be killed) and sw_secs; leaves no process behind.
+signal_wrapped() {
+  local m="$WORK/sig.$1" wp i=0 hp sp
+  claude_payload "sess-sig-$1" Stop > "$WORK/p.json"
+  # perl resets INT first: a bash background job starts with INT ignored, and then nothing below it could trap INT.
+  TMPDIR="$WORK/tmpd" perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$H/hook-run.sh" aw:sig "$H/sig.sh" "$m" ${3:+"$3"} < "$WORK/p.json" > "$m.o" 2> "$m.e" &
+  wp=$!
+  while [ ! -s "$m.pids" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  read -r hp sp < "$m.pids"
+  local t0=$SECONDS
+  kill "-$2" "$wp" 2> /dev/null
+  i=0
+  while kill -0 "$wp" 2> /dev/null; do
+    if [ "$i" -ge 400 ]; then kill -9 "$wp" 2> /dev/null; wait "$wp" 2> /dev/null; sw_rc=142; break; fi
+    sleep 0.05; i=$((i + 1))
+  done
+  if [ "$i" -lt 400 ]; then wait "$wp" 2> /dev/null; sw_rc=$?; fi
+  sw_secs=$((SECONDS - t0))
+  sleep 0.2
+  sw_hook="$(kill -0 "$hp" 2> /dev/null && echo alive || echo gone)"
+  kill -9 "$hp" 2> /dev/null
+  kill -9 "$sp" 2> /dev/null
+}
+if command -v perl > /dev/null 2>&1; then
+  signal_wrapped term TERM trap
+  check "TERM: the hook's own TERM trap ran" "$(cat "$WORK/sig.term" 2> /dev/null)" "term"
+  check "TERM: the wrapper exits with what the hook returned" "$sw_rc" "7"
+  check "TERM: what the hook printed in its trap passes" "$(cat "$WORK/sig.term.o" 2> /dev/null)" "bye"
+  check "TERM: the wrapper ends with the hook, not after its 60 s" "$([ "$sw_secs" -lt 20 ] && echo fast || echo "$sw_secs s")" "fast"
+  check "TERM: the call is recorded with the hook's exit code" "$(field "$COSTS/sess-sig-term.jsonl" '[.hook, .rc] | map(tostring) | join(",")')" "sig,7"
+  signal_wrapped int INT trap
+  check "INT: the hook's own INT trap ran, exit code kept" "$(cat "$WORK/sig.int" 2> /dev/null):$sw_rc" "int:9"
+  signal_wrapped plain TERM
+  check "TERM, a hook with no trap: it dies of the signal" "$sw_hook" "gone"
+  check "TERM, a hook with no trap: exit 143" "$sw_rc" "143"
+  check "TMPDIR: the wrapper leaves no file behind" "$(ls -A "$WORK/tmpd" | wc -l | tr -d ' ')" "0"
+else
+  echo "skip - signals through the wrapper (no perl to start it with INT at its default)"; skipped=$((skipped + 1))
+fi
+
+# --- 17. A large piped stdin payload is read in blocks, not byte by byte (issue 4621) ---
+# The bound is a ratio measured in the same run, so a loaded box can't flake it: the wrapped call on a 4 MiB payload
+# takes less than one byte-by-byte bash read of that payload (the old read, which alone made the old wrapper slower
+# than this bound; the block read is about 4x under it).
+if [ -n "${EPOCHREALTIME:-}" ] && { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" = 4 ] && [ "${BASH_VERSINFO[1]}" -ge 1 ]; }; }; then
+  { claude_payload sess-bigin PostToolUse | head -c 60; i=0; while [ $i -lt 4 ]; do tr -d '"\\' < "$WORK/big.o"; i=$((i + 1)); done; printf '"}'; } > "$WORK/bigin.json"
+  # best_us <cmd...>: the fastest of 3 runs with the payload on a pipe, in microseconds.
+  best_us() {
+    local best="" a b d n=0
+    while [ $n -lt 3 ]; do
+      a="${EPOCHREALTIME/[.,]/}"; cat "$WORK/bigin.json" | "$@" > /dev/null 2>&1; b="${EPOCHREALTIME/[.,]/}"
+      d=$((b - a)); if [ -z "$best" ] || [ "$d" -lt "$best" ]; then best="$d"; fi
+      n=$((n + 1))
+    done
+    echo "$best"
+  }
+  ref="$(best_us bash -c 'IFS= read -r -d "" x')"
+  got="$(best_us bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0)"
+  check "4 MiB stdin: the wrapped call takes less than a byte-by-byte read of it" "$([ "$got" -lt "$ref" ] && echo fast || echo "slow: $got us against $ref us")" "fast"
+  cat "$WORK/bigin.json" | bash "$H/hook-run.sh" aw:catf "$H/catf.sh" "$WORK/arg.o" "$WORK/arg.e" 0 "$WORK/bigin.stdin" > /dev/null 2>&1
+  check "4 MiB stdin: the script reads it byte for byte" "$(cmp -s "$WORK/bigin.json" "$WORK/bigin.stdin" && echo same)" "same"
+  check "4 MiB stdin: recorded under its session and event" "$(tail -1 "$COSTS/sess-bigin.jsonl" 2> /dev/null | jq -r '[.hook, .event] | join(",")')" "catf,PostToolUse"
+else
+  echo "skip - large stdin timing (needs EPOCHREALTIME and read -N, bash 5)"; skipped=$((skipped + 1))
+fi
+
+# --- 18. A real watchdog hook through the wrapper: sindri-tasks.sh with a git that hangs (issue 4621) ---
+# The hook runs itself as a child with a watchdog (HOOK-WATCHDOG, #3778). git writes its pid, then becomes a 30 s sleep.
+[ -f "$ROOT/config/lib/kill-tree.sh" ] && cp "$ROOT/config/lib/kill-tree.sh" "$H/lib/kill-tree.sh"
+HANG="$WORK/hangbin"; mkdir -p "$HANG"
+printf '#!/bin/sh\necho "$$" > "%s/git.pid"\nexec sleep 30\n' "$HANG" > "$HANG/git"; chmod +x "$HANG/git"
+# gone <pid file>: "gone" once the pid in the file is no longer running (waits up to 2 s), else "alive"; kills it then.
+gone() {
+  local p i=0; p="$(cat "$1" 2> /dev/null)"
+  [ -n "$p" ] || { echo "no pid"; return; }
+  while kill -0 "$p" 2> /dev/null && [ "$i" -lt 40 ]; do sleep 0.05; i=$((i + 1)); done
+  if kill -0 "$p" 2> /dev/null; then echo alive; kill -9 "$p" 2> /dev/null; else echo gone; fi
+}
+# (a) The hook's own budget ends it: the wrapped call is as silent as the bare one and returns at the budget.
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd1","prompt":"hi"}' > "$WORK/wd.json"
+t0=$SECONDS
+PATH="$HANG:$PATH" AW_SINDRI_TASKS_BUDGET_MS=600 bash "$H/hook-run.sh" aw:sindri-tasks "$H/sindri-tasks.sh" < "$WORK/wd.json" > "$WORK/wd.o" 2> "$WORK/wd.e"; rc=$?
+check "watchdog hook, budget spent: exit 0 through the wrapper" "$rc" "0"
+check "watchdog hook, budget spent: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | wc -c | tr -d ' ')" "0"
+check "watchdog hook, budget spent: back well before git's 30 s" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
+check "watchdog hook, budget spent: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
+check "watchdog hook, budget spent: recorded" "$(field "$COSTS/sess-wd1.jsonl" '[.hook, .event, .rc, .out] | map(tostring) | join(",")')" "sindri-tasks,UserPromptSubmit,0,0"
+# (b) The host's timeout: TERM to the wrapper reaches the hook, whose TERM trap ends its script and the git under it.
+: > "$HANG/git.pid"
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd2","prompt":"hi"}' > "$WORK/wd.json"
+PATH="$HANG:$PATH" AW_SINDRI_TASKS_BUDGET_MS=25000 bash "$H/hook-run.sh" aw:sindri-tasks "$H/sindri-tasks.sh" < "$WORK/wd.json" > "$WORK/wd.o" 2> "$WORK/wd.e" &
+wp=$!
+i=0; while [ ! -s "$HANG/git.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+t0=$SECONDS
+kill -TERM "$wp" 2> /dev/null
+i=0; rc=""
+while kill -0 "$wp" 2> /dev/null; do
+  if [ "$i" -ge 300 ]; then kill -9 "$wp" 2> /dev/null; rc=142; break; fi
+  sleep 0.05; i=$((i + 1))
+done
+wait "$wp" 2> /dev/null; rc="${rc:-$?}"
+check "watchdog hook, TERM: the wrapper exits 0 as the hook's TERM trap does" "$rc" "0"
+check "watchdog hook, TERM: back at once, not at the 25 s budget" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
+check "watchdog hook, TERM: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
+check "watchdog hook, TERM: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | wc -c | tr -d ' ')" "0"
+
+# --- 19. An old bare hook line becomes the wrapped one on reinstall: one entry, where it stood (issue 4621) ---
+CDU="$WORK/claude-upgrade"; mkdir -p "$CDU/hooks"
+jq -n --arg bare "$CDU/hooks/sindri-tasks.sh # aw:sindri-tasks" '{hooks: {UserPromptSubmit: [
+  {hooks: [{type: "command", command: "/opt/other/first.sh"}]},
+  {hooks: [{type: "command", command: $bare, timeout: 4}]},
+  {hooks: [{type: "command", command: "/opt/other/last.sh"}]}]}}' > "$CDU/settings.json"
+env CLAUDE_SETTINGS_FILE="$CDU/settings.json" CLAUDE_HOOKS_DIR="$CDU/hooks" bash "$ROOT/scripts/install-sindri-hooks.sh" > /dev/null 2>&1
+check "upgrade: the bare line is now the wrapped one, between the two foreign hooks" "$(jq -r '[.hooks.UserPromptSubmit[].hooks[].command] | join("\n")' "$CDU/settings.json")" \
+  "$(printf '%s\n%s\n%s' /opt/other/first.sh "$CDU/hooks/hook-run.sh aw:sindri-tasks $CDU/hooks/sindri-tasks.sh # aw:sindri-tasks" /opt/other/last.sh)"
+check "upgrade: one aw:sindri-tasks entry in the whole file" "$(jq '[.. | .command? // empty | select(endswith("# aw:sindri-tasks"))] | length' "$CDU/settings.json")" "1"
+env CLAUDE_SETTINGS_FILE="$CDU/settings.json" CLAUDE_HOOKS_DIR="$CDU/hooks" bash "$ROOT/scripts/install-sindri-hooks.sh" > /dev/null 2>&1
+check "upgrade: a second install changes nothing" "$(jq '[.. | .command? // empty | select(endswith("# aw:sindri-tasks"))] | length' "$CDU/settings.json")" "1"
+# The upgraded line runs: the wrapper it names is installed beside the hook.
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-up","prompt":"hi"}' \
+  | sh -c "$(jq -r '.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | .command' "$CDU/settings.json")" > /dev/null 2>&1; rc=$?
+check "upgrade: the wrapped line runs and records" "$rc:$(field "$COSTS/sess-up.jsonl" .hook)" "0:sindri-tasks"
 
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
