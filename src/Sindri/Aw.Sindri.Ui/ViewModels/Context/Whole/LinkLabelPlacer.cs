@@ -69,15 +69,15 @@ internal static class LinkLabelPlacer
     private static IEnumerable<(double Low, double High)> FreePartsOf((double Low, double High) gap, IEnumerable<(double Low, double High)> blocked)
     {
         var start = gap.Low;
-        foreach (var range in blocked.Where(r => r.Low < r.High && r.Low < gap.High && r.High > gap.Low).OrderBy(r => r.Low))
+        foreach (var (low, high) in blocked.Where(r => r.Low < r.High && r.Low < gap.High && r.High > gap.Low).OrderBy(r => r.Low))
         {
-            var low = Math.Max(range.Low, gap.Low);
-            if (low >= start)
+            var end = Math.Max(low, gap.Low);
+            if (end >= start)
             {
-                yield return (start, low);
+                yield return (start, end);
             }
 
-            start = Math.Max(start, Math.Min(range.High, gap.High));
+            start = Math.Max(start, Math.Min(high, gap.High));
         }
 
         yield return (start, gap.High);
