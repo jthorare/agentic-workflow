@@ -64,7 +64,7 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
         return new Rect(at, button.Bounds.Size);
     }
 
-    private static readonly string[] LeftGroupNames = ["WorkflowDeleteCancel", "WorkflowDeletePause", "WorkflowDeleteOpenRun", "WorkflowDeleteCancelRun"];
+    private static readonly string[] _leftGroupNames = ["WorkflowDeleteCancel", "WorkflowDeletePause", "WorkflowDeleteOpenRun", "WorkflowDeleteCancelRun"];
 
     // The lane measures text with the headless stand-in font unless AW_UI_FRAMES=1 turns Skia on, so a button here is not as wide as in the app. With realWidths the
     // left group's buttons get the widths the app gives them at 1.5x text size: 1.5 times the 13 px Inter widths at 1x (Cancel / Close 57, "Pausing…" 80,
@@ -84,7 +84,7 @@ public sealed class WorkflowsDeleteFormFramesTests : FrameHost
     private static List<(string Name, double Left, double Right)> LeftGroup(Window window)
     {
         var shown = new List<(string Name, double Left, double Right)>();
-        foreach (var name in LeftGroupNames.Where(n => Visible(window, n)))
+        foreach (var name in _leftGroupNames.Where(n => Visible(window, n)))
         {
             var place = Place(window, name);
             shown.Add((name, place.X, place.Right));
