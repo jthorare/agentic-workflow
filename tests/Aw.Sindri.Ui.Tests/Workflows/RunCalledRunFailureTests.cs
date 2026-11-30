@@ -44,10 +44,21 @@ public sealed class RunCalledRunFailureTests
         called["id"] = Called;
         called["slug"] = "nightly";
         _f.Server.WorkflowRunAnswers[Called] = new RouteAnswer(HttpStatusCode.OK, called.ToJsonString());
+        _f.Server.WorkflowAnswers["nightly"] = CalledWorkflow(archivedAt: null);
+        _f.Server.WorkflowRunsAnswers["nightly"] = RouteAnswer.Api("workflows-slug-runs", "list-three");
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
         await page.OpenRun(RunId, Token);
         return page;
+    }
+
+    // The called workflow as Sindri serves it; a deleted workflow is archived and still answers, with the time it was archived.
+    private static RouteAnswer CalledWorkflow(string? archivedAt)
+    {
+        var found = Golden("workflows-slug", "found");
+        found["slug"] = "nightly";
+        found["archivedAt"] = archivedAt;
+        return new RouteAnswer(HttpStatusCode.OK, found.ToJsonString());
     }
 
     [Fact]
@@ -72,6 +83,133 @@ public sealed class RunCalledRunFailureTests
 
         Assert.True(page.IsRun, "the page left the run level");
         Assert.Equal((Called, "nightly"), (page.Run.Id, page.Runs.Slug));
+    }
+
+    [Fact]
+    public async Task Back_while_the_called_workflow_is_read_keeps_the_page_where_the_person_went()
+    {
+        var page = await OnTheParentRun();
+        var gate = new TaskCompletionSource();
+        _f.Server.WorkflowGates["nightly"] = gate;
+
+        var opening = page.OpenFailedStep(Token);
+        page.Back();
+        gate.SetResult();
+        await opening;
+
+        Assert.False(page.IsRun, "the page went to the called run after the person left");
+        Assert.NotEqual(Called, page.Run.Id, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Another_workflow_opened_while_the_called_one_is_read_stays_open()
+    {
+        var page = await OnTheParentRun();
+        var gate = new TaskCompletionSource();
+        _f.Server.WorkflowGates["nightly"] = gate;
+
+        var opening = page.OpenFailedStep(Token);
+        var other = page.OpenWorkflow(Slug, Token);
+        gate.SetResult();
+        await opening;
+        await other;
+
+        Assert.Equal((true, Slug), (page.IsRuns, page.Runs.Slug));
+    }
+
+    [Fact]
+    public async Task A_called_workflow_that_no_longer_exists_keeps_the_parent_run_open_and_says_so()
+    {
+        var page = await OnTheParentRun();
+        _ = _f.Server.WorkflowAnswers.Remove("nightly");   // GET /sindri/workflows/nightly answers 404 SND-GRAPH-008
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, RunId, false), (page.IsRun, page.Run.Id, page.Run.IsFailed));
+        Assert.Equal((true, "That run's workflow was deleted."), (page.Run.Failure!.HasOpenNote, page.Run.Failure.OpenNote));
+    }
+
+    [Fact]
+    public async Task A_called_run_that_is_gone_keeps_the_parent_run_open_and_says_so()
+    {
+        var page = await OnTheParentRun();
+        _ = _f.Server.WorkflowRunAnswers.Remove(Called);   // GET /sindri/workflow-runs/nightly@1:7 answers 404 SND-GRAPH-101
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, RunId, false), (page.IsRun, page.Run.Id, page.Run.IsFailed));
+        Assert.Equal((true, "That run is no longer kept."), (page.Run.Failure!.HasOpenNote, page.Run.Failure.OpenNote));
+    }
+
+    [Fact]
+    public async Task A_deleted_workflow_whose_run_is_gone_says_the_workflow_was_deleted()
+    {
+        var page = await OnTheParentRun();
+        _f.Server.WorkflowAnswers["nightly"] = CalledWorkflow("2026-01-01T00:00:00.0000000Z");
+        _ = _f.Server.WorkflowRunAnswers.Remove(Called);
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((RunId, "That run's workflow was deleted."), (page.Run.Id, page.Run.Failure!.OpenNote));
+    }
+
+    [Fact]
+    public async Task A_deleted_workflow_whose_run_is_kept_still_opens_the_run()
+    {
+        var page = await OnTheParentRun();
+        _f.Server.WorkflowAnswers["nightly"] = CalledWorkflow("2026-01-01T00:00:00.0000000Z");
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((true, Called, false), (page.IsRun, page.Run.Id, page.Run.IsFailed));
+    }
+
+    [Fact]
+    public async Task The_crumb_of_a_run_opened_through_Open_that_run_says_it_goes_back_to_the_parent_run()
+    {
+        var page = await OnTheParentRun();
+        var parent = page.Runs.Title;
+
+        await page.OpenFailedStep(Token);
+
+        Assert.Equal((Called, "Back to " + parent + "'s run"), (page.Run.Id, page.CrumbName));
+        Assert.Equal("Back to " + parent + "'s run", page.CrumbText);   // the words on the button say where it goes too, never the called workflow's name
+    }
+
+    [Fact]
+    public async Task The_crumb_of_a_run_opened_through_Open_that_run_goes_back_to_the_parent_run_once()
+    {
+        var page = await OnTheParentRun();
+        await page.OpenFailedStep(Token);
+
+        Assert.True(await page.ReturnToParentRun(Token), "the page had no way back to the parent run");
+
+        Assert.Equal((true, RunId, Slug), (page.IsRun, page.Run.Id, page.Runs.Slug));
+        Assert.False(await page.ReturnToParentRun(Token), "the way back to the parent run is still offered");
+        Assert.Equal((page.Runs.Title, "Back to " + page.Runs.Title), (page.CrumbText, page.CrumbName));
+    }
+
+    [Fact]
+    public async Task The_way_back_to_the_parent_run_ends_when_the_person_goes_elsewhere()
+    {
+        var page = await OnTheParentRun();
+        await page.OpenFailedStep(Token);
+
+        page.Back();   // up to the called workflow's runs
+        await page.OpenRun(Called, Token);   // and to the same run again, from its row
+
+        Assert.Equal((true, Called), (page.IsRun, page.Run.Id));
+        Assert.False(await page.ReturnToParentRun(Token), "the way back to the parent run is still offered");
+        Assert.Equal("Back to " + page.Runs.Title, page.CrumbName);
+    }
+
+    [Fact]
+    public async Task A_run_opened_from_its_row_has_no_way_back_to_another_run()
+    {
+        var page = await OnTheParentRun();
+
+        Assert.False(page.GoBackToParentRun());
+        Assert.True(page.IsRun, "the page left the run");
     }
 
     [Fact]

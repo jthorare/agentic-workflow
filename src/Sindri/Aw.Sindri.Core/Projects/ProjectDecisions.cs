@@ -123,11 +123,11 @@ public static partial class ProjectDecisions
         return SindriErrors.ProjectNotSynced.With($"Sindri doesn't sync that project. It syncs these Linear teams: {string.Join(", ", teams)}. Add the team to `context.sources.linear.teams`.");
     }
 
-    /// <summary>Writes the notes of a led Linear project that is still at the card version the owner saw (0 when it has no row yet).</summary>
+    /// <summary>Writes the notes or the typed sources of a led Linear project that is still at the card version the owner saw (0 when it has no row yet).</summary>
     /// <param name="command">The command's id.</param>
     /// <param name="linear">The led project ('linear:project/&lt;id&gt;').</param>
     /// <param name="current">The project's row, or null when it was never hidden or noted.</param>
-    /// <param name="edit">What to change: only notes or clearNotes.</param>
+    /// <param name="edit">What to change: notes or clearNotes, branches, items.</param>
     /// <param name="seenVersion">The version the owner saw.</param>
     /// <returns>The event to append, SND-PROJECT-004 naming a bad field or any other field, or SND-PROJECT-409.</returns>
     public static Result<ProjectLedNoted> LedNotes(CommandId command, string linear, ProjectHiddenRow? current, ProjectEdit edit, long seenVersion)
@@ -145,15 +145,20 @@ public static partial class ProjectDecisions
         }
 
         var version = current?.Version ?? 0;
-        return version == seenVersion ? new ProjectLedNoted(command, linear, edit.ClearNotes ? null : edit.Notes, version + 1) : Stale();
+        var notes = edit.ClearNotes ? null : edit.Notes ?? current?.Notes;   // the event carries the notes after the change, so a branches-only save keeps them
+        return version == seenVersion
+            ? new ProjectLedNoted(command, linear, notes, version + 1, ProjectSourceRules.Clean(edit.Branches), ProjectSourceRules.Clean(edit.Items))
+            : Stale();
     }
 
-    // a project the owner leads keeps Linear's name, state, links and target: only the notes are the owner's
+    // a project the owner leads keeps Linear's name, state, links and target: the notes and the typed sources (#4509) are the owner's
     private static Error? LedEditError(ProjectEdit edit) =>
-        edit is { Name: not null } or { State: not null } or { ClearState: true } or { Links: not null } or { Target: not null } or { ClearTarget: true } or { Branches: not null } or { Items: not null }
-            ? SindriErrors.ProjectInvalid.With("a project you lead only takes notes here; edit it in Linear")
+        edit is { Name: not null } or { State: not null } or { ClearState: true } or { Links: not null } or { Target: not null } or { ClearTarget: true }
+            ? SindriErrors.ProjectInvalid.With("a project you lead takes notes, branches and work items here; edit everything else in Linear")
             : edit.Notes is not null && edit.ClearNotes ? Invalid("notes", "can't be set and cleared in one change")
-            : NotesError(edit.Notes) ?? (edit is { Notes: null, ClearNotes: false } ? Invalid("change", "nothing to change (give notes or clear them)") : null);
+            : NotesError(edit.Notes)
+            ?? TypedSourcesError(edit)
+            ?? (edit is { Notes: null, ClearNotes: false, Branches: null, Items: null } ? Invalid("change", "nothing to change (give notes, branches or items)") : null);
 
     /// <summary>Whether a change names a Linear project the owner leads ('linear:project/&lt;id&gt;') rather than a prj_ id.</summary>
     /// <param name="project">What the request named.</param>

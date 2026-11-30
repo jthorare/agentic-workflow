@@ -42,6 +42,22 @@ public sealed class CalledRunFailureTests
         => Assert.Equal("The run it called was cancelled.", StepFailures.Describe("Run workflow", "SND-GRAPH-102: the called run nightly@1:7 cancelled")?.Sentence);
 
     [Fact]
+    public void A_called_run_that_was_cancelled_keeps_that_word_when_its_error_has_a_sentence()
+    {
+        const string Error = "SND-GRAPH-102: the called run nightly@1:7 cancelled: node 'ask_more' failed: SND-GRAPH-135: the run has used 548 of its 100-token budget, so 'ask_more' did not start";
+
+        Assert.Equal("The run it called was cancelled. A step didn't start: the run used its whole token budget.", StepFailures.Describe("Run workflow", Error)?.Sentence);
+    }
+
+    [Fact]
+    public void A_called_run_that_failed_because_its_own_called_run_was_cancelled_says_only_that_it_failed()
+    {
+        const string Error = "SND-GRAPH-102: the called run middle@1:3 failed: node 'sub' failed: SND-GRAPH-102: the called run nightly@1:7 cancelled";
+
+        Assert.Equal("The run it called failed.", StepFailures.Describe("Run workflow", Error)?.Sentence);
+    }
+
+    [Fact]
     public void A_called_run_that_itself_called_a_run_that_failed_says_it_once()
     {
         const string Nested = "SND-GRAPH-102: the called run middle@1:3 failed: node 'sub' failed: " + OverBudget;
