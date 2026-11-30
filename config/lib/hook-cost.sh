@@ -9,6 +9,9 @@
 # appends one JSON line to ${AW_STATE_DIR:-$HOME/.agentic-workflow}/hook-costs/<sid>.jsonl (or _nosid.jsonl):
 #   {"v":1,"ts":…,"hook":"done-gate","hv":"…","provider":"claude","event":"Stop","sid":"…","rc":0,"us":55087,"out":0,"err":139,"call":"…"}
 #
+# A call the hook's own watchdog ended gets "wd":1 (absent on every other record): the hook left the marker file
+# hook-costs/wd/<call> through `aw_failopen <hook> timeout` (config/lib/failopen.sh), and the writer removes it.
+#
 #   aw_hook_cost_call <sid> <t0>
 #
 # sets (never exports) AW_HOOK_CALL to <sid>:<pid>:<t0>, the id a caller exports to the hook it runs so the judge can tie
@@ -131,6 +134,14 @@ aw_hook_cost_record() {
     [[ $eb =~ ^[0-9]{1,12}$ ]] || eb=null
     if [[ $call =~ ^[A-Za-z0-9._-]{1,128}:[1-9][0-9]{0,9}:[0-9]{1,20}(\.[0-9]{1,9})?$ ]]; then call_j="\"$call\""; else call_j=null; fi
 
+    # "wd":1 marks a call the hook's own watchdog ended: aw_failopen left hook-costs/wd/<call> at the kill. One file test
+    # per record; the rm forks only on a kill. The marker goes even when the record is not written (.full).
+    wd_j=""
+    if [ "$call_j" != null ] && [ -f "$dir/wd/$call" ] && [ ! -L "$dir/wd/$call" ]; then
+      [ -n "$skip_j" ] || wd_j=',"wd":1'
+      rm -f "$dir/wd/$call"
+    fi
+
     now="${EPOCHREALTIME:-}"
     ts=null us=null
     if [[ $now =~ ^([0-9]+)[.,]([0-9]{6})$ ]]; then
@@ -161,8 +172,8 @@ aw_hook_cost_record() {
       mkdir -p "$dir" || exit 0
     fi
     if [ -L "$f" ] || { [ -e "$f" ] && [ ! -f "$f" ]; }; then exit 0; fi
-    printf '{"v":1,"ts":%s,"hook":"%s","hv":%s,"provider":"%s","event":%s,"sid":%s,"rc":%s,"us":%s,"out":%s,"err":%s,"call":%s%s}\n' \
-      "$ts" "$hook" "$hv_j" "$provider" "$event_j" "$sid_j" "$rc" "$us" "$ob" "$eb" "$call_j" "$skip_j" >> "$f" || exit 0
+    printf '{"v":1,"ts":%s,"hook":"%s","hv":%s,"provider":"%s","event":%s,"sid":%s,"rc":%s,"us":%s,"out":%s,"err":%s,"call":%s%s%s}\n' \
+      "$ts" "$hook" "$hv_j" "$provider" "$event_j" "$sid_j" "$rc" "$us" "$ob" "$eb" "$call_j" "$skip_j" "$wd_j" >> "$f" || exit 0
 
     # The size cap, checked on about 1 write in 64 so the common path never forks.
     if [ $((RANDOM % 64)) -eq 0 ]; then
@@ -175,7 +186,9 @@ aw_hook_cost_record() {
     # Retention: 14 days by mtime, swept by a session's start only, never by a per-tool call.
     case "$event" in
       SessionStart | sessionStart)
-        find "$dir" -maxdepth 1 -type f \( -name '*.jsonl' -o -name '*.jsonl.full' \) -mtime +14 -exec rm -f {} + ;;
+        find "$dir" -maxdepth 1 -type f \( -name '*.jsonl' -o -name '*.jsonl.full' \) -mtime +14 -exec rm -f {} +
+        # A watchdog marker whose record was never written (records switched off mid-call).
+        [ ! -d "$dir/wd" ] || [ -L "$dir/wd" ] || find "$dir/wd" -maxdepth 1 -type f -mtime +14 -exec rm -f {} + ;;
     esac
     exit 0
   ) > /dev/null 2>&1 || true

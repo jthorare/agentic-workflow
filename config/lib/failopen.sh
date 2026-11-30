@@ -27,6 +27,14 @@
 # one writer at a time (mkdir lock failopen.log.rotating).
 # AW_FAILOPEN_INPUT_LOGGED=1 (set by an adapter that already logged the host
 # payload) silences the input causes, so one bad payload counts once.
+#
+# The cause `timeout` is a hook's own watchdog ending the call (done-gate,
+# prompt-sort, sindri-tasks, sindri-nudge). The hook then exits 0, so its cost
+# record looks like a slow clean call. With AW_HOOK_CALL set (the cost wrapper
+# sets it while records are on), aw_failopen also leaves an empty marker file
+# ${AW_STATE_DIR:-$HOME/.agentic-workflow}/hook-costs/wd/<AW_HOOK_CALL>. The
+# record writer (config/lib/hook-cost.sh) turns it into "wd":1 on that call's
+# record and removes it (docs/hooks/hook-costs.md "Watchdog kills").
 
 aw_failopen() {
   local hook="${1:-unknown}" cause="${2:-unknown}" provider="${AW_PROVIDER:-claude}" dir log ts size
@@ -44,6 +52,7 @@ aw_failopen() {
       return 0
     fi
   fi
+  [ "$cause" != timeout ] || aw_failopen_wd_mark
   if [ -n "${AW_LOG_DIR:-}" ]; then
     dir="$AW_LOG_DIR"
   elif [ -n "${AW_STATE_DIR:-}" ]; then
@@ -66,6 +75,27 @@ aw_failopen() {
     aw_failopen_rotate "$log"
     printf '{"ts":"%s","event":"HOOK-FAILOPEN","hook":"%s","cause":"%s","provider":"%s"}\n' \
       "$ts" "$hook" "$cause" "$provider" >> "$log"
+  ) > /dev/null 2>&1 || true
+  return 0
+}
+
+# aw_failopen_wd_mark — the watchdog marker for the running call (see the header). Nothing without AW_HOOK_CALL, a call
+# id of another shape, or a state folder. Never follows a symlink; never prints or fails.
+aw_failopen_wd_mark() {
+  local call="${AW_HOOK_CALL:-}" root
+  [[ $call =~ ^[A-Za-z0-9._-]{1,128}:[1-9][0-9]{0,9}:[0-9]{1,20}(\.[0-9]{1,9})?$ ]] || return 0
+  if [ -n "${AW_STATE_DIR:-}" ]; then
+    root="$AW_STATE_DIR/hook-costs"
+  elif [ -n "${HOME:-}" ]; then
+    root="$HOME/.agentic-workflow/hook-costs"
+  else
+    return 0
+  fi
+  (
+    umask 077
+    [ ! -L "$root" ] && [ ! -L "$root/wd" ] || exit 0
+    [ -d "$root/wd" ] || mkdir -p "$root/wd" || exit 0
+    [ -e "$root/wd/$call" ] || [ -L "$root/wd/$call" ] || : > "$root/wd/$call"
   ) > /dev/null 2>&1 || true
   return 0
 }

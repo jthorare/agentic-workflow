@@ -46,8 +46,10 @@ contract: bump `v`.
 | `call` | string or null | The call's id, `<sid>:<pid>:<t0>`: the exact `AW_HOOK_CALL` value the hook saw (below). `null` only for a value that fails its rule. |
 
 | `skip` | `1`, or absent | Present only on a call the budget skip answered: the hook did not run (see "Budget skip"). Such a record has `rc` 0, `out` 0 and `err` 0, and `us` is the time the check took. |
+| `wd` | `1`, or absent | Present only on a call the hook's own watchdog ended (see "Watchdog kills"). Such a record has `rc` 0, and `us` is about the watchdog's budget. |
 
 `judge` and `cache` fields stay absent until a later PR, when the hooks report them. A reader ignores a field it does not know.
+`skip` and `wd` came in that way, so `v` is still `1`.
 
 ### What `us`, `out` and `err` cover
 
@@ -72,6 +74,34 @@ its `ts` is the end of the call in whole seconds.
   caller had is never passed on in those cases.
 - `aw_hook_cost_call <sid> <t0>` in `config/lib/hook-cost.sh` builds it, with builtins only. `hook-run.sh` exports it to the
   script; `aw_adapter_run` exports it in the subshell that runs the child hook. The command lines stay as they are.
+
+## Watchdog kills
+
+Four hooks end themselves after a wall-clock budget: `done-gate` (10000 ms), `prompt-sort` (4000 ms), `sindri-nudge`
+(4000 ms) and `sindri-tasks` (1500 ms). The hook kills its own work, logs the fail-open cause `timeout` and exits 0. So
+its record has `rc` 0 and a `us` near the budget: the same as a slow call that ended by itself. `"wd":1` tells the two
+apart (issue 4630).
+
+1. At the kill the hook calls `aw_failopen <hook> timeout` (`config/lib/failopen.sh`), as before. With `AW_HOOK_CALL`
+   set, that call also makes the empty file `$AW_STATE_DIR/hook-costs/wd/<AW_HOOK_CALL>`. The folder is 0700.
+2. `aw_hook_cost_record` tests for the file named by the record's `call`. When it is there, the record gets `"wd":1`
+   and the file is removed.
+
+The test is one `[ -f ]` per record. Only a kill forks: one `mkdir` the first time, one `rm`. No hook script and no
+command line changed, and no exit code. A hook added later with its own watchdog gets the field when it logs the cause
+`timeout` through `aw_failopen`.
+
+What gets no `wd`:
+
+- A call with no `AW_HOOK_CALL`: records are off, or the hook runs bare. No marker is written, and no record either.
+- A call the host's timeout ended. The wrapper records `rc` 143 or 130 there, and the hook's watchdog did not fire.
+- A marker folder that is a symlink: nothing is written through it.
+
+A marker whose record was never written stays until the `SessionStart` sweep removes it, 14 days later. A marker has
+no content, and a call id is never used twice, so a stale one marks no other call.
+
+`aw-meta` counts these calls apart, out of the p50 and p95, against the `watchdogKills` budget (`docs/csharp/meta.md`
+"Hook costs and budgets").
 
 ## Never stored
 
