@@ -74,7 +74,7 @@ internal sealed class TeamPrInputs(RepoCommands repo, IKeyValueStore values, IMe
 
     private async ValueTask<Result<IReadOnlySet<string>>> CheckedOut(TeamConfig team, CancellationToken cancellationToken)
     {
-        var listed = await repo.Git(team.Repo, "worktree", "list", "--porcelain").ConfigureAwait(false);
+        var listed = await repo.WorktreeList(team.Repo).ConfigureAwait(false);
         if (listed.IsError)
         {
             return listed.Error;

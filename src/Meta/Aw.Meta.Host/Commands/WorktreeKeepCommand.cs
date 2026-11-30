@@ -1,3 +1,4 @@
+using Aw.Meta.Core.Worktrees;
 using Aw.Meta.Features.WorktreeKeep;
 
 namespace Aw.Meta.Host.Commands;
@@ -7,7 +8,7 @@ internal static class WorktreeKeepCommand
 {
     internal static CommandEntry Entry { get; } = new(
         "worktree-keep",
-        new CommandSpec("worktree-keep <path> (--reason <text> | --release) [--json]", [], ["reason"], ["release"], Positionals: 1),
+        new CommandSpec("worktree-keep <path> (--reason <text> | --release) [--json]", [], ["reason"], ["release"], Positionals: 1) { FreeText = ["reason"] },
         NeedsConfig: true,
         static context => CommandOutput.Call<KeepWorktreeRequest, KeepWorktreeResponse>(
             context,
@@ -24,7 +25,12 @@ internal static class WorktreeKeepCommand
             return response.WasKept ? $"released: {response.Path}" : $"released: {response.Path} (was not kept)";
         }
 
-        var replaced = !response.WasKept ? string.Empty : response.PreviousReason is { } old ? $"; replaced \"{old}\"" : "; replaced a lock with no reason";
+        if (response.WasKept && string.Equals(response.PreviousReason, response.Reason, StringComparison.Ordinal))
+        {
+            return $"kept: {response.Path} ({response.Reason}); unchanged";
+        }
+
+        var replaced = !response.WasKept ? string.Empty : response.PreviousReason is { } old ? $"; replaced \"{LockReasonText.OneLine(old)}\"" : "; replaced a lock with no reason";
         return $"kept: {response.Path} ({response.Reason}){replaced}";
     }
 }
