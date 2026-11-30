@@ -10,6 +10,10 @@
 #   - the wrapper keeps exit 0 / 1 / 2 / 127 and a safety hook's deny stderr;
 #   - a .full marker stops writes, and the cap makes one;
 #   - an unwritable folder, a FIFO or a symlink at the file path changes nothing.
+#   - with every file write failing (a full TMPDIR) the wrapper still passes stdout, stderr and the exit code;
+#   - TERM and INT sent to the wrapper reach the hook, alone and through a real watchdog hook (sindri-tasks.sh);
+#   - a 4 MiB piped payload is read in blocks;
+#   - an old bare Claude hook line becomes the wrapped one on reinstall, one entry.
 # Runs on a temp HOME and AW_STATE_DIR; never touches the real state dir or a provider config.
 # Run: bash config/hooks/tests/hook-costs.test.sh
 set -uo pipefail
@@ -31,7 +35,7 @@ WORK="$(mktemp -d)"
 trap 'chmod -R u+rwX "$WORK" 2> /dev/null; rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
 export AW_STATE_DIR="$WORK/state"
-unset AW_JUDGE_CHILD AW_HOOK_COST_DISABLE AW_HOOK_COST_MAX_BYTES AW_HOOK_PROVIDER AW_PROVIDER AW_HOOK_CAPTURE_DIR TMUX TMUX_PANE
+unset AW_JUDGE_CHILD AW_HOOK_COST_DISABLE AW_HOOK_COST_MAX_BYTES AW_HOOK_PROVIDER AW_PROVIDER AW_HOOK_CAPTURE_DIR TMUX TMUX_PANE AW_SINDRI_CHILD AW_HOOK_WD_INNER AW_HOOK_WD_TMP AW_SINDRI_TASKS_BUDGET_MS
 for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done
 COSTS="$AW_STATE_DIR/hook-costs"
 
@@ -458,6 +462,63 @@ if [ -n "${EPOCHREALTIME:-}" ] && { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BA
 else
   echo "skip - large stdin timing (needs EPOCHREALTIME and read -N, bash 5)"; skipped=$((skipped + 1))
 fi
+
+# --- 18. A real watchdog hook through the wrapper: sindri-tasks.sh with a git that hangs (issue 4621) ---
+# The hook runs itself as a child with a watchdog (HOOK-WATCHDOG, #3778). git writes its pid, then becomes a 30 s sleep.
+[ -f "$ROOT/config/lib/kill-tree.sh" ] && cp "$ROOT/config/lib/kill-tree.sh" "$H/lib/kill-tree.sh"
+HANG="$WORK/hangbin"; mkdir -p "$HANG"
+printf '#!/bin/sh\necho "$$" > "%s/git.pid"\nexec sleep 30\n' "$HANG" > "$HANG/git"; chmod +x "$HANG/git"
+# gone <pid file>: "gone" once the pid in the file is no longer running (waits up to 2 s), else "alive"; kills it then.
+gone() {
+  local p i=0; p="$(cat "$1" 2> /dev/null)"
+  [ -n "$p" ] || { echo "no pid"; return; }
+  while kill -0 "$p" 2> /dev/null && [ "$i" -lt 40 ]; do sleep 0.05; i=$((i + 1)); done
+  if kill -0 "$p" 2> /dev/null; then echo alive; kill -9 "$p" 2> /dev/null; else echo gone; fi
+}
+# (a) The hook's own budget ends it: the wrapped call is as silent as the bare one and returns at the budget.
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd1","prompt":"hi"}' > "$WORK/wd.json"
+t0=$SECONDS
+PATH="$HANG:$PATH" AW_SINDRI_TASKS_BUDGET_MS=600 bash "$H/hook-run.sh" aw:sindri-tasks "$H/sindri-tasks.sh" < "$WORK/wd.json" > "$WORK/wd.o" 2> "$WORK/wd.e"; rc=$?
+check "watchdog hook, budget spent: exit 0 through the wrapper" "$rc" "0"
+check "watchdog hook, budget spent: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | wc -c | tr -d ' ')" "0"
+check "watchdog hook, budget spent: back well before git's 30 s" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
+check "watchdog hook, budget spent: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
+check "watchdog hook, budget spent: recorded" "$(field "$COSTS/sess-wd1.jsonl" '[.hook, .event, .rc, .out] | map(tostring) | join(",")')" "sindri-tasks,UserPromptSubmit,0,0"
+# (b) The host's timeout: TERM to the wrapper reaches the hook, whose TERM trap ends its script and the git under it.
+: > "$HANG/git.pid"
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd2","prompt":"hi"}' > "$WORK/wd.json"
+PATH="$HANG:$PATH" AW_SINDRI_TASKS_BUDGET_MS=25000 bash "$H/hook-run.sh" aw:sindri-tasks "$H/sindri-tasks.sh" < "$WORK/wd.json" > "$WORK/wd.o" 2> "$WORK/wd.e" &
+wp=$!
+i=0; while [ ! -s "$HANG/git.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+t0=$SECONDS
+kill -TERM "$wp" 2> /dev/null
+i=0; rc=""
+while kill -0 "$wp" 2> /dev/null; do
+  if [ "$i" -ge 300 ]; then kill -9 "$wp" 2> /dev/null; rc=142; break; fi
+  sleep 0.05; i=$((i + 1))
+done
+wait "$wp" 2> /dev/null; rc="${rc:-$?}"
+check "watchdog hook, TERM: the wrapper exits 0 as the hook's TERM trap does" "$rc" "0"
+check "watchdog hook, TERM: back at once, not at the 25 s budget" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
+check "watchdog hook, TERM: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
+check "watchdog hook, TERM: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | wc -c | tr -d ' ')" "0"
+
+# --- 19. An old bare hook line becomes the wrapped one on reinstall: one entry, where it stood (issue 4621) ---
+CDU="$WORK/claude-upgrade"; mkdir -p "$CDU/hooks"
+jq -n --arg bare "$CDU/hooks/sindri-tasks.sh # aw:sindri-tasks" '{hooks: {UserPromptSubmit: [
+  {hooks: [{type: "command", command: "/opt/other/first.sh"}]},
+  {hooks: [{type: "command", command: $bare, timeout: 4}]},
+  {hooks: [{type: "command", command: "/opt/other/last.sh"}]}]}}' > "$CDU/settings.json"
+env CLAUDE_SETTINGS_FILE="$CDU/settings.json" CLAUDE_HOOKS_DIR="$CDU/hooks" bash "$ROOT/scripts/install-sindri-hooks.sh" > /dev/null 2>&1
+check "upgrade: the bare line is now the wrapped one, between the two foreign hooks" "$(jq -r '[.hooks.UserPromptSubmit[].hooks[].command] | join("\n")' "$CDU/settings.json")" \
+  "$(printf '%s\n%s\n%s' /opt/other/first.sh "$CDU/hooks/hook-run.sh aw:sindri-tasks $CDU/hooks/sindri-tasks.sh # aw:sindri-tasks" /opt/other/last.sh)"
+check "upgrade: one aw:sindri-tasks entry in the whole file" "$(jq '[.. | .command? // empty | select(endswith("# aw:sindri-tasks"))] | length' "$CDU/settings.json")" "1"
+env CLAUDE_SETTINGS_FILE="$CDU/settings.json" CLAUDE_HOOKS_DIR="$CDU/hooks" bash "$ROOT/scripts/install-sindri-hooks.sh" > /dev/null 2>&1
+check "upgrade: a second install changes nothing" "$(jq '[.. | .command? // empty | select(endswith("# aw:sindri-tasks"))] | length' "$CDU/settings.json")" "1"
+# The upgraded line runs: the wrapper it names is installed beside the hook.
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-up","prompt":"hi"}' \
+  | sh -c "$(jq -r '.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | .command' "$CDU/settings.json")" > /dev/null 2>&1; rc=$?
+check "upgrade: the wrapped line runs and records" "$rc:$(field "$COSTS/sess-up.jsonl" .hook)" "0:sindri-tasks"
 
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"
