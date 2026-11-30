@@ -94,4 +94,41 @@ public sealed class WholeMapConceptListTests
         Assert.Equal((0, 1, 0), (empty.Nodes!.Count, empty.ConceptList!.Pages, empty.ConceptList.Items));
         Assert.Equal(("all", 5), (unknown.ConceptList!.Tab, unknown.ConceptList.Items));
     }
+
+    // Self scheduling with an owner-named page and a suggested one, each with an action that expresses the concept.
+    private static ConceptGraph WithPages() => ConceptGraph.Product()
+        .Node("surface:screen/week", "Schedule week").Node("action:submit", "Submit schedule")
+        .Edge("action:submit", EdgeType.On, "surface:screen/week").Edge("action:submit", EdgeType.Expresses, "concept:scheduling")
+        .OwnerNode("surface:screen/time-off", "Time-off request", "web/time-off").OwnerNode("action:send", "Send a request", "web/time-off")
+        .Edge("action:send", EdgeType.On, "surface:screen/time-off").Edge("action:send", EdgeType.Expresses, "concept:scheduling");
+
+    // #4274: the app counts the concept's pages on its Pages tab from any list answer, so every tab names them, in the Pages section's order.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("all")]
+    [InlineData("code")]
+    [InlineData("feature")]
+    [InlineData("record")]
+    public void Every_tab_of_the_list_names_the_concepts_pages_and_lists_none_of_them(string tab)
+    {
+        var view = Ask(WithPages(), tab).Value;
+
+        Assert.Equal(["surface:screen/time-off", "surface:screen/week"], view.Pages);
+        Assert.DoesNotContain(view.Nodes!, n => n.Key.Kind is NodeKind.Surface or NodeKind.Action);
+        Assert.Equal(5, view.ConceptList!.Code + view.ConceptList.Features + view.ConceptList.Records);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_later_page_of_the_list_names_the_concepts_pages_too()
+    {
+        var world = Big().Node("surface:screen/big", "Big screen").Node("action:grow", "Grow")
+            .Edge("action:grow", EdgeType.On, "surface:screen/big").Edge("action:grow", EdgeType.Expresses, "concept:big");
+
+        var view = Ask(world, page: 3, concept: "concept:big").Value;
+
+        Assert.Equal(3, view.ConceptList!.Page);
+        Assert.Equal(["surface:screen/big"], view.Pages);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_list_of_a_concept_with_no_pages_names_none() => Assert.Empty(Ask(ConceptGraph.Product()).Value.Pages!);
 }
