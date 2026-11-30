@@ -220,9 +220,8 @@ lines:
 - One cost record with `"skip":1`, `rc` 0 and no bytes.
 - One row in `failopen.log` with cause `budget-skip`, the way a hook logs its other fail-open causes:
   `{"ts":"…Z","event":"HOOK-FAILOPEN","hook":"sindri-tasks","cause":"budget-skip","provider":"claude"}`.
-  Sindri reads every row of that log as a denial named "a hook failed open", so `sindri sandbox denials` lists one
-  such row per skipped call of a launch. The hook did not break: the cause `budget-skip` says the owner's setting
-  skipped it.
+  Sindri leaves rows with the cause `budget-skip` out of `sindri sandbox denials` (`FailOpenLog`): the hook did not break, the
+  owner's setting skipped it.
 
 With `AW_HOOK_COST_DISABLE=1`, or after the session file's `.full` marker, the skip still applies and writes no record.
 Then only the failopen row shows it, and `skip:N` in `aw-meta hook-costs` counts too few.
