@@ -6,7 +6,7 @@
 # Bash safety group is never wrapped. It reads stdin once, runs <script> with that text on stdin, passes the script's
 # stdout, stderr and exit code through unchanged, then appends one record through <hooks>/lib/hook-cost.sh: ids, counts
 # and codes only. While records are on, the script sees AW_HOOK_CALL=<sid>:<pid>:<t0>, the same id the record's "call"
-# holds. A missing script still exits 127. With the lib missing it only passes the call through. No set -e: nothing here
+# holds. A missing script still exits 127 (126 on bash 3.2, whose `exec` reports it that way). With the lib missing it only passes the call through. No set -e: nothing here
 # may change the hook's result. A wrapped hook redirects its background jobs: the wrapper returns when the hook's stdout and
 # stderr end, so an unredirected `&` holds it (a TERM or INT still ends it). Not a hook itself: it prints nothing of its own. bash 3.2 compatible.
 #
@@ -62,10 +62,15 @@ if [ "$_have_lib" = 1 ] && declare -F aw_hook_cost_skip > /dev/null \
 fi
 _call="${AW_HOOK_CALL:-}"
 
-# TERM and INT (the host's timeout kill) go on to the script, so its own trap runs; the wrapper then ends with the
+# TERM (the host's timeout kill) and INT go on to the script, so its own trap runs; the wrapper then ends with the
 # script and exits with what it returned, 143 or 130 when the signal ended it. A signal that comes before the script's
 # pid is known is sent once it is. A signal after the script has exited ends the wrapper at once (`_gone`). The shells between the wrapper and the script only note a signal (`trap :`), so a
 # signal sent to the whole process group still leaves the exit code and the record.
+# What Claude Code does at a UserPromptSubmit hook timeout (measured on 2.1.333, issue 4621; other events untested):
+# TERM to the whole process group of the `sh -c` that runs the command line, never INT, then a KILL about 1.4 s later
+# (inferred: the heartbeat of a hook that traps every other signal stops with nothing trapped). It drops whatever the hook
+# prints after the TERM, so a timeout fails open. On bash 3.2 a process substitution starts with INT and QUIT ignored, the script inherits
+# that, and a shell can't trap a signal ignored at its start: there only TERM reaches the script's trap.
 _rc="" _ob="" _eb="" _pid="" _sig=""
 # Once the script has exited and only a background child holds its streams, there is nothing left to forward to: the
 # trap writes the record and exits 143 / 130 at once (`_gone`), so the host's kill is not outlasted by that child.
