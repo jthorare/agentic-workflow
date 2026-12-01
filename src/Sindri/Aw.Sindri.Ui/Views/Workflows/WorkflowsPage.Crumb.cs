@@ -11,6 +11,20 @@ internal sealed partial class WorkflowsPage
 {
     private TextBlock? _crumbText;
 
+    // The title's text or scale, or the crumb's text changed: the crumb follows the title's baseline. The first alignment does not wait for a size change.
+    private void HookCrumb()
+    {
+        WorkflowsTitle.SizeChanged += OnCrumbSizeChanged;
+        WorkflowsBack.SizeChanged += OnCrumbSizeChanged;
+        Dispatcher.UIThread.Post(AlignCrumbs, DispatcherPriority.Loaded);
+    }
+
+    private void UnhookCrumb()
+    {
+        WorkflowsTitle.SizeChanged -= OnCrumbSizeChanged;
+        WorkflowsBack.SizeChanged -= OnCrumbSizeChanged;
+    }
+
     // The crumb and the title change size when their words, the text scale or the page's width change, and a first arrange counts as one: SizeChanged covers each, a layout pass of some other control does not (#2899).
     private void OnCrumbSizeChanged(object? sender, SizeChangedEventArgs e) => AlignCrumbs();
 
