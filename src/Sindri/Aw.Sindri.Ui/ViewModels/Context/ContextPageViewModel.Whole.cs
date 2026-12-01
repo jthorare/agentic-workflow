@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
@@ -33,13 +34,15 @@ internal sealed partial class ContextPageViewModel
     private void InitWhole()
     {
         Whole.AreaOpenRequested += (_, e) => _ = OpenWholeArea(e.Value, CancellationToken.None);
+        Whole.AreaPageRequested += (_, e) => _ = OpenWholeAreaPage(Whole.AreaKey, e.Value, CancellationToken.None);
+        Whole.ConceptListRequested += (_, e) => _ = OpenConceptList(e.Value.Tab, e.Value.Page, CancellationToken.None);
         Whole.HomeRequested += (_, _) => MapHome();
         Whole.Panel.Launcher = Ports.Launcher ?? NullLauncher.Instance;
         Whole.Panel.Clipboard = Ports.Clipboard;
         Whole.Panel.Loader = async (key, cancellationToken) => Ports.ApiUrl() is { } api ? await Ports.Api.Node(api, key, cancellationToken).ConfigureAwait(true) : null;
         Whole.Panel.WhyLoader = async (key, cancellationToken) => Ports.ApiUrl() is { } api ? await Ports.Api.Lenses(api, new LensesQuery([key], Depth: null, Draft: false, MapVersion: null), cancellationToken).ConfigureAwait(true) : null;
         Whole.NodeChosen += (_, e) => _ = ChooseWholeNode(e.Value, CancellationToken.None);
-        Whole.PagesRetryRequested += (_, _) => _ = ReadWhole(CancellationToken.None);
+        InitConceptPages();
         Follow((_, cancellationToken) => FollowWhole(cancellationToken));
     }
 
@@ -79,11 +82,12 @@ internal sealed partial class ContextPageViewModel
         }
 
         var generation = _openGeneration;   // a first read or a repo switch that begins while this one is in flight makes its answer stale (#3697)
+        _listRead++;   // an area page or concept list still being read is for the map being replaced
         Whole.Loading();
         ChangedWhole();
         try
         {
-            var read = await Ports.Api.WholeMap(api, new WholeMapQuery("auto", Area: null, [], MapVersion: null, Draft: false, Repo: _repo, Concept: OpenedConceptId), cancellationToken).ConfigureAwait(true);
+            var read = await Ports.Api.WholeMap(api, new WholeMapQuery("auto", Area: null, [], MapVersion: null, Draft: false, Repo: _repo, Concept: OpenedConceptId, Page: OpenedConceptId is null ? 1 : Whole.ConceptPage, ConceptTab: OpenedConceptId is null ? null : Whole.ConceptTab), cancellationToken).ConfigureAwait(true);
             if (generation == _openGeneration)
             {
                 await DrawRead(api, read, followed, cancellationToken).ConfigureAwait(true);
@@ -129,11 +133,6 @@ internal sealed partial class ContextPageViewModel
         {
             Whole.Show(read.Value);
             NoteRepos(read.Value.Repos);
-            if (OpenedConceptId is { } opened)
-            {
-                await MarkSuggestedSeen(opened).ConfigureAwait(true);
-            }
-
             if (_servedBuilding)
             {
                 (IsBuilding, _buildJob, _servedBuilding, _notReady, NoMap) = (false, null, false, MapNotReadyView.None, false);   // the build the answer named is done: the map is here
@@ -153,7 +152,7 @@ internal sealed partial class ContextPageViewModel
         }
         else
         {
-            Whole.Failed();
+            Whole.Failed(SindriUiErrors.IsDeadline(read.Error));   // a passed deadline reads as a timeout, not "couldn't read"
         }
     }
 
@@ -161,32 +160,12 @@ internal sealed partial class ContextPageViewModel
     /// <param name="area">The area's key.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the answer is drawn.</returns>
-    internal async Task OpenWholeArea(string area, CancellationToken cancellationToken = default)
-    {
-        if (Ports.ApiUrl() is not { } api)
-        {
-            return;
-        }
-
-        var read = await Ports.Api.WholeMap(api, new WholeMapQuery("nodes", area, [], MapVersion: null, Draft: false, Repo: _repo, Concept: OpenedConceptId), cancellationToken).ConfigureAwait(true);
-        if (read.IsSuccess)
-        {
-            Whole.ShowArea(read.Value);
-            SetProblem(string.Empty);
-        }
-        else
-        {
-            ShowProblem(read.Error);
-        }
-
-        OnChanged(nameof(Problem));
-        OnChanged(nameof(HasProblem));
-        ChangedWhole();
-    }
+    internal Task OpenWholeArea(string area, CancellationToken cancellationToken = default) => OpenWholeAreaPage(area, 1, cancellationToken);
 
     /// <summary>"~" on the map: back to the whole map from a query's answer, or from one open feature to all of them.</summary>
     internal void MapHome()
     {
+        _listRead++;   // a page still being read is for the place being left
         if (!BackToWholeMap())
         {
             Whole.CloseArea();
@@ -194,8 +173,12 @@ internal sealed partial class ContextPageViewModel
         }
     }
 
+    // The one place that raises every page value read from Whole.IsReady (#3844): a value derived from it is computed live, never stored.
     private void ChangedWhole()
     {
+        OnChanged(nameof(MapVisible));
+        OnChanged(nameof(StageMessage));
+        OnChanged(nameof(HasStageMessage));
         OnChanged(nameof(Head));
         OnChanged(nameof(HasHead));
         OnChanged(nameof(HeadDetail));

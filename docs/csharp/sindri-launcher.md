@@ -15,7 +15,7 @@ machine-wide, needs no profile approval, and never holds secrets. One JSON Schem
 {
   "schema": 1,
   "viewer": { "kind": "exec-template", "name": "kitty",
-              "argv": ["kitty", "--title", "{title}", "--directory", "{cwd}", "--", "{cmd...}"] },   // warp | exec-template | print
+              "argv": ["kitty", "--title", "{title}", "--directory", "{cwd}", "--", "{cmd...}"] },   // warp | default-terminal | rex | exec-template | print
   "host": { "kind": "tmux" },                  // tmux (default) | none (attended opens only)
   "agents": {
     "aider": { "label": "Aider", "bin": "aider", "open": ["{bin}", "--message", "{seed}"],
@@ -29,7 +29,7 @@ machine-wide, needs no profile approval, and never holds secrets. One JSON Schem
 | Key | Meaning |
 |---|---|
 | `schema` | The format version; this build reads `1`. Required |
-| `viewer` | What a human sees. `warp`, `print` (nothing opens; the attach command is printed) or `exec-template` (`name`, the UI label, and `argv`, both required) |
+| `viewer` | What a human sees. `warp`, `print` (nothing opens; the attach command is printed), `default-terminal` (one window per session in the terminal registered as the OS default; no `name` or `argv`; see "The default-terminal viewer"), `rex` (one Rex session per team for `aw-meta-launch`; no `name` or `argv`; see "The rex viewer") or `exec-template` (`name`, the UI label, and `argv`, both required) |
 | `host` | Who owns the process: `tmux` (default), `none` (a GUI app that owns its own agent; attended opens only) or `t3` (a T3 Code thread; attended opens only, see "The t3 host"). Unattended Steps always use tmux |
 | `agents.<id>` | An added catalog entry (`label`, `bin`, `open`, `sessionId` required; `sessionIdPattern` required unless `sessionId` is `none`, and matched against the whole id, as if written `^(…)$`; `reportedId` required for `reported`), or, with `"override": true`, the named fields of a built-in one. Ids match `^[a-z][a-z0-9-]{1,31}$` |
 | `agents.<id>.model`, `.policy` | Decided (owner, 2026-10-16). Per-entry form names, like `mcp`, for an unattended Step's per-run model and policy file; see "Model and policy forms" below. Absent means `none` |
@@ -128,6 +128,104 @@ is the file's argv and validates against the schema.
 GNOME Terminal and `kitty --single-instance` exit 0 through a server even when no window appears; the launcher's client
 check (spec §3), not the exit code, decides whether the outcome is `opened`. WezTerm's `start` has no title flag, so its
 template omits `{title}`.
+
+## The default-terminal viewer
+
+`{ "kind": "default-terminal" }` opens each session in whatever terminal the user registered as the default, so a terminal with no
+launch template (Rex, for one) works once it is registered. It takes no `name` or `argv`; the bash reader and the schema refuse both.
+It opens one window per lane and never a split: the OS APIs open windows. tmux stays the host (`tmux -L <team> new -A -s <session>`),
+so every lane survives a closed window.
+
+- **macOS.** `aw-meta-launch` writes one executable `.command` file per lane under a private temp dir (mode 0700): the file removes
+  itself, runs `cd <cwd>`, then `exec`s the attach command, each word shell-quoted. It opens the file with `open`, which hands it to
+  the app registered for `.command` files. `open` returns before the app reads the file, so the file deletes itself as its first line
+  and the launcher waits up to `AW_META_COMMAND_GRACE` seconds (default 20) before it removes the dir.
+- **Linux.** `xdg-terminal-exec <attach argv>` when it is on `PATH`, else `x-terminal-emulator -e <attach argv>`, else the launch
+  stops (exit 1) with an error that names both, before any session is created. Warp stays the Linux default for `--init-launcher`.
+- `aw-meta-launch --init-launcher` writes it on macOS when Warp is absent; `--viewer default-terminal` forces it.
+
+**Sindri (C#, #4518).** Sindri reads the same kind with the same contract, one window per session. On macOS it writes `sindri-<session>.command` into a new 0700 folder under the temp folder: `#!/bin/sh`, `rm -f -- "$0"`
+(the file deletes itself when the terminal runs it), `cd '<cwd>' || exit 1`, then `exec '<absolute program>' '<rest of the attach argv>'...` (the program is the login-PATH tmux when the attach argv starts with tmux, else the argv's own first word resolved on the login PATH), every word
+single-quoted. It runs `open <file>`, then removes the folder once it is empty or after `AW_META_COMMAND_GRACE` seconds (default 20), in the background.
+On Linux it runs `xdg-terminal-exec <attach argv>`, else `x-terminal-emulator -e <attach argv>`, in the request's `cwd`; with neither on the login PATH
+the open fails and the error names both. `open` and `xdg-terminal-exec` exit 0 at once, so an exit 0 with no tmux client is "unconfirmed", as for
+`exec-template`. `sindri launch init --viewer default-terminal` writes it, and detection picks it on macOS.
+The shared fixtures under `tests/fixtures/launcher/` carry a `default-terminal` row (`viewer-default-terminal.json`), so both readers are checked against it.
+
+## The rex viewer
+
+`{ "kind": "rex" }` puts a team in one [Rex](https://www.superlogical.com/rex/docs) session instead of terminal windows (issue 4589).
+It takes no `name` or `argv`; the schema, the bash reader and the C# reader refuse both. Only `aw-meta-launch` opens Rex.
+
+Rex on Linux is a server only. No Rex window opens on a Linux box. The Rex Mac app shows the server's sessions over SSH or
+Tailscale, so the launcher prints `open session <team> in the Rex app`. It never says a window opened.
+
+The launcher runs these commands, each with the global flag `--autostart=false`, so it never starts a Rex server:
+
+1. `rex server status`. A non-zero exit stops the launch (exit 1) before any tmux session exists. On macOS the error says to open the Rex app, which runs the server. On Linux it names `rex server install`.
+2. `rex ls --json`. The launcher keeps a session whose label is `<team>` (compared without case): it prints the id and makes no second one.
+3. `rex new <team> --cwd <repo> --json -- <first lane's join>`. The session id is `.session_id`.
+4. `rex split -s <session id> --split=right --cwd <repo> --json -- <second lane's join>`. The block id is `.block_ids[0]`.
+5. `rex split -s <session id> -b <last block id> --split=below --ratio R --cwd <repo> --json -- <join>`, once per further lane.
+
+`<join>` is the lane's `join` argv from the team layout, `tmux -L <team> new -A -s <team>-<lane>`. tmux stays the host, so a closed
+block loses no lane. `R` is the percentage of the split the new block takes: with `n` lanes still to place, `n/(n+1)`, rounded. Three
+right-hand lanes get 67, then 50, and end the same height. A team of one lane runs `rex new` only.
+
+- With no `rex` on `PATH` the launch stops (exit 1) with one line. On macOS it says to put the `rex` the Rex app installs on
+  `PATH`. On Linux it names Superlogical's Linux install and `rex server install`.
+- A `rex ls --json` answer that is not `{"sessions": [...]}` with a string `label` and `session_id` per row stops the launch
+  (exit 1). The error shows the first line of the answer, and the launcher makes no session.
+- A `rex new` or `rex split` that fails, or returns no id, stops the launch (exit 1). The error names the lane and the command. It
+  says the session may be half built and names `rex kill <session id>`.
+- `--no-open` and `--dry-run` run no `rex`; `--dry-run` prints each command.
+- `aw-meta-launch --init-launcher --viewer rex` writes the kind. Detection never picks it.
+- A block whose lane ended does not come back on a rerun. Run `rex kill <session id>`, then launch again.
+
+The command sequence comes from Superlogical's CLI reference, rechecked against its docs on 2026-11-30. Nobody has run it against a real `rex` yet: the suite
+`scripts/tests/meta-launch-rex.test.sh` uses a fake. The first run on a box with Rex is the owner's check.
+
+**Sindri (C#).** The C# reader accepts the kind (issue 4698). Sindri has no Rex viewer. Its own launches open nothing and
+print the attach command, as the `print` kind does. `launch.started` records the viewer kind `print`.
+
+`sindri launch show` prints `Terminal: rex (aw-meta-launch's viewer; Sindri prints the attach command) (file)`. The probe's
+terminal has the kind `print` and a `detail` with the same sentence. `sindri launch init --viewer rex` stops with an error that
+names `aw-meta-launch --init-launcher --viewer rex --force`. Sindri's detection never picks the kind.
+
+The shared fixtures under `tests/fixtures/launcher/` carry two rows. `viewer-rex.json` is valid for both readers.
+`viewer-rex-with-argv.json` is invalid, and the bash reader refuses it.
+
+## The team layout
+
+`aw-meta-launch` builds one document that says what the team looks like, whatever the terminal, and hands it to the adapter of
+`viewer.kind`. Each adapter turns it into that terminal's own layout or window calls. `aw-meta-launch --print-layout` prints the
+document as JSON and starts nothing; `--lanes` changes its `open` flags. The shape is `$defs/layout` in
+`schemas/launcher.schema.json`. It is not a key of `launcher.json`: the team config decides it, so there is nothing to write by hand.
+
+| Field | What it holds |
+|---|---|
+| `team`, `socket` | The team's name and its tmux socket (`tmux -L <socket>`; today the same name) |
+| `cwd` | The repo every window or pane starts in |
+| `arrangement` | `first-left-rest-stacked`: the first lane on the left, the others stacked on the right |
+| `lanes[]` | Every lane of the team config in order (the meta lane first), then a `--lanes` lane the config doesn't name |
+| `lanes[].open` | The lane is in this run. Window adapters open only these; the Warp adapter has a pane for every lane |
+| `lanes[].attach` | `tmux -L <socket> attach -t =<session>`, as an argv |
+| `lanes[].join` | `tmux -L <socket> new -A -s <session>`: attaches, or creates a plain session |
+| `lanes[].shell` | The shell line a Warp pane runs: attaches, or creates the session running the lane's agent (`scripts/meta-lane.sh`) |
+
+The adapters, one per viewer kind:
+
+| `viewer.kind` | Adapter |
+|---|---|
+| `warp` | A launch configuration in the `arrangement`, each pane running its lane's `shell`. Its output is the golden in `scripts/tests/fixtures/meta-launch/` |
+| `exec-template` | One window per open lane, `{cmd...}` = the lane's `attach` |
+| `default-terminal` | One window per open lane running the lane's `join` (see "The default-terminal viewer") |
+| `rex` | One Rex session: the first open lane, the second split to its right, the others split below it, each block running the lane's `join` (see "The rex viewer") |
+| `print` | The `attach` line of each open lane |
+
+A terminal that can open a split layout by name gets an adapter of its own; until then it uses `exec-template` (one window per
+lane) or `print`. tmux stays the host, so a team opened one window per lane loses nothing.
+The C# launcher has no reader of the layout: a Sindri session opens one window from its own attach argv (issue 4518).
 
 ## Terminal process names
 
@@ -270,8 +368,8 @@ engine fills the list when those locations exist.
 The C# side is `Aw.Sindri.Core/Launch` (the catalog, `BuildArgv`, the ports), `Aw.Sindri.Infrastructure/Launch` (the launcher, the tmux host, the
 viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching` (the open flow and doctor's rows).
 
-- **Terminal detection** runs in this order: no GUI session means `print`; Warp when present; the terminal `$TERM_PROGRAM` names in `terminals.json`;
-  `$TERMINAL`, then `x-terminal-emulator` (owner, 2026-10-17); the first row of `terminals.json` on the login PATH; else `print`. A `$TERMINAL` or
+- **Terminal detection** runs in this order: no GUI session means `print`; on macOS the registered default terminal (`default-terminal`; a `.command` file opens in Warp when Warp is that default); on Linux the terminal `$TERM_PROGRAM` names in `terminals.json`,
+  then `$TERMINAL` when on `PATH`, then `x-terminal-emulator` when on `PATH`, resolved through its symlink chain (`readlink -f`; a Warp named by `$TERM_PROGRAM` (`WarpTerminal`, `warp`, `warp-terminal`), `$TERMINAL` or that target keeps the `warp` kind). `aw-meta-launch --init-launcher` follows the same order; then Warp when present, because nothing else resolved; the first row of `terminals.json` on the login PATH; else `print`. The default terminal comes first (owner, 2026-11-30). A `$TERMINAL` or
   `x-terminal-emulator` that `terminals.json` knows uses that row's argv, otherwise the generic `<bin> -T {title} -e {cmd...}`.
 - **MCP at launch** (the entry's `mcp` form): `claude-config-file` writes `<home>/launch/mcp-<launchId>.json` (0600, no token, deleted with the launch and
   swept when stale) and adds `--mcp-config <file>`; `codex-overrides` adds typed `-c mcp_servers.sindri.*` overrides; `none` adds nothing. Both name

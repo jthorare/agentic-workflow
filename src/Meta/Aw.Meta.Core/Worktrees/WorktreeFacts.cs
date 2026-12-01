@@ -24,6 +24,9 @@ internal sealed record WorktreeFacts
     /// <summary>The lock's reason.</summary>
     public string? LockReason { get; init; }
 
+    /// <summary>How long the lock has stood (now minus the time git's lock file was written); null when that time can't be read.</summary>
+    public TimeSpan? LockedFor { get; init; }
+
     /// <summary>Whether its directory is gone.</summary>
     public bool DirectoryMissing { get; init; }
 
@@ -83,6 +86,9 @@ internal sealed record WorktreeFacts
 
     /// <summary>Set by a `--done` sweep: the owning lane says it is finished with this tree, so a detached tree is judged by the other rules instead of being kept for being detached.</summary>
     public bool Done { get; init; }
+
+    /// <summary>The team's worktrees.keepBranchTrees switch: a non-gate branch tree of an ended pull request is kept until --done names it (#4552).</summary>
+    public bool KeepBranchTrees { get; init; }
 
     /// <summary>Whether a branch with no pull request is kept whatever else holds (a sweep without --include-no-pr).</summary>
     public bool KeepNoPr { get; init; }

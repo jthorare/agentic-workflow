@@ -12,6 +12,8 @@ internal sealed partial class ContextPageViewModel
 
     private IReadOnlyList<AnswerFile> _askedFiles = [];
 
+    private int? _questionFiles;   // how many files the last question's answer named (0 when none); null when the read on the page is not a question's, or was forgotten
+
     /// <summary>The files the last resolved question returned, in the order the answer gave them.</summary>
     public IReadOnlyList<AnswerFile> AnswerFiles { get; private set; } = [];
 
@@ -27,8 +29,10 @@ internal sealed partial class ContextPageViewModel
     /// <summary>The list's name.</summary>
     public string AnswerFilesName { get; } = Labels.ContextAnswerFiles;
 
-    /// <summary>A plain sentence for a stage that draws no nodes after a question; empty when the stage draws something.</summary>
-    public string StageMessage { get; private set; } = string.Empty;
+    /// <summary>A plain sentence for a stage that draws no nodes after a question; empty when the stage draws something. Read live against the whole map: once it is ready it is on the stage, so the sentence clears (#3844).</summary>
+    public string StageMessage => _questionFiles is not { } count || Whole.IsReady || Map is { Nodes.Count: > 0 } ? string.Empty
+        : count > 0 ? Labels.ContextStageEmptyWithFiles(count)
+        : Labels.ContextStageEmpty;
 
     /// <summary>Whether the stage says something.</summary>
     public bool HasStageMessage => StageMessage.Length > 0;
@@ -52,15 +56,13 @@ internal sealed partial class ContextPageViewModel
     }
 
     // Called after Show: a question that resolved keeps its files on the page (the first MaxAnswerFiles, the rest counted), and a lens stage with no nodes says so.
+    // Only the question's part is stored here; whether the whole map is on the stage is read live by StageMessage, and ChangedWhole raises it.
     // With the whole map ready the stage shows the whole map, not the lens, so it never draws nothing; a zoom that finds none of the answer says so itself (ContextWholeNoMatch).
     private void ShowAnswerFiles(bool fromQuestion)
     {
         var files = fromQuestion ? _askedFiles : [];
         AnswerFiles = [.. files.Take(MaxAnswerFiles)];
         _answerFilesHidden = files.Count - AnswerFiles.Count;
-        var drawsNothing = !Whole.IsReady && (Map is null || Map.Nodes.Count == 0);
-        StageMessage = !fromQuestion || !drawsNothing ? string.Empty
-            : files.Count > 0 ? Labels.ContextStageEmptyWithFiles(files.Count)
-            : Labels.ContextStageEmpty;
+        _questionFiles = fromQuestion ? files.Count : null;
     }
 }

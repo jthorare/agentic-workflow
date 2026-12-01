@@ -29,6 +29,15 @@ internal static class SymbolsCaption
         return string.Equals(symbols.State, "stale", StringComparison.Ordinal) ? (Labels.ContextSymbolsFromStale(commit), true) : (Labels.ContextSymbolsFrom(commit), false);
     }
 
+    /// <summary>Whether the index answered at the map's commit, so "no rows" may be worded as a claim about the code.</summary>
+    /// <param name="symbols">What the lens served.</param>
+    /// <returns>True when the state is ok and the answer is not from another commit than the map's.</returns>
+    internal static bool IsCurrent(SymbolsView symbols)
+    {
+        ArgumentNullException.ThrowIfNull(symbols);
+        return string.Equals(symbols.State, "ok", StringComparison.Ordinal) && !symbols.AsOfMismatch;
+    }
+
     private static string Unavailable(string? reason) => reason?.Replace('-', ' ') switch
     {
         "index damaged" => Labels.ContextSymbolsDamaged,

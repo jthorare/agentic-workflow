@@ -59,6 +59,20 @@ internal static class NodeBands
             .Take(4).Select(k => Labels.ContextWholeKindCount(k.Key, k.Value)));
     }
 
+    /// <summary>What a band holds of some drawn nodes and tiles, in words: the one recount a cut of the map uses (a band drill, a search, a zoom on an answer), so a heading counts what is drawn.</summary>
+    /// <param name="nodes">The nodes drawn.</param>
+    /// <param name="tiles">The tiles drawn; each counts its kinds of the band.</param>
+    /// <param name="band">The band.</param>
+    /// <returns>"3 records · 1 decision"; empty when nothing drawn is in the band.</returns>
+    internal static string MetaOfDrawn(IEnumerable<PlacedNode> nodes, IEnumerable<PlacedTile> tiles, WholeBand band)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        ArgumentNullException.ThrowIfNull(tiles);
+        var ofNodes = nodes.Where(n => Of(n.Kind) == band).Select(n => new KeyValuePair<string, int>(n.Kind, 1));
+        var ofTiles = tiles.SelectMany(t => t.BandCells).Where(c => c.Band == band).SelectMany(c => c.Kinds);
+        return Meta(ofNodes.Concat(ofTiles).GroupBy(k => k.Key, StringComparer.Ordinal).Select(g => new KeyValuePair<string, int>(g.Key, g.Sum(k => k.Value))));
+    }
+
     /// <summary>The kinds counted by band, each band's kinds biggest first.</summary>
     /// <param name="counts">The kinds and their counts.</param>
     /// <returns>The bands that have any, with their kinds.</returns>

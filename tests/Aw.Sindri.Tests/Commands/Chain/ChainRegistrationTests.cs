@@ -10,9 +10,17 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Tests.Commands.Chain;
 
 /// <summary>The chain as Program composes it (API spec §2.1): no command can skip a decorator, and queries get validation only.</summary>
-public sealed class ChainRegistrationTests
+public sealed class ChainRegistrationTests : IDisposable
 {
-    private static readonly string _stateRoot = Path.Combine(Path.GetTempPath(), "aw-sindri-chain-test");
+    private readonly string _stateRoot = Directory.CreateTempSubdirectory("aw-sindri-chain-test-").FullName;
+    public void Dispose()
+    {
+        if (Directory.Exists(_stateRoot))
+        {
+            Directory.Delete(_stateRoot, recursive: true);
+        }
+    }
+
 
     [Fact, Trait("Lane", "unit")]
     public void Every_registered_command_is_wrapped_gate_audit_authorize_validate_await_views_outermost_first()
@@ -23,7 +31,7 @@ public sealed class ChainRegistrationTests
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -104,6 +112,26 @@ public sealed class ChainRegistrationTests
         }
     }
 
+    // A create, an edit and a replace validate the whole graph before they write, and the draft check compiles code nodes (4.3 s cold): they take the gate around the write only (#3571).
+    [Fact, Trait("Lane", "unit")]
+    public void The_workflow_writes_are_audited_and_authorized_but_do_not_hold_the_gate_while_they_check_the_graph()
+    {
+        var (services, scope) = Composed();
+        using (scope)
+        {
+            var writes = Registered(services, typeof(ICommand<>)).Where(IsWorkflowWrite).ToList();
+
+            Assert.Equal(3, writes.Count);
+            Assert.All(writes, type => Assert.Equal(
+                [typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
+                Chain(scope.ServiceProvider.GetRequiredService(type))));
+        }
+    }
+
+    private static bool IsWorkflowWrite(Type service) => service.GenericTypeArguments[0] == typeof(Features.CreateWorkflow.CreateWorkflowRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.ApplyWorkflowOps.ApplyWorkflowOpsRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.ReplaceWorkflow.ReplaceWorkflowRequest);
+
     private static bool IsStartSession(Type service) => service.GenericTypeArguments[0] == typeof(Features.StartSession.StartSessionRequest);
 
     private static bool IsRestart(Type service) => service.GenericTypeArguments[0] == typeof(Features.RestartProcess.RestartProcessRequest);
@@ -181,7 +209,7 @@ public sealed class ChainRegistrationTests
             ? service.GetType().GetProperty("Inner", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(service)
             : null;
 
-    private static (IServiceCollection Services, IServiceScope Scope) Composed()
+    private (IServiceCollection Services, IServiceScope Scope) Composed()
     {
         var services = Composition.Compose(new ServiceCollection(),
             name => name == "AW_STATE_DIR" ? _stateRoot : null, new FakeTimeProvider());

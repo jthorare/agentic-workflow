@@ -65,6 +65,7 @@ internal sealed class SortRecorder(IDecisionLog log, IPromptSortStore sorts, IIn
             ChainPosition = 0,
             Skipped = Skipped(outcome),
             Outcome = DecisionOutcome.Decided,
+            HookCall = sorted.HookCall,
             Details = new DecisionDetails
             {
                 // The prompt was redacted before it was cut; redacting the object again also covers a key.

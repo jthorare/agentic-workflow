@@ -186,4 +186,12 @@ public sealed class ContextMapViewModelTests
 
         Assert.EndsWith(" " + Labels.ContextMapNamesSeveralRepos, map.Coverage, StringComparison.Ordinal);   // the Code index card can't join repos, so no "See Code index" (#4184)
     }
+
+    [Fact]
+    public void A_map_with_no_files_says_there_is_nothing_to_search_with_no_next_step()
+    {
+        var map = Map(node => node["bands"]!["code"]!["symbols"]!["reason"] = "no-files");
+
+        Assert.EndsWith(" " + Labels.ContextMapNamesNoFiles, map.Coverage, StringComparison.Ordinal);   // no files to index, so the Code index card can't help (#3863)
+    }
 }

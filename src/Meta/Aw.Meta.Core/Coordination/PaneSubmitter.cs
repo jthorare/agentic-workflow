@@ -22,6 +22,33 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
 
     private const int LastLineCount = 5;
 
+    /// <summary>
+    /// The narrowest pane lane-recycle types into. At a few columns Claude's frame and prompt row break up and keys get lost (a typed /clear
+    /// arrived as /clea/clea/clear, #4598). 40 is a safe floor, not a measured limit.
+    /// </summary>
+    public const int MinPaneWidth = 40;
+
+    private const string FixColumns = "160";
+    private const string FixRows = "40";
+
+    /// <summary>Refuses a pane too narrow to type into. A pane tmux can't measure passes: the submit check still guards it.</summary>
+    /// <param name="session">The tmux session name.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Success, or AW-META-030 naming the session, its width and the resize command.</returns>
+    public async ValueTask<Result<Unit>> CheckWidth(string session, CancellationToken cancellationToken)
+    {
+        var width = await pane.Width(session, cancellationToken).ConfigureAwait(false);
+        if (width.IsError || width.Value is not { } columns || columns >= MinPaneWidth)
+        {
+            return Results.Ok();
+        }
+
+        var socket = await pane.Socket(cancellationToken).ConfigureAwait(false);
+        var on = socket.IsSuccess && socket.Value is { } name ? $"-L {name} " : string.Empty;
+        return MetaErrors.PaneTooNarrow.With(
+            $"tmux session {session} is {columns.ToString(System.Globalization.CultureInfo.InvariantCulture)} columns wide and Claude's input box needs at least {MinPaneWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)}; nothing was typed. Widen it, then run lane-recycle again: tmux {on}resize-window -t {session} -x {FixColumns} -y {FixRows}");
+    }
+
     /// <summary>Types the line, presses Enter and verifies.</summary>
     /// <param name="session">The tmux session name.</param>
     /// <param name="line">The line.</param>

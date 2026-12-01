@@ -22,7 +22,7 @@ public sealed class AnchorAliasTests
     {
         var graph = Map();
 
-        var node = AnchorMatch.Resolve(graph, "Ledger", pins: Pins(graph));
+        var node = AnchorMatch.Resolve(graph, "Ledger", AnchorScrub.None, pins: Pins(graph));
 
         Assert.Equal("concept:billing", node.Value.Key.Value);
     }

@@ -140,7 +140,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/projects",
-      "cli": "sindri project add [--linear <key>] [--name <text>] [--link <url>] [--state <state>] [--notes <text>] [--target <date>]",
+      "cli": "sindri project add [--linear <key>] [--name <text>] [--link <url>] [--branch <repoBranch>] [--branch-prefix <repoPrefix>] [--item <id>] [--state <state>] [--notes <text>] [--target <date>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -270,7 +270,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/projects/{projectId}/change",
-      "cli": "sindri project edit <project> --version <n> [--name <text>] [--link <url>] [--state <state>] [--clear-state] [--notes <text>] [--target <date>]",
+      "cli": "sindri project edit <project> --version <n> [--name <text>] [--link <url>] [--branch <repoBranch>] [--branch-prefix <repoPrefix>] [--clear-branches] [--item <id>] [--clear-items] [--state <state>] [--clear-state] [--notes <text>] [--target <date>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -632,6 +632,24 @@
       "ui": "ready",
       "destructive": true,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "DisconnectAccount",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/sindri/setup/accounts/{provider}",
+      "cli": "sindri setup disconnect <provider>",
+      "ui": "pending:FR5",
+      "destructive": true,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -1488,6 +1506,24 @@
       "confirm": null
     },
     {
+      "action": "RejectProposal",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/proposals/{id}/reject",
+      "cli": "sindri proposal reject <id>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RelinkPinAliases",
       "class": "job",
       "allowedCallers": [
@@ -1572,6 +1608,24 @@
       "method": "POST",
       "route": "/sindri/connections/{name}/rename",
       "cli": "sindri connection rename <name> <label>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ReplaceConnectionKey",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "PUT",
+      "route": "/sindri/connections/{name}/key",
+      "cli": "sindri connection set-key <name> --key-env <name>",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -1966,7 +2020,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/workflows/{slug}/runs",
-      "cli": "sindri wf run <slug> [--payload <json>]",
+      "cli": "sindri wf run <slug> [--revision <n>] [--payload <json>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

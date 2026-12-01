@@ -45,6 +45,15 @@ internal readonly record struct ZoomView(double Scale, double X, double Y)
             Math.Max(0, (stage.Height - (world.Height * scale)) / 2) - (world.Y * scale));
     }
 
+    /// <summary>Whether a zoom the view asked for must be fitted again: the camera is still on it (it has not been moved since) and the stage has another size than when it was fitted.</summary>
+    /// <param name="zoomed">The view the zoom landed on, or null when no zoom is kept.</param>
+    /// <param name="zoomedStage">The stage the zoom was fitted on.</param>
+    /// <param name="target">Where the camera is, or is going.</param>
+    /// <param name="stage">The stage now.</param>
+    /// <returns>True to fit the zoom's box on the new stage.</returns>
+    internal static bool ZoomNeedsRefit(ZoomView? zoomed, Size zoomedStage, ZoomView target, Size stage) =>
+        zoomed is { } view && view == target && zoomedStage != stage;
+
     /// <summary>Linear blend of two views, for the zoom transition.</summary>
     /// <param name="from">The view at <paramref name="t"/> 0.</param>
     /// <param name="to">The view at <paramref name="t"/> 1.</param>

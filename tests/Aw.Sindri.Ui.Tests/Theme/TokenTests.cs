@@ -26,6 +26,7 @@ public sealed class TokenTests
         ("InkTertiary", "#74787f"),
         ("Primary", "#5e6ad2"),
         ("PrimaryHover", "#828fff"),
+        ("Link", "#7480ee"),
         ("PrimaryHoverFill", "#535fc6"),
         ("PrimaryPressed", "#4c57be"),
         ("OnPrimary", "#ffffff"),
@@ -204,6 +205,18 @@ public sealed class TokenTests
         var style = TypographyStyles().Single(s => Selects(s, "TextBlock." + name));
 
         Assert.Equal(tracking, style.Elements().Single(e => Attr(e, "Property") == "LetterSpacing").Attribute("Value")?.Value);
+    }
+
+    // Code reads as typed (#4087): each mono class's own style turns JetBrains Mono's ligatures off.
+    [Theory]
+    [InlineData("TextBlock.mono")]
+    [InlineData("SelectableTextBlock.mono")]
+    [InlineData("TextBlock.kbd")]
+    public void Each_mono_class_turns_ligatures_off(string selector)
+    {
+        var style = TypographyStyles().Single(s => Selects(s, selector));
+
+        Assert.Equal("-calt, -liga", style.Elements().Single(e => Attr(e, "Property") == "FontFeatures").Attribute("Value")?.Value);
     }
 
     [Fact]

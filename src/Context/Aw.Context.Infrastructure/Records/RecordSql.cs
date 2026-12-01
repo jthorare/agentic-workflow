@@ -9,7 +9,13 @@ internal static class RecordSql
     /// <summary>The page commit's transaction is a write session, so the freed pages of every delete are zeroed (spec §4.5).</summary>
     internal const string SecureDelete = "PRAGMA secure_delete = ON";
 
-    internal const string Existing = "SELECT version, text_hash, ruleset, blocked, removed_at, audience_key, updated_at FROM source_record WHERE key = @key";
+    internal const string Existing = "SELECT version, text_hash, ruleset, blocked, removed_at, audience_key, updated_at, pull_facts FROM source_record WHERE key = @key";
+
+    /// <summary>An unchanged record was read again: its sync time moves, nothing else (#4520).</summary>
+    internal const string TouchSynced = "UPDATE source_record SET synced_at = @synced WHERE key = @key";
+
+    /// <summary>A sync asked its feed for a stored record and got none back: its sync time moves, so the re-read asks for others next (#4520). Never a tombstone or another source's record.</summary>
+    internal const string TouchAsked = "UPDATE source_record SET synced_at = @synced WHERE key = @key AND source = @source AND removed_at IS NULL";
 
     internal const string UpsertRecord =
         "INSERT INTO source_record (key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, text_hash, ruleset, blocked, removed_at, synced_at, health, due_at, description, pull_facts) " +
@@ -86,6 +92,15 @@ internal static class RecordSql
     internal const string LinksOf = "SELECT to_ref, kind, title, to_key FROM record_link WHERE from_key = @key ORDER BY to_ref, kind";
 
     internal const string ChunksOf = "SELECT seq, text, tokens, text_hash, line_start, line_end FROM chunk WHERE record = @key ORDER BY seq";
+
+    /// <summary>
+    /// The keys a sync tick reads again (#4645): one row per due open pull request, no links. Due: the stored pull facts lack 'mergeable' or 'headRef' (or are no readable JSON, which reads as no facts), or the sync time is at or before @staleBefore.
+    /// The sync time is fixed-width ISO text, so its text order is time order.
+    /// </summary>
+    internal const string DueForReread =
+        "SELECT key FROM source_record WHERE source = @source AND kind = @kind AND state = @state AND removed_at IS NULL AND blocked = 0 " +
+        "AND (pull_facts IS NULL OR NOT json_valid(pull_facts) OR json_extract(pull_facts, '$.mergeable') IS NULL OR json_extract(pull_facts, '$.headRef') IS NULL OR synced_at <= @staleBefore) " +
+        "ORDER BY synced_at, key LIMIT @limit";
 
     /// <summary>The list page: every filter is optional (a NULL parameter matches all), the keys come in ordinal order.</summary>
     internal const string List =

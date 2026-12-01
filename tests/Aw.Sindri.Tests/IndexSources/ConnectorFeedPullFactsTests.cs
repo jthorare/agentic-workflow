@@ -43,8 +43,57 @@ public sealed class ConnectorFeedPullFactsTests
         Assert.Null(item.Pull);
     }
 
-    private sealed class OnePage(ConnectorItem item) : IConnector
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_read_again_reaches_the_record_with_its_mergeable_and_head_branch()
     {
+        var feed = new ConnectorFeed(SourceId.From("github"), new OnePage(Pr(new ConnectorPullFacts([], "headC", [], Mergeable: false, HeadRef: "feat/x"))), new ProfileRepoMap(["acme/widgets"], [ContextRepoName.From("widgets")]).Place);
+
+        var read = await feed.Reread([RecordKey.From("github:pr/acme/widgets/12")], Ct);
+
+        var pull = Assert.IsType<PullFacts>(Assert.Single(read.Items).Pull);
+        Assert.Equal((false, "feat/x"), (pull.Mergeable, pull.HeadRef));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_connector_that_cannot_read_again_gives_none()
+    {
+        var feed = new ConnectorFeed(SourceId.From("slack"), new NoReread(), new ProfileRepoMap(["acme/widgets"], [ContextRepoName.From("widgets")]).Place);
+
+        var read = await feed.Reread([RecordKey.From("github:pr/acme/widgets/12")], Ct);
+
+        Assert.Empty(read.Items);
+        Assert.Equal(0, read.Asked);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_read_again_from_a_repo_the_profile_no_longer_places_gives_no_record_and_still_counts_as_asked()
+    {
+        var feed = new ConnectorFeed(SourceId.From("github"), new OnePage(Pr(new ConnectorPullFacts([], "headC", [], Mergeable: false, HeadRef: "feat/x"))), new ProfileRepoMap(["acme/other"], [ContextRepoName.From("other")]).Place);
+
+        var read = await feed.Reread([RecordKey.From("github:pr/acme/widgets/12")], Ct);
+
+        Assert.Empty(read.Items);
+        Assert.Equal(1, read.Asked);
+    }
+
+    private sealed class NoReread : IConnector
+    {
+        public ConnectorDescription Describe() => new("slack", "Slack");
+
+        public ValueTask<Result<ConnectorPage>> Pull(Connectors.Core.SourceCursor? after, int limit, DateTimeOffset? before, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyDictionary<string, string>>> Versions(IReadOnlyList<string> keys, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<Unit>> Probe(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class OnePage(ConnectorItem item) : IConnector, IPullRereader
+    {
+        public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new PullReread([item], keys.Count, Failed: null));
+
+        public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, IReadOnlyDictionary<string, string> knownHeads, CancellationToken cancellationToken) => Reread(keys, cancellationToken);
+
         public ConnectorDescription Describe() => new("github", "GitHub");
 
         public ValueTask<Result<ConnectorPage>> Pull(Connectors.Core.SourceCursor? after, int limit, DateTimeOffset? before, CancellationToken cancellationToken) =>

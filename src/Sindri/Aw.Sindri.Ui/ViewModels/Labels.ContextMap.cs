@@ -169,6 +169,9 @@ internal static partial class Labels
     /// <summary>The function names reason (the Files view note and the coverage sentence) when the files belong to more than one repo.</summary>
     internal const string ContextMapNamesSeveralRepos = "Function names aren't indexed: these files are in more than one repo.";
 
+    /// <summary>The coverage sentence's words when the map holds no files at all, so there is nothing to search (#3863).</summary>
+    internal const string ContextMapNamesNoFiles = "Function names aren't indexed: there are no files to search.";
+
     /// <summary>The function names reason (the Files view note and the coverage sentence) for a reason the page does not know.</summary>
     internal const string ContextMapNamesUnknown = "Function names aren't indexed right now.";
 

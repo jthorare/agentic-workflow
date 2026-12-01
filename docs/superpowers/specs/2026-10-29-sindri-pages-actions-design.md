@@ -136,7 +136,7 @@ The Why band stays records and decisions (the issue: keep the taxonomy). What ch
 | `Waiting for approval` | named in the profile, not approved yet (read from the waiting profile diff the needs-you bar already reads) |
 | `Code found` / `No code found yet` | whether an `implements` edge reaches it |
 
-Always words, never color alone. A concept card shows `2 new suggested pages` when a rebuild found pages that weren't there before, until the owner opens the section; a later rebuild that finds more starts the count again.
+Always words, never color alone. A concept card shows `2 new suggested pages` when a rebuild found pages that weren't there before, until the owner has seen them: opening the section marks the pages it shows (the first 20), and Show all marks the rest; a later rebuild that finds more starts the count again.
 
 ### 3.6 The sheet: Name this page, Edit page, New page, Add several pages
 

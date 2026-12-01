@@ -2290,11 +2290,15 @@ Aw.Sindri.Features.GetStatus.SessionStatus.Deconstruct(out int Live, out int Ask
 Aw.Sindri.Features.GetStatus.SessionStatus.Equals(Aw.Sindri.Features.GetStatus.SessionStatus? other) -> bool
 Aw.Sindri.Features.GetStatus.SessionStatus.Live.get -> int
 Aw.Sindri.Features.GetStatus.SessionStatus.Live.init -> void
+Aw.Sindri.Features.GetStatus.SessionStatus.ProblemRows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.SessionProblem!>!
+Aw.Sindri.Features.GetStatus.SessionStatus.ProblemRows.init -> void
 Aw.Sindri.Features.GetStatus.SessionStatus.Problems.get -> int
 Aw.Sindri.Features.GetStatus.SessionStatus.Problems.init -> void
 Aw.Sindri.Features.GetStatus.SessionStatus.Running.get -> int
 Aw.Sindri.Features.GetStatus.SessionStatus.Running.init -> void
 Aw.Sindri.Features.GetStatus.SessionStatus.SessionStatus(int Live, int Asking, int Problems, int Running) -> void
+Aw.Sindri.Features.GetStatus.SessionStatus.Watching.get -> string!
+Aw.Sindri.Features.GetStatus.SessionStatus.Watching.init -> void
 Aw.Sindri.Features.ListSessions.EndedSessionRow
 Aw.Sindri.Features.ListSessions.EndedSessionRow.<Clone>$() -> Aw.Sindri.Features.ListSessions.EndedSessionRow!
 Aw.Sindri.Features.ListSessions.EndedSessionRow.Deconstruct(out Aw.Sindri.Core.Sessions.SessionRow! Session, out System.DateTimeOffset EndedAt, out System.Collections.Generic.IReadOnlyList<string!>? Resume) -> void
@@ -3871,6 +3875,8 @@ Aw.Sindri.Features.ListProjects.ListProjectsRequest.ListProjectsRequest(bool All
 Aw.Sindri.Features.ListProjects.ListProjectsResponse
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyCode.get -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyCode?
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyCode.init -> void
+Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyTone.get -> Aw.Sindri.Core.Projects.Cards.ProjectsEmptyTone?
+Aw.Sindri.Features.ListProjects.ListProjectsResponse.EmptyTone.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.AsOf.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.<Clone>$() -> Aw.Sindri.Features.ListProjects.ListProjectsResponse!
@@ -3921,8 +3927,12 @@ override Aw.Sindri.Features.ResumeJob.ResumeJobRequest.GetHashCode() -> int
 override Aw.Sindri.Features.ResumeJob.ResumeJobRequest.ToString() -> string!
 static Aw.Sindri.Features.ResumeJob.ResumeJobRequest.operator !=(Aw.Sindri.Features.ResumeJob.ResumeJobRequest? left, Aw.Sindri.Features.ResumeJob.ResumeJobRequest? right) -> bool
 static Aw.Sindri.Features.ResumeJob.ResumeJobRequest.operator ==(Aw.Sindri.Features.ResumeJob.ResumeJobRequest? left, Aw.Sindri.Features.ResumeJob.ResumeJobRequest? right) -> bool
-Aw.Sindri.Features.AttachProject.AttachProjectRequest.AttachProjectRequest(string? Linear = null, string? Name = null, Aw.Sindri.Core.Projects.Vocabulary.ProjectState? State = null, System.Collections.Generic.IReadOnlyList<string!>? Links = null, string? Notes = null, System.DateOnly? Target = null) -> void
-Aw.Sindri.Features.AttachProject.AttachProjectRequest.Deconstruct(out string? Linear, out string? Name, out Aw.Sindri.Core.Projects.Vocabulary.ProjectState? State, out System.Collections.Generic.IReadOnlyList<string!>? Links, out string? Notes, out System.DateOnly? Target) -> void
+Aw.Sindri.Features.AttachProject.AttachProjectRequest.AttachProjectRequest(string? Linear = null, string? Name = null, Aw.Sindri.Core.Projects.Vocabulary.ProjectState? State = null, System.Collections.Generic.IReadOnlyList<string!>? Links = null, string? Notes = null, System.DateOnly? Target = null, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Sources.BranchSource!>? Branches = null, System.Collections.Generic.IReadOnlyList<string!>? Items = null) -> void
+Aw.Sindri.Features.AttachProject.AttachProjectRequest.Deconstruct(out string? Linear, out string? Name, out Aw.Sindri.Core.Projects.Vocabulary.ProjectState? State, out System.Collections.Generic.IReadOnlyList<string!>? Links, out string? Notes, out System.DateOnly? Target, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Sources.BranchSource!>? Branches, out System.Collections.Generic.IReadOnlyList<string!>? Items) -> void
+Aw.Sindri.Features.AttachProject.AttachProjectRequest.Branches.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Sources.BranchSource!>?
+Aw.Sindri.Features.AttachProject.AttachProjectRequest.Branches.init -> void
+Aw.Sindri.Features.AttachProject.AttachProjectRequest.Items.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.AttachProject.AttachProjectRequest.Items.init -> void
 Aw.Sindri.Features.AttachProject.AttachProjectRequest.Notes.get -> string?
 Aw.Sindri.Features.AttachProject.AttachProjectRequest.Notes.init -> void
 Aw.Sindri.Features.ChangeProject.ChangeProjectRequest.ChangeProjectRequest(string! Project, long Version, Aw.Sindri.Core.Projects.ProjectEdit! Edit) -> void
@@ -4085,6 +4095,10 @@ static Aw.Sindri.Features.PinConcepts.PinWritten.operator !=(Aw.Sindri.Features.
 static Aw.Sindri.Features.PinConcepts.PinWritten.operator ==(Aw.Sindri.Features.PinConcepts.PinWritten? left, Aw.Sindri.Features.PinConcepts.PinWritten? right) -> bool
 Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.PagesInNoConcept.get -> bool
 Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.PagesInNoConcept.init -> void
+Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.ConceptTab.get -> string?
+Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.ConceptTab.init -> void
+Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.Page.get -> int
+Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.Page.init -> void
 Aw.Sindri.Features.ContextCalls.RelinkPinAliasesJobResult
 Aw.Sindri.Features.ContextCalls.RelinkPinAliasesJobResult.<Clone>$() -> Aw.Sindri.Features.ContextCalls.RelinkPinAliasesJobResult!
 Aw.Sindri.Features.ContextCalls.RelinkPinAliasesJobResult.AliasesHash.get -> string!
@@ -5207,6 +5221,38 @@ Aw.Sindri.Features.StopTodoNote.StopTodoNoteRequest.IfHash.init -> void
 Aw.Sindri.Features.StopTodoNote.StopTodoNoteRequest.StopTodoNoteRequest(string? IfHash = null) -> void
 Aw.Sindri.Features.AddConnection.AddConnectionRequest.AddConnectionRequest(string! Name, string? Preset, string? Kind, string? Client, string? KeyEnv, System.Collections.Generic.IReadOnlyList<string!>! Scopes, bool Wait, string? ClientSecretEnv = null, string? Key = null, string? ClientSecret = null, string? Url = null) -> void
 Aw.Sindri.Features.AddConnection.AddConnectionRequest.Deconstruct(out string! Name, out string? Preset, out string? Kind, out string? Client, out string? KeyEnv, out System.Collections.Generic.IReadOnlyList<string!>! Scopes, out bool Wait, out string? ClientSecretEnv, out string? Key, out string? ClientSecret, out string? Url) -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.<Clone>$() -> Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest!
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.Deconstruct(out string! Name, out string? KeyEnv, out string? Key) -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.Equals(Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest? other) -> bool
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.Key.get -> string?
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.Key.init -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.KeyEnv.get -> string?
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.KeyEnv.init -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.Name.get -> string!
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.Name.init -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.ReplaceConnectionKeyRequest(string! Name, string? KeyEnv = null, string? Key = null) -> void
+override Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.GetHashCode() -> int
+override Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.ToString() -> string!
+static Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.operator !=(Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest? left, Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest? right) -> bool
+static Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest.operator ==(Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest? left, Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyRequest? right) -> bool
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.<Clone>$() -> Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse!
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.Checked.get -> bool
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.Checked.init -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.Connection.get -> Aw.Sindri.Core.Connections.ConnectionView!
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.Connection.init -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.Deconstruct(out Aw.Sindri.Core.Connections.ConnectionView! Connection, out bool Checked, out string? UncheckedReason) -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.Equals(Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse? other) -> bool
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.ReplaceConnectionKeyResponse(Aw.Sindri.Core.Connections.ConnectionView! Connection, bool Checked, string? UncheckedReason) -> void
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.UncheckedReason.get -> string?
+Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.UncheckedReason.init -> void
+override Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.GetHashCode() -> int
+override Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.ToString() -> string!
+static Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.operator !=(Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse? left, Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse? right) -> bool
+static Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse.operator ==(Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse? left, Aw.Sindri.Features.AddConnection.ReplaceConnectionKeyResponse? right) -> bool
 Aw.Sindri.Features.AddConnection.SignInConnectionRequest
 Aw.Sindri.Features.AddConnection.SignInConnectionRequest.<Clone>$() -> Aw.Sindri.Features.AddConnection.SignInConnectionRequest!
 Aw.Sindri.Features.AddConnection.SignInConnectionRequest.Deconstruct(out string! Name, out bool Wait) -> void

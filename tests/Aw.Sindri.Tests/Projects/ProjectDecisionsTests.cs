@@ -28,6 +28,22 @@ public sealed class ProjectDecisionsTests
     }
 
     [Fact]
+    public void A_link_with_a_query_is_refused_and_githubs_branch_search_moves_into_a_typed_prefix()
+    {
+        var search = Attach(Hand(links: ["https://github.com/acme/api/branches/all?query=feat%2Flogin"]));
+        var other = Attach(Hand(links: ["https://github.com/acme/api/branches/all?query=feat&x=1"]));
+        var elsewhere = Attach(Hand(links: ["https://example.com/branches/all?query=feat"]));
+        var pulls = Attach(Hand(links: ["https://github.com/acme/api/pulls?query=feat"]));
+
+        Expect.True(search.IsSuccess);
+        Expect.Equal(0, search.Value.Links.Count);
+        Expect.Equal(1, search.Value.Branches?.Count ?? 0);
+        RefusedOn("links", other.Error);
+        RefusedOn("links", elsewhere.Error);
+        RefusedOn("links", pulls.Error);
+    }
+
+    [Fact]
     public void A_hand_made_project_attaches_with_its_fields()
     {
         var attached = Attach(new ProjectDraft(Linear: null, "  Kitchen  ", ProjectState.InProgress, ["https://example.com/plan"], "one line", new DateOnly(2026, 11, 14))).Value;
@@ -303,7 +319,7 @@ public sealed class ProjectDecisionsTests
     }
 
     [Fact]
-    public void A_led_project_takes_notes_only_so_any_other_field_is_SND_PROJECT_004()
+    public void A_led_project_refuses_every_field_Linear_owns_with_SND_PROJECT_004()
     {
         ProjectEdit[] others =
         [
@@ -314,7 +330,7 @@ public sealed class ProjectDecisionsTests
         {
             var refused = ProjectDecisions.LedNotes(_command, ProjectRows.LinearKey, current: null, edit, seenVersion: 0).Error;
             Expect.Equal(SindriErrors.ProjectInvalid.Code, refused.Code);
-            Assert.Contains("a project you lead only takes notes here; edit it in Linear", refused.Message, StringComparison.Ordinal);
+            Assert.Contains("a project you lead takes notes, branches and work items here; edit everything else in Linear", refused.Message, StringComparison.Ordinal);
         });
     }
 

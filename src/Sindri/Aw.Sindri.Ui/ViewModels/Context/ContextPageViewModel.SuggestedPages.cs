@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Api.Context;
-using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Context.Concepts;
 
 namespace Aw.Sindri.Ui.ViewModels.Context;
@@ -25,8 +24,8 @@ internal sealed partial class ContextPageViewModel
         return reading?.New;
     }
 
-    // The owner opened the concept's Pages section (its scoped map was read): the suggested pages the section shows count as seen, and the card's own keys with them, so a map read
-    // newer than the cards marks what the owner saw, not only the cards' older keys (the store's next read forgets any the map dropped). The card loses the line.
+    // The concept's Pages section showed pages (Whole.PagesShown: the Pages tab of the concept's list, or a Why drill; never a read of the concept alone, #4274, #4642): only the suggested
+    // rows it draws count as seen, the first 20 until Show all raises PagesShown again for the rest. The card keeps the count of its own keys still unseen, set once the store holds the keys.
     private async Task MarkSuggestedSeen(string conceptId)
     {
         if (Ports.Prefs is not { } prefs || Concepts.Find(conceptId) is not { } tile)
@@ -35,12 +34,14 @@ internal sealed partial class ContextPageViewModel
         }
 
         var key = SuggestedPagesSeen.KeyOf(_repo ?? string.Empty, conceptId);
-        var shown = ShownSuggested(tile);   // read here: the preferences queue runs the change later, off the UI thread
-        await prefs.Update(p => p with { SeenPages = SuggestedPagesSeen.Opened(p.SeenPages, key, shown) }).ConfigureAwait(true);
-        Concepts.ClearNewSuggested(conceptId);
+        var drawn = Whole.Pages.DrawnSuggestedKeys;   // read here: the preferences queue runs the change later, off the UI thread
+        var unseen = tile.NewSuggested;
+        await prefs.Update(p =>
+        {
+            var seen = SuggestedPagesSeen.Opened(p.SeenPages, key, drawn);
+            unseen = SuggestedPagesSeen.Unseen(seen, key, tile.SuggestedPages);
+            return p with { SeenPages = seen };
+        }).ConfigureAwait(true);
+        Concepts.SetNewSuggested(conceptId, unseen);
     }
-
-    // The section's suggested keys first, as the server's list stops at the first 200, then the card's.
-    private IReadOnlyList<string> ShownSuggested(ConceptTileViewModel tile) =>
-        [.. Whole.Pages.SuggestedKeys.Concat(tile.SuggestedPages).Distinct(StringComparer.Ordinal).Take(UiPreferences.MaxSeenPagesPerConcept)];
 }

@@ -23,6 +23,26 @@
         </ControlTemplate>
       </Setter>
     </Style>
+    <!-- The Pages and actions section's two places (#4651): a 440 px panel on the right over the canvas, or the stage's width under the tab row of a concept's list. -->
+    <Style Selector=":is(UserControl).side">
+      <Setter Property="Width" Value="440" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="14,14,14,56" />
+    </Style>
+    <Style Selector=":is(UserControl).fill">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Margin" Value="12,0,12,12" />
+    </Style>
+    <Style Selector="Button.tab">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tab:focus-visible, Button.tile:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.tab.selected">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    </Style>
     <Style Selector="RadioButton.segment:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
     </Style>
@@ -31,11 +51,14 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Foreground" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Link}" />
     </Style>
     <Style Selector="Button.panel-action:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.panel-action:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" />
+    </Style>
+    <Style Selector="Button.panel-action:pointerover :is(TextBlock)">
+      <Setter Property="TextDecorations" Value="Underline" />
     </Style>
   </UserControl.Styles>
   <!-- The whole map (whole-map spec §3): the size line and, when a feature is cut, a note; the pannable canvas with the mini-map and the zoom pill over it. -->
@@ -65,6 +88,7 @@
       </Border>
       <TextBlock x:Name="WholeDrillEmpty" Classes="body" Text="{Binding DrillEmptyText}" IsVisible="{Binding ShowDrillEmpty}" TextWrapping="Wrap" AutomationProperties.Name="{Binding DrillEmptyText}" />
       <TextBlock x:Name="WholeSize" Classes="caption subtle" Text="{Binding SizeText}" AutomationProperties.Name="{Binding SizeText}" />
+      <TextBlock x:Name="WholeAreaBar" Classes="caption subtle" Text="{Binding AreaBarText}" IsVisible="{Binding ShowAreaBar}" AutomationProperties.Name="{Binding AreaBarText}" />
       <TextBlock x:Name="WholeNote" Classes="body" Text="{Binding ByAreaNote}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding ByAreaNote}" />
       <TextBlock x:Name="WholeMoreTouched" Classes="caption" Text="{Binding MoreTouchedText}" IsVisible="{Binding HasMoreTouched}" AutomationProperties.Name="{Binding MoreTouchedText}" />
     </StackPanel>
@@ -75,10 +99,93 @@
         <wv:WholeMapCanvas x:Name="WholeWorld" />
       </ctl:ZoomBorder>
 
-      <!-- The Pages and actions section (pages spec §3.4, mockup section A): a concept's Why drill lists its pages on the right; the node panel opens over it. -->
-      <Panel IsVisible="{Binding ShowPages}" HorizontalAlignment="Right">
-        <wv:PagesSectionView x:Name="WholePages" DataContext="{Binding Pages}" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="14,14,14,56" />
-      </Panel>
+      <!-- An opened area's canvas with nodes below the screen (#3674): a pill at the foot says how many. -->
+      <Border x:Name="WholeMoreOutOfView" IsVisible="{Binding ShowMoreOutOfView}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,64" Padding="12,4"
+              Background="{DynamicResource Brush.Surface3}" CornerRadius="{StaticResource Radius.MD}">
+        <TextBlock x:Name="WholeMoreOutOfViewText" Classes="caption" Text="{Binding MoreOutOfViewText}" AutomationProperties.Name="{Binding MoreOutOfViewText}" />
+      </Border>
+
+      <!-- The whole repo above 60 nodes (#3674): one tile per area, largest first, with its name whole and its counts; no edges, no zoom. -->
+      <Border x:Name="WholeAreaTilesHost" IsVisible="{Binding ShowAreaTiles}" Background="{DynamicResource Brush.Surface1}" Padding="12">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <TextBlock x:Name="WholeAreaTilesHead" Classes="caption subtle" Text="{Binding AreaTilesHead}" AutomationProperties.Name="{Binding AreaTilesHead}" />
+          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="WholeAreaTiles" ItemsSource="{Binding AreaTiles}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.AreaTilesName}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AreaCard">
+                  <Button Classes="tile" Width="220" Margin="0,0,8,8" Padding="12,10" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Click="OnAreaCard" AutomationProperties.Name="{Binding Name}">
+                    <StackPanel Spacing="4">
+                      <TextBlock Classes="body-strong" Text="{Binding Label}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Classes="caption subtle" Text="{Binding Counts}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                      <ProgressBar Minimum="0" Maximum="1" Value="{Binding Share}" Height="3" AutomationProperties.AccessibilityView="Raw" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <!-- An opened area with more nodes than the canvas draws (#3674): the ranked list, 50 a page, never edges. -->
+      <Border x:Name="WholeAreaListHost" IsVisible="{Binding ShowAreaList}" Background="{DynamicResource Brush.Surface1}" Padding="12">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <ItemsControl x:Name="WholeConceptTabs" ItemsSource="{Binding ConceptTabs}" IsVisible="{Binding IsConceptList}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.ConceptTabsName}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ConceptTabItem">
+                <Button Classes="tab" Classes.selected="{Binding IsSelected}" Content="{Binding Text}" IsEnabled="{Binding CanChoose}" Click="OnConceptTab" AutomationProperties.Name="{Binding Text}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- The list's body: every row under the tab row. One flag hides all of it while the Pages tab is chosen (#4651), so no row of the list stays live under the section. -->
+          <Grid x:Name="WholeListBody" Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowListBody}">
+            <StackPanel x:Name="WholeListFailed" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsListFailed}">
+              <TextBlock Classes="body" Text="{Binding ListFailedText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ListFailedText}" />
+              <Button x:Name="WholeListRetry" Content="{Binding RetryText}" Click="OnListRetry" AutomationProperties.Name="{Binding RetryText}" />
+            </StackPanel>
+            <TextBlock x:Name="WholeConceptEmpty" Classes="body" Text="{x:Static vm:WholeMapViewModel.ConceptEmptyText}" IsVisible="{Binding ShowConceptEmpty}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.ConceptEmptyText}" />
+            <ListBox x:Name="WholeAreaList" Grid.Row="1" ItemsSource="{Binding Items}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.AreaListName}" Tapped="OnAreaListTapped">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MapItemViewModel">
+                  <TextBlock Classes="body" Text="{Binding Label}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Name}" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <ItemsControl x:Name="WholeListSkeleton" Grid.Row="1" ItemsSource="{Binding SkeletonRows}" IsVisible="{Binding ListLoading}" IsHitTestVisible="False" Background="{DynamicResource Brush.Surface1}" AutomationProperties.Name="{Binding ListLoadingText}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:Int32">
+                  <Border Height="20" Margin="0,0,0,10" CornerRadius="{StaticResource Radius.SM}" Background="{DynamicResource Brush.Surface3}" Opacity="0.6" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasAreaPages}">
+              <Button x:Name="WholeAreaPrevious" Content="{x:Static vm:WholeMapViewModel.PreviousPageText}" IsEnabled="{Binding CanPreviousPage}" Click="OnAreaPrevious" />
+              <TextBlock x:Name="WholeAreaPageText" Classes="caption subtle" Text="{Binding AreaPageText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding AreaPageText}" />
+              <Button x:Name="WholeAreaNext" Content="{x:Static vm:WholeMapViewModel.NextPageText}" IsEnabled="{Binding CanNextPage}" Click="OnAreaNext" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <!-- The Pages and actions section (pages spec §3.4, mockup section A). On the Pages tab of an opened concept's list (#4274, #4651) it takes the list's place: the stage's width,
+           under the tab row (the first row is as tall as the tab row, inside the list host's padding). On a concept's Why drill it is a 440 px panel on the right, over the canvas.
+           The node panel opens over it. -->
+      <Grid IsVisible="{Binding ShowPages}" RowDefinitions="Auto,*">
+        <Border Height="{Binding #WholeConceptTabs.Bounds.Height}" Margin="0,12,0,8" IsVisible="{Binding !ShowListBody}" />
+        <wv:PagesSectionView x:Name="WholePages" Grid.Row="1" DataContext="{Binding Pages}" VerticalAlignment="Stretch"
+                             Classes.side="{Binding $parent[wv:WholeMapView].((vm:WholeMapViewModel)DataContext).ShowListBody}"
+                             Classes.fill="{Binding !$parent[wv:WholeMapView].((vm:WholeMapViewModel)DataContext).ShowListBody}" />
+      </Grid>
 
       <!-- The node's side panel (owner answer q101): on the right, above the zoom pill, clear of the mini-map strip at the bottom left. -->
       <Border x:Name="WholeNodePanel" DataContext="{Binding Panel}" x:DataType="vm:NodePanelViewModel" IsVisible="{Binding IsOpen}"
@@ -154,15 +261,15 @@
         </Grid>
       </Border>
 
-      <Border x:Name="WholeMiniMapHost" Focusable="True" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14" Width="180" Height="112"
+      <Border x:Name="WholeMiniMapHost" IsVisible="{Binding ShowStageTools}" Focusable="True" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14" Width="180" Height="112"
               Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.SM}"
               KeyDown="OnMiniMapKey" AutomationProperties.Name="Mini-map: arrow keys move the view">
         <ctl:MiniMapControl x:Name="WholeMiniMap" />
       </Border>
 
-      <wv:WholeMapLegend x:Name="WholeLegend" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,150,14" />
+      <wv:WholeMapLegend x:Name="WholeLegend" IsVisible="{Binding ShowStageTools}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,150,14" />
 
-      <Border x:Name="WholeZoom" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,14" Height="28"
+      <Border x:Name="WholeZoom" IsVisible="{Binding ShowStageTools}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,14" Height="28"
               Background="{DynamicResource Brush.Surface3}" CornerRadius="{StaticResource Radius.SM}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
           <Button x:Name="WholeZoomOut" Click="OnZoomOut" Padding="6,4" Background="Transparent" BorderThickness="0"><icons:StateIcon Icon="Kind.Minus" Foreground="{DynamicResource Brush.InkMuted}" /></Button>
