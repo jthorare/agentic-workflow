@@ -195,6 +195,15 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
         return row.IsDirectory ? Load(row.Path, cancellationToken) : OpenFile?.Invoke(row.Path) ?? Task.CompletedTask;
     }
 
+    /// <summary>What the page says of a map build in progress ("The map is still building · 2 of 5 sources"), or null when none is known; the page sets it.</summary>
+    internal Func<string?>? BuildingLine { get; set; }
+
+    /// <summary>After every event: reads the folder again when the stored map moved to another version or the last read ended in a refusal.</summary>
+    /// <param name="api">The control plane's address.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>When the answer is shown.</returns>
+    internal Task Refresh(Uri api, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>What Enter on a file row does: the page draws the map around that file; null leaves a file row inert.</summary>
     internal Func<string, Task>? OpenFile { get; set; }
 
