@@ -48,6 +48,7 @@ public sealed class ProjectStateChipTests
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
         var saved = sheet.SelectedState;
         sheet.BeginEdit();
+        sheet.EditTarget = "2026-02-01";
         var saving = sheet.Save(Token);
 
         await sheet.PickState(Other(sheet), Token);

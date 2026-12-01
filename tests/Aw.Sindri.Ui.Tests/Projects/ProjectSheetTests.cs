@@ -216,7 +216,7 @@ public sealed class ProjectSheetTests
     }
 
     [Fact]
-    public async Task The_form_opens_with_the_cards_values_and_an_untouched_one_sends_no_field()
+    public async Task The_form_opens_with_the_cards_values_and_an_untouched_one_closes_without_a_call()
     {
         _f.Serve(ProjectSheetFixture.Attached, c => c["target"] = "2026-01-31");
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
@@ -225,8 +225,8 @@ public sealed class ProjectSheetTests
         await sheet.Save(Token);
 
         Assert.Equal(("2026-01-31", "https://example.com/mobile"), (sheet.EditTarget, sheet.EditLinks));
-        var change = Assert.IsType<ProjectChange>(Assert.Single(_f.Server.ProjectWrites).Body);
-        Assert.Equal((null, null, false), (change.Target, change.Name, change.ClearTarget));
+        Assert.Empty(_f.Server.ProjectWrites);
+        Assert.False(sheet.IsEditing);
     }
 
     [Fact]
@@ -306,6 +306,7 @@ public sealed class ProjectSheetTests
     {
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
         sheet.BeginEdit();
+        sheet.EditTarget = "2026-02-01";
 
         await sheet.Save(Token);
 
@@ -318,6 +319,7 @@ public sealed class ProjectSheetTests
         _f.Server.CommandGate = new TaskCompletionSource();
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
         sheet.BeginEdit();
+        sheet.EditTarget = "2026-02-01";
 
         var saving = sheet.Save(Token);
 
