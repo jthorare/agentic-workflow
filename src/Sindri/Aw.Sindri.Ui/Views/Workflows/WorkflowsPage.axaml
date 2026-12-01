@@ -222,6 +222,19 @@
           </Button.Flyout>
         </Button>
       </StackPanel>
+      <!-- #3200 (spec §5.3): Activate on a revision with no passing test asks once. Enter activates anyway, Esc cancels; "Test run first" runs the fenced test. -->
+      <Border x:Name="WorkflowActivateConfirm" Classes="panel" IsVisible="{Binding IsConfirmingActivate}" KeyDown="OnActivateConfirmKey" KeyboardNavigation.TabNavigation="Cycle"
+              AutomationProperties.Name="{Binding ActivateConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+        <StackPanel Spacing="8" Margin="16,8">
+          <TextBlock Classes="body" Text="{Binding ActivateConfirmText}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="WorkflowActivateAnyway" Classes="command-control primary" Content="{Binding ActivateAnywayText}" Click="OnActivateAnyway" AutomationProperties.Name="{Binding ActivateAnywayText}" />
+            <Button x:Name="WorkflowTestFirst" Classes="command-control" Content="{Binding TestFirstText}" Click="OnTestFirst" AutomationProperties.Name="{Binding TestFirstText}" />
+            <Button x:Name="WorkflowActivateCancel" Classes="command-control" Content="{Binding ActivateCancelText}" Click="OnActivateCancel" AutomationProperties.Name="{Binding ActivateCancelText}" />
+          </StackPanel>
+          <TextBlock Classes="caption subtle" Text="{Binding ActivateKeysText}" AutomationProperties.AccessibilityView="Raw" />
+        </StackPanel>
+      </Border>
       <!-- The delete confirm (spec §4.9): one sentence for its form and its fix button (the run form has two: Open the run and Cancel the run, #4593). Focus starts on Cancel, Ctrl+Enter presses Delete, Esc closes; Tab stays inside. -->
       <Border x:Name="WorkflowDeleteConfirm" Classes="panel" IsVisible="{Binding IsConfirmingDelete}" KeyDown="OnDeleteConfirmKey" KeyboardNavigation.TabNavigation="Cycle"
               AutomationProperties.Name="{Binding DeleteConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">

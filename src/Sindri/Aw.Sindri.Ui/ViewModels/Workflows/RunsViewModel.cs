@@ -117,7 +117,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
             (Head, DetailText) = (string.Empty, string.Empty);
             (IsFailed, FailedText, IsEmpty, EmptyText) = (false, string.Empty, false, string.Empty);   // nor does the old one's failure or "off" line
             (CanRun, NoticeText) = (false, string.Empty);   // until this one's runs read says it is on
-            (Graph, Shown) = (null, null);
+            (Graph, Shown, NewestTested) = (null, null, null);
             ForgetOlder();   // nor its older pages
             (_pageGeneration, IsLoadingMore) = (_pageGeneration + 1, false);   // an older page still on the way is the old workflow's: ShowMore drops it, and it holds no button here
         }
@@ -159,6 +159,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
         DetailText = detail.IsSuccess ? Detail(detail.Value) : string.Empty;
         var drawn = newest.IsSuccess ? newest : detail;   // the newest revision when it was read; else the live one
         NextRunAt = NextFrom(detail);
+        KeepTested(drawn);
         (Shown, Graph) = detail.IsSuccess ? (detail.Value, drawn.IsSuccess ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(drawn.Value) { NextRunAt = NextRunAt, Clock = _clock }) : Graph) : (Shown, Graph);
         if (runs.IsSuccess)
         {

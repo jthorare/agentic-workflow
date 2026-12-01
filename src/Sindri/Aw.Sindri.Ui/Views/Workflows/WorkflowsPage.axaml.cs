@@ -220,8 +220,8 @@ internal sealed partial class WorkflowsPage : UserControl
     {
         if (DataContext is WorkflowsPageViewModel page)
         {
-            await page.Activate(CancellationToken.None).ConfigureAwait(true);
-            FocusLater(WorkflowPause);   // Pause replaced the button that was pressed
+            await page.PressActivate(CancellationToken.None).ConfigureAwait(true);
+            FocusLater(page.IsConfirmingActivate ? WorkflowActivateAnyway : WorkflowPause);   // the confirm asks first; else Pause replaced the button that was pressed
         }
     }
 
