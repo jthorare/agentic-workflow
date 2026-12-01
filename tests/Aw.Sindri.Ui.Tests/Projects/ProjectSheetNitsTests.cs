@@ -95,7 +95,7 @@ public sealed class ProjectSheetNitsTests
         sheet.EditBranches = "acme/api:feat/again";
         sheet.EditItems = ItemA;
         Assert.Equal((false, false), (sheet.BranchesInvalid, sheet.ItemsInvalid));
-        Assert.Empty(sheet.SaveError);
+        Assert.Equal(branches || items, sheet.SaveError.Length == 0); // a refusal that names no typed box stays up while those boxes change
     }
 
     [Theory]
