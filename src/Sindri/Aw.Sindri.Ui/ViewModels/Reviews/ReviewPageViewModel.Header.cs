@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Api.Setup;
+
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>The review page's header reset and login prompt (<see cref="ReviewPageViewModel"/>, continued; review page spec §6.3, §16).</summary>
@@ -23,13 +25,13 @@ internal sealed partial class ReviewPageViewModel
     public string OpenOnGitHubText => Labels.ReviewOpenOnGitHub;
 
     /// <summary>True when Try again can fix the state: a failed read or an offline uncached page.</summary>
-    public bool ShowsTryAgain => true;
+    public bool ShowsTryAgain => State is ReviewPageState.Failed or ReviewPageState.OfflineUncached || _repoAdding;
 
     /// <summary>True when the repo is not synced and Add this repo is the fix.</summary>
-    public bool ShowsAddRepo => false;
+    public bool ShowsAddRepo => State == ReviewPageState.NotSynced && !_repoAdding;
 
     /// <summary>"Add this repo".</summary>
-    public string AddRepoText => string.Empty;
+    public string AddRepoText => Labels.ReviewAddRepo;
 
     /// <summary>"Open on GitHub ↗".</summary>
     public string OpenOnGitHubArrowText => Labels.ReviewOpenOnGitHubArrow;
@@ -38,10 +40,18 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>Add this repo: asks for the checkout's folder and adds it through the setup route.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>When the answer is shown.</returns>
-    internal Task AddRepo(CancellationToken cancellationToken)
+    internal async Task AddRepo(CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        return _folders.IsAvailable ? throw new NotSupportedException() : Task.CompletedTask;
+        if (_url is not { } url || await _folders.Pick(Labels.SetupBrowseTitle, cancellationToken).ConfigureAwait(true) is not { } folder || string.IsNullOrWhiteSpace(folder))
+        {
+            return;
+        }
+
+        var started = await _api.AddRepo(url, new AddRepoRequest(folder.Trim()), cancellationToken).ConfigureAwait(true);
+        _repoAdding = started.IsSuccess;
+        StateText = started.IsSuccess ? Labels.ReviewRepoAdding : Labels.SetupRefusal(started.Error.Code) ?? Labels.SetupRepoFailed;
+        OnChanged(nameof(ShowsTryAgain));
+        OnChanged(nameof(ShowsAddRepo));
     }
 
     /// <summary>Saves the login in the prompt's field; when it is in effect the page is read again.</summary>

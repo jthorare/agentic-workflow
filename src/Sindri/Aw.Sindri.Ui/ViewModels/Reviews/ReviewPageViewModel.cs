@@ -17,6 +17,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
     private string _repo = string.Empty;
     private int _number;
     private int _reads;
+    private bool _repoAdding;   // Add this repo started a job: Try again reads the page once it ran
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
@@ -38,6 +39,8 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
             OnChanged(nameof(ShowsPage));
             OnChanged(nameof(ShowsState));
             OnChanged(nameof(IsLoginPrompt));
+            OnChanged(nameof(ShowsTryAgain));
+            OnChanged(nameof(ShowsAddRepo));
         }
     } = ReviewPageState.Loading;
 
@@ -243,7 +246,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
 
     private void ShowLoading()
     {
-        State = ReviewPageState.Loading;
+        (State, _repoAdding) = (ReviewPageState.Loading, false);
         (StateHeading, StateText) = (string.Empty, string.Empty);
         ClearHeader();
         Patch(Strip, [
