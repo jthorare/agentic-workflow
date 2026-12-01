@@ -88,16 +88,16 @@ internal sealed class FieldPickerViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>The field's text changed: filters the rows by what follows the slash, or closes the picker when the slash is gone.</summary>
+    /// <summary>The field's text changed: filters the rows by what follows the slash, or closes the picker when the slash is gone. A picker a fix opened has no slash to follow, so any text change closes it (picking closes it before the text changes).</summary>
     /// <param name="text">The field's text.</param>
     internal void Track(string text)
     {
-        if (!IsOpen || _anchor < 0)
+        if (!IsOpen)
         {
             return;
         }
 
-        if (_anchor >= text.Length || text[_anchor] != '/')
+        if (_anchor < 0 || _anchor >= text.Length || text[_anchor] != '/')
         {
             _ = Close();
             return;
