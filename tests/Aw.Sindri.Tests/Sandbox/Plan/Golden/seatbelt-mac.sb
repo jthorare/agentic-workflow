@@ -85,6 +85,8 @@
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/heavy-meta-reserve"))
 ; heavy --light reads the box-wide light-slot cap (lib/heavy-config.sh)
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/heavy-light-cap"))
+; dup-script reads the owner's per-box policy switches (lib/policy.sh)
+(allow file-read* (subpath "/Users/owner/.agentic-workflow/policy"))
 ; the heavy wrapper
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/bin-r1b"))
 ; the installed C# sindri and judge

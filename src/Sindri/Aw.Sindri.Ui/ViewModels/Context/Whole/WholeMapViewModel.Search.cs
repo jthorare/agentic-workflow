@@ -56,7 +56,7 @@ internal sealed partial class WholeMapViewModel
         }
     }
 
-    // The camera is asked to go to the matches' cards, in a box that also holds the drawn columns' headings (issue 4610); no cards, no move.
+    // The camera is asked to go to the matches' cards, in a box that spans the columns holding them (issues 4610, 4633); no cards, no move.
     private void AskZoom(List<WholeRect> rects)
     {
         if (rects.Count > 0 && Shown is { } shown)

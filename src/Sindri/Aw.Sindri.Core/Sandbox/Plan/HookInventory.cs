@@ -21,6 +21,7 @@ public static class HookInventory
         new("heavy-slots-cap", StatePathKind.ReadOnly, "heavy reads the box-wide cap"),
         new("heavy-meta-reserve", StatePathKind.ReadOnly, "heavy reads the meta reserve"),
         new("heavy-light-cap", StatePathKind.ReadOnly, "heavy --light reads the box-wide light-slot cap (lib/heavy-config.sh)"),
+        new("policy", StatePathKind.ReadOnly, "dup-script reads the owner's per-box policy switches (lib/policy.sh)"),
         new("bin-r1b", StatePathKind.ReadOnly, "the heavy wrapper"),
         new("meta", StatePathKind.Absent, "meta-outbox, meta-stop-gate and meta-lane-gate do nothing without it, by design"),
         new("bin/aw-meta", StatePathKind.Absent, "meta hooks exit at once when aw-meta is not executable"),

@@ -24,8 +24,20 @@ check_tree() {
   done
   paths="$(grep -o -E 'new\("[A-Za-z0-9_./-]+", StatePathKind' "$inv" | sed -E 's/new\("//;s/".*//')"
   libs="$(grep -hv -E '^[[:space:]]*#' "$r"/config/hooks/*.sh | grep -o -E 'lib/[A-Za-z0-9_-]+\.sh' | sed -E 's#lib/##' | sort -u)"
-  local files=("$r"/config/hooks/*.sh)
-  for lib in $libs heavy-config.sh; do
+  # follow sourcing transitively: a lib named by a lib (lib/x.sh or a sibling x.sh) is scanned too, until nothing new comes in
+  local files=("$r"/config/hooks/*.sh) all="" added=1 n
+  for lib in $libs; do all="$all$lib"$'\n'; done
+  while [ "$added" = 1 ]; do
+    added=0
+    for lib in $all; do
+      [ -f "$r/config/lib/$lib" ] || continue
+      for n in $(grep -v -E '^[[:space:]]*#' "$r/config/lib/$lib" | grep -o -E '[A-Za-z0-9_-]+\.sh' | sort -u); do
+        [ -f "$r/config/lib/$n" ] || continue
+        case "$all" in *"$n"$'\n'*) ;; *) all="$all$n"$'\n'; added=1 ;; esac
+      done
+    done
+  done
+  for lib in $all; do
     [ -f "$r/config/lib/$lib" ] && files+=("$r/config/lib/$lib")
   done
   while IFS= read -r p; do
@@ -65,6 +77,14 @@ copy_tree "$TMP/nolibpath"
 printf 'x="$AW_STATE_DIR/zz-lib-path"\n' >> "$TMP/nolibpath/config/lib/heavy-config.sh"
 out="$(check_tree "$TMP/nolibpath")"; rc=$?
 if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-lib-path'; then ok "self-check: a state path in a sourced lib fails"; else bad "self-check: a state path in a sourced lib passed (rc=$rc)"; fi
+
+# a state path two sourcing hops away (hook -> lib/a.sh -> sibling b.sh) must still be checked
+copy_tree "$TMP/chain"
+printf '#!/usr/bin/env bash\n. "$(dirname "$0")/../lib/a.sh"\n' > "$TMP/chain/config/hooks/zz-chain.sh"
+printf '. "$(dirname "${BASH_SOURCE[0]}")/b.sh"\n' > "$TMP/chain/config/lib/a.sh"
+printf 'x="$AW_STATE_DIR/zz-chain-path"\n' > "$TMP/chain/config/lib/b.sh"
+out="$(check_tree "$TMP/chain")"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-chain-path'; then ok "self-check: a state path two sourcing hops deep fails"; else bad "self-check: a state path two sourcing hops deep passed (rc=$rc)"; fi
 
 echo "$PASS passed, $SKIP skipped, $FAIL failed"
 [ "$FAIL" = 0 ]
