@@ -143,7 +143,8 @@ public sealed class CliWorkflowTestTests : IDisposable
     {
         var api = new Api(Started());
 
-        var code = await Run(value.Length == 0 ? ["drift-check", flag] : ["drift-check", flag, value], api);
+        string[] args = value.Length == 0 ? ["drift-check", flag] : ["drift-check", flag, value];
+        var code = await Run(args, api);
 
         Assert.Equal(2, code);
         Assert.Empty(api.Paths);
