@@ -24768,7 +24768,7 @@ static Aw.Sindri.Core.Home.HomeEdge.operator !=(Aw.Sindri.Core.Home.HomeEdge? le
 static Aw.Sindri.Core.Home.HomeEdge.operator ==(Aw.Sindri.Core.Home.HomeEdge? left, Aw.Sindri.Core.Home.HomeEdge? right) -> bool
 Aw.Sindri.Core.Home.HomeRow
 Aw.Sindri.Core.Home.HomeRow.<Clone>$() -> Aw.Sindri.Core.Home.HomeRow!
-Aw.Sindri.Core.Home.HomeRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo) -> void
+Aw.Sindri.Core.Home.HomeRow.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out Aw.Sindri.Core.Home.HomeKind Kind, out Aw.Sindri.Core.Home.HomeGroup Group, out string! Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, out string! WaitsOn, out System.DateTimeOffset Since, out Aw.Sindri.Core.Home.HomeRank! Rank, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, out Aw.Sindri.Core.Home.HomeState State, out System.DateTimeOffset? SnoozeUntil, out System.DateTimeOffset? DoneAt, out System.Collections.Generic.IReadOnlyList<string!>! Actions, out Aw.Sindri.Core.Home.HomeSource! Source, out Aw.Sindri.Core.Ids.RepoName? Repo, out bool SnoozeUnlessReplied, out System.DateTimeOffset? SnoozedAt) -> void
 Aw.Sindri.Core.Home.HomeRow.Equals(Aw.Sindri.Core.Home.HomeRow? other) -> bool
 Aw.Sindri.Core.Home.HomeRow.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
 Aw.Sindri.Core.Home.HomeRow.Id.init -> void
@@ -24796,6 +24796,10 @@ Aw.Sindri.Core.Home.HomeRow.State.get -> Aw.Sindri.Core.Home.HomeState
 Aw.Sindri.Core.Home.HomeRow.State.init -> void
 Aw.Sindri.Core.Home.HomeRow.SnoozeUntil.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Home.HomeRow.SnoozeUntil.init -> void
+Aw.Sindri.Core.Home.HomeRow.SnoozeUnlessReplied.get -> bool
+Aw.Sindri.Core.Home.HomeRow.SnoozeUnlessReplied.init -> void
+Aw.Sindri.Core.Home.HomeRow.SnoozedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.HomeRow.SnoozedAt.init -> void
 Aw.Sindri.Core.Home.HomeRow.DoneAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Home.HomeRow.DoneAt.init -> void
 Aw.Sindri.Core.Home.HomeRow.Actions.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -24804,7 +24808,7 @@ Aw.Sindri.Core.Home.HomeRow.Source.get -> Aw.Sindri.Core.Home.HomeSource!
 Aw.Sindri.Core.Home.HomeRow.Source.init -> void
 Aw.Sindri.Core.Home.HomeRow.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Home.HomeRow.Repo.init -> void
-Aw.Sindri.Core.Home.HomeRow.HomeRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo = null) -> void
+Aw.Sindri.Core.Home.HomeRow.HomeRow(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, Aw.Sindri.Core.Home.HomeKind Kind, Aw.Sindri.Core.Home.HomeGroup Group, string! Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeFact!>! Facts, string! WaitsOn, System.DateTimeOffset Since, Aw.Sindri.Core.Home.HomeRank! Rank, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeBlocked!>! BlocksList, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeLink!>! Links, Aw.Sindri.Core.Home.HomeState State, System.DateTimeOffset? SnoozeUntil, System.DateTimeOffset? DoneAt, System.Collections.Generic.IReadOnlyList<string!>! Actions, Aw.Sindri.Core.Home.HomeSource! Source, Aw.Sindri.Core.Ids.RepoName? Repo = null, bool SnoozeUnlessReplied = false, System.DateTimeOffset? SnoozedAt = null) -> void
 override Aw.Sindri.Core.Home.HomeRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeRow.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeRow.ToString() -> string!
@@ -25939,3 +25943,5 @@ static Aw.Sindri.Core.Home.HomeRevival.operator ==(Aw.Sindri.Core.Home.HomeReviv
 Aw.Sindri.Core.Home.HomeRevive
 static Aw.Sindri.Core.Home.HomeRevive.Decide(System.DateTimeOffset doneAt, string? doneHeadSha, Aw.Sindri.Core.Home.HomeActivity! activity) -> Aw.Sindri.Core.Home.HomeReviveDecision!
 static Aw.Sindri.Core.Home.HomeRevive.ActivityOf(Aw.Sindri.Core.Home.HomeRow! fresh) -> Aw.Sindri.Core.Home.HomeActivity!
+Aw.Sindri.Core.Home.IHomeActivityReader
+Aw.Sindri.Core.Home.IHomeActivityReader.Latest(Aw.Sindri.Core.Home.HomeRow! row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Home.HomeActivity!>!>

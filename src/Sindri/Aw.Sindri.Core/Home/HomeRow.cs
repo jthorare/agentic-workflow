@@ -20,4 +20,6 @@ namespace Aw.Sindri.Core.Home;
 /// <param name="Actions">Action ids that apply, the first is the primary.</param>
 /// <param name="Source">Where the facts came from.</param>
 /// <param name="Repo">The profile repo the row is about, as its collector names it (home spec §9: a session reads only its repo's rows), or null for a row of no repo.</param>
-public sealed record HomeRow(HomeRowId Id, long Version, HomeKind Kind, HomeGroup Group, string Title, IReadOnlyList<HomeFact> Facts, string WaitsOn, DateTimeOffset Since, HomeRank Rank, IReadOnlyList<HomeBlocked> BlocksList, IReadOnlyList<HomeLink> Links, HomeState State, DateTimeOffset? SnoozeUntil, DateTimeOffset? DoneAt, IReadOnlyList<string> Actions, HomeSource Source, RepoName? Repo = null);
+/// <param name="SnoozeUnlessReplied">True when the owner asked the snooze to end early on addressed activity (home spec §5.3).</param>
+/// <param name="SnoozedAt">When the current snooze began, or null when the row is not snoozed.</param>
+public sealed record HomeRow(HomeRowId Id, long Version, HomeKind Kind, HomeGroup Group, string Title, IReadOnlyList<HomeFact> Facts, string WaitsOn, DateTimeOffset Since, HomeRank Rank, IReadOnlyList<HomeBlocked> BlocksList, IReadOnlyList<HomeLink> Links, HomeState State, DateTimeOffset? SnoozeUntil, DateTimeOffset? DoneAt, IReadOnlyList<string> Actions, HomeSource Source, RepoName? Repo = null, bool SnoozeUnlessReplied = false, DateTimeOffset? SnoozedAt = null);
