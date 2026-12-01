@@ -12686,3 +12686,57 @@ Aw.Context.Core.Lenses.LensBasis.Scrub.init -> void
 Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!
 Aw.Context.Core.Records.IRecordStore.DueForReread(Aw.Context.Core.Sources.SourceId source, System.DateTimeOffset staleBefore, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!>!>
 virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.RecordKey, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
+Aw.Context.Core.Concepts.ConceptOverlapInput
+Aw.Context.Core.Concepts.ConceptOverlapInput.<Clone>$() -> Aw.Context.Core.Concepts.ConceptOverlapInput!
+Aw.Context.Core.Concepts.ConceptOverlapInput.Key.get -> string!
+Aw.Context.Core.Concepts.ConceptOverlapInput.Key.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapInput.Terms.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Concepts.ConceptOverlapInput.Terms.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapInput.CodeFiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Concepts.ConceptOverlapInput.CodeFiles.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapInput.Pinned.get -> bool
+Aw.Context.Core.Concepts.ConceptOverlapInput.Pinned.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapInput.ConceptOverlapInput(string! Key, System.Collections.Generic.IReadOnlyList<string!>! Terms, System.Collections.Generic.IReadOnlyList<string!>! CodeFiles, bool Pinned) -> void
+Aw.Context.Core.Concepts.ConceptOverlapInput.Deconstruct(out string! Key, out System.Collections.Generic.IReadOnlyList<string!>! Terms, out System.Collections.Generic.IReadOnlyList<string!>! CodeFiles, out bool Pinned) -> void
+Aw.Context.Core.Concepts.ConceptOverlapInput.Equals(Aw.Context.Core.Concepts.ConceptOverlapInput? other) -> bool
+override Aw.Context.Core.Concepts.ConceptOverlapInput.Equals(object? obj) -> bool
+override Aw.Context.Core.Concepts.ConceptOverlapInput.GetHashCode() -> int
+override Aw.Context.Core.Concepts.ConceptOverlapInput.ToString() -> string!
+static Aw.Context.Core.Concepts.ConceptOverlapInput.operator !=(Aw.Context.Core.Concepts.ConceptOverlapInput? left, Aw.Context.Core.Concepts.ConceptOverlapInput? right) -> bool
+static Aw.Context.Core.Concepts.ConceptOverlapInput.operator ==(Aw.Context.Core.Concepts.ConceptOverlapInput? left, Aw.Context.Core.Concepts.ConceptOverlapInput? right) -> bool
+Aw.Context.Core.Concepts.ConceptOverlapRules
+Aw.Context.Core.Concepts.ConceptOverlapRules.<Clone>$() -> Aw.Context.Core.Concepts.ConceptOverlapRules!
+Aw.Context.Core.Concepts.ConceptOverlapRules.MinSharedTerms.get -> int
+Aw.Context.Core.Concepts.ConceptOverlapRules.MinSharedTerms.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapRules.TermShare.get -> double
+Aw.Context.Core.Concepts.ConceptOverlapRules.TermShare.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapRules.MinCodeFiles.get -> int
+Aw.Context.Core.Concepts.ConceptOverlapRules.MinCodeFiles.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapRules.CodeShare.get -> double
+Aw.Context.Core.Concepts.ConceptOverlapRules.CodeShare.init -> void
+Aw.Context.Core.Concepts.ConceptOverlapRules.ConceptOverlapRules(int MinSharedTerms, double TermShare, int MinCodeFiles, double CodeShare) -> void
+Aw.Context.Core.Concepts.ConceptOverlapRules.Deconstruct(out int MinSharedTerms, out double TermShare, out int MinCodeFiles, out double CodeShare) -> void
+Aw.Context.Core.Concepts.ConceptOverlapRules.Equals(Aw.Context.Core.Concepts.ConceptOverlapRules? other) -> bool
+override Aw.Context.Core.Concepts.ConceptOverlapRules.Equals(object? obj) -> bool
+override Aw.Context.Core.Concepts.ConceptOverlapRules.GetHashCode() -> int
+override Aw.Context.Core.Concepts.ConceptOverlapRules.ToString() -> string!
+static Aw.Context.Core.Concepts.ConceptOverlapRules.operator !=(Aw.Context.Core.Concepts.ConceptOverlapRules? left, Aw.Context.Core.Concepts.ConceptOverlapRules? right) -> bool
+static Aw.Context.Core.Concepts.ConceptOverlapRules.operator ==(Aw.Context.Core.Concepts.ConceptOverlapRules? left, Aw.Context.Core.Concepts.ConceptOverlapRules? right) -> bool
+static Aw.Context.Core.Concepts.ConceptOverlapRules.Default.get -> Aw.Context.Core.Concepts.ConceptOverlapRules!
+Aw.Context.Core.Concepts.ConceptTwins
+Aw.Context.Core.Concepts.ConceptTwins.<Clone>$() -> Aw.Context.Core.Concepts.ConceptTwins!
+Aw.Context.Core.Concepts.ConceptTwins.Primary.get -> string!
+Aw.Context.Core.Concepts.ConceptTwins.Primary.init -> void
+Aw.Context.Core.Concepts.ConceptTwins.Twins.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Concepts.ConceptTwins.Twins.init -> void
+Aw.Context.Core.Concepts.ConceptTwins.ConceptTwins(string! Primary, System.Collections.Generic.IReadOnlyList<string!>! Twins) -> void
+Aw.Context.Core.Concepts.ConceptTwins.Deconstruct(out string! Primary, out System.Collections.Generic.IReadOnlyList<string!>! Twins) -> void
+Aw.Context.Core.Concepts.ConceptTwins.Equals(Aw.Context.Core.Concepts.ConceptTwins? other) -> bool
+override Aw.Context.Core.Concepts.ConceptTwins.Equals(object? obj) -> bool
+override Aw.Context.Core.Concepts.ConceptTwins.GetHashCode() -> int
+override Aw.Context.Core.Concepts.ConceptTwins.ToString() -> string!
+static Aw.Context.Core.Concepts.ConceptTwins.operator !=(Aw.Context.Core.Concepts.ConceptTwins? left, Aw.Context.Core.Concepts.ConceptTwins? right) -> bool
+static Aw.Context.Core.Concepts.ConceptTwins.operator ==(Aw.Context.Core.Concepts.ConceptTwins? left, Aw.Context.Core.Concepts.ConceptTwins? right) -> bool
+Aw.Context.Core.Concepts.ConceptOverlap
+static Aw.Context.Core.Concepts.ConceptOverlap.Overlaps(Aw.Context.Core.Concepts.ConceptOverlapInput! a, Aw.Context.Core.Concepts.ConceptOverlapInput! b, Aw.Context.Core.Concepts.ConceptOverlapRules! rules) -> bool
+static Aw.Context.Core.Concepts.ConceptOverlap.Fold(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Concepts.ConceptOverlapInput!>! concepts, Aw.Context.Core.Concepts.ConceptOverlapRules! rules) -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Concepts.ConceptTwins!>!
