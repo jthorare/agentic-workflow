@@ -35,6 +35,9 @@ internal static partial class Labels
     /// <summary>The name of the list of files the engine returned for a question (#2974).</summary>
     internal const string ContextAnswerFiles = "Files the answer names";
 
+    /// <summary>The button that copies the answer as plain text for an agent prompt.</summary>
+    internal const string ContextCopyAsContext = "Copy as context";
+
     /// <summary>The list of test files that cover the answer's files.</summary>
     internal const string ContextAnswerTests = "Tests that cover them";
 
