@@ -10,5 +10,5 @@ public static class MessagesProfile
     /// <param name="profile">The live profile, or null when none could be read.</param>
     /// <returns>The phrases.</returns>
     public static IReadOnlyList<string> RequestPhrases(SindriProfile? profile) =>
-        throw new NotSupportedException("#3952: the reader is not built yet");
+        profile?.Messages?.RequestPhrases ?? DefaultRequestPhrases;
 }

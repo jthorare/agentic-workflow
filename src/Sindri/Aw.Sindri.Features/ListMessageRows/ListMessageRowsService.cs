@@ -13,13 +13,10 @@ namespace Aw.Sindri.Features.ListMessageRows;
 /// </summary>
 /// <param name="store">messages.db.</param>
 /// <param name="callers">The caller, for the session filter.</param>
-/// <param name="profile">The live profile, for messages.requestPhrases (#3952).</param>
+/// <param name="profile">The live profile, for messages.requestPhrases.</param>
 internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContextAccessor callers, IProfileSource profile) : IService<ListMessageRowsRequest, ListMessageRowsResponse>
 {
     internal const int MaxLimit = 200;
-
-    // The profile key messages.requestPhrases (§8.5) has no reader yet, so only a '?' makes a direct question.
-    private static readonly string[] _requestPhrases = [];
 
     public async ValueTask<Result<ListMessageRowsResponse>> Handle(ListMessageRowsRequest request, CancellationToken cancellationToken)
     {
@@ -30,9 +27,7 @@ internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContex
             return rows.Error;
         }
 
-        // Red stub of #3952: the profile is loaded but its phrases are not used yet.
-        _ = await profile.Load(cancellationToken).ConfigureAwait(false);
-        var all = Triaged(request.List, rows.Value);
+        var all = Triaged(request.List, rows.Value, await Phrases(cancellationToken).ConfigureAwait(false));
         var start = 0;
         if (request.After is { } after)
         {
@@ -52,11 +47,18 @@ internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContex
         return new ListMessageRowsResponse(request.List, shown, all.Count, next);
     }
 
+    // messages.requestPhrases (§8.5, #3952); a profile that can't be read leaves the defaults, so a broken profile never empties the list.
+    private async ValueTask<IReadOnlyList<string>> Phrases(CancellationToken cancellationToken)
+    {
+        var loaded = await profile.Load(cancellationToken).ConfigureAwait(false);
+        return MessagesProfile.RequestPhrases(loaded.IsSuccess ? loaded.Value.Profile : null);
+    }
+
     // Every row gets its class (§7.2), read from the newest text before the session filter drops it. Needs reply keeps the Release 1 list (class 3 and 2,
     // call 21) in rank order; the other lists keep the store's order.
-    private static IReadOnlyList<ThreadRow> Triaged(MessageList list, IReadOnlyList<ThreadRow> rows)
+    private static IReadOnlyList<ThreadRow> Triaged(MessageList list, IReadOnlyList<ThreadRow> rows, IReadOnlyList<string> phrases)
     {
-        var classed = rows.Select(static r => r with { Class = MessageTriage.Classify(r, _requestPhrases) });
+        var classed = rows.Select(r => r with { Class = MessageTriage.Classify(r, phrases) });
         return list == MessageList.NeedsReply ? MessageRank.Order(classed.Where(MessageTriage.InRelease1NeedsReply)) : [.. classed];
     }
 
