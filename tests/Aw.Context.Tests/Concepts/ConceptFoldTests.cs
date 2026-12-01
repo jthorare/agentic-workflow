@@ -1,4 +1,5 @@
 using Aw.Context.Core.Concepts;
+using Aw.Context.Core.Graph;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Map;
 
@@ -65,5 +66,42 @@ public sealed class ConceptFoldTests
         Assert.Equal(["concept:a"], view.Concepts.Select(c => c.Id.Value), StringComparer.Ordinal);
         Assert.Equal(["Zzz tab"], view.Concepts[0].Also, StringComparer.Ordinal);
         Assert.Null(view.Next);
+    }
+
+    [Fact]
+    public void Opening_the_kept_concept_lists_the_members_of_its_twins_too_each_once()
+    {
+        var graph = Tabs().Member("feature:collapse", "concept:tab-a");
+
+        var view = ConceptBuilder.Members(ConceptGraph.Basis, new ConceptMembersQuery(NodeKey.From("concept:tab-a"), MapRead.Current, new ConceptPage()), graph.Build(), ConceptGraph.Text).Value;
+
+        Assert.Equal(["feature:collapse", "feature:restore", "feature:strip"], view.Members.Select(m => m.Key), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void The_kept_rows_last_change_is_the_newest_of_the_group()
+    {
+        var basis = ConceptGraph.Basis with
+        {
+            Changed = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal)
+            {
+                ["src/Strip.cs"] = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                ["src/Restore.cs"] = new(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
+            },
+        };
+
+        var view = ConceptBuilder.Build(basis, new ConceptsQuery(MapRead.Current, new ConceptPage()), Tabs().Build(), ConceptGraph.Text).Value;
+
+        Assert.Equal(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero), view.Concepts.Single(c => c.Id.Value == "concept:tab-a").LastChanged);
+    }
+
+    [Fact]
+    public void The_kept_paths_of_a_folded_concept_hold_its_twins_files()
+    {
+        var graph = Tabs().Build();
+
+        var paths = ConceptBuilder.CodePathsOf([NodeKey.From("concept:tab-a")], graph);
+
+        Assert.Equal(["src/Collapse.cs", "src/Restore.cs", "src/Strip.cs"], paths["concept:tab-a"], StringComparer.Ordinal);
     }
 }

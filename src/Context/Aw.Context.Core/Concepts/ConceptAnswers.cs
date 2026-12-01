@@ -103,7 +103,7 @@ public sealed class ConceptAnswers(ConceptReader reader, IConceptAnswerStore sto
     private static Result<KeptConcepts> Kept(ConceptRead read, ConceptsQuery query)
     {
         var view = ConceptBuilder.Build(read.Basis, query, read.Graph, read.Text, read.Pins);
-        return view.IsError ? view.Error : new KeptConcepts(view.Value with { Repos = read.Repos }, ConceptBuilder.CodePathsOf(view.Value.Concepts.Select(c => c.Id), read.Graph));
+        return view.IsError ? view.Error : new KeptConcepts(view.Value with { Repos = read.Repos }, ConceptBuilder.CodePathsOf(view.Value.Concepts.Select(c => c.Id), read.Graph, read.Pins));
     }
 
     // The digest of the rules this read scrubs with, or null when the profile's patterns don't build (the read then refuses, and nothing is kept).

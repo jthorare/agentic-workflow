@@ -19,11 +19,14 @@ internal static class ConceptFolding
         return ([.. index.Concepts.Where(n => !folded.Contains(n.Key.Value))], twinsOf);
     }
 
-    /// <summary>The member keys of a primary and its twins, each once.</summary>
+    /// <summary>The member keys of a primary and its twins, each once, by kind then key like <see cref="ConceptIndex.MembersOf"/>.</summary>
     /// <param name="index">The graph's concept index.</param>
-    /// <param name="primary">The kept concept.</param>
+    /// <param name="primary">The kept concept's key.</param>
     /// <param name="twins">The twins folded into it, none for an unfolded concept.</param>
     /// <returns>The distinct member keys.</returns>
-    internal static IReadOnlyList<string> Members(ConceptIndex index, GraphNode primary, IReadOnlyList<GraphNode> twins) =>
-        twins.Count == 0 ? index.MembersOf(primary.Key.Value) : [.. index.MembersOf(primary.Key.Value).Concat(twins.SelectMany(t => index.MembersOf(t.Key.Value))).Distinct(StringComparer.Ordinal)];
+    internal static IReadOnlyList<string> Members(ConceptIndex index, string primary, IReadOnlyList<GraphNode> twins) =>
+        twins.Count == 0
+            ? index.MembersOf(primary)
+            : [.. index.MembersOf(primary).Concat(twins.SelectMany(t => index.MembersOf(t.Key.Value))).Distinct(StringComparer.Ordinal)
+                .OrderBy(m => index.Known[m].Key.Kind).ThenBy(m => m, StringComparer.Ordinal)];
 }

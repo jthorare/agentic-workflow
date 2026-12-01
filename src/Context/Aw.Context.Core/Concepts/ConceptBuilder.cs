@@ -41,7 +41,7 @@ public static class ConceptBuilder
         var end = offset + page.Count;
         var other = new ConceptOther(NodeKey.From(ConceptKeys.Other), OtherName, Size(index, index.MembersOf(ConceptKeys.Other)));
         var pages = PageReader.ByConcept(graph);
-        var rows = page.Select(n => Fold(Row(index, n, text, pins, pages.GetValueOrDefault(n.Key.Value)) with { LastChanged = LastChanged(index, n, basis.Changed) }, index, n, TwinsOf(twinsOf, n), text)).ToList();
+        var rows = page.Select(n => Fold(Row(index, n, text, pins, pages.GetValueOrDefault(n.Key.Value)) with { LastChanged = LastChanged(index, ConceptFolding.Members(index, n.Key.Value, TwinsOf(twinsOf, n)), basis.Changed) }, index, n, TwinsOf(twinsOf, n), text)).ToList();
         return new ConceptsView(1, basis.Repo, basis.MapVersion, kept.Count == 0 ? ConceptStates.Empty : ConceptStates.Ok, Code: null, rows, other, Links(index, edges, page), ConceptPages.Next(basis.MapVersion, end, matching.Count)) { PagesInNoConcept = PagesInNoConcept.Of(graph).Count };
     }
 
@@ -78,7 +78,7 @@ public static class ConceptBuilder
             return row;
         }
 
-        var members = ConceptFolding.Members(index, node, twins);
+        var members = ConceptFolding.Members(index, node.Key.Value, twins);
         return row with { Size = Size(index, members), Also = [.. twins.Select(t => text.Label(t.Label, TrustPolicy.ForNode(t, t.Provenance == Provenance.Human)))] };
     }
 
@@ -87,19 +87,21 @@ public static class ConceptBuilder
     /// <summary>The repo-relative paths of each concept's code files, by concept id: what a kept answer stores so its rows' last change can be laid over them on every read (issue 3676).</summary>
     /// <param name="concepts">The concepts of the page.</param>
     /// <param name="graph">The graph the caller may see.</param>
+    /// <param name="pins">The pins the caller sees (a pin never folds); null reads none. A kept concept's paths include its twins'.</param>
     /// <returns>The distinct paths of each concept in ordinal order.</returns>
-    public static IReadOnlyDictionary<string, IReadOnlyList<string>> CodePathsOf(IEnumerable<NodeKey> concepts, GraphSnapshot graph)
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> CodePathsOf(IEnumerable<NodeKey> concepts, GraphSnapshot graph, PinSet? pins = null)
     {
         ArgumentNullException.ThrowIfNull(concepts);
         ArgumentNullException.ThrowIfNull(graph);
         var (known, edges) = Known(graph);
         var index = ConceptIndex.Of(known, edges);
+        var (_, twinsOf) = ConceptFolding.Apply(index, pins);
         return concepts.Where(c => index.Has(c.Value)).DistinctBy(c => c.Value, StringComparer.Ordinal).ToDictionary(c => c.Value,
-            IReadOnlyList<string> (c) => [.. index.CodeKeysOf(index.MembersOf(c.Value)).Select(CodePath).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)], StringComparer.Ordinal);
+            IReadOnlyList<string> (c) => [.. index.CodeKeysOf(ConceptFolding.Members(index, c.Value, twinsOf.GetValueOrDefault(c.Value) ?? [])).Select(CodePath).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)], StringComparer.Ordinal);
     }
 
     // The newest known change time of the concept's code files, or null when git knew none of them.
-    private static DateTimeOffset? LastChanged(ConceptIndex index, GraphNode node, IReadOnlyDictionary<string, DateTimeOffset>? changed)
+    private static DateTimeOffset? LastChanged(ConceptIndex index, IReadOnlyList<string> members, IReadOnlyDictionary<string, DateTimeOffset>? changed)
     {
         DateTimeOffset? newest = null;
         if (changed is null)
@@ -107,7 +109,7 @@ public static class ConceptBuilder
             return newest;
         }
 
-        foreach (var path in index.CodeKeysOf(index.MembersOf(node.Key.Value)).Select(CodePath))
+        foreach (var path in index.CodeKeysOf(members).Select(CodePath))
         {
             if (changed.TryGetValue(path, out var at) && (newest is null || at > newest))
             {
@@ -123,8 +125,9 @@ public static class ConceptBuilder
     /// <param name="query">The concept and the page.</param>
     /// <param name="graph">The graph the caller may see.</param>
     /// <param name="text">The caller's text policy.</param>
+    /// <param name="pins">The pins the caller sees (a pin never folds); null reads none. A kept concept lists its twins' members too.</param>
     /// <returns>The view, SND-CONTEXT-006 for a bad page, or SND-CONTEXT-003 for a concept the map lacks.</returns>
-    public static Result<ConceptMembersView> Members(ConceptsBasis basis, ConceptMembersQuery query, GraphSnapshot graph, MapText text)
+    public static Result<ConceptMembersView> Members(ConceptsBasis basis, ConceptMembersQuery query, GraphSnapshot graph, MapText text, PinSet? pins = null)
     {
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(query);
@@ -143,7 +146,8 @@ public static class ConceptBuilder
             return ContextErrors.UnknownAnchor.With("that concept isn't in this map (fix: read the concepts first, and name one of their ids)");
         }
 
-        var all = index.MembersOf(query.Concept.Value);
+        var (_, twinsOf) = ConceptFolding.Apply(index, pins);
+        var all = ConceptFolding.Members(index, query.Concept.Value, twinsOf.GetValueOrDefault(query.Concept.Value) ?? []);
         var (offset, size) = slice.Value;
         var page = all.Skip(offset).Take(size).Select(k => Member(known[k], text)).ToList();
         return new ConceptMembersView(1, basis.Repo, basis.MapVersion, query.Concept, page, ConceptPages.Next(basis.MapVersion, offset + page.Count, all.Count));
