@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Context.Whole;
 
-/// <summary>The map status says the live map was built under older map rules (rulesOlder, #1125): the Context page says so beside its head, as the CLI does, and stays quiet when the field is false or absent (#1153).</summary>
+/// <summary>The map status says the live map was built under older map rules (rulesOlder, #1125): the Context page says so beside its head, in plain words, and stays quiet when the field is false or absent (#1153).</summary>
 [Lane(TestLane.Unit)]
 public sealed class ContextRulesOlderTests
 {
@@ -54,7 +54,7 @@ public sealed class ContextRulesOlderTests
     {
         var page = await Shown(Status(rulesOlder: true));
 
-        Assert.Equal((true, "Built under older map rules; a refresh will rebuild it (sindri context map refresh)"), (page.ShowRulesOlder, page.RulesOlderText));
+        Assert.Equal((true, "This map was built under older rules. Press Refresh map to rebuild it."), (page.ShowRulesOlder, page.RulesOlderText));
     }
 
     [Theory]
@@ -80,6 +80,7 @@ public sealed class ContextRulesOlderTests
     {
         var page = await Shown(Status(rulesOlder: true), withRefreshRow: false);
 
-        Assert.Equal((null, false), (page.RefreshControl, page.ShowRulesOlder));
+        Assert.Null(page.RefreshControl);
+        Assert.False(page.ShowRulesOlder);
     }
 }
