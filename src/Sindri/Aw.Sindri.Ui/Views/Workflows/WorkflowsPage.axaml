@@ -281,6 +281,7 @@
       </StackPanel>
       <wv:WorkflowEditorSheet x:Name="WorkflowEditor" IsVisible="{Binding IsSettingsOpen}" />
       <TextBlock x:Name="RunsDetail" Classes="caption subtle" Text="{Binding Runs.DetailText}" TextWrapping="Wrap" />
+      <TextBlock x:Name="RunsTested" Classes="caption subtle" Text="{Binding Runs.TestedText}" IsVisible="{Binding Runs.TestedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <!-- The graph at the positions Sindri served (the app lays nothing out); a node with no position is named, not drawn. -->
       <StackPanel x:Name="RunsGraph" Spacing="4" IsVisible="{Binding Runs.Graph, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Grid x:Name="RunsEditPanel" ColumnDefinitions="*,Auto" IsVisible="{Binding IsEditing}">
