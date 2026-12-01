@@ -89,11 +89,12 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
         var parsedAny = false;
         foreach (var source in sources)
         {
-            var parsed = source.Text is null ? new GuardParse(Snapshot: null, "the " + source.Producer + " file cannot be read") : GuardFile.Parse(source.Text);
+            var label = string.Equals(source.Producer, GuardProducer, StringComparison.Ordinal) ? "retry guard state file" : source.Producer + " problem feed file";
+            var parsed = source.Text is null ? new GuardParse(Snapshot: null, "the " + label + " cannot be read") : GuardFile.Parse(source.Text, label);
             if (parsed.Snapshot is null)
             {
                 keep.Add(source.Producer);
-                warning ??= parsed.Problem ?? ("the " + source.Producer + " file cannot be used");
+                warning ??= parsed.Problem ?? ("the " + label + " cannot be used");
                 continue;
             }
 
