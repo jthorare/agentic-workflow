@@ -380,12 +380,12 @@ test_up_puts_back_a_lockfile_prepare_only_reformatted() {
   [[ "$out" == *"whitespace only; put back"* ]] || fail "reformatted lockfile: no note: $out"
 }
 
-test_up_keeps_and_warns_on_a_lockfile_prepare_changed() {
+test_up_puts_back_and_warns_on_a_lockfile_prepare_changed() {
   local dir out
   dir=$(make_stub_worktree)
   commit_lockfile_and_rewrite_it_on_prepare "$dir"
   out=$(UI_BEFORE_AFTER_SSO_CHECK=true UI_BEFORE_AFTER_STATE_DIR="$dir/.state" bash "$STACK" up "$dir" 2>&1 >/dev/null)
-  [ "$(cat "$dir/bun.lock")" = rewritten ] || fail "changed lockfile: put back, hiding the drift: $(cat "$dir/bun.lock")"
+  [ "$(cat "$dir/bun.lock")" = committed ] || fail "changed lockfile: not put back: $(cat "$dir/bun.lock")"
   [[ "$out" == *"warning: prepare changed bun.lock's content (+1 -1 lines)"* ]] || fail "changed lockfile: no warning: $out"
 }
 
@@ -399,7 +399,7 @@ test_up_keeps_a_lockfile_change_made_before_prepare() {
 }
 
 test_up_puts_back_a_lockfile_prepare_only_reformatted
-test_up_keeps_and_warns_on_a_lockfile_prepare_changed
+test_up_puts_back_and_warns_on_a_lockfile_prepare_changed
 test_up_keeps_a_lockfile_change_made_before_prepare
 test_up_restarts_its_own_run_when_migrations_changed_since_prepare
 test_up_reuses_its_own_run_when_nothing_needs_preparing
