@@ -44,4 +44,53 @@ public sealed class CardLookHeadlineTests
 
         Assert.Equal(Labels.HealthWord("healthy"), system.Vm.Pill.ProcessWord, StringComparer.Ordinal);
     }
+
+    [Fact]
+    public async Task A_flagged_source_gives_one_problem_line_with_its_code_and_words()
+    {
+        var system = new SystemTestHarness();
+        await system.Show(A.Status() with { Health = new HealthView("healthy", []) });
+        var words = Flagged.Replace("\"needsLook\":true", "\"needsLook\":true,\"lookWords\":\"linear: retrying in 29 min (SND-CONTEXT-071)\"", StringComparison.Ordinal);
+        system.Server.IndexStatusAnswer = new RouteAnswer(HttpStatusCode.OK, $$"""{"sources":[{{words}}]}""");
+
+        await system.Vm.ContextIndex.Refresh(A.Record().Url, Token);
+
+        var line = Assert.Single(system.Vm.ProblemLines);
+        Assert.Equal(("SND-CONTEXT-071", "linear: retrying in 29 min", StateGlyph.Warning), (line.Code, line.Text, line.Glyph));
+        Assert.True(system.Vm.HasProblemLines);
+    }
+
+    [Fact]
+    public async Task A_flagged_source_without_look_words_reads_its_state_and_last_code()
+    {
+        var system = new SystemTestHarness();
+        await system.Show(A.Status() with { Health = new HealthView("healthy", []) });
+
+        _ = await Flag(system);
+
+        var line = Assert.Single(system.Vm.ProblemLines);
+        Assert.Equal(("SND-CONTEXT-071", "linear: retrying in 1 min"), (line.Code, line.Text));
+    }
+
+    [Fact]
+    public async Task Each_flagged_source_gets_its_own_line()
+    {
+        var system = new SystemTestHarness();
+        await system.Show(A.Status() with { Health = new HealthView("healthy", []) });
+        var other = Flagged.Replace("\"linear\"", "\"slack\"", StringComparison.Ordinal);
+        system.Server.IndexStatusAnswer = new RouteAnswer(HttpStatusCode.OK, $$"""{"sources":[{{Flagged}},{{other}}]}""");
+
+        await system.Vm.ContextIndex.Refresh(A.Record().Url, Token);
+
+        Assert.Equal(["linear", "slack"], system.Vm.ProblemLines.Select(l => l.Text.Split(':')[0]));
+    }
+
+    [Fact]
+    public async Task No_flagged_card_means_no_problem_line()
+    {
+        var system = new SystemTestHarness();
+        await system.Show(A.Status() with { Health = new HealthView("healthy", []) });
+
+        Assert.False(system.Vm.HasProblemLines);
+    }
 }
