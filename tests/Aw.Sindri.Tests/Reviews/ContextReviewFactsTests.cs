@@ -92,7 +92,7 @@ public sealed class ContextReviewFactsTests
             .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest())
             .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x"));
         var reader = GitHubWireReader.Over(server, TimeProvider.System);
-        var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton<IGitHubReader>(reader).AddConnectorsFeatures().BuildServiceProvider();
+        var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton(reader).AddConnectorsFeatures().BuildServiceProvider();
         var settings = GitHubSettings.Create(["acme/api"], token: null, host: null, allowPrivateHost: false, commentCap: null).Value;
         var connector = provider.GetRequiredService<IGitHubConnectorFactory>().Create(settings, reader, TimeSpan.FromDays(30));
         var feed = new ConnectorFeed(SourceId.From("github"), connector, new ProfileRepoMap(["acme/api"], [ContextRepoName.From("api")]).Place);
