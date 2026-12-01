@@ -33,6 +33,7 @@ internal sealed partial class ContextPageViewModel
         }
 
         Concepts.ApplySearch(matches);
+        ShowAnswerFiles(resolved is { FromQuestion: true });   // the cards list the files the answer names, as the map does
         if (matches.Count == 0 && resolved is { Suggested.Count: > 0 } missed)
         {
             Choices = missed.Suggested;

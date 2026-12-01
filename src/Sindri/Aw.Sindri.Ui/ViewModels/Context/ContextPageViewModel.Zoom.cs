@@ -180,7 +180,9 @@ internal sealed partial class ContextPageViewModel
         var ended = Concepts.EndSearch();   // the concept layer's own search ends the same way
         if (ended)
         {
+            ShowAnswerFiles(fromQuestion: false);   // the files went with the search
             ChangedConcepts();
+            Refresh();
         }
 
         if (!Whole.IsZoomed && !Whole.SearchActive)
