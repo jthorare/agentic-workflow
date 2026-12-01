@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Coordination;
-using Aw.Meta.Core.Events;
 using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Features.ProblemSync;
@@ -50,17 +49,18 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
         return await Claim(request.Session, current, cancellationToken).ConfigureAwait(false);
     }
 
-    // The diff against the stored row, and the memory to write: the stored pending events first, then the new ones.
-    private (ProblemDiff Diff, ProblemMemory Next) Plan(string session, GuardSnapshot? current, string? stored)
+    // The memory to write: the stored pending events first, then the new ones.
+    private ProblemMemory Plan(string session, GuardSnapshot? current, string? stored)
     {
         var memory = ProblemMemory.Parse(stored);
         var diff = ProblemDiff.Compute(session, memory, current, clock.GetUtcNow());
-        return (diff, diff.Next with { Pending = [.. memory.Pending, .. diff.Events.Select(PendingEvent.Of)] });
+        return diff.Next with { Pending = [.. memory.Pending, .. diff.Events.Select(PendingEvent.Of)] };
     }
 
     private static SyncProblemsResponse Skipped(string warning) => new(0, 0, 0, 0, 0, warning);
 
-    private static SyncProblemsResponse Counts(IReadOnlyList<MetaEvent> written) => new(
+    // The response counts what the run appended: the pending events it flushed (retried ones and its own new ones), by kind.
+    private static SyncProblemsResponse Counts(IReadOnlyList<PendingEvent> written) => new(
         written.Count(static e => e.Kind == "problem.opened"),
         written.Count(static e => e.Kind == "problem.changed"),
         written.Count(static e => e.Kind == "problem.escalated"),
@@ -80,11 +80,11 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
                 return stored.Error;
             }
 
-            var (diff, next) = Plan(session, current, stored.Value);
+            var next = Plan(session, current, stored.Value);
             var json = next.ToJson();
             if (next.Pending.Count == 0 && (string.Equals(json, stored.Value, StringComparison.Ordinal) || (stored.Value is null && next.IsEmpty)))
             {
-                return Counts(diff.Events);
+                return Counts(next.Pending);
             }
 
             var claimed = await values.SetIf(key, stored.Value, json, cancellationToken).ConfigureAwait(false);
@@ -104,7 +104,7 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
                 return error;
             }
 
-            return Counts(diff.Events);
+            return Counts(next.Pending);
         }
 
         return Skipped("another problem-sync kept changing the stored set; nothing was written");
