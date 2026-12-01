@@ -20,11 +20,11 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="ctx:SourceRowViewModel">
           <Grid ColumnSpacing="12" MinHeight="{StaticResource Row.Height.Default}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" SharedSizeGroup="SourcesWhen" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="SourcesWhen" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
             <TextBlock Classes="body" Text="{Binding Source}" VerticalAlignment="Center" TextWrapping="Wrap" />
             <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding When}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Sure}" VerticalAlignment="Center" TextWrapping="Wrap" />
