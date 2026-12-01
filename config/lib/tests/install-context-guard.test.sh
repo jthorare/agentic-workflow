@@ -21,6 +21,9 @@ test_creates_digests_dir_and_installs_hook_and_default_config() {
   [ -f "$home/.agentic-workflow/context-guard/config.json" ] || { echo "FAIL: default config not installed"; exit 1; }
   jq -e '.hooks.PostToolUse[].hooks[].command | select(contains("context-guard"))' "$settings" > /dev/null \
     || { echo "FAIL: hook not installed into settings.json"; exit 1; }
+  # Issue 4664: the problem feed writer and its lock sit in lib/ beside the installed hook.
+  [ -f "$(dirname "$(find "$home" -name context-guard.sh | head -n1)")/lib/problem-feed.sh" ] \
+    || { echo "FAIL: lib/problem-feed.sh not installed beside the hook"; exit 1; }
   echo "PASS: test_creates_digests_dir_and_installs_hook_and_default_config"
 }
 

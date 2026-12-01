@@ -86,7 +86,7 @@ public static class MetaInfrastructureServiceCollectionExtensions
     // budgets and the budget check's own files under meta/hook-costs (issue 4256).
     private static IServiceCollection AddHookFiles(this IServiceCollection services, string root, Func<string, string?> environment) =>
         services
-            .AddSingleton<IRetryGuardFiles>(new FileRetryGuardFiles(Path.Combine(root, "retry-guard")))
+            .AddSingleton<IRetryGuardFiles>(new FileRetryGuardFiles(Path.Combine(root, "retry-guard"), Path.Combine(root, "problem-feed")))
             .AddSingleton<IHookCostFiles>(new DirectoryHookCostFiles(Path.Combine(root, "hook-costs")))
             .AddSingleton<IHookBudgetStore>(new FileHookBudgetStore(root, environment));
 }

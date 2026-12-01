@@ -121,6 +121,32 @@ else
   TOKENS="$(printf '%s' "$LAST_COUNT_LINE" | jq -r '.payload.info.last_token_usage.input_tokens // 0' 2>/dev/null)"
 fi
 case "$TOKENS" in ('' | *[!0-9]*) exit 0 ;; esac
+
+# Problem feed (issue 4664; docs/hooks/problem-feed.md). Only here, past the growth gate and the token read, so the skip path
+# above is untouched and takes no lock. Past the threshold: one `context-high` problem, resource always `main` (a subagent's hook
+# reads the lead's transcript, so the tokens are the session's, and one key keeps a subagent from resolving the lead's), the
+# count of nudges so far in failures and advisories. A full check under the threshold drops the problem, but only when a feed
+# file exists (a builtin test; a small session never makes one). A lane (AW_META_LANE set) writes nothing: aw-meta watch already
+# raises context.high for lanes. Fails open: a failed write changes nothing below.
+if [ -z "${AW_META_LANE:-}" ]; then
+  FEED_FILE="${AW_STATE_DIR:-$HOME/.agentic-workflow}/problem-feed/context-guard/$SESSION_ID.json"
+  FEED_PROG=""
+  FEED_RESOURCE=main
+  if [ "$TOKENS" -ge "$THRESHOLD" ]; then
+    FEED_PROG='.problems["context-high"] = {key: ($sid + "|context-high|" + $res + "|" + $p), kind: "context-high", resource: $res, tool: "", failures: ((.problems["context-high"].failures // 0) + 1), denies: 0, advisories: ((.problems["context-high"].advisories // 0) + 1)}'
+  elif [ -f "$FEED_FILE" ]; then
+    FEED_PROG='.problems = {}'
+  fi
+  if [ -n "$FEED_PROG" ]; then
+    HOOK_DIR="$(dirname "${BASH_SOURCE[0]}")"
+    for PF_LIB in "$HOOK_DIR/lib/problem-feed.sh" "$HOOK_DIR/../lib/problem-feed.sh"; do   # installed (lib/ beside the hook), then the repo
+      [ -f "$PF_LIB" ] || continue
+      ( . "$PF_LIB" 2>/dev/null && pf_update context-guard "$SESSION_ID" "$FEED_PROG" --arg res "$FEED_RESOURCE" ) > /dev/null 2>&1 || true
+      break
+    done
+  fi
+fi
+
 [ "$TOKENS" -ge "$THRESHOLD" ] || exit 0
 
 jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg agent "$AGENT_ID" --arg sid "$SESSION_ID" --argjson tokens "$TOKENS" \
