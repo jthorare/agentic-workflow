@@ -6,7 +6,7 @@ internal sealed partial class ContextPageViewModel
     /// <summary>How long typing pauses before the server read for summary and member text starts.</summary>
     internal static readonly TimeSpan SearchDebounce = TimeSpan.FromMilliseconds(250);
 
-    private CancellationTokenSource? _typing;
+    private readonly TypingPause _typing = new();
 
     /// <summary>Ends when the server read after the last keystroke has drawn (or was cancelled).</summary>
     internal Task SearchSettled { get; private set; } = Task.CompletedTask;
@@ -16,22 +16,10 @@ internal sealed partial class ContextPageViewModel
     {
         Concepts.TypeSearch(text);
         ChangedConcepts();
-        CancelTyping();
-        var pause = new CancellationTokenSource();
-        _typing = pause;
-        SearchSettled = ReadAfterPause(pause.Token);
+        SearchSettled = ReadAfterPause(_typing.Next());
     }
 
-    private void CancelTyping()
-    {
-        var pause = _typing;
-        _typing = null;
-        if (pause is not null)
-        {
-            pause.Cancel();
-            pause.Dispose();
-        }
-    }
+    private void CancelTyping() => _typing.Cancel();
 
     private async Task ReadAfterPause(CancellationToken cancellationToken)
     {
