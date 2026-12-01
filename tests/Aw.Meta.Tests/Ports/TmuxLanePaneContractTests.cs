@@ -34,8 +34,13 @@ public sealed class TmuxLanePaneContractTests : LanePaneContract
         return (new TmuxLanePane(runner, "tmux-never-started", "t1", config, new InMemoryDelay(new ManualClock(A.T0))), (session, command, clients) => sessions[session] = (command, clients));
     }
 
-    // display-message answers the pane's pid for #{pane_pid} and the command otherwise.
-    private static string Shown(CommandRequest request, string command) => (string.Equals(request.Argv[^1], "#{pane_pid}", StringComparison.Ordinal) ? "4242" : command) + "\n";
+    // display-message answers the pane's pid for #{pane_pid}, its width for #{pane_width} and the command otherwise.
+    private static string Shown(CommandRequest request, string command) => request.Argv[^1] switch
+    {
+        "#{pane_pid}" => "4242\n",
+        "#{pane_width}" => "160\n",
+        _ => command + "\n",
+    };
 
     private static CommandResult Ok(string stdout) => new(0, stdout, string.Empty, TimedOut: false);
 

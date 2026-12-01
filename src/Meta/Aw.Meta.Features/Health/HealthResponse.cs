@@ -59,6 +59,10 @@ public sealed record HealthResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int ProblemOverrides { get; init; }
 
+    /// <summary>True when more overrides are kept than <see cref="ProblemOverrides"/> counts: the count stopped at its cap and reads "500+".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ProblemOverridesCapped { get; init; }
+
     /// <summary>The reasons of the last three overrides, oldest first; null when there are none. Never raises attention.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? ProblemOverrideReasons { get; init; }

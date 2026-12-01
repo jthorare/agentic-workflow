@@ -225,6 +225,28 @@ public sealed class NamedTeamsCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task Team_migrate_leaves_the_hook_budget_state_where_the_hooks_read_it()
+    {
+        // meta/hook-costs is the box's, not a team's (issue 4630, item 9): the hooks' wrapper reads its flags at
+        // $AW_STATE_DIR/meta/hook-costs/over/, and aw-meta keeps state.json beside them for every team.
+        Directory.CreateDirectory(Meta("hook-costs", "over"));
+        await File.WriteAllTextAsync(Meta("hook-costs", "state.json"), """{"version":1,"over":[]}""", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Meta("hook-costs", "over", "sess-a.sindri-tasks"), "enforce skip\ndurationMs 2000 1500\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Meta("team.json"), """{"team":"t2","repo":"/r","lanes":["api"]}""", TestContext.Current.CancellationToken);
+
+        var dry = await _cli.Run("team-migrate", "--dry-run");
+        var done = await _cli.Run("team-migrate");
+
+        Assert.DoesNotContain("hook-costs", dry.Out.Split(Environment.NewLine)[1], StringComparison.Ordinal);
+        Assert.Contains("hook-costs (not moved: the hook budget state is the box's, and the hooks read its flags here)", dry.Out, StringComparison.Ordinal);
+        Assert.Equal(0, done.Exit);
+        Assert.True(File.Exists(Meta("teams", "t2", "team.json")));
+        Assert.Equal("enforce skip\ndurationMs 2000 1500\n", await File.ReadAllTextAsync(Meta("hook-costs", "over", "sess-a.sindri-tasks"), TestContext.Current.CancellationToken));
+        Assert.True(File.Exists(Meta("hook-costs", "state.json")));
+        Assert.False(Directory.Exists(Meta("teams", "t2", "hook-costs")));
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task Team_migrate_refuses_when_there_is_nothing_to_migrate_or_the_target_exists()
     {
         var none = await _cli.Run("team-migrate");

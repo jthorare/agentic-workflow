@@ -48,6 +48,10 @@ contract: bump `v`.
 | `skip` | `1`, or absent | Present only on a call the budget skip answered: the hook did not run (see "Budget skip"). Such a record has `rc` 0, `out` 0 and `err` 0, and `us` is the time the check took. |
 | `wd` | `1`, or absent | Present only on a call the hook's own watchdog ended (see "Watchdog kills"). Such a record has `rc` 0, and `us` is about the watchdog's budget. |
 
+A line is left out and counted as invalid when its `ts` is neither absent, `null` nor a whole number from 0 to 253402300799 (the last second of
+the year 9999): `99999999999999999999` and `2.5e11` are invalid lines, `0` is a record dated 1970. A line whose `wd` is present and not `1`
+is invalid too.
+
 `judge` and `cache` fields stay absent until a later PR, when the hooks report them. A reader ignores a field it does not know.
 `skip` and `wd` came in that way, so `v` is still `1`.
 
@@ -65,7 +69,8 @@ passes it on, so a later PR can store it on the decision row. The writer puts th
 reader joins a decision to its record on `decision.hook_call == record.call`. No other join works: a record has no pid, and
 its `ts` is the end of the call in whole seconds.
 
-- `sid`: the session id when it passes the rule above, else `_nosid`.
+- `sid`: the session id when it passes the rule above, else `_nosid`. The lib checks the rule under `LC_ALL=C`, as the
+  writer does, so a non-ASCII id is `_nosid` in every locale.
 - `pid`: the process id of the shell that runs the hook: the wrapper on Claude, the adapter on Codex and Cursor.
 - `t0`: the start time the record's `us` is measured from: `EPOCHREALTIME`, with a dot even where the locale prints a comma. With
   no `EPOCHREALTIME` (bash 3.2), whole seconds; only there does it fork, a `date +%s`.
@@ -96,11 +101,17 @@ What gets no `wd`:
 - A call with no `AW_HOOK_CALL`: records are off (`AW_HOOK_COST_DISABLE=1`, `AW_JUDGE_CHILD`), or the hook runs bare.
   No marker is written, and no record either.
 - A session past its size cap (`<session>.jsonl.full`): no marker and no record.
-- A call the host's timeout ended. The wrapper records `rc` 143 or 130 there, and the hook's watchdog did not fire. It
-  stays an ordinary timed call, inside the p95.
+- A call the host's timeout ended. The hook's watchdog did not fire, so the call stays an ordinary timed call, inside
+  the p95. Its `rc` is what the hook returned. `done-gate`, `prompt-sort` and `sindri-tasks` trap `TERM`, end their
+  work and exit 0, so their record has `rc` 0. A hook with no trap for the signal ends by it, and the record has `rc`
+  143 (`TERM`) or 130 (`INT`).
 - An `AW_HOOK_CALL` of another shape than `<sid>:<pid>:<t0>` (a `/`, a newline, a missing part): nothing is written
-  and nothing is read. The shape is the one under "`AW_HOOK_CALL`" above.
-- No state folder (`AW_STATE_DIR` and `HOME` unset or empty), or a marker folder that is a symlink: nothing is written.
+  and nothing is read. The shape is the one under "`AW_HOOK_CALL`" above. Both sides check it under `LC_ALL=C`, so a
+  call id with a non-ASCII character makes no marker in any locale.
+- No state folder (`AW_STATE_DIR` and `HOME` unset or empty), or a `wd` folder that is a symlink: nothing is written.
+
+Both sides follow a `hook-costs` folder that is a symlink to a folder: the marker goes where the records go.
+A link that points nowhere gets no marker and no record.
 
 One case gets a `wd` it should not have. The watchdog fires in the same instant the hook ends by itself: the marker
 is there, so the record says `wd` 1 for a call that finished. The fail-open log has a `timeout` row for it too.
@@ -183,8 +194,8 @@ fresh installs only.
 ## Budget skip
 
 Off by default: a hook's `enforce` setting is `notice`, so a hook over its budget only gets a notice
-(`docs/csharp/meta.md` "Hook costs and budgets"). The owner can set `enforce` to `skip` for one advisory hook. Then the wrapper and the adapters stop running that hook for the rest of a session
-in which it is over.
+(`docs/csharp/meta.md` "Hook costs and budgets"). The owner can set `enforce` to `skip` for one advisory hook. Then the wrapper and the adapters stop running that hook in a session
+in which it is over. The skip lasts as long as the session's flag stays ("How long it lasts, and the way back").
 
 **What must hold.** `aw_hook_cost_skip <hook> <event> <sid> <t0> [call]` in `config/lib/hook-cost.sh` is the one check.
 `hook-run.sh` (Claude) and `aw_adapter_run` (Codex, Cursor) call it right before they would run the hook. It says skip only
@@ -202,6 +213,9 @@ when all of these hold:
    hook ran, with a known time. Under 20 calls the p95 is the slowest call, so one slow call would turn the hook off for
    the whole session. The over notice and the flag file don't wait for the 20 calls; only the skip line does.
 4. `AW_HOOK_SKIP_DISABLE` is not `1` in the session's environment.
+5. Records are on: `AW_HOOK_COST_DISABLE` is not `1` and `AW_JUDGE_CHILD` is not set. `AW_HOOK_COST_DISABLE=1` turns the
+   whole feature off, the skip too, so the hook runs. Each skipped call then has its record, and `skip:N` in
+   `aw-meta hook-costs` counts them all.
 
 Any doubt runs the hook: no state folder, a symlink at the flag's path, a flag that can't be read.
 
@@ -216,12 +230,12 @@ lines:
 - One cost record with `"skip":1`, `rc` 0 and no bytes.
 - One row in `failopen.log` with cause `budget-skip`, the way a hook logs its other fail-open causes:
   `{"ts":"…Z","event":"HOOK-FAILOPEN","hook":"sindri-tasks","cause":"budget-skip","provider":"claude"}`.
-  Sindri reads every row of that log as a denial named "a hook failed open", so `sindri sandbox denials` lists one
-  such row per skipped call of a launch. The hook did not break: the cause `budget-skip` says the owner's setting
-  skipped it.
+  Sindri leaves rows with the cause `budget-skip` out of `sindri sandbox denials` (`FailOpenLog`): the hook did not break, the
+  owner's setting skipped it.
 
-With `AW_HOOK_COST_DISABLE=1`, or after the session file's `.full` marker, the skip still applies and writes no record.
-Then only the failopen row shows it, and `skip:N` in `aw-meta hook-costs` counts too few.
+One skipped call has no record: a call in a session past its `.full` marker (the size cap). The hook is still over
+its budget in that session, so the skip applies. The record file takes no more lines, so that call gets the failopen
+row only, and `skip:N` in `aw-meta hook-costs` leaves it out. A session reaches the cap after about 20000 calls.
 
 On Claude Code only the wrapped hooks pass the check ("Which Claude hooks are wrapped"). All three advisory hooks are
 wrapped.
@@ -247,6 +261,32 @@ To run the hook again sooner:
 - Or raise the budget: the same run removes the flag.
 - Or set `AW_HOOK_SKIP_DISABLE=1` in the session's environment: no hook is skipped there, at once.
 - Deleting the flag file works until the next `aw-meta health` or `aw-meta hook-costs`, which writes it again.
+
+## `aw-meta hook-costs`: text and `--json`
+
+The text table has one row per provider and hook, the most total wall time first, with the columns `provider`, `hook`, `calls`,
+`p50 ms`, `p95 ms`, `total ms`, `untimed`, `killed`, `out B`, `err B` and `rc`. After it come one `over budget:` line per budget a
+hook is over, and one `NOTICE` line per change this run saw. An over line ends in `[skipped: hooks.<hook>.enforce is skip]` when the
+hooks' wrapper skips the hook in that session (`aw-meta health` writes `skipped` in the same place), and in `[must always run: no flag]`
+for a hook with no flag file.
+
+`--json` prints one object with these fields:
+
+| Field | Type | What it holds |
+|-------|------|---------------|
+| `sessions` | number | Session files read. |
+| `records` | number | Records the rows sum. |
+| `skipped` | object | Lines left out: `cutOff`, `oversize`, `invalid` and `total`. |
+| `rows` | array | One row per provider and hook: `provider`, `hook`, `calls`, `unknownTime`, `p50Ms`, `p95Ms`, `totalMs`, `outBytes`, `errBytes`, `rc` (an array of `{rc, calls}`), `budgetSkips` and `watchdogKills`. |
+| `over` | array | Every budget a hook is over now: `session`, `hook`, `key`, `value`, `limit`, `flag` (an over flag file exists), `since` and `skipped` (the wrapper skips the hook in that session). |
+| `notices` | array | The changes this run saw, each told once: `session`, `hook`, `key`, `over` (false when the hook came back under), `value`, `limit` and `text`. |
+
+`aw-meta` keeps what it judged in `$AW_STATE_DIR/meta/hook-costs/state.json`. That folder is the box's, not a team's: every team's
+`aw-meta health` shows the same `hooks:` line, and `team-migrate` leaves the folder where it is, because the hooks' wrapper reads the
+flags at `meta/hook-costs/over/`. The state also holds the size and write time of each over session's file and a fingerprint of the
+budget settings: a session whose file and settings did not change is not read again. Two flags that would share one file name
+(session `a` with hook `b.c`, session `a.b` with hook `c`) get one file: the first by session and hook keeps it, the other has `flag`
+false and its notice says so.
 
 ## Fixture
 

@@ -12,6 +12,7 @@ public sealed class InMemoryLanePane : ILanePane
     private readonly Dictionary<string, string> _pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _screens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _pids = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _widths = new(StringComparer.Ordinal);
     private readonly List<(string Session, string Line)> _woken = [];
 
     /// <summary>Every (session, line) typed, in order.</summary>
@@ -56,6 +57,14 @@ public sealed class InMemoryLanePane : ILanePane
     /// <param name="pid">The pid.</param>
     public void SetPid(string session, int pid) => _pids[session] = pid;
 
+    /// <summary>The width every pane has until <see cref="SetWidth"/> says otherwise.</summary>
+    public const int DefaultWidth = 160;
+
+    /// <summary>Sets a session's pane width in columns.</summary>
+    /// <param name="session">The session name.</param>
+    /// <param name="columns">The width.</param>
+    public void SetWidth(string session, int columns) => _widths[session] = columns;
+
     /// <summary>Ends a session.</summary>
     /// <param name="session">The session name.</param>
     public void Remove(string session) => _ = _panes.Remove(session);
@@ -67,6 +76,16 @@ public sealed class InMemoryLanePane : ILanePane
     /// <inheritdoc />
     public ValueTask<Result<int?>> PanePid(string session, CancellationToken cancellationToken) =>
         Done.Of<int?>(_panes.ContainsKey(session) && _pids.TryGetValue(session, out var pid) ? pid : null);
+
+    /// <inheritdoc />
+    public ValueTask<Result<int?>> Width(string session, CancellationToken cancellationToken) =>
+        Done.Of<int?>(_panes.ContainsKey(session) ? _widths.GetValueOrDefault(session, DefaultWidth) : null);
+
+    /// <summary>The socket name <see cref="Socket"/> answers with.</summary>
+    public string SocketName { get; set; } = "t1";
+
+    /// <inheritdoc />
+    public ValueTask<Result<string?>> Socket(CancellationToken cancellationToken) => Done.Of<string?>(SocketName);
 
     /// <inheritdoc />
     public ValueTask<Result<Unit>> Type(string session, string text, CancellationToken cancellationToken)

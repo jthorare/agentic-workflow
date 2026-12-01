@@ -95,6 +95,26 @@ public abstract class MetaEventStoreContract
         Expect.That(empty.IsSuccess && empty.Value.Count == 0, "an empty store returns none");
     }
 
+    /// <summary>ReadNewest with more events of a kind than max returns the newest max of that kind (health's read of 501 overrides, issue 4664).</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task ReadNewest_past_500_events_of_a_kind_returns_the_newest_500_of_that_kind()
+    {
+        var store = await Create();
+        var ids = new List<long>();
+        for (var number = 1; number <= 501; number++)
+        {
+            ids.Add((await store.Append(Event(number, "problem.overridden", lane: null, "{\"reason\":\"r" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"}"), _none)).Value);
+            _ = await store.Append(Event(number, "problem.opened", lane: null, "{}"), _none);
+        }
+
+        var newest = await store.ReadNewest("problem.overridden", lane: null, max: 500, cancellationToken: _none);
+
+        Expect.That(newest.IsSuccess && newest.Value.Count == 500, "500 events come back");
+        Expect.That(newest.Value.Select(e => e.Id).SequenceEqual(ids.Skip(1)), "they are the newest 500 of that kind, oldest first");
+        Expect.That(newest.Value[^1].Fields == "{\"reason\":\"r501\"}", "the last one is the newest override");
+    }
+
     /// <summary>ReadNewest with a max of zero or below returns no event.</summary>
     /// <param name="max">The max.</param>
     /// <returns>A task.</returns>
