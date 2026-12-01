@@ -1,0 +1,11 @@
+{
+  "note": "Synthetic, shaped like Effect (issue 2983). Each consumer imports SqlClient by a different route; the value is the file that declares it. Read by EffectBarrelCollapseTests, built from EffectBarrelRepo.",
+  "consumers": {
+    "packages/app/src/bySubpath.ts": "packages/effect/src/sql/SqlClient.ts",
+    "packages/app/src/byRoot.ts": "packages/effect/src/sql/SqlClient.ts",
+    "packages/app/src/byRelativeBarrel.ts": "packages/effect/src/sql/SqlClient.ts",
+    "packages/app/src/byRename.ts": "packages/effect/src/sql/SqlClient.ts",
+    "packages/app/src/byNamespaceOfBarrel.ts": "packages/effect/src/sql/SqlClient.ts",
+    "packages/app/src/byNamespaceOfFile.ts": "packages/effect/src/sql/SqlClient.ts"
+  }
+}
