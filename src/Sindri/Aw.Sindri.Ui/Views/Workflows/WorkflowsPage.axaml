@@ -555,6 +555,17 @@
                             <TextBlock Classes="caption subtle" Text="{Binding OutputHeading}" />
                             <SelectableTextBlock Classes="mono" Text="{Binding OutputText}" TextWrapping="Wrap" />
                           </StackPanel>
+                          <!-- #3200: a test run's step lists what a live run would have done, one row per sentence Sindri recorded. -->
+                          <StackPanel Name="WouldHave" Spacing="2" IsVisible="{Binding HasWould}">
+                            <TextBlock Classes="caption subtle" Text="{Binding WouldHeading}" />
+                            <ItemsControl ItemsSource="{Binding Would}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <SelectableTextBlock Classes="mono" Text="{Binding}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
                         </StackPanel>
                       </Border>
                     </DataTemplate>

@@ -15,10 +15,10 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     public string Id { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The page's title: "test N" on a test run (#3200), the run's id otherwise.</summary>
-    public string Title => Id;
+    public string Title => IsTest ? Labels.WfRunTitle(Id) : Id;
 
     /// <summary>True when the run is a test run, as served.</summary>
-    public bool IsTest { get; private set => Set(ref field, value); }
+    public bool IsTest { get; private set { Set(ref field, value); OnChanged(nameof(Title)); } }
 
     /// <summary>The served status word; empty before the first answer.</summary>
     public string Status { get; private set => Set(ref field, value); } = string.Empty;
@@ -192,6 +192,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         Groups = [];
         Graph = null;
         (Status, Tone, NoticeText) = (string.Empty, ChipTone.Neutral, string.Empty);
+        IsTest = false;
         (ChipWord, ChipGlyph, ChipToneWord) = (string.Empty, string.Empty, "neutral");
         (IsFailed, FailedText) = (false, string.Empty);
         (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
@@ -219,6 +220,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
 
     private void Show(WorkflowRunView run)
     {
+        IsTest = string.Equals(run.Mode, "test", StringComparison.Ordinal);
         var (glyph, word) = Labels.WfChip(run.Status);
         (ChipWord, ChipGlyph) = (word, glyph);
         (Status, Tone) = (run.Status, RunStatus.Tone(run.Status));

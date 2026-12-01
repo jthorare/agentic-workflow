@@ -24,6 +24,7 @@ internal sealed class NodeRunViewModel : ObservableObject
         (IsNotification, SentTitle, SentBody, SentTarget) = (sentTitle.Length > 0, sentTitle, sentBody, sentTitle.Length > 0 ? Labels.WfNotifySentTo : string.Empty);
         OutputText = IsNotification ? string.Empty : WorkflowJson.Pretty(run.Output);   // a notification's output is always empty: the card shows what it sent instead
         IsTruncated = run.Truncated;
+        Would = WouldOf(run);
         ErrorText = ErrorOf(run);
         DurationText = DurationOf(run);
         Name = Labels.WfNodeRunName(HasTitle ? TitleText : run.Node, word.ToLowerInvariant(), ErrorText);
@@ -31,7 +32,7 @@ internal sealed class NodeRunViewModel : ObservableObject
     }
 
     /// <summary>What a test run's step would have done, one sentence each as Sindri recorded them ("would have: notify 'Main gate red'"); empty on a live run and on a step that recorded none (#3200).</summary>
-    public IReadOnlyList<string> Would { get; } = [];
+    public IReadOnlyList<string> Would { get; }
 
     /// <summary>True when the step recorded "would have" rows.</summary>
     public bool HasWould => Would.Count > 0;
@@ -66,6 +67,12 @@ internal sealed class NodeRunViewModel : ObservableObject
 
     // The engine's text stays under the run's Details (#3304): the row says the sentence when there is one.
     private static string ErrorOf(NodeRunView run) => run.Failure?.Sentence ?? run.Error ?? string.Empty;
+
+    // The recorder's rows ride in the output as "would": an array of the sentences, in order (GraphTestWalk). Anything else in it is not a row.
+    private static IReadOnlyList<string> WouldOf(NodeRunView run) =>
+        run.Output is { ValueKind: JsonValueKind.Object } output && output.TryGetProperty("would", out var rows) && rows.ValueKind == JsonValueKind.Array
+            ? [.. rows.EnumerateArray().Where(static r => r.ValueKind == JsonValueKind.String).Select(static r => r.GetString() ?? string.Empty)]
+            : [];
 
     private static string DurationOf(NodeRunView run) => run.Seconds is { } seconds and >= 0 ? Labels.WfDuration(seconds) : string.Empty;
 
