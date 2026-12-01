@@ -614,9 +614,9 @@ if [ "$WITH_TLDRAW" = "1" ]; then
   bash "$SCRIPT_DIR/scripts/install-tldraw.sh" || echo "  WARN: tldraw: install-tldraw.sh failed (non-fatal)"
 fi
 
-# --- Warp screen layout (opt-in: ./setup.sh --with-warp-layout): Control-Option-1 through 0 tiles open Warp windows. Once, not
+# --- Warp screen layout (opt-in: ./setup.sh --with-warp-layout): Control-Option-1 through 0 tiles open windows of the default terminal. Once, not
 # per provider. It compiles Swift and appends a block to ~/.zshrc, so it never runs by default. The mover inherits Accessibility
-# from the terminal that runs setup, so run setup from Warp or Cursor. Fail-open: a failure warns and setup goes on. ---
+# from the terminal that runs setup, so run setup from your terminal or Cursor. Fail-open: a failure warns and setup goes on. ---
 if [ "$WITH_WARP_LAYOUT" = "1" ]; then
   echo ""
   echo "=== Warp screen layout ==="

@@ -149,7 +149,7 @@ so every lane survives a closed window.
 single-quoted. It runs `open <file>`, then removes the folder once it is empty or after `AW_META_COMMAND_GRACE` seconds (default 20), in the background.
 On Linux it runs `xdg-terminal-exec <attach argv>`, else `x-terminal-emulator -e <attach argv>`, in the request's `cwd`; with neither on the login PATH
 the open fails and the error names both. `open` and `xdg-terminal-exec` exit 0 at once, so an exit 0 with no tmux client is "unconfirmed", as for
-`exec-template`. `sindri launch init --viewer default-terminal` writes it, and detection picks it on macOS when Warp is absent.
+`exec-template`. `sindri launch init --viewer default-terminal` writes it, and detection picks it on macOS.
 The shared fixtures under `tests/fixtures/launcher/` carry a `default-terminal` row (`viewer-default-terminal.json`), so both readers are checked against it.
 
 ## The rex viewer
@@ -368,8 +368,8 @@ engine fills the list when those locations exist.
 The C# side is `Aw.Sindri.Core/Launch` (the catalog, `BuildArgv`, the ports), `Aw.Sindri.Infrastructure/Launch` (the launcher, the tmux host, the
 viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching` (the open flow and doctor's rows).
 
-- **Terminal detection** runs in this order: no GUI session means `print`; Warp when present; the terminal `$TERM_PROGRAM` names in `terminals.json`;
-  `$TERMINAL`, then `x-terminal-emulator` (owner, 2026-10-17); the first row of `terminals.json` on the login PATH; else `print`. A `$TERMINAL` or
+- **Terminal detection** runs in this order: no GUI session means `print`; on macOS the registered default terminal (`default-terminal`; a `.command` file opens in Warp when Warp is that default); on Linux the terminal `$TERM_PROGRAM` names in `terminals.json`,
+  then `$TERMINAL`, then `x-terminal-emulator` (a resolved Warp, `$TERM_PROGRAM` `WarpTerminal` or a `warp` / `warp-terminal` program, keeps the `warp` kind); then Warp when present, because nothing else resolved; the first row of `terminals.json` on the login PATH; else `print`. The default terminal comes first (owner, 2026-11-30). A `$TERMINAL` or
   `x-terminal-emulator` that `terminals.json` knows uses that row's argv, otherwise the generic `<bin> -T {title} -e {cmd...}`.
 - **MCP at launch** (the entry's `mcp` form): `claude-config-file` writes `<home>/launch/mcp-<launchId>.json` (0600, no token, deleted with the launch and
   swept when stale) and adds `--mcp-config <file>`; `codex-overrides` adds typed `-c mcp_servers.sindri.*` overrides; `none` adds nothing. Both name

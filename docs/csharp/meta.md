@@ -785,8 +785,10 @@ same: a `sindri` run inside the lane is a session caller, whatever the agent. A 
 exits still carries them, so run the human's `sindri` approvals from another terminal.
 
 **Writing the file.** `aw-meta-launch --init-launcher [--viewer warp|print|default-terminal|rex|<terminal id>] [--force] [--stdout]` detects the
-terminal (no GUI session: `print`; Warp installed: `warp`; on macOS without Warp: `default-terminal` (`AW_WARP_APP` names the Warp app to look for, for tests); `$TERM_PROGRAM` naming a terminal in
-`config/launcher/terminals.json`; else the first of those on PATH; else `print`) and writes `launcher.json` (0600, never over
+terminal, default terminal first (issue 4710): no GUI session: `print`; macOS: `default-terminal` (the app registered for `.command`
+files, Warp when Warp is that app); Linux: `$TERM_PROGRAM` naming a terminal in `config/launcher/terminals.json` (`WarpTerminal`: `warp`),
+then `$TERMINAL` on PATH (`warp` or `warp-terminal`: `warp`), then Warp when `warp-terminal` is on PATH, then the first
+`terminals.json` terminal on PATH; else `print` and writes `launcher.json` (0600, never over
 an existing file without `--force`; exit 0 ok, 1 refused, 2 usage). The reader refuses unknown keys, unknown placeholders
 and wrong JSON types with `SND-LAUNCH-011` before any session is created; `sindri launch show` is the full check.
 
