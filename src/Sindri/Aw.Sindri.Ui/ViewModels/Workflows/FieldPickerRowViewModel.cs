@@ -3,8 +3,6 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>One row of the "/" field picker (#3033): one output field of one earlier step (or the trigger), with the type the block serves and, once the last run is read, a sample value.</summary>
 internal sealed class FieldPickerRowViewModel : ObservableObject
 {
-    private readonly string _root;
-
     /// <summary>Makes a row.</summary>
     /// <param name="nodeId">The id of the step the field belongs to; the last run's node outputs are found by it.</param>
     /// <param name="stepTitle">The step's title as the sheet names it.</param>
@@ -13,11 +11,14 @@ internal sealed class FieldPickerRowViewModel : ObservableObject
     /// <param name="type">The field's type as the block serves it ("string"; a trailing "?" is dropped).</param>
     internal FieldPickerRowViewModel(string nodeId, string stepTitle, string root, string field, string type)
     {
-        (NodeId, StepTitle, _root, Field, Type) = (nodeId, stepTitle, root, field, type.TrimEnd('?'));
+        (NodeId, StepTitle, Root, Field, Type) = (nodeId, stepTitle, root, field, type.TrimEnd('?'));
     }
 
     /// <summary>The id of the step the field belongs to.</summary>
     internal string NodeId { get; }
+
+    // What a reference starts with: the step's id, or "trigger".
+    private string Root { get; }
 
     /// <summary>The step's title.</summary>
     public string StepTitle { get; }
@@ -29,7 +30,7 @@ internal sealed class FieldPickerRowViewModel : ObservableObject
     public string Type { get; }
 
     /// <summary>The reference as the graph validator reads it, without braces ("agent.summary", "trigger.payload").</summary>
-    public string Reference => _root + "." + Field;
+    public string Reference => Root + "." + Field;
 
     /// <summary>The value the last run (or the picked event) held for the field, cut to one short line; null while unknown.</summary>
     public string? Sample { get; private set { Set(ref field, value); OnChanged(nameof(DetailText)); } }

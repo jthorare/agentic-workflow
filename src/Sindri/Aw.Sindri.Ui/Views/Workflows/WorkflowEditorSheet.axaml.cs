@@ -49,24 +49,23 @@ internal sealed partial class WorkflowEditorSheet : UserControl
             return;
         }
 
-        switch (e.Key)
+        if (e.Key is Key.Down or Key.Up)
         {
-            case Key.Down or Key.Up:
-                field.Picker.Move(e.Key == Key.Down ? 1 : -1);
-                e.Handled = true;
-                break;
-            case Key.Enter when field.Picker.Selected is not null:
-                Insert(box, field);
-                e.Handled = true;
-                break;
-            case Key.Escape:
-                e.Handled = field.Picker.Close();   // only the picker: the sheet stays open
-                break;
-            case Key.Tab:
-                _ = field.Picker.Close();
-                break;
-            default:
-                break;
+            field.Picker.Move(e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && field.Picker.Selected is not null)
+        {
+            Insert(box, field);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = field.Picker.Close();   // only the picker: the sheet stays open
+        }
+        else if (e.Key == Key.Tab)
+        {
+            _ = field.Picker.Close();
         }
     }
 
