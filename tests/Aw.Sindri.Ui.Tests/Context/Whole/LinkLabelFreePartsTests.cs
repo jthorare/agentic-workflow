@@ -157,14 +157,14 @@ public sealed class LinkLabelFreePartsTests
     {
         List<WholeNode> nodes =
         [
-            .. Enumerable.Range(0, 8).Select(i => Node($"Route{i:00}", "route")),
-            .. Enumerable.Range(0, 24).Select(i => Node($"Svc{i:00}", "code")),
-            .. Enumerable.Range(0, 8).Select(i => Node($"Table{i:00}", "table")),
+            .. Enumerable.Range(0, 8).Select(i => Node(string.Create(CultureInfo.InvariantCulture, $"Route{i:00}"), "route")),
+            .. Enumerable.Range(0, 24).Select(i => Node(string.Create(CultureInfo.InvariantCulture, $"Svc{i:00}"), "code")),
+            .. Enumerable.Range(0, 8).Select(i => Node(string.Create(CultureInfo.InvariantCulture, $"Table{i:00}"), "table")),
         ];
         var edges = Enumerable.Range(0, 30)
             .Select(i => i < 15
-                ? new WholeEdge($"code:Route{i % 8:00}", $"code:Svc{(i * 5) % 24:00}", "reads", "l", "deterministic", 1, Confirmed: true)
-                : new WholeEdge($"code:Svc{(i * 7) % 24:00}", $"code:Table{i % 8:00}", "reads", "l", "deterministic", 1, Confirmed: true))
+                ? new WholeEdge(string.Create(CultureInfo.InvariantCulture, $"code:Route{i % 8:00}"), string.Create(CultureInfo.InvariantCulture, $"code:Svc{i * 5 % 24:00}"), "reads", "l", "deterministic", 1, Confirmed: true)
+                : new WholeEdge(string.Create(CultureInfo.InvariantCulture, $"code:Svc{i * 7 % 24:00}"), string.Create(CultureInfo.InvariantCulture, $"code:Table{i % 8:00}"), "reads", "l", "deterministic", 1, Confirmed: true))
             .ToList();
         return AreaCanvasLayout.Place(nodes, edges, 1440, 3000, 3000);
     }

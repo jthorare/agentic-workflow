@@ -66,7 +66,7 @@ public sealed class LinkLabelOnLineTests
     public void Every_slid_label_lies_on_the_line_drawn_for_its_link(double scale)
     {
         var slid = 0;
-        List<(string Name, WholeMapGeometry Geometry)> layouts = LinkLabelFreePartsTests.Layouts();
+        var layouts = LinkLabelFreePartsTests.Layouts();
         foreach (var (name, geometry) in layouts)
         {
             var rects = geometry.Nodes.GroupBy(n => n.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Rect, StringComparer.Ordinal);
