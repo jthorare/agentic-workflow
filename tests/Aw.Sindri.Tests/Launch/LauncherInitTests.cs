@@ -97,6 +97,32 @@ public sealed class LauncherInitTests : IDisposable
         Expect.Equal("kitty", termProgram.Template?.Id);
     }
 
+    [Fact]
+    public async Task Detection_resolves_x_terminal_emulator_through_its_symlink_target()
+    {
+        static DetectionInputs Alternative(string? target, params string[] onPath) =>
+            Detection(_gui, ["x-terminal-emulator", .. onPath]) with { ResolveTarget = (_, _) => ValueTask.FromResult(target) };
+
+        var plain = await TerminalDetection.Detect(Alternative("/usr/bin/mytty"), CancellationToken.None);
+        var warp = await TerminalDetection.Detect(Alternative("/opt/warp/warp-terminal"), CancellationToken.None);
+        var known = await TerminalDetection.Detect(Alternative("/usr/bin/alacritty"), CancellationToken.None);
+        var unresolved = await TerminalDetection.Detect(Alternative(target: null), CancellationToken.None);
+
+        Expect.Equal(("exec-template", "x-terminal-emulator"), (plain.Kind, plain.Template?.Bin));
+        Expect.Sequence(["x-terminal-emulator", "-T", "{title}", "-e", "{cmd...}"], [.. plain.Template!.Argv]);
+        Expect.Equal("warp", warp.Kind);
+        Expect.Equal(("exec-template", "alacritty"), (known.Kind, known.Template?.Id));
+        Expect.Equal("x-terminal-emulator", unresolved.Template?.Bin);
+    }
+
+    [Fact]
+    public async Task Detection_takes_warp_terminal_from_TERM_PROGRAM()
+    {
+        var named = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERM_PROGRAM"] = "warp-terminal" }), CancellationToken.None);
+
+        Expect.Equal("warp", named.Kind);
+    }
+
     private static Dictionary<string, string> WithTerminal(string terminal) => new(_gui, StringComparer.Ordinal) { ["TERMINAL"] = terminal };
 
     [Fact]

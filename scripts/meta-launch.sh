@@ -76,10 +76,12 @@ state_dir="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
 # shellcheck source=meta-oom-lib.sh
 . "$here/meta-oom-lib.sh"
 
-# --init-launcher: detect this box's terminal and write launcher.json (spec section 4, "The generator"): no GUI session
-# is print; else on macOS the default terminal; else $TERM_PROGRAM (WarpTerminal is warp), then $TERMINAL (a template of
-# config/launcher/terminals.json, or Warp); else Warp when present (nothing else resolved); else the first of those terminals
-# on PATH; else print. The default terminal comes first (owner, 2026-11-30), as in TerminalDetection.Detect. The templates are the file's, not copies. Exit 0 ok, 1 refused
+# --init-launcher: detect this box's terminal and write launcher.json (spec section 4, "The generator"), in the order of
+# TerminalDetection.Detect: no GUI session is print; else on macOS the default terminal; else on Linux $TERM_PROGRAM (a Warp
+# name is warp, else a row of config/launcher/terminals.json), then $TERMINAL when on PATH (Warp, a terminals.json row by bin,
+# else the generic "-T {title} -e" argv), then x-terminal-emulator when on PATH, resolved with readlink -f and treated the
+# same way; else Warp when present (nothing else resolved); else the first terminals.json terminal on PATH; else print. The
+# default terminal comes first (owner, 2026-11-30). The templates are the file's, not copies. Exit 0 ok, 1 refused
 # (the file exists without --force, or the result fails the reader), 2 usage.
 init_launcher() {
   local target="${AW_LAUNCHER_CONFIG:-$state_dir/launcher.json}" kind="" why="" row="" t tp
@@ -97,18 +99,26 @@ init_launcher() {
     kind=default-terminal; why="macOS default terminal"   # whichever app is registered for .command files (Terminal, iTerm, Rex, Warp, ...)
   else
     tp="${TERM_PROGRAM:-}"
-    if [ "$tp" = WarpTerminal ]; then kind=warp; why="from \$TERM_PROGRAM"
-    elif [ -n "$tp" ]; then
+    case "$tp" in WarpTerminal|warp|warp-terminal) kind=warp; why="from \$TERM_PROGRAM" ;; esac
+    if [ -z "$kind" ] && [ -n "$tp" ]; then
       row="$(jq -c --arg k "$(printf '%s' "$tp" | tr '[:upper:]' '[:lower:]')" '.terminals[] | select(.termProgram | map(ascii_downcase) | index($k))' "$LAUNCHER_TERMINALS" | head -1)"
       [ -n "$row" ] && { kind=exec-template; why="from \$TERM_PROGRAM"; }
     fi
-    if [ -z "$kind" ] && [ -n "${TERMINAL:-}" ] && command -v "$TERMINAL" > /dev/null 2>&1; then
-      t="$(basename "$TERMINAL")"
-      case "$t" in
-        warp|warp-terminal) kind=warp; why="from \$TERMINAL" ;;
-        *) row="$(jq -c --arg b "$t" '.terminals[] | select(.bin == $b)' "$LAUNCHER_TERMINALS" | head -1)"
-           [ -n "$row" ] && { kind=exec-template; why="from \$TERMINAL"; } ;;
+    # classify <launch program> <program basename> <why>: Warp, a terminals.json row by bin, else the generic argv.
+    classify_terminal() {
+      case "$2" in
+        warp|warp-terminal) kind=warp; why="$3" ;;
+        *) row="$(jq -c --arg b "$2" '.terminals[] | select(.bin == $b)' "$LAUNCHER_TERMINALS" | head -1)"
+           [ -n "$row" ] || row="$(jq -nc --arg n "$(basename "$1")" --arg l "$1" '{name: $n, argv: [$l, "-T", "{title}", "-e", "{cmd...}"]}')"
+           kind=exec-template; why="$3" ;;
       esac
+    }
+    if [ -z "$kind" ] && [ -n "${TERMINAL:-}" ] && command -v "$TERMINAL" > /dev/null 2>&1; then
+      classify_terminal "$TERMINAL" "$(basename "$TERMINAL")" "from \$TERMINAL"
+    fi
+    if [ -z "$kind" ] && command -v x-terminal-emulator > /dev/null 2>&1; then
+      t="$(readlink -f -- "$(command -v x-terminal-emulator)" 2> /dev/null)"
+      classify_terminal x-terminal-emulator "$(basename "${t:-x-terminal-emulator}")" "x-terminal-emulator on the login PATH"
     fi
     if [ -z "$kind" ] && command -v warp-terminal > /dev/null 2>&1; then kind=warp; why="Warp found and no other terminal resolved"; fi
     if [ -z "$kind" ]; then

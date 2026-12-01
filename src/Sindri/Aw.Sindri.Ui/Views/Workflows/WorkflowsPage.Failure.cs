@@ -1,4 +1,7 @@
+using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 
 namespace Aw.Sindri.Ui.Views.Workflows;
@@ -25,8 +28,22 @@ internal sealed partial class WorkflowsPage
             {
                 FocusEditorField();   // the sheet opened on the failed step: the keyboard goes into it
             }
+            else if (page.IsRun && page.Run.Failure is { CanOpen: false })
+            {
+                Dispatcher.UIThread.Post(RefocusAfterOpenOff, DispatcherPriority.Loaded);   // after the button's IsEnabled binding ran
+            }
         }
     }
 #pragma warning restore MA0155
+
+    // The called run is gone, so "Open that run" went off and the note shows under it. A focused button that goes off drops focus (#4682): with none, Tab and Esc reach nothing.
+    // Focus goes to the crumb, the way out of this run to the run's workflow, unless the person moved it meanwhile (#4693).
+    private void RefocusAfterOpenOff()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null && WorkflowsBack.IsEffectivelyVisible)
+        {
+            _ = WorkflowsBack.Focus(NavigationMethod.Tab);
+        }
+    }
 }
 #pragma warning restore MA0182

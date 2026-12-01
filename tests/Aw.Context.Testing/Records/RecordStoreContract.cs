@@ -13,7 +13,7 @@ namespace Aw.Context.Testing.Records;
 /// vectors are stored only for a chunk that still has their hash, and a purge removes one source and no other.
 /// </summary>
 /// <typeparam name="TStore">The implementation.</typeparam>
-public abstract class RecordStoreContract<TStore>
+public abstract partial class RecordStoreContract<TStore>
     where TStore : IRecordStore
 {
     private static readonly string _owner = typeof(TStore).Name;
