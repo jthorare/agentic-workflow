@@ -12,6 +12,7 @@ internal sealed class RunFailureViewModel : ObservableObject
 {
     private readonly string? _command;
     private readonly Func<CancellationToken, Task>? _rerun;
+    private readonly Func<CancellationToken, Task>? _runNewer;
 
     /// <summary>The header of one failed run.</summary>
     /// <param name="failure">The failed node run's failure, as served.</param>
@@ -20,9 +21,12 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <param name="clock">The clock "Copied" times out on.</param>
     /// <param name="node">The id of the node that failed: a fix with only a label opens it.</param>
     /// <param name="rerun">Runs the run again from the failed step (#3204); null shows no such action.</param>
-    internal RunFailureViewModel(StepFailureView failure, string detail, IClipboard? clipboard, TimeProvider clock, string node, Func<CancellationToken, Task>? rerun = null)
+    /// <param name="revisions">The revision the run walked and the newer one the page shows, if any (#4787).</param>
+    internal RunFailureViewModel(StepFailureView failure, string detail, IClipboard? clipboard, TimeProvider clock, string node, Func<CancellationToken, Task>? rerun = null, RerunRevision? revisions = null)
     {
-        (_command, _rerun) = (failure.FixCommand, rerun);
+        (_command, _rerun, Step) = (failure.FixCommand, rerun, failure.Step);
+        revisions ??= new RerunRevision(0);
+        (_runNewer, RerunNoteText, RunNewerText) = (revisions.Start, revisions.NoteText, revisions.NewerText);
         HeadingText = Labels.WfFailedAt(failure.Step);
         SentenceText = failure.Sentence;
         DetailText = detail;
@@ -35,6 +39,8 @@ internal sealed class RunFailureViewModel : ObservableObject
             ? new CopyAction(clipboard, clock, (failure.FixLabel ?? Labels.Copy) + " " + command, failure.FixLabel)
             : null;
     }
+
+    private string Step { get; }
 
     /// <summary>"Failed at Check".</summary>
     public string HeadingText { get; }
@@ -78,8 +84,29 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>True when the action can be pressed.</summary>
     public bool CanPressRerun => !IsRerunning;
 
-    /// <summary>The action's words: "Re-run from here", or "Re-running…" while its call is on the way.</summary>
-    public string RerunText => IsRerunning ? Labels.WfRerunBusy : Labels.WfRerunFromHere;
+    /// <summary>The action's words: "Re-run {step}", or "Re-running…" while its call is on the way.</summary>
+    public string RerunText => IsRerunning ? Labels.WfRerunBusy : Labels.WfRerunStep(Step);
+
+    /// <summary>The button's accessible name: the visible "Re-run {step}" plus "from here", so the name holds the label (#4787).</summary>
+    public string RerunName => Labels.WfRerunStepName(Step);
+
+    /// <summary>True when the caption under the re-run button shows: only when a newer revision is offered, so there are edits the re-run leaves out (#4787).</summary>
+    public bool HasRerunNote => CanRerun && ShowRunNewer;
+
+    /// <summary>The caption under the re-run button: "Re-run uses revision 1, without your later edits", because a re-run keeps the run's revision (#4787).</summary>
+    public string RerunNoteText { get; }
+
+    /// <summary>True when a newer revision exists than the one the run walked and the card can start it (#4787).</summary>
+    public bool ShowRunNewer => _runNewer is not null;
+
+    /// <summary>The newer-revision button's words, "Run revision 2"; empty with no such button.</summary>
+    public string RunNewerText { get; }
+
+    /// <summary>Starts a fresh run of the newer revision, through the call Run now uses.</summary>
+    /// <param name="cancellationToken">Cancels the call and the reads.</param>
+    /// <returns>A task that completes when the answer is shown.</returns>
+    internal Task RunNewer(CancellationToken cancellationToken) => _runNewer?.Invoke(cancellationToken) ?? Task.CompletedTask;
+
 
     /// <summary>Runs the run again from the failed step.</summary>
     /// <param name="cancellationToken">Cancels the call and the reads.</param>
@@ -89,7 +116,7 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The heading over the engine's text.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string DetailsHeading => Labels.WfFailureDetails;
-#pragma warning restore CA1822, MA0041
+#pragma warning restore CA1822, MA0041, IDE0060
 
     /// <summary>The engine's text, as served.</summary>
     public string DetailText { get; }

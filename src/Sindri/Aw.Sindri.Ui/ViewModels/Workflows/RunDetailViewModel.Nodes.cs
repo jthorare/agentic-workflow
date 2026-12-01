@@ -13,7 +13,24 @@ internal sealed partial class RunDetailViewModel
     private RunFailureViewModel? FailureOf(WorkflowRunView run)
     {
         var failedNode = FailedNode(run);
-        return failedNode?.Failure is { } failed ? new RunFailureViewModel(failed, run.Error ?? failed.Detail, clipboard, clock, failedNode.Node, _rerunnable.Contains(RerunTarget(failedNode.Node)) ? token => RerunFrom(RerunTarget(failedNode.Node), token) : null) : null;
+        if (failedNode?.Failure is not { } failed)
+        {
+            return null;
+        }
+
+        var target = RerunTarget(failedNode.Node);
+        return new RunFailureViewModel(failed, run.Error ?? failed.Detail, clipboard, clock, failedNode.Node, _rerunnable.Contains(target) ? token => RerunFrom(target, token) : null, RevisionsOf(run));
+    }
+
+    // A re-run keeps the run's revision (#4787): the card says so, and offers the workflow's newest saved revision as a fresh run, the one "Run revision N once" runs.
+    private RerunRevision RevisionsOf(WorkflowRunView run)
+    {
+        if (RunnableRevision?.Invoke() is not { } newer || newer <= run.Revision)
+        {
+            return new RerunRevision(run.Revision);
+        }
+
+        return new RerunRevision(run.Revision, newer, token => RunRevision?.Invoke(newer, token) ?? Task.CompletedTask);
     }
 
     // why: every read of the open run builds its card again, and a workflow event of any workflow is such a read; the line under "Open that run" was put there by a press,
