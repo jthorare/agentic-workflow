@@ -45,6 +45,8 @@ internal sealed class FaultingRunStore(IWorkflowRunStore inner) : IWorkflowRunSt
 
     public ValueTask<Result<int?>> LatestOccurrence(WorkflowId workflow, string triggerKind, CancellationToken cancellationToken) => inner.LatestOccurrence(workflow, triggerKind, cancellationToken);
 
+    public ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken) => inner.NextTestOccurrence(workflow, revision, cancellationToken);
+
     public ValueTask<Result<Unit>> MarkTick(WorkflowId workflow, DateTimeOffset tick, CancellationToken cancellationToken) => inner.MarkTick(workflow, tick, cancellationToken);
 
     public ValueTask<Result<DateTimeOffset?>> LastTick(WorkflowId workflow, CancellationToken cancellationToken) => inner.LastTick(workflow, cancellationToken);

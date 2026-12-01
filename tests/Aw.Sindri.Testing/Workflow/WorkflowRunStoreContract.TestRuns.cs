@@ -155,4 +155,34 @@ public abstract partial class WorkflowRunStoreContract
         Expect.Equal(3, (await store.Count(_workflow, Token)).Value);
         Expect.Equal(0, (await store.Count(WorkflowId.From("WF-00000000000000000000000000000009"), Token)).Value);
     }
+
+    private static WorkflowRun TestRunOf(int revision, int occurrence) =>
+        TestRun(occurrence) with { Id = WorkflowRunId.Of(_slug, revision, occurrence), Revision = revision };
+
+    /// <summary>The first test of a revision is the first number of the test band, whatever live runs it has.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task The_first_test_occurrence_is_the_start_of_the_test_band_and_live_runs_do_not_move_it()
+    {
+        var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
+        _ = (await store.Insert(Run(1, WorkflowRunStatus.Succeeded), Token)).Value;
+        _ = (await store.Insert(Run(999_999_999, WorkflowRunStatus.Succeeded), Token)).Value;
+
+        Expect.Equal(WorkflowRunNumbers.TestFirst, (await store.NextTestOccurrence(_workflow, 1, Token)).Value);
+    }
+
+    /// <summary>Each test takes the number after the highest test of its revision; another revision's tests do not count.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task The_next_test_occurrence_follows_the_highest_test_of_the_same_revision_only()
+    {
+        var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
+        _ = (await store.Insert(TestRunOf(revision: 1, 1_000_000_000), Token)).Value;
+        _ = (await store.Insert(TestRunOf(revision: 1, 1_000_000_001), Token)).Value;
+        _ = (await store.Insert(TestRunOf(revision: 2, 1_000_000_007), Token)).Value;
+
+        Expect.Equal(1_000_000_002, (await store.NextTestOccurrence(_workflow, 1, Token)).Value);
+        Expect.Equal(1_000_000_008, (await store.NextTestOccurrence(_workflow, 2, Token)).Value);
+        Expect.Equal(WorkflowRunNumbers.TestFirst, (await store.NextTestOccurrence(_workflow, 3, Token)).Value);
+    }
 }

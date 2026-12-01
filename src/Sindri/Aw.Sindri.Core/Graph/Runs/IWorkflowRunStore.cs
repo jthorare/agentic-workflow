@@ -97,6 +97,13 @@ public interface IWorkflowRunStore
     /// <returns>The occurrence, or null when no such run exists.</returns>
     public ValueTask<Result<int?>> LatestOccurrence(WorkflowId workflow, string triggerKind, CancellationToken cancellationToken);
 
+    /// <summary>The next occurrence of a test a person or an agent starts: one more than the highest test occurrence of this workflow's revision, counted from <see cref="WorkflowRunNumbers.TestFirst"/>. It reads test rows only, so a test never takes a live run's number.</summary>
+    /// <param name="workflow">The workflow.</param>
+    /// <param name="revision">The revision the test walks.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The occurrence, or why it could not be read.</returns>
+    public ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken);
+
     /// <summary>Records that a schedule tick was handled (fired, queued or skipped), so only later ticks fire. It only moves forward: an earlier tick than the one on record changes nothing.</summary>
     /// <param name="workflow">The workflow.</param>
     /// <param name="tick">The tick, in UTC.</param>

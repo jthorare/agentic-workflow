@@ -10,6 +10,8 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 // The filtered runs read (#4334): statuses, the start-time window and the 'before' cursor are part of the SQL, so the page cap never hides a match.
 internal sealed partial class SqliteWorkflowRunStore
 {
+    public ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken) => ValueTask.FromResult<Result<int>>(0);   // red stub: the fix reads the test rows
+
     public ValueTask<Result<IReadOnlyList<WorkflowRun>>> Find(WorkflowId workflow, WorkflowRunQuery query, int offset, int limit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);

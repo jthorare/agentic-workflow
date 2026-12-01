@@ -19817,6 +19817,9 @@ Aw.Sindri.Core.Graph.Runs.IGraphRunStarter
 Aw.Sindri.Core.Graph.Runs.IGraphRunStarter.Start(Aw.Sindri.Core.Graph.Runs.GraphStartRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.GraphStart!>!>
 Aw.Sindri.Core.Graph.Ids.WorkflowRunId.Occurrence.get -> int
 Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.LatestOccurrence(Aw.Sindri.Core.Graph.Ids.WorkflowId workflow, string! triggerKind, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
+Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.NextTestOccurrence(Aw.Sindri.Core.Graph.Ids.WorkflowId workflow, int revision, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>>
+const Aw.Sindri.Core.Graph.Runs.WorkflowRunNumbers.TestFirst = 1000000000 -> int
+const Aw.Sindri.Core.Graph.Runs.WorkflowRunNumbers.TestLast = 1999999999 -> int
 Aw.Sindri.Core.Scheduling.IStoreCheckpoints
 Aw.Sindri.Core.Scheduling.IStoreCheckpoints.Run(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Scheduling.StoreCheckpoint!>!>
 Aw.Sindri.Core.Scheduling.StoreCheckpoint
