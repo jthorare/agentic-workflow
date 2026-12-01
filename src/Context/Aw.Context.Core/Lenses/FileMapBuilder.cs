@@ -39,6 +39,11 @@ public static class FileMapBuilder
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(graph);
+        if (FileMapFilter.TextOf(query) is { } text)
+        {
+            return FileMapFilter.Build(basis, query, text, tree, graph);
+        }
+
         var normal = RepoPaths.Normalize(query.Path);
         var path = normal.Length == 0 ? normal : normal + "/";
         var range = tree.Under(path);

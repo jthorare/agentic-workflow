@@ -23,12 +23,12 @@ internal static partial class Labels
     /// <summary>The filter box's hint.</summary>
     internal const string ContextFilesFilter = "Filter by name";
 
-    /// <summary>The note while a filter waits for the rest of a big folder to arrive.</summary>
-    /// <param name="loaded">How many entries are read.</param>
-    /// <param name="total">How many there are.</param>
-    /// <returns>"Still reading this folder: the filter covers 400 of 27000 so far."</returns>
-    internal static string ContextFilesFilterPartial(int loaded, int total) =>
-        string.Create(CultureInfo.InvariantCulture, $"Still reading this folder: the filter covers {loaded} of {total} so far.");
+    /// <summary>The note under a filter's hits when the server holds more matches than it sent.</summary>
+    /// <param name="shown">How many hits are listed.</param>
+    /// <param name="matches">How many files match in all.</param>
+    /// <returns>"Showing the first 200 of 1,350 matches."</returns>
+    internal static string ContextFilesHitsCapped(int shown, int matches) =>
+        string.Create(CultureInfo.InvariantCulture, $"Showing the first {shown:N0} of {matches:N0} matches.");
 
     /// <summary>The note when the function names come from an index at another commit than the checkout's.</summary>
     /// <param name="commit">The index's commit, when the server names it.</param>
@@ -198,9 +198,9 @@ internal static partial class Labels
     /// <returns>"No files match 'zzzz'."</returns>
     internal static string ContextFilesNoMatch(string filter) => $"No files match '{filter}'.";
 
-    /// <summary>The totals line while a filter is on: how many of the folder's entries it shows.</summary>
-    /// <param name="shown">The entries shown.</param>
-    /// <param name="all">The entries in the folder.</param>
-    /// <returns>"2 of 5 in this folder".</returns>
-    internal static string ContextFilesFilteredCount(int shown, int all) => string.Create(CultureInfo.InvariantCulture, $"{shown} of {all} in this folder");
+    /// <summary>The totals line while a filter is on: how many of the repo's files match.</summary>
+    /// <param name="matches">The files that match.</param>
+    /// <param name="all">The files in the repo.</param>
+    /// <returns>"2 of 22,214 files".</returns>
+    internal static string ContextFilesFilteredCount(int matches, int all) => string.Create(CultureInfo.InvariantCulture, $"{matches:N0} of {all:N0} files");
 }

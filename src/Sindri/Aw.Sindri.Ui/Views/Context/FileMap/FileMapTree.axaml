@@ -72,7 +72,10 @@
                       <TextBlock Classes="body-strong" Text="{Binding Name}" />
                     </Button>
                     <Button Classes="file-open result-open" IsVisible="{Binding IsFile}" Click="OnOpen" AutomationProperties.Name="{Binding Name}">
-                      <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Classes="body subtle" Text="{Binding DirectoryText}" IsVisible="{Binding HasDirectory}" />
+                        <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
                     </Button>
                     <TextBlock Classes="caption subtle" Text="{Binding FilesText}" IsVisible="{Binding IsDirectory}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                   </StackPanel>

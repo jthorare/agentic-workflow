@@ -5,18 +5,21 @@ namespace Aw.Sindri.Ui.ViewModels.Context;
 /// <summary>The Files view's paging and filtering: the next page read ahead of the scroll, and the debounced filter over what is read.</summary>
 internal sealed partial class FileMapViewModel
 {
-    // The rows over what is read; filtered when a filter is set. A page arriving replaces the list in one assignment.
+    // The rows over what is read; a search's hits stay on show until the filter is cleared. A page arriving replaces the list in one assignment.
     private void Rebuild()
     {
         _all = Unfiltered();
-        Rows = FilterText.Length == 0 ? _all : _all.Narrow(FilterText);
+        if (_hits is null)
+        {
+            Rows = _all;
+        }
     }
 
-    private LazyFileRows Unfiltered() => new(_entries, Symbols, positions: null, _next is null ? null : _total, Touched);
+    private LazyFileRows Unfiltered() => new(_entries, Symbols, _next is null ? null : _total, Touched);
 
     private string NoteText() =>
-        _next is not null && FilterText.Length > 0
-            ? Labels.ContextFilesFilterPartial(_entries.Length, _total ?? _entries.Length)
+        _hits is { } hits
+            ? _hitTotal > hits.Length ? Labels.ContextFilesHitsCapped(hits.Length, _hitTotal) : string.Empty
             : SymbolsNote();
 
     // The server sends ok, stale or unavailable: an unavailable index gets the note for its reason.
@@ -31,15 +34,6 @@ internal sealed partial class FileMapViewModel
     private void Touched(int index)
     {
         if (_next is not null && !_fetching && index >= _entries.Length - PrefetchAhead)
-        {
-            _ = FetchNext();
-        }
-    }
-
-    // A filter reads the rest of the folder, so its answer covers all of it.
-    private void FetchMoreForFilter()
-    {
-        if (_next is not null && FilterText.Length > 0)
         {
             _ = FetchNext();
         }
@@ -69,8 +63,7 @@ internal sealed partial class FileMapViewModel
             return;
         }
 
-        await Accept(read.Value).ConfigureAwait(true);
-        FetchMoreForFilter();
+        Accept(read.Value);
     }
 
     private void StopPaging(string problem)
@@ -81,28 +74,19 @@ internal sealed partial class FileMapViewModel
         Changed();
     }
 
-    private async Task Accept(FileMapView page)
+    private void Accept(FileMapView page)
     {
         _entries = [.. _entries, .. page.Entries];
         _symbolFiles.AddRange(page.Symbols.Files ?? []);
         _next = page.NextCursor;
         _total = page.Total ?? _total;
         Symbols = new SymbolsColumnViewModel(page.Symbols with { Files = [.. _symbolFiles] });
+        Rebuild();
         Note = NoteText();
-        if (FilterText.Length == 0)
-        {
-            Rebuild();
-        }
-        else
-        {
-            _all = Unfiltered();
-            await ApplyFilter(_filterVersion).ConfigureAwait(true);
-        }
-
         Changed();
     }
 
-    // Typing restarts a pause; only the last text after the pause filters, off the UI thread, and the rows are replaced in one assignment.
+    // Typing restarts a pause; only the last text after the pause asks the server.
     private async Task Refilter()
     {
         var version = ++_filterVersion;
@@ -112,24 +96,69 @@ internal sealed partial class FileMapViewModel
             return;   // a newer keystroke took over
         }
 
-        await ApplyFilter(version).ConfigureAwait(true);
-        Note = NoteText();
-        Changed();
-        FetchMoreForFilter();
+        await Search(version).ConfigureAwait(true);
     }
 
-    private async Task ApplyFilter(int version)
+    // A folder read while a filter is set asks again: the map may have moved on, or the repo changed.
+    private void SearchAgain()
     {
-        var text = FilterText;
-        var all = _all;
-        var total = _next is null ? null : _total;
-        var narrowed = await Task.Run(() => text.Length == 0 ? all.Narrow(text, total, Touched) : all.Narrow(text), CancellationToken.None).ConfigureAwait(true);
-        if (version == _filterVersion && ReferenceEquals(all, _all))
+        if (FilterText.Trim().Length > 0)
         {
-            // Count the run only once its rows show: a reader that sees FilterRuns go up must never read the old list (#2008).
-            // The increment is a full fence, so on arm64 too the Rows store is visible before the new count.
-            Rows = narrowed;
-            _ = Interlocked.Increment(ref _filterRuns);
+            _ = Search(++_filterVersion);
         }
+    }
+
+    // The filter searches every path of the repo on the server (not just the folder shown); an empty filter goes back to the folder.
+    private async Task Search(int version)
+    {
+        var text = FilterText.Trim();
+        if (text.Length == 0)
+        {
+            Finish(version, hits: null, problem: null);
+            return;
+        }
+
+        if (Ports.ApiUrl() is not { } api || _repo is not { } repo)
+        {
+            return;
+        }
+
+        var read = await Ports.Api.FileMap(api, new FileMapQuery(repo, Path: null, UnmappedOnly: false, Draft: false, Cursor: null, Limit: PageSize) { Filter = text }, CancellationToken.None).ConfigureAwait(true);
+        Finish(version, read.IsSuccess ? read.Value : null, read.IsError ? Said(read.Error) : null);
+    }
+
+    // Shows what a search found (or the folder again, or the refusal), then counts the run: a reader that sees FilterRuns go up must never read the old list (#2008).
+    private void Finish(int version, FileMapView? hits, string? problem)
+    {
+        if (version != _filterVersion)
+        {
+            return;
+        }
+
+        if (problem is null)
+        {
+            Problem = _searchFailed ? string.Empty : Problem;
+            _searchFailed = false;
+            ShowHits(hits);
+        }
+        else
+        {
+            Problem = problem;
+            _searchFailed = true;
+        }
+
+        Note = NoteText();
+        Rows = _hits is { } shown ? new LazyFileRows(shown, _hitSymbols) { ShowDirectories = true } : _all;
+        // The increment is a full fence, so on arm64 too the Rows store is visible before the new count.
+        _ = Interlocked.Increment(ref _filterRuns);
+        Changed();
+    }
+
+    private void ShowHits(FileMapView? view)
+    {
+        _hits = view is null ? null : [.. view.Entries];
+        _hitTotal = view?.Total ?? _hits?.Length ?? 0;
+        _repoFiles = view?.Totals.Files ?? 0;
+        _hitSymbols = view is null ? null : new SymbolsColumnViewModel(view.Symbols);
     }
 }

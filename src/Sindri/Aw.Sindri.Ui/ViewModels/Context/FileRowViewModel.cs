@@ -11,11 +11,13 @@ internal sealed class FileRowViewModel
     /// <summary>The row for one entry of the file map.</summary>
     /// <param name="entry">The entry as served.</param>
     /// <param name="symbols">The symbols column of the folder, or null for none.</param>
-    internal FileRowViewModel(FileMapEntry entry, SymbolsColumnViewModel? symbols = null)
+    /// <param name="showDirectory">True for a search hit: the row shows the directory of its path apart from the name.</param>
+    internal FileRowViewModel(FileMapEntry entry, SymbolsColumnViewModel? symbols = null, bool showDirectory = false)
     {
         ArgumentNullException.ThrowIfNull(entry);
         Name = entry.Name;
         Path = entry.Path;
+        DirectoryText = showDirectory ? entry.Path[..(entry.Path.LastIndexOf('/') + 1)] : string.Empty;
         IsDirectory = string.Equals(entry.Type, "dir", StringComparison.Ordinal);
         IsSuggested = string.Equals(entry.Status, "suggested", StringComparison.Ordinal);
         StatusWord = Labels.ContextFilesStatus(entry.Status);
@@ -25,7 +27,7 @@ internal sealed class FileRowViewModel
         SymbolsText = IsDirectory ? string.Empty : symbols?.Cell(Path) ?? string.Empty;
         SymbolsOpacity = symbols?.Dimmed == true ? MapHighlightStyle.DimmedOpacity : 1;
         SymbolsTip = string.Equals(SymbolsText, Labels.ContextSymbolsNoRow, StringComparison.Ordinal) ? symbols?.NoRowTipFor(Path) : null;
-        AutomationName = Dots(Name, StatusWord, ForText, IntentText, SymbolsText);
+        AutomationName = Dots(showDirectory ? Path : Name, StatusWord, ForText, IntentText, SymbolsText);
     }
 
     private FileRowViewModel()
@@ -50,6 +52,9 @@ internal sealed class FileRowViewModel
 
     /// <summary>The folders of a search hit's path with the trailing slash ("src/tabs/"), shown dimmed before the name; empty for a file at the top and for every row of a folder listing.</summary>
     public string DirectoryText { get; } = string.Empty;
+
+    /// <summary>Whether the row has a directory to show before its name.</summary>
+    public bool HasDirectory => DirectoryText.Length > 0;
 
     /// <summary>The path, as served (a folder's ends in a slash).</summary>
     public string Path { get; }

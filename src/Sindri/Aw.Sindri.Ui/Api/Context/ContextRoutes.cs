@@ -146,6 +146,7 @@ internal static class ContextRoutes
         }
 
         Add(parts, "cursor", query.Cursor);
+        Add(parts, "filter", query.Filter);
         parts.AddRange(Limit(query.Limit));
         return With(Root + "/filemap", parts);
     }

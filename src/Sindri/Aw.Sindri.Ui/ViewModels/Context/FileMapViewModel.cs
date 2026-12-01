@@ -23,6 +23,11 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
     private string? _next;
     private int? _total;
     private bool _fetching;
+    private FileMapEntry[]? _hits;
+    private int _hitTotal;
+    private int _repoFiles;
+    private SymbolsColumnViewModel? _hitSymbols;
+    private bool _searchFailed;
 
     /// <summary>How long typing must pause before the filter runs.</summary>
     internal static readonly TimeSpan FilterDelay = TimeSpan.FromMilliseconds(200);
@@ -72,7 +77,7 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
     /// <summary>The filter box's hint.</summary>
     public string FilterHint { get; } = Labels.ContextFilesFilter;
 
-    /// <summary>The filter box's text; the rows follow it once typing pauses.</summary>
+    /// <summary>The filter box's text; once typing pauses the rows are the repo's files whose path holds it, best match first.</summary>
     public string FilterText
     {
         get;
@@ -113,14 +118,14 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
     /// <summary>Whether the folder was read and holds nothing.</summary>
     public bool IsEmptyFolder => !IsLoading && !HasProblem && Rows.Count == 0 && TotalsText.Length > 0 && !IsNoMatch;
 
-    /// <summary>Whether the folder has entries and the filter matches none of them.</summary>
-    public bool IsNoMatch => !IsLoading && !HasProblem && FilterText.Length > 0 && Rows.Count == 0 && _entries.Length > 0;
+    /// <summary>Whether the filter was searched and no file of the repo matches it.</summary>
+    public bool IsNoMatch => !IsLoading && !HasProblem && _hits is { Length: 0 };
 
     /// <summary>The words for a filter that matches nothing, naming the filter.</summary>
     public string NoMatchWord => Labels.ContextFilesNoMatch(FilterText);
 
-    /// <summary>The line over the table: the folder's totals as served, or while a filter is on how many of the folder's entries it shows.</summary>
-    public string ShownTotalsText => FilterText.Length > 0 && TotalsText.Length > 0 ? Labels.ContextFilesFilteredCount(Rows.Count, _entries.Length) : TotalsText;
+    /// <summary>The line over the table: the folder's totals as served, or while a filter is on how many of the repo's files match it ("3 of 22,214 files").</summary>
+    public string ShownTotalsText => _hits is null ? TotalsText : Labels.ContextFilesFilteredCount(_hitTotal, _repoFiles);
 
     /// <summary>Whether there is a note under the table.</summary>
     public bool HasNote => Note.Length > 0;
@@ -220,6 +225,7 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
         }
 
         _repo = repo;
+        _hits = null;
         _mapNumber = null;
         _current = string.Empty;
         Crumbs = [Crumb.Top(isLink: false)];
@@ -267,7 +273,7 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
         Crumbs = CrumbsOf(view.Path);
         TotalsText = Labels.ContextFilesTotals(view.Totals.Files, view.Totals.Mapped, view.Totals.Suggested, view.Totals.Unmapped);
         Note = NoteText();
-        FetchMoreForFilter();
+        SearchAgain();
     }
 
     private void Fail(Error error)
@@ -276,6 +282,7 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
         _entries = [];
         _next = null;
         _total = null;
+        _hits = null;
         Rows = _all;
         TotalsText = string.Empty;
         Note = string.Empty;
