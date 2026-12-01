@@ -101,18 +101,17 @@ internal sealed partial class WholeMapView : UserControl
         }
     }
 
-    // A new answer: the world and its zoom range change, and the first one is fitted (a later one keeps the person's view).
+    // A new world (FitGeneration) is fitted from scratch. A bulk Head change or a search's Shown only re-reads the world and the zoom floor: it never moves a camera the person or a search moved.
     private void OnMapChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(WholeMapViewModel.Head), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(WholeMapViewModel.IsAreaOpen), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(WholeMapViewModel.FitGeneration), StringComparison.Ordinal))
         {
             _fitted = false;
             Arrange();
         }
-
-        if (string.Equals(e.PropertyName, nameof(WholeMapViewModel.Shown), StringComparison.Ordinal))
+        else if (string.Equals(e.PropertyName, nameof(WholeMapViewModel.Head), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(WholeMapViewModel.Shown), StringComparison.Ordinal))
         {
-            Arrange();   // a search filtered the map, or ended: the minimap and the zoom floor follow the set that is drawn
+            Arrange();   // the world, the minimap and the zoom floor follow the set that is drawn
         }
 
         WholeWorld.InvalidateVisual();   // the answer's nodes standing out is not a property the canvas watches
@@ -174,7 +173,7 @@ internal sealed partial class WholeMapView : UserControl
     {
         var fit = Math.Min(stage.Width / world.Width, stage.Height / world.Height);
         (WholeCanvas.MinZoom, WholeCanvas.MaxZoom) = WholeMapViewModel.ZoomLimits(fit);
-        if (!_fitted || WholeCanvas.View == _fitView)
+        if (!_fitted || (WholeCanvas.View == _fitView && !WholeCanvas.IsMoving))
         {
             _fitted = true;
             WholeCanvas.SetView(ZoomView.Fit(stage, world, new ZoomRange(WholeMapViewModel.FirstOpenFloor, WholeMapViewModel.MaxScale)));

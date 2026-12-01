@@ -186,6 +186,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
         Areas = HomedAreas.Tiles(answer.Areas, answer.Nodes ?? [], Geometry.Order, OpenArea);
         (IsReady, IsLoading, IsFailed) = (true, false, false);
         PagesFollow(answer);
+        FitFromScratch();
         Changed();
         NotePagesShown();   // a Why drill that stayed open over the read lists the new answer's pages
     }
@@ -227,6 +228,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
         Areas = [];
         IsAreaOpen = true;
         (IsLoading, IsFailed) = (false, false);
+        FitFromScratch();
         Changed();
         AreaLaidOut = Stage == WholeStage.Canvas ? LayOutArea(answer) : Task.CompletedTask;   // last: the layout's continuation reads IsAreaOpen
     }
@@ -249,6 +251,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
         IsAreaOpen = false;
         AreaTitle = string.Empty;
         ByAreaNote = string.Empty;
+        FitFromScratch();
         Changed();
         ReturnFocus(came);   // Esc lands on the tile the area was opened from
     }
@@ -260,6 +263,15 @@ internal sealed partial class WholeMapViewModel : ObservableObject
     private static WholeRect? TargetOf(WholeMapGeometry geometry, string key) =>
         geometry.Tiles.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal))?.Rect
         ?? geometry.Columns.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.Ordinal))?.Rect;
+
+    /// <summary>Counts the times a new world was put on the stage (an answer, a concept list, an area opened or closed, an area's first layout). The view fits the camera from scratch on each count and on nothing else: a bulk <see cref="Head"/> change must never move a camera the person or a search just moved.</summary>
+    internal int FitGeneration { get; private set; }
+
+    private void FitFromScratch()
+    {
+        FitGeneration++;
+        OnChanged(nameof(FitGeneration));
+    }
 
     private void Changed()
     {
