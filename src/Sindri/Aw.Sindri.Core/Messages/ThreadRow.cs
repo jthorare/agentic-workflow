@@ -46,6 +46,9 @@ public sealed record ThreadRow(string Key, ConversationKind Kind, string Convers
     /// <summary>Gets a value indicating whether the thread links an issue that has an owner.</summary>
     public bool LinkedToOwnedIssue { get; init; }
 
+    /// <summary>Gets how much of the thread the store holds; a DM row is always complete.</summary>
+    public ThreadCompleteness State { get; init; }
+
     /// <summary>Gets the row's class.</summary>
     public MessageClass Class { get; init; }
 

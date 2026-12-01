@@ -6274,3 +6274,5 @@ Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.get -> System.DateTimeOffset?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.init -> void
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.get -> string?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.init -> void
+Aw.Sindri.Features.GetMessageThread.GetMessageThreadResponse.State.get -> Aw.Sindri.Core.Messages.ThreadCompleteness
+Aw.Sindri.Features.GetMessageThread.GetMessageThreadResponse.State.init -> void

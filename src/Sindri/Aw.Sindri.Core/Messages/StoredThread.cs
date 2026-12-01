@@ -4,4 +4,8 @@ namespace Aw.Sindri.Core.Messages;
 /// <param name="Root">The root line.</param>
 /// <param name="Replies">The replies, oldest first.</param>
 /// <param name="Row">The thread's row when it is in Needs reply or Unread, else null.</param>
-public sealed record StoredThread(MessageLine Root, IReadOnlyList<MessageLine> Replies, ThreadRow? Row);
+public sealed record StoredThread(MessageLine Root, IReadOnlyList<MessageLine> Replies, ThreadRow? Row)
+{
+    /// <summary>Gets how much of the thread the store holds.</summary>
+    public ThreadCompleteness State { get; init; }
+}
