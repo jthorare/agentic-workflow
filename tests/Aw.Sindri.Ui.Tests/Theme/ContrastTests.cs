@@ -205,14 +205,8 @@ public sealed partial class ContrastTests
         var name = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Name";
         var note = XDocument.Load(Path.Combine(UiSource.Library, "Views", "Workflows", "WorkflowsPage.axaml")).Descendants()
             .Single(e => string.Equals(e.Attribute(name)?.Value, "RunFailureOpenNote", StringComparison.Ordinal));
-        var fill = XDocument.Load(Path.Combine(UiSource.Library, "Views", "Controls", "ControlStyles.axaml")).Descendants()
-            .Where(e => e.Attribute("Selector")?.Value.Split(',').Select(part => part.Trim()).Contains("Border.run-failure", StringComparer.Ordinal) ?? false)
-            .SelectMany(style => style.Elements())
-            .Single(e => string.Equals(e.Attribute("Property")?.Value, "Background", StringComparison.Ordinal)).Attribute("Value")?.Value;
-        var ink = XDocument.Load(Path.Combine(UiSource.Library, "Views", "SindriApp.axaml")).Descendants()
-            .Where(e => string.Equals(e.Attribute("Selector")?.Value, "TextBlock.subtle", StringComparison.Ordinal))
-            .SelectMany(style => style.Elements())
-            .Single(e => string.Equals(e.Attribute("Property")?.Value, "Foreground", StringComparison.Ordinal)).Attribute("Value")?.Value;
+        var fill = StyleValue(Path.Combine("Views", "Controls", "ControlStyles.axaml"), "Border.run-failure", "Background");
+        var ink = StyleValue(Path.Combine("Views", "SindriApp.axaml"), "TextBlock.subtle", "Foreground");
 
         Assert.Equal("caption subtle", note.Attribute("Classes")?.Value);
         Assert.Contains(note.Ancestors(), e => string.Equals(e.Attribute("Classes")?.Value, "run-failure", StringComparison.Ordinal));
@@ -221,6 +215,13 @@ public sealed partial class ContrastTests
         var ratio = Wcag.Contrast(BrushColor("InkSubtle"), BrushColor("ErrorSoft"));
         Assert.True(ratio >= TextAa, string.Create(CultureInfo.InvariantCulture, $"the note is {ratio:F2}:1 on the failure card, below {TextAa}"));
     }
+
+    // The value a style in a Ui .axaml file sets for a property, found by one of the style's comma-separated selectors.
+    private static string? StyleValue(string file, string selector, string property) =>
+        XDocument.Load(Path.Combine(UiSource.Library, file)).Descendants()
+            .Where(e => e.Attribute("Selector")?.Value.Split(',').Select(part => part.Trim()).Contains(selector, StringComparer.Ordinal) ?? false)
+            .SelectMany(style => style.Elements())
+            .Single(e => string.Equals(e.Attribute("Property")?.Value, property, StringComparison.Ordinal)).Attribute("Value")?.Value;
 
     // The region-focus headings (#4538) are Needs you's section-title and the Todo panel's body-strong title. Both sit under WCAG's large-text size
     // (18.66 px bold, 24 px regular), so their colour needs 4.5:1, not 3:1: Brush.Primary (3.89:1 on Surface1) can't be their focus colour.
