@@ -255,6 +255,30 @@ public sealed class FieldPickerViewModelTests
     }
 
     [Fact]
+    public void A_pick_with_no_slash_after_text_adds_a_space_first()
+    {
+        var picker = Picker();
+        Assert.True(picker.OpenAtCaret());
+
+        var edit = picker.Complete("What changed today?", 19);
+
+        Assert.Equal("What changed today? {{trigger.payload}}", edit?.Text);
+        Assert.Equal("What changed today? {{trigger.payload}}".Length, edit?.Caret);
+    }
+
+    [Theory]
+    [InlineData("What changed today? ", 20, "What changed today? {{trigger.payload}}")]
+    [InlineData("Line one\n", 9, "Line one\n{{trigger.payload}}")]
+    [InlineData("", 0, "{{trigger.payload}}")]
+    public void A_pick_with_no_slash_adds_no_space_after_whitespace_or_in_an_empty_field(string text, int caret, string expected)
+    {
+        var picker = Picker();
+        Assert.True(picker.OpenAtCaret());
+
+        Assert.Equal(expected, picker.Complete(text, caret)?.Text);
+    }
+
+    [Fact]
     public void A_picker_with_no_rows_opens_and_says_so()
     {
         var picker = new FieldPickerViewModel { Source = static () => ([], Task.CompletedTask) };
