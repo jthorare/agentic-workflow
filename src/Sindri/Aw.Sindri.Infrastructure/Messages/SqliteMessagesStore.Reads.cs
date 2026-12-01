@@ -93,16 +93,29 @@ internal sealed partial class SqliteMessagesStore
                 return lines.Error;
             }
 
-            if (lines.Value.FirstOrDefault(l => string.Equals(l.Ts.Value, thread.Value, StringComparison.Ordinal)) is not { } root)
+            var found = lines.Value.FirstOrDefault(l => string.Equals(l.Ts.Value, thread.Value, StringComparison.Ordinal));
+            if (found is null && lines.Value.Count == 0)
             {
                 return SindriErrors.MessagesConversationUnknown.With($"messages.db holds no thread {thread.Value} in {conversation}; open the conversation once to load it.");
             }
 
             var rootTs = place.Value.IsDm ? DmRoot : thread.Value;
             var rows = await Translated(SqliteQueries.List(session, new SqlStatement(MessagesReadSql.RowOfThread, Bind(conversation, rootTs), "thread row"), ThreadRowMapper.Instance, cancellationToken)).ConfigureAwait(false);
-            return rows.IsError ? rows.Error : new StoredThread(root, [.. lines.Value.Where(l => !ReferenceEquals(l, root))], rows.Value.Count == 0 ? null : rows.Value[0]);
+            return rows.IsError ? rows.Error : Assemble(thread, found, lines.Value, place.Value.IsDm, rows.Value.Count == 0 ? null : rows.Value[0]);
         }, cancellationToken).ConfigureAwait(false);
     }
+
+    // A reply is stored but its root never was (a search hit): answer the replies under an empty root, marked partial, never SND-MSG-011.
+    private static StoredThread Assemble(MessageTs thread, MessageLine? found, IReadOnlyList<MessageLine> lines, bool dm, ThreadRow? row)
+    {
+        var root = found ?? new MessageLine(thread, string.Empty, string.Empty) { Partial = true };
+        var replies = lines.Where(l => !ReferenceEquals(l, found)).ToList();
+        return new StoredThread(root, replies, row) { State = dm ? ThreadCompleteness.Complete : StateOf(root, replies.Count) };
+    }
+
+    // W10: a root known only from a search hit is partial; Slack counting more replies than the store holds is behind.
+    private static ThreadCompleteness StateOf(MessageLine root, int storedReplies) =>
+        root.Partial ? ThreadCompleteness.Partial : root.Replies > storedReplies ? ThreadCompleteness.Behind : ThreadCompleteness.Complete;
 
     private static Error Unknown(string conversation) =>
         SindriErrors.MessagesConversationUnknown.With($"messages.db holds no conversation {conversation}; open it once to load it, or run `sindri messages status`.");
@@ -156,6 +169,7 @@ internal sealed partial class SqliteMessagesStore
                 RepliedAfterNewest = newestIsMine,
                 NamesMe = reader.GetInt64(9) == 1,
                 NewestText = reader.GetString(10),
+                State = (ThreadCompleteness)reader.GetInt32(11),
             };
         }
 

@@ -10,9 +10,16 @@ internal static class MessagesReadSql
     private const string RowSelect =
         "SELECT c.workspace, c.kind, t.conversation, t.thread_ts, COALESCE(t.newest_ts, t.thread_ts), t.my_last_ts IS NOT NULL, " +
         "EXISTS (SELECT 1 FROM messages m WHERE m.conversation = t.conversation AND m.thread_root = t.thread_ts AND m.names_me = 1), " +
-        "t.follow, COALESCE(n.mine, 0), COALESCE(n.names_me, 0), COALESCE(n.text, '') " +
+        "t.follow, COALESCE(n.mine, 0), COALESCE(n.names_me, 0), COALESCE(n.text, ''), " + StateColumn +
         "FROM thread_state t JOIN conversations c ON c.id = t.conversation " +
-        "LEFT JOIN messages n ON n.conversation = t.conversation AND n.ts = t.newest_ts ";
+        "LEFT JOIN messages n ON n.conversation = t.conversation AND n.ts = t.newest_ts " +
+        "LEFT JOIN messages r ON r.conversation = t.conversation AND r.ts = t.thread_ts ";
+
+    // The thread's state (W10): 0 complete, 1 partial (no root row, or one known only from a search hit), 2 behind (Slack counts more replies than are stored).
+    // A DM row (thread_ts '') has no root and is complete.
+    private const string StateColumn =
+        "CASE WHEN t.thread_ts = '' THEN 0 WHEN r.id IS NULL OR r.partial = 1 THEN 1 " +
+        "WHEN r.reply_count > (SELECT COUNT(*) FROM messages x WHERE x.conversation = t.conversation AND x.thread_ts = t.thread_ts AND x.ts <> t.thread_ts) THEN 2 ELSE 0 END ";
 
     private const string RowOrder = " ORDER BY COALESCE(t.newest_ts, t.thread_ts), t.conversation, t.thread_ts";
 

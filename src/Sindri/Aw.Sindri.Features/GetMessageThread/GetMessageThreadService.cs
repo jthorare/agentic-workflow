@@ -23,9 +23,14 @@ internal sealed class GetMessageThreadService(IMessagesStore store, ICallerConte
         }
 
         var found = thread.Value;
-        return MessageReadAccess.ShowsText(callers.Current)
-            ? new GetMessageThreadResponse(found.Root, found.Replies, found.Row)
-            : new GetMessageThreadResponse(MessageReadFilter.WithoutText(found.Root), [.. found.Replies.Select(MessageReadFilter.WithoutText)],
-                found.Row is { } row ? MessageReadFilter.WithoutText(row) : null);
+        var shown = MessageReadAccess.ShowsText(callers.Current)
+            ? found
+            : found with
+            {
+                Root = MessageReadFilter.WithoutText(found.Root),
+                Replies = [.. found.Replies.Select(MessageReadFilter.WithoutText)],
+                Row = found.Row is { } row ? MessageReadFilter.WithoutText(row) : null,
+            };
+        return new GetMessageThreadResponse(shown.Root, shown.Replies, shown.Row) { State = shown.State };
     }
 }
