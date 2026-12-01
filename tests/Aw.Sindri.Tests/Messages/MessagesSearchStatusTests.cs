@@ -133,7 +133,7 @@ public sealed class MessagesSearchStatusTests
     {
         await using var scope = host.App.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var checks = new MessagesDoctorChecks(services.GetRequiredService<IConnectionStore>(), services.GetRequiredService<ILedgerReader>(), services.GetRequiredService<IMessagesStore>(), services.GetRequiredService<TimeProvider>());
+        var checks = new MessagesDoctorChecks(services.GetRequiredService<IConnectionStore>(), services.GetRequiredService<ILedgerReader>(), services.GetRequiredService<IMessagesStore>(), services.GetRequiredService<TimeProvider>(), new Aw.Sindri.Testing.Connections.FakeEnvironment());
         return await checks.Run(Cancel);
     }
 

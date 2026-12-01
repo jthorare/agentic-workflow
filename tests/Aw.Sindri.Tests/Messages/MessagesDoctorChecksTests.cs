@@ -23,7 +23,7 @@ public sealed class MessagesDoctorChecksTests : IDisposable
 
     public void Dispose() => _home.Dispose();
 
-    private async Task<IReadOnlyList<DoctorCheck>> Rows() => await new MessagesDoctorChecks(_h.Store, _h.Ledger, _home.Store, _h.Clock).Run(Cancel);
+    private async Task<IReadOnlyList<DoctorCheck>> Rows() => await new MessagesDoctorChecks(_h.Store, _h.Ledger, _home.Store, _h.Clock, _h.Environment).Run(Cancel);
 
     [Fact]
     public async Task No_connection_gives_four_ok_rows_that_say_not_configured()
@@ -36,5 +36,20 @@ public sealed class MessagesDoctorChecksTests : IDisposable
             Assert.Equal(CheckState.Ok, r.State);
             Assert.StartsWith("not configured (", r.Detail, StringComparison.Ordinal);
         });
+    }
+
+    [Theory]
+    [InlineData("SLACK_TOKEN")]
+    [InlineData("AW_MESSAGES_TOKEN")]
+    public async Task A_leftover_token_variable_warns_by_name_and_never_shows_its_value(string variable)
+    {
+        _h.Environment.Set(variable, "xo" + "xp-not-a-real-value");
+
+        var row = Assert.Single(await Rows(), static c => string.Equals(c.Name, "messages:token", StringComparison.Ordinal));
+
+        Assert.Equal(CheckState.Warn, row.State);
+        Assert.Contains(variable, row.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("not-a-real-value", row.Detail, StringComparison.Ordinal);
+        Assert.Equal($"unset {variable}", row.Fix);
     }
 }

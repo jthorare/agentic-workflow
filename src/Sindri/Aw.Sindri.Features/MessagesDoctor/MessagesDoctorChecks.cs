@@ -17,7 +17,8 @@ namespace Aw.Sindri.Features.MessagesDoctor;
 /// <param name="ledger">The ledger, for the last 'messages.synced'.</param>
 /// <param name="store">messages.db.</param>
 /// <param name="clock">Now and the owner's time zone.</param>
-internal sealed class MessagesDoctorChecks(IConnectionStore connections, ILedgerReader ledger, IMessagesStore store, TimeProvider clock) : IDoctorChecks
+/// <param name="environment">The process environment, read for a leftover Slack token variable (its name only, never its value).</param>
+internal sealed class MessagesDoctorChecks(IConnectionStore connections, ILedgerReader ledger, IMessagesStore store, TimeProvider clock, IEnvironmentReader environment) : IDoctorChecks
 {
     internal const string TokenName = "messages:token";
     internal const string SyncName = "messages:sync";
@@ -27,6 +28,7 @@ internal sealed class MessagesDoctorChecks(IConnectionStore connections, ILedger
     internal const string NotConnected = "not configured (no slack:messages connection; sindri messages connect)";
 
     private const string Connect = "sindri messages connect";
+    private static readonly string[] _leftoverVariables = ["SLACK_TOKEN", "AW_MESSAGES_TOKEN"];
 
     public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
     {
@@ -38,10 +40,24 @@ internal sealed class MessagesDoctorChecks(IConnectionStore connections, ILedger
 
         if (found.Value is not { } connection)
         {
-            return [.. Every(CheckState.Ok, NotConnected)];
+            return [.. WithLeftover(Every(CheckState.Ok, NotConnected))];
         }
 
-        return [Token(connection), await Sync(cancellationToken).ConfigureAwait(false), await Store(cancellationToken).ConfigureAwait(false), Model()];
+        return [.. WithLeftover([Token(connection), await Sync(cancellationToken).ConfigureAwait(false), await Store(cancellationToken).ConfigureAwait(false), Model()])];
+    }
+
+    // why: a leftover token variable is a Slack token in the environment, connected or not (messages spec §11); the row names the variable, never its value
+    private DoctorCheck[] WithLeftover(DoctorCheck[] rows)
+    {
+        var leftover = _leftoverVariables.Where(v => environment.Get(v) is not null).ToArray();
+        if (leftover.Length == 0)
+        {
+            return rows;
+        }
+
+        var names = string.Join(' ', leftover);
+        rows[0] = new(TokenName, CheckState.Warn, $"{names} is set in this process's environment: a Slack token the Messages page never reads", $"unset {names}");
+        return rows;
     }
 
     private static DoctorCheck[] Every(CheckState state, string detail) =>
