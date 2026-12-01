@@ -87,6 +87,7 @@ internal static class EndpointTable
         _ = queries.MapGetCodeIndexStatus();
         _ = queries.MapFindCodeSymbols();
         _ = queries.MapGetCodeCallers();
+        _ = queries.MapGetCodeFileCallers();
         _ = queries.MapGetCodeCallees();
         return queries;
     }

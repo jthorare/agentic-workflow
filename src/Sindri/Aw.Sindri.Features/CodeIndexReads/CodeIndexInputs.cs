@@ -19,6 +19,20 @@ internal static class CodeIndexInputs
         return RepoName.TryFrom(repo, out var name) ? Results.Success<RepoName?>(name) : Invalid($"repo '{repo}' is not a repo name");
     }
 
+    internal static Result<RepoName> RequiredRepo(string? repo)
+        => !string.IsNullOrWhiteSpace(repo) && RepoName.TryFrom(repo, out var name) ? name : Invalid("a repo name is needed");
+
+    /// <summary>The paths of a files read: trimmed, no blanks, no repeats, 1 to the facade's file batch.</summary>
+    internal static Result<IReadOnlyList<string>> Paths(IReadOnlyList<string>? paths)
+    {
+        var clean = (paths ?? []).Select(static p => p.Trim()).Where(static p => p.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        return clean.Count is >= 1 and <= CodeIndexRules.FileBatchSize
+            ? Results.Success<IReadOnlyList<string>>(clean)
+            : Invalid($"between 1 and {CodeIndexRules.FileBatchSize.ToString(CultureInfo.InvariantCulture)} paths are needed");
+    }
+
+    internal static Result<int> PerFile(int perFile) => perFile is >= 1 and <= 100 ? perFile : Invalid($"perFile {perFile.ToString(CultureInfo.InvariantCulture)} is out of range (1 to 100)");
+
     internal static Result<SymbolRef> Symbol(string text, string? repo)
     {
         if (string.IsNullOrWhiteSpace(text))
