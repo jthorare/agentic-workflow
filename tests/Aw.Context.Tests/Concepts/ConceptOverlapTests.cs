@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Context.Core.Concepts;
 
 namespace Aw.Context.Tests.Concepts;
@@ -10,7 +11,7 @@ public sealed class ConceptOverlapTests
     private static ConceptOverlapInput Concept(string key, string[] terms, string[]? files = null, bool pinned = false) =>
         new("concept:" + key, terms, files ?? [], pinned);
 
-    private static string[] Files(string prefix, int count) => [.. Enumerable.Range(1, count).Select(i => $"{prefix}{i}.cs")];
+    private static string[] Files(string prefix, int count) => [.. Enumerable.Range(1, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"{prefix}{i}.cs"))];
 
     [Fact]
     public void The_three_tab_concepts_overlap_on_three_of_five_terms()
