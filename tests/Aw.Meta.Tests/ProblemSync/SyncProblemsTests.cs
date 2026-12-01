@@ -520,4 +520,24 @@ public sealed class SyncProblemsTests
         Assert.Equal(0, response.Resolved);
         Assert.Equal(["problem.opened"], await Kinds());
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_feed_file_that_does_not_parse_is_named_by_its_producer_as_a_problem_feed_file()
+    {
+        _files.PutFeed("context-guard", S1, "{ not json");
+
+        var response = await Sync();
+
+        Assert.Equal("the context-guard problem feed file is not valid JSON", response.Warning);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_retry_guard_file_that_does_not_parse_keeps_the_retry_guard_wording()
+    {
+        _files.Put(S1, "{ not json");
+
+        var response = await Sync();
+
+        Assert.Equal("the retry guard state file is not valid JSON", response.Warning);
+    }
 }
