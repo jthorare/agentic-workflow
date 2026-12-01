@@ -26,6 +26,52 @@ public sealed class RunRerunTests
         _f.ServeRun(run);
     }
 
+    private const string LoopSpec = """
+        {"version":1,"name":"Loop","nodes":[{"id":"start","type":"manual","config":{}},{"id":"each","type":"for_each","config":{}},{"id":"body","type":"transform","config":{}},{"id":"gather","type":"collect","config":{}}],"edges":[{"from":"start","to":"each"},{"from":"each","to":"body"},{"from":"body","to":"gather"}]}
+        """;
+
+    // The workflow the page reads, with its spec replaced and one position per node.
+    private void ServeSpec(string spec)
+    {
+        var workflow = Golden("workflows-slug", "found");
+        var parsed = JsonNode.Parse(spec)!;
+        workflow["spec"] = parsed;
+        workflow["positions"] = new JsonArray([.. parsed["nodes"]!.AsArray().Select(static (n, i) => (JsonNode?)new JsonObject { ["node"] = n!["id"]!.GetValue<string>(), ["x"] = i * 280, ["y"] = 0 })]);
+        _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
+    }
+
+    // A failed run of LoopSpec: the first item's body step failed and the run stopped there.
+    private void ServeFailedLoopBody()
+    {
+        ServeSpec(LoopSpec);
+        var run = Golden("workflow-runs-run", "failed");
+        var failed = run["nodes"]![1]!.DeepClone();
+        failed["node"] = "body";
+        failed["itemIndex"] = 1;
+        run["error"] = "node 'body' failed: SND-LAUNCH-003: the agent target 'claude-code' is not installed";
+        run["nodes"] = new JsonArray(Node("start", 0, "succeeded"), Node("each", 0, "succeeded"), failed);
+        _f.ServeRun(run);
+    }
+
+    private const string SiblingSpec = """
+        {"version":1,"name":"Siblings","nodes":[{"id":"start","type":"manual","config":{}},{"id":"one","type":"transform","config":{}},{"id":"two","type":"transform","config":{}},{"id":"after","type":"transform","config":{}}],"edges":[{"from":"start","to":"one"},{"from":"start","to":"two"},{"from":"one","to":"after"}]}
+        """;
+
+    // A failed run of SiblingSpec: "one" failed, its parallel sibling "two" succeeded after it in the list, and "after" never ran.
+    private void ServeFailedSibling()
+    {
+        ServeSpec(SiblingSpec);
+        var run = Golden("workflow-runs-run", "failed");
+        var failed = run["nodes"]![1]!.DeepClone();
+        failed["node"] = "one";
+        run["error"] = "node 'one' failed: SND-LAUNCH-003: the agent target 'claude-code' is not installed";
+        run["nodes"] = new JsonArray(Node("start", 0, "succeeded"), failed, Node("two", 0, "succeeded"), Node("after", 0, "skipped"));
+        _f.ServeRun(run);
+    }
+
+    private static JsonObject Node(string node, int item, string status) =>
+        new() { ["node"] = node, ["itemIndex"] = item, ["status"] = status, ["input"] = null, ["output"] = null, ["truncated"] = false, ["error"] = null, ["agent"] = null, ["raw"] = null, ["seconds"] = null };
+
     private void ServeNewRun()
     {
         var run = Golden("workflow-runs-run", "finished");
@@ -87,6 +133,58 @@ public sealed class RunRerunTests
     }
 
     [Fact]
+    public async Task A_failed_step_of_a_loop_body_offers_its_action_from_the_for_each_step()
+    {
+        ServeFailedLoopBody();
+        ServeNewRun();
+        var page = await Opened();
+
+        Assert.True(page.Run.Failure?.CanRerun);   // the engine refuses a body step and says to re-run from its for_each
+        Assert.True(Row(page, "each").CanRerun);
+        await page.Run.Failure!.Rerun(Token);
+
+        Assert.Equal([(RunId, "each")], _f.Server.RerunWorkflowRuns);
+    }
+
+    [Fact]
+    public async Task A_step_parallel_to_the_failed_one_offers_its_action_though_it_is_listed_after_it()
+    {
+        ServeFailedSibling();
+        var page = await Opened();
+
+        Assert.True(Row(page, "two").CanRerun);   // the engine only refuses a step after a failed one in the graph (SND-GRAPH-126)
+        Assert.True(Row(page, "start").CanRerun);
+        Assert.True(page.Run.Failure?.CanRerun);
+        Assert.False(Row(page, "after").CanRerun);   // "one" feeds it and failed
+    }
+
+    [Fact]
+    public async Task A_step_the_run_skipped_does_not_offer_the_action()
+    {
+        ServeSpec(SiblingSpec);
+        ServeNodes("succeeded", ("start", 0, "succeeded"), ("one", 0, "succeeded"), ("two", 0, "skipped"));
+        var page = await Opened();
+
+        Assert.True(Row(page, "one").CanRerun);
+        Assert.False(Row(page, "two").CanRerun);   // the branch to it was not taken: the engine refuses it (SND-GRAPH-127)
+    }
+
+    [Fact]
+    public async Task A_run_of_a_deleted_workflow_offers_no_action()
+    {
+        var workflow = Golden("workflows-slug", "found");
+        workflow["archivedAt"] = "2026-01-02T00:00:00Z";
+        _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
+        _f.ServeRun("failed");
+
+        var page = await Opened();
+
+        Assert.NotNull(page.Run.Failure);
+        Assert.False(page.Run.Failure.CanRerun);   // the engine refuses with SND-GRAPH-008: the workflow is gone
+        Assert.All(page.Run.Groups.SelectMany(static g => g.Runs), static r => Assert.False(r.CanRerun));
+    }
+
+    [Fact]
     public async Task The_failed_step_has_its_action_on_the_failure_card_and_not_twice()
     {
         _f.ServeRun("failed");
@@ -144,6 +242,24 @@ public sealed class RunRerunTests
     }
 
     [Fact]
+    public async Task A_run_read_while_the_call_is_on_the_way_keeps_the_action_off_on_the_card_and_the_rows()
+    {
+        _f.ServeRun("failed");
+        ServeNewRun();
+        var page = await Opened();
+        var held = new TaskCompletionSource();
+        _f.Server.RerunWorkflowRunGate = held;
+        var first = page.Run.Failure!.Rerun(Token);
+
+        await page.Run.Read(Url, RunId, Token);   // a workflow event re-reads the open run and builds the card and rows again
+
+        Assert.False(page.Run.Failure!.CanPressRerun);
+        Assert.False(Row(page, "start").CanPressRerun);
+        held.SetResult();
+        await first;
+    }
+
+    [Fact]
     public async Task A_refusal_shows_its_message_stays_on_the_run_and_the_action_comes_back()
     {
         _f.Server.RerunWorkflowRunAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-GRAPH-126", "an earlier step failed");
@@ -191,5 +307,27 @@ public sealed class RunRerunTests
         await page.OpenRun(page.Run.RerunOfId, Token);
         Assert.Equal(RunId, page.Run.Id);
         Assert.False(page.Run.HasRerunOf);
+    }
+
+    [Fact]
+    public async Task A_re_run_of_another_revision_names_its_step_by_the_title_that_revision_gave_it()
+    {
+        var workflow = Golden("workflows-slug", "found");
+        workflow["revision"] = 2;
+        workflow["spec"]!["nodes"]![1]!["title"] = "Second look";
+        _f.Server.WorkflowAtAnswers[(Slug, 2)] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
+        var run = Golden("workflow-runs-run", "finished");
+        run["id"] = NewRun;
+        run["revision"] = 2;
+        run["trigger"] = JsonNode.Parse($$"""{"kind":"rerun","of":"{{RunId}}","fromNode":"agent"}""");
+        run["triggerKind"] = "rerun";
+        _f.Server.WorkflowRunAnswers[NewRun] = new RouteAnswer(HttpStatusCode.OK, run.ToJsonString());
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+
+        await page.OpenRun(NewRun, Token);
+        await page.Run.RevisionRead;
+
+        Assert.Equal("Re-run of run #1 from Second look", page.Run.RerunOfText);   // the page read revision 1; the run walked revision 2
     }
 }

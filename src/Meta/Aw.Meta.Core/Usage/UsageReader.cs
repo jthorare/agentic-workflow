@@ -39,7 +39,7 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
             }
 
             var transcript = record.Value is { IsNonClaude: true } ? new Look(Readable: false, Stop: null, "a non-Claude lane has no Claude transcript") : await LaneTranscript(team.Team + "-" + lane, record.Value?.Session, cancellationToken).ConfigureAwait(false);
-            rows.Add(await Combine(lane, team.Team + "-" + lane, transcript, cancellationToken).ConfigureAwait(false));
+            rows.Add(await Combine(lane, team.Team + "-" + lane, transcript, team.Usage, cancellationToken).ConfigureAwait(false));
         }
 
         var role = await messages.Role(cancellationToken).ConfigureAwait(false);
@@ -47,7 +47,7 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
         var metaTranscript = role.IsError || role.Value is null
             ? new Look(Readable: false, Stop: null, "no meta session is registered (aw-meta role-set)")
             : await LaneTranscript(metaSession, role.Value.Session, cancellationToken).ConfigureAwait(false);
-        rows.Add(await Combine(UsageWatch.Meta, metaSession, metaTranscript, cancellationToken).ConfigureAwait(false));
+        rows.Add(await Combine(UsageWatch.Meta, metaSession, metaTranscript, team.Usage, cancellationToken).ConfigureAwait(false));
         return rows;
     }
 
@@ -104,16 +104,23 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
             : new PaneLook(Readable: true, UsagePane.Read(capture.Value, reference, clock.LocalTimeZone), Why: null);
     }
 
-    private async ValueTask<UsageReading> Combine(string subject, string tmuxSession, Look transcript, CancellationToken cancellationToken)
+    private async ValueTask<UsageReading> Combine(string subject, string tmuxSession, Look transcript, UsageConfig usage, CancellationToken cancellationToken)
     {
-        var screen = await Pane(tmuxSession, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        var screen = await Pane(tmuxSession, now, cancellationToken).ConfigureAwait(false);
         if (!transcript.Readable && !screen.Readable)
         {
             return new UsageReading(subject, UsageState.Unknown, Stop: null, Idle: false, string.Join("; ", new[] { screen.Why, transcript.Why }.Where(static w => w is not null)));
         }
 
         var fromPane = screen.Usage is { Stop: not null, Current: true } ? screen.Usage : null;
-        return Verdict(subject, fromPane, transcript.Stop);
+
+        // A transcript only says the last turn was the stop. Once its reset and the margin have passed, the window is back
+        // (#4661). A stop the pane still shows stays limited: that is the watch's cue to resume the lane.
+        var fromTranscript = fromPane is null && transcript.Stop is { ResetsAt: { } resets } && now >= resets + TimeSpan.FromSeconds(usage.ResumeMarginSeconds)
+            ? null
+            : transcript.Stop;
+        return Verdict(subject, fromPane, fromTranscript);
     }
 
     // Limited when either source shows a stop; the stop with a reset time wins.

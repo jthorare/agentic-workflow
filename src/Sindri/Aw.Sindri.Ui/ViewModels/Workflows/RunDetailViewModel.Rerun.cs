@@ -7,10 +7,17 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 internal sealed partial class RunDetailViewModel
 {
     private bool _rerunning;   // a press while a re-run's call is on the way does nothing
+    private RunSpecRules? _rules;   // the graph of the revision the open run walked; null until it is known
+    private WorkflowRunView? _shownRun;
+    private readonly Dictionary<(string Slug, int Revision), RunSpecRules?> _revisions = [];
     private HashSet<string> _rerunnable = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _loopOf = new(StringComparer.Ordinal);   // a step of a for_each body (or its collect) -> the for_each step to re-run from instead
 
     /// <summary>Opens the run a re-run started; the page sets it. Sent the answer that said "started".</summary>
     internal Func<WorkflowRerunStarted, CancellationToken, Task>? Reran { get; set; }
+
+    /// <summary>True when the run's workflow was deleted; the page sets it. Such a run offers no re-run: the engine refuses it (SND-GRAPH-008).</summary>
+    internal Func<bool>? WorkflowGone { get; set; }
 
     /// <summary>The id of the run this one re-ran, or empty when it is no re-run; the line under the header opens it.</summary>
     public string RerunOfId { get; private set { Set(ref field, value); OnChanged(nameof(HasRerunOf)); } } = string.Empty;
@@ -21,28 +28,30 @@ internal sealed partial class RunDetailViewModel
     /// <summary>True when the run is a re-run: the line shows.</summary>
     public bool HasRerunOf => RerunOfId.Length > 0;
 
-    // The steps a re-run may start from: only an ended run has any; a step with item rows is in a for_each body (the engine says to re-run from the for_each step);
-    // and no step after the first one that failed (SND-GRAPH-126: an earlier step failed).
-    private static HashSet<string> RerunnableSteps(WorkflowRunView run)
+    // The steps a re-run may start from (the engine's rules: RerunWorkflowRunService, SND-GRAPH-126 and -127): only an ended run of a workflow that still exists has any; a step with item rows is in a for_each body
+    // (the engine says to re-run from the for_each step); a step the run skipped is not; and no step has a failed step before it. "Before" is the graph's, so a step parallel to the
+    // failed one stays. A step the graph of the run's revision does not know (not read yet, or it failed to read) falls back to the order the steps were served in.
+    private HashSet<string> RerunnableSteps(WorkflowRunView run)
     {
         var steps = new HashSet<string>(StringComparer.Ordinal);
-        if (RunStatus.IsLive(run.Status))
+        if (RunStatus.IsLive(run.Status) || WorkflowGone?.Invoke() == true)
         {
             return steps;
         }
 
         var inBody = run.Nodes.Where(static n => n.ItemIndex > 0).Select(static n => n.Node).ToHashSet(StringComparer.Ordinal);
-        foreach (var step in run.Nodes.GroupBy(static n => n.Node, StringComparer.Ordinal))
+        var failed = run.Nodes.Where(static n => string.Equals(n.Status, "failed", StringComparison.Ordinal)).Select(static n => n.Node).ToHashSet(StringComparer.Ordinal);
+        var statuses = Statuses(run);
+        var afterFailure = false;   // list order: a step served after the first failed one
+        foreach (var node in run.Nodes.Select(static n => n.Node).Distinct(StringComparer.Ordinal))
         {
-            if (!inBody.Contains(step.Key))
+            var blocked = _rules?.Knows(node) == true ? _rules.Before(node).Overlaps(failed) : afterFailure;
+            if (!blocked && !inBody.Contains(node) && !string.Equals(statuses[node], "skipped", StringComparison.Ordinal))
             {
-                _ = steps.Add(step.Key);
+                _ = steps.Add(node);
             }
 
-            if (step.Any(static n => string.Equals(n.Status, "failed", StringComparison.Ordinal)))
-            {
-                break;
-            }
+            afterFailure |= failed.Contains(node);
         }
 
         return steps;
@@ -93,6 +102,75 @@ internal sealed partial class RunDetailViewModel
     private Func<string, CancellationToken, Task>? RerunFor(string node) =>
         _rerunnable.Contains(node) && !string.Equals(Failure?.Node, node, StringComparison.Ordinal) ? RerunFrom : null;
 
+    /// <summary>Completes when the read of the graph of the run's revision, started by the last read of the run, is done (#4786).</summary>
+    internal Task RevisionRead { get; private set; } = Task.CompletedTask;
+
+    // A read of the open run builds the card and rows again with the action on: while a re-run's call is on the way they are put back off (#4786).
+    // The graph of the revision the run walked: the one the page read when that is the same revision, else that revision read once (#4786).
+    // Until it arrives, or when the read fails, the page falls back to the step's id and to the rows' item numbers; arriving shows the run again.
+    private RunSpecRules? RulesFor(WorkflowRunView run)
+    {
+        _shownRun = run;
+        if (Shape is { } shape && shape.Revision == run.Revision)
+        {
+            return RunSpecRules.From(shape.Spec);
+        }
+
+        if (_revisions.TryGetValue((run.Slug, run.Revision), out var known))
+        {
+            return known;
+        }
+
+        _revisions[(run.Slug, run.Revision)] = null;   // one read per revision; a failed one is not asked again
+        RevisionRead = ReadRevision(run);
+        return _revisions[(run.Slug, run.Revision)];   // why: a read that completes at once (no await left) has stored its graph already; returning null here would drop it
+    }
+
+    private async Task ReadRevision(WorkflowRunView run)
+    {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        var read = await api.WorkflowAt(url, run.Slug, run.Revision, CancellationToken.None).ConfigureAwait(true);
+        if (read.IsError)
+        {
+            return;
+        }
+
+        _revisions[(run.Slug, run.Revision)] = RunSpecRules.From(read.Value.Spec);
+        if (_shownRun is { } latest && string.Equals(Id, latest.Id, StringComparison.Ordinal) && latest.Revision == run.Revision)
+        {
+            Show(latest);
+        }
+    }
+
+    // The steps the page can name a for_each for: those the graph of the run's revision puts in a loop. Without that graph the rows' item numbers still tell body steps apart.
+    private void ReadLoops(WorkflowRunView run)
+    {
+        _rules = RulesFor(run);
+        _loopOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var node in run.Nodes.Select(static n => n.Node).Distinct(StringComparer.Ordinal))
+        {
+            if (_rules?.ForEachOf(node) is { } each)
+            {
+                _loopOf[node] = each;
+            }
+        }
+    }
+
+    // The step a re-run from this one starts at: a loop body step re-runs from its for_each (the engine refuses the body step itself).
+    private string RerunTarget(string node) => _loopOf.GetValueOrDefault(node, node);
+
+    private void KeepRerunning()
+    {
+        if (_rerunning)
+        {
+            SetRerunning(on: true);
+        }
+    }
+
     private void SetRerunning(bool on)
     {
         _rerunning = on;
@@ -121,20 +199,6 @@ internal sealed partial class RunDetailViewModel
 
     private void ClearRerunOf() => (RerunOfId, RerunOfText) = (string.Empty, string.Empty);
 
-    // The step's own title in the revision the page read, else its id.
-    private string TitleOf(string node)
-    {
-        if (Shape?.Spec is { ValueKind: JsonValueKind.Object } spec && spec.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var each in nodes.EnumerateArray())
-            {
-                if (each.TryGetProperty("id", out var id) && string.Equals(id.GetString(), node, StringComparison.Ordinal) && each.TryGetProperty("title", out var title) && title.GetString() is { Length: > 0 } text)
-                {
-                    return text;
-                }
-            }
-        }
-
-        return node;
-    }
+    // The step's own title in the revision the run walked, else its id (until that revision is read, or when it can't be).
+    private string TitleOf(string node) => _rules?.TitleOf(node) ?? node;
 }

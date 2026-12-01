@@ -114,6 +114,22 @@ public sealed class UsageWatcherTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_lane_past_its_reset_is_reported_ok_once_not_every_probe()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n", A.At(58));
+        _ = await Tick();
+        PastTheReset();
+        _ = await Tick();
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(16));
+
+        var later = await Tick();
+
+        Assert.Empty(later);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Auto_resume_off_types_nothing()
     {
         await _w.Ready();

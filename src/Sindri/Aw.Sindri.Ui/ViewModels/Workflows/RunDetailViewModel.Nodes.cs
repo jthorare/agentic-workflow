@@ -13,7 +13,7 @@ internal sealed partial class RunDetailViewModel
     private RunFailureViewModel? FailureOf(WorkflowRunView run)
     {
         var failedNode = FailedNode(run);
-        return failedNode?.Failure is { } failed ? new RunFailureViewModel(failed, run.Error ?? failed.Detail, clipboard, clock, failedNode.Node, _rerunnable.Contains(failedNode.Node) ? token => RerunFrom(failedNode.Node, token) : null) : null;
+        return failedNode?.Failure is { } failed ? new RunFailureViewModel(failed, run.Error ?? failed.Detail, clipboard, clock, failedNode.Node, _rerunnable.Contains(RerunTarget(failedNode.Node)) ? token => RerunFrom(RerunTarget(failedNode.Node), token) : null) : null;
     }
 
     // why: every read of the open run builds its card again, and a workflow event of any workflow is such a read; the line under "Open that run" was put there by a press,
