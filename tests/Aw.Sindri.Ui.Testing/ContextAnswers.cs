@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Aw.Sindri.Ui.Api.Context;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -33,6 +34,7 @@ internal static class ContextAnswers
         return query switch
         {
             { Concept: UnknownConcept } => RouteAnswer.Problem("context-whole", "concept-unknown-200"),
+            { Concept: not null, ConceptTab: "map" } => ConceptMapTab(),
             { Area: { } area } when !string.Equals(area, OpenArea, StringComparison.Ordinal) => RouteAnswer.Problem("context-whole", "area-unknown-200"),
             { Area: not null } => RouteAnswer.Api("context-whole", "area-open"),
             { MapVersion: { } version } when !string.Equals(version, "v1", StringComparison.Ordinal) => RouteAnswer.Problem("context-whole", "map-version-not-retained-120"),
@@ -41,6 +43,14 @@ internal static class ContextAnswers
             { Detail: "areas" } => RouteAnswer.Api("context-whole", "areas-over-budget"),
             _ => RouteAnswer.Api("context-whole", "nodes-small"),
         };
+    }
+
+    // An opened concept's Map tab (#4830): the small whole-map golden with the cut the server adds to a concept's map (the cap of 40, a concept of 2,147 nodes).
+    private static RouteAnswer ConceptMapTab()
+    {
+        var body = JsonNode.Parse(GoldenFiles.Api("context-whole", "nodes-small"))!.AsObject();
+        body["conceptMap"] = new JsonObject { ["cap"] = 40, ["nodes"] = 2147, ["edges"] = 612 };
+        return new RouteAnswer(HttpStatusCode.OK, body.ToJsonString());
     }
 
     /// <summary>The concept id the goldens do not hold: the map read answers 404 SND-CONTEXT-200.</summary>

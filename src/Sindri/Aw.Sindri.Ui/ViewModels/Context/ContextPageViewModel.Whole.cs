@@ -43,6 +43,7 @@ internal sealed partial class ContextPageViewModel
         Whole.Panel.WhyLoader = async (key, cancellationToken) => Ports.ApiUrl() is { } api ? await Ports.Api.Lenses(api, new LensesQuery([key], Depth: null, Draft: false, MapVersion: null), cancellationToken).ConfigureAwait(true) : null;
         Whole.NodeChosen += (_, e) => _ = ChooseWholeNode(e.Value, CancellationToken.None);
         InitConceptPages();
+        InitConceptMap();
         Follow((_, cancellationToken) => FollowWhole(cancellationToken));
     }
 

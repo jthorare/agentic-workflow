@@ -24,7 +24,7 @@ internal sealed partial class WholeMapViewModel
     /// Gets a value indicating whether the list's body shows under the tab row: the rows, the skeleton, the pager, the empty line and the failure line (#4651).
     /// False while the Pages tab is chosen: its section takes the list's place, so no row of the list stays on screen or live under it.
     /// </summary>
-    public bool ShowListBody => !IsPagesTab;
+    public bool ShowListBody => !IsPagesTab && !IsMapTab;
 
     /// <summary>Raised when another tab or page of the concept's list is wanted (the tab and the page, 1-based).</summary>
     internal event EventHandler<ValueEventArgs<(string Tab, int Page)>>? ConceptListRequested;
@@ -47,9 +47,9 @@ internal sealed partial class WholeMapViewModel
     /// <summary>Gets whether the empty concept's line shows.</summary>
     public bool ShowConceptEmpty => Answer?.ConceptList is { } list && HasConcept && TotalOf(list) == 0;
 
-    /// <summary>Gets the tabs, All first, each with the count it holds, Pages last; empty when the stage is not a concept's list.</summary>
+    /// <summary>Gets the tabs, All first, each with the count it holds, Pages and Map last; empty when the stage is not a concept's list.</summary>
     public IReadOnlyList<ConceptTabItem> ConceptTabs => HasConcept && Answer is { ConceptList: { } list } answer
-        ? [.. _tabKeys.Select(key => TabOf(key, list)), PagesTabOf(answer.Pages?.Count ?? 0)]
+        ? [.. _tabKeys.Select(key => TabOf(key, list)), PagesTabOf(answer.Pages?.Count ?? 0), MapTabOf(list)]
         : [];
 
     // The card's count: the code its features are implemented by, the features and the records.
@@ -59,7 +59,7 @@ internal sealed partial class WholeMapViewModel
     private ConceptTabItem TabOf(string key, WholeConceptList list)
     {
         var count = key switch { "code" => list.Code, "feature" => list.Features, "record" => list.Records, _ => TotalOf(list) };
-        return new ConceptTabItem(key, Labels.ContextWholeConceptTab(key, count), !_pagesTab && string.Equals(key, list.Tab, StringComparison.Ordinal), CanChoose: count > 0);
+        return new ConceptTabItem(key, Labels.ContextWholeConceptTab(key, count), !_pagesTab && !_mapTab && string.Equals(key, list.Tab, StringComparison.Ordinal), CanChoose: count > 0);
     }
 
     // The Pages tab: the count of the concept's pages the list answer names; a concept with no page has nothing to choose.
@@ -81,10 +81,23 @@ internal sealed partial class WholeMapViewModel
             return;
         }
 
+        if (string.Equals(key, MapTabKey, StringComparison.Ordinal))
+        {
+            if (!tab.IsSelected)
+            {
+                SetPagesTab(on: false);
+                SetMapTab(on: true);
+                ReadMap();
+            }
+
+            return;
+        }
+
         if (string.Equals(key, PagesTabKey, StringComparison.Ordinal))
         {
             if (!tab.IsSelected)
             {
+                SetMapTab(on: false);
                 SetPagesTab(on: true);
                 ConceptPagesRequested?.Invoke(this, EventArgs.Empty);
             }
@@ -94,6 +107,7 @@ internal sealed partial class WholeMapViewModel
 
         var askedLast = string.Equals(key, ListLoading && _tabReading is { } reading ? reading : ConceptTab, StringComparison.Ordinal);   // the list on screen, or the one being read that replaces it: nothing more to ask for
         SetPagesTab(on: false);
+        SetMapTab(on: false);
         if (!askedLast)
         {
             ConceptListRequested?.Invoke(this, new ValueEventArgs<(string, int)>((key, 1)));
@@ -137,6 +151,11 @@ internal sealed partial class WholeMapViewModel
 
         FitFromScratch();
         Changed();
+        if (MapNeedsRead(answer.MapVersion))
+        {
+            ReadMap();   // a newer map under the Map tab: the cut map is read again, the list answer is kept
+        }
+
         if (underPages && (Pages.IsLoading || Pages.IsFailed))
         {
             ConceptPagesRequested?.Invoke(this, EventArgs.Empty);   // the whole read ran under the section (its loading or failure line shows): the pages are read again; a page turn keeps them

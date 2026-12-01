@@ -110,6 +110,7 @@ internal sealed partial class WholeMapViewModel
         (SearchActive, NoMatches, _searchSet) = (false, false, null);
         (_drilled, _drillOwn, _drillCut, _pagesTab) = (null, false, null, false);
         _ = Panel.Close();
+        ResetConceptMap();
         (Answer, Geometry) = (null, null);
         Areas = [];
         ForgetHighlight();
