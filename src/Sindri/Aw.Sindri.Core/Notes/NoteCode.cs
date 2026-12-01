@@ -13,18 +13,8 @@ internal static class NoteCode
         var at = 0;
         while (at < text.Length)
         {
-            var end = text.IndexOf('\n', at);
-            var lineEnd = end < 0 ? text.Length : end + 1;
-            var line = text.AsSpan(at, lineEnd - at);
-            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
-            {
-                fenceStart = fenceStart < 0 ? at : Close(spans, fenceStart, lineEnd);
-            }
-            else if (fenceStart < 0)
-            {
-                InlineSpans(text, at, lineEnd, spans);
-            }
-
+            var lineEnd = LineEnd(text, at);
+            fenceStart = Line(text, at, lineEnd, fenceStart, spans);
             at = lineEnd;
         }
 
@@ -34,6 +24,28 @@ internal static class NoteCode
         }
 
         return spans;
+    }
+
+    private static int LineEnd(string text, int at)
+    {
+        var end = text.IndexOf('\n', at);
+        return end < 0 ? text.Length : end + 1;
+    }
+
+    // One line: a fence line opens or closes a block; any other line outside a block may hold inline code. Returns the open block's start, or -1.
+    private static int Line(string text, int at, int lineEnd, int fenceStart, List<(int, int)> spans)
+    {
+        if (text.AsSpan(at, lineEnd - at).TrimStart().StartsWith("```", StringComparison.Ordinal))
+        {
+            return fenceStart < 0 ? at : Close(spans, fenceStart, lineEnd);
+        }
+
+        if (fenceStart < 0)
+        {
+            InlineSpans(text, at, lineEnd, spans);
+        }
+
+        return fenceStart;
     }
 
     /// <summary>Whether the span from <paramref name="start"/> for <paramref name="length"/> touches any code.</summary>

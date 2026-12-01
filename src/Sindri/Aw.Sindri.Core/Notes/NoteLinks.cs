@@ -12,17 +12,17 @@ public static partial class NoteLinks
     {
         var code = NoteCode.Spans(text);
         var links = new List<NoteLink>();
-        foreach (var m in Link().Matches(text).Where(m => !NoteCode.Touches(code, m.Index, m.Length)))
+        foreach (var m in Link.Matches(text).Where(m => !NoteCode.Touches(code, m.Index, m.Length)))
         {
-            var heading = m.Groups[2];
-            var alias = m.Groups[3];
-            links.Add(new NoteLink(m.Groups[1].Value, alias.Success ? alias.Value : null, heading.Success ? heading.Value : null, m.Index, m.Length));
+            var heading = m.Groups["heading"];
+            var alias = m.Groups["alias"];
+            links.Add(new NoteLink(m.Groups["target"].Value, alias.Success ? alias.Value : null, heading.Success ? heading.Value : null, m.Index, m.Length));
         }
 
         return links;
     }
 
     // [[target]], [[target#heading]], [[target|alias]], [[target#heading|alias]]: one line, no brackets inside.
-    [GeneratedRegex(@"\[\[([^\[\]\r\n|#]+)(?:#([^\[\]\r\n|]*))?(?:\|([^\[\]\r\n]*))?\]\]", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Link();
+    [GeneratedRegex(@"\[\[(?<target>[^\[\]\r\n|#]+)(?:#(?<heading>[^\[\]\r\n|]*))?(?:\|(?<alias>[^\[\]\r\n]*))?\]\]", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Link { get; }
 }

@@ -38,7 +38,7 @@ public static class NoteMentions
     /// <param name="text">The note's text.</param>
     /// <param name="mention">The mention to link.</param>
     /// <param name="target">The note the link names.</param>
-    /// <returns>The text with <c>[[target]]</c> in place of the mention when it matches exactly, else <c>[[target|original]]</c>.</returns>
+    /// <returns>The text with <c language="text">[[target]]</c> in place of the mention when it matches exactly, else <c language="text">[[target|original]]</c>.</returns>
     public static string Link(string text, NoteMention mention, string target)
     {
         if (mention.Start < 0 || mention.Length <= 0 || mention.Start + mention.Length > text.Length)
