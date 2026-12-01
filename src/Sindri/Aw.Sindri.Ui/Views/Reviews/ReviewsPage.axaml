@@ -84,7 +84,7 @@
             </StackPanel>
             <Border Classes="panel">
               <StackPanel>
-                <Grid ColumnDefinitions="*,140,70,120,160,140" Margin="16,8">
+                <Grid ColumnDefinitions="3*,*,56,1.3*,1.4*,*" Margin="16,8">
                   <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[0]}" AutomationProperties.AccessibilityView="Raw" />
                   <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[1]}" AutomationProperties.AccessibilityView="Raw" />
                   <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[2]}" AutomationProperties.AccessibilityView="Raw" />
@@ -105,7 +105,7 @@
                             <DataTemplate x:DataType="rvm:ReviewRowViewModel">
                               <rvw:ReviewRowFrame x:Name="ReviewRowFrame" Classes="review-row clickable" Focusable="True" BorderThickness="1" Padding="16,8"
                                       AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                                <Grid ColumnDefinitions="*,140,70,120,160,140" AutomationProperties.AccessibilityView="Raw">
+                                <Grid ColumnDefinitions="3*,*,56,1.3*,1.4*,*" AutomationProperties.AccessibilityView="Raw">
                                   <StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
                                       <TextBlock Classes="body-strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
@@ -116,16 +116,16 @@
                                         <TextBlock Text="{Binding DraftText}" />
                                       </Border>
                                     </StackPanel>
-                                    <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
+                                    <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" TextTrimming="CharacterEllipsis" />
                                   </StackPanel>
-                                  <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
+                                  <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" TextTrimming="CharacterEllipsis" />
                                   <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
                                   <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
                                     <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" />
                                     <TextBlock Classes="body" Text="{Binding Ci}" />
                                   </StackPanel>
-                                  <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" />
-                                  <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Doc}" />
+                                  <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Doc}" TextTrimming="CharacterEllipsis" />
                                 </Grid>
                               </rvw:ReviewRowFrame>
                             </DataTemplate>

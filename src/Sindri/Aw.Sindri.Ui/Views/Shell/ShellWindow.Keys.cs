@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Views.Agents;
 using Aw.Sindri.Ui.Views.Item;
 using Aw.Sindri.Ui.Views.Linear;
+using Aw.Sindri.Ui.Views.Reviews;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
@@ -25,10 +26,8 @@ internal sealed partial class ShellWindow
             return false;
         }
 
-        // Shift+A marks every Needs-you row seen, from any page.
-        if (e is { Key: Key.A, KeyModifiers: KeyModifiers.Shift })
+        if (PageWideKey(shell, e))
         {
-            shell.MarkAllSeen();
             return true;
         }
 
@@ -49,6 +48,18 @@ internal sealed partial class ShellWindow
 
         FocusOpenedField(shell, key);
         return true;
+    }
+
+    // Shift+A marks every Needs-you row seen, from any page; J and K on Reviews walk the PR rows even while focus still rests on the nav tab (#2791).
+    private bool PageWideKey(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e)
+    {
+        if (e is { Key: Key.A, KeyModifiers: KeyModifiers.Shift })
+        {
+            shell.MarkAllSeen();
+            return true;
+        }
+
+        return shell.IsReviews && e.Key is Key.J or Key.K && !FocusInSheet() && BuiltOrNull<ReviewsPage>("ReviewsPage") is { } reviews && reviews.MoveRow(e.Key == Key.J ? 1 : -1);
     }
 
     private static bool KeysBlocked(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e) =>

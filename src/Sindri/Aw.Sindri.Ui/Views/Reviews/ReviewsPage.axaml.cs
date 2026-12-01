@@ -13,9 +13,18 @@ internal sealed partial class ReviewsPage : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown);
+        AddHandler(ReviewRowFrame.InvokedEvent, OnRowInvoked);
     }
 
     private ReviewsPageViewModel? Page => DataContext as ReviewsPageViewModel;
+
+    private void OnRowInvoked(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is ReviewRowFrame { DataContext: ReviewRowViewModel row })
+        {
+            Page?.OpenRow(row);
+        }
+    }
 
     private void OnSaveLogin(object? sender, RoutedEventArgs e) => _ = Page?.SaveLogin(CancellationToken.None);
 
@@ -57,15 +66,22 @@ internal sealed partial class ReviewsPage : UserControl
             return;
         }
 
+        e.Handled = MoveRow(e.Key == Key.J ? 1 : -1);
+    }
+
+    /// <summary>Moves the row focus one PR down (+1) or up (-1); from outside the rows (focus still on the nav tab) J lands on the first PR.</summary>
+    /// <param name="delta">+1 for the next PR, -1 for the previous.</param>
+    /// <returns>True when a row took the focus.</returns>
+    internal bool MoveRow(int delta)
+    {
         var rows = this.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("review-row") && b.IsEffectivelyVisible).ToList();
         if (rows.Count == 0)
         {
-            return;
+            return false;
         }
 
         var at = rows.FindIndex(r => r.IsKeyboardFocusWithin);
-        var next = e.Key == Key.J ? Math.Min(at + 1, rows.Count - 1) : Math.Max(at - 1, 0);
-        _ = rows[next].Focus(NavigationMethod.Tab);
-        e.Handled = true;
+        var next = delta > 0 ? Math.Min(at + 1, rows.Count - 1) : Math.Max(at - 1, 0);
+        return rows[next].Focus(NavigationMethod.Tab);
     }
 }
