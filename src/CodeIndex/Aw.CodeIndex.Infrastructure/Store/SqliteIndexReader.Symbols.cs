@@ -145,7 +145,7 @@ internal sealed partial class SqliteIndexReader
         }
 
         // 'no-parser' is a file no parser handles, not a skip; a row with no word cannot come from a v2 build.
-        if (skip is null or FileSkipWords.NoParser)
+        if (skip is null || string.Equals(skip, FileSkipWords.NoParser, StringComparison.Ordinal))
         {
             return (FileRead.NotIndexed, null);
         }

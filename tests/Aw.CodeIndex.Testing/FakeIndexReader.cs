@@ -140,7 +140,7 @@ internal sealed class FakeIndexReader(FakeIndexData data) : IIndexReader
                 return new FileSymbolsEntry(path, symbols) { Read = FileRead.Read };
             }
 
-            return file.Skip is null or FileSkipWords.NoParser
+            return file.Skip is null || string.Equals(file.Skip, FileSkipWords.NoParser, StringComparison.Ordinal)
                 ? new FileSymbolsEntry(path, symbols)
                 : new FileSymbolsEntry(path, symbols) { Read = FileRead.ParseSkipped, Skip = new FileSkip(file.Skip, Bytes: null) };
         }
