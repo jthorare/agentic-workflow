@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.ViewModels;
@@ -20,7 +19,7 @@ public sealed class CallsPanelMismatchTests
     {
         CallsPanelViewModel panel = new(callers, NoEdges("ok", asOfCommit: "1234567", asOfMismatch: true));
 
-        Assert.True(panel.Empty is null, string.Create(CultureInfo.InvariantCulture, $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\""));
+        Assert.True(panel.Empty is null, $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\"");
         Assert.False(panel.HasEmpty);
         Assert.Equal("from 7c3e1a2, not 1234567", panel.Caption);
     }
@@ -32,7 +31,7 @@ public sealed class CallsPanelMismatchTests
     {
         CallsPanelViewModel panel = new(callers, NoEdges("stale", asOfCommit: null, asOfMismatch: false));
 
-        Assert.True(panel.Empty is null, string.Create(CultureInfo.InvariantCulture, $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\""));
+        Assert.True(panel.Empty is null, $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\"");
         Assert.False(panel.HasEmpty);
         Assert.Equal("from 7c3e1a2, stale", panel.Caption);
     }
@@ -44,7 +43,7 @@ public sealed class CallsPanelMismatchTests
     {
         CallsPanelViewModel panel = new(callers, NoEdges("stale", asOfCommit: "1234567", asOfMismatch: true));
 
-        Assert.True(panel.Empty is null, string.Create(CultureInfo.InvariantCulture, $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\""));
+        Assert.True(panel.Empty is null, $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\"");
         Assert.False(panel.HasEmpty);
     }
 
@@ -56,7 +55,7 @@ public sealed class CallsPanelMismatchTests
     {
         CallsPanelViewModel panel = new(callers, NoEdges("ok", asOfCommit: null, asOfMismatch: false));
 
-        Assert.True(string.Equals(panel.Empty, Labels.ContextCallsNone, StringComparison.Ordinal), string.Create(CultureInfo.InvariantCulture, $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\""));
+        Assert.True(string.Equals(panel.Empty, Labels.ContextCallsNone, StringComparison.Ordinal), $"Caption \"{panel.Caption}\" with Empty \"{panel.Empty}\"");
         Assert.True(panel.HasEmpty);
     }
 
