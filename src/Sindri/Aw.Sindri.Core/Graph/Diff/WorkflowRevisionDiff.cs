@@ -32,7 +32,7 @@ public sealed record WorkflowRevisionDiff(
         ArgumentNullException.ThrowIfNull(newer);
         ArgumentNullException.ThrowIfNull(catalog);
         var kinds = new DiffKinds(catalog);
-        return new WorkflowRevisionDiff(Missing(newer.Nodes, older.Nodes, kinds), Missing(older.Nodes, newer.Nodes, kinds), [], Missing(newer.Edges, older.Edges), Missing(older.Edges, newer.Edges));
+        return new WorkflowRevisionDiff(Missing(newer.Nodes, older.Nodes, kinds), Missing(older.Nodes, newer.Nodes, kinds), NodeFieldDiff.Changes(older.Nodes, newer.Nodes, kinds), Missing(newer.Edges, older.Edges), Missing(older.Edges, newer.Edges));
     }
 
     // the steps of 'source' whose id 'other' lacks, in source's order
