@@ -162,10 +162,14 @@ killed wrapper leaves no file behind.
 - **Exit code.** The script's own. `1` when the result pipe ends without one.
 - **`TERM` and `INT`.** The wrapper sends the signal on to the script's pid, so the script's own trap runs (`TERM` only on bash 3.2, see Limits). The wrapper ends
   when the script does and exits with what the script returned: `143` or `130` when the signal ended it. The wrapper still writes the record.
-- **What Claude Code sends at a hook timeout** (measured on Claude Code 2.1.333, issue 4621). It sends `TERM` to the whole
-  process group of the `sh -c` that runs the command line, so the script and every child get it straight from the host. It
-  never sends `INT`. About 1.5 s later a `KILL` ends whatever is left. It drops anything the hook prints after the `TERM`:
-  a block a `TERM` trap prints is not used, so a timeout always fails open.
+- **What Claude Code sends at a hook timeout** (measured on Claude Code 2.1.333 at a `UserPromptSubmit` timeout, issue 4621;
+  other events untested). It sends `TERM` to the whole process group of the `sh -c` that runs the command line.
+  So the script and every child get it straight from the host (no hook leaves the group today). At a timeout it never sends
+  `INT`. About 1.4 s later a `KILL` ends whatever is left. The `KILL` is a deduction: a hook that traps every other signal
+  stops its heartbeat with nothing trapped. The host drops anything the hook prints after the `TERM`. A block that a `TERM`
+  trap prints is not used, so a timeout fails open. Esc or Ctrl-C during a hook was not measured.
+- A script whose `TERM` trap runs longer than about 1.4 s dies by that `KILL` before the wrapper writes its record. That loses the
+  record; it doesn't change the result.
 
 Limits:
 
@@ -180,7 +184,7 @@ Limits:
   against 0.05 s.
 - On bash 3.2 the script starts with `INT` and `QUIT` ignored, because bash 3.2 starts a process substitution that way. A
   shell can't trap a signal it inherits as ignored, so an `INT` never reaches the script's trap and the script runs on.
-  `TERM` works. The host sends only `TERM`, so a timeout works the same as on bash 5.
+  `TERM` works. At a timeout the host sends only `TERM`, so a timeout works the same as on bash 5.
 - bash 3.2.57 (the `bash:3.2` Docker image, on Linux) ran eight checks by hand. They were passthrough, a NUL in the payload
   and in the output, closed stdin, 1 MiB of stdin, `TERM` and `INT`. All match bash 5.2 except the missing script's exit code and `INT`, both
   above. Nobody has run them on a Mac yet.

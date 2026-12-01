@@ -62,13 +62,14 @@ if [ "$_have_lib" = 1 ] && declare -F aw_hook_cost_skip > /dev/null \
 fi
 _call="${AW_HOOK_CALL:-}"
 
-# TERM and INT (the host's timeout kill) go on to the script, so its own trap runs; the wrapper then ends with the
+# TERM (the host's timeout kill) and INT go on to the script, so its own trap runs; the wrapper then ends with the
 # script and exits with what it returned, 143 or 130 when the signal ended it. A signal that comes before the script's
 # pid is known is sent once it is. A signal after the script has exited ends the wrapper at once (`_gone`). The shells between the wrapper and the script only note a signal (`trap :`), so a
 # signal sent to the whole process group still leaves the exit code and the record.
-# What Claude Code does at a hook timeout (measured on 2.1.333, issue 4621): TERM to the whole process group of the `sh -c`
-# that runs the command line, never INT, then KILL about 1.5 s later. It drops whatever the hook prints after the TERM, so
-# a timeout always fails open. On bash 3.2 a process substitution starts with INT and QUIT ignored, the script inherits
+# What Claude Code does at a UserPromptSubmit hook timeout (measured on 2.1.333, issue 4621; other events untested):
+# TERM to the whole process group of the `sh -c` that runs the command line, never INT, then a KILL about 1.4 s later
+# (inferred: the heartbeat of a hook that traps every other signal stops with nothing trapped). It drops whatever the hook
+# prints after the TERM, so a timeout fails open. On bash 3.2 a process substitution starts with INT and QUIT ignored, the script inherits
 # that, and a shell can't trap a signal ignored at its start: there only TERM reaches the script's trap.
 _rc="" _ob="" _eb="" _pid="" _sig=""
 # Once the script has exited and only a background child holds its streams, there is nothing left to forward to: the
