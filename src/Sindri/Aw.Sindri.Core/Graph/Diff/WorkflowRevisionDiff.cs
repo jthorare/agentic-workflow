@@ -32,7 +32,7 @@ public sealed record WorkflowRevisionDiff(
         ArgumentNullException.ThrowIfNull(newer);
         ArgumentNullException.ThrowIfNull(catalog);
         var kinds = new DiffKinds(catalog);
-        return new WorkflowRevisionDiff(Missing(newer.Nodes, older.Nodes, kinds), Missing(older.Nodes, newer.Nodes, kinds), [], [], []);
+        return new WorkflowRevisionDiff(Missing(newer.Nodes, older.Nodes, kinds), Missing(older.Nodes, newer.Nodes, kinds), [], Missing(newer.Edges, older.Edges), Missing(older.Edges, newer.Edges));
     }
 
     // the steps of 'source' whose id 'other' lacks, in source's order
@@ -40,5 +40,12 @@ public sealed record WorkflowRevisionDiff(
     {
         var known = other.Select(static n => n.Id.Value).ToHashSet(StringComparer.Ordinal);
         return [.. source.Where(n => !known.Contains(n.Id.Value)).Select(n => new DiffNode(n.Id, kinds.Of(n.Type), n.Title))];
+    }
+
+    // the edges of 'source' that 'other' lacks: the same source, output and target make the same edge
+    private static List<GraphEdge> Missing(IReadOnlyList<GraphEdge> source, IReadOnlyList<GraphEdge> other)
+    {
+        var known = other.ToHashSet();
+        return [.. source.Where(e => !known.Contains(e))];
     }
 }
