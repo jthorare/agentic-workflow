@@ -194,7 +194,23 @@ internal sealed partial class RunDetailViewModel
 
         var node = trigger.TryGetProperty("fromNode", out var from) && from.ValueKind == JsonValueKind.String ? from.GetString() ?? string.Empty : string.Empty;
         RerunOfId = source;
-        RerunOfText = Labels.WfRerunOf(source[(source.LastIndexOf(':') + 1)..], TitleOf(node));
+        RerunOfText = Labels.WfRerunOf(RunNumber(source), TitleOf(node));
+    }
+
+    private static string RunNumber(string runId) => runId[(runId.LastIndexOf(':') + 1)..];
+
+    // A step the re-run copied from its source run says so on its chip, and the chip opens that run (#4785).
+    private void MarkReused()
+    {
+        if (!HasRerunOf)
+        {
+            return;
+        }
+
+        foreach (var row in Groups.SelectMany(static g => g.Runs).Where(static r => r.Restored))
+        {
+            row.ShowReused(RerunOfId, Labels.WfReusedFrom(RunNumber(RerunOfId)));
+        }
     }
 
     private void ClearRerunOf() => (RerunOfId, RerunOfText) = (string.Empty, string.Empty);

@@ -27,7 +27,30 @@ internal sealed class NodeRunViewModel : ObservableObject
         ErrorText = ErrorOf(run);
         DurationText = DurationOf(run);
         Name = Labels.WfNodeRunName(HasTitle ? TitleText : run.Node, word.ToLowerInvariant(), ErrorText);
-        (Node, ItemIndex, Agent) = (run.Node, run.ItemIndex, run.Agent);
+        (Node, ItemIndex, Agent, Restored) = (run.Node, run.ItemIndex, run.Agent, run.Restored);
+    }
+
+    /// <summary>True when a re-run copied this step from its source run, as served (#4785).</summary>
+    public bool Restored { get; }
+
+    /// <summary>The source run's id when the chip says "Reused from run #N", else empty; pressing the chip opens that run.</summary>
+    public string ReusedFromId { get; private set; } = string.Empty;
+
+    /// <summary>"Reused from run #N" on a restored step, else empty.</summary>
+    public string ReusedText { get; private set; } = string.Empty;
+
+    /// <summary>True when the reused chip shows in place of the status chip.</summary>
+    public bool IsReused => ReusedFromId.Length > 0;
+
+    /// <summary>True when the status chip shows.</summary>
+    public bool ShowsStatusChip => !IsReused;
+
+    internal void ShowReused(string sourceRunId, string text)
+    {
+        (ReusedFromId, ReusedText) = (sourceRunId, text);
+        OnChanged(nameof(IsReused));
+        OnChanged(nameof(ShowsStatusChip));
+        OnChanged(nameof(ReusedText));
     }
 
     // The engine's text stays under the run's Details (#3304): the row says the sentence when there is one.

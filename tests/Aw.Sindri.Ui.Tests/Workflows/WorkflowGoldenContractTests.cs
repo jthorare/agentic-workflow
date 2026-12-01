@@ -107,6 +107,16 @@ public sealed class WorkflowGoldenContractTests
     }
 
     [Fact]
+    public void A_re_runs_read_marks_the_copied_step_restored_and_the_step_that_ran_again_not()
+    {
+        // #4785: the golden "rerun-restored" (run 2 re-ran run 1 from 'agent'; 'start' was copied)
+        var run = Read<WorkflowRunView>("workflow-runs-run", "rerun-restored");
+
+        Assert.Equal(("morning-check@1:2", "rerun"), (run.Id, run.Trigger!.Value.GetProperty("kind").GetString()));
+        Assert.Equal([("start", true), ("agent", false)], run.Nodes.Select(static n => (n.Node, n.Restored)));
+    }
+
+    [Fact]
     public void The_routes_escape_a_run_ids_at_sign_and_colon()
     {
         Assert.Equal(("/sindri/workflows", "/sindri/workflows/morning-check", "/sindri/workflows/morning-check/runs", "/sindri/workflow-runs/morning-check%401%3A1"),
