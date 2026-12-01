@@ -22,10 +22,25 @@ public sealed class WorkflowsFieldPickerFramesTests : FrameHost
     private const string NewestRun = "morning-check@1:3";
 
     // The "found" workflow's agent step with its prompt emptied (a "/" opens the picker only in an empty field), its sheet open, and the newest run served with the trigger's payload.
-    private async Task<(Window Window, TextBox Box, ConfigFieldViewModel Field)> OnEmptyPrompt()
+    private Task<(Window Window, TextBox Box, ConfigFieldViewModel Field)> OnEmptyPrompt() => OnPrompt(text: string.Empty, inLoop: false);
+
+    // The same, with the prompt set to <text> (caret at its end) and, when inLoop, the agent step sitting between a for_each and its collect (#4774).
+    private async Task<(Window Window, TextBox Box, ConfigFieldViewModel Field)> OnPrompt(string text, bool inLoop)
     {
         Server.WorkflowBlocksAnswer = RouteAnswer.Api("workflows-blocks", "listed");
-        Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", "found");
+        if (inLoop)
+        {
+            var found = Golden("workflows-slug", "found");
+            var spec = found["spec"]!;
+            spec["nodes"] = JsonNode.Parse("""[{"id":"start","type":"manual","config":{}},{"id":"each","type":"for_each","config":{"items":"{{trigger.payload}}"}},{"id":"agent","type":"run_agent","title":"Check the repos","config":{"prompt":"x"}},{"id":"gather","type":"collect","config":{}}]""");
+            spec["edges"] = JsonNode.Parse("""[{"from":"start","to":"each"},{"from":"each","to":"agent"},{"from":"agent","to":"gather"}]""");
+            Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, found.ToJsonString());
+        }
+        else
+        {
+            Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", "found");
+        }
+
         Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Api("workflows-slug-runs", "list-three");
         var run = Golden("workflow-runs-run", "finished");
         run["id"] = NewestRun;
@@ -40,10 +55,11 @@ public sealed class WorkflowsFieldPickerFramesTests : FrameHost
         await shell.Workflows.OpenSettings(CancellationToken.None);
         await Until(window, () => shell.Workflows.Editor.Fields.Count > 0 && Visible(window, "EditorFields"), "the editor never showed the agent step's fields");
         var field = shell.Workflows.Editor.Fields.Single(static f => string.Equals(f.Name, "prompt", StringComparison.Ordinal));
-        field.Text = string.Empty;
+        field.Text = text;
         Settle(window);
         var box = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.IsEffectivelyVisible && ReferenceEquals(t.DataContext, field));
         Assert.True(box.Focus(NavigationMethod.Tab));
+        box.CaretIndex = text.Length;
         return (window, box, field);
     }
 
@@ -86,5 +102,33 @@ public sealed class WorkflowsFieldPickerFramesTests : FrameHost
 
         Assert.True(Visible(window, "EditorFields"), "Escape closed the sheet as well");
         Assert.Equal("/", field.Text);   // the typed slash stays
+    });
+
+    [Fact]
+    public Task A_slash_after_a_word_and_a_space_opens_the_picker() => OnUi(async () =>
+    {
+        var (window, box, field) = await OnPrompt("Hi ", inLoop: false);
+
+        window.KeyTextInput("/");
+        await Until(window, () => Picker(box).IsEffectivelyVisible, "typing / after 'Hi ' never opened the picker");
+
+        Assert.Equal("Hi /", field.Text);
+        Frame(window, "slash-after-text-1280", "workflows-picker-");
+    });
+
+    [Fact]
+    public Task In_a_for_each_body_the_picker_also_offers_the_loop_and_workflow_rows() => OnUi(async () =>
+    {
+        var (window, box, _) = await OnPrompt(string.Empty, inLoop: true);
+
+        window.KeyTextInput("/");
+        await Until(window, () => Picker(box).IsEffectivelyVisible, "typing / never opened the picker");
+
+        var texts = Picker(box).GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text ?? string.Empty).ToList();
+        Assert.Contains("This loop", texts, StringComparer.Ordinal);
+        Assert.Contains("This workflow", texts, StringComparer.Ordinal);
+        Assert.Contains("item", texts, StringComparer.Ordinal);
+        Assert.Contains("itemIndex", texts, StringComparer.Ordinal);
+        Frame(window, "in-loop-1280", "workflows-picker-");
     });
 }
