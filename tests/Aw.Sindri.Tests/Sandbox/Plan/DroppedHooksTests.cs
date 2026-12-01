@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Tests.Library;
 
 namespace Aw.Sindri.Tests.Sandbox.Plan;
 
@@ -22,6 +23,12 @@ public sealed class DroppedHooksTests
         Assert.NotNull(actual);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(actual)), actual);
     }
+
+    // The installed command shapes the lever installers write (tests/fixtures/hooks/installed-commands.json); the installer suite reads the same file (#4712).
+    private static JsonNode InstalledCommands() =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(LibraryValidateTests.RepoRoot(), "tests", "fixtures", "hooks", "installed-commands.json")))!;
+
+    private static string Render(string shape, string id) => shape.Replace("<hooks>", Hooks, StringComparison.Ordinal).Replace("<id>", id, StringComparison.Ordinal);
 
     [Fact, Trait("Lane", "unit")]
     public void A_dropped_command_goes_with_the_group_and_the_event_it_leaves_empty()
@@ -63,17 +70,37 @@ public sealed class DroppedHooksTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Every_dropped_inventory_row_is_removed_bare_and_inside_the_cost_wrapper()
+    public void Every_dropped_inventory_row_is_removed_in_each_installed_shape()
     {
-        string[] expected = ["external-write-guard", "record-teammate-name", "scope-gate", "send-gate"];
+        var fixture = InstalledCommands();
+        var shapes = fixture["shapes"]!.AsObject().Select(s => (string)s.Value!).ToArray();
+        var named = fixture["dropped"]!.AsObject().Select(d => d.Key).Order(StringComparer.Ordinal).ToArray();
         var dropped = HookInventory.Scripts.Where(s => s.Treatment == HookTreatment.Drop).Select(s => s.Name).ToArray();
-        var groups = dropped.SelectMany(n => new JsonNode?[] { Group(".*", $"{Hooks}/{n}.sh # aw:{n}"), Group(".*", $"{Hooks}/hook-run.sh aw:{n} {Hooks}/{n}.sh # aw:{n}") }).ToArray();
+        var groups = dropped.SelectMany(n => shapes.Select(shape => (JsonNode?)Group(".*", Render(shape, n)))).ToArray();
         var settings = new JsonObject { ["hooks"] = new JsonObject { ["PreToolUse"] = new JsonArray(groups) }, ["model"] = "opus" };
 
         var filtered = DroppedHooks.WithoutDroppedHooks(settings.ToJsonString());
 
-        Assert.Equal(expected, dropped);
+        Assert.Equal(named, dropped);
+        Assert.All(fixture["dropped"]!.AsObject(), d => Assert.True(DroppedHooks.Names(Render((string)fixture["shapes"]![(string)d.Value!]!, d.Key), d.Key), d.Key));
         AssertSameJson(new JsonObject { ["hooks"] = new JsonObject(), ["model"] = "opus" }, filtered);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Settings_with_comments_and_trailing_commas_lose_only_the_dropped_hooks()
+    {
+        var settings = string.Join(
+            '\n',
+            "{",
+            "  // the owner's note: Claude Code reads this file with comments",
+            "  \"hooks\": {",
+            $"    \"PreToolUse\": [ {KeptGroup().ToJsonString()}, {Group("SendMessage", $"{Hooks}/hook-run.sh aw:send-gate {Hooks}/send-gate.sh # aw:send-gate").ToJsonString()}, ],",
+            "  },",
+            "}");
+
+        var filtered = DroppedHooks.WithoutDroppedHooks(settings);
+
+        AssertSameJson(new JsonObject { ["hooks"] = new JsonObject { ["PreToolUse"] = new JsonArray(KeptGroup()) } }, filtered);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -84,6 +111,7 @@ public sealed class DroppedHooksTests
     [InlineData("""{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":7},{"type":"prompt","prompt":"send-gate.sh"}]}]}}""")]
     [InlineData("""["/h/send-gate.sh"]""")]
     [InlineData("null")]
+    [InlineData("""{ /* kept */ "model": "opus", }""")]
     public void Settings_with_no_dropped_hook_come_back_as_the_same_text(string settings) =>
         Assert.Same(settings, DroppedHooks.WithoutDroppedHooks(settings));
 
@@ -93,4 +121,45 @@ public sealed class DroppedHooksTests
     [InlineData("""{"hooks":{"PreToolUse":[""")]
     public void Text_that_is_not_json_gives_no_settings(string settings) =>
         Assert.Null(DroppedHooks.WithoutDroppedHooks(settings));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/hook-run.sh aw:scope-gate /home/o/.claude/hooks/scope-gate.sh # aw:scope-gate", "scope-gate")]
+    [InlineData("/home/o/.claude/hooks/hook-run.sh aw:send-gate /home/o/.claude/hooks/send-gate.sh # aw:send-gate", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/hook-run.sh aw:send-gate /home/o/.claude/hooks/send-gate.sh", "send-gate")]
+    [InlineData("'/home/o/.agentic-workflow/hooks/adapters/codex.sh' '/home/o/.agentic-workflow/hooks/send-gate.sh' # aw:send-gate", "send-gate")]
+    public void Dropped_hook_is_matched_inside_the_cost_wrapper(string command, string hook) =>
+        Assert.True(DroppedHooks.Names(command, hook));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/external-write-guard.sh # aw:external-write-guard", "external-write-guard")]
+    [InlineData("/home/o/.claude/hooks/record-teammate-name.sh # aw:record-teammate-name", "record-teammate-name")]
+    public void Dropped_hook_is_matched_in_its_bare_tagged_form(string command, string hook) =>
+        Assert.True(DroppedHooks.Names(command, hook));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/opt/renamed/guard # aw:external-write-guard", "external-write-guard")]
+    [InlineData("notify --quiet aw:send-gate", "send-gate")]
+    public void Dropped_hook_is_matched_by_its_tag_alone(string command, string hook) =>
+        Assert.True(DroppedHooks.Names(command, hook));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/send-gate.sh", "send-gate")]
+    [InlineData("send-gate.sh", "send-gate")]
+    [InlineData("bash \"$HOME/.claude/hooks/scope-gate.sh\" --strict", "scope-gate")]
+    [InlineData("sh '/home/o/my hooks/scope-gate.sh'", "scope-gate")]
+    public void Dropped_hook_is_matched_by_its_script_file_name_without_a_tag(string command, string hook) =>
+        Assert.True(DroppedHooks.Names(command, hook));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/home/o/.claude/hooks/block-destructive.sh # aw:block-destructive", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/my-send-gate.sh", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/send-gate-x.sh", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/send-gate.sh.bak", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/send-gate/run.sh", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/notify.sh # aw:send-gate-report", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/notify.sh # aw:send-gate2", "send-gate")]
+    [InlineData("/home/o/.claude/hooks/notify.sh # raw:send-gate", "send-gate")]
+    [InlineData("", "send-gate")]
+    public void A_command_that_only_resembles_the_hook_is_not_matched(string command, string hook) =>
+        Assert.False(DroppedHooks.Names(command, hook));
 }
