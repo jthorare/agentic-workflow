@@ -157,7 +157,13 @@ internal sealed class FieldPickerViewModel : ObservableObject
         var start = slash ? _anchor : Math.Clamp(caret, 0, text.Length);
         var end = slash ? _anchor + 1 + FilterOf(text).Length : start;   // the slash and what was typed after it are replaced
         _ = Close();
-        return Insert(text[..start], text[end..], row.Reference);
+        var before = text[..start];
+        if (!slash && before.Length > 0 && !char.IsWhiteSpace(before[^1]) && !before.EndsWith('{'))
+        {
+            before += " ";   // a fix put the picker at the caret: the reference does not stick to the word before it (the caret moves with it)
+        }
+
+        return Insert(before, text[end..], row.Reference);
     }
 
     private FieldPickerEdit Insert(string before, string after, string reference)
