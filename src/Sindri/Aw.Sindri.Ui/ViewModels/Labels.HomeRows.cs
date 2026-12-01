@@ -82,4 +82,18 @@ internal static partial class Labels
         "agent-limited" => "limited",
         _ => null,
     };
+
+    /// <summary>The loading line before the first read answers.</summary>
+    internal const string HomeLoading = "Reading Home…";
+
+    /// <summary>The line a failed read of Home shows (home spec §7.3).</summary>
+    internal const string HomeReadFailed = "Couldn't read Home";
+
+    /// <summary>The Retry button's word.</summary>
+    internal const string HomeRetry = "Retry";
+
+    /// <summary>The snoozed toggle's words.</summary>
+    /// <param name="count">The snoozed rows.</param>
+    /// <returns>The words.</returns>
+    internal static string HomeSnoozedToggle(int count) => string.Create(CultureInfo.InvariantCulture, $"Snoozed ({count})");
 }

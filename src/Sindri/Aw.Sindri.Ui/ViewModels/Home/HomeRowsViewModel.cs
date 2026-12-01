@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels.Rows;
 namespace Aw.Sindri.Ui.ViewModels.Home;
 
 /// <summary>The Home page as rows (home spec §7.1, U1): the tabs with their counts, and the groups of the selected split in the order the API ranked them.</summary>
-internal sealed class HomeRowsViewModel : ObservableObject
+internal sealed partial class HomeRowsViewModel : ObservableObject
 {
     private readonly List<HomeRowItem> _rows = [];
 
