@@ -111,6 +111,15 @@ internal sealed partial class BuildMapService(
 
     private async ValueTask<Result<MapBuildReport>> Save(Reading read, IReadOnlyList<ContextRepo> profileRepos, IReadOnlyList<ContextRepo> mappedRepos, CancellationToken cancellationToken)
     {
+        // #4842: a node whose key the scrubber would redact or block never enters the draft (a key is stored and answered raw). It goes before everything else sees the keys: the surface picker's model prompt, the concept pass and the write.
+        var scrubbers = inputs.Scrubbers.For(read.Settings.ExtraPatterns);
+        if (scrubbers.IsError)
+        {
+            return scrubbers.Error;
+        }
+
+        var secrets = new SecretKeyDrop(scrubbers.Value.Egress);
+        read = read with { Found = secrets.Found(read.Found) };
         var cut = await CutBasis(read, profileRepos, mappedRepos, cancellationToken).ConfigureAwait(false);
         if (cut.IsError)
         {
@@ -121,10 +130,10 @@ internal sealed partial class BuildMapService(
         // The concepts ('index.concepts' pins of the mapped repos first) are derived over the whole joined graph (records and decisions included) and saved in the draft, so reads never call a model.
         // A namer or a code index that can't answer leaves the deterministic names or the plain grouping and says so as a degraded note.
         // The structure checks (map structure spec §4) run on the joined graph before the concept pass and before any write: a refused build pays for neither and leaves the last draft and the current map as they were.
-        var joined = Join(WithoutDerivedConcepts(kept), read.Found);
+        var joined = secrets.Graph(Join(WithoutDerivedConcepts(kept), read.Found));
         // Jev's rows over the build's action lookalikes ride in the draft with the cuts' undo rows: an override hides or folds a node on read, so a person can see it and undo it.
         var surfaces = await namers.Surfaces.Run(read.Settings, read.Found, current, read.Spent, cancellationToken).ConfigureAwait(false);
-        undo = [.. undo, .. surfaces.Rows];
+        undo = secrets.Overrides([.. undo, .. surfaces.Rows]);
         var measured = MapChecks.Measure(joined, read.Settings.CheckLimits);
         var checks = measured.Decide(read.Settings.Checks);
         if (checks.Refusal is { } refused)
@@ -134,7 +143,7 @@ internal sealed partial class BuildMapService(
 
         var concepts = await namers.Concepts.Run(read.Settings, joined, [.. mappedRepos.SelectMany(r => r.Concepts)], mappedRepos, cancellationToken).ConfigureAwait(false);
         var draft = await store.SaveDraft(new MapImport(read.Name, read.Commit, concepts.Graph, undo, read.Heads) { Ruleset = ruleset, PinHashes = MapRuleset.PinHashes(mappedRepos), Dropped = read.Dropped, Checks = checks.Stored }, at, cancellationToken).ConfigureAwait(false);
-        return draft.IsError ? draft.Error : new MapBuildReport(draft.Value, Proposed(kept, read.Found, mappedRepos.Select(r => r.Name.Value).ToList()), [.. read.Degraded, .. checks.Notes, .. concepts.Notes], read.Heads) { Structure = replaced, Checks = measured, Notes = [.. concepts.ReportNotes, .. read.RecordNotes, .. surfaces.Note is { } note ? new[] { note } : []] };
+        return draft.IsError ? draft.Error : new MapBuildReport(draft.Value, Proposed(kept, read.Found, mappedRepos.Select(r => r.Name.Value).ToList()), [.. read.Degraded, .. checks.Notes, .. concepts.Notes], read.Heads) { SecretKeysDropped = secrets.Count, Structure = replaced, Checks = measured, Notes = [.. concepts.ReportNotes, .. read.RecordNotes, .. surfaces.Note is { } note ? new[] { note } : []] };
     }
 
     // Whether the default branch holds the commit the build read; a checkout whose default ref can't be read counts as no (the repo is then not waited on), never a failed build.
