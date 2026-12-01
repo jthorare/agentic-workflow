@@ -7,6 +7,9 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="Templates">terminals.json's rows.</param>
 internal sealed record DetectionInputs(Func<string, string?> GetEnv, Func<string, CancellationToken, ValueTask<bool>> OnPath, Func<CancellationToken, ValueTask<bool>> WarpPresent, IReadOnlyList<TerminalTemplate> Templates)
 {
+    /// <summary>The final target of a program's symlink chain on the login PATH (<c lang="text">readlink -f</c>); null when it can't be resolved. Defaults to resolving nothing, so a test fakes it.</summary>
+    public Func<string, CancellationToken, ValueTask<string?>> ResolveTarget { get; init; } = static (_, _) => ValueTask.FromResult<string?>(null);
+
     /// <summary>True on macOS, which always has a GUI session; this OS when not set (tests pin it).</summary>
     public bool IsMac { get; init; } = OperatingSystem.IsMacOS();
 }
