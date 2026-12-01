@@ -162,7 +162,7 @@ Tailscale, so the launcher prints `open session <team> in the Rex app`. It never
 
 The launcher runs these commands, each with the global flag `--autostart=false`, so it never starts a Rex server:
 
-1. `rex server status`. A non-zero exit stops the launch (exit 1) before any tmux session exists. The error names `rex server install`.
+1. `rex server status`. A non-zero exit stops the launch (exit 1) before any tmux session exists. On macOS the error says to open the Rex app, which runs the server. On Linux it names `rex server install`.
 2. `rex ls --json`. The launcher keeps a session whose label is `<team>` (compared without case): it prints the id and makes no second one.
 3. `rex new <team> --cwd <repo> --json -- <first lane's join>`. The session id is `.session_id`.
 4. `rex split -s <session id> --split=right --cwd <repo> --json -- <second lane's join>`. The block id is `.block_ids[0]`.
@@ -172,7 +172,8 @@ The launcher runs these commands, each with the global flag `--autostart=false`,
 block loses no lane. `R` is the percentage of the split the new block takes: with `n` lanes still to place, `n/(n+1)`, rounded. Three
 right-hand lanes get 67, then 50, and end the same height. A team of one lane runs `rex new` only.
 
-- With no `rex` on `PATH` the launch stops (exit 1) with one line that names Superlogical's Linux install and `rex server install`.
+- With no `rex` on `PATH` the launch stops (exit 1) with one line. On macOS it says to put the `rex` the Rex app installs on
+  `PATH`. On Linux it names Superlogical's Linux install and `rex server install`.
 - A `rex ls --json` answer that is not `{"sessions": [...]}` with a string `label` and `session_id` per row stops the launch
   (exit 1). The error shows the first line of the answer, and the launcher makes no session.
 - A `rex new` or `rex split` that fails, or returns no id, stops the launch (exit 1). The error names the lane and the command. It
@@ -181,7 +182,7 @@ right-hand lanes get 67, then 50, and end the same height. A team of one lane ru
 - `aw-meta-launch --init-launcher --viewer rex` writes the kind. Detection never picks it.
 - A block whose lane ended does not come back on a rerun. Run `rex kill <session id>`, then launch again.
 
-The command sequence comes from Superlogical's CLI reference. Nobody has run it against a real `rex` yet: the suite
+The command sequence comes from Superlogical's CLI reference, rechecked against its docs on 2026-11-30. Nobody has run it against a real `rex` yet: the suite
 `scripts/tests/meta-launch-rex.test.sh` uses a fake. The first run on a box with Rex is the owner's check.
 
 **Sindri (C#).** The C# reader accepts the kind (issue 4698). Sindri has no Rex viewer. Its own launches open nothing and

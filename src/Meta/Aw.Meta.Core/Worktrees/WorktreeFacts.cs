@@ -24,6 +24,9 @@ internal sealed record WorktreeFacts
     /// <summary>The lock's reason.</summary>
     public string? LockReason { get; init; }
 
+    /// <summary>How long the lock has stood (now minus the time git's lock file was written); null when that time can't be read.</summary>
+    public TimeSpan? LockedFor { get; init; }
+
     /// <summary>Whether its directory is gone.</summary>
     public bool DirectoryMissing { get; init; }
 

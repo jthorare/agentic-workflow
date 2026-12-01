@@ -75,6 +75,70 @@ public sealed class HookCostLinesTests
         Assert.Equal(new HookCostSkips(CutOff: 0, Oversize: 0, Invalid: 1), batch.Skips);
     }
 
+    // Item 15 of issue 4630: a ts that is a number and no whole one in a long's range was a record with no time. The record
+    // contract says "integer or null", so anything else is a broken line.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("99999999999999999999")]
+    [InlineData("-99999999999999999999")]
+    [InlineData("2.5e11")]
+    [InlineData("1795510634.5")]
+    [InlineData("\"1795510634\"")]
+    [InlineData("true")]
+    public void A_record_whose_ts_is_no_whole_number_in_range_is_skipped_and_counted(string ts)
+    {
+        var broken = HookCostLine.Of("done-gate", us: 2_000, ts: 424242).Replace("\"ts\":424242", "\"ts\":" + ts, StringComparison.Ordinal);
+
+        var batch = HookCostLines.Parse(HookCostLine.Of("done-gate", us: 1_000) + broken);
+
+        Assert.Contains("\"ts\":" + ts, broken, StringComparison.Ordinal);
+        Assert.Equal(1_000, Assert.Single(batch.Records).Us);
+        Assert.Equal(new HookCostSkips(CutOff: 0, Oversize: 0, Invalid: 1), batch.Skips);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_ts_of_0_is_a_record_dated_1970()
+    {
+        var batch = HookCostLines.Parse(HookCostLine.Of("done-gate", us: 1_000, ts: 0));
+
+        Assert.Equal(0, Assert.Single(batch.Records).Ts);
+        Assert.Equal(HookCostSkips.None, batch.Skips);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("\"ts\":null,")]
+    [InlineData("")]
+    public void A_ts_that_is_null_or_absent_is_a_record_with_no_time(string ts)
+    {
+        var line = HookCostLine.Of("done-gate", us: 1_000, ts: 424242).Replace("\"ts\":424242,", ts, StringComparison.Ordinal);
+
+        var batch = HookCostLines.Parse(line);
+
+        Assert.DoesNotContain("424242", line, StringComparison.Ordinal);
+        Assert.Null(Assert.Single(batch.Records).Ts);
+        Assert.Equal(HookCostSkips.None, batch.Skips);
+    }
+
+    // Only bash writes "wd", and only as 1 (docs/hooks/hook-costs.md "Fields"): any other value was read as an ordinary timed
+    // call, inside the p95. It is a broken line.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("2")]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("1.5")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("\"1\"")]
+    public void A_record_whose_wd_is_not_1_is_skipped_and_counted(string wd)
+    {
+        var broken = HookCostLine.Of("done-gate", us: 10_002_000, wd: true).Replace("\"wd\":1", "\"wd\":" + wd, StringComparison.Ordinal);
+
+        var batch = HookCostLines.Parse(HookCostLine.Of("done-gate", us: 1_000) + broken + HookCostLine.Of("done-gate", us: 10_002_000, wd: true));
+
+        Assert.Contains("\"wd\":" + wd, broken, StringComparison.Ordinal);
+        Assert.Equal([false, true], batch.Records.Select(static r => r.WatchdogKill));
+        Assert.Equal(new HookCostSkips(CutOff: 0, Oversize: 0, Invalid: 1), batch.Skips);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void The_last_second_a_date_can_hold_is_still_a_record()
     {

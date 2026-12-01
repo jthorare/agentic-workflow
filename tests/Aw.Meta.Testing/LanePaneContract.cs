@@ -70,6 +70,21 @@ public abstract class LanePaneContract
         Expect.That(missing.IsSuccess && missing.Value is null, "no pid for a missing session");
     }
 
+    /// <summary>The pane's width is read for a live session and is null for a missing one.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task The_pane_width_is_read_for_a_live_session_and_null_for_a_missing_one()
+    {
+        var (pane, start) = await Create();
+        start("t1-api", "claude", 0);
+
+        var live = await pane.Width("t1-api", _none);
+        var missing = await pane.Width("t1-ui", _none);
+
+        Expect.That(live.IsSuccess && live.Value is > 0, "a width above zero for a live session");
+        Expect.That(missing.IsSuccess && missing.Value is null, "no width for a missing session");
+    }
+
     /// <summary>Typing, pressing Enter and reading the pane work for a live session and fail for a missing one.</summary>
     /// <returns>A task.</returns>
     [Fact]
