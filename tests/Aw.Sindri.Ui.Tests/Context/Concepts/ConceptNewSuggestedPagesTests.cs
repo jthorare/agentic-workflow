@@ -37,6 +37,7 @@ public sealed class ConceptNewSuggestedPagesTests
         await page.OpenConcept(Billing, Token);
         page.Whole.ChooseTab("pages");
         await page.ConceptPagesRead;
+        await page.SeenWritten;
     }
 
     private static void Rebuild(FakeSindriApi api, params string[]? keys) =>
@@ -70,10 +71,10 @@ public sealed class ConceptNewSuggestedPagesTests
     [Fact]
     public async Task Opening_the_pages_section_clears_the_line()
     {
-        var api = Serving("p/a");
+        var api = Serving("surface:screen/week");
         var prefs = new Preferences(new InMemoryPreferencesStore());
         var page = await ConceptPage.Shown(api, prefs);
-        Rebuild(api, "p/a", "p/b");
+        Rebuild(api, "surface:screen/week", "surface:screen/availability");
         await page.ReadMapTop(Token);
 
         await OpenPagesSection(page);
@@ -87,14 +88,14 @@ public sealed class ConceptNewSuggestedPagesTests
     [Fact]
     public async Task A_later_rebuild_with_more_pages_starts_the_count_again()
     {
-        var api = Serving("p/a");
+        var api = Serving("surface:screen/week");
         var page = await ConceptPage.Shown(api, new Preferences(new InMemoryPreferencesStore()));
-        Rebuild(api, "p/a", "p/b");
+        Rebuild(api, "surface:screen/week", "surface:screen/availability");
         await page.ReadMapTop(Token);
         await OpenPagesSection(page);
         page.CloseConcept();
 
-        Rebuild(api, "p/a", "p/b", "p/c");
+        Rebuild(api, "surface:screen/week", "surface:screen/availability", "surface:screen/time-off");
         await page.ReadMapTop(Token);
 
         Expect.Equal("1 new suggested page", Card(page).NewSuggestedText);

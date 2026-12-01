@@ -22,6 +22,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
     {
         _zone = zone ?? (() => TimeZoneInfo.Local);
         Panel = new NodePanelViewModel(LookUp, Jump);
+        Pages.Expanded += (_, _) => NotePagesShown();   // Show all draws the rest of the rows: they count as shown too
         Panel.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(Panel.IsOpen), StringComparison.Ordinal) && !Panel.IsOpen && ShowAreaList)

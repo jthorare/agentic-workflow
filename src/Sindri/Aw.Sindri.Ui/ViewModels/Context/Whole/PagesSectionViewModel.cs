@@ -50,6 +50,12 @@ internal sealed class PagesSectionViewModel : ObservableObject
     /// <summary>Gets the suggested rows' page keys, in the section's order.</summary>
     internal IReadOnlyList<string> SuggestedKeys => [.. _all.Where(static r => !r.Owner).Select(static r => r.Key)];
 
+    /// <summary>Gets the page keys of the suggested rows the section draws now: the first <see cref="Cap"/> until Show all.</summary>
+    internal IReadOnlyList<string> DrawnSuggestedKeys => [.. Rows.Where(static r => !r.Owner).Select(static r => r.Key)];
+
+    /// <summary>Raised when Show all draws the rows past the cap.</summary>
+    internal event EventHandler? Expanded;
+
     /// <summary>Gets the pages shown, in the section's order.</summary>
     public IReadOnlyList<PageRowViewModel> Rows => _showingAll ? _all : [.. _all.Take(Cap)];
 
@@ -146,6 +152,7 @@ internal sealed class PagesSectionViewModel : ObservableObject
         {
             _showingAll = true;
             Changed();
+            Expanded?.Invoke(this, EventArgs.Empty);
         }
     }
 
