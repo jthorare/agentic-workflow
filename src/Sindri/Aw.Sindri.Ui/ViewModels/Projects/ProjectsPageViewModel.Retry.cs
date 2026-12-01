@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Api;
+
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
 /// <summary>The Projects page (<see cref="ProjectsPageViewModel"/>, continued): Try again after a failed read or a failing source (issue 3063).</summary>
@@ -17,5 +19,20 @@ internal sealed partial class ProjectsPageViewModel
     /// <summary>Reads the list again.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the list is shown.</returns>
-    internal Task Retry(CancellationToken cancellationToken) => throw new NotSupportedException();
+    internal async Task Retry(CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        try
+        {
+            await Read(url, cancellationToken).ConfigureAwait(true);
+        }
+        catch (HttpRequestException e)
+        {
+            Fail(SindriUiErrors.Unreachable.With(e.Message));
+        }
+    }
 }

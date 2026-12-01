@@ -42,8 +42,8 @@ internal static partial class Labels
     /// <summary>The longest note the card's face shows, in characters.</summary>
     internal const int ProjectNoteFaceMax = 80;
 
-    /// <summary>The page when a read failed: the reason follows.</summary>
-    internal static string ProjectsFailed(Error error) => "Couldn't read the projects just now. " + InstanceRefused(error);
+    /// <summary>The page when a read failed. The reason and code sit in the line's tooltip (<see cref="InstanceRefused"/>).</summary>
+    internal const string ProjectsFailed = "Couldn't read the projects just now.";
 
     /// <summary>One source's part of the freshness line: its name, then its served text. Context's text already names it ("Context is not answering").
     /// Sindri's row is served only when its own PR, check and agent read failed, and its text is that error's first line, so the app says what is missing instead.</summary>

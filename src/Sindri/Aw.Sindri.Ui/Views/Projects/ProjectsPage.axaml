@@ -163,7 +163,8 @@
     </Grid>
     <TextBlock x:Name="ProjectsFreshness" Classes="caption subtle" Classes.failing="{Binding FreshnessFailing}" Text="{Binding Freshness}" TextWrapping="Wrap" />
 
-    <TextBlock x:Name="ProjectsError" Classes="caption subtle" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock x:Name="ProjectsError" Classes="caption subtle" Text="{Binding Error}" ToolTip.Tip="{Binding ErrorDetail}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Button x:Name="ProjectsRetry" Content="{Binding RetryText}" Click="OnRetry" IsVisible="{Binding ShowsRetry}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
 
     <!-- Loading: row-shaped placeholders on the 40 px rhythm, no text. -->
     <StackPanel x:Name="ProjectsLoading" IsVisible="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw">
