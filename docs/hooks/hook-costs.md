@@ -149,7 +149,7 @@ apply: `mkdir` the first time the folder is missing, and the sampled `wc -c` of 
    `hooks.json` do not change, so the hash Codex trusts a hook by stays the same.
 2. **Claude Code: the wrapped hooks only.** `config/hooks/hook-run.sh <id> <script> [args...]` sits in front of the script in
    the command line. It reads stdin once, runs the script with that text on its stdin, and passes stdout, stderr and the exit
-   code through unchanged. A missing script still exits 127.
+   code through unchanged. A missing script still exits 127 (126 on bash 3.2, where `exec` reports it that way).
 
 ### How the wrapper passes output
 
@@ -160,9 +160,12 @@ killed wrapper leaves no file behind.
 - **stdout and stderr.** One reader per stream prints the text to the wrapper's own stdout or stderr and counts its bytes. A
   reader keeps the text until the stream ends, then prints it once.
 - **Exit code.** The script's own. `1` when the result pipe ends without one.
-- **`TERM` and `INT`.** The wrapper sends the signal on to the script's pid, so the script's own trap runs. The wrapper ends
+- **`TERM` and `INT`.** The wrapper sends the signal on to the script's pid, so the script's own trap runs (`TERM` only on bash 3.2, see Limits). The wrapper ends
   when the script does and exits with what the script returned: `143` or `130` when the signal ended it. The wrapper still writes the record.
-  Whether Claude Code signals the one pid or the process group at a hook timeout is unknown; both give the same result.
+- **What Claude Code sends at a hook timeout** (measured on Claude Code 2.1.333, issue 4621). It sends `TERM` to the whole
+  process group of the `sh -c` that runs the command line, so the script and every child get it straight from the host. It
+  never sends `INT`. About 1.5 s later a `KILL` ends whatever is left. It drops anything the hook prints after the `TERM`:
+  a block a `TERM` trap prints is not used, so a timeout always fails open.
 
 Limits:
 
@@ -174,7 +177,13 @@ Limits:
   record written), whatever child holds the streams.
 - On bash older than 4.1 a NUL byte ends the text read at that point (the rest of that stream is lost, not skipped).
 - bash older than 4.1 (macOS `/bin/bash` 3.2) reads the payload one byte per call. That takes about 0.35 s for 1 MiB,
-  against 0.05 s. Only bash 5.2 has run the signal tests.
+  against 0.05 s.
+- On bash 3.2 the script starts with `INT` and `QUIT` ignored, because bash 3.2 starts a process substitution that way. A
+  shell can't trap a signal it inherits as ignored, so an `INT` never reaches the script's trap and the script runs on.
+  `TERM` works. The host sends only `TERM`, so a timeout works the same as on bash 5.
+- bash 3.2.57 (the `bash:3.2` Docker image, on Linux) ran eight checks by hand. They were passthrough, a NUL in the payload
+  and in the output, closed stdin, 1 MiB of stdin, `TERM` and `INT`. All match bash 5.2 except the missing script's exit code and `INT`, both
+  above. Nobody has run them on a Mac yet.
 
 ### Which Claude hooks are wrapped
 
