@@ -236,13 +236,15 @@
           <fv:FileMapTree x:Name="FileMapHost" DataContext="{Binding FileMap}" />
         </Border>
         <Border x:Name="ContextInspector" IsVisible="{Binding InspectorOpen}" ClipToBounds="True" HorizontalAlignment="Right" Width="480" Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1,0,0,0">
-          <!-- No ScrollViewer here: while the inspector is hidden its template is never applied, so the hosts would not be in the visual tree. -->
-          <StackPanel Spacing="{StaticResource Size.PanelGap}">
-            <rv:MapReviewPanel x:Name="ReviewHost" DataContext="{Binding Review}" />
-            <nv:NodeCard x:Name="NodeHost" DataContext="{Binding Node}" />
-            <sv:SourcesPanel x:Name="SourcesHost" DataContext="{Binding Sources}" />
-            <cv:CodeCallsPanel x:Name="CodeHost" DataContext="{Binding Code}" />
-          </StackPanel>
+          <!-- The inspector scrolls so the code lens stays reachable at any height; a hidden ScrollViewer never applies its template, so host lookups go through the logical tree. -->
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="{StaticResource Size.PanelGap}">
+              <rv:MapReviewPanel x:Name="ReviewHost" DataContext="{Binding Review}" />
+              <nv:NodeCard x:Name="NodeHost" DataContext="{Binding Node}" />
+              <sv:SourcesPanel x:Name="SourcesHost" DataContext="{Binding Sources}" />
+              <cv:CodeCallsPanel x:Name="CodeHost" DataContext="{Binding Code}" />
+            </StackPanel>
+          </ScrollViewer>
         </Border>
       </Panel>
       <!-- The one key-hint row under the list (#3677). -->
