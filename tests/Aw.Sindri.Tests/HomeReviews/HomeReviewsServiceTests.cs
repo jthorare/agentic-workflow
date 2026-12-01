@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Events;
@@ -11,7 +10,6 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.HomeReviews;
-using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.HomeReviews;
@@ -88,7 +86,7 @@ public sealed class HomeReviewsServiceTests
         _reviews.Waiting = [Pull(ReviewWaitingKind.Requested, "review requested", opened: 1, activity: 5)];
         _ = await Tick();
 
-        _reviews.Connect = new ReviewConnect("SND-REVIEW-008", "connect", "Connect GitHub", Connection: null);
+        _reviews.Unavailable = true;
         _reviews.Waiting = [];
         var pass = await Tick();
 
@@ -143,22 +141,14 @@ public sealed class HomeReviewsServiceTests
     private async Task<IReadOnlyList<LedgerEvent>> Events(long after = 0) =>
         [.. (await _h.Store.ReadAfter(after, 1000, Token)).Value.Where(static e => e.Envelope.Type.StartsWith("home.", StringComparison.Ordinal))];
 
-    // The Reviews list as the collector reads it: the Waiting on you group holds Waiting, or the connect state replaces the list.
-    private sealed class FakeReviews : IService<ListReviewsRequest, ListReviewsResponse>
+    // The Waiting on you rows as the collector reads them: null when the list is unavailable (no connection or login).
+    private sealed class FakeReviews : IWaitingReviews
     {
         internal IReadOnlyList<ReviewRow> Waiting { get; set; } = [];
 
-        internal ReviewConnect? Connect { get; set; }
+        internal bool Unavailable { get; set; }
 
-        public ValueTask<Result<ListReviewsResponse>> Handle(ListReviewsRequest request, CancellationToken cancellationToken)
-        {
-            IReadOnlyList<ReviewListGroup> groups = Connect is null
-                ? [new ReviewListGroup(ReviewGroupKind.Waiting, "Waiting on you", Waiting.Count == 0 ? [] : [new ReviewSection(ReviewSectionBy.Repo, Key: null, "jthorare/agentic-workflow", Waiting)])]
-                : [];
-            var response = new ListReviewsResponse(
-                new AsOf(Cursor: 0, LedgerHead: 0, ProjectedAt: null, Rebuilding: false, Stalled: false), Connect is null ? "jthorare" : null, LoginPrompt: null, Notice: null, Freshness: [], Stale: null,
-                new ReviewLibrary("ok", Docs: 0, WithErrors: 0, UnreadableRoots: 0, Text: string.Empty), Waiting.Count, groups, Empty: null, Connect);
-            return ValueTask.FromResult(Results.Success(response));
-        }
+        public ValueTask<IReadOnlyList<ReviewRow>?> Read(CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IReadOnlyList<ReviewRow>?>(Unavailable ? null : Waiting);
     }
 }

@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Kernel.Services;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.HomeWrites;
 using Aw.Sindri.Core.Ids;
@@ -8,7 +7,6 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.ListReviews;
 
 namespace Aw.Sindri.Features.HomeReviews;
 
@@ -18,12 +16,12 @@ namespace Aw.Sindri.Features.HomeReviews;
 /// the why chip when new commits follow the owner's review. With no usable GitHub connection or no login it writes nothing and keeps its rows: the pass is ok and its
 /// summary says 'reviews-unavailable'.
 /// </summary>
-/// <param name="reviews">The Reviews list.</param>
+/// <param name="reviews">The Waiting on you rows of the Reviews list.</param>
 /// <param name="view">The Home rows this collector raised before.</param>
 /// <param name="writer">Appends the pass's events.</param>
 /// <param name="scrubber">Scrubs the PR's title and author before they reach a row.</param>
 /// <param name="clock">The read time each row's source carries.</param>
-internal sealed class HomeReviewsService(IService<ListReviewsRequest, ListReviewsResponse> reviews, IHomeViewReader view, HomeRowWriter writer, ITextScrubber scrubber, TimeProvider clock) : IScheduledService
+internal sealed class HomeReviewsService(IWaitingReviews reviews, IHomeViewReader view, HomeRowWriter writer, ITextScrubber scrubber, TimeProvider clock) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Puts pull requests that wait on the owner's review on Home, and takes them off once reviewed.";
@@ -43,8 +41,8 @@ internal sealed class HomeReviewsService(IService<ListReviewsRequest, ListReview
     public async ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var list = await reviews.Handle(new ListReviewsRequest(), cancellationToken).ConfigureAwait(false);
-        if (list.IsError || list.Value.Connect is not null || list.Value.Login is null)
+        var waiting = await reviews.Read(cancellationToken).ConfigureAwait(false);
+        if (waiting is null)
         {
             return new ScheduledResult(Idle: true, $"ok: {Unavailable}");
         }
@@ -56,11 +54,7 @@ internal sealed class HomeReviewsService(IService<ListReviewsRequest, ListReview
         }
 
         var now = clock.GetUtcNow();
-        var wanted = list.Value.Groups
-            .Where(static g => g.Kind == ReviewGroupKind.Waiting)
-            .SelectMany(static g => g.Sections)
-            .SelectMany(static s => s.Rows)
-            .Where(static r => r.Waiting is not null)
+        var wanted = waiting
             .Select(r => HomeReviewRows.Waiting(r, now, scrubber))
             .ToList();
         var plan = HomeReconcile.Plan(wanted, held.Value);
