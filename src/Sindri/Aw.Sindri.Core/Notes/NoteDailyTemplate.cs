@@ -26,14 +26,26 @@ public static partial class NoteDailyTemplate
     private static string Token(string token, DateOnly date, TimeOnly time) => token switch
     {
         ['[', .. var literal, ']'] => literal,
-        "YYYY" => date.ToString("yyyy", CultureInfo.InvariantCulture),
-        "YY" => date.ToString("yy", CultureInfo.InvariantCulture),
-        "M" => date.ToString("%M", CultureInfo.InvariantCulture),
-        "D" => date.ToString("%d", CultureInfo.InvariantCulture),
-        "DD" => date.ToString("dd", CultureInfo.InvariantCulture),
         "HH" or "mm" => time.ToString(token, CultureInfo.InvariantCulture),
-        _ => date.ToString(token, CultureInfo.InvariantCulture),   // MMMM, MMM, MM, dddd, ddd, and a literal read the same in .NET
+        _ => date.ToString(DotNetToken(token), CultureInfo.InvariantCulture),
     };
+
+    /// <summary>The .NET custom format of one moment date token; a single letter gets "%" so .NET does not read it as a standard format. MMMM, MMM, MM, dddd, ddd, HH and mm read the same in both.</summary>
+    /// <param name="token">A token the pattern of <see cref="TokenPattern"/> matched.</param>
+    /// <returns>The .NET format.</returns>
+    internal static string DotNetToken(string token) => token switch
+    {
+        "YYYY" => "yyyy",
+        "YY" => "yy",
+        "M" => "%M",
+        "D" => "%d",
+        "DD" => "dd",
+        _ => token,
+    };
+
+    /// <summary>The moment tokens and [literal] escapes this toolkit knows.</summary>
+    /// <returns>The pattern.</returns>
+    internal static Regex TokenPattern() => Tokens();
 
     [GeneratedRegex(@"\{\{(title|time|date:([^}]*))\}\}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Variable();
