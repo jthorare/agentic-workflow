@@ -67,7 +67,8 @@ public static class HomeRanker
         HomeEdgeKind.MergeOrder => "merge-order",
         HomeEdgeKind.ChildRun => "child-run",
         HomeEdgeKind.Blocks => "blocks",
-        _ => "thread-about",
+        HomeEdgeKind.ThreadAbout => "thread-about",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
 
     /// <summary>The edges by source, and the rows by id, for the walk.</summary>
