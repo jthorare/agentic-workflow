@@ -18,6 +18,7 @@ namespace Aw.Sindri.Ui.Tests.Context;
 [Lane(TestLane.Integration)]
 public sealed class SourcesPanelColumnsTests
 {
+    private const string Anchor = "feature:tabs.tab-manager";
     private const string Node = "code:src/tabs/TabManager.ts";
     private const double Tolerance = 0.5;
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -33,11 +34,13 @@ public sealed class SourcesPanelColumnsTests
     {
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
-        var ports = new ContextPorts(new FakeSindriApi(), () => null, clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { });
-        var page = new ContextPageViewModel(ports) { AnchorText = Node };
+        var catalog = new CatalogViewModel(clipboard, clock);
+        var page = new ContextPageViewModel(new ContextPorts(new FakeSindriApi(), () => new Uri("http://127.0.0.1:1/"), clipboard, clock, catalog, _ => { })) { AnchorText = Anchor };
         await page.Submit(Token);
         Assert.NotNull(page.Map);
-        var panel = new SourcesPanelViewModel(ports);
+
+        // No API for the panel: it shows only the origin row, the one with no synced source.
+        var panel = new SourcesPanelViewModel(new ContextPorts(new FakeSindriApi(), () => null, clipboard, clock, catalog, _ => { }));
         await panel.Show(page.Map, Node, Token);
         return panel;
     }
