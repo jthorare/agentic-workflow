@@ -6306,3 +6306,37 @@ static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.operator !=(Aw.
 static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.operator ==(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest? left, Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest? right) -> bool
 static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.operator !=(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? left, Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? right) -> bool
 static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.operator ==(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? left, Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? right) -> bool
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.<Clone>$() -> Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest!
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.CarriesProtectedFields.get -> bool
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out string? Until, out string? Preset, out bool UnlessReplied) -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Equals(Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest? other) -> bool
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Id.init -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Preset.get -> string?
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Preset.init -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.SnoozeHomeRowRequest(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, string? Until, string? Preset, bool UnlessReplied) -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.UnlessReplied.get -> bool
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.UnlessReplied.init -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Until.get -> string?
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Until.init -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Variant.get -> string!
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Version.get -> long
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Version.init -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.<Clone>$() -> Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse!
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.Deconstruct(out Aw.Sindri.Core.Home.HomeRow! Row) -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.Equals(Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse? other) -> bool
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.Row.get -> Aw.Sindri.Core.Home.HomeRow!
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.Row.init -> void
+Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.SnoozeHomeRowResponse(Aw.Sindri.Core.Home.HomeRow! Row) -> void
+override Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.GetHashCode() -> int
+override Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.ToString() -> string!
+override Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.GetHashCode() -> int
+override Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.ToString() -> string!
+static Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.operator !=(Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest? left, Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest? right) -> bool
+static Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest.operator ==(Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest? left, Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowRequest? right) -> bool
+static Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.operator !=(Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse? left, Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse? right) -> bool
+static Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse.operator ==(Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse? left, Aw.Sindri.Features.SnoozeHomeRow.SnoozeHomeRowResponse? right) -> bool
