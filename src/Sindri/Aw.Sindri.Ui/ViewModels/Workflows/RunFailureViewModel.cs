@@ -81,6 +81,22 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The action's words: "Re-run from here", or "Re-running…" while its call is on the way.</summary>
     public string RerunText => IsRerunning ? Labels.WfRerunBusy : Labels.WfRerunFromHere;
 
+#pragma warning disable CA1822, MA0041, IDE0060 // stubs until the fix
+    /// <summary>The line under the re-run button: which revision it runs again (#4787). Stub: empty until the fix.</summary>
+    public string RerunNoteText => string.Empty;
+
+    /// <summary>True when a newer revision exists and the card offers to run it instead (#4787). Stub.</summary>
+    public bool ShowRunNewer => false;
+
+    /// <summary>The newer-revision button's words (#4787). Stub.</summary>
+    public string RunNewerText => string.Empty;
+
+    /// <summary>Starts a fresh run of the newer revision (#4787). Stub.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>A task that completes when the answer is shown.</returns>
+    internal Task RunNewer(CancellationToken cancellationToken) => Task.CompletedTask;
+#pragma warning restore CA1822, MA0041, IDE0060
+
     /// <summary>Runs the run again from the failed step.</summary>
     /// <param name="cancellationToken">Cancels the call and the reads.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
@@ -89,7 +105,7 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The heading over the engine's text.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string DetailsHeading => Labels.WfFailureDetails;
-#pragma warning restore CA1822, MA0041
+#pragma warning restore CA1822, MA0041, IDE0060
 
     /// <summary>The engine's text, as served.</summary>
     public string DetailText { get; }
