@@ -24,8 +24,20 @@ check_tree() {
   done
   paths="$(grep -o -E 'new\("[A-Za-z0-9_./-]+", StatePathKind' "$inv" | sed -E 's/new\("//;s/".*//')"
   libs="$(grep -hv -E '^[[:space:]]*#' "$r"/config/hooks/*.sh | grep -o -E 'lib/[A-Za-z0-9_-]+\.sh' | sed -E 's#lib/##' | sort -u)"
-  local files=("$r"/config/hooks/*.sh)
-  for lib in $libs heavy-config.sh; do
+  # follow sourcing transitively: a lib named by a lib (lib/x.sh or a sibling x.sh) is scanned too, until nothing new comes in
+  local files=("$r"/config/hooks/*.sh) all="" added=1 n
+  for lib in $libs; do all="$all$lib"$'\n'; done
+  while [ "$added" = 1 ]; do
+    added=0
+    for lib in $all; do
+      [ -f "$r/config/lib/$lib" ] || continue
+      for n in $(grep -v -E '^[[:space:]]*#' "$r/config/lib/$lib" | grep -o -E '[A-Za-z0-9_-]+\.sh' | sort -u); do
+        [ -f "$r/config/lib/$n" ] || continue
+        case "$all" in *"$n"$'\n'*) ;; *) all="$all$n"$'\n'; added=1 ;; esac
+      done
+    done
+  done
+  for lib in $all; do
     [ -f "$r/config/lib/$lib" ] && files+=("$r/config/lib/$lib")
   done
   while IFS= read -r p; do
