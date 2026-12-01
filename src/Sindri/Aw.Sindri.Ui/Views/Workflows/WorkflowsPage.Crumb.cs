@@ -9,13 +9,19 @@ namespace Aw.Sindri.Ui.Views.Workflows;
 /// <summary>The Workflows page, continued: the crumb follows the title's baseline (#2807), aligned when the title's or the crumb's size changes (#3655, #2899).</summary>
 internal sealed partial class WorkflowsPage
 {
+    // A size change allows this many alignment passes: a part that moved looks again after the next layout, and a gap that never
+    // settles under half a pixel (rounding at some scales) must not re-post forever, or the UI thread never goes idle.
+    private const int CrumbPasses = 3;
+
     private TextBlock? _crumbText;
+    private int _crumbPassesLeft;
 
     // The title's text or scale, or the crumb's text changed: the crumb follows the title's baseline. The first alignment does not wait for a size change.
     private void HookCrumb()
     {
         WorkflowsTitle.SizeChanged += OnCrumbSizeChanged;
         WorkflowsBack.SizeChanged += OnCrumbSizeChanged;
+        _crumbPassesLeft = CrumbPasses;
         Dispatcher.UIThread.Post(AlignCrumbs, DispatcherPriority.Loaded);
     }
 
@@ -26,7 +32,11 @@ internal sealed partial class WorkflowsPage
     }
 
     // The crumb and the title change size when their words, the text scale or the page's width change, and a first arrange counts as one: SizeChanged covers each, a layout pass of some other control does not (#2899).
-    private void OnCrumbSizeChanged(object? sender, SizeChangedEventArgs e) => AlignCrumbs();
+    private void OnCrumbSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        _crumbPassesLeft = CrumbPasses;
+        AlignCrumbs();
+    }
 
     // The stages follow the page's layout, not the crumb's: they stay on every layout pass.
     private void OnLayoutUpdated(object? sender, EventArgs e) => SizeStages();
@@ -45,9 +55,9 @@ internal sealed partial class WorkflowsPage
 
         var moved = AlignCrumb(WorkflowsBack, _crumbText);
         moved |= AlignCrumb(WorkflowsCrumbSep, WorkflowsCrumbSep);
-        if (moved)
+        if (moved && --_crumbPassesLeft > 0)
         {
-            Dispatcher.UIThread.Post(AlignCrumbs, DispatcherPriority.Loaded);   // a moved part can shift the title: look again after that layout, and stop once the gap is under half a pixel
+            Dispatcher.UIThread.Post(AlignCrumbs, DispatcherPriority.Loaded);   // a moved part can shift the title: look again after that layout, until the gap is under half a pixel or the passes run out
         }
     }
 
