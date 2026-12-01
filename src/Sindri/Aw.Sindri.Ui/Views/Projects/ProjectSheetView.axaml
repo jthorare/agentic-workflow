@@ -126,7 +126,7 @@
       <WrapPanel x:Name="ProjectActions" Orientation="Horizontal">
         <Button x:Name="ProjectEdit" Content="{Binding EditText}" IsVisible="{Binding CanEditSources}" IsEnabled="{Binding !IsEditing}" Click="OnEdit" Margin="0,0,8,8" AutomationProperties.Name="{Binding EditText}" />
         <Button x:Name="ProjectRemove" Content="{Binding RemoveText}" IsVisible="{Binding CanRemove}" Click="OnAskRemove" Margin="0,0,8,8" AutomationProperties.Name="{Binding RemoveText}" />
-        <Button x:Name="ProjectHide" Content="{Binding HideText}" IsVisible="{Binding CanHide}" Click="OnHide" Margin="0,0,8,8" AutomationProperties.Name="{Binding HideText}" />
+        <Button x:Name="ProjectHide" Content="{Binding HideText}" IsVisible="{Binding CanHide}" IsEnabled="{Binding !IsEditing}" Click="OnHide" Margin="0,0,8,8" AutomationProperties.Name="{Binding HideText}" />
         <Button x:Name="ProjectUnhide" Content="{Binding UnhideText}" IsVisible="{Binding CanUnhide}" Click="OnUnhide" Margin="0,0,8,8" AutomationProperties.Name="{Binding UnhideText}" />
       </WrapPanel>
 
