@@ -40,4 +40,25 @@ public sealed class RerunWalkTests
         Assert.DoesNotContain($"{rerun.Run.Value}/x", rig.Blocks.Log, StringComparer.Ordinal);
         Assert.DoesNotContain($"{rerun.Run.Value}/b", rig.Blocks.Log, StringComparer.Ordinal);   // b is restored, not run again
     }
+
+    [Fact]
+    public async Task A_re_run_from_the_trigger_step_restores_nothing_and_walks_every_step_with_the_source_triggers_fields()
+    {
+        await using var rig = await GraphRig.StartAsync();
+        var workflow = await rig.Define(GraphRig.Spec("unlimited", [GraphRig.Node("start", "manual"), GraphRig.Node("a", "echo"), GraphRig.Node("b", "echo")], [GraphRig.Edge("start", "a"), GraphRig.Edge("a", "b")]));
+        var first = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited, """{"kind":"manual","flag":true}""");
+        Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Final(first.RunId)).Status);
+
+        var rerun = await rig.Rerun(first.RunId, "start");
+        var run = await rig.Final(rerun.Run);
+        var nodes = await rig.NodeStatuses(rerun.Run);
+
+        Assert.Empty(rerun.Restored);   // the trigger step has nothing before it: RerunPlan takes no row, so the starter has an empty restore to skip
+        Assert.Equal(["start", "a", "b"], rerun.Rerun);
+        Assert.Equal(WorkflowRunStatus.Succeeded, run.Status);
+        Assert.All(["start", "a", "b"], node => Assert.Equal(NodeRunStatus.Succeeded, nodes[node]));
+        Assert.Contains($"{rerun.Run.Value}/a", rig.Blocks.Log, StringComparer.Ordinal);
+        Assert.Contains($"{rerun.Run.Value}/b", rig.Blocks.Log, StringComparer.Ordinal);
+        Assert.True(JsonNode.Parse(run.Trigger)!["flag"]!.GetValue<bool>());   // the source trigger's fields stay at the top of the re-run's trigger
+    }
 }

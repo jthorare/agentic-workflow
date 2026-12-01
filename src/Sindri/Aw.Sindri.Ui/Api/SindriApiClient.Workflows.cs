@@ -25,6 +25,10 @@ internal sealed partial class SindriApiClient
         Get<WorkflowView>(api, WorkflowRoutes.One(slug), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowView>> WorkflowAt(Uri api, string slug, int revision, CancellationToken cancellationToken) =>
+        Get<WorkflowView>(api, WorkflowRoutes.At(slug, revision), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowView>> WorkflowNewest(Uri api, string slug, CancellationToken cancellationToken) =>
         Get<WorkflowView>(api, WorkflowRoutes.Newest(slug), cancellationToken);
 
