@@ -17,7 +17,7 @@ public static partial class NoteRefs
     {
         var skipped = SkippedChars(text);
         var refs = new List<NoteRef>();
-        foreach (var m in Reference().Matches(text).Cast<Match>().Where(m => !skipped[m.Index]))
+        foreach (var m in Reference.Matches(text).Cast<Match>().Where(x => !skipped[x.Index]))
         {
             if (From(m, defaultRepo) is { } found)
             {
@@ -54,38 +54,27 @@ public static partial class NoteRefs
 
         var end = text.IndexOf('\n', start) is var n and >= 0 ? n : text.Length;
         var cr = end > start && text[end - 1] == '\r' ? 1 : 0;   // a CRLF note keeps its line ending
-        var prefix = Prefix().Match(text[start..(end - cr)]).Value;
+        var prefix = Prefix.Match(text[start..(end - cr)]).Value;
         return string.Concat(text.AsSpan(0, start), prefix, newRef.Trim(), text.AsSpan(end - cr));
     }
 
     // Words that look like a Linear key (letters, dash, digits) and are not one.
     private static readonly HashSet<string> _notKeys = new(["UTF", "SHA", "ISO", "RFC", "MD", "AES"], StringComparer.Ordinal);
 
-    private static NoteRef? From(Match m, string? defaultRepo)
+    private static NoteRef? From(Match m, string? defaultRepo) =>
+        m.Groups["gh"].Success ? FromUrl(m)
+        : m.Groups["lu"].Success ? new NoteRef(NoteRefKind.Linear, null, 0, m.Groups["luk"].Value, m.Index, m.Length)
+        : m.Groups["or"].Success ? Github(NoteRefKind.GitHubItem, m.Groups["or"].Value, m.Groups["orn"].Value, m)
+        : m.Groups["lk"].Success ? FromKey(m)
+        : defaultRepo is null ? null : Github(NoteRefKind.GitHubItem, defaultRepo, m.Groups["bn"].Value, m);
+
+    private static NoteRef? FromUrl(Match m) =>
+        Github(m.Groups["k"].Value == "pull" ? NoteRefKind.GitHubPullRequest : NoteRefKind.GitHubIssue, m.Groups["o"].Value + "/" + m.Groups["r"].Value, m.Groups["n"].Value, m);
+
+    private static NoteRef? FromKey(Match m)
     {
-        if (m.Groups["gh"].Success)
-        {
-            var kind = m.Groups["k"].Value == "pull" ? NoteRefKind.GitHubPullRequest : NoteRefKind.GitHubIssue;
-            return Github(kind, m.Groups["o"].Value + "/" + m.Groups["r"].Value, m.Groups["n"].Value, m);
-        }
-
-        if (m.Groups["lu"].Success)
-        {
-            return new NoteRef(NoteRefKind.Linear, null, 0, m.Groups["luk"].Value, m.Index, m.Length);
-        }
-
-        if (m.Groups["or"].Success)
-        {
-            return Github(NoteRefKind.GitHubItem, m.Groups["or"].Value, m.Groups["orn"].Value, m);
-        }
-
-        if (m.Groups["lk"].Success)
-        {
-            var key = m.Groups["lk"].Value;
-            return _notKeys.Contains(key[..key.IndexOf('-', StringComparison.Ordinal)]) ? null : new NoteRef(NoteRefKind.Linear, null, 0, key, m.Index, m.Length);
-        }
-
-        return defaultRepo is null ? null : Github(NoteRefKind.GitHubItem, defaultRepo, m.Groups["bn"].Value, m);
+        var key = m.Groups["lk"].Value;
+        return _notKeys.Contains(key[..key.IndexOf('-', StringComparison.Ordinal)]) ? null : new NoteRef(NoteRefKind.Linear, null, 0, key, m.Index, m.Length);
     }
 
     private static NoteRef? Github(NoteRefKind kind, string repo, string number, Match m) =>
@@ -124,35 +113,34 @@ public static partial class NoteRefs
     {
         for (var i = start; i < end;)
         {
-            var close = -1;
-            var open = 0;
-            if (text[i] == '`')
+            var length = text[i] == '`' ? Backticks(text, i, end) : text[i] == '[' && i + 1 < end && text[i + 1] == '[' ? Wiki(text, i, end) : 0;
+            if (length > 0)
             {
-                while (i + open < end && text[i + open] == '`')
-                {
-                    open++;
-                }
-
-                close = text.IndexOf(new string('`', open), i + open, end - i - open, StringComparison.Ordinal);
-                open = close < 0 ? open : close - i + open;   // an unclosed run skips only itself
-            }
-            else if (text[i] == '[' && i + 1 < end && text[i + 1] == '[')
-            {
-                close = text.IndexOf("]]", i + 2, end - i - 2, StringComparison.Ordinal);
-                open = close < 0 ? 1 : close + 2 - i;
-            }
-            else
-            {
-                open = 1;
+                Array.Fill(skipped, true, i, length);
             }
 
-            if (close >= 0)
-            {
-                Array.Fill(skipped, true, i, open);
-            }
-
-            i += open;
+            i += Math.Max(length, 1);
         }
+    }
+
+    // the length of a `code` span starting at i, or 0 when the run is not closed on the line
+    private static int Backticks(string text, int i, int end)
+    {
+        var open = 0;
+        while (i + open < end && text[i + open] == '`')
+        {
+            open++;
+        }
+
+        var close = text.IndexOf(new string('`', open), i + open, end - i - open, StringComparison.Ordinal);
+        return close < 0 ? 0 : close - i + open;
+    }
+
+    // the length of a [[link]] starting at i, or 0 when it is not closed on the line
+    private static int Wiki(string text, int i, int end)
+    {
+        var close = text.IndexOf("]]", i + 2, end - i - 2, StringComparison.Ordinal);
+        return close < 0 ? 0 : close + 2 - i;
     }
 
     [GeneratedRegex(
@@ -161,10 +149,10 @@ public static partial class NoteRefs
         + @"|(?<![\w/#.-])(?<or>[\w.-]+/[\w.-]+)#(?<orn>\d+)(?!\w)"
         + @"|(?<![\w/-])(?<lk>[A-Z][A-Z0-9]{1,9}-\d+)(?![\w-])"
         + @"|(?<![\w/#&])#(?<bn>\d+)(?!\w)",
-        RegexOptions.None,
+        RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Reference();
+    private static partial Regex Reference { get; }
 
-    [GeneratedRegex(@"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Prefix();
+    [GeneratedRegex(@"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Prefix { get; }
 }
