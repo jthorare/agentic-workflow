@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build and start the Warp screen layout helper on macOS.
 #
-# Control-Option-1 through Control-Option-9 tile that many Warp windows.
-# Control-Option-0 tiles ten. Run this from a Warp or Cursor terminal: the mover
+# Control-Option-1 through Control-Option-9 tile that many windows of the default terminal.
+# Control-Option-0 tiles ten. Run this from your terminal or Cursor: the mover
 # inherits that app's Accessibility access. A login item does not get the grant.
 #
 # Usage: scripts/warp-screen-layout/install.sh [--dry-run]
@@ -24,10 +24,6 @@ fi
 
 if [ "$(uname -s)" != "Darwin" ]; then
   echo "warp-screen-layout: skipped on $(uname -s)"
-  exit 0
-fi
-if [ ! -d /Applications/Warp.app ] && [ ! -d "$HOME/Applications/Warp.app" ]; then
-  echo "warp-screen-layout: skipped, Warp.app is not installed"
   exit 0
 fi
 command -v swiftc >/dev/null 2>&1 || { echo "warp-screen-layout: swiftc is required" >&2; exit 1; }
@@ -89,8 +85,8 @@ marker="# warp-screen-layout: start"
 zshrc="$HOME/.zshrc"
 block=$(cat <<EOF
 $marker
-# Control-Option-1 through 0 tiles open Warp windows.
-# The mover has to start from a terminal so it inherits Warp or Cursor Accessibility access.
+# Control-Option-1 through 0 tiles open windows of the default terminal.
+# The mover has to start from a terminal so it inherits your terminal's or Cursor's Accessibility access.
 if ! pgrep -f "Warp Screen Layout --worker" >/dev/null 2>&1; then
   nohup "$MOVER/Contents/MacOS/$BIN_NAME" --worker >>"\$HOME/Library/Logs/warp-screen-layout.log" 2>&1 &
   disown
@@ -105,4 +101,4 @@ else
   printf '\n%s\n' "$block" >>"$zshrc"
   echo "warp-screen-layout: added the startup lines to $zshrc"
 fi
-echo "warp-screen-layout: press Control-Option and the number of Warp windows"
+echo "warp-screen-layout: press Control-Option and the number of terminal windows"

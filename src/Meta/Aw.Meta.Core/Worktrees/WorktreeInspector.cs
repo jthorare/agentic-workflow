@@ -15,12 +15,13 @@ namespace Aw.Meta.Core.Worktrees;
 /// <param name="values">Holds when the last sweep started.</param>
 /// <param name="files">When a worktree's files last changed.</param>
 /// <param name="bugfix">The bugfix runs' records: --discarded, and the trees of runs whose issue a merged pull request closed.</param>
-public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocations processes, MetaPaths paths, IKeyValueStore values, IWorktreeFiles files, IBugfixRecords bugfix)
+/// <param name="clock">Now, for how long a lock has stood.</param>
+public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocations processes, MetaPaths paths, IKeyValueStore values, IWorktreeFiles files, IBugfixRecords bugfix, TimeProvider clock)
 {
     /// <summary>The same inspection over other gh and git calls (a poll's, bound by its limit and the stop signal).</summary>
     /// <param name="github">The calls to use.</param>
     /// <returns>An inspector over them.</returns>
-    public WorktreeInspector Using(RepoCommands github) => new(github, processes, paths, values, files, bugfix);
+    public WorktreeInspector Using(RepoCommands github) => new(github, processes, paths, values, files, bugfix, clock);
 
     private const string GateCommitter = "aw-meta@localhost";
     private static readonly string[] _gateCommands = ["gate-run", "gate-rerun", "merge-run"];
@@ -168,7 +169,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         }
 
         var ahead = await AheadOfPrHead(inspection.Team.Repo, entry, gatePr is null ? pull : null).ConfigureAwait(false);
-        var composed = Compose(inspection, entry, gatePr, pull, git.Value with { Changed = changed.Value, Ahead = ahead });
+        var composed = await WithLockAge(inspection, entry, Compose(inspection, entry, gatePr, pull, git.Value with { Changed = changed.Value, Ahead = ahead })).ConfigureAwait(false);
         return await WithBugfix(inspection, entry, composed).ConfigureAwait(false);
     }
 

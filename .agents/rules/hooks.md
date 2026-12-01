@@ -96,7 +96,7 @@ Each provider's `install-hooks.sh` installs them by copying, not symlinking, so 
 
 `providers/{claude,codex}/install-hooks.sh --target-dir DIR` installs into DIR as an agent config home (a separate-login home, SB-8): `DIR/settings.json` or `DIR/hooks.json`, scripts under `DIR/hooks/`, and command strings that name `DIR/hooks`. The owner's `~/.claude`, `~/.codex` and state dir are not touched; a missing DIR exits 2 with usage. Test: `providers/tests/install-hooks-target.test.sh`.
 
-Tests (all run under a temp `HOME`): `config/hooks/tests/{codex-adapter,cursor-adapter,failopen,provider-install-hooks,probe-log,judge-health,sindri-nudge,sindri-tasks,meta-hooks,fleet-state}.test.sh`, plus `config/lib/tests/{prompt-sort,install-prompt-sort,trait-check,install-trait-check}.test.sh` (run through the `config/lib/tests/*.test.sh` glob).
+Tests (all run under a temp `HOME`): `config/hooks/tests/{codex-adapter,cursor-adapter,failopen,provider-install-hooks,probe-log,judge-health,sindri-nudge,sindri-tasks,meta-hooks,fleet-state,hook-inventory}.test.sh`, plus `config/lib/tests/{prompt-sort,install-prompt-sort,trait-check,install-trait-check}.test.sh` (run through the `config/lib/tests/*.test.sh` glob).
 
 ## Hook cost records
 
@@ -116,7 +116,10 @@ Contract, fields and the list of wrapped Claude hooks: `docs/hooks/hook-costs.md
   `hv`). `providers/claude/install-hooks.sh` copies the same files itself.
 - While records are on, the hook runs with `AW_HOOK_CALL=<sid>:<pid>:<t0>`, the same value as the record's `call`. A hook
   that calls the judge passes it on, so a decision row joins its record. Never put it in a command line.
-- Off: `AW_HOOK_COST_DISABLE=1`, or `AW_JUDGE_CHILD` set. Test: `config/hooks/tests/hook-costs.test.sh`.
+- Off: `AW_HOOK_COST_DISABLE=1`, or `AW_JUDGE_CHILD` set. Both turn the budget skip off too. Test: `config/hooks/tests/hook-costs.test.sh`.
+- A hook that starts another watchdog hook (`done-gate`, `prompt-sort`, `sindri-tasks`, `sindri-nudge`) starts it through
+  the cost wrapper, or with `AW_HOOK_CALL` unset (`env -u AW_HOOK_CALL`). A bare inner hook inherits the outer call's id, so
+  the inner watchdog's kill would put `"wd":1` on the outer call's record.
 
 ## Images for the judge
 
@@ -165,12 +168,12 @@ A hook **fails open** when its own error turns into an allow or a let-through: j
 - **Logging only.** Each hook's `failopen()` wrapper (and the adapters' `aw_adapter_failopen`) runs the logger in a subshell with `set +eu`, its output discarded and `|| true`. Nothing the logger hits (HOME unset, `date` missing, an unwritable dir) can change the hook's exit code, stdout or stderr. With neither `AW_STATE_DIR` nor `HOME` set, it logs nothing. Payload content never reaches the log. The logger writes only to a regular file, or creates one, with mode `0600`. A symlink, FIFO or device at the log path is never opened, because opening a FIFO would block the hook into its host timeout. The log rotates to `failopen.log.1` past `AW_FAILOPEN_MAX_BYTES` (default 1 MiB). Only one writer rotates at a time (an mkdir lock, re-checking the size under it), and a non-regular `.1` is never replaced. An adapter that already logged the host payload exports `AW_FAILOPEN_INPUT_LOGGED=1`, so the hook behind it doesn't count the same payload again as `field-missing`.
 - `config/hooks/tests/failopen.test.sh` runs every documented cause against the current hook and against the baseline copy in `config/hooks/tests/fixtures/failopen-baseline/` (the hooks before logging was added). It requires identical stdout, stderr and exit code under a 10 s watchdog. It also runs every fail-open hook and both adapters with HOME unset, with `date` missing and with a FIFO log. If you change a hook's decision on purpose, refresh its baseline copy in the same PR.
 - Fail-open hooks and their causes:
-  - `send-gate`: `locks-lib-missing`, `judge-exit-<N>`, `judge-output-unparsable`, `judge-decision-missing`
-  - `scope-gate`: the judge causes plus `judge-decision-unknown`
+  - `send-gate`: `locks-lib-missing`, `judge-exit-<N>`, `judge-output-unparsable`, `judge-decision-missing`, `host-term`
+  - `scope-gate`: the judge causes plus `judge-decision-unknown` and `host-term`
   - `trait-check`: `judge-missing`, `jev-unavailable`, `judge-exit-<N>`, `mktemp`, plus the input causes
-  - `external-write-guard`: `session-id-missing`, `session-state-unreadable`
-  - `done-gate`: `transcript-unreadable`, `no-assistant-line`, `transcript-line-unparsable`, `judge-ask-check-exit-<N>`, `judge-brief-exit-<N>` (but not "no brief for …"), `timeout` (the hook outlived `AW_DONE_GATE_BUDGET_MS`, default 10000; it exits 0 and prints nothing)
-  - `outbox-flush`: `outbox-unreadable`
+  - `external-write-guard`: `session-id-missing`, `session-state-unreadable`, `host-term`
+  - `done-gate`: `transcript-unreadable`, `no-assistant-line`, `transcript-line-unparsable`, `judge-ask-check-exit-<N>`, `judge-brief-exit-<N>` (but not "no brief for …"), `timeout` (the hook outlived `AW_DONE_GATE_BUDGET_MS`, default 10000; it exits 0 and prints nothing), `host-term`
+  - `outbox-flush`: `outbox-unreadable`, `host-term`
   - `prompt-sort`, `sindri-nudge`, `sindri-tasks`: `timeout` (the hook or its CLI outlived its budget and the hook printed nothing)
   - `judge-health`, `sindri-nudge`, `sindri-tasks`: `budget-skip` (logged by `config/lib/hook-cost.sh`, not the hook: the hook is over its budget in this session with `enforce` set to `skip`, so the wrapper or the adapter did not run it; `docs/hooks/hook-costs.md` "Budget skip")
   - `meta-stop-gate`: `meta-exit-<N>` (aw-meta erroring; exit 1 is its block, not a failure)
@@ -181,8 +184,8 @@ A hook **fails open** when its own error turns into an allow or a let-through: j
   - the Codex/Cursor adapters (`<provider>-adapter`): the input causes, `args-invalid`, `payload-unparsable`, `hook-script-missing`, `hook-exit-<N>`, and `result-unparsable` (Cursor only)
 
   Every hook in that list also logs the input causes.
-- **Crashes are not counted under Claude Code (known gap).** No fail-open hook has an `EXIT` trap. On bash 3.2 a trap turns a `set -u` or `${x:?}` abort under `set -e` into exit 0, and it defers `SIGTERM` until a running `$(judge …)` returns, so a hook killed by the host's timeout would live seconds longer. Both are decision or behavior changes. A hook that crashes (exit other than 0 or 2) keeps its exit code, and Claude Code treats it as a non-blocking error. Under Codex/Cursor the adapter logs `hook-exit-<N>`. The test pins the crash exit codes and checks that `SIGTERM` during a slow judge exits as fast as the baseline.
-- **Not counted (known gap):** a hook killed by the host's own timeout. On `SIGKILL` no trap runs. On `SIGTERM` the hook dies at once, as it did before the logging. A `TERM` trap that logs and re-raises would count it, but it isn't decision-neutral: with a `TERM` trap set, bash waits for the running foreground command (a slow `judge`) to finish before handling the signal, instead of dying at once. Wrapping `judge` in a shorter timeout would change when a slow judge's decision is used. Both are decision changes, so they are out of scope for logging-only work.
+- **Crashes are not counted under Claude Code (known gap).** No fail-open hook has an `EXIT` trap. On bash 3.2 a trap turns a `set -u` or `${x:?}` abort under `set -e` into exit 0, which is a decision change. A hook that crashes (exit other than 0 or 2) keeps its exit code, and Claude Code treats it as a non-blocking error. Under Codex/Cursor the adapter logs `hook-exit-<N>`. The test pins the crash exit codes and checks that a group `TERM` during a slow judge exits as fast as the baseline.
+- **Counted under Claude Code: a hook killed by the host's timeout.** `send-gate`, `scope-gate`, `external-write-guard`, `outbox-flush` and `done-gate` log cause `host-term` on `TERM`. At a timeout Claude Code sends `TERM` to the whole process group of its `sh -c` (measured on 2.1.333), then `KILL` about 1.4 s later, so a slow `judge` gets the signal directly and dies at once. The four plain hooks run `trap 'failopen host-term; trap - TERM; kill -TERM $$' TERM`: log, reset the trap, re-raise, so the exit status stays 143 and nothing prints. `done-gate` logs from its watchdog wrapper's existing `TERM` trap, which still exits 0. A `TERM` sent to the hook's pid alone still waits for the running foreground command, because bash defers a trapped signal; the host doesn't send that, and `failopen.test.sh` pins both. Under Codex and Cursor the adapter counts the exit as before. `KILL` runs no trap and is not counted. Never add an `EXIT` trap.
 - **Not counted (known limit):** an event written while `date` is missing from PATH has an empty `ts`. The line is still written, but a reader can't place it in a time window. `date` is a POSIX base utility in `/bin`, and bash 3.2 (macOS) has no builtin clock to fall back on.
 - Advisory hooks with no allow/deny (context-guard, done-gate-annotate, rtk-rewrite, the other SessionStart hooks) don't log; prompt-sort, sindri-nudge and sindri-tasks log only their budget timeout. Neither do hooks that fail closed (turn-origin; send-gate's unknown decision, which queues and denies).
 - Read `failopen.log.1` and `failopen.log` as untrusted input. The log is general observability: it shows when and why a hook let something through on its own error. It is not a release or cutover gate.
@@ -249,3 +252,5 @@ Contract: `docs/csharp/meta.md`. Tests: `config/hooks/tests/meta-hooks.test.sh` 
 - `send-gate.sh`: in a lane or the meta (`AW_META_LANE` set), a message to `main`, `team-lead` or the team's `metaLane` skips wake gating. Queued items no longer expire (the 2 h expiry and `expired.jsonl` are gone).
 - `outbox-flush.sh`: a queued item with a null `agentType` is the lead's own and matches the lead (no `teammate_name`) only, never a teammate.
 - `done-gate.sh`: a done claim needs some evidence (URL, `npm`/`pytest`/`vitest`, `PR #n`, `dotnet`/`cargo`/`go` test or build output, "N passed"), without a brief; with a brief it passes. The acceptance-criteria prefix match is gone. It ends itself after `AW_DONE_GATE_BUDGET_MS` of wall-clock time (default 10000), kills the judge under it, logs `timeout` and exits 0; host timeout 25 s.
+
+A PR that adds or renames a `config/hooks/*.sh` script, or makes a hook or a lib it sources use a new `$AW_STATE_DIR` path, runs `bash config/hooks/tests/hook-inventory.test.sh`: the script needs a row in `HookInventory.Scripts` and the path a row in `HookInventory.StatePaths` (sandbox spec §3.1).

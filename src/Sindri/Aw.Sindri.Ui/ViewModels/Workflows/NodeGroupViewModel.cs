@@ -8,13 +8,13 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// </summary>
 internal sealed class NodeGroupViewModel : ObservableObject
 {
-    internal NodeGroupViewModel(string node, IReadOnlyList<NodeRunView> runs, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "")
+    internal NodeGroupViewModel(string node, IReadOnlyList<NodeRunView> runs, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "", Func<string, CancellationToken, Task>? rerun = null)
     {
         Node = node;
         var items = runs.Count(static r => r.ItemIndex > 0);
         IsForEach = items > 0;
         HeaderText = IsForEach ? Labels.WfNodeItems(node, items) : node;
-        Runs = [.. runs.OrderBy(r => r.ItemIndex).Select(r => new NodeRunViewModel(r, items, control, edit, nodeType))];
+        Runs = [.. runs.OrderBy(r => r.ItemIndex).Select(r => new NodeRunViewModel(r, items, control, edit, nodeType, rerun))];
     }
 
     /// <summary>The node's id.</summary>

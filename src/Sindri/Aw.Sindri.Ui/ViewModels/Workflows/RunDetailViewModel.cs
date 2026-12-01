@@ -59,11 +59,14 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     /// <summary>"Started 4m ago" while it is live, "Ended 5m ago" after.</summary>
     public string WhenText { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>"1,200 / 5,000 tokens", "1,200 tokens" with no budget, or empty when the run used none and has no budget (#3805).</summary>
+    /// <summary>"1,200 / 5,000 tokens", "1,200 tokens" with no budget, "1,200 / 1,000 tokens, at its budget" (#4690), or empty when the run used none and has no budget (#3805).</summary>
     public string TokensText { get; private set { Set(ref field, value); OnChanged(nameof(HasTokens)); } } = string.Empty;
 
     /// <summary>True when Sindri says the run ended on its own token budget ('tokens.overBudget', whatever budget is served): the tokens line shows in the failed colour (#4550, #4601, #4657).</summary>
     public bool TokensOver { get; private set => Set(ref field, value); }
+
+    /// <summary>True when the run's tokens are at or over its budget and Sindri does not say the run ended on it: the tokens line shows in the attention colour and says "at its budget" (#4690).</summary>
+    public bool TokensAtBudget { get; private set => Set(ref field, value); }
 
     /// <summary>True when the header shows the run's tokens.</summary>
     public bool HasTokens => TokensText.Length > 0;
@@ -187,6 +190,8 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         (IsFailed, FailedText) = (false, string.Empty);
         (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         Failure = null;
+        (_rerunnable, _rerunning) = ([], false);
+        ClearRerunOf();
         Changed();
     }
 
@@ -214,17 +219,20 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         ChipToneWord = RunStatus.ToneWord(run.Status);
         TriggerText = Labels.WfStartedBy(TriggerKindOf(run));
         RevisionText = Labels.WfRunRevision(run.Revision);
-        TokensText = Labels.WfRunTokens(run.Tokens);
+        TokensText = Labels.WfRunTokensLine(run.Tokens);
         TokensOver = run.Tokens is { OverBudget: true };   // Sindri says it; the app reads no error text (#4657)
+        TokensAtBudget = Labels.WfRunAtBudget(run.Tokens);   // at its cap, not ended on it: attention, not failed (#4690)
         var live = RunStatus.IsLive(run.Status);
         WhenText = live
             ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)
             : Labels.JobWhen(running: false, clock.GetUtcNow() - (run.EndedAt ?? run.StartedAt));
         ErrorText = run.Error ?? string.Empty;
+        _rerunnable = RerunnableSteps(run);
+        ShowRerunOf(run);
         Failure = KeepingNote(Failure, FailureOf(run));
         OutputsText = WorkflowJson.Pretty(run.Outputs);
         var types = NodeTypes(Shape);
-        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty)))];
+        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key)))];
         // No next-run time on purpose (#4188): this page shows a past run, so its Schedule card carries no "next ..." chip.
         Graph = Shape is { } shape && shape.Revision == run.Revision ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(shape, Statuses(run))) : null;
         Changed();

@@ -83,11 +83,12 @@ internal sealed class PullGitHubService(IGitHubReader reader) : IService<PullGit
     /// <param name="repo">The repo, 'owner/name'.</param>
     /// <param name="number">The pull request's number.</param>
     /// <param name="commentCap">The most comments the record keeps.</param>
+    /// <param name="knownHead">The head commit whose changed paths the caller holds: when GitHub still says it, the paths are not read and the item has no path links; null reads them.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The item, or null with the reset time when the rate limit stopped a read, or null with none when the reply lacked the entry's fields.</returns>
-    internal async ValueTask<Result<RereadPull>> Reread(string repo, int number, int commentCap, CancellationToken cancellationToken)
+    internal async ValueTask<Result<RereadPull>> Reread(string repo, int number, int commentCap, string? knownHead, CancellationToken cancellationToken)
     {
-        var pull = await reader.PullRequest(repo, number, cancellationToken).ConfigureAwait(false);
+        var pull = await reader.PullRequest(repo, number, knownHead, cancellationToken).ConfigureAwait(false);
         if (pull.IsError)
         {
             return pull.Error;

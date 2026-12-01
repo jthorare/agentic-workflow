@@ -8,7 +8,9 @@ internal static class GuardFile
 {
     private const int SupportedVersion = 1;
 
-    internal static GuardParse Parse(string text)
+    /// <param name="text">The file text.</param>
+    /// <param name="label">What the warning calls the file: "retry guard state file" or "&lt;producer&gt; problem feed file".</param>
+    internal static GuardParse Parse(string text, string label = "retry guard state file")
     {
         try
         {
@@ -16,26 +18,26 @@ internal static class GuardFile
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return new GuardParse(Snapshot: null, "the retry guard state file is not a JSON object");
+                return new GuardParse(Snapshot: null, $"the {label} is not a JSON object");
             }
 
             if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) || number != SupportedVersion)
             {
-                return new GuardParse(Snapshot: null, "the retry guard state file has a version aw-meta does not read (expected 1)");
+                return new GuardParse(Snapshot: null, $"the {label} has a version aw-meta does not read (expected 1)");
             }
 
             // The guard always writes "problems", empty when nothing is open. Without it the file is not the guard's: reading it as
             // "nothing open" would resolve every remembered problem.
             if (!root.TryGetProperty("problems", out var problems) || problems.ValueKind != JsonValueKind.Object)
             {
-                return new GuardParse(Snapshot: null, "the retry guard state file has no problems object");
+                return new GuardParse(Snapshot: null, $"the {label} has no problems object");
             }
 
             return new GuardParse(new GuardSnapshot(Problems(problems), Overrides(root)), Problem: null);
         }
         catch (JsonException)
         {
-            return new GuardParse(Snapshot: null, "the retry guard state file is not valid JSON");
+            return new GuardParse(Snapshot: null, $"the {label} is not valid JSON");
         }
     }
 

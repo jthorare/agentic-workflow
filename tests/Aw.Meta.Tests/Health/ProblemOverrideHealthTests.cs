@@ -66,7 +66,24 @@ public sealed class ProblemOverrideHealthTests
         var health = await Health();
 
         Assert.Equal(500, health.ProblemOverrides);
+        Assert.True(health.ProblemOverridesCapped);
         Assert.Equal(["reason 499", "reason 500", "reason 501"], health.ProblemOverrideReasons);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_exactly_500_overrides_the_count_is_whole_and_not_capped()
+    {
+        for (var number = 1; number <= 500; number++)
+        {
+            var text = number.ToString(CultureInfo.InvariantCulture);
+            await Overridden("h" + text, "reason " + text);
+        }
+
+        var health = await Health();
+
+        Assert.Equal(500, health.ProblemOverrides);
+        Assert.False(health.ProblemOverridesCapped);
+        Assert.Equal(["reason 498", "reason 499", "reason 500"], health.ProblemOverrideReasons);
     }
 
     [Fact, Trait("Lane", "unit")]

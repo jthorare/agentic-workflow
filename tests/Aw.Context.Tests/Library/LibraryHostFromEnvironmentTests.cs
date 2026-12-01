@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Aw.Context.Core.Engine;
 using Aw.Context.Infrastructure.Sources;
 
 namespace Aw.Context.Tests.Library;
@@ -33,5 +35,16 @@ public sealed class LibraryHostFromEnvironmentTests
         var host = LibraryHostFromEnvironment.Read(Env(("HOME", "/home/o"), ("AW_SINDRI_LIBRARY_STATE_DIR", string.Empty)));
 
         Assert.Equal("/home/o/.agentic-workflow", host.StateDefault);
+    }
+
+    [Fact]
+    public void The_profile_state_folder_beats_the_library_variable()
+    {
+        var host = LibraryHostFromEnvironment.Read(Env(("HOME", "/home/o"), ("AW_STATE_DIR", "/srv/state"), ("AW_SINDRI_LIBRARY_STATE_DIR", "/tmp/run/library-state")));
+        var settings = SettingsReader.Read(JsonDocument.Parse("""{"sources":{"library":{"stateDir":"/srv/profile-aw"}}}""").RootElement.Clone());
+
+        var roots = LibraryPaths.Resolve(settings.Value.Library!, host).Value;
+
+        Assert.Equal("/srv/profile-aw", roots.Single(r => r.IsAw).Path);
     }
 }

@@ -87,6 +87,26 @@ public sealed class WorkflowGoldenContractTests
     }
 
     [Fact]
+    public void A_called_run_that_ended_on_its_budget_and_its_parent_read_the_two_shapes_apart()
+    {
+        // #4693: one seeding, two reads. The parent's failure names the run it called and the budget is not its own; the called run is the one over its budget
+        var parent = Read<WorkflowRunView>("workflow-runs-run", "called-over-budget-parent");
+        var called = Read<WorkflowRunView>("workflow-runs-run", "called-over-budget");
+
+        var call = parent.Nodes.Single(n => n.Node == "call").Failure;
+        Assert.NotNull(call);
+        Assert.Equal(("SND-GRAPH-102", "Run workflow", "Open that run", null, called.Id), (call.Code, call.Step, call.FixLabel, call.FixCommand, call.CalledRun));
+        Assert.Equal("The run it called failed. A step didn't start: the run used its whole token budget.", call.Sentence);
+        Assert.Equal(new WorkflowRunTokens(Used: 0, Budget: null, OverBudget: false), parent.Tokens);
+
+        var refused = called.Nodes.Single(n => n.Node == "ask_more").Failure;
+        Assert.NotNull(refused);
+        Assert.Equal(("SND-GRAPH-135", "Ask more", "Raise the budget", null), (refused.Code, refused.Step, refused.FixLabel, refused.CalledRun));
+        Assert.Equal(("nightly@1:1", "nightly", "workflow_call"), (called.Id, called.Slug, called.TriggerKind));
+        Assert.Equal(new WorkflowRunTokens(Used: 548, Budget: 100, OverBudget: true), called.Tokens);
+    }
+
+    [Fact]
     public void The_routes_escape_a_run_ids_at_sign_and_colon()
     {
         Assert.Equal(("/sindri/workflows", "/sindri/workflows/morning-check", "/sindri/workflows/morning-check/runs", "/sindri/workflow-runs/morning-check%401%3A1"),

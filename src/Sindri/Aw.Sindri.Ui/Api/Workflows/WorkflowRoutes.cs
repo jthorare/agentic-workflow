@@ -23,6 +23,8 @@ internal static class WorkflowRoutes
 
     internal static string Cancel(string runId) => $"{Run(runId)}/cancel";
 
+    internal static string Rerun(string runId) => $"{Run(runId)}/rerun";
+
     internal static string Seen(string runId) => $"{Run(runId)}/seen";
 
     internal static string TakeOver(string runId, string node) => $"{Run(runId)}/nodes/{Uri.EscapeDataString(node)}/takeover";

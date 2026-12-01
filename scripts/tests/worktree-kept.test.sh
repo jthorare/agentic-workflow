@@ -1,0 +1,429 @@
+#!/usr/bin/env bash
+# Tests for scripts/worktree-kept.sh (issue 4604): the wrapper that keeps a worktree for the life of one command.
+# Everything runs on a scratch repo with one linked worktree under mktemp -d. A stub `aw-meta` is first on PATH: it
+# records each call and does the real `git worktree lock` / `unlock`, with the real verb's exit codes (0, and 2 with an
+# AW-META-029 line for a path that can't be kept). Covers: keep and release around a passing command; a failing
+# command's exit code passes through and the release still runs; TERM to the wrapper stops the command and releases;
+# a tree that is already locked is not locked again and not released; a refused keep and a missing aw-meta do not run
+# the command (exit 3), and AW_WORKTREE_KEPT_SOFT=1 runs it; the main checkout's refusal passes through; usage errors
+# exit 2; --tree given, a subdirectory as --tree, and the default (the current directory's worktree); the command's
+# stdout and stdin are its own; a start under `setsid nohup` with no terminal. Several jobs in one tree share the keep
+# (one holder file per wrapper under <git-dir>/aw-kept): the first to end leaves the lock, the last one releases; two
+# wrappers started in the same instant make one keep and one release; a holder file of a dead pid is dropped; a wrapper
+# killed with -9 does not pin the tree once its job is gone, and its job holds the keep while it runs; TERM or -9 while
+# aw-meta makes the keep leaves no lock that nobody owns; a leftover lock folder is taken over; a lock set by hand is never released, also with a stale by-wrapper file; a box
+# with no flock.
+# Run: bash scripts/tests/worktree-kept.test.sh
+set -uo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT="$DIR/worktree-kept.sh"
+fail=0
+check() {
+  if [ "$2" == "$3" ]; then echo "ok - $1"; else
+    echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1
+  fi
+}
+has() {
+  case "$2" in *"$3"*) echo "ok - $1" ;; *) echo "not ok - $1"; echo "  expected to hold: $3"; echo "  actual:           $2"; fail=1 ;; esac
+}
+WORK="$(mktemp -d)"
+WORK="$(cd "$WORK" && pwd -P)"
+trap 'find "$WORK" -delete 2> /dev/null; exit $fail' EXIT
+unset AW_WORKTREE_KEPT_SOFT
+
+# --- the scratch repo: main checkout $WORK/repo, one linked worktree $WORK/wt ---
+g() { git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
+mkdir -p "$WORK/repo" "$WORK/bin" "$WORK/nobin"
+g -C "$WORK/repo" init -q
+g -C "$WORK/repo" commit -q --allow-empty -m first
+g -C "$WORK/repo" worktree add -q -b job "$WORK/wt"
+mkdir -p "$WORK/wt/sub"
+REPO="$WORK/repo"; WT="$WORK/wt"
+LOG="$WORK/calls.log"
+
+# --- the stub aw-meta: worktree-keep <path> (--reason <text> | --release) ---
+cat > "$WORK/bin/aw-meta" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$STUB_LOG"
+[ "${1:-}" = worktree-keep ] || { echo "aw-meta stub: unknown command ${1:-}" >&2; exit 2; }
+path="$2"
+refuse() { echo "error: AW-META-029: The path is not a worktree that can be kept: $1" >&2; exit 2; }
+[ -z "${STUB_SLOW:-}" ] || sleep "$STUB_SLOW"
+[ "${STUB_REFUSE:-0}" = 1 ] && refuse "$path (refused by the test)"
+top="$(git -C "$path" rev-parse --show-toplevel 2> /dev/null)" || refuse "$path is no worktree of the team repo"
+[ "$top" = "$path" ] || refuse "$path is no worktree of the team repo"
+[ -f "$path/.git" ] || refuse "$path is the main worktree"
+case "$3" in
+  --release) git -C "$path" worktree unlock "$path" 2> /dev/null && echo "released: $path" || echo "released: $path (was not kept)" ;;
+  --reason)
+    git -C "$path" worktree unlock "$path" 2> /dev/null
+    git -C "$path" worktree lock --reason "$4" "$path" || exit 2
+    echo "kept: $path ($4)" ;;
+  *) echo "aw-meta stub: bad option $3" >&2; exit 2 ;;
+esac
+SH
+chmod +x "$WORK/bin/aw-meta"
+export STUB_LOG="$LOG"
+STUB_PATH="$WORK/bin:$PATH"
+
+# lock_of <tree>: "-" when the tree has no lock, else "locked" or "locked <reason>" as git prints it
+lock_of() {
+  git -C "$REPO" worktree list --porcelain | awk -v t="$1" '
+    /^worktree / { cur = substr($0, 10) }
+    /^locked/ && cur == t { print; found = 1 }
+    END { if (!found) print "-" }'
+}
+GD="$REPO/.git/worktrees/wt"
+reset() {
+  git -C "$REPO" worktree unlock "$WT" 2> /dev/null; : > "$LOG"; find "$WORK" -maxdepth 1 -name 'out.*' -delete
+  [ ! -d "$GD/aw-kept" ] || find "$GD/aw-kept" -delete
+}
+# holders: how many holder files the tree has now
+holders() { ls "$GD/aw-kept" 2> /dev/null | grep -c '^[0-9][0-9]*$'; }
+# hold <name> <reason>: a wrapper in the background whose command runs until $WORK/out.<name>.go exists; sets pid_<name>
+hold() {
+  PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "$2" -- bash -c 'echo $$ > "$1.pid"; while [ ! -e "$1.go" ]; do sleep 0.05; done' _ "$WORK/out.$1" > "$WORK/out.$1.1" 2> "$WORK/out.$1.2" &
+  eval "pid_$1=$!"
+  for _ in $(seq 1 100); do [ -s "$WORK/out.$1.pid" ] && break; sleep 0.1; done
+}
+# run <args...>: the wrapper with the stub first on PATH; stdout to out.1, stderr to out.2; sets rc
+run() { PATH="$STUB_PATH" bash "$SCRIPT" "$@" > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?; }
+calls() { tr '\n' '|' < "$LOG"; }
+
+# --- keep and release around a passing command ---
+reset
+run --tree "$WT" --reason "shots queued" -- bash -c 'git -C "$1" worktree list --porcelain | grep -c "^locked shots queued$"' _ "$REPO"
+check "passing command: exit 0" "$rc" "0"
+check "passing command: the tree was locked with the reason while it ran" "$(cat "$WORK/out.1")" "1"
+check "passing command: the tree is free afterwards" "$(lock_of "$WT")" "-"
+check "passing command: one keep, then one release" "$(calls)" "worktree-keep $WT --reason shots queued|worktree-keep $WT --release|"
+check "passing command: no holder file is left" "$(holders)" "0"
+
+# --- the command's stdout is its own, stdin reaches it ---
+reset
+out="$(printf 'from stdin\n' | PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason pipe -- cat 2> /dev/null)"
+check "stdin reaches the command and stdout holds only the command's output" "$out" "from stdin"
+
+# --- a failing command: its exit code passes through, the release still runs ---
+reset
+run --tree "$WT" --reason "gate" -- bash -c 'exit 7'
+check "failing command: its exit code is the wrapper's" "$rc" "7"
+check "failing command: the tree is free afterwards" "$(lock_of "$WT")" "-"
+check "failing command: one keep, then one release" "$(calls)" "worktree-keep $WT --reason gate|worktree-keep $WT --release|"
+
+# --- a command that is not found ---
+reset
+run --tree "$WT" --reason "gate" -- "$WORK/nobin/no-such-command"
+check "missing command: exit 127" "$rc" "127"
+check "missing command: the tree is free afterwards" "$(lock_of "$WT")" "-"
+
+# --- TERM to the wrapper stops the command and releases ---
+reset
+PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "long job" -- bash -c 'echo $$ > "$1"; exec sleep 60' _ "$WORK/out.child" > "$WORK/out.1" 2> "$WORK/out.2" &
+wrapper=$!
+for _ in $(seq 1 100); do [ -s "$WORK/out.child" ] && break; sleep 0.1; done
+child="$(cat "$WORK/out.child" 2> /dev/null)"
+check "TERM: the tree is locked while the command runs" "$(lock_of "$WT")" "locked long job"
+kill -TERM "$wrapper"
+wait "$wrapper"; rc=$?
+check "TERM: the wrapper exits 143" "$rc" "143"
+check "TERM: the tree is free afterwards" "$(lock_of "$WT")" "-"
+check "TERM: one keep, then one release" "$(calls)" "worktree-keep $WT --reason long job|worktree-keep $WT --release|"
+check "TERM: no holder file is left" "$(holders)" "0"
+if [ -n "$child" ] && kill -0 "$child" 2> /dev/null; then alive=yes; kill -KILL "$child" 2> /dev/null; else alive=no; fi
+check "TERM: the command was stopped" "$alive" "no"
+
+# --- a tree that is already locked: no second lock, no release ---
+reset
+git -C "$REPO" worktree lock --reason "first job" "$WT"
+run --tree "$WT" --reason "second job" -- bash -c 'exit 5'
+check "already kept: the command ran and its exit code passes through" "$rc" "5"
+check "already kept: aw-meta was never called" "$(calls)" ""
+check "already kept: the first job's lock and reason are still there" "$(lock_of "$WT")" "locked first job"
+check "already kept: one stderr line names the tree and the reason" "$(cat "$WORK/out.2")" "worktree-kept: $WT is already kept (first job); this run releases nothing"
+check "already kept: no holder file is left" "$(holders)" "0"
+
+# --- two jobs in one tree share the keep: the first to end leaves the lock, the last one releases ---
+reset
+hold a "job a"
+hold b "job b"
+check "shared, both run: locked with the first job's reason" "$(lock_of "$WT")" "locked job a"
+check "shared, both run: one keep, two holders" "$(calls)|$(holders)" "worktree-keep $WT --reason job a||2"
+check "shared: the second job says it shares the keep" "$(cat "$WORK/out.b.2")" "worktree-kept: $WT is already kept (job a); this run shares the keep, the last job to end releases it"
+: > "$WORK/out.a.go"; wait "$pid_a"
+check "shared, the first job ended: still locked" "$(lock_of "$WT")" "locked job a"
+check "shared, the first job ended: no release yet, one holder" "$(calls)|$(holders)" "worktree-keep $WT --reason job a||1"
+: > "$WORK/out.b.go"; wait "$pid_b"
+check "shared, the last job ended: the tree is free" "$(lock_of "$WT")" "-"
+check "shared, the last job ended: one keep, then one release, no holder" "$(calls)|$(holders)" "worktree-keep $WT --reason job a|worktree-keep $WT --release||0"
+
+# --- two wrappers started in the same instant: one keep, one release after both (the stub keep is slow) ---
+reset
+for n in 1 2; do
+  STUB_SLOW=0.4 PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "twin" -- bash -c 'git -C "$1" worktree list --porcelain | grep -c "^locked twin$"; sleep 0.3' _ "$REPO" > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+  eval "pid_t$n=$!"
+done
+wait "$pid_t1"; rc1=$?; wait "$pid_t2"; rc2=$?
+check "twins: both exit 0 and both ran in a kept tree" "$rc1|$rc2|$(cat "$WORK/out.t1.1")|$(cat "$WORK/out.t2.1")" "0|0|1|1"
+check "twins: one keep, then one release" "$(calls)" "worktree-keep $WT --reason twin|worktree-keep $WT --release|"
+check "twins: the tree is free, no holder" "$(lock_of "$WT")|$(holders)" "-|0"
+
+# --- a holder file of a dead pid is dropped ---
+reset
+sleep 0 & dead=$!; wait "$dead"
+mkdir -p "$GD/aw-kept"; : > "$GD/aw-kept/$dead"
+run --tree "$WT" --reason "after a dead one" -- true
+check "dead holder: one keep, then one release" "$rc|$(calls)" "0|worktree-keep $WT --reason after a dead one|worktree-keep $WT --release|"
+check "dead holder: its file is gone and the tree is free" "$(holders)|$(lock_of "$WT")" "0|-"
+
+# --- a wrapper killed with -9 leaves its lock; the next wrapper shares it and releases ---
+reset
+hold k "killed job"
+kill -KILL "$pid_k"; wait "$pid_k" 2> /dev/null
+kill -KILL "$(cat "$WORK/out.k.pid")" 2> /dev/null
+check "kill -9: the lock and the holder file stay" "$(lock_of "$WT")|$(holders)" "locked killed job|1"
+run --tree "$WT" --reason "next job" -- true
+check "kill -9: the next wrapper releases the tree" "$rc|$(lock_of "$WT")|$(holders)" "0|-|0"
+check "kill -9: one keep by the killed wrapper, one release by the next" "$(calls)" "worktree-keep $WT --reason killed job|worktree-keep $WT --release|"
+
+# --- a wrapper killed with -9 whose job still runs: the job holds the keep until it ends ---
+reset
+hold k "job a"
+kill -KILL "$pid_k"; wait "$pid_k" 2> /dev/null
+job="$(cat "$WORK/out.k.pid")"
+run --tree "$WT" --reason "job b" -- true
+check "kill -9, job alive: the job still runs" "$(kill -0 "$job" 2> /dev/null && echo alive || echo gone)" "alive"
+check "kill -9, job alive: a second wrapper's end leaves the lock and the holder" "$rc|$(lock_of "$WT")|$(holders)" "0|locked job a|1"
+check "kill -9, job alive: no release" "$(calls)" "worktree-keep $WT --reason job a|"
+: > "$WORK/out.k.go"
+for _ in $(seq 1 100); do kill -0 "$job" 2> /dev/null || break; sleep 0.1; done
+run --tree "$WT" --reason "job c" -- true
+check "kill -9, job ended: a later wrapper's end releases the tree" "$rc|$(lock_of "$WT")|$(holders)" "0|-|0"
+check "kill -9, job ended: one keep, one release" "$(calls)" "worktree-keep $WT --reason job a|worktree-keep $WT --release|"
+
+# --- TERM while aw-meta makes the keep: the command does not run and the lock does not stay ---
+reset
+STUB_SLOW=1 PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "slow keep" -- bash -c 'echo ran > "$1"' _ "$WORK/out.ran" > "$WORK/out.1" 2> "$WORK/out.2" &
+wrapper=$!
+for _ in $(seq 1 100); do [ "$(calls)" = "worktree-keep $WT --reason slow keep|" ] && break; sleep 0.1; done
+kill -TERM "$wrapper"; wait "$wrapper"; rc=$?
+check "TERM during the keep: exit 143, the command did not run" "$rc|$([ -e "$WORK/out.ran" ] && echo ran || echo not-run)" "143|not-run"
+check "TERM during the keep: the tree is free, no holder" "$(lock_of "$WT")|$(holders)" "-|0"
+check "TERM during the keep: one keep, then one release" "$(calls)" "worktree-keep $WT --reason slow keep|worktree-keep $WT --release|"
+
+# --- -9 while aw-meta makes the keep: the lock lands with no wrapper alive; the next wrapper owns and releases it ---
+reset
+STUB_SLOW=1 PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "slow keep" -- true > "$WORK/out.1" 2> "$WORK/out.2" &
+wrapper=$!
+for _ in $(seq 1 100); do [ "$(calls)" = "worktree-keep $WT --reason slow keep|" ] && break; sleep 0.1; done
+kill -KILL "$wrapper"; wait "$wrapper" 2> /dev/null
+for _ in $(seq 1 100); do [ "$(lock_of "$WT")" != "-" ] && break; sleep 0.1; done
+check "-9 during the keep: the lock landed" "$(lock_of "$WT")" "locked slow keep"
+run --tree "$WT" --reason "next job" -- true
+check "-9 during the keep: the next wrapper shares the keep" "$(head -1 "$WORK/out.2")" "worktree-kept: $WT is already kept (slow keep); this run shares the keep, the last job to end releases it"
+check "-9 during the keep: and releases it at its end" "$rc|$(lock_of "$WT")|$(holders)" "0|-|0"
+check "-9 during the keep: one keep, one release" "$(calls)" "worktree-keep $WT --reason slow keep|worktree-keep $WT --release|"
+
+# --- a lock set by hand is never released: two jobs, and a stale by-wrapper file of an older keep ---
+reset
+git -C "$REPO" worktree lock --reason "by hand" "$WT"
+hold a "job a"
+hold b "job b"
+: > "$WORK/out.b.go"; wait "$pid_b"; : > "$WORK/out.a.go"; wait "$pid_a"
+check "hand lock, two jobs: no call, still locked, no holder" "$(calls)|$(lock_of "$WT")|$(holders)" "|locked by hand|0"
+reset
+git -C "$REPO" worktree lock --reason "by hand" "$WT"
+mkdir -p "$GD/aw-kept"; echo "locked an older keep" > "$GD/aw-kept/by-wrapper"
+run --tree "$WT" --reason "job" -- true
+check "hand lock, stale by-wrapper file: no call, still locked" "$rc|$(calls)|$(lock_of "$WT")" "0||locked by hand"
+check "hand lock, stale by-wrapper file: the message is the hand lock's" "$(cat "$WORK/out.2")" "worktree-kept: $WT is already kept (by hand); this run releases nothing"
+check "hand lock, stale by-wrapper file: the file is gone" "$([ -e "$GD/aw-kept/by-wrapper" ] && echo there || echo gone)" "gone"
+
+# --- a wrapper inside a wrapper: the inner one frees nothing, the outer one releases ---
+reset
+run --tree "$WT" --reason "outer" -- env PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "inner" -- bash -c 'git -C "$1" worktree list --porcelain | grep "^locked"' _ "$REPO"
+check "nested: exit 0" "$rc" "0"
+check "nested: the inner command saw the outer keep" "$(cat "$WORK/out.1")" "locked outer"
+check "nested: only the outer wrapper called aw-meta" "$(calls)" "worktree-keep $WT --reason outer|worktree-keep $WT --release|"
+check "nested: the tree is free afterwards" "$(lock_of "$WT")" "-"
+check "nested: no holder file is left" "$(holders)" "0"
+
+# --- a lock set by hand with no reason ---
+reset
+git -C "$REPO" worktree lock "$WT"
+run --tree "$WT" --reason "second job" -- true
+check "locked with no reason: exit 0, no call" "$rc|$(calls)" "0|"
+check "locked with no reason: the stderr line says so" "$(cat "$WORK/out.2")" "worktree-kept: $WT is already kept (no reason); this run releases nothing"
+check "locked with no reason: still locked" "$(lock_of "$WT")" "locked"
+
+# --- a refused keep does not run the command ---
+reset
+STUB_REFUSE=1 run --tree "$WT" --reason "gate" -- bash -c 'echo ran > "$1"' _ "$WORK/out.ran"
+check "refused keep: exit 3" "$rc" "3"
+check "refused keep: the command did not run" "$([ -e "$WORK/out.ran" ] && echo ran || echo not-run)" "not-run"
+has "refused keep: aw-meta's message passes through" "$(cat "$WORK/out.2")" "AW-META-029"
+has "refused keep: the wrapper says the command was not run" "$(cat "$WORK/out.2")" "worktree-kept: the keep failed (aw-meta exit 2); the command was not run"
+check "refused keep: no release, no holder file" "$(calls)|$(holders)" "worktree-keep $WT --reason gate||0"
+
+# --- soft mode runs it anyway ---
+reset
+STUB_REFUSE=1 AW_WORKTREE_KEPT_SOFT=1 run --tree "$WT" --reason "gate" -- bash -c 'echo ran; exit 4'
+check "soft, refused keep: the command ran and its exit code passes through" "$rc|$(cat "$WORK/out.1")" "4|ran"
+has "soft, refused keep: a warning names the unkept tree" "$(cat "$WORK/out.2")" "worktree-kept: warning: the keep failed (aw-meta exit 2); running the command in an unkept tree"
+check "soft, refused keep: no release" "$(calls)" "worktree-keep $WT --reason gate|"
+
+# --- aw-meta missing from PATH: same rule ---
+reset
+NO_META_PATH="$(dirname "$(command -v git)"):/usr/bin:/bin"
+if PATH="$NO_META_PATH" command -v aw-meta > /dev/null 2>&1; then
+  echo "skip - aw-meta is installed in a system directory; the missing aw-meta rows need a PATH without it"
+else
+  PATH="$NO_META_PATH" bash "$SCRIPT" --tree "$WT" --reason "gate" -- bash -c 'echo ran > "$1"' _ "$WORK/out.ran" > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "no aw-meta: exit 3" "$rc" "3"
+  check "no aw-meta: the command did not run" "$([ -e "$WORK/out.ran" ] && echo ran || echo not-run)" "not-run"
+  has "no aw-meta: the message names it" "$(cat "$WORK/out.2")" "worktree-kept: aw-meta is not on PATH; the command was not run"
+  AW_WORKTREE_KEPT_SOFT=1 PATH="$NO_META_PATH" bash "$SCRIPT" --tree "$WT" --reason "gate" -- bash -c 'exit 6' > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "soft, no aw-meta: the command ran" "$rc" "6"
+  has "soft, no aw-meta: a warning" "$(cat "$WORK/out.2")" "worktree-kept: warning: aw-meta is not on PATH; running the command in an unkept tree"
+  check "soft, no aw-meta: the tree has no lock" "$(lock_of "$WT")" "-"
+fi
+
+# --- the main checkout and a path that is no worktree: aw-meta's refusal passes through ---
+reset
+run --tree "$REPO" --reason "gate" -- bash -c 'echo ran > "$1"' _ "$WORK/out.ran"
+check "main checkout: exit 3, not run" "$rc|$([ -e "$WORK/out.ran" ] && echo ran || echo not-run)" "3|not-run"
+has "main checkout: aw-meta's message passes through" "$(cat "$WORK/out.2")" "$REPO is the main worktree"
+reset
+run --tree "$WORK/nobin" --reason "gate" -- bash -c 'echo ran > "$1"' _ "$WORK/out.ran"
+check "no worktree: exit 3, not run" "$rc|$([ -e "$WORK/out.ran" ] && echo ran || echo not-run)" "3|not-run"
+has "no worktree: aw-meta's message passes through" "$(cat "$WORK/out.2")" "$WORK/nobin is no worktree of the team repo"
+
+# --- --tree: a subdirectory names its worktree; the default is the current directory's worktree ---
+reset
+run --tree "$WT/sub" --reason "sub" -- true
+check "--tree with a subdirectory keeps the worktree's top" "$rc|$(calls)" "0|worktree-keep $WT --reason sub|worktree-keep $WT --release|"
+reset
+(cd "$WT/sub" && PATH="$STUB_PATH" bash "$SCRIPT" --reason "default tree" -- bash -c 'git worktree list --porcelain | grep "^locked"' > "$WORK/out.1" 2> "$WORK/out.2"); rc=$?
+check "default tree: exit 0" "$rc" "0"
+check "default tree: the current directory's worktree was kept" "$(cat "$WORK/out.1")|$(calls)" "locked default tree|worktree-keep $WT --reason default tree|worktree-keep $WT --release|"
+reset
+(cd "$WORK/nobin" && PATH="$STUB_PATH" bash "$SCRIPT" --reason "nowhere" -- true > "$WORK/out.1" 2> "$WORK/out.2"); rc=$?
+check "default tree outside a git checkout: exit 2, no call" "$rc|$(calls)" "2|"
+
+# --- usage errors exit 2 and call nothing ---
+usage_row() {
+  local name="$1"; shift
+  reset
+  run "$@"
+  check "usage: $name: exit 2" "$rc" "2"
+  has "usage: $name: the usage line" "$(cat "$WORK/out.2")" "usage: worktree-kept.sh [--tree <path>] --reason <text> -- <command...>"
+  check "usage: $name: no call" "$(calls)" ""
+}
+usage_row "no arguments"
+usage_row "no --reason" --tree "$WT" -- true
+usage_row "an empty --reason" --tree "$WT" --reason "" -- true
+usage_row "--reason with no value" --tree "$WT" --reason
+usage_row "--tree with no value" --reason x --tree
+usage_row "no command" --tree "$WT" --reason x --
+usage_row "no -- before the command" --tree "$WT" --reason x true
+usage_row "an unknown option" --tree "$WT" --reason x --nope -- true
+reset
+run --help
+check "--help: exit 0 and the usage line on stdout" "$rc|$(grep -c '^usage: worktree-kept.sh' "$WORK/out.1")" "0|1"
+
+# --- the last release leaves no lock file and no state folder (flock path); a waiter on the removed file still gets one keep ---
+reset
+if command -v flock > /dev/null 2>&1; then
+  for n in 1 2 3; do
+    STUB_SLOW=0.2 PATH="$STUB_PATH" bash "$SCRIPT" --tree "$WT" --reason "tidy" -- sleep 0.2 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+    eval "pid_t$n=$!"
+  done
+  wait "$pid_t1"; r1=$?; wait "$pid_t2"; r2=$?; wait "$pid_t3"; r3=$?
+  check "flock, three at once: all exit 0" "$r1|$r2|$r3" "0|0|0"
+  check "flock: the tree is free and aw-kept is gone" "$(lock_of "$WT")|$([ -e "$GD/aw-kept" ] && echo left || echo gone)" "-|gone"
+  check "flock: every keep was released" "$(grep -c -- '--reason' "$LOG")|$(grep -c -- '--release' "$LOG")" "1|1"
+else
+  echo "skip - no flock on this box"
+fi
+
+# --- a git dir that can't be written: the wrapper goes on unlocked to the keep, it does not wait ---
+reset
+if [ "$(id -u)" = 0 ]; then
+  echo "skip - running as root, chmod does not stop a write"
+else
+  mkdir -p "$GD/aw-kept"; : > "$LOG"
+  chmod a-w "$GD" "$GD/aw-kept"
+  PATH="$STUB_PATH" timeout 6 bash "$SCRIPT" --tree "$WT" --reason ro -- echo RAN > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  chmod u+w "$GD" "$GD/aw-kept"
+  check "read-only git dir: the wrapper does not hang" "$([ "$rc" = 124 ] && echo hung || echo done)" "done"
+  # The stub can't lock in a read-only git dir either, so the keep fails: exit 3, the command not run (as before the lock loop).
+  check "read-only git dir: the keep is tried, then exit 3 and the command is not run" "$rc|$(cat "$WORK/out.1")|$(calls)" "3||worktree-keep $WT --reason ro|"
+  reset
+fi
+
+# --- a box with no flock (macOS): the same keep, shared keep and release ---
+reset
+mkdir -p "$WORK/tools"
+for t in bash git awk rm mkdir rmdir cat sleep ls grep env sed; do ln -s "$(command -v "$t")" "$WORK/tools/$t"; done
+if PATH="$WORK/tools" command -v flock > /dev/null 2>&1; then
+  echo "skip - could not build a PATH without flock"
+else
+  for n in 1 2; do
+    STUB_SLOW=0.4 PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "twin" -- sleep 0.3 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+    eval "pid_t$n=$!"
+  done
+  wait "$pid_t1"; rc1=$?; wait "$pid_t2"; rc2=$?
+  check "no flock, twins: both exit 0" "$rc1|$rc2" "0|0"
+  check "no flock, twins: one keep, then one release" "$(calls)" "worktree-keep $WT --reason twin|worktree-keep $WT --release|"
+  # a leftover lock folder: its owner is dead, or it never got a pid file
+  reset
+  sleep 0 & dead=$!; wait "$dead"
+  mkdir -p "$GD/aw-kept/lock.d"; echo "$dead" > "$GD/aw-kept/lock.d/pid"
+  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "no flock, a dead owner's lock folder is taken over" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
+  reset
+  mkdir -p "$GD/aw-kept/lock.d"
+  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "no flock, a lock folder with no pid file is taken over" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
+  reset
+  sleep 0 & dead=$!; wait "$dead"
+  mkdir -p "$GD/aw-kept/lock.d" "$GD/aw-kept/lock.claim.$dead"; echo "$dead" > "$GD/aw-kept/lock.d/pid"; echo "$dead" > "$GD/aw-kept/lock.claim.$dead/pid"
+  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after a leftover" -- true > "$WORK/out.1" 2> "$WORK/out.2"; rc=$?
+  check "no flock, a dead claim on a dead owner's lock folder is cleared" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')" "0|worktree-keep $WT --reason after a leftover|worktree-keep $WT --release||0"
+  # an empty claim folder (its waiter was killed with -9 before it wrote its pid): removed once it is about 3 s old
+  reset
+  sleep 0 & dead=$!; wait "$dead"
+  mkdir -p "$GD/aw-kept/lock.d" "$GD/aw-kept/lock.claim.$dead"; echo "$dead" > "$GD/aw-kept/lock.d/pid"
+  t0=$SECONDS
+  PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "after an empty claim" -- true > "$WORK/out.1" 2> "$WORK/out.2" &
+  wpid=$!
+  for _ in $(seq 1 150); do kill -0 "$wpid" 2> /dev/null || break; sleep 0.1; done
+  if kill -0 "$wpid" 2> /dev/null; then kill -9 "$wpid" 2> /dev/null; echo "not ok - no flock, an empty claim folder: the wrapper is still waiting after 15 s"; fail=1; fi
+  wait "$wpid"; rc=$?
+  check "no flock, an empty claim folder is removed: the keep is made and released" "$rc|$(calls)|$(ls "$GD/aw-kept" | grep -c '^lock\.')|$(lock_of "$WT")" "0|worktree-keep $WT --reason after an empty claim|worktree-keep $WT --release||0|-"
+  [ $((SECONDS - t0)) -le 12 ] && echo "ok - no flock, an empty claim folder: through within 12 s" || { echo "not ok - no flock, an empty claim folder: took $((SECONDS - t0)) s"; fail=1; }
+  reset
+  for n in 1 2; do
+    STUB_SLOW=0.4 PATH="$WORK/bin:$WORK/tools" bash "$SCRIPT" --tree "$WT" --reason "twin" -- sleep 0.3 > "$WORK/out.t$n.1" 2> "$WORK/out.t$n.2" &
+    eval "pid_t$n=$!"
+  done
+  wait "$pid_t1"; wait "$pid_t2"
+  check "no flock, twins: the tree is free, no holder, no lock folder" "$(lock_of "$WT")|$(holders)|$(ls "$GD/aw-kept" | grep -c 'lock.d')" "-|0|0"
+fi
+
+# --- a detached start with no terminal: setsid nohup ---
+reset
+if command -v setsid > /dev/null 2>&1; then
+  PATH="$STUB_PATH" setsid nohup bash "$SCRIPT" --tree "$WT" --reason "detached gate" -- \
+    bash -c 'git -C "$1" worktree list --porcelain | grep "^locked" > "$2.tmp"; mv "$2.tmp" "$2"' _ "$REPO" "$WORK/out.seen" > "$WORK/out.1" 2> "$WORK/out.2" < /dev/null &
+  for _ in $(seq 1 100); do [ "$(calls)" = "worktree-keep $WT --reason detached gate|worktree-keep $WT --release|" ] && break; sleep 0.1; done
+  check "setsid nohup: the command saw the keep" "$(cat "$WORK/out.seen" 2> /dev/null)" "locked detached gate"
+  check "setsid nohup: one keep, then one release" "$(calls)" "worktree-keep $WT --reason detached gate|worktree-keep $WT --release|"
+  check "setsid nohup: the tree is free afterwards" "$(lock_of "$WT")" "-"
+else
+  echo "skip - no setsid on this box (macOS); the detached row needs it"
+fi
+
+reset
+if [ "$fail" -eq 0 ]; then echo "all worktree-kept tests passed"; else echo "worktree-kept tests FAILED"; fi
+exit $fail

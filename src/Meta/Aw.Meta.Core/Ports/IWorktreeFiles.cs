@@ -24,4 +24,10 @@ public interface IWorktreeFiles
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The raw text, or null when nothing is set; a missing or malformed file counts as nothing.</returns>
     public ValueTask<Result<string?>> ConfiguredRoot(string repo, CancellationToken cancellationToken);
+
+    /// <summary>When a worktree's lock was set: the modification time of the file "locked" that "git worktree lock" writes into the worktree's git directory.</summary>
+    /// <param name="gitDirectory">The worktree's own git directory (&lt;repo&gt;/.git/worktrees/&lt;id&gt;), as "git rev-parse --absolute-git-dir" prints it in the tree.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The time, or null when there is no such file or it can't be read (the caller then prints no age).</returns>
+    public ValueTask<DateTimeOffset?> LockSetAt(string gitDirectory, CancellationToken cancellationToken);
 }

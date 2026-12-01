@@ -356,43 +356,72 @@ for h in block-destructive block-push-main detect-secrets; do
   INJECT=': "$AW_NOPE_UNSET"' WANT_RC=1 run_case "$h: set -u abort keeps exit 1" "$h.sh" '{"tool_input":{"command":"ls"}}' "-"
 done
 # No fail-open hook has an EXIT trap: on bash 3.2 a trap turns a set -u abort
-# under set -e into exit 0, and it defers SIGTERM until a running $(judge …)
-# returns. A crash keeps its exit code and is not counted under Claude Code.
+# under set -e into exit 0. A crash keeps its exit code and is not counted under Claude Code.
+# The only trap is on TERM (host-term, tested below).
 INJECT='exit 3' WANT_RC=3 run_case "send-gate: crash keeps its exit code (not counted)" send-gate.sh "$SEND" "-"
 INJECT=': "${AW_NOPE_UNSET:?}"' WANT_RC=1 run_case "scope-gate: unbound abort keeps exit 1 (not counted)" scope-gate.sh "$AGENT" "-"
 
-# SIGTERM while the hook waits on a slow judge: the current hook must die as
-# fast as the baseline (no trap deferring the signal), within a bounded wait.
-SLOW_BIN="$(mktemp -d)"
-printf '#!/usr/bin/env bash
-cat > /dev/null
-sleep 4
-echo "{\\"decision\\":\\"send\\"}"
-' > "$SLOW_BIN/judge"; chmod +x "$SLOW_BIN/judge"
-# term_exit_ms <hook path> <stdin> — ms from start until the hook exits after a TERM at 0.5 s.
-term_exit_ms() {
-  local in t0 t1 p i=0; in="$(mktemp)"; printf '%s' "$2" > "$in"
+# Host timeout under Claude Code (measured on 2.1.333, #4621 item 15): the host sends TERM to the whole process
+# GROUP of its `sh -c`, so a slow foreground command dies at once even under a TERM trap. A hook that logs
+# `host-term` and re-raises TERM is therefore as fast as one with no trap and keeps its exit status. These rows
+# send TERM to a hook running in its own group, with every foreground command slow (stub jq and judge, 4 s).
+# The first rows measure the four trap/target combinations on a plain script and pin the finding.
+GROUP_BIN="$(mktemp -d)"; REAL_JQ="$(PATH="$BASE_PATH" command -v jq)"
+printf '#!/usr/bin/env bash\nsleep 4\nexec "%s" "$@"\n' "$REAL_JQ" > "$GROUP_BIN/jq"
+printf '#!/usr/bin/env bash\ncat > /dev/null\nsleep 4\necho "{\\"decision\\":\\"send\\"}"\n' > "$GROUP_BIN/judge"
+chmod +x "$GROUP_BIN/jq" "$GROUP_BIN/judge"
+# term_run <script> <stdin text> <group|pid> — runs <script> in its own process group, sends TERM at 0.5 s to the
+# group or to the bash pid only, and sets T_MS, T_RC, T_OUT (stdout bytes) and T_ROWS (host-term rows logged).
+term_run() {
+  local in st of p t0 t1 i=0; in="$(mktemp)"; printf '%s' "$2" > "$in"; st="$(mktemp -d)"; of="$(mktemp)"
   t0="$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')"
-  env PATH="$SLOW_BIN:$BASE_PATH" AW_STATE_DIR="$(mktemp -d)" bash "$1" < "$in" > /dev/null 2>&1 &
+  perl -e 'setpgrp(0,0); exec @ARGV' env PATH="$GROUP_BIN:$BASE_PATH" AW_STATE_DIR="$st" LOGF="$st/m.log" bash "$1" < "$in" > "$of" 2>/dev/null &
   p=$!
-  sleep 0.5; kill -TERM "$p" 2>/dev/null
+  sleep 0.5
+  if [ "$3" = group ]; then kill -TERM -- "-$p" 2>/dev/null; else kill -TERM "$p" 2>/dev/null; fi
   while kill -0 "$p" 2>/dev/null; do
-    [ "$i" -ge 200 ] && { kill -9 "$p" 2>/dev/null; break; }
+    [ "$i" -ge 200 ] && { kill -9 -- "-$p" 2>/dev/null; break; }
     sleep 0.05; i=$((i + 1))
   done
-  wait "$p" 2>/dev/null
+  { wait "$p"; } 2>/dev/null; T_RC=$?
   t1="$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')"
-  echo $((t1 - t0))
+  T_MS=$((t1 - t0)); T_OUT="$(wc -c < "$of" | tr -d ' ')"
+  T_ROWS="$(cat "$st/logs/failopen.log" "$st/m.log" 2>/dev/null | grep -c 'host-term\|^row$')"
 }
+MEAS="$(mktemp -d)"
+printf '#!/usr/bin/env bash\nout="$(judge < /dev/null)"\necho "$out"\n' > "$MEAS/notrap.sh"
+printf '#!/usr/bin/env bash\ntrap '"'"'echo row >> "$LOGF"; trap - TERM; kill -TERM $$'"'"' TERM\nout="$(judge < /dev/null)"\necho "$out"\n' > "$MEAS/trap.sh"
+term_run "$MEAS/notrap.sh" "" group; A_MS=$T_MS; A_RC=$T_RC
+term_run "$MEAS/trap.sh" "" group; B_MS=$T_MS; B_RC=$T_RC; B_ROWS=$T_ROWS; B_OUT=$T_OUT
+term_run "$MEAS/trap.sh" "" pid; C_MS=$T_MS; C_ROWS=$T_ROWS
+term_run "$MEAS/notrap.sh" "" pid; D_MS=$T_MS
+echo "MEASURED (ms): a no-trap/group ${A_MS}, b trap/group ${B_MS}, c trap/pid ${C_MS}, d no-trap/pid ${D_MS}"
+if [ "$B_MS" -le $((A_MS + 300)) ] && [ "$B_RC" = "$A_RC" ] && [ "$B_RC" = 143 ] && [ "$B_ROWS" = 1 ] && [ "$B_OUT" = 0 ]; then
+  echo "PASS: a log-and-re-raise TERM trap is as fast as no trap when the group gets TERM (${B_MS} ms vs ${A_MS} ms), one row, exit 143"
+else
+  echo "FAIL: TERM trap under a group TERM — trap ${B_MS} ms rc=$B_RC rows=$B_ROWS out=$B_OUT, no trap ${A_MS} ms rc=$A_RC"; fail=1
+fi
+if [ "$C_MS" -ge 3000 ] && [ "$C_ROWS" = 1 ] && [ "$D_MS" -lt 2000 ]; then
+  echo "PASS: TERM to the bash pid alone still waits for the foreground command under a trap (${C_MS} ms; no trap ${D_MS} ms)"
+else
+  echo "FAIL: TERM to the pid alone — trap ${C_MS} ms rows=$C_ROWS, no trap ${D_MS} ms"; fail=1
+fi
+
+# The five hooks with a TERM trap: the real hook against the baseline copy (no trap), TERM to the group.
+# done-gate's wrapper (absent from the old baseline copy) already exits 0 on TERM, so it must exit 0 and is not compared on status.
 for pair in "send-gate.sh:$SEND" "scope-gate.sh:$AGENT" \
-            "done-gate.sh:{\"session_id\":\"s1\",\"last_assistant_message\":\"Still working on the parser.\"}"; do
+            "done-gate.sh:{\"session_id\":\"s1\",\"last_assistant_message\":\"Still working on the parser.\"}" \
+            "external-write-guard.sh:{\"session_id\":\"s1\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"gh pr merge 1\"}}" \
+            "outbox-flush.sh:{\"session_id\":\"s1\"}"; do
   h="${pair%%:*}"; payload="${pair#*:}"
   cur="$(stage_current 1)"; base="$(stage_baseline 1)"
-  ms_cur="$(term_exit_ms "$cur/$h" "$payload")"; ms_base="$(term_exit_ms "$base/$h" "$payload")"
-  if [ "$ms_cur" -le $((ms_base + 1000)) ] && [ "$ms_cur" -lt 3000 ]; then
-    echo "PASS: $h: SIGTERM during a slow judge exits as fast as the baseline (${ms_cur} ms vs ${ms_base} ms)"
+  term_run "$cur/$h" "$payload" group; c_ms=$T_MS; c_rc=$T_RC; c_out=$T_OUT; c_rows=$T_ROWS
+  term_run "$base/$h" "$payload" group; b_ms=$T_MS; b_rc=$T_RC
+  want_rc=143; [ "$h" = done-gate.sh ] && want_rc=0
+  if [ "$c_ms" -le $((b_ms + 300)) ] && [ "$c_rc" = "$want_rc" ] && [ "$c_out" = 0 ] && [ "$c_rows" = 1 ]; then
+    echo "PASS: $h: TERM to the group exits like the baseline (${c_ms} ms vs ${b_ms} ms, rc $c_rc), no stdout, one host-term row"
   else
-    echo "FAIL: $h: SIGTERM during a slow judge — current ${ms_cur} ms, baseline ${ms_base} ms"; fail=1
+    echo "FAIL: $h: TERM to the group — current ${c_ms} ms rc=$c_rc out=$c_out rows=$c_rows; baseline ${b_ms} ms rc=$b_rc"; fail=1
   fi
 done
 run_case "block-destructive: deny logs nothing" block-destructive.sh '{"tool_input":{"command":"rm -rf /tmp/x"}}' "-"

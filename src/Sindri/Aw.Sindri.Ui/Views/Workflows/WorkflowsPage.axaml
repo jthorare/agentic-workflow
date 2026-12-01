@@ -17,6 +17,8 @@
     <Style Selector="Border.bar.failed"><Setter Property="Background" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="Border.bar.hollow"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" /></Style>
     <Style Selector="Border.bar.empty"><Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" /></Style>
+    <!-- A run's tokens at its budget when the run did not end on it (#4690): attention, not the failed colour; the line's words say "at its budget" too. -->
+    <Style Selector="TextBlock.at-budget"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <Style Selector="TextBlock.invalid"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Error}" /></Style>
     <!-- The delete notice's two looks (#4545). The app-wide QueueStyles rule paints every Border.callout in the attention tint, so the plain notice names its own quiet
@@ -220,11 +222,12 @@
           <Border x:Name="WorkflowDeleteRunNews" IsVisible="{Binding HasDeleteRunNews}" AutomationProperties.Name="{Binding DeleteRunNewsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
             <TextBlock Classes="caption" Text="{Binding DeleteRunNewsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <!-- The red Delete has its own column, after the one that holds Cancel, Pause, Open the run and Cancel the run. One press turns a form into another in
-               place, so Delete must never show under a button that was just pressed: the second click of a double click on Pause or Cancel the run would delete
-               (#4681). The first column has a fixed width, so Delete starts at the same x in every form, past the widest group any form shows. 440 is that
-               group at 1.5x text size: Close 57 + Open the run 102 + Cancel the run 111 + two gaps of 8 = 286 at 1x, times 1.5 = 429, plus 11 to spare. -->
-          <Grid ColumnDefinitions="440,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
+          <!-- The red Delete has its own column, at the right edge of the confirm; Cancel, Pause, Open the run and Cancel the run fill the star column from
+               the left. One press turns a form into another in place, so Delete must never show under a button that was just pressed: the second click of a
+               double click on Pause or Cancel the run would delete (#4681). The right edge is one fixed place in every form, and no button of the left group
+               reaches it: the window is at least 1000 wide (Size.WindowMinWidth) and the widest group is 286 wide (429 at 1.5x text size). At the edge Delete
+               also looks meant, where a fixed first column left it mid-row (#4694). -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button x:Name="WorkflowDeleteCancel" Classes="command-control" Content="{Binding DeleteCancelText}" IsEnabled="{Binding CanCloseDelete}" Click="OnDeleteCancel" AutomationProperties.Name="{Binding DeleteCancelText}" />
               <Button x:Name="WorkflowDeletePause" Classes="command-control primary" IsVisible="{Binding IsDeleteActiveForm}" Content="{Binding DeletePauseText}" Click="OnDeletePause" AutomationProperties.Name="{Binding DeletePauseText}" />
@@ -453,8 +456,12 @@
         <TextBlock Classes="caption subtle" Text="{Binding Run.TriggerText}" />
         <TextBlock Classes="caption subtle" Text="{Binding Run.RevisionText}" />
         <TextBlock Classes="caption subtle" Text="{Binding Run.WhenText}" />
-        <TextBlock Classes="caption subtle" Classes.invalid="{Binding Run.TokensOver}" Text="{Binding Run.TokensText}" IsVisible="{Binding Run.HasTokens}" />
+        <TextBlock Classes="caption subtle" Classes.invalid="{Binding Run.TokensOver}" Classes.at-budget="{Binding Run.TokensAtBudget}" Text="{Binding Run.TokensText}" IsVisible="{Binding Run.HasTokens}" />
       </StackPanel>
+      <!-- A re-run says which run it re-ran and from which step (#3204); the line opens that run. -->
+      <Button x:Name="RunRerunOf" Classes="copy" HorizontalAlignment="Left" Click="OnOpenRerunSource" IsVisible="{Binding Run.HasRerunOf}" AutomationProperties.Name="{Binding Run.RerunOfText}">
+        <TextBlock Classes="caption" Text="{Binding Run.RerunOfText}" AutomationProperties.AccessibilityView="Raw" />
+      </Button>
       <Border x:Name="RunReadingName" IsVisible="{Binding Run.IsReading}" AutomationProperties.Name="{Binding Run.ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption quiet" Text="{Binding Run.ReadingText}" AutomationProperties.AccessibilityView="Raw" />
       </Border>
@@ -474,6 +481,7 @@
           <Button x:Name="RunFailureOpen" Classes="copy" Click="OnOpenFailedStep" HorizontalAlignment="Left" IsVisible="{Binding Run.Failure.HasOpenFix, FallbackValue=False}" IsEnabled="{Binding Run.Failure.CanOpen, FallbackValue=True}" AutomationProperties.Name="{Binding Run.Failure.OpenText}">
             <TextBlock Classes="caption" Text="{Binding Run.Failure.OpenText}" AutomationProperties.AccessibilityView="Raw" />
           </Button>
+          <Button x:Name="RunFailureRerun" HorizontalAlignment="Left" Content="{Binding Run.Failure.RerunText}" Click="OnRerunFailedStep" IsVisible="{Binding Run.Failure.CanRerun, FallbackValue=False}" IsEnabled="{Binding Run.Failure.CanPressRerun, FallbackValue=True}" AutomationProperties.Name="{Binding Run.Failure.RerunText}" />
           <TextBlock x:Name="RunFailureOpenNote" Classes="caption subtle" Text="{Binding Run.Failure.OpenNote}" TextWrapping="Wrap" IsVisible="{Binding Run.Failure.HasOpenNote, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
           <Expander x:Name="RunFailureDetails" Header="{Binding Run.Failure.DetailsHeading}" AutomationProperties.Name="{Binding Run.Failure.DetailsHeading}">
             <SelectableTextBlock Classes="caption mono" Text="{Binding Run.Failure.DetailText}" TextWrapping="Wrap" />
@@ -516,6 +524,7 @@
                           <Button HorizontalAlignment="Left" Content="{Binding HandBackText}" Click="OnHandBackNode" IsVisible="{Binding CanHandBack}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding HandBackText}" />
                           <TextBlock Classes="caption" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
                           <Button x:Name="EditFailedStep" HorizontalAlignment="Left" Content="{Binding EditStepText}" Click="OnEditFailedStep" IsVisible="{Binding CanEditStep}" AutomationProperties.Name="{Binding EditStepText}" />
+                          <Button x:Name="RerunFromHere" HorizontalAlignment="Left" Content="{Binding RerunText}" Click="OnRerunStep" IsVisible="{Binding CanRerun}" IsEnabled="{Binding CanPressRerun}" AutomationProperties.Name="{Binding RerunText}" />
                           <TextBlock Classes="caption subtle" Text="{Binding TruncatedText}" IsVisible="{Binding IsTruncated}" TextWrapping="Wrap" />
                           <StackPanel Name="NotificationSent" Spacing="2" IsVisible="{Binding IsNotification}">
                             <TextBlock Classes="body-strong" Text="{Binding SentTitle}" TextWrapping="Wrap" />

@@ -28,8 +28,6 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
     /// <summary>How old an open pull request's stored facts may get before a tick reads it again (#4520): GitHub works out 'mergeable' again when its base moves, which leaves the change time alone.</summary>
     internal static readonly TimeSpan RereadAfter = TimeSpan.FromHours(1);
 
-    private const int RereadListPage = 500;
-
     /// <summary>Records per page.</summary>
     internal const int PageSize = 100;
 
@@ -95,8 +93,15 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
             return Unit.Value;
         }
 
-        var read = await feed.Reread(due.Value, cancellationToken).ConfigureAwait(false);
-        var page = new RecordPage(read.Items, [], SourceCursor.From("reread"), CursorReset: false);
+        var stored = await StoredOf(due.Value, cancellationToken).ConfigureAwait(false);
+        if (stored.IsError)
+        {
+            return stored.Error;
+        }
+
+        var read = await feed.Reread(due.Value, RereadKeeps.Heads(stored.Value), cancellationToken).ConfigureAwait(false);
+        var items = RereadKeeps.Apply(read.Items, stored.Value);
+        var page = new RecordPage(items, [], SourceCursor.From("reread"), CursorReset: false);
         var batch = RecordBatches.From(feed.Source, page, context.Scrubbers, clock.GetUtcNow()) with { Guard = feed.Guard };   // no position: the cursor stays where the pulls left it
         var answered = batch.Records.Select(static w => w.Record.Key).ToHashSet();
         batch = batch with { Touched = [.. due.Value.Take(read.Asked).Where(k => !answered.Contains(k))] };
@@ -108,7 +113,7 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
                 return committed.Error;
             }
 
-            _fetched += read.Items.Count;
+            _fetched += items.Count;
             _written += committed.Value.Written;
             _unchanged += committed.Value.Unchanged;
         }
@@ -116,29 +121,28 @@ internal sealed class RecordSyncRun(RecordFeed feed, IRecordStore store, (Scrubb
         return read.Failed is { } failed ? failed : Unit.Value;
     }
 
-    private async ValueTask<Result<IReadOnlyList<RecordKey>>> RereadDue(CancellationToken cancellationToken)
+    private ValueTask<Result<IReadOnlyList<RecordKey>>> RereadDue(CancellationToken cancellationToken) =>
+        store.DueForReread(feed.Source, clock.GetUtcNow() - RereadAfter, RereadPerTick, cancellationToken);
+
+    // The stored record of each due key: its head goes to the feed, and what a read can't say again (see RereadKeeps) is kept from it.
+    private async ValueTask<Result<Dictionary<RecordKey, StoredRecord>>> StoredOf(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
     {
-        var staleBefore = clock.GetUtcNow() - RereadAfter;
-        var due = new List<StoredRecord>();
-        RecordKey? after = null;
-        while (true)
+        var found = new Dictionary<RecordKey, StoredRecord>();
+        foreach (var key in keys)
         {
-            var listed = await store.List(new RecordFilter(feed.Source, Repo: null, RecordKind.Pr, States: [RecordState.Open]), after, RereadListPage, cancellationToken).ConfigureAwait(false);
-            if (listed.IsError)
+            var one = await store.Get(key, cancellationToken).ConfigureAwait(false);
+            if (one.IsError)
             {
-                return listed.Error;
+                return one.Error;
             }
 
-            due.AddRange(listed.Value.Where(r => !r.Blocked && (r.Pull is not { Mergeable: not null, HeadRef: not null } || r.SyncedAt <= staleBefore)));
-            if (listed.Value.Count < RereadListPage)
+            if (one.Value is { } record)
             {
-                break;
+                found[key] = record;
             }
-
-            after = listed.Value[^1].Key;
         }
 
-        return Results.Success<IReadOnlyList<RecordKey>>([.. due.OrderBy(static r => r.SyncedAt).ThenBy(static r => r.Key.Value, StringComparer.Ordinal).Take(RereadPerTick).Select(static r => r.Key)]);
+        return found;
     }
 
     /// <summary>Pulls and commits one page; the position after it, or null when an Incremental pull found nothing.</summary>

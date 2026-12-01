@@ -46,15 +46,20 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
     }
 
     /// <inheritdoc />
-    public override async ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
+    public override ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken) => Reread(keys, new Dictionary<RecordKey, string>(), cancellationToken);
+
+    /// <inheritdoc />
+    public override async ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, IReadOnlyDictionary<RecordKey, string> knownHeads, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(knownHeads);
         if (connector is not IPullRereader rereader || keys.Count == 0)
         {
             return RecordReread.None;
         }
 
-        var read = await rereader.Reread([.. keys.Select(static k => k.Value)], cancellationToken).ConfigureAwait(false);
+        var heads = knownHeads.ToDictionary(static p => p.Key.Value, static p => p.Value, StringComparer.Ordinal);
+        var read = await rereader.Reread([.. keys.Select(static k => k.Value)], heads, cancellationToken).ConfigureAwait(false);
         return new RecordReread(Items(read.Items, notBefore: null, before: null), read.Asked, read.Failed);   // a stored record is read again whatever the window
     }
 

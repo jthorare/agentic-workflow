@@ -50,6 +50,8 @@ internal static class RecordMappers
             PullFactsJson.Read(Text(r, 22)));
     });
 
+    internal static IRowMapper<RecordKey> Key { get; } = new Mapper<RecordKey>(r => RecordKey.From(r.GetString(0)));
+
     internal static IRowMapper<ProjectRow> Project { get; } = new Mapper<ProjectRow>(r => new ProjectRow(
         RecordKey.From(r.GetString(0)), r.GetString(1), Text(r, 2), Text(r, 3), Text(r, 4),
         Text(r, 5) is { } due ? DateOnly.ParseExact(due, DueFormat, CultureInfo.InvariantCulture) : null,

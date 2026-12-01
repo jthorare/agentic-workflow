@@ -161,6 +161,56 @@ public sealed class WorktreeKeepPathsTests : IDisposable
         Assert.Matches(@"^kept: \S*feat \(shots queued\); replaced ""usb disk back on monday\\x1B\[0m""\s*$", keep.Out);
     }
 
+    // Issue 4604: U+2028 and U+2029 break the line in a terminal like a line feed does, and char.IsControl is false for both.
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_hand_set_reason_with_a_line_separator_prints_escaped_in_the_list_and_the_replaced_text()
+    {
+        await Open();
+        WorktreeLab.Git(_lab.Repo, "worktree", "lock", "--reason", "usb disk\u2028back on monday\u2029", _feat);
+
+        var list = await _lab.Cli.Run("worktree-list", "--no-fetch");
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+
+        Assert.Contains(@"locked (git worktree lock): usb disk\u2028back on monday\u2029", list.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u2028', list.Out);
+        Assert.DoesNotContain('\u2029', list.Out);
+        Assert.True(keep.Exit == 0, keep.Out + keep.Err);
+        Assert.Matches(@"^kept: \S*feat \(shots queued\); replaced ""usb disk\\u2028back on monday\\u2029""\s*$", keep.Out);
+        Assert.DoesNotContain('\u2028', keep.Out);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_typed_reason_with_a_line_separator_is_a_usage_error_and_locks_nothing()
+    {
+        await Open();
+
+        var keep = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots\u2028queued");
+
+        Assert.True(keep.Exit == 2, keep.Out + keep.Err);
+        Assert.StartsWith("AW-META-001: ", keep.Err, StringComparison.Ordinal);
+        Assert.Contains("U+2028", keep.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u2028', keep.Err);
+        Assert.DoesNotContain("locked", Porcelain(), StringComparison.Ordinal);
+    }
+
+    // Issue 4604: the list and the sweep say how long a lock has stood, read from the time of git's own lock file. The tree is still kept.
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_list_and_the_sweep_say_how_long_a_lock_has_stood()
+    {
+        await Open();
+        _ = await _lab.Cli.Run("worktree-keep", _feat, "--reason", "shots queued");
+        var lockFile = Path.Combine(_lab.Repo, ".git", "worktrees", "feat", "locked");
+        Assert.True(File.Exists(lockFile), lockFile);
+        File.SetLastWriteTimeUtc(lockFile, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        var list = await _lab.Cli.Run("worktree-list", "--no-fetch");
+        var sweep = await _lab.Cli.Run("worktree-sweep", "--dry-run");
+
+        Assert.Matches(@"locked for \d+ d \(git worktree lock\): shots queued", list.Out);
+        Assert.Matches(@"locked for \d+ d \(git worktree lock\): shots queued", sweep.Out);
+        Assert.True(Directory.Exists(_feat));
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task A_typed_reason_with_an_escape_byte_is_a_usage_error_and_locks_nothing()
     {

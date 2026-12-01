@@ -1,4 +1,4 @@
-Sandbox b5b9be92a0dc (pass-through) for a Step
+Sandbox 778242770bbc (pass-through) for a Step
 Launch: LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 Files, bottom to top (a later line wins):
@@ -37,11 +37,13 @@ Files, bottom to top (a later line wins):
   read-only /home/owner/.agentic-workflow/context-guard  (context-guard reads its configuration)
   writable  /home/owner/.agentic-workflow/context-guard/state  (context-guard writes per-session state)
   this run  /home/owner/.agentic-workflow/retry-guard  (retry-record writes, and retry-gate reads, the session's failed calls; a Step starts with none)
+  this run  /home/owner/.agentic-workflow/problem-feed  (context-guard (lib/problem-feed.sh) writes, and meta-stop-gate and turn-origin read, a producer's problems per session; a Step starts with none)
   this run  /home/owner/.agentic-workflow/duplicate-script  (dup-script-gate (lib/dup-script.sh) records its matches and exceptions per session)
   writable  /home/owner/.agentic-workflow/fleet  (fleet-state writes this session's state file for Sindri's session collector)
   writable  /home/owner/.agentic-workflow/locks  (heavy: mkdir mutexes, heavy-job.lock and heavy-session)
   read-only /home/owner/.agentic-workflow/heavy-slots-cap  (heavy reads the box-wide cap)
   read-only /home/owner/.agentic-workflow/heavy-meta-reserve  (heavy reads the meta reserve)
+  read-only /home/owner/.agentic-workflow/heavy-light-cap  (heavy --light reads the box-wide light-slot cap (lib/heavy-config.sh))
   read-only /home/owner/.agentic-workflow/bin-r1b  (the heavy wrapper)
   read-only /home/owner/.agentic-workflow/bin/cs/20261025T101500-ab12cd3  (the installed C# sindri and judge)
   read-only /home/owner/.agentic-workflow/bin/cs/current  (the wrappers exec into 'current': resolved to the stamp at plan time)

@@ -24,7 +24,6 @@
 #   AW_META_CONFIG      team config (default $AW_STATE_DIR/meta/teams/<team>/team.json, or the legacy $AW_STATE_DIR/meta/team.json; `aw-meta team-init` writes it)
 #   AW_META_TEAM        the team to launch (same as --team); with one team on disk, or a legacy config, none is needed (scripts/meta-team-lib.sh)
 #   AW_LAUNCHER_CONFIG  the launcher file (default $AW_STATE_DIR/launcher.json); passed on to each lane's session
-#   AW_WARP_APP         the Warp app --init-launcher looks for on macOS (default /Applications/Warp.app; tests)
 #   AW_META_COMMAND_GRACE  seconds the default-terminal viewer waits on macOS for each lane's .command file to start (default 20), then removes its temp dir
 #   AW_WARP_LAUNCH_DIR  default ${XDG_DATA_HOME:-~/.local/share}/warp-terminal/launch_configurations (Linux),
 #                       ~/.warp/launch_configurations (macOS)
@@ -77,9 +76,12 @@ state_dir="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
 # shellcheck source=meta-oom-lib.sh
 . "$here/meta-oom-lib.sh"
 
-# --init-launcher: detect this box's terminal and write launcher.json (spec section 4, "The generator"): no GUI session
-# is print; else Warp when present; else $TERM_PROGRAM when it names a terminal in config/launcher/terminals.json; else
-# the first of those terminals on PATH; else print. The templates are the file's, not copies. Exit 0 ok, 1 refused
+# --init-launcher: detect this box's terminal and write launcher.json (spec section 4, "The generator"), in the order of
+# TerminalDetection.Detect: no GUI session is print; else on macOS the default terminal; else on Linux $TERM_PROGRAM (a Warp
+# name is warp, else a row of config/launcher/terminals.json), then $TERMINAL when on PATH (Warp, a terminals.json row by bin,
+# else the generic "-T {title} -e" argv), then x-terminal-emulator when on PATH, resolved with readlink -f and treated the
+# same way; else Warp when present (nothing else resolved); else the first terminals.json terminal on PATH; else print. The
+# default terminal comes first (owner, 2026-11-30). The templates are the file's, not copies. Exit 0 ok, 1 refused
 # (the file exists without --force, or the result fails the reader), 2 usage.
 init_launcher() {
   local target="${AW_LAUNCHER_CONFIG:-$state_dir/launcher.json}" kind="" why="" row="" t tp
@@ -93,16 +95,32 @@ init_launcher() {
          kind=exec-template; why="from --viewer" ;;
     esac
   elif [ "$(uname -s)" != Darwin ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then kind=print; why="no GUI session"
-  elif command -v warp-terminal > /dev/null 2>&1 || [ "${TERM_PROGRAM:-}" = WarpTerminal ] || { [ "$(uname -s)" = Darwin ] && [ -d "${AW_WARP_APP:-/Applications/Warp.app}" ]; }; then
-    kind=warp; why="Warp found"
   elif [ "$(uname -s)" = Darwin ]; then
-    kind=default-terminal; why="macOS default terminal"   # whichever app is registered for .command files (Terminal, iTerm, Rex, ...)
+    kind=default-terminal; why="macOS default terminal"   # whichever app is registered for .command files (Terminal, iTerm, Rex, Warp, ...)
   else
     tp="${TERM_PROGRAM:-}"
-    if [ -n "$tp" ]; then
+    case "$tp" in WarpTerminal|warp|warp-terminal) kind=warp; why="from \$TERM_PROGRAM" ;; esac
+    if [ -z "$kind" ] && [ -n "$tp" ]; then
       row="$(jq -c --arg k "$(printf '%s' "$tp" | tr '[:upper:]' '[:lower:]')" '.terminals[] | select(.termProgram | map(ascii_downcase) | index($k))' "$LAUNCHER_TERMINALS" | head -1)"
       [ -n "$row" ] && { kind=exec-template; why="from \$TERM_PROGRAM"; }
     fi
+    # classify <launch program> <program basename> <why>: Warp, a terminals.json row by bin, else the generic argv.
+    classify_terminal() {
+      case "$2" in
+        warp|warp-terminal) kind=warp; why="$3" ;;
+        *) row="$(jq -c --arg b "$2" '.terminals[] | select(.bin == $b)' "$LAUNCHER_TERMINALS" | head -1)"
+           [ -n "$row" ] || row="$(jq -nc --arg n "$(basename "$1")" --arg l "$1" '{name: $n, argv: [$l, "-T", "{title}", "-e", "{cmd...}"]}')"
+           kind=exec-template; why="$3" ;;
+      esac
+    }
+    if [ -z "$kind" ] && [ -n "${TERMINAL:-}" ] && command -v "$TERMINAL" > /dev/null 2>&1; then
+      classify_terminal "$TERMINAL" "$(basename "$TERMINAL")" "from \$TERMINAL"
+    fi
+    if [ -z "$kind" ] && command -v x-terminal-emulator > /dev/null 2>&1; then
+      t="$(readlink -f -- "$(command -v x-terminal-emulator)" 2> /dev/null)"
+      classify_terminal x-terminal-emulator "$(basename "${t:-x-terminal-emulator}")" "x-terminal-emulator on the login PATH"
+    fi
+    if [ -z "$kind" ] && command -v warp-terminal > /dev/null 2>&1; then kind=warp; why="Warp found and no other terminal resolved"; fi
     if [ -z "$kind" ]; then
       while IFS= read -r t; do
         if command -v "$(jq -r .bin <<< "$t")" > /dev/null 2>&1; then row="$t"; kind=exec-template; why="first on PATH"; break; fi
@@ -254,12 +272,20 @@ fi
 rex_c=(rex --autostart=false)
 if [ "$viewer" = rex ] && [ "$open" = 1 ] && [ "$dry" = 0 ]; then
   if ! command -v rex > /dev/null 2>&1; then
-    echo "meta-launch: viewer rex: rex is not on PATH. Install the Rex server (Superlogical's Linux install, https://www.superlogical.com/rex/docs/linux/installation), run \`rex server install\`, then rerun; or pick another viewer (aw-meta-launch --init-launcher --viewer print --force)" >&2
+    if [ "$(uname -s)" = Darwin ]; then
+      echo "meta-launch: viewer rex: rex is not on PATH. The Rex app ships the CLI: put the \`rex\` the Rex app installs on PATH, then rerun; or pick another viewer (aw-meta-launch --init-launcher --viewer print --force)" >&2
+    else
+      echo "meta-launch: viewer rex: rex is not on PATH. Install the Rex server (Superlogical's Linux install, https://www.superlogical.com/rex/docs/linux/installation), run \`rex server install\`, then rerun; or pick another viewer (aw-meta-launch --init-launcher --viewer print --force)" >&2
+    fi
     exit 1
   fi
   rex_rc=0; "${rex_c[@]}" server status > /dev/null 2>&1 < /dev/null || rex_rc=$?
   if [ "$rex_rc" != 0 ]; then
-    echo "meta-launch: viewer rex: the Rex server is not reachable (\`${rex_c[*]} server status\` exited $rex_rc). Run \`rex server install\` once (a systemd user unit starts the server), then rerun; this launcher never starts one" >&2
+    if [ "$(uname -s)" = Darwin ]; then
+      echo "meta-launch: viewer rex: the Rex server is not reachable (\`${rex_c[*]} server status\` exited $rex_rc). On a Mac, open the Rex app (Rex.app runs the server), then rerun; this launcher never starts one" >&2
+    else
+      echo "meta-launch: viewer rex: the Rex server is not reachable (\`${rex_c[*]} server status\` exited $rex_rc). Run \`rex server install\` once (a systemd user unit starts the server), then rerun; this launcher never starts one" >&2
+    fi
     exit 1
   fi
 fi

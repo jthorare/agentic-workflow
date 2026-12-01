@@ -28,7 +28,8 @@
 #   aw_hook_cost_skip <hook> <event> <sid> <t0> [call]
 #
 # the opt-in budget skip (issue 4256 PR 4; docs/hooks/hook-costs.md "Budget skip"): true when the caller must NOT run the
-# hook. Both callers ask it right before they would run the hook, and on true they exit 0 and print nothing.
+# hook. Both callers ask it right before they would run the hook, and on true they exit 0 and print nothing. Never true
+# while records are off (AW_JUDGE_CHILD set or AW_HOOK_COST_DISABLE=1).
 
 _AW_HOOK_COST_LIB="${BASH_SOURCE[0]%/*}"
 
@@ -36,10 +37,20 @@ _AW_HOOK_COST_LIB="${BASH_SOURCE[0]%/*}"
 # sid: the session id when it passes the record's rule, else _nosid. pid: this shell's $$. t0: the caller's EPOCHREALTIME
 # value with its comma (some locales) turned into a dot, or whole seconds; an empty or unreadable t0 reads the clock now
 # (EPOCHREALTIME, else printf's %(%s)T; only bash 3.2, which has neither, forks a `date +%s`).
+# The matches run under LC_ALL=C, as the record writer's do, and the caller's LC_ALL is put back: a UTF-8 locale takes
+# "é" for a letter of [A-Za-z], so the call would carry a session id that the writer turns into _nosid (issue 4630).
+# Putting LC_ALL back prints nothing, also when the caller's value names a locale the box does not have.
 aw_hook_cost_call() {
   AW_HOOK_CALL=""
   [ -z "${AW_JUDGE_CHILD:-}" ] || return 0
   [ "${AW_HOOK_COST_DISABLE:-}" != 1 ] || return 0
+  local had="${LC_ALL+x}" old="${LC_ALL-}"
+  LC_ALL=C
+  _aw_hook_cost_call_c "$@"
+  { if [ -n "$had" ]; then LC_ALL="$old"; else unset LC_ALL; fi; } 2> /dev/null
+  return 0
+}
+_aw_hook_cost_call_c() {
   local sid="${1:-}" t0="${2:-}"
   [[ $sid =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || sid=_nosid
   if [[ $t0 =~ ^([0-9]{1,20})[.,]([0-9]{1,9})$ ]]; then
@@ -72,19 +83,31 @@ aw_hook_cost_advisory() {
 
 # aw_hook_cost_skip <hook> <event> <sid> <t0> [call]: true (0) only when ALL of these hold, else false (1) = run the hook:
 #   - the hook is advisory (above): no file and no variable can make a mandatory hook skip;
-#   - the payload has a usable session id, and AW_HOOK_SKIP_DISABLE is not 1;
+#   - the payload has a usable session id (checked under LC_ALL=C, as the writer checks it), and AW_HOOK_SKIP_DISABLE
+#     is not 1;
+#   - records are on: with AW_HOOK_COST_DISABLE=1 or AW_JUDGE_CHILD set the whole feature is off, so nothing is skipped
+#     (a skip with no record would make `skip:N` in `aw-meta hook-costs` count too few);
 #   - the over flag $AW_STATE_DIR/meta/hook-costs/over/<sid>.<hook> is a regular file whose first line is "enforce skip".
 #     aw-meta's budget check writes that line only for a hook that is over a budget in this session and whose enforce
 #     setting is skip (docs/csharp/meta.md "Hook costs and budgets").
 # With no flag it costs one case, one match and one file test: builtins only, no fork. On a skip it appends the call's
 # cost record with "skip":1 (rc 0, no bytes) and one failopen `budget-skip` row, the way a hook logs its own fail-open
-# causes. Any doubt (unreadable flag, a symlink, no state dir) is false: the hook runs.
+# causes. Any doubt (unreadable flag, a symlink, no state dir) is false: the hook runs. A session past its .full marker
+# is still skipped (the hook is over its budget there); that call gets the failopen row and no record.
+_aw_hook_cost_sid_ok() {
+  local had="${LC_ALL+x}" old="${LC_ALL-}" rc=1
+  LC_ALL=C
+  [[ ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] && rc=0
+  { if [ -n "$had" ]; then LC_ALL="$old"; else unset LC_ALL; fi; } 2> /dev/null
+  return "$rc"
+}
 aw_hook_cost_skip() {
   local hook="${1:-}" sid="${3:-}" root f line=""
   hook="${hook#aw:}"
   aw_hook_cost_advisory "$hook" || return 1
   [ "${AW_HOOK_SKIP_DISABLE:-}" != 1 ] || return 1
-  [[ $sid =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || return 1
+  [ -z "${AW_JUDGE_CHILD:-}" ] && [ "${AW_HOOK_COST_DISABLE:-}" != 1 ] || return 1
+  _aw_hook_cost_sid_ok "$sid" || return 1
   if [ -n "${AW_STATE_DIR:-}" ]; then
     root="$AW_STATE_DIR"
   elif [ -n "${HOME:-}" ]; then
@@ -183,13 +206,22 @@ aw_hook_cost_record() {
         if [ ! -e "$f.full" ] && [ ! -L "$f.full" ]; then : > "$f.full"; fi
       fi
     fi
-    # Retention: 14 days by mtime, swept by a session's start only, never by a per-tool call.
-    case "$event" in
-      SessionStart | sessionStart)
-        find "$dir" -maxdepth 1 -type f \( -name '*.jsonl' -o -name '*.jsonl.full' \) -mtime +14 -exec rm -f {} +
-        # A watchdog marker whose record was never written (records switched off mid-call).
-        [ ! -d "$dir/wd" ] || [ -L "$dir/wd" ] || find "$dir/wd" -maxdepth 1 -type f -mtime +14 -exec rm -f {} + ;;
-    esac
+    # Retention: 14 days by mtime. A session's start sweeps, and so does the first record of each UTC day on the box
+    # (stamp file .swept.<day>), so a box whose sessions run for weeks still sweeps (issue 4621). Any other record costs
+    # one `[ -e ]` test; two records racing on a new day both sweep, which is harmless.
+    sweep=0 day=""
+    case "$event" in SessionStart | sessionStart) sweep=1 ;; esac
+    [ "$ts" = null ] || day=$((ts / 86400))
+    if [ -n "$day" ] && [ ! -e "$dir/.swept.$day" ] && [ ! -L "$dir/.swept.$day" ]; then sweep=1; fi
+    if [ "$sweep" = 1 ]; then
+      if [ -n "$day" ] && [ ! -e "$dir/.swept.$day" ] && [ ! -L "$dir/.swept.$day" ]; then
+        rm -f "$dir"/.swept.*
+        : > "$dir/.swept.$day"
+      fi
+      find "$dir" -maxdepth 1 -type f \( -name '*.jsonl' -o -name '*.jsonl.full' \) -mtime +14 -exec rm -f {} +
+      # A watchdog marker whose record was never written (records switched off mid-call).
+      [ ! -d "$dir/wd" ] || [ -L "$dir/wd" ] || find "$dir/wd" -maxdepth 1 -type f -mtime +14 -exec rm -f {} +
+    fi
     exit 0
   ) > /dev/null 2>&1 || true
   return 0

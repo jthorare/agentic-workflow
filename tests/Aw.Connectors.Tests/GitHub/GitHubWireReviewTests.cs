@@ -184,6 +184,19 @@ public sealed class GitHubWireReviewTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_comment_after_a_dismissed_change_request_leaves_no_verdict_and_moves_the_reviewed_commit()
+    {
+        var latest = GitHubWire.LatestReviewStates(
+        [
+            Review("bob", "CHANGES_REQUESTED", "c1", "2026-11-01T10:00:00Z"),
+            Review("bob", "DISMISSED", "c1", "2026-11-01T11:00:00Z"),
+            Review("bob", "COMMENTED", "c2", "2026-11-01T12:00:00Z"),
+        ]);
+
+        Assert.Equal([("bob", "c2", null)], latest);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void The_newer_review_wins_even_when_it_is_listed_before_the_older_one()
     {
         var latest = GitHubWire.LatestReviews(

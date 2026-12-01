@@ -10,6 +10,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// <summary>
 /// The owner-copy credential source (sandbox spec SB18, §3.1, §3.4; spike item 2): the session gets the owner's own login as a per-launch 0600 copy in a directory
 /// bound at '~/.claude-run' or '~/.codex-run', and the CLI is pointed at it. The copy is never synced back, and the original stays read-only with its login file masked.
+/// The Claude Code copy directory also holds the session's 'settings.json': the owner's file without the hooks the plan drops (<see cref="ClaudeSessionSettings"/>, #4650).
 /// A refresh may rotate the token and kill the owner's login, so a session never refreshes: a login that expires within the run's planned time is -017 'expired'.
 /// </summary>
 internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
@@ -270,9 +271,11 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
             OwnerOnly.WriteAtomically(directory + "/.claude.json", settings);   // the owner's MCP servers keep their names, not the tokens they were given
         }
 
+        ClaudeSessionSettings.Write(_claudeHome, directory);   // #4650: a copy without the hooks the plan drops, never the owner's own file
+
         var config = _options.Home + "/.claude-run";
         List<LoginMount> mounts = [new(_claudeHome, _claudeHome, MountMode.ReadOnly), new(directory, config, MountMode.ReadWrite)];
-        mounts.AddRange(ReadOnlyEntries(_claudeHome, config, _claudeScratch));
+        mounts.AddRange(ReadOnlyEntries(_claudeHome, config, _claudeScratch).Where(m => !string.Equals(m.SandboxPath, config + "/" + ClaudeSessionSettings.FileName, StringComparison.Ordinal)));
         return Prepared(mounts, "CLAUDE_CONFIG_DIR", config, directory);
     }
 

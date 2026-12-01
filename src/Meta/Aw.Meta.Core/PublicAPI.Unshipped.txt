@@ -1075,6 +1075,7 @@ Aw.Meta.Core.Config.WorktreeRoot
 static Aw.Meta.Core.Config.WorktreeRoot.Resolve(string? configured, string! repo, string! home) -> Aw.Kernel.Result<string!>!
 static Aw.Meta.Core.Worktrees.RepoWorktreeRoot.ResolveOrNull(Aw.Meta.Core.Ports.IWorktreeFiles! files, string! repo, string! home, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Meta.Core.Ports.IWorktreeFiles
+Aw.Meta.Core.Ports.IWorktreeFiles.LockSetAt(string! gitDirectory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
 Aw.Meta.Core.Ports.IWorktreeFiles.ConfiguredRoot(string! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Meta.Core.Ports.IWorktreeFiles.NewestChange(string! directory, System.Collections.Generic.IReadOnlyCollection<string!>! skipNames, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.DateTimeOffset>!>
 Aw.Meta.Core.Ports.ProcessLocation
@@ -2201,7 +2202,7 @@ Aw.Meta.Core.Ports.BugfixCandidate.Worktree.get -> string!
 Aw.Meta.Core.Ports.BugfixCandidate.Worktree.init -> void
 Aw.Meta.Core.Ports.IBugfixRecords
 Aw.Meta.Core.Ports.IBugfixRecords.Naming(string! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.BugfixCandidate!>!>!>
-Aw.Meta.Core.Worktrees.WorktreeInspector.WorktreeInspector(Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IProcessLocations! processes, Aw.Meta.Core.MetaPaths! paths, Aw.Meta.Core.Ports.IKeyValueStore! values, Aw.Meta.Core.Ports.IWorktreeFiles! files, Aw.Meta.Core.Ports.IBugfixRecords! bugfix) -> void
+Aw.Meta.Core.Worktrees.WorktreeInspector.WorktreeInspector(Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IProcessLocations! processes, Aw.Meta.Core.MetaPaths! paths, Aw.Meta.Core.Ports.IKeyValueStore! values, Aw.Meta.Core.Ports.IWorktreeFiles! files, Aw.Meta.Core.Ports.IBugfixRecords! bugfix, System.TimeProvider! clock) -> void
 Aw.Meta.Core.Worktrees.WorktreeScope.Discarded.get -> bool
 Aw.Meta.Core.Worktrees.WorktreeScope.Done.get -> bool
 Aw.Meta.Core.Worktrees.WorktreeScope.Path.get -> string?
@@ -2814,6 +2815,7 @@ Aw.Meta.Core.Events.MetaEventPage.Deconstruct(out System.Collections.Generic.IRe
 static Aw.Meta.Core.Events.MetaEventPage.operator ==(Aw.Meta.Core.Events.MetaEventPage? left, Aw.Meta.Core.Events.MetaEventPage? right) -> bool
 static Aw.Meta.Core.Events.MetaEventPage.operator !=(Aw.Meta.Core.Events.MetaEventPage? left, Aw.Meta.Core.Events.MetaEventPage? right) -> bool
 Aw.Meta.Core.Coordination.MetaEventSink
+Aw.Meta.Core.Coordination.MetaEventSink.Append(Aw.Meta.Core.Events.MetaEvent! metaEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Meta.Core.Coordination.MetaEventSink.Emit(Aw.Meta.Core.Events.MetaEvent! metaEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Meta.Core.Coordination.MetaEventSink.MetaEventSink(Aw.Meta.Core.Ports.IMetaEventStore! store) -> void
 Aw.Meta.Core.Events.MetaEvents
@@ -3011,6 +3013,21 @@ const Aw.Meta.Core.KvKeys.ProblemSyncPrefix = "problem.sync." -> string!
 static Aw.Meta.Core.KvKeys.ProblemSync(string! session) -> string!
 Aw.Meta.Core.Ports.IRetryGuardFiles
 Aw.Meta.Core.Ports.IRetryGuardFiles.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Meta.Core.Ports.IRetryGuardFiles.ReadFeeds(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.ProblemFeedFile!>!>!>
+Aw.Meta.Core.Ports.ProblemFeedFile
+Aw.Meta.Core.Ports.ProblemFeedFile.<Clone>$() -> Aw.Meta.Core.Ports.ProblemFeedFile!
+Aw.Meta.Core.Ports.ProblemFeedFile.ProblemFeedFile(string! Producer, string? Text) -> void
+Aw.Meta.Core.Ports.ProblemFeedFile.Deconstruct(out string! Producer, out string? Text) -> void
+Aw.Meta.Core.Ports.ProblemFeedFile.Equals(Aw.Meta.Core.Ports.ProblemFeedFile? other) -> bool
+override Aw.Meta.Core.Ports.ProblemFeedFile.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.ProblemFeedFile.GetHashCode() -> int
+override Aw.Meta.Core.Ports.ProblemFeedFile.ToString() -> string!
+static Aw.Meta.Core.Ports.ProblemFeedFile.operator !=(Aw.Meta.Core.Ports.ProblemFeedFile? left, Aw.Meta.Core.Ports.ProblemFeedFile? right) -> bool
+static Aw.Meta.Core.Ports.ProblemFeedFile.operator ==(Aw.Meta.Core.Ports.ProblemFeedFile? left, Aw.Meta.Core.Ports.ProblemFeedFile? right) -> bool
+Aw.Meta.Core.Ports.ProblemFeedFile.Producer.get -> string!
+Aw.Meta.Core.Ports.ProblemFeedFile.Producer.init -> void
+Aw.Meta.Core.Ports.ProblemFeedFile.Text.get -> string?
+Aw.Meta.Core.Ports.ProblemFeedFile.Text.init -> void
 Aw.Meta.Core.Events.ProblemFacts
 Aw.Meta.Core.Events.ProblemFacts.<Clone>$() -> Aw.Meta.Core.Events.ProblemFacts!
 Aw.Meta.Core.Events.ProblemFacts.ProblemFacts(string! Key, string! Kind, string! Resource, string! Tool, int Failures, int Denies, int Advisories, int? DistinctErrors) -> void
@@ -3095,6 +3112,8 @@ Aw.Meta.Core.Ports.HookCostFile.Session.get -> string!
 Aw.Meta.Core.Ports.HookCostFile.Session.init -> void
 Aw.Meta.Core.Ports.HookCostFile.Modified.get -> System.DateTimeOffset
 Aw.Meta.Core.Ports.HookCostFile.Modified.init -> void
+Aw.Meta.Core.Ports.HookCostFile.Size.get -> long
+Aw.Meta.Core.Ports.HookCostFile.Size.init -> void
 override Aw.Meta.Core.Ports.HookCostFile.Equals(object? obj) -> bool
 override Aw.Meta.Core.Ports.HookCostFile.GetHashCode() -> int
 override Aw.Meta.Core.Ports.HookCostFile.ToString() -> string!
@@ -3261,6 +3280,10 @@ Aw.Meta.Core.HookCosts.HookOverEntry.Flag.get -> bool
 Aw.Meta.Core.HookCosts.HookOverEntry.Flag.init -> void
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.get -> System.DateTimeOffset
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.get -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry.FlagHeldBy.get -> string?
+Aw.Meta.Core.HookCosts.HookOverEntry.FlagHeldBy.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.init -> void
 override Aw.Meta.Core.HookCosts.HookOverEntry.Equals(object? obj) -> bool
 override Aw.Meta.Core.HookCosts.HookOverEntry.GetHashCode() -> int
 override Aw.Meta.Core.HookCosts.HookOverEntry.ToString() -> string!
@@ -3334,6 +3357,8 @@ Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.get -> int
 Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.init -> void
 const Aw.Meta.Core.HookCosts.HookBudgetKeys.WatchdogKills = "watchdogKills" -> string!
 static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Meta.Core.MetaErrors.PaneTooNarrow -> Aw.Kernel.ErrorDefinition!
+Aw.Meta.Core.Ports.ILanePane.Width(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
 Aw.Meta.Core.Worktrees.KeepOutcome
 Aw.Meta.Core.Worktrees.KeepOutcome.<Clone>$() -> Aw.Meta.Core.Worktrees.KeepOutcome!
 Aw.Meta.Core.Worktrees.KeepOutcome.Deconstruct(out string! Path, out bool WasKept, out string? PreviousReason) -> void
@@ -3357,3 +3382,6 @@ Aw.Meta.Core.Worktrees.WorktreeKeeper.Release(Aw.Meta.Core.Config.TeamConfig! te
 Aw.Meta.Core.Coordination.RepoCommands.WorktreeList(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Worktrees.LockReasonText
 static Aw.Meta.Core.Worktrees.LockReasonText.OneLine(string! reason) -> string!
+const Aw.Meta.Core.Coordination.PaneSubmitter.MinPaneWidth = 40 -> int
+Aw.Meta.Core.Coordination.PaneSubmitter.CheckWidth(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Ports.ILanePane.Socket(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>

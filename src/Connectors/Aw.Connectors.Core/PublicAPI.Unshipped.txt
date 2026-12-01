@@ -470,3 +470,5 @@ Aw.Connectors.Core.PullReread.Asked.get -> int
 Aw.Connectors.Core.PullReread.Asked.init -> void
 Aw.Connectors.Core.PullReread.Failed.get -> Aw.Kernel.Error?
 Aw.Connectors.Core.PullReread.Failed.init -> void
+Aw.Connectors.Core.IPullRereader.Reread(System.Collections.Generic.IReadOnlyList<string!>! keys, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Connectors.Core.PullReread!>
+Aw.Connectors.Core.GitHub.IGitHubReader.PullRequest(string! repo, int number, string? knownHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Connectors.Core.GitHub.GitHubPullDetailRead!>!>

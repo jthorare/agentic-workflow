@@ -19,6 +19,9 @@ internal sealed record HostReading(HostSnapshot Snapshot, HostResources Resource
     /// <summary>How many times the retry guard was overridden on purpose (problem.overridden events still kept); 0 when never or when the event log is not read.</summary>
     public int ProblemOverrides { get; init; }
 
+    /// <summary>True when more overrides are kept than <see cref="ProblemOverrides"/> counts.</summary>
+    public bool ProblemOverridesCapped { get; init; }
+
     /// <summary>The reasons of the last three overrides, oldest first; null when there are none.</summary>
     public IReadOnlyList<string>? ProblemOverrideReasons { get; init; }
 }

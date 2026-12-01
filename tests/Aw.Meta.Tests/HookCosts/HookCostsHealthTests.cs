@@ -52,4 +52,18 @@ public sealed class HookCostsHealthTests
         Assert.False(health.Attention);
         Assert.Equal(health.HookCosts, again.HookCosts);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_hook_the_wrapper_skips_says_skipped_in_the_line()
+    {
+        _store.Defaults = """{"default":{"durationMs":10000},"advisory":["sindri-tasks"]}""";
+        _store.Box = """{"hooks":{"sindri-tasks":{"enforce":"skip"}}}""";
+        _files.Put("s-1", string.Concat(Enumerable.Repeat(HookCostLine.Of("sindri-tasks", us: 12_100_000), 20)));
+        _files.Put("s-2", HookCostLine.Of("scope-gate", us: 11_000_000));
+
+        var health = await Health();
+
+        Assert.Equal("2 over budget (sindri-tasks p95 12.1 s > 10 s, skipped, set AW_HOOK_BUDGET_SINDRI_TASKS_DURATIONMS; scope-gate p95 11 s > 10 s, set AW_HOOK_BUDGET_SCOPE_GATE_DURATIONMS)", health.HookCosts);
+        Assert.False(health.Attention);
+    }
 }

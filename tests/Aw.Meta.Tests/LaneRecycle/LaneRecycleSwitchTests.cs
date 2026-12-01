@@ -70,6 +70,21 @@ public sealed class LaneRecycleSwitchTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_narrow_pane_gets_no_keys_on_the_switch_path_and_no_launch()
+    {
+        await Ready();
+        _world.Panes.SetWidth("t1-api", 5);
+
+        var result = await Service(ClaudeIsGone).Handle(new LaneRecycleRequest("api", Digest, DryRun: false), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal(MetaErrors.PaneTooNarrow.Code, result.Error.Code);
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(0, _world.Panes.Enters);
+        Assert.Empty(_world.Runner.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_dry_run_lists_the_exit_and_the_launch_and_sends_nothing()
     {
         await Ready();

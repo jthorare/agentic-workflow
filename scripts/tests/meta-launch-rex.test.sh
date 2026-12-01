@@ -75,6 +75,10 @@ case "\$1" in
 esac
 EOF
 chmod +x "$WORK/fakes-rex/rex"
+# Darwin fakes: a `uname` that says Darwin ahead of the farm (the Mac wording rows); fakes-rex-mac also holds the fake rex.
+mkdir -p "$WORK/fakes-rex-mac" "$WORK/fakes-none-mac"
+for _m in fakes-rex-mac fakes-none-mac; do printf '#!/bin/sh\necho Darwin\n' > "$WORK/$_m/uname"; chmod +x "$WORK/$_m/uname"; done
+cp "$WORK/fakes-rex/rex" "$WORK/fakes-rex-mac/rex"
 
 # launch <fakes dir> [args]: the launcher with only that fakes dir ahead of the farm; sets OUT and RC. A fresh server each time.
 ALL_OUT=""
@@ -141,6 +145,17 @@ unset FAKE_REX_STATUS_RC
 check "server unreachable: exit 1, the line names rex server install" "$RC:$(grep -c 'rex server install' <<< "$OUT")" "1:1"
 check "server unreachable: only the probe ran, with autostart off" "$(calls)" "$G|server|status|"
 check "server unreachable: no tmux session is made" "$(ttmux has-session -t =t1-api 2> /dev/null && echo made || echo none)" "none"
+
+# ---- on a Mac the Rex app runs the server: the refusals name the app, never `rex server install` ----
+launch "$WORK/fakes-none-mac"
+check "mac, no rex: exit 1, names the Rex app and the rex it installs, not rex server install" "$RC:$(grep -c 'rex is not on PATH' <<< "$OUT"):$(grep -c 'Rex app' <<< "$OUT"):$(grep -c 'rex server install' <<< "$OUT")" "1:1:1:0"
+FAKE_REX_STATUS_RC=4; export FAKE_REX_STATUS_RC
+launch "$WORK/fakes-rex-mac"
+unset FAKE_REX_STATUS_RC
+check "mac, server unreachable: exit 1, names the Rex app (Rex.app runs the server) and exit 4, not rex server install" "$RC:$(grep -c 'open the Rex app (Rex.app runs the server)' <<< "$OUT"):$(grep -c 'exited 4' <<< "$OUT"):$(grep -c 'rex server install' <<< "$OUT"):$(grep -c 'never starts one' <<< "$OUT")" "1:1:1:0:1"
+check "mac, server unreachable: only the probe ran" "$(calls)" "$G|server|status|"
+launch "$WORK/fakes-none"
+check "linux, no rex: the Linux install URL is still named" "$(grep -c 'superlogical.com/rex/docs/linux' <<< "$OUT")" "1"
 
 # ---- a session labelled <team> exists (labels match without case): no second one ----
 printf '{"sessions":[{"session_id":"session:other","label":"Research"},{"session_id":"session:abcd","label":"T1"}]}\n' > "$WORK/rex-ls.json"
@@ -210,7 +225,7 @@ check "no run printed 'window for'" "$(grep -c 'window for' <<< "$ALL_OUT")" "0"
 
 # ---- --viewer and --init-launcher ----
 INIT="$WORK/init.json"
-init() { env -i HOME="$HOME" PATH="$1:$FARM" AW_LAUNCHER_CONFIG="$INIT" AW_WARP_APP="$WORK/NoWarp.app" "${@:2}" 2>&1 | jq -c .viewer 2> /dev/null; true; }
+init() { env -i HOME="$HOME" PATH="$1:$FARM" AW_LAUNCHER_CONFIG="$INIT" "${@:2}" 2>&1 | jq -c .viewer 2> /dev/null; true; }
 check "--init-launcher --viewer rex writes the kind" "$(init "$WORK/fakes-rex" DISPLAY=:0 bash "$DIR/meta-launch.sh" --init-launcher --stdout --viewer rex)" '{"kind":"rex"}'
 check "--init-launcher never picks rex by itself, with rex on PATH" "$(init "$WORK/fakes-rex" DISPLAY=:0 bash "$DIR/meta-launch.sh" --init-launcher --stdout | grep -c '"rex"')" "0"
 rm -f "$INIT"

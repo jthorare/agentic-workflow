@@ -92,6 +92,8 @@ public sealed class ConnectorFeedPullFactsTests
         public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) =>
             ValueTask.FromResult(new PullReread([item], keys.Count, Failed: null));
 
+        public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, IReadOnlyDictionary<string, string> knownHeads, CancellationToken cancellationToken) => Reread(keys, cancellationToken);
+
         public ConnectorDescription Describe() => new("github", "GitHub");
 
         public ValueTask<Result<ConnectorPage>> Pull(Connectors.Core.SourceCursor? after, int limit, DateTimeOffset? before, CancellationToken cancellationToken) =>

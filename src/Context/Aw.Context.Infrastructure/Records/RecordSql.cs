@@ -93,6 +93,15 @@ internal static class RecordSql
 
     internal const string ChunksOf = "SELECT seq, text, tokens, text_hash, line_start, line_end FROM chunk WHERE record = @key ORDER BY seq";
 
+    /// <summary>
+    /// The keys a sync tick reads again (#4645): one row per due open pull request, no links. Due: the stored pull facts lack 'mergeable' or 'headRef' (or are no readable JSON, which reads as no facts), or the sync time is at or before @staleBefore.
+    /// The sync time is fixed-width ISO text, so its text order is time order.
+    /// </summary>
+    internal const string DueForReread =
+        "SELECT key FROM source_record WHERE source = @source AND kind = @kind AND state = @state AND removed_at IS NULL AND blocked = 0 " +
+        "AND (pull_facts IS NULL OR NOT json_valid(pull_facts) OR json_extract(pull_facts, '$.mergeable') IS NULL OR json_extract(pull_facts, '$.headRef') IS NULL OR synced_at <= @staleBefore) " +
+        "ORDER BY synced_at, key LIMIT @limit";
+
     /// <summary>The list page: every filter is optional (a NULL parameter matches all), the keys come in ordinal order.</summary>
     internal const string List =
         "SELECT " + Columns + " FROM source_record WHERE (@source IS NULL OR source = @source) AND (@repo IS NULL OR repo = @repo) AND (@kind IS NULL OR kind = @kind) " +

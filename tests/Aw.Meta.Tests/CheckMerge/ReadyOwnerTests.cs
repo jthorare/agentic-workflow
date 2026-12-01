@@ -250,6 +250,24 @@ public sealed class ReadyOwnerTests
             Detail(response, "ready"));
     }
 
+    // #4623 item 4: a name-only first ready (no socket recorded) owns by name alone. A later ready under another name with a
+    // socket cannot match it, so it is ignored and named. ReviewProof reads this as intended: nothing links the two senders.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_name_only_first_ready_owns_so_a_later_other_name_with_a_socket_is_ignored()
+    {
+        await Team();
+        _ = await Sent("t1-api", ReadyBody(sha: Old), string.Empty);
+        _ = await Sent("t1-ui", ReadyBody(), "uds:/run/30001.sock");
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal(
+            $"the newest ready is at {Old}, the head is {Head}; ignored the ready from t1-ui at {Head}: t1-api sent the first ready for #190, so only its readies count",
+            Detail(response, "ready"));
+    }
+
     // #4608: the FIRST ready owns, dismissed or not. Meta dismisses readies as routine bookkeeping ("seen; holding for qa"), so a
     // dismissal says nothing about who owns. Only the not-owner mark (`inbox-dismiss --not-owner`) drops a ready: it never owns
     // and is no proof for the pull request.

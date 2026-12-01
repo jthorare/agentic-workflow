@@ -29,6 +29,7 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
 
     internal static IReadOnlyList<string> Steps(RecyclePlan plan) =>
     [
+        $"check tmux session {plan.Session} is at least {PaneSubmitter.MinPaneWidth} columns wide",
         $"type {ExitLine} + Enter into tmux session {plan.Session}: routing.lanes assigns the lane to {plan.SwitchTo}, so it is not cleared",
         $"wait up to {WaitSeconds} s for the lane's Claude to be gone",
         $"run {string.Join(' ', Launch(plan))} (restarts the exited pane on {plan.SwitchTo}{(plan.SwitchModel is { } m ? $" with model {m}" : string.Empty)})",
@@ -37,6 +38,12 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
 
     internal async ValueTask<Result<LaneRecycleResponse>> Run(RecyclePlan plan, CancellationToken cancellationToken)
     {
+        var narrow = await pane.CheckWidth(plan.Session, cancellationToken).ConfigureAwait(false);
+        if (narrow.IsError)
+        {
+            return narrow.Error;
+        }
+
         var typed = await pane.Submit(plan.Session, ExitLine, cancellationToken).ConfigureAwait(false);
         if (typed.IsError && !typed.Error.Message.Contains("still in the input box", StringComparison.Ordinal))
         {

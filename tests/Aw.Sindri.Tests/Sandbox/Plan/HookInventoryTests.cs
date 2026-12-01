@@ -20,6 +20,21 @@ public sealed partial class HookInventoryTests
     private static IReadOnlyList<string> HookFiles() =>
         [.. Directory.GetFiles(Path.Combine(RepoRoot(), "config", "hooks"), "*.sh", SearchOption.TopDirectoryOnly).Order(StringComparer.Ordinal)];
 
+    /// <summary>The config/lib files a hook really loads (a lib/x.sh named on a line that is not a comment), plus heavy-config.sh, which the heavy wrapper reads.</summary>
+    private static IReadOnlyList<string> SourcedLibs()
+    {
+        var lib = Path.Combine(RepoRoot(), "config", "lib");
+        var names = HookFiles()
+            .SelectMany(File.ReadAllLines)
+            .Where(line => !line.TrimStart().StartsWith('#'))
+            .SelectMany(line => LibRef.Matches(line).Select(m => m.Groups["n"].Value))
+            .Append("heavy-config")
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        return [.. names.Select(n => Path.Combine(lib, n + ".sh")).Where(File.Exists)];
+    }
+
     private static IEnumerable<HookScript> ScriptRows() => HookInventory.Scripts.Where(s => s.Source.StartsWith("config/hooks/", StringComparison.Ordinal));
 
     private static HookScript RowFor(string file) =>
@@ -73,7 +88,7 @@ public sealed partial class HookInventoryTests
     [Fact, Trait("Lane", "unit")]
     public void Every_state_path_the_hooks_use_is_in_the_inventory()
     {
-        var files = HookFiles().Append(Path.Combine(RepoRoot(), "config", "lib", "failopen.sh")).ToList();
+        var files = HookFiles().Concat(SourcedLibs()).ToList();
         var used = files.SelectMany(f => StatePath.Matches(File.ReadAllText(f)).Select(m => m.Groups["p"].Value.TrimEnd('/', '"', '}'))).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
         Assert.NotEmpty(used);
@@ -114,6 +129,9 @@ public sealed partial class HookInventoryTests
 
     [GeneratedRegex("permissionDecision\"?\\s*:\\s*\"allow\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex AllowDecision { get; }
+
+    [GeneratedRegex("lib/(?<n>[A-Za-z0-9_-]+)\\.sh", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex LibRef { get; }
 
     [GeneratedRegex("(?:AW_STATE_DIR:-\\$HOME/\\.agentic-workflow\\}|\\$AW_STATE_DIR)/(?<p>[A-Za-z0-9_./-]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex StatePath { get; }

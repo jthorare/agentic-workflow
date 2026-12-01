@@ -29,6 +29,13 @@ internal static class SessionProblems
     /// <summary>A source whose read ran past its share of the pass: listed like a failed source, but slow is not broken, so it is no health problem (#4603).</summary>
     internal static SessionProblem Late(string source) => new(source, SindriErrors.SessionSourceFailed.Code, $"The {source} source was too slow in the last pass") { IsOverrun = true };
 
+    /// <summary>The late passes in a row from which a source's late row is a health problem (#4649).</summary>
+    internal const int LateAfter = 3;
+
+    /// <summary>A source late on every pass for <see cref="LateAfter"/> passes: broken, not slow, so unlike <see cref="Late"/> it is a health problem.</summary>
+    internal static SessionProblem LateSince(string source, DateTimeOffset since) =>
+        new(source, SindriErrors.SessionSourceFailed.Code, string.Create(CultureInfo.InvariantCulture, $"The {source} source has been too slow since {since.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC"));
+
     internal static SessionProblem Overrun { get; } = new("collector", SindriErrors.SessionSourceFailed.Code, "A pass took longer than its 500 ms budget") { IsOverrun = true };
 
     /// <summary>The overruns in a row from which the overrun row names the kept list's age.</summary>

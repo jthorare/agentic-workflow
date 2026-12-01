@@ -10,6 +10,9 @@ internal sealed partial class WorkflowsPageViewModel
 {
     private (string Run, string Slug, string Title, string Called)? _return;
 
+    // why: counts the hops made, so a way back's read that answers late can tell the hop it was started for from one made since (#4693)
+    private int _hops;
+
     // why: the hop holds only while the page still shows the run it opened; another run on the same level ends it without a level change
     private (string Run, string Slug, string Title, string Called)? ReturnRun =>
         _return is { } back && IsRun && string.Equals(Run.Id, back.Called, StringComparison.Ordinal) ? back : null;
@@ -24,7 +27,7 @@ internal sealed partial class WorkflowsPageViewModel
             return false;
         }
 
-        await Return(back.Run, back.Slug, back.Called, cancellationToken).ConfigureAwait(true);
+        await Return(back.Run, back.Slug, back.Called, _hops, cancellationToken).ConfigureAwait(true);
         return true;
     }
 
@@ -43,7 +46,7 @@ internal sealed partial class WorkflowsPageViewModel
 
     // The parent run is read before the page moves, as "Open that run" reads the called run: one that is gone keeps the person on this run with a line, and the crumb goes up
     // one level again. Any other failed read (Sindri down) says nothing here: the run page it opens shows that failure with Try again (#4672).
-    private async Task Return(string run, string slug, string called, CancellationToken cancellationToken)
+    private async Task Return(string run, string slug, string called, int hop, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
         {
@@ -51,9 +54,9 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         var parent = await Api.WorkflowRun(url, run, cancellationToken).ConfigureAwait(true);
-        if (ReturnRun is null)
+        if (ReturnRun is null || hop != _hops)
         {
-            return;   // why: the person left this run during the read: nothing pulls the page back
+            return;   // why: the person left this run during the read: nothing pulls the page back, and a hop made since is not this one's to end or to take (#4693)
         }
 
         if (parent.IsError && Missing(parent.Error))
@@ -81,6 +84,7 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         _return = (parentRun, parentRun[..at], parentTitle, called);
+        _hops++;
         PropertyChanged += ForgetReturnOnLeave;
         NotifyCrumb();
     }

@@ -338,6 +338,97 @@ public sealed class SyncProblemsTests
     public void A_session_id_that_is_not_a_plain_id_is_refused(string session) =>
         Assert.Equal(MetaErrors.Invalid.Code, new SyncProblemsValidator().Validate(new SyncProblemsRequest(session)).Error.Code);
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_append_that_fails_after_the_claim_keeps_the_event_and_the_next_sync_appends_it_once()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        var failing = new FailingEventStore(_events) { Fail = true };
+
+        var broken = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+        Assert.True(broken.IsError);
+        Assert.Empty(await Written());
+        Assert.Contains("problem.opened", (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value, StringComparison.Ordinal);
+
+        failing.Fail = false;
+        var next = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+        var again = await Sync();
+
+        Assert.True(next.IsSuccess);
+        Assert.Equal(["problem.opened"], await Kinds());
+        Assert.Equal(0, again.Opened);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_that_appends_a_pending_opened_event_reports_it()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        var failing = new FailingEventStore(_events) { Fail = true };
+        _ = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+
+        failing.Fail = false;
+        var retry = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+
+        Assert.True(retry.IsSuccess);
+        Assert.Equal(1, retry.Value.Opened);
+        Assert.Equal(["problem.opened"], await Kinds());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task After_a_successful_sync_the_stored_row_has_no_pending_events()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        _ = await Sync();
+
+        var row = ProblemMemory.Parse((await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value);
+
+        Assert.Empty(row.Pending);
+        _ = Assert.Single(row.Open);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_version_1_row_keeps_its_open_set_and_no_pending_events_and_the_next_sync_opens_nothing_again()
+    {
+        var key = S1 + "|missing-exe|rg|retry-guard/1";
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg", Key: key, Failures: 1, Tool: "Bash"));
+        var v1 = "{\"v\":1,\"open\":{\"" + key + "\":{\"kind\":\"missing-exe\",\"resource\":\"rg\",\"tool\":\"Bash\",\"failures\":1,\"denies\":0,\"advisories\":0}},\"seen\":[]}";
+
+        var parsed = ProblemMemory.Parse(v1);
+        _ = await _world.Values.Set(KvKeys.ProblemSync(S1), v1, CancellationToken.None);
+        var response = await Sync();
+
+        Assert.Equal(key, Assert.Single(parsed.Open.Keys), StringComparer.Ordinal);
+        Assert.Empty(parsed.Pending);
+        Assert.Equal(0, response.Opened);
+        Assert.Empty(await Written());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_sync_on_an_unchanged_file_appends_nothing_and_leaves_the_row_alone()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        _ = await Sync();
+        var row = (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value;
+
+        _ = await Sync();
+
+        Assert.Equal(["problem.opened"], await Kinds());
+        Assert.Equal(row, (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value);
+    }
+
+    private sealed class FailingEventStore(IMetaEventStore inner) : IMetaEventStore
+    {
+        public bool Fail { get; set; }
+
+        public ValueTask<Result<long>> Append(Core.Events.MetaEvent metaEvent, CancellationToken cancellationToken) =>
+            Fail ? ValueTask.FromResult(Results.Failure<long>(MetaErrors.Invalid.With("append failed"))) : inner.Append(metaEvent, cancellationToken);
+
+        public ValueTask<Result<Core.Events.MetaEventPage>> Read(long after, string? kind, string? lane, int max, CancellationToken cancellationToken) => inner.Read(after, kind, lane, max, cancellationToken);
+
+        public ValueTask<Result<IReadOnlyList<Core.Events.MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) => inner.ReadNewest(kind, lane, max, cancellationToken);
+
+        public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) => inner.Prune(olderThan, cancellationToken);
+    }
+
     private sealed class BarrierKeyValueStore(IKeyValueStore inner, int parties) : IKeyValueStore
     {
         private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -363,5 +454,105 @@ public sealed class SyncProblemsTests
         public ValueTask<Result<Unit>> Set(string key, string value, CancellationToken cancellationToken) => inner.Set(key, value, cancellationToken);
 
         public ValueTask<Result<bool>> SetIf(string key, string? expected, string value, CancellationToken cancellationToken) => inner.SetIf(key, expected, value, cancellationToken);
+    }
+
+    private void Feed(string producer, string session, params GuardProblem[] problems) =>
+        _files.PutFeed(producer, session, GuardFiles.Json(session, problems).Replace("retry-guard/1", producer + "/1", StringComparison.Ordinal));
+
+    private static GuardProblem Context(string session, int nudges = 1) =>
+        new("c1", "context-high", "main", Failures: nudges, Advisories: nudges, Key: session + "|context-high|main|context-guard/1");
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_retry_guard_file_and_a_feed_file_of_one_session_sync_as_the_union_with_one_claim()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg", Failures: 1));
+        Feed("context-guard", S1, Context(S1));
+
+        var first = await Sync();
+        var second = await Sync();
+
+        Assert.Equal(2, first.Opened);
+        Assert.Equal(0, second.Opened + second.Changed + second.Resolved);
+        Assert.Equal(["problem.opened", "problem.opened"], await Kinds());
+        Assert.Equal(S1 + "|context-high|main|context-guard/1;" + S1 + "|missing-exe|rg|retry-guard/1", string.Join(';', (await Written()).Select(static e => Field(e, "key")).Order(StringComparer.Ordinal)), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_with_only_a_feed_file_syncs_and_its_problem_resolves_when_the_feed_empties()
+    {
+        Feed("context-guard", S1, Context(S1));
+        var opened = await Sync();
+        Feed("context-guard", S1);
+        var resolved = await Sync();
+
+        Assert.Equal([1, 1], [opened.Opened, resolved.Resolved]);
+        Assert.Equal(["problem.opened", "problem.resolved"], await Kinds());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_feed_file_that_does_not_parse_keeps_its_producers_keys_open_while_the_other_file_still_syncs()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg", Failures: 1));
+        Feed("context-guard", S1, Context(S1));
+        _ = await Sync();
+
+        _files.PutFeed("context-guard", S1, "{ not json");
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg", Failures: 4));
+        var broken = await Sync();
+        Feed("context-guard", S1, Context(S1, nudges: 1));
+        var recovered = await Sync();
+
+        Assert.Equal([0, 1, 0], [broken.Resolved, broken.Changed, recovered.Resolved + recovered.Opened]);
+        Assert.NotNull(broken.Warning);
+        Assert.Equal(["problem.opened", "problem.opened", "problem.changed"], await Kinds());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_feed_file_that_cannot_be_read_keeps_its_producers_keys_open()
+    {
+        Feed("context-guard", S1, Context(S1));
+        _ = await Sync();
+
+        _files.PutFeed("context-guard", S1, text: null);
+        _files.PutFeed("other", S1, GuardFiles.Json(S1, []).Replace("retry-guard/1", "other/1", StringComparison.Ordinal));
+        var response = await Sync();
+
+        Assert.Equal(0, response.Resolved);
+        Assert.Equal(["problem.opened"], await Kinds());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_feed_file_that_does_not_parse_is_named_by_its_producer_as_a_problem_feed_file()
+    {
+        _files.PutFeed("context-guard", S1, "{ not json");
+
+        var response = await Sync();
+
+        Assert.Equal("the context-guard problem feed file is not valid JSON", response.Warning);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_retry_guard_file_that_does_not_parse_keeps_the_retry_guard_wording()
+    {
+        _files.Put(S1, "{ not json");
+
+        var response = await Sync();
+
+        Assert.Equal("the retry guard state file is not valid JSON", response.Warning);
+    }
+
+    // The same file config/lib/tests/context-guard.test.sh compares with what the real hook writes, so the hook's key format and
+    // the key aw-meta opens cannot drift apart.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_feed_file_the_context_guard_hook_writes_opens_one_problem_with_the_hooks_key()
+    {
+        _files.PutFeed("context-guard", "s1", await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "ProblemSync", "Golden", "context-guard-feed.json"), TestContext.Current.CancellationToken));
+
+        var response = await Sync("s1");
+
+        Assert.Null(response.Warning);
+        var opened = Assert.Single(await Written());
+        Assert.Equal("problem.opened", opened.Kind);
+        Assert.Equal("s1|context-high|main|context-guard/1", Field(opened, "key"));
     }
 }

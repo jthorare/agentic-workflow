@@ -31,6 +31,14 @@ fi
 echo "$*" >> "$CALLS"
 echo "$1|${AW_META_HOOK:-}" >> "$HOOKLOG"   # the command and the hook event the caller named (none: a hand-typed run)
 if [ "$1" = outbox-record ] || [ "$1" = lane-reply ]; then cat > "$STDIN_SEEN"; fi
+# problem-sync as the real one behaves: with --json it prints one object when it ran. STUB_SYNC_SILENT=1 = the team gate let it
+# through without a sync (exit 0, nothing printed); STUB_SYNC_RC = its own exit code; STUB_SYNC_SLEEP = it hangs that many seconds.
+SYNC_JSON='{"opened":0,"changed":0,"escalated":0,"resolved":0,"overridden":0}'
+if [ "$1" = problem-sync ]; then
+  [ -z "${STUB_SYNC_SLEEP:-}" ] || exec sleep "$STUB_SYNC_SLEEP"
+  case " $* " in *" --json "*) [ -n "${STUB_SYNC_SILENT:-}" ] || echo "${STUB_SYNC_OUT:-$SYNC_JSON}" ;; esac
+  exit "${STUB_SYNC_RC:-${STUB_RC:-0}}"
+fi
 # inbox as the real one behaves (#2498): STUB_INBOX_EMPTY=1 = nothing open, STUB_INBOX_BODY = one open message. Plain `inbox` always
 # prints (the empty line "nothing in the inbox", or the body); `inbox --once` prints a body only the first time (STUB_ONCE_FILE) and
 # nothing when the inbox is empty.
@@ -91,10 +99,10 @@ check "retry guard file synced: the marker is left beside it" "$([ -f "$RG/s-1.s
 rm -f "$RG/s-1.json"
 : > "$CALLS"
 STUB_RC=1 stop "$P"
-check "guard file gone, problem-sync failing: it was called and the marker stays" "$(sed -n 1p "$CALLS"):$([ -f "$RG/s-1.synced" ] && echo kept || echo gone)" "problem-sync --session s-1:kept"
+check "guard file gone, problem-sync failing: it was called and the marker stays" "$(sed -n 1p "$CALLS"):$([ -f "$RG/s-1.synced" ] && echo kept || echo gone)" "problem-sync --session s-1 --json:kept"
 : > "$CALLS"
 stop "$P"; RC=$?
-check "guard file gone: problem-sync runs once more, then stop-check" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
+check "guard file gone: problem-sync runs once more (with --json, so the hook sees that it ran), then stop-check" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1 --json|stop-check --session s-1 --transcript /t/s-1.jsonl"
 check "guard file gone: the marker is removed after the sync" "$([ -e "$RG/s-1.synced" ] && echo kept || echo gone)" "gone"
 : > "$CALLS"
 stop "$P"
@@ -111,6 +119,107 @@ chmod 500 "$RG"
 stop "$P"; RC=$?
 chmod 700 "$RG"
 check "marker not writable: problem-sync and stop-check still run, exit 0" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
+rm -f "$RG/s-1.json" "$RG/s-1.synced"
+# Issue 4664: a session with only a problem feed file (no retry-guard file) syncs too; the marker works the same.
+PF="$AW_STATE_DIR/problem-feed/context-guard"; mkdir -p "$PF"
+printf '{"version":1}' > "$PF/s-1.json"
+: > "$CALLS"
+stop "$P"; RC=$?
+check "feed file only: problem-sync runs with the session, then stop-check" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
+check "feed file only: the marker is left" "$([ -f "$RG/s-1.synced" ] && echo yes || echo no)" "yes"
+rm -f "$PF/s-1.json"
+: > "$CALLS"
+stop "$P"
+check "feed file gone: problem-sync runs once more with --json, then stop-check" "$(paste -sd'|' "$CALLS")" "problem-sync --session s-1 --json|stop-check --session s-1 --transcript /t/s-1.jsonl"
+check "feed file gone: the marker is removed after the sync" "$([ -e "$RG/s-1.synced" ] && echo kept || echo gone)" "gone"
+printf '{"version":1}' > "$PF/.hid.json"
+: > "$CALLS"
+stop '{"session_id":".hid","transcript_path":"/t/h.jsonl","stop_hook_active":false}'
+check "feed file under a session id that is not a plain id: problem-sync is not called" "$(cat "$CALLS")" "stop-check --session .hid --transcript /t/h.jsonl"
+rm -f "$PF/.hid.json"
+# Issue 4664. The marker goes only after a sync that ran and passed; a resolving sync that keeps failing is tried
+# PROBLEM_SYNC_MAX_TRIES (5) times, the count kept in the marker; every sync runs under a time budget, with or without `timeout`.
+FLOG="$AW_STATE_DIR/logs/failopen.log"
+SC="stop-check --session s-1 --transcript /t/s-1.jsonl"
+causes() { sed -n 's/.*"hook":"meta-stop-gate","cause":"\([^"]*\)".*/\1/p' "$FLOG" 2> /dev/null | paste -sd' ' -; }
+syncs() { grep -c '^problem-sync' "$CALLS"; }
+marker() { if [ -e "$RG/s-1.synced" ]; then echo "kept:$(cat "$RG/s-1.synced")"; else echo gone; fi; }
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+STUB_SYNC_SILENT=1 stop "$P"; RC=$?
+check "guard file gone, aw-meta exits 0 without a sync (the team can't be told): the marker stays, one fail-open line" "$RC:$(marker):$(causes)" "0:kept:1:problem-sync-not-run"
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+for _ in 1 2 3 4 5 6 7; do STUB_SYNC_RC=1 stop "$P"; done
+check "a resolving sync that keeps failing: tried 5 times, then never again for that session; stop-check runs at every Stop" "$(syncs):$(grep -c '^stop-check' "$CALLS")" "5:7"
+check "a resolving sync that keeps failing: one fail-open line per try, the fifth says it gave up, none after it" "$(causes)" \
+  "problem-sync-exit-1 problem-sync-exit-1 problem-sync-exit-1 problem-sync-exit-1 problem-sync-gave-up-exit-1"
+check "a resolving sync that keeps failing: the marker holds the count and stays for the 7 day sweep" "$(marker)" "kept:5"
+printf '4\n' > "$RG/s-1.synced"; : > "$CALLS"
+stop "$P"
+check "a try below the cap that passes removes the marker" "$(syncs):$(marker)" "1:gone"
+printf 'junk 9\n' > "$RG/s-1.synced"; : > "$CALLS"
+stop "$P"
+check "a marker that holds no plain count reads as no try yet" "$(syncs):$(marker)" "1:gone"
+printf '5\n' > "$RG/s-1.synced"; printf '{"version":1}' > "$RG/s-1.json"
+stop "$P"
+rm -f "$RG/s-1.json"; : > "$CALLS"
+stop "$P"
+check "a guard file that comes back clears the count: the next resolving sync runs" "$(syncs):$(marker)" "1:gone"
+if [ "$(id -u)" != 0 ]; then   # root writes into a read-only folder
+  : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+  chmod 500 "$RG"
+  stop "$P"; stop "$P"
+  STUB_SYNC_RC=1 stop "$P"
+  chmod 700 "$RG"
+  check "read-only folder that holds a marker: one sync and one fail-open line per Stop (the marker can't go, the count can't be kept)" \
+    "$(syncs):$(causes):$(marker)" "3:problem-sync-marker-stuck problem-sync-marker-stuck problem-sync-exit-1:kept:"
+  rm -f "$RG/s-1.synced"
+fi
+# A sync that hangs is ended at the budget (AW_META_PROBLEM_SYNC_BUDGET_MS, default 10000), on a box with `timeout` and on one without
+# (stock macOS): NOBIN holds what the hook and the stub need and no timeout.
+NOBIN="$WORK/nobin"; mkdir -p "$NOBIN"
+for t in bash cat jq dirname sleep pgrep pkill rm date mkdir mktemp wc mv find paste sed grep head; do
+  tp="$(type -P "$t")" && ln -s "$tp" "$NOBIN/$t"
+done
+printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
+PATH="$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 stop "$P"; RC=$?
+check "no timeout on PATH, the sync hangs (guard file there): ended at the budget, stop-check still decides" \
+  "$RC:$([ "$SECONDS" -lt 10 ] && echo in-time || echo "slow ${SECONDS}s"):$(paste -sd'|' "$CALLS"):$(causes)" "0:in-time:problem-sync --session s-1|$SC:problem-sync-exit-137"
+rm -f "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
+PATH="$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 stop "$P"; RC=$?
+check "no timeout on PATH, the resolving sync hangs: ended at the budget, counted as a try, stop-check still decides" \
+  "$RC:$([ "$SECONDS" -lt 10 ] && echo in-time || echo "slow ${SECONDS}s"):$(paste -sd'|' "$CALLS"):$(causes):$(marker)" "0:in-time:problem-sync --session s-1 --json|$SC:problem-sync-exit-137:kept:1"
+: > "$CALLS"
+PATH="$NOBIN" stop "$P"
+check "no timeout on PATH, a sync that passes: the marker goes" "$(paste -sd'|' "$CALLS"):$(marker)" "problem-sync --session s-1 --json|$SC:gone"
+if command -v timeout > /dev/null 2>&1; then
+  : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
+  AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 stop "$P"; RC=$?
+  check "with timeout on PATH, the resolving sync hangs: ended at the budget (exit 124), counted as a try" \
+    "$RC:$([ "$SECONDS" -lt 10 ] && echo in-time || echo "slow ${SECONDS}s"):$(causes):$(marker)" "0:in-time:problem-sync-exit-124:kept:1"
+fi
+# Issue 4724: budget parsing, the budget 0 default, a mktemp that needs a template, and a sync that printed no JSON object.
+# STUB_SYNC_OUT replaces the stub's JSON line (the stub reads it below).
+export BUDGETLOG="$WORK/budget"; FAKEBIN="$WORK/fakebin"; mkdir -p "$FAKEBIN"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" > "$BUDGETLOG"\nshift\nexec "$@"\n' > "$FAKEBIN/timeout"
+printf '#!/usr/bin/env bash\n[ "$#" -gt 0 ] || exit 1\nexec "%s" "$@"\n' "$(type -P mktemp)" > "$FAKEBIN/mktemp"
+chmod +x "$FAKEBIN/timeout" "$FAKEBIN/mktemp"
+for b in 08 0800; do
+  : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+  AW_META_PROBLEM_SYNC_BUDGET_MS=$b stop "$P"
+  check "budget $b (leading zero, not octal): the sync runs and passes, the marker goes" "$(syncs):$(marker):$(causes)" "1:gone:"
+done
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$BUDGETLOG"
+PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=0 stop "$P"
+check "budget 0 with timeout on PATH: the default budget (10.000) is passed to timeout" "$(cat "$BUDGETLOG" 2> /dev/null)" "10.000"
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+PATH="$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=0 STUB_SYNC_SLEEP=1 stop "$P"
+check "budget 0 with no timeout on PATH: the default budget, not an instant kill (a 1 s sync ends by itself)" "$(causes)" "problem-sync-not-run"
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+PATH="$FAKEBIN:$PATH" stop "$P"
+check "mktemp that fails without a template: the hook gives it one, the sync output counts and the marker goes" "$(marker):$(causes)" "gone:"
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+STUB_SYNC_OUT='warning: no team' stop "$P"
+check "sync exit 0 with output that is not a JSON object: not counted as run, the marker stays with count 1" "$(marker):$(causes)" "kept:1:problem-sync-not-run"
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
 # HOME and AW_STATE_DIR unset, aw-meta still found through AW_META_BIN: the retry-guard path has no home to stand on, and the hook
 # must not die on the unset variable (set -u).

@@ -274,6 +274,26 @@ public sealed class FakeRecordStore : IRecordStore
         }
     }
 
+    /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken)
+    {
+        if (limit is < 1 or > 1000)
+        {
+            return Fail<IReadOnlyList<RecordKey>>(ContextErrors.QueryInvalid.With("a pick returns 1 to 1,000 keys"));
+        }
+
+        lock (_gate)
+        {
+            var due = _records.Values
+                .Where(r => r.Source == source && r.Kind == RecordKind.Pr && r.State == RecordState.Open && r.RemovedAt is null && !r.Blocked
+                    && (r.Pull is not { Mergeable: not null, HeadRef: not null } || r.SyncedAt <= staleBefore))
+                .OrderBy(static r => r.SyncedAt).ThenBy(static r => r.Key.Value, StringComparer.Ordinal)
+                .Take(limit)
+                .Select(static r => r.Key);
+            return Ok<IReadOnlyList<RecordKey>>([.. due]);
+        }
+    }
+
     private ProjectRow ProjectRowOf(StoredRecord project, RecordAudience audience)
     {
         var lead = project.Links.Where(l => l.Kind == RecordLinkKind.LedBy).OrderBy(l => l.ToRef, StringComparer.Ordinal).FirstOrDefault();

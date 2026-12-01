@@ -15,6 +15,7 @@
 #   - a 4 MiB piped payload is read in blocks;
 #   - an old bare Claude hook line becomes the wrapped one on reinstall, one entry.
 #   - a hook its own watchdog ended (failopen cause `timeout`) gets "wd":1 on its record, through the wrapper and an adapter.
+#   - the marker's two sides agree under a UTF-8 locale, through a symlinked hook-costs folder and with PATH empty at the rm.
 # Runs on a temp HOME and AW_STATE_DIR; never touches the real state dir or a provider config.
 # Run: bash config/hooks/tests/hook-costs.test.sh
 set -uo pipefail
@@ -253,14 +254,26 @@ fi
 : > "$WORK/not-a-dir"
 AW_STATE_DIR="$WORK/not-a-dir" baseline_vs "state dir is a file" sess-nd
 
-# --- 12. Retention: a SessionStart record sweeps files older than 14 days ---
+# --- 12. Retention: a SessionStart record, or the day's first record, sweeps files older than 14 days ---
 : > "$COSTS/old-sess.jsonl"; : > "$COSTS/old-sess.jsonl.full"; : > "$COSTS/new-sess.jsonl"
 touch -t 202001010000 "$COSTS/old-sess.jsonl" "$COSTS/old-sess.jsonl.full"
+today=$(($(date +%s) / 86400))
+rm -f "$COSTS"/.swept.*; : > "$COSTS/.swept.$today"
 claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
-check "sweep: a per-tool record never sweeps" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
+check "sweep: a per-tool record never sweeps once the day was swept" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
 claude_payload sess-cl1 SessionStart | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
 check "sweep: SessionStart removes a 14-day-old file and marker" "$([ -e "$COSTS/old-sess.jsonl" ] || [ -e "$COSTS/old-sess.jsonl.full" ] && echo kept || echo gone)" "gone"
 check "sweep: a fresh file stays" "$([ -e "$COSTS/new-sess.jsonl" ] && echo kept || echo gone)" "kept"
+# A box whose sessions run for weeks: the day's first record of any event sweeps once and stamps the day (issue 4621).
+: > "$COSTS/old-sess.jsonl"; touch -t 202001010000 "$COSTS/old-sess.jsonl"
+rm -f "$COSTS"/.swept.*; : > "$COSTS/.swept.$((today - 1))"
+claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "sweep: the day's first per-tool record removes a 14-day-old file" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "gone"
+check "sweep: the day's stamp replaces yesterday's" "$(cd "$COSTS" && ls -A | grep '^\.swept\.' | tr '\n' ' ')" ".swept.$today "
+: > "$COSTS/old-sess.jsonl"; touch -t 202001010000 "$COSTS/old-sess.jsonl"
+claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "sweep: the day's second per-tool record does not sweep" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
+rm -f "$COSTS/old-sess.jsonl"
 
 # --- 13. AW_HOOK_CALL: <sid>:<pid>:<t0>, exported to the hook only while records are on ---
 # envdump.sh <file>: reads stdin, writes the AW_HOOK_CALL it sees ("<unset>" when it has none).
@@ -438,6 +451,53 @@ else
   echo "skip - signals through the wrapper (no perl to start it with INT at its default)"; skipped=$((skipped + 1))
 fi
 
+# --- 16b. The hook has exited, a background child still holds its stdout: TERM and INT end the wrapper (issue 4621) ---
+# orphan.sh <mark>: starts a 6 s sleep that keeps the hook's stdout open, records its pid in <mark>.pid, exits 0 at once.
+cat > "$H/orphan.sh" <<'EOF2'
+#!/usr/bin/env bash
+cat > /dev/null
+sleep 6 &
+printf '%s\n' "$!" > "$1.pid"
+echo x
+exit 0
+EOF2
+chmod +x "$H/orphan.sh"
+# orphan_signal <name> <signal>: sets or_rc (142: the wrapper had to be killed) and or_ms (milliseconds from the signal).
+orphan_signal() {
+  local m="$WORK/or.$1" wp i=0 sp
+  claude_payload "sess-or-$1" Stop > "$WORK/p.json"
+  TMPDIR="$WORK/tmpd" perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$H/hook-run.sh" aw:orphan "$H/orphan.sh" "$m" < "$WORK/p.json" > "$m.o" 2> "$m.e" &
+  wp=$!
+  while [ ! -s "$m.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  sp="$(cat "$m.pid" 2> /dev/null)"
+  sleep 0.5
+  local a="${EPOCHREALTIME/[.,]/}"
+  kill "-$2" "$wp" 2> /dev/null
+  i=0
+  while kill -0 "$wp" 2> /dev/null; do
+    if [ "$i" -ge 200 ]; then kill -9 "$wp" 2> /dev/null; wait "$wp" 2> /dev/null; or_rc=142; break; fi
+    sleep 0.05; i=$((i + 1))
+  done
+  if [ "$i" -lt 200 ]; then wait "$wp" 2> /dev/null; or_rc=$?; fi
+  or_ms=$(( (${EPOCHREALTIME/[.,]/} - a) / 1000 ))
+  [ -z "$sp" ] || kill "$sp" 2> /dev/null
+}
+if command -v perl > /dev/null 2>&1 && [ -n "${EPOCHREALTIME:-}" ]; then
+  orphan_signal term TERM
+  check "orphan child, TERM: exit 143" "$or_rc" "143"
+  check "orphan child, TERM: the wrapper ends well before the child's 6 s" "$([ "$or_ms" -lt 3000 ] && echo fast || echo "$or_ms ms")" "fast"
+  check "orphan child, TERM: the call is recorded" "$(field "$COSTS/sess-or-term.jsonl" '[.hook, .rc] | map(tostring) | join(",")')" "orphan,143"
+  orphan_signal int INT
+  check "orphan child, INT: exit 130" "$or_rc" "130"
+  check "orphan child, INT: the wrapper ends well before the child's 6 s" "$([ "$or_ms" -lt 3000 ] && echo fast || echo "$or_ms ms")" "fast"
+else
+  echo "skip - orphan child signals (no perl or EPOCHREALTIME)"; skipped=$((skipped + 1))
+fi
+
+# --- 16b. A closed stdin is an empty payload: the hook runs, and the wrapper adds nothing to stderr (issue 4621) ---
+bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 3 0 0 0<&- > "$WORK/cs.o" 2> "$WORK/cs.e"; rc=$?
+check "closed stdin: exit code and stdout pass, stderr stays empty" "$rc:$(cat "$WORK/cs.o"):$(wc -c < "$WORK/cs.e" | tr -d ' ')" "0:ooo:0"
+
 # --- 17. A large piped stdin payload is read in blocks, not byte by byte (issue 4621) ---
 # The bound is a ratio measured in the same run, so a loaded box can't flake it: the wrapped call on a 4 MiB payload
 # takes less than one byte-by-byte bash read of that payload (the old read, which alone made the old wrapper slower
@@ -507,6 +567,31 @@ check "watchdog hook, TERM: back at once, not at the 25 s budget" "$([ $((SECOND
 check "watchdog hook, TERM: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
 check "watchdog hook, TERM: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | wc -c | tr -d ' ')" "0"
 check "watchdog hook, TERM: the host's kill is no watchdog kill, the record has no wd" "$(field "$COSTS/sess-wd2.jsonl" 'has("wd")')" "false"
+
+# (c) INT to the wrapper (a host that interrupts at its timeout): the hook's trap ends it and its mktemp -d dir goes too.
+: > "$HANG/git.pid"
+mkdir -p "$WORK/wdtmp"
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd3","prompt":"hi"}' > "$WORK/wd.json"
+if command -v perl > /dev/null 2>&1; then
+  TMPDIR="$WORK/wdtmp" PATH="$HANG:$PATH" AW_SINDRI_TASKS_BUDGET_MS=25000 perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$H/hook-run.sh" aw:sindri-tasks "$H/sindri-tasks.sh" < "$WORK/wd.json" > "$WORK/wd.o" 2> "$WORK/wd.e" &
+  wp=$!
+  i=0; while [ ! -s "$HANG/git.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  t0=$SECONDS
+  kill -INT "$wp" 2> /dev/null
+  i=0; rc=""
+  while kill -0 "$wp" 2> /dev/null; do
+    if [ "$i" -ge 300 ]; then kill -9 "$wp" 2> /dev/null; rc=142; break; fi
+    sleep 0.05; i=$((i + 1))
+  done
+  wait "$wp" 2> /dev/null; rc="${rc:-$?}"
+  check "watchdog hook, INT: the wrapper exits 0 as the hook's trap does" "$rc" "0"
+  check "watchdog hook, INT: back at once, not at the 25 s budget" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
+  check "watchdog hook, INT: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
+  check "watchdog hook, INT: no temp dir left in TMPDIR" "$(ls -A "$WORK/wdtmp" | wc -l | tr -d ' ')" "0"
+  kill -9 "$(cat "$HANG/git.pid" 2> /dev/null)" 2> /dev/null
+else
+  echo "skip - watchdog hook INT (no perl)"; skipped=$((skipped + 1))
+fi
 
 # --- 19. An old bare hook line becomes the wrapped one on reinstall: one entry, where it stood (issue 4621) ---
 CDU="$WORK/claude-upgrade"; mkdir -p "$CDU/hooks"
@@ -580,7 +665,7 @@ mv "$COSTS/wd" "$WORK/wd-real"; mkdir -p "$WORK/wd-else"; ln -s "$WORK/wd-else" 
 claude_payload sess-k6 Stop | bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
 check "wd: a symlinked marker folder gets no file and the record no wd" "$(ls -A "$WORK/wd-else" | wc -l | tr -d ' '):$(field "$COSTS/sess-k6.jsonl" 'has("wd")')" "0:false"
 rm -f "$COSTS/wd"; mv "$WORK/wd-real" "$COSTS/wd"
-# A marker whose record was never written is swept after 14 days, by a session's start only.
+# A marker whose record was never written is swept after 14 days, by a session's start or the day's first record.
 : > "$COSTS/wd/sess-old:1:1.5"; touch -t 202001010000 "$COSTS/wd/sess-old:1:1.5"
 : > "$COSTS/wd/sess-new:1:1.5"
 claude_payload sess-k7 Stop | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
@@ -588,6 +673,58 @@ check "wd: a per-tool call sweeps no marker" "$(wd_left)" "2"
 claude_payload sess-k8 SessionStart | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
 check "wd: SessionStart sweeps the marker older than 14 days" "$(ls -A "$COSTS/wd" | tr '\n' ' ')" "sess-new:1:1.5 "
 rm -f "$COSTS/wd/sess-new:1:1.5"
+
+# --- 21. The marker's two sides agree: the locale, a symlinked hook-costs folder, PATH empty at the rm (issue 4630) ---
+# 21a. Both sides check the call id under LC_ALL=C. A UTF-8 locale takes "é" for a letter of [A-Za-z]: the write side
+#      then made a marker the read side (always LC_ALL=C) never matched, and it waited for the 14-day sweep.
+U8=""
+for l in $(locale -a 2> /dev/null | grep -iE '^[a-z]{2}_[A-Z]{2}\.utf-?8$'); do
+  if [ "$(LC_ALL="$l" bash -c 'echo ok' 2>&1)" = ok ]; then U8="$l"; break; fi
+done
+if [ -n "$U8" ]; then
+  claude_payload sess-u1 Stop | LC_ALL="$U8" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+  check "locale: an ASCII session id under a UTF-8 locale gets wd 1" "$(field "$COSTS/sess-u1.jsonl" '[.sid, .wd] | map(tostring) | join(",")')" "sess-u1,1"
+  check "locale: its marker is removed" "$(wd_left)" "0"
+  rm -f "$COSTS/_nosid.jsonl"
+  claude_payload 'sess-é1' Stop | LC_ALL="$U8" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+  check "locale: a non-ASCII session id is _nosid on both sides, and the record gets wd 1" \
+    "$(field "$COSTS/_nosid.jsonl" '[.sid, (.call | split(":")[0]), .wd] | map(tostring) | join(",")')" "null,_nosid,1"
+  check "locale: a non-ASCII session id leaves no marker behind" "$(wd_left)" "0"
+  claude_payload sess-u2 Stop | LC_ALL="$U8" AW_HOOK_CALL='sess-é2:12:1.5' bash "$H/wdhook.sh" timeout > /dev/null 2>&1
+  check "locale: a non-ASCII call id writes no marker under a UTF-8 locale" "$(wd_left)" "0"
+  out="$(LC_ALL="$U8" bash -c '. "$1"; aw_hook_cost_call "sess-é3" 1795510634.5; printf "%s|%s|%s" "${AW_HOOK_CALL%%:*}" "${LC_ALL:-unset}" "$2"' _ "$LIB" "$U8" 2>&1)"
+  check "locale: aw_hook_cost_call refuses a non-ASCII sid and leaves the caller's LC_ALL as it was" "$out" "_nosid|$U8|$U8"
+  out="$(env -u LC_ALL LANG="$U8" bash -c '. "$1"; aw_hook_cost_call "sess-é3" 1795510634.5; printf "%s|%s" "${AW_HOOK_CALL%%:*}" "${LC_ALL-unset}"' _ "$LIB" 2>&1)"
+  check "locale: with LC_ALL unset it stays unset" "$out" "_nosid|unset"
+  rm -f "$COSTS/wd/"* 2> /dev/null
+else
+  echo "skip - the marker under a UTF-8 locale (no xx_XX.UTF-8 locale on this box)"; skipped=$((skipped + 1))
+fi
+
+# A caller's LC_ALL that names no locale of the box: putting it back must not print bash's setlocale warning again.
+out="$(LC_ALL=xx_YY.UTF-8 bash -c '. "$1"; aw_hook_cost_call sess-u4 1795510634.5 2> "$2"; printf "%s|%s" "${AW_HOOK_CALL%%:*}" "$LC_ALL"' _ "$LIB" "$WORK/lc.err" 2> /dev/null)"
+check "locale: an LC_ALL the box does not have is put back with no warning" "$out|$(wc -c < "$WORK/lc.err" | tr -d ' ')" "sess-u4|xx_YY.UTF-8|0"
+
+# 21b. A symlinked hook-costs folder: the record writer follows it, so the marker follows it too.
+LSTATE="$WORK/state-link"; mkdir -p "$LSTATE" "$WORK/costs-real"; ln -s "$WORK/costs-real" "$LSTATE/hook-costs"
+claude_payload sess-l1 Stop | AW_STATE_DIR="$LSTATE" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
+check "symlinked hook-costs: the record is written through the link and says wd 1" "$(field "$WORK/costs-real/sess-l1.jsonl" '[.hook, .wd] | map(tostring) | join(",")')" "wdhook,1"
+check "symlinked hook-costs: the marker is removed" "$(ls -A "$WORK/costs-real/wd" 2> /dev/null | wc -l | tr -d ' ')" "0"
+check "symlinked hook-costs: the link is still a link" "$([ -L "$LSTATE/hook-costs" ] && echo link || echo other)" "link"
+# A link that points nowhere: the writer writes nothing, and the marker side never makes the target.
+DSTATE="$WORK/state-dangling"; mkdir -p "$DSTATE"; ln -s "$WORK/costs-none" "$DSTATE/hook-costs"
+claude_payload sess-l2 Stop | AW_STATE_DIR="$DSTATE" bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1; rc=$?
+check "dangling hook-costs link: exit 0 and the target is never made" "$rc:$([ -e "$WORK/costs-none" ] && echo made || echo none)" "0:none"
+
+# 21c. PATH empty when the record is written: the `rm` of the marker can't run. The record still says wd 1; the marker
+#      stays for the 14-day sweep and marks no other call (a call id is never used twice).
+mkdir -p "$COSTS/wd"; : > "$COSTS/wd/sess-np:12:1.5"
+bash -c '. "$1" && PATH="" && aw_hook_cost_record wdhook Stop sess-np 0 "" 0 0 "sess-np:12:1.5"; echo "rc=$?"' _ "$LIB" > "$WORK/np.out" 2>&1
+check "PATH empty at the marker rm: the writer returns 0 and prints nothing" "$(cat "$WORK/np.out")" "rc=0"
+check "PATH empty at the marker rm: the record says wd 1" "$(field "$COSTS/sess-np.jsonl" '[.hook, .rc, .wd] | map(tostring) | join(",")')" "wdhook,0,1"
+bash -c '. "$1" && aw_hook_cost_record wdhook Stop sess-np 0 "" 0 0 "sess-np:13:1.5"' _ "$LIB" > /dev/null 2>&1
+check "PATH empty at the marker rm: the marker left behind marks no other call" "$(tail -n 1 "$COSTS/sess-np.jsonl" | jq -r 'has("wd")')" "false"
+rm -f "$COSTS/wd/sess-np:12:1.5"
 
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"

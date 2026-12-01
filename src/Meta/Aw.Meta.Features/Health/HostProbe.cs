@@ -24,11 +24,12 @@ internal sealed class HostProbe(IProcessTable processes, IHostResources resource
             return snapshot.IsError ? snapshot.Error : host.IsError ? host.Error : locks.Error;
         }
 
-        var (overrideCount, overrideReasons) = overrides is null ? (0, null) : await overrides.Read(cancellationToken).ConfigureAwait(false);
+        var (overrideCount, overrideCapped, overrideReasons) = overrides is null ? (0, false, null) : await overrides.Read(cancellationToken).ConfigureAwait(false);
         return new HostReading(snapshot.Value, host.Value, locks.Value, await oom.Warning(cancellationToken).ConfigureAwait(false), await stale.Warning(cancellationToken).ConfigureAwait(false))
         {
             StaleBinaries = await binaries.Warning(cancellationToken).ConfigureAwait(false),
             ProblemOverrides = overrideCount,
+            ProblemOverridesCapped = overrideCapped,
             ProblemOverrideReasons = overrideReasons,
             HookCosts = await HookCosts(cancellationToken).ConfigureAwait(false),
         };

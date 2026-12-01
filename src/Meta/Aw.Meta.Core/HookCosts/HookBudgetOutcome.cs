@@ -18,7 +18,7 @@ public sealed record HookBudgetOutcome(IReadOnlyList<HookOverEntry> Over, IReadO
             return null;
         }
 
-        var shown = string.Join("; ", Over.Take(Shown).Select(static e => $"{e.Hook} {HookBudgetText.Observed(e.Key, e.Value, e.Limit)}, set {HookBudgetKeys.Variable(e.Hook, e.Key)}"));
+        var shown = string.Join("; ", Over.Take(Shown).Select(static e => $"{e.Hook} {HookBudgetText.Observed(e.Key, e.Value, e.Limit)}{(e.Skipped ? ", skipped" : string.Empty)}, set {HookBudgetKeys.Variable(e.Hook, e.Key)}"));
         var more = Over.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $"; +{Over.Count - Shown} more") : string.Empty;
         return string.Create(CultureInfo.InvariantCulture, $"{Over.Count} over budget ({shown}{more})");
     }

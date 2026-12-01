@@ -9,15 +9,24 @@ namespace Aw.Sindri.Features.Sessions;
 /// The sources of one pass, each read on its own task under its own deadline. A source that times out (the late row) or throws (the failed row) is one problem row and an empty answer for the rest of
 /// the pass; one whose earlier read is still running is not started again (no pile-up) and is reported the same way.
 /// </summary>
-internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan budget, List<SessionProblem> problems, TimeProvider time, CancellationToken shutdown)
+internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<string, LateRun> lateRuns, TimeSpan budget, List<SessionProblem> problems, TimeProvider time, CancellationToken shutdown)
 {
     private const int Sources = 5;
     private static readonly TimeSpan _environmentFloor = TimeSpan.FromMilliseconds(250);
     private readonly Dictionary<string, TimeSpan> _spent = new(StringComparer.Ordinal);
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _late = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _answered = new(StringComparer.Ordinal);
 
     /// <summary>Reads one source (for one process, when <paramref name="pid"/> is given) under its own deadline; abandonment is keyed by source and pid, so one stuck pid blocks only itself.</summary>
     internal (SourceOutcome Outcome, T? Value) Run<T>(string name, int? pid, Func<CancellationToken, T> read)
+    {
+        var result = Attempt(name, pid, read);
+        _ = (result.Outcome == SourceOutcome.TimedOut ? _late : _answered).Add(name);
+        return result;
+    }
+
+    private (SourceOutcome Outcome, T? Value) Attempt<T>(string name, int? pid, Func<CancellationToken, T> read)
     {
         shutdown.ThrowIfCancellationRequested();
         var key = pid is { } p ? string.Create(CultureInfo.InvariantCulture, $"{name}:{p}") : name;
@@ -61,7 +70,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan bu
         var answer = new StrongBox<(bool Ok, T? Value)>();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
         var timer = Task.Delay(remaining, time, deadline.Token);
-        var task = Task.Run(() => answer.Value = Attempt(read, cancel.Token), CancellationToken.None);
+        var task = Task.Run(() => answer.Value = Try(read, cancel.Token), CancellationToken.None);
         try
         {
             _ = Task.WaitAny([task, timer], shutdown);
@@ -123,7 +132,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan bu
         return fallback;
     }
 
-    private static (bool Ok, T? Value) Attempt<T>(Func<CancellationToken, T> read, CancellationToken cancellationToken)
+    private static (bool Ok, T? Value) Try<T>(Func<CancellationToken, T> read, CancellationToken cancellationToken)
     {
         try
         {
@@ -154,6 +163,30 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, TimeSpan bu
         else if (!late && problems[at].IsOverrun)
         {
             problems[at] = SessionProblems.Source(name);
+        }
+    }
+
+    /// <summary>
+    /// Counts this pass for the sources that ran. A source late again adds one to its run; from <see cref="SessionProblems.LateAfter"/> in a row its late row becomes a
+    /// health problem that says since when (#4649). A source that answered (or failed, which is a health problem already) and was not late starts its count again.
+    /// </summary>
+    internal void Settle()
+    {
+        var now = time.GetUtcNow();
+        foreach (var name in _late)
+        {
+            var run = lateRuns.TryGetValue(name, out var known) ? known : new LateRun(0, now);
+            lateRuns[name] = run with { Passes = run.Passes + 1 };
+            var at = problems.FindIndex(p => p.IsOverrun && string.Equals(p.Source, name, StringComparison.Ordinal));
+            if (at >= 0 && run.Passes + 1 >= SessionProblems.LateAfter)
+            {
+                problems[at] = SessionProblems.LateSince(name, run.Since);
+            }
+        }
+
+        foreach (var name in _answered.Where(n => !_late.Contains(n)))
+        {
+            _ = lateRuns.Remove(name);
         }
     }
 }

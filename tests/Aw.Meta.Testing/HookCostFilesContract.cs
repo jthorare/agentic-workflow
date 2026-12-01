@@ -64,6 +64,19 @@ public abstract class HookCostFilesContract
         Expect.That(odd.IsSuccess && odd.Value is null, "the oddly named file reads as null");
     }
 
+    /// <summary>A listed file carries its size in bytes: the budget check reads a session again only when its file grew.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_listed_file_carries_its_size_in_bytes()
+    {
+        var (files, put) = Create();
+        put("sess-a", Line + Line);
+
+        var listed = await files.List(CancellationToken.None);
+
+        Expect.That(listed.IsSuccess && listed.Value.Count == 1 && listed.Value[0].Size == 2 * Line.Length, "two lines of 8 bytes");
+    }
+
     /// <summary>A session with no file reads as null.</summary>
     /// <returns>A task.</returns>
     [Fact]

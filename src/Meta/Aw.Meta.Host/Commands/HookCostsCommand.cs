@@ -57,16 +57,16 @@ internal static class HookCostsCommand
             Environment.NewLine,
             [
                 string.Create(CultureInfo.InvariantCulture, $"hook costs: {response.Records} records in {response.Sessions} session files; skipped lines: {response.Skipped.CutOff} cut off, {response.Skipped.Oversize} over 4 KiB, {response.Skipped.Invalid} invalid"),
-                .. response.Rows.Count == 0 ? Array.Empty<string>() : [$"{"provider",-8} {"hook",-24} {"calls",6} {"p50 ms",10} {"p95 ms",10} {"untimed",7} {"killed",6} {"out B",10} {"err B",10}  rc"],
+                .. response.Rows.Count == 0 ? Array.Empty<string>() : [$"{"provider",-8} {"hook",-24} {"calls",6} {"p50 ms",10} {"p95 ms",10} {"total ms",10} {"untimed",7} {"killed",6} {"out B",10} {"err B",10}  rc"],
                 .. response.Rows.Select(Row),
-                .. response.Over.Select(static o => $"over budget: session {o.Session} {o.Hook} {o.Key} {Number(o.Value)} > {Number(o.Limit)} (set {HookBudgetKeys.Variable(o.Hook, o.Key)}){(o.Flag ? string.Empty : " [must always run: no flag]")}"),
+                .. response.Over.Select(static o => $"over budget: session {o.Session} {o.Hook} {o.Key} {Number(o.Value)} > {Number(o.Limit)} (set {HookBudgetKeys.Variable(o.Hook, o.Key)}){(o.Skipped ? $" [skipped: hooks.{o.Hook}.enforce is skip]" : o.Flag ? string.Empty : o.FlagHeldBy is { } holder ? $" [no flag: the file name {o.Session}.{o.Hook} belongs to {holder}]" : " [must always run: no flag]")}"),
                 .. response.Notices.Select(static n => $"NOTICE {n.Text}"),
             ]);
 
     private static string Row(HookCostRow row) =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"{row.Provider,-8} {row.Hook,-24} {row.Calls,6} {Millis(row.P50Ms),10} {Millis(row.P95Ms),10} {row.UnknownTime,7} {row.WatchdogKills,6} {row.OutBytes,10} {row.ErrBytes,10}  {string.Join(' ', row.Rc.Select(static c => $"{(c.Rc is { } rc ? Number(rc) : "?")}:{Number(c.Calls)}").Concat(row.BudgetSkips > 0 ? [$"skip:{Number(row.BudgetSkips)}"] : []))}");
+            $"{row.Provider,-8} {row.Hook,-24} {row.Calls,6} {Millis(row.P50Ms),10} {Millis(row.P95Ms),10} {Millis(row.TotalMs),10} {row.UnknownTime,7} {row.WatchdogKills,6} {row.OutBytes,10} {row.ErrBytes,10}  {string.Join(' ', row.Rc.Select(static c => $"{(c.Rc is { } rc ? Number(rc) : "?")}:{Number(c.Calls)}").Concat(row.BudgetSkips > 0 ? [$"skip:{Number(row.BudgetSkips)}"] : []))}");
 
     private static string Millis(double? value) => value is { } millis ? millis.ToString("0.0", CultureInfo.InvariantCulture) : "-";
 

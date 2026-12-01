@@ -29,4 +29,11 @@ public abstract class RecordFeed(SourceId source)
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The records read, how many of the keys the feed went through, and the error a read ended with.</returns>
     public virtual ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken) => ValueTask.FromResult(RecordReread.None);
+
+    /// <summary>Reads the named records again, told which head commit the store holds for each key (#4645): a feed may skip what only a new head changes (a pull request's changed paths) for a key whose head is still the stored one. The driver restores what was skipped from the stored record.</summary>
+    /// <param name="keys">The records to read again.</param>
+    /// <param name="knownHeads">The stored head commit of each key that has one.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The records read, how many of the keys the feed went through, and the error a read ended with.</returns>
+    public virtual ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, IReadOnlyDictionary<RecordKey, string> knownHeads, CancellationToken cancellationToken) => Reread(keys, cancellationToken);
 }

@@ -35,6 +35,15 @@ public sealed class HookBudgetEnforceTests
         return result.Value;
     }
 
+    // One check of the files as they are, with no write to a session file.
+    private async Task<HookBudgetOutcome> Run()
+    {
+        var result = await new HookBudgetCheck(_files, _store, _clock).Run(CancellationToken.None);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        return result.Value;
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task With_no_enforce_setting_the_flag_has_no_skip_line()
     {
@@ -68,14 +77,18 @@ public sealed class HookBudgetEnforceTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task The_twentieth_timed_call_brings_the_skip_line_without_a_second_notice()
+    public async Task The_twentieth_timed_call_brings_the_skip_line_and_one_notice_that_the_hook_is_now_skipped()
     {
         _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
-        _ = await Check(calls: 19);
+        var nineteen = await Check(calls: 19);
 
         var twentieth = await Check(calls: 20);
+        var after = await Check(calls: 20);
 
-        Assert.Empty(twentieth.Notices);
+        Assert.False(Assert.Single(nineteen.Over).Skipped);
+        Assert.StartsWith("hook prompt-sort is over budget in session s-1 and is now skipped", Assert.Single(twentieth.Notices).Text, StringComparison.Ordinal);
+        Assert.True(Assert.Single(twentieth.Over).Skipped);
+        Assert.Empty(after.Notices);
         Assert.Equal(SkipLine + Budget, Assert.Single(_store.Flags).Text);
     }
 
@@ -204,6 +217,114 @@ public sealed class HookBudgetEnforceTests
         Assert.Empty(advisory.Intersect(mandatory, StringComparer.Ordinal));
         Assert.DoesNotContain(root.GetProperty("hooks").EnumerateObject(), static hook => hook.Value.TryGetProperty("enforce", out _));
         Assert.False(root.GetProperty("default").TryGetProperty("enforce", out _));
+    }
+
+    // Items 10 and 11 of issue 4630: the entry says when the wrapper skips the hook, state.json keeps that, and turning the
+    // skip on for a hook that is already over is told once.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_skipped_hook_has_skipped_on_its_entry_and_in_the_kept_state()
+    {
+        _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
+
+        var outcome = await Check();
+
+        Assert.True(Assert.Single(outcome.Over).Skipped);
+        using var state = JsonDocument.Parse(_store.Kept ?? string.Empty);
+        Assert.True(Assert.Single(state.RootElement.GetProperty("over").EnumerateArray().ToList()).GetProperty("skipped").GetBoolean());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_hook_that_is_over_and_not_skipped_has_skipped_false_on_its_entry_and_in_the_kept_state()
+    {
+        var outcome = await Check();
+
+        Assert.False(Assert.Single(outcome.Over).Skipped);
+        using var state = JsonDocument.Parse(_store.Kept ?? string.Empty);
+        Assert.False(Assert.Single(state.RootElement.GetProperty("over").EnumerateArray().ToList()).GetProperty("skipped").GetBoolean());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Turning_skip_on_for_a_hook_that_is_already_over_gives_one_new_notice()
+    {
+        // The session's file does not change between the checks: the changed setting alone brings the notice.
+        _files.Put("s-1", Calls("prompt-sort", 20), _clock.GetUtcNow());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var over = await Run();
+
+        _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
+        var turnedOn = await Run();
+        var after = await Run();
+
+        Assert.False(Assert.Single(over.Over).Skipped);
+        var notice = Assert.Single(turnedOn.Notices);
+        Assert.Equal(("s-1", "prompt-sort", HookBudgetKeys.DurationMs, true, 2000L, 1000L), (notice.Session, notice.Hook, notice.Key, notice.Over, notice.Value, notice.Limit));
+        Assert.Equal("hook prompt-sort is over budget in session s-1 and is now skipped for the rest of this session (hooks.prompt-sort.enforce is skip): p95 2 s > 1 s. To run it again, set AW_HOOK_BUDGET_PROMPT_SORT_ENFORCE=notice or hooks.prompt-sort.enforce to notice", notice.Text);
+        Assert.True(Assert.Single(turnedOn.Over).Skipped);
+        Assert.Equal(SkipLine + Budget, Assert.Single(_store.Flags).Text);
+        Assert.Empty(after.Notices);
+        Assert.Equal(turnedOn.Over, after.Over);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Turning_skip_on_only_through_the_environment_for_an_unchanged_over_session_gives_one_new_notice()
+    {
+        _files.Put("s-1", Calls("prompt-sort", 20), _clock.GetUtcNow());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await Run();
+        var reads = _files.Reads;
+
+        _store.Environment["AW_HOOK_BUDGET_PROMPT_SORT_ENFORCE"] = "skip";
+        var turnedOn = await Run();
+        var after = await Run();
+
+        Assert.Equal(reads + 1, _files.Reads);
+        Assert.StartsWith("hook prompt-sort is over budget in session s-1 and is now skipped", Assert.Single(turnedOn.Notices).Text, StringComparison.Ordinal);
+        Assert.True(Assert.Single(turnedOn.Over).Skipped);
+        Assert.Equal(SkipLine + Budget, Assert.Single(_store.Flags).Text);
+        Assert.Empty(after.Notices);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_skipped_session_that_is_not_read_keeps_its_skip_line_when_another_session_is_judged()
+    {
+        _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
+        _files.Put("s-1", Calls("prompt-sort", 20), _clock.GetUtcNow());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await Run();
+        var reads = _files.Reads;
+
+        _files.Put("s-2", Calls("sindri-tasks", 1), _clock.GetUtcNow());
+        var second = await Run();
+
+        Assert.Equal(reads + 1, _files.Reads);
+        Assert.Equal([("s-1", true), ("s-2", false)], second.Over.Select(static e => (e.Session, e.Skipped)));
+        Assert.Equal([("s-1", SkipLine + Budget), ("s-2", Budget)], _store.Flags.Select(static f => (f.Session, f.Text)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_hook_over_only_its_watchdog_kill_budget_is_never_marked_skipped()
+    {
+        _store.Defaults = """{"default":{"watchdogKills":1},"advisory":["prompt-sort"]}""";
+        _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
+        _files.Put("s-1", Calls("prompt-sort", 20) + HookCostLine.Of("prompt-sort", us: 4_000_000, wd: true) + HookCostLine.Of("prompt-sort", us: 4_000_000, wd: true), _clock.GetUtcNow());
+
+        var outcome = await Run();
+
+        var entry = Assert.Single(outcome.Over);
+        Assert.Equal((HookBudgetKeys.WatchdogKills, false), (entry.Key, entry.Skipped));
+        Assert.Equal("watchdogKills 2 1\n", Assert.Single(_store.Flags).Text);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Turning_skip_off_clears_skipped_on_the_entry()
+    {
+        _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";
+        _ = await Check();
+
+        _store.Box = """{"hooks":{"prompt-sort":{"enforce":"notice"}}}""";
+        var after = await Check();
+
+        Assert.False(Assert.Single(after.Over).Skipped);
     }
 
     [Fact, Trait("Lane", "unit")]

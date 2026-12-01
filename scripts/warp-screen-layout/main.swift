@@ -1,10 +1,10 @@
-// Tiles on-screen Warp windows into equal sections of the display under the pointer.
+// Tiles on-screen windows of the default terminal into equal sections of the display under the pointer.
 //
 //   Control-Option-1 ... Control-Option-9  -> that many sections
 //   Control-Option-0                       -> 10 sections
 //
 // Two processes share this binary. The key listener is a normal app so macOS delivers
-// the shortcut. The mover is started with --worker from a Warp or Cursor terminal so it
+// the shortcut. The mover is started with --worker from the default terminal or Cursor so it
 // inherits that app's Accessibility access. A login item does not receive the grant.
 // The listener forwards the count over /tmp/warp-screen-layout.sock. The mover also
 // watches the keyboard directly.
@@ -40,7 +40,99 @@ func logLine(_ message: String) {
 
 /// Columns narrower than this wrap onto a second row. 800px keeps a terminal usable on the 5120-wide display.
 let minimumColumnWidth: CGFloat = 800
-let warpBundlePrefix = "dev.warp.Warp"
+let fallbackTerminalBundle = "com.apple.Terminal"
+var loggedTerminalFallback = false
+
+/// What to tile. Resolved once per tile request and passed down, so the window search and the log line agree.
+enum TileTarget {
+  /// Windows of this app: the bundle id itself or a child id (id + ".").
+  case bundle(String)
+  /// Warp, matched by its bundle id prefix or its name so the Preview and Dev builds still match.
+  case warp
+  /// Rex, matched by app name because its bundle id is not documented: "Rex" or a name that starts with "Rex ".
+  case rex
+
+  var label: String {
+    switch self {
+    case .bundle(let id): return id
+    case .warp: return "dev.warp.Warp"
+    case .rex: return "rex"
+    }
+  }
+
+  func matches(_ app: NSRunningApplication) -> Bool {
+    switch self {
+    case .bundle(let bundleID):
+      guard let id = app.bundleIdentifier else { return false }
+      return id == bundleID || id.hasPrefix(bundleID + ".")
+    case .warp:
+      if app.localizedName == "Warp" { return true }
+      return app.bundleIdentifier?.hasPrefix("dev.warp.Warp") == true
+    case .rex:
+      if app.localizedName == "Rex" { return true }
+      return app.localizedName?.hasPrefix("Rex ") == true
+    }
+  }
+}
+
+/// The launcher's config file, the same path the launchers read: AW_LAUNCHER_CONFIG, else $AW_STATE_DIR/launcher.json,
+/// else ~/.agentic-workflow/launcher.json.
+func launcherConfigPath() -> String {
+  let env = ProcessInfo.processInfo.environment
+  if let path = env["AW_LAUNCHER_CONFIG"], !path.isEmpty { return path }
+  if let dir = env["AW_STATE_DIR"], !dir.isEmpty { return dir + "/launcher.json" }
+  return NSHomeDirectory() + "/.agentic-workflow/launcher.json"
+}
+
+/// The viewer kind in launcher.json, or nil when there is no file, no viewer, or the file can't be read.
+/// An unreadable file is logged and treated like no file; this never throws.
+func launcherViewerKind() -> String? {
+  let path = launcherConfigPath()
+  guard FileManager.default.fileExists(atPath: path) else { return nil }
+  guard let data = FileManager.default.contents(atPath: path),
+        let object = try? JSONSerialization.jsonObject(with: data),
+        let document = object as? [String: Any] else {
+    logLine("cannot read the viewer kind from \(path): not a JSON object, using the .command handler")
+    return nil
+  }
+  guard let viewer = document["viewer"] as? [String: Any] else { return nil }
+  guard let kind = viewer["kind"] as? String else {
+    logLine("cannot read the viewer kind from \(path): viewer.kind is not a string, using the .command handler")
+    return nil
+  }
+  return kind
+}
+
+/// The app LaunchServices opens .command files with (what the default-terminal viewer uses), else Terminal.
+func commandHandlerBundleID() -> String {
+  // LaunchServices wants a real file. The empty probe stays in the temp directory: it is harmless and cheap to keep.
+  let probe = FileManager.default.temporaryDirectory.appendingPathComponent("aw-layout-probe.command")
+  if !FileManager.default.fileExists(atPath: probe.path) {
+    FileManager.default.createFile(atPath: probe.path, contents: Data())
+  }
+  if let appURL = NSWorkspace.shared.urlForApplication(toOpen: probe),
+     let bundleID = Bundle(url: appURL)?.bundleIdentifier {
+    return bundleID
+  }
+  if !loggedTerminalFallback {
+    loggedTerminalFallback = true
+    logLine("no default .command handler found, using \(fallbackTerminalBundle)")
+  }
+  return fallbackTerminalBundle
+}
+
+/// The terminal to tile, in the launcher's order: AW_LAYOUT_BUNDLE; else the viewer kind in launcher.json
+/// (warp -> Warp, rex -> Rex by name, anything else -> the .command handler); else the .command handler.
+func resolveTarget() -> TileTarget {
+  if let override = ProcessInfo.processInfo.environment["AW_LAYOUT_BUNDLE"], !override.isEmpty {
+    return .bundle(override)
+  }
+  switch launcherViewerKind() ?? "" {
+  case "warp": return .warp
+  case "rex": return .rex
+  default: return .bundle(commandHandlerBundleID())
+  }
+}
 
 @_silgen_name("_AXUIElementGetWindow")
 func copyAXWindowID(_ element: AXUIElement, _ identifier: UnsafeMutablePointer<CGWindowID>) -> AXError
@@ -168,11 +260,8 @@ func setFrame(_ element: AXUIElement, _ frame: CGRect) -> AXError {
   return sizeError
 }
 
-func warpApplications() -> [NSRunningApplication] {
-  NSWorkspace.shared.runningApplications.filter { app in
-    if app.localizedName == "Warp" { return true }
-    return app.bundleIdentifier?.hasPrefix(warpBundlePrefix) == true
-  }
+func terminalApplications(_ target: TileTarget) -> [NSRunningApplication] {
+  NSWorkspace.shared.runningApplications.filter { target.matches($0) }
 }
 
 func zOrderByWindowID() -> [CGWindowID: Int] {
@@ -187,10 +276,10 @@ func zOrderByWindowID() -> [CGWindowID: Int] {
   return order
 }
 
-func windows(on screen: NSScreen) -> [PlacedWindow] {
+func windows(on screen: NSScreen, target: TileTarget) -> [PlacedWindow] {
   let order = zOrderByWindowID()
   var placed: [PlacedWindow] = []
-  for app in warpApplications() {
+  for app in terminalApplications(target) {
     let element = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(element, 1)
     var value: CFTypeRef?
@@ -206,7 +295,7 @@ func windows(on screen: NSScreen) -> [PlacedWindow] {
       let zOrder = copyAXWindowID(window, &windowID) == .success ? (order[windowID] ?? Int.max) : Int.max
       placed.append(PlacedWindow(
         element: window,
-        title: stringAttribute(window, kAXTitleAttribute) ?? "Warp",
+        title: stringAttribute(window, kAXTitleAttribute) ?? "Terminal",
         frame: frame,
         zOrder: zOrder
       ))
@@ -249,9 +338,14 @@ func showPermissionPromptOnce() {
 }
 
 func tile(sections: Int, apply: Bool) {
+  let target = resolveTarget()
   guard AXIsProcessTrusted() else {
     fputs("Accessibility permission is off. Enable Warp Screen Layout in System Settings > Privacy & Security > Accessibility.\n", stderr)
     showPermissionPromptOnce()
+    return
+  }
+  if case .rex = target, terminalApplications(target).isEmpty {
+    logLine("rex: no running app named Rex*")
     return
   }
   guard let screen = screenUnderPointer() else {
@@ -259,10 +353,14 @@ func tile(sections: Int, apply: Bool) {
     return
   }
   let frames = sectionFrames(count: sections, on: screen)
-  let all = windows(on: screen)
+  let all = windows(on: screen, target: target)
+  if case .rex = target {
+    let matched = terminalApplications(target).map { "\($0.localizedName ?? "Rex") (\($0.bundleIdentifier ?? "no bundle id"))" }
+    logLine("rex: matched \(matched.joined(separator: ", ")), \(all.count) windows")
+  }
   let chosen = windowsToPlace(all, sections: sections)
   let timestamp = ISO8601DateFormatter().string(from: Date())
-  print("\(timestamp) \(apply ? "apply" : "plan") \(sections) sections, \(chosen.count) of \(all.count) Warp windows")
+  print("\(timestamp) \(apply ? "apply" : "plan") \(sections) sections, \(chosen.count) of \(all.count) windows of \(target.label)")
   for (index, window) in chosen.enumerated() {
     let slot = frames[index]
     print("  [\(index)] \(describe(window.frame)) -> \(describe(slot))  \(window.title)")
@@ -277,7 +375,7 @@ func tile(sections: Int, apply: Bool) {
     }
   }
   if all.count > chosen.count {
-    print("  left \(all.count - chosen.count) Warp windows where they were")
+    print("  left \(all.count - chosen.count) windows where they were")
   }
   fflush(stdout)
 }

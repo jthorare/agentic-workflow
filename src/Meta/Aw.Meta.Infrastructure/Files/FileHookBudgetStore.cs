@@ -48,7 +48,8 @@ internal sealed class FileHookBudgetStore(string root, Func<string, string?> env
         try
         {
             _ = Directory.CreateDirectory(over);
-            // Two flags can share a file name (session "a" with hook "b.c", session "a.b" with hook "c"): the first one is written.
+            // Two flags can share a file name (session "a" with hook "b.c", session "a.b" with hook "c"). The budget check keeps one of them
+            // (HookBudgetCheck: the other has no flag in the state), so this is a guard: the first one is written.
             var wanted = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var flag in flags.Where(static f => Safe(f.Session) && Safe(f.Hook)))
             {
