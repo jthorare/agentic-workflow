@@ -24,7 +24,7 @@ internal sealed class DirectoryHookCostFiles(string directory) : IHookCostFiles
         {
             var folder = new DirectoryInfo(directory);
             IReadOnlyList<HookCostFile> files = folder.Exists
-                ? [.. folder.EnumerateFiles("*" + Extension).Where(Usable).Select(static f => new HookCostFile(Path.GetFileNameWithoutExtension(f.Name), new DateTimeOffset(f.LastWriteTimeUtc))).OrderBy(static f => f.Session, StringComparer.Ordinal)]
+                ? [.. folder.EnumerateFiles("*" + Extension).Where(Usable).Select(static f => new HookCostFile(Path.GetFileNameWithoutExtension(f.Name), new DateTimeOffset(f.LastWriteTimeUtc)) { Size = f.Length }).OrderBy(static f => f.Session, StringComparer.Ordinal)]
                 : [];
             return ValueTask.FromResult(Results.Success(files));
         }

@@ -55,7 +55,7 @@ internal static class HealthCommand
         {
             yield return string.Create(
                 CultureInfo.InvariantCulture,
-                $"retry guard overrides: {health.ProblemOverrides}{(health.ProblemOverrideReasons is { Count: > 0 } reasons ? " (last: " + string.Join("; ", reasons) + ")" : string.Empty)}");
+                $"retry guard overrides: {health.ProblemOverrides}{(health.ProblemOverridesCapped ? "+" : string.Empty)}{(health.ProblemOverrideReasons is { Count: > 0 } reasons ? " (last: " + string.Join("; ", reasons) + ")" : string.Empty)}");
         }
     }
 

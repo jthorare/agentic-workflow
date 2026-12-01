@@ -3096,6 +3096,8 @@ Aw.Meta.Core.Ports.HookCostFile.Session.get -> string!
 Aw.Meta.Core.Ports.HookCostFile.Session.init -> void
 Aw.Meta.Core.Ports.HookCostFile.Modified.get -> System.DateTimeOffset
 Aw.Meta.Core.Ports.HookCostFile.Modified.init -> void
+Aw.Meta.Core.Ports.HookCostFile.Size.get -> long
+Aw.Meta.Core.Ports.HookCostFile.Size.init -> void
 override Aw.Meta.Core.Ports.HookCostFile.Equals(object? obj) -> bool
 override Aw.Meta.Core.Ports.HookCostFile.GetHashCode() -> int
 override Aw.Meta.Core.Ports.HookCostFile.ToString() -> string!
@@ -3262,6 +3264,8 @@ Aw.Meta.Core.HookCosts.HookOverEntry.Flag.get -> bool
 Aw.Meta.Core.HookCosts.HookOverEntry.Flag.init -> void
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.get -> System.DateTimeOffset
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.get -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.init -> void
 override Aw.Meta.Core.HookCosts.HookOverEntry.Equals(object? obj) -> bool
 override Aw.Meta.Core.HookCosts.HookOverEntry.GetHashCode() -> int
 override Aw.Meta.Core.HookCosts.HookOverEntry.ToString() -> string!
@@ -3335,6 +3339,8 @@ Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.get -> int
 Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.init -> void
 const Aw.Meta.Core.HookCosts.HookBudgetKeys.WatchdogKills = "watchdogKills" -> string!
 static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Meta.Core.MetaErrors.PaneTooNarrow -> Aw.Kernel.ErrorDefinition!
+Aw.Meta.Core.Ports.ILanePane.Width(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
 Aw.Meta.Core.Worktrees.KeepOutcome
 Aw.Meta.Core.Worktrees.KeepOutcome.<Clone>$() -> Aw.Meta.Core.Worktrees.KeepOutcome!
 Aw.Meta.Core.Worktrees.KeepOutcome.Deconstruct(out string! Path, out bool WasKept, out string? PreviousReason) -> void
@@ -3358,3 +3364,6 @@ Aw.Meta.Core.Worktrees.WorktreeKeeper.Release(Aw.Meta.Core.Config.TeamConfig! te
 Aw.Meta.Core.Coordination.RepoCommands.WorktreeList(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Worktrees.LockReasonText
 static Aw.Meta.Core.Worktrees.LockReasonText.OneLine(string! reason) -> string!
+const Aw.Meta.Core.Coordination.PaneSubmitter.MinPaneWidth = 40 -> int
+Aw.Meta.Core.Coordination.PaneSubmitter.CheckWidth(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Ports.ILanePane.Socket(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>

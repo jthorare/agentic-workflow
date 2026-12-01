@@ -7,7 +7,8 @@
 #   - no flag, a flag with no skip line, another session's flag, a symlink, AW_HOOK_SKIP_DISABLE=1: the hook runs;
 #   - a hook on the mandatory list of config/policy/hook-budgets.json runs whatever the flag says, and so does any hook
 #     that is not on its advisory list; the lib's list is that advisory list;
-#   - the check forks nothing when there is no flag (PATH empty).
+#   - the check forks nothing when there is no flag (PATH empty);
+#   - records off (AW_HOOK_COST_DISABLE=1, AW_JUDGE_CHILD) means no skip; past a .full marker the skip applies, uncounted.
 # Runs on a temp HOME and AW_STATE_DIR. Run: bash config/hooks/tests/hook-budget-skip.test.sh
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,7 +64,7 @@ flag() { printf '%s' "$3" > "$OVER/$1.$2"; }   # flag <sid> <hook> <text>
 SKIP=$'enforce skip\ndurationMs 5000 4000\n'
 last() { tail -n 1 "$COSTS/$1.jsonl" 2> /dev/null | jq -r "$2 | tostring" 2> /dev/null; }   # last <sid> <jq path>
 rows() { local n; n="$(grep -c "\"hook\":\"$1\",\"cause\":\"budget-skip\",\"provider\":\"$2\"" "$LOG" 2> /dev/null)"; echo "${n:-0}"; }
-lines() { local n; n="$(wc -l < "$COSTS/$1.jsonl" 2> /dev/null | tr -d ' ')"; echo "${n:-0}"; }
+lines() { local n=0; [ ! -f "$COSTS/$1.jsonl" ] || n="$(wc -l < "$COSTS/$1.jsonl" 2> /dev/null | tr -d ' ')"; echo "${n:-0}"; }
 # tasks_run <sid> [VAR=value...]: an advisory hook (id aw:sindri-tasks, script mark.sh) through the Claude wrapper; sets rc,
 # out, err and ran (yes/no: the script ran).
 tasks_run() {
@@ -196,6 +197,25 @@ check "codex adapter: one failopen budget-skip row" "$(rows sindri-tasks codex)"
 # --- 9. The check forks nothing when there is no flag ---
 check "PATH empty, no flag: not skipped, no error" \
   "$(PATH='' "$BASH" -c '. "$1/lib/hook-cost.sh"; aw_hook_cost_skip sindri-tasks Stop sess-none "" ""; echo "rc=$?"' _ "$H" 2>&1)" "rc=1"
+
+# --- 10. Records off or full (issue 4630 item 13) ---
+# AW_HOOK_COST_DISABLE=1 turns the whole feature off: no record, so no skip either, or `skip:N` would count too few.
+flag sess-d sindri-tasks "$SKIP"
+before_rows="$(rows sindri-tasks claude)"
+tasks_run sess-d AW_HOOK_COST_DISABLE=1
+check "AW_HOOK_COST_DISABLE=1: the flagged hook runs" "$ran rc=$rc out=$out" "yes rc=0 out=ran"
+check "AW_HOOK_COST_DISABLE=1: no record and no budget-skip row" "$(lines sess-d) $(($(rows sindri-tasks claude) - before_rows))" "0 0"
+rm -f "$WORK/m"
+got="$(payload sess-d UserPromptSubmit | AW_HOOK_COST_DISABLE=1 bash "$H/adapters/codex.sh" "$H/mark.sh" "$WORK/m" 0 '#' aw:sindri-tasks 2> /dev/null)"
+check "AW_HOOK_COST_DISABLE=1, codex adapter: the flagged hook runs" "$([ -e "$WORK/m" ] && echo ran || echo skipped)" "ran"
+tasks_run sess-d AW_JUDGE_CHILD=1
+check "AW_JUDGE_CHILD set (records off): the flagged hook runs" "$ran" "yes"
+# A session past its .full marker: the skip still applies (the hook is over its budget), and the call is not counted:
+# no record, one failopen budget-skip row.
+mkdir -p "$COSTS"; : > "$COSTS/sess-d.jsonl.full"
+tasks_run sess-d
+check ".full marker: the flagged hook is still skipped" "$ran rc=$rc out=[$out] err=[$err]" "no rc=0 out=[] err=[]"
+check ".full marker: no record, one budget-skip row" "$(lines sess-d) $(($(rows sindri-tasks claude) - before_rows))" "0 1"
 
 echo "$pass passed, $skipped skipped, $failed failed"
 exit "$fail"

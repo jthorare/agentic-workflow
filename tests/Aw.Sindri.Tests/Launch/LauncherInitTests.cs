@@ -44,7 +44,7 @@ public sealed class LauncherInitTests : IDisposable
     {
         var no_gui = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal) { ["TERM_PROGRAM"] = "kitty" }, "kitty") with { IsMac = false }, CancellationToken.None);
         var term = await TerminalDetection.Detect(new DetectionInputs(n => n == "DISPLAY" ? ":97" : n == "TERM_PROGRAM" ? "kitty" : null, (_, _) => ValueTask.FromResult(false), _ => ValueTask.FromResult(false), TerminalTemplates.Load()), CancellationToken.None);
-        var warp = await TerminalDetection.Detect(Detection(_gui, "kitty") with { WarpPresent = _ => ValueTask.FromResult(true) }, CancellationToken.None);
+        var warp = await TerminalDetection.Detect(Detection(_gui) with { WarpPresent = _ => ValueTask.FromResult(true) }, CancellationToken.None);
         var first = await TerminalDetection.Detect(Detection(_gui, "xterm", "kitty"), CancellationToken.None);
         var macNoDisplay = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal), "kitty") with { IsMac = true }, CancellationToken.None);
         var onlyXterm = await TerminalDetection.Detect(Detection(_gui, "xterm"), CancellationToken.None);
@@ -57,6 +57,27 @@ public sealed class LauncherInitTests : IDisposable
         Expect.Equal("kitty", first.Template?.Id);   // terminals.json order, not PATH order
         Expect.Equal("xterm", onlyXterm.Template?.Id);
         Expect.Equal("print", nothing.Kind);
+    }
+
+    [Fact]
+    public async Task Detection_puts_the_default_terminal_before_an_installed_Warp()
+    {
+        static ValueTask<bool> warpPresent(CancellationToken _) => ValueTask.FromResult(true);
+        var otherDefault = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERM_PROGRAM"] = "kitty" }, "kitty", "warp-terminal") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var terminalEnv = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERMINAL"] = "alacritty" }, "alacritty") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var inWarp = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERM_PROGRAM"] = "WarpTerminal" }, "kitty") with { WarpPresent = _ => ValueTask.FromResult(false) }, CancellationToken.None);
+        var warpTerminalEnv = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERMINAL"] = "/usr/bin/warp-terminal" }, "/usr/bin/warp-terminal") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var nothingElse = await TerminalDetection.Detect(Detection(_gui) with { WarpPresent = warpPresent }, CancellationToken.None);
+        var warpBeforePathScan = await TerminalDetection.Detect(Detection(_gui, "xterm") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var mac = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal)) with { IsMac = true, WarpPresent = warpPresent }, CancellationToken.None);
+
+        Expect.Equal("kitty", otherDefault.Template?.Id);
+        Expect.Equal("alacritty", terminalEnv.Template?.Id);
+        Expect.Equal(("warp", "from $TERM_PROGRAM"), (inWarp.Kind, inWarp.Reason));
+        Expect.Equal(("warp", "from $TERMINAL"), (warpTerminalEnv.Kind, warpTerminalEnv.Reason));
+        Expect.Equal(("warp", "Warp is installed and no other terminal resolved"), (nothingElse.Kind, nothingElse.Reason));
+        Expect.Equal("warp", warpBeforePathScan.Kind);
+        Expect.Equal("default-terminal", mac.Kind);
     }
 
     [Fact]

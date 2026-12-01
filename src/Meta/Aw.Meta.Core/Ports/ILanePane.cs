@@ -18,6 +18,17 @@ public interface ILanePane
     /// <returns>The pid, or null when there is no such session (or tmux is not available).</returns>
     public ValueTask<Result<int?>> PanePid(string session, CancellationToken cancellationToken);
 
+    /// <summary>Reads the session's pane width in columns (tmux's pane_width).</summary>
+    /// <param name="session">The session name ("team-lane"); targeted exactly.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The width, or null when there is no such session (or tmux is not available).</returns>
+    public ValueTask<Result<int?>> Width(string session, CancellationToken cancellationToken);
+
+    /// <summary>The tmux socket name the adapter runs on (-L), for the commands an error tells a person to run.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The name, or null when there is none (no team config).</returns>
+    public ValueTask<Result<string?>> Socket(CancellationToken cancellationToken);
+
     /// <summary>Types text into the session's pane without pressing Enter: literal mode, exact target.</summary>
     /// <param name="session">The session name.</param>
     /// <param name="text">The text, sent literally.</param>

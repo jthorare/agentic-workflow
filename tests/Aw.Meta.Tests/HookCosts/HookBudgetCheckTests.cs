@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Meta.Core.HookCosts;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Testing;
@@ -169,6 +170,152 @@ public sealed class HookBudgetCheckTests
         Assert.Empty(outcome.Over);
         Assert.Empty(outcome.Notices);
         Assert.Empty(_store.Flags);
+    }
+
+    // Item 1 of issue 4630: health runs the check every time, so a session that is over is not read again while its file and
+    // its budgets stay as they were. The result is the one a full read gives.
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_over_session_whose_file_did_not_change_is_not_read_again()
+    {
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var first = await Check();
+        var reads = _files.Reads;
+
+        var second = await Check();
+        var third = await Check();
+
+        Assert.Equal(1, reads);
+        Assert.Equal(1, _files.Reads);
+        Assert.Equal(first.Over, second.Over);
+        Assert.Equal(first.Over, third.Over);
+        Assert.Empty(second.Notices);
+        Assert.Equal(new HookOverFlag("s-1", "prompt-sort", "durationMs 2000 1000\n"), Assert.Single(_store.Flags));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_file_that_grew_is_read_again_even_when_its_write_time_is_old()
+    {
+        var written = _clock.GetUtcNow();
+        _files.Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000), written);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await Check();
+
+        // A copied or restored file can keep an old write time: the size alone says it changed.
+        _files.Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000) + HookCostLine.Of("prompt-sort", us: 3_000_000), written);
+        var grown = await Check();
+
+        Assert.Equal(2, _files.Reads);
+        Assert.Equal(3000L, Assert.Single(grown.Over).Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_new_budget_for_another_hook_of_an_unchanged_over_session_shows_at_once()
+    {
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000) + HookCostLine.Of("quiet", us: 10_000) + HookCostLine.Of("quiet", us: 10_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await Check();
+        _ = await Check();
+
+        _store.Environment["AW_HOOK_BUDGET_QUIET_CALLS"] = "1";
+        var changed = await Check();
+        var after = await Check();
+
+        Assert.Equal(2, _files.Reads);
+        Assert.StartsWith("hook quiet is over budget in session s-1: calls 2 > 1.", Assert.Single(changed.Notices).Text, StringComparison.Ordinal);
+        Assert.Equal([("prompt-sort", HookBudgetKeys.DurationMs), ("quiet", HookBudgetKeys.Calls)], changed.Over.Select(static e => (e.Hook, e.Key)));
+        Assert.Empty(after.Notices);
+        Assert.Equal(changed.Over, after.Over);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_changed_box_file_reads_an_unchanged_over_session_again()
+    {
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await Check();
+
+        _store.Box = """{"default":{"durationMs":5000}}""";
+        var back = await Check();
+
+        Assert.Equal(2, _files.Reads);
+        Assert.False(Assert.Single(back.Notices).Over);
+        Assert.Empty(back.Over);
+        Assert.Empty(_store.Flags);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_that_is_not_read_keeps_its_entries_and_flag_when_another_session_is_judged()
+    {
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var first = await Check();
+
+        Put("s-2", HookCostLine.Of("done-gate", us: 3_000_000));
+        var second = await Check();
+
+        Assert.Equal(2, _files.Reads);
+        Assert.Equal("s-2", Assert.Single(second.Notices).Session);
+        Assert.Equal([first.Over[0], second.Over[1]], second.Over);
+        Assert.Equal(["s-1", "s-2"], _store.Flags.Select(static f => f.Session), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_state_file_that_holds_no_file_sizes_still_loads_and_the_over_session_is_read_once_more()
+    {
+        // state.json as aw-meta wrote it before it kept each over session's file size: version 1, no "sessions", no "skipped".
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var since = A.At(30).ToString("O", CultureInfo.InvariantCulture);
+        var at = _clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture);
+        _ = await _store.Save($$"""{"version":1,"checkedAt":"{{at}}","over":[{"session":"s-1","hook":"prompt-sort","key":"durationMs","value":2000,"limit":1000,"flag":true,"since":"{{since}}"}]}""", [], CancellationToken.None);
+
+        var loaded = await Check();
+        var again = await Check();
+
+        Assert.Equal(1, _files.Reads);
+        Assert.Empty(loaded.Notices);
+        var entry = Assert.Single(loaded.Over);
+        Assert.Equal((A.At(30), false), (entry.Since, entry.Skipped));
+        Assert.Equal(loaded.Over, again.Over);
+        _ = Assert.Single(_store.Flags);
+    }
+
+    // Item 19 of issue 4630: session "sess-a" with hook "b.gate" and session "sess-a.b" with hook "gate" both name the flag file
+    // "sess-a.b.gate". One file can hold one of them, so the state says which one has it.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Of_two_hooks_whose_flags_share_a_file_name_the_second_has_no_flag_in_the_state_and_its_notice_says_so()
+    {
+        Put("sess-a", HookCostLine.Of("b.gate", us: 2_000_000));
+        Put("sess-a.b", HookCostLine.Of("gate", us: 3_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        var outcome = await Check();
+        var again = await Check();
+
+        Assert.Equal([("sess-a", "b.gate", true), ("sess-a.b", "gate", false)], outcome.Over.Select(static e => (e.Session, e.Hook, e.Flag)));
+        Assert.Equal(new HookOverFlag("sess-a", "b.gate", "durationMs 2000 1000\n"), Assert.Single(_store.Flags));
+        Assert.Equal(2, outcome.Notices.Count);
+        Assert.DoesNotContain("no flag file", outcome.Notices[0].Text, StringComparison.Ordinal);
+        Assert.EndsWith(". It gets no flag file: the name sess-a.b.gate is taken by hook b.gate of session sess-a", outcome.Notices[1].Text, StringComparison.Ordinal);
+        Assert.Empty(again.Notices);
+        Assert.Equal(outcome.Over, again.Over);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hook_that_had_no_flag_gets_it_when_the_file_name_is_free_again()
+    {
+        Put("sess-a", HookCostLine.Of("b.gate", us: 2_000_000));
+        Put("sess-a.b", HookCostLine.Of("gate", us: 3_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await Check();
+
+        _files.Remove("sess-a");
+        var freed = await Check();
+
+        Assert.Empty(freed.Notices);
+        Assert.True(Assert.Single(freed.Over).Flag);
+        Assert.Equal(new HookOverFlag("sess-a.b", "gate", "durationMs 3000 1000\n"), Assert.Single(_store.Flags));
     }
 
     [Fact, Trait("Lane", "unit")]
