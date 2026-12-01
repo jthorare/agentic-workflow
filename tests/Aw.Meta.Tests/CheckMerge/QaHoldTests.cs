@@ -10,7 +10,7 @@ using Aw.Meta.Testing;
 namespace Aw.Meta.Tests.CheckMerge;
 
 // #4773: a hold from the team's qa lane ("qa holds #N" or "HOLD #N") stops the review path like the reviewer's HOLD, in both
-// review modes, until the qa lane's "qa passed <head>" or a later "OK #N at <sha>" lifts it.
+// review modes, until the qa lane's "qa passed <head>" or a later "OK #N at <head>" lifts it (#4795: a stale-sha OK does not).
 public sealed class QaHoldTests
 {
     private const string Head = "0123456789abcdef0123456789abcdef01234567";
@@ -116,6 +116,61 @@ public sealed class QaHoldTests
         Script();
 
         Assert.True((await Check()).Ready);
+    }
+
+    // #4795: the qa lane's OK lifts its hold only at the head, like "qa passed".
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_later_OK_from_qa_at_an_old_sha_keeps_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"qa holds #190 at {Old}");
+        await Inbox("t1-qa", $"OK #190 at {Old}");
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal(["review"], Failed(response));
+        Assert.Contains("t1-qa holds #190", Detail(response, "review"), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_OK_from_qa_at_the_head_after_a_stale_OK_lifts_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"qa holds #190 at {Old}");
+        await Inbox("t1-qa", $"OK #190 at {Old}");
+        await Inbox("t1-qa", $"OK #190 at {Head[..7]}");
+        Script();
+
+        Assert.True((await Check()).Ready);
+    }
+
+    // #4797: the qa lane's real pass line to meta names the pull request before the sha.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_STATUS_qa_passed_for_the_pr_at_the_head_lifts_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"ACTION: qa holds #190 at {Old[..10]}");
+        await Inbox("t1-qa", $"STATUS: qa passed #190 at {Head}");
+        Script();
+
+        Assert.True((await Check()).Ready);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_qa_passed_for_another_pr_at_the_head_keeps_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"ACTION: qa holds #190 at {Old[..10]}");
+        await Inbox("t1-qa", $"STATUS: qa passed #191 at {Head}");
+        Script();
+
+        Assert.Equal(["review"], Failed(await Check()));
     }
 
     [Fact, Trait("Lane", "unit")]
