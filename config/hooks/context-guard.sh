@@ -123,14 +123,15 @@ fi
 case "$TOKENS" in ('' | *[!0-9]*) exit 0 ;; esac
 
 # Problem feed (issue 4664; docs/hooks/problem-feed.md). Only here, past the growth gate and the token read, so the skip path
-# above is untouched and takes no lock. Past the threshold: one `context-high` problem, resource = the agent id or `main`, the
+# above is untouched and takes no lock. Past the threshold: one `context-high` problem, resource always `main` (a subagent's hook
+# reads the lead's transcript, so the tokens are the session's, and one key keeps a subagent from resolving the lead's), the
 # count of nudges so far in failures and advisories. A full check under the threshold drops the problem, but only when a feed
 # file exists (a builtin test; a small session never makes one). A lane (AW_META_LANE set) writes nothing: aw-meta watch already
 # raises context.high for lanes. Fails open: a failed write changes nothing below.
 if [ -z "${AW_META_LANE:-}" ]; then
   FEED_FILE="${AW_STATE_DIR:-$HOME/.agentic-workflow}/problem-feed/context-guard/$SESSION_ID.json"
   FEED_PROG=""
-  FEED_RESOURCE="$AGENT_ID"; [ -n "$FEED_RESOURCE" ] || FEED_RESOURCE=main
+  FEED_RESOURCE=main
   if [ "$TOKENS" -ge "$THRESHOLD" ]; then
     FEED_PROG='.problems["context-high"] = {key: ($sid + "|context-high|" + $res + "|" + $p), kind: "context-high", resource: $res, tool: "", failures: ((.problems["context-high"].failures // 0) + 1), denies: 0, advisories: ((.problems["context-high"].advisories // 0) + 1)}'
   elif [ -f "$FEED_FILE" ]; then

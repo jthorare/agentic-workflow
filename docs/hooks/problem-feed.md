@@ -37,11 +37,12 @@ The same fields the retry guard writes, in the same shape. aw-meta reads only th
 
 | Producer | Hook | Kind | Resource | Count |
 |----------|------|------|----------|-------|
-| `context-guard` | `config/hooks/context-guard.sh` | `context-high` | the agent id, or `main` | nudges so far |
+| `context-guard` | `config/hooks/context-guard.sh` | `context-high` | `main` | nudges so far |
 
 `context-guard` writes after the byte-growth gate and the token read, never on the skip path, and takes no lock there. Past the
 threshold, each nudge adds 1 to `failures` and `advisories` of the one problem
-`<session>|context-high|<agent id or main>|context-guard/1`. A full check under the threshold (a clear or a handoff) sets
+`<session>|context-high|main|context-guard/1`. The resource is always `main`: a subagent's hook reads the lead's transcript,
+so the tokens belong to the session, and one key keeps a subagent from resolving the lead's problem. A full check under the threshold (a clear or a handoff) sets
 `problems` to `{}`, but only when the feed file exists. The nudge text and `context-guard/fires.jsonl` do not change.
 
 Lane sessions are skipped: with `AW_META_LANE` set the hook writes no feed file, because `aw-meta watch` already raises
