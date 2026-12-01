@@ -126,6 +126,14 @@ internal sealed partial class WholeMapView : UserControl
 
     private void OnNodePanelRetry(object? sender, RoutedEventArgs e) => _ = _map?.Panel.Retry();
 
+    private void OnNodeSectionRetry(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: NodeSectionViewModel section })
+        {
+            _ = section.Retry();
+        }
+    }
+
     private void OnNodePanelOpenFile(object? sender, RoutedEventArgs e) => _ = _map?.Panel.OpenLocalFile();
 
     private void OnNodePanelCopyPath(object? sender, RoutedEventArgs e) => _ = _map?.Panel.CopyPath();

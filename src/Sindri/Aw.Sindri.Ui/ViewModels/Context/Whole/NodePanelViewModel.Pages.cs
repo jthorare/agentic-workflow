@@ -24,6 +24,9 @@ internal sealed partial class NodePanelViewModel
     // The edge types an action's or page's sections cover (Why covers decides and mentions).
     private static readonly HashSet<string> _sectionEdgeTypes = new(["on", "expresses", "implements", "decides", "mentions"], StringComparer.Ordinal);
 
+    // What the sections were last drawn from; Retry on the Why section redraws from it.
+    private Draft? _draft;
+
     private static bool IsAction(string kind) => string.Equals(kind, "action", StringComparison.Ordinal);
 
     private NodeEdgeRowViewModel Link(string key, string? label, string? kind)
@@ -57,6 +60,7 @@ internal sealed partial class NodePanelViewModel
 
         var own = Rows(view.Out.Where(e => e.Type == "expresses"), outgoing: true);
         var draft = new Draft(action, view, own, Rows(view.In.Where(e => e.Type == "on"), outgoing: false), Rows(view.In.Where(e => e.Type == "implements"), outgoing: false)) { Concepts = action ? own : null };
+        _draft = draft;
         Sections = Build(draft);
         Changed();
         var whyTask = ReadWhy(view.Node.Key, cancellationToken);
@@ -77,9 +81,49 @@ internal sealed partial class NodePanelViewModel
             return;
         }
 
-        Sections = Build(draft with { Concepts = concepts, Why = why.Rows, WhyFailed = why.Failed });
+        _draft = draft with { Concepts = concepts, Why = why.Rows, WhyFailed = why.Failed };
+        Sections = Build(_draft);
         Changed();
     }
+
+    // Retry on a failed Why section: that section shows its loading line, the lens is read again and the section is swapped in place; no other read runs.
+    private async Task RetryWhy(CancellationToken cancellationToken)
+    {
+        if (_draft is not { } draft)
+        {
+            return;
+        }
+
+        var version = _version;
+        SwapWhy(draft with { Why = null, WhyFailed = false });
+        (List<NodeEdgeRowViewModel>? Rows, bool Failed) why;
+        try
+        {
+            why = await ReadWhy(draft.View.Node.Key, cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (version == _version)
+        {
+            SwapWhy(draft with { Why = why.Rows, WhyFailed = why.Failed });
+        }
+    }
+
+    private void SwapWhy(Draft draft)
+    {
+        _draft = draft;
+        var why = BuildWhy(draft);
+        Sections = [.. Sections.Select(s => string.Equals(s.Heading, Labels.ContextWholeBandWhy, StringComparison.Ordinal) ? why : s)];
+        Changed();
+    }
+
+    private NodeSectionViewModel BuildWhy(Draft d) =>
+        d.WhyFailed ? NodeSectionViewModel.Failed(Labels.ContextWholeBandWhy, FailedText, RetryWhy)
+        : d.Why is { } rows ? NodeSectionViewModel.Of(Labels.ContextWholeBandWhy, rows, Labels.ContextNodePanelNoWhy)
+        : NodeSectionViewModel.Loading(Labels.ContextWholeBandWhy);
 
     private List<NodeSectionViewModel> Build(Draft d)
     {
@@ -89,10 +133,7 @@ internal sealed partial class NodePanelViewModel
         var relates = d.Concepts is { } concepts
             ? NodeSectionViewModel.Of(Labels.ContextNodePanelRelatesTo, concepts, d.IsAction ? Labels.ContextNodePanelNoConcept : Labels.ContextNodePanelNoActionConcept)
             : NodeSectionViewModel.Loading(Labels.ContextNodePanelRelatesTo);
-        var why = d.WhyFailed ? NodeSectionViewModel.Failed(Labels.ContextWholeBandWhy, FailedText)
-            : d.Why is { } rows ? NodeSectionViewModel.Of(Labels.ContextWholeBandWhy, rows, Labels.ContextNodePanelNoWhy)
-            : NodeSectionViewModel.Loading(Labels.ContextWholeBandWhy);
-        return [first, relates, why, NodeSectionViewModel.Of(Labels.ContextMapAreaCode, d.Code, Labels.ContextPagesNoCode, d.Code.Count > 0 ? Labels.ContextPagesCode : string.Empty)];
+        return [first, relates, BuildWhy(d), NodeSectionViewModel.Of(Labels.ContextMapAreaCode, d.Code, Labels.ContextPagesNoCode, d.Code.Count > 0 ? Labels.ContextPagesCode : string.Empty)];
     }
 
     // The decisions, then the records, the intent lens serves for the node (the server widens an action's or page's scope to its page or actions).
