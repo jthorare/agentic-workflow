@@ -42,7 +42,7 @@ public sealed class FakeCodeIndex : ICodeIndex
         return this;
     }
 
-    /// <summary>Scripts a file the index holds but the parser skipped (<c>parsed = 0</c>).</summary>
+    /// <summary>Scripts a file the index holds but the parser skipped (<c lang="sql">parsed = 0</c>).</summary>
     /// <param name="repo">The repo, added by <see cref="WithIndex"/> first.</param>
     /// <param name="path">The file's repo-relative path.</param>
     /// <returns>This fake.</returns>
