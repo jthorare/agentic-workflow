@@ -78,6 +78,17 @@ test_uninstall_removes_empty_digests_dir_too() {
   echo "PASS: test_uninstall_removes_empty_digests_dir_too"
 }
 
+test_uninstall_removes_problem_feed_lib_but_keeps_shared_libs() {
+  local settings home hooks
+  settings="$(mktemp -d)/settings.json"; home="$(mktemp -d)"; hooks="$home/hooks"
+  echo '{}' > "$settings"
+  CLAUDE_HOOKS_DIR="$hooks" CLAUDE_SETTINGS_FILE="$settings" HOME="$home" bash "$ROOT/scripts/install-context-guard.sh"
+  CLAUDE_HOOKS_DIR="$hooks" CLAUDE_SETTINGS_FILE="$settings" HOME="$home" bash "$ROOT/scripts/install-context-guard.sh" --uninstall
+  [ -e "$hooks/lib/problem-feed.sh" ] && { echo "FAIL: lib/problem-feed.sh left after uninstall"; exit 1; }
+  [ -f "$hooks/lib/locks.sh" ] && [ -f "$hooks/lib/heavy-config.sh" ] || { echo "FAIL: shared libs (locks.sh, heavy-config.sh) were removed"; exit 1; }
+  echo "PASS: test_uninstall_removes_problem_feed_lib_but_keeps_shared_libs"
+}
+
 test_uninstall_is_safe_when_nothing_was_installed() {
   local settings home
   settings="$(mktemp -d)/settings.json"; home="$(mktemp -d)"
@@ -91,5 +102,6 @@ test_does_not_overwrite_an_existing_config_user_already_tuned
 test_is_idempotent
 test_uninstall_removes_hook_entry_and_context_guard_dir_keeps_nonempty_digests
 test_uninstall_removes_empty_digests_dir_too
+test_uninstall_removes_problem_feed_lib_but_keeps_shared_libs
 test_uninstall_is_safe_when_nothing_was_installed
 echo "All install-context-guard tests passed."
