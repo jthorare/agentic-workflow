@@ -30,11 +30,31 @@ public sealed class FieldPickerViewModelTests
     [InlineData("{{/}}", 2, true)]
     [InlineData("https:/", 6, false)]
     [InlineData("owner/", 5, false)]
-    [InlineData("a /", 2, false)]
+    [InlineData("a /", 2, true)]
+    [InlineData("Summarize /", 10, true)]
+    [InlineData("Summarize /  ", 10, true)]
+    [InlineData("line one\n/", 9, true)]
+    [InlineData("Summarize / this", 10, false)]
+    [InlineData("a/", 1, false)]
+    [InlineData("see https://x.io /", 17, true)]
+    [InlineData("https://x.io/", 12, false)]
+    [InlineData("owner/repo", 5, false)]
     [InlineData("/x", 0, false)]
-    [InlineData("{{x}} /", 6, false)]
-    public void The_slash_opens_only_in_an_empty_field_or_after_two_braces(string text, int slashAt, bool opens) =>
+    [InlineData("{{x}} /", 6, true)]
+    [InlineData("{{x}}/", 5, false)]
+    public void The_slash_opens_at_a_field_start_after_whitespace_or_after_two_braces(string text, int slashAt, bool opens) =>
         Assert.Equal(opens, FieldPickerViewModel.Opens(text, slashAt, bare: false));
+
+    [Fact]
+    public void Typing_a_slash_after_a_word_and_a_space_opens_the_picker_and_picking_replaces_it()
+    {
+        var picker = Picker();
+
+        Assert.True(picker.TryOpen("Summarize /", 11));
+        var edit = picker.Complete("Summarize /", 11);
+
+        Assert.Equal("Summarize {{trigger.payload}}", edit?.Text);   // guard: the slash is replaced, not kept
+    }
 
     [Fact]
     public void A_bare_field_takes_no_braces_so_only_an_empty_field_opens_it()
