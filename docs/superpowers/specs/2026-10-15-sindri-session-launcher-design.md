@@ -257,8 +257,8 @@ names the rule that supplied it, and the menu shows the skipped default disabled
 `AgentId` (L-14): the profile is shared and the catalog is per box.
 
 **The generator** (review C5). `sindri launch init [--viewer <name>] [--force] [--stdout]` writes `launcher.json` for
-this box: with no GUI session it picks `print`; else Warp when present; else `$TERM_PROGRAM` when it names a terminal
-in `config/launcher/terminals.json`; else the first of those terminals on the login PATH (kitty, WezTerm, GNOME
+this box: with no GUI session it picks `print`; else on macOS the default terminal; else `$TERM_PROGRAM`, `$TERMINAL`, then `x-terminal-emulator`
+(a resolved Warp stays `warp`); else Warp when present (owner, 2026-11-30: the default terminal comes first); else the first of those terminals on the login PATH (kitty, WezTerm, GNOME
 Terminal, Alacritty, Konsole, foot, xterm). It validates the result against the schema, writes it 0600, refuses to
 replace a file without `--force`, and `--stdout` writes to stdout instead. On success it prints what it chose and why,
 for example "Wrote ~/.agentic-workflow/launcher.json: kitty (from $TERM_PROGRAM). The next open uses it." The bash

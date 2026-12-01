@@ -824,6 +824,19 @@ unlink "$WORK/warpbin/uname"; printf '#!/bin/sh\necho Linux\n' > "$WORK/warpbin/
 printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/warp-terminal"; chmod +x "$WORK/warpbin/warp-terminal"
 OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
 check "init-launcher picks Warp when it is installed" "$(jq -c .viewer <<< "$OUT")" '{"kind":"warp"}'
+# The default terminal comes first (#4710): Warp wins only when it is the terminal in use or nothing else resolves.
+printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/kitty"; chmod +x "$WORK/warpbin/kitty"
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERM_PROGRAM=kitty AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: Warp installed, \$TERM_PROGRAM names kitty: kitty" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$OUT")" '["exec-template","kitty"]'
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERM_PROGRAM=WarpTerminal AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: \$TERM_PROGRAM is WarpTerminal: warp" "$(jq -c .viewer <<< "$OUT")" '{"kind":"warp"}'
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: Warp installed and a terminals.json terminal on PATH: Warp (nothing else resolved), before the PATH scan" "$(jq -c .viewer <<< "$OUT")" '{"kind":"warp"}'
+printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/alacritty"; chmod +x "$WORK/warpbin/alacritty"
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERMINAL=alacritty AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: Warp installed, \$TERMINAL is alacritty: alacritty" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$OUT")" '["exec-template","Alacritty"]'
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash -c 'uname() { echo Darwin; }; export -f uname; exec bash "$0" --init-launcher --stdout' "$DIR/meta-launch.sh" 2>&1)"
+check "init-launcher: macOS with Warp.app present: default-terminal" "$(jq -c .viewer <<< "$OUT")" '{"kind":"default-terminal"}'
 
 # ---- run-2 fixes (PR 261) ----
 # 1. Thousands of old session files do not make the snapshot check slow.
