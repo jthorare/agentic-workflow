@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -92,6 +93,6 @@ public sealed class WholeMapDrawnLinksTests
 
         Assert.Equal(WholeEdgeSelection.LinesDrawn(geometry), RestingLinks(geometry));
         Assert.True(RestingLinks(geometry) <= 12);   // the 3 links between the two columns draw no line at rest; the same-row ones fewer still
-        Assert.StartsWith($"14 items · {RestingLinks(geometry)} links · built", map.SizeText, StringComparison.Ordinal);
+        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"14 items · {RestingLinks(geometry)} links · built"), map.SizeText, StringComparison.Ordinal);
     }
 }

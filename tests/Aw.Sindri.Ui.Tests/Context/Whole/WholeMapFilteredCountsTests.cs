@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
@@ -20,7 +21,7 @@ public sealed class WholeMapFilteredCountsTests
     public static TheoryData<string> Filters => ["search", "zoom"];
 
     // The whole map's line: the links number counts only links with a line at rest (#4618).
-    private static string Whole(WholeMapViewModel map) => $"14 items · {WholeMapDrawnLinksTests.RestingLinks(map.Geometry!)} links · built 1 Jan 2026 00:00";
+    private static string Whole(WholeMapViewModel map) => string.Create(CultureInfo.InvariantCulture, $"14 items · {WholeMapDrawnLinksTests.RestingLinks(map.Geometry!)} links · built 1 Jan 2026 00:00");
 
     private static WholeMapViewModel Show()
     {
