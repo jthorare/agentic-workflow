@@ -4,8 +4,9 @@ using Aw.Sindri.Ui.ViewModels.Context.Whole;
 namespace Aw.Sindri.Ui.Tests.Context.Whole;
 
 /// <summary>
-/// Issue 4610, the zoom requests: the box the map asks the camera to ease to, after a search and for a zoom on an answer, holds the heading strip of
-/// every column still drawn. The hit is the lowest card of the map, the one furthest from the headings.
+/// Issues 4610 and 4633, the zoom requests: the box the map asks the camera to ease to, after a search and for a zoom on an answer, has the cards' own top
+/// and bottom, however far the headings are above them, and its sides reach only the columns that hold the cards. The hit is the lowest card of the map,
+/// the one furthest from the headings.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class WholeMapZoomHeadingsFitTests
@@ -27,16 +28,16 @@ public sealed class WholeMapZoomHeadingsFitTests
         return node;
     }
 
-    private static void HoldsEveryHeading(WholeMapViewModel map, WholeRect box)
+    private static void IsTheCardsBox(WholeMapViewModel map, WholeRect box, PlacedNode hit)
     {
-        var shown = map.Shown!;
-        Assert.NotEmpty(shown.Columns);
-        var cut = string.Join(", ", WholeMapFilteredBoxHeadingsTests.LeftOut(shown, box));
-        Assert.True(cut.Length == 0, $"the zoom box {box} leaves out the heading of {cut}");
+        Assert.NotEmpty(map.Shown!.Columns);
+        var broken = WholeMapFilteredBoxHeadingsTests.Breaks(map.Shown, box, [hit.Rect]);
+        Assert.True(broken.Length == 0, $"the zoom box {box} breaks the rule: {broken}");
+        Assert.True(box.Bottom >= hit.Rect.Bottom + WholeZoomBox.Padding);   // the card keeps its padding
     }
 
     [Fact]
-    public void A_zoom_on_an_answer_asks_for_a_box_that_holds_every_drawn_column_heading()
+    public void A_zoom_on_an_answer_asks_for_the_cards_box_not_one_reaching_the_headings()
     {
         var map = Show();
         var hit = Lowest(map);
@@ -45,13 +46,11 @@ public sealed class WholeMapZoomHeadingsFitTests
 
         Assert.True(map.Zoom([hit.Key]));
 
-        var box = Assert.Single(asked);
-        HoldsEveryHeading(map, box);
-        Assert.True(box.Bottom >= hit.Rect.Bottom + WholeZoomBox.Padding);   // the card keeps its padding
+        IsTheCardsBox(map, Assert.Single(asked), hit);
     }
 
     [Fact]
-    public void A_search_asks_for_a_box_that_holds_every_drawn_column_heading()
+    public void A_search_asks_for_the_cards_box_not_one_reaching_the_headings()
     {
         var map = Show();
         var hit = Lowest(map);
@@ -60,9 +59,7 @@ public sealed class WholeMapZoomHeadingsFitTests
 
         map.ApplySearch([new MapSearchHit(hit.Key, "feature", hit.Key, Area: null)], hitAreas: [], zoomed: false);
 
-        var box = Assert.Single(asked);
-        HoldsEveryHeading(map, box);
-        Assert.True(box.Bottom >= hit.Rect.Bottom + WholeZoomBox.Padding);
+        IsTheCardsBox(map, Assert.Single(asked), hit);
     }
 
     [Fact]

@@ -60,6 +60,13 @@ internal sealed partial class WholeMapCanvas : Control
         if (Map is { } map && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             var at = e.GetPosition(this);
+            if (InStuckHeading(at))
+            {
+                map.Hover(key: null);
+                HoverLink(new Point(double.NaN, double.NaN));
+                return;
+            }
+
             map.PointerMoved(at.X, at.Y);
             HoverLink(at);
         }
@@ -82,6 +89,11 @@ internal sealed partial class WholeMapCanvas : Control
     /// <param name="at">The point of the world.</param>
     internal void Click(Point at)
     {
+        if (InStuckHeading(at))
+        {
+            return;
+        }
+
         if (!SelectLink(at))
         {
             Map?.PointerClicked(at.X, at.Y);

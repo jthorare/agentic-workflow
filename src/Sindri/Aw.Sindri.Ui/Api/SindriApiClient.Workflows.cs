@@ -53,6 +53,10 @@ internal sealed partial class SindriApiClient
         Call<WorkflowRunCancelled>(api, HttpMethod.Post, WorkflowRoutes.Cancel(runId), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken) =>
+        Call<WorkflowRerunStarted>(api, HttpMethod.Post, WorkflowRoutes.Rerun(runId), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RerunRunBody(fromNode), Json)));
+
+    /// <inheritdoc />
     public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken) =>
         Call<WorkflowRunSeen>(api, HttpMethod.Post, WorkflowRoutes.Seen(runId), cancellationToken);
 
