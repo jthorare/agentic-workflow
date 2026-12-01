@@ -24903,6 +24903,7 @@ Aw.Sindri.Core.Home.HomePaging
 const Aw.Sindri.Core.Home.HomePaging.DefaultLimit = 60 -> int
 const Aw.Sindri.Core.Home.HomePaging.MaxLimit = 200 -> int
 static Aw.Sindri.Core.Home.HomePaging.Page(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, Aw.Sindri.Core.Home.HomeQuery! query) -> Aw.Sindri.Core.Home.HomePage!
+static Aw.Sindri.Core.Home.HomePaging.Page(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! edges, Aw.Sindri.Core.Home.HomeQuery! query) -> Aw.Sindri.Core.Home.HomePage!
 Aw.Sindri.Core.Events.HomeRowRaised
 Aw.Sindri.Core.Events.HomeRowRaised.<Clone>$() -> Aw.Sindri.Core.Events.HomeRowRaised!
 Aw.Sindri.Core.Events.HomeRowRaised.Deconstruct(out Aw.Sindri.Core.Home.HomeRow! Row, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! Edges) -> void

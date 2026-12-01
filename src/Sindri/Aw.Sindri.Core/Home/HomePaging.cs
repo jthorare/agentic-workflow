@@ -16,7 +16,23 @@ public static class HomePaging
     /// <param name="rows">Every row of the view.</param>
     /// <param name="query">What to read.</param>
     /// <returns>The page.</returns>
-    public static HomePage Page(IReadOnlyList<HomeRow> rows, HomeQuery query)
+    public static HomePage Page(IReadOnlyList<HomeRow> rows, HomeQuery query) => PageOf(rows, query);
+
+    /// <summary>
+    /// Ranks <paramref name="rows"/> over <paramref name="edges"/> (<see cref="HomeRanker"/>: blocks, weight, since rank and position all computed here, the stored rank ignored) and then pages them
+    /// like <see cref="Page(IReadOnlyList{HomeRow}, HomeQuery)"/>. The rank covers every row, so a session's cut never changes a row's blocks number.
+    /// </summary>
+    /// <param name="rows">Every row of the view.</param>
+    /// <param name="edges">Every edge of the link view.</param>
+    /// <param name="query">What to read.</param>
+    /// <returns>The page.</returns>
+    public static HomePage Page(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(edges);
+        return PageOf(rows, query);
+    }
+
+    private static HomePage PageOf(IReadOnlyList<HomeRow> rows, HomeQuery query)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(query);

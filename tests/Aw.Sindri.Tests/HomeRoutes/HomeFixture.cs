@@ -31,6 +31,37 @@ internal static class HomeFixture
         return [.. JsonNode.Parse(File.ReadAllText(path))!["rows"]!.AsArray().Select(n => n.Deserialize(info)!)];
     }
 
+    /// <summary>The example rows with their stored rank wiped, as a collector raises them: the rank has to come from the edges.</summary>
+    /// <returns>The rows.</returns>
+    public static IReadOnlyList<HomeRow> UnrankedRows() => [.. Rows().Select(static r => r with { Rank = new HomeRank(0, 0, 0, 0), BlocksList = [] })];
+
+    /// <summary>The edges of the spec's example (tests/fixtures/home/edges.json).</summary>
+    /// <returns>The edges.</returns>
+    public static IReadOnlyList<HomeEdge> Edges()
+    {
+        var path = Path.Combine(SessionFixtures.Root, "tests", "fixtures", "home", "edges.json");
+        var info = (JsonTypeInfo<HomeEdge>)SliceHarness.Json.GetTypeInfo(typeof(HomeEdge));
+        return [.. JsonNode.Parse(File.ReadAllText(path))!["edges"]!.AsArray().Select(n => n.Deserialize(info)!)];
+    }
+
+    /// <summary>A view holding the example rows with no stored rank and the example edges.</summary>
+    /// <returns>The view.</returns>
+    public static InMemoryHomeView UnrankedView()
+    {
+        var view = new InMemoryHomeView();
+        foreach (var row in UnrankedRows())
+        {
+            view.Put(row);
+        }
+
+        foreach (var edge in Edges())
+        {
+            view.PutEdge(edge);
+        }
+
+        return view;
+    }
+
     /// <summary>A view holding the six example rows.</summary>
     /// <returns>The view.</returns>
     public static InMemoryHomeView View()

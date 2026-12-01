@@ -34,6 +34,24 @@ public sealed class GetHomeRankTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Get_row_rank_matches_its_place_in_the_list()
+    {
+        var view = HomeFixture.UnrankedView();
+        using var human = _slice.Callers.Enter(A.Caller().Human().Build());
+        var listed = (await view.List(new HomeQuery(Group: null, [HomeState.Open], After: null, Limit: 0), Token)).Value.Rows;
+
+        foreach (var row in listed)
+        {
+            var rank = await new GetHomeRankService(view, _views.Progress, _slice.Callers).Handle(new GetHomeRankRequest(row.Id), Token);
+
+            Assert.Equal(row.Rank, rank.Value.Rank);
+            Assert.Equal(row.BlocksList, rank.Value.BlocksList);
+        }
+
+        Assert.Equal(new HomeRank(3, 4, 5, 1), listed[0].Rank);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task An_unknown_row_is_SND_HOME_002()
     {
         using var human = _slice.Callers.Enter(A.Caller().Human().Build());

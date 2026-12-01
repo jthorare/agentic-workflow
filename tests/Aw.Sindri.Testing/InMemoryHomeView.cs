@@ -9,6 +9,8 @@ public sealed class InMemoryHomeView : IHomeViewReader
 {
     private readonly Dictionary<string, HomeRow> _rows = new(StringComparer.Ordinal);
 
+    private readonly List<HomeEdge> _edges = [];
+
     /// <summary>Puts <paramref name="row"/> in the view, replacing the row with its id.</summary>
     /// <param name="row">The row.</param>
     public void Put(HomeRow row)
@@ -17,13 +19,21 @@ public sealed class InMemoryHomeView : IHomeViewReader
         _rows[row.Id.Value] = row;
     }
 
+    /// <summary>Puts <paramref name="edge"/> in the link view.</summary>
+    /// <param name="edge">The edge.</param>
+    public void PutEdge(HomeEdge edge)
+    {
+        ArgumentNullException.ThrowIfNull(edge);
+        _edges.Add(edge);
+    }
+
     /// <summary>Removes the row under <paramref name="id"/>, if any.</summary>
     /// <param name="id">The row's id.</param>
     public void Remove(HomeRowId id) => _ = _rows.Remove(id.Value);
 
     /// <inheritdoc />
     public ValueTask<Result<HomePage>> List(HomeQuery query, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<HomePage>>(HomePaging.Page([.. _rows.Values], query));
+        ValueTask.FromResult<Result<HomePage>>(HomePaging.Page([.. _rows.Values], _edges, query));
 
     /// <inheritdoc />
     public ValueTask<Result<HomeRow?>> Get(HomeRowId id, CancellationToken cancellationToken) =>
