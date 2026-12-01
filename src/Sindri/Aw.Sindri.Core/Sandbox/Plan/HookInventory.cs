@@ -14,6 +14,7 @@ public static class HookInventory
         new("context-guard", StatePathKind.ReadOnly, "context-guard reads its configuration"),
         new("context-guard/state", StatePathKind.ReadWrite, "context-guard writes per-session state"),
         new("retry-guard", StatePathKind.PerLaunchDir, "retry-record writes, and retry-gate reads, the session's failed calls; a Step starts with none"),
+        new("problem-feed", StatePathKind.PerLaunchDir, "context-guard (lib/problem-feed.sh) writes, and meta-stop-gate and turn-origin read, a producer's problems per session; a Step starts with none"),
         new("duplicate-script", StatePathKind.PerLaunchDir, "dup-script-gate (lib/dup-script.sh) records its matches and exceptions per session"),
         new("fleet", StatePathKind.ReadWrite, "fleet-state writes this session's state file for Sindri's session collector"),
         new("locks", StatePathKind.ReadWrite, "heavy: mkdir mutexes, heavy-job.lock and heavy-session"),

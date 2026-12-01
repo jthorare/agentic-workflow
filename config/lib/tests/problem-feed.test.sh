@@ -16,7 +16,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
 export AW_STATE_DIR="$WORK/state"
-unset AW_JUDGE_CHILD AW_PROVIDER AW_PROBLEM_FEED_NOW
+unset AW_JUDGE_CHILD AW_PROVIDER
 F="$AW_STATE_DIR/problem-feed/demo/s-1.json"
 
 # update <producer> <sid> <jq program> [jq args]: sources the lib in a subshell and runs one update.

@@ -2,22 +2,24 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Coordination;
+using Aw.Meta.Core.Events;
 using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Features.ProblemSync;
 
 /// <summary>
-/// Turns one session's retry guard state file into problem events, on edges only: it compares the open problem keys of the file
+/// Turns one session's problem files (the retry guard's state file and every producer's problem feed file, docs/hooks/problem-feed.md) into problem events, on edges only: it compares the open problem keys of the file
 /// with the set kept in the key-value store for that session and appends problem.opened, problem.changed, problem.escalated,
 /// problem.resolved and problem.overridden for the differences. A second run on the same file appends nothing. Two runs at once
 /// claim the edge by compare-and-set on the stored row, and only the one that wins appends. The row is written before the events and
 /// holds them in its pending list, so delivery is at least once: a process killed between the two, or an append that fails, leaves
 /// the events pending and the next run appends them first, then its own. A winner clears the list after the last append. An event
-/// can appear twice, when two runs both find the same pending events or a run dies after an append but before the clear. A file that is missing means no open problems; a file that cannot be
-/// read, has another version or has no problems object writes nothing and returns a warning, so the retry guard's own fail-open
-/// still works. The events carry the key, kind, resource, tool and counts, never error text.
+/// can appear twice, when two runs both find the same pending events or a run dies after an append but before the clear. No file means
+/// no open problems. A file that cannot be read, has another version or has no problems object never resolves anything: its producer's
+/// remembered problems stay open while the other files sync, and the response carries a warning; when every file there is unusable,
+/// nothing is written, so the retry guard's own fail-open still works. The events carry the key, kind, resource, tool and counts, never error text.
 /// </summary>
-/// <param name="files">The retry guard's state files.</param>
+/// <param name="files">The retry guard's state files and the problem feed files.</param>
 /// <param name="values">Holds each session's last open set.</param>
 /// <param name="events">Appends the events.</param>
 /// <param name="clock">Dates the events.</param>
@@ -25,36 +27,111 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
 {
     private const int Attempts = 5;
 
+    private const string GuardProducer = "retry-guard";
+
     public async ValueTask<Result<SyncProblemsResponse>> Handle(SyncProblemsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var text = await files.Read(request.Session, cancellationToken).ConfigureAwait(false);
-        if (text.IsError)
+        var sources = await ReadSources(request.Session, cancellationToken).ConfigureAwait(false);
+        if (sources.IsError)
         {
-            return Skipped(text.Error.Message);
+            return Skipped(sources.Error.Message);
         }
 
-        GuardSnapshot? current = null;
-        if (text.Value is { } body)
+        var (snapshot, keep, warning) = Merge(sources.Value);
+        if (snapshot is null && keep.Count > 0)
         {
-            var parsed = GuardFile.Parse(body);
-            if (parsed.Snapshot is null)
-            {
-                return Skipped(parsed.Problem ?? "the retry guard state file cannot be used");
-            }
-
-            current = parsed.Snapshot;
+            return Skipped(warning ?? "no problem file can be used");   // every file there is unusable: nothing is resolved, nothing is written
         }
 
-        return await Claim(request.Session, current, cancellationToken).ConfigureAwait(false);
+        var claimed = await Claim(request.Session, snapshot, keep, cancellationToken).ConfigureAwait(false);
+        return claimed.IsSuccess && warning is not null ? claimed.Value with { Warning = warning } : claimed;
     }
 
-    // The memory to write: the stored pending events first, then the new ones.
-    private ProblemMemory Plan(string session, GuardSnapshot? current, string? stored)
+    // The retry guard's file and every feed file of the session, each as (producer, text); a null text is a file that is there and cannot be read.
+    private async ValueTask<Result<List<ProblemFeedFile>>> ReadSources(string session, CancellationToken cancellationToken)
+    {
+        var guard = await files.Read(session, cancellationToken).ConfigureAwait(false);
+        if (guard.IsError)
+        {
+            return guard.Error;
+        }
+
+        var feeds = await files.ReadFeeds(session, cancellationToken).ConfigureAwait(false);
+        if (feeds.IsError)
+        {
+            return feeds.Error;
+        }
+
+        List<ProblemFeedFile> all = [];
+        if (guard.Value is { } body)
+        {
+            all.Add(new ProblemFeedFile(GuardProducer, body));
+        }
+
+        all.AddRange(feeds.Value);
+        return all;
+    }
+
+    // The union of the files that parse. A file that does not parse (or cannot be read) keeps its producer's remembered keys open
+    // ("Keep"); the others sync. No file at all is a null snapshot with nothing kept: no problem is open.
+    private static (GuardSnapshot? Snapshot, IReadOnlyList<string> Keep, string? Warning) Merge(List<ProblemFeedFile> sources)
+    {
+        if (sources.Count == 0)
+        {
+            return (null, [], null);
+        }
+
+        var problems = new SortedDictionary<string, ProblemFacts>(StringComparer.Ordinal);
+        List<OverrideFacts> overrides = [];
+        List<string> keep = [];
+        string? warning = null;
+        var parsedAny = false;
+        foreach (var source in sources)
+        {
+            var parsed = source.Text is null ? new GuardParse(Snapshot: null, "the " + source.Producer + " file cannot be read") : GuardFile.Parse(source.Text);
+            if (parsed.Snapshot is null)
+            {
+                keep.Add(source.Producer);
+                warning ??= parsed.Problem ?? ("the " + source.Producer + " file cannot be used");
+                continue;
+            }
+
+            parsedAny = true;
+            foreach (var problem in parsed.Snapshot.Problems)
+            {
+                problems[problem.Key] = problems.TryGetValue(problem.Key, out var first) ? first with { Failures = first.Failures + problem.Failures, Denies = first.Denies + problem.Denies, Advisories = first.Advisories + problem.Advisories } : problem;
+            }
+
+            overrides.AddRange(parsed.Snapshot.Overrides);
+        }
+
+        return (parsedAny ? new GuardSnapshot([.. problems.Values], overrides) : null, keep, warning);
+    }
+
+    // The memory to write: the stored pending events first, then the new ones. The remembered problems of a producer whose file is
+    // unusable ("keep") count as still open, so the diff neither resolves nor changes them; the overrides seen stay as they were when the
+    // retry guard's file is the unusable one.
+    private ProblemMemory Plan(string session, GuardSnapshot? current, IReadOnlyList<string> keep, string? stored)
     {
         var memory = ProblemMemory.Parse(stored);
+        if (keep.Count > 0)
+        {
+            var carried = memory.Open.Where(e => keep.Contains(ProducerOf(e.Key), StringComparer.Ordinal)).Select(e => e.Value.Facts(e.Key));
+            current = new GuardSnapshot([.. current?.Problems ?? [], .. carried], current?.Overrides ?? []);
+        }
+
         var diff = ProblemDiff.Compute(session, memory, current, clock.GetUtcNow());
-        return diff.Next with { Pending = [.. memory.Pending, .. diff.Events.Select(PendingEvent.Of)] };
+        var next = keep.Contains(GuardProducer, StringComparer.Ordinal) ? diff.Next with { SeenOverrides = memory.SeenOverrides } : diff.Next;
+        return next with { Pending = [.. memory.Pending, .. diff.Events.Select(PendingEvent.Of)] };
+    }
+
+    // A key is <session>|<kind>|<resource>|<policy>, the policy <producer>/<number>: the producer is what follows the last bar, up to the slash.
+    private static string ProducerOf(string key)
+    {
+        var policy = key[(key.LastIndexOf('|') + 1)..];
+        var slash = policy.IndexOf('/', StringComparison.Ordinal);
+        return slash < 0 ? policy : policy[..slash];
     }
 
     private static SyncProblemsResponse Skipped(string warning) => new(0, 0, 0, 0, 0, warning);
@@ -69,7 +146,7 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
 
     // Writes the new memory only if the row is still what this run read; the run that wins appends the events, a loser reads again and
     // finds the edges already claimed.
-    private async ValueTask<Result<SyncProblemsResponse>> Claim(string session, GuardSnapshot? current, CancellationToken cancellationToken)
+    private async ValueTask<Result<SyncProblemsResponse>> Claim(string session, GuardSnapshot? current, IReadOnlyList<string> keep, CancellationToken cancellationToken)
     {
         var key = KvKeys.ProblemSync(session);
         for (var attempt = 0; attempt < Attempts; attempt++)
@@ -80,7 +157,7 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
                 return stored.Error;
             }
 
-            var next = Plan(session, current, stored.Value);
+            var next = Plan(session, current, keep, stored.Value);
             var json = next.ToJson();
             if (next.Pending.Count == 0 && (string.Equals(json, stored.Value, StringComparison.Ordinal) || (stored.Value is null && next.IsEmpty)))
             {

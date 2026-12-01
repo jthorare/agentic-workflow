@@ -50,6 +50,7 @@ ACTIVE="$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false' 2>/dev/null)
 # AW_META_PROBLEM_SYNC_BUDGET_MS (default 10000; 0 or no number = the default): `timeout` when there is one, else a watchdog that kills the tree (lib/kill-tree.sh).
 PROBLEM_SYNC_MAX_TRIES=5
 RG_DIR="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/retry-guard"
+FEED_DIR="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/problem-feed"
 # bounded_sync <outfile> <aw-meta args...>: runs aw-meta under the budget with stdout in <outfile>; returns its exit code (124 timeout, 137 killed).
 bounded_sync() {
   local out="$1" ms="${AW_META_PROBLEM_SYNC_BUDGET_MS:-10000}" secs child wd rc=0 f d
@@ -76,8 +77,17 @@ bounded_sync() {
   kill "$wd" 2> /dev/null
   return "$rc"
 }
+# Issue 4664: a session that has a problem feed file (problem-feed/<producer>/<session>.json) counts as one that has a guard file.
+# The glob is a bash builtin, no subprocess; a session id that is not a plain id never reaches it.
+has_state_file() {
+  local f
+  [ -f "$RG_DIR/$SESSION.json" ] && return 0
+  for f in "$FEED_DIR"/*/"$SESSION.json"; do [ -f "$f" ] && return 0; done
+  return 1
+}
 if [[ "$SESSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
-  if [ -f "$RG_DIR/$SESSION.json" ]; then
+  if has_state_file; then
+    [ -d "$RG_DIR" ] || mkdir -p "$RG_DIR" 2> /dev/null   # a feed-only session may have no retry-guard folder; the marker lives there
     : 2> /dev/null > "$RG_DIR/$SESSION.synced" || true
     sync_out="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2> /dev/null)" || sync_out=/dev/null
     bounded_sync "$sync_out" problem-sync --session "$SESSION" || failopen "problem-sync-exit-$?"
