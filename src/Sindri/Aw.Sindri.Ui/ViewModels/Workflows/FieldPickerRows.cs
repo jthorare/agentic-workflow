@@ -12,7 +12,24 @@ internal static class FieldPickerRows
     /// <returns>The rows.</returns>
     internal static IReadOnlyList<FieldPickerRowViewModel> Build(IReadOnlyList<EditorNode> nodes, IReadOnlySet<string> upstream, IReadOnlyList<WorkflowBlockGroup> groups)
     {
-        _ = (nodes, upstream, groups);
-        throw new NotSupportedException();
+        var blocks = groups.SelectMany(static g => g.Blocks).ToList();
+        List<FieldPickerRowViewModel> trigger = [];
+        List<FieldPickerRowViewModel> steps = [];
+        foreach (var node in nodes.Reverse())
+        {
+            if (!upstream.Contains(node.Id) || blocks.Find(b => string.Equals(b.Type, node.Type, StringComparison.Ordinal)) is not { } block)
+            {
+                continue;
+            }
+
+            var title = node.Title is { Length: > 0 } own ? own : block.Title;
+            var (root, into) = block.IsTrigger ? ("trigger", trigger) : (node.Id, steps);   // a reference reads the trigger as "trigger", whatever its id
+            foreach (var (name, type) in block.Outputs)
+            {
+                into.Add(new FieldPickerRowViewModel(node.Id, title, root, name.TrimEnd('?'), type));
+            }
+        }
+
+        return [.. trigger, .. steps];
     }
 }
