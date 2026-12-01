@@ -150,11 +150,11 @@ public sealed class SymbolsColumnTests
     }
 
     [Fact]
-    public void An_answer_with_no_edges_says_none_found_and_a_stale_one_names_both_commits()
+    public void An_answer_with_no_edges_from_another_commit_names_both_commits_and_claims_nothing()
     {
         var panel = new CallsPanelViewModel(callers: false, Calls("stale", unresolved: 0));
 
-        Assert.Equal(("Callees", "from 7c3e1a2, not 1234567", true, "none found"), (panel.Title, panel.Caption, panel.Dimmed, panel.Empty));
+        Assert.Equal(("Callees", "from 7c3e1a2, not 1234567", true, (string?)null), (panel.Title, panel.Caption, panel.Dimmed, panel.Empty));
     }
 
     [Fact]
