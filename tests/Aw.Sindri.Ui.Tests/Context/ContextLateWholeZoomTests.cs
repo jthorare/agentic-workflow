@@ -70,7 +70,7 @@ public sealed class ContextLateWholeZoomTests
         _ = gate.TrySetResult();
         await reading;
 
-        Assert.Single(asked);
+        _ = Assert.Single(asked);
         Assert.Equal((true, true), (page.ShowWhole, page.IsZoomedIn));
         Assert.NotEmpty(page.Whole.HitKeys);
         Assert.All(page.Whole.HitKeys, key => Assert.Contains(page.Map!.Nodes, n => n.Key == key));
@@ -88,7 +88,7 @@ public sealed class ContextLateWholeZoomTests
         _ = gate.TrySetResult();
         await reading;
 
-        Assert.Single(asked);
+        _ = Assert.Single(asked);
         Assert.NotEmpty(page.Whole.HitKeys);
         Assert.All(page.Whole.HitKeys, key => Assert.Contains(key, newKeys));
     }
