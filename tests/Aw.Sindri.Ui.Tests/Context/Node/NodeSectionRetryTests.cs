@@ -117,4 +117,18 @@ public sealed class NodeSectionRetryTests
         await retrying;
         Assert.False(Section(panel, Why).CanRetry);
     }
+
+    [Fact]
+    public async Task Retry_raises_no_panel_change_but_Sections()
+    {
+        var (panel, _, _) = Panel(n => Task.FromResult(n == 1 ? Down() : Results.Success(Lens())));
+        await panel.Open(Submit, Token);
+        List<string> raised = [];
+        panel.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? string.Empty);
+
+        await Section(panel, Why).Retry(Token);
+
+        Assert.NotEmpty(raised);
+        Assert.All(raised, name => Assert.Equal(nameof(NodePanelViewModel.Sections), name));
+    }
 }

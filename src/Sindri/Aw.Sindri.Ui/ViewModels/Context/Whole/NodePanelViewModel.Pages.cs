@@ -117,7 +117,9 @@ internal sealed partial class NodePanelViewModel
         _draft = draft;
         var why = BuildWhy(draft);
         Sections = [.. Sections.Select(s => string.Equals(s.Heading, Labels.ContextWholeBandWhy, StringComparison.Ordinal) ? why : s)];
-        Changed();
+
+        // Only Sections: the rest of the panel (title, description, groups) stays as drawn.
+        OnChanged(nameof(Sections));
     }
 
     private NodeSectionViewModel BuildWhy(Draft d) =>
