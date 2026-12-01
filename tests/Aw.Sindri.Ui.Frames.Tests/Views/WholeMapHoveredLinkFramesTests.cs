@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -72,7 +73,7 @@ public sealed class WholeMapHoveredLinkFramesTests : FrameHost
         {
             for (var dx = -1; dx <= 1; dx++)
             {
-                var (a, b, c) = frame.At((int)Math.Round(at.X) + dx, (int)Math.Round(at.Y) + dy);
+                var (a, b, c) = frame.At((int)Math.Round(at.X, MidpointRounding.ToEven) + dx, (int)Math.Round(at.Y, MidpointRounding.ToEven) + dy);
                 var (r, g, bl) = frame.Bgra ? (c, b, a) : (a, b, c);
                 if (Math.Abs(r - colour.R) + Math.Abs(g - colour.G) + Math.Abs(bl - colour.B) <= 6)
                 {
@@ -84,9 +85,40 @@ public sealed class WholeMapHoveredLinkFramesTests : FrameHost
         return false;
     }
 
+    // A point of the line outside every node: a pointer on a node hovers the node, not the link.
+    private static Point FreePoint(PlacedEdge edge, IEnumerable<PlacedNode> nodes) =>
+        Enumerable.Range(0, 200).Select(i => OnLine(edge, edge.X1 + ((edge.X2 - edge.X1) * i / 200d)))
+            .First(p => !nodes.Any(n => p.X >= n.Rect.X - 6 && p.X <= n.Rect.Right + 6 && p.Y >= n.Rect.Y - 6 && p.Y <= n.Rect.Bottom + 6));
+
+    private static WriteableBitmapPixels ReadPixels(WriteableBitmap frame)
+    {
+        using var locked = frame.Lock();
+        var bytes = new byte[locked.RowBytes * locked.Size.Height];
+        Marshal.Copy(locked.Address, bytes, 0, bytes.Length);
+        return new WriteableBitmapPixels(bytes, locked.RowBytes, locked.Format == PixelFormat.Bgra8888);
+    }
+
     private sealed record WriteableBitmapPixels(byte[] Bytes, int RowBytes, bool Bgra)
     {
         public (byte, byte, byte) At(int x, int y) => (Bytes[(y * RowBytes) + (x * 4)], Bytes[(y * RowBytes) + (x * 4) + 1], Bytes[(y * RowBytes) + (x * 4) + 2]);
+    }
+
+    // The rendered frame holds the wire colour on the line inside the node it passes.
+    private void AssertDrawnOver(Window window, WholeMapView whole, WholeMapCanvas canvas, Point through)
+    {
+        Settle(window);
+        using var frame = window.CaptureRenderedFrame();
+        if (frame is null)
+        {
+            return;
+        }
+
+        var pixels = ReadPixels(frame);
+        Assert.True(canvas.TryFindResource("Brush.WireHi", canvas.ActualThemeVariant, out var brush) && brush is ISolidColorBrush);
+        var wire = ((ISolidColorBrush)brush!).Color; // why: TryFindResource returned true in the line above.
+        var inside = whole.World.TranslatePoint(through, window)!.Value; // why: the world is attached to the window, so the point translates.
+
+        Assert.True(Painted(pixels, inside, wire), "the hovered link is hidden behind PayRequest: its line is not drawn over the node");
     }
 
     [Fact]
@@ -106,36 +138,19 @@ public sealed class WholeMapHoveredLinkFramesTests : FrameHost
         Settle(window);
         whole.Canvas.Settle();
 
-        var geometry = shell.Context.Whole.Shown!;
+        var geometry = shell.Context.Whole.Shown!; // why: the area canvas was awaited above, so a geometry is shown.
         var edge = Assert.Single(geometry.Edges);
         var request = geometry.Nodes.Single(n => string.Equals(n.Label, "PayRequest", StringComparison.Ordinal)).Rect;
         var through = OnLine(edge, request.CenterX);
         Assert.True(through.Y > request.Y && through.Y < request.Bottom, $"the line does not cross PayRequest at {through} ({request})");
 
-        // A point of the line outside every node: a pointer on a node hovers the node, not the link.
-        var free = Enumerable.Range(0, 200).Select(i => OnLine(edge, edge.X1 + ((edge.X2 - edge.X1) * i / 200d)))
-            .First(p => !geometry.Nodes.Any(n => p.X >= n.Rect.X - 6 && p.X <= n.Rect.Right + 6 && p.Y >= n.Rect.Y - 6 && p.Y <= n.Rect.Bottom + 6));
+        var free = FreePoint(edge, geometry.Nodes);
         var canvas = Named<WholeMapCanvas>(window, "WholeWorld");
-        window.MouseMove(whole.World.TranslatePoint(free, window)!.Value);
+        window.MouseMove(whole.World.TranslatePoint(free, window)!.Value); // why: the world is attached to the window, so the point translates.
         await Until(window, () => ToolTip.GetTip(canvas) is string);
 
         Assert.Equal("RouteA reads TableA", ToolTip.GetTip(canvas));
 
-        Settle(window);
-        using var frame = window.CaptureRenderedFrame();
-        if (frame is null)
-        {
-            return;
-        }
-
-        using var locked = frame.Lock();
-        var bytes = new byte[locked.RowBytes * locked.Size.Height];
-        Marshal.Copy(locked.Address, bytes, 0, bytes.Length);
-        var pixels = new WriteableBitmapPixels(bytes, locked.RowBytes, locked.Format == PixelFormat.Bgra8888);
-        Assert.True(canvas.TryFindResource("Brush.WireHi", canvas.ActualThemeVariant, out var brush) && brush is ISolidColorBrush);
-        var wire = ((ISolidColorBrush)brush!).Color;
-        var inside = whole.World.TranslatePoint(through, window)!.Value;
-
-        Assert.True(Painted(pixels, inside, wire), "the hovered link is hidden behind PayRequest: its line is not drawn over the node");
+        AssertDrawnOver(window, whole, canvas, through);
     });
 }
