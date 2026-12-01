@@ -10,7 +10,7 @@ internal sealed partial class ContextPageViewModel
     private const string DecisionKind = "decision";
     private const string DecisionsSection = "decisions";
 
-    private static readonly Regex Fence = new("^<untrusted[^>]*>(?<body>.*)</untrusted>$", RegexOptions.Singleline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex _fence = new("^<untrusted[^>]*>(?<body>.*)</untrusted>$", RegexOptions.Singleline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private AnswerDecision? _openDecision;
 
@@ -37,11 +37,11 @@ internal sealed partial class ContextPageViewModel
             .Where(s => string.Equals(s.Name, DecisionsSection, StringComparison.Ordinal))
             .SelectMany(s => s.Items ?? [])
             .Where(i => string.Equals(i.Kind, DecisionKind, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(i.Title))
-            .Select(i => new AnswerDecision(i.Title!.Trim(), Unfenced(i.Text ?? string.Empty), i.Text ?? string.Empty))];
+            .Select(i => new AnswerDecision(i.Title!.Trim(), Unfenced(i.Text ?? string.Empty), i.Text ?? string.Empty))];   // why: the Where above drops items whose Title is null or blank
 
     // The quote for the eye: the fence's tags go, and its escapes (&lt; and the like) read as the characters they stand for.
     private static string Unfenced(string fenced) =>
-        WebUtility.HtmlDecode(Fence.Match(fenced.Trim()) is { Success: true } m ? m.Groups["body"].Value : fenced).Trim();
+        WebUtility.HtmlDecode(_fence.Match(fenced.Trim()) is { Success: true } m ? m.Groups["body"].Value : fenced).Trim();
 
     // Called with ShowAnswerFiles: a question that resolved keeps its decisions on the page.
     private void ShowAnswerDecisions(bool fromQuestion)
