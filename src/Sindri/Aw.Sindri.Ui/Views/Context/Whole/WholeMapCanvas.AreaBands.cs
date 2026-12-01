@@ -69,7 +69,7 @@ internal sealed partial class WholeMapCanvas
         }
 
         _hoverLink = link;
-        var tip = link is null || Map?.Shown is not { } geometry ? null : Labels.ContextLinkTip(LabelOf(geometry, link.From), LabelOf(geometry, link.To));
+        var tip = link is null || Map?.Shown is not { } geometry ? null : Labels.ContextLinkTip(LabelOf(geometry, link.From), Labels.ContextMapEdgeWord(link.Type), LabelOf(geometry, link.To));
         ToolTip.SetTip(this, tip);
         ToolTip.SetPlacement(this, PlacementMode.Pointer);
         ToolTip.SetHorizontalOffset(this, 8);

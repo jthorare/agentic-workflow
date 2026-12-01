@@ -21,4 +21,11 @@ public sealed class LabelsTests
         Assert.NotEmpty(words);
         Assert.True(twice.Count == 0, string.Join("; ", twice));
     }
+
+    [Theory]
+    [InlineData("reads", "RouteA reads TableA")]
+    [InlineData("implements", "RouteA implemented in TableA")]
+    [InlineData("depends-on", "RouteA depends on TableA")]
+    public void A_links_tip_names_its_word_between_the_two_nodes(string type, string expected) =>
+        Assert.Equal(expected, Labels.ContextLinkTip("RouteA", Labels.ContextMapEdgeWord(type), "TableA"));
 }

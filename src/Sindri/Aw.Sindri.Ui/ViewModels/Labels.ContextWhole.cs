@@ -238,7 +238,12 @@ internal static partial class Labels
 
     /// <summary>The tooltip of a link.</summary>
     /// <param name="from">The first node's label.</param>
+    /// <param name="word">The link's word (<see cref="ContextMapEdgeWord"/>).</param>
     /// <param name="to">The second node's label.</param>
     /// <returns>"A → B".</returns>
-    internal static string ContextLinkTip(string from, string to) => $"{from} → {to}";
+    internal static string ContextLinkTip(string from, string word, string to)
+    {
+        ArgumentNullException.ThrowIfNull(word);   // red stub: the word is not in the text yet
+        return $"{from} → {to}";
+    }
 }
