@@ -6,6 +6,13 @@ namespace Aw.Sindri.Core.Home;
 /// </summary>
 public static class HomeRevive
 {
+    private static readonly Dictionary<HomeKind, HomeActivityKind> _revivingKinds = new()
+    {
+        [HomeKind.AgentAsking] = HomeActivityKind.SessionAsking,
+        [HomeKind.ReviewRequested] = HomeActivityKind.ReviewRequested,
+        [HomeKind.ReviewNewCommits] = HomeActivityKind.NewHead,
+    };
+
     /// <summary>Decides whether a done row returns.</summary>
     /// <param name="doneAt">When the owner marked the row done.</param>
     /// <param name="doneHeadSha">The PR head commit the row held when it was marked done, or null.</param>
@@ -39,7 +46,8 @@ public static class HomeRevive
             HomeActivityKind.SessionAsking => "session asked again",
             HomeActivityKind.CiRed => "CI red on your PR",
             HomeActivityKind.NewHead => "new commits on the PR",
-            _ => "review requested",
+            HomeActivityKind.ReviewRequested or HomeActivityKind.None => "review requested",
+            _ => throw new ArgumentOutOfRangeException(nameof(activity), activity.Kind, message: null),
         });
     }
 
@@ -50,13 +58,7 @@ public static class HomeRevive
     {
         ArgumentNullException.ThrowIfNull(fresh);
         // why: the collectors carry no mentions or own-thread replies yet (#3276), and no CI-red or head-sha field, so a row's start time stands for "newer"
-        var kind = fresh.Kind switch
-        {
-            HomeKind.AgentAsking => HomeActivityKind.SessionAsking,
-            HomeKind.ReviewRequested => HomeActivityKind.ReviewRequested,
-            HomeKind.ReviewNewCommits => HomeActivityKind.NewHead,
-            _ => HomeActivityKind.None,
-        };
+        var kind = _revivingKinds.TryGetValue(fresh.Kind, out var found) ? found : HomeActivityKind.None;
         return new HomeActivity(kind, fresh.Since, string.Equals(fresh.WaitsOn, "you", StringComparison.Ordinal), HeadSha: null);
     }
 }
