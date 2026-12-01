@@ -44,6 +44,20 @@ internal static partial class Labels
     /// <summary>The line when the concepts read failed (the code is in its tooltip); the map itself opens as before.</summary>
     internal const string ContextConceptsReadFailed = "Concepts can't be read right now, showing the whole map.";
 
+    /// <summary>The label over the pinned concepts (#2976).</summary>
+    internal const string ContextConceptsPinned = "Pinned";
+
+    /// <summary>The label over the concepts that changed in the last two weeks.</summary>
+    internal const string ContextConceptsActive = "Changed lately";
+
+    /// <summary>The label over every other concept.</summary>
+    internal const string ContextConceptsAll = "All concepts, by size";
+
+    /// <summary>The line after the pinned rows when the cap hid some pins.</summary>
+    /// <param name="count">How many pins are hidden.</param>
+    /// <returns>"+3 more".</returns>
+    internal static string ContextConceptsMorePinned(int count) => string.Create(CultureInfo.InvariantCulture, $"+{count} more");
+
     /// <summary>What a concept row counts: files, the one unit (#3677).</summary>
     /// <param name="files">How many files the concept holds.</param>
     /// <returns>"40 files", "1 file", or "no files yet".</returns>

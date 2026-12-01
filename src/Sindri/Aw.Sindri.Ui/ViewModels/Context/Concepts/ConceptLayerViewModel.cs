@@ -10,13 +10,15 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
 internal sealed partial class ConceptLayerViewModel : ObservableObject
 {
     private readonly Action<string> _open;
+    private readonly TimeProvider _clock;
     private IReadOnlyList<ConceptTileViewModel> _all = [];
     private HashSet<string>? _kept;
     private IReadOnlyList<ConceptTileViewModel> Composed { get; set; } = [];
 
-    internal ConceptLayerViewModel(Action<string> open)
+    internal ConceptLayerViewModel(Action<string> open, TimeProvider? clock = null)
     {
         _open = open;
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>The concepts drawn, the concept of the unassigned nodes last; while a search is on, only the ones it kept.</summary>
@@ -207,7 +209,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     private void Changed()
     {
         Compose();
-        foreach (var name in (string[])[nameof(ShowNewPin), nameof(ShowAddSeveral), nameof(PinHeadText), nameof(HasPinHead), nameof(RebuildText), nameof(HasRebuildText), nameof(Tiles), nameof(IsLoading), nameof(Note), nameof(NoteTip), nameof(HasNote), nameof(SearchActive), nameof(NoMatches), nameof(TermsNote), nameof(HasTermsNote)])
+        foreach (var name in (string[])[nameof(ShowNewPin), nameof(ShowAddSeveral), nameof(PinHeadText), nameof(HasPinHead), nameof(RebuildText), nameof(HasRebuildText), nameof(Tiles), nameof(Rows), nameof(IsLoading), nameof(Note), nameof(NoteTip), nameof(HasNote), nameof(SearchActive), nameof(NoMatches), nameof(TermsNote), nameof(HasTermsNote)])
         {
             OnChanged(name);
         }
