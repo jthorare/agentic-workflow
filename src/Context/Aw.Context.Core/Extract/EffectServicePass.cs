@@ -56,8 +56,9 @@ public static partial class EffectServicePass
         }
 
         edges = [.. edges.DistinctBy(e => (e.From.Value, e.To.Value, e.Type))];
-        var things = defined.Select(d => (Definition: d, Key: ServiceKey(d.Id))).Where(t => t.Key is not null).GroupBy(t => t.Key!.Value.Value, StringComparer.Ordinal)
-            .Select(g => new GraphNode(g.First().Key!.Value, g.First().Definition.Id, Provenance.Deterministic, 1.0, [.. g.Select(t => MapExtractor.Evidence(repo, t.Definition.File)).OfType<EvidenceRef>().Distinct()]));
+        var things = defined.Select(d => (Definition: d, Key: ServiceKey(d.Id))).Where(t => t.Key.HasValue).Select(t => (t.Definition, Key: t.Key.GetValueOrDefault()))
+            .GroupBy(t => t.Key.Value, StringComparer.Ordinal)
+            .Select(g => new GraphNode(g.First().Key, g.First().Definition.Id, Provenance.Deterministic, 1.0, [.. g.Select(t => MapExtractor.Evidence(repo, t.Definition.File)).OfType<EvidenceRef>().Distinct()]));
         var code = edges.SelectMany(static e => e.Type == EdgeType.LayerWires ? (IEnumerable<NodeKey>)[e.From, e.To] : [e.From]).DistinctBy(k => k.Value, StringComparer.Ordinal).Select(k => MapExtractor.CodeNode(k.Name));
         return ExtractedMap.Empty.Plus(new ExtractedMap([.. things, .. code], edges));
     }
