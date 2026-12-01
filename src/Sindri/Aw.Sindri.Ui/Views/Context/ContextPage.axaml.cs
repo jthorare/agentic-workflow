@@ -129,6 +129,8 @@ internal sealed partial class ContextPage : UserControl
         }
     }
 
+    private void OnCopyAsContext(object? sender, RoutedEventArgs e) => _ = (DataContext as ContextPageViewModel)?.CopyAsContext();
+
     // Enter in the anchor box reads the lenses for what is typed.
     private void OnAnchorKey(object? sender, KeyEventArgs e)
     {

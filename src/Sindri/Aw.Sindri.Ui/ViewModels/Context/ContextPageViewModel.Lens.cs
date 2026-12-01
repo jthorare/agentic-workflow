@@ -233,6 +233,7 @@ internal sealed partial class ContextPageViewModel
         OnChanged(nameof(Head));
         OnChanged(nameof(AnswerFiles));
         OnChanged(nameof(HasAnswerFiles));
+        OnChanged(nameof(CanCopyAsContext));
         OnChanged(nameof(AnswerFilesMore));
         OnChanged(nameof(HasAnswerFilesMore));
         OnChanged(nameof(StageMessage));

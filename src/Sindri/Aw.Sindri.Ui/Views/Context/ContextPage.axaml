@@ -172,6 +172,7 @@
             </ItemsControl>
           </ScrollViewer>
           <TextBlock x:Name="ContextAnswerFilesMore" Classes="caption subtle" Text="{Binding AnswerFilesMore}" IsVisible="{Binding HasAnswerFilesMore}" AutomationProperties.Name="{Binding AnswerFilesMore}" />
+          <Button x:Name="ContextCopyAsContext" Content="{Binding CopyAsContextName}" IsVisible="{Binding CanCopyAsContext}" Click="OnCopyAsContext" HorizontalAlignment="Left" AutomationProperties.Name="{Binding CopyAsContextName}" />
           <StackPanel x:Name="ContextAnswerTests" IsVisible="{Binding HasAnswerTests}" Spacing="2" AutomationProperties.Name="{Binding AnswerTestsName}">
             <TextBlock Classes="caption subtle" Text="{Binding AnswerTestsName}" />
             <ItemsControl ItemsSource="{Binding AnswerTests}">
