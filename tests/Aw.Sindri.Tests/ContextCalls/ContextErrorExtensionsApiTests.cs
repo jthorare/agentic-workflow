@@ -71,6 +71,31 @@ public sealed class ContextErrorExtensionsApiTests
         }
     }
 
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task An_ambiguous_anchor_with_a_planted_secret_is_only_code_and_message_over_mcp_with_no_secret()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await ContextMapApiTests.Approved(sessions: true, ct);
+        await ContextMapApiTests.Import(host, AnchorSecretMap.WriteTo(host.Home));
+        await using var mcp = await McpSession.Open(host, FixtureMap.Repo, ct);
+        var lenses = JsonSerializer.Serialize(new Dictionary<string, string[]> { ["anchors"] = [AnchorSecretMap.Shared, AnchorSecretMap.Other] });
+        var node = JsonSerializer.Serialize(new Dictionary<string, string> { ["key"] = AnchorSecretMap.Shared });
+
+        foreach (var (tool, args) in new[] { ("context_lenses", lenses), ("context_node", node) })
+        {
+            var result = await mcp.Call(tool, args, ct);
+
+            Assert.Equal(true, result.IsError);
+            var content = result.StructuredContent!.Value;
+            Assert.Equal(["code", "message"], content.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+            Assert.Equal("SND-CONTEXT-037", content.GetProperty("code").GetString());
+            Assert.DoesNotContain(ContextMcpTests.PlantedSecret, content.GetProperty("message").GetString(), StringComparison.Ordinal);
+            Assert.All(result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>(), b => Assert.DoesNotContain(ContextMcpTests.PlantedSecret, b.Text, StringComparison.Ordinal));
+            Assert.DoesNotContain("candidates", content.GetRawText(), StringComparison.Ordinal);
+            Assert.DoesNotContain("choices", content.GetRawText(), StringComparison.Ordinal);
+        }
+    }
+
     private static List<string> Strings(string body, string member) =>
         [.. JsonDocument.Parse(body).RootElement.GetProperty(member).EnumerateArray().Select(e => e.GetString()!)];
 }
