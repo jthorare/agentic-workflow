@@ -238,7 +238,7 @@ appends `problem.overridden` again for every override the file holds, up to 50.
 `problem-sync` delivers each event at least once. It writes the stored row first, with the new events in a `pending` list, then appends
 them in order and clears the list. A killed process (the hook's `timeout 10`) or a failed append leaves the events pending, and the
 next run appends them before its own. An event can appear twice: two runs at once can both find the same pending events, and a
-crash after an append but before the clear repeats it, so two runs that race can write duplicate events, not only crash. The counts a run prints are the events it appended, retried pending ones included. While the event store keeps failing, the pending list has no cap and grows by every edge the file produces (about 300 bytes per event); it empties on the first run that appends. A version 1 row (no `pending`) still reads as the same open set.
+crash after an append but before the clear repeats it, so two runs that race can write duplicate events. The counts a run prints are the events it appended, retried pending ones included. While the event store keeps failing, the pending list has no cap and grows by every edge the file produces (about 300 bytes per event); it empties on the first run that appends. A version 1 row (no `pending`) still reads as the same open set.
 
 The store keeps one small row per session that ever had a retry guard file; nothing prunes them yet.
 

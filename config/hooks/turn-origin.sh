@@ -22,7 +22,7 @@ sweep_old_sessions() {
   [ -d "$SESSIONS_DIR" ] && find "$SESSIONS_DIR" -maxdepth 1 -name '*.json' -mtime +0 -delete 2>/dev/null
   [ -d "$RETRY_DIR" ] && find "$RETRY_DIR" -maxdepth 1 -name '*.json' -mtime +0 -delete 2>/dev/null
   [ -d "$RETRY_DIR" ] && find "$RETRY_DIR" -maxdepth 1 -name '*.synced' -mtime +6 -delete 2>/dev/null
-  [ -d "$FEED_DIR" ] && find "$FEED_DIR" -mindepth 2 -maxdepth 2 -name '*.json' -mtime +0 -delete 2>/dev/null
+  [ -d "$FEED_DIR" ] && find "$FEED_DIR" -mindepth 2 -maxdepth 2 \( -name '*.json' -o -name '*.json.tmp.*' \) -mtime +0 -delete 2>/dev/null
   return 0
 }
 

@@ -162,6 +162,7 @@ killed wrapper leaves no file behind.
 - **Exit code.** The script's own. `1` when the result pipe ends without one.
 - **`TERM` and `INT`.** The wrapper sends the signal on to the script's pid, so the script's own trap runs (`TERM` only on bash 3.2, see Limits). The wrapper ends
   when the script does and exits with what the script returned: `143` or `130` when the signal ended it. The wrapper still writes the record.
+  The signal goes to the script's pid only, so a `TERM` sent to `hook-run.sh` alone (nothing does that today) makes a hook with a `TERM` trap wait for its foreground command before the trap runs.
 - **What Claude Code sends at a hook timeout** (measured on Claude Code 2.1.333 at a `UserPromptSubmit` timeout, issue 4621;
   other events untested). It sends `TERM` to the whole process group of the `sh -c` that runs the command line.
   So the script and every child get it straight from the host (no hook leaves the group today). At a timeout it never sends
@@ -186,7 +187,7 @@ Limits:
   shell can't trap a signal it inherits as ignored, so an `INT` never reaches the script's trap and the script runs on.
   `TERM` works. At a timeout the host sends only `TERM`, so a timeout works the same as on bash 5.
 - bash 3.2.57 (the `bash:3.2` Docker image, on Linux) ran eight checks by hand. They were passthrough, a NUL in the payload
-  and in the output, closed stdin, 1 MiB of stdin, `TERM` and `INT`. All match bash 5.2 except the missing script's exit code and `INT`, both
+  and in the output, closed stdin, 1 MiB of stdin, a missing script (exit 126), `TERM` and `INT`. All match bash 5.2 except the missing script's exit code and `INT`, both
   above. Nobody has run them on a Mac yet.
 
 ### Which Claude hooks are wrapped
