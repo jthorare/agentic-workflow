@@ -91,6 +91,7 @@ internal sealed partial class WholeMapCanvas : Control
     {
         if (InStuckHeading(at))
         {
+            _ = Map?.ClearPin();   // a click on a stuck heading lets a pinned node go, like any empty canvas
             return;
         }
 
