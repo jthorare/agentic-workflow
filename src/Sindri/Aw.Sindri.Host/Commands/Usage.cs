@@ -152,6 +152,7 @@ internal static class Usage
         "       sindri wf runs <slug> [--status S] [--since T] [--until T] [--before R] [--json]   a workflow's runs, newest first, 50 a page, with status and trigger; --status running|ended|failed|cancelled (comma-separated), --since and --until ISO-8601 start times, --before <run> the older page (exit 0 ok, 1 not running, 2 unknown or invalid)",
         "       sindri wf seen <run> [--json]   mark a failed run seen, so its Home row clears (exit 0 ok, 1 not running, 2 refused or unknown)",
         "       sindri wf run-show <run> [--json]   one run with what each node did (exit 0 ok, 1 not running, 2 unknown)",
+        "       sindri wf trigger-events --kind <kind> [--connection <name>] [--filter <expression>] [--limit <n>] [--json]   the last events of a kind Sindri saw (10 by default), newest first, each with whether a trigger with that filter would take it and why not (exit 0 ok, 1 not running, 2 usage)",
         "       sindri wf create <slug> (--template <name> | --file <spec.json>) [--json]   make a workflow, off, at revision 1, from a starter template or a spec file (exit 0 ok, 1 not running, 2 refused)",
         "       sindri wf edit <slug> --base <revision> (--ops <json> | --ops-file <file> | --file <spec.json>) [--json]   edit by ops (all apply or none) or replace the whole graph; a stale --base is refused with the current revision",
         "       sindri wf validate --slug <slug> [--revision <n>] [--json]   check a stored workflow as if it were being activated (the file form above runs in process)",

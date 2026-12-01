@@ -51,6 +51,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true),
     ]);
 
+    /// <summary>workflow_trigger_events: each event's one-line summary and its trigger payload, text a provider wrote (titles, authors, bodies, branch names).</summary>
+    internal static FencePlan WorkflowTriggerEvents { get; } = new("sindri:workflow-event", [new("events[].summary"), new("events[].payload", EveryString: true)]);
+
     /// <summary>sindri_projects: the Linear-sourced text of every card (name, description, lead's name) in the three lists, and the viewer's name; the owner's notes (free text a session reads) and each open PR's title (forge text); the owner's links stay plain.</summary>
     internal static FencePlan Projects { get; } = new("sindri:project",
     [

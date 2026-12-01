@@ -6,6 +6,7 @@ using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowBlocks;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Features.ListWorkflows;
+using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Features.SearchWorkflowDocs;
 
 namespace Aw.Sindri.Host.Commands;
@@ -27,6 +28,26 @@ internal static class WfReadText
         foreach (var w in answer.Workflows)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"{w.Slug.Value}  {w.Name}  {Active(w.ActiveRevision)}  r{w.LatestRevision} saved by {w.ChangedBy} {Time(w.ChangedAt)}\n");
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>One line per seen event: delivery id, connection, time, the summary, and "would match" or "would not match: why". The summary is provider text.</summary>
+    internal static string TriggerEvents(ListTriggerEventsResponse answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        if (answer.Events.Count == 0)
+        {
+            return $"None seen yet for {answer.Kind}.\n";
+        }
+
+        var text = new StringBuilder();
+        _ = text.Append(CultureInfo.InvariantCulture, $"{answer.Kind}: {answer.Events.Count} events, newest first\n");
+        foreach (var e in answer.Events)
+        {
+            var verdict = e.WouldMatch ? "would match" : e.WhyNot is { Length: > 0 } why ? $"would not match: {why}" : "would not match";
+            _ = text.Append(CultureInfo.InvariantCulture, $"{e.DeliveryId}  {e.Connection}  {Time(e.OccurredAt)}  {e.Summary}  {verdict}\n");
         }
 
         return text.ToString();

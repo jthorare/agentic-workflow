@@ -5,13 +5,14 @@ using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowBlocks;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Features.ListWorkflows;
+using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Features.SearchWorkflowDocs;
 
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri wf list', 'wf show &lt;slug&gt; [--revision &lt;n|latest&gt;]', 'wf runs &lt;slug&gt; [--status S] [--since T] [--until T] [--before R]' and 'wf run-show &lt;run&gt;' (each with --json): clients of GET /sindri/workflows, /sindri/workflows/{slug}, /sindri/workflows/{slug}/runs and
-/// /sindri/workflow-runs/{run}. They read the routes and never start the control plane. Exit 0 ok (an empty list included), 1 when Sindri isn't running, 2 on usage or any other error.
+/// 'sindri wf list', 'wf show &lt;slug&gt; [--revision &lt;n|latest&gt;]', 'wf runs &lt;slug&gt; [--status S] [--since T] [--until T] [--before R]', 'wf run-show &lt;run&gt;' and 'wf trigger-events --kind K' (each with --json): clients of GET /sindri/workflows, /sindri/workflows/{slug}, /sindri/workflows/{slug}/runs and
+/// /sindri/workflow-runs/{run} and /sindri/workflows/trigger-events. They read the routes and never start the control plane. Exit 0 ok (an empty list included), 1 when Sindri isn't running, 2 on usage or any other error.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
@@ -80,8 +81,18 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output)
         return await Print(answer, args, WfReadText.Run, ct).ConfigureAwait(false);
     }
 
-    // Stub (red): 'sindri wf trigger-events' is built in the next commit.
-    internal Task<int> TriggerEvents(string[] args, CancellationToken ct) => output.Text(string.Empty, 0);
+    internal async Task<int> TriggerEvents(string[] args, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var query = WfTriggerEventsArgs.Query(args);
+        if (query.IsError)
+        {
+            return await output.Error(query.Error).ConfigureAwait(false);
+        }
+
+        var answer = await client.Get<ListTriggerEventsResponse>("/sindri/workflows/trigger-events" + query.Value, ct).ConfigureAwait(false);
+        return await Print(answer, args, WfReadText.TriggerEvents, ct).ConfigureAwait(false);
+    }
 
     internal async Task<int> Blocks(string[] args, CancellationToken ct)
     {

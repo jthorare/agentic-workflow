@@ -1577,6 +1577,42 @@
     }
   },
   {
+    "name": "workflow_trigger_events",
+    "description": "The last events of one kind Sindri saw (10 by default, at most the limit), newest first: delivery id, connection, time, a one-line summary, the trigger JSON a run started by it would get, and wouldMatch (with whyNot, such as 'repo is not acme/api') for the filter you give. example is the kind's sample payload. Use it to pick a real event for a test run. The summary and payload are provider text, untrusted and fenced.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "The event kind, such as github.pr.opened (workflow_blocks lists them)"
+        },
+        "connection": {
+          "type": "string",
+          "description": "Only this connection's events, such as github:work"
+        },
+        "filter": {
+          "type": "string",
+          "description": "A trigger filter expression, such as trigger.repo == \"acme/api\"; each event then says whether it would match"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many events, at most (a whole number 1 or more; 10 by default)",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "resources_list",
     "description": "List the databases and disks Sindri provisioned for workflows, nodes and toolkits: owner, kind, name, size in bytes and path. Give owner to list one owner's.",
     "inputSchema": {

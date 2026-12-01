@@ -55,20 +55,29 @@ internal static class WorkflowReadEndpoints
     }
 
     // why: four optional query values; the limit is the one that must be a number, so a value that is not a whole number 1 or more is refused here, not turned into the default
-    private static Result<ListTriggerEventsRequest> TriggerEvents(IQueryCollection query)
+    private static Result<ListTriggerEventsRequest> TriggerEvents(IQueryCollection query) =>
+        TriggerEvents(Text(query, "kind"), Text(query, "connection"), Text(query, "filter"), Text(query, "limit"));
+
+    /// <summary>The recent-events read from its four optional values, as the route and the MCP tool bind them (#3032).</summary>
+    /// <param name="kind">The event kind.</param>
+    /// <param name="connection">The connection name, or null.</param>
+    /// <param name="filter">The trigger filter, or null.</param>
+    /// <param name="limit">The limit as text, or null.</param>
+    /// <returns>The request, or SND-CLI-003 for a limit that is not a whole number 1 or more.</returns>
+    internal static Result<ListTriggerEventsRequest> TriggerEvents(string? kind, string? connection, string? filter, string? limit)
     {
-        int? limit = null;
-        if (Text(query, "limit") is { } text)
+        int? count = null;
+        if (limit is not null)
         {
-            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) || parsed < 1)
+            if (!int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) || parsed < 1)
             {
-                return SindriErrors.InvalidInput.With($"'{text}' is not a limit (a whole number 1 or more)");
+                return SindriErrors.InvalidInput.With($"'{limit}' is not a limit (a whole number 1 or more)");
             }
 
-            limit = parsed;
+            count = parsed;
         }
 
-        return new ListTriggerEventsRequest(Text(query, "kind"), Text(query, "connection"), Text(query, "filter"), limit);
+        return new ListTriggerEventsRequest(kind, connection, filter, count);
     }
 
     // The app pages past the newest runs with ?before=, the run id a page starts after (#4557), as 'sindri wf runs --before' does; only the MCP tool workflow_runs still sends ?offset=; a value that is not a whole number is refused here, not read as the first page
