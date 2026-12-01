@@ -55,10 +55,15 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
             return running.Error;
         }
 
-        _ = runs;   // red stub: the fix reads the newest ended test
+        var tested = await Tested(record.Id, shown.Value.Revision, cancellationToken).ConfigureAwait(false);
+        if (tested.IsError)
+        {
+            return tested.Error;
+        }
+
         return new GetWorkflowResponse(record.Id, record.Slug, record.Name, shown.Value.Revision, record.ActiveRevision, record.LatestRevision, record.ArchivedAt, record.CreatedBy,
             newest.Value.CreatedBy, newest.Value.CreatedAt, shown.Value.SpecHash, SpecJson(shown.Value.Spec), WorkflowPositions.Of(shown.Value.Spec), [.. shown.Value.Spec.Nodes.Select(Summary)],
-            WorkflowNextRun.Of(record, running.Value.Spec, clock.GetUtcNow()));
+            WorkflowNextRun.Of(record, running.Value.Spec, clock.GetUtcNow()), tested.Value);
     }
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
@@ -81,6 +86,18 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
     // why: triggers fire the ACTIVE revision, so the next run is its schedule's, also when the request shows another revision (the list row says the same)
     private async ValueTask<Result<WorkflowRevision>> Running(WorkflowRecord record, Result<WorkflowRevision> shown, CancellationToken cancellationToken) =>
         record.ActiveRevision is { } active && active != shown.Value.Revision ? await workflows.GetRevision(record.Id, active, cancellationToken).ConfigureAwait(false) : shown;
+
+    // why: tested means the newest ended test of this revision passed; a later failed test clears it, and a test still running changes nothing (spec 2026-11-12 §3.2, §5.3)
+    private async ValueTask<Result<TestedView?>> Tested(WorkflowId workflow, int revision, CancellationToken cancellationToken)
+    {
+        var latest = await runs.LatestEndedTest(workflow, revision, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError)
+        {
+            return latest.Error;
+        }
+
+        return latest.Value is { Status: WorkflowRunStatus.Succeeded } passed ? new TestedView(passed.Id, TestedMode.Of(passed.TestOptions)) : (TestedView?)null;
+    }
 
     // why: GraphJson.Write always writes a JSON object, so Parse never answers null
     private static JsonNode SpecJson(GraphSpec spec) => JsonNode.Parse(GraphJson.Write(spec))!;
