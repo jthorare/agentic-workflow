@@ -4,7 +4,7 @@ namespace Aw.Sindri.Tests.Notes;
 
 public sealed class NoteLinksTests
 {
-    private static string Show(IReadOnlyList<NoteLink> links) => string.Join("|", links.Select(l => $"{l.Target}/{l.Alias}/{l.Heading}@{l.Start}+{l.Length}"));
+    private static string Show(IReadOnlyList<NoteLink> links) => string.Join('|', links.Select(l => FormattableString.Invariant($"{l.Target}/{l.Alias}/{l.Heading}@{l.Start}+{l.Length}")));
 
     [Fact, Trait("Lane", "unit")]
     public void A_link_has_a_target_an_optional_alias_and_an_optional_heading()

@@ -4,7 +4,7 @@ namespace Aw.Sindri.Tests.Notes;
 
 public sealed class NoteMentionsTests
 {
-    private static string Show(IReadOnlyList<NoteMention> hits) => string.Join("|", hits.Select(h => $"{h.Start}+{h.Length}"));
+    private static string Show(IReadOnlyList<NoteMention> hits) => string.Join('|', hits.Select(h => FormattableString.Invariant($"{h.Start}+{h.Length}")));
 
     private static NoteMention At(string text, string needle, int nth = 0)
     {
