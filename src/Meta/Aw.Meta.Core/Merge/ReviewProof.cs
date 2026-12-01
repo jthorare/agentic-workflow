@@ -9,33 +9,46 @@ public static partial class ReviewProof
 {
     /// <summary>Collects the review facts for <paramref name="pr"/>.</summary>
     /// <param name="messages">Every inbound message, oldest first.</param>
-    /// <param name="reviewer">The reviewer lane's session name ("team-lane").</param>
     /// <param name="pr">The pull request number.</param>
-    /// <param name="address">The sender address of the reviewer lane's running session; null when none was found.</param>
     /// <param name="countsMode">Whether the team's review.mode is "counts": the sender of the first ready then owns the pull request's readies (#3854).</param>
+    /// <param name="reviewer">The reviewer lane: its session name ("team-lane") and the sender address of its running session (null when none was found).</param>
+    /// <param name="qa">The team's qa lane (review.qaLane), whose standing hold also stops the review path; null when the team has none.</param>
     /// <returns>The reviewer's standing OK (with its qa line) and the newest ready message that counts, with its counts.</returns>
-    public static ReviewFacts Collect(IReadOnlyList<InboxMessage> messages, string reviewer, int pr, string? address, bool countsMode)
+    public static ReviewFacts Collect(IReadOnlyList<InboxMessage> messages, int pr, bool countsMode, LaneRef reviewer, LaneRef? qa = null)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(reviewer);
 
         // Replay the reviewer's lines in order: an OK sets the standing OK and lifts a hold, a HOLD clears the OK and stands as
         // the hold. A later message that names neither keeps whatever stands, so a reviewer's unrelated message never voids an OK.
         var standing = Standing.None;
-        foreach (var message in messages.Where(m => m.IsFromLane(reviewer, address, StringComparison.Ordinal)))
+        foreach (var message in messages.Where(m => m.IsFromLane(reviewer.Name, reviewer.Address, StringComparison.Ordinal)))
         {
             standing = Replay(message.Body, pr, standing);
+        }
+
+        var qaStanding = QaStanding.None;
+        if (qa is not null)
+        {
+            foreach (var message in messages.Where(m => m.IsFromLane(qa.Name, qa.Address, StringComparison.Ordinal)))
+            {
+                qaStanding = ReplayQa(message.Body, pr, qaStanding);
+            }
         }
 
         var (ready, owner, ignored) = PickReady(messages, pr, countsMode);
         return new ReviewFacts
         {
-            Reviewer = reviewer,
+            Reviewer = reviewer.Name,
             CountsMode = countsMode,
             ReadyOwner = owner,
             IgnoredReadyFrom = ignored?.FromName,
             IgnoredReadySha = ignored is null ? null : ReadySha(ignored.Body),
             OkSha = standing.Ok,
             Hold = standing.Hold,
+            QaLane = qa?.Name,
+            QaHold = qaStanding.Hold,
+            QaPassedShas = qaStanding.Passed,
             QaNotYet = standing.Qa.NotYet,
             QaSha = standing.Qa.Sha,
             ReadySha = ready is null ? null : ReadySha(ready.Body),
@@ -111,6 +124,50 @@ public static partial class ReviewProof
         return standing;
     }
 
+    // What the qa lane's lines leave standing: a hold line and the shas of the "qa passed" lines that came after it.
+    private readonly record struct QaStanding(string? Hold, IReadOnlyList<string> Passed)
+    {
+        public static QaStanding None => new(Hold: null, []);
+    }
+
+    // One qa message, line by line: "qa holds #pr" or "HOLD #pr" sets the hold and forgets earlier passes; "OK #pr at sha" lifts it;
+    // "qa passed sha" (no pr on the line) is kept while a hold stands, and the check decides whether it names the head.
+    private static QaStanding ReplayQa(string body, int pr, QaStanding standing)
+    {
+        var lines = body.Split('\n');
+        lines[0] = NoticeRule.StripTag(lines[0].Trim());
+        try
+        {
+            foreach (var line in lines)
+            {
+                standing = QaLineStep(line, pr, standing);
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return standing;
+        }
+
+        return standing;
+    }
+
+    private static QaStanding QaLineStep(string line, int pr, QaStanding standing)
+    {
+        if ((QaHoldLine.Match(line) is { Success: true } hold && SamePr(hold, pr)) || (HoldLine.Match(line) is { Success: true } plain && SamePr(plain, pr)))
+        {
+            return new QaStanding(line.Trim(), []);
+        }
+
+        if (OkLine.Match(line) is { Success: true } ok && SamePr(ok, pr))
+        {
+            return QaStanding.None;
+        }
+
+        return standing.Hold is not null && QaLine.Match(line) is { Success: true } passed && passed.Groups["sha"].Success
+            ? standing with { Passed = [.. standing.Passed, passed.Groups["sha"].Value] }
+            : standing;
+    }
+
     private static bool SamePr(Match match, int pr) =>
         int.TryParse(match.Groups["pr"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n == pr;
 
@@ -183,6 +240,9 @@ public static partial class ReviewProof
 
     [GeneratedRegex(@"\A[ \t]*HOLD #(?<pr>[0-9]+)(?![0-9A-Za-z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
     private static partial Regex HoldLine { get; }
+
+    [GeneratedRegex(@"\A[ \t]*qa holds #(?<pr>[0-9]+)(?![0-9A-Za-z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
+    private static partial Regex QaHoldLine { get; }
 
     [GeneratedRegex(@"\A[ \t]*qa (?:not yet|passed (?<sha>[0-9a-f]{7,40}))(?![0-9A-Za-z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
     private static partial Regex QaLine { get; }
