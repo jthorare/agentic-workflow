@@ -1,4 +1,6 @@
+using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Features.DiffWorkflow;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -14,6 +16,26 @@ internal static class WorkflowDiffEndpoint
     /// <param name="from">The ?from= value: the revision before.</param>
     /// <param name="to">The ?to= value: the revision after.</param>
     /// <returns>The request, or SND-CLI-003 invalid input.</returns>
-    internal static Result<DiffWorkflowRequest> Bind(string slug, string? from, string? to) =>
-        new DiffWorkflowRequest(Aw.Sindri.Core.Graph.Ids.WorkflowSlug.From("stub"), From: 0, To: 0);   // red: the stub
+    internal static Result<DiffWorkflowRequest> Bind(string slug, string? from, string? to)
+    {
+        var parsed = WorkflowReadEndpoints.Slug(slug);
+        if (parsed.IsError)
+        {
+            return parsed.Error;
+        }
+
+        if (from is null || to is null)
+        {
+            return SindriErrors.InvalidInput.With("send both saved revisions to compare as ?from=<n>&to=<m> (whole numbers 1 or more)");
+        }
+
+        var before = Revision(from);
+        var after = before.IsError ? before : Revision(to);
+        return after.IsError ? after.Error : new DiffWorkflowRequest(parsed.Value, before.Value, after.Value);
+    }
+
+    private static Result<int> Revision(string text) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1
+            ? number
+            : SindriErrors.InvalidInput.With($"'{text}' is not a revision (a whole number 1 or more)");
 }
