@@ -39,7 +39,7 @@ public sealed class ConceptTabInFlightTests
     private static RouteAnswer Answer(WholeMapQuery query) =>
         query.Concept is null ? ContextAnswers.WholeMap(query)
         : (query.ConceptTab is null || string.Equals(query.ConceptTab, "pages", StringComparison.Ordinal)) ? new RouteAnswer(HttpStatusCode.OK, JsonSerializer.Serialize(PagesSectionTests.Scheduling(), SindriApiClient.Json))
-        : new RouteAnswer(HttpStatusCode.OK, JsonSerializer.Serialize(List(query.ConceptTab!, query.Page), SindriApiClient.Json));
+        : new RouteAnswer(HttpStatusCode.OK, JsonSerializer.Serialize(List(query.ConceptTab, query.Page), SindriApiClient.Json));
 
     // The owner opens Billing: its member list, the All tab, is on the stage.
     private static async Task<(ContextPageViewModel Page, FakeSindriApi Api)> Opened()

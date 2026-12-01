@@ -103,7 +103,9 @@ internal static class ConceptScope
     {
         EdgeType.Implements or EdgeType.Decides => core.Contains(edge.To.Value) && !core.Contains(edge.From.Value),
         EdgeType.Expresses => edge.From.Kind == NodeKind.Action && core.Contains(edge.From.Value) && !core.Contains(edge.To.Value),
-        _ => false,
+        EdgeType.PartOf or EdgeType.On or EdgeType.MovesTo or EdgeType.Reads or EdgeType.Writes or EdgeType.DependsOn or EdgeType.StepOf
+            or EdgeType.Tests or EdgeType.Mentions or EdgeType.Quotes or EdgeType.Supersedes or EdgeType.BelongsTo or EdgeType.Tags => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.Type, message: null),
     };
 
     // The nodes that express the concept, and each action's pages.

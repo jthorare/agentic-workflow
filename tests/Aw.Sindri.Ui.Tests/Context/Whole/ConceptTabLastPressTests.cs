@@ -46,7 +46,7 @@ public sealed class ConceptTabLastPressTests
     private static RouteAnswer Answer(WholeMapQuery query, string version) =>
         query.Concept is null ? ContextAnswers.WholeMap(query)
         : (query.ConceptTab is null || string.Equals(query.ConceptTab, "pages", StringComparison.Ordinal)) ? Json(PagesSectionTests.Scheduling() with { MapVersion = version })
-        : Json(List(query.ConceptTab!, query.Page, version));
+        : Json(List(query.ConceptTab, query.Page, version));
 
     private static RouteAnswer StatusAt(int number) =>
         new(HttpStatusCode.OK, GoldenFiles.Api("context-map", "map-tabs-anchor").Replace("\"number\": 1", $"\"number\": {number.ToString(CultureInfo.InvariantCulture)}", StringComparison.Ordinal));

@@ -43,7 +43,7 @@ public sealed class OpenedConceptSeenTests
     private static RouteAnswer Answer(WholeMapQuery query, bool pages) =>
         query.Concept is null ? ContextAnswers.WholeMap(query)
         : (query.ConceptTab is null || string.Equals(query.ConceptTab, "pages", StringComparison.Ordinal)) ? Json(PagesSectionTests.Scheduling())
-        : Json(List(query.ConceptTab!, query.Page, pages));
+        : Json(List(query.ConceptTab, query.Page, pages));
 
     private static void Rebuild(FakeSindriApi api, params string[] keys) =>
         api.ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok([AConcepts.Concept(Billing, "Billing") with { SuggestedPages = keys }]));
