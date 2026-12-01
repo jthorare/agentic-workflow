@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -57,7 +58,7 @@ public sealed class WholePillPlacerTests
         var placed = WholePillPlacer.Place([Measured("part of", 100, 100, 60, 40), Measured("reads", 100, 100, 60, 40)]);
 
         Assert.Equal(2, placed.Count);
-        Assert.True(Math.Abs(placed[0].Y - placed[1].Y) >= 40, $"the labels are {Math.Abs(placed[0].Y - placed[1].Y):0.#} px apart, they are 40 px high");
+        Assert.True(Math.Abs(placed[0].Y - placed[1].Y) >= 40, string.Create(CultureInfo.InvariantCulture, $"the labels are {Math.Abs(placed[0].Y - placed[1].Y):0.#} px apart, they are 40 px high"));
     }
 
     [Fact]
