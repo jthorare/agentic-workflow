@@ -188,13 +188,13 @@ The retry guard (`config/hooks/retry-record.sh`, `retry-gate.sh`; issue 4248) ke
    `--json` and resolves what the store held. The hook removes the marker only when the sync ran and passed: exit 0 and one JSON object
    on stdout. The team gate can let the hook through with exit 0 and no output (several teams, none selected). That counts as a failed try.
 
-A failed try (a non-zero exit, a spent budget, or no output) keeps the marker and adds 1 to the count in it. After 5 tries
+A failed try (a non-zero exit, a spent budget, or output that is not a JSON object) keeps the marker and adds 1 to the count in it. After 5 tries
 (`PROBLEM_SYNC_MAX_TRIES` in `meta-stop-gate.sh`) the hook stops syncing for that session and logs one last line,
 `HOOK-FAILOPEN problem-sync-gave-up-<cause>`. The marker stays until the 7 day sweep. If the folder is read-only, the hook can't write
 the count, so it tries once at every Stop and logs one `HOOK-FAILOPEN` line each time. It never loops without a line.
 
 A session with neither file costs two file tests and no extra call: `stop-check` still runs at every Stop. The hook runs `problem-sync` only
-for a plain session id. Every sync has a budget of `AW_META_PROBLEM_SYNC_BUDGET_MS` (default 10000). The hook uses `timeout` when the box
+for a plain session id. Every sync has a budget of `AW_META_PROBLEM_SYNC_BUDGET_MS` (default 10000; 0 or a value that is not a number means the default). The hook uses `timeout` when the box
 has it. Without it (stock macOS) a watchdog kills the call and its children (`config/lib/kill-tree.sh`). The hook never blocks or fails the stop:
 it drops the output, and a failure only logs `HOOK-FAILOPEN problem-sync-<cause>`, with `exit-N` (124 or 137 when the budget ended
 the call), `not-run` or `marker-stuck` (the marker can't be removed). `stop-check` is called as before.

@@ -14,7 +14,7 @@ contract: bump `v`.
   rule). A call whose payload has no such id goes to `_nosid.jsonl`, with `"sid":null`.
 - The writer opens only a regular file, or creates one. A symlink, FIFO or device at the file's path is never opened, so
   the call writes nothing. An unwritable folder also writes nothing. None of these change what the hook prints or exits with.
-- One line per call, about 210 bytes (the example below is 209), appended with one `printf >>`. Lines stay far under `PIPE_BUF`, so parallel hooks of one
+- One line per call, 200 to 260 bytes (a real Claude line is 255, 261 with an `hv`, because the session id appears in `sid` and in `call`; the example below is 209), appended with one `printf >>`. Lines stay far under `PIPE_BUF`, so parallel hooks of one
   session never mix their lines.
 - **Size cap.** Past `AW_HOOK_COST_MAX_BYTES` (default 4194304, 4 MiB) a session file gets a `<file>.full` marker, and from then
   on the writer stops at one `[ -e ]` test. The size is checked on about 1 write in 64 (one `wc -c`), so a file can pass the cap
@@ -166,7 +166,10 @@ Limits:
 - The wrapper drops a NUL byte in the payload or in the output. bash can't hold one in a variable. The 10 wrapped hooks read and
   write JSON, which has none.
 - The wrapper returns when both streams end. A script that leaves a background process with its stdout or stderr open keeps
-  the wrapper waiting for that process. The wrapped hooks send such output to `/dev/null` or a file.
+  the wrapper waiting for that process, so a wrapped hook redirects its background jobs. The wrapped hooks send such output to
+  `/dev/null` or a file. A `TERM` or `INT` after the script has exited still ends the wrapper at once (exit `143` or `130`,
+  record written), whatever child holds the streams.
+- On bash older than 4.1 a NUL byte ends the text read at that point (the rest of that stream is lost, not skipped).
 - bash older than 4.1 (macOS `/bin/bash` 3.2) reads the payload one byte per call. That takes about 0.35 s for 1 MiB,
   against 0.05 s. Only bash 5.2 has run the signal tests.
 
