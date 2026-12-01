@@ -5,7 +5,6 @@ using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Context.Concepts;
 using Aw.Sindri.Ui.ViewModels;
-using Aw.Sindri.Ui.ViewModels.Context;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 namespace Aw.Sindri.Ui.Tests.Context.Whole;
@@ -46,8 +45,8 @@ public sealed class ConceptPagesTabFocusHintTests
             WholeMapAnswer = query => query.Concept is null
                 ? ContextAnswers.WholeMap(query)
                 : new RouteAnswer(System.Net.HttpStatusCode.OK, JsonSerializer.Serialize(List(), SindriApiClient.Json)),
+            ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok([AConcepts.Concept("concept:billing", "Billing")])),
         };
-        api.ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok([AConcepts.Concept("concept:billing", "Billing")]));
         var page = await ConceptPage.Shown(api, new Preferences(new InMemoryPreferencesStore()));
         await page.OpenConcept("concept:billing", Token);
         var listHint = page.KeyHints;
