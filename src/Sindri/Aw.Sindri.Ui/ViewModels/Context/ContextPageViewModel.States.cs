@@ -90,14 +90,14 @@ internal sealed partial class ContextPageViewModel
     public ControlViewModel? ProblemFix => HasProblem && string.Equals(_problemCode, NoMapCode, StringComparison.Ordinal) ? BuildControl ??= MakeBuildControl() : null;
 
     private string? _problemCode;
-    private bool _problemIsMiss;
+    private bool ProblemIsMiss { get; set; }
 
     // The sentence, its code and its miss mark change together, so none outlives the words it came with.
     private void SetProblem(string text, string? code = null, bool miss = false)
     {
         Problem = text;
         _problemCode = code;
-        _problemIsMiss = miss;
+        ProblemIsMiss = miss;
     }
 
     // A search that found nothing, or several items: the two refusals that read as a plain sentence with Clear (#3677).

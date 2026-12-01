@@ -50,7 +50,7 @@ internal sealed partial class ContextPageViewModel
     public bool HasProblem => Problem.Length > 0;
 
     /// <summary>True when the last search found nothing, or several items, or none of an answer's items are on the map: a plain sentence with one action, not the refusal banner (#3677).</summary>
-    public bool IsMiss => HasProblem && _problemIsMiss;
+    public bool IsMiss => HasProblem && ProblemIsMiss;
 
     /// <summary>Whether the refusal banner shows: a refusal that is not a miss.</summary>
     public bool ShowBanner => HasProblem && !IsMiss;
