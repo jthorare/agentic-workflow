@@ -42,7 +42,7 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_SINDRI_CHILD:-}" ]; then
     _aw_kill_tree "$_aw_child"
   ) > /dev/null 2>&1 < /dev/null &
   _aw_wd=$!
-  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
+  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM INT
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
   # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.
