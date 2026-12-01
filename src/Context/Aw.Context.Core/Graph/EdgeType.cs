@@ -69,4 +69,12 @@ public enum EdgeType
     /// <summary>Action or Surface → Concept: how a person meets the concept. Many per source; a feature's single home stays 'belongs-to'. Last because the store and map files key by the enum's names (pages spec §3.2).</summary>
     [JsonStringEnumMemberName("expresses")]
     Expresses,
+
+    /// <summary>Code → Thing: a file defines a service, such as an Effect 'Context.Service' (issue 2983). Last because the store and map files key by the enum's names.</summary>
+    [JsonStringEnumMemberName("provides")]
+    Provides,
+
+    /// <summary>Code → Thing: a file yields or pipes a service another file defines (issue 2983).</summary>
+    [JsonStringEnumMemberName("uses")]
+    Uses,
 }

@@ -10,7 +10,7 @@ namespace Aw.Context.Core.Extract;
 public static class MapExtractor
 {
     /// <summary>The recognizers' version. A backtest's as-of map cache is keyed by it, so a change to what the recognizers find bumps it.</summary>
-    public const int Version = 11;
+    public const int Version = 12;
 
     /// <summary>Extracts the map from the files.</summary>
     /// <param name="repo">The repo (its name joins the evidence keys).</param>
@@ -53,7 +53,8 @@ public static class MapExtractor
         var found = ExtractedMap.Empty.Plus(new ExtractedMap([.. nodes, .. codeNodes, .. importNodes], [.. implements, .. related, .. depends]));
         var withStores = found.Plus(DataStorePass.Run(repo, files, DataStoreAdapters.All, schemaGlobs ?? ContextSettings.DefaultSchemaGlobs));
         var withPages = withStores.Plus(AxamlPass.Run(repo, files));
-        return (withPages.Plus(ActionPass.Run(repo, files, withPages)), timedOut);
+        var withServices = withPages.Plus(EffectServicePass.Run(repo, files));
+        return (withServices.Plus(ActionPass.Run(repo, files, withServices)), timedOut);
     }
 
     private static GraphNode Node(ContextRepoName repo, List<(RepoFile File, Found Found)> hits)

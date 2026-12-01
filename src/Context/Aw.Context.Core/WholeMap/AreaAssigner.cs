@@ -112,7 +112,7 @@ internal sealed class AreaAssigner
         AssignPages();
         Vote(NodeKind.Action, key => Targets(key, EdgeType.On));
         Vote(NodeKind.Flow, key => Sources(key, EdgeType.StepOf));
-        Vote(NodeKind.Thing, key => Sources(key, EdgeType.Reads, EdgeType.Writes));
+        Vote(NodeKind.Thing, key => Sources(key, EdgeType.Reads, EdgeType.Writes, EdgeType.Provides, EdgeType.Uses));
         Vote(NodeKind.Code, key => Targets(key, EdgeType.Implements, EdgeType.Tests));
         AssignIntent();
     }
