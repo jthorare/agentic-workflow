@@ -16,8 +16,24 @@ internal sealed partial class OpsEditor
             _ = upstream.Remove(self);   // a step reads what runs before it, never its own outputs
         }
 
-        var rows = FieldPickerRows.Build(Nodes, upstream, Groups);
+        var rows = FieldPickerRows.Build(Nodes, upstream, Groups, RunsPerItem());
         return (rows, rows.Count == 0 ? Task.CompletedTask : FillSamples(rows));
+    }
+
+    // True when the step on show runs once per item of a for_each (the validator's LoopShape.Repeats: a body step or the collect). A new step placed after the for_each or after a body step joins the body; one placed after the collect does not.
+    private bool RunsPerItem()
+    {
+        if (RunSpecRules.From(SpecRead) is not { } rules)
+        {
+            return false;
+        }
+
+        if (_pending is not { } pending)
+        {
+            return _selected is { } self && rules.ForEachOf(self) is not null;
+        }
+
+        return pending.After is { } after && (rules.IsForEach(after) || (rules.ForEachOf(after) is not null && !rules.IsCollect(after)));
     }
 
     private async Task FillSamples(IReadOnlyList<FieldPickerRowViewModel> rows)

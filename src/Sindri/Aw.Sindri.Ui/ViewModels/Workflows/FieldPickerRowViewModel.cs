@@ -9,16 +9,14 @@ internal sealed class FieldPickerRowViewModel : ObservableObject
     /// <param name="root">What a reference starts with: the step's id, or "trigger" for the trigger.</param>
     /// <param name="field">The output field's name.</param>
     /// <param name="type">The field's type as the block serves it ("string"; a trailing "?" is dropped).</param>
-    internal FieldPickerRowViewModel(string nodeId, string stepTitle, string root, string field, string type)
+    /// <param name="reference">The whole reference when it is not "root.field" ("item", "itemIndex"); null for the usual one.</param>
+    internal FieldPickerRowViewModel(string nodeId, string stepTitle, string root, string field, string type, string? reference = null)
     {
-        (NodeId, StepTitle, Root, Field, Type) = (nodeId, stepTitle, root, field, type.TrimEnd('?'));
+        (NodeId, StepTitle, Field, Type, Reference) = (nodeId, stepTitle, field, type.TrimEnd('?'), reference ?? (root + "." + field));
     }
 
     /// <summary>The id of the step the field belongs to.</summary>
     internal string NodeId { get; }
-
-    // What a reference starts with: the step's id, or "trigger".
-    private string Root { get; }
 
     /// <summary>The step's title.</summary>
     public string StepTitle { get; }
@@ -30,7 +28,7 @@ internal sealed class FieldPickerRowViewModel : ObservableObject
     public string Type { get; }
 
     /// <summary>The reference as the graph validator reads it, without braces ("agent.summary", "trigger.payload").</summary>
-    public string Reference => Root + "." + Field;
+    public string Reference { get; }
 
     /// <summary>The value the last run (or the picked event) held for the field, cut to one short line; null while unknown.</summary>
     public string? Sample { get; private set { Set(ref field, value); OnChanged(nameof(DetailText)); } }

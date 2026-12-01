@@ -273,6 +273,12 @@ internal static partial class Labels
     /// <summary>The picker's note while the last run's values are on the way.</summary>
     internal const string WfPickerLoading = "Reading values from the last run\u2026";
 
+    /// <summary>The title of the picker rows for the current item of a for_each loop (#4774).</summary>
+    internal const string WfPickerLoopTitle = "This loop";
+
+    /// <summary>The title of the picker rows for the running workflow itself (#4774).</summary>
+    internal const string WfPickerWorkflowTitle = "This workflow";
+
     /// <summary>A row's detail when the last run held a value.</summary>
     /// <param name="sample">The value, cut to one line.</param>
     /// <returns>The words.</returns>

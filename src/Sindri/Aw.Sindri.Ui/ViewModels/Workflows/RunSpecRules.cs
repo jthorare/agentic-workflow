@@ -57,6 +57,16 @@ internal sealed class RunSpecRules
     /// <returns>The title.</returns>
     internal string TitleOf(string node) => _titles.GetValueOrDefault(node, string.Empty) is { Length: > 0 } title ? title : node;
 
+    /// <summary>Whether the step is a for_each.</summary>
+    /// <param name="node">The step's id.</param>
+    /// <returns>True for a for_each step.</returns>
+    internal bool IsForEach(string node) => string.Equals(_types.GetValueOrDefault(node), ForEach, StringComparison.Ordinal);
+
+    /// <summary>Whether the step is a collect.</summary>
+    /// <param name="node">The step's id.</param>
+    /// <returns>True for a collect step.</returns>
+    internal bool IsCollect(string node) => string.Equals(_types.GetValueOrDefault(node), Collect, StringComparison.Ordinal);
+
     /// <summary>The for_each a step runs once per item of: its body steps and its collect. Null for a step that runs once.</summary>
     /// <param name="node">The step's id.</param>
     /// <returns>The for_each step's id, or null.</returns>

@@ -9,8 +9,9 @@ internal static class FieldPickerRows
     /// <param name="nodes">The workflow's nodes, in the order served.</param>
     /// <param name="upstream">The ids of the steps the edited one may read (the edited step itself is not among them).</param>
     /// <param name="groups">The block list.</param>
+    /// <param name="inLoop">True when the edited step runs once per item of a for_each: its rows then start with item, itemIndex and the workflow's fields.</param>
     /// <returns>The rows.</returns>
-    internal static IReadOnlyList<FieldPickerRowViewModel> Build(IReadOnlyList<EditorNode> nodes, IReadOnlySet<string> upstream, IReadOnlyList<WorkflowBlockGroup> groups)
+    internal static IReadOnlyList<FieldPickerRowViewModel> Build(IReadOnlyList<EditorNode> nodes, IReadOnlySet<string> upstream, IReadOnlyList<WorkflowBlockGroup> groups, bool inLoop = false)
     {
         var blocks = groups.SelectMany(static g => g.Blocks).ToList();
         List<FieldPickerRowViewModel> trigger = [];
@@ -30,6 +31,17 @@ internal static class FieldPickerRows
             }
         }
 
-        return [.. trigger, .. steps];
+        return [.. LoopRows(inLoop), .. trigger, .. steps];
     }
+
+    // The roots the engine resolves in a config string inside a for_each body (docs/csharp/sindri-graph.md): {{item}}, {{itemIndex}} (counts from 1) and {{workflow.<field>}}.
+    private static List<FieldPickerRowViewModel> LoopRows(bool inLoop) => !inLoop ? [] :
+    [
+        new(string.Empty, Labels.WfPickerLoopTitle, "item", "item", "any", reference: "item"),
+        new(string.Empty, Labels.WfPickerLoopTitle, "itemIndex", "itemIndex", "number", reference: "itemIndex"),
+        new(string.Empty, Labels.WfPickerWorkflowTitle, "workflow", "id", "string"),
+        new(string.Empty, Labels.WfPickerWorkflowTitle, "workflow", "name", "string"),
+        new(string.Empty, Labels.WfPickerWorkflowTitle, "workflow", "runId", "string"),
+        new(string.Empty, Labels.WfPickerWorkflowTitle, "workflow", "revision", "number"),
+    ];
 }
