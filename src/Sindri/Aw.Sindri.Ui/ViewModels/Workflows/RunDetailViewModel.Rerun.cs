@@ -93,6 +93,15 @@ internal sealed partial class RunDetailViewModel
     private Func<string, CancellationToken, Task>? RerunFor(string node) =>
         _rerunnable.Contains(node) && !string.Equals(Failure?.Node, node, StringComparison.Ordinal) ? RerunFrom : null;
 
+    // A read of the open run builds the card and rows again with the action on: while a re-run's call is on the way they are put back off (#4786).
+    private void KeepRerunning()
+    {
+        if (_rerunning)
+        {
+            SetRerunning(on: true);
+        }
+    }
+
     private void SetRerunning(bool on)
     {
         _rerunning = on;
