@@ -347,6 +347,60 @@ test_up_reuses_its_own_run_when_nothing_needs_preparing() {
   [[ "$out" != *"stub stop"* ]] || fail "prepared run: stopped a stack that needed nothing: $out"
 }
 
+# A stub `prepare` that rewrites bun.lock, as a plain `bun install` does when another bun version
+# wrote it.
+commit_lockfile_and_rewrite_it_on_prepare() {
+  local dir="$1"
+  echo committed >"$dir/bun.lock"
+  git -C "$dir" add bun.lock
+  git -C "$dir" -c user.email=t@t -c user.name=t commit -q -m lockfile
+  cat >>"$dir/scripts/worktree.sh" <<EOF
+if [ "\$1" = prepare ]; then echo rewritten >"$dir/bun.lock"; fi
+EOF
+}
+
+# The same, but the rewrite changes whitespace only (another bun version's formatting).
+commit_lockfile_and_reformat_it_on_prepare() {
+  local dir="$1"
+  printf '{\n  "a": 1\n}\n' >"$dir/bun.lock"
+  git -C "$dir" add bun.lock
+  git -C "$dir" -c user.email=t@t -c user.name=t commit -q -m lockfile
+  cat >>"$dir/scripts/worktree.sh" <<EOF
+if [ "\$1" = prepare ]; then printf '{\\n    "a":   1\\n\\n}\\n' >"$dir/bun.lock"; fi
+EOF
+}
+
+test_up_puts_back_a_lockfile_prepare_only_reformatted() {
+  local dir out
+  dir=$(make_stub_worktree)
+  commit_lockfile_and_reformat_it_on_prepare "$dir"
+  # The stub `start` exits at once, so `up` ends with exit 4 after preparing.
+  out=$(UI_BEFORE_AFTER_SSO_CHECK=true UI_BEFORE_AFTER_STATE_DIR="$dir/.state" bash "$STACK" up "$dir" 2>&1 >/dev/null)
+  git -C "$dir" diff --quiet -- bun.lock || fail "reformatted lockfile: not put back: $(cat "$dir/bun.lock")"
+  [[ "$out" == *"whitespace only; put back"* ]] || fail "reformatted lockfile: no note: $out"
+}
+
+test_up_puts_back_and_warns_on_a_lockfile_prepare_changed() {
+  local dir out
+  dir=$(make_stub_worktree)
+  commit_lockfile_and_rewrite_it_on_prepare "$dir"
+  out=$(UI_BEFORE_AFTER_SSO_CHECK=true UI_BEFORE_AFTER_STATE_DIR="$dir/.state" bash "$STACK" up "$dir" 2>&1 >/dev/null)
+  [ "$(cat "$dir/bun.lock")" = committed ] || fail "changed lockfile: not put back: $(cat "$dir/bun.lock")"
+  [[ "$out" == *"warning: prepare changed bun.lock's content (+1 -1 lines)"* ]] || fail "changed lockfile: no warning: $out"
+}
+
+test_up_keeps_a_lockfile_change_made_before_prepare() {
+  local dir
+  dir=$(make_stub_worktree)
+  commit_lockfile_and_rewrite_it_on_prepare "$dir"
+  echo "own change" >"$dir/bun.lock"
+  UI_BEFORE_AFTER_SSO_CHECK=true UI_BEFORE_AFTER_STATE_DIR="$dir/.state" bash "$STACK" up "$dir" >/dev/null 2>&1
+  [ "$(cat "$dir/bun.lock")" = rewritten ] || fail "own lockfile change: install result not kept: $(cat "$dir/bun.lock")"
+}
+
+test_up_puts_back_a_lockfile_prepare_only_reformatted
+test_up_puts_back_and_warns_on_a_lockfile_prepare_changed
+test_up_keeps_a_lockfile_change_made_before_prepare
 test_up_restarts_its_own_run_when_migrations_changed_since_prepare
 test_up_reuses_its_own_run_when_nothing_needs_preparing
 test_up_fails_fast_when_sso_expired
@@ -366,7 +420,7 @@ test_storybook_up_needs_no_sso_and_reuses_its_own_run_until_down
 test_storybook_up_refuses_a_port_held_by_something_unmanaged
 
 if [ "$FAILURES" -eq 0 ]; then
-  echo "17 passed"
+  echo "20 passed"
 else
   echo "$FAILURES failed"
   exit 1

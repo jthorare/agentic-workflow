@@ -115,4 +115,4 @@ wait "$pr_run" || { echo "pr run failed:" >&2; cat "$out/run-pr.log" >&2; failed
 [ "$failed" -eq 0 ] || exit 1
 
 $COMPOSE "$out" --main-sha "$main_sha" --pr-sha "$pr_sha" $compose_options || exit 1
-find "$out" -mindepth 2 \( -name '*.webm' -o -name '*.aria.txt' -o -name '*.axe.json' -o -name '*.figma.txt' -o -name '*.missing.txt' \) | sort
+find "$out" -mindepth 2 \( -name '*.webm' -o -name '*.aria.txt' -o -name '*.axe.json' -o -name '*.error.txt' -o -name '*.figma.txt' -o -name '*.missing.txt' \) | sort
