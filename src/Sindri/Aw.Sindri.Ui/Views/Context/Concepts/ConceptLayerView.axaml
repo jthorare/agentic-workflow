@@ -24,7 +24,8 @@
             Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.MD}">
       <TextBlock Classes="body subtle" Text="{Binding LoadingText}" />
     </Border>
-    <ScrollViewer IsVisible="{Binding !IsLoading}">
+    <!-- The list scrolls on its own and only draws the rows in view (#2976): the notes above it stay put, the list takes the rest of the height. -->
+    <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoading}">
       <StackPanel>
       <TextBlock x:Name="ConceptsTermsNote" Classes="caption subtle" Text="{Binding TermsNote}" IsVisible="{Binding HasTermsNote}" Margin="0,0,0,8" />
       <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8" IsVisible="{Binding ShowNewPin}">
@@ -35,7 +36,20 @@
       <!-- The layer's one status line: a polite live region, so a screen reader hears "Rebuilding the map" and "The map is ready" (pattern: CommandControl's announcer). -->
       <TextBlock x:Name="RebuildLine" Classes="caption" Text="{Binding RebuildText}" IsVisible="{Binding HasRebuildText}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
       <!-- One line per concept (#3677): the name, its file count and when it last changed. Pin shows under the pointer or the keyboard focus; the p key does the same. The summary and terms are the row's tooltip. -->
-      <ItemsControl x:Name="ConceptList" ctl:ResultListKeys.Arrows="True" ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding ListName}">
+      </StackPanel>
+      <ItemsControl x:Name="ConceptList" Grid.Row="1" ctl:ResultListKeys.Arrows="True" ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding ListName}">
+        <ItemsControl.Template>
+          <ControlTemplate>
+            <ScrollViewer>
+              <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ScrollViewer>
+          </ControlTemplate>
+        </ItemsControl.Template>
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
         <ItemsControl.DataTemplates>
           <DataTemplate x:DataType="vm:ConceptHeaderRow">
             <TextBlock Classes="caption subtle" Text="{Binding Text}" Margin="2,12,0,4" AutomationProperties.AutomationId="{Binding AutomationId}" />
@@ -86,7 +100,6 @@
           </DataTemplate>
         </ItemsControl.DataTemplates>
       </ItemsControl>
-      </StackPanel>
-    </ScrollViewer>
+    </Grid>
   </Panel>
 </UserControl>
