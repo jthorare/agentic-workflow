@@ -22,7 +22,15 @@ internal static class ProjectSourceRules
     /// <param name="items">The typed item ids, or null for none.</param>
     /// <returns>The refusal, or null.</returns>
     internal static Error? Check(IReadOnlyList<BranchSource>? branches, IReadOnlyList<string>? items) =>
-        BranchesError(branches) ?? ItemsError(items);
+        Check(branches, items, carried: 0);
+
+    /// <summary>Checks both typed lists; a branch list over the cap names how many of it came from the led project (#4702).</summary>
+    /// <param name="branches">The typed branches, or null for none.</param>
+    /// <param name="items">The typed item ids, or null for none.</param>
+    /// <param name="carried">How many of the branches the attach carried from the led project.</param>
+    /// <returns>The refusal, or null.</returns>
+    internal static Error? Check(IReadOnlyList<BranchSource>? branches, IReadOnlyList<string>? items, int carried) =>
+        BranchesError(branches, carried) ?? ItemsError(items);
 
     /// <summary>The branches as stored: the repo trimmed, none twice (a repo's case does not tell two apart; the first spelling stays).</summary>
     /// <param name="branches">The typed branches, or null.</param>
@@ -41,7 +49,7 @@ internal static class ProjectSourceRules
     /// <returns>True when it passes.</returns>
     internal static bool IsValid(BranchSource branch) => One(branch) is null;
 
-    private static Error? BranchesError(IReadOnlyList<BranchSource>? branches)
+    private static Error? BranchesError(IReadOnlyList<BranchSource>? branches, int carried)
     {
         if (branches is null)
         {
@@ -50,7 +58,8 @@ internal static class ProjectSourceRules
 
         if (branches.Count > Max)
         {
-            return Invalid("branches", string.Create(CultureInfo.InvariantCulture, $"{branches.Count} entries (at most {Max})"));
+            var from = carried > 0 ? string.Create(CultureInfo.InvariantCulture, $"; {carried} carried from the led project") : string.Empty;
+            return Invalid("branches", string.Create(CultureInfo.InvariantCulture, $"{branches.Count} entries (at most {Max}{from})"));
         }
 
         if (branches.Any(static b => b is null || b.Repo is null || b.Name is null))

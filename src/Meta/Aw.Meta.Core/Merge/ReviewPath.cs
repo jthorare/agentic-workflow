@@ -82,7 +82,7 @@ internal static class ReviewPath
 
         if (review.QaHold is not null && !review.QaPassedShas.Any(sha => ReviewProof.IsHead(sha, head)))
         {
-            return new MergeCheck("review", Ok: false, $"{review.QaLane} holds #{pr}: \"{review.QaHold}\"; \"qa passed {head}\" or a later \"OK #{pr} at <sha>\" from {review.QaLane} lifts it");
+            return new MergeCheck("review", Ok: false, $"{review.QaLane} holds #{pr}: \"{review.QaHold}\"; \"qa passed {head}\" or a later \"OK #{pr} at {head}\" from {review.QaLane} lifts it");
         }
 
         var okAtHead = ReviewProof.IsHead(review.OkSha, head);

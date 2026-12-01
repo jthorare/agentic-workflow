@@ -204,7 +204,7 @@ public static partial class ProjectDecisions
             return fields.Error;
         }
 
-        return ProjectSourceRules.Check(branches, draft.Items) is { } refused
+        return ProjectSourceRules.Check(branches, draft.Items, draft.CarriedBranches) is { } refused
             ? refused
             : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: branches, Items: ProjectSourceRules.Clean(draft.Items));
     }

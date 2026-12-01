@@ -57,6 +57,31 @@ public sealed class ReviewModeTests
         Assert.Contains("review.mode", loaded.Error.Message, StringComparison.Ordinal);
     }
 
+    // #4795: review.lane and review.qaLane must name lanes of the team, like routing.lanes keys.
+    [Fact, Trait("Lane", "unit")]
+    public void A_review_lane_that_is_not_a_lane_of_the_team_is_a_config_problem() =>
+        Assert.Equal("review.lane 'reviewer' is not a lane of the team", ThresholdChecks.Problem(new TeamConfig("t1", "/w", ["meta", "ideas"]) { Review = new ReviewConfig("reviewer") }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_qaLane_that_is_not_a_lane_of_the_team_is_a_config_problem() =>
+        Assert.Equal("review.qaLane 'qa' is not a lane of the team", ThresholdChecks.Problem(new TeamConfig("t1", "/w", ["meta", "ideas"]) { Review = new ReviewConfig("ideas") { QaLane = "qa" } }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_qaLane_that_is_a_lane_of_the_team_is_valid() =>
+        Assert.Null(ThresholdChecks.Problem(new TeamConfig("t1", "/w", ["meta", "ideas", "qa"]) { Review = new ReviewConfig("ideas") { QaLane = "qa" } }));
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("""{"lane":"ideas","qaLane":"qa"}""", "review.qaLane 'qa' is not a lane of the team")]
+    [InlineData("""{"lane":"reviewer"}""", "review.lane 'reviewer' is not a lane of the team")]
+    public async Task An_unknown_review_lane_or_qaLane_is_refused_at_load_as_AW_META_003(string review, string problem)
+    {
+        var loaded = await Load(review);
+
+        Assert.True(loaded.IsError);
+        Assert.Equal("AW-META-003", loaded.Error.Code);
+        Assert.Contains(problem, loaded.Error.Message, StringComparison.Ordinal);
+    }
+
     private static async Task<Result<TeamConfig>> Load(string review)
     {
         using var dir = new TempDirectory();
