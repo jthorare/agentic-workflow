@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
@@ -119,6 +120,23 @@ public sealed class WhyDrillFramesTests : FrameHost
 
         Assert.False(Visible(window, "WholeDrillEmpty"));
         Frame(window, "why-drill-product", "w6-");
+    });
+
+    // Issue 4653: the Pages host is a Grid over the whole stage; only the 440 px panel on the right takes clicks. A point well left of it lands on the stage, not on the host.
+    [Fact]
+    public Task Drilling_into_Why_leaves_the_canvas_left_of_the_panel_clickable() => OnUi(async () =>
+    {
+        var (window, shell) = await DrilledIntoWhy(Concept([("decision:lonely", "A lonely decision"), ("record:r", "A record")], [("decision:lonely", "record:r", "quotes")]));
+        var panel = Named<Control>(window, "WholePages");
+        var host = panel.GetVisualAncestors().OfType<Grid>().First();
+        var stage = Named<WholeMapView>(window, "WholeMap").Canvas;
+        var at = stage.TranslatePoint(new Point(40, stage.Bounds.Height / 2), window)!.Value;
+
+        var hit = window.InputHitTest(at) as Visual;
+
+        Assert.True(shell.Context.Whole.ShowPages, "setup: the Why drill shows no Pages panel");
+        Assert.True(at.X < panel.TranslatePoint(default, window)!.Value.X - 40, "setup: the point is not left of the panel");
+        Assert.True(hit is null || !(ReferenceEquals(hit, host) || hit.GetVisualAncestors().Contains(host)), $"a click at {at} left of the panel lands in the Pages host ({hit?.GetType().Name})");
     });
 
     [Fact]

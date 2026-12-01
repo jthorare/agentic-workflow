@@ -10,6 +10,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels.Context.Whole;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
@@ -132,6 +133,18 @@ public sealed class ConceptPagesTabLayoutTests : FrameHost
     // The same stage after the Pages tab was pressed and its section listed the three pages; Stage is the width the member list had before the press.
     private async Task<(ShellWindow Window, Control Section, double Stage)> OnPages(int width)
     {
+        var (window, _, section, stage) = await OnPagesWithShell(width);
+        return (window, section, stage);
+    }
+
+    private async Task<(ShellWindow Window, ShellViewModel Shell, double Stage)> OnPagesIn(int width)
+    {
+        var (window, shell, _, stage) = await OnPagesWithShell(width);
+        return (window, shell, stage);
+    }
+
+    private async Task<(ShellWindow Window, ShellViewModel Shell, Control Section, double Stage)> OnPagesWithShell(int width)
+    {
         var (window, shell) = await Opened(width);
         var stage = Named<Control>(window, "WholeAreaListHost").Bounds.Width;
 
@@ -146,7 +159,7 @@ public sealed class ConceptPagesTabLayoutTests : FrameHost
             Settle(window);
         }
 
-        return (window, Named<Control>(window, "WholePages"), stage);
+        return (window, shell, Named<Control>(window, "WholePages"), stage);
     }
 
     // One drawn line of text: its words, where it starts and its band, in the coordinates of the control asked for.
@@ -220,6 +233,21 @@ public sealed class ConceptPagesTabLayoutTests : FrameHost
         Assert.True(Visible(window, "WholeConceptTabs"), "the tab row is gone with Pages chosen");
         string[] shown = [.. _listParts.Where(name => Visible(window, name))];
         Assert.True(shown.Length == 0, "with Pages chosen the member list still shows: " + string.Join(", ", shown));
+    });
+
+    // Issue 4653: the Pages host is a Grid over the whole stage and its first row is a spacer as tall as the tab row. A click on a tab must reach the tab: the spacer and the Grid paint nothing, so they are not hit.
+    [Fact]
+    public Task With_Pages_chosen_a_click_on_the_Code_tab_reaches_the_tab_row() => OnUi(async () =>
+    {
+        var (window, shell, _) = await OnPagesIn(1280);
+        var tabs = Named<ItemsControl>(window, "WholeConceptTabs");
+        var code = tabs.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is ConceptTabItem { Key: "code" });
+        var centre = code.TranslatePoint(new Point(code.Bounds.Width / 2, code.Bounds.Height / 2), window)!.Value;
+
+        var hit = window.InputHitTest(centre) as Visual;
+
+        Assert.True(shell.Context.Whole.ShowPages, "setup: Pages is not the chosen tab");
+        Assert.True(hit is not null && (ReferenceEquals(hit, tabs) || hit.GetVisualAncestors().Contains(tabs)), $"a click at {centre} on the Code tab lands on {hit?.GetType().Name ?? "nothing"}, not in the tab row");
     });
 
     [Theory]
