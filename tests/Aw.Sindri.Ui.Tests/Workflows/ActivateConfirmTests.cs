@@ -96,4 +96,17 @@ public sealed class ActivateConfirmTests
         Assert.Equal([Off], _f.Server.ActivatedWorkflows);
         Assert.Equal((0, false), (_f.Server.UntestedActivations.Count, page.IsConfirmingActivate));
     }
+
+    [Theory]
+    [InlineData(null, "Not tested")]
+    [InlineData("""{"run":"weekly-report@2:1000000000","mode":"fenced"}""", "Passed (Fenced)")]
+    [InlineData("""{"run":"weekly-report@2:1000000001","mode":"model"}""", "Passed (With model)")]
+    public async Task The_header_says_the_tested_fact_in_the_modes_words(string? tested, string expected)
+    {
+        ServeOff(tested);
+
+        var page = await Opened();
+
+        Assert.Equal(expected, page.Runs.TestedText);
+    }
 }
