@@ -2,6 +2,7 @@ using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.History;
 using Aw.Context.Core.Lenses;
+using Aw.Context.Core.Map;
 using Aw.Context.Core.ScopeGraph;
 using Aw.Context.Tests.Map;
 using Aw.Kernel.Testing;
