@@ -26,6 +26,36 @@ public sealed class RunRerunTests
         _f.ServeRun(run);
     }
 
+    private const string LoopSpec = """
+        {"version":1,"name":"Loop","nodes":[{"id":"start","type":"manual","config":{}},{"id":"each","type":"for_each","config":{}},{"id":"body","type":"transform","config":{}},{"id":"gather","type":"collect","config":{}}],"edges":[{"from":"start","to":"each"},{"from":"each","to":"body"},{"from":"body","to":"gather"}]}
+        """;
+
+    // The workflow the page reads, with its spec replaced and one position per node.
+    private void ServeSpec(string spec)
+    {
+        var workflow = Golden("workflows-slug", "found");
+        var parsed = JsonNode.Parse(spec)!;
+        workflow["spec"] = parsed;
+        workflow["positions"] = new JsonArray([.. parsed["nodes"]!.AsArray().Select(static (n, i) => (JsonNode?)new JsonObject { ["node"] = n!["id"]!.GetValue<string>(), ["x"] = i * 280, ["y"] = 0 })]);
+        _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
+    }
+
+    // A failed run of LoopSpec: the first item's body step failed and the run stopped there.
+    private void ServeFailedLoopBody()
+    {
+        ServeSpec(LoopSpec);
+        var run = Golden("workflow-runs-run", "failed");
+        var failed = run["nodes"]![1]!.DeepClone();
+        failed["node"] = "body";
+        failed["itemIndex"] = 1;
+        run["error"] = "node 'body' failed: SND-LAUNCH-003: the agent target 'claude-code' is not installed";
+        run["nodes"] = new JsonArray(Node("start", 0, "succeeded"), Node("each", 0, "succeeded"), failed);
+        _f.ServeRun(run);
+    }
+
+    private static JsonObject Node(string node, int item, string status) =>
+        new() { ["node"] = node, ["itemIndex"] = item, ["status"] = status, ["input"] = null, ["output"] = null, ["truncated"] = false, ["error"] = null, ["agent"] = null, ["raw"] = null, ["seconds"] = null };
+
     private void ServeNewRun()
     {
         var run = Golden("workflow-runs-run", "finished");
@@ -84,6 +114,20 @@ public sealed class RunRerunTests
 
         Assert.True(Row(page, "each").CanRerun);
         Assert.All(page.Run.Groups.Single(static g => string.Equals(g.Node, "body", StringComparison.Ordinal)).Runs, static r => Assert.False(r.CanRerun));
+    }
+
+    [Fact]
+    public async Task A_failed_step_of_a_loop_body_offers_its_action_from_the_for_each_step()
+    {
+        ServeFailedLoopBody();
+        ServeNewRun();
+        var page = await Opened();
+
+        Assert.True(page.Run.Failure?.CanRerun);   // the engine refuses a body step and says to re-run from its for_each
+        Assert.True(Row(page, "each").CanRerun);
+        await page.Run.Failure!.Rerun(Token);
+
+        Assert.Equal([(RunId, "each")], _f.Server.RerunWorkflowRuns);
     }
 
     [Fact]
