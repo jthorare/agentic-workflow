@@ -67,7 +67,7 @@ public sealed class StopCheckCommandTests : IDisposable
     public async Task Dismissing_with_not_owner_needs_no_reason_and_releases_a_blocked_stop()
     {
         await Ready();
-        await File.WriteAllTextAsync(Transcript, MetaWorld.PeerLine("m1", "t1-api", "please rebase"), TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Transcript, MetaWorld.PeerLine("m1", "t1-api", "ready #190 079c2541"), TestContext.Current.CancellationToken);
         _ = await _cli.Run("inbox-sync", "--session", "s-meta", "--transcript", Transcript);
 
         var bare = await _cli.Run("inbox-dismiss", "m1");
