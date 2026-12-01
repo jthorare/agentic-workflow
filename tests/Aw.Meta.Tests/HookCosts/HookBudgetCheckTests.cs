@@ -302,6 +302,40 @@ public sealed class HookBudgetCheckTests
         Assert.Equal(outcome.Over, again.Over);
     }
 
+    // Item 2 of the leftovers of issue 4630: the loser says who holds the name, in the entry and in the state file.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hook_with_no_flag_for_a_taken_name_says_who_holds_it_in_the_entry_and_the_state()
+    {
+        Put("sess-a", HookCostLine.Of("b.gate", us: 2_000_000));
+        Put("sess-a.b", HookCostLine.Of("gate", us: 3_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        var outcome = await Check();
+
+        Assert.Equal<string?>([null, "hook b.gate of session sess-a"], [.. outcome.Over.Select(static e => e.FlagHeldBy)], StringComparer.Ordinal);
+        using var state = System.Text.Json.JsonDocument.Parse(_store.Kept ?? string.Empty);
+        var entries = state.RootElement.GetProperty("over").EnumerateArray().ToList();
+        Assert.False(entries[0].TryGetProperty("flagHeldBy", out _));
+        Assert.Equal("hook b.gate of session sess-a", entries[1].GetProperty("flagHeldBy").GetString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_hook_that_had_a_flag_and_has_none_now_gets_one_notice()
+    {
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000));
+        _ = await Check();
+
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000) + HookCostLine.Of("prompt-sort", us: 100, rc: 2));
+        var lost = await Check();
+        var after = await Check();
+
+        Assert.False(Assert.Single(lost.Over).Flag);
+        var notice = Assert.Single(lost.Notices);
+        Assert.Equal("hook prompt-sort in session s-1 no longer gets a flag file: it denied a call (exit 2), so it must always run", notice.Text);
+        Assert.Empty(_store.Flags);
+        Assert.Empty(after.Notices);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task The_hook_that_had_no_flag_gets_it_when_the_file_name_is_free_again()
     {
