@@ -62,19 +62,8 @@ public static class HomeSessionRows
         var from = lane is null ? where : $"lane {lane}";
         var who = lane ?? where;
         var tool = session.Tool is { Length: > 0 } t ? scrubber.Scrub(t) : null;
-        var title = (session.Reason, tool) switch
-        {
-            (AskingReason.Approval, { } named) => $"{who}: asks to run {named}",
-            (AskingReason.Approval, null) => $"{who}: asks for approval",
-            (AskingReason.Auth, _) => $"{who}: needs a login",
-            _ => $"{who}: asks a question",
-        };
-        var why = session.Reason switch
-        {
-            AskingReason.Approval => "approval",
-            AskingReason.Auth => "login",
-            _ => "asking",
-        };
+        var title = Title(session.Reason, who, tool);
+        var why = Why(session.Reason);
         var row = new HomeRow(
             id,
             Version: 1,
@@ -94,6 +83,22 @@ public static class HomeSessionRows
             source);
         return new HomeRaise(row, Edges(id, lane, team, repo));
     }
+
+    private static string Title(AskingReason reason, string who, string? tool) => (reason, tool) switch
+    {
+        (AskingReason.Approval, { } named) => $"{who}: asks to run {named}",
+        (AskingReason.Approval, null) => $"{who}: asks for approval",
+        (AskingReason.Auth, _) => $"{who}: needs a login",
+        _ => $"{who}: asks a question",
+    };
+
+    private static string Why(AskingReason reason) => reason switch
+    {
+        AskingReason.Approval => "approval",
+        AskingReason.Auth => "login",
+        AskingReason.Input => "asking",
+        _ => "asking",
+    };
 
     // why: the PRs the session's lane sent 'ready' wait on it (item-of), the same edge a recycle row has; with no aw-meta read there are none
     private static IReadOnlyList<HomeEdge> Edges(HomeRowId id, string? lane, MetaTeamRead? team, string? repo)
