@@ -77,6 +77,32 @@ public sealed class LinkLabelObstaclesTests
     }
 
     [Fact]
+    public void A_wide_link_label_at_low_zoom_never_covers_a_tile()
+    {
+        // At zoom 0.3 a label is about twice as wide in world units (WholePillPlacer.SizeOf): 600 x 20 here, wide enough to reach the first tile (#4677).
+        var geometry = Mixed();
+        var tiles = geometry.Tiles.Select(t => t.Rect).ToList();
+        Assert.NotEmpty(tiles);
+        var labels = 0;
+        foreach (var focus in (string?[])[null, .. geometry.Nodes.Select(n => n.Key)])
+        {
+            var drawn = WholeEdgeSelection.Visible(geometry.Edges, geometry.Nodes, focus);
+            foreach (var pill in WholePillLayout.Place(geometry, drawn, focus, 0.3, _ => (600, 20)))
+            {
+                var rect = new WholeRect(pill.X - 300, pill.Y - 10, 600, 20);
+                foreach (var tile in tiles)
+                {
+                    Assert.False(rect.Intersects(tile), $"focus {focus ?? "none"}: the \"{pill.Style.Pill}\" label at {Show(rect)} covers the tile at {Show(tile)}");
+                }
+
+                labels++;
+            }
+        }
+
+        Assert.True(labels > 0, "no label was drawn, so the check above checked nothing");
+    }
+
+    [Fact]
     public void The_obstacles_hold_every_node_and_every_heading_strip_the_canvas_draws()
     {
         var layouts = Layouts();
@@ -89,6 +115,7 @@ public sealed class LinkLabelObstaclesTests
                 .. geometry.Bands.Select(b => ($"band heading {NodeBands.Title(b.Band)}", new WholeRect(0, b.LaneTop, geometry.World.Width, WholeMapLayout.LaneLabel))),
                 .. geometry.Columns.Select(c => ($"column header {c.Label}", new WholeRect(c.Rect.X, c.Rect.Y, c.Rect.Width, WholeMapLayout.HeaderHeight))),
                 .. (geometry.AreaBands ?? []).Select(b => ($"{(b.Sub ? "sub-group" : "area")} heading {b.Title}", b.Rect)),
+                .. geometry.Tiles.Select(t => ($"tile {t.Key}", t.Rect)),
             ];
             foreach (var (what, rect) in strips)
             {
@@ -99,6 +126,7 @@ public sealed class LinkLabelObstaclesTests
 
         // Not vacuous: the layouts hold each kind of strip.
         Assert.Contains(layouts, l => l.Geometry.Bands.Count > 0 && l.Geometry.Columns.Count > 0);
+        Assert.Contains(layouts, l => l.Geometry.Tiles.Count > 0);
         Assert.Contains(layouts, l => (l.Geometry.AreaBands ?? []).Any(b => b.Sub) && (l.Geometry.AreaBands ?? []).Any(b => !b.Sub));
     }
 
