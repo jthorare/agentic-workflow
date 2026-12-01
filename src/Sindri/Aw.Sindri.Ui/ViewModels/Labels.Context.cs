@@ -35,6 +35,15 @@ internal static partial class Labels
     /// <summary>The name of the list of files the engine returned for a question (#2974).</summary>
     internal const string ContextAnswerFiles = "Files the answer names";
 
+    /// <summary>The list of test files that cover the answer's files.</summary>
+    internal const string ContextAnswerTests = "Tests that cover them";
+
+    /// <summary>The line under a file the tests cover.</summary>
+    /// <param name="paths">The covering test files' paths.</param>
+    /// <returns>The line; empty when none.</returns>
+    internal static string ContextTestedBy(IReadOnlyList<string> paths) =>
+        paths.Count == 0 ? string.Empty : "Tested by " + string.Join(", ", paths.Select(p => p[(p.LastIndexOf('/') + 1)..]));
+
     /// <summary>The line under the files list when the answer named more files than it shows.</summary>
     /// <param name="more">How many files the list leaves off.</param>
     /// <returns>The line.</returns>

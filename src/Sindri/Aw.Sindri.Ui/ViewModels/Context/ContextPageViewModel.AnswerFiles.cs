@@ -26,6 +26,15 @@ internal sealed partial class ContextPageViewModel
     /// <summary>Whether some of the answer's files are left off the list.</summary>
     public bool HasAnswerFilesMore => _answerFilesHidden > 0;
 
+    /// <summary>The test files that cover the listed files, once the code lens has answered (#2974).</summary>
+    public IReadOnlyList<string> AnswerTests { get; private set; } = [];
+
+    /// <summary>Whether some test file covers the listed files.</summary>
+    public bool HasAnswerTests => AnswerTests.Count > 0;
+
+    /// <summary>The test list's name.</summary>
+    public string AnswerTestsName { get; } = Labels.ContextAnswerTests;
+
     /// <summary>The list's name.</summary>
     public string AnswerFilesName { get; } = Labels.ContextAnswerFiles;
 
@@ -62,6 +71,7 @@ internal sealed partial class ContextPageViewModel
     {
         var files = fromQuestion ? _askedFiles : [];
         AnswerFiles = [.. files.Take(MaxAnswerFiles)];
+        AnswerTests = [];
         _answerFilesHidden = files.Count - AnswerFiles.Count;
         _questionFiles = fromQuestion ? files.Count : null;
     }
