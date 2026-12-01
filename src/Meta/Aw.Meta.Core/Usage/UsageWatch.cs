@@ -33,8 +33,15 @@ public static class UsageWatch
             switch (reading.State)
             {
                 case UsageState.Ok when entry is not null:
-                    look.Recovered(reading, entry);
-                    _ = entries.Remove(reading.Subject);
+                    if (look.Recovered(reading, entry) is { } waiting)
+                    {
+                        entries[reading.Subject] = waiting;
+                    }
+                    else
+                    {
+                        _ = entries.Remove(reading.Subject);
+                    }
+
                     break;
                 case UsageState.Limited when reading.Stop is { } stop:
                     entries[reading.Subject] = look.Limited(reading, stop, entry);
@@ -61,7 +68,8 @@ public static class UsageWatch
 
         internal List<UsageEdge> Edges { get; } = [];
 
-        internal void Recovered(UsageReading reading, UsageEntry entry)
+        // The entry to keep while a lane waits for an idle prompt to be resumed; null to forget it.
+        internal UsageEntry? Recovered(UsageReading reading, UsageEntry entry)
         {
             var subject = reading.Subject;
             if (entry.OkAt is null)
@@ -72,18 +80,31 @@ public static class UsageWatch
             }
 
             // A meta whose transcript stop passed its reset reads ok without a due look; it still needs the wake.
-            if (string.Equals(subject, Meta, StringComparison.Ordinal) && !entry.Resumed)
+            if (string.Equals(subject, Meta, StringComparison.Ordinal))
             {
-                Lines.Add(MetaWake);
-                Notes.Add("usage: the meta's window is back; woke it");
+                if (!entry.Resumed)
+                {
+                    Lines.Add(MetaWake);
+                    Notes.Add("usage: the meta's window is back; woke it");
+                }
+
+                return null;
             }
 
-            // A lane whose transcript still ends in the passed stop, at an empty idle prompt, waits to be resumed (#4661).
-            if (!string.Equals(subject, Meta, StringComparison.Ordinal) && !entry.Resumed && config.AutoResume && reading.Idle
-                && string.Equals(reading.Source, UsageReader.ResetPassed, StringComparison.Ordinal))
+            // A lane whose transcript still ends in the passed stop waits to be resumed (#4661): typed at the first look that
+            // finds an empty idle prompt, kept until then; forgotten once the transcript goes on.
+            if (entry.Resumed || !config.AutoResume || !string.Equals(reading.Source, UsageReader.ResetPassed, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            if (reading.Idle)
             {
                 Resume.Add(subject);
+                return null;
             }
+
+            return entry with { OkAt = entry.OkAt ?? now };
         }
 
         internal UsageEntry Limited(UsageReading reading, UsageStop stop, UsageEntry? known)
