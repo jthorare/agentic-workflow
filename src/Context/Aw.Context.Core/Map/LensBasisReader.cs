@@ -20,7 +20,7 @@ public sealed class LensBasisReader(IRepoReader repos, TimeProvider clock, IInde
     /// <returns>The basis.</returns>
     public async ValueTask<LensBasis> For(BasisAsk ask, CancellationToken cancellationToken)
     {
-        (VisibleMap map, ContextSettings settings, ContextScope scope, bool draft, AnchorScrub scrub) = ask;
+        var (map, settings, scope, draft, scrub) = ask;
         var version = map.Snapshot.Version;
         var sources = await IntentSources(settings, scope, cancellationToken).ConfigureAwait(false);
         return new LensBasis(map.Snapshot.Tag, draft, clock.GetUtcNow())
