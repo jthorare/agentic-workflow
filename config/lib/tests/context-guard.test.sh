@@ -278,14 +278,18 @@ test_feed_is_written_past_the_threshold_and_grows_with_each_nudge() {
   echo "PASS: test_feed_is_written_past_the_threshold_and_grows_with_each_nudge"
 }
 
-test_feed_resource_is_the_agent_id_for_a_subagent() {
+test_feed_holds_one_session_key_for_the_lead_and_a_subagent() {
+  # A subagent's hook reads the lead's transcript, so its tokens are the session's: the lead and a subagent share one key.
   local cfg state st transcript f; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
   echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
   transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
+  usage_line 5000 260000 >> "$transcript"
   AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"agent_id\":\"a1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
-  [ "$(jq -r '.problems | to_entries[0].value | [.key, .resource] | join(" ")' "$(feed_file "$st" s1)")" = "s1|context-high|a1|context-guard/1 a1" ] \
-    || { echo "FAIL: the subagent's problem should name a1: $(cat "$(feed_file "$st" s1)")"; exit 1; }
-  echo "PASS: test_feed_resource_is_the_agent_id_for_a_subagent"
+  f="$(feed_file "$st" s1)"
+  [ "$(jq -c '[.problems[] | [.key, .resource, .failures]]' "$f")" = '[["s1|context-high|main|context-guard/1","main",2]]' ] \
+    || { echo "FAIL: the lead and a subagent should share one session key: $(cat "$f")"; exit 1; }
+  echo "PASS: test_feed_holds_one_session_key_for_the_lead_and_a_subagent"
 }
 
 test_feed_problem_is_dropped_when_a_full_check_is_under_the_threshold() {
@@ -335,7 +339,7 @@ test_large_tool_result_after_last_assistant_line_still_reads_tokens
 test_over_1mb_trailing_content_still_reads_tokens
 test_digest_dir_override_and_default
 test_feed_is_written_past_the_threshold_and_grows_with_each_nudge
-test_feed_resource_is_the_agent_id_for_a_subagent
+test_feed_holds_one_session_key_for_the_lead_and_a_subagent
 test_feed_problem_is_dropped_when_a_full_check_is_under_the_threshold
 test_under_the_threshold_with_no_feed_file_writes_nothing
 test_skip_path_writes_no_feed
