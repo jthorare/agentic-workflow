@@ -110,6 +110,20 @@ public sealed class RunRerunRevisionTests
         Assert.False(page.Run.Failure!.ShowRunNewer);   // Start refuses a workflow that can't run, so the button would do nothing
     }
 
+    // Real app, #4787: the runs list of a paused workflow still answers 200 (its runs stay readable), so the page's CanRun is true; only the workflow's read says it is off.
+    [Fact]
+    public async Task A_paused_workflow_whose_runs_still_list_offers_no_run_revision_button()
+    {
+        Serve(active: null, latest: 2);
+        _f.Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Api("workflows-slug-runs", "list-three");
+        _f.ServeRun("failed");
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        await page.OpenRun(RunId, Token);
+
+        Assert.False(page.Run.Failure!.ShowRunNewer);
+    }
+
     [Fact]
     public async Task The_offered_revision_is_the_newest_saved_one_like_Run_revision_once()
     {
