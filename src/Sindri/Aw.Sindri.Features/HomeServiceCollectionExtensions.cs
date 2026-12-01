@@ -6,6 +6,7 @@ using Aw.Sindri.Features.GetHomeRank;
 using Aw.Sindri.Features.GetHomeRow;
 using Aw.Sindri.Features.HomeLanes;
 using Aw.Sindri.Features.HomeRuns;
+using Aw.Sindri.Features.HomeSessions;
 using Aw.Sindri.Features.ListHome;
 using Aw.Sindri.Features.ListHomeDone;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,7 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen
-            .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn);   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
+            .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
+            .AddScoped<IScheduledService, HomeSessionsService>().AddSingleton(HomeSessionsService.BuiltIn);   // 'home-sessions' (A1): sessions that are asking
     }
 }

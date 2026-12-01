@@ -25289,6 +25289,13 @@ const Aw.Sindri.Core.Home.HomeLaneRows.ReadyWeight = 5 -> int
 static Aw.Sindri.Core.Home.HomeLaneRows.Kinds.get -> System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Home.HomeKind>!
 static Aw.Sindri.Core.Home.HomeLaneRows.From(Aw.Sindri.Core.Home.MetaTeamRead! team, string? repo, System.DateTimeOffset readAt, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>!
 static Aw.Sindri.Core.Home.HomeLaneRows.RecycleWhy(long? tokens) -> string!
+static Aw.Sindri.Core.Home.HomeLaneRows.ReadyKey(string? repo, int pr) -> string!
+Aw.Sindri.Core.Home.HomeSessionRows
+const Aw.Sindri.Core.Home.HomeSessionRows.SourceName = "home-sessions" -> string!
+const Aw.Sindri.Core.Home.HomeSessionRows.Weight = 6 -> int
+static Aw.Sindri.Core.Home.HomeSessionRows.Kinds.get -> System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Home.HomeKind>!
+static Aw.Sindri.Core.Home.HomeSessionRows.IdText(Aw.Sindri.Core.Sessions.SessionRef session) -> string!
+static Aw.Sindri.Core.Home.HomeSessionRows.From(Aw.Sindri.Core.Sessions.SessionSnapshot! snapshot, Aw.Sindri.Core.Home.MetaTeamRead? team, string? repo, System.DateTimeOffset readAt, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>!
 Aw.Sindri.Core.Home.HomeHeldRows
 static Aw.Sindri.Core.Home.HomeHeldRows.Of(Aw.Sindri.Core.Home.IHomeViewReader! view, string! source, System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Home.HomeKind>! kinds, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>!>!>
 Aw.Sindri.Core.HomeWrites.HomeRowWriter

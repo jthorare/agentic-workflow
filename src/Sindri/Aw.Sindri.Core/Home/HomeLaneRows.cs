@@ -70,7 +70,7 @@ public static class HomeLaneRows
     /// <param name="repo">The repository's 'owner/name', or null.</param>
     /// <param name="pr">The pull request number.</param>
     /// <returns>The id text (a row id and an edge end).</returns>
-    private static string ReadyKey(string? repo, int pr) =>
+    public static string ReadyKey(string? repo, int pr) =>
         repo is null ? string.Create(CultureInfo.InvariantCulture, $"lane:ready:{pr}") : string.Create(CultureInfo.InvariantCulture, $"gh:ready:{repo}#{pr}");
 
     /// <summary>The why chip of a lane at its mark: the size rounded down to 10k ('at 210k'), so a lane above the mark changes its row every 10k tokens, not every minute.</summary>
