@@ -11,6 +11,16 @@ internal static class ConditionWhy
     private const string Prefix = "trigger.";
     private const string Generic = "the filter is not true for this event";
 
+    private static readonly Dictionary<Tokenizer.Kind, Func<string, string, string>> _words = new()
+    {
+        [Tokenizer.Kind.Eq] = static (left, right) => $"{left} is not {right}",
+        [Tokenizer.Kind.Ne] = static (left, right) => $"{left} is {right}",
+        [Tokenizer.Kind.Lt] = static (left, right) => $"{left} is not below {right}",
+        [Tokenizer.Kind.Le] = static (left, right) => $"{left} is above {right}",
+        [Tokenizer.Kind.Gt] = static (left, right) => $"{left} is not above {right}",
+        [Tokenizer.Kind.Ge] = static (left, right) => $"{left} is below {right}",
+    };
+
     /// <summary>The reason the tree is false, or null when it is true.</summary>
     /// <param name="root">The parsed tree.</param>
     /// <param name="resolve">Reads a reference's value.</param>
@@ -38,28 +48,15 @@ internal static class ConditionWhy
         _ => Generic,
     };
 
-    private static string Compared(Evaluator.Compare c)
-    {
-        var left = Operand(c.Left);
-        var right = Operand(c.Right);
-        return c.Op switch
-        {
-            Tokenizer.Kind.Eq => $"{left} is not {right}",
-            Tokenizer.Kind.Ne => $"{left} is {right}",
-            Tokenizer.Kind.Lt => $"{left} is not below {right}",
-            Tokenizer.Kind.Le => $"{left} is above {right}",
-            Tokenizer.Kind.Gt => $"{left} is not above {right}",
-            Tokenizer.Kind.Ge => $"{left} is below {right}",
-            _ => Generic,
-        };
-    }
+    private static string Compared(Evaluator.Compare c) =>
+        _words.TryGetValue(c.Op, out var say) ? say(Operand(c.Left), Operand(c.Right)) : Generic;
 
     private static string Operand(Evaluator.Node node) => node switch
     {
         Evaluator.Reference r => Name(r.Name),
         Evaluator.Literal { Value: null } => "empty",
         Evaluator.Literal { Value: JsonValue v } when v.TryGetValue<string>(out var text) => text,
-        Evaluator.Literal l => l.Value!.ToJsonString(),
+        Evaluator.Literal { Value: { } other } => other.ToJsonString(),
         _ => "the value",
     };
 
