@@ -20460,8 +20460,6 @@ override Aw.Sindri.Core.Events.RetirePassDone.GetHashCode() -> int
 override Aw.Sindri.Core.Events.RetirePassDone.ToString() -> string!
 static Aw.Sindri.Core.Events.RetirePassDone.operator !=(Aw.Sindri.Core.Events.RetirePassDone? left, Aw.Sindri.Core.Events.RetirePassDone? right) -> bool
 static Aw.Sindri.Core.Events.RetirePassDone.operator ==(Aw.Sindri.Core.Events.RetirePassDone? left, Aw.Sindri.Core.Events.RetirePassDone? right) -> bool
-Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo) -> void
-Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null) -> void
 Aw.Sindri.Core.Profile.SindriProfile.Todo.get -> Aw.Sindri.Core.Profile.TodoSettings?
 Aw.Sindri.Core.Profile.SindriProfile.Todo.init -> void
 Aw.Sindri.Core.Profile.TodoObsidianRules
@@ -24343,7 +24341,6 @@ static Aw.Sindri.Core.Evolve.ProposalDraft.operator !=(Aw.Sindri.Core.Evolve.Pro
 static Aw.Sindri.Core.Evolve.ProposalDraft.operator ==(Aw.Sindri.Core.Evolve.ProposalDraft? left, Aw.Sindri.Core.Evolve.ProposalDraft? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.ProposalNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ProposalNotRejectable -> Aw.Kernel.ErrorDefinition!
-
 Aw.Sindri.Core.Graph.Runs.NodeRunTimes
 static Aw.Sindri.Core.Graph.Runs.NodeRunTimes.Stamp(Aw.Sindri.Core.Graph.Runs.NodeRun! row, System.DateTimeOffset now) -> Aw.Sindri.Core.Graph.Runs.NodeRun!
 Aw.Sindri.Core.Graph.Runs.RunWords
@@ -25868,3 +25865,152 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Connections.SlackMessagesConnection
+Aw.Sindri.Core.Messages.MessagesManifest
+Aw.Sindri.Core.Profile.MessagesAwaySettings
+Aw.Sindri.Core.Profile.MessagesAwaySettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesAwaySettings!
+Aw.Sindri.Core.Profile.MessagesAwaySettings.Deconstruct(out int? Hours) -> void
+Aw.Sindri.Core.Profile.MessagesAwaySettings.Equals(Aw.Sindri.Core.Profile.MessagesAwaySettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesAwaySettings.Hours.get -> int?
+Aw.Sindri.Core.Profile.MessagesAwaySettings.Hours.init -> void
+Aw.Sindri.Core.Profile.MessagesAwaySettings.MessagesAwaySettings(int? Hours = null) -> void
+Aw.Sindri.Core.Profile.MessagesConnectSettings
+Aw.Sindri.Core.Profile.MessagesConnectSettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesConnectSettings!
+Aw.Sindri.Core.Profile.MessagesConnectSettings.Deconstruct(out string? Store) -> void
+Aw.Sindri.Core.Profile.MessagesConnectSettings.Equals(Aw.Sindri.Core.Profile.MessagesConnectSettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesConnectSettings.MessagesConnectSettings(string? Store = null) -> void
+Aw.Sindri.Core.Profile.MessagesConnectSettings.Store.get -> string?
+Aw.Sindri.Core.Profile.MessagesConnectSettings.Store.init -> void
+Aw.Sindri.Core.Profile.MessagesDaysSettings
+Aw.Sindri.Core.Profile.MessagesDaysSettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesDaysSettings!
+Aw.Sindri.Core.Profile.MessagesDaysSettings.Days.get -> int?
+Aw.Sindri.Core.Profile.MessagesDaysSettings.Days.init -> void
+Aw.Sindri.Core.Profile.MessagesDaysSettings.Deconstruct(out int? Days) -> void
+Aw.Sindri.Core.Profile.MessagesDaysSettings.Equals(Aw.Sindri.Core.Profile.MessagesDaysSettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesDaysSettings.MessagesDaysSettings(int? Days = null) -> void
+Aw.Sindri.Core.Profile.MessagesFilesSettings
+Aw.Sindri.Core.Profile.MessagesFilesSettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesFilesSettings!
+Aw.Sindri.Core.Profile.MessagesFilesSettings.CacheMb.get -> int?
+Aw.Sindri.Core.Profile.MessagesFilesSettings.CacheMb.init -> void
+Aw.Sindri.Core.Profile.MessagesFilesSettings.Deconstruct(out int? CacheMb) -> void
+Aw.Sindri.Core.Profile.MessagesFilesSettings.Equals(Aw.Sindri.Core.Profile.MessagesFilesSettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesFilesSettings.MessagesFilesSettings(int? CacheMb = null) -> void
+Aw.Sindri.Core.Profile.MessagesModelSettings
+Aw.Sindri.Core.Profile.MessagesModelSettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesModelSettings!
+Aw.Sindri.Core.Profile.MessagesModelSettings.Allow.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.MessagesModelSettings.Allow.init -> void
+Aw.Sindri.Core.Profile.MessagesModelSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Allow) -> void
+Aw.Sindri.Core.Profile.MessagesModelSettings.Equals(Aw.Sindri.Core.Profile.MessagesModelSettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesModelSettings.MessagesModelSettings(System.Collections.Generic.IReadOnlyList<string!>? Allow = null) -> void
+Aw.Sindri.Core.Profile.MessagesNotifySettings
+Aw.Sindri.Core.Profile.MessagesNotifySettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesNotifySettings!
+Aw.Sindri.Core.Profile.MessagesNotifySettings.Deconstruct(out System.Text.Json.JsonElement? Rules, out string? Preview) -> void
+Aw.Sindri.Core.Profile.MessagesNotifySettings.Equals(Aw.Sindri.Core.Profile.MessagesNotifySettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesNotifySettings.MessagesNotifySettings(System.Text.Json.JsonElement? Rules = null, string? Preview = null) -> void
+Aw.Sindri.Core.Profile.MessagesNotifySettings.Preview.get -> string?
+Aw.Sindri.Core.Profile.MessagesNotifySettings.Preview.init -> void
+Aw.Sindri.Core.Profile.MessagesNotifySettings.Rules.get -> System.Text.Json.JsonElement?
+Aw.Sindri.Core.Profile.MessagesNotifySettings.Rules.init -> void
+Aw.Sindri.Core.Profile.MessagesProfile
+Aw.Sindri.Core.Profile.MessagesRules
+Aw.Sindri.Core.Profile.MessagesSendSettings
+Aw.Sindri.Core.Profile.MessagesSendSettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesSendSettings!
+Aw.Sindri.Core.Profile.MessagesSendSettings.DailyCap.get -> int?
+Aw.Sindri.Core.Profile.MessagesSendSettings.DailyCap.init -> void
+Aw.Sindri.Core.Profile.MessagesSendSettings.DailyCapWorkspace.get -> int?
+Aw.Sindri.Core.Profile.MessagesSendSettings.DailyCapWorkspace.init -> void
+Aw.Sindri.Core.Profile.MessagesSendSettings.Deconstruct(out int? DailyCap, out int? DailyCapWorkspace) -> void
+Aw.Sindri.Core.Profile.MessagesSendSettings.Equals(Aw.Sindri.Core.Profile.MessagesSendSettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesSendSettings.MessagesSendSettings(int? DailyCap = null, int? DailyCapWorkspace = null) -> void
+Aw.Sindri.Core.Profile.MessagesSettings
+Aw.Sindri.Core.Profile.MessagesSettings.<Clone>$() -> Aw.Sindri.Core.Profile.MessagesSettings!
+Aw.Sindri.Core.Profile.MessagesSettings.Away.get -> Aw.Sindri.Core.Profile.MessagesAwaySettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Away.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Backfill.get -> Aw.Sindri.Core.Profile.MessagesDaysSettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Backfill.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.ConfirmAboveMembers.get -> int?
+Aw.Sindri.Core.Profile.MessagesSettings.ConfirmAboveMembers.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Connect.get -> Aw.Sindri.Core.Profile.MessagesConnectSettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Connect.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Deconstruct(out string? Sync, out Aw.Sindri.Core.Profile.MessagesDaysSettings? Backfill, out System.Collections.Generic.IReadOnlyList<string!>? Keywords, out System.Collections.Generic.IReadOnlyList<string!>? RequestPhrases, out string? SendKey, out string? SyncReadToSlack, out Aw.Sindri.Core.Profile.MessagesDaysSettings? Retain, out Aw.Sindri.Core.Profile.MessagesConnectSettings? Connect, out string? Gist, out Aw.Sindri.Core.Profile.MessagesModelSettings? Model, out Aw.Sindri.Core.Profile.MessagesNotifySettings? Notify, out int? ConfirmAboveMembers, out Aw.Sindri.Core.Profile.MessagesAwaySettings? Away, out Aw.Sindri.Core.Profile.MessagesSendSettings? Send, out Aw.Sindri.Core.Profile.MessagesFilesSettings? Files) -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Equals(Aw.Sindri.Core.Profile.MessagesSettings? other) -> bool
+Aw.Sindri.Core.Profile.MessagesSettings.Files.get -> Aw.Sindri.Core.Profile.MessagesFilesSettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Files.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Gist.get -> string?
+Aw.Sindri.Core.Profile.MessagesSettings.Gist.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Keywords.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.MessagesSettings.Keywords.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.MessagesSettings(string? Sync = null, Aw.Sindri.Core.Profile.MessagesDaysSettings? Backfill = null, System.Collections.Generic.IReadOnlyList<string!>? Keywords = null, System.Collections.Generic.IReadOnlyList<string!>? RequestPhrases = null, string? SendKey = null, string? SyncReadToSlack = null, Aw.Sindri.Core.Profile.MessagesDaysSettings? Retain = null, Aw.Sindri.Core.Profile.MessagesConnectSettings? Connect = null, string? Gist = null, Aw.Sindri.Core.Profile.MessagesModelSettings? Model = null, Aw.Sindri.Core.Profile.MessagesNotifySettings? Notify = null, int? ConfirmAboveMembers = null, Aw.Sindri.Core.Profile.MessagesAwaySettings? Away = null, Aw.Sindri.Core.Profile.MessagesSendSettings? Send = null, Aw.Sindri.Core.Profile.MessagesFilesSettings? Files = null) -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Model.get -> Aw.Sindri.Core.Profile.MessagesModelSettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Model.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Notify.get -> Aw.Sindri.Core.Profile.MessagesNotifySettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Notify.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.RequestPhrases.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.MessagesSettings.RequestPhrases.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Retain.get -> Aw.Sindri.Core.Profile.MessagesDaysSettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Retain.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Send.get -> Aw.Sindri.Core.Profile.MessagesSendSettings?
+Aw.Sindri.Core.Profile.MessagesSettings.Send.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.SendKey.get -> string?
+Aw.Sindri.Core.Profile.MessagesSettings.SendKey.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.Sync.get -> string?
+Aw.Sindri.Core.Profile.MessagesSettings.Sync.init -> void
+Aw.Sindri.Core.Profile.MessagesSettings.SyncReadToSlack.get -> string?
+Aw.Sindri.Core.Profile.MessagesSettings.SyncReadToSlack.init -> void
+Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.MessagesSettings? Messages) -> void
+Aw.Sindri.Core.Profile.SindriProfile.Messages.get -> Aw.Sindri.Core.Profile.MessagesSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Messages.init -> void
+Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.MessagesSettings? Messages = null) -> void
+const Aw.Sindri.Core.Messages.MessagesManifest.AppsUrl = "https://api.slack.com/apps" -> string!
+const Aw.Sindri.Core.Messages.MessagesManifest.CreateAppUrl = "https://api.slack.com/apps?new_app=1&manifest_yaml=" -> string!
+override Aw.Sindri.Core.Profile.MessagesAwaySettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesAwaySettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesAwaySettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.MessagesConnectSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesConnectSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesConnectSettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.MessagesDaysSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesDaysSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesDaysSettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.MessagesFilesSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesFilesSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesFilesSettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.MessagesModelSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesModelSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesModelSettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.MessagesNotifySettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesNotifySettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesNotifySettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.MessagesSendSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesSendSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesSendSettings.ToString() -> string!
+override Aw.Sindri.Core.Profile.MessagesSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.MessagesSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.MessagesSettings.ToString() -> string!
+static Aw.Sindri.Core.Connections.SlackMessagesConnection.Found(Aw.Kernel.Result<Aw.Sindri.Core.Connections.Connection!>! lookup) -> Aw.Kernel.Result<Aw.Sindri.Core.Connections.Connection!>!
+static Aw.Sindri.Core.Connections.SlackMessagesConnection.Key.get -> Aw.Sindri.Core.Connections.ConnectionName
+static Aw.Sindri.Core.Connections.SlackMessagesConnection.SameWorkspace(Aw.Sindri.Core.Connections.Connection? stored, Aw.Sindri.Core.Messages.SlackAuth! auth) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Connections.SlackMessagesConnection.Workspace(Aw.Sindri.Core.Connections.Connection! connection) -> string?
+static Aw.Sindri.Core.Messages.MessagesManifest.CreateAppLink.get -> System.Uri!
+static Aw.Sindri.Core.Messages.MessagesManifest.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Messages.MessagesManifest.Yaml.get -> string!
+static Aw.Sindri.Core.Profile.MessagesAwaySettings.operator !=(Aw.Sindri.Core.Profile.MessagesAwaySettings? left, Aw.Sindri.Core.Profile.MessagesAwaySettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesAwaySettings.operator ==(Aw.Sindri.Core.Profile.MessagesAwaySettings? left, Aw.Sindri.Core.Profile.MessagesAwaySettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesConnectSettings.operator !=(Aw.Sindri.Core.Profile.MessagesConnectSettings? left, Aw.Sindri.Core.Profile.MessagesConnectSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesConnectSettings.operator ==(Aw.Sindri.Core.Profile.MessagesConnectSettings? left, Aw.Sindri.Core.Profile.MessagesConnectSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesDaysSettings.operator !=(Aw.Sindri.Core.Profile.MessagesDaysSettings? left, Aw.Sindri.Core.Profile.MessagesDaysSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesDaysSettings.operator ==(Aw.Sindri.Core.Profile.MessagesDaysSettings? left, Aw.Sindri.Core.Profile.MessagesDaysSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesFilesSettings.operator !=(Aw.Sindri.Core.Profile.MessagesFilesSettings? left, Aw.Sindri.Core.Profile.MessagesFilesSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesFilesSettings.operator ==(Aw.Sindri.Core.Profile.MessagesFilesSettings? left, Aw.Sindri.Core.Profile.MessagesFilesSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesModelSettings.operator !=(Aw.Sindri.Core.Profile.MessagesModelSettings? left, Aw.Sindri.Core.Profile.MessagesModelSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesModelSettings.operator ==(Aw.Sindri.Core.Profile.MessagesModelSettings? left, Aw.Sindri.Core.Profile.MessagesModelSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesNotifySettings.operator !=(Aw.Sindri.Core.Profile.MessagesNotifySettings? left, Aw.Sindri.Core.Profile.MessagesNotifySettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesNotifySettings.operator ==(Aw.Sindri.Core.Profile.MessagesNotifySettings? left, Aw.Sindri.Core.Profile.MessagesNotifySettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesProfile.DefaultRequestPhrases.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Profile.MessagesProfile.RequestPhrases(Aw.Sindri.Core.Profile.SindriProfile? profile) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Profile.MessagesRules.Check(Aw.Sindri.Core.Profile.SindriProfile! profile) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Profile.MessagesSendSettings.operator !=(Aw.Sindri.Core.Profile.MessagesSendSettings? left, Aw.Sindri.Core.Profile.MessagesSendSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesSendSettings.operator ==(Aw.Sindri.Core.Profile.MessagesSendSettings? left, Aw.Sindri.Core.Profile.MessagesSendSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesSettings.operator !=(Aw.Sindri.Core.Profile.MessagesSettings? left, Aw.Sindri.Core.Profile.MessagesSettings? right) -> bool
+static Aw.Sindri.Core.Profile.MessagesSettings.operator ==(Aw.Sindri.Core.Profile.MessagesSettings? left, Aw.Sindri.Core.Profile.MessagesSettings? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.MessagesProfileInvalid -> Aw.Kernel.ErrorDefinition!
