@@ -112,6 +112,12 @@
             </StackPanel>
             <TextBlock x:Name="NeedsYouBanner" Classes="caption" Text="{Binding NeedsYou.Banner}" IsVisible="{Binding NeedsYou.HasBanner}" Margin="24,8"
                        TextWrapping="Wrap" AutomationProperties.Name="{Binding NeedsYou.Banner}" />
+            <!-- Stalled views: the rows are the last read, and reading again returns them, so the fix is Rebuild views (its catalog control; none when the catalog has no such row). -->
+            <StackPanel x:Name="NeedsYouStalled" IsVisible="{Binding NeedsYou.IsStalled}" Margin="24,0,24,8" HorizontalAlignment="Left">
+              <Border IsVisible="{Binding Health.Banner.HasRebuild}">
+                <ctl:CommandControl x:Name="NeedsYouRebuild" DataContext="{Binding Health.Banner.Rebuild}" />
+              </Border>
+            </StackPanel>
             <Button x:Name="NeedsYouHeld" Classes="held-pill" Click="OnShowNeedsYouHeld" IsVisible="{Binding NeedsYou.HasHeld}" HorizontalAlignment="Center"
                     AutomationProperties.Name="{Binding NeedsYou.HeldText}">
               <TextBlock Classes="caption" Text="{Binding NeedsYou.HeldText}" />
@@ -178,6 +184,10 @@
                   </StackPanel>
                 </StackPanel>
               </Border>
+              <ctl:FailedReadLine x:Name="RunningFailed" DockPanel.Dock="Top" Read="{Binding Queue.ReadFailure}"
+                                  IsVisible="{Binding Queue.ReadFailure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ctl:FailedReadLine x:Name="RunningStaleLine" DockPanel.Dock="Top" Read="{Binding Queue.StaleRead}"
+                                  IsVisible="{Binding Queue.StaleRead, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" x:Name="RunningShowAll" Classes="copy" Tag="Running" Click="OnShowAll" IsVisible="{Binding Queue.HasMoreRunning}"
                       AutomationProperties.Name="{Binding Queue.ShowAllRunning}" Margin="16,8">
                 <TextBlock Classes="caption" Text="{Binding Queue.ShowAllRunning}" />
@@ -208,6 +218,10 @@
                   </StackPanel>
                 </StackPanel>
               </Border>
+              <ctl:FailedReadLine x:Name="QueuedFailed" DockPanel.Dock="Top" Read="{Binding Queue.ReadFailure}"
+                                  IsVisible="{Binding Queue.ReadFailure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ctl:FailedReadLine x:Name="QueuedStaleLine" DockPanel.Dock="Top" Read="{Binding Queue.StaleRead}"
+                                  IsVisible="{Binding Queue.StaleRead, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" x:Name="QueuedShowAll" Classes="copy" Tag="All" Click="OnShowAll" IsVisible="{Binding Queue.HasMoreQueued}"
                       AutomationProperties.Name="{Binding Queue.ShowAllQueued}" Margin="16,8">
                 <TextBlock Classes="caption" Text="{Binding Queue.ShowAllQueued}" />

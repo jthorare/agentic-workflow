@@ -14,6 +14,9 @@ internal sealed record FailedRead(string Words, Func<CancellationToken, Task> Re
     /// <summary>The Retry button's label.</summary>
     internal string RetryText { get; init; } = Labels.Retry;
 
+    /// <summary>True when the Retry button shows; false while the views are stalled, because reading again returns the same rows.</summary>
+    internal bool HasRetry { get; init; } = true;
+
     /// <summary>The fix button's label; empty when no fix exists.</summary>
     internal string FixLabel { get; init; } = string.Empty;
 

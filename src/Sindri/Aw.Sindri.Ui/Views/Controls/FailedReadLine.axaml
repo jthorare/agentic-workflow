@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Aw.Sindri.Ui.ViewModels.Controls"
+             xmlns:ctl="using:Aw.Sindri.Ui.Views.Controls"
+             xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
+             x:Class="Aw.Sindri.Ui.Views.Controls.FailedReadLine"
+             x:DataType="ctl:FailedReadLine">
+  <!-- A read that failed or went stale (#3056, audit #3019): one row with the sentence, Retry and, when a fix exists, the fix button. The code is only in the tooltip. -->
+  <StackPanel x:Name="FailedReadRow" Orientation="Horizontal" Spacing="8" Margin="16,8" x:DataType="controls:FailedRead"
+              DataContext="{Binding Read, RelativeSource={RelativeSource AncestorType=ctl:FailedReadLine}}">
+    <icons:StateIcon Glyph="Down" VerticalAlignment="Center" />
+    <TextBlock x:Name="FailedReadWords" Classes="caption" Text="{Binding Words}" ToolTip.Tip="{Binding Help}" VerticalAlignment="Center" TextWrapping="Wrap"
+               AutomationProperties.Name="{Binding Words}" />
+    <Button x:Name="FailedReadRetry" Content="{Binding RetryText}" IsVisible="{Binding HasRetry}" Click="OnRetry" AutomationProperties.Name="{Binding RetryText}" />
+    <Button x:Name="FailedReadFix" Content="{Binding FixLabel}" IsVisible="{Binding HasFix}" Click="OnFix" AutomationProperties.Name="{Binding FixLabel}" />
+  </StackPanel>
+</UserControl>

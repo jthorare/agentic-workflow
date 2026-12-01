@@ -126,6 +126,11 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
             if (_view is null)
             {
                 (ProblemCode, ProblemDetail) = (answer.Error.Code, answer.Error.Message);
+                ReadFailure = new FailedRead(Labels.QueueReadFailed, Retry) { Code = answer.Error.Code };
+            }
+            else
+            {
+                StaleRead = new FailedRead(Labels.RowsStaleNote, Retry) { Code = answer.Error.Code };
             }
 
             (IsStale, IsLoading) = (_view is not null, false);
@@ -133,6 +138,8 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         }
 
         (IsStale, ProblemCode, ProblemDetail) = (answer.Value.AsOf.Stalled, string.Empty, string.Empty);   // stalled views: the rows are the last the projector made
+        ReadFailure = null;
+        StaleRead = answer.Value.AsOf.Stalled ? Stalled() : null;
         Rest();
         Apply(Hold(answer.Value));
         IsLoading = false;   // after the rows are there: a waiter on the end of loading finds them
@@ -257,6 +264,20 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         QueuedEmpty = queued.Count == 0 ? EmptyOr("queued", Labels.QueueNothingQueued) : string.Empty;
         (HasMoreQueued, ShowAllQueued) = (queued.Count > PanelCap, Labels.ShowAllInQueue(queued.Count));
     }
+
+    // Reading again returns the same last rows while the views are stalled, so the line offers Rebuild views (none when the catalog has no such row).
+    private FailedRead Stalled()
+    {
+        var rebuild = catalog.For("RebuildViews");
+        return new FailedRead(Labels.RowsStaleNote, Retry)
+        {
+            HasRetry = false,
+            FixLabel = rebuild?.Label ?? string.Empty,
+            Fix = rebuild is null ? null : rebuild.Press,
+        };
+    }
+
+    private Task Retry(CancellationToken cancellationToken) => LastUrl is { } url ? Refresh(url, cancellationToken) : Task.CompletedTask;
 
     private string EmptyOr(string group, string plain) => EmptyOf(group) is { Length: > 0 } served ? served : plain;
 
