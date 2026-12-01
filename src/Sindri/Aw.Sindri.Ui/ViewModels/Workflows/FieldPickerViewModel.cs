@@ -123,7 +123,10 @@ internal sealed class FieldPickerViewModel : ObservableObject
     /// <param name="row">A row of the picker; any other is ignored.</param>
     internal void Choose(FieldPickerRowViewModel row)
     {
-        _ = (row, Rows);
+        if (Rows.Contains(row))
+        {
+            Select(row);
+        }
     }
 
     /// <summary>Closes the picker.</summary>

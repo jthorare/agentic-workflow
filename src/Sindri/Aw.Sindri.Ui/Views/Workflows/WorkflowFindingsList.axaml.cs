@@ -29,13 +29,13 @@ internal sealed partial class WorkflowFindingsList : UserControl
         {
             var name = page.FocusFieldName;
             // The sheet's fields are made on its next layout pass: focus once they are there
-            Dispatcher.UIThread.Post(() => FocusField(host, name), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => FocusField(host, page, name), DispatcherPriority.Loaded);
         }
     }
 #pragma warning restore MA0155
 
     // The field's text box in the step sheet: the visible one bound to the field the fix names (a field has a one-line and a many-line box, one of them shown).
-    private static void FocusField(WorkflowsPage host, string name)
+    private static void FocusField(WorkflowsPage host, WorkflowsPageViewModel page, string name)
     {
         var box = host.GetVisualDescendants()
             .OfType<WorkflowEditorSheet>()
@@ -48,6 +48,7 @@ internal sealed partial class WorkflowFindingsList : UserControl
 
         _ = box.Focus(NavigationMethod.Tab);
         box.CaretIndex = box.Text?.Length ?? 0;
+        _ = page.OpenAskedFieldPicker();   // the fix asked for the "/" picker on this field (#3033)
     }
 }
 #pragma warning restore MA0182
