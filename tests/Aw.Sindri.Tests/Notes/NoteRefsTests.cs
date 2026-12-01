@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core.Notes;
 
 namespace Aw.Sindri.Tests.Notes;
@@ -5,7 +6,7 @@ namespace Aw.Sindri.Tests.Notes;
 public sealed class NoteRefsTests
 {
     private static string Show(string text, string? repo = null) =>
-        string.Join(" | ", NoteRefs.Parse(text, repo).Select(r => $"{r.Kind} {r.Repo} {r.Number} {r.Key} '{text.Substring(r.Start, r.Length)}'"));
+        string.Join(" | ", NoteRefs.Parse(text, repo).Select(r => string.Create(CultureInfo.InvariantCulture, $"{r.Kind} {r.Repo} {r.Number} {r.Key} '{text.Substring(r.Start, r.Length)}'")));
 
     private static void Is(string expected, string text, string? repo = null)
     {
@@ -75,7 +76,5 @@ public sealed class NoteRefsTests
     [InlineData("a", 0, "  ")]
     [InlineData("a", 0, "ENG-9\nmore")]
     public void A_missing_line_or_a_bad_reference_changes_nothing(string text, int line, string newRef)
-    {
-        Assert.True(NoteRefs.ReplaceLine(text, line, newRef) is null, $"'{newRef}' on line {line} was accepted (Part of #3038)");
-    }
+        => Assert.True(NoteRefs.ReplaceLine(text, line, newRef) is null, string.Create(CultureInfo.InvariantCulture, $"'{newRef}' on line {line} was accepted (Part of #3038)"));
 }
