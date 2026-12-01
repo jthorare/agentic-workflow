@@ -254,14 +254,26 @@ fi
 : > "$WORK/not-a-dir"
 AW_STATE_DIR="$WORK/not-a-dir" baseline_vs "state dir is a file" sess-nd
 
-# --- 12. Retention: a SessionStart record sweeps files older than 14 days ---
+# --- 12. Retention: a SessionStart record, or the day's first record, sweeps files older than 14 days ---
 : > "$COSTS/old-sess.jsonl"; : > "$COSTS/old-sess.jsonl.full"; : > "$COSTS/new-sess.jsonl"
 touch -t 202001010000 "$COSTS/old-sess.jsonl" "$COSTS/old-sess.jsonl.full"
+today=$(($(date +%s) / 86400))
+rm -f "$COSTS"/.swept.*; : > "$COSTS/.swept.$today"
 claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
-check "sweep: a per-tool record never sweeps" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
+check "sweep: a per-tool record never sweeps once the day was swept" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
 claude_payload sess-cl1 SessionStart | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
 check "sweep: SessionStart removes a 14-day-old file and marker" "$([ -e "$COSTS/old-sess.jsonl" ] || [ -e "$COSTS/old-sess.jsonl.full" ] && echo kept || echo gone)" "gone"
 check "sweep: a fresh file stays" "$([ -e "$COSTS/new-sess.jsonl" ] && echo kept || echo gone)" "kept"
+# A box whose sessions run for weeks: the day's first record of any event sweeps once and stamps the day (issue 4621).
+: > "$COSTS/old-sess.jsonl"; touch -t 202001010000 "$COSTS/old-sess.jsonl"
+rm -f "$COSTS"/.swept.*; : > "$COSTS/.swept.$((today - 1))"
+claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "sweep: the day's first per-tool record removes a 14-day-old file" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "gone"
+check "sweep: the day's stamp replaces yesterday's" "$(cd "$COSTS" && ls -A | grep '^\.swept\.' | tr '\n' ' ')" ".swept.$today "
+: > "$COSTS/old-sess.jsonl"; touch -t 202001010000 "$COSTS/old-sess.jsonl"
+claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "sweep: the day's second per-tool record does not sweep" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
+rm -f "$COSTS/old-sess.jsonl"
 
 # --- 13. AW_HOOK_CALL: <sid>:<pid>:<t0>, exported to the hook only while records are on ---
 # envdump.sh <file>: reads stdin, writes the AW_HOOK_CALL it sees ("<unset>" when it has none).
@@ -482,6 +494,10 @@ else
   echo "skip - orphan child signals (no perl or EPOCHREALTIME)"; skipped=$((skipped + 1))
 fi
 
+# --- 16b. A closed stdin is an empty payload: the hook runs, and the wrapper adds nothing to stderr (issue 4621) ---
+bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 3 0 0 0<&- > "$WORK/cs.o" 2> "$WORK/cs.e"; rc=$?
+check "closed stdin: exit code and stdout pass, stderr stays empty" "$rc:$(cat "$WORK/cs.o"):$(wc -c < "$WORK/cs.e" | tr -d ' ')" "0:ooo:0"
+
 # --- 17. A large piped stdin payload is read in blocks, not byte by byte (issue 4621) ---
 # The bound is a ratio measured in the same run, so a loaded box can't flake it: the wrapped call on a 4 MiB payload
 # takes less than one byte-by-byte bash read of that payload (the old read, which alone made the old wrapper slower
@@ -649,7 +665,7 @@ mv "$COSTS/wd" "$WORK/wd-real"; mkdir -p "$WORK/wd-else"; ln -s "$WORK/wd-else" 
 claude_payload sess-k6 Stop | bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
 check "wd: a symlinked marker folder gets no file and the record no wd" "$(ls -A "$WORK/wd-else" | wc -l | tr -d ' '):$(field "$COSTS/sess-k6.jsonl" 'has("wd")')" "0:false"
 rm -f "$COSTS/wd"; mv "$WORK/wd-real" "$COSTS/wd"
-# A marker whose record was never written is swept after 14 days, by a session's start only.
+# A marker whose record was never written is swept after 14 days, by a session's start or the day's first record.
 : > "$COSTS/wd/sess-old:1:1.5"; touch -t 202001010000 "$COSTS/wd/sess-old:1:1.5"
 : > "$COSTS/wd/sess-new:1:1.5"
 claude_payload sess-k7 Stop | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1

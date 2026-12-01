@@ -36,7 +36,8 @@ fi
 _lc_set="${LC_ALL+x}" _lc="${LC_ALL-}"
 LC_ALL=C
 _in=""
-_slurp _in
+# A closed stdin reads as an empty payload; read's own "Bad file descriptor" line is not the hook's stderr (issue 4621).
+_slurp _in 2> /dev/null
 
 _re_ev='"hook_event_name"[[:space:]]*:[[:space:]]*"([^"]*)"'
 _re_sid='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'

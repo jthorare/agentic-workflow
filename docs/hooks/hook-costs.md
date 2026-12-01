@@ -19,8 +19,10 @@ contract: bump `v`.
 - **Size cap.** Past `AW_HOOK_COST_MAX_BYTES` (default 4194304, 4 MiB) a session file gets a `<file>.full` marker, and from then
   on the writer stops at one `[ -e ]` test. The size is checked on about 1 write in 64 (one `wc -c`), so a file can pass the cap
   by up to about 64 lines before the marker appears.
-- **Retention.** A file or marker older than 14 days (by mtime) is removed. Only a `SessionStart` (Cursor `sessionStart`)
-  record runs that sweep, never a per-tool call.
+- **Retention.** A file or marker older than 14 days (by mtime) is removed. A `SessionStart` (Cursor `sessionStart`)
+  record runs that sweep, and so does the first record of each UTC day on the box, so a box whose sessions run for weeks
+  still sweeps. An empty stamp file `.swept.<day>` (days since 1970) in `hook-costs/` marks the day as swept; every
+  other record costs one `[ -e ]` test.
 - `AW_JUDGE_CHILD` set (a hook run by the judge's own model call): nothing is written. `AW_HOOK_COST_DISABLE=1`: nothing is
   written. The writer never calls judge, aw-meta or any other toolkit CLI.
 
@@ -46,7 +48,7 @@ contract: bump `v`.
 | `call` | string or null | The call's id, `<sid>:<pid>:<t0>`: the exact `AW_HOOK_CALL` value the hook saw (below). `null` only for a value that fails its rule. |
 
 | `skip` | `1`, or absent | Present only on a call the budget skip answered: the hook did not run (see "Budget skip"). Such a record has `rc` 0, `out` 0 and `err` 0, and `us` is the time the check took. |
-| `wd` | `1`, `0`, `null` or absent | Present only on a call the hook's own watchdog ended (see "Watchdog kills"). Such a record has `rc` 0, and `us` is about the watchdog's budget. |
+| `wd` | `1`, `0`, `null` or absent | `1` marks a call the hook's own watchdog ended (see "Watchdog kills"); such a record has `rc` 0, and `us` is about the watchdog's budget. The writer never writes `0` or `null`; a reader takes them, like an absent `wd`, as no kill. |
 
 A line is left out and counted as invalid when its `ts` is neither absent, `null` nor a whole number from 0 to 253402300799 (the last second of
 the year 9999): `99999999999999999999` and `2.5e11` are invalid lines, `0` is a record dated 1970. A line whose `wd` is present and is not `null`, `0` or `1`
@@ -119,7 +121,7 @@ is there, so the record says `wd` 1 for a call that finished. The fail-open log 
 The marker never changes a hook's result. `aw_failopen` makes it in a subshell with its output discarded, and a failed
 `mkdir` or write is ignored.
 
-A marker whose record was never written stays until the `SessionStart` sweep removes it, 14 days later. A marker has
+A marker whose record was never written stays until a sweep (a `SessionStart` or the day's first record) removes it, 14 days later. A marker has
 no content, and a call id is never used twice, so a stale one marks no other call.
 
 `aw-meta` counts these calls apart, out of the p50 and p95, against the `watchdogKills` budget (`docs/csharp/meta.md`
