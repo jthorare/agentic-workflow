@@ -26,7 +26,7 @@
       },
       "parity": {
         "exit": 0,
-        "stdout": {"schema": "ui-evidence.parity/1", "ok": true, "regions": [], "screenshots": ["parity-1.png"]}
+        "stdout": {"schema": "ui-evidence.parity/1", "runId": "stub-run", "host": "http://localhost:3000", "provenance": "seeded", "appBuild": null, "designNode": null, "viewport": {"w": 1512, "h": 982}, "frames": []}
       },
       "api-run": {
         "exit": 0,
