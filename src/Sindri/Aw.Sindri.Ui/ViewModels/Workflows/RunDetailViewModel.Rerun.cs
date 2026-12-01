@@ -8,6 +8,7 @@ internal sealed partial class RunDetailViewModel
 {
     private bool _rerunning;   // a press while a re-run's call is on the way does nothing
     private HashSet<string> _rerunnable = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _loopOf = new(StringComparer.Ordinal);   // a step of a for_each body (or its collect) -> the for_each step to re-run from instead
 
     /// <summary>Opens the run a re-run started; the page sets it. Sent the answer that said "started".</summary>
     internal Func<WorkflowRerunStarted, CancellationToken, Task>? Reran { get; set; }
@@ -94,6 +95,23 @@ internal sealed partial class RunDetailViewModel
         _rerunnable.Contains(node) && !string.Equals(Failure?.Node, node, StringComparison.Ordinal) ? RerunFrom : null;
 
     // A read of the open run builds the card and rows again with the action on: while a re-run's call is on the way they are put back off (#4786).
+    // The steps the page can name a for_each for: those the graph of the run's revision puts in a loop. Without that graph the rows' item numbers still tell body steps apart.
+    private void ReadLoops(WorkflowRunView run)
+    {
+        _loopOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        var rules = Shape is { } shape && shape.Revision == run.Revision ? RunSpecRules.From(shape.Spec) : null;
+        foreach (var node in run.Nodes.Select(static n => n.Node).Distinct(StringComparer.Ordinal))
+        {
+            if (rules?.ForEachOf(node) is { } each)
+            {
+                _loopOf[node] = each;
+            }
+        }
+    }
+
+    // The step a re-run from this one starts at: a loop body step re-runs from its for_each (the engine refuses the body step itself).
+    private string RerunTarget(string node) => _loopOf.GetValueOrDefault(node, node);
+
     private void KeepRerunning()
     {
         if (_rerunning)
