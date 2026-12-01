@@ -41,6 +41,17 @@ internal sealed class NodeSectionViewModel
     /// <summary>Gets a value indicating whether the rows carry a mark.</summary>
     public bool HasMark => Mark.Length > 0;
 
+    /// <summary>Gets a value indicating whether Retry shows (stub: not built yet).</summary>
+    public bool CanRetry => true;
+
+    /// <summary>Gets the Retry button's words.</summary>
+    public string RetryText { get; } = Labels.ContextWholeRetry;
+
+    /// <summary>Reads only this section again (stub: not built yet).</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>When the section shows the answer or the failure.</returns>
+    internal Task Retry(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>A section with its rows, or its empty line when there are none.</summary>
     internal static NodeSectionViewModel Of(string heading, IReadOnlyList<NodeEdgeRowViewModel> rows, string emptyText, string mark = "") => new(heading, rows, emptyText, mark, string.Empty, isLoading: false);
 
