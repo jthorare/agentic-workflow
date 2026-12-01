@@ -18,5 +18,5 @@ internal static class SkipReasons
     public const string Timeout = "timeout";
 
     /// <summary>The parser failed on this file in a way it did not expect; the file is left unparsed rather than failing the build.</summary>
-    public const string ParserFailed = "parser-failed";
+    public const string ParserFailed = FileSkipWords.ParserFailed;
 }

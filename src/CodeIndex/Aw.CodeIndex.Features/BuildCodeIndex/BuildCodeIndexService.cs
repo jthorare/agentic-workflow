@@ -79,8 +79,7 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
         }
 
         var plan = BuildPlanner.Plan(new BuildPlanInput(code, stored.Value, build.Previous?.Layers ?? [], new Dictionary<LayerName, string> { [LayerName.Structure] = stamp }));
-        structure.Prepare(request.Repo.Name, code.Select(f => f.Blob).ToHashSet(StringComparer.Ordinal));
-        var wrote = await structure.Write(build, request, plan, cancellationToken).ConfigureAwait(false);
+        var wrote = await WriteStructure(context, code, plan, cancellationToken).ConfigureAwait(false);
         if (wrote.IsError)
         {
             return wrote.Error;
@@ -106,6 +105,14 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
 
         var recorded = await RecordLayers(build, stamp, graphLayer.Value, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : await Publish(context, edges.Value, embedded.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The files to parse, then the snapshot-skipped code files, rewritten whole (spec §4.2 'skipped_files').
+    private async Task<Result<Unit>> WriteStructure(BuildContext context, IReadOnlyList<SnapshotFile> code, BuildPlan plan, CancellationToken cancellationToken)
+    {
+        structure.Prepare(context.Request.Repo.Name, code.Select(f => f.Blob).ToHashSet(StringComparer.Ordinal));
+        var wrote = await structure.Write(context.Build, context.Request, plan, cancellationToken).ConfigureAwait(false);
+        return wrote.IsError ? wrote : await context.Build.WriteSkippedFiles(context.Inventory.SkippedFiles, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Result<BuildReport>> Publish(BuildContext context, EdgeShares shares, EmbeddingProgress embedded, CancellationToken cancellationToken)

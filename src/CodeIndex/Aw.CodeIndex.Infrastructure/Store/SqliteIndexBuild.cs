@@ -28,7 +28,10 @@ internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnect
     }
 
     public ValueTask<Result<Unit>> WriteSkippedFiles(IReadOnlyList<SkippedFile> files, CancellationToken cancellationToken)
-        => throw new NotSupportedException();
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        return SqliteFailure.Guard("Replacing the skipped files", async () => await ReplaceSkippedFiles(files, cancellationToken).ConfigureAwait(false));
+    }
 
     public ValueTask<Result<Unit>> SetLayer(LayerRecord layer, CancellationToken cancellationToken)
     {
@@ -84,6 +87,27 @@ internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnect
                 foreach (var dep in deps)
                 {
                     _ = await insert.Set("$manifest", dep.Manifest).Set("$name", dep.Name).Set("$version", dep.Version).Set("$kind", dep.Kind).Set("$tags", dep.Tags).Run(cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return Unit.Value;
+    }
+
+    private async Task<Result<Unit>> ReplaceSkippedFiles(IReadOnlyList<SkippedFile> files, CancellationToken cancellationToken)
+    {
+        var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            _ = await Sql.Run(connection, "DELETE FROM skipped_files", cancellationToken, transaction).ConfigureAwait(false);
+            var insert = new Stmt(connection, transaction, "INSERT INTO skipped_files(path, reason, size) VALUES ($path, $reason, $size)", "$path", "$reason", "$size");
+            await using (insert.ConfigureAwait(false))
+            {
+                foreach (var file in files)
+                {
+                    _ = await insert.Set("$path", file.Path).Set("$reason", StoredNames.Text(file.Reason)).Set("$size", file.Size).Run(cancellationToken).ConfigureAwait(false);
                 }
             }
 

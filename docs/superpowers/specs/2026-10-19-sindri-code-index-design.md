@@ -126,14 +126,16 @@ and the pointer is opened without following symlinks and must match a ULID, else
 embed chunk copy the current file once (the cost of immutable files; a large index is hundreds of MB).
 The index is derived data: a different `user_version` is rebuilt from scratch, never migrated (CI10).
 
-### 4.2 Schema (version 1)
+### 4.2 Schema (version 2)
 
 ```sql
 CREATE TABLE meta   (key TEXT PRIMARY KEY, value TEXT NOT NULL);         -- commit, default_branch, built_at, schema, parser_id, lock_sha
 CREATE TABLE layers (layer TEXT PRIMARY KEY, stamp TEXT NOT NULL, status TEXT NOT NULL,      -- ok | unavailable | disabled | pending
                      code TEXT NULL, detail TEXT NOT NULL, built_at TEXT NOT NULL);
 CREATE TABLE files  (path TEXT PRIMARY KEY, blob TEXT NOT NULL, size INTEGER NOT NULL,       -- blob: the git object id, so "changed" costs no hashing
-                     lang TEXT NOT NULL, parsed INTEGER NOT NULL);                            -- parsed: 0 when only graphify or deps read it
+                     lang TEXT NOT NULL, parsed INTEGER NOT NULL,                             -- parsed: 0 when only graphify or deps read it
+                     skip TEXT NULL);                                                         -- why the structure step did not read it; null when it did (words below)
+CREATE TABLE skipped_files (path TEXT PRIMARY KEY, reason TEXT NOT NULL, size INTEGER NULL);  -- snapshot skips of code-language paths; no 'files' row; rewritten whole each build
 CREATE TABLE symbols (
   id INTEGER PRIMARY KEY, file TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
   ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, qualified TEXT NOT NULL, kind TEXT NOT NULL, arity INTEGER NOT NULL,
@@ -164,6 +166,16 @@ CREATE TABLE embeddings (symbol_id INTEGER PRIMARY KEY REFERENCES symbols(id) ON
 CREATE TABLE graph_nodes (id TEXT PRIMARY KEY, file TEXT NULL, name TEXT NULL, line INTEGER NULL, community INTEGER NULL);
 CREATE TABLE graph_edges (src TEXT NOT NULL, dst TEXT NOT NULL, relation TEXT NOT NULL, confidence TEXT NOT NULL);
 ```
+
+Version 2 (#4837) keeps why a file was not read, so the file map can say it. `files.skip` holds the parser's word
+(`too-deep`, `too-many-symbols`, `too-many-call-sites`, `timeout`, `parser-failed`) or one the structure step sets:
+`quarantined` (the blob crashed the parser before), `blob-missing` (the blob was not in the object store) and `no-parser`
+(no parser handles the path, a TypeScript file today; not a skip, a reader treats it as not read by a parser).
+`skipped_files` holds the entries the snapshot left out (§5.1) whose path has a code language (`LanguageTable`), with the
+reason word (`symlink`, `submodule`, `denied`, `too-large`, `unsafe-path`, `missing`) and the size when the tree gave one;
+other skips (a PNG, a lockfile) are only counted. The table depends on the tree and the settings, not on a blob, so each
+build deletes and refills it in one transaction. Moving from version 1 rebuilds every repo's index from scratch (CI10), graph
+and embeddings layers included; readers see "no index yet" for a repo until its rebuild publishes.
 
 The `edges` rows with `basis = syntax` are rebuilt from `call_sites` after every structure write, and the `basis = graphify` rows are added in the same build right after the graph layer runs (§5.7 order: structure, graph, resolve and merge), from `graph_nodes` and `graph_edges`, which are emptied at the start of every build and refilled by that build's graphify run; when the graph layer is not `ok` they stay empty and no stale graph edge is ever served (one set-based pass over all call sites, so a callee that
 moved, appeared or vanished in a changed file corrects the edges of callers in files that were not re-parsed); an edge

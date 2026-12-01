@@ -47,6 +47,8 @@ internal static class Sql
 
     internal static string? Text(SqliteDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
+    internal static long? Long(SqliteDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
+
     internal static SqliteCommand With(this SqliteCommand command, string name, object? value)
     {
         _ = command.Parameters.AddWithValue(name, value ?? DBNull.Value);

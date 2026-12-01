@@ -6,7 +6,7 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 /// <summary>Inserts a file's rows (the file, its symbols, call sites, bands and bodies) with statements prepared once for a whole batch.</summary>
 internal sealed class RowWriter : IAsyncDisposable
 {
-    private const string InsertFile = "INSERT INTO files(path, blob, size, lang, parsed) VALUES ($path, $blob, $size, $lang, $parsed)";
+    private const string InsertFile = "INSERT INTO files(path, blob, size, lang, parsed, skip) VALUES ($path, $blob, $size, $lang, $parsed, $skip)";
 
     private const string InsertSymbol = "INSERT INTO symbols(file, ref, name, qualified, kind, arity, start_line, end_line, exported, utility, signature, shape_hash, token_count, complexity, minhash) "
         + "VALUES ($file, $ref, $name, $qualified, $kind, $arity, $start, $end, $exported, $utility, $signature, $shape, $tokens, $complexity, $minhash) "
@@ -26,7 +26,7 @@ internal sealed class RowWriter : IAsyncDisposable
 
     internal RowWriter(SqliteConnection connection, SqliteTransaction transaction)
     {
-        _file = new Stmt(connection, transaction, InsertFile, "$path", "$blob", "$size", "$lang", "$parsed");
+        _file = new Stmt(connection, transaction, InsertFile, "$path", "$blob", "$size", "$lang", "$parsed", "$skip");
         _symbol = new Stmt(connection, transaction, InsertSymbol, "$file", "$ref", "$name", "$qualified", "$kind", "$arity", "$start", "$end", "$exported", "$utility", "$signature", "$shape", "$tokens", "$complexity", "$minhash");
         _callSite = new Stmt(connection, transaction, InsertCallSite, "$src", "$kind", "$name", "$arity", "$receiver", "$line");
         _band = new Stmt(connection, transaction, InsertBand, "$key", "$symbol");
@@ -35,7 +35,7 @@ internal sealed class RowWriter : IAsyncDisposable
 
     internal async Task Write(FileRecord file, CancellationToken cancellationToken)
     {
-        _ = await _file.Set("$path", file.Path).Set("$blob", file.Blob).Set("$size", file.Size).Set("$lang", file.Language).Set("$parsed", file.Parsed ? 1 : 0).Run(cancellationToken).ConfigureAwait(false);
+        _ = await _file.Set("$path", file.Path).Set("$blob", file.Blob).Set("$size", file.Size).Set("$lang", file.Language).Set("$parsed", file.Parsed ? 1 : 0).Set("$skip", file.Skip).Run(cancellationToken).ConfigureAwait(false);
         foreach (var symbol in file.Symbols)
         {
             var id = await InsertSymbolRow(file.Path, symbol, cancellationToken).ConfigureAwait(false);

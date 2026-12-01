@@ -100,12 +100,18 @@ public static class InputRules
     {
         var skipped = new Dictionary<SkipReason, int>();
         var kept = new List<SnapshotFile>();
+        var skippedCode = new List<SkippedFile>();
         long total = 0;
         foreach (var entry in entries)
         {
             if (SkipReasonOf(entry, limits) is { } reason)
             {
                 skipped[reason] = skipped.GetValueOrDefault(reason) + 1;
+                if (LanguageTable.Of(entry.Path) is not null)
+                {
+                    skippedCode.Add(new SkippedFile(entry.Path, reason, entry.Size));
+                }
+
                 continue;
             }
 
@@ -123,7 +129,8 @@ public static class InputRules
         }
 
         kept.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
-        return new SnapshotInventory(commit, kept, skipped);
+        skippedCode.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
+        return new SnapshotInventory(commit, kept, skipped) { SkippedFiles = skippedCode };
     }
 
     private static SkipReason? SkipReasonOf(TreeEntry entry, SnapshotLimits limits)

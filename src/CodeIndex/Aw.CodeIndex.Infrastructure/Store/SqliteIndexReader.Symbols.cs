@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
+using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
 using Aw.Kernel;
 using Microsoft.Data.Sqlite;
@@ -27,6 +28,10 @@ internal sealed partial class SqliteIndexReader
     private static readonly string _findPrefixOpenWithin = Narrowed(FindPrefixOpen);
 
     private static readonly string _findPrefixWithin = Narrowed(FindPrefix);
+
+    private const string FileRow = "SELECT parsed, skip FROM files WHERE path = $path";
+
+    private const string SkippedRow = "SELECT reason, size FROM skipped_files WHERE path = $path";
 
     private const string InFile = "SELECT " + HitColumns + " FROM symbols s WHERE s.file = $path ORDER BY s.start_line, s.id";
 
@@ -91,11 +96,61 @@ internal sealed partial class SqliteIndexReader
             var command = Sql.Command(connection, InFile).With("$path", path);
             await using (command.ConfigureAwait(false))
             {
-                entries.Add(new FileSymbolsEntry(path, await ReadHits(command, cancellationToken).ConfigureAwait(false)));
+                var hits = await ReadHits(command, cancellationToken).ConfigureAwait(false);
+                var (read, skip) = await ReadOf(path, cancellationToken).ConfigureAwait(false);
+                entries.Add(new FileSymbolsEntry(path, hits) { Read = read, Skip = skip });
             }
         }
 
         return entries;
+    }
+
+    // A 'files' row says what the parser did; a path with none may be a snapshot skip (spec §4.2 'skipped_files').
+    private async Task<(FileRead Read, FileSkip? Skip)> ReadOf(string path, CancellationToken cancellationToken)
+    {
+        var file = Sql.Command(connection, FileRow).With("$path", path);
+        await using (file.ConfigureAwait(false))
+        {
+            var rows = await file.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (rows.ConfigureAwait(false))
+            {
+                if (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    return FileRowRead(rows.GetInt32(0) != 0, Sql.Text(rows, 1));
+                }
+            }
+        }
+
+        var skipped = Sql.Command(connection, SkippedRow).With("$path", path);
+        await using (skipped.ConfigureAwait(false))
+        {
+            var rows = await skipped.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (rows.ConfigureAwait(false))
+            {
+                if (!await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    return (FileRead.NotIndexed, null);
+                }
+
+                return (FileRead.SnapshotSkipped, new FileSkip(rows.GetString(0), Sql.Long(rows, 1)));
+            }
+        }
+    }
+
+    private static (FileRead Read, FileSkip? Skip) FileRowRead(bool parsed, string? skip)
+    {
+        if (parsed)
+        {
+            return (FileRead.Read, null);
+        }
+
+        // 'no-parser' is a file no parser handles, not a skip; a row with no word cannot come from a v2 build.
+        if (skip is null or FileSkipWords.NoParser)
+        {
+            return (FileRead.NotIndexed, null);
+        }
+
+        return (FileRead.ParseSkipped, new FileSkip(skip, Bytes: null));
     }
 
     private static async Task<List<SymbolHit>> ReadHits(SqliteCommand command, CancellationToken cancellationToken)

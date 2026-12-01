@@ -117,11 +117,15 @@ public sealed class StructureWriter
     private async ValueTask<Result<FileRecord>> Read(IBlobReader blobs, CodeIndexRepo repo, SnapshotFile file, CancellationToken cancellationToken)
     {
         var language = LanguageTable.Of(file.Path) ?? "other";
-        var unparsed = new FileRecord(file.Path, file.Blob, file.Size, language, Parsed: false, []);
         var parser = _parsers.FirstOrDefault(p => p.Handles(file.Path));
-        if (parser is null || _quarantine.Contains(repo.Name, file.Blob))
+        if (parser is null)
         {
-            return unparsed;
+            return Unparsed(file, language, FileSkipWords.NoParser);
+        }
+
+        if (_quarantine.Contains(repo.Name, file.Blob))
+        {
+            return Unparsed(file, language, FileSkipWords.Quarantined);
         }
 
         var bytes = await blobs.Read(file.Blob, cancellationToken).ConfigureAwait(false);
@@ -132,12 +136,17 @@ public sealed class StructureWriter
 
         if (bytes.Value is null)
         {
-            return unparsed;
+            return Unparsed(file, language, FileSkipWords.BlobMissing);
         }
 
         var outcome = Parse(parser, repo.Name, file, Encoding.UTF8.GetString(bytes.Value), cancellationToken);
-        return outcome is { Skip: null } parsed ? new FileRecord(file.Path, file.Blob, file.Size, language, Parsed: true, Records(repo, file.Path, parsed.Symbols)) : unparsed;
+        return outcome is { Skip: null } parsed
+            ? new FileRecord(file.Path, file.Blob, file.Size, language, Parsed: true, Records(repo, file.Path, parsed.Symbols))
+            : Unparsed(file, language, outcome?.Skip ?? FileSkipWords.ParserFailed);
     }
+
+    private static FileRecord Unparsed(SnapshotFile file, string language, string skip)
+        => new(file.Path, file.Blob, file.Size, language, Parsed: false, []) { Skip = skip };
 
     private ParseOutcome? Parse(ISymbolParser parser, RepoName repo, SnapshotFile file, string text, CancellationToken cancellationToken)
     {

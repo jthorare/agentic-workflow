@@ -58,5 +58,5 @@ public static class CodeIndexRules
     public const int MaxQuarantined = 100;
 
     /// <summary>The index schema version; a different one is rebuilt, never migrated.</summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 }

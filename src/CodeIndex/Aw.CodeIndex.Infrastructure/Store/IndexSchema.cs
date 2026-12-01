@@ -2,17 +2,18 @@ using Microsoft.Data.Sqlite;
 
 namespace Aw.CodeIndex.Infrastructure.Store;
 
-/// <summary>The index file's schema, version 1 (spec §4.2). A different version is rebuilt from scratch, never migrated.</summary>
+/// <summary>The index file's schema, version 2 (spec §4.2). A different version is rebuilt from scratch, never migrated.</summary>
 internal static class IndexSchema
 {
     // Keep equal to CodeIndexRules.SchemaVersion; a store test pins it.
-    private const string Version = "PRAGMA user_version = 1";
+    private const string Version = "PRAGMA user_version = 2";
 
     private const string Tables = "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); "
         + "CREATE TABLE layers (layer TEXT PRIMARY KEY, stamp TEXT NOT NULL, status TEXT NOT NULL, "
         + "code TEXT NULL, detail TEXT NOT NULL, built_at TEXT NOT NULL); "
         + "CREATE TABLE files (path TEXT PRIMARY KEY, blob TEXT NOT NULL, size INTEGER NOT NULL, "
-        + "lang TEXT NOT NULL, parsed INTEGER NOT NULL); "
+        + "lang TEXT NOT NULL, parsed INTEGER NOT NULL, skip TEXT NULL); "
+        + "CREATE TABLE skipped_files (path TEXT PRIMARY KEY, reason TEXT NOT NULL, size INTEGER NULL); "
         + "CREATE TABLE symbols ( "
         + "id INTEGER PRIMARY KEY, file TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE, "
         + "ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, qualified TEXT NOT NULL, kind TEXT NOT NULL, arity INTEGER NOT NULL, "

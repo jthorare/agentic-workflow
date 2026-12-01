@@ -24,6 +24,17 @@ internal static class StoredNames
         _ => throw new ArgumentOutOfRangeException(nameof(value)),
     };
 
+    internal static string Text(SkipReason value) => value switch
+    {
+        SkipReason.Symlink => "symlink",
+        SkipReason.Submodule => "submodule",
+        SkipReason.Denied => "denied",
+        SkipReason.TooLarge => "too-large",
+        SkipReason.UnsafePath => "unsafe-path",
+        SkipReason.Missing => "missing",
+        _ => throw new ArgumentOutOfRangeException(nameof(value)),
+    };
+
     internal static string Text(EdgeKind value) => value switch
     {
         EdgeKind.Calls => "calls",

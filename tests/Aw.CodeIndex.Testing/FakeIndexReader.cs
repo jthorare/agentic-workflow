@@ -30,7 +30,7 @@ internal sealed class FakeIndexReader(FakeIndexData data) : IIndexReader
     }
 
     public ValueTask<Result<IReadOnlyList<FileSymbolsEntry>>> FileSymbols(IReadOnlyList<string> paths, CancellationToken cancellationToken)
-        => Ok<IReadOnlyList<FileSymbolsEntry>>([.. paths.Select(p => new FileSymbolsEntry(p, SymbolsOf(p)))]);
+        => Ok<IReadOnlyList<FileSymbolsEntry>>([.. paths.Select(EntryOf)]);
 
     public ValueTask<Result<CallWalk>> Walk(SymbolRef symbol, CallDirection direction, CallDepth depth, bool includeImplementations, CancellationToken cancellationToken)
     {
@@ -128,6 +128,39 @@ internal sealed class FakeIndexReader(FakeIndexData data) : IIndexReader
 
     private static bool Follows(EdgeRecord edge, CallDirection direction, List<SymbolRef> frontier)
         => direction == CallDirection.Callers ? edge.Target is { } target && frontier.Contains(target) : frontier.Contains(edge.Source);
+
+    // The same answer as the SQLite store: a 'files' row says what the parser did, a path with none may be a snapshot skip.
+    private FileSymbolsEntry EntryOf(string path)
+    {
+        var symbols = SymbolsOf(path);
+        if (data.Files.TryGetValue(path, out var file))
+        {
+            if (file.Parsed)
+            {
+                return new FileSymbolsEntry(path, symbols) { Read = FileRead.Read };
+            }
+
+            return file.Skip is null or FileSkipWords.NoParser
+                ? new FileSymbolsEntry(path, symbols)
+                : new FileSymbolsEntry(path, symbols) { Read = FileRead.ParseSkipped, Skip = new FileSkip(file.Skip, Bytes: null) };
+        }
+
+        var skipped = data.SkippedFiles.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.Ordinal));
+        return skipped is null
+            ? new FileSymbolsEntry(path, symbols)
+            : new FileSymbolsEntry(path, symbols) { Read = FileRead.SnapshotSkipped, Skip = new FileSkip(SkipWord(skipped.Reason), skipped.Size) };
+    }
+
+    private static string SkipWord(SkipReason reason) => reason switch
+    {
+        SkipReason.Symlink => "symlink",
+        SkipReason.Submodule => "submodule",
+        SkipReason.Denied => "denied",
+        SkipReason.TooLarge => "too-large",
+        SkipReason.UnsafePath => "unsafe-path",
+        SkipReason.Missing => "missing",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason)),
+    };
 
     private List<SymbolHit> SymbolsOf(string path)
         => data.Files.TryGetValue(path, out var file) ? [.. file.Symbols.OrderBy(s => s.StartLine).Select(s => FakeIndexData.ToHit(file, s))] : [];

@@ -1045,7 +1045,7 @@ const Aw.CodeIndex.Core.CodeIndexRules.MinCloneTokens = 30 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MinHashBands = 16 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MinHashLength = 64 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.NearCloneThreshold = 0.8 -> double
-const Aw.CodeIndex.Core.CodeIndexRules.SchemaVersion = 1 -> int
+const Aw.CodeIndex.Core.CodeIndexRules.SchemaVersion = 2 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.SignatureMaxCharacters = 2000 -> int
 const Aw.CodeIndex.Core.CodeIndexSettings.DefaultEmbeddingsUrl = "http://127.0.0.1:11434" -> string!
 override Aw.CodeIndex.Core.Facade.SymbolVectorsQuery.Equals(object? obj) -> bool
