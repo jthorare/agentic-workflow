@@ -1,4 +1,4 @@
-Sandbox b0495b1107e9 (pass-through) for a session you opened
+Sandbox 1124d1192c67 (pass-through) for a session you opened
 Launch: LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 Files, bottom to top (a later line wins):
@@ -37,6 +37,7 @@ Files, bottom to top (a later line wins):
   read-only /home/owner/.agentic-workflow/context-guard  (context-guard reads its configuration)
   writable  /home/owner/.agentic-workflow/context-guard/state  (context-guard writes per-session state)
   this run  /home/owner/.agentic-workflow/retry-guard  (retry-record writes, and retry-gate reads, the session's failed calls; a Step starts with none)
+  this run  /home/owner/.agentic-workflow/problem-feed  (context-guard (lib/problem-feed.sh) writes, and meta-stop-gate and turn-origin read, a producer's problems per session; a Step starts with none)
   this run  /home/owner/.agentic-workflow/duplicate-script  (dup-script-gate (lib/dup-script.sh) records its matches and exceptions per session)
   writable  /home/owner/.agentic-workflow/fleet  (fleet-state writes this session's state file for Sindri's session collector)
   writable  /home/owner/.agentic-workflow/locks  (heavy: mkdir mutexes, heavy-job.lock and heavy-session)
