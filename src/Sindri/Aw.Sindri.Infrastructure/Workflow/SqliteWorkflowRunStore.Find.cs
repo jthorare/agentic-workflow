@@ -10,7 +10,12 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 // The filtered runs read (#4334): statuses, the start-time window and the 'before' cursor are part of the SQL, so the page cap never hides a match.
 internal sealed partial class SqliteWorkflowRunStore
 {
-    public ValueTask<Result<WorkflowRun?>> LatestEndedTest(WorkflowId workflow, int revision, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkflowRun?>>((WorkflowRun?)null);   // red stub: the fix reads the test rows
+    public async ValueTask<Result<WorkflowRun?>> LatestEndedTest(WorkflowId workflow, int revision, CancellationToken cancellationToken)
+    {
+        var latest = await RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
+            (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.LatestEndedTest, c => c.Bind("$workflow", workflow.Value).Bind("$revision", revision)), WorkflowRunMapper.Instance, token), cancellationToken).ConfigureAwait(false);
+        return latest.IsError ? latest.Error : latest.Value.Count == 0 ? (WorkflowRun?)null : latest.Value[0];
+    }
 
     public async ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken)
     {
