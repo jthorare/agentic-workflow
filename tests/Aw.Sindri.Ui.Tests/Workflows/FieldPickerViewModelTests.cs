@@ -242,6 +242,19 @@ public sealed class FieldPickerViewModelTests
     }
 
     [Fact]
+    public void Typing_after_the_fix_opened_the_picker_closes_it()
+    {
+        var picker = Picker();
+        Assert.True(picker.OpenAtCaret());
+        const string Typed = "Summarize the last day's commits";
+
+        picker.Track(Typed);
+
+        Assert.False(picker.IsOpen);
+        Assert.Null(picker.Complete(Typed, Typed.Length));   // nothing is inserted
+    }
+
+    [Fact]
     public void A_picker_with_no_rows_opens_and_says_so()
     {
         var picker = new FieldPickerViewModel { Source = static () => ([], Task.CompletedTask) };
