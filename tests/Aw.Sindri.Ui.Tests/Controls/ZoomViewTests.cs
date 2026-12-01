@@ -250,5 +250,5 @@ public sealed class ZoomViewTests
 
     [Fact]
     public void No_kept_zoom_means_no_refit() =>
-        Assert.False(ZoomView.ZoomNeedsRefit(null, default, ZoomView.Identity, new Size(1024, 446)));
+        Assert.False(ZoomView.ZoomNeedsRefit(zoomed: null, zoomedStage: default, ZoomView.Identity, new Size(1024, 446)));
 }
