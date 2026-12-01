@@ -35,7 +35,7 @@ if [ "$1" = outbox-record ] || [ "$1" = lane-reply ]; then cat > "$STDIN_SEEN"; 
 # through without a sync (exit 0, nothing printed); STUB_SYNC_RC = its own exit code; STUB_SYNC_SLEEP = it hangs that many seconds.
 if [ "$1" = problem-sync ]; then
   [ -z "${STUB_SYNC_SLEEP:-}" ] || exec sleep "$STUB_SYNC_SLEEP"
-  case " $* " in *" --json "*) [ -n "${STUB_SYNC_SILENT:-}" ] || echo '{"opened":0,"changed":0,"escalated":0,"resolved":0,"overridden":0}' ;; esac
+  case " $* " in *" --json "*) [ -n "${STUB_SYNC_SILENT:-}" ] || echo "${STUB_SYNC_OUT:-{\"opened\":0,\"changed\":0,\"escalated\":0,\"resolved\":0,\"overridden\":0}}" ;; esac
   exit "${STUB_SYNC_RC:-${STUB_RC:-0}}"
 fi
 # inbox as the real one behaves (#2498): STUB_INBOX_EMPTY=1 = nothing open, STUB_INBOX_BODY = one open message. Plain `inbox` always
@@ -179,6 +179,29 @@ if command -v timeout > /dev/null 2>&1; then
   check "with timeout on PATH, the resolving sync hangs: ended at the budget (exit 124), counted as a try" \
     "$RC:$([ "$SECONDS" -lt 10 ] && echo in-time || echo "slow ${SECONDS}s"):$(causes):$(marker)" "0:in-time:problem-sync-exit-124:kept:1"
 fi
+# Issue 4724: budget parsing, the budget 0 default, a mktemp that needs a template, and a sync that printed no JSON object.
+# STUB_SYNC_OUT replaces the stub's JSON line (the stub reads it below).
+export BUDGETLOG="$WORK/budget"; FAKEBIN="$WORK/fakebin"; mkdir -p "$FAKEBIN"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" > "$BUDGETLOG"\nshift\nexec "$@"\n' > "$FAKEBIN/timeout"
+printf '#!/usr/bin/env bash\n[ "$#" -gt 0 ] || exit 1\nexec "%s" "$@"\n' "$(type -P mktemp)" > "$FAKEBIN/mktemp"
+chmod +x "$FAKEBIN/timeout" "$FAKEBIN/mktemp"
+for b in 08 0800; do
+  : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+  AW_META_PROBLEM_SYNC_BUDGET_MS=$b stop "$P"
+  check "budget $b (leading zero, not octal): the sync runs and passes, the marker goes" "$(syncs):$(marker):$(causes)" "1:gone:"
+done
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$BUDGETLOG"
+PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=0 stop "$P"
+check "budget 0 with timeout on PATH: the default budget (10.000) is passed to timeout" "$(cat "$BUDGETLOG" 2> /dev/null)" "10.000"
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+PATH="$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=0 STUB_SYNC_SLEEP=1 stop "$P"
+check "budget 0 with no timeout on PATH: the default budget, not an instant kill (a 1 s sync ends by itself)" "$(causes)" "problem-sync-not-run"
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+PATH="$FAKEBIN:$PATH" stop "$P"
+check "mktemp that fails without a template: the hook gives it one, the sync output counts and the marker goes" "$(marker):$(causes)" "gone:"
+: > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
+STUB_SYNC_OUT='{"opened":0' stop "$P"
+check "sync exit 0 with output that is not a JSON object: not counted as run, the marker stays with count 1" "$(marker):$(causes)" "kept:1:problem-sync-not-run"
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
 # HOME and AW_STATE_DIR unset, aw-meta still found through AW_META_BIN: the retry-guard path has no home to stand on, and the hook
 # must not die on the unset variable (set -u).
