@@ -1,3 +1,4 @@
+using System.Net;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -40,7 +41,11 @@ public sealed class WorkflowsRerunFramesTests : FrameHost
     {
         Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", "found-latest");
         Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Api("workflows-slug-runs", "list-three");
-        Server.WorkflowRunAnswers[RunId] = RouteAnswer.Api("workflow-runs-run", "failed");
+        var served = Golden("workflow-runs-run", "failed");   // why: the golden's fix copies a command; the card shows Open only for a label with no command
+        var failure = served["nodes"]!.AsArray().Single(n => string.Equals((string?)n!["node"], "agent", StringComparison.Ordinal))!["failure"]!.AsObject();
+        failure["fixLabel"] = "Open Check the repos";
+        failure["fixCommand"] = null;
+        Server.WorkflowRunAnswers[RunId] = new RouteAnswer(HttpStatusCode.OK, served.ToJsonString());
         var (window, shell) = await Connected(width: 1280, height: 1000);
         shell.GoTo(PageId.Workflows);
         await Until(window, () => shell.Workflows.Rows.Count > 0, "the Workflows page never read the list");

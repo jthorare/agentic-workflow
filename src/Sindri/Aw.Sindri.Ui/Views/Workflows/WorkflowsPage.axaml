@@ -489,7 +489,7 @@
             <Button x:Name="RunFailureOpen" Grid.Column="2" Classes="copy" Click="OnOpenFailedStep" IsVisible="{Binding Run.Failure.HasOpenFix, FallbackValue=False}" IsEnabled="{Binding Run.Failure.CanOpen, FallbackValue=True}" AutomationProperties.Name="{Binding Run.Failure.OpenText}">
               <TextBlock Classes="caption" Text="{Binding Run.Failure.OpenText}" AutomationProperties.AccessibilityView="Raw" />
             </Button>
-            <TextBlock x:Name="RunFailureRerunNote" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,4,0,0" Classes="caption subtle" IsVisible="{Binding Run.Failure.HasRerunNote, FallbackValue=False}" Text="{Binding Run.Failure.RerunNoteText}" />
+            <TextBlock x:Name="RunFailureRerunNote" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,4,0,0" Classes="caption subtle" TextWrapping="Wrap" IsVisible="{Binding Run.Failure.HasRerunNote, FallbackValue=False}" Text="{Binding Run.Failure.RerunNoteText}" />
           </Grid>
           <TextBlock x:Name="RunFailureOpenNote" Classes="caption subtle" Text="{Binding Run.Failure.OpenNote}" TextWrapping="Wrap" IsVisible="{Binding Run.Failure.HasOpenNote, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
           <Expander x:Name="RunFailureDetails" Header="{Binding Run.Failure.DetailsHeading}" AutomationProperties.Name="{Binding Run.Failure.DetailsHeading}">
