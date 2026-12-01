@@ -123,7 +123,7 @@ internal sealed partial class RunDetailViewModel
 
         _revisions[(run.Slug, run.Revision)] = null;   // one read per revision; a failed one is not asked again
         RevisionRead = ReadRevision(run);
-        return null;
+        return _revisions[(run.Slug, run.Revision)];   // why: a read that completes at once (no await left) has stored its graph already; returning null here would drop it
     }
 
     private async Task ReadRevision(WorkflowRunView run)
