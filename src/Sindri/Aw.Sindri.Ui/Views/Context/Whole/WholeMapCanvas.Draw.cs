@@ -59,8 +59,21 @@ internal sealed partial class WholeMapCanvas
     }
 
     // Whether a point of the world is on a heading that has left its column's top: the strip covers the card under it, so the card gets no hover or click.
-    private bool InStuckHeading(Point at) =>
+    internal bool InStuckHeading(Point at) =>
         Map?.Shown is { } geometry && geometry.Columns.Any(c => HeadingStrip(c) is var strip && strip.Y > c.Rect.Y && strip.Contains(at));
+
+    /// <summary>The rows a stuck heading is painted over, for the whole lane (#4791). Stub: still the column's strip.</summary>
+    /// <param name="column">The column.</param>
+    /// <returns>The backing rectangle.</returns>
+    internal Rect StuckBacking(AreaColumn column) => HeadingStrip(column);
+
+    /// <summary>The brush keys a stuck backing is filled with, bottom first (#4791). Stub: the opaque surface fill.</summary>
+    internal IReadOnlyList<string> StuckBackingBrushKeys => Map is null ? [] : ["Brush.Surface1"];
+
+    /// <summary>The band title row that sticks under the stuck heading, when the band's own title has scrolled off (#4791). Stub: none.</summary>
+    /// <param name="band">The band.</param>
+    /// <returns>The row; null when the band's title is in view or no heading is stuck.</returns>
+    internal Rect? StuckBandTitle(PlacedBand band) => band is not null && Viewport.Width < 0 ? new Rect(0, 0, 0, 0) : null;
 
     private void DrawHeaders(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
     {
