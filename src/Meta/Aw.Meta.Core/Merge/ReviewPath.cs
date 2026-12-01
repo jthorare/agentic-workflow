@@ -80,6 +80,11 @@ internal static class ReviewPath
             return new MergeCheck("review", Ok: false, $"{review.Reviewer} holds #{pr}: \"{review.Hold}\"; a later \"OK #{pr} at <sha>\" lifts it");
         }
 
+        if (review.QaHold is not null && !review.QaPassedShas.Any(sha => ReviewProof.IsHead(sha, head)))
+        {
+            return new MergeCheck("review", Ok: false, $"{review.QaLane} holds #{pr}: \"{review.QaHold}\"; \"qa passed {head}\" or a later \"OK #{pr} at <sha>\" from {review.QaLane} lifts it");
+        }
+
         var okAtHead = ReviewProof.IsHead(review.OkSha, head);
         var refused = review.CountsMode ? null : OkModeRefusal(review, pr, head, okAtHead);
         if (refused is not null)
@@ -89,7 +94,7 @@ internal static class ReviewPath
 
         return QaRefusal(review, head) ?? (okAtHead
             ? new MergeCheck("review", Ok: true, $"{review.Reviewer} said OK at {review.OkSha}" + (review.QaSha is null ? string.Empty : $", qa passed at {review.QaSha}"))
-            : new MergeCheck("review", Ok: true, $"review.mode counts: no OK needed, no HOLD from {review.Reviewer}"));
+            : new MergeCheck("review", Ok: true, $"review.mode counts: no OK needed, no HOLD from {review.Reviewer}" + (review.QaLane is null ? string.Empty : $" or {review.QaLane}")));
     }
 
     // review.mode ok: the standing OK must exist and name the head. Null when it does.

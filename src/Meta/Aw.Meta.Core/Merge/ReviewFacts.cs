@@ -12,6 +12,15 @@ public sealed record ReviewFacts
     /// <summary>The reviewer's standing "HOLD #pr" line: set when the newest of its OK and HOLD lines for the pull request is a HOLD; null otherwise.</summary>
     public string? Hold { get; init; }
 
+    /// <summary>The qa lane's session name (review.qaLane); null when the team has none.</summary>
+    public string? QaLane { get; init; }
+
+    /// <summary>The qa lane's standing hold line for the pull request ("qa holds #pr" or "HOLD #pr"), cleared by a later "OK #pr at sha" from that lane; null when none stands or there is no qa lane.</summary>
+    public string? QaHold { get; init; }
+
+    /// <summary>The shas of the qa lane's "qa passed sha" lines that came after that hold; one naming the head lifts it.</summary>
+    public IReadOnlyList<string> QaPassedShas { get; init; } = [];
+
     /// <summary>Whether the team's review.mode is "counts": no OK is needed, only a standing HOLD refuses.</summary>
     public bool CountsMode { get; init; }
 
