@@ -3,9 +3,9 @@ using Avalonia;
 using Avalonia.Headless;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Context;
-using ApiMap = Aw.Sindri.Ui.Api.Context.WholeMapView;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 using Aw.Sindri.Ui.Views.Context.Whole;
+using ApiMap = Aw.Sindri.Ui.Api.Context.WholeMapView;
 
 namespace Aw.Sindri.Ui.Tests.Context.Whole;
 

@@ -151,7 +151,9 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
         var titleRow = title.GetValueOrDefault();
         var backing = world.StuckBacking(column);
         Assert.True(inside.Contains(OnStage(world, stage, strip)), $"the heading strip {strip} is off the stage");
-        Assert.True(inside.Contains(OnStage(world, stage, titleRow)), $"the band title row {titleRow} is off the stage");
+        // The row is as wide as the world, so at this zoom the stage clips its right end: its rows and its label start are what must show.
+        var titleOnStage = OnStage(world, stage, titleRow);
+        Assert.True(titleOnStage.Top >= inside.Top && titleOnStage.Bottom <= inside.Bottom && titleOnStage.Left >= inside.Left && titleOnStage.Left < inside.Right, $"the band title row {titleOnStage} does not start on the stage {inside}");
         Assert.True(Math.Abs(titleRow.Y - strip.Bottom) < Slack, $"the band title row {titleRow} is not right under the strip {strip}");
         Assert.True(Math.Abs(backing.X) < Slack && Math.Abs(backing.Width - shownMap.World.Width) < Slack, string.Create(CultureInfo.InvariantCulture, $"the backing {backing} does not span the lane (0 .. {shownMap.World.Width})"));
         Assert.True(Math.Abs(backing.Y - strip.Y) < Slack, $"the backing {backing} is not on the strip's rows {strip}");
