@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Context.Core;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Xunit;
@@ -48,5 +49,21 @@ public abstract partial class RecordStoreContract<TStore>
         string[] expected = [DueKey(8), DueKey(12), DueKey(1), DueKey(2), DueKey(6)];
         ContractCheck.That(_owner, all.Select(static k => k.Value).SequenceEqual(expected, StringComparer.Ordinal), "the due keys come longest unread first, an equal sync time by key, and 'at or before' the stale instant is due");
         ContractCheck.That(_owner, cut.Select(static k => k.Value).SequenceEqual(expected.Take(4), StringComparer.Ordinal), "the limit cuts the same order");
+    }
+
+    /// <summary>A limit outside 1 to 1,000 is a refused query, not a throw (#4745): every store answers QueryInvalid.</summary>
+    /// <param name="limit">The out-of-range limit.</param>
+    /// <returns>A task.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1001)]
+    public async Task A_reread_limit_outside_1_to_1000_is_QueryInvalid(int limit)
+    {
+        var store = Create();
+
+        var due = await store.DueForReread(RecordSamples.Github, RecordSamples.Now - _rereadAfter, limit, CancellationToken.None);
+
+        ContractCheck.Fails(_owner, due, ContextErrors.QueryInvalid.Code);
     }
 }
