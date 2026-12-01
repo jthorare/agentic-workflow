@@ -19,7 +19,7 @@ public sealed class ReviewsRetryTests
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal((true, "Retry", "Couldn't read your PRs just now. Github returned 502"), (page.HasError, page.RetryText, page.Error));
+        Assert.Equal(("Retry", "Couldn't read your PRs just now. Github returned 502"), (page.RetryText, page.Error));
         Assert.DoesNotContain("SND-REVIEW-502", page.Error, StringComparison.Ordinal);
     }
 
@@ -32,7 +32,7 @@ public sealed class ReviewsRetryTests
 
         await page.Retry(Token);
 
-        Assert.Equal((false, string.Empty), (page.HasError, page.Error));
+        Assert.Equal(string.Empty, page.Error);
     }
 
     [Fact]
@@ -42,6 +42,6 @@ public sealed class ReviewsRetryTests
 
         var page = await _f.Shown(Token);
 
-        Assert.False(page.HasError);
+        Assert.Equal(string.Empty, page.Error);
     }
 }

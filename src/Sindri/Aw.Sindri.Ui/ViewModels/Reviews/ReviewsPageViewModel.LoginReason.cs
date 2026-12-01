@@ -57,11 +57,6 @@ internal sealed partial class ReviewsPageViewModel
         }
     }
 
-    /// <summary>Retry was pressed: reads the list again.</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>When the answer is shown.</returns>
-    internal Task PressRetry(CancellationToken cancellationToken) => Retry(cancellationToken);
-
     private void ShowLoginReason(ReviewLoginPromptView? prompt)
     {
         _prompt = prompt;

@@ -27,7 +27,7 @@ internal sealed partial class ShellViewModel
         InitAgentsPage();
         InitAgentSheet();
         InitAgentCounts();
-        InitReviews();
+        InitReviews(ports.Folders);
         WireElsewhere();   // after Reviews exists
         InitProjects(launcher);   // likewise: the Projects page reads while shown
         InitIssueSheet(launcher);
