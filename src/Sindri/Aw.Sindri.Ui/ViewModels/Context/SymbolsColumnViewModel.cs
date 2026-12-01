@@ -26,7 +26,7 @@ internal sealed class SymbolsColumnViewModel
         }
 
         // A catching-up index answers "ok" while it is at another commit: the files may be newer than the index (#4586, #4707). Set before the empty reason, which reads it.
-        _current = string.Equals(symbols.State, "ok", StringComparison.Ordinal) && !symbols.AsOfMismatch;
+        _current = SymbolsCaption.IsCurrent(symbols);
         var graphWhy = GraphWhy(symbols.Reason);
         _graphWhy = graphWhy;
         if (string.Equals(symbols.State, "ok", StringComparison.Ordinal) && symbols.Files is { Count: 0 })

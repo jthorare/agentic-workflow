@@ -17,7 +17,7 @@ internal sealed class CallsPanelViewModel
         Unavailable = string.Equals(symbols.State, "unavailable", StringComparison.Ordinal);
         Rows = Unavailable ? [] : [.. symbols.Items.Select(Row)];
         Unresolved = !Unavailable && symbols.Unresolved > 0 ? Labels.ContextCallsUnresolved(symbols.Unresolved) : null;
-        Empty = !Unavailable && Rows.Count == 0 ? Labels.ContextCallsNone : null;
+        Empty = Rows.Count == 0 && SymbolsCaption.IsCurrent(symbols) ? Labels.ContextCallsNone : null;
     }
 
     /// <summary>"Callers" or "Callees".</summary>
@@ -38,7 +38,7 @@ internal sealed class CallsPanelViewModel
     /// <summary>"3 calls not resolved", or null when none.</summary>
     public string? Unresolved { get; }
 
-    /// <summary>"none found" when the index answered with no edges, else null.</summary>
+    /// <summary>"none found" when an index at the map's commit answered with no edges, else null (a stale, mismatched or unavailable answer makes no claim about the code, #4713).</summary>
     public string? Empty { get; }
 
     /// <summary>Whether the unresolved count is shown.</summary>
