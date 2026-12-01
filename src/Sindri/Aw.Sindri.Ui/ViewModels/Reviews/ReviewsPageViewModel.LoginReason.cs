@@ -34,8 +34,8 @@ internal sealed partial class ReviewsPageViewModel
     /// <summary>True when the prompt offers Retry: GitHub didn't answer.</summary>
     public bool ShowRetry => Why.Reason == "unreachable";
 
-    /// <summary>The Retry button's words.</summary>
-    public string RetryText => Labels.ReviewsRetry;
+    /// <summary>The Retry button's words: "Retrying…" while its read runs.</summary>
+    public string RetryText => IsRetrying ? Labels.ReviewsRetrying : Labels.ReviewsRetry;
 
     /// <summary>True when the prompt shows the typed login box: not when only signing in again or retrying can fix it.</summary>
     public bool ShowLoginField => Why.Reason is not ("signIn" or "unreachable");
@@ -60,7 +60,7 @@ internal sealed partial class ReviewsPageViewModel
     /// <summary>Retry was pressed: reads the list again.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the answer is shown.</returns>
-    internal Task PressRetry(CancellationToken cancellationToken) => _url is { } url ? Read(url, cancellationToken) : Task.CompletedTask;
+    internal Task PressRetry(CancellationToken cancellationToken) => Retry(cancellationToken);
 
     private void ShowLoginReason(ReviewLoginPromptView? prompt)
     {

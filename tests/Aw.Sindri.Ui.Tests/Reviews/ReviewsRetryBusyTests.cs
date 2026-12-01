@@ -25,7 +25,7 @@ public sealed class ReviewsRetryBusyTests
         var press = page.Retry(Token);
         var second = page.Retry(Token);
 
-        Assert.Equal((true, "Retrying…"), (page.IsRetrying, page.RetryText));
+        Assert.Equal((true, "Retrying…", 2), (page.IsRetrying, page.RetryText, _f.Server.ReviewsCalls));   // the first read plus one retry
         gate.SetResult();
         await Task.WhenAll(press, second);
         Assert.Equal((false, "Retry"), (page.IsRetrying, page.RetryText));

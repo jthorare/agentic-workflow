@@ -148,6 +148,14 @@ internal static partial class Labels
     /// <summary>The Retry button.</summary>
     internal const string ReviewsRetry = "Retry";
 
+    /// <summary>The Retry button while its read runs (#4851).</summary>
+    internal const string ReviewsRetrying = "Retrying…";
+
+    /// <summary>The note after a Retry that failed again.</summary>
+    /// <param name="at">When the try ended.</param>
+    /// <returns>"Still no answer, tried at 14:32".</returns>
+    internal static string ReviewsStillNoAnswer(DateTimeOffset at) => string.Create(CultureInfo.InvariantCulture, $"Still no answer, tried at {at:HH:mm}");
+
     /// <summary>The words over the typed login box when a fix is offered first.</summary>
     internal const string ReviewsLoginOrType = "Or type your GitHub login";
 
