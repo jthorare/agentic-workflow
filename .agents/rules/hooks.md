@@ -120,6 +120,10 @@ Contract, fields and the list of wrapped Claude hooks: `docs/hooks/hook-costs.md
 - A hook that starts another watchdog hook (`done-gate`, `prompt-sort`, `sindri-tasks`, `sindri-nudge`) starts it through
   the cost wrapper, or with `AW_HOOK_CALL` unset (`env -u AW_HOOK_CALL`). A bare inner hook inherits the outer call's id, so
   the inner watchdog's kill would put `"wd":1` on the outer call's record.
+- The budget skip goes by the hook id, not the script. The wrapper skips only the ids on the advisory list in
+  `config/policy/hook-budgets.json` (`judge-health`, `sindri-nudge`, `sindri-tasks`). Never give one of
+  those ids to a hook that can deny: `hook-run.sh aw:sindri-tasks <a gate that exits 2>` with the skip flag set exits 0
+  and never runs the gate.
 
 ## Images for the judge
 
