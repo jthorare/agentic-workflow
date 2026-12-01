@@ -279,7 +279,7 @@ test_feed_is_written_past_the_threshold_and_grows_with_each_nudge() {
 }
 
 # The feed file's key format is spelled in the hook's jq program and in aw-meta's tests. Both pin the same checked-in file:
-# this test compares what the real hook writes (updatedAt normalized) with it, and ProblemFeedFixtureTests in
+# this test compares what the real hook writes (updatedAt normalized) with it, and SyncProblemsTests in
 # tests/Aw.Meta.Tests/ProblemSync parses it through the real SyncProblemsService.
 test_feed_file_matches_the_golden_fixture_aw_meta_parses() {
   local cfg state st transcript golden; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"

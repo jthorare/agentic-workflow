@@ -99,6 +99,9 @@
 /home/owner/.agentic-workflow/heavy-light-cap
 /home/owner/.agentic-workflow/heavy-light-cap
 --ro-bind-try
+/home/owner/.agentic-workflow/policy
+/home/owner/.agentic-workflow/policy
+--ro-bind-try
 /home/owner/.agentic-workflow/bin-r1b
 /home/owner/.agentic-workflow/bin-r1b
 --ro-bind
