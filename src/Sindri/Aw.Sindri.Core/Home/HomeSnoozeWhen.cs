@@ -11,9 +11,10 @@ public static class HomeSnoozeWhen
 
     private static readonly TimeOnly _defaultTime = new(9, 0);
     private static readonly TimeOnly _laterToday = new(17, 0);
+    private static readonly string[] _daySuffixes = ["", "st", "nd", "rd", "th"];
     private static readonly TimeSpan _laterTodayCutoff = TimeSpan.FromHours(14);
 
-    /// <summary>Reads typed text such as <c>fri 14:00</c>, <c>nov 20</c> or <c>in 2h</c>.</summary>
+    /// <summary>Reads typed text such as <c lang="text">fri 14:00</c>, <c lang="text">nov 20</c> or <c lang="text">in 2h</c>.</summary>
     /// <param name="text">What the owner typed.</param>
     /// <param name="clock">The clock; its local zone is the owner's zone.</param>
     /// <returns>The instant, SND-HOME-007 when the text can't be read, or SND-HOME-008 when the time is past or over 365 days away.</returns>
@@ -26,7 +27,7 @@ public static class HomeSnoozeWhen
         return Resolve(tokens, local) is { } at ? Bound(at, local.Now) : Unreadable(text);
     }
 
-    /// <summary>Works out a preset: <c>later-today</c>, <c>tomorrow</c>, <c>monday</c> or <c>next-week</c>.</summary>
+    /// <summary>Works out a preset: <c lang="text">later-today</c>, <c lang="text">tomorrow</c>, <c lang="text">monday</c> or <c lang="text">next-week</c>.</summary>
     /// <param name="key">The preset key.</param>
     /// <param name="clock">The clock; its local zone is the owner's zone.</param>
     /// <returns>The instant, or SND-HOME-007 for an unknown key.</returns>
@@ -159,6 +160,11 @@ public static class HomeSnoozeWhen
             return null;
         }
 
+        return ReadClock(body, meridiem);
+    }
+
+    private static TimeOnly? ReadClock(string body, int meridiem)
+    {
         var parts = body.Split(':');
         if (parts.Length > 2 || !TryNumber(parts[0], out var hour) || !TryMinute(parts, out var minute))
         {
@@ -196,7 +202,7 @@ public static class HomeSnoozeWhen
     {
         var digits = token.TakeWhile(char.IsAsciiDigit).Count();
         var suffix = token[digits..];
-        var known = suffix is "" or "st" or "nd" or "rd" or "th";
+        var known = _daySuffixes.Contains(suffix, StringComparer.Ordinal);
         return digits > 0 && known && TryNumber(token[..digits], out var day) ? day : null;
     }
 
@@ -213,7 +219,7 @@ public static class HomeSnoozeWhen
 
     private static int DaysUntil(DayOfWeek target, DayOfWeek today, bool allowToday)
     {
-        var ahead = (((int)target - (int)today) + 7) % 7;
+        var ahead = ((int)target - (int)today + 7) % 7;
         return ahead == 0 && !allowToday ? 7 : ahead;
     }
 
