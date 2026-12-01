@@ -28,7 +28,7 @@ public sealed class WholePillPlacerTests
     [InlineData(0.3)]
     public void Labels_that_start_on_the_same_point_are_placed_apart(double scale)
     {
-        var placed = WholePillPlacer.Place([Pill("decided by", 100, 100, scale), Pill("happens on", 104, 101, scale), Pill("part of", 98, 99, scale)], scale);
+        var placed = WholePillPlacer.Place([Pill("decided by", 100, 100, scale), Pill("happens on", 104, 101, scale), Pill("part of", 98, 99, scale)]);
 
         Assert.True(placed.Count >= 2);
         for (var i = 0; i < placed.Count; i++)
@@ -45,7 +45,7 @@ public sealed class WholePillPlacerTests
     {
         var pills = new[] { Pill("decided by", 100, 100), Pill("part of", 900, 700) };
 
-        var placed = WholePillPlacer.Place(pills, 1.0);
+        var placed = WholePillPlacer.Place(pills);
 
         Assert.Equal(pills, placed);
     }
@@ -54,7 +54,7 @@ public sealed class WholePillPlacerTests
     public void Labels_are_moved_apart_by_their_measured_size_not_the_estimate()
     {
         // Each is 60 x 40 as drawn; the estimate for these words is about 60 x 19 (#4677).
-        var placed = WholePillPlacer.Place([Measured("part of", 100, 100, 60, 40), Measured("reads", 100, 100, 60, 40)], 1.0);
+        var placed = WholePillPlacer.Place([Measured("part of", 100, 100, 60, 40), Measured("reads", 100, 100, 60, 40)]);
 
         Assert.Equal(2, placed.Count);
         Assert.True(Math.Abs(placed[0].Y - placed[1].Y) >= 40, $"the labels are {Math.Abs(placed[0].Y - placed[1].Y):0.#} px apart, they are 40 px high");
@@ -66,7 +66,7 @@ public sealed class WholePillPlacerTests
         // The second label moves down by 40 to y 140 (120 to 160) and meets the strip on 125 to 145; it goes up instead (#4677).
         var strip = new WholeRect(0, 125, 400, 20);
 
-        var placed = WholePillPlacer.Place([Measured("part of", 100, 100, 60, 40), Measured("reads", 100, 100, 60, 40)], 1.0, [strip]);
+        var placed = WholePillPlacer.Place([Measured("part of", 100, 100, 60, 40), Measured("reads", 100, 100, 60, 40)], [strip]);
 
         Assert.Equal(2, placed.Count);
         Assert.Equal(60, placed[1].Y, 3);
@@ -77,7 +77,7 @@ public sealed class WholePillPlacerTests
     {
         var geometry = WholeMapLayout.Place(WholeMapLayoutTests.Draft("nodes-small"));
 
-        var pills = WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (77, 23));
+        var pills = WholePillLayout.Place(geometry, geometry.Edges, focus: null, _ => (77, 23));
 
         Assert.NotEmpty(pills);
         Assert.All(pills, p => Assert.Equal((77.0, 23.0), (p.Width, p.Height)));

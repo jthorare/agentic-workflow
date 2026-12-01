@@ -45,7 +45,7 @@ public sealed class LinkLabelOnLineTests
         var route = geometry.Nodes.Single(n => string.Equals(n.Label, "RouteG", StringComparison.Ordinal)).Rect;
         var table = geometry.Nodes.Single(n => string.Equals(n.Label, "TableA", StringComparison.Ordinal)).Rect;
 
-        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (40, 20)));
+        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, _ => (40, 20)));
 
         // The setup: the line is drawn from the route's right side to the table's left side, and the label slid off the middle of the run, which a heading takes.
         Assert.Equal((route.Right, route.CenterY, table.X, table.CenterY), (edge.X1, edge.Y1, edge.X2, edge.Y2));
@@ -69,7 +69,7 @@ public sealed class LinkLabelOnLineTests
             // One link at a time: its label is then the only one, so no other label moves it off its place. Every link, so every hover state's links too.
             foreach (var edge in geometry.Edges)
             {
-                var pills = WholePillLayout.Place(geometry, [edge], edge.From, scale, words => WholePillPlacer.SizeOf(words, scale));
+                var pills = WholePillLayout.Place(geometry, [edge], edge.From, words => WholePillPlacer.SizeOf(words, scale));
                 if (pills.Count == 0 || OnTheMiddle(pills[0], rects[edge.From], rects[edge.To]))
                 {
                     continue;   // left out, or on the middle of its stretch (the place it had before #4581)

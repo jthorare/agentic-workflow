@@ -115,7 +115,7 @@ public sealed class LinkLabelSlidCentreTests
         // The feature in the band's first row: the gap is 128 to 224, the label's centred place is 166 to 186, and the heading row (200 to 224) is under it.
         var geometry = BandGap(featureTop: 224);
 
-        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (LabelWidth, LabelHeight)));
+        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, _ => (LabelWidth, LabelHeight)));
 
         Assert.Equal(180, pill.X, 3);
         Assert.Equal(176, pill.Y, 3);
@@ -127,7 +127,7 @@ public sealed class LinkLabelSlidCentreTests
         // The third node ends at 228 and the label's centred place is 285 to 325: the place the label had before #4678, so it keeps it.
         var geometry = RowWithThird(thirdWidth: 60);
 
-        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (LabelWidth, LabelHeight)));
+        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, _ => (LabelWidth, LabelHeight)));
 
         Assert.Equal(305, pill.X, 3);
         Assert.Equal(86, pill.Y, 3);
@@ -146,7 +146,7 @@ public sealed class LinkLabelSlidCentreTests
             var obstacles = WholePillLayout.Obstacles(geometry);
             var centred = Centred(geometry);
 
-            var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (LabelWidth, LabelHeight)));
+            var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, _ => (LabelWidth, LabelHeight)));
 
             var rect = Box(pill);
             Assert.True(Math.Abs(rect.Y - centred.Y) > 1, $"{name}: the label at {Show(rect)} did not slide off its centred place at {Show(centred)}");
@@ -162,7 +162,7 @@ public sealed class LinkLabelSlidCentreTests
         var obstacles = WholePillLayout.Obstacles(geometry);
         var centred = Centred(geometry);
 
-        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (LabelWidth, LabelHeight)));
+        var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, _ => (LabelWidth, LabelHeight)));
 
         // The setup: the centred place lies on a heading, so the label slid, and it lies on nothing where it is.
         var rect = Box(pill);
@@ -185,7 +185,7 @@ public sealed class LinkLabelSlidCentreTests
         var third = geometry.Nodes.Single(n => string.Equals(n.Label, "PayRequest", StringComparison.Ordinal)).Rect;
         var table = geometry.Nodes.Single(n => string.Equals(n.Label, "TableA", StringComparison.Ordinal)).Rect;
 
-        var pills = WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (LabelWidth, LabelHeight));
+        var pills = WholePillLayout.Place(geometry, geometry.Edges, focus: null, _ => (LabelWidth, LabelHeight));
 
         // The setup: the line is drawn from RouteA's right side to TableA's left side, through PayRequest, which lies on the middle of the run, and a label
         // with its 8 px to each side fits between PayRequest and TableA.

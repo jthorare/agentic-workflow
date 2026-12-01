@@ -149,7 +149,7 @@ public sealed class LinkLabelFreePartsTests
     // The box of the link's label when the link is the only one drawn, or null when it has none.
     private static WholeRect? Label(WholeMapGeometry geometry, PlacedEdge edge, double scale)
     {
-        var pills = WholePillLayout.Place(geometry, [edge], edge.From, scale, words => WholePillPlacer.SizeOf(words, scale));
+        var pills = WholePillLayout.Place(geometry, [edge], edge.From, words => WholePillPlacer.SizeOf(words, scale));
         if (pills.Count == 0)
         {
             return null;

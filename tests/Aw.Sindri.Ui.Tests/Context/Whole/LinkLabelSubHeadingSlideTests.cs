@@ -34,7 +34,7 @@ public sealed class LinkLabelSubHeadingSlideTests
         var request = geometry.Nodes.Single(n => string.Equals(n.Label, "PayRequest", StringComparison.Ordinal)).Rect;
         var service = geometry.Nodes.Single(n => string.Equals(n.Label, "PayService", StringComparison.Ordinal)).Rect;
 
-        var pills = WholePillLayout.Place(geometry, drawn, focus: null, scale, words => WholePillPlacer.SizeOf(words, scale));
+        var pills = WholePillLayout.Place(geometry, drawn, focus: null, words => WholePillPlacer.SizeOf(words, scale));
 
         // The setup is not vacuous: both links are drawn, a sub-group heading lies between the two Core nodes, and a label is drawn.
         Assert.Equal(2, drawn.Count);

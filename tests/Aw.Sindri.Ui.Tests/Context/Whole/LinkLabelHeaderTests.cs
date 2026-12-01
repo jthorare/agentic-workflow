@@ -16,7 +16,7 @@ public sealed class LinkLabelHeaderTests
         var drawn = WholeEdgeSelection.Visible(geometry.Edges, geometry.Nodes, focus: null);
         var headings = HeadingRows(geometry);
 
-        var pills = WholePillLayout.Place(geometry, drawn, focus: null, scale, words => WholePillPlacer.SizeOf(words, scale));
+        var pills = WholePillLayout.Place(geometry, drawn, focus: null, words => WholePillPlacer.SizeOf(words, scale));
 
         Assert.NotEmpty(pills);   // the fixture draws labels, so the check below is not vacuous
         foreach (var pill in pills)

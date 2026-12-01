@@ -24,7 +24,7 @@ internal sealed partial class WholeMapCanvas
             }
         }
 
-        foreach (var pill in WholePillLayout.Place(geometry, drawn, _focus, Scale, PillBox))
+        foreach (var pill in WholePillLayout.Place(geometry, drawn, _focus, PillBox))
         {
             DrawPill(context, pill.Style, pill.X, pill.Y);   // no label lies on another, none under a node (#3678)
         }

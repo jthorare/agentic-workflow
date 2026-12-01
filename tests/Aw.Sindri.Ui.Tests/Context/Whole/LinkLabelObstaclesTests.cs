@@ -59,7 +59,7 @@ public sealed class LinkLabelObstaclesTests
             foreach (var focus in (string?[])[null, .. geometry.Nodes.Select(n => n.Key)])
             {
                 var drawn = WholeEdgeSelection.Visible(geometry.Edges, geometry.Nodes, focus);
-                foreach (var pill in WholePillLayout.Place(geometry, drawn, focus, scale, words => WholePillPlacer.SizeOf(words, scale)))
+                foreach (var pill in WholePillLayout.Place(geometry, drawn, focus, words => WholePillPlacer.SizeOf(words, scale)))
                 {
                     var (width, height) = WholePillPlacer.SizeOf(pill.Style.Pill, scale);
                     var rect = new WholeRect(pill.X - (width / 2), pill.Y - (height / 2), width, height);
@@ -87,7 +87,7 @@ public sealed class LinkLabelObstaclesTests
         foreach (var focus in (string?[])[null, .. geometry.Nodes.Select(n => n.Key)])
         {
             var drawn = WholeEdgeSelection.Visible(geometry.Edges, geometry.Nodes, focus);
-            foreach (var pill in WholePillLayout.Place(geometry, drawn, focus, 0.3, _ => (600, 20)))
+            foreach (var pill in WholePillLayout.Place(geometry, drawn, focus, _ => (600, 20)))
             {
                 var rect = new WholeRect(pill.X - 300, pill.Y - 10, 600, 20);
                 foreach (var tile in tiles)

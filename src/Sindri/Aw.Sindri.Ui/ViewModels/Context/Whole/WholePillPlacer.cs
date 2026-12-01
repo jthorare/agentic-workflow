@@ -2,7 +2,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 /// <summary>
 /// Places the labels on the map's edges so none lies on another (UX pass A-15): a label that starts on a taken place is moved up or down by its own height, and one that finds no free
-/// place within two steps is left out (the node panel and the highlight name every edge). Sizes are estimated from the words, in world units at the zoom the map is drawn at.
+/// place within two steps is left out (the node panel and the highlight name every edge). Each label carries the size it is drawn at (#4677); <see cref="SizeOf"/> is the estimate for a caller without a canvas.
 /// </summary>
 internal static class WholePillPlacer
 {
@@ -24,16 +24,15 @@ internal static class WholePillPlacer
 
     /// <summary>Places the labels in the order given; earlier ones keep their place.</summary>
     /// <param name="pills">The labels, each at the middle of its edge.</param>
-    /// <param name="scale">The zoom.</param>
     /// <param name="obstacles">Nodes and heading strips a moved label must not land on (#4442); null for none.</param>
     /// <returns>The labels that have a place, at it.</returns>
-    internal static IReadOnlyList<WholePill> Place(IReadOnlyList<WholePill> pills, double scale, IReadOnlyList<WholeRect>? obstacles = null)
+    internal static IReadOnlyList<WholePill> Place(IReadOnlyList<WholePill> pills, IReadOnlyList<WholeRect>? obstacles = null)
     {
         ArgumentNullException.ThrowIfNull(pills);
         var placed = new List<WholePill>(pills.Count);
         foreach (var pill in pills)
         {
-            var (width, height) = SizeOf(pill.Style.Pill, scale);
+            var (width, height) = (pill.Width, pill.Height);
             foreach (var step in OffsetSteps())
             {
                 var moved = pill with { Y = pill.Y + (step * height) };
@@ -43,7 +42,7 @@ internal static class WholePillPlacer
                     continue;
                 }
 
-                if (!placed.Exists(other => Overlaps(moved, width, height, other, scale)))
+                if (!placed.Exists(other => Overlaps(moved, other)))
                 {
                     placed.Add(moved);
                     break;
@@ -64,9 +63,6 @@ internal static class WholePillPlacer
         }
     }
 
-    private static bool Overlaps(WholePill pill, double width, double height, WholePill other, double scale)
-    {
-        var (otherWidth, otherHeight) = SizeOf(other.Style.Pill, scale);
-        return Math.Abs(pill.X - other.X) < (width + otherWidth) / 2 && Math.Abs(pill.Y - other.Y) < (height + otherHeight) / 2;
-    }
+    private static bool Overlaps(WholePill pill, WholePill other) =>
+        Math.Abs(pill.X - other.X) < (pill.Width + other.Width) / 2 && Math.Abs(pill.Y - other.Y) < (pill.Height + other.Height) / 2;
 }
