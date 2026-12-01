@@ -33,6 +33,49 @@ Aw.Sindri.Features.CloseItem.CloseItemRequest.ItemVersion.init -> void
 Aw.Sindri.Features.CloseItem.CloseItemRequest.Reason.get -> Aw.Sindri.Core.Items.Vocabulary.CloseReason
 Aw.Sindri.Features.CloseItem.CloseItemRequest.Reason.init -> void
 Aw.Sindri.Features.CloseItem.CloseItemRequest.Variant.get -> string!
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.<Clone>$() -> Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow!
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Basis.get -> Aw.CodeIndex.Core.Model.EdgeBasis
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Basis.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Callee.get -> Aw.CodeIndex.Core.Facade.SymbolHit!
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Callee.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Caller.get -> Aw.CodeIndex.Core.Facade.SymbolHit!
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Caller.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.CodeFileCallerRow(Aw.CodeIndex.Core.Facade.SymbolHit! Callee, Aw.CodeIndex.Core.Facade.SymbolHit! Caller, int Line, Aw.CodeIndex.Core.Model.EdgeKind Kind, Aw.CodeIndex.Core.Model.EdgeBasis Basis, Aw.CodeIndex.Core.Model.Confidence Confidence, Aw.CodeIndex.Core.Model.Coverage Coverage) -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Confidence.get -> Aw.CodeIndex.Core.Model.Confidence
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Confidence.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Coverage.get -> Aw.CodeIndex.Core.Model.Coverage
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Coverage.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Deconstruct(out Aw.CodeIndex.Core.Facade.SymbolHit! Callee, out Aw.CodeIndex.Core.Facade.SymbolHit! Caller, out int Line, out Aw.CodeIndex.Core.Model.EdgeKind Kind, out Aw.CodeIndex.Core.Model.EdgeBasis Basis, out Aw.CodeIndex.Core.Model.Confidence Confidence, out Aw.CodeIndex.Core.Model.Coverage Coverage) -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Equals(Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow? other) -> bool
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Kind.get -> Aw.CodeIndex.Core.Model.EdgeKind
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Kind.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Line.get -> int
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Line.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.<Clone>$() -> Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView!
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.CodeFileCallersView(Aw.CodeIndex.Core.Facade.AnswerStamp! Stamp, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow!>! Rows, int UnresolvedCount, bool Truncated) -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Deconstruct(out Aw.CodeIndex.Core.Facade.AnswerStamp! Stamp, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow!>! Rows, out int UnresolvedCount, out bool Truncated) -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Equals(Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView? other) -> bool
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Rows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow!>!
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Rows.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Stamp.get -> Aw.CodeIndex.Core.Facade.AnswerStamp!
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Stamp.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Truncated.get -> bool
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Truncated.init -> void
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.UnresolvedCount.get -> int
+Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.UnresolvedCount.init -> void
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.<Clone>$() -> Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest!
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.Deconstruct(out string! Repo, out System.Collections.Generic.IReadOnlyList<string!>! Paths, out int PerFile) -> void
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.Equals(Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest? other) -> bool
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.GetCodeFileCallersRequest(string! Repo, System.Collections.Generic.IReadOnlyList<string!>! Paths, int PerFile = 20) -> void
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.Paths.init -> void
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.PerFile.get -> int
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.PerFile.init -> void
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.Repo.get -> string!
+Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.Repo.init -> void
 Aw.Sindri.Features.Commands.SindriCommandServiceCollectionExtensions
 Aw.Sindri.Features.CompleteStep.CompleteStepRequest
 Aw.Sindri.Features.CompleteStep.CompleteStepRequest.<Clone>$() -> Aw.Sindri.Features.CompleteStep.CompleteStepRequest!
@@ -3895,6 +3938,15 @@ Aw.Sindri.Features.ListProjects.ListProjectsResponse.Projects.get -> System.Coll
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.Projects.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.Viewer.get -> string?
 Aw.Sindri.Features.ListProjects.ListProjectsResponse.Viewer.init -> void
+override Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.Equals(object? obj) -> bool
+override Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.GetHashCode() -> int
+override Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.ToString() -> string!
+override Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.Equals(object? obj) -> bool
+override Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.GetHashCode() -> int
+override Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.ToString() -> string!
+override Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.GetHashCode() -> int
+override Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.ToString() -> string!
 override Aw.Sindri.Features.GetProject.GetProjectRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.GetProject.GetProjectRequest.GetHashCode() -> int
 override Aw.Sindri.Features.GetProject.GetProjectRequest.ToString() -> string!
@@ -4288,6 +4340,9 @@ override Aw.Sindri.Features.ContextCalls.PagesPreview.ToString() -> string!
 override Aw.Sindri.Features.ContextCalls.PreviewPagesRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.ContextCalls.PreviewPagesRequest.GetHashCode() -> int
 override Aw.Sindri.Features.ContextCalls.PreviewPagesRequest.ToString() -> string!
+static Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.operator ==(Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow? left, Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow? right) -> bool
+static Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.operator !=(Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView? left, Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView? right) -> bool
+static Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.operator !=(Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest? left, Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest? right) -> bool
 static Aw.Sindri.Features.ContextCalls.PagesPreviewBlock.operator !=(Aw.Sindri.Features.ContextCalls.PagesPreviewBlock? left, Aw.Sindri.Features.ContextCalls.PagesPreviewBlock? right) -> bool
 static Aw.Sindri.Features.ContextCalls.PagesPreviewBlock.operator ==(Aw.Sindri.Features.ContextCalls.PagesPreviewBlock? left, Aw.Sindri.Features.ContextCalls.PagesPreviewBlock? right) -> bool
 static Aw.Sindri.Features.ContextCalls.PagesPreview.operator !=(Aw.Sindri.Features.ContextCalls.PagesPreview? left, Aw.Sindri.Features.ContextCalls.PagesPreview? right) -> bool
@@ -4684,6 +4739,9 @@ static Aw.Sindri.Features.AddTodo.AddTodoRequest.operator !=(Aw.Sindri.Features.
 static Aw.Sindri.Features.AddTodo.AddTodoRequest.operator ==(Aw.Sindri.Features.AddTodo.AddTodoRequest? left, Aw.Sindri.Features.AddTodo.AddTodoRequest? right) -> bool
 static Aw.Sindri.Features.ChangeTodo.ChangeTodoRequest.operator !=(Aw.Sindri.Features.ChangeTodo.ChangeTodoRequest? left, Aw.Sindri.Features.ChangeTodo.ChangeTodoRequest? right) -> bool
 static Aw.Sindri.Features.ChangeTodo.ChangeTodoRequest.operator ==(Aw.Sindri.Features.ChangeTodo.ChangeTodoRequest? left, Aw.Sindri.Features.ChangeTodo.ChangeTodoRequest? right) -> bool
+static Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow.operator !=(Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow? left, Aw.Sindri.Features.CodeIndexReads.CodeFileCallerRow? right) -> bool
+static Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView.operator ==(Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView? left, Aw.Sindri.Features.CodeIndexReads.CodeFileCallersView? right) -> bool
+static Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest.operator ==(Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest? left, Aw.Sindri.Features.CodeIndexReads.GetCodeFileCallersRequest? right) -> bool
 static Aw.Sindri.Features.GetTodo.GetTodoRequest.operator !=(Aw.Sindri.Features.GetTodo.GetTodoRequest? left, Aw.Sindri.Features.GetTodo.GetTodoRequest? right) -> bool
 static Aw.Sindri.Features.GetTodo.GetTodoRequest.operator ==(Aw.Sindri.Features.GetTodo.GetTodoRequest? left, Aw.Sindri.Features.GetTodo.GetTodoRequest? right) -> bool
 static Aw.Sindri.Features.GetTodo.GetTodoResponse.operator !=(Aw.Sindri.Features.GetTodo.GetTodoResponse? left, Aw.Sindri.Features.GetTodo.GetTodoResponse? right) -> bool
