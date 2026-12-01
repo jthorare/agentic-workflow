@@ -25,7 +25,7 @@
     </Style>
     <!-- The Pages and actions section's two places (#4651): a 440 px panel on the right over the canvas, or the stage's width under the tab row of a concept's list. -->
     <Style Selector=":is(UserControl).side">
-      <Setter Property="Width" Value="440" />
+      <Setter Property="Width" Value="{StaticResource Size.PagesPanel}" />
       <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="Margin" Value="14,14,14,56" />
     </Style>

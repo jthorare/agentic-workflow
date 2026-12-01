@@ -37,6 +37,13 @@ internal sealed partial class ContextPageViewModel
         Whole.AreaPageRequested += (_, e) => _ = OpenWholeAreaPage(Whole.AreaKey, e.Value, CancellationToken.None);
         Whole.ConceptListRequested += (_, e) => _ = OpenConceptList(e.Value.Tab, e.Value.Page, CancellationToken.None);
         Whole.HomeRequested += (_, _) => MapHome();
+        Whole.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(Whole.ShowListBody), StringComparison.Ordinal))
+            {
+                OnChanged(nameof(KeyHints));   // the Pages tab takes the list's place, so its keys differ (#4654)
+            }
+        };
         Whole.Panel.Launcher = Ports.Launcher ?? NullLauncher.Instance;
         Whole.Panel.Clipboard = Ports.Clipboard;
         Whole.Panel.Loader = async (key, cancellationToken) => Ports.ApiUrl() is { } api ? await Ports.Api.Node(api, key, cancellationToken).ConfigureAwait(true) : null;

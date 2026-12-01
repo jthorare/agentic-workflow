@@ -79,7 +79,7 @@ internal sealed partial class ContextPageViewModel : ObservableObject
     public string HeadDetail => Head.StartsWith(Title + " · ", StringComparison.Ordinal) ? Head[(Title.Length + 3)..] : Head;
 
     /// <summary>The one line of keys under the list: "↑ ↓ move · Enter open · p pin · / ask · Esc back" (the concepts list); the Files and map lists leave out p.</summary>
-    public string KeyHints => ShowFiles ? Labels.ContextKeysFiles : ShowConcepts ? Labels.ContextKeysConcepts : Labels.ContextKeysMap;
+    public string KeyHints => ShowFiles ? Labels.ContextKeysFiles : ShowConcepts ? Labels.ContextKeysConcepts : Whole.IsPagesTab ? Labels.ContextKeysPages : Labels.ContextKeysMap;
 
     /// <summary>Whether the head has words to show.</summary>
     public bool HasHead => Head.Length > 0;

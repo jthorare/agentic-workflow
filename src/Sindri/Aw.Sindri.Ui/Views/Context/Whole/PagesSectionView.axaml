@@ -30,7 +30,7 @@
           <ItemsControl x:Name="PagesRows" ItemsSource="{Binding Rows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PageRowViewModel">
-                <StackPanel Spacing="2" Margin="0,0,0,16" AutomationProperties.Name="{Binding RowName}">
+                <StackPanel Spacing="2" Margin="0,0,0,16" HorizontalAlignment="Left" MaxWidth="{StaticResource Size.PagesReadingMax}" AutomationProperties.Name="{Binding RowName}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Classes="body-strong" Text="{Binding Name}" VerticalAlignment="Center" />
                     <ItemsControl ItemsSource="{Binding Marks}" VerticalAlignment="Center">
@@ -56,9 +56,9 @@
                         <!-- The name on the left, top-aligned; the detail wraps in its own column, so a wrapped line starts under the detail, never under the name (#4651). -->
                         <Grid ColumnDefinitions="Auto,*">
                           <Button Click="OnAction" IsVisible="{Binding Opens}" Padding="0,1" Background="Transparent" BorderThickness="0" VerticalAlignment="Top" AutomationProperties.Name="{Binding RowName}">
-                            <TextBlock Classes="body" Text="{Binding Name}" TextDecorations="Underline" TextWrapping="Wrap" MaxWidth="220" />
+                            <TextBlock Classes="body" Text="{Binding Name}" TextDecorations="Underline" TextWrapping="Wrap" MaxWidth="{StaticResource Size.PagesActionName}" />
                           </Button>
-                          <TextBlock Classes="body" Text="{Binding Name}" IsVisible="{Binding !Opens}" Margin="0,1,0,0" VerticalAlignment="Top" TextWrapping="Wrap" MaxWidth="220" />
+                          <TextBlock Classes="body" Text="{Binding Name}" IsVisible="{Binding !Opens}" Margin="0,1,0,0" VerticalAlignment="Top" TextWrapping="Wrap" MaxWidth="{StaticResource Size.PagesActionName}" />
                           <TextBlock Grid.Column="1" Classes="body subtle" Text="{Binding Detail}" Margin="4,1,0,0" TextWrapping="Wrap" VerticalAlignment="Top" />
                         </Grid>
                       </DataTemplate>

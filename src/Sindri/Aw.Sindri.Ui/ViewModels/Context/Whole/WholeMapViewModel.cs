@@ -25,7 +25,7 @@ internal sealed partial class WholeMapViewModel : ObservableObject
         Pages.Expanded += (_, _) => NotePagesShown();   // Show all draws the rest of the rows: they count as shown too
         Panel.PropertyChanged += (_, e) =>
         {
-            if (string.Equals(e.PropertyName, nameof(Panel.IsOpen), StringComparison.Ordinal) && !Panel.IsOpen && ShowAreaList)
+            if (string.Equals(e.PropertyName, nameof(Panel.IsOpen), StringComparison.Ordinal) && !Panel.IsOpen && ShowAreaList && ShowListBody)
             {
                 ReturnFocus(_lastChosen);   // Esc shut the node's panel: back to the row it came from
             }
