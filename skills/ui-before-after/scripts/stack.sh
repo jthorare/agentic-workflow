@@ -155,7 +155,10 @@ cmd_up() {
 
   if [ "$reseed" -eq 1 ] || needs_prepare "$record"; then
     # Prepare runs a plain `bun install`, which rewrites a lockfile that another bun version wrote.
-    # Put a clean lockfile back, so proof.sh still sees a clean tree and no one commits the rewrite.
+    # A rewrite of whitespace only goes back, so proof.sh still sees a clean tree and no one commits it.
+    # A rewrite that changes content stays, with a warning: putting it back would hide a real dependency
+    # drift (the stack would run on packages the committed lockfile doesn't name), and proof.sh then
+    # refuses the dirty tree until someone looks.
     lockfile_was_clean=0
     git diff --quiet -- bun.lock 2>/dev/null && lockfile_was_clean=1
     bash scripts/worktree.sh prepare >"$STATE_DIR/$name.prepare.log" 2>&1 || {
@@ -163,8 +166,13 @@ cmd_up() {
       exit 1
     }
     if [ "$lockfile_was_clean" -eq 1 ] && ! git diff --quiet -- bun.lock 2>/dev/null; then
-      git checkout -q -- bun.lock
-      echo "prepare rewrote bun.lock; put back the committed one" >&2
+      if git diff --quiet --ignore-all-space --ignore-blank-lines -- bun.lock 2>/dev/null; then
+        git checkout -q -- bun.lock
+        echo "prepare rewrote bun.lock's whitespace only; put back the committed one" >&2
+      else
+        echo "warning: prepare changed bun.lock's content ($(git diff --numstat -- bun.lock | awk '{print "+" $1 " -" $2}') lines);" \
+          "left it in place: check whether package.json and the committed bun.lock disagree (git diff -- bun.lock)" >&2
+      fi
     fi
     printf '{ "preparedAt": "%s", "seedDay": "%s" }\n' "$(git rev-parse HEAD)" "$(date +%F)" >"$record"
   fi
