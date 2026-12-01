@@ -104,6 +104,29 @@ public sealed class TriggerEventsRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_event_the_filter_rejects_says_why_in_product_words_and_one_it_takes_says_nothing()
+    {
+        Seen(_work, "github:1", minutes: 1, repo: "acme/api");
+        Seen(_work, "github:2", minutes: 2, repo: "acme/app");
+
+        var (_, body) = await Read("?kind=github.pr.merged&filter=" + Uri.EscapeDataString("trigger.repo == \"acme/api\""));
+
+        var events = body.GetProperty("events").EnumerateArray().ToDictionary(static e => e.GetProperty("deliveryId").GetString()!, static e => e, StringComparer.Ordinal);
+        Assert.True(events["github:2"].TryGetProperty("whyNot", out var why));
+        Assert.Equal("repo is not acme/api", why.GetString());
+        Assert.False(events["github:1"].TryGetProperty("whyNot", out var none) && none.ValueKind != JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task The_answer_carries_the_kinds_sample_payload_as_the_example()
+    {
+        var (_, body) = await Read("?kind=github.pr.merged");
+
+        Assert.Equal(JsonValueKind.Object, body.GetProperty("example").ValueKind);
+        Assert.Equal("github.pr.merged", body.GetProperty("example").GetProperty("event").GetString());
+    }
+
+    [Fact]
     public async Task The_list_holds_ten_events_unless_a_limit_names_another_number()
     {
         for (var i = 1; i <= 15; i++)
