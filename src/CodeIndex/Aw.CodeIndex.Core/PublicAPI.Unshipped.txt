@@ -187,6 +187,8 @@ Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Equals(Aw.CodeIndex.Core.Facade.FileSy
 Aw.CodeIndex.Core.Facade.FileSymbolsEntry.FileSymbolsEntry(string! Path, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Facade.SymbolHit!>! Symbols) -> void
 Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Path.get -> string!
 Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Path.init -> void
+Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Read.get -> Aw.CodeIndex.Core.Facade.FileRead
+Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Read.init -> void
 Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Symbols.get -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Facade.SymbolHit!>!
 Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Symbols.init -> void
 Aw.CodeIndex.Core.Facade.FindSymbolsAnswer
@@ -1528,3 +1530,7 @@ static Aw.CodeIndex.Core.Facade.IndexBuildFiles.From(string! line) -> Aw.CodeInd
 static Aw.CodeIndex.Core.Facade.IndexBuildFiles.Newest(System.Collections.Generic.IEnumerable<string!>! lines) -> Aw.CodeIndex.Core.Facade.IndexBuildFiles?
 static Aw.CodeIndex.Core.Facade.IndexBuildFiles.operator !=(Aw.CodeIndex.Core.Facade.IndexBuildFiles? left, Aw.CodeIndex.Core.Facade.IndexBuildFiles? right) -> bool
 static Aw.CodeIndex.Core.Facade.IndexBuildFiles.operator ==(Aw.CodeIndex.Core.Facade.IndexBuildFiles? left, Aw.CodeIndex.Core.Facade.IndexBuildFiles? right) -> bool
+Aw.CodeIndex.Core.Facade.FileRead
+Aw.CodeIndex.Core.Facade.FileRead.NotIndexed = 0 -> Aw.CodeIndex.Core.Facade.FileRead
+Aw.CodeIndex.Core.Facade.FileRead.ParseSkipped = 2 -> Aw.CodeIndex.Core.Facade.FileRead
+Aw.CodeIndex.Core.Facade.FileRead.Read = 1 -> Aw.CodeIndex.Core.Facade.FileRead

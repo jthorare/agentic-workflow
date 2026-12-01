@@ -74,6 +74,30 @@ public sealed class CodeIndexSymbolSourceTests
     }
 
     [Fact]
+    public async Task An_empty_file_the_index_read_has_a_row_with_the_read_fact_and_no_symbols()
+    {
+        var index = Index().WithEmptyReadFile(_name, "src/Empty.cs");
+
+        var files = (await Source(index).FileSymbols(_repo, ["src/Worker.cs", "src/Empty.cs", "src/none.cs"], Indexed, Ct)).Value;
+
+        Assert.Equal(["src/Worker.cs", "src/Empty.cs"], files.Rows.Select(static r => r.Path));
+        var empty = files.Rows.Single(static r => r.Path == "src/Empty.cs");
+        Assert.Equal((FileReadFact.Read, 0), (empty.Read, empty.Symbols.Count));
+    }
+
+    [Fact]
+    public async Task A_file_the_parser_skipped_has_a_row_that_says_so()
+    {
+        var index = Index().WithParseSkippedFile(_name, "src/Big.cs");
+
+        var files = (await Source(index).FileSymbols(_repo, ["src/Worker.cs", "src/Big.cs"], Indexed, Ct)).Value;
+
+        var big = files.Rows.SingleOrDefault(static r => r.Path == "src/Big.cs");
+        Assert.NotNull(big);
+        Assert.Equal((FileReadFact.ParseSkipped, 0), (big.Read, big.Symbols.Count));
+    }
+
+    [Fact]
     public async Task A_call_site_that_resolved_to_nothing_counts_as_unresolved_and_is_not_a_row()
     {
         var callees = (await Source(Index()).Callees(_repo, "src/Worker.cs#Worker.Run", 1, Indexed, Ct)).Value;

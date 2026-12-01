@@ -4740,6 +4740,8 @@ Aw.Context.Core.Symbols.FileSymbolsRow.Equals(Aw.Context.Core.Symbols.FileSymbol
 Aw.Context.Core.Symbols.FileSymbolsRow.FileSymbolsRow(string! Path, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Symbols.SymbolSite!>! Symbols, string! Commit, string? AsOfCommit, Aw.Context.Core.Symbols.SymbolsState State) -> void
 Aw.Context.Core.Symbols.FileSymbolsRow.Path.get -> string!
 Aw.Context.Core.Symbols.FileSymbolsRow.Path.init -> void
+Aw.Context.Core.Symbols.FileSymbolsRow.Read.get -> Aw.Context.Core.Symbols.FileReadFact
+Aw.Context.Core.Symbols.FileSymbolsRow.Read.init -> void
 Aw.Context.Core.Symbols.FileSymbolsRow.State.get -> Aw.Context.Core.Symbols.SymbolsState
 Aw.Context.Core.Symbols.FileSymbolsRow.State.init -> void
 Aw.Context.Core.Symbols.FileSymbolsRow.Symbols.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Symbols.SymbolSite!>!
@@ -12686,3 +12688,7 @@ Aw.Context.Core.Lenses.LensBasis.Scrub.init -> void
 Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!
 Aw.Context.Core.Records.IRecordStore.DueForReread(Aw.Context.Core.Sources.SourceId source, System.DateTimeOffset staleBefore, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!>!>
 virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.RecordKey, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
+Aw.Context.Core.Symbols.FileReadFact
+Aw.Context.Core.Symbols.FileReadFact.NotIndexed = 0 -> Aw.Context.Core.Symbols.FileReadFact
+Aw.Context.Core.Symbols.FileReadFact.ParseSkipped = 2 -> Aw.Context.Core.Symbols.FileReadFact
+Aw.Context.Core.Symbols.FileReadFact.Read = 1 -> Aw.Context.Core.Symbols.FileReadFact

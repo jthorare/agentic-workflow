@@ -32,6 +32,26 @@ public sealed class FakeCodeIndex : ICodeIndex
         return this;
     }
 
+    /// <summary>Scripts a file the index read and parsed with no symbols in it.</summary>
+    /// <param name="repo">The repo, added by <see cref="WithIndex"/> first.</param>
+    /// <param name="path">The file's repo-relative path.</param>
+    /// <returns>This fake.</returns>
+    public FakeCodeIndex WithEmptyReadFile(RepoName repo, string path)
+    {
+        _repos[repo].Files[path] = FileRead.Read;
+        return this;
+    }
+
+    /// <summary>Scripts a file the index holds but the parser skipped (<c>parsed = 0</c>).</summary>
+    /// <param name="repo">The repo, added by <see cref="WithIndex"/> first.</param>
+    /// <param name="path">The file's repo-relative path.</param>
+    /// <returns>This fake.</returns>
+    public FakeCodeIndex WithParseSkippedFile(RepoName repo, string path)
+    {
+        _repos[repo].Files[path] = FileRead.ParseSkipped;
+        return this;
+    }
+
     /// <summary>Scripts the stored vectors a repo answers SymbolVectors with; a repo with none answers SND-CODEIDX-013 (the embeddings layer is not built).</summary>
     /// <param name="repo">The repo, added by <see cref="WithIndex"/> first.</param>
     /// <param name="vectors">The embedded symbols.</param>
@@ -190,7 +210,7 @@ public sealed class FakeCodeIndex : ICodeIndex
             return Fail<FileSymbolsAnswer>(CodeIndexErrors.IndexNotBuilt);
         }
 
-        return Ok(new FileSymbolsAnswer(Stamp(index), [.. paths.Select(p => new FileSymbolsEntry(p, [.. index.Symbols.Where(s => s.File == p).OrderBy(static s => s.StartLine)]))]));
+        return Ok(new FileSymbolsAnswer(Stamp(index), [.. paths.Select(p => EntryOf(index, p))]));
     }
 
     public ValueTask<Result<CallsAnswer>> Callers(CodeIndexScope scope, SymbolRef symbol, CallDepth depth, bool includeImplementations, CancellationToken cancellationToken)
@@ -294,8 +314,16 @@ public sealed class FakeCodeIndex : ICodeIndex
         return Fail<T>(error);
     }
 
+    private static FileSymbolsEntry EntryOf(Repo index, string path)
+    {
+        var symbols = index.Symbols.Where(s => s.File == path).OrderBy(static s => s.StartLine).ToList();
+        return new FileSymbolsEntry(path, symbols) { Read = index.Files.GetValueOrDefault(path, FileRead.NotIndexed) };
+    }
+
     private sealed record Repo(RepoName Name, CommitSha? Commit, List<SymbolHit> Symbols)
     {
+        internal Dictionary<string, FileRead> Files { get; } = new(StringComparer.Ordinal);
+
         internal bool Damaged { get; init; }
 
         internal bool GraphDown { get; set; }
