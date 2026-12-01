@@ -42,9 +42,13 @@
 
     <Border x:Name="ReviewsLogin" Classes="panel" IsVisible="{Binding IsLoginPrompt}">
       <StackPanel Margin="24" Spacing="{StaticResource Space.MD}" MaxWidth="420" HorizontalAlignment="Left">
-        <TextBlock Classes="body-strong" Text="{Binding LoginHeading}" AutomationProperties.Name="{Binding LoginHeading}" />
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
-          <TextBox x:Name="ReviewsLoginField" Width="260" Text="{Binding LoginField, Mode=TwoWay}" KeyDown="OnLoginKey" AutomationProperties.Name="{Binding LoginFieldName}" />
+        <TextBlock x:Name="ReviewsLoginPageLine" Classes="caption subtle" Text="{Binding LoginPageLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LoginPageLine}" />
+        <TextBlock x:Name="ReviewsLoginReason" Classes="body-strong" Text="{Binding LoginReasonLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LoginReasonLine}" />
+        <Button x:Name="ReviewsReconnectButton" Classes="command-control primary" HorizontalAlignment="Left" Content="{Binding ReconnectText}" IsVisible="{Binding ShowReconnect}" Click="OnReconnect" AutomationProperties.Name="{Binding ReconnectText}" />
+        <Button x:Name="ReviewsRetryButton" Classes="command-control primary" HorizontalAlignment="Left" Content="{Binding RetryText}" IsVisible="{Binding ShowRetry}" Click="OnRetry" AutomationProperties.Name="{Binding RetryText}" />
+        <TextBlock x:Name="ReviewsLoginFieldLabel" Classes="caption" Text="{Binding LoginFieldLabel}" IsVisible="{Binding ShowLoginField}" AutomationProperties.Name="{Binding LoginFieldLabel}" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding ShowLoginField}">
+          <TextBox x:Name="ReviewsLoginField" Width="260" Text="{Binding LoginField, Mode=TwoWay}" PlaceholderText="{Binding LoginPlaceholder}" KeyDown="OnLoginKey" AutomationProperties.Name="{Binding LoginFieldName}" />
           <Button x:Name="ReviewsLoginSave" Content="{Binding SaveText}" IsEnabled="{Binding CanSaveLogin}" Click="OnSaveLogin" AutomationProperties.Name="{Binding SaveText}" />
         </StackPanel>
         <TextBlock x:Name="ReviewsLoginError" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding LoginError}" TextWrapping="Wrap"
