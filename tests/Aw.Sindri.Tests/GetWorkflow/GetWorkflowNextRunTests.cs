@@ -26,7 +26,7 @@ public sealed class GetWorkflowNextRunTests
     public GetWorkflowNextRunTests()
     {
         _workflows = new InMemoryWorkflowStore(_clock);
-        _get = new GetWorkflowService(_workflows, new Catalog(new ScheduleBlock(), new ManualBlock()), _clock);
+        _get = new GetWorkflowService(_workflows, new Catalog(new ScheduleBlock(), new ManualBlock()), _clock, new InMemoryWorkflowRunStore(_clock));
         _list = new ListWorkflowsService(_workflows, new InMemoryWorkflowRunStore(_clock), _clock);
     }
 

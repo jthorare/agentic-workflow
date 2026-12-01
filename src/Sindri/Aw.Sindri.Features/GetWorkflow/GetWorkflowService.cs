@@ -6,6 +6,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Schedule;
 
 namespace Aw.Sindri.Features.GetWorkflow;
@@ -17,7 +18,8 @@ namespace Aw.Sindri.Features.GetWorkflow;
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="catalog">The block types; each node's summary line comes from its type.</param>
 /// <param name="clock">The time the next run is measured from (issue 3756).</param>
-internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCatalog catalog, TimeProvider clock) : IService<GetWorkflowRequest, GetWorkflowResponse>
+/// <param name="runs">The runs; the newest ended test of the shown revision says whether it was tested.</param>
+internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCatalog catalog, TimeProvider clock, IWorkflowRunStore runs) : IService<GetWorkflowRequest, GetWorkflowResponse>
 {
     public async ValueTask<Result<GetWorkflowResponse>> Handle(GetWorkflowRequest request, CancellationToken cancellationToken)
     {
@@ -53,6 +55,7 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
             return running.Error;
         }
 
+        _ = runs;   // red stub: the fix reads the newest ended test
         return new GetWorkflowResponse(record.Id, record.Slug, record.Name, shown.Value.Revision, record.ActiveRevision, record.LatestRevision, record.ArchivedAt, record.CreatedBy,
             newest.Value.CreatedBy, newest.Value.CreatedAt, shown.Value.SpecHash, SpecJson(shown.Value.Spec), WorkflowPositions.Of(shown.Value.Spec), [.. shown.Value.Spec.Nodes.Select(Summary)],
             WorkflowNextRun.Of(record, running.Value.Spec, clock.GetUtcNow()));

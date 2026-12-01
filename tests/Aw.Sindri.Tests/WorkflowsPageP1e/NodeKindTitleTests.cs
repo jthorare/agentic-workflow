@@ -34,7 +34,7 @@ public sealed class NodeKindTitleTests
             Edges: []);
         _ = (await workflows.Create(_id, _slug, spec, "owner", Token)).Value;
 
-        var shown = await new GetWorkflowService(workflows, catalog, clock).Handle(new GetWorkflowRequest(_slug), Token);
+        var shown = await new GetWorkflowService(workflows, catalog, clock, new InMemoryWorkflowRunStore(clock)).Handle(new GetWorkflowRequest(_slug), Token);
 
         Assert.True(shown.IsSuccess);
         return shown.Value.Summaries!;
