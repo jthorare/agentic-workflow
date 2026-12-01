@@ -63,7 +63,7 @@ public sealed class ReviewsPageTests
         var yours = page.Groups[1].Sections;
         Assert.Equal(("you", "running", StateGlyph.Stale, "1 open", null), (yours[0].Rows[0].Author, yours[0].Rows[0].Ci, yours[0].Rows[0].CiGlyph, yours[0].Rows[0].Required, yours[0].Rows[0].WaitingChip));
         var draft = yours[1].Rows[0];
-        Assert.Equal((true, "no CI", string.Empty, "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
+        Assert.Equal((true, "no CI", "—", "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
     }
 
     [Fact]
@@ -141,9 +141,32 @@ public sealed class ReviewsPageTests
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal("PR list is from 23:45: github failed: SND-INDEX-401", page.StaleText);
+        Assert.Equal(("PR list is from 23:45. GitHub didn't answer.", "SND-INDEX-401"), (page.StaleText, page.StaleDetail));
         Assert.Equal(2, page.Groups.Count);
-        Assert.StartsWith("GitHub failing: SND-INDEX-401", page.SubLine, StringComparison.Ordinal);
+        Assert.StartsWith("GitHub not answering", page.SubLine, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_project_with_no_checks_says_so_in_the_required_column()
+    {
+        var list = Golden("some");
+        var row = list["groups"]![0]!["sections"]![0]!["rows"]![0]!;
+        row["requiredState"] = "noneNamed";
+        row["requiredOpen"] = null;
+        row["requiredText"] = null;
+        _f.Serve(list);
+
+        var page = await _f.Shown(Token);
+
+        Assert.Equal("No required checks", page.Groups[0].Sections[0].Rows[0].Required);
+    }
+
+    [Fact]
+    public void An_unreachable_sindri_reads_in_words_and_no_port_or_code()
+    {
+        var text = Labels.ReviewsFailed(new Aw.Kernel.Error("SND-UI-002", Aw.Kernel.ErrorKind.Unavailable, "nothing answered at 127.0.0.1:37655"));
+
+        Assert.Equal("Couldn't read your PRs just now. Sindri isn't answering. Try again in a moment.", text);
     }
 
     [Fact]

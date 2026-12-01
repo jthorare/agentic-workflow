@@ -12,6 +12,9 @@ internal sealed class ReviewStripSegmentViewModel(string panel, string text, Sta
     /// <summary>The part's state glyph.</summary>
     public StateGlyph Glyph { get; } = glyph;
 
+    /// <summary>True when the part says something is absent (no checks, no doc): grey, no pass glyph.</summary>
+    public bool IsMuted { get; }
+
     /// <summary>True for a placeholder while the page loads.</summary>
     public bool IsLoading { get; } = isLoading;
 

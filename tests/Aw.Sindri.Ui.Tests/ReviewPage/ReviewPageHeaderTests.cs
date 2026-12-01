@@ -63,7 +63,16 @@ public sealed class ReviewPageHeaderTests
 
         var page = await _f.Opened(Token);
 
-        Assert.Equal([("requiredChecks", "none open"), ("docMap", "No doc named")], page.Strip.Select(s => (s.Panel, s.Text)));
+        Assert.Equal([("requiredChecks", "No required checks"), ("docMap", "No doc named")], page.Strip.Select(s => (s.Panel, s.Text)));
+        Assert.All(page.Strip, s => Assert.True(s.IsMuted));
+    }
+
+    [Fact]
+    public async Task A_strip_part_with_content_is_not_muted()
+    {
+        var page = await _f.Opened(Token);
+
+        Assert.All(page.Strip, s => Assert.False(s.IsMuted));
     }
 
     [Fact]
