@@ -86,6 +86,36 @@ public sealed class UsageReaderTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_stop_past_its_reset_at_an_empty_idle_prompt_reads_ok_and_idle()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", LimitLineWithNewline(), A.At(58));
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(40));
+
+        var ui = (await Read())[1];
+
+        Assert.Equal(UsageState.Ok, ui.State);
+        Assert.True(ui.Idle);
+        Assert.Equal("transcript, reset passed", ui.Source);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_stop_past_its_reset_with_a_busy_pane_is_not_idle()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", LimitLineWithNewline(), A.At(58));
+        _w.World.Panes.Show("t1-ui", UsageWorld.Busy("⏺ fine"));
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(40));
+
+        var ui = (await Read())[1];
+
+        Assert.Equal(UsageState.Ok, ui.State);
+        Assert.False(ui.Idle);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_stop_the_pane_still_shows_stays_limited_past_its_reset_so_the_watch_can_resume_the_lane()
     {
         await _w.Ready();
