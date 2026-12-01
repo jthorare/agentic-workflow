@@ -10,7 +10,7 @@ internal sealed partial class SqliteMessagesStore
     public ValueTask<Result<int>> SetReadPointers(IReadOnlyList<ReadMark> marks, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(marks);
-        return InTransaction<int>(async session =>
+        return InTransaction(async session =>
         {
             foreach (var mark in marks)
             {
@@ -29,7 +29,7 @@ internal sealed partial class SqliteMessagesStore
     public ValueTask<Result<MessageTs>> MarkUnreadFrom(string conversation, MessageTs ts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(conversation);
-        return InTransaction<MessageTs>(async session =>
+        return InTransaction(async session =>
         {
             var moved = await Translated(SqliteQueries.List(session, new SqlStatement(MessagesSql.MarkUnreadFrom, c => c.Bind("$c", conversation).Bind("$ts", ts.Value), "read pointer"),
                 TextMapper.Instance, cancellationToken)).ConfigureAwait(false);
