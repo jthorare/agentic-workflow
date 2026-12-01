@@ -1,3 +1,5 @@
+using Aw.Meta.Core.Ids;
+using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Usage;
 using Aw.Meta.Testing;
 
@@ -65,6 +67,86 @@ public sealed class UsageReaderTests
         Assert.Equal(UsageState.Limited, ui.State);
         Assert.False(ui.Idle);
         Assert.Equal("transcript", ui.Source);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_stop_reads_ok_once_its_reset_and_the_resume_margin_have_passed()
+    {
+        // The stop says 05:30 and the margin is 120 s, so the lane counts as limited until 05:32.
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", LimitLineWithNewline(), A.At(58));
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(31));
+
+        var before = (await Read())[1];
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(1));
+        var after = (await Read())[1];
+
+        Assert.Equal(UsageState.Limited, before.State);
+        Assert.Equal(UsageState.Ok, after.State);
+        Assert.Null(after.Stop);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_stop_past_its_reset_at_an_empty_idle_prompt_reads_ok_and_idle()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", LimitLineWithNewline(), A.At(58));
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(40));
+
+        var ui = (await Read())[1];
+
+        Assert.Equal(UsageState.Ok, ui.State);
+        Assert.True(ui.Idle);
+        Assert.Equal("transcript, reset passed", ui.Source);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_found_only_through_the_recorded_session_id_is_never_idle()
+    {
+        // No live id (a /clear the lookup missed): the recorded transcript may be the old session's, so nothing is typed.
+        await _w.Ready();
+        _w.World.LaneFiles.Put(new LaneRecord("ui", SessionId.From("s-ui"), Agent: null, A.At(1)));
+        _w.World.ClaudeTranscripts.Put("s-ui", LimitLineWithNewline(), A.At(58));
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(40));
+
+        var ui = (await Read())[1];
+
+        Assert.Equal(UsageState.Ok, ui.State);
+        Assert.False(ui.Idle);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_stop_past_its_reset_with_a_busy_pane_is_not_idle()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", LimitLineWithNewline(), A.At(58));
+        _w.World.Panes.Show("t1-ui", UsageWorld.Busy("⏺ fine"));
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(40));
+
+        var ui = (await Read())[1];
+
+        Assert.Equal(UsageState.Ok, ui.State);
+        Assert.False(ui.Idle);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stop_the_pane_still_shows_stays_limited_past_its_reset_so_the_watch_can_resume_the_lane()
+    {
+        await _w.Ready();
+        _w.LaneSession("api", "s-api");
+        _w.World.ClaudeTranscripts.Put("s-api", LimitLineWithNewline(), A.At(58));
+        _w.LimitLane("api");
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(40));
+
+        var api = (await Read())[0];
+
+        Assert.Equal(UsageState.Limited, api.State);
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 5, 30, 0, TimeSpan.Zero), api.Stop?.ResetsAt);
+        Assert.True(api.Idle);
+        Assert.Equal("pane+transcript", api.Source);
     }
 
     [Fact, Trait("Lane", "unit")]

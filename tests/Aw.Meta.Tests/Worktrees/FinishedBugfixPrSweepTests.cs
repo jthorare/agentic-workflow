@@ -32,6 +32,7 @@ public sealed class FinishedBugfixPrSweepTests
             .When("--not --remotes", "0\n")
             .When("status --porcelain", string.Empty)
             .When("rev-parse --show-toplevel", request => new CommandResult(0, request.Cwd + "\n", string.Empty, TimedOut: false))
+            .When("worktree move", string.Empty)
             .When("worktree remove", string.Empty)
             .When("worktree prune", string.Empty);
         _world.BugfixRecords.Add(new BugfixCandidate("gh-2689", "red", Red, string.Empty, RedCommit, Evaluated: true, Resolves: false, Finished: true, ResolvedBy: "c1") { Issue = 2689, Baseline = true });

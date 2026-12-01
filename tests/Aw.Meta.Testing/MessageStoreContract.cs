@@ -102,6 +102,28 @@ public abstract class MessageStoreContract
         Expect.That(missing.IsError && missing.Error.Code == MetaErrors.MessageNotFound.Code, "AW-META-005 for an unknown message");
     }
 
+    /// <summary>The not-owner mark of a dismissal reads back; a plain resolution reads back without it, and a later resolution replaces the mark with its own.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task The_not_owner_mark_is_stored_and_a_later_resolution_replaces_it()
+    {
+        var store = await Create(_none);
+        _ = await store.RecordInbound("/t/a.jsonl", 1, [A.Inbox("m1"), A.Inbox("m2", minute: 1)], _none);
+        var marked = new MessageResolution(MessageResolutionKind.Dismissed, "meant #191") { NotOwner = true };
+        var plain = new MessageResolution(MessageResolutionKind.Dismissed, "seen");
+
+        _ = await store.Resolve(MessageId.From("m1"), marked, _none);
+        _ = await store.Resolve(MessageId.From("m2"), plain, _none);
+        var first = await store.Messages(_none);
+        _ = await store.Resolve(MessageId.From("m1"), plain, _none);
+        _ = await store.Resolve(MessageId.From("m2"), marked, _none);
+        var second = await store.Messages(_none);
+
+        Expect.That(first.Value[0].Resolution == marked && first.Value[0].Resolution?.NotOwner == true, "the mark reads back");
+        Expect.That(first.Value[1].Resolution == plain && first.Value[1].Resolution?.NotOwner == false, "a plain dismissal has no mark");
+        Expect.That(second.Value[0].Resolution == plain && second.Value[1].Resolution == marked, "a later resolution replaces the mark with its own");
+    }
+
     /// <summary>Marking messages shown stores the time on those messages only; an unknown id is skipped.</summary>
     /// <returns>A task.</returns>
     [Fact]

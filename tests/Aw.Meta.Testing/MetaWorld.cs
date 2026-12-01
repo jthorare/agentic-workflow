@@ -106,7 +106,7 @@ public sealed class MetaWorld
     public MetaPaths Paths { get; } = new("/state/meta", "/state/meta/gates", "/bin/heavy", "gh");
 
     /// <summary>The worktree inspector over <see cref="Runner"/> and <see cref="Locations"/>.</summary>
-    public WorktreeInspector Inspector => new(Repo, Locations, Paths, Values, WorktreeFiles, BugfixRecords);
+    public WorktreeInspector Inspector => new(Repo, Locations, Paths, Values, WorktreeFiles, BugfixRecords, Clock);
 
     /// <summary>The worktree sweeper over the fakes.</summary>
     public WorktreeSweeper Sweeper => new(Inspector, Repo, Log, Values, Clock);
@@ -159,6 +159,9 @@ public sealed class MetaWorld
 
     /// <summary>The inbox sync.</summary>
     public InboxSync Sync => new(Transcripts, Messages, Owner, Clock, new MetaTranscriptResolver(Messages, Sessions, new InMemoryTranscriptLocator(Transcripts)));
+
+    /// <summary>The merge readiness check merge-check and merge-run share, wired as the host wires it.</summary>
+    public MergeReadiness Readiness => new(Config, Gates, Repo, LogFiles, Messages, new LaneAddress(LaneFiles, LaneSessions, Sessions), Sync);
 
     /// <summary>The lane refresher.</summary>
     public LaneRefresher Refresher => new(Sessions, Messages, Lanes);

@@ -17,9 +17,13 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
     /// <summary>The most of a transcript's end that is read.</summary>
     public const int TailBytes = 256 * 1024;
 
-    private sealed record Look(bool Readable, UsageStop? Stop, string? Why);
+    /// <summary>The source of an ok reading whose transcript still ends in a stop that has passed its reset.</summary>
+    internal const string ResetPassed = "transcript, reset passed";
 
-    private sealed record PaneLook(bool Readable, PaneUsage? Usage, string? Why);
+    // Live: the session id came from the live lookup, so the transcript is the session the pane runs now.
+    private sealed record Look(bool Readable, UsageStop? Stop, string? Why, bool Live = false);
+
+    private sealed record PaneLook(bool Readable, PaneUsage? Usage, string? Why, bool AtPrompt = false);
 
     /// <summary>Reads every lane but the meta lane, then the meta.</summary>
     /// <param name="team">The team.</param>
@@ -39,7 +43,7 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
             }
 
             var transcript = record.Value is { IsNonClaude: true } ? new Look(Readable: false, Stop: null, "a non-Claude lane has no Claude transcript") : await LaneTranscript(team.Team + "-" + lane, record.Value?.Session, cancellationToken).ConfigureAwait(false);
-            rows.Add(await Combine(lane, team.Team + "-" + lane, transcript, cancellationToken).ConfigureAwait(false));
+            rows.Add(await Combine(lane, team.Team + "-" + lane, transcript, team.Usage, cancellationToken).ConfigureAwait(false));
         }
 
         var role = await messages.Role(cancellationToken).ConfigureAwait(false);
@@ -47,7 +51,7 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
         var metaTranscript = role.IsError || role.Value is null
             ? new Look(Readable: false, Stop: null, "no meta session is registered (aw-meta role-set)")
             : await LaneTranscript(metaSession, role.Value.Session, cancellationToken).ConfigureAwait(false);
-        rows.Add(await Combine(UsageWatch.Meta, metaSession, metaTranscript, cancellationToken).ConfigureAwait(false));
+        rows.Add(await Combine(UsageWatch.Meta, metaSession, metaTranscript, team.Usage, cancellationToken).ConfigureAwait(false));
         return rows;
     }
 
@@ -87,7 +91,7 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
             return new Look(Readable: false, Stop: null, "no transcript found for the session");
         }
 
-        return new Look(Readable: true, UsageTranscript.Read(read.Lines, read.ModifiedAt, clock.LocalTimeZone), Why: null);
+        return new Look(Readable: true, UsageTranscript.Read(read.Lines, read.ModifiedAt, clock.LocalTimeZone), Why: null, Live: live.IsSuccess && live.Value is not null);
     }
 
     private async ValueTask<PaneLook> Pane(string tmuxSession, DateTimeOffset reference, CancellationToken cancellationToken)
@@ -101,18 +105,29 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
         var capture = await pane.Capture(tmuxSession, cancellationToken).ConfigureAwait(false);
         return capture.IsError
             ? new PaneLook(Readable: false, Usage: null, "the pane can't be read: " + capture.Error.Message.ReplaceLineEndings(" "))
-            : new PaneLook(Readable: true, UsagePane.Read(capture.Value, reference, clock.LocalTimeZone), Why: null);
+            : new PaneLook(Readable: true, UsagePane.Read(capture.Value, reference, clock.LocalTimeZone), Why: null, UsagePane.AtEmptyPrompt(capture.Value));
     }
 
-    private async ValueTask<UsageReading> Combine(string subject, string tmuxSession, Look transcript, CancellationToken cancellationToken)
+    private async ValueTask<UsageReading> Combine(string subject, string tmuxSession, Look transcript, UsageConfig usage, CancellationToken cancellationToken)
     {
-        var screen = await Pane(tmuxSession, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        var screen = await Pane(tmuxSession, now, cancellationToken).ConfigureAwait(false);
         if (!transcript.Readable && !screen.Readable)
         {
             return new UsageReading(subject, UsageState.Unknown, Stop: null, Idle: false, string.Join("; ", new[] { screen.Why, transcript.Why }.Where(static w => w is not null)));
         }
 
         var fromPane = screen.Usage is { Stop: not null, Current: true } ? screen.Usage : null;
+
+        // A transcript only says the last turn was the stop. Once its reset and the margin have passed, the window is back
+        // (#4661). A stop the pane still shows stays limited: that is the watch's cue to resume the lane. A lane whose
+        // last turn is still the stop has done nothing since, so an empty idle prompt means it waits to be resumed. Only a
+        // transcript found through the live session id counts: after a /clear the recorded one is the old session's.
+        if (fromPane is null && transcript.Stop is { ResetsAt: { } resets } && now >= resets + TimeSpan.FromSeconds(usage.ResumeMarginSeconds))
+        {
+            return new UsageReading(subject, UsageState.Ok, Stop: null, Idle: transcript.Live && screen.Readable && screen.AtPrompt, Reason: null, ResetPassed);
+        }
+
         return Verdict(subject, fromPane, transcript.Stop);
     }
 

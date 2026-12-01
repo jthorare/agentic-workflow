@@ -22,4 +22,7 @@ public sealed record ListProjectsResponse(
 {
     /// <summary>Why the page speaks of Linear (no Linear, or no key), or null: what a client branches on, never the sentence.</summary>
     public ProjectsEmptyCode? EmptyCode { get; init; }
+
+    /// <summary>How the sentence reads (#4588): "error" for a failure or a missing key, "note" for progress; null when there is no sentence. A client styles by this, never by the wording.</summary>
+    public ProjectsEmptyTone? EmptyTone { get; init; }
 }

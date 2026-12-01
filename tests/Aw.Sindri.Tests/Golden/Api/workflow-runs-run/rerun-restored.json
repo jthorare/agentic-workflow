@@ -1,0 +1,58 @@
+{
+  "id": "morning-check@1:2",
+  "slug": "morning-check",
+  "revision": 1,
+  "status": "succeeded",
+  "trigger": {
+    "kind": "rerun",
+    "of": "morning-check@1:1",
+    "fromNode": "agent",
+    "by": "human:ui"
+  },
+  "outputs": {
+    "summary": "no drift"
+  },
+  "error": null,
+  "itemId": null,
+  "startedAt": "2026-01-01T00:02:00.0000000Z",
+  "endedAt": "2026-01-01T00:00:00.0000000Z",
+  "nodes": [
+    {
+      "node": "start",
+      "itemIndex": 0,
+      "status": "succeeded",
+      "input": null,
+      "output": {
+        "kind": "manual"
+      },
+      "truncated": false,
+      "error": null,
+      "agent": null,
+      "raw": null,
+      "seconds": null,
+      "restored": true
+    },
+    {
+      "node": "agent",
+      "itemIndex": 0,
+      "status": "succeeded",
+      "input": {
+        "prompt": "Look for drift"
+      },
+      "output": {
+        "text": "no drift"
+      },
+      "truncated": false,
+      "error": null,
+      "agent": null,
+      "raw": null,
+      "seconds": null
+    }
+  ],
+  "tokens": {
+    "used": 0,
+    "budget": null,
+    "overBudget": false
+  },
+  "triggerKind": "rerun"
+}

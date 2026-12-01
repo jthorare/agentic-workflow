@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "description": "Per-session hook budgets (#4256, docs/csharp/meta.md \"Hook costs and budgets\"). durationMs is the p95 wall time of the hook's calls in one session (the calls its own watchdog ended are left out), outBytes the stdout bytes it wrote in the session, calls how often it ran, watchdogKills how often its own watchdog ended a call. 0 means no budget. A hook over a budget gets a notice from `aw-meta hook-costs` and a line in `aw-meta health`. Nothing is skipped unless a hook entry says \"enforce\": \"skip\" (default \"notice\"; set it in the box file or AW_HOOK_BUDGET_<HOOK>_ENFORCE, never here): then the hooks' wrapper skips that hook for the rest of a session in which it is over (a hook over watchdogKills alone is never skipped). The real guard is the advisory list: only a hook listed there can be skipped (this file's list only), and every other hook always runs, listed or not. mandatory names the hooks that can deny, so that they also never get an over flag. Per box: AW_HOOK_BUDGET_<HOOK>_<KEY> beats $AW_STATE_DIR/policy/hook-budgets.json, which beats this file.",
+  "default": {
+    "durationMs": 5000,
+    "outBytes": 262144,
+    "calls": 20000,
+    "watchdogKills": 3
+  },
+  "hooks": {
+    "done-gate": { "durationMs": 10000 },
+    "scope-gate": { "durationMs": 10000 },
+    "send-gate": { "durationMs": 10000 },
+    "trait-check-stop": { "durationMs": 10000 },
+    "trait-check-edit": { "durationMs": 10000 },
+    "prompt-sort": { "durationMs": 4000 },
+    "sindri-nudge": { "durationMs": 4000 },
+    "sindri-tasks": { "durationMs": 1500 },
+    "block-destructive": { "durationMs": 500 },
+    "block-push-main": { "durationMs": 500 },
+    "detect-secrets": { "durationMs": 1000 },
+    "retry-gate": { "durationMs": 250 },
+    "dup-script-gate": { "durationMs": 250 }
+  },
+  "advisory": [
+    "judge-health",
+    "sindri-nudge",
+    "sindri-tasks"
+  ],
+  "mandatory": [
+    "block-destructive",
+    "block-push-main",
+    "detect-secrets",
+    "done-gate",
+    "scope-gate",
+    "send-gate",
+    "retry-gate",
+    "dup-script-gate",
+    "trait-check-edit",
+    "trait-check-stop",
+    "meta-stop-gate",
+    "meta-lane-gate",
+    "outbox-flush",
+    "external-write-guard"
+  ]
+}

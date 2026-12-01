@@ -154,10 +154,27 @@ cmd_up() {
   done
 
   if [ "$reseed" -eq 1 ] || needs_prepare "$record"; then
+    # Prepare runs a plain `bun install`, which rewrites a lockfile that another bun version wrote.
+    # The committed lockfile always goes back, so proof.sh sees a clean tree on the next run too and no one
+    # commits the rewrite. A rewrite that changed content (not only whitespace) also prints a warning: this
+    # run's packages came from the rewritten lockfile, which can be a real dependency drift.
+    lockfile_was_clean=0
+    git diff --quiet -- bun.lock 2>/dev/null && lockfile_was_clean=1
     bash scripts/worktree.sh prepare >"$STATE_DIR/$name.prepare.log" 2>&1 || {
       echo "prepare failed; see $STATE_DIR/$name.prepare.log" >&2
       exit 1
     }
+    if [ "$lockfile_was_clean" -eq 1 ] && ! git diff --quiet -- bun.lock 2>/dev/null; then
+      if git diff --quiet --ignore-all-space --ignore-blank-lines -- bun.lock 2>/dev/null; then
+        git checkout -q -- bun.lock
+        echo "prepare rewrote bun.lock's whitespace only; put back the committed one" >&2
+      else
+        changed="$(git diff --numstat -- bun.lock | awk '{print "+" $1 " -" $2}')"
+        git checkout -q -- bun.lock
+        echo "warning: prepare changed bun.lock's content ($changed lines) and this run installed from it;" \
+          "put back the committed one. Check whether package.json and bun.lock disagree" >&2
+      fi
+    fi
     printf '{ "preparedAt": "%s", "seedDay": "%s" }\n' "$(git rev-parse HEAD)" "$(date +%F)" >"$record"
   fi
 

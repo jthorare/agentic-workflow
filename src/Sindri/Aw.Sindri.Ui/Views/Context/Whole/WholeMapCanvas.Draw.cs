@@ -10,7 +10,6 @@ namespace Aw.Sindri.Ui.Views.Context.Whole;
 internal sealed partial class WholeMapCanvas
 {
     private const double Radius = 6;
-    private const double DotRadius = 5;
     private const double TextSize = 12;
     private const double AreaLabelSize = 16;
     private const double EdgeFade = 0.35;   // the mockup's faded edges while a node is hovered or pinned
@@ -25,18 +24,18 @@ internal sealed partial class WholeMapCanvas
         }
 
         var view = Viewport.Width > 0 ? new WholeRect(Viewport.X, Viewport.Y, Viewport.Width, Viewport.Height) : geometry.World;
-        var dots = WholeMapViewModel.UsesDots(Scale);
-        DrawLanes(context, geometry, view, dots);
-        if (geometry.Tiles.Count > 0)
-        {
-            DrawTiles(context, geometry, view);
-        }
-
+        DrawLanes(context, geometry, view);
         if (geometry.Nodes.Count > 0 || geometry.Columns.Count > 0)
         {
             DrawNodeEdges(context, geometry, view);
-            DrawHeaders(context, geometry, view, dots);
-            DrawNodes(context, geometry, view, dots);
+            if (geometry.IsAreaCanvas)
+            {
+                DrawAreaBands(context, geometry, view);   // after the links, so no line runs through a heading
+            }
+
+            DrawNodes(context, geometry, view);
+            DrawStuckBand(context, geometry);   // after the cards, before the headings: it sticks under the heading (#4791)
+            DrawHeaders(context, geometry, view);   // after the cards, so a stuck heading covers what scrolls under it (#4633)
         }
     }
 
@@ -45,84 +44,54 @@ internal sealed partial class WholeMapCanvas
 
     private double NodeOpacity(string key) => Strength(key);
 
-    private void DrawHeaders(DrawingContext context, WholeMapGeometry geometry, WholeRect view, bool dots)
+    /// <summary>
+    /// The world rectangle a column's heading is drawn in now (#4633). It sits on the column's top edge, and sticks to the top of the part of the world on
+    /// screen while the column runs past it, until the column's own bottom pushes it off. The canvas draws text, no control, so the frames tests ask here.
+    /// </summary>
+    /// <param name="column">The column.</param>
+    /// <returns>The strip: the column's width, as high as the layout's heading.</returns>
+    internal Rect HeadingStrip(AreaColumn column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        var top = column.Rect.Bottom - WholeMapLayout.HeaderHeight < column.Rect.Y
+            ? column.Rect.Y
+            : Math.Clamp(Viewport.Width > 0 ? Viewport.Y : column.Rect.Y, column.Rect.Y, column.Rect.Bottom - WholeMapLayout.HeaderHeight);
+        return new Rect(column.Rect.X, top, column.Rect.Width, WholeMapLayout.HeaderHeight);
+    }
+
+    private void DrawHeaders(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
     {
         var rule = new Pen(Brush("Brush.Hairline"), 1);
+        if (geometry.Columns.FirstOrDefault(c => HeadingStrip(c).Y > c.Rect.Y) is { } first)
+        {
+            DrawBacking(context, geometry, StuckBacking(first));   // once: every column's heading sticks together
+        }
+
         foreach (var column in geometry.Columns.Where(c => c.Rect.Intersects(view)))
         {
             var (colour, _) = WholePalette.For(column.AreaIndex);
-            context.DrawLine(rule, new Point(column.Rect.X, column.Rect.Y + WholeMapLayout.HeaderHeight), new Point(column.Rect.Right, column.Rect.Y + WholeMapLayout.HeaderHeight));
-            var text = Text(column.Label, dots ? AreaLabelSize / Math.Max(Scale, 0.25) : AreaLabelSize, Brush(PaletteKey(colour)), column.Rect.Width, bold: true);
-            // The label sits on the header rule and grows up, so a dots-mode label never runs over the first band's title (#1646).
-            var labelY = Math.Min(column.Rect.Y, column.Rect.Y + WholeMapLayout.HeaderHeight - text.Height);
-            context.DrawText(text, new Point(column.Rect.X, labelY));
+            var strip = HeadingStrip(column);
+            var stuck = strip.Y > column.Rect.Y;
+            context.DrawLine(rule, new Point(strip.X, strip.Bottom), new Point(strip.Right, strip.Bottom));
+            var text = Text(column.Label, AreaLabelSize, Brush(PaletteKey(colour)), column.Rect.Width, bold: true);
+            // The label sits on the header rule and grows up, so a label never runs over the first band's title (#1646); stuck, it stays inside its strip.
+            var labelY = Math.Min(strip.Y, strip.Bottom - text.Height);
+            context.DrawText(text, new Point(strip.X, stuck ? Math.Max(strip.Y, labelY) : labelY));
         }
     }
 
-    private void DrawNodes(DrawingContext context, WholeMapGeometry geometry, WholeRect view, bool dots)
+    private void DrawNodes(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
     {
         var chip = Brush("Brush.Surface2");
         var ink = Brush("Brush.Ink");
         foreach (var node in geometry.Nodes.Where(n => n.Rect.Intersects(view)))
         {
-            var (colour, pattern) = WholePalette.For(node.AreaIndex);
+            var (colour, _) = WholePalette.For(node.AreaIndex);
             var area = Brush(PaletteKey(colour));
             using (context.PushOpacity(NodeOpacity(node.Key)))
             {
-                if (dots)
-                {
-                    DrawDot(context, node, area, pattern);
-                    continue;
-                }
-
                 DrawKindChip(context, new KindChip(node, area, chip, ink, string.Equals(node.Key, _focus, StringComparison.Ordinal)));
             }
-        }
-    }
-
-    // A dot in its area's colour; the pattern that tells a reused colour apart is a ring or a cross over it.
-    private static void DrawDot(DrawingContext context, PlacedNode node, IBrush fill, WholePattern pattern)
-    {
-        var centre = new Point(node.Rect.CenterX, node.Rect.CenterY);
-        context.DrawEllipse(fill, pen: null, centre, radiusX: DotRadius, radiusY: DotRadius);
-        if (pattern == WholePattern.Ringed)
-        {
-            context.DrawEllipse(brush: null, new Pen(fill, 1), centre, radiusX: DotRadius + 2.5, radiusY: DotRadius + 2.5);
-        }
-        else if (pattern == WholePattern.Hatched)
-        {
-            context.DrawLine(new Pen(Brushes.Black, 1), new Point(centre.X - DotRadius, centre.Y + DotRadius), new Point(centre.X + DotRadius, centre.Y - DotRadius));
-        }
-    }
-
-    private void DrawTiles(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
-    {
-        var muted = Brush("Brush.InkSubtle");
-        DrawAreaBundles(context, geometry);
-
-        foreach (var placed in geometry.Tiles.Where(t => t.Rect.Intersects(view)))
-        {
-            using (context.PushOpacity(Strength(placed.Key)))
-            {
-                DrawTileColumn(context, placed, string.Equals(placed.Key, _focus, StringComparison.Ordinal));
-            }
-        }
-
-        DrawBundlePills(context, geometry);
-    }
-
-    // The mark that tells an area apart beyond its colour: a solid bar, a hatched one, or a ringed one.
-    private static void DrawSwatch(DrawingContext context, Rect tile, IBrush area, WholePattern pattern)
-    {
-        var mark = new Rect(tile.X + 10, tile.Y + 12, 18, 18);
-        context.DrawRectangle(area, pen: null, mark, radiusX: 4, radiusY: 4);
-        if (pattern == WholePattern.Hatched)
-        {
-            context.DrawLine(new Pen(Brushes.Black, 1.5), mark.BottomLeft, mark.TopRight);
-        }
-        else if (pattern == WholePattern.Ringed)
-        {
-            context.DrawEllipse(Brushes.Black, pen: null, mark.Center, radiusX: 4, radiusY: 4);
         }
     }
 

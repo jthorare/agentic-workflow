@@ -44,4 +44,6 @@ internal sealed class FailingRecordStore : IRecordStore
     public ValueTask<Result<int>> Purge(SourceId source, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<IReadOnlyList<ProjectRow>>> ProjectFacts(SourceId source, RecordAudience audience, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
 }

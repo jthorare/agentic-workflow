@@ -161,15 +161,17 @@ Aw.Meta.Core.Config.WorktreeConfig
 Aw.Meta.Core.Config.WorktreeConfig.<Clone>$() -> Aw.Meta.Core.Config.WorktreeConfig!
 Aw.Meta.Core.Config.WorktreeConfig.BuildOutputs.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Meta.Core.Config.WorktreeConfig.BuildOutputs.init -> void
-Aw.Meta.Core.Config.WorktreeConfig.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Roots, out System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs, out bool Enabled) -> void
+Aw.Meta.Core.Config.WorktreeConfig.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Roots, out System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs, out bool Enabled, out bool KeepBranchTrees) -> void
 Aw.Meta.Core.Config.WorktreeConfig.EffectiveBuildOutputs.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Meta.Core.Config.WorktreeConfig.EffectiveRoots(string! repo, string! gatesDirectory, string! home, string? repoRoot) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Meta.Core.Config.WorktreeConfig.Enabled.get -> bool
 Aw.Meta.Core.Config.WorktreeConfig.Enabled.init -> void
+Aw.Meta.Core.Config.WorktreeConfig.KeepBranchTrees.get -> bool
+Aw.Meta.Core.Config.WorktreeConfig.KeepBranchTrees.init -> void
 Aw.Meta.Core.Config.WorktreeConfig.Equals(Aw.Meta.Core.Config.WorktreeConfig? other) -> bool
 Aw.Meta.Core.Config.WorktreeConfig.Roots.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Meta.Core.Config.WorktreeConfig.Roots.init -> void
-Aw.Meta.Core.Config.WorktreeConfig.WorktreeConfig(System.Collections.Generic.IReadOnlyList<string!>? Roots = null, System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs = null, bool Enabled = true) -> void
+Aw.Meta.Core.Config.WorktreeConfig.WorktreeConfig(System.Collections.Generic.IReadOnlyList<string!>? Roots = null, System.Collections.Generic.IReadOnlyList<string!>? BuildOutputs = null, bool Enabled = true, bool KeepBranchTrees = false) -> void
 Aw.Meta.Core.Coordination.GateTree
 Aw.Meta.Core.Coordination.GateTree.GateTree(Aw.Meta.Core.Coordination.RepoCommands! repo) -> void
 Aw.Meta.Core.Coordination.GateTree.Merge(string! tree, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
@@ -230,13 +232,21 @@ Aw.Meta.Core.Coordination.MergeAssessment.Team.init -> void
 Aw.Meta.Core.Coordination.MergeQueueReader
 Aw.Meta.Core.Coordination.MergeReadiness
 Aw.Meta.Core.Coordination.MergeReadiness.Assess(int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Coordination.MergeAssessment!>!>
-Aw.Meta.Core.Coordination.MergeReadiness.MergeReadiness(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Ports.IGateStore! gates, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.ILogFiles! logs, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneAddress! addresses) -> void
+Aw.Meta.Core.Coordination.MergeReadiness.MergeReadiness(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Ports.IGateStore! gates, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.ILogFiles! logs, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneAddress! addresses, Aw.Meta.Core.Coordination.InboxSync? sync = null) -> void
 Aw.Meta.Core.Coordination.MetaSession
 Aw.Meta.Core.Coordination.MetaSession.MetaSession(Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Ports.ISessionDirectory! sessions) -> void
 Aw.Meta.Core.Coordination.MetaSession.Resolve(Aw.Meta.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Config.TeamConfig?>!>
 Aw.Meta.Core.Coordination.MetaSweep
 Aw.Meta.Core.Coordination.MetaSweep.MetaSweep(Aw.Meta.Core.Coordination.InboxSync! sync, Aw.Meta.Core.Coordination.LaneRefresher! refresher, Aw.Meta.Core.Coordination.ObligationReader! reader, Aw.Meta.Core.Coordination.LaneContextReader! context, Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.IProcessLiveness! liveness) -> void
 Aw.Meta.Core.Coordination.MetaSweep.Run(string! transcript, Aw.Meta.Core.Config.TeamConfig! config, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Obligations.Obligation!>!>!>
+Aw.Meta.Core.Coordination.MetaSweep.RecycleWaiterRunning(string! lane, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Meta.Core.Coordination.LaneBeats.RecordGaveUp(string! lane, System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Coordination.LaneBeats.ClearGaveUp(string! lane, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Coordination.RecycleGiveUps
+static Aw.Meta.Core.Coordination.RecycleGiveUps.With(string? stored, string! lane, System.DateTimeOffset at) -> string!
+static Aw.Meta.Core.Coordination.RecycleGiveUps.Without(string? stored, string! lane) -> string!
+static Aw.Meta.Core.Coordination.RecycleGiveUps.Line(string? stored, System.Collections.Generic.IReadOnlyCollection<string!>! teamLanes) -> string?
+const Aw.Meta.Core.KvKeys.RecycleGaveUp = "recycle.gave-up" -> string!
 Aw.Meta.Core.Coordination.ObligationReader
 Aw.Meta.Core.Coordination.ObligationReader.ObligationReader(Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Ports.ILaneStore! lanes, Aw.Meta.Core.Ports.IOwnerStore! owner, Aw.Meta.Core.Ports.IGateStore! gates, Aw.Meta.Core.Ports.IKeyValueStore! values) -> void
 Aw.Meta.Core.Coordination.ObligationReader.Open(string! metaLane, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken, Aw.Meta.Core.Lanes.LaneContext? metaContext = null, bool metaWaiter = false) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Obligations.Obligation!>!>!>
@@ -259,6 +269,7 @@ Aw.Meta.Core.Coordination.RepoCommands
 Aw.Meta.Core.Coordination.RepoCommands.Branches(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.PrBranch!>!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Changed(string! repo, string! range) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Fetch(string! repo, int? pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Coordination.RepoCommands.Summary(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Watch.PrView!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Gh(string! cwd, params string![]! args) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Coordination.RepoCommands.Git(string! cwd, params string![]! args) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Coordination.RepoCommands.List(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Watch.PrView!>!>!>
@@ -816,6 +827,8 @@ Aw.Meta.Core.Messages.MessageResolution.Equals(Aw.Meta.Core.Messages.MessageReso
 Aw.Meta.Core.Messages.MessageResolution.Kind.get -> Aw.Meta.Core.Messages.MessageResolutionKind
 Aw.Meta.Core.Messages.MessageResolution.Kind.init -> void
 Aw.Meta.Core.Messages.MessageResolution.MessageResolution(Aw.Meta.Core.Messages.MessageResolutionKind Kind, string! Reason, System.DateTimeOffset? Until = null) -> void
+Aw.Meta.Core.Messages.MessageResolution.NotOwner.get -> bool
+Aw.Meta.Core.Messages.MessageResolution.NotOwner.init -> void
 Aw.Meta.Core.Messages.MessageResolution.Reason.get -> string!
 Aw.Meta.Core.Messages.MessageResolution.Reason.init -> void
 Aw.Meta.Core.Messages.MessageResolution.Until.get -> System.DateTimeOffset?
@@ -1062,6 +1075,7 @@ Aw.Meta.Core.Config.WorktreeRoot
 static Aw.Meta.Core.Config.WorktreeRoot.Resolve(string? configured, string! repo, string! home) -> Aw.Kernel.Result<string!>!
 static Aw.Meta.Core.Worktrees.RepoWorktreeRoot.ResolveOrNull(Aw.Meta.Core.Ports.IWorktreeFiles! files, string! repo, string! home, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Meta.Core.Ports.IWorktreeFiles
+Aw.Meta.Core.Ports.IWorktreeFiles.LockSetAt(string! gitDirectory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.DateTimeOffset?>
 Aw.Meta.Core.Ports.IWorktreeFiles.ConfiguredRoot(string! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Meta.Core.Ports.IWorktreeFiles.NewestChange(string! directory, System.Collections.Generic.IReadOnlyCollection<string!>! skipNames, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.DateTimeOffset>!>
 Aw.Meta.Core.Ports.ProcessLocation
@@ -1597,6 +1611,7 @@ static Aw.Meta.Core.Gate.TestNames.SummarizedFailures(string! log) -> int?
 static Aw.Meta.Core.Gate.TestVerdict.operator !=(Aw.Meta.Core.Gate.TestVerdict? left, Aw.Meta.Core.Gate.TestVerdict? right) -> bool
 static Aw.Meta.Core.Gate.TestVerdict.operator ==(Aw.Meta.Core.Gate.TestVerdict? left, Aw.Meta.Core.Gate.TestVerdict? right) -> bool
 static Aw.Meta.Core.Github.GhJson.Branches(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.PrBranch!>?
+static Aw.Meta.Core.Github.GhJson.Pull(string! json, int number) -> Aw.Meta.Core.Watch.PrView?
 static Aw.Meta.Core.Github.GhJson.List(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Watch.PrView!>?
 static Aw.Meta.Core.Github.GhJson.MergeCommit(string! json) -> string?
 static Aw.Meta.Core.Github.GhJson.RemoteSha(string! output) -> string?
@@ -2187,7 +2202,7 @@ Aw.Meta.Core.Ports.BugfixCandidate.Worktree.get -> string!
 Aw.Meta.Core.Ports.BugfixCandidate.Worktree.init -> void
 Aw.Meta.Core.Ports.IBugfixRecords
 Aw.Meta.Core.Ports.IBugfixRecords.Naming(string! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.BugfixCandidate!>!>!>
-Aw.Meta.Core.Worktrees.WorktreeInspector.WorktreeInspector(Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IProcessLocations! processes, Aw.Meta.Core.MetaPaths! paths, Aw.Meta.Core.Ports.IKeyValueStore! values, Aw.Meta.Core.Ports.IWorktreeFiles! files, Aw.Meta.Core.Ports.IBugfixRecords! bugfix) -> void
+Aw.Meta.Core.Worktrees.WorktreeInspector.WorktreeInspector(Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IProcessLocations! processes, Aw.Meta.Core.MetaPaths! paths, Aw.Meta.Core.Ports.IKeyValueStore! values, Aw.Meta.Core.Ports.IWorktreeFiles! files, Aw.Meta.Core.Ports.IBugfixRecords! bugfix, System.TimeProvider! clock) -> void
 Aw.Meta.Core.Worktrees.WorktreeScope.Discarded.get -> bool
 Aw.Meta.Core.Worktrees.WorktreeScope.Done.get -> bool
 Aw.Meta.Core.Worktrees.WorktreeScope.Path.get -> string?
@@ -2488,6 +2503,8 @@ Aw.Meta.Core.Config.ReviewConfig.ReviewConfig(string! Lane, string! Mode = "ok")
 Aw.Meta.Core.Config.ReviewConfig.Mode.get -> string!
 Aw.Meta.Core.Config.ReviewConfig.Mode.init -> void
 Aw.Meta.Core.Config.ReviewConfig.IsCounts.get -> bool
+Aw.Meta.Core.Config.ReviewConfig.QaLane.get -> string?
+Aw.Meta.Core.Config.ReviewConfig.QaLane.init -> void
 const Aw.Meta.Core.Config.ReviewConfig.OkMode = "ok" -> string!
 const Aw.Meta.Core.Config.ReviewConfig.CountsMode = "counts" -> string!
 Aw.Meta.Core.Merge.ReviewFacts.Hold.get -> string?
@@ -2525,6 +2542,12 @@ Aw.Meta.Core.Merge.ReviewFacts.QaSha.get -> string?
 Aw.Meta.Core.Merge.ReviewFacts.QaSha.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.ReadySha.get -> string?
 Aw.Meta.Core.Merge.ReviewFacts.ReadySha.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.ReadyOwner.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.ReadyOwner.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadyFrom.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadyFrom.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadySha.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.IgnoredReadySha.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.Reviewer.get -> string!
 Aw.Meta.Core.Merge.ReviewFacts.Reviewer.init -> void
 Aw.Meta.Core.Merge.ReviewFacts.ReviewFacts() -> void
@@ -2544,7 +2567,7 @@ static Aw.Meta.Core.Merge.CountLine.operator !=(Aw.Meta.Core.Merge.CountLine? le
 static Aw.Meta.Core.Merge.CountLine.operator ==(Aw.Meta.Core.Merge.CountLine? left, Aw.Meta.Core.Merge.CountLine? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator !=(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator ==(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
-static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, string! reviewer, int pr, string? address) -> Aw.Meta.Core.Merge.ReviewFacts!
+static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, int pr, bool countsMode, Aw.Meta.Core.Merge.LaneRef! reviewer, Aw.Meta.Core.Merge.LaneRef? qa = null) -> Aw.Meta.Core.Merge.ReviewFacts!
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
@@ -2794,6 +2817,7 @@ Aw.Meta.Core.Events.MetaEventPage.Deconstruct(out System.Collections.Generic.IRe
 static Aw.Meta.Core.Events.MetaEventPage.operator ==(Aw.Meta.Core.Events.MetaEventPage? left, Aw.Meta.Core.Events.MetaEventPage? right) -> bool
 static Aw.Meta.Core.Events.MetaEventPage.operator !=(Aw.Meta.Core.Events.MetaEventPage? left, Aw.Meta.Core.Events.MetaEventPage? right) -> bool
 Aw.Meta.Core.Coordination.MetaEventSink
+Aw.Meta.Core.Coordination.MetaEventSink.Append(Aw.Meta.Core.Events.MetaEvent! metaEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Meta.Core.Coordination.MetaEventSink.Emit(Aw.Meta.Core.Events.MetaEvent! metaEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Meta.Core.Coordination.MetaEventSink.MetaEventSink(Aw.Meta.Core.Ports.IMetaEventStore! store) -> void
 Aw.Meta.Core.Events.MetaEvents
@@ -2834,6 +2858,10 @@ Aw.Meta.Core.Merge.MergeFacts.MergeConflicts.get -> bool
 Aw.Meta.Core.Merge.MergeFacts.MergeConflicts.init -> void
 Aw.Meta.Core.Worktrees.WorktreeInspector.Using(Aw.Meta.Core.Coordination.RepoCommands! github) -> Aw.Meta.Core.Worktrees.WorktreeInspector!
 Aw.Meta.Core.Worktrees.WorktreeSweeper.Using(Aw.Meta.Core.Coordination.RepoCommands! github) -> Aw.Meta.Core.Worktrees.WorktreeSweeper!
+Aw.Meta.Core.Watch.TransientGhError
+const Aw.Meta.Core.Watch.TransientGhError.Retries = 3 -> int
+static Aw.Meta.Core.Watch.TransientGhError.Backoff(int attempt) -> System.TimeSpan
+static Aw.Meta.Core.Watch.TransientGhError.IsTransient(string! message) -> bool
 Aw.Meta.Core.Config.DelegationConfig
 Aw.Meta.Core.Config.DelegationConfig.<Clone>$() -> Aw.Meta.Core.Config.DelegationConfig!
 Aw.Meta.Core.Config.DelegationConfig.DelegationConfig(System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>? lanes = null) -> void
@@ -2983,3 +3011,399 @@ Aw.Meta.Core.Coordination.LaneAddress.Find(string! team, string! lane, System.Th
 Aw.Meta.Core.Coordination.LaneAddress.LaneAddress(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.ISessionDirectory! live) -> void
 Aw.Meta.Core.Lanes.LiveSession.Address.get -> string?
 Aw.Meta.Core.Lanes.LiveSession.Address.init -> void
+const Aw.Meta.Core.KvKeys.ProblemSyncPrefix = "problem.sync." -> string!
+static Aw.Meta.Core.KvKeys.ProblemSync(string! session) -> string!
+Aw.Meta.Core.Ports.IRetryGuardFiles
+Aw.Meta.Core.Ports.IRetryGuardFiles.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Meta.Core.Ports.IRetryGuardFiles.ReadFeeds(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.ProblemFeedFile!>!>!>
+Aw.Meta.Core.Ports.ProblemFeedFile
+Aw.Meta.Core.Ports.ProblemFeedFile.<Clone>$() -> Aw.Meta.Core.Ports.ProblemFeedFile!
+Aw.Meta.Core.Ports.ProblemFeedFile.ProblemFeedFile(string! Producer, string? Text) -> void
+Aw.Meta.Core.Ports.ProblemFeedFile.Deconstruct(out string! Producer, out string? Text) -> void
+Aw.Meta.Core.Ports.ProblemFeedFile.Equals(Aw.Meta.Core.Ports.ProblemFeedFile? other) -> bool
+override Aw.Meta.Core.Ports.ProblemFeedFile.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.ProblemFeedFile.GetHashCode() -> int
+override Aw.Meta.Core.Ports.ProblemFeedFile.ToString() -> string!
+static Aw.Meta.Core.Ports.ProblemFeedFile.operator !=(Aw.Meta.Core.Ports.ProblemFeedFile? left, Aw.Meta.Core.Ports.ProblemFeedFile? right) -> bool
+static Aw.Meta.Core.Ports.ProblemFeedFile.operator ==(Aw.Meta.Core.Ports.ProblemFeedFile? left, Aw.Meta.Core.Ports.ProblemFeedFile? right) -> bool
+Aw.Meta.Core.Ports.ProblemFeedFile.Producer.get -> string!
+Aw.Meta.Core.Ports.ProblemFeedFile.Producer.init -> void
+Aw.Meta.Core.Ports.ProblemFeedFile.Text.get -> string?
+Aw.Meta.Core.Ports.ProblemFeedFile.Text.init -> void
+Aw.Meta.Core.Events.ProblemFacts
+Aw.Meta.Core.Events.ProblemFacts.<Clone>$() -> Aw.Meta.Core.Events.ProblemFacts!
+Aw.Meta.Core.Events.ProblemFacts.ProblemFacts(string! Key, string! Kind, string! Resource, string! Tool, int Failures, int Denies, int Advisories, int? DistinctErrors) -> void
+Aw.Meta.Core.Events.ProblemFacts.Deconstruct(out string! Key, out string! Kind, out string! Resource, out string! Tool, out int Failures, out int Denies, out int Advisories, out int? DistinctErrors) -> void
+Aw.Meta.Core.Events.ProblemFacts.Equals(Aw.Meta.Core.Events.ProblemFacts? other) -> bool
+Aw.Meta.Core.Events.ProblemFacts.Key.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Key.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Kind.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Kind.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Resource.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Resource.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Tool.get -> string!
+Aw.Meta.Core.Events.ProblemFacts.Tool.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Failures.get -> int
+Aw.Meta.Core.Events.ProblemFacts.Failures.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Denies.get -> int
+Aw.Meta.Core.Events.ProblemFacts.Denies.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Advisories.get -> int
+Aw.Meta.Core.Events.ProblemFacts.Advisories.init -> void
+Aw.Meta.Core.Events.ProblemFacts.DistinctErrors.get -> int?
+Aw.Meta.Core.Events.ProblemFacts.DistinctErrors.init -> void
+Aw.Meta.Core.Events.ProblemFacts.Tier.get -> string!
+override Aw.Meta.Core.Events.ProblemFacts.Equals(object? obj) -> bool
+override Aw.Meta.Core.Events.ProblemFacts.GetHashCode() -> int
+override Aw.Meta.Core.Events.ProblemFacts.ToString() -> string!
+static Aw.Meta.Core.Events.ProblemFacts.operator !=(Aw.Meta.Core.Events.ProblemFacts? left, Aw.Meta.Core.Events.ProblemFacts? right) -> bool
+static Aw.Meta.Core.Events.ProblemFacts.operator ==(Aw.Meta.Core.Events.ProblemFacts? left, Aw.Meta.Core.Events.ProblemFacts? right) -> bool
+Aw.Meta.Core.Events.OverrideFacts
+Aw.Meta.Core.Events.OverrideFacts.<Clone>$() -> Aw.Meta.Core.Events.OverrideFacts!
+Aw.Meta.Core.Events.OverrideFacts.OverrideFacts(string! Hash, string! Kind, string! Reason, string! At) -> void
+Aw.Meta.Core.Events.OverrideFacts.Deconstruct(out string! Hash, out string! Kind, out string! Reason, out string! At) -> void
+Aw.Meta.Core.Events.OverrideFacts.Equals(Aw.Meta.Core.Events.OverrideFacts? other) -> bool
+Aw.Meta.Core.Events.OverrideFacts.Hash.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.Hash.init -> void
+Aw.Meta.Core.Events.OverrideFacts.Kind.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.Kind.init -> void
+Aw.Meta.Core.Events.OverrideFacts.Reason.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.Reason.init -> void
+Aw.Meta.Core.Events.OverrideFacts.At.get -> string!
+Aw.Meta.Core.Events.OverrideFacts.At.init -> void
+override Aw.Meta.Core.Events.OverrideFacts.Equals(object? obj) -> bool
+override Aw.Meta.Core.Events.OverrideFacts.GetHashCode() -> int
+override Aw.Meta.Core.Events.OverrideFacts.ToString() -> string!
+static Aw.Meta.Core.Events.OverrideFacts.operator !=(Aw.Meta.Core.Events.OverrideFacts? left, Aw.Meta.Core.Events.OverrideFacts? right) -> bool
+static Aw.Meta.Core.Events.OverrideFacts.operator ==(Aw.Meta.Core.Events.OverrideFacts? left, Aw.Meta.Core.Events.OverrideFacts? right) -> bool
+Aw.Meta.Core.Events.ProblemTier
+static Aw.Meta.Core.Events.ProblemTier.Of(int failures) -> string!
+static Aw.Meta.Core.Events.MetaEvents.ProblemOpened(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemChanged(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem, string! previousKind, string! previousTier) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemEscalated(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemResolved(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.ProblemFacts! problem) -> Aw.Meta.Core.Events.MetaEvent!
+static Aw.Meta.Core.Events.MetaEvents.ProblemOverridden(System.DateTimeOffset at, string! session, Aw.Meta.Core.Events.OverrideFacts! overridden) -> Aw.Meta.Core.Events.MetaEvent!
+Aw.Meta.Core.Worktrees.OsMetadata
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileBrowser(string! command) -> bool
+static Aw.Meta.Core.Worktrees.OsMetadata.IsFileName(string! name) -> bool
+Aw.Meta.Core.Ports.IInstalledBinaries
+Aw.Meta.Core.Ports.IInstalledBinaries.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.InstalledBinary!>!>!>
+Aw.Meta.Core.Ports.InstalledBinary
+Aw.Meta.Core.Ports.InstalledBinary.<Clone>$() -> Aw.Meta.Core.Ports.InstalledBinary!
+Aw.Meta.Core.Ports.InstalledBinary.Deconstruct(out string! Name, out string! Revision, out System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Equals(Aw.Meta.Core.Ports.InstalledBinary? other) -> bool
+Aw.Meta.Core.Ports.InstalledBinary.InstalledBinary(string! Name, string! Revision, System.Collections.Generic.IReadOnlyList<string!>? Paths) -> void
+Aw.Meta.Core.Ports.InstalledBinary.Name.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Name.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Ports.InstalledBinary.Paths.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Revision.get -> string!
+Aw.Meta.Core.Ports.InstalledBinary.Revision.init -> void
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.get -> bool
+Aw.Meta.Core.Ports.InstalledBinary.Unreadable.init -> void
+override Aw.Meta.Core.Ports.InstalledBinary.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.InstalledBinary.GetHashCode() -> int
+override Aw.Meta.Core.Ports.InstalledBinary.ToString() -> string!
+static Aw.Meta.Core.Ports.InstalledBinary.operator !=(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool
+static Aw.Meta.Core.Ports.InstalledBinary.operator ==(Aw.Meta.Core.Ports.InstalledBinary? left, Aw.Meta.Core.Ports.InstalledBinary? right) -> bool
+Aw.Meta.Core.Ports.HookCostFile
+Aw.Meta.Core.Ports.HookCostFile.<Clone>$() -> Aw.Meta.Core.Ports.HookCostFile!
+Aw.Meta.Core.Ports.HookCostFile.Deconstruct(out string! Session, out System.DateTimeOffset Modified) -> void
+Aw.Meta.Core.Ports.HookCostFile.Equals(Aw.Meta.Core.Ports.HookCostFile? other) -> bool
+Aw.Meta.Core.Ports.HookCostFile.HookCostFile(string! Session, System.DateTimeOffset Modified) -> void
+Aw.Meta.Core.Ports.HookCostFile.Session.get -> string!
+Aw.Meta.Core.Ports.HookCostFile.Session.init -> void
+Aw.Meta.Core.Ports.HookCostFile.Modified.get -> System.DateTimeOffset
+Aw.Meta.Core.Ports.HookCostFile.Modified.init -> void
+Aw.Meta.Core.Ports.HookCostFile.Size.get -> long
+Aw.Meta.Core.Ports.HookCostFile.Size.init -> void
+override Aw.Meta.Core.Ports.HookCostFile.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.HookCostFile.GetHashCode() -> int
+override Aw.Meta.Core.Ports.HookCostFile.ToString() -> string!
+static Aw.Meta.Core.Ports.HookCostFile.operator !=(Aw.Meta.Core.Ports.HookCostFile? left, Aw.Meta.Core.Ports.HookCostFile? right) -> bool
+static Aw.Meta.Core.Ports.HookCostFile.operator ==(Aw.Meta.Core.Ports.HookCostFile? left, Aw.Meta.Core.Ports.HookCostFile? right) -> bool
+Aw.Meta.Core.Ports.HookBudgetSources
+Aw.Meta.Core.Ports.HookBudgetSources.<Clone>$() -> Aw.Meta.Core.Ports.HookBudgetSources!
+Aw.Meta.Core.Ports.HookBudgetSources.Deconstruct(out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Overrides, out string? Box, out string? Defaults, out string! BoxPath) -> void
+Aw.Meta.Core.Ports.HookBudgetSources.Equals(Aw.Meta.Core.Ports.HookBudgetSources? other) -> bool
+Aw.Meta.Core.Ports.HookBudgetSources.HookBudgetSources(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Overrides, string? Box, string? Defaults, string! BoxPath) -> void
+Aw.Meta.Core.Ports.HookBudgetSources.Overrides.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Meta.Core.Ports.HookBudgetSources.Overrides.init -> void
+Aw.Meta.Core.Ports.HookBudgetSources.Box.get -> string?
+Aw.Meta.Core.Ports.HookBudgetSources.Box.init -> void
+Aw.Meta.Core.Ports.HookBudgetSources.Defaults.get -> string?
+Aw.Meta.Core.Ports.HookBudgetSources.Defaults.init -> void
+Aw.Meta.Core.Ports.HookBudgetSources.BoxPath.get -> string!
+Aw.Meta.Core.Ports.HookBudgetSources.BoxPath.init -> void
+override Aw.Meta.Core.Ports.HookBudgetSources.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.HookBudgetSources.GetHashCode() -> int
+override Aw.Meta.Core.Ports.HookBudgetSources.ToString() -> string!
+static Aw.Meta.Core.Ports.HookBudgetSources.operator !=(Aw.Meta.Core.Ports.HookBudgetSources? left, Aw.Meta.Core.Ports.HookBudgetSources? right) -> bool
+static Aw.Meta.Core.Ports.HookBudgetSources.operator ==(Aw.Meta.Core.Ports.HookBudgetSources? left, Aw.Meta.Core.Ports.HookBudgetSources? right) -> bool
+Aw.Meta.Core.Ports.HookOverFlag
+Aw.Meta.Core.Ports.HookOverFlag.<Clone>$() -> Aw.Meta.Core.Ports.HookOverFlag!
+Aw.Meta.Core.Ports.HookOverFlag.Deconstruct(out string! Session, out string! Hook, out string! Text) -> void
+Aw.Meta.Core.Ports.HookOverFlag.Equals(Aw.Meta.Core.Ports.HookOverFlag? other) -> bool
+Aw.Meta.Core.Ports.HookOverFlag.HookOverFlag(string! Session, string! Hook, string! Text) -> void
+Aw.Meta.Core.Ports.HookOverFlag.Session.get -> string!
+Aw.Meta.Core.Ports.HookOverFlag.Session.init -> void
+Aw.Meta.Core.Ports.HookOverFlag.Hook.get -> string!
+Aw.Meta.Core.Ports.HookOverFlag.Hook.init -> void
+Aw.Meta.Core.Ports.HookOverFlag.Text.get -> string!
+Aw.Meta.Core.Ports.HookOverFlag.Text.init -> void
+override Aw.Meta.Core.Ports.HookOverFlag.Equals(object? obj) -> bool
+override Aw.Meta.Core.Ports.HookOverFlag.GetHashCode() -> int
+override Aw.Meta.Core.Ports.HookOverFlag.ToString() -> string!
+static Aw.Meta.Core.Ports.HookOverFlag.operator !=(Aw.Meta.Core.Ports.HookOverFlag? left, Aw.Meta.Core.Ports.HookOverFlag? right) -> bool
+static Aw.Meta.Core.Ports.HookOverFlag.operator ==(Aw.Meta.Core.Ports.HookOverFlag? left, Aw.Meta.Core.Ports.HookOverFlag? right) -> bool
+Aw.Meta.Core.Ports.IHookCostFiles
+Aw.Meta.Core.Ports.IHookCostFiles.List(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.HookCostFile!>!>!>
+Aw.Meta.Core.Ports.IHookCostFiles.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Meta.Core.Ports.IHookBudgetStore
+Aw.Meta.Core.Ports.IHookBudgetStore.Sources(System.Collections.Generic.IReadOnlyList<string!>! variables, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Ports.HookBudgetSources!>!>
+Aw.Meta.Core.Ports.IHookBudgetStore.State(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Meta.Core.Ports.IHookBudgetStore.Save(string! state, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.HookOverFlag!>! flags, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.HookCosts.HookCostRecord
+Aw.Meta.Core.HookCosts.HookCostRecord.<Clone>$() -> Aw.Meta.Core.HookCosts.HookCostRecord!
+Aw.Meta.Core.HookCosts.HookCostRecord.Deconstruct(out string! Provider, out string! Hook, out long? Ts, out int? Rc, out long? Us, out long Out, out long Err) -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Equals(Aw.Meta.Core.HookCosts.HookCostRecord? other) -> bool
+Aw.Meta.Core.HookCosts.HookCostRecord.HookCostRecord(string! Provider, string! Hook, long? Ts, int? Rc, long? Us, long Out, long Err) -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Provider.get -> string!
+Aw.Meta.Core.HookCosts.HookCostRecord.Provider.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Hook.get -> string!
+Aw.Meta.Core.HookCosts.HookCostRecord.Hook.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Ts.get -> long?
+Aw.Meta.Core.HookCosts.HookCostRecord.Ts.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Rc.get -> int?
+Aw.Meta.Core.HookCosts.HookCostRecord.Rc.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Us.get -> long?
+Aw.Meta.Core.HookCosts.HookCostRecord.Us.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Out.get -> long
+Aw.Meta.Core.HookCosts.HookCostRecord.Out.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.Err.get -> long
+Aw.Meta.Core.HookCosts.HookCostRecord.Err.init -> void
+override Aw.Meta.Core.HookCosts.HookCostRecord.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookCostRecord.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookCostRecord.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookCostRecord.operator !=(Aw.Meta.Core.HookCosts.HookCostRecord? left, Aw.Meta.Core.HookCosts.HookCostRecord? right) -> bool
+static Aw.Meta.Core.HookCosts.HookCostRecord.operator ==(Aw.Meta.Core.HookCosts.HookCostRecord? left, Aw.Meta.Core.HookCosts.HookCostRecord? right) -> bool
+Aw.Meta.Core.HookCosts.HookCostSkips
+Aw.Meta.Core.HookCosts.HookCostSkips.<Clone>$() -> Aw.Meta.Core.HookCosts.HookCostSkips!
+Aw.Meta.Core.HookCosts.HookCostSkips.Deconstruct(out int CutOff, out int Oversize, out int Invalid) -> void
+Aw.Meta.Core.HookCosts.HookCostSkips.Equals(Aw.Meta.Core.HookCosts.HookCostSkips? other) -> bool
+Aw.Meta.Core.HookCosts.HookCostSkips.HookCostSkips(int CutOff, int Oversize, int Invalid) -> void
+Aw.Meta.Core.HookCosts.HookCostSkips.CutOff.get -> int
+Aw.Meta.Core.HookCosts.HookCostSkips.CutOff.init -> void
+Aw.Meta.Core.HookCosts.HookCostSkips.Oversize.get -> int
+Aw.Meta.Core.HookCosts.HookCostSkips.Oversize.init -> void
+Aw.Meta.Core.HookCosts.HookCostSkips.Invalid.get -> int
+Aw.Meta.Core.HookCosts.HookCostSkips.Invalid.init -> void
+override Aw.Meta.Core.HookCosts.HookCostSkips.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookCostSkips.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookCostSkips.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookCostSkips.operator !=(Aw.Meta.Core.HookCosts.HookCostSkips? left, Aw.Meta.Core.HookCosts.HookCostSkips? right) -> bool
+static Aw.Meta.Core.HookCosts.HookCostSkips.operator ==(Aw.Meta.Core.HookCosts.HookCostSkips? left, Aw.Meta.Core.HookCosts.HookCostSkips? right) -> bool
+Aw.Meta.Core.HookCosts.HookCostSkips.Total.get -> int
+Aw.Meta.Core.HookCosts.HookCostSkips.Plus(Aw.Meta.Core.HookCosts.HookCostSkips! other) -> Aw.Meta.Core.HookCosts.HookCostSkips!
+static Aw.Meta.Core.HookCosts.HookCostSkips.None.get -> Aw.Meta.Core.HookCosts.HookCostSkips!
+Aw.Meta.Core.HookCosts.HookCostBatch
+Aw.Meta.Core.HookCosts.HookCostBatch.<Clone>$() -> Aw.Meta.Core.HookCosts.HookCostBatch!
+Aw.Meta.Core.HookCosts.HookCostBatch.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRecord!>! Records, out Aw.Meta.Core.HookCosts.HookCostSkips! Skips) -> void
+Aw.Meta.Core.HookCosts.HookCostBatch.Equals(Aw.Meta.Core.HookCosts.HookCostBatch? other) -> bool
+Aw.Meta.Core.HookCosts.HookCostBatch.HookCostBatch(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRecord!>! Records, Aw.Meta.Core.HookCosts.HookCostSkips! Skips) -> void
+Aw.Meta.Core.HookCosts.HookCostBatch.Records.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRecord!>!
+Aw.Meta.Core.HookCosts.HookCostBatch.Records.init -> void
+Aw.Meta.Core.HookCosts.HookCostBatch.Skips.get -> Aw.Meta.Core.HookCosts.HookCostSkips!
+Aw.Meta.Core.HookCosts.HookCostBatch.Skips.init -> void
+override Aw.Meta.Core.HookCosts.HookCostBatch.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookCostBatch.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookCostBatch.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookCostBatch.operator !=(Aw.Meta.Core.HookCosts.HookCostBatch? left, Aw.Meta.Core.HookCosts.HookCostBatch? right) -> bool
+static Aw.Meta.Core.HookCosts.HookCostBatch.operator ==(Aw.Meta.Core.HookCosts.HookCostBatch? left, Aw.Meta.Core.HookCosts.HookCostBatch? right) -> bool
+Aw.Meta.Core.HookCosts.HookRcCount
+Aw.Meta.Core.HookCosts.HookRcCount.<Clone>$() -> Aw.Meta.Core.HookCosts.HookRcCount!
+Aw.Meta.Core.HookCosts.HookRcCount.Deconstruct(out int? Rc, out int Calls) -> void
+Aw.Meta.Core.HookCosts.HookRcCount.Equals(Aw.Meta.Core.HookCosts.HookRcCount? other) -> bool
+Aw.Meta.Core.HookCosts.HookRcCount.HookRcCount(int? Rc, int Calls) -> void
+Aw.Meta.Core.HookCosts.HookRcCount.Rc.get -> int?
+Aw.Meta.Core.HookCosts.HookRcCount.Rc.init -> void
+Aw.Meta.Core.HookCosts.HookRcCount.Calls.get -> int
+Aw.Meta.Core.HookCosts.HookRcCount.Calls.init -> void
+override Aw.Meta.Core.HookCosts.HookRcCount.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookRcCount.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookRcCount.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookRcCount.operator !=(Aw.Meta.Core.HookCosts.HookRcCount? left, Aw.Meta.Core.HookCosts.HookRcCount? right) -> bool
+static Aw.Meta.Core.HookCosts.HookRcCount.operator ==(Aw.Meta.Core.HookCosts.HookRcCount? left, Aw.Meta.Core.HookCosts.HookRcCount? right) -> bool
+Aw.Meta.Core.HookCosts.HookCostRow
+Aw.Meta.Core.HookCosts.HookCostRow.<Clone>$() -> Aw.Meta.Core.HookCosts.HookCostRow!
+Aw.Meta.Core.HookCosts.HookCostRow.Deconstruct(out string! Provider, out string! Hook, out int Calls, out int UnknownTime, out double? P50Ms, out double? P95Ms, out double TotalMs, out long OutBytes, out long ErrBytes, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookRcCount!>! Rc) -> void
+Aw.Meta.Core.HookCosts.HookCostRow.Equals(Aw.Meta.Core.HookCosts.HookCostRow? other) -> bool
+Aw.Meta.Core.HookCosts.HookCostRow.HookCostRow(string! Provider, string! Hook, int Calls, int UnknownTime, double? P50Ms, double? P95Ms, double TotalMs, long OutBytes, long ErrBytes, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookRcCount!>! Rc) -> void
+Aw.Meta.Core.HookCosts.HookCostRow.Provider.get -> string!
+Aw.Meta.Core.HookCosts.HookCostRow.Provider.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.Hook.get -> string!
+Aw.Meta.Core.HookCosts.HookCostRow.Hook.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.Calls.get -> int
+Aw.Meta.Core.HookCosts.HookCostRow.Calls.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.UnknownTime.get -> int
+Aw.Meta.Core.HookCosts.HookCostRow.UnknownTime.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.P50Ms.get -> double?
+Aw.Meta.Core.HookCosts.HookCostRow.P50Ms.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.P95Ms.get -> double?
+Aw.Meta.Core.HookCosts.HookCostRow.P95Ms.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.TotalMs.get -> double
+Aw.Meta.Core.HookCosts.HookCostRow.TotalMs.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.OutBytes.get -> long
+Aw.Meta.Core.HookCosts.HookCostRow.OutBytes.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.ErrBytes.get -> long
+Aw.Meta.Core.HookCosts.HookCostRow.ErrBytes.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.Rc.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookRcCount!>!
+Aw.Meta.Core.HookCosts.HookCostRow.Rc.init -> void
+override Aw.Meta.Core.HookCosts.HookCostRow.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookCostRow.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookCostRow.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookCostRow.operator !=(Aw.Meta.Core.HookCosts.HookCostRow? left, Aw.Meta.Core.HookCosts.HookCostRow? right) -> bool
+static Aw.Meta.Core.HookCosts.HookCostRow.operator ==(Aw.Meta.Core.HookCosts.HookCostRow? left, Aw.Meta.Core.HookCosts.HookCostRow? right) -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry
+Aw.Meta.Core.HookCosts.HookOverEntry.<Clone>$() -> Aw.Meta.Core.HookCosts.HookOverEntry!
+Aw.Meta.Core.HookCosts.HookOverEntry.Deconstruct(out string! Session, out string! Hook, out string! Key, out long Value, out long Limit, out bool Flag, out System.DateTimeOffset Since) -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Equals(Aw.Meta.Core.HookCosts.HookOverEntry? other) -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry.HookOverEntry(string! Session, string! Hook, string! Key, long Value, long Limit, bool Flag, System.DateTimeOffset Since) -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Session.get -> string!
+Aw.Meta.Core.HookCosts.HookOverEntry.Session.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Hook.get -> string!
+Aw.Meta.Core.HookCosts.HookOverEntry.Hook.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Key.get -> string!
+Aw.Meta.Core.HookCosts.HookOverEntry.Key.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Value.get -> long
+Aw.Meta.Core.HookCosts.HookOverEntry.Value.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Limit.get -> long
+Aw.Meta.Core.HookCosts.HookOverEntry.Limit.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Flag.get -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry.Flag.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Since.get -> System.DateTimeOffset
+Aw.Meta.Core.HookCosts.HookOverEntry.Since.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.get -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry.FlagHeldBy.get -> string?
+Aw.Meta.Core.HookCosts.HookOverEntry.FlagHeldBy.init -> void
+Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.init -> void
+override Aw.Meta.Core.HookCosts.HookOverEntry.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookOverEntry.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookOverEntry.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookOverEntry.operator !=(Aw.Meta.Core.HookCosts.HookOverEntry? left, Aw.Meta.Core.HookCosts.HookOverEntry? right) -> bool
+static Aw.Meta.Core.HookCosts.HookOverEntry.operator ==(Aw.Meta.Core.HookCosts.HookOverEntry? left, Aw.Meta.Core.HookCosts.HookOverEntry? right) -> bool
+Aw.Meta.Core.HookCosts.HookBudgetNotice
+Aw.Meta.Core.HookCosts.HookBudgetNotice.<Clone>$() -> Aw.Meta.Core.HookCosts.HookBudgetNotice!
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Deconstruct(out string! Session, out string! Hook, out string! Key, out bool Over, out long Value, out long Limit, out string! Text) -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Equals(Aw.Meta.Core.HookCosts.HookBudgetNotice? other) -> bool
+Aw.Meta.Core.HookCosts.HookBudgetNotice.HookBudgetNotice(string! Session, string! Hook, string! Key, bool Over, long Value, long Limit, string! Text) -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Session.get -> string!
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Session.init -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Hook.get -> string!
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Hook.init -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Key.get -> string!
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Key.init -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Over.get -> bool
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Over.init -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Value.get -> long
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Value.init -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Limit.get -> long
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Limit.init -> void
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Text.get -> string!
+Aw.Meta.Core.HookCosts.HookBudgetNotice.Text.init -> void
+override Aw.Meta.Core.HookCosts.HookBudgetNotice.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookBudgetNotice.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookBudgetNotice.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookBudgetNotice.operator !=(Aw.Meta.Core.HookCosts.HookBudgetNotice? left, Aw.Meta.Core.HookCosts.HookBudgetNotice? right) -> bool
+static Aw.Meta.Core.HookCosts.HookBudgetNotice.operator ==(Aw.Meta.Core.HookCosts.HookBudgetNotice? left, Aw.Meta.Core.HookCosts.HookBudgetNotice? right) -> bool
+Aw.Meta.Core.HookCosts.HookBudgetOutcome
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.<Clone>$() -> Aw.Meta.Core.HookCosts.HookBudgetOutcome!
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>! Over, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>! Notices) -> void
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.Equals(Aw.Meta.Core.HookCosts.HookBudgetOutcome? other) -> bool
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.HookBudgetOutcome(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>! Over, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>! Notices) -> void
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.Over.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>!
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.Over.init -> void
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.Notices.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>!
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.Notices.init -> void
+override Aw.Meta.Core.HookCosts.HookBudgetOutcome.Equals(object? obj) -> bool
+override Aw.Meta.Core.HookCosts.HookBudgetOutcome.GetHashCode() -> int
+override Aw.Meta.Core.HookCosts.HookBudgetOutcome.ToString() -> string!
+static Aw.Meta.Core.HookCosts.HookBudgetOutcome.operator !=(Aw.Meta.Core.HookCosts.HookBudgetOutcome? left, Aw.Meta.Core.HookCosts.HookBudgetOutcome? right) -> bool
+static Aw.Meta.Core.HookCosts.HookBudgetOutcome.operator ==(Aw.Meta.Core.HookCosts.HookBudgetOutcome? left, Aw.Meta.Core.HookCosts.HookBudgetOutcome? right) -> bool
+Aw.Meta.Core.HookCosts.HookBudgetOutcome.Line() -> string?
+Aw.Meta.Core.HookCosts.HookCostSession
+const Aw.Meta.Core.HookCosts.HookCostSession.NoSession = "_nosid" -> string!
+static Aw.Meta.Core.HookCosts.HookCostSession.IsValid(string! name) -> bool
+Aw.Meta.Core.HookCosts.HookCostLines
+const Aw.Meta.Core.HookCosts.HookCostLines.MaxLineBytes = 4096 -> int
+static Aw.Meta.Core.HookCosts.HookCostLines.Parse(string! text) -> Aw.Meta.Core.HookCosts.HookCostBatch!
+Aw.Meta.Core.HookCosts.HookCostStats
+static Aw.Meta.Core.HookCosts.HookCostStats.Rows(System.Collections.Generic.IEnumerable<Aw.Meta.Core.HookCosts.HookCostRecord!>! records) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRow!>!
+static Aw.Meta.Core.HookCosts.HookCostStats.PercentileUs(System.Collections.Generic.IEnumerable<Aw.Meta.Core.HookCosts.HookCostRecord!>! records, int percent) -> long?
+Aw.Meta.Core.HookCosts.HookBudgetKeys
+const Aw.Meta.Core.HookCosts.HookBudgetKeys.DurationMs = "durationMs" -> string!
+const Aw.Meta.Core.HookCosts.HookBudgetKeys.OutBytes = "outBytes" -> string!
+const Aw.Meta.Core.HookCosts.HookBudgetKeys.Calls = "calls" -> string!
+static Aw.Meta.Core.HookCosts.HookBudgetKeys.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Meta.Core.HookCosts.HookBudgetKeys.Variable(string! hook, string! key) -> string!
+Aw.Meta.Core.HookCosts.HookBudgetCheck
+Aw.Meta.Core.HookCosts.HookBudgetCheck.HookBudgetCheck(Aw.Meta.Core.Ports.IHookCostFiles! files, Aw.Meta.Core.Ports.IHookBudgetStore! store, System.TimeProvider! clock) -> void
+Aw.Meta.Core.HookCosts.HookBudgetCheck.Run(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.HookCosts.HookBudgetOutcome!>!>
+Aw.Meta.Core.Ports.IMetaEventStore.ReadNewest(string? kind, string? lane, int max, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Events.MetaEvent!>!>!>
+Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.get -> bool
+Aw.Meta.Core.HookCosts.HookCostRecord.BudgetSkip.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.get -> int
+Aw.Meta.Core.HookCosts.HookCostRow.BudgetSkips.init -> void
+Aw.Meta.Core.HookCosts.HookCostRecord.WatchdogKill.get -> bool
+Aw.Meta.Core.HookCosts.HookCostRecord.WatchdogKill.init -> void
+Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.get -> int
+Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.init -> void
+const Aw.Meta.Core.HookCosts.HookBudgetKeys.WatchdogKills = "watchdogKills" -> string!
+static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Meta.Core.MetaErrors.PaneTooNarrow -> Aw.Kernel.ErrorDefinition!
+Aw.Meta.Core.Ports.ILanePane.Width(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
+Aw.Meta.Core.Worktrees.KeepOutcome
+Aw.Meta.Core.Worktrees.KeepOutcome.<Clone>$() -> Aw.Meta.Core.Worktrees.KeepOutcome!
+Aw.Meta.Core.Worktrees.KeepOutcome.Deconstruct(out string! Path, out bool WasKept, out string? PreviousReason) -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.Equals(Aw.Meta.Core.Worktrees.KeepOutcome? other) -> bool
+Aw.Meta.Core.Worktrees.KeepOutcome.KeepOutcome(string! Path, bool WasKept, string? PreviousReason) -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.Path.get -> string!
+Aw.Meta.Core.Worktrees.KeepOutcome.Path.init -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.WasKept.get -> bool
+Aw.Meta.Core.Worktrees.KeepOutcome.WasKept.init -> void
+Aw.Meta.Core.Worktrees.KeepOutcome.PreviousReason.get -> string?
+Aw.Meta.Core.Worktrees.KeepOutcome.PreviousReason.init -> void
+override Aw.Meta.Core.Worktrees.KeepOutcome.Equals(object? obj) -> bool
+override Aw.Meta.Core.Worktrees.KeepOutcome.GetHashCode() -> int
+override Aw.Meta.Core.Worktrees.KeepOutcome.ToString() -> string!
+static Aw.Meta.Core.Worktrees.KeepOutcome.operator !=(Aw.Meta.Core.Worktrees.KeepOutcome? left, Aw.Meta.Core.Worktrees.KeepOutcome? right) -> bool
+static Aw.Meta.Core.Worktrees.KeepOutcome.operator ==(Aw.Meta.Core.Worktrees.KeepOutcome? left, Aw.Meta.Core.Worktrees.KeepOutcome? right) -> bool
+Aw.Meta.Core.Worktrees.WorktreeKeeper
+Aw.Meta.Core.Worktrees.WorktreeKeeper.WorktreeKeeper(Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.MetaPaths! paths, Aw.Meta.Core.Ports.IWorktreeFiles! files) -> void
+Aw.Meta.Core.Worktrees.WorktreeKeeper.Keep(Aw.Meta.Core.Config.TeamConfig! team, string! path, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Worktrees.KeepOutcome!>!>
+Aw.Meta.Core.Worktrees.WorktreeKeeper.Release(Aw.Meta.Core.Config.TeamConfig! team, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Worktrees.KeepOutcome!>!>
+Aw.Meta.Core.Coordination.RepoCommands.WorktreeList(string! repo) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Meta.Core.Worktrees.LockReasonText
+static Aw.Meta.Core.Worktrees.LockReasonText.OneLine(string! reason) -> string!
+const Aw.Meta.Core.Coordination.PaneSubmitter.MinPaneWidth = 40 -> int
+Aw.Meta.Core.Coordination.PaneSubmitter.CheckWidth(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Ports.ILanePane.Socket(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Meta.Core.Merge.ReviewFacts.QaHold.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.QaHold.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.QaLane.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.QaLane.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.QaPassedShas.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Meta.Core.Merge.ReviewFacts.QaPassedShas.init -> void
+Aw.Meta.Core.Merge.LaneRef
+Aw.Meta.Core.Merge.LaneRef.<Clone>$() -> Aw.Meta.Core.Merge.LaneRef!
+Aw.Meta.Core.Merge.LaneRef.Address.get -> string?
+Aw.Meta.Core.Merge.LaneRef.Address.init -> void
+Aw.Meta.Core.Merge.LaneRef.Deconstruct(out string! Name, out string? Address) -> void
+Aw.Meta.Core.Merge.LaneRef.Equals(Aw.Meta.Core.Merge.LaneRef? other) -> bool
+Aw.Meta.Core.Merge.LaneRef.Name.get -> string!
+Aw.Meta.Core.Merge.LaneRef.Name.init -> void
+Aw.Meta.Core.Merge.LaneRef.LaneRef(string! Name, string? Address) -> void
+override Aw.Meta.Core.Merge.LaneRef.Equals(object? obj) -> bool
+override Aw.Meta.Core.Merge.LaneRef.GetHashCode() -> int
+override Aw.Meta.Core.Merge.LaneRef.ToString() -> string!
+static Aw.Meta.Core.Merge.LaneRef.operator !=(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
+static Aw.Meta.Core.Merge.LaneRef.operator ==(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool

@@ -36,6 +36,14 @@ public sealed class InMemoryMetaEventStore : IMetaEventStore
             _last));
 
     /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) =>
+        Done.Of<IReadOnlyList<MetaEvent>>(
+            [.. _events
+                .Where(e => (kind is null || e.Kind == kind) && (lane is null || e.Lane == lane))
+                .OrderBy(static e => e.Id)
+                .TakeLast(Math.Max(max, 0))]);
+
+    /// <inheritdoc />
     public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) =>
         Done.Of(_events.RemoveAll(e => e.At < olderThan));
 }

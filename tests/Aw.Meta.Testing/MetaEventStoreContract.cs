@@ -74,6 +74,84 @@ public abstract class MetaEventStoreContract
         Expect.That(capped.Value.Events.Count == 2 && capped.Value.Events[0].At == A.At(1), "max keeps the oldest events after the cursor");
     }
 
+    /// <summary>ReadNewest returns the end of the log in id order, where Read from 0 returns its start.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task ReadNewest_returns_the_last_events_oldest_first()
+    {
+        // One Create per test: an adapter's second Create may open the same database, so the empty read comes before the appends.
+        var store = await Create();
+        var empty = await store.ReadNewest(kind: null, lane: null, max: 2, cancellationToken: _none);
+        _ = await store.Append(Event(1), _none);
+        var second = await store.Append(Event(2), _none);
+        var third = await store.Append(Event(3), _none);
+
+        var newest = await store.ReadNewest(kind: null, lane: null, max: 2, cancellationToken: _none);
+        var all = await store.ReadNewest(kind: null, lane: null, max: 100, cancellationToken: _none);
+
+        Expect.That(newest.Value.Select(e => e.Id).SequenceEqual([second.Value, third.Value]), "max keeps the newest events, in id order");
+        Expect.That(newest.Value[1] == new MetaEvent(third.Value, A.At(3), "obligation.opened", "api", "{\"id\":\"m1\"}"), "an event reads back whole");
+        Expect.That(all.Value.Count == 3, "a max above the count returns every event");
+        Expect.That(empty.IsSuccess && empty.Value.Count == 0, "an empty store returns none");
+    }
+
+    /// <summary>ReadNewest with more events of a kind than max returns the newest max of that kind (health's read of 501 overrides, issue 4664).</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task ReadNewest_past_500_events_of_a_kind_returns_the_newest_500_of_that_kind()
+    {
+        var store = await Create();
+        var ids = new List<long>();
+        for (var number = 1; number <= 501; number++)
+        {
+            ids.Add((await store.Append(Event(number, "problem.overridden", lane: null, "{\"reason\":\"r" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"}"), _none)).Value);
+            _ = await store.Append(Event(number, "problem.opened", lane: null, "{}"), _none);
+        }
+
+        var newest = await store.ReadNewest("problem.overridden", lane: null, max: 500, cancellationToken: _none);
+
+        Expect.That(newest.IsSuccess && newest.Value.Count == 500, "500 events come back");
+        Expect.That(newest.Value.Select(e => e.Id).SequenceEqual(ids.Skip(1)), "they are the newest 500 of that kind, oldest first");
+        Expect.That(newest.Value[^1].Fields == "{\"reason\":\"r501\"}", "the last one is the newest override");
+    }
+
+    /// <summary>ReadNewest with a max of zero or below returns no event.</summary>
+    /// <param name="max">The max.</param>
+    /// <returns>A task.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task ReadNewest_with_a_max_of_zero_or_below_returns_none(int max)
+    {
+        var store = await Create();
+        _ = await store.Append(Event(1), _none);
+        _ = await store.Append(Event(2), _none);
+
+        var read = await store.ReadNewest(kind: null, lane: null, max, _none);
+
+        Expect.That(read.IsSuccess && read.Value.Count == 0, "no event");
+    }
+
+    /// <summary>ReadNewest applies the kind and lane filters before it takes the newest.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task ReadNewest_filters_by_kind_and_lane_before_it_takes_the_newest()
+    {
+        var store = await Create();
+        var first = await store.Append(Event(1, "obligation.opened", "api"), _none);
+        var second = await store.Append(Event(2, "obligation.opened", "ui"), _none);
+        var third = await store.Append(Event(3, "obligation.opened", "api"), _none);
+        _ = await store.Append(Event(4, "obligation.closed", "ui"), _none);
+
+        var byKind = await store.ReadNewest(kind: "obligation.opened", lane: null, max: 2, cancellationToken: _none);
+        var byLane = await store.ReadNewest(kind: null, lane: "api", max: 1, cancellationToken: _none);
+        var both = await store.ReadNewest(kind: "obligation.opened", lane: "api", max: 10, cancellationToken: _none);
+
+        Expect.That(byKind.Value.Select(e => e.Id).SequenceEqual([second.Value, third.Value]), "the newest two of that kind");
+        Expect.That(byLane.Value.Select(e => e.Id).SequenceEqual([third.Value]), "the newest one of that lane");
+        Expect.That(both.Value.Select(e => e.Id).SequenceEqual([first.Value, third.Value]), "both filters apply together");
+    }
+
     /// <summary>An empty store reads oldest 1 and latest 0.</summary>
     /// <returns>A task.</returns>
     [Fact]

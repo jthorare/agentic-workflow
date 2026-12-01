@@ -46,7 +46,7 @@ internal static class PageRows
         }
 
         parts.Add(into[action.Key].FirstOrDefault(e => e.Type == "implements") is { } code ? Labels.ContextPagesCodeFile(FileName(nodes.TryGetValue(code.From, out var file) ? file.Label : code.From)) : Labels.ContextPagesNoCode);
-        return new PageActionRowViewModel(action.Key, action.Label, "· " + string.Join(" · ", parts));
+        return new PageActionRowViewModel(action.Key, action.Label, "· " + string.Join(PageActionRowViewModel.Separator, parts));
     }
 
     /// <summary>Gets a value indicating whether a page key is an owner page with no map page of its own ('surface:owner-…').</summary>

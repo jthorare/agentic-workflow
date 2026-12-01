@@ -60,7 +60,15 @@ internal sealed partial class WholeMapCanvas : Control
         if (Map is { } map && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             var at = e.GetPosition(this);
-            map.PointerMoved(at.X, at.Y, Slop);
+            if (InStuckHeading(at))
+            {
+                map.Hover(key: null);
+                HoverLink(new Point(double.NaN, double.NaN));
+                return;
+            }
+
+            map.PointerMoved(at.X, at.Y);
+            HoverLink(at);
         }
     }
 
@@ -69,17 +77,27 @@ internal sealed partial class WholeMapCanvas : Control
     {
         base.OnPointerExited(e);
         Map?.Hover(key: null);
+        HoverLink(new Point(double.NaN, double.NaN));
     }
 
-    /// <summary>The key under a point of the world, with the slop that keeps a dot easy to hit.</summary>
+    /// <summary>The key under a point of the world.</summary>
     /// <param name="at">The point.</param>
     /// <returns>The key; null over nothing.</returns>
-    internal string? KeyAt(Point at) => Map?.KeyAt(at.X, at.Y, Slop);
+    internal string? KeyAt(Point at) => Map?.KeyAt(at.X, at.Y);
 
     /// <summary>A click on the world, as the stage delivers it (a press here starts a pan, so the release never lands on this control).</summary>
     /// <param name="at">The point of the world.</param>
-    internal void Click(Point at) => Map?.PointerClicked(at.X, at.Y, Slop);
+    internal void Click(Point at)
+    {
+        if (InStuckHeading(at))
+        {
+            _ = Map?.ClearPin();   // a click on a stuck heading lets a pinned node go, like any empty canvas
+            return;
+        }
 
-    // A dot is 10 px on screen whatever the zoom, so what counts as on it grows as the world shrinks.
-    private double Slop => WholeMapViewModel.UsesDots(Scale) ? 6 / Math.Max(Scale, 0.05) : 0;
+        if (!SelectLink(at))
+        {
+            Map?.PointerClicked(at.X, at.Y);
+        }
+    }
 }

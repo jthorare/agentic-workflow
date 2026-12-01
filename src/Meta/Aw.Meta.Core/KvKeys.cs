@@ -6,6 +6,9 @@ public static class KvKeys
     /// <summary>When the watch last polled (ISO 8601); absent until a watch has run.</summary>
     public const string WatchHeartbeat = "watch.heartbeat";
 
+    /// <summary>The lanes whose recycle waiter gave up since they last recycled, one "lane|time" line each (#4264); `status` shows them as an ATTENTION line.</summary>
+    public const string RecycleGaveUp = "recycle.gave-up";
+
     /// <summary>The stop-check loop guard's last open set.</summary>
     public const string StopFingerprint = "stopcheck.fingerprint";
 
@@ -85,4 +88,12 @@ public static class KvKeys
 
     /// <summary>The delegations `aw-meta delegate` recorded, one line per issue (DelegationBook).</summary>
     public const string Delegations = "delegations";
+
+    /// <summary>The prefix of a session's problem-sync memory, "problem.sync.&lt;session&gt;": the open problem keys, each with its kind, failure tier and deny count, and the overrides already reported.</summary>
+    public const string ProblemSyncPrefix = "problem.sync.";
+
+    /// <summary>The key holding one session's problem-sync memory.</summary>
+    /// <param name="session">The session id, already checked against the retry guard's session id pattern.</param>
+    /// <returns>The key.</returns>
+    public static string ProblemSync(string session) => ProblemSyncPrefix + session;
 }

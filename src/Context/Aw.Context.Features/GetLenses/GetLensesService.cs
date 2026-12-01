@@ -42,7 +42,7 @@ internal sealed class GetLensesService(MapReader reader, LensBasisReader bases, 
         }
 
         var read = await reader.ReadViewAt(request.Scope, request.Read, cancellationToken).ConfigureAwait(false);
-        var anchor = read.IsError ? read.Error : AnchorMatch.Resolve(read.Value.Graph, request.Anchor, request.Scope.Repos);
+        var anchor = read.IsError ? read.Error : AnchorMatch.Resolve(read.Value.Graph, request.Anchor, new MapText(built.Value).Anchors, request.Scope.Repos);
         if (read.IsError || anchor.IsError)
         {
             return read.IsError ? read.Error : anchor.Error;
@@ -96,7 +96,8 @@ internal sealed class GetLensesService(MapReader reader, LensBasisReader bases, 
             }
 
             var links = files.Where(f => f.Implements.Count > 0).Select(f => (f.Path, f.Implements)).ToList();
-            columns.Add(await SymbolColumn.Read(new TrailingCodeSymbolSource(symbols, repoReader, repo), new SymbolColumnReading(repo, version, [.. files.Select(f => f.Path)], links), cancellationToken).ConfigureAwait(false));
+            var read = await SymbolColumn.Read(new TrailingCodeSymbolSource(symbols, repoReader, repo), new SymbolColumnReading(repo, version, [.. files.Select(f => f.Path)], links), cancellationToken).ConfigureAwait(false);
+            columns.Add(repos.Value.Count > 1 ? read with { Repos = [repo.Name.Value] } : read);   // #3861: with several repos the band can say which one has no index
         }
 
         if (columns.Count == 0)

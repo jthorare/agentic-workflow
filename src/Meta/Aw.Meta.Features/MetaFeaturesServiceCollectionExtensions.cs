@@ -11,6 +11,7 @@ using Aw.Meta.Features.DelegateDrop;
 using Aw.Meta.Features.GateRerun;
 using Aw.Meta.Features.GateRun;
 using Aw.Meta.Features.Health;
+using Aw.Meta.Features.HookCosts;
 using Aw.Meta.Features.Inbox;
 using Aw.Meta.Features.InboxDefer;
 using Aw.Meta.Features.InboxDismiss;
@@ -27,6 +28,7 @@ using Aw.Meta.Features.OutboxRecord;
 using Aw.Meta.Features.Owner;
 using Aw.Meta.Features.OwnerAnswer;
 using Aw.Meta.Features.OwnerAsk;
+using Aw.Meta.Features.ProblemSync;
 using Aw.Meta.Features.QueueDrop;
 using Aw.Meta.Features.QueueGate;
 using Aw.Meta.Features.ReadEvents;
@@ -40,6 +42,7 @@ using Aw.Meta.Features.SyncInbox;
 using Aw.Meta.Features.Team;
 using Aw.Meta.Features.Usage;
 using Aw.Meta.Features.Watch;
+using Aw.Meta.Features.WorktreeKeep;
 using Aw.Meta.Features.WorktreeList;
 using Aw.Meta.Features.WorktreeSweep;
 using Microsoft.Extensions.DependencyInjection;
@@ -100,6 +103,9 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<OutboxRecordService>()
         .AddScoped<IValidator<OutboxRecordRequest>, OutboxRecordValidator>()
         .Validated<OutboxRecordService, OutboxRecordRequest, OutboxRecordResponse>()
+        .AddScoped<SyncProblemsService>()
+        .AddScoped<IValidator<SyncProblemsRequest>, SyncProblemsValidator>()
+        .Validated<SyncProblemsService, SyncProblemsRequest, SyncProblemsResponse>()
         .AddScoped<RefreshLanesService>()
         .Plain<RefreshLanesService, RefreshLanesRequest, LanesResponse>();
 
@@ -190,10 +196,14 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<OrphanKiller>()
         .AddScoped<OomPolicyCheck>()
         .AddScoped<ScriptStaleCheck>()
+        .AddScoped<BinaryStaleCheck>()
+        .AddScoped<OverrideCheck>()
         .AddScoped<HealthService>()
         .Plain<HealthService, HealthRequest, HealthResponse>()
         .AddScoped<UsageService>()
         .Plain<UsageService, UsageRequest, UsageResponse>()
+        .AddScoped<HookCostsService>()
+        .Plain<HookCostsService, HookCostsRequest, HookCostsResponse>()
         .AddScoped<RouteService>()
         .Plain<RouteService, RouteRequest, RouteResponse>()
         .AddScoped<UsageWaitService>()
@@ -214,7 +224,10 @@ public static class MetaFeaturesServiceCollectionExtensions
         .Plain<ListWorktreesService, ListWorktreesRequest, ListWorktreesResponse>()
         .AddScoped<SweepWorktreesService>()
         .AddScoped<IValidator<SweepWorktreesRequest>, SweepWorktreesValidator>()
-        .Validated<SweepWorktreesService, SweepWorktreesRequest, SweepWorktreesResponse>();
+        .Validated<SweepWorktreesService, SweepWorktreesRequest, SweepWorktreesResponse>()
+        .AddScoped<KeepWorktreeService>()
+        .AddScoped<IValidator<KeepWorktreeRequest>, KeepWorktreeValidator>()
+        .Validated<KeepWorktreeService, KeepWorktreeRequest, KeepWorktreeResponse>();
 
     // Exposes an already registered service as its IService.
     private static IServiceCollection Plain<TService, TRequest, TResponse>(this IServiceCollection services)

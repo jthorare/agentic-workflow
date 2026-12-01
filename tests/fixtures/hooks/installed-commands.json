@@ -1,0 +1,13 @@
+{
+  "about": "The command shapes the Claude Code lever installers write for the four hooks a sandboxed Step drops (config/hooks/adapters/install-lib.sh). config/hooks/tests/provider-install-hooks.test.sh checks the installers still write them; DroppedHooksTests checks DroppedHooks still removes them (#4712). <hooks> is the hooks directory, <id> the hook's name.",
+  "shapes": {
+    "wrapped": "<hooks>/hook-run.sh aw:<id> <hooks>/<id>.sh # aw:<id>",
+    "bare": "<hooks>/<id>.sh # aw:<id>"
+  },
+  "dropped": {
+    "external-write-guard": "bare",
+    "record-teammate-name": "bare",
+    "scope-gate": "wrapped",
+    "send-gate": "wrapped"
+  }
+}

@@ -23,7 +23,7 @@ namespace Aw.Sindri.Features.ChangeProject;
 /// <param name="events">Builds the entry.</param>
 /// <param name="scrubber">Redacts the notes and links.</param>
 /// <param name="callers">The caller: the command id.</param>
-/// <param name="ledNotes">Writes the notes of a project the owner leads, when the request names one by its Linear key.</param>
+/// <param name="ledNotes">Writes the notes and typed sources of a project the owner leads, when the request names one by its Linear key.</param>
 internal sealed class ChangeProjectService(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, ITextScrubber scrubber, ICallerContextAccessor callers, LedProjectNotes ledNotes)
     : IService<ChangeProjectRequest, ProjectAccepted>
 {

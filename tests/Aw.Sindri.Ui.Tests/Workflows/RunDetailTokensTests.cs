@@ -1,0 +1,125 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Ui.ViewModels;
+using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
+
+namespace Aw.Sindri.Ui.Tests.Workflows;
+
+/// <summary>#3805: the run page's header shows the tokens the run used, against its budget when it has one; a run that used none and has no budget shows nothing.</summary>
+[Lane(TestLane.Unit)]
+public sealed class RunDetailTokensTests
+{
+    private readonly WorkflowsFixture _f = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_run_with_a_budget_shows_used_over_budget()
+    {
+        var served = Golden("workflow-runs-run", "finished");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 5000 };
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.Equal(("1,200 / 5,000 tokens", true), (run.TokensText, run.HasTokens));
+    }
+
+    [Fact]
+    public async Task A_run_with_no_budget_shows_what_it_used()
+    {
+        var served = Golden("workflow-runs-run", "finished");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = null };
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.Equal("1,200 tokens", run.TokensText);
+    }
+
+    [Fact]
+    public async Task A_run_that_used_none_and_has_no_budget_shows_nothing()
+    {
+        var run = await _f.OpenedRun(Token);
+
+        Assert.Equal((string.Empty, false), (run.TokensText, run.HasTokens));
+    }
+
+    [Fact]
+    public async Task A_run_served_as_over_its_budget_shows_the_tokens_in_the_failed_colour()
+    {
+        // #4657: the flag decides, so an error text the app could not take apart ("failed in step 2 SND-GRAPH-135 ...") still shows red
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 1000, ["overBudget"] = true };
+        served["error"] = "node 'ask' failed in step 2 SND-GRAPH-135 the run has used 1200 of its 1000-token budget, so 'ask' did not start";
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.True(run.TokensOver);
+    }
+
+    [Fact]
+    public async Task A_run_not_served_as_over_its_budget_keeps_the_quiet_colour_whatever_its_error_says()
+    {
+        // #4657: the app reads no error text for the colour
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 1000, ["overBudget"] = false };
+        served["error"] = "node 'ask' failed: SND-GRAPH-135: the run has used 1200 of its 1000-token budget, so 'ask' did not start";
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.False(run.TokensOver);
+    }
+
+    [Fact]
+    public async Task A_parent_whose_child_run_hit_the_budget_keeps_the_quiet_colour()
+    {
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 1000, ["overBudget"] = false };
+        served["error"] = "node 'sub' failed: SND-GRAPH-102: the called run nightly@1-1 failed: node 'ask' failed: SND-GRAPH-135: the run has used 600 of its 500-token budget, so 'ask' did not start";
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.False(run.TokensOver);
+    }
+
+    [Fact]
+    public async Task A_run_that_ended_on_its_own_budget_and_is_served_no_budget_stays_in_the_failed_colour()
+    {
+        // a run from before its budget was kept is served no budget (#4657): the line reads "1,200 tokens", still red
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = null, ["overBudget"] = true };
+        served["error"] = "node 'ask' failed: SND-GRAPH-135: the run has used 1200 of its 1000-token budget, so 'ask' did not start";
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.Equal(("1,200 tokens", true), (run.TokensText, run.TokensOver));
+    }
+
+    [Fact]
+    public async Task A_run_from_a_sindri_that_serves_no_flag_keeps_the_quiet_colour()
+    {
+        var served = Golden("workflow-runs-run", "failed");
+        served["tokens"] = new JsonObject { ["used"] = 1200, ["budget"] = 5000 };
+        _f.ServeRun(served);
+
+        var run = await _f.OpenedRun(Token);
+
+        Assert.False(run.TokensOver);
+    }
+
+    [Theory]
+    [InlineData(0L, 100L, "0 / 100 tokens")]
+    [InlineData(150L, 100L, "150 / 100 tokens")]
+    [InlineData(7L, null, "7 tokens")]
+    public void The_label_says_used_and_budget(long used, long? budget, string expected) =>
+        Assert.Equal(expected, Labels.WfRunTokens(new WorkflowRunTokens(used, budget)));
+
+    [Fact]
+    public void A_sindri_that_serves_no_tokens_shows_nothing() => Assert.Equal(string.Empty, Labels.WfRunTokens(tokens: null));
+}

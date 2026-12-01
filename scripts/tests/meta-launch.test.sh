@@ -223,6 +223,10 @@ OUT="$(bash "$DIR/meta-launch.sh" --no-open --dry-run 2>&1)"; RC=$?
 check "legacy-socket session present: --dry-run prints the check and refuses too" "$RC:$(grep -c '^\[dry-run\] legacy-socket check: tmux -L t1-legacy has-session' <<< "$OUT")" "1:1"
 OUT="$(bash "$DIR/meta-launch.sh" --no-open --lanes ui 2>&1)"; RC=$?
 check "warp viewer, legacy t1-api, --lanes ui: refused (the layout's panes cover every lane)" "$RC:$(grep -c 't1-api' <<< "$OUT"):$(tmux list-sessions -F '#S' 2> /dev/null | grep -c '^t1-')" "1:1:0"
+tmux -L t1-legacy new-session -d -s t1-extra "sleep 600"   # a --lanes lane the team config doesn't name (#4534)
+OUT="$(bash "$DIR/meta-launch.sh" --no-open --lanes extra 2>&1)"; RC=$?
+check "warp viewer, legacy t1-extra, --lanes extra (not in the team): refused, naming it" "$RC:$(grep -c 't1-extra' <<< "$OUT"):$(tmux list-sessions -F '#S' 2> /dev/null | grep -c '^t1-')" "1:1:0"
+tmux -L t1-legacy kill-session -t t1-extra 2> /dev/null
 echo '{"schema":1,"viewer":{"kind":"print"}}' > "$WORK/print.json"
 OUT="$(AW_LAUNCHER_CONFIG="$WORK/print.json" bash "$DIR/meta-launch.sh" --no-open --lanes ui 2>&1)"; RC=$?
 check "print viewer, legacy t1-api, --lanes ui: proceeds (it only attaches the lanes of the run)" "$RC:$(grep -c 'tmux t1-ui: started' <<< "$OUT")" "0:1"
@@ -576,6 +580,24 @@ tmux new-session -d -s t1-api "env AW_LAUNCHER_CONFIG=$WORK/l6.json AW_META_NO_S
 waitfor '[ "$(jq -r .processName "$AW_STATE_DIR/meta/lane-sessions/api.agent" 2> /dev/null)" = node ]'
 check "an npm-shaped agent (a node wrapper): the .agent record carries the name the pane shows" "$(jq -r .processName "$AW_STATE_DIR/meta/lane-sessions/api.agent"):$(tmux display-message -p -t =t1-api: '#{pane_current_command}')" "node:node"
 tmux kill-session -t =t1-api 2> /dev/null
+# #4354: while the foreground leader is a zombie, ps shows no name (macOS `ps -o args=` prints "<defunct>", Linux "[name] <defunct>").
+# The recorder must wait for a live leader: a recorded "<defunct>" made every wake "lane down: no <defunct> in its pane".
+# The fake ps answers the first three `-o args=` asks with "<defunct>", then hands over to the real ps.
+mkdir -p "$WORK/fakeps"; : > "$WORK/fakeps.calls"
+{
+  echo '#!/usr/bin/env bash'
+  echo "calls=\"$WORK/fakeps.calls\""
+  echo 'case " $* " in *" -o args= "*) if [ "$(wc -l < "$calls")" -lt 3 ]; then echo args >> "$calls"; echo "<defunct>"; exit 0; fi ;; esac'
+  echo "exec $(command -v ps) \"\$@\""
+} > "$WORK/fakeps/ps"
+chmod +x "$WORK/fakeps/ps"
+find "$AW_STATE_DIR/meta/lane-sessions" -mindepth 1 -delete 2> /dev/null
+tmux new-session -d -s t1-api "env PATH=$WORK/fakeps:$PATH AW_LAUNCHER_CONFIG=$WORK/l4.json AW_META_NO_SHELL=1 AW_META_ID_WAIT=1 AW_META_ID_GRACE=1 bash $DIR/meta-lane.sh t1 api"
+waitfor '[ "$(tmux display-message -p -t =t1-api: "#{pane_current_command}")" = codex ] && [ "$(wc -l < "$WORK/fakeps.calls")" -ge 3 ]'
+sleep 1   # the recorder polls every 0.2 s: give it time to write a wrong name
+check "a zombie foreground leader (<defunct>) is never recorded as the lane's processName" "$(jq -r .processName "$AW_STATE_DIR/meta/lane-sessions/api.agent" 2> /dev/null)" "codex"
+tmux kill-session -t =t1-api 2> /dev/null
+waitfor '! pgrep -f "^codex 60$" > /dev/null' || { echo "not ok - the <defunct> case's agent (codex 60) outlived its session"; fail=1; }
 # no processName/transcripts surprises: the pane check uses the catalog's processName.
 mkdir -p "$WORK/fakebin2"; cp "$SLEEPBIN" "$WORK/fakebin2/codex"
 : > "$ids/api.exited"
@@ -802,6 +824,33 @@ unlink "$WORK/warpbin/uname"; printf '#!/bin/sh\necho Linux\n' > "$WORK/warpbin/
 printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/warp-terminal"; chmod +x "$WORK/warpbin/warp-terminal"
 OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
 check "init-launcher picks Warp when it is installed" "$(jq -c .viewer <<< "$OUT")" '{"kind":"warp"}'
+# The default terminal comes first (#4710): Warp wins only when it is the terminal in use or nothing else resolves.
+printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/kitty"; chmod +x "$WORK/warpbin/kitty"
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERM_PROGRAM=kitty AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: Warp installed, \$TERM_PROGRAM names kitty: kitty" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$OUT")" '["exec-template","kitty"]'
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERM_PROGRAM=WarpTerminal AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: \$TERM_PROGRAM is WarpTerminal: warp" "$(jq -c .viewer <<< "$OUT")" '{"kind":"warp"}'
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: Warp installed and a terminals.json terminal on PATH: Warp (nothing else resolved), before the PATH scan" "$(jq -c .viewer <<< "$OUT")" '{"kind":"warp"}'
+printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/alacritty"; chmod +x "$WORK/warpbin/alacritty"
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERMINAL=alacritty AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
+check "init-launcher: Warp installed, \$TERMINAL is alacritty: alacritty" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$OUT")" '["exec-template","Alacritty"]'
+OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash -c 'uname() { echo Darwin; }; export -f uname; exec bash "$0" --init-launcher --stdout' "$DIR/meta-launch.sh" 2>&1)"
+check "init-launcher: macOS gives default-terminal even with Warp.app installed" "$(jq -c .viewer <<< "$OUT")" '{"kind":"default-terminal"}'
+# One order with Sindri's TerminalDetection (#4737): $TERM_PROGRAM, $TERMINAL, x-terminal-emulator (resolved), Warp, the PATH scan.
+xb="$WORK/xtebin"; mkdir -p "$xb" "$WORK/xtereal"; for t in $tools; do p="$(command -v "$t" 2> /dev/null)" && ln -sf "$p" "$xb/$t"; done
+unlink "$xb/uname"; printf '#!/bin/sh\necho Linux\n' > "$xb/uname"; chmod +x "$xb/uname"
+printf '#!/bin/sh\nexit 0\n' > "$WORK/xtereal/mytty"; printf '#!/bin/sh\nexit 0\n' > "$WORK/xtereal/warp-terminal"; printf '#!/bin/sh\nexit 0\n' > "$WORK/xtereal/alacritty"; chmod +x "$WORK/xtereal/"*
+detect_json() { env -i HOME="$HOME" PATH="$xb" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" "$@" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1; }
+ln -sf "$WORK/xtereal/mytty" "$xb/x-terminal-emulator"
+check "init-launcher: x-terminal-emulator -> an unknown program: the generic argv on x-terminal-emulator" "$(jq -c '[.viewer.kind, .viewer.name, .viewer.argv]' <<< "$(detect_json)")" '["exec-template","x-terminal-emulator",["x-terminal-emulator","-T","{title}","-e","{cmd...}"]]'
+ln -sf "$WORK/xtereal/warp-terminal" "$xb/x-terminal-emulator"
+check "init-launcher: x-terminal-emulator -> warp-terminal: warp" "$(jq -c .viewer <<< "$(detect_json)")" '{"kind":"warp"}'
+ln -sf "$WORK/xtereal/alacritty" "$xb/x-terminal-emulator"
+check "init-launcher: x-terminal-emulator -> a terminals.json bin: that template" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$(detect_json)")" '["exec-template","Alacritty"]'
+unlink "$xb/x-terminal-emulator"; ln -sf "$WORK/xtereal/mytty" "$xb/mytty"
+check "init-launcher: an unknown \$TERMINAL on PATH: the generic argv on it" "$(jq -c '[.viewer.kind, .viewer.name, .viewer.argv[0]]' <<< "$(detect_json TERMINAL=mytty)")" '["exec-template","mytty","mytty"]'
+check "init-launcher: \$TERM_PROGRAM=warp-terminal: warp" "$(jq -c .viewer <<< "$(detect_json TERM_PROGRAM=warp-terminal)")" '{"kind":"warp"}'
 
 # ---- run-2 fixes (PR 261) ----
 # 1. Thousands of old session files do not make the snapshot check slow.
@@ -973,6 +1022,37 @@ alias_row zsh "alias fakeagent='fakeagent --from-alias'"
 alias_row bash "alias fakeagent='fakeagent --from-alias'"
 alias_row fish "alias fakeagent 'fakeagent --from-alias'"
 alias_row zsh-function "fakeagent() { command fakeagent --from-alias \"\$@\"; }" zsh
+# 5e. An alias that already carries a switch the launch adds (#4353): `alias codex='codex --dangerously-bypass-approvals-and-sandbox'`
+# plus a codex-yolo open of `codex --yolo ...` gave Codex the switch twice (--yolo is its short name), and Codex exits on that. The
+# agent gets it once. The fake is named codex, in its own bin dir, because the switch table is keyed on the agent's name.
+# It skips --help: the launcher's --no-daemon probe runs the agent with --help first.
+mkdir -p "$WORK/codexbin"
+printf '#!/usr/bin/env bash\n[ "$1" != --help ] || exit 0\nprintf "%%s\\n" "$*" > "%s"\n' "$WORK/alias-args" > "$WORK/codexbin/codex"
+chmod +x "$WORK/codexbin/codex"
+dedupe_row() { # name rc-line want [shell]: the bypass switches codex got, in order, when the launch adds --yolo
+  local n="$1" rcline="$2" want="$3" sh; sh="$(command -v "${4:-$1}" 2> /dev/null)"
+  if [ -z "$sh" ]; then echo "ok - SKIP $n not installed"; return; fi
+  local cfg="$WORK/dedupe-$n"; mkdir -p "$cfg/fish"
+  case "$n" in
+    zsh*) printf '%s\n' "$rcline" > "$cfg/.zshrc" ;;
+    bash*) printf '%s\n' "$rcline" > "$cfg/.bashrc" ;;
+    fish*) printf '%s\n' "$rcline" > "$cfg/fish/config.fish" ;;
+  esac
+  fresh_server; tmux set-environment -g AW_META_CLAUDE codex; tmux set-environment -g AW_META_CLAUDE_ARGS --yolo
+  tmux set-environment -g ZDOTDIR "$cfg"; tmux set-environment -g XDG_CONFIG_HOME "$cfg"
+  case "$n" in bash*) tmux set-environment -g HOME "$cfg" ;; esac
+  rm -f "$WORK/alias-args"
+  env ZDOTDIR="$cfg" XDG_CONFIG_HOME="$cfg" PATH="$WORK/codexbin:$WORK/callerbin:$ORIG_PATH" SHELL="$sh" bash "$DIR/meta-launch.sh" --no-open --lanes api > /dev/null 2>&1
+  waitfor '[ -s "$WORK/alias-args" ]'
+  check "$n: codex gets the bypass switch once ($want)" "$(grep -oE -- '--(yolo|dangerously-bypass-approvals-and-sandbox)' "$WORK/alias-args" 2> /dev/null | paste -sd' ' -)" "$want"
+  tmux kill-session -t t1-api 2> /dev/null
+}
+dedupe_row zsh "alias codex='codex --dangerously-bypass-approvals-and-sandbox'" "--dangerously-bypass-approvals-and-sandbox"
+dedupe_row bash "alias codex='codex --dangerously-bypass-approvals-and-sandbox'" "--dangerously-bypass-approvals-and-sandbox"
+dedupe_row fish "alias codex 'codex --dangerously-bypass-approvals-and-sandbox'" "--dangerously-bypass-approvals-and-sandbox"
+dedupe_row zsh-yolo "alias codex='codex --yolo'" "--yolo" zsh
+dedupe_row bash-other "alias codex='codex --search'" "--yolo" bash
+dedupe_row zsh-none "" "--yolo" zsh
 tmux kill-server 2> /dev/null
 
 # 6. Quoting does not depend on the bash version (#2281): bash 3.2 (macOS) read the backslashes in ${s//\'/...} differently from bash 5.
