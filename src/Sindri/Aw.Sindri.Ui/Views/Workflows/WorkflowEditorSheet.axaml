@@ -44,6 +44,29 @@
               <CheckBox Name="EditorFieldCheck" AutomationProperties.AutomationId="{Binding CheckAutomationId}" IsVisible="{Binding IsBoolean}" IsChecked="{Binding IsOn, Mode=TwoWay}" AutomationProperties.Name="{Binding Caption}" />
               <TextBox Name="EditorFieldLines" IsVisible="{Binding IsPlainLines}" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding Caption}" />
               <TextBox Name="EditorFieldCode" IsVisible="{Binding IsCode}" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" FontFamily="{DynamicResource Font.Mono}" MinHeight="240" MaxHeight="600" VerticalContentAlignment="Top" AutomationProperties.Name="{Binding Caption}" />
+              <!-- The "/" picker (#3033): the rows of the steps upstream of this one, under the field. The keyboard stays in the field: Up, Down, Enter and Esc are read by the sheet. -->
+              <Border Name="EditorFieldPicker" Classes="panel" Padding="4" IsVisible="{Binding Picker.IsOpen}" AutomationProperties.Name="{Binding Picker.Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="List">
+                <StackPanel Spacing="2">
+                  <TextBlock Name="EditorFieldPickerHeading" Classes="caption subtle" Text="{Binding Picker.Heading}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Name="EditorFieldPickerLoading" Classes="caption quiet" IsVisible="{Binding Picker.IsLoading}" Text="{Binding Picker.LoadingText}" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Name="EditorFieldPickerEmpty" Classes="caption quiet" IsVisible="{Binding Picker.IsEmpty}" Text="{Binding Picker.EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  <ItemsControl Name="EditorFieldPickerRows" ItemsSource="{Binding Picker.Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="wf:FieldPickerRowViewModel">
+                        <Border Name="EditorFieldPickerRow" Classes="item-row clickable" Classes.selected="{Binding IsSelected}" Padding="8,4" PointerPressed="OnPickRow" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Name="EditorFieldPickerField" Classes="body-strong" Text="{Binding Field}" AutomationProperties.AccessibilityView="Raw" />
+                              <TextBlock Name="EditorFieldPickerStep" Classes="caption subtle" Text="{Binding StepTitle}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
+                            <TextBlock Name="EditorFieldPickerDetail" Grid.Column="1" Classes="caption quiet" Margin="12,0,0,0" Text="{Binding DetailText}" FontFamily="{DynamicResource Font.Mono}" TextTrimming="CharacterEllipsis" MaxWidth="260" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
               <Border Name="EditorFieldExample" IsVisible="{Binding HasExample}" AutomationProperties.Name="{Binding Example}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                 <TextBlock Classes="caption quiet" Text="{Binding Example}" FontFamily="{DynamicResource Font.Mono}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
               </Border>

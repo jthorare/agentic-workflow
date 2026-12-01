@@ -14,6 +14,7 @@ internal sealed class ConfigFieldViewModel : ObservableObject
         InAdvanced = isCodeBlock && _codeAdvanced.Contains(field.Name, StringComparer.Ordinal);
         Example = example;
         Name = field.Name;
+        Picker = new FieldPickerViewModel { Bare = string.Equals(blockType, "condition", StringComparison.Ordinal) && string.Equals(field.Name, "when", StringComparison.Ordinal) };   // why: the validator reads a condition's "when" with the condition parser, which takes bare references (ExampleReferences.IsCondition)
         Type = field.Type;
         IsRequired = field.Required;
         Label = field.Caption.Length > 0 ? field.Caption : field.Name;
@@ -24,6 +25,22 @@ internal sealed class ConfigFieldViewModel : ObservableObject
         (Text, Original) = (text, text);
         ShowAdvanced = text.Length > 0 && SelectedPreset is null;   // a value no preset names must be seen, not hidden
     }
+
+    /// <summary>The "/" field picker of this field (#3033).</summary>
+    public FieldPickerViewModel Picker { get; }
+
+    /// <summary>True when the field takes text a reference can go in: not a check box, not a closed list and not the Code step's program (the validator reads no references there).</summary>
+    public bool AllowsPicker => !IsBoolean && !IsCode && !IsClosedList;
+
+    /// <summary>Opens the picker for a "/" just typed, when this field takes one.</summary>
+    /// <param name="text">The field's text with the slash in it.</param>
+    /// <param name="caret">The caret, after the slash.</param>
+    /// <returns>True when the picker opened.</returns>
+    internal bool TryOpenPicker(string text, int caret) => AllowsPicker && Picker.TryOpen(text, caret);
+
+    /// <summary>Opens the picker at the caret with nothing typed (the GRAPH-PROMPT-001 fix asks for it), when this field takes one.</summary>
+    /// <returns>True when the picker opened.</returns>
+    internal bool OpenPickerAtCaret() => AllowsPicker && Picker.OpenAtCaret();
 
     /// <summary>The values to pick from: the closed list when the field has one, else its presets; empty when it has neither.</summary>
     public IReadOnlyList<WorkflowBlockChoice> Presets { get; }
