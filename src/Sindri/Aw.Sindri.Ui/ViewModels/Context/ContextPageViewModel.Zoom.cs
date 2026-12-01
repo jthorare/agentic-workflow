@@ -19,7 +19,7 @@ internal sealed partial class ContextPageViewModel
     // After the existing read drew its answer: it is shown as a zoom onto the whole map when the map is there (the map behind it stays), else as the neighbourhood.
     private async Task ZoomIntoWhole(Uri api, CancellationToken cancellationToken)
     {
-        if (!Whole.IsReady || Map is not { } map)
+        if (!Whole.IsReady || Map is null)
         {
             return;
         }
