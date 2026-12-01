@@ -25897,3 +25897,5 @@ Aw.Sindri.Core.Notes.ObsidianDailySettings.Template.get -> string?
 Aw.Sindri.Core.Notes.ObsidianDailySettingsReader
 const Aw.Sindri.Core.Notes.ObsidianDailySettingsReader.MaxBytes = 65536 -> int
 static Aw.Sindri.Core.Notes.ObsidianDailySettingsReader.Parse(System.ReadOnlySpan<byte> json) -> Aw.Sindri.Core.Notes.ObsidianDailySettings?
+Aw.Sindri.Core.Notes.NoteDailyFormat
+static Aw.Sindri.Core.Notes.NoteDailyFormat.ToDotNet(string! moment) -> string?
