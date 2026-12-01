@@ -119,7 +119,7 @@ public sealed class InboxTests
 
         Assert.Equal("m1", result.Value.Id.Value);
         Assert.Equal(new MessageResolution(MessageResolutionKind.Dismissed, "not the owner of this pull request") { NotOwner = true }, stored.Resolution);
-        Assert.Equal(["dismissed"], (await Items(all: true)).Select(i => i.State), StringComparer.Ordinal);
+        Assert.Equal(["dismissed (not owner)"], (await Items(all: true)).Select(i => i.State), StringComparer.Ordinal);
         Assert.Empty(await Items(all: false));
         Assert.Empty(await _world.Open());
     }
