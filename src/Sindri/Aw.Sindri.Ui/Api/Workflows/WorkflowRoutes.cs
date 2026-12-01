@@ -37,8 +37,6 @@ internal static class WorkflowRoutes
 
     internal static string Ops(string slug) => $"{One(slug)}/ops";
 
-    internal static string Test(string slug) => $"{One(slug)}/test";
-
     internal static string Activate(string slug) => $"{One(slug)}/activate";
 
     internal static string Validate() => $"{Root}/validate";
