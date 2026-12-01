@@ -22,6 +22,9 @@ internal sealed partial class RunDetailViewModel
     /// <summary>The newest saved revision the page can start a run of now; null when it can't (paused, deleted, or the workflow is not the open one). The page sets it (#4787).</summary>
     internal Func<int?>? RunnableRevision { get; set; }
 
+    /// <summary>The newest saved revision of the run's workflow, paused or not; null when the workflow is gone or not the open one. The page sets it (#4825).</summary>
+    internal Func<int?>? SavedRevision { get; set; }
+
     /// <summary>True when the run's workflow was deleted; the page sets it. Such a run offers no re-run: the engine refuses it (SND-GRAPH-008).</summary>
     internal Func<bool>? WorkflowGone { get; set; }
 
