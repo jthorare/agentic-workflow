@@ -16,7 +16,7 @@ namespace Aw.Sindri.Ui.Tests.Workflows;
 public sealed class WorkflowsDeleteRunOlderPageTests
 {
     private const string Waiting = "Cancel sent. Waiting for the run to end.";
-    private const string Unseen = "Cancel sent. The run isn't in the runs loaded here, so check it before you delete.";
+    private const string Unread = "Cancel sent. The run couldn't be read just now, so check it before you delete.";
 
     private readonly WorkflowsFixture _f = new();
 
@@ -112,8 +112,8 @@ public sealed class WorkflowsDeleteRunOlderPageTests
 
         await page.Show(Url, Token);
 
-        // the page can't see that run end, so it does not hold Delete for good: the line an unseen run gets
-        Assert.Equal((true, true, Unseen), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
+        // the page can't see that run end, so it does not hold Delete for good: the run is loaded, so the line says the read failed, not that it is unseen (#4731)
+        Assert.Equal((true, true, Unread), (page.IsDeleteOffForm, page.CanConfirmDelete, page.DeleteRunNewsText));
     }
 
     [Fact]

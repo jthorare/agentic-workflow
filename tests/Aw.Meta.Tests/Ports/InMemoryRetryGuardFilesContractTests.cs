@@ -13,5 +13,7 @@ public sealed class InMemoryRetryGuardFilesContractTests : RetryGuardFilesContra
         return (fake, fake.Put);
     }
 
+    protected override void PutFeed(IRetryGuardFiles files, string producer, string session, string? text) => ((InMemoryRetryGuardFiles)files).PutFeed(producer, session, text);
+
     protected override void Break(IRetryGuardFiles files, string session) => ((InMemoryRetryGuardFiles)files).Break(session);
 }

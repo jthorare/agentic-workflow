@@ -206,13 +206,22 @@ aw_hook_cost_record() {
         if [ ! -e "$f.full" ] && [ ! -L "$f.full" ]; then : > "$f.full"; fi
       fi
     fi
-    # Retention: 14 days by mtime, swept by a session's start only, never by a per-tool call.
-    case "$event" in
-      SessionStart | sessionStart)
-        find "$dir" -maxdepth 1 -type f \( -name '*.jsonl' -o -name '*.jsonl.full' \) -mtime +14 -exec rm -f {} +
-        # A watchdog marker whose record was never written (records switched off mid-call).
-        [ ! -d "$dir/wd" ] || [ -L "$dir/wd" ] || find "$dir/wd" -maxdepth 1 -type f -mtime +14 -exec rm -f {} + ;;
-    esac
+    # Retention: 14 days by mtime. A session's start sweeps, and so does the first record of each UTC day on the box
+    # (stamp file .swept.<day>), so a box whose sessions run for weeks still sweeps (issue 4621). Any other record costs
+    # one `[ -e ]` test; two records racing on a new day both sweep, which is harmless.
+    sweep=0 day=""
+    case "$event" in SessionStart | sessionStart) sweep=1 ;; esac
+    [ "$ts" = null ] || day=$((ts / 86400))
+    if [ -n "$day" ] && [ ! -e "$dir/.swept.$day" ] && [ ! -L "$dir/.swept.$day" ]; then sweep=1; fi
+    if [ "$sweep" = 1 ]; then
+      if [ -n "$day" ] && [ ! -e "$dir/.swept.$day" ] && [ ! -L "$dir/.swept.$day" ]; then
+        rm -f "$dir"/.swept.*
+        : > "$dir/.swept.$day"
+      fi
+      find "$dir" -maxdepth 1 -type f \( -name '*.jsonl' -o -name '*.jsonl.full' \) -mtime +14 -exec rm -f {} +
+      # A watchdog marker whose record was never written (records switched off mid-call).
+      [ ! -d "$dir/wd" ] || [ -L "$dir/wd" ] || find "$dir/wd" -maxdepth 1 -type f -mtime +14 -exec rm -f {} +
+    fi
     exit 0
   ) > /dev/null 2>&1 || true
   return 0

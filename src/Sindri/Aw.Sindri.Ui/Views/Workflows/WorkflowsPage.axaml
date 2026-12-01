@@ -17,6 +17,8 @@
     <Style Selector="Border.bar.failed"><Setter Property="Background" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="Border.bar.hollow"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" /></Style>
     <Style Selector="Border.bar.empty"><Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" /></Style>
+    <!-- A run's tokens at its budget when the run did not end on it (#4690): attention, not the failed colour; the line's words say "at its budget" too. -->
+    <Style Selector="TextBlock.at-budget"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <Style Selector="TextBlock.invalid"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Error}" /></Style>
     <!-- The delete notice's two looks (#4545). The app-wide QueueStyles rule paints every Border.callout in the attention tint, so the plain notice names its own quiet
@@ -454,7 +456,7 @@
         <TextBlock Classes="caption subtle" Text="{Binding Run.TriggerText}" />
         <TextBlock Classes="caption subtle" Text="{Binding Run.RevisionText}" />
         <TextBlock Classes="caption subtle" Text="{Binding Run.WhenText}" />
-        <TextBlock Classes="caption subtle" Classes.invalid="{Binding Run.TokensOver}" Text="{Binding Run.TokensText}" IsVisible="{Binding Run.HasTokens}" />
+        <TextBlock Classes="caption subtle" Classes.invalid="{Binding Run.TokensOver}" Classes.at-budget="{Binding Run.TokensAtBudget}" Text="{Binding Run.TokensText}" IsVisible="{Binding Run.HasTokens}" />
       </StackPanel>
       <Border x:Name="RunReadingName" IsVisible="{Binding Run.IsReading}" AutomationProperties.Name="{Binding Run.ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption quiet" Text="{Binding Run.ReadingText}" AutomationProperties.AccessibilityView="Raw" />

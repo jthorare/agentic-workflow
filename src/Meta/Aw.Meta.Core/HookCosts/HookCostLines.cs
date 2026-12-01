@@ -88,18 +88,18 @@ public static class HookCostLines
             : null;
 
     // A ts that is absent or null is a record with no time. Any other ts must be a whole number from 0 to the last date a
-    // DateTimeOffset holds; a "wd" is 1 or absent (only bash writes it, only as 1). Anything else is a broken line.
+    // DateTimeOffset holds. A "wd" that is absent or null is no kill, as is 0; 1 is a kill. Anything else is a broken line.
     private static bool Stamped(JsonElement root, out long? ts, out long? wd)
     {
         wd = null;
-        return Whole(root, "ts", out ts) && (ts is null || (ts >= 0 && ts <= MaxUnixSeconds)) && Whole(root, "wd", out wd) && (wd is null || wd == 1);
+        return Whole(root, "ts", out ts) && (ts is null || (ts >= 0 && ts <= MaxUnixSeconds)) && Whole(root, "wd", out wd) && (wd is null or 0 or 1);
     }
 
-    // False when the property is there and is not a whole number in a long's range. A null ts counts as absent.
+    // False when the property is there and is not a whole number in a long's range. A null ts or wd counts as absent.
     private static bool Whole(JsonElement root, string property, out long? number)
     {
         number = null;
-        if (!root.TryGetProperty(property, out var value) || (value.ValueKind == JsonValueKind.Null && string.Equals(property, "ts", StringComparison.Ordinal)))
+        if (!root.TryGetProperty(property, out var value) || (value.ValueKind == JsonValueKind.Null && (string.Equals(property, "ts", StringComparison.Ordinal) || string.Equals(property, "wd", StringComparison.Ordinal))))
         {
             return true;
         }

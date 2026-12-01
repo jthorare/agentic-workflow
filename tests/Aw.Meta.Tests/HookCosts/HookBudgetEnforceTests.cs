@@ -266,6 +266,25 @@ public sealed class HookBudgetEnforceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Turning_skip_on_only_through_the_environment_for_an_unchanged_over_session_gives_one_new_notice()
+    {
+        _files.Put("s-1", Calls("prompt-sort", 20), _clock.GetUtcNow());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await Run();
+        var reads = _files.Reads;
+
+        _store.Environment["AW_HOOK_BUDGET_PROMPT_SORT_ENFORCE"] = "skip";
+        var turnedOn = await Run();
+        var after = await Run();
+
+        Assert.Equal(reads + 1, _files.Reads);
+        Assert.StartsWith("hook prompt-sort is over budget in session s-1 and is now skipped", Assert.Single(turnedOn.Notices).Text, StringComparison.Ordinal);
+        Assert.True(Assert.Single(turnedOn.Over).Skipped);
+        Assert.Equal(SkipLine + Budget, Assert.Single(_store.Flags).Text);
+        Assert.Empty(after.Notices);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_skipped_session_that_is_not_read_keeps_its_skip_line_when_another_session_is_judged()
     {
         _store.Box = """{"hooks":{"prompt-sort":{"enforce":"skip"}}}""";

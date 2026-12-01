@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <None Include="Gate/Golden/*.log" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProblemSync/Golden/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

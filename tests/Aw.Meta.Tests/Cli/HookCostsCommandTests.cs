@@ -140,6 +140,24 @@ public sealed class HookCostsCommandTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task A_hook_whose_flag_file_name_belongs_to_another_session_says_who_holds_it_in_its_over_line_and_json()
+    {
+        // Session "sess-a" with hook "b.gate" and session "sess-a.b" with hook "gate" both name the file "sess-a.b.gate".
+        _ = Directory.CreateDirectory(_cli.File("hook-costs"));
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-a.jsonl"), HookCostLine.Of("b.gate", us: 2_000_000), TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_cli.File("hook-costs"), "sess-a.b.jsonl"), HookCostLine.Of("gate", us: 3_000_000), TestContext.Current.CancellationToken);
+        _cli.SetEnv("AW_HOOK_BUDGET_B_GATE_DURATIONMS", "1000");
+        _cli.SetEnv("AW_HOOK_BUDGET_GATE_DURATIONMS", "1000");
+
+        var text = await _cli.Run("hook-costs");
+        var json = await _cli.Run("hook-costs", "--json");
+
+        Assert.Contains("over budget: session sess-a.b gate durationMs 3000 > 1000 (set AW_HOOK_BUDGET_GATE_DURATIONMS) [no flag: the file name sess-a.b.gate belongs to hook b.gate of session sess-a]", text.Out, StringComparison.Ordinal);
+        using var document = System.Text.Json.JsonDocument.Parse(json.Out);
+        Assert.Equal("hook b.gate of session sess-a", Assert.Single(document.RootElement.GetProperty("over").EnumerateArray().Select(static e => e.TryGetProperty("flagHeldBy", out var held) ? held.GetString() : null).OfType<string>()));
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task Json_holds_exactly_the_documented_fields()
     {
         // The field lists of docs/hooks/hook-costs.md "aw-meta hook-costs --json" (item 9 of issue 4630).

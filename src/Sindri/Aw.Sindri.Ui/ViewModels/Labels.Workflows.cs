@@ -263,4 +263,25 @@ internal static partial class Labels
     /// <param name="error">The failure.</param>
     /// <returns>The words.</returns>
     internal static string WfStateUnsure(Error error) => "Sindri didn't answer, so the change may have applied; check the state before you press again. " + InstanceRefused(error);
+
+    /// <summary>The "/" field picker's heading (#3033).</summary>
+    internal const string WfPickerHeading = "Insert a field from an earlier step";
+
+    /// <summary>The picker's line when no earlier step has an output to read.</summary>
+    internal const string WfPickerEmpty = "No earlier step has a field to read yet.";
+
+    /// <summary>The picker's note while the last run's values are on the way.</summary>
+    internal const string WfPickerLoading = "Reading values from the last run\u2026";
+
+    /// <summary>A row's detail when the last run held a value.</summary>
+    /// <param name="sample">The value, cut to one line.</param>
+    /// <returns>The words.</returns>
+    internal static string WfPickerSample(string sample) => "= " + sample;
+
+    /// <summary>A picker row as one text for a screen reader.</summary>
+    /// <param name="step">The step's title.</param>
+    /// <param name="field">The field's name.</param>
+    /// <param name="detail">The sample or the type.</param>
+    /// <returns>The words.</returns>
+    internal static string WfPickerRowName(string step, string field, string detail) => step + ", " + field + ", " + detail;
 }

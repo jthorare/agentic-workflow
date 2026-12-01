@@ -118,17 +118,15 @@ public sealed class HookCostLinesTests
         Assert.Equal(HookCostSkips.None, batch.Skips);
     }
 
-    // Only bash writes "wd", and only as 1 (docs/hooks/hook-costs.md "Fields"): any other value was read as an ordinary timed
-    // call, inside the p95. It is a broken line.
+    // Bash writes "wd" only as 1. A reader takes null as absent and 0 as no kill (item 4 of the leftovers of issue 4630); any other
+    // value was read as an ordinary timed call, inside the p95. It is a broken line.
     [Theory, Trait("Lane", "unit")]
     [InlineData("2")]
-    [InlineData("0")]
     [InlineData("-1")]
     [InlineData("1.5")]
-    [InlineData("null")]
     [InlineData("true")]
     [InlineData("\"1\"")]
-    public void A_record_whose_wd_is_not_1_is_skipped_and_counted(string wd)
+    public void A_record_whose_wd_is_not_0_or_1_is_skipped_and_counted(string wd)
     {
         var broken = HookCostLine.Of("done-gate", us: 10_002_000, wd: true).Replace("\"wd\":1", "\"wd\":" + wd, StringComparison.Ordinal);
 
@@ -137,6 +135,20 @@ public sealed class HookCostLinesTests
         Assert.Contains("\"wd\":" + wd, broken, StringComparison.Ordinal);
         Assert.Equal([false, true], batch.Records.Select(static r => r.WatchdogKill));
         Assert.Equal(new HookCostSkips(CutOff: 0, Oversize: 0, Invalid: 1), batch.Skips);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("null", false)]
+    [InlineData("0", false)]
+    [InlineData("1", true)]
+    public void A_record_whose_wd_is_null_0_or_1_is_a_record_and_only_1_is_a_kill(string wd, bool kill)
+    {
+        var line = HookCostLine.Of("done-gate", us: 10_002_000, wd: true).Replace("\"wd\":1", "\"wd\":" + wd, StringComparison.Ordinal);
+
+        var batch = HookCostLines.Parse(line);
+
+        Assert.Equal(kill, Assert.Single(batch.Records).WatchdogKill);
+        Assert.Equal(HookCostSkips.None, batch.Skips);
     }
 
     [Fact, Trait("Lane", "unit")]

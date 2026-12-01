@@ -184,9 +184,10 @@ internal sealed partial class WorkflowsPageViewModel
         }
 
         var status = Runs.Served(run)?.Status;
+        var unread = false;   // true when the run is loaded but its read by id failed: told apart from a run that is not loaded (#4731)
         if (status is not null && RunStatus.IsLive(status) && Runs.IsOnOlderPage(run))
         {
-            status = await ReadAwaitedRun(url, run, cancellationToken).ConfigureAwait(true);
+            (status, unread) = await ReadAwaitedRun(url, run, cancellationToken).ConfigureAwait(true);
             if (!string.Equals(AwaitedHere(slug), run, StringComparison.Ordinal))
             {
                 return;   // another workflow was opened meanwhile, or a newer read already saw this run end: this answer says nothing here
@@ -195,39 +196,42 @@ internal sealed partial class WorkflowsPageViewModel
 
         if (status is null || !RunStatus.IsLive(status))
         {
-            EndAwaitedRun(slug, status);
+            EndAwaitedRun(slug, status, unread);
         }
     }
 
     // The awaited run is no longer going (status set) or can't be watched (null): the wait ends, Delete is on again and the line says which.
-    private void EndAwaitedRun(string slug, string? status)
+    // A null status is a run that is not loaded (WfDeleteRunUnseen) or a loaded run whose read by id failed (unread, WfDeleteRunUnread).
+    private void EndAwaitedRun(string slug, string? status, bool unread)
     {
         _ = _awaitedRuns.Remove(slug);
         if (IsDeleteOffForm)
         {
-            DeleteRunNewsText = status is null ? Labels.WfDeleteRunUnseen : Labels.WfDeleteRunEnded(status);
+            DeleteRunNewsText = status is null ? UnwatchedLine(unread) : Labels.WfDeleteRunEnded(status);
         }
 
         NotifyDeleting();
         NotifyDeleteRun();   // Open the run leaves the Delete form with the wait
     }
 
+    private static string UnwatchedLine(bool unread) => unread ? Labels.WfDeleteRunUnread : Labels.WfDeleteRunUnseen;
+
     // the run that workflow's Delete waits for, when the page shows that workflow's runs as read; null otherwise
     private string? AwaitedHere(string slug) =>
         string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && !Runs.IsReading && !Runs.IsFailed && _awaitedRuns.TryGetValue(slug, out var run) ? run : null;
 
     // The awaited run's status as Sindri serves it now, through the run page's read (GET /sindri/workflow-runs/{run}); null when that read failed. The older page's
-    // row follows what was read.
-    private async Task<string?> ReadAwaitedRun(Uri url, string run, CancellationToken cancellationToken)
+    // row follows what was read. A failed read is (null, true): the run is known, it could not be read.
+    private async Task<(string? Status, bool Unread)> ReadAwaitedRun(Uri url, string run, CancellationToken cancellationToken)
     {
         var read = await Api.WorkflowRun(url, run, cancellationToken).ConfigureAwait(true);
         if (read.IsError)
         {
-            return null;
+            return (null, true);
         }
 
         Runs.Reread(run, read.Value);
-        return read.Value.Status;
+        return (read.Value.Status, false);
     }
 
     // The line under the Delete form's sentence: "waiting" while the open workflow's cancelled run is awaited, nothing otherwise. Any move of the confirm sets it again.

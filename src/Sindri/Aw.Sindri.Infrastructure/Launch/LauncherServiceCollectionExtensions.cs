@@ -197,7 +197,10 @@ internal static class LauncherServiceCollectionExtensions
             $"the {which} profile can't be read, so its review.credential variable isn't scrubbed from the Step's environment: {message}") + "\"}");
 
     private static DetectionInputs Detection(IServiceProvider sp, Func<string, string?> environment) =>
-        new(environment, ViewerProcess.OnLoginPath, async ct => (await Create(sp, environment, new ViewerSection("warp")).Probe(ct).ConfigureAwait(false)).Present, TerminalTemplates.Load());
+        new(environment, ViewerProcess.OnLoginPath, async ct => (await Create(sp, environment, new ViewerSection("warp")).Probe(ct).ConfigureAwait(false)).Present, TerminalTemplates.Load())
+        {
+            ResolveTarget = static (program, ct) => ViewerProcess.Output("bash", ["-lc", "readlink -f -- \"$(command -v -- \"$1\")\"", "_", program], ct),
+        };
 
     private static ConfiguredViewer Viewer(IServiceProvider sp, Func<string, string?> environment) =>
         new(sp.GetRequiredService<ReloadingAgentCatalog>(), section => Create(sp, environment, section), Detection(sp, environment));

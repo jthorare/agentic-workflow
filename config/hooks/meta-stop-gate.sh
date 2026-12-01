@@ -43,18 +43,21 @@ ACTIVE="$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false' 2>/dev/null)
 # The ordinary session has no file and no marker, and costs two file tests. With a file: sync, and leave the marker <session>.synced
 # beside it (emptied: no failed try counted yet). With the file gone (the guard removed it, or turn-origin's 24 h sweep did) and the
 # marker there: sync once more with --json, so aw-meta resolves what it remembered. The marker goes only after a sync that RAN and
-# passed: exit 0 and a JSON object on stdout (the team gate lets the hook through with exit 0 and no output, issue 4664). A try that
+# passed: exit 0 and a JSON object on stdout (first byte `{`) (the team gate lets the hook through with exit 0 and no output, issue 4664). A try that
 # fails, hangs or does not run keeps the marker and adds 1 to the count inside it. After PROBLEM_SYNC_MAX_TRIES tries the hook stops
 # trying for that session (one fail-open line, `problem-sync-gave-up-*`); the 7 day sweep removes the marker. If the count can't be
 # written (read-only folder) every Stop still tries once and logs one line, so it is never silent. Every sync is bounded by
-# AW_META_PROBLEM_SYNC_BUDGET_MS (default 10000): `timeout` when there is one, else a watchdog that kills the tree (lib/kill-tree.sh).
+# AW_META_PROBLEM_SYNC_BUDGET_MS (default 10000; 0 or no number = the default): `timeout` when there is one, else a watchdog that kills the tree (lib/kill-tree.sh).
 PROBLEM_SYNC_MAX_TRIES=5
 RG_DIR="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/retry-guard"
+FEED_DIR="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/problem-feed"
 # bounded_sync <outfile> <aw-meta args...>: runs aw-meta under the budget with stdout in <outfile>; returns its exit code (124 timeout, 137 killed).
 bounded_sync() {
   local out="$1" ms="${AW_META_PROBLEM_SYNC_BUDGET_MS:-10000}" secs child wd rc=0 f d
   shift
   case "$ms" in '' | *[!0-9]*) ms=10000 ;; esac
+  ms=$((10#$ms))   # 08 and 0800 are decimal, not a bad octal number
+  [ "$ms" -gt 0 ] || ms=10000   # 0 is no limit for `timeout` and an instant kill for the watchdog: use the default for both
   secs="$((ms / 1000)).$(printf '%03d' "$((ms % 1000))")"
   if command -v timeout > /dev/null 2>&1; then
     AW_LOG_LEVEL=none timeout "$secs" "$META" "$@" > "$out" 2> /dev/null < /dev/null
@@ -74,10 +77,19 @@ bounded_sync() {
   kill "$wd" 2> /dev/null
   return "$rc"
 }
+# Issue 4664: a session that has a problem feed file (problem-feed/<producer>/<session>.json) counts as one that has a guard file.
+# The glob is a bash builtin, no subprocess; a session id that is not a plain id never reaches it.
+has_state_file() {
+  local f
+  [ -f "$RG_DIR/$SESSION.json" ] && return 0
+  for f in "$FEED_DIR"/*/"$SESSION.json"; do [ -f "$f" ] && return 0; done
+  return 1
+}
 if [[ "$SESSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
-  if [ -f "$RG_DIR/$SESSION.json" ]; then
+  if has_state_file; then
+    [ -d "$RG_DIR" ] || mkdir -p "$RG_DIR" 2> /dev/null   # a feed-only session may have no retry-guard folder; the marker lives there
     : 2> /dev/null > "$RG_DIR/$SESSION.synced" || true
-    sync_out="$(mktemp 2> /dev/null)" || sync_out=/dev/null
+    sync_out="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2> /dev/null)" || sync_out=/dev/null
     bounded_sync "$sync_out" problem-sync --session "$SESSION" || failopen "problem-sync-exit-$?"
     [ "$sync_out" = /dev/null ] || rm -f "$sync_out" 2> /dev/null
   elif [ -f "$RG_DIR/$SESSION.synced" ]; then
@@ -85,11 +97,11 @@ if [[ "$SESSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
     read -r tries < "$RG_DIR/$SESSION.synced" 2> /dev/null || true
     [[ "$tries" =~ ^[0-9]{1,6}$ ]] || tries=0
     if [ "$tries" -lt "$PROBLEM_SYNC_MAX_TRIES" ]; then
-      sync_out="$(mktemp 2> /dev/null)" || sync_out=/dev/null
+      sync_out="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2> /dev/null)" || sync_out=/dev/null
       sync_rc=0
       bounded_sync "$sync_out" problem-sync --session "$SESSION" --json || sync_rc=$?
       sync_ran=0
-      [ "$sync_rc" -eq 0 ] && [ -s "$sync_out" ] && sync_ran=1
+      [ "$sync_rc" -eq 0 ] && [ -s "$sync_out" ] && [ "$(head -c1 "$sync_out" 2> /dev/null)" = "{" ] && sync_ran=1
       [ "$sync_out" = /dev/null ] || rm -f "$sync_out" 2> /dev/null
       if [ "$sync_ran" -eq 1 ]; then
         rm -f "$RG_DIR/$SESSION.synced" 2> /dev/null || failopen problem-sync-marker-stuck

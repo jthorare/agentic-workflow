@@ -254,14 +254,26 @@ fi
 : > "$WORK/not-a-dir"
 AW_STATE_DIR="$WORK/not-a-dir" baseline_vs "state dir is a file" sess-nd
 
-# --- 12. Retention: a SessionStart record sweeps files older than 14 days ---
+# --- 12. Retention: a SessionStart record, or the day's first record, sweeps files older than 14 days ---
 : > "$COSTS/old-sess.jsonl"; : > "$COSTS/old-sess.jsonl.full"; : > "$COSTS/new-sess.jsonl"
 touch -t 202001010000 "$COSTS/old-sess.jsonl" "$COSTS/old-sess.jsonl.full"
+today=$(($(date +%s) / 86400))
+rm -f "$COSTS"/.swept.*; : > "$COSTS/.swept.$today"
 claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
-check "sweep: a per-tool record never sweeps" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
+check "sweep: a per-tool record never sweeps once the day was swept" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
 claude_payload sess-cl1 SessionStart | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
 check "sweep: SessionStart removes a 14-day-old file and marker" "$([ -e "$COSTS/old-sess.jsonl" ] || [ -e "$COSTS/old-sess.jsonl.full" ] && echo kept || echo gone)" "gone"
 check "sweep: a fresh file stays" "$([ -e "$COSTS/new-sess.jsonl" ] && echo kept || echo gone)" "kept"
+# A box whose sessions run for weeks: the day's first record of any event sweeps once and stamps the day (issue 4621).
+: > "$COSTS/old-sess.jsonl"; touch -t 202001010000 "$COSTS/old-sess.jsonl"
+rm -f "$COSTS"/.swept.*; : > "$COSTS/.swept.$((today - 1))"
+claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "sweep: the day's first per-tool record removes a 14-day-old file" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "gone"
+check "sweep: the day's stamp replaces yesterday's" "$(cd "$COSTS" && ls -A | grep '^\.swept\.' | tr '\n' ' ')" ".swept.$today "
+: > "$COSTS/old-sess.jsonl"; touch -t 202001010000 "$COSTS/old-sess.jsonl"
+claude_payload sess-cl1 PreToolUse | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1
+check "sweep: the day's second per-tool record does not sweep" "$([ -e "$COSTS/old-sess.jsonl" ] && echo kept || echo gone)" "kept"
+rm -f "$COSTS/old-sess.jsonl"
 
 # --- 13. AW_HOOK_CALL: <sid>:<pid>:<t0>, exported to the hook only while records are on ---
 # envdump.sh <file>: reads stdin, writes the AW_HOOK_CALL it sees ("<unset>" when it has none).
@@ -439,6 +451,53 @@ else
   echo "skip - signals through the wrapper (no perl to start it with INT at its default)"; skipped=$((skipped + 1))
 fi
 
+# --- 16b. The hook has exited, a background child still holds its stdout: TERM and INT end the wrapper (issue 4621) ---
+# orphan.sh <mark>: starts a 6 s sleep that keeps the hook's stdout open, records its pid in <mark>.pid, exits 0 at once.
+cat > "$H/orphan.sh" <<'EOF2'
+#!/usr/bin/env bash
+cat > /dev/null
+sleep 6 &
+printf '%s\n' "$!" > "$1.pid"
+echo x
+exit 0
+EOF2
+chmod +x "$H/orphan.sh"
+# orphan_signal <name> <signal>: sets or_rc (142: the wrapper had to be killed) and or_ms (milliseconds from the signal).
+orphan_signal() {
+  local m="$WORK/or.$1" wp i=0 sp
+  claude_payload "sess-or-$1" Stop > "$WORK/p.json"
+  TMPDIR="$WORK/tmpd" perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$H/hook-run.sh" aw:orphan "$H/orphan.sh" "$m" < "$WORK/p.json" > "$m.o" 2> "$m.e" &
+  wp=$!
+  while [ ! -s "$m.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  sp="$(cat "$m.pid" 2> /dev/null)"
+  sleep 0.5
+  local a="${EPOCHREALTIME/[.,]/}"
+  kill "-$2" "$wp" 2> /dev/null
+  i=0
+  while kill -0 "$wp" 2> /dev/null; do
+    if [ "$i" -ge 200 ]; then kill -9 "$wp" 2> /dev/null; wait "$wp" 2> /dev/null; or_rc=142; break; fi
+    sleep 0.05; i=$((i + 1))
+  done
+  if [ "$i" -lt 200 ]; then wait "$wp" 2> /dev/null; or_rc=$?; fi
+  or_ms=$(( (${EPOCHREALTIME/[.,]/} - a) / 1000 ))
+  [ -z "$sp" ] || kill "$sp" 2> /dev/null
+}
+if command -v perl > /dev/null 2>&1 && [ -n "${EPOCHREALTIME:-}" ]; then
+  orphan_signal term TERM
+  check "orphan child, TERM: exit 143" "$or_rc" "143"
+  check "orphan child, TERM: the wrapper ends well before the child's 6 s" "$([ "$or_ms" -lt 3000 ] && echo fast || echo "$or_ms ms")" "fast"
+  check "orphan child, TERM: the call is recorded" "$(field "$COSTS/sess-or-term.jsonl" '[.hook, .rc] | map(tostring) | join(",")')" "orphan,143"
+  orphan_signal int INT
+  check "orphan child, INT: exit 130" "$or_rc" "130"
+  check "orphan child, INT: the wrapper ends well before the child's 6 s" "$([ "$or_ms" -lt 3000 ] && echo fast || echo "$or_ms ms")" "fast"
+else
+  echo "skip - orphan child signals (no perl or EPOCHREALTIME)"; skipped=$((skipped + 1))
+fi
+
+# --- 16b. A closed stdin is an empty payload: the hook runs, and the wrapper adds nothing to stderr (issue 4621) ---
+bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 3 0 0 0<&- > "$WORK/cs.o" 2> "$WORK/cs.e"; rc=$?
+check "closed stdin: exit code and stdout pass, stderr stays empty" "$rc:$(cat "$WORK/cs.o"):$(wc -c < "$WORK/cs.e" | tr -d ' ')" "0:ooo:0"
+
 # --- 17. A large piped stdin payload is read in blocks, not byte by byte (issue 4621) ---
 # The bound is a ratio measured in the same run, so a loaded box can't flake it: the wrapped call on a 4 MiB payload
 # takes less than one byte-by-byte bash read of that payload (the old read, which alone made the old wrapper slower
@@ -508,6 +567,31 @@ check "watchdog hook, TERM: back at once, not at the 25 s budget" "$([ $((SECOND
 check "watchdog hook, TERM: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
 check "watchdog hook, TERM: silent" "$(cat "$WORK/wd.o" "$WORK/wd.e" | wc -c | tr -d ' ')" "0"
 check "watchdog hook, TERM: the host's kill is no watchdog kill, the record has no wd" "$(field "$COSTS/sess-wd2.jsonl" 'has("wd")')" "false"
+
+# (c) INT to the wrapper (a host that interrupts at its timeout): the hook's trap ends it and its mktemp -d dir goes too.
+: > "$HANG/git.pid"
+mkdir -p "$WORK/wdtmp"
+printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd3","prompt":"hi"}' > "$WORK/wd.json"
+if command -v perl > /dev/null 2>&1; then
+  TMPDIR="$WORK/wdtmp" PATH="$HANG:$PATH" AW_SINDRI_TASKS_BUDGET_MS=25000 perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$H/hook-run.sh" aw:sindri-tasks "$H/sindri-tasks.sh" < "$WORK/wd.json" > "$WORK/wd.o" 2> "$WORK/wd.e" &
+  wp=$!
+  i=0; while [ ! -s "$HANG/git.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  t0=$SECONDS
+  kill -INT "$wp" 2> /dev/null
+  i=0; rc=""
+  while kill -0 "$wp" 2> /dev/null; do
+    if [ "$i" -ge 300 ]; then kill -9 "$wp" 2> /dev/null; rc=142; break; fi
+    sleep 0.05; i=$((i + 1))
+  done
+  wait "$wp" 2> /dev/null; rc="${rc:-$?}"
+  check "watchdog hook, INT: the wrapper exits 0 as the hook's trap does" "$rc" "0"
+  check "watchdog hook, INT: back at once, not at the 25 s budget" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
+  check "watchdog hook, INT: the hanging git is gone" "$(gone "$HANG/git.pid")" "gone"
+  check "watchdog hook, INT: no temp dir left in TMPDIR" "$(ls -A "$WORK/wdtmp" | wc -l | tr -d ' ')" "0"
+  kill -9 "$(cat "$HANG/git.pid" 2> /dev/null)" 2> /dev/null
+else
+  echo "skip - watchdog hook INT (no perl)"; skipped=$((skipped + 1))
+fi
 
 # --- 19. An old bare hook line becomes the wrapped one on reinstall: one entry, where it stood (issue 4621) ---
 CDU="$WORK/claude-upgrade"; mkdir -p "$CDU/hooks"
@@ -581,7 +665,7 @@ mv "$COSTS/wd" "$WORK/wd-real"; mkdir -p "$WORK/wd-else"; ln -s "$WORK/wd-else" 
 claude_payload sess-k6 Stop | bash "$H/hook-run.sh" aw:wdhook "$H/wdhook.sh" timeout > /dev/null 2>&1
 check "wd: a symlinked marker folder gets no file and the record no wd" "$(ls -A "$WORK/wd-else" | wc -l | tr -d ' '):$(field "$COSTS/sess-k6.jsonl" 'has("wd")')" "0:false"
 rm -f "$COSTS/wd"; mv "$WORK/wd-real" "$COSTS/wd"
-# A marker whose record was never written is swept after 14 days, by a session's start only.
+# A marker whose record was never written is swept after 14 days, by a session's start or the day's first record.
 : > "$COSTS/wd/sess-old:1:1.5"; touch -t 202001010000 "$COSTS/wd/sess-old:1:1.5"
 : > "$COSTS/wd/sess-new:1:1.5"
 claude_payload sess-k7 Stop | bash "$H/hook-run.sh" aw:emit "$H/emit.sh" 0 0 0 > /dev/null 2>&1

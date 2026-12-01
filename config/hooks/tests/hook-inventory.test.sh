@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# #4638: the bash twin of HookInventoryTests, so a new hook file or state path is caught without dotnet.
+#   (a) every config/hooks/*.sh has a Scripts row in HookInventory.cs (Keep("name", ...) or Hook("name"))
+#   (b) every $AW_STATE_DIR/<path> the hooks and the libs they source use is covered by a StatePaths row
+#       (equal, or under it with a "/"). Same regex as the C# `StatePath`; libs found like the C# SourcedLibs().
+# Self-checks run the checker on a temp copy with an uncovered hook and an uncovered path: each must fail.
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+INV_REL="src/Sindri/Aw.Sindri.Core/Sandbox/Plan/HookInventory.cs"
+PASS=0; FAIL=0; SKIP=0
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+ok() { echo "PASS: $1"; PASS=$((PASS + 1)); }
+bad() { echo "FAIL: $1"; FAIL=$((FAIL + 1)); }
+
+# check_tree <root>: prints one line per finding; exit 0 when none
+check_tree() {
+  local r="$1" inv="$1/$INV_REL" found=0 f name p libs lib rows paths
+  [ -f "$inv" ] || { echo "no $INV_REL under $r"; return 1; }
+  rows="$(grep -o -E '(Keep|Hook)\("[A-Za-z0-9_-]+"' "$inv" | sed -E 's/.*\("//;s/"$//' | sort -u)"
+  for f in "$r"/config/hooks/*.sh; do
+    name="$(basename "$f" .sh)"
+    printf '%s\n' "$rows" | grep -qx -- "$name" || { echo "config/hooks/$name.sh has no Scripts row in HookInventory.cs"; found=1; }
+  done
+  paths="$(grep -o -E 'new\("[A-Za-z0-9_./-]+", StatePathKind' "$inv" | sed -E 's/new\("//;s/".*//')"
+  libs="$(grep -hv -E '^[[:space:]]*#' "$r"/config/hooks/*.sh | grep -o -E 'lib/[A-Za-z0-9_-]+\.sh' | sed -E 's#lib/##' | sort -u)"
+  local files=("$r"/config/hooks/*.sh)
+  for lib in $libs heavy-config.sh; do
+    [ -f "$r/config/lib/$lib" ] && files+=("$r/config/lib/$lib")
+  done
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    if ! printf '%s\n' "$paths" | awk -v p="$p" '$0 == p || index(p, $0 "/") == 1 { hit = 1 } END { exit !hit }'; then
+      echo "AW_STATE_DIR/$p is used by a hook and has no StatePaths row"; found=1
+    fi
+  done < <(grep -h -o -E '(AW_STATE_DIR:-\$HOME/\.agentic-workflow\}|\$AW_STATE_DIR)/[A-Za-z0-9_./-]+' "${files[@]}" | sed -E 's#^(AW_STATE_DIR:-\$HOME/\.agentic-workflow\}|\$AW_STATE_DIR)/##' | sed -E 's#/+$##' | sort -u)
+  return "$found"
+}
+
+# a temp tree holding only what the checker reads
+copy_tree() {
+  local d="$1"
+  mkdir -p "$d/config" "$d/$(dirname "$INV_REL")"
+  cp -R "$ROOT/config/hooks" "$d/config/hooks"
+  cp -R "$ROOT/config/lib" "$d/config/lib"
+  cp "$ROOT/$INV_REL" "$d/$INV_REL"
+}
+
+out="$(check_tree "$ROOT")"; rc=$?
+if [ "$rc" = 0 ]; then ok "every hook has a Scripts row and every state path a StatePaths row"; else bad "the real tree has findings"; printf '  %s\n' "$out"; fi
+
+copy_tree "$TMP/nohook"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/nohook/config/hooks/zz-new-hook.sh"
+out="$(check_tree "$TMP/nohook")"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-new-hook'; then ok "self-check: a hook with no row fails"; else bad "self-check: a hook with no row passed (rc=$rc)"; fi
+
+copy_tree "$TMP/nopath"
+printf '#!/usr/bin/env bash\ncat "$AW_STATE_DIR/zz-new-path/x"\n' > "$TMP/nopath/config/hooks/judge-health.sh.new"
+cat "$TMP/nopath/config/hooks/judge-health.sh" "$TMP/nopath/config/hooks/judge-health.sh.new" > "$TMP/nopath/x" && mv "$TMP/nopath/x" "$TMP/nopath/config/hooks/judge-health.sh"
+rm -f "$TMP/nopath/config/hooks/judge-health.sh.new"
+out="$(check_tree "$TMP/nopath")"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-new-path'; then ok "self-check: a state path with no row fails"; else bad "self-check: a state path with no row passed (rc=$rc)"; fi
+
+copy_tree "$TMP/nolibpath"
+printf 'x="$AW_STATE_DIR/zz-lib-path"\n' >> "$TMP/nolibpath/config/lib/heavy-config.sh"
+out="$(check_tree "$TMP/nolibpath")"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-lib-path'; then ok "self-check: a state path in a sourced lib fails"; else bad "self-check: a state path in a sourced lib passed (rc=$rc)"; fi
+
+echo "$PASS passed, $SKIP skipped, $FAIL failed"
+[ "$FAIL" = 0 ]

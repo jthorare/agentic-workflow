@@ -3,7 +3,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>The detection <c lang="text">sindri launch init</c> runs, and the launcher runs in memory when there is no launcher.json (launcher spec §4).</summary>
 internal static class TerminalDetection
 {
-    /// <summary>No GUI session: print; else on macOS the registered default terminal (a .command file opens in Warp when Warp is that default); else on Linux the terminal <c lang="text">$TERM_PROGRAM</c> names in terminals.json, then <c lang="text">$TERMINAL</c>, then <c lang="text">x-terminal-emulator</c> (a resolved Warp keeps the <c lang="text">warp</c> kind); else Warp when present, because nothing else resolved; else the first of terminals.json on the login PATH; else print. The default terminal comes first (owner, 2026-11-30).</summary>
+    /// <summary>No GUI session: print; else on macOS the registered default terminal (a .command file opens in Warp when Warp is that default); else on Linux the terminal <c lang="text">$TERM_PROGRAM</c> names in terminals.json, then <c lang="text">$TERMINAL</c> when on PATH, then <c lang="text">x-terminal-emulator</c> when on PATH and resolved through its symlink chain (a Warp, whether named by <c lang="text">$TERM_PROGRAM</c> (WarpTerminal, warp, warp-terminal), <c lang="text">$TERMINAL</c> or that target, keeps the <c lang="text">warp</c> kind); else Warp when present, because nothing else resolved; else the first of terminals.json on the login PATH; else print. The default terminal comes first (owner, 2026-11-30).</summary>
     /// <param name="inputs">The environment and probes.</param>
     /// <param name="cancellationToken">Cancels the PATH probes.</param>
     /// <returns>The choice and why.</returns>
@@ -58,24 +58,35 @@ internal static class TerminalDetection
         return await FromTerminalEnv(inputs, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary><c lang="text">$TERMINAL</c> then <c lang="text">x-terminal-emulator</c>: terminals.json's template when the program is one it knows, else the xterm-style argv most terminals accept.</summary>
+    /// <summary><c lang="text">$TERMINAL</c> then <c lang="text">x-terminal-emulator</c> (resolved through its symlink chain): Warp when the program is Warp, terminals.json's template when it knows the program, else the xterm-style argv most terminals accept.</summary>
     private static async ValueTask<DetectedTerminal?> FromTerminalEnv(DetectionInputs inputs, CancellationToken cancellationToken)
     {
         if (inputs.GetEnv("TERMINAL") is { Length: > 0 } named && await inputs.OnPath(named, cancellationToken).ConfigureAwait(false))
         {
-            var program = Path.GetFileName(named);
-            if (IsWarp(program))
-            {
-                return Warp("from $TERMINAL");
-            }
-
-            return inputs.Templates.FirstOrDefault(t => string.Equals(t.Bin, program, StringComparison.Ordinal)) is { } known
-                ? Exec(known, "from $TERMINAL")
-                : Exec(Generic(named, program), "from $TERMINAL");
+            return Classify(inputs, named, Path.GetFileName(named), "from $TERMINAL");
         }
 
         const string Alternatives = "x-terminal-emulator";
-        return await inputs.OnPath(Alternatives, cancellationToken).ConfigureAwait(false) ? Exec(Generic(Alternatives, Alternatives), "x-terminal-emulator is on the login PATH") : null;
+        if (!await inputs.OnPath(Alternatives, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var target = await inputs.ResolveTarget(Alternatives, cancellationToken).ConfigureAwait(false);
+        var program = target is { Length: > 0 } ? Path.GetFileName(target) : Alternatives;
+        return Classify(inputs, Alternatives, program, "x-terminal-emulator on the login PATH");
+    }
+
+    private static DetectedTerminal Classify(DetectionInputs inputs, string launch, string program, string reason)
+    {
+        if (IsWarp(program))
+        {
+            return Warp(reason);
+        }
+
+        return inputs.Templates.FirstOrDefault(t => string.Equals(t.Bin, program, StringComparison.Ordinal)) is { } known
+            ? Exec(known, reason)
+            : Exec(Generic(launch, Path.GetFileName(launch)), reason);
     }
 
     private static bool IsWarp(string? name) => name is not null && (string.Equals(name, "WarpTerminal", StringComparison.Ordinal) || string.Equals(name, "warp", StringComparison.Ordinal) || string.Equals(name, "warp-terminal", StringComparison.Ordinal));

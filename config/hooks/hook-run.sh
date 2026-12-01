@@ -6,8 +6,9 @@
 # Bash safety group is never wrapped. It reads stdin once, runs <script> with that text on stdin, passes the script's
 # stdout, stderr and exit code through unchanged, then appends one record through <hooks>/lib/hook-cost.sh: ids, counts
 # and codes only. While records are on, the script sees AW_HOOK_CALL=<sid>:<pid>:<t0>, the same id the record's "call"
-# holds. A missing script still exits 127. With the lib missing it only passes the call through. No set -e: nothing here
-# may change the hook's result. Not a hook itself: it prints nothing of its own. bash 3.2 compatible.
+# holds. A missing script still exits 127 (126 on bash 3.2, whose `exec` reports it that way). With the lib missing it only passes the call through. No set -e: nothing here
+# may change the hook's result. A wrapped hook redirects its background jobs: the wrapper returns when the hook's stdout and
+# stderr end, so an unredirected `&` holds it (a TERM or INT still ends it). Not a hook itself: it prints nothing of its own. bash 3.2 compatible.
 #
 # Pipes only, never a temp file (issue 4621): a full or unwritable TMPDIR can't empty the hook's output. The script
 # runs inside one process substitution whose stdout is a small result pipe (fd 6 here, fd 5 inside):
@@ -15,7 +16,8 @@
 #                        -> stderr -> a reader that prints it to the real stderr (fd 9) and reports `e <bytes>`
 # plus `p <pid>` (the script's pid) and `r <exit code>`. The wrapper returns when that pipe ends, so the readers have
 # printed everything. Each reader holds its stream until the stream ends, then prints it once. A NUL byte in the
-# payload or in the output is dropped (bash can't hold one); everything else passes byte for byte.
+# payload or in the output is dropped on bash 4.1+ (bash can't hold one); on bash 3.2 the read stops at the NUL and the rest of
+# that stream is lost. Everything else passes byte for byte.
 
 _t0="${EPOCHREALTIME:-}"
 _id="${1:-}"
@@ -34,7 +36,8 @@ fi
 _lc_set="${LC_ALL+x}" _lc="${LC_ALL-}"
 LC_ALL=C
 _in=""
-_slurp _in
+# A closed stdin reads as an empty payload; read's own "Bad file descriptor" line is not the hook's stderr (issue 4621).
+_slurp _in 2> /dev/null
 
 _re_ev='"hook_event_name"[[:space:]]*:[[:space:]]*"([^"]*)"'
 _re_sid='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'
@@ -59,13 +62,25 @@ if [ "$_have_lib" = 1 ] && declare -F aw_hook_cost_skip > /dev/null \
 fi
 _call="${AW_HOOK_CALL:-}"
 
-# TERM and INT (the host's timeout kill) go on to the script, so its own trap runs; the wrapper then ends with the
+# TERM (the host's timeout kill) and INT go on to the script, so its own trap runs; the wrapper then ends with the
 # script and exits with what it returned, 143 or 130 when the signal ended it. A signal that comes before the script's
-# pid is known is sent once it is. The shells between the wrapper and the script only note a signal (`trap :`), so a
+# pid is known is sent once it is. A signal after the script has exited ends the wrapper at once (`_gone`). The shells between the wrapper and the script only note a signal (`trap :`), so a
 # signal sent to the whole process group still leaves the exit code and the record.
+# What Claude Code does at a UserPromptSubmit hook timeout (measured on 2.1.333, issue 4621; other events untested):
+# TERM to the whole process group of the `sh -c` that runs the command line, never INT, then a KILL about 1.4 s later
+# (inferred: the heartbeat of a hook that traps every other signal stops with nothing trapped). It drops whatever the hook
+# prints after the TERM, so a timeout fails open. On bash 3.2 a process substitution starts with INT and QUIT ignored, the script inherits
+# that, and a shell can't trap a signal ignored at its start: there only TERM reaches the script's trap.
 _rc="" _ob="" _eb="" _pid="" _sig=""
-trap '_sig=TERM; [ -z "$_pid" ] || kill -TERM "$_pid" 2> /dev/null' TERM
-trap '_sig=INT; [ -z "$_pid" ] || kill -INT "$_pid" 2> /dev/null' INT
+# Once the script has exited and only a background child holds its streams, there is nothing left to forward to: the
+# trap writes the record and exits 143 / 130 at once (`_gone`), so the host's kill is not outlasted by that child.
+_gone() {
+  [ -n "$_pid" ] && ! kill -0 "$_pid" 2> /dev/null || return 1
+  [ "$_have_lib" != 1 ] || AW_HOOK_PROVIDER=claude aw_hook_cost_record "$_id" "$_ev" "$_sid" "$1" "$_t0" "" "" "$_call"
+  exit "$1"
+}
+trap '_sig=TERM; _gone 143 || [ -z "$_pid" ] || kill -TERM "$_pid" 2> /dev/null' TERM
+trap '_sig=INT; _gone 130 || [ -z "$_pid" ] || kill -INT "$_pid" 2> /dev/null' INT
 exec 8>&1 9>&2
 exec 6< <(
   trap : TERM INT

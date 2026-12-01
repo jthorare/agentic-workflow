@@ -66,6 +66,7 @@ internal sealed partial class OpsEditor
     private void AddWatched(ConfigFieldViewModel form)
     {
         form.PropertyChanged += OnPendingFieldChanged;
+        form.Picker.Source = OpenPicker;   // the "/" picker reads this editor's steps and the last run (#3033)
         Fields.Add(form);
         MarkNeeded();
     }
