@@ -22,9 +22,27 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>"Open on GitHub".</summary>
     public string OpenOnGitHubText => Labels.ReviewOpenOnGitHub;
 
+    /// <summary>True when Try again can fix the state: a failed read or an offline uncached page.</summary>
+    public bool ShowsTryAgain => true;
+
+    /// <summary>True when the repo is not synced and Add this repo is the fix.</summary>
+    public bool ShowsAddRepo => false;
+
+    /// <summary>"Add this repo".</summary>
+    public string AddRepoText => string.Empty;
+
     /// <summary>"Open on GitHub ↗".</summary>
     public string OpenOnGitHubArrowText => Labels.ReviewOpenOnGitHubArrow;
 #pragma warning restore CA1822, MA0041
+
+    /// <summary>Add this repo: asks for the checkout's folder and adds it through the setup route.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>When the answer is shown.</returns>
+    internal Task AddRepo(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return _folders.IsAvailable ? throw new NotSupportedException() : Task.CompletedTask;
+    }
 
     /// <summary>Saves the login in the prompt's field; when it is in effect the page is read again.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>

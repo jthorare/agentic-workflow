@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
@@ -11,6 +12,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
 {
     private readonly ISindriApi _api;
     private readonly ReviewPanelMemory _memory;
+    private readonly IFolderPicker _folders;
     private Uri? _url;
     private string _repo = string.Empty;
     private int _number;
@@ -18,9 +20,9 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
-    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null)
+    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, IFolderPicker? folders = null)
     {
-        (_api, _memory) = (api, memory ?? new ReviewPanelMemory());
+        (_api, _memory, _folders) = (api, memory ?? new ReviewPanelMemory(), folders ?? NullFolderPicker.Instance);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
         ShowLoading();
