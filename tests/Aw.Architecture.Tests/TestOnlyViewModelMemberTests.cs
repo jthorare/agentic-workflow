@@ -45,7 +45,7 @@ public sealed class TestOnlyViewModelMemberTests
         var offenders = TestOnlyViewModelMemberRules.Find(ReadTree("src", includeAxaml: true), ReadTree("tests", includeAxaml: false));
         var allowed = ReadAllowList();
         var unlisted = offenders.Where(o => !allowed.Contains(o)).ToList();
-        var stale = allowed.Where(a => !offenders.Contains(a)).ToList();
+        var stale = allowed.Where(a => !offenders.Contains(a, StringComparer.Ordinal)).ToList();
 
         Assert.True(
             unlisted.Count == 0 && stale.Count == 0,
