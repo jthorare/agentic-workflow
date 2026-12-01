@@ -148,6 +148,31 @@ public sealed class QaHoldTests
         Assert.True((await Check()).Ready);
     }
 
+    // #4797: the qa lane's real pass line to meta names the pull request before the sha.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_STATUS_qa_passed_for_the_pr_at_the_head_lifts_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"ACTION: qa holds #190 at {Old[..10]}");
+        await Inbox("t1-qa", $"STATUS: qa passed #190 at {Head}");
+        Script();
+
+        Assert.True((await Check()).Ready);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_qa_passed_for_another_pr_at_the_head_keeps_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"ACTION: qa holds #190 at {Old[..10]}");
+        await Inbox("t1-qa", $"STATUS: qa passed #191 at {Head}");
+        Script();
+
+        Assert.Equal(["review"], Failed(await Check()));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_qa_passed_at_another_sha_does_not_lift_the_hold()
     {
