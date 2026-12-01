@@ -19,9 +19,19 @@ public sealed class RunRerunRevisionTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<WorkflowsPageViewModel> Failed(string workflow = "found")
+    private Task<WorkflowsPageViewModel> Failed(string workflow = "found") => Failed(RouteAnswer.Api("workflows-slug", workflow));
+
+    // The found golden has revision 2 saved after the active 1; here nothing is saved after the revision the run walked.
+    private Task<WorkflowsPageViewModel> FailedOnNewest()
     {
-        _f.Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", workflow);
+        var workflow = Golden("workflows-slug", "found");
+        workflow["latestRevision"] = 1;
+        return Failed(new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString()));
+    }
+
+    private async Task<WorkflowsPageViewModel> Failed(RouteAnswer workflow)
+    {
+        _f.Server.WorkflowAnswers[Slug] = workflow;
         _f.ServeRun("failed");
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
@@ -46,9 +56,9 @@ public sealed class RunRerunRevisionTests
     }
 
     [Fact]
-    public async Task No_newer_revision_button_when_the_run_walked_the_revision_the_page_shows()
+    public async Task No_newer_revision_button_when_the_run_walked_the_newest_revision()
     {
-        var page = await Failed();
+        var page = await FailedOnNewest();
 
         Assert.False(page.Run.Failure!.ShowRunNewer);   // guard: passes before the fix
     }
@@ -115,7 +125,7 @@ public sealed class RunRerunRevisionTests
     [Fact]
     public async Task The_caption_shows_only_when_a_newer_revision_is_offered()
     {
-        var same = await Failed();
+        var same = await FailedOnNewest();
         var newer = await Failed("found-latest");
 
         Assert.Equal((false, true), (same.Run.Failure!.HasRerunNote, newer.Run.Failure!.HasRerunNote));
