@@ -36,6 +36,7 @@ The brief holds what the subagent cannot find by itself:
 - The PR number or issue id (the `<n>` folder name), the PR worktree path, and the head sha to prove.
 - The claims: the issue's "ui before and after" text, or your own list of what changed on which screen, in the user's words.
 - What you know: the flags the screen needs, the seed profile to impersonate, the Figma frame link, and the options (`--storybook`, `--record`).
+- That it is the subagent: it runs steps 1 to 6 itself and spawns no other agent when it reaches "Spawn a subagent" in this file.
 - This file's path. The subagent reads it and follows steps 1 to 6, including step 4's second run that composes the Figma panels into the images. It changes no code, makes no commit and attaches nothing.
 
 It returns the `body.md` path, the table, and a **Mismatches** list: every claim the pictures do not show, every difference from Figma in size, position or colour, everything on the PR side that the Figma frame does not have, and every bug it saw on the PR side, each with its image path. Colour counts even when no claim names it: read the text and icon colours in `act` (`getComputedStyle`) and compare them with the Figma panel. Open only those images yourself. When a mismatch is a code bug, fix it, commit, and **Message a running agent** (the same subagent) to run step 3 again: it keeps its scenario and the stacks stay up. Run step 7 (attach) and step 8 yourself once the PR exists, and write the result block yourself.
