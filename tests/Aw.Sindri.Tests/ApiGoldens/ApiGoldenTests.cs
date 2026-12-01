@@ -127,14 +127,19 @@ public sealed class ApiGoldenTests
     // why: the profile and settings writes stay the owner's until the settings PR (#2374) removes that refusal, and the Linear hub's connection
     // writes are a connection setting outside PR 2's list (LinearConnectionRules); both are named in PR 2's body as follow-ups
     // why: sessions-start and sessions-worktree are the person's by the agents spec (A7, #3380): a session gets SND-AUTH-002 before validation, so its answer can't match the human's refusal goldens
+    private static readonly HashSet<string> _ownerOnlySlugs = new(StringComparer.Ordinal)
+    {
+        "workflows-slug-activate", "workflows-slug-pause",   // a session is refused (#3199)
+        "sessions-start", "sessions-worktree",
+        "proposals-id-reject",   // why: rejecting a proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
+        "setup-accounts",   // why: connecting and disconnecting an account are the owner's (first-run spec decisions 13 and 14): a session gets SND-AUTH-002
+        "messages-search",   // why: messages spec §8.4 lists search as "no" for a session: a hit tells which conversations hold a word, so a session gets SND-AUTH-002 (SearchMessagesService)
+        "workflow-runs-run-seen",   // why: "seen" is the owner's own read of a failed run (#3733); a session that marked it would take the row off Home before the owner saw it
+    };
+
     private static bool IsStillOwnerOnly(string slug) =>
         slug.StartsWith("profile", StringComparison.Ordinal) || slug.StartsWith("linear-connect", StringComparison.Ordinal) || slug.StartsWith("linear-disconnect", StringComparison.Ordinal)
-        || string.Equals(slug, "workflows-slug-activate", StringComparison.Ordinal) || string.Equals(slug, "workflows-slug-pause", StringComparison.Ordinal)   // a session is refused (#3199)
-        || string.Equals(slug, "sessions-start", StringComparison.Ordinal) || string.Equals(slug, "sessions-worktree", StringComparison.Ordinal)
-        || string.Equals(slug, "proposals-id-reject", StringComparison.Ordinal)   // why: rejecting a proposal is the owner's decision (#3787); a session gets SND-AUTH-002 before the id is read
-        || string.Equals(slug, "setup-accounts", StringComparison.Ordinal)   // why: connecting and disconnecting an account are the owner's (first-run spec decisions 13 and 14): a session gets SND-AUTH-002
-        || string.Equals(slug, "messages-search", StringComparison.Ordinal)   // why: messages spec §8.4 lists search as "no" for a session: a hit tells which conversations hold a word, so a session gets SND-AUTH-002 (SearchMessagesService)
-        || string.Equals(slug, "workflow-runs-run-seen", StringComparison.Ordinal);   // why: "seen" is the owner's own read of a failed run (#3733); a session that marked it would take the row off Home before the owner saw it
+        || _ownerOnlySlugs.Contains(slug);
 
     private static string HumanGolden((string Slug, string Scenario) row) =>
         File.ReadAllText(Golden.SourcePath(typeof(ApiGoldenTests).Assembly, ApiGolden.PathOf(row.Slug, row.Scenario)));
