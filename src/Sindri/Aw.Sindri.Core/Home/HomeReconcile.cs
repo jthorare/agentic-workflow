@@ -38,23 +38,28 @@ public static class HomeReconcile
             }
             else
             {
-                var back = current.State == HomeState.Done && current.DoneAt is { } doneAt
-                    && HomeRevive.Decide(doneAt, doneHeadSha: null, HomeRevive.ActivityOf(want.Row)).Revive;
-                var version = current.Version + (back ? 1 : 0);
-                if (back)
-                {
-                    revived.Add(new HomeRevival(current.Id, version));
-                }
-
-                if (Moved(current, want.Row))
-                {
-                    changed.Add(want with { Row = Next(current with { Version = version }, want.Row) });
-                }
+                Settle(want, current, changed, revived);
             }
         }
 
         var cleared = held.Where(r => !wantedIds.Contains(r.Id.Value)).DistinctBy(static r => r.Id.Value, StringComparer.Ordinal).Select(static r => r.Id).ToList();
         return new HomePlan(raised, changed, cleared, revived);
+    }
+
+    private static void Settle(HomeRaise want, HomeRow current, List<HomeRaise> changed, List<HomeRevival> revived)
+    {
+        var back = current.State == HomeState.Done && current.DoneAt is { } doneAt
+            && HomeRevive.Decide(doneAt, doneHeadSha: null, HomeRevive.ActivityOf(want.Row)).Revive;
+        var version = current.Version + (back ? 1 : 0);
+        if (back)
+        {
+            revived.Add(new HomeRevival(current.Id, version));
+        }
+
+        if (Moved(current, want.Row))
+        {
+            changed.Add(want with { Row = Next(current with { Version = version }, want.Row) });
+        }
     }
 
     private static HomeRow Next(HomeRow current, HomeRow want) => current with
