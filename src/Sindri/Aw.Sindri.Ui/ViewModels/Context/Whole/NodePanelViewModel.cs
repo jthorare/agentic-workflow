@@ -68,6 +68,17 @@ internal sealed partial class NodePanelViewModel : ObservableObject
     /// <summary>Gets a value indicating whether the read failed.</summary>
     public bool IsFailed { get; private set; }
 
+    /// <summary>Gets a value indicating whether Retry shows (stub: not built yet).</summary>
+    public bool CanRetry => true;
+
+    /// <summary>Gets the Retry button's words.</summary>
+    public string RetryText { get; } = Labels.ContextWholeRetry;
+
+    /// <summary>Reads the same node again (stub: not built yet).</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>When the panel shows the answer or the failure.</returns>
+    internal Task Retry(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>Gets the key of the node the panel is about; null when closed.</summary>
     internal string? Key { get; private set; }
 
