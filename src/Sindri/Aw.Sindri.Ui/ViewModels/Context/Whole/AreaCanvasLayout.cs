@@ -40,11 +40,13 @@ internal static class AreaCanvasLayout
     /// <param name="width">The window width in px; it gives the stage when <paramref name="stageWidth"/> is not known.</param>
     /// <param name="stageWidth">The width in px the map fits into, or 0 when not known.</param>
     /// <param name="stageHeight">The height in px the map fits into, or 0 when not known.</param>
+    /// <param name="plan">Which kinds go in which band.</param>
     /// <returns>Where everything sits: of the Core arrangements (stacked or side by side) and row caps tried, the one that fits the stage biggest (capped at 1; a tie keeps the fewer columns).</returns>
-    internal static WholeMapGeometry Place(IReadOnlyList<WholeNode> nodes, IReadOnlyList<WholeEdge> edges, double width, double stageWidth = 0, double stageHeight = 0)
+    internal static WholeMapGeometry Place(IReadOnlyList<WholeNode> nodes, IReadOnlyList<WholeEdge> edges, double width, double stageWidth = 0, double stageHeight = 0, BandPlan plan = BandPlan.Area)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(edges);
+        _ = plan;   // stub: the concept plan is not drawn yet
         var (sw, sh) = stageWidth > 0 && stageHeight > 0 ? (stageWidth, stageHeight) : (Math.Max(width - 250, 400), 400);
         var best = Build(nodes, edges, sideBySide: false, MaxRows);
         var bestFit = Math.Min(1, Math.Min(sw / best.World.Width, sh / best.World.Height));
