@@ -212,7 +212,15 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken) => Ok(0);   // red stub: the fix reads the test rows
+    public ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var taken = _runs.Where(r => r.WorkflowId == workflow && r.Revision == revision && r.Mode == WorkflowRunMode.Test
+                && r.Id.Occurrence is >= WorkflowRunNumbers.TestFirst and <= WorkflowRunNumbers.TestLast).Select(static r => r.Id.Occurrence).ToList();
+            return Ok(taken.Count == 0 ? WorkflowRunNumbers.TestFirst : taken.Max() + 1);
+        }
+    }
 
     /// <inheritdoc/>
     public ValueTask<Result<Unit>> MarkTick(WorkflowId workflow, DateTimeOffset tick, CancellationToken cancellationToken)
