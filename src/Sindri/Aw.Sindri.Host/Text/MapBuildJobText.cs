@@ -26,6 +26,11 @@ internal static class MapBuildJobText
             _ = text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"migration: {replaced.Features:N0} model features and {replaced.Links:N0} model links replaced; {replaced.Undone:N0} decisions had no target and were undone; {replaced.Carried:N0} carried over"));
         }
 
+        if (result.SecretKeysDropped > 0)
+        {
+            _ = text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"withheld: {result.SecretKeysDropped:N0} map keys looked like secrets and were left out of the draft (rename the file or take the secret out of the path)"));
+        }
+
         if (result.Checks is { } checks)
         {
             _ = text.AppendLine(checks);

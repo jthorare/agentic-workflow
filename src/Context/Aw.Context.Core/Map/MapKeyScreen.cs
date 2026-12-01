@@ -86,7 +86,11 @@ internal static class MapKeyScreen
             return;
         }
 
-        var field = egress.Scrub(key);
+        if (Hit(egress, key) is not { } field)
+        {
+            return;
+        }
+
         if (field.Blocked)
         {
             hits.Add($"{path} matches a scrub rule (blocked)");
@@ -96,6 +100,22 @@ internal static class MapKeyScreen
             hits.Add($"{path} matches a scrub rule ({RuleId(field.Text)})");
         }
     }
+
+    /// <summary>The one test of "is this key secret-shaped": the egress scrubber redacts or blocks it. Import, its preview and the map build all use it.</summary>
+    /// <param name="egress">The egress scrubber.</param>
+    /// <param name="key">The key text (the whole value, scheme included).</param>
+    /// <returns>The scrub result when the key is secret-shaped, or null when it is clean.</returns>
+    public static ScrubbedField? Hit(IEgressScrubber egress, string key)
+    {
+        var field = egress.Scrub(key);
+        return field.Redacted || field.Blocked ? field : null;
+    }
+
+    /// <summary>Whether <paramref name="key"/> is secret-shaped.</summary>
+    /// <param name="egress">The egress scrubber.</param>
+    /// <param name="key">The key text.</param>
+    /// <returns>True when the scrubber would redact or block it.</returns>
+    public static bool IsSecretShaped(IEgressScrubber egress, string key) => Hit(egress, key) is not null;
 
     // The rule id is in the first '[REDACTED:<id>]' of the scrubbed text; the key itself is never repeated.
     private static string RuleId(string scrubbed)

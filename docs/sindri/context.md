@@ -376,7 +376,8 @@ overrides:                                  # human decisions that outlive rebui
   redact or block (a token in a file path, say). The key is stored and answered raw, so no such key may enter the map. The
   message names the key path and the rule id (`nodes[3].key matches a scrub rule (fake)`), never the key text, and
   nothing is written. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename the
-  key, or take the secret out of the path. The map build is not covered yet (follow-up).
+  key, or take the secret out of the path. The map build does not refuse: it
+  leaves such a node out (below).
 
 ### Importing (a protected command)
 
@@ -630,6 +631,15 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
 - the `context-rebuild` service (name it under `services:`), which runs the same build on its cadence and records
   `context.map.built`;
 - a scoping run's surfaces: `context map propose <file>` (below).
+
+**Secret-shaped keys (#4842).** A node key is stored and answered raw, so the build keeps out any node whose key the scrubber
+(the profile's `extraPatterns` included) would redact or block, for instance a token in a file path or in a route a recognizer
+read out of code. In `BuildMapService.Save`, before the surface step, the concept pass and the write, it drops the node, every edge,
+alias and decision that names it, and every override row about it. The build does not fail. The build report's `SecretKeysDropped`
+counts the distinct keys dropped; the job result carries it as `secretKeysDropped` (left out of the JSON when 0) and the CLI prints
+`withheld: N map keys looked like secrets and were left out of the draft`. The key text is in no report, log or error. A bad
+`extraPatterns` entry fails the build with `SND-CONTEXT-001`, as in `show`. The same check refuses a hand-written map file
+(`SND-CONTEXT-262`, "S-3a: map import").
 
 ### Refreshing the map with no human step
 

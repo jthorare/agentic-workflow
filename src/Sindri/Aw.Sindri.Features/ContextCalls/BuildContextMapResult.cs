@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aw.Sindri.Features.ContextCalls;
 
 /// <summary>What a build job did, small by design (the job's result is capped at 16 KiB): the draft, how many nodes were proposed and what degraded.</summary>
@@ -16,6 +18,10 @@ public sealed record BuildContextMapResult(string Repo, int Draft, int Proposed,
     /// <summary>What the build's structure cut replaced (the migration line); null when it replaced nothing.</summary>
     public Context.Core.Map.StructureCounts? Replaced { get; init; }
 
+    /// <summary>How many nodes the build left out because their key looked like a secret (#4842); 0 (and omitted from JSON) when none. Never the keys.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SecretKeysDropped { get; init; }
+
     /// <summary>The result of a build.</summary>
     /// <param name="repo">The repo.</param>
     /// <param name="draft">The draft number.</param>
@@ -28,6 +34,7 @@ public sealed record BuildContextMapResult(string Repo, int Draft, int Proposed,
         var replaced = report.Structure;
         return new BuildContextMapResult(repo, draft, proposed, [.. report.Degraded.Take(MaxLines)])
         {
+            SecretKeysDropped = report.SecretKeysDropped,
             Checks = report.Checks?.Summary,
             Notes = [.. report.Notes.Take(MaxLines)],
             Replaced = replaced is { Features: 0, Links: 0, Undone: 0, Carried: 0 } ? null : replaced,
