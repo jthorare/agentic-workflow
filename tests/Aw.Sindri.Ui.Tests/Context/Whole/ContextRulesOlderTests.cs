@@ -27,13 +27,17 @@ public sealed class ContextRulesOlderTests
         return new RouteAnswer(HttpStatusCode.OK, status.ToJsonString());
     }
 
-    private static async Task<ContextPageViewModel> Shown(RouteAnswer status)
+    private static async Task<ContextPageViewModel> Shown(RouteAnswer status, bool withRefreshRow = true)
     {
         var api = new FakeSindriApi { MapStatusAnswer = status };
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         var catalog = new CatalogViewModel(clipboard, clock);
-        catalog.Show(_url, api, (await api.Commands(_url, Token)).Value);
+        if (withRefreshRow)
+        {
+            catalog.Show(_url, api, (await api.Commands(_url, Token)).Value);
+        }
+
         var follows = new List<Func<Uri, CancellationToken, Task>>();
         var page = new ContextPageViewModel(new ContextPorts(api, () => _url, clipboard, clock, catalog, follows.Add));
         await page.Opened(Token);
@@ -61,5 +65,21 @@ public sealed class ContextRulesOlderTests
         var page = await Shown(Status(rulesOlder));
 
         Assert.False(page.ShowRulesOlder);
+    }
+
+    [Fact]
+    public async Task Older_rules_line_has_no_command_text()
+    {
+        var page = await Shown(Status(rulesOlder: true));
+
+        Assert.DoesNotContain("sindri ", page.RulesOlderText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Older_rules_line_is_hidden_without_a_refresh_control()
+    {
+        var page = await Shown(Status(rulesOlder: true), withRefreshRow: false);
+
+        Assert.Equal((null, false), (page.RefreshControl, page.ShowRulesOlder));
     }
 }
