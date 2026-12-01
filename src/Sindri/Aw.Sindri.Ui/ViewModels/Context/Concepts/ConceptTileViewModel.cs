@@ -29,6 +29,9 @@ internal sealed class ConceptTileViewModel
     /// <summary>The zone the change date is read in.</summary>
     internal TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Utc;
 
+    /// <summary>How wide the row's bar draws, in pixels: 0 until the list sets the biggest concept's file count.</summary>
+    public double BarWidth => throw new NotSupportedException();
+
     /// <summary>"changed 13 Nov"; empty when the server gave no date.</summary>
     public string ChangedText => LastChanged is { } at ? Labels.ContextConceptChanged(at, Zone) : string.Empty;
 
