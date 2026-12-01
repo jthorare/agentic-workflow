@@ -96,7 +96,7 @@ internal static partial class WholeMapLayout
     internal static WholeMapGeometry PlaceConceptMap(WholeMapView map, double width = DefaultWidth, double stageWidth = 0, double stageHeight = 0)
     {
         ArgumentNullException.ThrowIfNull(map);
-        throw new NotSupportedException();
+        return AreaCanvasLayout.Place(map.Nodes ?? [], map.Edges ?? [], width, stageWidth, stageHeight, BandPlan.Concept);
     }
 
     /// <summary>
