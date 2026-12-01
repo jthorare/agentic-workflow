@@ -107,7 +107,7 @@ internal sealed partial class WholeMapView : UserControl
         if (string.Equals(e.PropertyName, nameof(WholeMapViewModel.FitGeneration), StringComparison.Ordinal))
         {
             _fitted = false;
-            _zoomBox = null;
+            _kept = null;
             Arrange();
         }
         else if (string.Equals(e.PropertyName, nameof(WholeMapViewModel.Head), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(WholeMapViewModel.Shown), StringComparison.Ordinal))
@@ -169,9 +169,9 @@ internal sealed partial class WholeMapView : UserControl
     {
         var fit = Math.Min(stage.Width / world.Width, stage.Height / world.Height);
         (WholeCanvas.MinZoom, WholeCanvas.MaxZoom) = WholeMapViewModel.ZoomLimits(fit);
-        if (_zoomBox is { } zoomBox)
+        if (_kept is { } kept)
         {
-            KeepZoom(zoomBox, stage);
+            KeepZoom(kept, stage);
         }
         else if (!_fitted || (WholeCanvas.View == _fitView && !WholeCanvas.IsMoving))
         {

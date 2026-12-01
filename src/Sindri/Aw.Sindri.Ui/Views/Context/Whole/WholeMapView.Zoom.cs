@@ -7,13 +7,14 @@ namespace Aw.Sindri.Ui.Views.Context.Whole;
 
 internal sealed partial class WholeMapView
 {
-    private Rect? _zoomBox;     // the box of the last zoom the view made (a search, an answer), kept while the camera stays on it
-    private ZoomView _zoomView;   // the view that zoom landed on
+    private readonly record struct KeptZoom(Rect Box, ZoomView View);
+
+    private KeptZoom? _kept;      // the last zoom the view made (a search, an answer): its box and the view it landed on, kept while the camera stays on it
     private Size _zoomStage;      // the stage it was fitted on
 
     private void OnFitRequested(object? sender, EventArgs e)
     {
-        _zoomBox = null;
+        _kept = null;
         WholeCanvas.Fit();
     }
 
@@ -21,20 +22,22 @@ internal sealed partial class WholeMapView
     {
         var box = new Rect(e.Value.X - 24, e.Value.Y - 24, e.Value.Width + 48, e.Value.Height + 48);
         WholeCanvas.FitBounds(box);
-        (_zoomBox, _zoomView, _zoomStage) = (box, WholeCanvas.Target, WholeCanvas.FitStage);
+        _kept = new KeptZoom(box, WholeCanvas.Target);
+        _zoomStage = WholeCanvas.FitStage;
     }
 
     // A zoom the view made stays on its box while the stage resizes; a camera the person moved (or a new world, or a fit) forgets it.
-    private void KeepZoom(Rect box, Size stage)
+    private void KeepZoom(KeptZoom kept, Size stage)
     {
-        if (ZoomView.ZoomNeedsRefit(_zoomView, _zoomStage, WholeCanvas.Target, stage))
+        if (ZoomView.ZoomNeedsRefit(kept.View, _zoomStage, WholeCanvas.Target, stage))
         {
-            WholeCanvas.FitBounds(box);
-            (_zoomView, _zoomStage) = (WholeCanvas.Target, stage);
+            WholeCanvas.FitBounds(kept.Box);
+            _kept = kept with { View = WholeCanvas.Target };
+            _zoomStage = stage;
         }
-        else if (WholeCanvas.Target != _zoomView)
+        else if (WholeCanvas.Target != kept.View)
         {
-            _zoomBox = null;
+            _kept = null;
         }
     }
 }
