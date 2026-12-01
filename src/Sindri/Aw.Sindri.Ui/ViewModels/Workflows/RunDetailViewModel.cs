@@ -14,6 +14,12 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     /// <summary>The run's id.</summary>
     public string Id { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The page's title: "test N" on a test run (#3200), the run's id otherwise.</summary>
+    public string Title => Id;
+
+    /// <summary>True when the run is a test run, as served.</summary>
+    public bool IsTest { get; private set => Set(ref field, value); }
+
     /// <summary>The served status word; empty before the first answer.</summary>
     public string Status { get; private set => Set(ref field, value); } = string.Empty;
 

@@ -44,7 +44,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         GraphEdit = new GraphEditViewModel(Editor, Runs, () => _url) { OpenNewStep = BeginNewStep };   // made with the page, not on first read: the canvas's Delete key raises on the graph, and the edit bar must already be listening
         Runs.StartTimedOut += (_, e) => Run.MarkDidNotStart(e.Value);   // one start deadline, owned by the runs model: the run page reads it, it starts no timer of its own
         Runs.PropertyChanged += (_, e) => { if (string.Equals(e.PropertyName, nameof(Runs.Title), StringComparison.Ordinal)) { NotifyCrumb(); } };
-        Run.PropertyChanged += (_, e) => { if (string.Equals(e.PropertyName, nameof(Run.Id), StringComparison.Ordinal)) { NotifyCrumb(); } };
+        Run.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(Run.Id) or nameof(Run.Title)) { NotifyCrumb(); } };
         WatchEditor();
         WatchFindings();
     }
@@ -69,7 +69,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     public string RetryText => Labels.WfTryAgain;
 
     /// <summary>The header's big title: the page on the list, the workflow's name on its runs, the run's id on a run.</summary>
-    public string PageTitle => _level switch { Level.Runs => Runs.Title, Level.Run => Run.Id, Level.Compare => Runs.Title, Level.List => Labels.Workflows, _ => Labels.Workflows };
+    public string PageTitle => _level switch { Level.Runs => Runs.Title, Level.Run => Run.Title, Level.Compare => Runs.Title, Level.List => Labels.Workflows, _ => Labels.Workflows };
 
     /// <summary>The crumb's accessible name: where it goes ("Back to Workflows"; "Back to Morning check's run" on a run opened through "Open that run").</summary>
     public string CrumbName => ReturnRun is null ? Labels.WfBackTo(CrumbText) : CrumbText;

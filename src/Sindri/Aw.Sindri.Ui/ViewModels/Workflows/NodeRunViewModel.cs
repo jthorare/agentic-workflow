@@ -30,6 +30,17 @@ internal sealed class NodeRunViewModel : ObservableObject
         (Node, ItemIndex, Agent, Restored) = (run.Node, run.ItemIndex, run.Agent, run.Restored);
     }
 
+    /// <summary>What a test run's step would have done, one sentence each as Sindri recorded them ("would have: notify 'Main gate red'"); empty on a live run and on a step that recorded none (#3200).</summary>
+    public IReadOnlyList<string> Would { get; } = [];
+
+    /// <summary>True when the step recorded "would have" rows.</summary>
+    public bool HasWould => Would.Count > 0;
+
+    /// <summary>The rows' heading.</summary>
+#pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
+    public string WouldHeading => Labels.WfWouldHeading;
+#pragma warning restore CA1822, MA0041
+
     /// <summary>True when a re-run copied this step from its source run, as served (#4785).</summary>
     public bool Restored { get; }
 
