@@ -1,5 +1,6 @@
 using System.Reflection;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 [Lane(TestLane.Unit)]
 public sealed class ConceptViewIsMemberListOnlyTests
 {
-    private static readonly string[] DrillMembers =
+    private static readonly string[] _drillMembers =
     [
         "DrillInto",
         "ExitDrill",
@@ -28,7 +29,7 @@ public sealed class ConceptViewIsMemberListOnlyTests
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         var members = typeof(WholeMapViewModel).GetMembers(all).Select(static m => m.Name).ToHashSet(StringComparer.Ordinal);
-        List<string> left = [.. DrillMembers.Where(members.Contains)];
+        List<string> left = [.. _drillMembers.Where(members.Contains)];
         if (typeof(WholeMapViewModel).Assembly.GetTypes().Any(static t => string.Equals(t.Name, "WholeMapBandDrill", StringComparison.Ordinal)))
         {
             left.Add("WholeMapBandDrill (type)");
