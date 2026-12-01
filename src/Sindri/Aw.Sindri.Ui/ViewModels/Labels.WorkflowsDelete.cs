@@ -39,6 +39,9 @@ internal static partial class Labels
     /// <summary>The same line when the run is not among the runs the page loaded (it is on an older page that Show older runs has not read), so the page can't see it end: Delete is on again. A filter that hides the run's row does not make it this case.</summary>
     internal const string WfDeleteRunUnseen = "Cancel sent. The run isn't in the runs loaded here, so check it before you delete.";
 
+    /// <summary>The same line when the run is among the runs loaded, on an older page, but its read by id failed just now, so the page can't see it end: Delete is on again (#4731).</summary>
+    internal const string WfDeleteRunUnread = "Cancel sent. The run couldn't be read just now, so check it before you delete.";
+
     /// <summary>The same line once the run has ended: "The run was cancelled.", or how else it ended.</summary>
     /// <param name="status">The run's served status.</param>
     /// <returns>The sentence.</returns>
