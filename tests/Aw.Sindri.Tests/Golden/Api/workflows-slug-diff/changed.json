@@ -1,0 +1,44 @@
+{
+  "slug": "morning-check",
+  "from": 1,
+  "to": 2,
+  "diff": {
+    "nodesAdded": [
+      {
+        "id": "report",
+        "kind": "Send notification",
+        "title": "Tell the team"
+      }
+    ],
+    "nodesRemoved": [],
+    "nodesChanged": [
+      {
+        "id": "agent",
+        "kind": "Run agent",
+        "title": "Check the repos closely",
+        "fields": [
+          {
+            "field": "title",
+            "caption": "Title",
+            "old": "Check the repos",
+            "new": "Check the repos closely"
+          },
+          {
+            "field": "prompt",
+            "caption": "What the agent should do",
+            "old": "Look for drift",
+            "new": "Look for drift and stale branches"
+          }
+        ]
+      }
+    ],
+    "edgesAdded": [
+      {
+        "from": "agent",
+        "to": "report"
+      }
+    ],
+    "edgesRemoved": [],
+    "isEmpty": false
+  }
+}

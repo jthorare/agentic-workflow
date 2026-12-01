@@ -183,6 +183,7 @@ public sealed class GoldenContractTests
         "todos-id",   // the app never calls GET /sindri/todos/{id}; the CLI's `todo show` does
         "todos-keep", "todos-keep-undo", "todos-hold-apply", "todos-hold-undo",   // the picks (todo Ph3b): the conflict and hold rows that call them are ui's Ph4
         "workflow-instances", "workflow-instance", "workflow-instance-fact", "workflow-status", "workflow-recipe", "workflow-recipes", "workflow-recipes-id-stats", "workflow-instances-start", "workflow-recipes-approve-all",   // the app has no Recipes or workflow-instance pages (the Workflows page reads only workflows, workflows-slug, workflows-slug-runs and workflow-runs-run); these routes stay served until the backend PR removes them
+        "workflows-slug-diff",   // #2977: GET /workflows/{slug}/diff, 'sindri wf diff' and workflow_diff; the revision diff view is a later PR, so its goldens (changed, same-revision) are read by no view yet and the refusals are ProblemDetails
         "workflow-challenges-app",   // q93: the app asks for no challenge any more; the route stays served until api removes it
         "setup-repos",   // POST /setup/repos (Add repo): the app's call and the job's progress are U3's (SO-U3)
         "setup-accounts",   // POST and DELETE /setup/accounts/github (first-run P5, #3321): the question 1 screen (first-run P11) reads the answer; its shape is docs/csharp/sindri.md "Accounts step"

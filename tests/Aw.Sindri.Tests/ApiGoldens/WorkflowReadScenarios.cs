@@ -13,7 +13,7 @@ namespace Aw.Sindri.Tests.ApiGoldens;
 /// The goldens of the workflow reads (issue 2258, PR 8a): 'GET /sindri/workflows', '/sindri/workflows/{slug}', '/sindri/workflows/{slug}/runs' and '/sindri/workflow-runs/{run}'. Each scenario seeds the
 /// workflows and runs it reads through the host's stores. The slugs match the write goldens of the same route (<see cref="WorkflowRunScenarios"/>), whose scenario names differ.
 /// </summary>
-internal static class WorkflowReadScenarios
+internal static partial class WorkflowReadScenarios
 {
     private static readonly WorkflowId _morning = WorkflowId.From("WF-00000000000000000000000000000001");
     private static readonly WorkflowId _weekly = WorkflowId.From("WF-00000000000000000000000000000002");
@@ -33,6 +33,7 @@ internal static class WorkflowReadScenarios
         ("workflow-runs-run", "agent-waiting"), ("workflow-runs-run", "agent-taken-over"), ("workflow-runs-run", "failed"),
         ("workflow-runs-run", "called-over-budget-parent"), ("workflow-runs-run", "called-over-budget"),
         ("workflow-runs-run", "rerun-restored"),
+        ("workflows-slug-diff", "changed"), ("workflows-slug-diff", "same-revision"), ("workflows-slug-diff", "revision-not-found"), ("workflows-slug-diff", "revision-missing"),
     ];
 
     /// <summary>Whether this class owns the scenario.</summary>
@@ -70,6 +71,8 @@ internal static class WorkflowReadScenarios
                 return await Ask(host, Get("/sindri/workflows/nope", human));
             case ("workflows-slug-runs", _):
                 return await RunsRead(host, scenario, human, ct);
+            case ("workflows-slug-diff", _):
+                return await DiffRead(host, scenario, human, ct);
             default:
                 return await RunRead(host, scenario, human, ct);
         }

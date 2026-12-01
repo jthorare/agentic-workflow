@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "SND-CLI-003",
+  "status": 400,
+  "detail": "send both saved revisions to compare as ?from=<n>&to=<m> (whole numbers 1 or more)",
+  "traceId": "<trace>"
+}

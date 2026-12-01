@@ -1,0 +1,13 @@
+{
+  "slug": "morning-check",
+  "from": 2,
+  "to": 2,
+  "diff": {
+    "nodesAdded": [],
+    "nodesRemoved": [],
+    "nodesChanged": [],
+    "edgesAdded": [],
+    "edgesRemoved": [],
+    "isEmpty": true
+  }
+}
