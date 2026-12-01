@@ -182,16 +182,19 @@
       <Grid x:Name="WholeConceptMapHost" IsVisible="{Binding ShowConceptMap}" RowDefinitions="Auto,Auto,*" Margin="12,0,12,12">
         <Border Height="{Binding #WholeConceptTabs.Bounds.Height}" Margin="0,12,0,8" />
         <TextBlock x:Name="WholeConceptMapCut" Grid.Row="1" Classes="caption subtle" Margin="0,0,0,8" Text="{Binding ConceptMapText}"
-                   IsVisible="{Binding ConceptMapText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding ConceptMapText}" />
+                   IsVisible="{Binding IsConceptMapReady}" AutomationProperties.Name="{Binding ConceptMapText}" />
         <Grid Grid.Row="2">
-          <ctl:ZoomBorder x:Name="WholeConceptMapCanvas" IsVisible="{Binding IsConceptMapReady}" AutomationProperties.Name="{Binding ConceptMapText}">
+          <ctl:ZoomBorder x:Name="WholeConceptMapCanvas" IsVisible="{Binding IsConceptMapReady}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.ConceptMapName}">
             <wv:WholeMapCanvas x:Name="WholeConceptMapWorld" />
           </ctl:ZoomBorder>
-          <TextBlock x:Name="WholeConceptMapLoading" Classes="body" VerticalAlignment="Top" Text="{Binding ConceptMapLoadingText}" IsVisible="{Binding IsConceptMapLoading}" AutomationProperties.Name="{Binding ConceptMapLoadingText}" />
+          <TextBlock x:Name="WholeConceptMapLoading" Classes="body" VerticalAlignment="Top" Text="{x:Static vm:WholeMapViewModel.ConceptMapLoadingText}" IsVisible="{Binding IsConceptMapLoading}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.ConceptMapLoadingText}" />
           <StackPanel x:Name="WholeConceptMapFailed" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding IsConceptMapFailed}">
-            <TextBlock Classes="body" Text="{Binding ConceptMapFailedText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConceptMapFailedText}" />
+            <TextBlock Classes="body" Text="{x:Static vm:WholeMapViewModel.ConceptMapFailedText}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.ConceptMapFailedText}" />
             <Button x:Name="WholeConceptMapRetry" Content="{Binding RetryText}" Click="OnConceptMapRetry" AutomationProperties.Name="{Binding RetryText}" />
           </StackPanel>
+          <TextBlock x:Name="WholeConceptMapEmpty" Classes="body" VerticalAlignment="Top" Text="{x:Static vm:WholeMapViewModel.ConceptMapEmptyText}" IsVisible="{Binding IsConceptMapEmpty}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.ConceptMapEmptyText}" />
+          <TextBlock x:Name="WholeConceptMapNote" Classes="caption subtle" VerticalAlignment="Bottom" Text="{Binding ConceptMapNote}"
+                     IsVisible="{Binding ConceptMapNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding ConceptMapNote}" />
         </Grid>
       </Grid>
 
