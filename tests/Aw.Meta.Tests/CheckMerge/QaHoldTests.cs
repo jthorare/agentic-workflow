@@ -10,7 +10,7 @@ using Aw.Meta.Testing;
 namespace Aw.Meta.Tests.CheckMerge;
 
 // #4773: a hold from the team's qa lane ("qa holds #N" or "HOLD #N") stops the review path like the reviewer's HOLD, in both
-// review modes, until the qa lane's "qa passed <head>" or a later "OK #N at <sha>" lifts it.
+// review modes, until the qa lane's "qa passed <head>" or a later "OK #N at <head>" lifts it (#4795: a stale-sha OK does not).
 public sealed class QaHoldTests
 {
     private const string Head = "0123456789abcdef0123456789abcdef01234567";

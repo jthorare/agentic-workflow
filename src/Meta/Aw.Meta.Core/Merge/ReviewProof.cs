@@ -124,14 +124,14 @@ public static partial class ReviewProof
         return standing;
     }
 
-    // What the qa lane's lines leave standing: a hold line and the shas of the "qa passed" lines that came after it.
+    // What the qa lane's lines leave standing: a hold line and the shas of the "qa passed" and "OK #pr at sha" lines that came after it.
     private readonly record struct QaStanding(string? Hold, IReadOnlyList<string> Passed)
     {
         public static QaStanding None => new(Hold: null, []);
     }
 
-    // One qa message, line by line: "qa holds #pr" or "HOLD #pr" sets the hold and forgets earlier passes; "OK #pr at sha" lifts it;
-    // "qa passed sha" (no pr on the line) is kept while a hold stands, and the check decides whether it names the head.
+    // One qa message, line by line: "qa holds #pr" or "HOLD #pr" sets the hold and forgets earlier passes; "OK #pr at sha" and
+    // "qa passed sha" (no pr on the line) are kept while a hold stands, and the check lifts the hold only when one names the head (#4795).
     private static QaStanding ReplayQa(string body, int pr, QaStanding standing)
     {
         var lines = body.Split('\n');
@@ -158,15 +158,14 @@ public static partial class ReviewProof
             return new QaStanding(line.Trim(), []);
         }
 
-        if (OkLine.Match(line) is { Success: true } ok && SamePr(ok, pr))
-        {
-            return QaStanding.None;
-        }
-
-        return standing.Hold is not null && QaLine.Match(line) is { Success: true } passed && passed.Groups["sha"].Success
-            ? standing with { Passed = [.. standing.Passed, passed.Groups["sha"].Value] }
-            : standing;
+        return standing.Hold is not null && PassSha(line, pr) is { } sha ? standing with { Passed = [.. standing.Passed, sha] } : standing;
     }
+
+    // The sha a qa line passes: "OK #pr at sha" for this pull request, or "qa passed sha"; null for any other line.
+    private static string? PassSha(string line, int pr) =>
+        OkLine.Match(line) is { Success: true } ok ? (SamePr(ok, pr) ? ok.Groups["sha"].Value : null)
+            : QaLine.Match(line) is { Success: true } passed && passed.Groups["sha"].Success ? passed.Groups["sha"].Value
+            : null;
 
     private static bool SamePr(Match match, int pr) =>
         int.TryParse(match.Groups["pr"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n == pr;
