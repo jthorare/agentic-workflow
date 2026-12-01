@@ -13,8 +13,9 @@ namespace Aw.Meta.Features.ProblemSync;
 /// problem.resolved and problem.overridden for the differences. A second run on the same file appends nothing. Two runs at once
 /// claim the edge by compare-and-set on the stored row, and only the one that wins appends. The row is written before the events and
 /// holds them in its pending list, so delivery is at least once: a process killed between the two, or an append that fails, leaves
-/// the events pending and the next run appends them first, then its own. A winner clears the list after the last append. An event
-/// can appear twice, when two runs both find the same pending events or a run dies after an append but before the clear. No file means
+/// the events pending and the next run appends them first, then its own. A winner clears the list after the last append. A run
+/// that loses the claim leaves pending events that appeared after its first read to the winner that is flushing them. An event
+/// can still appear twice, when two runs both start on the same leftover pending events or a run dies after an append but before the clear. No file means
 /// no open problems. A file that cannot be read, has another version or has no problems object never resolves anything: its producer's
 /// remembered problems stay open while the other files sync, and the response carries a warning; when every file there is unusable,
 /// nothing is written, so the retry guard's own fail-open still works. The events carry the key, kind, resource, tool and counts, never error text.
@@ -150,12 +151,19 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
     private async ValueTask<Result<SyncProblemsResponse>> Claim(string session, GuardSnapshot? current, IReadOnlyList<string> keep, CancellationToken cancellationToken)
     {
         var key = KvKeys.ProblemSync(session);
+        IReadOnlyList<PendingEvent>? leftovers = null;
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
             var stored = await values.Get(key, cancellationToken).ConfigureAwait(false);
             if (stored.IsError)
             {
                 return stored.Error;
+            }
+
+            var pending = ProblemMemory.Parse(stored.Value).Pending;
+            if (HasNewPending(pending, leftovers ??= pending))
+            {
+                return Counts([]);
             }
 
             var next = Plan(session, current, keep, stored.Value);
@@ -176,16 +184,20 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
                 continue;
             }
 
-            var failure = await Flush(key, next, json, cancellationToken).ConfigureAwait(false);
-            if (failure is { } error)
-            {
-                return error;
-            }
-
-            return Counts(next.Pending);
+            return await FlushCounted(key, next, json, cancellationToken).ConfigureAwait(false);
         }
 
         return Skipped("another problem-sync kept changing the stored set; nothing was written");
+    }
+
+    // Pending events in the row at this run's first read are leftovers of a dead or failed run: this run flushes them. Pending events
+    // that show up later belong to a live winner that is flushing them: leave them to it (the next sync diffs the files again).
+    private static bool HasNewPending(IReadOnlyList<PendingEvent> pending, IReadOnlyList<PendingEvent> leftovers) => pending.Any(e => !leftovers.Contains(e));
+
+    private async ValueTask<Result<SyncProblemsResponse>> FlushCounted(string key, ProblemMemory written, string writtenJson, CancellationToken cancellationToken)
+    {
+        var failure = await Flush(key, written, writtenJson, cancellationToken).ConfigureAwait(false);
+        return failure is { } error ? error : Counts(written.Pending);
     }
 
     // Appends the pending events in order. On a failure it keeps the ones not yet appended in the row (best effort) and returns the
