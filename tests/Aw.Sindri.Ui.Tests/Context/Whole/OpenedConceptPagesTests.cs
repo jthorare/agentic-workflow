@@ -27,14 +27,16 @@ public sealed class OpenedConceptPagesTests
         api.ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok([AConcepts.Concept(Billing, "Billing") with { SuggestedPages = keys }]));
 
     // The card knew the week page; a rebuild then suggests availability too, so the card says "1 new suggested page". Then the owner opens the concept: its member list is on the stage.
-    private static async Task<(ContextPageViewModel Page, Preferences Prefs)> Opened()
+    private static FakeSindriApi NewApi() => new()
     {
-        var api = new FakeSindriApi
-        {
-            WholeMapAnswer = query => query.Concept is null
-                ? ContextAnswers.WholeMap(query)
-                : new RouteAnswer(System.Net.HttpStatusCode.OK, JsonSerializer.Serialize(List(query.ConceptTab ?? "all"), SindriApiClient.Json)),
-        };
+        WholeMapAnswer = query => query.Concept is null
+            ? ContextAnswers.WholeMap(query)
+            : new RouteAnswer(System.Net.HttpStatusCode.OK, JsonSerializer.Serialize(List(query.ConceptTab ?? "all"), SindriApiClient.Json)),
+    };
+
+    private static async Task<(ContextPageViewModel Page, Preferences Prefs)> Opened(FakeSindriApi? served = null)
+    {
+        var api = served ?? NewApi();
         Rebuild(api, Week);
         var prefs = new Preferences(new InMemoryPreferencesStore());
         var page = await ConceptPage.Shown(api, prefs);
@@ -84,5 +86,18 @@ public sealed class OpenedConceptPagesTests
         Expect.Sequence(["Time-off request", "Schedule week", "Availability"], page.Whole.Pages.Rows.Select(static r => r.Name));
         Expect.True((await Seen(prefs)).Contains(Availability, StringComparer.Ordinal), "the section showed Availability, yet the seen store does not hold it");
         Expect.True(!page.Concepts.Find(Billing)!.HasNewSuggested, "the card still says: " + page.Concepts.Find(Billing)!.NewSuggestedText);
+    }
+
+    [Fact]
+    public async Task The_Pages_tab_asks_for_the_pages_only_answer()
+    {
+        var api = NewApi();
+        var (page, _) = await Opened(api);
+
+        page.Whole.ChooseTab("pages");
+        await page.ConceptPagesRead;
+
+        var asked = api.WholeMapAsked[^1];
+        Expect.Equal((Billing, "pages"), (asked.Concept, asked.ConceptTab));
     }
 }
