@@ -94,7 +94,7 @@ public sealed class FieldPickerRowsTests
         Assert.Equal("string", summary.Type);
         Assert.Null(summary.Sample);
         Assert.Equal("string", summary.DetailText);
-        Assert.Equal("Manual", rows.First(static r => string.Equals(r.Reference, "trigger.payload", StringComparison.Ordinal)).StepTitle);
+        Assert.Equal("When called", rows.First(static r => string.Equals(r.Reference, "trigger.payload", StringComparison.Ordinal)).StepTitle);
         Assert.Equal("object", rows.First(static r => string.Equals(r.Reference, "trigger.payload", StringComparison.Ordinal)).Type);   // "object?" shows without the question mark
     }
 
@@ -102,11 +102,14 @@ public sealed class FieldPickerRowsTests
     public async Task The_last_runs_values_fill_in_after_the_names()
     {
         ServeLastRun();
+        var held = new TaskCompletionSource();
+        _f.Server.WorkflowRunGates[LastRun] = held;   // the run read waits, so the names are seen before any value
         var editor = await EditorOn("post");
 
         var (rows, filled) = editor.OpenPicker();
         var summary = rows.Single(static r => string.Equals(r.Reference, "agent.summary", StringComparison.Ordinal));
         Assert.Null(summary.Sample);   // names show at once
+        held.SetResult();
         await filled;
 
         Assert.Equal("no drift", summary.Sample);
