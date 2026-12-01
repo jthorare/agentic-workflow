@@ -3,7 +3,7 @@ using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>The flags of 'sindri wf trigger-events': <c>--kind K [--connection C] [--filter F] [--limit N] [--json]</c>, turned into the route's query. The route checks the values, so a bad one gets the same SND-CLI-003 over HTTP, MCP and here.</summary>
+/// <summary>The flags of 'sindri wf trigger-events': <c lang="text">--kind K [--connection C] [--filter F] [--limit N] [--json]</c>, turned into the route's query. The route checks the values, so a bad one gets the same SND-CLI-003 over HTTP, MCP and here.</summary>
 internal static class WfTriggerEventsArgs
 {
     internal const string Usage = "usage: sindri wf trigger-events --kind <kind> [--connection <name>] [--filter <expression>] [--limit <n>] [--json]";
