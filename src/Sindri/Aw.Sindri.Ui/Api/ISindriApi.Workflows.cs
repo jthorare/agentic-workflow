@@ -156,6 +156,21 @@ internal partial interface ISindriApi
     /// <returns>The revision that runs, SND-GRAPH-008 for an unknown workflow, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowActivated>> ActivateWorkflow(Uri api, string slug, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/workflows/{slug}/activate with untestedOk: turns the newest revision on although it has no passing test run (the "Activate anyway" confirm, #3200). Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="slug">The workflow.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The revision that runs, SND-GRAPH-008 for an unknown workflow, or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowActivated>> ActivateUntestedWorkflow(Uri api, string slug, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/workflows/{slug}/test: starts a test run of the newest revision (fenced, or with the model when asked; the app never asks for agents). Sent once, never retried (#3200).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="slug">The workflow.</param>
+    /// <param name="withModel">True to let prompt steps call the model for real.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The test run started, a refusal as served (the validate findings, SND-GRAPH-*), or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowTestStarted>> TestWorkflow(Uri api, string slug, bool withModel, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/workflows/{slug}/pause: turns the workflow off; its revisions stay saved. Sent once.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>

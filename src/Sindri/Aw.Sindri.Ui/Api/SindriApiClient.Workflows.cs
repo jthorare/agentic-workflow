@@ -116,6 +116,14 @@ internal sealed partial class SindriApiClient
         Call<WorkflowActivated>(api, HttpMethod.Post, WorkflowRoutes.Activate(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new ActivateWorkflowBody(Revision: null), Json)));
 
     /// <inheritdoc />
+    public Task<Result<WorkflowActivated>> ActivateUntestedWorkflow(Uri api, string slug, CancellationToken cancellationToken) =>
+        Call<WorkflowActivated>(api, HttpMethod.Post, WorkflowRoutes.Activate(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new ActivateWorkflowBody(Revision: null, IfLatest: false, UntestedOk: true), Json)));
+
+    /// <inheritdoc />
+    public Task<Result<WorkflowTestStarted>> TestWorkflow(Uri api, string slug, bool withModel, CancellationToken cancellationToken) =>
+        Call<WorkflowTestStarted>(api, HttpMethod.Post, WorkflowRoutes.Test(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new TestWorkflowBody(Revision: null, Trigger: null, TriggerEvent: null, Pins: null, WithModel: withModel, WithAgents: false), Json)));
+
+    /// <inheritdoc />
     public Task<Result<WorkflowPaused>> PauseWorkflow(Uri api, string slug, CancellationToken cancellationToken) =>
         Call<WorkflowPaused>(api, HttpMethod.Post, WorkflowRoutes.Pause(slug), cancellationToken);
 
