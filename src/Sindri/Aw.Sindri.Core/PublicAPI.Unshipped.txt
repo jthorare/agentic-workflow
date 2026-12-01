@@ -25945,9 +25945,6 @@ static Aw.Sindri.Core.Home.HomeRevive.Decide(System.DateTimeOffset doneAt, strin
 static Aw.Sindri.Core.Home.HomeRevive.ActivityOf(Aw.Sindri.Core.Home.HomeRow! fresh) -> Aw.Sindri.Core.Home.HomeActivity!
 Aw.Sindri.Core.Home.IHomeActivityReader
 Aw.Sindri.Core.Home.IHomeActivityReader.Latest(Aw.Sindri.Core.Home.HomeRow! row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Home.HomeActivity!>!>
-Aw.Sindri.Core.Home.HomePlan.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Raised, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Changed, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>! Cleared, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeWaking!>! Revived) -> void
-Aw.Sindri.Core.Home.HomePlan.Revived.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeWaking!>!
-Aw.Sindri.Core.Home.HomePlan.HomePlan(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Raised, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Changed, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>! Cleared, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeWaking!>! Revived) -> void
 Aw.Sindri.Core.Home.HomeWaking
 Aw.Sindri.Core.Home.HomeWaking.<Clone>$() -> Aw.Sindri.Core.Home.HomeWaking!
 Aw.Sindri.Core.Home.HomeWaking.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version) -> void
