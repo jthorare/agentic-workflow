@@ -31,6 +31,14 @@ public sealed record WorkflowRevisionDiff(
         ArgumentNullException.ThrowIfNull(older);
         ArgumentNullException.ThrowIfNull(newer);
         ArgumentNullException.ThrowIfNull(catalog);
-        return new WorkflowRevisionDiff([], [], [], [], []);   // red: the stub
+        var kinds = new DiffKinds(catalog);
+        return new WorkflowRevisionDiff(Missing(newer.Nodes, older.Nodes, kinds), Missing(older.Nodes, newer.Nodes, kinds), [], [], []);
+    }
+
+    // the steps of 'source' whose id 'other' lacks, in source's order
+    private static List<DiffNode> Missing(IReadOnlyList<GraphNode> source, IReadOnlyList<GraphNode> other, DiffKinds kinds)
+    {
+        var known = other.Select(static n => n.Id.Value).ToHashSet(StringComparer.Ordinal);
+        return [.. source.Where(n => !known.Contains(n.Id.Value)).Select(n => new DiffNode(n.Id, kinds.Of(n.Type), n.Title))];
     }
 }
