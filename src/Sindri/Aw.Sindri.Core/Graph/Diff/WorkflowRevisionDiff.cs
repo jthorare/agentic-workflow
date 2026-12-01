@@ -1,0 +1,36 @@
+using Aw.Sindri.Core.Graph.Blocks;
+
+namespace Aw.Sindri.Core.Graph.Diff;
+
+/// <summary>
+/// What changes from one revision of a workflow to another: the steps added, removed and changed, and the edges added and removed.
+/// A step is the same step when its id is the same. An edge is the same edge when its source, output and target are the same.
+/// </summary>
+/// <param name="NodesAdded">Steps only the newer revision has, in its order.</param>
+/// <param name="NodesRemoved">Steps only the older revision has, in its order.</param>
+/// <param name="NodesChanged">Steps both have whose kind, title, failure rule or settings differ, in the newer revision's order.</param>
+/// <param name="EdgesAdded">Edges only the newer revision has.</param>
+/// <param name="EdgesRemoved">Edges only the older revision has.</param>
+public sealed record WorkflowRevisionDiff(
+    IReadOnlyList<DiffNode> NodesAdded,
+    IReadOnlyList<DiffNode> NodesRemoved,
+    IReadOnlyList<DiffNodeChange> NodesChanged,
+    IReadOnlyList<GraphEdge> EdgesAdded,
+    IReadOnlyList<GraphEdge> EdgesRemoved)
+{
+    /// <summary>True when the two revisions have the same steps, settings and edges.</summary>
+    public bool IsEmpty => NodesAdded.Count == 0 && NodesRemoved.Count == 0 && NodesChanged.Count == 0 && EdgesAdded.Count == 0 && EdgesRemoved.Count == 0;
+
+    /// <summary>Compares two graphs.</summary>
+    /// <param name="older">The graph before.</param>
+    /// <param name="newer">The graph after.</param>
+    /// <param name="catalog">The blocks, for each kind's title and each setting's caption.</param>
+    /// <returns>What changes from <paramref name="older"/> to <paramref name="newer"/>.</returns>
+    public static WorkflowRevisionDiff Between(GraphSpec older, GraphSpec newer, IGraphBlockCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(older);
+        ArgumentNullException.ThrowIfNull(newer);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return new WorkflowRevisionDiff([], [], [], [], []);   // red: the stub
+    }
+}

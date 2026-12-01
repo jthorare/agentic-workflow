@@ -25868,3 +25868,77 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Graph.Diff.DiffNode
+Aw.Sindri.Core.Graph.Diff.DiffNode.<Clone>$() -> Aw.Sindri.Core.Graph.Diff.DiffNode!
+Aw.Sindri.Core.Graph.Diff.DiffNode.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Id, out string! Kind, out string? Title) -> void
+Aw.Sindri.Core.Graph.Diff.DiffNode.Equals(Aw.Sindri.Core.Graph.Diff.DiffNode? other) -> bool
+Aw.Sindri.Core.Graph.Diff.DiffNode.DiffNode(Aw.Sindri.Core.Graph.Ids.NodeId Id, string! Kind, string? Title) -> void
+Aw.Sindri.Core.Graph.Diff.DiffNode.Id.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Diff.DiffNode.Id.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffNode.Kind.get -> string!
+Aw.Sindri.Core.Graph.Diff.DiffNode.Kind.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffNode.Title.get -> string?
+Aw.Sindri.Core.Graph.Diff.DiffNode.Title.init -> void
+override Aw.Sindri.Core.Graph.Diff.DiffNode.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Diff.DiffNode.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Diff.DiffNode.ToString() -> string!
+static Aw.Sindri.Core.Graph.Diff.DiffNode.operator !=(Aw.Sindri.Core.Graph.Diff.DiffNode? left, Aw.Sindri.Core.Graph.Diff.DiffNode? right) -> bool
+static Aw.Sindri.Core.Graph.Diff.DiffNode.operator ==(Aw.Sindri.Core.Graph.Diff.DiffNode? left, Aw.Sindri.Core.Graph.Diff.DiffNode? right) -> bool
+Aw.Sindri.Core.Graph.Diff.DiffField
+Aw.Sindri.Core.Graph.Diff.DiffField.<Clone>$() -> Aw.Sindri.Core.Graph.Diff.DiffField!
+Aw.Sindri.Core.Graph.Diff.DiffField.Deconstruct(out string! Field, out string! Caption, out string? Old, out string? New) -> void
+Aw.Sindri.Core.Graph.Diff.DiffField.Equals(Aw.Sindri.Core.Graph.Diff.DiffField? other) -> bool
+Aw.Sindri.Core.Graph.Diff.DiffField.DiffField(string! Field, string! Caption, string? Old, string? New) -> void
+Aw.Sindri.Core.Graph.Diff.DiffField.Field.get -> string!
+Aw.Sindri.Core.Graph.Diff.DiffField.Field.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffField.Caption.get -> string!
+Aw.Sindri.Core.Graph.Diff.DiffField.Caption.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffField.Old.get -> string?
+Aw.Sindri.Core.Graph.Diff.DiffField.Old.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffField.New.get -> string?
+Aw.Sindri.Core.Graph.Diff.DiffField.New.init -> void
+override Aw.Sindri.Core.Graph.Diff.DiffField.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Diff.DiffField.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Diff.DiffField.ToString() -> string!
+static Aw.Sindri.Core.Graph.Diff.DiffField.operator !=(Aw.Sindri.Core.Graph.Diff.DiffField? left, Aw.Sindri.Core.Graph.Diff.DiffField? right) -> bool
+static Aw.Sindri.Core.Graph.Diff.DiffField.operator ==(Aw.Sindri.Core.Graph.Diff.DiffField? left, Aw.Sindri.Core.Graph.Diff.DiffField? right) -> bool
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.<Clone>$() -> Aw.Sindri.Core.Graph.Diff.DiffNodeChange!
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Id, out string! Kind, out string? Title, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffField!>! Fields) -> void
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Equals(Aw.Sindri.Core.Graph.Diff.DiffNodeChange? other) -> bool
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.DiffNodeChange(Aw.Sindri.Core.Graph.Ids.NodeId Id, string! Kind, string? Title, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffField!>! Fields) -> void
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Id.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Id.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Kind.get -> string!
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Kind.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Title.get -> string?
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Title.init -> void
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Fields.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffField!>!
+Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Fields.init -> void
+override Aw.Sindri.Core.Graph.Diff.DiffNodeChange.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Diff.DiffNodeChange.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Diff.DiffNodeChange.ToString() -> string!
+static Aw.Sindri.Core.Graph.Diff.DiffNodeChange.operator !=(Aw.Sindri.Core.Graph.Diff.DiffNodeChange? left, Aw.Sindri.Core.Graph.Diff.DiffNodeChange? right) -> bool
+static Aw.Sindri.Core.Graph.Diff.DiffNodeChange.operator ==(Aw.Sindri.Core.Graph.Diff.DiffNodeChange? left, Aw.Sindri.Core.Graph.Diff.DiffNodeChange? right) -> bool
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.<Clone>$() -> Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff!
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNode!>! NodesAdded, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNode!>! NodesRemoved, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNodeChange!>! NodesChanged, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.GraphEdge!>! EdgesAdded, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.GraphEdge!>! EdgesRemoved) -> void
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.Equals(Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff? other) -> bool
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.WorkflowRevisionDiff(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNode!>! NodesAdded, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNode!>! NodesRemoved, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNodeChange!>! NodesChanged, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.GraphEdge!>! EdgesAdded, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.GraphEdge!>! EdgesRemoved) -> void
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.NodesAdded.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNode!>!
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.NodesAdded.init -> void
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.NodesRemoved.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNode!>!
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.NodesRemoved.init -> void
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.NodesChanged.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Diff.DiffNodeChange!>!
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.NodesChanged.init -> void
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.EdgesAdded.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.GraphEdge!>!
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.EdgesAdded.init -> void
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.EdgesRemoved.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.GraphEdge!>!
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.EdgesRemoved.init -> void
+override Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.ToString() -> string!
+static Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.operator !=(Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff? left, Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff? right) -> bool
+static Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.operator ==(Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff? left, Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff? right) -> bool
+Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.IsEmpty.get -> bool
+static Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff.Between(Aw.Sindri.Core.Graph.GraphSpec! older, Aw.Sindri.Core.Graph.GraphSpec! newer, Aw.Sindri.Core.Graph.Blocks.IGraphBlockCatalog! catalog) -> Aw.Sindri.Core.Graph.Diff.WorkflowRevisionDiff!
