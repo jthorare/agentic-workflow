@@ -520,4 +520,39 @@ public sealed class SyncProblemsTests
         Assert.Equal(0, response.Resolved);
         Assert.Equal(["problem.opened"], await Kinds());
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_feed_file_that_does_not_parse_is_named_by_its_producer_as_a_problem_feed_file()
+    {
+        _files.PutFeed("context-guard", S1, "{ not json");
+
+        var response = await Sync();
+
+        Assert.Equal("the context-guard problem feed file is not valid JSON", response.Warning);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_retry_guard_file_that_does_not_parse_keeps_the_retry_guard_wording()
+    {
+        _files.Put(S1, "{ not json");
+
+        var response = await Sync();
+
+        Assert.Equal("the retry guard state file is not valid JSON", response.Warning);
+    }
+
+    // The same file config/lib/tests/context-guard.test.sh compares with what the real hook writes, so the hook's key format and
+    // the key aw-meta opens cannot drift apart.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_feed_file_the_context_guard_hook_writes_opens_one_problem_with_the_hooks_key()
+    {
+        _files.PutFeed("context-guard", "s1", await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "ProblemSync", "Golden", "context-guard-feed.json"), TestContext.Current.CancellationToken));
+
+        var response = await Sync("s1");
+
+        Assert.Null(response.Warning);
+        var opened = Assert.Single(await Written());
+        Assert.Equal("problem.opened", opened.Kind);
+        Assert.Equal("s1|context-high|main|context-guard/1", Field(opened, "key"));
+    }
 }

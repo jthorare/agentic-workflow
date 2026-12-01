@@ -26,6 +26,10 @@ contract: bump `v`.
   `printf '%(%s)T'`, so `ts` is null) only a `SessionStart` sweeps.
 - `AW_JUDGE_CHILD` set (a hook run by the judge's own model call): nothing is written. `AW_HOOK_COST_DISABLE=1`: nothing is
   written. The writer never calls judge, aw-meta or any other toolkit CLI.
+- **A Sindri Step keeps no records.** The sandbox plan lists `hook-costs` as absent (`HookInventory`, `StatePathKind.Absent`): the
+  folder is not mounted into a Step, by design. `config/lib/hook-cost.sh` therefore writes nothing there, and neither do the
+  watchdog markers under `hook-costs/wd/` or the over flags under `meta/hook-costs/over/`. `aw-meta hook-costs` never shows
+  a Step's hooks, so a Step's hook time is not measured at all.
 
 ## Fields
 
