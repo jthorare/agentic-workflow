@@ -26,7 +26,7 @@ internal sealed class RunFailureViewModel : ObservableObject
     {
         (_command, _rerun, Step) = (failure.FixCommand, rerun, failure.Step);
         revisions ??= new RerunRevision(0);
-        (_runNewer, RerunNoteText, RunNewerText) = (revisions.Start, revisions.NoteText, revisions.NewerText);
+        (_runNewer, HasLaterEdits, RerunNoteText, RunNewerText) = (revisions.Start, revisions.HasLaterEdits, revisions.NoteText, revisions.NewerText);
         HeadingText = Labels.WfFailedAt(failure.Step);
         SentenceText = failure.Sentence;
         DetailText = detail;
@@ -41,6 +41,8 @@ internal sealed class RunFailureViewModel : ObservableObject
     }
 
     private string Step { get; }
+
+    private bool HasLaterEdits { get; }
 
     /// <summary>"Failed at Check".</summary>
     public string HeadingText { get; }
@@ -90,8 +92,8 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The button's accessible name: the visible "Re-run {step}" plus "from here", so the name holds the label (#4787).</summary>
     public string RerunName => Labels.WfRerunStepName(Step);
 
-    /// <summary>True when the caption under the re-run button shows: only when a newer revision is offered, so there are edits the re-run leaves out (#4787).</summary>
-    public bool HasRerunNote => CanRerun && ShowRunNewer;
+    /// <summary>True when the caption under the re-run button shows: only when a newer revision is saved, so there are edits the re-run leaves out (#4787), even when the card can't start that revision (#4825).</summary>
+    public bool HasRerunNote => CanRerun && HasLaterEdits;
 
     /// <summary>The caption under the re-run button: "Re-run uses revision 1, without your later edits", because a re-run keeps the run's revision (#4787).</summary>
     public string RerunNoteText { get; }
@@ -107,7 +109,6 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <returns>A task that completes when the answer is shown.</returns>
     internal Task RunNewer(CancellationToken cancellationToken) => _runNewer?.Invoke(cancellationToken) ?? Task.CompletedTask;
 
-
     /// <summary>Runs the run again from the failed step.</summary>
     /// <param name="cancellationToken">Cancels the call and the reads.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
@@ -116,7 +117,7 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The heading over the engine's text.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string DetailsHeading => Labels.WfFailureDetails;
-#pragma warning restore CA1822, MA0041, IDE0060
+#pragma warning restore CA1822, MA0041
 
     /// <summary>The engine's text, as served.</summary>
     public string DetailText { get; }
