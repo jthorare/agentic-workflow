@@ -17,6 +17,7 @@ internal static class WfTestCommand
 {
     private const string Usage = "usage: sindri wf test <slug> [--revision <n>] [--payload JSON] [--with-model] [--with-agents] [--json]";
     private const int Failed = 3;
+    private static readonly HashSet<string> _ended = new(["succeeded", "failed", "cancelled"], StringComparer.Ordinal);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(500);
 
     internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct, TimeSpan? poll = null)
@@ -46,14 +47,18 @@ internal static class WfTestCommand
             return await output.Error(ended.Error).ConfigureAwait(false);
         }
 
-        var passed = string.Equals(ended.Value.Value.Status, "succeeded", StringComparison.Ordinal);
+        return await Report(output, started.Value.Value.Run.Value, ended.Value, json).ConfigureAwait(false);
+    }
+
+    private static async Task<int> Report(Output output, string run, ApiAnswer<GetWorkflowRunResponse> ended, bool json)
+    {
+        var passed = string.Equals(ended.Value.Status, "succeeded", StringComparison.Ordinal);
         if (json)
         {
-            return await output.Raw(ended.Value.Body, passed ? 0 : Failed).ConfigureAwait(false);
+            return await output.Raw(ended.Body, passed ? 0 : Failed).ConfigureAwait(false);
         }
 
-        var run = started.Value.Value.Run.Value;
-        var line = passed ? $"passed {run}" : ended.Value.Value.Error is { } why ? $"{ended.Value.Value.Status} {run}: {why}" : $"{ended.Value.Value.Status} {run}";
+        var line = passed ? $"passed {run}" : ended.Value.Error is { } why ? $"{ended.Value.Status} {run}: {why}" : $"{ended.Value.Status} {run}";
         return await output.Text(line + "\n", passed ? 0 : Failed).ConfigureAwait(false);
     }
 
@@ -63,7 +68,7 @@ internal static class WfTestCommand
         while (true)
         {
             var read = await desk.Client.Get<GetWorkflowRunResponse>("/sindri/workflow-runs/" + Uri.EscapeDataString(run), ct).ConfigureAwait(false);
-            if (read.IsError || read.Value.Value.Status is "succeeded" or "failed" or "cancelled")
+            if (read.IsError || _ended.Contains(read.Value.Value.Status))
             {
                 return read;
             }
@@ -72,56 +77,97 @@ internal static class WfTestCommand
         }
     }
 
+    private sealed class Options
+    {
+        internal string? Slug { get; set; }
+
+        internal int? Revision { get; set; }
+
+        internal JsonNode? Trigger { get; set; }
+
+        internal bool Json { get; set; }
+
+        internal bool Model { get; set; }
+
+        internal bool Agents { get; set; }
+    }
+
     private static Result<(string Slug, TestWorkflowBody Body, bool Json)> Parse(string[] args)
     {
-        string? slug = null;
-        int? revision = null;
-        JsonNode? trigger = null;
-        bool json = false, model = false, agents = false;
+        var options = new Options();
         for (var i = 0; i < args.Length; i++)
         {
-            switch (args[i])
+            var next = Apply(options, args, i);
+            if (next.IsError)
             {
-                case "--json":
-                    json = true;
-                    break;
-                case "--with-model":
-                    model = true;
-                    break;
-                case "--with-agents":
-                    agents = true;
-                    break;
-                case "--revision" when i + 1 < args.Length && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1:
-                    revision = number;
-                    i++;
-                    break;
-                case "--revision":
-                    return Bad("'--revision' needs a revision number of 1 or more");
-                case "--payload" when i + 1 < args.Length:
-                    var read = Payload(args[++i]);
-                    if (read.IsError)
-                    {
-                        return read.Error;
-                    }
-
-                    trigger = read.Value;
-                    break;
-                case "--payload":
-                    return Bad("'--payload' needs a JSON object");
-                case var flag when flag.StartsWith('-'):
-                    return Bad($"'{flag}' isn't an option");
-                default:
-                    if (slug is not null)
-                    {
-                        return Bad($"'{args[i]}' is one argument too many");
-                    }
-
-                    slug = args[i];
-                    break;
+                return next.Error;
             }
+
+            i = next.Value;
         }
 
-        return slug is null ? Bad("wf test needs a workflow slug") : (slug, new TestWorkflowBody(revision, trigger, TriggerEvent: null, Pins: null, model, agents), json);
+        return options.Slug is null
+            ? Bad<(string Slug, TestWorkflowBody Body, bool Json)>("wf test needs a workflow slug")
+            : (options.Slug, new TestWorkflowBody(options.Revision, options.Trigger, TriggerEvent: null, Pins: null, options.Model, options.Agents), options.Json);
+    }
+
+    // Takes the argument at i (and its value when it has one); answers the index of the last argument it used.
+    private static Result<int> Apply(Options options, string[] args, int i)
+    {
+        switch (args[i])
+        {
+            case "--json":
+                options.Json = true;
+                return i;
+            case "--with-model":
+                options.Model = true;
+                return i;
+            case "--with-agents":
+                options.Agents = true;
+                return i;
+            case "--revision":
+                return Revision(options, args, i);
+            case "--payload":
+                return PayloadArgument(options, args, i);
+            case var flag when flag.StartsWith('-'):
+                return Bad<int>($"'{flag}' isn't an option");
+            default:
+                if (options.Slug is not null)
+                {
+                    return Bad<int>($"'{args[i]}' is one argument too many");
+                }
+
+                options.Slug = args[i];
+                return i;
+        }
+    }
+
+    private static Result<int> Revision(Options options, string[] args, int i)
+    {
+        if (i + 1 < args.Length && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1)
+        {
+            options.Revision = number;
+            return i + 1;
+        }
+
+        return Bad<int>("'--revision' needs a revision number of 1 or more");
+    }
+
+    private static Result<int> PayloadArgument(Options options, string[] args, int i)
+    {
+        if (i + 1 >= args.Length)
+        {
+            return Bad<int>("'--payload' needs a JSON object");
+        }
+
+        var read = Payload(args[i + 1]);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        options.Trigger = read.Value;
+        return i + 1;
     }
 
     // The server checks that the payload is an object (SND-GRAPH-106); here it only has to be JSON, so the body can carry it as JSON.
@@ -133,9 +179,9 @@ internal static class WfTestCommand
         }
         catch (JsonException e)
         {
-            return Bad($"the payload is not valid JSON: {e.Message}").Error;
+            return Bad<JsonNode?>($"the payload is not valid JSON: {e.Message}");
         }
     }
 
-    private static Result<(string Slug, TestWorkflowBody Body, bool Json)> Bad(string problem) => SindriErrors.InvalidInput.With($"{problem} ({Usage})");
+    private static Result<T> Bad<T>(string problem) => SindriErrors.InvalidInput.With($"{problem} ({Usage})");
 }
