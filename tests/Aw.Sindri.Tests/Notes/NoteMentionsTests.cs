@@ -1,10 +1,11 @@
+using System.Globalization;
 using Aw.Sindri.Core.Notes;
 
 namespace Aw.Sindri.Tests.Notes;
 
 public sealed class NoteMentionsTests
 {
-    private static string Show(IReadOnlyList<NoteMention> hits) => string.Join('|', hits.Select(h => FormattableString.Invariant($"{h.Start}+{h.Length}")));
+    private static string Show(IReadOnlyList<NoteMention> hits) => string.Join('|', hits.Select(h => string.Create(CultureInfo.InvariantCulture, $"{h.Start}+{h.Length}")));
 
     private static NoteMention At(string text, string needle, int nth = 0)
     {
