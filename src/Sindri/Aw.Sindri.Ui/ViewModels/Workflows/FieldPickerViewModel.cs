@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>
 /// The "/" field picker of one step field (#3033): the rows it offers, the filter typed after the slash, the selected row and the edit that picking makes. It opens when "/" is typed
-/// into an empty field or right after "{{" (never inside a URL or "owner/repo"), or when a fix asks for it; Esc closes only the picker.
+/// at the start of a field or after whitespace with nothing but whitespace after it, or right after "{{" (never glued to a character, as in a URL or "owner/repo"), or when a fix asks for it; Esc closes only the picker.
 /// </summary>
 internal sealed class FieldPickerViewModel : ObservableObject
 {
@@ -47,7 +47,7 @@ internal sealed class FieldPickerViewModel : ObservableObject
     /// <summary>Completes when the last values were read into the rows of the picker's latest opening (tests await it).</summary>
     internal Task Filled { get; private set; } = Task.CompletedTask;
 
-    /// <summary>True when a "/" typed at <paramref name="slashAt"/> may open the picker: the field is empty around it, or it follows "{{" (never for a bare field).</summary>
+    /// <summary>True when a "/" typed at <paramref name="slashAt"/> may open the picker: it starts the field or follows whitespace with only whitespace after it, or it follows "{{" (never for a bare field).</summary>
     /// <param name="text">The field's text with the slash in it.</param>
     /// <param name="slashAt">Where the slash is.</param>
     /// <param name="bare">True for a field that takes bare references.</param>
@@ -60,7 +60,8 @@ internal sealed class FieldPickerViewModel : ObservableObject
         }
 
         var before = text[..slashAt];
-        return (string.IsNullOrWhiteSpace(before) && string.IsNullOrWhiteSpace(text[(slashAt + 1)..])) || (!bare && before.TrimEnd().EndsWith("{{", StringComparison.Ordinal));
+        var startsWord = before.Length == 0 || char.IsWhiteSpace(before[^1]);   // a slash glued to the character before it ("https:/", "owner/") is text
+        return (startsWord && string.IsNullOrWhiteSpace(text[(slashAt + 1)..])) || (!bare && before.TrimEnd().EndsWith("{{", StringComparison.Ordinal));
     }
 
     /// <summary>Opens the picker for a "/" just typed: the caret sits right after it.</summary>
