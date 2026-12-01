@@ -25887,3 +25887,13 @@ Aw.Sindri.Core.Notes.NoteOpenTask.NoteOpenTask(System.DateOnly day, string! text
 Aw.Sindri.Core.Notes.NoteOpenTask.Text.get -> string!
 Aw.Sindri.Core.Notes.NoteOpenTasks
 static Aw.Sindri.Core.Notes.NoteOpenTasks.Carry(System.Collections.Generic.IReadOnlyDictionary<System.DateOnly, string!>! earlier) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Notes.NoteOpenTask!>!
+Aw.Sindri.Core.Notes.NotePath
+static Aw.Sindri.Core.Notes.NotePath.Normalize(string! relative) -> string?
+Aw.Sindri.Core.Notes.ObsidianDailySettings
+Aw.Sindri.Core.Notes.ObsidianDailySettings.Folder.get -> string?
+Aw.Sindri.Core.Notes.ObsidianDailySettings.Format.get -> string?
+Aw.Sindri.Core.Notes.ObsidianDailySettings.ObsidianDailySettings(string? folder, string? format, string? template) -> void
+Aw.Sindri.Core.Notes.ObsidianDailySettings.Template.get -> string?
+Aw.Sindri.Core.Notes.ObsidianDailySettingsReader
+const Aw.Sindri.Core.Notes.ObsidianDailySettingsReader.MaxBytes = 65536 -> int
+static Aw.Sindri.Core.Notes.ObsidianDailySettingsReader.Parse(System.ReadOnlySpan<byte> json) -> Aw.Sindri.Core.Notes.ObsidianDailySettings?
