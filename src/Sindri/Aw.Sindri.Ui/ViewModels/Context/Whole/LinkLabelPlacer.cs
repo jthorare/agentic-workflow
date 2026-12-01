@@ -37,7 +37,7 @@ internal static class LinkLabelPlacer
         var (turnedFrom, turnedTo) = (Turned(from), Turned(to));
         (double Width, double Height) turnedLabel = (label.Height, label.Width);
         (double X1, double Y1, double X2, double Y2) turnedDrawn = (drawn.Y1, drawn.X1, drawn.Y2, drawn.X2);
-        var centred = Centred(turnedFrom, turnedTo, turnedLabel).Select(Turned).Concat(Centred(from, to, label));
+        var centred = Centred(turnedFrom, turnedTo, turnedLabel, turnedDrawn).Select(Turned).Concat(Centred(from, to, label, drawn));
         if (FirstFree(centred, obstacles) is { } middle)
         {
             return middle;   // both centres first: a label that had a place keeps it
@@ -113,13 +113,17 @@ internal static class LinkLabelPlacer
         return (low, Math.Max(low, bottom.Y - (Clearance / 2) - height), top.Bottom + ((rise - height) / 2));
     }
 
-    // The label on the middle of the gap, half way between the two nodes' centres.
-    private static IEnumerable<WholeRect> Centred(WholeRect a, WholeRect b, (double Width, double Height) label)
+    // The label on the middle of the gap, half way up between the two nodes. Its centre is on the line the canvas draws when that line rises (#4677): an opened
+    // area draws a link from side to side, so the midpoint of the two centres is off it by a quarter of the difference of the widths. Else it is the midpoint.
+    private static IEnumerable<WholeRect> Centred(WholeRect a, WholeRect b, (double Width, double Height) label, (double X1, double Y1, double X2, double Y2) drawn)
     {
-        if (Gap(a, b, label.Height) is { } gap)
+        if (Gap(a, b, label.Height) is not { } gap)
         {
-            yield return new WholeRect(((a.CenterX + b.CenterX) / 2) - (label.Width / 2), gap.Middle, label.Width, label.Height);
+            yield break;
         }
+
+        var left = Math.Abs(drawn.Y2 - drawn.Y1) > 1e-9 ? LeftAt(drawn, label, gap.Middle) : ((a.CenterX + b.CenterX) / 2) - (label.Width / 2);
+        yield return new WholeRect(left, gap.Middle, label.Width, label.Height);
     }
 
     // The label slid along the gap (#4581): on the middle of each free part of the gap (#4677), nearest to the gap's middle first, and on the line drawn for
