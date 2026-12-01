@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Aw.Context.Core.Engine;
 using Aw.Context.Core.Results;
 
 namespace Aw.Context.Features.QueryContext;
@@ -13,7 +14,7 @@ namespace Aw.Context.Features.QueryContext;
 /// </summary>
 internal static partial class CodeRanker
 {
-    internal const int DefaultLimit = 25;
+    internal const int DefaultLimit = QueryWindow.DefaultCodeLimit;
 
     private const double NameHit = 3;
     private const double FolderHit = 1;
