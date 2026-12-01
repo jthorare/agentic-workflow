@@ -118,6 +118,36 @@ public sealed class QaHoldTests
         Assert.True((await Check()).Ready);
     }
 
+    // #4795: the qa lane's OK lifts its hold only at the head, like "qa passed".
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_later_OK_from_qa_at_an_old_sha_keeps_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"qa holds #190 at {Old}");
+        await Inbox("t1-qa", $"OK #190 at {Old}");
+        Script();
+
+        var response = await Check();
+
+        Assert.False(response.Ready);
+        Assert.Equal(["review"], Failed(response));
+        Assert.Contains("t1-qa holds #190", Detail(response, "review"), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_OK_from_qa_at_the_head_after_a_stale_OK_lifts_the_hold()
+    {
+        await Team();
+        await Inbox("t1-api", ReadyBody());
+        await Inbox("t1-qa", $"qa holds #190 at {Old}");
+        await Inbox("t1-qa", $"OK #190 at {Old}");
+        await Inbox("t1-qa", $"OK #190 at {Head[..7]}");
+        Script();
+
+        Assert.True((await Check()).Ready);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_qa_passed_at_another_sha_does_not_lift_the_hold()
     {
