@@ -23,7 +23,7 @@ internal sealed partial class WholeMapCanvas
     /// <returns>True when the counts are drawn and none of them is cut.</returns>
     internal bool LaneMetaWhole(WholeBand band)
     {
-        if (!LaneMetaDrawn(band) || Map?.Shown is not { } geometry || Placed(band) is not { } placed)
+        if (!LaneMetaDrawn(band) || ShownGeometry is not { } geometry || Placed(band) is not { } placed)
         {
             return false;
         }
@@ -48,14 +48,14 @@ internal sealed partial class WholeMapCanvas
         return LaneTitle(placed, LaneTitleSize, accent).Width >= Text(NodeBands.Title(band), LaneTitleSize, accent, WideOpen, bold: true).Width - 0.5;
     }
 
-    private PlacedBand? Placed(WholeBand band) => Map?.Shown?.Bands.FirstOrDefault(b => b.Band == band);
+    private PlacedBand? Placed(WholeBand band) => ShownGeometry?.Bands.FirstOrDefault(b => b.Band == band);
 
     /// <summary>The numbers behind <see cref="LaneMetaWhole"/>, for a test's failure message: the drawn width, the natural width and the room.</summary>
     /// <param name="band">The band.</param>
     /// <returns>"drawn D, natural N, room R", or empty when the band has no heading.</returns>
     internal string LaneMetaNumbers(WholeBand band)
     {
-        if (Map?.Shown is not { } geometry || Placed(band) is not { Meta.Length: > 0 } placed)
+        if (ShownGeometry is not { } geometry || Placed(band) is not { Meta.Length: > 0 } placed)
         {
             return string.Empty;
         }

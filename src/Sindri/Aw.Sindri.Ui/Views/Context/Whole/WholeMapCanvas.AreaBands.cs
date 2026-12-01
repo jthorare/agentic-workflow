@@ -42,7 +42,7 @@ internal sealed partial class WholeMapCanvas
     // The link under a point of the world, if the point is within a few screen px of its line.
     private PlacedEdge? LinkAt(Point at)
     {
-        if (Map?.Shown is not { IsAreaCanvas: true } geometry)
+        if (ShownGeometry is not { IsAreaCanvas: true } geometry)
         {
             return null;
         }
@@ -69,7 +69,7 @@ internal sealed partial class WholeMapCanvas
         }
 
         _hoverLink = link;
-        var tip = link is null || Map?.Shown is not { } geometry ? null : Labels.ContextLinkTip(LabelOf(geometry, link.From), LabelOf(geometry, link.To));
+        var tip = link is null || ShownGeometry is not { } geometry ? null : Labels.ContextLinkTip(LabelOf(geometry, link.From), LabelOf(geometry, link.To));
         ToolTip.SetTip(this, tip);
         ToolTip.SetPlacement(this, PlacementMode.Pointer);
         ToolTip.SetHorizontalOffset(this, 8);

@@ -18,7 +18,7 @@ internal sealed partial class WholeMapCanvas
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (Map?.Shown is not { } geometry)
+        if (ShownGeometry is not { } geometry)
         {
             return;
         }

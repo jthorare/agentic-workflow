@@ -51,12 +51,17 @@ internal sealed partial class WholeMapCanvas : Control
     }
 
     /// <inheritdoc/>
-    protected override Size MeasureOverride(Size availableSize) => Map?.Geometry is { } geometry ? new Size(geometry.World.Width, geometry.World.Height) : default;
+    protected override Size MeasureOverride(Size availableSize) => ShownGeometry is { } geometry ? new Size(geometry.World.Width, geometry.World.Height) : default;
 
     /// <inheritdoc/>
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (UseConceptMap)
+        {
+            return;
+        }
+
         if (Map is { } map && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             var at = e.GetPosition(this);
@@ -83,12 +88,18 @@ internal sealed partial class WholeMapCanvas : Control
     /// <summary>The key under a point of the world.</summary>
     /// <param name="at">The point.</param>
     /// <returns>The key; null over nothing.</returns>
-    internal string? KeyAt(Point at) => Map?.KeyAt(at.X, at.Y);
+    internal string? KeyAt(Point at) => UseConceptMap ? ConceptKeyAt(at) : Map?.KeyAt(at.X, at.Y);
 
     /// <summary>A click on the world, as the stage delivers it (a press here starts a pan, so the release never lands on this control).</summary>
     /// <param name="at">The point of the world.</param>
     internal void Click(Point at)
     {
+        if (UseConceptMap)
+        {
+            ClickConceptMap(at);
+            return;
+        }
+
         if (InStuckHeading(at))
         {
             _ = Map?.ClearPin();   // a click on a stuck heading lets a pinned node go, like any empty canvas

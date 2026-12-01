@@ -177,6 +177,24 @@
         </Grid>
       </Border>
 
+      <!-- The concept's Map tab (#4830): the server's cut map as a canvas of the stage's width, under the tab row (the first row is as tall as the tab row, inside the list host's padding),
+           with the cut said in one line over it. The list under it is hidden by ShowListBody; the node panel opens over this block. -->
+      <Grid x:Name="WholeConceptMapHost" IsVisible="{Binding ShowConceptMap}" RowDefinitions="Auto,Auto,*" Margin="12,0,12,12">
+        <Border Height="{Binding #WholeConceptTabs.Bounds.Height}" Margin="0,12,0,8" />
+        <TextBlock x:Name="WholeConceptMapCut" Grid.Row="1" Classes="caption subtle" Margin="0,0,0,8" Text="{Binding ConceptMapText}"
+                   IsVisible="{Binding ConceptMapText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding ConceptMapText}" />
+        <Grid Grid.Row="2">
+          <ctl:ZoomBorder x:Name="WholeConceptMapCanvas" IsVisible="{Binding IsConceptMapReady}" AutomationProperties.Name="{Binding ConceptMapText}">
+            <wv:WholeMapCanvas x:Name="WholeConceptMapWorld" />
+          </ctl:ZoomBorder>
+          <TextBlock x:Name="WholeConceptMapLoading" Classes="body" VerticalAlignment="Top" Text="{Binding ConceptMapLoadingText}" IsVisible="{Binding IsConceptMapLoading}" AutomationProperties.Name="{Binding ConceptMapLoadingText}" />
+          <StackPanel x:Name="WholeConceptMapFailed" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding IsConceptMapFailed}">
+            <TextBlock Classes="body" Text="{Binding ConceptMapFailedText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConceptMapFailedText}" />
+            <Button x:Name="WholeConceptMapRetry" Content="{Binding RetryText}" Click="OnConceptMapRetry" AutomationProperties.Name="{Binding RetryText}" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+
       <!-- The Pages and actions section (pages spec §3.4, mockup section A). On the Pages tab of an opened concept's list (#4274, #4651) it takes the list's place: the stage's width,
            under the tab row (the first row is as tall as the tab row, inside the list host's padding). On a concept's Why drill it is a 440 px panel on the right, over the canvas.
            The node panel opens over it. -->

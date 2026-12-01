@@ -16,7 +16,7 @@ internal sealed partial class WholeMapCanvas
     internal Rect StuckBacking(AreaColumn column)
     {
         var strip = HeadingStrip(column);
-        return Map?.Shown is { } geometry ? BackingRows(geometry, strip) : strip;
+        return ShownGeometry is { } geometry ? BackingRows(geometry, strip) : strip;
     }
 
     /// <summary>The band title row that sticks under the stuck heading, while the band runs past the stage top (#4791). The next lane pushes it up, like a sticky group header.</summary>
@@ -25,7 +25,7 @@ internal sealed partial class WholeMapCanvas
     internal Rect? StuckBandTitle(PlacedBand band)
     {
         ArgumentNullException.ThrowIfNull(band);
-        if (Map?.Shown is not { } geometry || StuckStrip(geometry) is not { } strip)
+        if (ShownGeometry is not { } geometry || StuckStrip(geometry) is not { } strip)
         {
             return null;
         }
@@ -43,7 +43,7 @@ internal sealed partial class WholeMapCanvas
     // Whether a point of the world is on a heading that has left its column's top, or on the band title stuck under it: they cover the card under them, so the card gets no hover or click.
     // The stuck band title is not clickable for drill: the view model's lane-title test uses the title's fixed place.
     internal bool InStuckHeading(Point at) =>
-        Map?.Shown is { } geometry
+        ShownGeometry is { } geometry
         && ((StuckStrip(geometry) is { } strip && BackingRows(geometry, strip).Contains(at))
             || geometry.Bands.Any(b => StuckBandTitle(b) is { } row && row.Contains(at)));
 

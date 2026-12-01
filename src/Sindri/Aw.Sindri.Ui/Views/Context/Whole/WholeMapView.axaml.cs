@@ -44,6 +44,7 @@ internal sealed partial class WholeMapView : UserControl
         WholeCanvas.SizeChanged += (_, _) => Resized();
         WholeMiniMap.Centred += (_, e) => Centre(e.Value);
         WholeCanvas.Clicked += (_, e) => WholeWorld.Click(e.GetPosition(WholeWorld));
+        WireConceptMap();
         ViewChanged();
     }
 
@@ -69,6 +70,7 @@ internal sealed partial class WholeMapView : UserControl
 
         _map = DataContext as WholeMapViewModel;
         WholeWorld.Map = _map;
+        WholeConceptMapWorld.Map = _map;
         if (_map is not null)
         {
             _map.ZoomRequested += OnZoomRequested;
@@ -115,6 +117,7 @@ internal sealed partial class WholeMapView : UserControl
             Arrange();   // the world, the minimap and the zoom floor follow the set that is drawn
         }
 
+        OnConceptMapChanged(e.PropertyName);
         WholeWorld.InvalidateVisual();   // the answer's nodes standing out is not a property the canvas watches
     }
 
