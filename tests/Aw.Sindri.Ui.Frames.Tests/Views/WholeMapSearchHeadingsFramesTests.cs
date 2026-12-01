@@ -14,7 +14,7 @@ using Aw.Sindri.Ui.Views.Context.Whole;
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
 /// <summary>
-/// Issue 4610, in the rendered window: after a search filters the whole map, and after a zoom on an answer, the heading strip of every drawn column
+/// Issues 4610 and 4633, in the rendered window: after a search filters the whole map, and after a zoom on an answer, the heading strip of every drawn column
 /// ("Tab groups", "Not linked to a feature yet") is fully inside the map's stage. The strip is taken from world to stage coordinates through the
 /// transform the stage really applies to the world, so a camera box that starts under the headings fails here.
 /// Saved under frames/ as whole-search-headings-*.png and whole-zoom-headings-*.png when AW_UI_FRAMES=1, before the checks.
@@ -51,14 +51,16 @@ public sealed class WholeMapSearchHeadingsFramesTests : FrameHost
         var stage = whole.Canvas;
         var columns = world.Map!.Shown!.Columns;
         Assert.NotEmpty(columns);
-        return [.. columns.Select(c => Outside(c, world, stage)).Where(line => line.Length > 0)];
+        // A column off to the side is not on screen, so its heading is not drawn: only the columns the stage shows have one to check.
+        return [.. columns.Where(c => world.Viewport.Intersects(new Rect(c.Rect.X, c.Rect.Y, c.Rect.Width, c.Rect.Height))).Select(c => Outside(c, world, stage)).Where(line => line.Length > 0)];
     }
 
-    // The heading strip (the column's top edge, as high as the layout's heading) on the stage, through the world's real render transform.
+    // The heading strip as the canvas draws it now (#4633: stuck to the top of the stage while its column runs past) on the stage, through the world's real render transform.
     private static string Outside(AreaColumn column, WholeMapCanvas world, Control stage)
     {
-        var topLeft = world.TranslatePoint(new Point(column.Rect.X, column.Rect.Y), stage)!.Value;
-        var bottomRight = world.TranslatePoint(new Point(column.Rect.X + column.Rect.Width, column.Rect.Y + WholeMapLayout.HeaderHeight), stage)!.Value;
+        var drawn = world.HeadingStrip(column);
+        var topLeft = world.TranslatePoint(drawn.TopLeft, stage)!.Value;
+        var bottomRight = world.TranslatePoint(drawn.BottomRight, stage)!.Value;
         var strip = new Rect(topLeft, bottomRight);
         var inside = new Rect(stage.Bounds.Size).Inflate(Slack).Contains(strip);
         return inside ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{column.Label}: strip {strip.Left:0.#},{strip.Top:0.#} to {strip.Right:0.#},{strip.Bottom:0.#}");
