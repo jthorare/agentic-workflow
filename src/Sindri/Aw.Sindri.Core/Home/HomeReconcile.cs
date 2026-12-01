@@ -2,7 +2,7 @@ namespace Aw.Sindri.Core.Home;
 
 /// <summary>
 /// The one rule every Home collector writes by (home spec §3.1, §3.2): compare what the source says now with the rows Home holds for that source.
-/// A wanted row Home lacks is raised; a held row the source no longer has is cleared (whatever its state, so a clear ends a Done or a snooze too);
+/// A wanted row Home lacks is raised; a held row the source no longer has is cleared (whatever its state, so a clear ends a Done or a snooze too); a Done row comes back when <see cref="HomeRevive"/> says so;
 /// a row on both sides changes only when its why chip, waits-on, actions or links moved, never for its age, so a quiet source writes nothing.
 /// </summary>
 public static class HomeReconcile
@@ -24,6 +24,7 @@ public static class HomeReconcile
         var wantedIds = new HashSet<string>(StringComparer.Ordinal);
         var raised = new List<HomeRaise>();
         var changed = new List<HomeRaise>();
+        var revived = new List<HomeRevival>();
         foreach (var want in wanted)
         {
             if (!wantedIds.Add(want.Row.Id.Value))
@@ -35,14 +36,25 @@ public static class HomeReconcile
             {
                 raised.Add(want);
             }
-            else if (Moved(current, want.Row))
+            else
             {
-                changed.Add(want with { Row = Next(current, want.Row) });
+                var back = current.State == HomeState.Done && current.DoneAt is { } doneAt
+                    && HomeRevive.Decide(doneAt, doneHeadSha: null, HomeRevive.ActivityOf(want.Row)).Revive;
+                var version = current.Version + (back ? 1 : 0);
+                if (back)
+                {
+                    revived.Add(new HomeRevival(current.Id, version));
+                }
+
+                if (Moved(current, want.Row))
+                {
+                    changed.Add(want with { Row = Next(current with { Version = version }, want.Row) });
+                }
             }
         }
 
         var cleared = held.Where(r => !wantedIds.Contains(r.Id.Value)).DistinctBy(static r => r.Id.Value, StringComparer.Ordinal).Select(static r => r.Id).ToList();
-        return new HomePlan(raised, changed, cleared);
+        return new HomePlan(raised, changed, cleared, revived);
     }
 
     private static HomeRow Next(HomeRow current, HomeRow want) => current with

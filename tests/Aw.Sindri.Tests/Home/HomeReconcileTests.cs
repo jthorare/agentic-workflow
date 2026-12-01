@@ -85,4 +85,34 @@ public sealed class HomeReconcileTests
 
         Assert.Equal(A, Assert.Single(plan.Cleared).Value);
     }
+
+    [Fact]
+    public void A_done_row_whose_source_asks_again_is_revived_at_the_next_version()
+    {
+        var doneAt = HomeRowSamples.Since.AddHours(1);
+        var held = Want(A).Row with { Kind = HomeKind.AgentAsking, Version = 3, State = HomeState.Done, DoneAt = doneAt };
+        var asking = Want(A);
+        asking = asking with { Row = asking.Row with { Kind = HomeKind.AgentAsking, Since = doneAt.AddHours(2) } };
+
+        var plan = HomeReconcile.Plan([asking], [held]);
+
+        var back = Assert.Single(plan.Revived);
+        Assert.Equal(A, back.Id.Value);
+        Assert.Equal(4, back.Version);
+        Assert.False(plan.IsEmpty);
+    }
+
+    [Fact]
+    public void A_done_row_whose_source_has_nothing_newer_stays_done()
+    {
+        var doneAt = HomeRowSamples.Since.AddHours(1);
+        var held = Want(A).Row with { Kind = HomeKind.AgentAsking, State = HomeState.Done, DoneAt = doneAt };
+        var asking = Want(A);
+        asking = asking with { Row = asking.Row with { Kind = HomeKind.AgentAsking } };
+
+        var plan = HomeReconcile.Plan([asking], [held]);
+
+        Assert.Empty(plan.Revived);
+        Assert.True(plan.IsEmpty);
+    }
 }
