@@ -86,6 +86,12 @@ internal static partial class Labels
     /// <summary>The note by the search box when nothing on the map matches.</summary>
     internal const string ContextSearchNoMatches = "No matches";
 
+    /// <summary>The words before the concept breadcrumb that follows a question's anchors.</summary>
+    internal const string ContextWentThrough = "went through:";
+
+    /// <summary>What sits between two names of the concept breadcrumb.</summary>
+    internal const string ContextBreadcrumbJoin = " > ";
+
     /// <summary>The button that empties the search box and returns to the full map.</summary>
     internal const string ContextSearchClear = "Clear search";
 

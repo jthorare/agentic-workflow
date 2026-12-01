@@ -208,6 +208,14 @@ internal sealed partial class ContextPage : UserControl
         }
     }
 
+    private void OnOpenCrumb(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string concept } && DataContext is ContextPageViewModel page)
+        {
+            _ = page.OpenCrumb(concept);
+        }
+    }
+
     private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_page is not null && string.Equals(e.PropertyName, nameof(ContextPageViewModel.Map), StringComparison.Ordinal))

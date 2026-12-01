@@ -154,6 +154,21 @@
                    AutomationProperties.Name="{Binding Coverage}" />
         <TextBlock x:Name="ConceptsNote" Classes="caption subtle" Text="{Binding Concepts.Note}" ToolTip.Tip="{Binding Concepts.NoteTip}" IsVisible="{Binding Concepts.HasNote}" TextWrapping="Wrap"
                    AutomationProperties.Name="{Binding Concepts.Note}" />
+        <!-- A question at the concept layer: the concepts its anchors went through, each a link that opens it (#2974). -->
+        <StackPanel x:Name="ContextBreadcrumb" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasBreadcrumb}" AutomationProperties.Name="{Binding BreadcrumbText}">
+          <TextBlock Classes="caption subtle" Text="{Binding BreadcrumbLabel}" VerticalAlignment="Center" />
+          <ItemsControl ItemsSource="{Binding Breadcrumb}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="ctx:ConceptCrumb">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Classes="caption subtle" Text="{Binding Lead}" VerticalAlignment="Center" />
+                  <Button Classes="link" Tag="{Binding Id}" Content="{Binding Name}" Click="OnOpenCrumb" Padding="4,0" AutomationProperties.Name="{Binding Name}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
         <StackPanel x:Name="ContextAnswerFiles" IsVisible="{Binding HasAnswerFiles}" Spacing="4" AutomationProperties.Name="{Binding AnswerFilesName}">
           <TextBlock Classes="caption subtle" Text="{Binding AnswerFilesName}" />
           <ScrollViewer MaxHeight="280">

@@ -178,6 +178,7 @@ internal sealed partial class ContextPageViewModel
     internal bool BackToWholeMap()
     {
         var ended = Concepts.EndSearch();   // the concept layer's own search ends the same way
+        Breadcrumb = [];   // the line ends with the search; ChangedConcepts below tells the view
         if (ended)
         {
             ChangedConcepts();

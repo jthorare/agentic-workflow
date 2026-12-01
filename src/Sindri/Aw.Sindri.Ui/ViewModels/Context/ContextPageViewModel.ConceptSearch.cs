@@ -18,6 +18,7 @@ internal sealed partial class ContextPageViewModel
         }
 
         Choices = [];
+        var landed = new List<string>();   // why: the concepts the anchors landed in, in the order the anchors came (#2974)
         if (resolved is { } found)
         {
             var located = await Ports.Api.WholeMap(api, new WholeMapQuery("areas", Area: null, [.. found.Anchors.Take(MaxLocate)], MapVersion: null, Draft: false, Repo: _repo), cancellationToken).ConfigureAwait(true);
@@ -28,11 +29,14 @@ internal sealed partial class ContextPageViewModel
 
             if (located.IsSuccess)
             {
-                matches.UnionWith((located.Value.Located ?? []).SelectMany(l => l.Concept ?? []));
+                var inConcepts = (located.Value.Located ?? []).SelectMany(l => l.Concept ?? []).ToList();
+                matches.UnionWith(inConcepts);
+                landed = found.FromQuestion ? inConcepts : landed;
             }
         }
 
         Concepts.ApplySearch(matches);
+        ShowBreadcrumb(landed);
         if (matches.Count == 0 && resolved is { Suggested.Count: > 0 } missed)
         {
             Choices = missed.Suggested;
@@ -49,6 +53,9 @@ internal sealed partial class ContextPageViewModel
         OnChanged(nameof(ShowWhole));
         OnChanged(nameof(ShowWholeStatus));
         OnChanged(nameof(OpenedConceptId));
+        OnChanged(nameof(Breadcrumb));
+        OnChanged(nameof(HasBreadcrumb));
+        OnChanged(nameof(BreadcrumbText));
         OnChanged(nameof(Head));
         OnChanged(nameof(HasHead));
         OnChanged(nameof(HeadDetail));
