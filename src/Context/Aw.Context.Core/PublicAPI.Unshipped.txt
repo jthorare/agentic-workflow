@@ -12956,3 +12956,4 @@ static Aw.Context.Core.Linear.LinearAssignedIssue.operator !=(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
+static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!

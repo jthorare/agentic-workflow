@@ -3,6 +3,7 @@ using Aw.Context.Core.Concepts;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Map;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 
@@ -13,7 +14,7 @@ namespace Aw.Context.Features.ImportMap;
 /// a file that changed since is SND-CONTEXT-034, and nothing is written on any refusal. Sindri's protected-command
 /// gate (a human at a terminal) runs before this. The new version's concepts and glossary are built and kept after it is saved, in the background (issue 3676).
 /// </summary>
-internal sealed class ImportMapService(IMapFileReader reader, IGraphStore store, IConceptAnswerFills fills, TimeProvider clock) : IService<ImportMapRequest, MapImported>
+internal sealed class ImportMapService(IMapFileReader reader, IGraphStore store, IScrubberFactory scrubbers, IConceptAnswerFills fills, TimeProvider clock) : IService<ImportMapRequest, MapImported>
 {
     public async ValueTask<Result<MapImported>> Handle(ImportMapRequest request, CancellationToken cancellationToken)
     {
@@ -37,6 +38,11 @@ internal sealed class ImportMapService(IMapFileReader reader, IGraphStore store,
         if (MapAccess.Maps(map.Value.Repo, request.Scope) is { } unmapped)
         {
             return unmapped;
+        }
+
+        if (MapKeyScreen.Refusal(map.Value, request.Scope, scrubbers) is { } secret)
+        {
+            return secret;
         }
 
         if (!string.Equals(file.Value.Hash, request.ConfirmedHash, StringComparison.OrdinalIgnoreCase))
