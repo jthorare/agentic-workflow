@@ -21,7 +21,7 @@ internal sealed partial class ReviewsPageViewModel
         (null, _) => LoginHeading,
         (var c, "signIn") => Labels.ReviewsLoginSignIn(c),
         (var c, "unreachable") => Labels.ReviewsLoginUnreachable(c),
-        (_, "unsupportedHost") => Labels.ReviewsLoginUnsupportedHost,
+        (var c, "unsupportedHost") => Labels.ReviewsLoginUnsupportedHost(c),
         (var c, _) => Labels.ReviewsLoginUnread(c),
     };
 

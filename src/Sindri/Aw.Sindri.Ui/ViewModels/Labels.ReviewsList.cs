@@ -161,11 +161,11 @@ internal static partial class Labels
     internal static string ReviewsLoginUnread(string connection) => $"Sindri couldn't read your login from GitHub ({connection}).";
 
     /// <summary>The connection's token is refused or gone.</summary>
-    internal static string ReviewsLoginSignIn(string connection) => $"Sign in to GitHub again ({connection}).";
+    internal static string ReviewsLoginSignIn(string connection) => $"GitHub turned down Sindri's sign-in for {connection}.";
 
     /// <summary>GitHub did not answer.</summary>
     internal static string ReviewsLoginUnreachable(string connection) => $"GitHub didn't answer for {connection}.";
 
     /// <summary>The connection is a GitHub host Sindri doesn't read logins from.</summary>
-    internal const string ReviewsLoginUnsupportedHost = "Sindri can't read your login from this GitHub host.";
+    internal static string ReviewsLoginUnsupportedHost(string connection) => $"Sindri can't read your login from {connection}'s GitHub host.";
 }

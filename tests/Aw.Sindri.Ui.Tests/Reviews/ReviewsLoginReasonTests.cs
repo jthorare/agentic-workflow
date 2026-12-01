@@ -24,9 +24,9 @@ public sealed class ReviewsLoginReasonTests
 
     [Theory]
     [InlineData("none", "Sindri couldn't read your login from GitHub (github:work).", true, false, true)]
-    [InlineData("signIn", "Sign in to GitHub again (github:work).", true, false, false)]
+    [InlineData("signIn", "GitHub turned down Sindri's sign-in for github:work.", true, false, false)]
     [InlineData("unreachable", "GitHub didn't answer for github:work.", false, true, false)]
-    [InlineData("unsupportedHost", "Sindri can't read your login from this GitHub host.", false, false, true)]
+    [InlineData("unsupportedHost", "Sindri can't read your login from github:work's GitHub host.", false, false, true)]
     public async Task Each_reason_names_itself_and_offers_its_own_actions(string reason, string line, bool reconnect, bool retry, bool field)
     {
         var page = await Prompt(reason);
