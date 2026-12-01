@@ -33,6 +33,9 @@ internal static partial class WorkflowTools
     /// <summary>workflow_run's name.</summary>
     internal const string Run = "workflow_run";
 
+    /// <summary>workflow_test's name.</summary>
+    internal const string Test = "workflow_test";
+
     /// <summary>workflow_rerun's name.</summary>
     internal const string Rerun = "workflow_rerun";
 

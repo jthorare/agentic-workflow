@@ -41,7 +41,7 @@ public sealed class WorkflowToolsTests
     [Fact]
     public void tools_list_includes_every_workflow_tool_with_an_object_schema()
     {
-        var names = new[] { "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get", "workflow_create", "workflow_apply_ops", "workflow_replace", "workflow_validate", "workflow_activate", "workflow_pause", "workflow_delete", "workflow_run", "workflow_rerun", "workflow_cancel", "workflow_docs", "workflow_blocks" };
+        var names = new[] { "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get", "workflow_create", "workflow_apply_ops", "workflow_replace", "workflow_validate", "workflow_activate", "workflow_pause", "workflow_delete", "workflow_run", "workflow_test", "workflow_rerun", "workflow_cancel", "workflow_docs", "workflow_blocks" };
 
         Tool[] tools = [.. WorkflowReadTools.All, .. Host.Mcp.WorkflowTools.All];
 
