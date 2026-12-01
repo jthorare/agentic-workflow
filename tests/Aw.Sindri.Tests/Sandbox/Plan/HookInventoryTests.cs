@@ -45,6 +45,39 @@ public sealed partial class HookInventoryTests
         return [.. found.Select(n => Path.Combine(libDir, n + ".sh"))];
     }
 
+    /// <summary>The state paths named on non-comment lines of the files, in any of the four spellings of the state dir (the bash twin is config/hooks/tests/hook-inventory.test.sh).</summary>
+    internal static IReadOnlyList<string> StatePathsUsed(IEnumerable<string> files) =>
+        [.. files
+            .SelectMany(File.ReadAllLines)
+            .Where(line => !line.TrimStart().StartsWith('#'))
+            .SelectMany(line => StatePath.Matches(line).Select(m => m.Groups["p"].Value.TrimEnd('/', '"', '}')))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
+    [Fact, Trait("Lane", "unit")]
+    public void State_path_scan_sees_every_spelling_and_skips_comments()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var file = Path.Combine(dir, "h.sh");
+            File.WriteAllText(
+                file,
+                "a=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/p-one/x\"\n"
+                + "b=\"${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/p-two\"\n"
+                + "c=\"${AW_STATE_DIR}/p-three\"\n"
+                + "d=\"$AW_STATE_DIR/p-four\"\n"
+                + "e=\"$AW_STATE_DIR/policy/${id//\\//-}.mode\"\n"
+                + "  # $AW_STATE_DIR/p-comment\n");
+
+            Assert.Equal(["p-four", "p-one/x", "p-three", "p-two", "policy"], StatePathsUsed([file]));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Lib_closure_follows_a_lib_sourced_by_a_lib()
     {
@@ -121,7 +154,7 @@ public sealed partial class HookInventoryTests
     public void Every_state_path_the_hooks_use_is_in_the_inventory()
     {
         var files = HookFiles().Concat(SourcedLibs()).ToList();
-        var used = files.SelectMany(f => StatePath.Matches(File.ReadAllText(f)).Select(m => m.Groups["p"].Value.TrimEnd('/', '"', '}'))).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var used = StatePathsUsed(files);
 
         Assert.NotEmpty(used);
         foreach (var path in used)
@@ -168,6 +201,6 @@ public sealed partial class HookInventoryTests
     [GeneratedRegex("(?<n>[A-Za-z0-9_-]+)\\.sh", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex SiblingRef { get; }
 
-    [GeneratedRegex("(?:AW_STATE_DIR:-\\$HOME/\\.agentic-workflow\\}|\\$AW_STATE_DIR)/(?<p>[A-Za-z0-9_./-]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("(?:\\$\\{AW_STATE_DIR:-(?:\\$HOME|\\$\\{HOME:-\\})/\\.agentic-workflow\\}|\\$\\{AW_STATE_DIR\\}|\\$AW_STATE_DIR)/(?<p>[A-Za-z0-9_./-]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex StatePath { get; }
 }

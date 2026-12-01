@@ -148,6 +148,7 @@ public sealed class ProjectSheetShellTests
         shell.Navigate(Link("prj_00000000000000000000000008"));
         await Until(() => shell.ProjectSheet.IsShown);
         shell.ProjectSheet.BeginEdit();
+        shell.ProjectSheet.EditTarget = "2026-02-01";
 
         await shell.ProjectSheet.Save(Token);
 
