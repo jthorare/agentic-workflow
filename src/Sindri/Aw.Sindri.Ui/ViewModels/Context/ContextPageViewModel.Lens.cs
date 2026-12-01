@@ -210,6 +210,7 @@ internal sealed partial class ContextPageViewModel
         AnswerFiles = [];
         _answerFilesHidden = 0;
         _questionFiles = null;
+        ForgetAnswerDecisions();
         if (view is null)
         {
             Head = Whole.IsReady ? Whole.Head : string.Empty;   // no neighbourhood: the whole map is what the page shows
@@ -231,6 +232,7 @@ internal sealed partial class ContextPageViewModel
         OnChanged(nameof(HasAnswerFiles));
         OnChanged(nameof(AnswerFilesMore));
         OnChanged(nameof(HasAnswerFilesMore));
+        ChangedAnswerDecisions();
         OnChanged(nameof(StageMessage));
         OnChanged(nameof(HasStageMessage));
         OnChanged(nameof(HasHead));

@@ -64,5 +64,6 @@ internal sealed partial class ContextPageViewModel
         AnswerFiles = [.. files.Take(MaxAnswerFiles)];
         _answerFilesHidden = files.Count - AnswerFiles.Count;
         _questionFiles = fromQuestion ? files.Count : null;
+        ShowAnswerDecisions(fromQuestion);
     }
 }

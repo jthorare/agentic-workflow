@@ -200,6 +200,14 @@ internal sealed partial class ContextPage : UserControl
         }
     }
 
+    private void OnShowDecision(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AnswerDecision decision } && DataContext is ContextPageViewModel page)
+        {
+            page.ShowQuote(decision);
+        }
+    }
+
     private void OnPick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string anchor } button && DataContext is ContextPageViewModel page)

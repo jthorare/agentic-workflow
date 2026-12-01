@@ -41,6 +41,7 @@ internal sealed partial class ContextPageViewModel
 
         KeepTitles(asked.Value.Suggestions);
         _askedFiles = FilesOf(asked.Value);
+        _askedDecisions = DecisionsOf(asked.Value);
         return asked.Value.Anchors.Count > 0
             ? ([.. asked.Value.Anchors.Distinct(StringComparer.Ordinal)], true, [])
             : ([Asked.Trim()], false, [.. asked.Value.SuggestedAnchors.Distinct(StringComparer.Ordinal)]);

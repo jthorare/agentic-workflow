@@ -172,6 +172,19 @@
           </ScrollViewer>
           <TextBlock x:Name="ContextAnswerFilesMore" Classes="caption subtle" Text="{Binding AnswerFilesMore}" IsVisible="{Binding HasAnswerFilesMore}" AutomationProperties.Name="{Binding AnswerFilesMore}" />
         </StackPanel>
+        <StackPanel x:Name="ContextAnswerDecisions" IsVisible="{Binding HasAnswerDecisions}" Spacing="4" AutomationProperties.Name="{Binding AnswerDecisionsName}">
+          <TextBlock Classes="caption subtle" Text="{Binding AnswerDecisionsName}" />
+          <ItemsControl ItemsSource="{Binding AnswerDecisions}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="ctx:AnswerDecision">
+                <Button Click="OnShowDecision" Padding="0,1" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding Title}">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="ContextDecisionQuote" Text="{Binding ShownQuote}" IsVisible="{Binding HasShownQuote}" TextWrapping="Wrap" Classes="caption" AutomationProperties.Name="{Binding ShownQuote}" />
+        </StackPanel>
         <ItemsControl x:Name="ContextMissing" ItemsSource="{Binding Missing}" ItemTemplate="{StaticResource LineTemplate}" />
       </StackPanel>
 
