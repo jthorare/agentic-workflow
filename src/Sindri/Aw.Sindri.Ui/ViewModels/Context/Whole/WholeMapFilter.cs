@@ -57,15 +57,17 @@ internal static class WholeMapFilter
         }
 
         var box = WholeZoomBox.Around(rects);
-        var holding = shown.Columns.Where(c => rects.Any(r => r.CenterX >= c.Rect.X && r.CenterX <= c.Rect.Right)).ToList();
-        if (holding.Count == 0)
+        var holding = shown.Columns.Where(c => rects.Any(r => InColumn(c, r))).ToList();
+        if (holding.Count == 0 || !rects.All(r => shown.Columns.Any(c => InColumn(c, r))))
         {
-            return box;
+            return box;   // a card in no column would fall off a box cut to the columns
         }
 
         var (left, right) = (Math.Max(box.X, holding.Min(c => c.Rect.X)), Math.Min(box.Right, holding.Max(c => c.Rect.Right)));
         return new WholeRect(left, box.Y, right - left, box.Height);
     }
+
+    private static bool InColumn(AreaColumn column, WholeRect rect) => rect.CenterX >= column.Rect.X && rect.CenterX <= column.Rect.Right;
 
     /// <summary>The strip a column's heading is drawn in: the column's top edge, as wide as the column and as high as the layout's heading.</summary>
     /// <param name="column">The column.</param>

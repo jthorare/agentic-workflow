@@ -34,6 +34,7 @@ internal sealed partial class WholeMapCanvas
             }
 
             DrawNodes(context, geometry, view);
+            DrawStuckBand(context, geometry);   // after the cards, before the headings: it sticks under the heading (#4791)
             DrawHeaders(context, geometry, view);   // after the cards, so a stuck heading covers what scrolls under it (#4633)
         }
     }
@@ -58,37 +59,19 @@ internal sealed partial class WholeMapCanvas
         return new Rect(column.Rect.X, top, column.Rect.Width, WholeMapLayout.HeaderHeight);
     }
 
-    // Whether a point of the world is on a heading that has left its column's top: the strip covers the card under it, so the card gets no hover or click.
-    internal bool InStuckHeading(Point at) =>
-        Map?.Shown is { } geometry && geometry.Columns.Any(c => HeadingStrip(c) is var strip && strip.Y > c.Rect.Y && strip.Contains(at));
-
-    /// <summary>The rows a stuck heading is painted over, for the whole lane (#4791). Stub: still the column's strip.</summary>
-    /// <param name="column">The column.</param>
-    /// <returns>The backing rectangle.</returns>
-    internal Rect StuckBacking(AreaColumn column) => HeadingStrip(column);
-
-    /// <summary>The brush keys a stuck backing is filled with, bottom first (#4791). Stub: the opaque surface fill.</summary>
-    internal IReadOnlyList<string> StuckBackingBrushKeys => Map is null ? [] : ["Brush.Surface1"];
-
-    /// <summary>The band title row that sticks under the stuck heading, when the band's own title has scrolled off (#4791). Stub: none.</summary>
-    /// <param name="band">The band.</param>
-    /// <returns>The row; null when the band's title is in view or no heading is stuck.</returns>
-    internal Rect? StuckBandTitle(PlacedBand band) => band is not null && Viewport.Width < 0 ? new Rect(0, 0, 0, 0) : null;
-
     private void DrawHeaders(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
     {
         var rule = new Pen(Brush("Brush.Hairline"), 1);
-        var backing = Brush("Brush.Surface1");
+        if (geometry.Columns.FirstOrDefault(c => HeadingStrip(c).Y > c.Rect.Y) is { } first)
+        {
+            DrawBacking(context, geometry, StuckBacking(first));   // once: every column's heading sticks together
+        }
+
         foreach (var column in geometry.Columns.Where(c => c.Rect.Intersects(view)))
         {
             var (colour, _) = WholePalette.For(column.AreaIndex);
             var strip = HeadingStrip(column);
             var stuck = strip.Y > column.Rect.Y;
-            if (stuck)
-            {
-                context.DrawRectangle(backing, pen: null, strip);
-            }
-
             context.DrawLine(rule, new Point(strip.X, strip.Bottom), new Point(strip.Right, strip.Bottom));
             var text = Text(column.Label, AreaLabelSize, Brush(PaletteKey(colour)), column.Rect.Width, bold: true);
             // The label sits on the header rule and grows up, so a label never runs over the first band's title (#1646); stuck, it stays inside its strip.

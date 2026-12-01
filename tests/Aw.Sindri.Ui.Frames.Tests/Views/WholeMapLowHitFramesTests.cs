@@ -105,6 +105,44 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
         Assert.True(inside.Contains(strip), $"the heading of {column.Label} {strip} is off the stage: {numbers}");
     });
 
+    // Issue 4791: the same low hit; the heading's backing spans the lane and the code band's title sticks right under the heading, both on the stage.
+    [Fact]
+    public Task The_stuck_heading_spans_the_lane_and_the_band_title_sticks_under_it() => OnUi(async () =>
+    {
+        var tall = Tall();
+        Server.WholeMapAnswer = q => q is { Area: null, Concept: null, Draft: false } ? tall : ContextAnswers.WholeMap(q);
+        Server.LensesAnswer = _ => RouteAnswer.Api("context-lenses", "map-tabs");
+        var (window, shell) = await Connected(width: 1280, height: 900);
+        shell.GoTo(PageId.Context);
+        await Until(window, () => shell.Context.ShowWhole && window.GetVisualDescendants().OfType<WholeMapView>().Any(v => v.Canvas.Bounds.Width > 0), "the whole map never drew");
+        var whole = Named<WholeMapView>(window, "WholeMap");
+        Rest(window, whole);
+        shell.Context.MapSearch = new ByLabel(shell.Context.Whole);
+        shell.Context.AnchorText = "Code 058";
+        await shell.Context.Submit(Token);
+        await Until(window, () => shell.Context.Whole.SearchActive && shell.Context.Whole.Shown is { } shown && shown.Nodes.Count < 60, "the search never filtered the map");
+        Rest(window, whole);
+        Frame(window, "stuck-band", "whole-");
+
+        var world = Named<WholeMapCanvas>(window, "WholeWorld");
+        var stage = whole.Canvas;
+        var shownMap = world.Map!.Shown!;
+        var column = shownMap.Columns.Single(c => c.Key == TallArea);
+        var band = shownMap.Bands.Single(b => b.Band == WholeBand.Code);
+        var inside = new Rect(stage.Bounds.Size).Inflate(Slack);
+
+        var strip = world.HeadingStrip(column);
+        var title = world.StuckBandTitle(band);
+        Assert.True(title is not null, $"no band title is stuck under the heading {strip}");
+        var titleRow = title.GetValueOrDefault();
+        var backing = world.StuckBacking(column);
+        Assert.True(inside.Contains(OnStage(world, stage, strip)), $"the heading strip {strip} is off the stage");
+        Assert.True(inside.Contains(OnStage(world, stage, titleRow)), $"the band title row {titleRow} is off the stage");
+        Assert.True(Math.Abs(titleRow.Y - strip.Bottom) < Slack, $"the band title row {titleRow} is not right under the strip {strip}");
+        Assert.True(Math.Abs(backing.X) < Slack && Math.Abs(backing.Width - shownMap.World.Width) < Slack, string.Create(CultureInfo.InvariantCulture, $"the backing {backing} does not span the lane (0 .. {shownMap.World.Width})"));
+        Assert.True(Math.Abs(backing.Y - strip.Y) < Slack, $"the backing {backing} is not on the strip's rows {strip}");
+    });
+
     private sealed class ByLabel(WholeMapViewModel whole) : IMapSearch
     {
         public Task<IReadOnlyList<MapSearchHit>> Search(string query, CancellationToken cancellationToken) =>
