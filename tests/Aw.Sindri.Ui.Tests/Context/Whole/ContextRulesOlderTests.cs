@@ -27,7 +27,7 @@ public sealed class ContextRulesOlderTests
         return new RouteAnswer(HttpStatusCode.OK, status.ToJsonString());
     }
 
-    private static async Task<ContextPageViewModel> Shown(RouteAnswer status, bool withRefreshRow = true)
+    private static async Task<ContextPageViewModel> Shown(RouteAnswer status, bool withRefreshRow = true, List<string>? changed = null)
     {
         var api = new FakeSindriApi { MapStatusAnswer = status };
         var clipboard = new FakeClipboard();
@@ -40,6 +40,11 @@ public sealed class ContextRulesOlderTests
 
         var follows = new List<Func<Uri, CancellationToken, Task>>();
         var page = new ContextPageViewModel(new ContextPorts(api, () => _url, clipboard, clock, catalog, follows.Add));
+        if (changed is not null)
+        {
+            page.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
+        }
+
         await page.Opened(Token);
         foreach (var follow in follows)
         {
@@ -82,5 +87,16 @@ public sealed class ContextRulesOlderTests
 
         Assert.Null(page.RefreshControl);
         Assert.False(page.ShowRulesOlder);
+    }
+
+    // The view binds the button's DataContext to RefreshControl: without its own change the binding stays null and the button draws blank, every state at once (frame for #4839).
+    [Fact]
+    public async Task Refresh_control_announces_itself_when_the_older_rules_line_shows()
+    {
+        var changed = new List<string>();
+        var page = await Shown(Status(rulesOlder: true), changed: changed);
+
+        Assert.NotNull(page.RefreshControl);
+        Assert.Contains(nameof(ContextPageViewModel.RefreshControl), changed, StringComparer.Ordinal);
     }
 }
