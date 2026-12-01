@@ -133,7 +133,7 @@ internal static class EndpointTable
         _ = commands.MapEndLearnMode().MapAllowDenial();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
-        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapLinearConnectionWrites();
+        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapPostOwnerReview().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
         _ = commands.MapSessionStarts();

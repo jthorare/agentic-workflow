@@ -31,6 +31,12 @@ public static partial class SindriErrors
     /// <summary>SND-REVIEW-009: the GitHub connection needs sign-in again (or GitHub refused its token).</summary>
     public static readonly ErrorDefinition ReviewSignInAgain = new("SND-REVIEW-009", ErrorKind.Conflict, "Sign in to GitHub again");
 
+    /// <summary>SND-REVIEW-011: posting a review when the PR's head moved since the page was read (PR review page spec §8.3).</summary>
+    public static readonly ErrorDefinition ReviewHeadMoved = new("SND-REVIEW-011", ErrorKind.Conflict, "The PR's head moved since you read it");
+
+    /// <summary>SND-REVIEW-012: posting a review with no 'review.credential' set (PR review page spec §9).</summary>
+    public static readonly ErrorDefinition ReviewNoCredential = new("SND-REVIEW-012", ErrorKind.Conflict, "Set review.credential to your own GitHub token to post from Sindri.");
+
     /// <summary>SND-REVIEW-404: a review route for a PR the forge does not have.</summary>
     public static readonly ErrorDefinition ReviewPrNotFound = new("SND-REVIEW-404", ErrorKind.NotFound, "PR not found");
 

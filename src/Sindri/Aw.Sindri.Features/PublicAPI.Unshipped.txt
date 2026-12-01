@@ -6274,3 +6274,41 @@ Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.get -> System.DateTimeOffset?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.init -> void
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.get -> string?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.<Clone>$() -> Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.Deconstruct(out string! Outcome, out string! Marker) -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.Equals(Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse? other) -> bool
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.Marker.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.Marker.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.Outcome.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.Outcome.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.PostOwnerReviewResponse(string! Outcome, string! Marker) -> void
+override Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.GetHashCode() -> int
+override Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.ToString() -> string!
+static Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.operator !=(Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse? left, Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse? right) -> bool
+static Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse.operator ==(Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse? left, Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewResponse? right) -> bool
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Body.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Body.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.<Clone>$() -> Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Deconstruct(out string! Owner, out string! Repo, out int Number, out string! Head, out string! Verdict, out string! Body, out string! RetryKey) -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Equals(Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest? other) -> bool
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Head.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Head.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Number.get -> int
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Number.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Owner.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Owner.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.PostOwnerReviewRequest(string! Owner, string! Repo, int Number, string! Head, string! Verdict, string! Body, string! RetryKey) -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Repo.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Repo.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.RetryKey.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.RetryKey.init -> void
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Verdict.get -> string!
+Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Verdict.init -> void
+override Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.GetHashCode() -> int
+override Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.ToString() -> string!
+static Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.operator !=(Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest? left, Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest? right) -> bool
+static Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest.operator ==(Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest? left, Aw.Sindri.Features.PostOwnerReview.PostOwnerReviewRequest? right) -> bool

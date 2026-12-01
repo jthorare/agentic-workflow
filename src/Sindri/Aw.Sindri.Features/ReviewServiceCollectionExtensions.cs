@@ -6,6 +6,7 @@ using Aw.Sindri.Features.GetLibrary;
 using Aw.Sindri.Features.GetLibraryDoc;
 using Aw.Sindri.Features.GetReviewPage;
 using Aw.Sindri.Features.ListReviews;
+using Aw.Sindri.Features.PostOwnerReview;
 using Aw.Sindri.Features.ReviewListFacts;
 using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Features.SetReviewLogin;
@@ -25,6 +26,7 @@ internal static class ReviewServiceCollectionExtensions
         return services
             .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>().AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
             .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>().AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()
+            .AddScoped<IValidator<PostOwnerReviewRequest>, AcceptAllValidator<PostOwnerReviewRequest>>().AddCommand<PostOwnerReviewRequest, PostOwnerReviewResponse, PostOwnerReviewService>()
             .AddScoped<FixThreadPoster>().AddScoped<FixRoute>().AddScoped<FixSentRecorder>().AddScoped<FixTargets>()
             .AddScoped<IFixItems, FixItemMaker>().AddScoped<IReviewRepos, ContextReviewRepos>();
     }
