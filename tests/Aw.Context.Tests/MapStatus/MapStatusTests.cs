@@ -89,4 +89,29 @@ public sealed class MapStatusTests : IDisposable
         Assert.Null(plain.Coverage);
         Assert.Equal(ContextErrors.UnknownAnchor.Code, unknown.Error.Code);
     }
+
+    private const string BadPatternSection = """{"scrub":{"extraPatterns":[{"id":"x","pattern":"("}]}}""";
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_anchored_read_with_a_bad_extra_pattern_is_SND_CONTEXT_001()
+    {
+        _ = await _world.ImportYaml(MapWorld.TabsMap);
+
+        var status = await _world.Map.MapStatus("feature:tabs.tab-manager", MapWorld.HumanWith(BadPatternSection), MapWorld.None);
+
+        Assert.True(status.IsError, "an anchored read builds the scrubbers");
+        Assert.Equal(ContextErrors.SettingsInvalid.Code, status.Error.Code);
+        Assert.StartsWith("context.scrub.extraPatterns[0].pattern:", status.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_plain_read_with_a_bad_extra_pattern_still_succeeds()
+    {
+        _ = await _world.ImportYaml(MapWorld.TabsMap);
+
+        var status = await _world.Map.MapStatus(anchor: null, MapWorld.HumanWith(BadPatternSection), MapWorld.None);
+
+        Assert.False(status.IsError, "a read without an anchor needs no scrubber");
+        Assert.Null(status.Value.Coverage);
+    }
 }

@@ -138,4 +138,33 @@ public sealed class AnchorSetChoiceScrubTests : IDisposable
         Assert.Equal(_keys, Listed(history.Error, "candidates"), StringComparer.Ordinal);   // why: a key is what the next ask anchors on, so it stays as stored
         Assert.DoesNotContain(FakeScrubber.Secret, history.Error.Message, StringComparison.Ordinal);
     }
+
+    public static TheoryData<string> AmbiguousPaths => ["history", "lens set", "code", "scope graph", "map status"];
+
+    private async Task<Kernel.Error> AmbiguousRefusal(string path)
+    {
+        _ = await Import();
+        var scope = Scope;
+        return path switch
+        {
+            "history" => (await History(Shared)).Error,
+            "lens set" => (await _world.Engine.LensesOf([Shared, "feature:restore"], MapRead.Current, depth: null, scope, MapWorld.None)).Error,
+            "code" => (await _world.Engine.Code([Shared], draft: false, mapVersion: null, scope, MapWorld.None)).Error,
+            "scope graph" => (await _world.Engine.ScopeGraph(new ScopeGraphQuery([Shared], MapRead.Current, new LensRange(1, Hops: null), Brief: null, MaxNodes: 400, MaxBytes: 300_000), scope, MapWorld.None)).Error,
+            "map status" => (await _world.Map.MapStatus(Shared, scope, MapWorld.None)).Error,
+            _ => throw new ArgumentOutOfRangeException(nameof(path), path, "unknown path"),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(AmbiguousPaths))]
+    public async Task A_name_shared_by_two_nodes_is_037_with_scrubbed_labels_and_raw_candidate_keys_on_every_path(string path)
+    {
+        var error = await AmbiguousRefusal(path);
+
+        Assert.Equal(ContextErrors.AmbiguousAnchor.Code, error.Code);
+        Assert.Equal([Scrubbed, Scrubbed], ChoiceLabels(error));
+        Assert.DoesNotContain(FakeScrubber.Secret, error.Message, StringComparison.Ordinal);
+        Assert.Equal(_keys, Listed(error, "candidates"), StringComparer.Ordinal);   // why: keys stay as stored (#4674, D1)
+    }
 }

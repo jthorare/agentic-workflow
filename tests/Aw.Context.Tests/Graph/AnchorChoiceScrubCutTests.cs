@@ -33,4 +33,16 @@ public sealed class AnchorChoiceScrubCutTests
         Assert.Equal("feature:[REDACTED:fake]", choice.Label);
         Assert.Equal(key, choice.Key);
     }
+
+    [Fact]
+    public void A_secret_across_character_200_is_scrubbed_before_the_cut()
+    {
+        var nodes = new GraphBuilder().Node("feature:a", new string('a', 190) + FakeScrubber.Secret).Build().Nodes;
+
+        var choice = Assert.Single(AnchorMatch.Choices(nodes, Scrubber()));
+
+        Assert.True(choice.Label.Length <= 200, "the label stays within the cap");
+        Assert.DoesNotContain("FAKE", choice.Label, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET", choice.Label, StringComparison.Ordinal);
+    }
 }
