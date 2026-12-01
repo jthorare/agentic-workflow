@@ -27,6 +27,17 @@ public sealed class LinkLabelFreePartsTests
     private static WholeMapGeometry Area(IReadOnlyList<WholeNode> nodes, string from, string to) =>
         AreaCanvasLayout.Place(nodes, [new WholeEdge($"code:{from}", $"code:{to}", "reads", "l", "deterministic", 1, Confirmed: true)], 1440, 3000, 3000);
 
+    // An opened area drawn side to side (#4677): the seventh route (140 px wide) reads a table in the first row of a 340 px wide column, across Core, so the line
+    // rises from the route's right side to the table's left side and is not the line between the two centres, which is off it by (140 - 340) / 4 = 50 px at the middle.
+    internal static WholeMapGeometry SideToSide() => Area(
+        [
+            Node("RouteA", "route"), Node("RouteB", "route"), Node("RouteC", "route"), Node("RouteD", "route"), Node("RouteE", "route"), Node("RouteF", "route"), Node("RouteG", "route"),
+            Node("SvcA", "code"), Node("SvcB", "code"), Node("SvcC", "code"), Node("SvcD", "code"),
+            Node("TablePaymentRefundEligibilityApprovalHistory", "table"),
+        ],
+        "RouteG",
+        "TablePaymentRefundEligibilityApprovalHistory");
+
     // The column map, one column: a decision in the Intent band (100 to 128) reads a feature in the Product band's second row (268 to 296), drawn from centre
     // to centre. The Product band's heading row (200 to 224) lies on the middle of the gap, so the label slides.
     private static WholeMapGeometry BandGap()
@@ -58,12 +69,12 @@ public sealed class LinkLabelFreePartsTests
 
     // Every layout LinkLabelObstaclesTests checks, two gaps with a heading on their middle (a label slides there), a link that slides sideways off a heading, and
     // two opened areas whose link runs behind a third node: across Core from the seventh route to the table, and along the first row behind PayRequest.
-    private static List<(string Name, WholeMapGeometry Geometry)> Layouts() =>
+    internal static List<(string Name, WholeMapGeometry Geometry)> Layouts() =>
     [
         .. LinkLabelObstaclesTests.Layouts(),
         ("a cross-band link, the lower band's heading row in its gap", BandGap()),
         ("an opened area, a sub-group heading in the gap", SubGroupGap()),
-        ("an opened area, a route to a table across a sub-group heading", LinkLabelOnLineTests.RouteToTable()),
+        ("an opened area, a route to a wide table side to side", SideToSide()),
         ("an opened area, a route to a table behind a Core node", Area(
             [
                 Node("RouteA", "route"), Node("RouteB", "route"), Node("RouteC", "route"), Node("RouteD", "route"), Node("RouteE", "route"), Node("RouteF", "route"), Node("RouteG", "route"),
@@ -141,6 +152,36 @@ public sealed class LinkLabelFreePartsTests
         Assert.True(behind > 0, "no layout has a link behind a third node, so the check above checked nothing");
     }
 
+    // A dense area: 8 routes, 24 services and rules, 8 tables, and 30 links across it (each service reads a route or a table, so the lines cross Core).
+    private static WholeMapGeometry Dense()
+    {
+        List<WholeNode> nodes =
+        [
+            .. Enumerable.Range(0, 8).Select(i => Node($"Route{i:00}", "route")),
+            .. Enumerable.Range(0, 24).Select(i => Node($"Svc{i:00}", "code")),
+            .. Enumerable.Range(0, 8).Select(i => Node($"Table{i:00}", "table")),
+        ];
+        var edges = Enumerable.Range(0, 30)
+            .Select(i => i < 15
+                ? new WholeEdge($"code:Route{i % 8:00}", $"code:Svc{(i * 5) % 24:00}", "reads", "l", "deterministic", 1, Confirmed: true)
+                : new WholeEdge($"code:Svc{(i * 7) % 24:00}", $"code:Table{i % 8:00}", "reads", "l", "deterministic", 1, Confirmed: true))
+            .ToList();
+        return AreaCanvasLayout.Place(nodes, edges, 1440, 3000, 3000);
+    }
+
+    // How many of the dense area's links have a label when all are drawn, at each zoom; a change that drops most labels turns this red. The first run sets the numbers.
+    [Theory]
+    [InlineData(1.08, -1)]   // lead: set from the first run
+    [InlineData(0.64, -1)]   // lead: set from the first run
+    public void The_dense_area_labels_this_many_links(double scale, int expected)
+    {
+        var geometry = Dense();
+
+        var labelled = WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale, words => WholePillPlacer.SizeOf(words, scale)).Count;
+
+        Assert.Equal(expected, labelled);
+    }
+
     private static bool IsAnEnd(PlacedEdge edge, PlacedNode node) => string.Equals(node.Key, edge.From, StringComparison.Ordinal) || string.Equals(node.Key, edge.To, StringComparison.Ordinal);
 
     private static Dictionary<string, WholeRect> Rects(WholeMapGeometry geometry) =>
@@ -165,7 +206,7 @@ public sealed class LinkLabelFreePartsTests
     private static bool OnTheMiddleOfTheRise(WholeRect label, WholeRect a, WholeRect b)
     {
         var (top, bottom) = a.Y <= b.Y ? (a, b) : (b, a);
-        return Math.Abs(label.CenterY - ((top.Bottom + bottom.Y) / 2)) < 0.01 && Math.Abs(label.CenterX - ((a.CenterX + b.CenterX) / 2)) < 0.01;
+        return Math.Abs(label.CenterY - ((top.Bottom + bottom.Y) / 2)) < 0.01;   // its x is on the drawn line, which is not the middle of the centres (#4677)
     }
 
     // Null when the label, between two nodes one above the other, follows the rule; else what is wrong. The rule: the label lies in the gap, 8 px off each

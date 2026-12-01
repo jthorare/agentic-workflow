@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 /// <summary>
 /// #4581: a link label that slid off the middle of its stretch lies on the line the canvas draws for its link. The column map draws a link from centre to centre;
 /// an opened area draws one between two columns from the nodes' sides, so there the two lines differ everywhere but at the middle. #4677: the label slides off a
-/// heading only; a link whose line passes through a third node has no slid label, so the case below runs across a sub-group heading and behind no node.
+/// heading only; a link whose line passes through a third node has no slid label, so the first case below is a real side-to-side layout, and #4677 also holds a label centred on the middle of its stretch to the drawn line.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class LinkLabelOnLineTests
@@ -15,44 +15,49 @@ public sealed class LinkLabelOnLineTests
     // A slid label's centre is on the drawn line by arithmetic; 1 px is room for rounding only, far under the 16 px the centres' line is off in the case below.
     private const double Tolerance = 1;
 
-    private static PlacedNode Placed(string label, string kind, WholeRect rect) => new($"code:{label}", label, kind, 0, rect, Confirmed: true);
-
-    // An opened area: a route in the seventh row (336 to 364), Core with a "Services and rules" heading on 212 to 232, a table in the first row (72 to 100).
-    // The link runs from the route up to the table, across Core: its line is drawn from (156, 350) to (454, 86). The middle of the run (x 285 to 325,
-    // y 208 to 228) lies on the heading, and the line passes through no node: SvcA ends at x 308 and the line is right of x 438 at its height.
-    internal static WholeMapGeometry RouteToTable()
-    {
-        var route = new WholeRect(16, 336, 140, 28);
-        var table = new WholeRect(454, 72, 140, 28);
-        List<PlacedNode> nodes = [Placed("RouteG", "route", route), Placed("SvcA", "code", new WholeRect(168, 72, 140, 28)), Placed("TableA", "table", table)];
-        List<PlacedAreaBand> headings =
-        [
-            new("Entry points", "routes", 1, new WholeRect(16, 0, 140, 38), Sub: false),
-            new("Core", "what the area does", 1, new WholeRect(168, 0, 274, 38), Sub: false),
-            new("Requests", string.Empty, 1, new WholeRect(168, 48, 140, 20), Sub: true),
-            new("Services and rules", string.Empty, 0, new WholeRect(168, 212, 274, 20), Sub: true),
-            new("Data and effects", "tables", 1, new WholeRect(454, 0, 140, 38), Sub: false),
-        ];
-        PlacedEdge link = new("code:RouteG", "code:TableA", "reads", Confirmed: true, route.Right, route.CenterY, table.X, table.CenterY);
-        return new WholeMapGeometry(new WholeRect(0, 0, 610, 380), ByArea: false, [], [], nodes, [], [link], [], [], headings);
-    }
-
     [Fact]
-    public void A_label_that_slides_on_an_opened_area_lies_on_the_line_drawn_from_the_nodes_sides()
+    public void A_label_on_an_opened_area_lies_on_the_line_drawn_from_the_nodes_sides()
     {
-        var geometry = RouteToTable();
+        var geometry = LinkLabelFreePartsTests.SideToSide();
         var edge = Assert.Single(geometry.Edges);
         var route = geometry.Nodes.Single(n => string.Equals(n.Label, "RouteG", StringComparison.Ordinal)).Rect;
-        var table = geometry.Nodes.Single(n => string.Equals(n.Label, "TableA", StringComparison.Ordinal)).Rect;
+        var table = geometry.Nodes.Single(n => string.Equals(n.Label, "TablePaymentRefundEligibilityApprovalHistory", StringComparison.Ordinal)).Rect;
 
         var pill = Assert.Single(WholePillLayout.Place(geometry, geometry.Edges, focus: null, scale: 1, _ => (40, 20)));
 
-        // The setup: the line is drawn from the route's right side to the table's left side, and the label slid off the middle of the run, which a heading takes.
+        // The setup: the line is drawn from the route's right side to the table's left side, and the two nodes differ in width by 200 px.
         Assert.Equal((route.Right, route.CenterY, table.X, table.CenterY), (edge.X1, edge.Y1, edge.X2, edge.Y2));
-        Assert.Contains(geometry.AreaBands ?? [], b => b.Rect.Contains((route.Right + table.X) / 2, (route.CenterY + table.CenterY) / 2));
-        Assert.True(Math.Abs(pill.X - ((route.Right + table.X) / 2)) > 20, $"the label at ({Show(pill.X)}, {Show(pill.Y)}) did not slide off the middle of the run");
+        Assert.Equal(200, table.Width - route.Width, precision: 6);
         var off = Distance(pill.X, pill.Y, edge);
         Assert.True(off <= Tolerance, $"the label's centre ({Show(pill.X)}, {Show(pill.Y)}) is {Show(off)} px off the line drawn from ({Show(edge.X1)}, {Show(edge.Y1)}) to ({Show(edge.X2)}, {Show(edge.Y2)})");
+    }
+
+    [Theory]
+    [InlineData(0.64)]
+    [InlineData(1.08)]
+    public void Every_label_on_the_middle_of_its_stretch_lies_on_the_line_drawn_for_its_link(double scale)
+    {
+        var centred = 0;
+        foreach (var (name, geometry) in LinkLabelFreePartsTests.Layouts())
+        {
+            var rects = geometry.Nodes.GroupBy(n => n.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Rect, StringComparer.Ordinal);
+
+            // One link at a time: its label is then the only one, so no other label moves it off its place.
+            foreach (var edge in geometry.Edges)
+            {
+                var pills = WholePillLayout.Place(geometry, [edge], edge.From, scale, words => WholePillPlacer.SizeOf(words, scale));
+                if (pills.Count == 0 || !OnTheMiddle(pills[0], rects[edge.From], rects[edge.To]))
+                {
+                    continue;   // left out, or slid (the other check)
+                }
+
+                var off = Distance(pills[0].X, pills[0].Y, edge);
+                Assert.True(off <= Tolerance, $"{name}, zoom {Show(scale)}: the centred label of {edge.From} -> {edge.To} at ({Show(pills[0].X)}, {Show(pills[0].Y)}) is {Show(off)} px off its line from ({Show(edge.X1)}, {Show(edge.Y1)}) to ({Show(edge.X2)}, {Show(edge.Y2)})");
+                centred++;
+            }
+        }
+
+        Assert.True(centred > 0, "no layout centred a label, so the check above checked nothing");
     }
 
     [Theory]
@@ -61,7 +66,7 @@ public sealed class LinkLabelOnLineTests
     public void Every_slid_label_lies_on_the_line_drawn_for_its_link(double scale)
     {
         var slid = 0;
-        List<(string Name, WholeMapGeometry Geometry)> layouts = [.. LinkLabelObstaclesTests.Layouts(), ("an opened area, a route to a table across Core", RouteToTable())];
+        List<(string Name, WholeMapGeometry Geometry)> layouts = LinkLabelFreePartsTests.Layouts();
         foreach (var (name, geometry) in layouts)
         {
             var rects = geometry.Nodes.GroupBy(n => n.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Rect, StringComparer.Ordinal);
