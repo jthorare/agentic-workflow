@@ -203,10 +203,11 @@ export BUDGETLOG="$WORK/budget"; FAKEBIN="$WORK/fakebin"; mkdir -p "$FAKEBIN"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" > "$BUDGETLOG"\nshift\nexec "$@"\n' > "$FAKEBIN/timeout"
 printf '#!/usr/bin/env bash\n[ "$#" -gt 0 ] || exit 1\nexec "%s" "$@"\n' "$(type -P mktemp)" > "$FAKEBIN/mktemp"
 chmod +x "$FAKEBIN/timeout" "$FAKEBIN/mktemp"
-for b in 08 0800; do
-  : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
-  AW_META_PROBLEM_SYNC_BUDGET_MS=$b stop "$P"
-  check "budget $b (leading zero, not octal): the sync runs and passes, the marker goes" "$(syncs):$(marker):$(causes)" "1:gone:"
+# The stub timeout records the budget, so a short one can't fire under a loaded gate (issue 4800) and the row proves the decimal read.
+for row in 08=0.008 0800=0.800; do
+  b=${row%%=*}; : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG" "$BUDGETLOG"
+  PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=$b stop "$P"
+  check "budget $b (leading zero, not octal): read as ${row#*=}s, the sync runs and passes, the marker goes" "$(cat "$BUDGETLOG" 2> /dev/null):$(syncs):$(marker):$(causes)" "${row#*=}:1:gone:"
 done
 : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$BUDGETLOG"
 PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=0 stop "$P"
