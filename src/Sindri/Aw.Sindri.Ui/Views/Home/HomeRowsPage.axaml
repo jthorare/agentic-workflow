@@ -27,12 +27,25 @@
       <Setter Property="FontWeight" Value="{DynamicResource Type.BodyStrong.Weight}" />
     </Style>
     <Style Selector="ToggleButton.home-tab:checked TextBlock.tab-word"><Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" /></Style>
+    <!-- The Snoozed toggle (spec §5.3): a quiet button at the header's right of the tabs; on, it sits on Surface3 like the tab shown. -->
+    <Style Selector="Button.home-snoozed">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+    </Style>
+    <Style Selector="Button.home-snoozed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="Button.home-snoozed:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Brush.Surface2}" /></Style>
+    <Style Selector="Button.home-snoozed.on /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Brush.Surface3}" /></Style>
+    <Style Selector="Button.home-snoozed.on"><Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" /></Style>
   </UserControl.Styles>
-  <Grid x:Name="HomeRows" RowDefinitions="48,*" Background="{DynamicResource Brush.Canvas}">
+  <Grid x:Name="HomeRows" RowDefinitions="48,Auto,*" Background="{DynamicResource Brush.Canvas}">
     <Border x:Name="HomeRowsHeader" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}" Padding="{StaticResource Row.Inset.Thickness}">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock x:Name="HomeRowsTitle" Classes="section-title" Text="{x:Static hvm:HomeRowsViewModel.Title}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.Title}" />
-        <ItemsControl x:Name="HomeTabs" Margin="16,0,0,0" ItemsSource="{Binding Tabs}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.TabsName}"
+        <ItemsControl x:Name="HomeTabs" Margin="16,0,0,0" KeyboardNavigation.TabNavigation="Once" ItemsSource="{Binding Tabs}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.TabsName}"
                       AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Tab">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
@@ -49,12 +62,28 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <Button x:Name="HomeSnoozedToggle" Classes="caption home-snoozed" Classes.on="{Binding ShowSnoozed}" Margin="16,0,0,0" VerticalAlignment="Center" Content="{Binding SnoozedText}" Click="OnSnoozed" />
       </StackPanel>
     </Border>
 
-    <rows:RowList x:Name="HomeRowList" Grid.Row="1" ItemsSource="{Binding Groups}" Columns="{x:Static hvm:HomeRowsViewModel.Columns}" />
-    <!-- The empty tab's line: where the first row would be (8 px list padding, the 28 px Needs you head, then centred in a 32 px row), on the rows' text edge (inset 24 + glyph 16 + gap 12 = 52), in body ink. -->
-    <TextBlock x:Name="HomeEmptyLine" Grid.Row="1" Classes="body" Margin="52,42,24,0" VerticalAlignment="Top" Text="{Binding EmptyLine}"
-               IsVisible="{Binding EmptyLine, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding EmptyLine}" />
+    <!-- The read states (spec §7.3): loading before the first answer, the stale banner over rows from a degraded page, and a failed read's line with Retry (never "nothing waiting"). Each takes no height when it is hidden. -->
+    <StackPanel x:Name="HomeStates" Grid.Row="1" Spacing="4" Margin="52,0,24,0">
+      <TextBlock x:Name="HomeLoading" Classes="caption subtle" Margin="0,8,0,0" Text="{x:Static hvm:HomeRowsViewModel.LoadingText}" IsVisible="{Binding IsLoading}" />
+      <TextBlock x:Name="HomeStale" Classes="caption" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}"
+                 IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding StaleText}" />
+      <StackPanel x:Name="HomeFailed" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" IsVisible="{Binding FailedLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock x:Name="HomeFailedLine" Classes="caption" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Attention}" Text="{Binding FailedLine}" AutomationProperties.Name="{Binding FailedLine}" />
+        <Button x:Name="HomeRetry" Content="{x:Static hvm:HomeRowsViewModel.RetryText}" Click="OnRetry" AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.RetryText}" />
+      </StackPanel>
+    </StackPanel>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <rows:RowList x:Name="HomeRowList" ItemsSource="{Binding Groups}" Columns="{x:Static hvm:HomeRowsViewModel.Columns}"
+                    PeekRequested="OnPeek" OpenRequested="OnOpen" ActionsRequested="OnActions" BackRequested="OnBack" />
+      <!-- The empty tab's line: where the first row would be (8 px list padding, the 28 px Needs you head, then centred in a 32 px row), on the rows' text edge (inset 24 + glyph 16 + gap 12 = 52), in body ink. -->
+      <TextBlock x:Name="HomeEmptyLine" Classes="body" Margin="52,42,24,0" VerticalAlignment="Top" Text="{Binding EmptyLine}"
+                 IsVisible="{Binding EmptyLine, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding EmptyLine}" />
+      <rows:PeekPane x:Name="HomePeek" Grid.Column="1" IsVisible="{Binding IsPeeking}" Title="{Binding PeekTitle}" ItemId="{Binding PeekId}" Fields="{Binding PeekFields}" />
+    </Grid>
   </Grid>
 </UserControl>

@@ -30,7 +30,9 @@ public sealed class HomeRowKeysTests
         var row = home.Groups[0].Rows[1];
 
         home.Peek(row);
-        Assert.Equal((true, row.Title, row.Key), (home.IsPeeking, home.PeekTitle, home.Peeked?.Key));
+        Assert.True(home.IsPeeking);
+        Assert.Equal(row.Title, home.PeekTitle);
+        Assert.Equal(row.Key, home.Peeked?.Key);
         Assert.NotEmpty(home.PeekFields);
 
         home.Peek(row);

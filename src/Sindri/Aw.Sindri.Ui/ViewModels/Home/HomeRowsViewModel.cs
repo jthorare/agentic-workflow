@@ -51,6 +51,7 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
     internal void Show(HomeView page, DateTimeOffset now)
     {
         _rows.Clear();
+        ShowRead(page);
         Add(page, now);
     }
 
@@ -75,16 +76,24 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
 
     private static bool IsOpen(HomeRowItem row) => string.Equals(row.Row.State, "open", StringComparison.Ordinal);
 
+    private static bool IsSnoozed(HomeRowItem row) => string.Equals(row.Row.State, "snoozed", StringComparison.Ordinal);
+
     private void Fill()
     {
         var open = _rows.Where(IsOpen).ToList();
         Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), open.Count(r => HomeSplits.Holds(s, r.Row.Kind)), s == Split))];
-        var shown = open.Where(r => HomeSplits.Holds(Split, r.Row.Kind)).ToList();
+        // The counts are open rows only; the Snoozed toggle (spec §5.3, off by default) adds snoozed rows to the list.
+        SnoozedText = Labels.HomeSnoozedToggle(_rows.Count(IsSnoozed));
+        var shown = _rows.Where(r => (IsOpen(r) || (ShowSnoozed && IsSnoozed(r))) && HomeSplits.Holds(Split, r.Row.Kind)).ToList();
         // An empty tab keeps the Needs you head with its 0 (#3733 frame tab-messages-empty): the tab's one line sits under it.
         Groups = shown.Count == 0
             ? [new HomeRowGroup(Labels.HomeNeedsYouGroup, [])]
             : [.. new[] { Group(Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
-        EmptyLine = shown.Count > 0 ? null : HomeSplits.EmptyLine(Split);
+        EmptyLine = shown.Count > 0 || FailedLine is not null ? null : HomeSplits.EmptyLine(Split);
+        if (Peeked is { } peeked)
+        {
+            Peeked = _rows.Find(r => string.Equals(r.Key, peeked.Key, StringComparison.Ordinal));   // a fresh read swaps the row object; a cleared row closes the peek
+        }
     }
 
     // On a tab that holds rows, a group with no row under the split is not listed.

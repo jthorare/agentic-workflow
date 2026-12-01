@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Home;
+using Aw.Sindri.Ui.Views.Controls.Rows;
 
 namespace Aw.Sindri.Ui.Views.Home;
 
@@ -34,6 +35,33 @@ internal sealed partial class HomeRowsPage : UserControl
             Dispatcher.UIThread.Post(() => FocusTab(tab.Split), DispatcherPriority.Loaded);
         }
     }
+
+    // The list's keys (Space peeks, Enter opens, `.` asks for actions, Esc goes back one layer) act on the page model; the row is the list's cursor row.
+    private void OnPeek(object? sender, RowRequestEventArgs e)
+    {
+        if (DataContext is not HomeRowsViewModel home)
+        {
+            return;
+        }
+
+        if (e.Released)
+        {
+            home.Back();
+            return;
+        }
+
+        home.Peek(e.Item as HomeRowItem, e.Hold);
+    }
+
+    private void OnOpen(object? sender, RowRequestEventArgs e) => (DataContext as HomeRowsViewModel)?.Open(e.Item as HomeRowItem);
+
+    private void OnActions(object? sender, RowRequestEventArgs e) => (DataContext as HomeRowsViewModel)?.Actions(e.Item as HomeRowItem);
+
+    private void OnBack(object? sender, RowRequestEventArgs e) => (DataContext as HomeRowsViewModel)?.Back();
+
+    private void OnSnoozed(object? sender, RoutedEventArgs e) => (DataContext as HomeRowsViewModel)?.SetSnoozed(on: DataContext is HomeRowsViewModel { ShowSnoozed: false });
+
+    private void OnRetry(object? sender, RoutedEventArgs e) => (DataContext as HomeRowsViewModel)?.Retry();
 
     private void FocusTab(HomeSplit split) =>
         _ = HomeTabs.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault(b => b.DataContext is HomeTab t && t.Split == split)?.Focus(NavigationMethod.Tab);

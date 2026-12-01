@@ -227,7 +227,7 @@ public sealed class HomeRowsPageTests
     {
         var (page, home) = Show("snoozed");
         var button = Named<Button>(page, "HomeSnoozedToggle");
-        Assert.Equal("Snoozed (1)", button.Content);
+        Assert.Equal("Snoozed (1)", Assert.IsType<string>(button.Content));
         Assert.Equal(0, Named<RowList>(page, "HomeRowList").RealizedRowCount);
 
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

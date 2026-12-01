@@ -16,6 +16,27 @@ internal sealed partial class ShellViewModel
     /// <summary>Home's rows.</summary>
     public HomeRowsViewModel HomeRows { get; } = new();
 
+    // Enter on a row goes through the row's route link, when it has one; the run-failed row's own open is #4019. Retry reads again.
+    private void WireHomeRows()
+    {
+        HomeRows.OpenRequested += (_, e) =>
+        {
+            if (e.Row.RouteLink is { } link)
+            {
+                Navigate(link);
+            }
+        };
+        HomeRows.RetryRequested += (_, _) => _ = RetryHomeRows();
+    }
+
+    private async Task RetryHomeRows()
+    {
+        if (IsHomeRows && Health.ApiUrl() is { } url)
+        {
+            await ReadHomeRows(url, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>True when the preference shows Home as rows.</summary>
     public bool IsHomeRows { get; private set; }
 
@@ -57,6 +78,7 @@ internal sealed partial class ShellViewModel
             var page = await _api.Home(url, after, cancellationToken).ConfigureAwait(true);
             if (page.IsError)
             {
+                HomeRows.MarkFailed();
                 return;
             }
 

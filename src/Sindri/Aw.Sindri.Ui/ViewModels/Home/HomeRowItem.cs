@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.ViewModels.Rows;
 
 namespace Aw.Sindri.Ui.ViewModels.Home;
@@ -31,6 +32,9 @@ internal sealed partial class HomeRowItem : IRowItem
 
     /// <summary>The API's row.</summary>
     internal HomeRowView Row { get; }
+
+    /// <summary>Where Enter goes: the first link of the row that is a deep link, or null when none is.</summary>
+    internal DeepLink? RouteLink => Row.Links.Select(l => DeepLink.TryParse(l.Id, out var link) ? link : null).FirstOrDefault(l => l is not null);
 
     /// <inheritdoc />
     public string Key => Row.Id;

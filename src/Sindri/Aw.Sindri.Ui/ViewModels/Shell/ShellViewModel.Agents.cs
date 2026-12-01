@@ -28,6 +28,7 @@ internal sealed partial class ShellViewModel
         InitAgentSheet();
         InitAgentCounts();
         InitReviews();
+        WireHomeRows();
         WireElsewhere();   // after Reviews exists
         InitProjects(launcher);   // likewise: the Projects page reads while shown
         InitIssueSheet(launcher);

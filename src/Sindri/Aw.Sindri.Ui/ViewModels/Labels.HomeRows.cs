@@ -96,4 +96,15 @@ internal static partial class Labels
     /// <param name="count">The snoozed rows.</param>
     /// <returns>The words.</returns>
     internal static string HomeSnoozedToggle(int count) => string.Create(CultureInfo.InvariantCulture, $"Snoozed ({count})");
+
+    /// <summary>The peek's label for a fact column.</summary>
+    /// <param name="key">The fact column's key.</param>
+    /// <returns>The label.</returns>
+    internal static string HomeFactLabel(string key) => key switch
+    {
+        "why" => "Why",
+        "object" => "Object",
+        "from" => "From",
+        _ => key,
+    };
 }
