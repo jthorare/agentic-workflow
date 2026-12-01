@@ -110,6 +110,31 @@ public sealed class MapNotReadyTests
     }
 
     [Fact]
+    public async Task A_good_read_after_a_plain_no_map_answer_drops_the_No_map_state()
+    {
+        bool mapped = false;
+        var api = new FakeSindriApi
+        {
+            WholeMapAnswer = _ => mapped
+                ? new RouteAnswer(HttpStatusCode.OK, GoldenFiles.Api("context-whole", "areas-over-budget"))
+                : Refusal(noMap: """{"repos":["a"]}"""),
+        };
+        var clipboard = new FakeClipboard();
+        var clock = new FakeTimeProvider(_now);
+        var catalog = new CatalogViewModel(clipboard, clock);
+        var url = new Uri("http://127.0.0.1:1/");
+        catalog.Show(url, api, (await api.Commands(url, Token)).Value);
+        var page = new ContextPageViewModel(new ContextPorts(api, () => url, clipboard, clock, catalog, _ => { }));
+        await page.Opened(Token);
+        Assert.True(page.ShowEmpty);
+
+        mapped = true;
+        await page.ReadWhole(Token);
+
+        Assert.Equal((false, false, true), (page.ShowEmpty, page.ShowBuilding, page.ShowWhole));
+    }
+
+    [Fact]
     public async Task The_job_link_opens_that_job()
     {
         var (page, jobs) = await Page(RouteAnswer.Problem("context-whole", "building-in-progress"));
