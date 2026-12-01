@@ -87,10 +87,8 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The action's words: "Re-run {step}", or "Re-running…" while its call is on the way.</summary>
     public string RerunText => IsRerunning ? Labels.WfRerunBusy : Labels.WfRerunStep(Step);
 
-    /// <summary>The button's accessible name: it stays "Re-run from here" whatever the step (the shots and the Frames test search for it, #4787).</summary>
-#pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
-    public string RerunName => Labels.WfRerunFromHere;
-#pragma warning restore CA1822, MA0041
+    /// <summary>The button's accessible name: the visible "Re-run {step}" plus "from here", so the name holds the label (#4787).</summary>
+    public string RerunName => Labels.WfRerunStepName(Step);
 
     /// <summary>True when the row under the buttons has anything to show: the revision line or the newer-revision button.</summary>
     public bool HasRevisionRow => CanRerun || ShowRunNewer;

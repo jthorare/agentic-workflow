@@ -27,7 +27,7 @@ public sealed class WorkflowsRerunFramesTests : FrameHost
         await Until(window, () => Visible(window, "RunFailureRerun"), "the failure card never showed Re-run from here");
 
         var card = Named<Button>(window, "RunFailureRerun");
-        Assert.Equal("Re-run from here", AutomationProperties.GetName(card));
+        Assert.Equal("Re-run Check the repos from here", AutomationProperties.GetName(card));   // the name holds the visible "Re-run Check the repos"
         Assert.True(card.IsEffectivelyEnabled);
         Assert.True(Visible(window, "RerunFromHere"), "the step before the failed one has no Re-run from here");   // "start" succeeded; the failed step's own row leaves it to the card
         Assert.Equal("Re-run from here", AutomationProperties.GetName(Named<Button>(window, "RerunFromHere")));

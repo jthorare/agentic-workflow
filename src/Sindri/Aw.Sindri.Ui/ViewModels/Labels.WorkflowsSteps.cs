@@ -61,6 +61,11 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WfRerunStep(string step) => "Re-run " + step;
 
+    /// <summary>The failure card's re-run button's accessible name: its visible words plus "from here" (#4787).</summary>
+    /// <param name="step">The failed step's title.</param>
+    /// <returns>The words.</returns>
+    internal static string WfRerunStepName(string step) => WfRerunStep(step) + " from here";
+
     /// <summary>The line under the failure card's re-run button: a re-run keeps the run's revision, so an edit made since does not apply (#4787).</summary>
     /// <param name="revision">The revision the run walked.</param>
     /// <returns>The words.</returns>
