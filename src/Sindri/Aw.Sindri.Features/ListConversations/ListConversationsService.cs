@@ -23,7 +23,8 @@ internal sealed class ListConversationsService(IMessagesStore store, ICallerCont
         }
 
         var names = MessageReadAccess.ShowsText(callers.Current);
-        var query = string.IsNullOrWhiteSpace(request.Query) ? null : request.Query.Trim();
+        // a session's list ignores the name filter: its rows carry no names, and the ids a filter keeps would tell it what a name holds (W17)
+        var query = !names || string.IsNullOrWhiteSpace(request.Query) ? null : request.Query.Trim();
         var rows = conversations.Value
             .Where(c => (request.Starred is not { } starred || c.Starred == starred) && (query is null || c.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
             .Select(c => new ConversationListRow(c.Conversation, c.Kind, names ? c.Name : null, c.Starred, c.Unread))
