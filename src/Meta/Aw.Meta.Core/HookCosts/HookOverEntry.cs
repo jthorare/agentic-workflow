@@ -12,4 +12,8 @@ public sealed record HookOverEntry(string Session, string Hook, string Key, long
 {
     /// <summary>Whether the hooks' wrapper skips the hook in this session: its flag's first line is "enforce skip". True on every entry of a skipped hook.</summary>
     public bool Skipped { get; init; }
+
+    /// <summary>Who holds the flag file name (&lt;session&gt;.&lt;hook&gt;) when it belongs to another hook of another session, as "hook H of session S"; null otherwise. The entry has no flag then.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? FlagHeldBy { get; init; }
 }

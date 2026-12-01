@@ -3265,6 +3265,8 @@ Aw.Meta.Core.HookCosts.HookOverEntry.Flag.init -> void
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.get -> System.DateTimeOffset
 Aw.Meta.Core.HookCosts.HookOverEntry.Since.init -> void
 Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.get -> bool
+Aw.Meta.Core.HookCosts.HookOverEntry.FlagHeldBy.get -> string?
+Aw.Meta.Core.HookCosts.HookOverEntry.FlagHeldBy.init -> void
 Aw.Meta.Core.HookCosts.HookOverEntry.Skipped.init -> void
 override Aw.Meta.Core.HookCosts.HookOverEntry.Equals(object? obj) -> bool
 override Aw.Meta.Core.HookCosts.HookOverEntry.GetHashCode() -> int

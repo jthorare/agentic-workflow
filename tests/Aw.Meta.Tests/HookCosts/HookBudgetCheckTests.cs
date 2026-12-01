@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Aw.Meta.Core.HookCosts;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Testing;
@@ -300,6 +301,60 @@ public sealed class HookBudgetCheckTests
         Assert.EndsWith(". It gets no flag file: the name sess-a.b.gate is taken by hook b.gate of session sess-a", outcome.Notices[1].Text, StringComparison.Ordinal);
         Assert.Empty(again.Notices);
         Assert.Equal(outcome.Over, again.Over);
+    }
+
+    // Item 2 of the leftovers of issue 4630: the loser says who holds the name, in the entry and in the state file.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hook_with_no_flag_for_a_taken_name_says_who_holds_it_in_the_entry_and_the_state()
+    {
+        Put("sess-a", HookCostLine.Of("b.gate", us: 2_000_000));
+        Put("sess-a.b", HookCostLine.Of("gate", us: 3_000_000));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        var outcome = await Check();
+
+        Assert.Equal([null, "hook b.gate of session sess-a"], [.. outcome.Over.Select(static e => e.FlagHeldBy)], StringComparer.Ordinal);
+        using var state = JsonDocument.Parse(_store.Kept ?? string.Empty);
+        var entries = state.RootElement.GetProperty("over").EnumerateArray().ToList();
+        Assert.False(entries[0].TryGetProperty("flagHeldBy", out _));
+        Assert.Equal("hook b.gate of session sess-a", entries[1].GetProperty("flagHeldBy").GetString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_hook_that_had_a_flag_and_has_none_now_gets_one_notice()
+    {
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000));
+        _ = await Check();
+
+        Put("s-1", HookCostLine.Of("prompt-sort", us: 2_000_000) + HookCostLine.Of("prompt-sort", us: 100, rc: 2));
+        var lost = await Check();
+        var after = await Check();
+
+        Assert.False(Assert.Single(lost.Over).Flag);
+        var notice = Assert.Single(lost.Notices);
+        Assert.Equal("hook prompt-sort in session s-1 no longer gets a flag file: the hook must always run", notice.Text);
+        Assert.Empty(_store.Flags);
+        Assert.Empty(after.Notices);
+    }
+
+    // Item 3 of the leftovers of issue 4630: the owner of a shared file name keeps it while it stays over, even when a later session sorts first.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_owner_of_a_shared_flag_name_keeps_it_when_a_later_session_that_sorts_first_goes_over()
+    {
+        Put("a.b", HookCostLine.Of("c", us: 2_000_000));
+        var first = await Check();
+
+        Put("a", HookCostLine.Of("b.c", us: 3_000_000));
+        var second = await Check();
+        var again = await Check();
+
+        Assert.True(Assert.Single(first.Over).Flag);
+        Assert.Equal([("a", "b.c", false), ("a.b", "c", true)], second.Over.Select(static e => (e.Session, e.Hook, e.Flag)).Order());
+        Assert.Equal(new HookOverFlag("a.b", "c", "durationMs 2000 1000\n"), Assert.Single(_store.Flags));
+        Assert.Equal("hook c of session a.b", Assert.Single(second.Over, static e => !e.Flag).FlagHeldBy);
+        Assert.Empty(again.Notices);
+        // The entries are the same from one check to the next; their order is not part of the contract.
+        Assert.Equal(second.Over.OrderBy(static e => e.Session, StringComparer.Ordinal), again.Over.OrderBy(static e => e.Session, StringComparer.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]
