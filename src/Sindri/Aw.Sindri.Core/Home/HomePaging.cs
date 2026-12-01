@@ -28,11 +28,20 @@ public static class HomePaging
     /// <param name="edges">Every edge of the link view.</param>
     /// <param name="query">What to read.</param>
     /// <returns>The page.</returns>
-    public static HomePage Page(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeQuery query)
+    public static HomePage Page(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeQuery query) => Page(rows, edges, query, HomeWeights.Default);
+
+    /// <summary>Ranks like <see cref="Page(IReadOnlyList{HomeRow}, IReadOnlyList{HomeEdge}, HomeQuery)"/> with the owner's weights (profile keys 'home.rank.weights.*').</summary>
+    /// <param name="rows">Every row of the view.</param>
+    /// <param name="edges">Every edge of the link view.</param>
+    /// <param name="query">What to read.</param>
+    /// <param name="weights">The reason weights.</param>
+    /// <returns>The page.</returns>
+    public static HomePage Page(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeQuery query, HomeWeights weights)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(edges);
-        return PageOf(HomeRanker.Compute(rows, edges, HomeWeights.Default), query);
+        ArgumentNullException.ThrowIfNull(weights);
+        return PageOf(HomeRanker.Compute(rows, edges, weights), query);
     }
 
     /// <summary>The row under <paramref name="id"/> as <see cref="Page(IReadOnlyList{HomeRow}, IReadOnlyList{HomeEdge}, HomeQuery)"/> ranks it, so the explain of a row agrees with the list.</summary>
@@ -40,11 +49,20 @@ public static class HomePaging
     /// <param name="edges">Every edge of the link view.</param>
     /// <param name="id">The row's id.</param>
     /// <returns>The ranked row, or null when no row has that id.</returns>
-    public static HomeRow? Ranked(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeRowId id)
+    public static HomeRow? Ranked(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeRowId id) => Ranked(rows, edges, id, HomeWeights.Default);
+
+    /// <summary>The row under <paramref name="id"/> as <see cref="Page(IReadOnlyList{HomeRow}, IReadOnlyList{HomeEdge}, HomeQuery, HomeWeights)"/> ranks it.</summary>
+    /// <param name="rows">Every row of the view.</param>
+    /// <param name="edges">Every edge of the link view.</param>
+    /// <param name="id">The row's id.</param>
+    /// <param name="weights">The reason weights.</param>
+    /// <returns>The ranked row, or null when no row has that id.</returns>
+    public static HomeRow? Ranked(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeRowId id, HomeWeights weights)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(edges);
-        return HomeRanker.Compute(rows, edges, HomeWeights.Default).FirstOrDefault(r => string.Equals(r.Id.Value, id.Value, StringComparison.Ordinal));
+        ArgumentNullException.ThrowIfNull(weights);
+        return HomeRanker.Compute(rows, edges, weights).FirstOrDefault(r => string.Equals(r.Id.Value, id.Value, StringComparison.Ordinal));
     }
 
     private static HomePage PageOf(IReadOnlyList<HomeRow> rows, HomeQuery query)

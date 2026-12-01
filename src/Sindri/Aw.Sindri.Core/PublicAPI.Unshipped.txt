@@ -20460,8 +20460,8 @@ override Aw.Sindri.Core.Events.RetirePassDone.GetHashCode() -> int
 override Aw.Sindri.Core.Events.RetirePassDone.ToString() -> string!
 static Aw.Sindri.Core.Events.RetirePassDone.operator !=(Aw.Sindri.Core.Events.RetirePassDone? left, Aw.Sindri.Core.Events.RetirePassDone? right) -> bool
 static Aw.Sindri.Core.Events.RetirePassDone.operator ==(Aw.Sindri.Core.Events.RetirePassDone? left, Aw.Sindri.Core.Events.RetirePassDone? right) -> bool
-Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo) -> void
-Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null) -> void
+Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.HomeSettings? Home) -> void
+Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.HomeSettings? Home = null) -> void
 Aw.Sindri.Core.Profile.SindriProfile.Todo.get -> Aw.Sindri.Core.Profile.TodoSettings?
 Aw.Sindri.Core.Profile.SindriProfile.Todo.init -> void
 Aw.Sindri.Core.Profile.TodoObsidianRules
@@ -25879,3 +25879,35 @@ const Aw.Sindri.Core.Home.HomeRanker.MaxBlocks = 99 -> int
 const Aw.Sindri.Core.Home.HomeRanker.MaxBlocksList = 20 -> int
 const Aw.Sindri.Core.Home.HomeRanker.MaxHops = 3 -> int
 static Aw.Sindri.Core.Home.HomeRanker.Compute(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! edges, Aw.Sindri.Core.Home.HomeWeights! weights) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>!
+Aw.Sindri.Core.Profile.HomeSettings
+Aw.Sindri.Core.Profile.HomeSettings.<Clone>$() -> Aw.Sindri.Core.Profile.HomeSettings!
+Aw.Sindri.Core.Profile.HomeSettings.Deconstruct(out Aw.Sindri.Core.Profile.HomeRankSettings? Rank) -> void
+Aw.Sindri.Core.Profile.HomeSettings.Equals(Aw.Sindri.Core.Profile.HomeSettings? other) -> bool
+Aw.Sindri.Core.Profile.HomeSettings.Rank.get -> Aw.Sindri.Core.Profile.HomeRankSettings?
+Aw.Sindri.Core.Profile.HomeSettings.Rank.init -> void
+Aw.Sindri.Core.Profile.HomeSettings.HomeSettings(Aw.Sindri.Core.Profile.HomeRankSettings? Rank = null) -> void
+override Aw.Sindri.Core.Profile.HomeSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.HomeSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.HomeSettings.ToString() -> string!
+static Aw.Sindri.Core.Profile.HomeSettings.operator !=(Aw.Sindri.Core.Profile.HomeSettings? left, Aw.Sindri.Core.Profile.HomeSettings? right) -> bool
+static Aw.Sindri.Core.Profile.HomeSettings.operator ==(Aw.Sindri.Core.Profile.HomeSettings? left, Aw.Sindri.Core.Profile.HomeSettings? right) -> bool
+Aw.Sindri.Core.Profile.HomeRankSettings
+Aw.Sindri.Core.Profile.HomeRankSettings.<Clone>$() -> Aw.Sindri.Core.Profile.HomeRankSettings!
+Aw.Sindri.Core.Profile.HomeRankSettings.Deconstruct(out System.Collections.Generic.IReadOnlyDictionary<string!, int>? Weights) -> void
+Aw.Sindri.Core.Profile.HomeRankSettings.Equals(Aw.Sindri.Core.Profile.HomeRankSettings? other) -> bool
+Aw.Sindri.Core.Profile.HomeRankSettings.Weights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, int>?
+Aw.Sindri.Core.Profile.HomeRankSettings.Weights.init -> void
+Aw.Sindri.Core.Profile.HomeRankSettings.HomeRankSettings(System.Collections.Generic.IReadOnlyDictionary<string!, int>? Weights = null) -> void
+override Aw.Sindri.Core.Profile.HomeRankSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.HomeRankSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.HomeRankSettings.ToString() -> string!
+static Aw.Sindri.Core.Profile.HomeRankSettings.operator !=(Aw.Sindri.Core.Profile.HomeRankSettings? left, Aw.Sindri.Core.Profile.HomeRankSettings? right) -> bool
+static Aw.Sindri.Core.Profile.HomeRankSettings.operator ==(Aw.Sindri.Core.Profile.HomeRankSettings? left, Aw.Sindri.Core.Profile.HomeRankSettings? right) -> bool
+Aw.Sindri.Core.Profile.SindriProfile.Home.get -> Aw.Sindri.Core.Profile.HomeSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Home.init -> void
+static Aw.Sindri.Core.Profile.HomeSettings.Weights(Aw.Sindri.Core.Profile.SindriProfile? profile) -> Aw.Sindri.Core.Home.HomeWeights!
+static Aw.Sindri.Core.Home.HomePaging.Page(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! edges, Aw.Sindri.Core.Home.HomeQuery! query, Aw.Sindri.Core.Home.HomeWeights! weights) -> Aw.Sindri.Core.Home.HomePage!
+static Aw.Sindri.Core.Home.HomePaging.Ranked(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! edges, Aw.Sindri.Core.Ids.HomeRowId id, Aw.Sindri.Core.Home.HomeWeights! weights) -> Aw.Sindri.Core.Home.HomeRow?
+Aw.Sindri.Core.Home.HomeKindNames
+static Aw.Sindri.Core.Home.HomeKindNames.Of(Aw.Sindri.Core.Home.HomeKind kind) -> string!
+static Aw.Sindri.Core.Home.HomeKindNames.TryParse(string! name, out Aw.Sindri.Core.Home.HomeKind kind) -> bool
