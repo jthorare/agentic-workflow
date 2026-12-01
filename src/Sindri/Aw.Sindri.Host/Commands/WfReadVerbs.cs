@@ -80,6 +80,9 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output)
         return await Print(answer, args, WfReadText.Run, ct).ConfigureAwait(false);
     }
 
+    // Stub (red): 'sindri wf trigger-events' is built in the next commit.
+    internal Task<int> TriggerEvents(string[] args, CancellationToken ct) => output.Text(string.Empty, 0);
+
     internal async Task<int> Blocks(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);

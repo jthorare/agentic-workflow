@@ -16,7 +16,7 @@ public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<Pla
         "memory_list", "memory_create", "memory_search", "memory_write", "memory_forget",
         "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get",
         "workflow_create", "workflow_apply_ops", "workflow_replace", "workflow_validate", "workflow_activate", "workflow_pause", "workflow_delete", "workflow_run", "workflow_rerun", "workflow_cancel", "workflow_docs", "workflow_blocks",
-        "workflow_answer",
+        "workflow_answer", "workflow_trigger_events",
         "resources_list", "resources_purge",
         "agents_start", "agents_worktree_remove",
         "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",

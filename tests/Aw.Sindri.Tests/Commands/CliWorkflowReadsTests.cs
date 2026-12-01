@@ -9,6 +9,7 @@ using Aw.Sindri.Features.GetWorkflow;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Features.ListWorkflows;
+using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
@@ -202,6 +203,44 @@ public sealed class CliWorkflowReadsTests : IDisposable
         Assert.Equal(0, code);
         Assert.Equal("/sindri/workflow-runs/morning-check@1:2", Uri.UnescapeDataString(api.Path!));
         Assert.Equal("morning-check@1:2  failed  started 2026-11-08 09:30:00Z, ended 2026-11-08 09:31:00Z\nerror: node 'agent' failed\nnode agent  failed  timed out\nnode start  succeeded\n", Text);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_trigger_events_prints_a_line_per_event_with_the_match_verdict_and_asks_the_route_with_the_flags()
+    {
+        var events = new ListTriggerEventsResponse("github.pr.merged",
+        [
+            new TriggerEventView("github:2", "github:work", _at.AddMinutes(2), "acme/app#42 Fix login (ada)", [], WouldMatch: false, WhyNot: "repo is not acme/api"),
+            new TriggerEventView("github:1", "github:work", _at, "acme/api#41 Older (ada)", [], WouldMatch: true),
+        ], Example: null);
+        var api = new Api(HttpStatusCode.OK, Body(events));
+
+        var code = await Verbs(_up, api).TriggerEvents(["--kind", "github.pr.merged", "--connection", "github:work", "--filter", "trigger.repo == \"acme/api\""], Token);
+
+        Assert.Equal((0, "/sindri/workflows/trigger-events"), (code, api.Path));
+        Assert.Equal("?kind=github.pr.merged&connection=github%3Awork&filter=trigger.repo%20%3D%3D%20%22acme%2Fapi%22", api.Query);
+        Assert.Equal("github.pr.merged: 2 events, newest first\n"
+            + "github:2  github:work  2026-11-08 09:32:00Z  acme/app#42 Fix login (ada)  would not match: repo is not acme/api\n"
+            + "github:1  github:work  2026-11-08 09:30:00Z  acme/api#41 Older (ada)  would match\n", Text);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_trigger_events_says_none_seen_yet_when_the_kind_has_no_events()
+    {
+        var code = await Verbs(_up, new Api(HttpStatusCode.OK, Body(new ListTriggerEventsResponse("github.push", [], Example: null)))).TriggerEvents(["--kind", "github.push"], Token);
+
+        Assert.Equal((0, "None seen yet for github.push.\n"), (code, Text));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_trigger_events_without_a_kind_is_a_usage_error_and_calls_nothing()
+    {
+        var api = new Api(HttpStatusCode.OK, "{}");
+
+        var code = await Verbs(_up, api).TriggerEvents([], Token);
+
+        Assert.Equal((2, 0), (code, api.Calls));
+        Assert.Contains("--kind", _error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
