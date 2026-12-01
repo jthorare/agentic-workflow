@@ -9,6 +9,7 @@ internal sealed class RunSpecRules
     private const string Collect = "collect";
 
     private readonly Dictionary<string, string> _types = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _titles = new(StringComparer.Ordinal);
     private readonly List<(string From, string To)> _edges = [];
 
     private RunSpecRules()
@@ -31,6 +32,7 @@ internal sealed class RunSpecRules
             if (Text(node, "id") is { Length: > 0 } id)
             {
                 rules._types[id] = Text(node, "type");
+                rules._titles[id] = Text(node, "title");
             }
         }
 
@@ -44,6 +46,11 @@ internal sealed class RunSpecRules
 
         return rules;
     }
+
+    /// <summary>The step's own title in this revision, else its id.</summary>
+    /// <param name="node">The step's id.</param>
+    /// <returns>The title.</returns>
+    internal string TitleOf(string node) => _titles.GetValueOrDefault(node, string.Empty) is { Length: > 0 } title ? title : node;
 
     /// <summary>The for_each a step runs once per item of: its body steps and its collect. Null for a step that runs once.</summary>
     /// <param name="node">The step's id.</param>
