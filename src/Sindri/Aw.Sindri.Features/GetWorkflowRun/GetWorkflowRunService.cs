@@ -39,10 +39,11 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         var spec = revision.IsError ? null : revision.Value.Spec;
         var agentNodes = await AgentNodes(found, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
         var titles = StepTitles(spec, nodes.Value);
+        var restored = await RestoredSteps.Of(runs, found, spec, cancellationToken).ConfigureAwait(false);
         var tokens = await Tokens(found, spec, nodes.Value, cancellationToken).ConfigureAwait(false);
         var slug = WorkflowSlug.From(found.Id.Value[..found.Id.Value.IndexOf('@', StringComparison.Ordinal)]);
         return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
-            [.. RunOrder.Of(spec, nodes.Value).Select(n => View(n, agentNodes, titles))],
+            [.. RunOrder.Of(spec, nodes.Value).Select(n => View(n, agentNodes, titles, restored))],
             tokens)
         {
             TriggerKind = RunWords.TriggerWord(found.Trigger),
@@ -50,10 +51,11 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
     }
 
     // One node row as the run page shows it; Seconds is null while the row has not ended or when it was written before node times (#3683).
-    private static NodeRunView View(NodeRun n, AgentRows agentNodes, Dictionary<NodeId, string> titles) =>
+    private static NodeRunView View(NodeRun n, AgentRows agentNodes, Dictionary<NodeId, string> titles, HashSet<NodeId> restored) =>
         new(n.NodeId, n.ItemIndex, RunText.Of(n.Status), RunText.Json(n.Input), RunText.Json(n.Output), n.Truncated, n.Error, agentNodes.Of(n), n.Raw, Failure(n, titles))
         {
             Seconds = n.StartedAt is { } begun && n.EndedAt is { } end ? (end - begun).TotalSeconds : null,
+            Restored = restored.Contains(n.NodeId),
         };
 
     // why: the §6.1 sentence names a step by its title, never its node id (#3304); a row the revision can't name keeps only its raw error
