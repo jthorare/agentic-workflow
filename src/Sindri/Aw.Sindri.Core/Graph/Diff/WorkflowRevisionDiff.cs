@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Core.Graph.Diff;
@@ -18,7 +19,8 @@ public sealed record WorkflowRevisionDiff(
     IReadOnlyList<GraphEdge> EdgesAdded,
     IReadOnlyList<GraphEdge> EdgesRemoved)
 {
-    /// <summary>True when the two revisions have the same steps, settings and edges.</summary>
+    /// <summary>True when the two revisions have the same steps, settings and edges. Not part of the JSON: a reader sees five empty lists.</summary>
+    [JsonIgnore]
     public bool IsEmpty => NodesAdded.Count == 0 && NodesRemoved.Count == 0 && NodesChanged.Count == 0 && EdgesAdded.Count == 0 && EdgesRemoved.Count == 0;
 
     /// <summary>Compares two graphs.</summary>

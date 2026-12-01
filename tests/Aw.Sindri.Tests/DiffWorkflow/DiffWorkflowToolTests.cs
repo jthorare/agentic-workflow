@@ -43,7 +43,7 @@ public sealed class DiffWorkflowToolTests
         Assert.False(result.IsError);
         var asked = Assert.Single(diffs.Asked);
         Assert.Equal(("morning-check", 1, 2), (asked.Slug.Value, asked.From, asked.To));
-        Assert.True(Structured(result)["diff"]!["isEmpty"]!.GetValue<bool>());
+        Assert.Empty(Structured(result)["diff"]!["nodesAdded"]!.AsArray());
     }
 
     [Fact]
