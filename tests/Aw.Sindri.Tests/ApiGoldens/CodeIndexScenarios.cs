@@ -34,6 +34,7 @@ internal static class CodeIndexScenarios
         ("code-index-callers", "unknown-ref-011"), ("code-index-callers", "session-other-repo"), ("code-index-callers", "bad-ref-012"),
         ("status", StaleScenario),
         ("code-index-callees", "graphify-partial"), ("code-index-callees", "depth-2"), ("code-index-callees", "session-other-repo"), ("code-index-callers", "session-fenced"),
+        ("code-index-file-callers", "outside-callers"), ("code-index-file-callers", "inside-set-skipped"), ("code-index-file-callers", "session-fenced"), ("code-index-file-callers", "no-path-012"),
     ];
 
     /// <summary>GET /status with the 'demo' index a commit behind main: one stale code-index row in health.problems.</summary>
@@ -121,6 +122,10 @@ internal static class CodeIndexScenarios
         ("code-index-callers", "session-other-repo") => Callers(Secret),
         ("code-index-callers", "session-fenced") => Callers(Run),
         ("code-index-callers", "bad-ref-012") => "/sindri/code-index/callers?ref=" + Uri.EscapeDataString("not a ref"),
+        ("code-index-file-callers", "outside-callers") => FileCallers("src/Worker.cs"),
+        ("code-index-file-callers", "inside-set-skipped") => FileCallers("src/Worker.cs", "src/Helper.cs"),
+        ("code-index-file-callers", "session-fenced") => FileCallers("src/Worker.cs"),
+        ("code-index-file-callers", "no-path-012") => "/sindri/code-index/file-callers?repo=demo",
         ("code-index-callees", "graphify-partial") => Callees(Run),
         ("code-index-callees", "depth-2") => Callees(Run) + "&depth=2",
         ("code-index-callees", "session-other-repo") => Callees(Secret),
@@ -128,6 +133,8 @@ internal static class CodeIndexScenarios
     };
 
     private static string Callers(SymbolRef symbol) => "/sindri/code-index/callers?ref=" + Uri.EscapeDataString(symbol.Value);
+
+    private static string FileCallers(params string[] paths) => "/sindri/code-index/file-callers?repo=demo" + string.Concat(paths.Select(static p => "&path=" + Uri.EscapeDataString(p)));
 
     private static string Callees(SymbolRef symbol) => "/sindri/code-index/callees?ref=" + Uri.EscapeDataString(symbol.Value);
 

@@ -15,6 +15,9 @@ internal static class CodeIndexEgress
     internal static CodeCallsView For(CodeCallsView view, bool session)
         => session ? view with { Edges = [.. view.Edges.Select(static e => e with { Other = e.Other is { } other ? Fenced(other) : null, Name = Wrap(e.Name) })] } : view;
 
+    internal static CodeFileCallersView For(CodeFileCallersView view, bool session)
+        => session ? view with { Rows = [.. view.Rows.Select(static r => r with { Callee = Fenced(r.Callee), Caller = Fenced(r.Caller) })] } : view;
+
     private static SymbolHit Fenced(SymbolHit hit) => hit with { Name = Wrap(hit.Name), File = Wrap(hit.File), Signature = Wrap(hit.Signature) };
 
     private static string Wrap(string text) => UntrustedFence.Wrap("code-index", author: null, text);
