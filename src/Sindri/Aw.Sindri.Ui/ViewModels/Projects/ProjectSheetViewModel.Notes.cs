@@ -31,6 +31,12 @@ internal sealed partial class ProjectSheetViewModel
     /// <param name="card">The page's row of the project.</param>
     internal void EditNotesWith(ProjectCardViewModel? card) => NotesCard = card;
 
+    /// <summary>"Edit notes" under Notes was pressed (#4702 item 8).</summary>
+    internal void EditNotesPressed() => NotesCard?.BeginEdit();
+
+    /// <summary>True when the read block (links, chips, repos) is drawn (#4702 item 10).</summary>
+    public bool ShowsReadBlock => IsShown;
+
     private void NotesPlaceChanged()
     {
         OnChanged(nameof(HasNotesCard));
