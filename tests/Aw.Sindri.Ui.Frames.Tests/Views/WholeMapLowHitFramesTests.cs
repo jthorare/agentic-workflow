@@ -104,9 +104,9 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
         var world = Named<WholeMapCanvas>(window, "WholeWorld");
         var stage = whole.Canvas;
         var card = world.Map!.Shown!.Nodes.Single(n => n.Key == Hit).Rect;
-        var box = WholeZoomBox.Around([card]);
+        var box = WholeMapFilter.BoxAround(world.Map.Shown, [card]);   // the box the search zooms to: the hit card high, the hit column wide (issue 4633)
         var want = ZoomView.Fit(stage.FitStage, new Rect(box.X - Inflate, box.Y - Inflate, box.Width + (2 * Inflate), box.Height + (2 * Inflate)), new ZoomRange(stage.MinZoom, stage.MaxZoom));
-        var numbers = string.Create(CultureInfo.InvariantCulture, $"stage {stage.Bounds.Width:0.#} x {stage.Bounds.Height:0.#}, scale {stage.View.Scale:0.###} (a card box gives {want.Scale:0.###}), origin {stage.View.X:0.#},{stage.View.Y:0.#}");
+        var numbers = string.Create(CultureInfo.InvariantCulture, $"stage {stage.Bounds.Width:0.#} x {stage.Bounds.Height:0.#}, scale {stage.View.Scale:0.###} (the zoom box gives {want.Scale:0.###}), origin {stage.View.X:0.#},{stage.View.Y:0.#}");
         var inside = new Rect(stage.Bounds.Size).Inflate(Slack);
 
         Assert.True(Math.Abs(stage.View.Scale - want.Scale) < 0.001, "the zoom is not the zoom box's: " + numbers);
