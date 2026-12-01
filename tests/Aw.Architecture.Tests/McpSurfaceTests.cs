@@ -80,6 +80,8 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.RunWorkflow.RunWorkflowRequest",
         "Aw.Sindri.Features.RerunWorkflowRun.RerunWorkflowRunRequest",   // #3204: a session may re-run an ended run from a step exactly as it may start one (workflow_rerun)
         "Aw.Sindri.Features.ValidateWorkflow.ValidateWorkflowRequest",
+        // why: #3031 Home Done and Undo: home_row_done and home_row_undo are listed so the surface is complete, and the service refuses every session caller (SND-AUTH-002): marking a Home row done is the owner's
+        "Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest",   // internal to Features, so named by its full name
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];
