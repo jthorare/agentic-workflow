@@ -140,7 +140,7 @@ test_up_fails_fast_when_sso_expired() {
   err=$(UI_BEFORE_AFTER_SSO_CHECK=false UI_BEFORE_AFTER_STATE_DIR="$dir/.state" bash "$STACK" up "$dir" 2>&1 >/dev/null)
   status=$?
   [ "$status" -eq 2 ] || fail "sso expired: exit $status, want 2"
-  [[ "$err" == *"aws sso login --profile vitalize-health"* ]] || fail "sso expired: stderr lacks the login command: $err"
+  [[ "$err" == *"aws sso login"* ]] || fail "sso expired: stderr lacks the login command: $err"
 }
 
 test_sso_reports_an_expired_session_with_the_login_command() {
@@ -148,7 +148,9 @@ test_sso_reports_an_expired_session_with_the_login_command() {
   err=$(UI_BEFORE_AFTER_SSO_CHECK=false bash "$STACK" sso 2>&1 >/dev/null)
   status=$?
   [ "$status" -eq 2 ] || fail "sso command expired: exit $status, want 2"
-  [[ "$err" == *"aws sso login --profile vitalize-health"* ]] || fail "sso command expired: stderr lacks the login command: $err"
+  [[ "$err" == *"aws sso login"* ]] || fail "sso command expired: stderr lacks the login command: $err"
+  err=$(AWS_PROFILE=my-profile UI_BEFORE_AFTER_SSO_CHECK=false bash "$STACK" sso 2>&1 >/dev/null)
+  [[ "$err" == *"aws sso login --profile my-profile"* ]] || fail "sso command expired: stderr lacks the AWS_PROFILE login command: $err"
   UI_BEFORE_AFTER_SSO_CHECK=true bash "$STACK" sso || fail "sso command valid: exit $?, want 0"
 }
 
