@@ -42,6 +42,9 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
     /// <summary>The state in a word at the heading's right: "ok" or "needs a look"; empty with no lines.</summary>
     public string Word { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>One problem line per repo the server flags: what the System page's banner lists when this card needs a look (#4010).</summary>
+    public IReadOnlyList<HealthProblemLine> LookProblems { get; private set => Set(ref field, value); } = [];
+
     /// <summary>The mark beside <see cref="Word"/> (#4331): the ok check for "ok", the attention mark for "needs a look", none while building or queued and with no lines.</summary>
     public StateGlyph Glyph
     {
@@ -77,6 +80,7 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
         if (read.IsError)
         {
             Lines = [];
+            LookProblems = [];
             Word = string.Empty;
             Glyph = StateGlyph.None;
             ShowCommand(paused: false);
@@ -88,6 +92,7 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
         var health = (read.Value.Health ?? []).ToDictionary(h => h.Repo, StringComparer.Ordinal);
         var views = repos.Select(r => (Repo: r, Health: health.GetValueOrDefault(r.Repo))).ToList();
         Lines = [.. views.Select(v => new CodeIndexLine(Line(v.Repo, v.Health)))];
+        LookProblems = [.. views.Where(static v => v.Health?.NeedsLook == true).Select(v => HealthProblemLine.Card(v.Health?.LookWords is { Length: > 0 } words ? words : Line(v.Repo, v.Health), code: null))];
         Word = repos.Count == 0 ? string.Empty : WordOf(views);
         Glyph = GlyphOf(Word);
         ShowCommand(views.Exists(static v => IsPaused(StateOf(v.Repo, v.Health), v.Health)));

@@ -28,6 +28,9 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
     /// <summary>The state in a word at the heading's right: "ok" or "needs a look"; empty with no lines.</summary>
     public string Word { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>One problem line per source the server flags, with its code and words: what the System page's banner lists when this card needs a look (#4010).</summary>
+    public IReadOnlyList<HealthProblemLine> LookProblems { get; private set => Set(ref field, value); } = [];
+
     /// <summary>The mark beside <see cref="Word"/> (#4129): the ok check, the attention mark for "needs a look", none with no lines.</summary>
     public StateGlyph Glyph { get; private set => Set(ref field, value); } = StateGlyph.None;
 
@@ -70,6 +73,7 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
         Backlog = BacklogOf(concepts);
         OnChanged(nameof(HasBacklog));
         Lines = sources.Count == 0 ? [] : [.. sources.Select(Line).Concat(ConceptLines(concepts, Backlog is not null)).Concat(StoreLines(store)).Select(t => new ContextIndexLine(t))];
+        LookProblems = [.. sources.Where(static s => s.NeedsLook).Select(LookLine)];
         SetMark(sources.Count == 0, sources.All(static s => !s.NeedsLook) && concepts?.Code is null && (store is null || Is(store.State, "ok")));
         Show(sources.Count == 0 ? Labels.ContextIndexNone : string.Empty);
     }
@@ -77,6 +81,7 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
     private void ApplyUnreadable()
     {
         Lines = [];
+        LookProblems = [];
         Backlog = null;
         OnChanged(nameof(HasBacklog));
         Word = string.Empty;
@@ -154,6 +159,10 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
             yield return Labels.StoreFix(store.Fix);
         }
     }
+
+    // The banner's line for a flagged source: the server's words, else its name and state; the code is its last error, else its last code.
+    private HealthProblemLine LookLine(IndexSourceView source) =>
+        HealthProblemLine.Card(source.LookWords is { Length: > 0 } words ? words : source.Source + ": " + State(source), source.LastError ?? source.LastCode);
 
     // A source the server flags with its own sentence (#3911) reads that sentence in place of its state; any other reads its name and state.
     private string Line(IndexSourceView source)

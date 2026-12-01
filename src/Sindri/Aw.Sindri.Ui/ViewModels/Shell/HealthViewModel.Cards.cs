@@ -123,10 +123,19 @@ internal sealed partial class HealthViewModel
         return string.Join(", ", parts);
     }
 
+    // The banner's lines for the cards that need a look (#4010): one per flagged repo or source, then the services the scheduler missed. The Pill already says Degraded.
+    private IEnumerable<HealthProblemLine> CardProblemLines()
+    {
+        var served = (_health?.Problems ?? []).Select(p => p.Code).ToHashSet(StringComparer.Ordinal);
+        var lines = CodeIndex.LookProblems.Concat(ContextIndex.LookProblems).Where(l => l.Code.Length == 0 || !served.Contains(l.Code));
+        var overdue = _serviceRows.Values.Where(r => r.IsOverdue).Select(r => r.Name).Order(StringComparer.Ordinal).ToList();
+        return overdue.Count == 0 ? lines : lines.Append(HealthProblemLine.Card(Labels.ServicesOverdue(overdue), code: null));
+    }
+
     // The Code index card read again: the headline follows it.
     private void CodeIndexChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(CodeIndexCardViewModel.Word), StringComparison.Ordinal))
+        if (e.PropertyName is nameof(CodeIndexCardViewModel.Word) or nameof(CodeIndexCardViewModel.LookProblems))
         {
             lock (_gate)
             {
@@ -138,7 +147,7 @@ internal sealed partial class HealthViewModel
     // The Context index card read again: the headline follows it.
     private void ContextIndexChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(ContextIndexCardViewModel.Word), StringComparison.Ordinal))
+        if (e.PropertyName is nameof(ContextIndexCardViewModel.Word) or nameof(ContextIndexCardViewModel.LookProblems))
         {
             lock (_gate)
             {

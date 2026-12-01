@@ -167,7 +167,7 @@ internal sealed partial class HealthViewModel
         var serverHealthy = string.Equals(_health?.Word, "healthy", StringComparison.Ordinal);
         Sentence = SentenceFor(new SentenceInputs(State, _health is not null, Pill.IsHealthy || (look.Length > 0 && serverHealthy), Pill.Problems, _health?.Sentence, look));
         (ToneWarn, ToneError) = ToneFor(State, _health?.Word, look.Length > 0);
-        ProblemLines = [.. (_health?.Problems ?? []).Select(p => HealthProblemLine.From(p, _health?.Word))];
+        ProblemLines = [.. (_health?.Problems ?? []).Select(p => HealthProblemLine.From(p, _health?.Word)).Concat(CardProblemLines())];
         OnChanged(nameof(HasProblemLines));
         ShowAgentsCard();
         ShowViewsCard();
