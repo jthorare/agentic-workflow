@@ -52,6 +52,27 @@ internal sealed partial class WholeMapViewModel
         ? Labels.ContextWholeConceptMapNoLinks(cut.Cap)
         : string.Empty;
 
+    /// <summary>Gets a value indicating whether the Map tab's loading line shows.</summary>
+    public bool IsConceptMapLoading => IsMapTab && _mapState == ConceptMapState.Loading;
+
+    /// <summary>Gets a value indicating whether the Map tab's failure line, with Try again (<see cref="RetryConceptMap"/>, <see cref="RetryText"/>), shows.</summary>
+    public bool IsConceptMapFailed => IsMapTab && _mapState == ConceptMapState.Failed;
+
+    /// <summary>Gets a value indicating whether the Map tab's empty line shows.</summary>
+    public bool IsConceptMapEmpty => IsMapTab && _mapState == ConceptMapState.Empty;
+
+    /// <summary>Gets a value indicating whether the cut map's canvas and its cut line show.</summary>
+    public bool IsConceptMapReady => IsMapTab && _mapState == ConceptMapState.Ready;
+
+    /// <summary>Gets the loading line.</summary>
+    public static string ConceptMapLoadingText => Labels.ContextWholeConceptMapLoading;
+
+    /// <summary>Gets the failure line.</summary>
+    public static string ConceptMapFailedText => Labels.ContextWholeConceptMapFailed;
+
+    /// <summary>Gets the empty line.</summary>
+    public static string ConceptMapEmptyText => Labels.ContextWholeConceptMapEmpty;
+
     /// <summary>Gets the accessible name of the cut map's canvas.</summary>
     public static string ConceptMapName => Labels.ContextWholeConceptMapName;
 
@@ -172,7 +193,7 @@ internal sealed partial class WholeMapViewModel
 
     private void ConceptMapChanged()
     {
-        foreach (var name in (string[])[nameof(ShowConceptMap), nameof(ConceptMapText), nameof(ConceptMapNote), nameof(ConceptMapState)])
+        foreach (var name in (string[])[nameof(ShowConceptMap), nameof(ConceptMapText), nameof(ConceptMapNote), nameof(ConceptMapState), nameof(IsConceptMapLoading), nameof(IsConceptMapFailed), nameof(IsConceptMapEmpty), nameof(IsConceptMapReady)])
         {
             OnChanged(name);
         }
