@@ -62,6 +62,11 @@ internal sealed class GitHubResumeUpstream : ResumeUpstream, IGitHubReader
             ? _inner.PullRequest(repo, number, cancellationToken)
             : ValueTask.FromResult<Result<GitHubPullDetailRead>>(new GitHubPullDetailRead(Detail: null, _resetsAt));
 
+    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, string? knownHead, CancellationToken cancellationToken) =>
+        Admit(string.Create(CultureInfo.InvariantCulture, $"pull {repo}#{number}"))
+            ? _inner.PullRequest(repo, number, knownHead, cancellationToken)
+            : ValueTask.FromResult<Result<GitHubPullDetailRead>>(new GitHubPullDetailRead(Detail: null, _resetsAt));
+
     public ValueTask<Result<GitHubReviewRead>> PullReviews(string repo, int number, string head, CancellationToken cancellationToken) =>
         Admit(string.Create(CultureInfo.InvariantCulture, $"reviews {repo}#{number}"))
             ? _inner.PullReviews(repo, number, head, cancellationToken)

@@ -42,6 +42,22 @@ public sealed class GitHubConnectorRereadTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_pull_request_whose_head_is_the_known_one_comes_back_without_path_links_and_a_new_head_has_them()
+    {
+        var reader = new FakeGitHubReader()
+            .Add("acme/widgets", A.GitHubIssue(12).UpdatedAt(_now.AddDays(-9)).AsPullRequest())
+            .AddPull("acme/widgets", 12, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, ["src/a.cs"], HeadSha: "abc", Mergeable: true, HeadRef: "feat/x"));
+        var connector = Connector(reader, "acme/widgets");
+        var keys = new[] { "github:pr/acme/widgets/12" };
+
+        var same = Assert.Single((await connector.Reread(keys, new Dictionary<string, string>(StringComparer.Ordinal) { [keys[0]] = "abc" }, Ct)).Items);
+        var moved = Assert.Single((await connector.Reread(keys, new Dictionary<string, string>(StringComparer.Ordinal) { [keys[0]] = "old" }, Ct)).Items);
+
+        Assert.DoesNotContain(same.Links, static l => l.Key.StartsWith("path:", StringComparison.Ordinal));
+        Assert.Contains(moved.Links, static l => l.Key.StartsWith("path:", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_key_of_a_repo_the_profile_does_not_list_and_a_key_that_is_not_a_pull_request_are_skipped_without_a_read()
     {
         var reader = WithPull(mergeable: true, headRef: "main-fix");

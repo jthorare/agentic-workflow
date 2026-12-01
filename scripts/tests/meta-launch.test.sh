@@ -836,7 +836,21 @@ printf '#!/bin/sh\nexit 0\n' > "$WORK/warpbin/alacritty"; chmod +x "$WORK/warpbi
 OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 TERMINAL=alacritty AW_LAUNCHER_CONFIG="$INIT" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1)"
 check "init-launcher: Warp installed, \$TERMINAL is alacritty: alacritty" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$OUT")" '["exec-template","Alacritty"]'
 OUT="$(env -i HOME="$HOME" PATH="$WORK/warpbin" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" bash -c 'uname() { echo Darwin; }; export -f uname; exec bash "$0" --init-launcher --stdout' "$DIR/meta-launch.sh" 2>&1)"
-check "init-launcher: macOS with Warp.app present: default-terminal" "$(jq -c .viewer <<< "$OUT")" '{"kind":"default-terminal"}'
+check "init-launcher: macOS gives default-terminal even with Warp.app installed" "$(jq -c .viewer <<< "$OUT")" '{"kind":"default-terminal"}'
+# One order with Sindri's TerminalDetection (#4737): $TERM_PROGRAM, $TERMINAL, x-terminal-emulator (resolved), Warp, the PATH scan.
+xb="$WORK/xtebin"; mkdir -p "$xb" "$WORK/xtereal"; for t in $tools; do p="$(command -v "$t" 2> /dev/null)" && ln -sf "$p" "$xb/$t"; done
+unlink "$xb/uname"; printf '#!/bin/sh\necho Linux\n' > "$xb/uname"; chmod +x "$xb/uname"
+printf '#!/bin/sh\nexit 0\n' > "$WORK/xtereal/mytty"; printf '#!/bin/sh\nexit 0\n' > "$WORK/xtereal/warp-terminal"; printf '#!/bin/sh\nexit 0\n' > "$WORK/xtereal/alacritty"; chmod +x "$WORK/xtereal/"*
+detect_json() { env -i HOME="$HOME" PATH="$xb" DISPLAY=:0 AW_LAUNCHER_CONFIG="$INIT" "$@" bash "$DIR/meta-launch.sh" --init-launcher --stdout 2>&1; }
+ln -sf "$WORK/xtereal/mytty" "$xb/x-terminal-emulator"
+check "init-launcher: x-terminal-emulator -> an unknown program: the generic argv on x-terminal-emulator" "$(jq -c '[.viewer.kind, .viewer.name, .viewer.argv]' <<< "$(detect_json)")" '["exec-template","x-terminal-emulator",["x-terminal-emulator","-T","{title}","-e","{cmd...}"]]'
+ln -sf "$WORK/xtereal/warp-terminal" "$xb/x-terminal-emulator"
+check "init-launcher: x-terminal-emulator -> warp-terminal: warp" "$(jq -c .viewer <<< "$(detect_json)")" '{"kind":"warp"}'
+ln -sf "$WORK/xtereal/alacritty" "$xb/x-terminal-emulator"
+check "init-launcher: x-terminal-emulator -> a terminals.json bin: that template" "$(jq -c '[.viewer.kind, .viewer.name]' <<< "$(detect_json)")" '["exec-template","Alacritty"]'
+unlink "$xb/x-terminal-emulator"; ln -sf "$WORK/xtereal/mytty" "$xb/mytty"
+check "init-launcher: an unknown \$TERMINAL on PATH: the generic argv on it" "$(jq -c '[.viewer.kind, .viewer.name, .viewer.argv[0]]' <<< "$(detect_json TERMINAL=mytty)")" '["exec-template","mytty","mytty"]'
+check "init-launcher: \$TERM_PROGRAM=warp-terminal: warp" "$(jq -c .viewer <<< "$(detect_json TERM_PROGRAM=warp-terminal)")" '{"kind":"warp"}'
 
 # ---- run-2 fixes (PR 261) ----
 # 1. Thousands of old session files do not make the snapshot check slow.
