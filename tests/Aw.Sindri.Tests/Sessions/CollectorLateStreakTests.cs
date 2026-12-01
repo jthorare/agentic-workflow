@@ -105,6 +105,28 @@ public sealed class CollectorLateStreakTests
         Assert.Empty(c.Snapshot.Current!.Problems);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stuck_read_on_one_socket_does_not_make_another_socket_late()
+    {
+        using var tmux = new PerSocketTmux("/tmp/tmux-1000/a");
+        var table = new FakeProcessTable();
+        var hosts = new SessionHosts(table, new FakeUnixSockets(), tmux, new FakeTeamNames(), new FakeTerminalNames(), new FakeLaunchFiles());
+        var c = new CollectorHarness(processes: table, hosts: hosts);
+        _ = table.With(Proc(400, 1, "tmux: server", ticks: 90))
+            .With(Proc(410, 400, "claude", argv0: "claude"), SessionHostData.Env(("TMUX", "/tmp/tmux-1000/a,400,0")), cwd: "/w/api")
+            .With(Proc(420, 400, "claude", argv0: "claude"), SessionHostData.Env(("TMUX", "/tmp/tmux-1000/b,401,0")), cwd: "/w/web");
+        var pass = c.Pass(_budget);
+        await tmux.Stuck.Reached(1);
+        c.Base.Clock.Advance(_budget / 5);   // socket A's share of the pass ends while its read ignores cancel
+        _ = await pass;
+        c.Base.Clock.Advance(TimeSpan.FromSeconds(2));
+
+        _ = await c.Pass(_budget);   // A is still stuck: late at once. B has its own key and reads again.
+
+        Assert.Equal(1, tmux.Stuck.Count);
+        Assert.Equal(2, tmux.Answered.Count);
+    }
+
     private static CollectorHarness Harness(ITmuxServers tmux, FakeProcessTable? processes = null)
     {
         var table = processes ?? new FakeProcessTable();
@@ -167,6 +189,31 @@ public sealed class CollectorLateStreakTests
         public Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken)
         {
             Reads.Increment();
+            _ = _released.Task.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+            return SindriErrors.SessionSourceFailed.With("tmux");
+        }
+
+        public void Dispose() => _released.TrySetResult();
+    }
+
+    /// <summary>A tmux whose read of one socket ignores its token and blocks until the test ends; any other socket answers at once.</summary>
+    private sealed class PerSocketTmux(string stuckSocket) : ITmuxServers, IDisposable
+    {
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ReadSignal Stuck { get; } = new();
+
+        public ReadSignal Answered { get; } = new();
+
+        public Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken)
+        {
+            if (!string.Equals(socket, stuckSocket, StringComparison.Ordinal))
+            {
+                Answered.Increment();
+                return new TmuxServerView([], []);
+            }
+
+            Stuck.Increment();
             _ = _released.Task.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
             return SindriErrors.SessionSourceFailed.With("tmux");
         }
