@@ -2503,6 +2503,8 @@ Aw.Meta.Core.Config.ReviewConfig.ReviewConfig(string! Lane, string! Mode = "ok")
 Aw.Meta.Core.Config.ReviewConfig.Mode.get -> string!
 Aw.Meta.Core.Config.ReviewConfig.Mode.init -> void
 Aw.Meta.Core.Config.ReviewConfig.IsCounts.get -> bool
+Aw.Meta.Core.Config.ReviewConfig.QaLane.get -> string?
+Aw.Meta.Core.Config.ReviewConfig.QaLane.init -> void
 const Aw.Meta.Core.Config.ReviewConfig.OkMode = "ok" -> string!
 const Aw.Meta.Core.Config.ReviewConfig.CountsMode = "counts" -> string!
 Aw.Meta.Core.Merge.ReviewFacts.Hold.get -> string?
@@ -2565,7 +2567,7 @@ static Aw.Meta.Core.Merge.CountLine.operator !=(Aw.Meta.Core.Merge.CountLine? le
 static Aw.Meta.Core.Merge.CountLine.operator ==(Aw.Meta.Core.Merge.CountLine? left, Aw.Meta.Core.Merge.CountLine? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator !=(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
 static Aw.Meta.Core.Merge.ReviewFacts.operator ==(Aw.Meta.Core.Merge.ReviewFacts? left, Aw.Meta.Core.Merge.ReviewFacts? right) -> bool
-static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, string! reviewer, int pr, string? address, bool countsMode) -> Aw.Meta.Core.Merge.ReviewFacts!
+static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Messages.InboxMessage!>! messages, int pr, bool countsMode, Aw.Meta.Core.Merge.LaneRef! reviewer, Aw.Meta.Core.Merge.LaneRef? qa = null) -> Aw.Meta.Core.Merge.ReviewFacts!
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
@@ -3385,3 +3387,23 @@ static Aw.Meta.Core.Worktrees.LockReasonText.OneLine(string! reason) -> string!
 const Aw.Meta.Core.Coordination.PaneSubmitter.MinPaneWidth = 40 -> int
 Aw.Meta.Core.Coordination.PaneSubmitter.CheckWidth(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Meta.Core.Ports.ILanePane.Socket(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Meta.Core.Merge.ReviewFacts.QaHold.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.QaHold.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.QaLane.get -> string?
+Aw.Meta.Core.Merge.ReviewFacts.QaLane.init -> void
+Aw.Meta.Core.Merge.ReviewFacts.QaPassedShas.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Meta.Core.Merge.ReviewFacts.QaPassedShas.init -> void
+Aw.Meta.Core.Merge.LaneRef
+Aw.Meta.Core.Merge.LaneRef.<Clone>$() -> Aw.Meta.Core.Merge.LaneRef!
+Aw.Meta.Core.Merge.LaneRef.Address.get -> string?
+Aw.Meta.Core.Merge.LaneRef.Address.init -> void
+Aw.Meta.Core.Merge.LaneRef.Deconstruct(out string! Name, out string? Address) -> void
+Aw.Meta.Core.Merge.LaneRef.Equals(Aw.Meta.Core.Merge.LaneRef? other) -> bool
+Aw.Meta.Core.Merge.LaneRef.Name.get -> string!
+Aw.Meta.Core.Merge.LaneRef.Name.init -> void
+Aw.Meta.Core.Merge.LaneRef.LaneRef(string! Name, string? Address) -> void
+override Aw.Meta.Core.Merge.LaneRef.Equals(object? obj) -> bool
+override Aw.Meta.Core.Merge.LaneRef.GetHashCode() -> int
+override Aw.Meta.Core.Merge.LaneRef.ToString() -> string!
+static Aw.Meta.Core.Merge.LaneRef.operator !=(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
+static Aw.Meta.Core.Merge.LaneRef.operator ==(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool

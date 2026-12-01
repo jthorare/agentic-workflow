@@ -16,8 +16,8 @@ using Aw.Sindri.Ui.Views.Controls;
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
 /// <summary>
-/// Issue 4633, in the rendered window: on a map with one column of 59 code cards (60 items in all: one more and the overview turns into feature tiles, WholeDrillIn.TileOverviewAbove), a search for the lowest card zooms at least as far in as a card box would (not
-/// out to the column headings), the card is on the stage, and the column's heading is on the stage too, stuck to the top of it. Saved under frames/ as
+/// Issues 4633 and 4788, in the rendered window: on a map with one column of 59 code cards (60 items in all: one more and the overview turns into feature tiles, WholeDrillIn.TileOverviewAbove), a search for the lowest card, which has a far neighbour linked in another column, leaves the camera exactly on the zoom box (a card box, not out to the
+/// column headings or the neighbour), the card is on the stage, and the column's heading is on the stage too, stuck to the top of it. Saved under frames/ as
 /// whole-low-hit-*.png when AW_UI_FRAMES=1, before the checks.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -35,13 +35,25 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
         golden["areas"] = new JsonArray(Area(TallArea, "Tall", 59, unassigned: false), Area(NeighbourArea, "Neighbour", 1, unassigned: true));
         golden["areaEdges"] = new JsonArray();
         golden["nodes"] = new JsonArray([.. Enumerable.Range(0, 59).Select(i => Node(string.Create(CultureInfo.InvariantCulture, $"code:f{i:000}"), string.Create(CultureInfo.InvariantCulture, $"Code {i:000}"), "code", TallArea)), Node("feature:next", "Next", "feature", NeighbourArea)]);
-        golden["edges"] = new JsonArray();   // no link: a search keeps a hit's neighbours drawn and a Head change refits to them, a camera move of its own (follow-up issue), not the box this test pins
-        golden["counts"] = new JsonObject { ["nodes"] = 60, ["edges"] = 0, ["byKind"] = new JsonObject { ["code"] = 59, ["feature"] = 1 } };
+        golden["edges"] = new JsonArray(Edge(Hit, "feature:next", "part-of"));
+        golden["counts"] = new JsonObject { ["nodes"] = 60, ["edges"] = 1, ["byKind"] = new JsonObject { ["code"] = 59, ["feature"] = 1 } };
         return new RouteAnswer(HttpStatusCode.OK, golden.ToJsonString());
     }
 
     private static JsonObject Area(string key, string label, int members, bool unassigned) =>
         new() { ["key"] = key, ["label"] = label, ["trust"] = "trusted", ["members"] = members, ["byKind"] = new JsonObject(), ["unassigned"] = unassigned };
+
+    private static JsonObject Edge(string from, string to, string type) =>
+        new()
+        {
+            ["from"] = from,
+            ["to"] = to,
+            ["type"] = type,
+            ["link"] = "edge:low",
+            ["provenance"] = "human",
+            ["confidence"] = 1,
+            ["confirmed"] = true,
+        };
 
     private static JsonObject Node(string key, string label, string kind, string area) =>
         new()
@@ -70,7 +82,7 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
         new(world.TranslatePoint(inWorld.TopLeft, stage)!.Value, world.TranslatePoint(inWorld.BottomRight, stage)!.Value);
 
     [Fact]
-    public Task A_search_for_the_lowest_card_zooms_like_a_card_box_and_keeps_card_and_heading_on_the_stage() => OnUi(async () =>
+    public Task A_search_with_a_far_neighbour_keeps_the_camera_on_the_zoom_box_with_card_and_heading_on_the_stage() => OnUi(async () =>
     {
         var tall = Tall();
         Server.WholeMapAnswer = q => q is { Area: null, Concept: null, Draft: false } ? tall : ContextAnswers.WholeMap(q);
@@ -92,12 +104,14 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
         var world = Named<WholeMapCanvas>(window, "WholeWorld");
         var stage = whole.Canvas;
         var card = world.Map!.Shown!.Nodes.Single(n => n.Key == Hit).Rect;
-        var box = WholeZoomBox.Around([card]);
+        var box = WholeMapFilter.BoxAround(world.Map.Shown, [card]);   // the box the search zooms to: the hit card high, the hit column wide (issue 4633)
         var want = ZoomView.Fit(stage.FitStage, new Rect(box.X - Inflate, box.Y - Inflate, box.Width + (2 * Inflate), box.Height + (2 * Inflate)), new ZoomRange(stage.MinZoom, stage.MaxZoom));
-        var numbers = string.Create(CultureInfo.InvariantCulture, $"stage {stage.Bounds.Width:0.#} x {stage.Bounds.Height:0.#}, scale {stage.View.Scale:0.###} (a card box gives {want.Scale:0.###}), origin {stage.View.X:0.#},{stage.View.Y:0.#}");
+        var numbers = string.Create(CultureInfo.InvariantCulture, $"stage {stage.Bounds.Width:0.#} x {stage.Bounds.Height:0.#}, scale {stage.View.Scale:0.###} (the zoom box gives {want.Scale:0.###}), origin {stage.View.X:0.#},{stage.View.Y:0.#}");
         var inside = new Rect(stage.Bounds.Size).Inflate(Slack);
 
-        Assert.True(stage.View.Scale >= want.Scale - 0.001, "the zoom is under the card box's: " + numbers);   // the page's Head change after a search refits to the drawn cards' box, which may zoom in further
+        Assert.True(Math.Abs(stage.View.Scale - want.Scale) < 0.001, "the zoom is not the zoom box's: " + numbers);
+        Assert.True(Math.Abs(stage.View.X - want.X) <= Slack, "the origin x is not the zoom box's: " + numbers);
+        Assert.True(Math.Abs(stage.View.Y - want.Y) <= Slack, "the origin y is not the zoom box's: " + numbers);
         var cardOnStage = OnStage(world, stage, new Rect(card.X, card.Y, card.Width, card.Height));
         Assert.True(inside.Contains(cardOnStage), $"the hit card {cardOnStage} is off the stage: {numbers}");
         var column = world.Map.Shown.Columns.Single(c => c.Key == TallArea);
