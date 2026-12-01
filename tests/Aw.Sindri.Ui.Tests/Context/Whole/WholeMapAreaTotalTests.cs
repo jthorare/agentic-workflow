@@ -59,7 +59,7 @@ public sealed class WholeMapAreaTotalTests
         var map = new WholeMapViewModel(() => _utc);
         map.Show(Repo(Payments(route: 3)));
 
-        string tile = map.AreaTiles[0].Counts;
+        var tile = map.AreaTiles[0].Counts;
         map.ShowArea(Opened(26));
         await map.AreaLaidOut;
 
