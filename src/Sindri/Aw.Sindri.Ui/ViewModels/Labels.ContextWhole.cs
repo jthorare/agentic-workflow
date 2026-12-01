@@ -83,6 +83,40 @@ internal static partial class Labels
         return string.Create(CultureInfo.InvariantCulture, $"{name} {count}");
     }
 
+    /// <summary>The name of an opened concept's Map tab (#4830): no count, the cut line over the canvas carries the numbers.</summary>
+    internal const string ContextWholeConceptMapTab = "Map";
+
+    /// <summary>The accessible name of the cut map's canvas.</summary>
+    internal const string ContextWholeConceptMapName = "The most linked nodes of this concept and the links among them";
+
+    /// <summary>The line while the Map tab's map is read.</summary>
+    internal const string ContextWholeConceptMapLoading = "Drawing the map…";
+
+    /// <summary>The line when the Map tab's map could not be read.</summary>
+    internal const string ContextWholeConceptMapFailed = "Couldn't read the map";
+
+    /// <summary>The line when the server has no node to draw for the concept.</summary>
+    internal const string ContextWholeConceptMapEmpty = "Nothing to draw for this concept yet.";
+
+    /// <summary>The line over the Map tab's canvas: what was cut. Nothing cut reads "12 nodes".</summary>
+    /// <param name="nodes">The nodes drawn, and the concept's nodes before the cut.</param>
+    /// <param name="links">The links drawn, and the concept's links before the cut.</param>
+    /// <returns>"Top 40 of 2,147 nodes · 31 of 612 links, most linked first".</returns>
+    internal static string ContextWholeConceptMapCut((int Shown, int All) nodes, (int Shown, int All) links)
+    {
+        if (nodes.Shown >= nodes.All)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{nodes.All:N0} {(nodes.All == 1 ? "node" : "nodes")}");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"Top {nodes.Shown:N0} of {nodes.All:N0} nodes · {links.Shown:N0} of {links.All:N0} links, most linked first");
+    }
+
+    /// <summary>The note when the nodes drawn on the Map tab have no link among them.</summary>
+    /// <param name="cap">How many nodes the cut keeps.</param>
+    /// <returns>"These nodes have no links among them in the top 40."</returns>
+    internal static string ContextWholeConceptMapNoLinks(int cap) => string.Create(CultureInfo.InvariantCulture, $"These nodes have no links among them in the top {cap}.");
+
     /// <summary>The note by the search box when nothing on the map matches.</summary>
     internal const string ContextSearchNoMatches = "No matches";
 
