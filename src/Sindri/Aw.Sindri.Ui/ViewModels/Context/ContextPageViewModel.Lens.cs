@@ -94,7 +94,7 @@ internal sealed partial class ContextPageViewModel
             return;
         }
 
-        if (await ShowRankedMatches(api, result, (fromQuestion, generation), cancellationToken).ConfigureAwait(true))
+        if (await ShowRankedMatches(api, result, generation, cancellationToken).ConfigureAwait(true))
         {
             return;
         }
