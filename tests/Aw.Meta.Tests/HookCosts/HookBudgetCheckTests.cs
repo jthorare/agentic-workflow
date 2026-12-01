@@ -336,6 +336,25 @@ public sealed class HookBudgetCheckTests
         Assert.Empty(after.Notices);
     }
 
+    // Item 3 of the leftovers of issue 4630: the owner of a shared file name keeps it while it stays over, even when a later session sorts first.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_owner_of_a_shared_flag_name_keeps_it_when_a_later_session_that_sorts_first_goes_over()
+    {
+        Put("a.b", HookCostLine.Of("c", us: 2_000_000));
+        var first = await Check();
+
+        Put("a", HookCostLine.Of("b.c", us: 3_000_000));
+        var second = await Check();
+        var again = await Check();
+
+        Assert.True(Assert.Single(first.Over).Flag);
+        Assert.Equal([("a", "b.c", false), ("a.b", "c", true)], second.Over.Select(static e => (e.Session, e.Hook, e.Flag)).Order());
+        Assert.Equal(new HookOverFlag("a.b", "c", "durationMs 2000 1000\n"), Assert.Single(_store.Flags));
+        Assert.Equal("hook c of session a.b", Assert.Single(second.Over, static e => !e.Flag).FlagHeldBy);
+        Assert.Empty(again.Notices);
+        Assert.Equal(second.Over, again.Over);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task The_hook_that_had_no_flag_gets_it_when_the_file_name_is_free_again()
     {
