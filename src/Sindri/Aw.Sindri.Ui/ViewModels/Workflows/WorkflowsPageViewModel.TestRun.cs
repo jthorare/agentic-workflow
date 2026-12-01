@@ -21,5 +21,37 @@ internal sealed partial class WorkflowsPageViewModel
     /// <param name="withModel">True to let prompt steps call the model.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
-    internal Task TestRun(bool withModel, CancellationToken cancellationToken) => Task.CompletedTask;
+    internal async Task TestRun(bool withModel, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url || !CanPressTest)
+        {
+            return;
+        }
+
+        var slug = Runs.Slug;
+        IsTesting = true;
+        Runs.Note(string.Empty);
+        try
+        {
+            var started = await Api.TestWorkflow(url, slug, withModel, cancellationToken).ConfigureAwait(true);
+            if (!string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+            {
+                return;   // the page moved to another workflow meanwhile: its note is not this answer's
+            }
+
+            if (started.IsError)
+            {
+                var unsure = string.Equals(started.Error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal);
+                Runs.Note(unsure ? Labels.WfTestUnsure(started.Error) : Labels.WfTestRefused(started.Error));
+                return;
+            }
+
+            Run.ExpectStarting(started.Value.Run);   // the views row may come after the reply
+            await OpenRun(started.Value.Run, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsTesting = false;
+        }
+    }
 }
