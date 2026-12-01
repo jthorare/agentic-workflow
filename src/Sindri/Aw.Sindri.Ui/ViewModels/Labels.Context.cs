@@ -35,6 +35,9 @@ internal static partial class Labels
     /// <summary>The name of the list of files the engine returned for a question (#2974).</summary>
     internal const string ContextAnswerFiles = "Files the answer names";
 
+    /// <summary>The name of the list of decisions the engine returned for a question (#2974).</summary>
+    internal const string ContextAnswerDecisions = "Decisions behind the answer";
+
     /// <summary>The line under the files list when the answer named more files than it shows.</summary>
     /// <param name="more">How many files the list leaves off.</param>
     /// <returns>The line.</returns>
