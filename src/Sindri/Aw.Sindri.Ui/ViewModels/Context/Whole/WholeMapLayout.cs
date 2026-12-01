@@ -87,6 +87,18 @@ internal static partial class WholeMapLayout
             : Tiles(map, order);
     }
 
+    /// <summary>Places an opened concept's map: Why | Product | Code (#4830).</summary>
+    /// <param name="map">The concept's answer.</param>
+    /// <param name="width">The window width in px.</param>
+    /// <param name="stageWidth">The width in px the canvas fits a map into, or 0.</param>
+    /// <param name="stageHeight">The height in px the canvas fits a map into, or 0.</param>
+    /// <returns>Where everything sits.</returns>
+    internal static WholeMapGeometry PlaceConceptMap(WholeMapView map, double width = DefaultWidth, double stageWidth = 0, double stageHeight = 0)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return AreaCanvasLayout.Place(map.Nodes ?? [], map.Edges ?? [], width, stageWidth, stageHeight, BandPlan.Concept);
+    }
+
     /// <summary>
     /// Places an overview with some features opened in full (a query zoomed into an answer by feature): the opened ones as columns of nodes, the rest still as
     /// tiles in a block to their right, in the same order.

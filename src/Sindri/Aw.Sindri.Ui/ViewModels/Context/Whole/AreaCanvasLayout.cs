@@ -40,19 +40,20 @@ internal static class AreaCanvasLayout
     /// <param name="width">The window width in px; it gives the stage when <paramref name="stageWidth"/> is not known.</param>
     /// <param name="stageWidth">The width in px the map fits into, or 0 when not known.</param>
     /// <param name="stageHeight">The height in px the map fits into, or 0 when not known.</param>
+    /// <param name="plan">Which kinds go in which band.</param>
     /// <returns>Where everything sits: of the Core arrangements (stacked or side by side) and row caps tried, the one that fits the stage biggest (capped at 1; a tie keeps the fewer columns).</returns>
-    internal static WholeMapGeometry Place(IReadOnlyList<WholeNode> nodes, IReadOnlyList<WholeEdge> edges, double width, double stageWidth = 0, double stageHeight = 0)
+    internal static WholeMapGeometry Place(IReadOnlyList<WholeNode> nodes, IReadOnlyList<WholeEdge> edges, double width, double stageWidth = 0, double stageHeight = 0, BandPlan plan = BandPlan.Area)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(edges);
         var (sw, sh) = stageWidth > 0 && stageHeight > 0 ? (stageWidth, stageHeight) : (Math.Max(width - 250, 400), 400);
-        var best = Build(nodes, edges, sideBySide: false, MaxRows);
+        var best = Build(nodes, edges, sideBySide: false, MaxRows, plan);
         var bestFit = Math.Min(1, Math.Min(sw / best.World.Width, sh / best.World.Height));
         foreach (var side in (bool[])[false, true])
         {
             for (var rows = MaxRows; rows >= MinRows; rows--)
             {
-                var candidate = Build(nodes, edges, side, rows);
+                var candidate = Build(nodes, edges, side, rows, plan);
                 var fit = Math.Min(1, Math.Min(sw / candidate.World.Width, sh / candidate.World.Height));
                 if (fit > bestFit + 1e-9)
                 {
@@ -64,12 +65,18 @@ internal static class AreaCanvasLayout
         return best;
     }
 
-    private static WholeMapGeometry Build(IReadOnlyList<WholeNode> nodes, IReadOnlyList<WholeEdge> edges, bool sideBySide, int maxRows)
+    private static WholeMapGeometry Build(IReadOnlyList<WholeNode> nodes, IReadOnlyList<WholeEdge> edges, bool sideBySide, int maxRows, BandPlan plan)
     {
-        var entry = nodes.Where(n => WholeDrillIn.BandOf(n.Kind) == AreaBand.Entry).ToList();
-        var data = nodes.Where(n => WholeDrillIn.BandOf(n.Kind) == AreaBand.Data).ToList();
-        var core = nodes.Where(n => WholeDrillIn.BandOf(n.Kind) == AreaBand.Core).ToList();
-        var groups = Enum.GetValues<CoreGroup>().Select(g => (Group: g, Members: core.Where(n => WholeDrillIn.CoreGroupOf(n.Label) == g).OrderBy(n => n.Label, StringComparer.Ordinal).ToList())).ToList();
+        var concept = plan == BandPlan.Concept;
+        var entry = nodes.Where(n => BandOf(n.Kind, plan) == AreaBand.Entry).ToList();
+        var data = nodes.Where(n => BandOf(n.Kind, plan) == AreaBand.Data).ToList();
+        var core = nodes.Where(n => BandOf(n.Kind, plan) == AreaBand.Core).ToList();
+        var groups = concept
+            ? new List<(CoreGroup Group, List<WholeNode> Members)> { (CoreGroup.Services, core.OrderBy(n => n.Label, StringComparer.Ordinal).ToList()) }   // one group, no sub-heading
+            : Enum.GetValues<CoreGroup>().Select(g => (Group: g, Members: core.Where(n => WholeDrillIn.CoreGroupOf(n.Label) == g).OrderBy(n => n.Label, StringComparer.Ordinal).ToList())).ToList();
+        var (entryTitle, entryCaption) = concept ? (NodeBands.Title(WholeBand.Intent), string.Empty) : (Labels.ContextAreaEntry, Labels.ContextAreaEntryWhat);
+        var (coreTitle, coreCaption) = concept ? (NodeBands.Title(WholeBand.Product), string.Empty) : (Labels.ContextAreaCore, Labels.ContextAreaCoreWhat);
+        var (dataTitle, dataCaption) = concept ? (NodeBands.Title(WholeBand.Code), string.Empty) : (Labels.ContextAreaData, Labels.ContextAreaDataWhat);
 
         var placed = new List<PlacedNode>(nodes.Count);
         var headings = new List<PlacedAreaBand>();
@@ -77,7 +84,7 @@ internal static class AreaCanvasLayout
         var bottom = HeadingHeight;
 
         var sink = new Drawn(placed, headings, maxRows);
-        (x, bottom) = Outer(new OuterBand(entry, Labels.ContextAreaEntry, Labels.ContextAreaEntryWhat), x, bottom, sink);
+        (x, bottom) = Outer(new OuterBand(entry, entryTitle, entryCaption), x, bottom, sink);
 
         var coreLeft = x;
         var coreRight = x;
@@ -85,21 +92,25 @@ internal static class AreaCanvasLayout
         var stackTop = HeadingHeight;
         foreach (var (group, members) in groups.Where(g => g.Members.Count > 0 || sideBySide))
         {
-            var column = Math.Max(GridWidth(members, maxRows), SubWords(group, members.Count));
+            var column = concept ? GridWidth(members, maxRows) : Math.Max(GridWidth(members, maxRows), SubWords(group, members.Count));
             var left = sideBySide ? coreRight : coreLeft;
             var top = sideBySide || stackTop <= HeadingHeight ? HeadingHeight : stackTop + 32;   // stacked: room for the next group's heading
-            headings.Add(new PlacedAreaBand(GroupWords(group), string.Empty, members.Count, new WholeRect(left, top - 24, column, 20), Sub: true));
+            if (!concept)
+            {
+                headings.Add(new PlacedAreaBand(GroupWords(group), string.Empty, members.Count, new WholeRect(left, top - 24, column, 20), Sub: true));
+            }
+
             var next = Grid(members, left, top, placed, maxRows);
             coreBottom = Math.Max(coreBottom, next);
             stackTop = next;
             coreRight = sideBySide ? left + column + Gap : Math.Max(coreRight, left + column + Gap);
         }
 
-        var coreWidth = Math.Max(Math.Max(coreRight - coreLeft - Gap, MinWidth), HeadingWords(Labels.ContextAreaCore, Labels.ContextAreaCoreWhat));
-        headings.Add(new PlacedAreaBand(Labels.ContextAreaCore, Labels.ContextAreaCoreWhat, core.Count, new WholeRect(coreLeft, 0, coreWidth, 38), Sub: false));
+        var coreWidth = Math.Max(Math.Max(coreRight - coreLeft - Gap, MinWidth), HeadingWords(coreTitle, coreCaption));
+        headings.Add(new PlacedAreaBand(coreTitle, coreCaption, core.Count, new WholeRect(coreLeft, 0, coreWidth, 38), Sub: false));
         x = coreLeft + coreWidth + Gap;
 
-        (x, bottom) = Outer(new OuterBand(data, Labels.ContextAreaData, Labels.ContextAreaDataWhat), x, Math.Max(bottom, coreBottom), sink);
+        (x, bottom) = Outer(new OuterBand(data, dataTitle, dataCaption), x, Math.Max(bottom, coreBottom), sink);
         var contentBottom = Math.Max(bottom, coreBottom);
         var notesRight = AddNotes(sink.Notes, headings, contentBottom - 8);
         var worldWidth = Math.Max(x - Gap + Margin, notesRight > 0 ? notesRight + Margin : 0);
@@ -148,6 +159,11 @@ internal static class AreaCanvasLayout
         var next = Grid([.. members.OrderBy(n => n.Label, StringComparer.Ordinal)], x, HeadingHeight, sink.Nodes, sink.MaxRows);
         return (x + width + Gap, Math.Max(bottom, next));
     }
+
+    // Area plan: by the area kinds. Concept plan (#4830): records and decisions left, code right, the product and any other kind in the middle.
+    private static AreaBand BandOf(string kind, BandPlan plan) => plan == BandPlan.Concept
+        ? NodeBands.Of(kind) switch { WholeBand.Intent => AreaBand.Entry, WholeBand.Code => AreaBand.Data, _ => AreaBand.Core }
+        : WholeDrillIn.BandOf(kind);
 
     private static int ColumnsOf(int count, int maxRows) => Math.Max(1, (count + maxRows - 1) / maxRows);
 
