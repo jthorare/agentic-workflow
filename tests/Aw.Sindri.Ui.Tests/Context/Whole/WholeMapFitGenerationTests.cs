@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 
 /// <summary>
 /// Issue 4788: the view fits the camera from scratch only when <see cref="WholeMapViewModel.FitGeneration"/> moves. A search zoom, a zoom on an answer and a
-/// bulk <c>Changed()</c> (Head) must leave it alone, or a refit lands over a zoom move that has not drawn a frame yet. A new answer moves it by exactly one.
+/// bulk Changed() (Head) must leave it alone, or a refit lands over a zoom move that has not drawn a frame yet. A new answer moves it by exactly one.
 /// The map has one column of 800 code cards and a neighbour feature linked from the lowest card.
 /// </summary>
 [Lane(TestLane.Unit)]
@@ -55,7 +55,7 @@ public sealed class WholeMapFitGenerationTests
 
         Assert.True(zoomed);
         Assert.Equal(before, map.FitGeneration);
-        Assert.DoesNotContain(nameof(WholeMapViewModel.FitGeneration), raised);
+        Assert.DoesNotContain(nameof(WholeMapViewModel.FitGeneration), raised, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class WholeMapFitGenerationTests
         map.Show(Draft());
 
         Assert.Equal(before + 1, map.FitGeneration);
-        Assert.Single(raised, name => name == nameof(WholeMapViewModel.FitGeneration));
+        Assert.Equal(1, raised.Count(name => string.Equals(name, nameof(WholeMapViewModel.FitGeneration), StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -89,8 +89,8 @@ public sealed class WholeMapFitGenerationTests
 
         map.ListReading();
 
-        Assert.Contains(nameof(WholeMapViewModel.Head), raised);
+        Assert.Contains(nameof(WholeMapViewModel.Head), raised, StringComparer.Ordinal);
         Assert.Equal(before, map.FitGeneration);
-        Assert.DoesNotContain(nameof(WholeMapViewModel.FitGeneration), raised);
+        Assert.DoesNotContain(nameof(WholeMapViewModel.FitGeneration), raised, StringComparer.Ordinal);
     }
 }
