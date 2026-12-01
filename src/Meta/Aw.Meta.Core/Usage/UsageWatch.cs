@@ -33,7 +33,7 @@ public static class UsageWatch
             switch (reading.State)
             {
                 case UsageState.Ok when entry is not null:
-                    look.Recovered(reading.Subject, entry);
+                    look.Recovered(reading, entry);
                     _ = entries.Remove(reading.Subject);
                     break;
                 case UsageState.Limited when reading.Stop is { } stop:
@@ -61,8 +61,9 @@ public static class UsageWatch
 
         internal List<UsageEdge> Edges { get; } = [];
 
-        internal void Recovered(string subject, UsageEntry entry)
+        internal void Recovered(UsageReading reading, UsageEntry entry)
         {
+            var subject = reading.Subject;
             if (entry.OkAt is null)
             {
                 Lines.Add($"USAGE OK {subject}");
@@ -75,6 +76,13 @@ public static class UsageWatch
             {
                 Lines.Add(MetaWake);
                 Notes.Add("usage: the meta's window is back; woke it");
+            }
+
+            // A lane whose transcript still ends in the passed stop, at an empty idle prompt, waits to be resumed (#4661).
+            if (!string.Equals(subject, Meta, StringComparison.Ordinal) && !entry.Resumed && config.AutoResume && reading.Idle
+                && string.Equals(reading.Source, UsageReader.ResetPassed, StringComparison.Ordinal))
+            {
+                Resume.Add(subject);
             }
         }
 

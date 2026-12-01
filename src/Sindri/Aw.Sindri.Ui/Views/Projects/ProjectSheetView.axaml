@@ -8,7 +8,8 @@
   <!-- A project card's sheet (projects page spec §3.2) inside the shell's sheet: every field of the card, its links, then the actions its origin allows (a led project: Hide, and Edit for its typed sources and notes, #4509). Remove asks inline
        and puts focus on Keep; a save shows "Saving…" and its error under the button; a stale version says so with Reload. Every named line is a Border the screen reader
        reads as one text (a TextBlock's peer ignores a Name). Notes are edited through the page's row of the project (ProjectNotesEditor), read-only when the page has none. -->
-  <StackPanel x:Name="ProjectSheet" Spacing="{StaticResource Space.MD}">
+  <!-- #4702 item 9: the right margin (Space.SM, 12; the tokens are uniform Thickness only) keeps the boxes clear of ProjectSheetScroll's bar, which draws over the content's right edge. -->
+  <StackPanel x:Name="ProjectSheet" Spacing="{StaticResource Space.MD}" Margin="0,0,12,0">
     <TextBlock x:Name="ProjectLoading" Classes="body muted" Text="{Binding LoadingText}" IsVisible="{Binding IsLoading}" AutomationProperties.Name="{Binding LoadingText}" />
     <TextBlock x:Name="ProjectProblem" Classes="body" Text="{Binding ProblemText}" IsVisible="{Binding IsProblem}" TextWrapping="Wrap" AutomationProperties.Name="{Binding ProblemText}" />
     <Border x:Name="ProjectNote" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -68,55 +69,58 @@
         </Border>
       </StackPanel>
 
-      <StackPanel x:Name="ProjectLinksRow" Spacing="4">
-        <TextBlock Classes="eyebrow" Text="{Binding LinksHeading}" AutomationProperties.AccessibilityView="Raw" />
-        <ItemsControl x:Name="ProjectLinksList" ItemsSource="{Binding Links}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="pvm:ProjectLinkItem">
-              <Panel>
-                <HyperlinkButton Name="ProjectLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
-                  <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
-                </HyperlinkButton>
-                <Border Name="ProjectLinkText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                  <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                </Border>
-              </Panel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+      <!-- #4702 item 10: the links, chips and repos hide while the form is open, whose boxes hold the same values. -->
+      <StackPanel x:Name="ProjectReadBlock" Spacing="{StaticResource Space.MD}" IsVisible="{Binding ShowsReadBlock}">
+        <StackPanel x:Name="ProjectLinksRow" Spacing="4">
+          <TextBlock Classes="eyebrow" Text="{Binding LinksHeading}" AutomationProperties.AccessibilityView="Raw" />
+          <ItemsControl x:Name="ProjectLinksList" ItemsSource="{Binding Links}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="pvm:ProjectLinkItem">
+                <Panel>
+                  <HyperlinkButton Name="ProjectLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
+                    <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
+                  </HyperlinkButton>
+                  <Border Name="ProjectLinkText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
 
-      <StackPanel x:Name="ProjectSourcesRow" Spacing="4" IsVisible="{Binding Sources.Count}">
-        <TextBlock Classes="eyebrow" Text="{Binding SourcesHeading}" AutomationProperties.AccessibilityView="Raw" />
-        <ItemsControl x:Name="ProjectSourcesList" ItemsSource="{Binding Sources}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <Border Name="ProjectSourceChip" BorderThickness="1" BorderBrush="{DynamicResource Brush.HairlineStrong}" CornerRadius="{StaticResource Radius.XS}" Padding="6,1" Margin="0,0,6,6"
-                      AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock Classes="caption" Text="{Binding}" AutomationProperties.AccessibilityView="Raw" />
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-
-      <StackPanel x:Name="ProjectReposRow" Spacing="4" IsVisible="{Binding Repos.Count}">
-        <TextBlock Classes="eyebrow" Text="{Binding ReposHeading}" AutomationProperties.AccessibilityView="Raw" />
-        <ItemsControl x:Name="ProjectReposList" ItemsSource="{Binding Repos}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="pvm:ProjectLinkItem">
-              <Panel>
-                <HyperlinkButton Name="ProjectRepoLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
-                  <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
-                </HyperlinkButton>
-                <Border Name="ProjectRepoText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                  <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        <StackPanel x:Name="ProjectSourcesRow" Spacing="4" IsVisible="{Binding Sources.Count}">
+          <TextBlock Classes="eyebrow" Text="{Binding SourcesHeading}" AutomationProperties.AccessibilityView="Raw" />
+          <ItemsControl x:Name="ProjectSourcesList" ItemsSource="{Binding Sources}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Name="ProjectSourceChip" BorderThickness="1" BorderBrush="{DynamicResource Brush.HairlineStrong}" CornerRadius="{StaticResource Radius.XS}" Padding="6,1" Margin="0,0,6,6"
+                        AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                  <TextBlock Classes="caption" Text="{Binding}" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
-              </Panel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel x:Name="ProjectReposRow" Spacing="4" IsVisible="{Binding Repos.Count}">
+          <TextBlock Classes="eyebrow" Text="{Binding ReposHeading}" AutomationProperties.AccessibilityView="Raw" />
+          <ItemsControl x:Name="ProjectReposList" ItemsSource="{Binding Repos}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="pvm:ProjectLinkItem">
+                <Panel>
+                  <HyperlinkButton Name="ProjectRepoLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
+                    <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
+                  </HyperlinkButton>
+                  <Border Name="ProjectRepoText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
 
       <views:ReviewSettingsSection x:Name="ProjectReviewSettings" DataContext="{Binding ReviewSettings}" />

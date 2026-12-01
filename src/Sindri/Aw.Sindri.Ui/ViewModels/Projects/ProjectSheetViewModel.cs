@@ -147,7 +147,15 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     public bool CanUnhide { get; private set => Set(ref field, value); }
 
     /// <summary>True while the edit form is open.</summary>
-    public bool IsEditing { get; private set => Set(ref field, value); }
+    public bool IsEditing
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsReadBlock));
+        }
+    }
 
     /// <summary>The form's name.</summary>
     public string EditName { get; set => Set(ref field, value); } = string.Empty;
@@ -247,12 +255,6 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
         (EditBranches, EditItems) = (string.Join('\n', ProjectSourceText.Lines(one.Project.Branches)), string.Join('\n', one.Project.Items ?? []));
         (SaveError, IsConflict, IsEditing) = (string.Empty, false, true);
     }
-
-    /// <summary>The note in the edit form (#3719: one Save for every field).</summary>
-    public string EditNotes { get; set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>Closes the form without saving.</summary>
-    internal void CancelEdit() => (IsEditing, SaveError, IsConflict) = (false, string.Empty, false);
 
     /// <summary>Asks "Remove … from your page?"; focus goes to Keep.</summary>
     internal void AskRemove()

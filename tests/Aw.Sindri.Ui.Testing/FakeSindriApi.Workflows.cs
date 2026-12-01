@@ -10,6 +10,7 @@ internal sealed partial class FakeSindriApi
     private int _allWorkflowsCalls;
     private int _workflowCalls;
     private int _workflowNewestCalls;
+    private int _workflowAtCalls;
     private int _workflowRunsCalls;
     private readonly List<(string Slug, string Before)> _workflowRunsPages = [];
     private int _workflowRunCalls;
@@ -143,6 +144,19 @@ internal sealed partial class FakeSindriApi
         await WaitFor(WorkflowGates.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
         var answer = WorkflowNewestAnswers.TryGetValue(slug, out var newest) ? newest : WorkflowAnswers.TryGetValue(slug, out var own) ? own : RouteAnswer.Problem("workflows-slug", "not-found");
         return Answer<WorkflowView>(api, WorkflowRoutes.Newest(slug), answer);
+    }
+
+    /// <summary>What GET /workflows/{slug}?revision=N answers per slug and revision; a not-found problem when none is set (#4786).</summary>
+    public Dictionary<(string Slug, int Revision), RouteAnswer> WorkflowAtAnswers { get; } = [];
+
+    /// <summary>How many times one named revision of a workflow was read (#4786).</summary>
+    public int WorkflowAtCalls => Volatile.Read(ref _workflowAtCalls);
+
+    public Task<Result<WorkflowView>> WorkflowAt(Uri api, string slug, int revision, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _workflowAtCalls);
+        var answer = WorkflowAtAnswers.TryGetValue((slug, revision), out var own) ? own : RouteAnswer.Problem("workflows-slug", "not-found");
+        return Task.FromResult(Answer<WorkflowView>(api, WorkflowRoutes.At(slug, revision), answer));
     }
 
     public async Task<Result<WorkflowRunList>> WorkflowRuns(Uri api, string slug, CancellationToken cancellationToken)

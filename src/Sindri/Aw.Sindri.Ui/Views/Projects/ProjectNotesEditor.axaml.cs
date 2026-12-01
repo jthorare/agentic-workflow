@@ -30,9 +30,19 @@ internal sealed partial class ProjectNotesEditor : UserControl
 
     private static void StopPointer(object? sender, RoutedEventArgs e) => e.Handled = true;
 
+    /// <summary>Edit notes was pressed and the sheet around this area decides what opens (#4702 item 8); with no handler the row's notes box opens.</summary>
+    internal event EventHandler? EditPressed;
+
+    /// <summary>Puts focus in the notes box.</summary>
+    internal void FocusBox() => _ = ProjectNotesBox.Focus();
+
     private void OnEdit(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ProjectCardViewModel card)
+        if (EditPressed is { } pressed)
+        {
+            pressed(this, EventArgs.Empty);
+        }
+        else if (DataContext is ProjectCardViewModel card)
         {
             card.BeginEdit();
             _ = ProjectNotesBox.Focus();
