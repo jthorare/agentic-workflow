@@ -18,10 +18,10 @@ internal sealed class SymbolsColumnViewModel
     {
         ArgumentNullException.ThrowIfNull(symbols);
         (Caption, Dimmed) = SymbolsCaption.Of(symbols);
-        if (symbols.AsOfMismatch && symbols.Commit is { } commit && symbols.AsOfCommit is not null && !string.Equals(symbols.State, "unavailable", StringComparison.Ordinal))
+        if (symbols.AsOfMismatch && symbols.Commit is { } commit && symbols.AsOfCommit is { } asOf && !string.Equals(symbols.State, "unavailable", StringComparison.Ordinal))
         {
-            // "from abcdef0, not 1234567" does not fit the heading at 1000 wide (#3996): the heading keeps "from abcdef0", the note line says the rest.
-            AsOfNote = Caption;
+            // "from abcdef0, not 1234567" does not fit the heading at 1000 wide (#3996): the heading keeps "from abcdef0", the note line says "not 1234567" (#4044).
+            AsOfNote = Labels.ContextSymbolsNot(asOf);
             Caption = Labels.ContextSymbolsFrom(commit);
         }
 
@@ -45,7 +45,7 @@ internal sealed class SymbolsColumnViewModel
     /// <summary>"from 7c3e1a2", "from abcdef0, not 1234567", "index not built", ...</summary>
     internal string Caption { get; }
 
-    /// <summary>The whole as-of words ("from abcdef0, not 1234567") when the index and the map are at different commits, for the note line; else null (#3996).</summary>
+    /// <summary>The other commit ("not 1234567", the heading holds "from abcdef0") when the index and the map are at different commits, for the note line; else null (#3996).</summary>
     internal string? AsOfNote { get; }
 
     /// <summary>Why an index that answers has no names for these files ("none in these files", only when the index is at the map's commit, #4707; or the graph reason), or null when it has some or is at another commit with the graph on (#3996).</summary>
@@ -88,7 +88,7 @@ internal sealed class SymbolsColumnViewModel
     // The one place that says "none in these files": only an index at the map's commit read these files, so only its "no rows" is a fact about them. An index at another commit may predate them (#4707). The .cs hover reads the same value (#4586).
     private string? NoneClaim => _current ? Labels.ContextSymbolsNoneIndexed : null;
 
-    /// <summary>The note line's symbols words: "symbols · none in these files" when the index is at the map's commit, "symbols · from abcdef0, not 1234567" with no claim about the files when it is not (#4707); a graph reason is whole sentences, so it stands alone, after the commits when they differ (#3862). The graph sentence shows only for a dash on a file the C# parser does not read (#4418).</summary>
+    /// <summary>The note line's symbols words: "symbols · none in these files" when the index is at the map's commit, "symbols · not 1234567" with no claim about the files when it is not (#4707); a graph reason is whole sentences, so it stands alone, after the commits when they differ (#3862). The graph sentence shows only for a dash on a file the C# parser does not read (#4418).</summary>
     /// <param name="column">The column's heading word.</param>
     /// <param name="entries">The entries shown: with the graph off or down, a mixed folder (some .cs, some .ts) needs the sentence for its non-.cs dashes, and a folder of only .cs files never does.</param>
     /// <returns>The words, or empty when there is nothing to say.</returns>

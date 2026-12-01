@@ -66,6 +66,11 @@ internal static partial class Labels
     /// <returns>"from abcdef0, not 1234567".</returns>
     internal static string ContextSymbolsFromNot(string commit, string asOf) => ContextSymbolsFrom(commit) + ", not " + Short(asOf);
 
+    /// <summary>The other commit alone, for the note line under a heading that already says where the symbols come from (#4044).</summary>
+    /// <param name="asOf">The map's commit.</param>
+    /// <returns>"not 1234567".</returns>
+    internal static string ContextSymbolsNot(string asOf) => "not " + Short(asOf);
+
     /// <summary>The call sites that resolved to nothing.</summary>
     /// <param name="n">How many.</param>
     /// <returns>"3 calls not resolved".</returns>

@@ -31,7 +31,7 @@ public sealed class SymbolsReasonRoomTests
     {
         var map = await Loaded("""{"state":"ok","reason":"graph-off","items":[],"commit":"7c3e1a2","asOfCommit":"1234567","asOfMismatch":true,"files":[]}""");
 
-        Assert.Equal("Symbols · from 7c3e1a2, not 1234567. " + GraphOff, map.Note);
+        Assert.Equal("Symbols · not 1234567. " + GraphOff, map.Note);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class SymbolsReasonRoomTests
         var map = await Loaded("""{"state":"ok","reason":null,"items":[],"commit":"7c3e1a2","asOfCommit":"1234567","asOfMismatch":true,"files":[]}""");
 
         Assert.Equal("Symbols · from 7c3e1a2", map.SymbolsHeading);
-        Assert.Equal("Symbols · from 7c3e1a2, not 1234567", map.Note);   // #4707: no "none in these files", the index may predate the files
+        Assert.Equal("Symbols · not 1234567", map.Note);   // #4707: no "none in these files", the index may predate the files
     }
 
     private static async Task<FileMapViewModel> Loaded(string symbols)

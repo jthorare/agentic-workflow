@@ -14,10 +14,18 @@ internal sealed partial class FileMapViewModel
 
     private LazyFileRows Unfiltered() => new(_entries, Symbols, positions: null, _next is null ? null : _total, Touched);
 
-    private string NoteText() =>
-        _next is not null && FilterText.Length > 0
-            ? Labels.ContextFilesFilterPartial(_entries.Length, _total ?? _entries.Length)
-            : SymbolsNote();
+    // The symbols note first; while a filter still reads pages the partial-filter note comes under it, and neither replaces the other (#4044).
+    private string NoteText()
+    {
+        var symbols = SymbolsNote();
+        if (_next is null || FilterText.Length == 0)
+        {
+            return symbols;
+        }
+
+        var partial = Labels.ContextFilesFilterPartial(_entries.Length, _total ?? _entries.Length);
+        return symbols.Length == 0 ? partial : symbols + "\n" + partial;
+    }
 
     // The server sends ok, stale or unavailable: an unavailable index gets the note for its reason.
     private string SymbolsNote() => _symbolsServed?.State switch

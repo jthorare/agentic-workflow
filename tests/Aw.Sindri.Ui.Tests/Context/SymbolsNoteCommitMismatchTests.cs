@@ -17,7 +17,7 @@ public sealed class SymbolsNoteCommitMismatchTests
 {
     private const string GraphOff = "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
 
-    private const string BothCommits = "Symbols · from 7c3e1a2, not 1234567";
+    private const string BothCommits = "Symbols · not 1234567";
 
     [Fact]
     public async Task The_note_of_an_index_at_another_commit_makes_no_claim_about_the_files()

@@ -25,7 +25,7 @@ internal sealed class FileRowViewModel
         SymbolsText = IsDirectory ? string.Empty : symbols?.Cell(Path) ?? string.Empty;
         SymbolsOpacity = symbols?.Dimmed == true ? MapHighlightStyle.DimmedOpacity : 1;
         SymbolsTip = string.Equals(SymbolsText, Labels.ContextSymbolsNoRow, StringComparison.Ordinal) ? symbols?.NoRowTipFor(Path) : null;
-        AutomationName = Dots(Name, StatusWord, ForText, IntentText, SymbolsText);
+        AutomationName = Dots(Name, StatusWord, ForText, IntentText, SymbolsText, SymbolsTip);   // the dash's reason is read aloud too (#4044)
     }
 
     private FileRowViewModel()

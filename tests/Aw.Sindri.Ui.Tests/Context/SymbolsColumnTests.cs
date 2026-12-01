@@ -74,7 +74,7 @@ public sealed class SymbolsColumnTests
     {
         var column = new SymbolsColumnViewModel(Served("stale", Asked, mismatch: true, Row("src/a.ts", "save")));
 
-        Assert.Equal(("from 7c3e1a2", "from 7c3e1a2, not 1234567", true), (column.Caption, column.AsOfNote, column.Dimmed));
+        Assert.Equal(("from 7c3e1a2", "not 1234567", true), (column.Caption, column.AsOfNote, column.Dimmed));
         Assert.Equal("save", column.Cell("src/a.ts"));
     }
 
