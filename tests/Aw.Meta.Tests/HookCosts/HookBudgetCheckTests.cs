@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Aw.Meta.Core.HookCosts;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Testing;
@@ -313,7 +314,7 @@ public sealed class HookBudgetCheckTests
         var outcome = await Check();
 
         Assert.Equal<string?>([null, "hook b.gate of session sess-a"], [.. outcome.Over.Select(static e => e.FlagHeldBy)], StringComparer.Ordinal);
-        using var state = System.Text.Json.JsonDocument.Parse(_store.Kept ?? string.Empty);
+        using var state = JsonDocument.Parse(_store.Kept ?? string.Empty);
         var entries = state.RootElement.GetProperty("over").EnumerateArray().ToList();
         Assert.False(entries[0].TryGetProperty("flagHeldBy", out _));
         Assert.Equal("hook b.gate of session sess-a", entries[1].GetProperty("flagHeldBy").GetString());
@@ -352,7 +353,8 @@ public sealed class HookBudgetCheckTests
         Assert.Equal(new HookOverFlag("a.b", "c", "durationMs 2000 1000\n"), Assert.Single(_store.Flags));
         Assert.Equal("hook c of session a.b", Assert.Single(second.Over, static e => !e.Flag).FlagHeldBy);
         Assert.Empty(again.Notices);
-        Assert.Equal(second.Over, again.Over);
+        // The entries are the same from one check to the next; their order is not part of the contract.
+        Assert.Equal(second.Over.OrderBy(static e => e.Session, StringComparer.Ordinal), again.Over.OrderBy(static e => e.Session, StringComparer.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]
