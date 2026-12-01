@@ -184,6 +184,28 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowRunStarted>(api, WorkflowRoutes.Runs(slug), StartWorkflowRunAnswer);
     }
 
+    /// <summary>POST /sindri/workflow-runs/{run}/rerun's answer: a started re-run "morning-check@1:4" of "morning-check@1:1" by default.</summary>
+    public RouteAnswer RerunWorkflowRunAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"run":"morning-check@1:4","status":"started","source":"morning-check@1:1","restored":["start"],"rerun":["agent"]}""");
+
+    /// <summary>Holds POST .../rerun until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? RerunWorkflowRunGate { get; set; }
+
+    /// <summary>Every re-run sent, in order: the source run and the step.</summary>
+    public IReadOnlyList<(string Run, string FromNode)> RerunWorkflowRuns { get { lock (_gate) { return [.. _rerunWorkflowRuns]; } } }
+
+    private readonly List<(string Run, string FromNode)> _rerunWorkflowRuns = [];
+
+    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _rerunWorkflowRuns.Add((runId, fromNode));
+        }
+
+        await WaitFor(RerunWorkflowRunGate, cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowRerunStarted>(api, WorkflowRoutes.Rerun(runId), RerunWorkflowRunAnswer);
+    }
+
     public async Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken)
     {
         lock (_gate)

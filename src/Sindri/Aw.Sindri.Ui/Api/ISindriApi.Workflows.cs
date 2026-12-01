@@ -84,6 +84,14 @@ internal partial interface ISindriApi
     /// <returns>The run, SND-GRAPH-107 for one that already ended, SND-GRAPH-101 for an unknown one, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/workflow-runs/{run}/rerun: starts a new run of an ended run's revision from one step; the steps before it keep their stored output (#3204). A human action, sent once, never retried.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="runId">The ended run.</param>
+    /// <param name="fromNode">The step to run first again.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What the re-run became, a refusal as served (SND-GRAPH-125 for a run not ended, 126 when an earlier step failed, 108 when an output was cut), or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/workflow-runs/{run}/seen: the owner opened a failed live run, so its Home row clears. Sent once per open of the run page.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="runId">The run.</param>

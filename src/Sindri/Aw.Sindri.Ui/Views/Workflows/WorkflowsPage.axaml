@@ -458,6 +458,10 @@
         <TextBlock Classes="caption subtle" Text="{Binding Run.WhenText}" />
         <TextBlock Classes="caption subtle" Classes.invalid="{Binding Run.TokensOver}" Classes.at-budget="{Binding Run.TokensAtBudget}" Text="{Binding Run.TokensText}" IsVisible="{Binding Run.HasTokens}" />
       </StackPanel>
+      <!-- A re-run says which run it re-ran and from which step (#3204); the line opens that run. -->
+      <Button x:Name="RunRerunOf" Classes="copy" HorizontalAlignment="Left" Click="OnOpenRerunSource" IsVisible="{Binding Run.HasRerunOf}" AutomationProperties.Name="{Binding Run.RerunOfText}">
+        <TextBlock Classes="caption" Text="{Binding Run.RerunOfText}" AutomationProperties.AccessibilityView="Raw" />
+      </Button>
       <Border x:Name="RunReadingName" IsVisible="{Binding Run.IsReading}" AutomationProperties.Name="{Binding Run.ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption quiet" Text="{Binding Run.ReadingText}" AutomationProperties.AccessibilityView="Raw" />
       </Border>
@@ -477,6 +481,7 @@
           <Button x:Name="RunFailureOpen" Classes="copy" Click="OnOpenFailedStep" HorizontalAlignment="Left" IsVisible="{Binding Run.Failure.HasOpenFix, FallbackValue=False}" IsEnabled="{Binding Run.Failure.CanOpen, FallbackValue=True}" AutomationProperties.Name="{Binding Run.Failure.OpenText}">
             <TextBlock Classes="caption" Text="{Binding Run.Failure.OpenText}" AutomationProperties.AccessibilityView="Raw" />
           </Button>
+          <Button x:Name="RunFailureRerun" HorizontalAlignment="Left" Content="{Binding Run.Failure.RerunText}" Click="OnRerunFailedStep" IsVisible="{Binding Run.Failure.CanRerun, FallbackValue=False}" IsEnabled="{Binding Run.Failure.CanPressRerun, FallbackValue=True}" AutomationProperties.Name="{Binding Run.Failure.RerunText}" />
           <TextBlock x:Name="RunFailureOpenNote" Classes="caption subtle" Text="{Binding Run.Failure.OpenNote}" TextWrapping="Wrap" IsVisible="{Binding Run.Failure.HasOpenNote, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
           <Expander x:Name="RunFailureDetails" Header="{Binding Run.Failure.DetailsHeading}" AutomationProperties.Name="{Binding Run.Failure.DetailsHeading}">
             <SelectableTextBlock Classes="caption mono" Text="{Binding Run.Failure.DetailText}" TextWrapping="Wrap" />
@@ -519,6 +524,7 @@
                           <Button HorizontalAlignment="Left" Content="{Binding HandBackText}" Click="OnHandBackNode" IsVisible="{Binding CanHandBack}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding HandBackText}" />
                           <TextBlock Classes="caption" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
                           <Button x:Name="EditFailedStep" HorizontalAlignment="Left" Content="{Binding EditStepText}" Click="OnEditFailedStep" IsVisible="{Binding CanEditStep}" AutomationProperties.Name="{Binding EditStepText}" />
+                          <Button x:Name="RerunFromHere" HorizontalAlignment="Left" Content="{Binding RerunText}" Click="OnRerunStep" IsVisible="{Binding CanRerun}" IsEnabled="{Binding CanPressRerun}" AutomationProperties.Name="{Binding RerunText}" />
                           <TextBlock Classes="caption subtle" Text="{Binding TruncatedText}" IsVisible="{Binding IsTruncated}" TextWrapping="Wrap" />
                           <StackPanel Name="NotificationSent" Spacing="2" IsVisible="{Binding IsNotification}">
                             <TextBlock Classes="body-strong" Text="{Binding SentTitle}" TextWrapping="Wrap" />

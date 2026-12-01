@@ -9,10 +9,11 @@ internal sealed class NodeRunViewModel : ObservableObject
 {
     private readonly Func<NodeRunViewModel, bool, CancellationToken, Task>? _control;
     private readonly Func<string, CancellationToken, Task>? _edit;
+    private readonly Func<string, CancellationToken, Task>? _rerun;
 
-    internal NodeRunViewModel(NodeRunView run, int count, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "")
+    internal NodeRunViewModel(NodeRunView run, int count, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "", Func<string, CancellationToken, Task>? rerun = null)
     {
-        (_control, _edit) = (control, edit);
+        (_control, _edit, _rerun) = (control, edit, rerun);
         HasTitle = run.ItemIndex > 0 || count > 0;   // a node that runs once is named by the group's heading (#3307); a collect's own row reads "Result" (#4341)
         TitleText = run.ItemIndex > 0 ? Labels.WfItemTitle(run.ItemIndex, count) : HasTitle ? Labels.WfCollectResultTitle : string.Empty;
         var (glyph, word) = Labels.WfChip(run.Status);
@@ -64,6 +65,23 @@ internal sealed class NodeRunViewModel : ObservableObject
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>A task that completes when the sheet is open.</returns>
     internal Task EditStep(CancellationToken cancellationToken) => _edit?.Invoke(Node, cancellationToken) ?? Task.CompletedTask;
+
+    /// <summary>True on a step the run page offers "Re-run from here" for (#3204).</summary>
+    public bool CanRerun => _rerun is not null;
+
+    /// <summary>True while a re-run's call is on the way; the action is off then.</summary>
+    public bool IsRerunning { get; internal set { Set(ref field, value); OnChanged(nameof(RerunText)); OnChanged(nameof(CanPressRerun)); } }
+
+    /// <summary>True when the action can be pressed.</summary>
+    public bool CanPressRerun => !IsRerunning;
+
+    /// <summary>The action's words: "Re-run from here", or "Re-running…" while its call is on the way.</summary>
+    public string RerunText => IsRerunning ? Labels.WfRerunBusy : Labels.WfRerunFromHere;
+
+    /// <summary>Runs the run again from this step.</summary>
+    /// <param name="cancellationToken">Cancels the call and the reads.</param>
+    /// <returns>A task that completes when the answer is shown.</returns>
+    internal Task Rerun(CancellationToken cancellationToken) => _rerun?.Invoke(Node, cancellationToken) ?? Task.CompletedTask;
 
     // The notify block's input is its interpolated title and message; the card shows them only when it sent (a failed one sent nothing).
     private static (string Title, string Body) NotificationSent(string nodeType, NodeRunView run)

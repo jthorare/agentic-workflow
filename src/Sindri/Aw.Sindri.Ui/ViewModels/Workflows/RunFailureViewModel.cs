@@ -11,6 +11,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 internal sealed class RunFailureViewModel : ObservableObject
 {
     private readonly string? _command;
+    private readonly Func<CancellationToken, Task>? _rerun;
 
     /// <summary>The header of one failed run.</summary>
     /// <param name="failure">The failed node run's failure, as served.</param>
@@ -18,9 +19,10 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <param name="clipboard">Where the fix copies its command; null shows no copy button.</param>
     /// <param name="clock">The clock "Copied" times out on.</param>
     /// <param name="node">The id of the node that failed: a fix with only a label opens it.</param>
-    internal RunFailureViewModel(StepFailureView failure, string detail, IClipboard? clipboard, TimeProvider clock, string node)
+    /// <param name="rerun">Runs the run again from the failed step (#3204); null shows no such action.</param>
+    internal RunFailureViewModel(StepFailureView failure, string detail, IClipboard? clipboard, TimeProvider clock, string node, Func<CancellationToken, Task>? rerun = null)
     {
-        _command = failure.FixCommand;
+        (_command, _rerun) = (failure.FixCommand, rerun);
         HeadingText = Labels.WfFailedAt(failure.Step);
         SentenceText = failure.Sentence;
         DetailText = detail;
@@ -66,6 +68,23 @@ internal sealed class RunFailureViewModel : ObservableObject
 
     /// <summary>True when the fix copies a command.</summary>
     public bool HasCopyFix => Fix is not null;
+
+    /// <summary>True when the card offers "Re-run from here" on the failed step, a secondary action next to the fix (#3204).</summary>
+    public bool CanRerun => _rerun is not null;
+
+    /// <summary>True while a re-run's call is on the way; the action is off then.</summary>
+    public bool IsRerunning { get; internal set { Set(ref field, value); OnChanged(nameof(RerunText)); OnChanged(nameof(CanPressRerun)); } }
+
+    /// <summary>True when the action can be pressed.</summary>
+    public bool CanPressRerun => !IsRerunning;
+
+    /// <summary>The action's words: "Re-run from here", or "Re-running…" while its call is on the way.</summary>
+    public string RerunText => IsRerunning ? Labels.WfRerunBusy : Labels.WfRerunFromHere;
+
+    /// <summary>Runs the run again from the failed step.</summary>
+    /// <param name="cancellationToken">Cancels the call and the reads.</param>
+    /// <returns>A task that completes when the answer is shown.</returns>
+    internal Task Rerun(CancellationToken cancellationToken) => _rerun?.Invoke(cancellationToken) ?? Task.CompletedTask;
 
     /// <summary>The heading over the engine's text.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it

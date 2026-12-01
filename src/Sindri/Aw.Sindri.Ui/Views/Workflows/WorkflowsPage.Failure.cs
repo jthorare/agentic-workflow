@@ -19,6 +19,30 @@ internal sealed partial class WorkflowsPage
         }
     }
 
+    private async void OnRerunFailedStep(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel { Run.Failure: { } failure })
+        {
+            await failure.Rerun(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRerunStep(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: NodeRunViewModel node })
+        {
+            await node.Rerun(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnOpenRerunSource(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel { Run.HasRerunOf: true } page)
+        {
+            await page.OpenRun(page.Run.RerunOfId, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnOpenFailedStep(object? sender, RoutedEventArgs e)
     {
         if (DataContext is WorkflowsPageViewModel page)

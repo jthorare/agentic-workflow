@@ -13,6 +13,7 @@ internal static partial class Labels
         "agent" => "Started by an agent",
         "schedule" => "Started on a schedule",
         "workflow_call" => "Started by another workflow",
+        "rerun" => "Started by a re-run",
         "connection_event" => "Started by an event from a connection",
         null or "" => "Started by " + WfUnknownTrigger,
         _ => "Started by a " + kind + " trigger",
