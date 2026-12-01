@@ -15,6 +15,8 @@ internal static class WorkflowRoutes
 
     internal static string Newest(string slug) => $"{One(slug)}?revision=latest";
 
+    internal static string At(string slug, int revision) => $"{One(slug)}?revision={revision.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
     internal static string Runs(string slug) => $"{One(slug)}/runs";
 
     internal static string Runs(string slug, string before) => $"{Runs(slug)}?before={Uri.EscapeDataString(before)}";

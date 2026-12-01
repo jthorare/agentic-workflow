@@ -254,4 +254,26 @@ public sealed class RunRerunTests
         Assert.Equal(RunId, page.Run.Id);
         Assert.False(page.Run.HasRerunOf);
     }
+
+    [Fact]
+    public async Task A_re_run_of_another_revision_names_its_step_by_the_title_that_revision_gave_it()
+    {
+        var workflow = Golden("workflows-slug", "found");
+        workflow["revision"] = 2;
+        workflow["spec"]!["nodes"]![1]!["title"] = "Second look";
+        _f.Server.WorkflowAtAnswers[(Slug, 2)] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
+        var run = Golden("workflow-runs-run", "finished");
+        run["id"] = NewRun;
+        run["revision"] = 2;
+        run["trigger"] = JsonNode.Parse($$"""{"kind":"rerun","of":"{{RunId}}","fromNode":"agent"}""");
+        run["triggerKind"] = "rerun";
+        _f.Server.WorkflowRunAnswers[NewRun] = new RouteAnswer(HttpStatusCode.OK, run.ToJsonString());
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+
+        await page.OpenRun(NewRun, Token);
+        await page.Run.RevisionRead;
+
+        Assert.Equal("Re-run of run #1 from Second look", page.Run.RerunOfText);   // the page read revision 1; the run walked revision 2
+    }
 }

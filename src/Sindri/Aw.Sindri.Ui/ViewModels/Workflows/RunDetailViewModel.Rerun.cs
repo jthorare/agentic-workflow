@@ -94,6 +94,11 @@ internal sealed partial class RunDetailViewModel
     private Func<string, CancellationToken, Task>? RerunFor(string node) =>
         _rerunnable.Contains(node) && !string.Equals(Failure?.Node, node, StringComparison.Ordinal) ? RerunFrom : null;
 
+    /// <summary>Completes when the read of the graph of the run's revision, started by the last read of the run, is done (#4786).</summary>
+#pragma warning disable CA1822, MA0041 // a stub until the read exists
+    internal Task RevisionRead => Task.CompletedTask;
+#pragma warning restore CA1822, MA0041
+
     // A read of the open run builds the card and rows again with the action on: while a re-run's call is on the way they are put back off (#4786).
     // The steps the page can name a for_each for: those the graph of the run's revision puts in a loop. Without that graph the rows' item numbers still tell body steps apart.
     private void ReadLoops(WorkflowRunView run)

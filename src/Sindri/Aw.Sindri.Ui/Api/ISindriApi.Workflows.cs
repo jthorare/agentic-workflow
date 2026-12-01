@@ -40,6 +40,14 @@ internal partial interface ISindriApi
     /// <returns>The workflow, SND-GRAPH-008 for an unknown one, SND-CLI-003 for a bad slug, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowView>> WorkflowNewest(Uri api, string slug, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/workflows/{slug}?revision=N: one workflow with one named revision shown, so a run's page reads the graph the run walked (#4786).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="slug">The workflow.</param>
+    /// <param name="revision">The revision, 1 or more.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The workflow with that revision's spec, SND-GRAPH-008 for an unknown workflow or revision, or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowView>> WorkflowAt(Uri api, string slug, int revision, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workflows/{slug}/runs: the newest runs, newest first.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>
