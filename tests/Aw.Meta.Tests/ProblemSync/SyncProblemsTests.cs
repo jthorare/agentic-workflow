@@ -243,11 +243,15 @@ public sealed class SyncProblemsTests
     public async Task A_sync_that_loses_the_claim_never_appends_the_pending_events_the_winner_is_still_flushing()
     {
         Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
-        var racing = new RereadBeforeClearKeyValueStore(_world.Values);
+        var racing = new BarrierKeyValueStore(_world.Values, parties: 2);
+        var held = new HeldFirstAppendStore(_events);
+        SyncProblemsService Racer() => new(_files, racing, new MetaEventSink(held), _world.Clock);
 
-        var results = await Task.WhenAll(
-            Service(racing).Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask(),
-            Service(racing).Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask());
+        var one = Racer().Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask();
+        var two = Racer().Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask();
+        _ = await Task.WhenAny(one, two);
+        held.Release();
+        var results = await Task.WhenAll(one, two);
 
         Assert.All(results, static r => Assert.True(r.IsSuccess));
         Assert.Equal(1, results.Sum(static r => r.Value.Opened));
@@ -445,47 +449,32 @@ public sealed class SyncProblemsTests
         public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) => inner.Prune(olderThan, cancellationToken);
     }
 
-    // Both syncs read the empty row together; then every write from the third on (the winner's clear, or the loser's second claim) waits
-    // until the third read (the loser's reread) has happened, so the loser always rereads the row while the winner's pending events are in it.
-    private sealed class RereadBeforeClearKeyValueStore(IKeyValueStore inner) : IKeyValueStore
+    // Holds the first append until it is released: the run that appends first waits there, before it clears its pending events, so
+    // the other run rereads the row while those events are still in it.
+    private sealed class HeldFirstAppendStore(IMetaEventStore inner) : IMetaEventStore
     {
-        private readonly TaskCompletionSource _bothRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _reread = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _reads;
-        private int _writes;
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _appends;
 
-        public async ValueTask<Result<string?>> Get(string key, CancellationToken cancellationToken)
+        public void Release() => _release.TrySetResult();
+
+        public async ValueTask<Result<long>> Append(Core.Events.MetaEvent metaEvent, CancellationToken cancellationToken)
         {
-            var value = await inner.Get(key, cancellationToken);
-            var n = Interlocked.Increment(ref _reads);
-            if (n == 2)
+            if (Interlocked.Increment(ref _appends) == 1)
             {
-                _bothRead.SetResult();
-            }
-            else if (n == 3)
-            {
-                _reread.SetResult();
+                await _release.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
             }
 
-            if (n <= 2)
-            {
-                await _bothRead.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
-            }
-
-            return value;
+            return await inner.Append(metaEvent, cancellationToken);
         }
 
-        public ValueTask<Result<Unit>> Set(string key, string value, CancellationToken cancellationToken) => inner.Set(key, value, cancellationToken);
+        public ValueTask<Result<Core.Events.MetaEventPage>> Read(long after, string? kind, string? lane, int max, CancellationToken cancellationToken) =>
+            inner.Read(after, kind, lane, max, cancellationToken);
 
-        public async ValueTask<Result<bool>> SetIf(string key, string? expected, string value, CancellationToken cancellationToken)
-        {
-            if (Interlocked.Increment(ref _writes) >= 3)
-            {
-                await _reread.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
-            }
+        public ValueTask<Result<IReadOnlyList<Core.Events.MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) =>
+            inner.ReadNewest(kind, lane, max, cancellationToken);
 
-            return await inner.SetIf(key, expected, value, cancellationToken);
-        }
+        public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) => inner.Prune(olderThan, cancellationToken);
     }
 
     private sealed class BarrierKeyValueStore(IKeyValueStore inner, int parties) : IKeyValueStore
