@@ -16,6 +16,7 @@ public sealed class GetCodeFileCallersApiTests
 {
     private static readonly CommitSha _commit = CommitSha.From("0123456789abcdef0123456789abcdef01234567");
     private static readonly RepoName _demo = RepoName.From("demo");
+    private static readonly string[] _callerNames = ["B.X1", "B.X2", "B.X3"];
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
     public async Task Callers_of_files_skip_callers_inside_the_set()
@@ -34,10 +35,10 @@ public sealed class GetCodeFileCallersApiTests
     public async Task Callers_of_files_cap_per_file_and_say_truncated()
     {
         var target = Hit("demo:src/A.cs#A.One", "src/A.cs", "A.One");
-        var callers = new[] { "B.X1", "B.X2", "B.X3" }.Select(static n => Hit("demo:src/B.cs#" + n, "src/B.cs", n)).ToList();
+        var callers = _callerNames.Select(static n => Hit("demo:src/B.cs#" + n, "src/B.cs", n)).ToList();
         var fake = new FakeCodeIndex().WithIndex(_demo, _commit, [target, .. callers])
             .WithEdges(_demo, target.Ref, CallDirection.Callers, unresolved: 2, [.. callers.Select(static c => Edge(c))]);
-        await using var host = await Start(fake);
+        await using var host = await Start(fake, TestContext.Current.CancellationToken);
 
         var answer = await host.Http.Ask(Get("/sindri/code-index/file-callers?repo=demo&path=src%2FA.cs&perFile=2", ItemScenarios.Human(host)));
 
@@ -55,9 +56,9 @@ public sealed class GetCodeFileCallersApiTests
         Assert.Equal("SND-CODEIDX-012", answer.Code);
     }
 
-    private static async Task<GoldenHost> Start(FakeCodeIndex fake)
+    private static async Task<GoldenHost> Start(FakeCodeIndex fake, CancellationToken cancellationToken)
     {
-        var host = await GoldenHost.Start(temporary: true, TestContext.Current.CancellationToken, ItemScenarios.ProfileYaml, extra: services => _ = services.Replace(ServiceDescriptor.Singleton<ICodeIndex>(fake)));
+        var host = await GoldenHost.Start(temporary: true, cancellationToken, ItemScenarios.ProfileYaml, extra: services => _ = services.Replace(ServiceDescriptor.Singleton<ICodeIndex>(fake)));
         await ViewScenarios.Approve(host, TestContext.Current.CancellationToken);
         return host;
     }
