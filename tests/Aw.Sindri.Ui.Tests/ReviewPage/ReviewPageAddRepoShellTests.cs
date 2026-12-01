@@ -36,6 +36,6 @@ public sealed class ReviewPageAddRepoShellTests
         await shell.ReviewPage.AddRepo(Token);
 
         Assert.Equal([new AddRepoRequest("/home/me/other")], _server.AddedRepos);
-        Assert.Single(_folders.Asked);
+        _ = Assert.Single(_folders.Asked);
     }, Token);
 }
