@@ -81,27 +81,8 @@ internal sealed partial class WholeMapViewModel
             return;
         }
 
-        if (string.Equals(key, MapTabKey, StringComparison.Ordinal))
+        if (ChooseSpecialTab(key, tab.IsSelected))
         {
-            if (!tab.IsSelected)
-            {
-                SetPagesTab(on: false);
-                SetMapTab(on: true);
-                ReadMap();
-            }
-
-            return;
-        }
-
-        if (string.Equals(key, PagesTabKey, StringComparison.Ordinal))
-        {
-            if (!tab.IsSelected)
-            {
-                SetMapTab(on: false);
-                SetPagesTab(on: true);
-                ConceptPagesRequested?.Invoke(this, EventArgs.Empty);
-            }
-
             return;
         }
 
@@ -112,6 +93,36 @@ internal sealed partial class WholeMapViewModel
         {
             ConceptListRequested?.Invoke(this, new ValueEventArgs<(string, int)>((key, 1)));
         }
+    }
+
+    // The Map and Pages tabs ask for no list: each turns its own section on and reads its own data. True when the key was one of them.
+    private bool ChooseSpecialTab(string key, bool isSelected)
+    {
+        if (string.Equals(key, MapTabKey, StringComparison.Ordinal))
+        {
+            if (!isSelected)
+            {
+                SetPagesTab(on: false);
+                SetMapTab(on: true);
+                ReadMap();
+            }
+
+            return true;
+        }
+
+        if (string.Equals(key, PagesTabKey, StringComparison.Ordinal))
+        {
+            if (!isSelected)
+            {
+                SetMapTab(on: false);
+                SetPagesTab(on: true);
+                ConceptPagesRequested?.Invoke(this, EventArgs.Empty);
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     private void SetPagesTab(bool on)

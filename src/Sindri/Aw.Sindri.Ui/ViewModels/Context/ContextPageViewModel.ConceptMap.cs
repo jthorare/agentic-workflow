@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.Api.Context;
 namespace Aw.Sindri.Ui.ViewModels.Context;
 
 /// <summary>
-/// An opened concept's Map tab (<see cref="ContextPageViewModel"/>, continued; #4830): the tab reads the concept with <c>tab=map</c>, the server's cut of the concept's nodes,
+/// An opened concept's Map tab (<see cref="ContextPageViewModel"/>, continued; #4830): the tab reads the concept with <c lang="text">tab=map</c>, the server's cut of the concept's nodes,
 /// for the canvas alone; the member list stays the answer on the stage.
 /// </summary>
 internal sealed partial class ContextPageViewModel

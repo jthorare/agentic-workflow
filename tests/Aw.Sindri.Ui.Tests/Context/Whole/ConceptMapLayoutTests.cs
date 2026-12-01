@@ -88,7 +88,7 @@ public sealed class ConceptMapLayoutTests
         var nodes = new[] { Node("GetRoute", "route"), Node("Orders", "table"), Node("OrderService", "code") };
 
         var map = AreaCanvasLayout.Place(nodes, [], 1440);
-        var same = AreaCanvasLayout.Place(nodes, [], 1440, 0, 0, BandPlan.Area);
+        var same = AreaCanvasLayout.Place(nodes, [], 1440, new StageSize(0, 0), BandPlan.Area);
 
         Assert.True(map.AreaBands!.Where(b => !b.Sub).Select(b => b.Title).SequenceEqual(["Entry points", "Core", "Data and effects"], StringComparer.Ordinal));
         Assert.Equal(map.World, same.World);
