@@ -1321,6 +1321,24 @@
       "confirm": null
     },
     {
+      "action": "PostOwnerReview",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/{owner}/{repo}/{number}/post",
+      "cli": "sindri review post <pr> <verdict> <text>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ProbeLaunchTargets",
       "class": "job",
       "allowedCallers": [
