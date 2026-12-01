@@ -48,7 +48,7 @@ internal sealed partial class WholeMapViewModel
         _zoomSet = new HashSet<string>(HitKeys.SelectMany(Around), StringComparer.Ordinal);   // the answer and what it links to are drawn; the rest is not
         Changed();
         FilterChanged();
-        ZoomRequested?.Invoke(this, new ValueEventArgs<WholeRect>(WholeMapFilter.BoxAround(Shown ?? geometry, [.. hit.Select(n => n.Rect)])));   // with the drawn columns' headings (issue 4610)
+        ZoomRequested?.Invoke(this, new ValueEventArgs<WholeRect>(WholeMapFilter.BoxAround(Shown ?? geometry, [.. hit.Select(n => n.Rect)])));   // the columns that hold the answer (issue 4633)
         return true;
     }
 

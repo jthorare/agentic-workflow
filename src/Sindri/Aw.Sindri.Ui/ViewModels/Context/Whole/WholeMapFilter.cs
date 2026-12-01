@@ -28,7 +28,7 @@ internal static class WholeMapFilter
         };
     }
 
-    /// <summary>The box the camera and the minimap fit: the kept nodes and tiles, padded, with the heading of every column still drawn; the whole world when nothing is kept.</summary>
+    /// <summary>The box the camera and the minimap fit: the kept nodes and tiles, padded, widened to the columns that hold them; the whole world when nothing is kept.</summary>
     /// <param name="shown">The filtered geometry.</param>
     /// <param name="world">The whole world, for when nothing is kept.</param>
     /// <returns>The box.</returns>
@@ -40,10 +40,11 @@ internal static class WholeMapFilter
     }
 
     /// <summary>
-    /// The one place a camera box is built while a filter is on (issue 4610): the padded box round some cards, grown to hold the heading of every column
-    /// still drawn. The fit and the zoom requests both come here, so no box leaves a heading cut off at the top of the map.
+    /// The one place a camera box is built while a filter is on (issues 4610, 4633): the padded box round some cards, widened sideways to the columns that
+    /// hold them, so a column heading is not cut at the sides. The top and the bottom are the cards' own: a heading is kept in view by the canvas, which
+    /// draws it at the top of the stage while its column is on screen, so a card low in a tall column does not zoom the map out to reach it.
     /// </summary>
-    /// <param name="shown">What is drawn: its columns' headings go into the box. The map by feature has no columns, so its box is the cards' alone.</param>
+    /// <param name="shown">What is drawn: the columns that hold a card widen the box. The map by feature has no columns, so its box is the cards' alone.</param>
     /// <param name="rects">The cards the camera goes to.</param>
     /// <returns>The box; no box when there are no cards.</returns>
     internal static WholeRect BoxAround(WholeMapGeometry shown, IReadOnlyList<WholeRect> rects)
@@ -56,15 +57,13 @@ internal static class WholeMapFilter
         }
 
         var box = WholeZoomBox.Around(rects);
-        var (left, top, right, bottom) = (box.X, box.Y, box.Right, box.Bottom);
-        foreach (var heading in shown.Columns.Select(Heading))
+        var (left, right) = (box.X, box.Right);
+        foreach (var column in shown.Columns.Where(c => rects.Any(r => r.CenterX >= c.Rect.X && r.CenterX <= c.Rect.Right)))
         {
-            // The margin the whole world keeps round a heading: a long label grows up out of its strip.
-            (left, top) = (Math.Min(left, heading.X - WholeMapLayout.Margin), Math.Min(top, heading.Y - WholeMapLayout.Margin));
-            (right, bottom) = (Math.Max(right, heading.Right + WholeMapLayout.Margin), Math.Max(bottom, heading.Bottom + WholeMapLayout.Margin));
+            (left, right) = (Math.Min(left, column.Rect.X), Math.Max(right, column.Rect.Right));
         }
 
-        return new WholeRect(left, top, right - left, bottom - top);
+        return new WholeRect(left, box.Y, right - left, box.Height);
     }
 
     /// <summary>The strip a column's heading is drawn in: the column's top edge, as wide as the column and as high as the layout's heading.</summary>

@@ -33,8 +33,8 @@ internal sealed partial class WholeMapCanvas
                 DrawAreaBands(context, geometry, view);   // after the links, so no line runs through a heading
             }
 
-            DrawHeaders(context, geometry, view);
             DrawNodes(context, geometry, view);
+            DrawHeaders(context, geometry, view);   // after the cards, so a stuck heading covers what scrolls under it (#4633)
         }
     }
 
@@ -43,17 +43,44 @@ internal sealed partial class WholeMapCanvas
 
     private double NodeOpacity(string key) => Strength(key);
 
+    /// <summary>
+    /// The world rectangle a column's heading is drawn in now (#4633). It sits on the column's top edge, and sticks to the top of the part of the world on
+    /// screen while the column runs past it, until the column's own bottom pushes it off. The canvas draws text, no control, so the frames tests ask here.
+    /// </summary>
+    /// <param name="column">The column.</param>
+    /// <returns>The strip: the column's width, as high as the layout's heading.</returns>
+    internal Rect HeadingStrip(AreaColumn column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        var top = column.Rect.Bottom - WholeMapLayout.HeaderHeight < column.Rect.Y
+            ? column.Rect.Y
+            : Math.Clamp(Viewport.Width > 0 ? Viewport.Y : column.Rect.Y, column.Rect.Y, column.Rect.Bottom - WholeMapLayout.HeaderHeight);
+        return new Rect(column.Rect.X, top, column.Rect.Width, WholeMapLayout.HeaderHeight);
+    }
+
+    // Whether a point of the world is on a heading that has left its column's top: the strip covers the card under it, so the card gets no hover or click.
+    private bool InStuckHeading(Point at) =>
+        Map?.Shown is { } geometry && geometry.Columns.Any(c => HeadingStrip(c) is var strip && strip.Y > c.Rect.Y && strip.Contains(at));
+
     private void DrawHeaders(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
     {
         var rule = new Pen(Brush("Brush.Hairline"), 1);
+        var backing = Brush("Brush.Surface1");
         foreach (var column in geometry.Columns.Where(c => c.Rect.Intersects(view)))
         {
             var (colour, _) = WholePalette.For(column.AreaIndex);
-            context.DrawLine(rule, new Point(column.Rect.X, column.Rect.Y + WholeMapLayout.HeaderHeight), new Point(column.Rect.Right, column.Rect.Y + WholeMapLayout.HeaderHeight));
+            var strip = HeadingStrip(column);
+            var stuck = strip.Y > column.Rect.Y;
+            if (stuck)
+            {
+                context.DrawRectangle(backing, null, strip);
+            }
+
+            context.DrawLine(rule, new Point(strip.X, strip.Bottom), new Point(strip.Right, strip.Bottom));
             var text = Text(column.Label, AreaLabelSize, Brush(PaletteKey(colour)), column.Rect.Width, bold: true);
-            // The label sits on the header rule and grows up, so a label never runs over the first band's title (#1646).
-            var labelY = Math.Min(column.Rect.Y, column.Rect.Y + WholeMapLayout.HeaderHeight - text.Height);
-            context.DrawText(text, new Point(column.Rect.X, labelY));
+            // The label sits on the header rule and grows up, so a label never runs over the first band's title (#1646); stuck, it stays inside its strip.
+            var labelY = Math.Min(strip.Y, strip.Bottom - text.Height);
+            context.DrawText(text, new Point(strip.X, stuck ? Math.Max(strip.Y, labelY) : labelY));
         }
     }
 
