@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Workflows;
@@ -72,5 +73,43 @@ public sealed class RunRerunRevisionTests
 
         Assert.Equal([(Slug, 2)], _f.Server.StartedRevisionRuns);
         Assert.Equal(NewRun, page.Run.Id);
+    }
+
+    // What Sindri serves for a workflow: the plain read shows the live revision (the newest when off), ?revision=latest the newest.
+    private void Serve(int? active, int latest)
+    {
+        var live = Golden("workflows-slug", "found");
+        live["activeRevision"] = active;
+        live["revision"] = active ?? latest;
+        live["latestRevision"] = latest;
+        var newest = (JsonNode)live.DeepClone();
+        newest["revision"] = latest;
+        _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, live.ToJsonString());
+        _f.Server.WorkflowNewestAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, newest.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_paused_workflow_offers_no_run_revision_button()
+    {
+        Serve(active: null, latest: 2);
+        _f.Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Problem("workflows-slug-runs", "not-active");
+        _f.ServeRun("failed");
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        await page.OpenRun(RunId, Token);
+
+        Assert.False(page.Run.Failure!.ShowRunNewer);   // Start refuses a workflow that can't run, so the button would do nothing
+    }
+
+    [Fact]
+    public async Task The_offered_revision_is_the_newest_saved_one_like_Run_revision_once()
+    {
+        Serve(active: 2, latest: 3);
+        _f.ServeRun("failed");
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        await page.OpenRun(RunId, Token);
+
+        Assert.Equal("Run revision 3", page.Run.Failure!.RunNewerText);
     }
 }
