@@ -11,9 +11,10 @@ namespace Aw.Meta.Features.ProblemSync;
 /// Turns one session's retry guard state file into problem events, on edges only: it compares the open problem keys of the file
 /// with the set kept in the key-value store for that session and appends problem.opened, problem.changed, problem.escalated,
 /// problem.resolved and problem.overridden for the differences. A second run on the same file appends nothing. Two runs at once
-/// claim the edge by compare-and-set on the stored row, and only the one that wins appends. The row is written before the events,
-/// so an event is written at most once: a process killed between the two, or an append that fails, loses those events (appending
-/// first would let two runs at once append the same edge). A file that is missing means no open problems; a file that cannot be
+/// claim the edge by compare-and-set on the stored row, and only the one that wins appends. The row is written before the events and
+/// holds them in its pending list, so delivery is at least once: a process killed between the two, or an append that fails, leaves
+/// the events pending and the next run appends them first, then its own. A winner clears the list after the last append. An event
+/// can appear twice, when two runs both find the same pending events or a run dies after an append but before the clear. A file that is missing means no open problems; a file that cannot be
 /// read, has another version or has no problems object writes nothing and returns a warning, so the retry guard's own fail-open
 /// still works. The events carry the key, kind, resource, tool and counts, never error text.
 /// </summary>
@@ -49,6 +50,14 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
         return await Claim(request.Session, current, cancellationToken).ConfigureAwait(false);
     }
 
+    // The diff against the stored row, and the memory to write: the stored pending events first, then the new ones.
+    private (ProblemDiff Diff, ProblemMemory Next) Plan(string session, GuardSnapshot? current, string? stored)
+    {
+        var memory = ProblemMemory.Parse(stored);
+        var diff = ProblemDiff.Compute(session, memory, current, clock.GetUtcNow());
+        return (diff, diff.Next with { Pending = [.. memory.Pending, .. diff.Events.Select(PendingEvent.Of)] });
+    }
+
     private static SyncProblemsResponse Skipped(string warning) => new(0, 0, 0, 0, 0, warning);
 
     private static SyncProblemsResponse Counts(IReadOnlyList<MetaEvent> written) => new(
@@ -71,9 +80,9 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
                 return stored.Error;
             }
 
-            var diff = ProblemDiff.Compute(session, ProblemMemory.Parse(stored.Value), current, clock.GetUtcNow());
-            var json = diff.Next.ToJson();
-            if (diff.Events.Count == 0 && (string.Equals(json, stored.Value, StringComparison.Ordinal) || (stored.Value is null && diff.Next.IsEmpty)))
+            var (diff, next) = Plan(session, current, stored.Value);
+            var json = next.ToJson();
+            if (next.Pending.Count == 0 && (string.Equals(json, stored.Value, StringComparison.Ordinal) || (stored.Value is null && next.IsEmpty)))
             {
                 return Counts(diff.Events);
             }
@@ -89,14 +98,38 @@ internal sealed class SyncProblemsService(IRetryGuardFiles files, IKeyValueStore
                 continue;
             }
 
-            foreach (var metaEvent in diff.Events)
+            var failure = await Flush(key, next, json, cancellationToken).ConfigureAwait(false);
+            if (failure is { } error)
             {
-                await events.Emit(metaEvent, cancellationToken).ConfigureAwait(false);
+                return error;
             }
 
             return Counts(diff.Events);
         }
 
         return Skipped("another problem-sync kept changing the stored set; nothing was written");
+    }
+
+    // Appends the pending events in order. On a failure it keeps the ones not yet appended in the row (best effort) and returns the
+    // error; after the last append it clears the list (a lost clear only means a later duplicate).
+    private async ValueTask<Error?> Flush(string key, ProblemMemory written, string writtenJson, CancellationToken cancellationToken)
+    {
+        for (var i = 0; i < written.Pending.Count; i++)
+        {
+            var appended = await events.Append(written.Pending[i].ToEvent(), cancellationToken).ConfigureAwait(false);
+            if (appended.IsError)
+            {
+                if (i > 0)
+                {
+                    var rest = written with { Pending = [.. written.Pending.Skip(i)] };
+                    _ = await values.SetIf(key, writtenJson, rest.ToJson(), cancellationToken).ConfigureAwait(false);
+                }
+
+                return appended.Error;
+            }
+        }
+
+        _ = await values.SetIf(key, writtenJson, (written with { Pending = [] }).ToJson(), cancellationToken).ConfigureAwait(false);
+        return null;
     }
 }

@@ -2,7 +2,7 @@
 name: ui-before-after
 description: Use when a vitalizecare/web-app PR or branch changes what users see (an app screen or a Storybook component) and needs before|after proof - labelled main vs PR crops, recordings, accessibility or pixel checks, Figma parity, or staff and manager views. Use it whenever someone asks for screenshots, a before/after or proof table for a PR body, or wants to show a UI change to a reviewer, even if they don't name the skill.
 argument-hint: "<pr-number-or-issue-id> [--storybook] [--axe] [--pixel] [--record] [--down]"
-allowed-tools: Bash(bash *), Bash(git *), Bash(gh *), Bash(node *), Bash(curl *), Read, Write, Edit, Glob, Grep, AskUserQuestion
+allowed-tools: Bash(bash *), Bash(git *), Bash(gh *), Bash(node *), Bash(curl *), Agent, SendMessage, Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -27,6 +27,20 @@ The PR body gets a "Claim | main \| PR" table, one row per claim, each with its 
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
+## Run it in a subagent
+
+A session that built the change already holds a large context, and every proof turn reads all of it again. **Spawn a subagent** for steps 1 to 6: one general-purpose agent, in the foreground, on a smaller model when your host lets you pick one. You are the parent, so do not run those steps yourself. If you are that subagent, run the steps and spawn no other. **Fallback:** if subagent spawning is unavailable, run every step yourself and write the Mismatches list before step 7.
+
+The brief holds what the subagent cannot find by itself:
+
+- The PR number or issue id (the `<n>` folder name), the PR worktree path, and the head sha to prove.
+- The claims: the issue's "ui before and after" text, or your own list of what changed on which screen, in the user's words.
+- What you know: the flags the screen needs, the seed profile to impersonate, the Figma frame link, and the options (`--storybook`, `--record`).
+- That it is the subagent: it runs steps 1 to 6 itself and spawns no other agent when it reaches "Spawn a subagent" in this file.
+- This file's path. The subagent reads it and follows steps 1 to 6, including step 4's second run that composes the Figma panels into the images. It changes no code, makes no commit and attaches nothing.
+
+It returns the `body.md` path, the table, and a **Mismatches** list: every claim the pictures do not show, every difference from Figma in size, position or colour, everything on the PR side that the Figma frame does not have, and every bug it saw on the PR side, each with its image path. Colour counts even when no claim names it: read the text and icon colours in `act` (`getComputedStyle`) and compare them with the Figma panel. Open only those images yourself. When a mismatch is a code bug, fix it, commit, and **Message a running agent** (the same subagent) to run step 3 again: it keeps its scenario and the stacks stay up. Run step 7 (attach) and step 8 yourself once the PR exists, and write the result block yourself.
+
 ## Never
 
 - Touch slot 0 (the main checkout at `$WEB_APP_ROOT`, :3000) or the shared dev database: slot 0 is the developer's own dev server and data. Only `dev:local` slot stacks sign in (admin, auto). Pointing local web at `dev-api.vitalize.care` loops to /login.
@@ -40,7 +54,7 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 2. **Scenario.** First list the affected pages (step 6 says how): a reviewer checks each one, so each needs a state. Then write `$OUT/pr-<n>/scenario.mjs`, one state per claim per affected page, from the PR diff and the issue's "ui before and after". Put every claim in this one scenario, using a state `route` for other screens, so one folder holds all the proof and attaches in one call. Before writing it, check the seed has the data the claim needs (rows, units, shifts this week). "Not proven" is only for what the seed cannot show or what would change the shared main database (see Scenario); "not run" or "same component as another page" is not a reason, since one screen can wrap the component differently.
 3. **Run.** `bash "$SCRIPTS/proof.sh" <n> <pr-worktree> <scenario.mjs> [options]` (`<n>` is a folder name; use the issue id before the PR exists). Add `--record` only when a claim needs motion to prove it: focus moving, keyboard flow, a transition, or several clicks in a row. Otherwise no video. Brings main then the PR up, runs both sides in parallel, composes, lists output files. Stacks stay up: repeat after each fix. App: first `prepare` ~4 min, then ~1 min. Storybook: ~2.5 min cold, then ~10 s.
 4. **Figma**, for every visual claim: reviewers judge "matches the design" against Figma, not against main. Find the frame in the Linear issue (the PR body names it), its parent and project resources, and, for design system components, `<side>/<state>.figma.txt` from a `--storybook` run. Follow `references/figma.md`, then run step 3 again so the panels compose in. If no frame turns up, the row says "Not checked (no Figma frame in <where you looked>)".
-5. **Look at every output**: each `<state>.png`, `<side>/<state>.aria.txt`, `.axe.json`, `pixel-diff.txt`, and each `.webm` when recorded. Both halves must show the same screen, data and state. Measure size, gap and colour claims in the browser (Scenario says how) rather than reading them off a picture. Paired "picked" images have exposed real bugs.
+5. **Look at every output**: each `<state>.png`, `<side>/<state>.aria.txt`, `.axe.json`, `pixel-diff.txt`, and each `.webm` when recorded. A `<state>.aria.error.txt` or `.axe.error.txt` in place of the file means that check threw after the shot (its first line says why): report the row "Not checked" with that reason, never as no violations. Both halves must show the same screen, data and state. Measure size, gap and colour claims in the browser (Scenario says how) rather than reading them off a picture. Paired "picked" images have exposed real bugs.
 6. **Write `body.md`.** Start with an **Affected pages** list: every route that renders a changed component, found by following its importers up to `apps/web/src/routes/`. A design system primitive with dozens of importers is proven in Storybook plus the 2-3 screens that use it most; list the rest as one "Not proven (N more importers)" line. Each line gives a path a reviewer can open on any database, with no seed ids (`/admin-hospital-configuration?tab=staffing-groups`, `/manager-unit-settings/self-scheduling-constraints`), then the clicks that reach the changed control. Before writing the rest, check each Affected pages line has a state, or a "Not proven" reason from the seed or the shared main database. A line that only says "not run" means go back to step 2 and add its state. Then evidence per row: `![<claim>](./<state>.png)`, aria text, axe counts, the `pixel-diff.txt` line, or "Not checked (why)". When more than one page is affected, start each row's claim with its route. With `--record`, each recording is a bare `./main/main.webm` / `./pr/pr.webm` line under its "Recording" heading.
 7. **Attach** (PR must exist). `bash "$SCRIPTS/attach.sh" <pr> <folder>` uploads every `./...png`/`./...webm` in `body.md`, moves video links under their headings, checks video order by size, prints the PR URL. Exit 6: size mismatch; fix first.
 8. **Stop stacks at the end only:** `--down` on the last `proof.sh`, or `bash "$SCRIPTS/release.sh" <n>` plus `bash "$SCRIPTS/stack.sh" down <pr-worktree>`. Only stops what this skill started.
@@ -52,7 +66,7 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 | Option        | Use for                                                                 | Output                                                                 |
 | ------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `--storybook` | Component PRs: runs each worktree's Storybook, no sign-in               | `<side>/<state>.figma.txt`: the story's Figma link                     |
-| `--axe`       | Accessibility rows                                                      | `<side>/<state>.axe.json`: violations in the crop                      |
+| `--axe`       | Accessibility rows                                                      | `<side>/<state>.axe.json`: violations in the crop; `.axe.error.txt` when axe threw |
 | `--pixel`     | "Unchanged" rows, mainly Storybook (seed data makes app screens differ) | `pixel-diff.txt`: `identical`, `N px differ`, size or side differences |
 | `--down`      | The last run                                                            | stops stacks                                                           |
 
