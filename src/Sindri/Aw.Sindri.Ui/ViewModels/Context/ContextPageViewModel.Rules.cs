@@ -49,6 +49,7 @@ internal sealed partial class ContextPageViewModel
         {
             Func<CancellationToken, Task<Result<CommandAcceptedView>>> send = StartRefresh;
             RefreshControl ??= Ports.Catalog.On(RefreshAction, subject: string.Empty, send);
+            OnChanged(nameof(RefreshControl));   // why: the view binds the button's DataContext to it; without this the button draws blank
         }
 
         OnChanged(nameof(ShowRulesOlder));
