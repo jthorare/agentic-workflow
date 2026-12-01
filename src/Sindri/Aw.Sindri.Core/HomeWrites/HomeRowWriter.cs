@@ -15,7 +15,7 @@ namespace Aw.Sindri.Core.HomeWrites;
 /// <param name="events">Builds the entries.</param>
 public sealed class HomeRowWriter(ILedgerStore ledger, EventFactory events)
 {
-    /// <summary>Writes <paramref name="plan"/>: raises first, then changes, then clears. It stops at the first append that fails.</summary>
+    /// <summary>Writes <paramref name="plan"/>: raises first, then revives, then changes, then clears. It stops at the first append that fails.</summary>
     /// <param name="plan">The pass's plan.</param>
     /// <param name="run">The pass: its grant and its slot.</param>
     /// <param name="cancellationToken">Cancels the writes.</param>
@@ -27,6 +27,7 @@ public sealed class HomeRowWriter(ILedgerStore ledger, EventFactory events)
         var slot = run.Slot.UtcTicks.ToString(CultureInfo.InvariantCulture);
         var entries = new List<LedgerEntry>();
         entries.AddRange(plan.Raised.Select(r => events.Entry(EventTypes.HomeRowRaised, new HomeRowRaised(r.Row, r.Edges), $"{EventTypes.HomeRowRaised}:{r.Row.Id.Value}:{slot}")));
+        entries.AddRange(plan.Revived.Select(v => events.Entry(EventTypes.HomeRowRevived, new HomeRowRevived(v.Id, v.Version), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.HomeRowRevived}:{v.Id.Value}:v{v.Version}"))));
         entries.AddRange(plan.Changed.Select(c => events.Entry(EventTypes.HomeRowChanged, Changed(c), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.HomeRowChanged}:{c.Row.Id.Value}:v{c.Row.Version}:{slot}"))));
         entries.AddRange(plan.Cleared.Select(id => events.Entry(EventTypes.HomeRowCleared, new HomeRowCleared(id), $"{EventTypes.HomeRowCleared}:{id.Value}:{slot}")));
         var written = 0;
