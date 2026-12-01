@@ -238,6 +238,22 @@ public sealed class SyncProblemsTests
         Assert.Equal(["problem.opened"], await Kinds());
     }
 
+    // #4816: the loser of the claim rereads while the winner still holds its pending events in the row; it must leave them to the winner.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sync_that_loses_the_claim_never_appends_the_pending_events_the_winner_is_still_flushing()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        var racing = new RereadBeforeClearKeyValueStore(_world.Values);
+
+        var results = await Task.WhenAll(
+            Service(racing).Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask(),
+            Service(racing).Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask());
+
+        Assert.All(results, static r => Assert.True(r.IsSuccess));
+        Assert.Equal(1, results.Sum(static r => r.Value.Opened));
+        Assert.Equal(["problem.opened"], await Kinds());
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_state_file_that_does_not_parse_writes_nothing_keeps_the_store_and_warns()
     {
@@ -427,6 +443,49 @@ public sealed class SyncProblemsTests
         public ValueTask<Result<IReadOnlyList<Core.Events.MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) => inner.ReadNewest(kind, lane, max, cancellationToken);
 
         public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) => inner.Prune(olderThan, cancellationToken);
+    }
+
+    // Both syncs read the empty row together; then every write from the third on (the winner's clear, or the loser's second claim) waits
+    // until the third read (the loser's reread) has happened, so the loser always rereads the row while the winner's pending events are in it.
+    private sealed class RereadBeforeClearKeyValueStore(IKeyValueStore inner) : IKeyValueStore
+    {
+        private readonly TaskCompletionSource _bothRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _reread = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _reads;
+        private int _writes;
+
+        public async ValueTask<Result<string?>> Get(string key, CancellationToken cancellationToken)
+        {
+            var value = await inner.Get(key, cancellationToken);
+            var n = Interlocked.Increment(ref _reads);
+            if (n == 2)
+            {
+                _bothRead.SetResult();
+            }
+            else if (n == 3)
+            {
+                _reread.SetResult();
+            }
+
+            if (n <= 2)
+            {
+                await _bothRead.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            }
+
+            return value;
+        }
+
+        public ValueTask<Result<Unit>> Set(string key, string value, CancellationToken cancellationToken) => inner.Set(key, value, cancellationToken);
+
+        public async ValueTask<Result<bool>> SetIf(string key, string? expected, string value, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _writes) >= 3)
+            {
+                await _reread.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            }
+
+            return await inner.SetIf(key, expected, value, cancellationToken);
+        }
     }
 
     private sealed class BarrierKeyValueStore(IKeyValueStore inner, int parties) : IKeyValueStore
