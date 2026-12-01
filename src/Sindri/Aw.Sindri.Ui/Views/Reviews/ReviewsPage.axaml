@@ -27,11 +27,11 @@
       </Button>
     </Grid>
 
-    <TextBlock x:Name="ReviewsError" Classes="caption subtle" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock x:Name="ReviewsError" Classes="caption subtle" Text="{Binding Error}" ToolTip.Tip="{Binding ErrorDetail}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <TextBlock x:Name="ReviewsNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Notice}" />
     <StackPanel x:Name="ReviewsStale" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-      <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
+      <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" ToolTip.Tip="{Binding StaleDetail}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
     </StackPanel>
 
     <StackPanel x:Name="ReviewsLoading" Spacing="8" IsVisible="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw">

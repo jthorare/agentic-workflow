@@ -15907,9 +15907,11 @@ Aw.Sindri.Core.Reviews.ReviewSection.Rows.get -> System.Collections.Generic.IRea
 Aw.Sindri.Core.Reviews.ReviewSection.Rows.init -> void
 Aw.Sindri.Core.Reviews.ReviewStale
 Aw.Sindri.Core.Reviews.ReviewStale.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewStale!
-Aw.Sindri.Core.Reviews.ReviewStale.Deconstruct(out string! Text) -> void
+Aw.Sindri.Core.Reviews.ReviewStale.Code.get -> string?
+Aw.Sindri.Core.Reviews.ReviewStale.Code.init -> void
+Aw.Sindri.Core.Reviews.ReviewStale.Deconstruct(out string! Text, out string? Code) -> void
 Aw.Sindri.Core.Reviews.ReviewStale.Equals(Aw.Sindri.Core.Reviews.ReviewStale? other) -> bool
-Aw.Sindri.Core.Reviews.ReviewStale.ReviewStale(string! Text) -> void
+Aw.Sindri.Core.Reviews.ReviewStale.ReviewStale(string! Text, string? Code = null) -> void
 Aw.Sindri.Core.Reviews.ReviewStale.Text.get -> string!
 Aw.Sindri.Core.Reviews.ReviewStale.Text.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary

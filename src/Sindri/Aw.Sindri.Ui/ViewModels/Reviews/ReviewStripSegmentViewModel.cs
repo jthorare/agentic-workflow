@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>One part of the summary strip (review page spec §6.2, §16): its words, the panel it jumps to, and its screen-reader name.</summary>
-internal sealed class ReviewStripSegmentViewModel(string panel, string text, StateGlyph glyph, bool isLoading) : ObservableObject
+internal sealed class ReviewStripSegmentViewModel(string panel, string text, StateGlyph glyph, bool isLoading, bool isMuted = false) : ObservableObject
 {
     /// <summary>The panel the part jumps to; empty for a placeholder.</summary>
     public string Panel { get; } = panel;
@@ -13,7 +13,7 @@ internal sealed class ReviewStripSegmentViewModel(string panel, string text, Sta
     public StateGlyph Glyph { get; } = glyph;
 
     /// <summary>True when the part says something is absent (no checks, no doc): grey, no pass glyph.</summary>
-    public bool IsMuted { get; }
+    public bool IsMuted { get; } = isMuted;
 
     /// <summary>True for a placeholder while the page loads.</summary>
     public bool IsLoading { get; } = isLoading;

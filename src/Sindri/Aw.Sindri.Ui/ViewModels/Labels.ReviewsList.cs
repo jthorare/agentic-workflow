@@ -137,5 +137,12 @@ internal static partial class Labels
         : string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays} d");
 
     /// <summary>The page when a read failed: the reason follows.</summary>
-    internal static string ReviewsFailed(Error error) => "Couldn't read your PRs just now. " + InstanceRefused(error);
+    internal static string ReviewsFailed(Error error) =>
+        "Couldn't read your PRs just now. " + (error.Code.StartsWith("SND-UI-00", StringComparison.Ordinal) ? "Sindri isn't answering. Try again in a moment." : Capitalised(error.Message));
+
+    /// <summary>The Required column of a row whose project names no checks.</summary>
+    internal const string ReviewsRequiredNone = "No required checks";
+
+    /// <summary>The Required column of a row whose checks aren't read yet.</summary>
+    internal const string ReviewsRequiredUnread = "—";
 }

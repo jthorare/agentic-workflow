@@ -82,7 +82,7 @@ public static partial class ReviewPageBuilder
             f.Settings.Resolved.Checks, [.. f.Files.Value.Files.Select(static x => x.Path)], f.Pr.HeadSha, f.Runs.Ok ? f.Runs.Value : [], f.Pr.Body, f.Ticked,
             claims.Count > 0 ? [.. claims.Select(static c => c.Ref)] : null, Resolves));
         var open = RequiredChecks.OpenCount(results);
-        var text = open == 0 ? "none open" : string.Create(CultureInfo.InvariantCulture, $"{open} open");
+        var text = results.Count == 0 ? "No required checks" : open == 0 ? "none open" : string.Create(CultureInfo.InvariantCulture, $"{open} open");
         var rows = new RequiredChecksData([.. results.Select(Check)]);
         return (results.Count == 0 ? Empty(id, "No required checks for this project", rows) : Ready(id, rows), text);
     }

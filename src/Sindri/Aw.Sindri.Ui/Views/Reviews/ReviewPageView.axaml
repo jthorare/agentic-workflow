@@ -75,7 +75,7 @@
             <Button x:Name="ReviewStripSegment" Click="OnStripSegment" Margin="0,0,8,4" AutomationProperties.Name="{Binding AutomationName}" IsEnabled="{Binding !IsLoading}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" IsVisible="{Binding !IsLoading}" />
-                <TextBlock Classes="caption" Text="{Binding Text}" />
+                <TextBlock Classes="caption" Classes.muted="{Binding IsMuted}" Text="{Binding Text}" />
               </StackPanel>
             </Button>
           </DataTemplate>

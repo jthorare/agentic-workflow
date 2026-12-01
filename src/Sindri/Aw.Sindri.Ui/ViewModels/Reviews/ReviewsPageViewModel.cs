@@ -248,16 +248,17 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     private void Fail(Error error)
     {
         IsLoading = false;   // the last good rows stay under the line
-        Error = Labels.ReviewsFailed(error);
+        (Error, ErrorDetail) = (Labels.ReviewsFailed(error), $"{error.Code}: {error.Message}");
     }
 
     private void Show(ReviewList list)
     {
-        (IsLoading, Error) = (false, string.Empty);
+        (IsLoading, Error, ErrorDetail) = (false, string.Empty, null);
         var now = _clock.GetUtcNow();
         var shown = ShowGroups(list, now);
         ShowHeader(list, shown.Count);
-        (Notice, StaleText, LibraryText, WaitingCount) = (list.Notice, list.Stale?.Text, list.Library.Text, list.WaitingCount);
+        (Notice, LibraryText, WaitingCount) = (list.Notice, list.Library.Text, list.WaitingCount);
+        ShowStale(list.Stale);
         _libraryState = list.Library.State;
         OnChanged(nameof(ShowLibrary));
         LibraryWarns = list.Library.WithErrors > 0 || list.Library.UnreadableRoots > 0;
