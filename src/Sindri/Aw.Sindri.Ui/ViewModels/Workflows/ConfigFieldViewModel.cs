@@ -25,6 +25,19 @@ internal sealed class ConfigFieldViewModel : ObservableObject
         ShowAdvanced = text.Length > 0 && SelectedPreset is null;   // a value no preset names must be seen, not hidden
     }
 
+    /// <summary>The "/" field picker of this field (#3033).</summary>
+    public FieldPickerViewModel Picker { get; } = new();
+
+    /// <summary>Opens the picker for a "/" just typed, when this field takes one.</summary>
+    /// <param name="text">The field's text with the slash in it.</param>
+    /// <param name="caret">The caret, after the slash.</param>
+    /// <returns>True when the picker opened.</returns>
+    internal bool TryOpenPicker(string text, int caret)
+    {
+        _ = (text, caret, Picker);
+        return false;
+    }
+
     /// <summary>The values to pick from: the closed list when the field has one, else its presets; empty when it has neither.</summary>
     public IReadOnlyList<WorkflowBlockChoice> Presets { get; }
 

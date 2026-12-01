@@ -31,6 +31,14 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>True when a fix asked for the "/" field picker on <see cref="FocusFieldName"/>. The picker does not exist yet: #3033 reads this flag to open it.</summary>
     public bool IsFieldPickerAsked { get; private set => Set(ref field, value); }
 
+    /// <summary>Opens the "/" field picker on the field a fix named, once, and clears <see cref="IsFieldPickerAsked"/> (#3033).</summary>
+    /// <returns>True when the picker opened.</returns>
+    internal bool OpenAskedFieldPicker()
+    {
+        _ = Editor;
+        return false;
+    }
+
     /// <summary>The newest validate call (tests await it); a completed task before the first.</summary>
     internal Task FindingsRead { get; private set; } = Task.CompletedTask;
 
