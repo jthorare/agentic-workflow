@@ -112,6 +112,34 @@ public sealed class InputRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void Apply_lists_skipped_code_paths_with_reason_and_size()
+    {
+        TreeEntry[] entries =
+        [
+            Regular("ok.cs", "1", 1),
+            Regular("src/Big.cs", "2", 101),
+            Regular("assets/logo.png", "3", 101),
+            Regular("src/gone.ts", "4", size: null),
+            Entry("120000", "src/link.cs", "5", 4),
+            Entry("160000", "vendor/module.cs", "6", size: null),
+            Regular("keys/server.pem", "7", 1),
+            Regular("gen/Gen.cs", "8", 1),
+        ];
+
+        var listed = InputRules.Apply(_commit, entries, _limits with { DenyPaths = ["gen/**"] }).Value.SkippedFiles;
+
+        Assert.Equal(
+            [
+                new SkippedFile("gen/Gen.cs", SkipReason.Denied, 1),
+                new SkippedFile("src/Big.cs", SkipReason.TooLarge, 101),
+                new SkippedFile("src/gone.ts", SkipReason.Missing, Size: null),
+                new SkippedFile("src/link.cs", SkipReason.Symlink, 4),
+                new SkippedFile("vendor/module.cs", SkipReason.Submodule, Size: null),
+            ],
+            listed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Apply_uses_the_limits_added_globs()
     {
         var inventory = InputRules.Apply(_commit, [Regular("gen/a.cs", "1", 1), Regular("src/a.cs", "2", 1)], _limits with { DenyPaths = ["gen/**"] }).Value;

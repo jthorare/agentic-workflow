@@ -32,6 +32,12 @@ public interface IIndexBuild : IAsyncDisposable
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> RemoveFiles(IReadOnlyList<string> paths, CancellationToken cancellationToken);
 
+    /// <summary>Replaces every row of the snapshot-skipped code files; they depend on the tree and the settings, so each build rewrites them whole.</summary>
+    /// <param name="files">The skipped files.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> WriteSkippedFiles(IReadOnlyList<SkippedFile> files, CancellationToken cancellationToken);
+
     /// <summary>Replaces every dependency row.</summary>
     /// <param name="deps">The rows.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

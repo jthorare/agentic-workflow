@@ -13,6 +13,8 @@ internal sealed class FakeIndexData
 
     internal Dictionary<string, FileRecord> Files { get; } = new(StringComparer.Ordinal);
 
+    internal List<SkippedFile> SkippedFiles { get; } = [];
+
     internal List<EdgeRecord> Edges { get; } = [];
 
     internal Dictionary<LayerName, LayerRecord> Layers { get; } = [];
@@ -34,6 +36,7 @@ internal sealed class FakeIndexData
             copy.Files[path] = file;
         }
 
+        copy.SkippedFiles.AddRange(SkippedFiles);
         copy.Edges.AddRange(Edges);
         foreach (var (layer, row) in Layers)
         {

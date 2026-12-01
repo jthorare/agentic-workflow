@@ -67,7 +67,31 @@ public sealed partial class SqliteIndexStoreFilesTests
         {
             await connection.OpenAsync(_none);
             var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA user_version = 2";
+            command.CommandText = "PRAGMA user_version = 99";
+            _ = await command.ExecuteNonQueryAsync(_none);
+        }
+
+        Assert.Equal("SND-CODEIDX-010", (await store.ReadHeader(_repo, _none)).Error.Code);
+        var build = (await store.BeginBuild(_repo, incremental: true, _none)).Value;
+        await using (build)
+        {
+            Assert.False(build.Incremental);
+            Assert.Null(build.Previous);
+            Assert.Empty((await build.StoredFiles(_none)).Value);
+        }
+    }
+
+    [Fact]
+    public async Task A_v1_index_file_is_rebuilt()
+    {
+        var store = Store();
+        await Publish(store);
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = LiveFile, Pooling = false }.ToString());
+        await using (connection)
+        {
+            await connection.OpenAsync(_none);
+            var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA user_version = 1";
             _ = await command.ExecuteNonQueryAsync(_none);
         }
 

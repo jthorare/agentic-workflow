@@ -44,6 +44,9 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
         return Done();
     }
 
+    public ValueTask<Result<Unit>> WriteSkippedFiles(IReadOnlyList<SkippedFile> files, CancellationToken cancellationToken)
+        => throw new NotSupportedException();
+
     public ValueTask<Result<IReadOnlyList<ResolutionSymbol>>> ReadSymbols(CancellationToken cancellationToken)
         => Ok<IReadOnlyList<ResolutionSymbol>>([.. data.Symbols.Select(x => new ResolutionSymbol(x.Symbol.Ref, x.File.Path, x.Symbol.Name, x.Symbol.Qualified, x.Symbol.Kind, x.Symbol.Arity, x.Symbol.StartLine, x.Symbol.EndLine))]);
 

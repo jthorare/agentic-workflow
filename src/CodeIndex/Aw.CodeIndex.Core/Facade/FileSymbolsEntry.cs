@@ -7,4 +7,7 @@ public sealed record FileSymbolsEntry(string Path, IReadOnlyList<SymbolHit> Symb
 {
     /// <summary>What the index read of this file; <see cref="FileRead.NotIndexed"/> unless the reader sets it.</summary>
     public FileRead Read { get; init; }
+
+    /// <summary>Why the index skipped this file; set when <see cref="Read"/> is <see cref="FileRead.ParseSkipped"/> (parse reason) or <see cref="FileRead.SnapshotSkipped"/> (snapshot reason), null otherwise.</summary>
+    public FileSkip? Skip { get; init; }
 }

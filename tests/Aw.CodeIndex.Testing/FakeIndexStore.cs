@@ -20,6 +20,19 @@ public sealed class FakeIndexStore : IIndexStore
     /// <param name="repo">The repo.</param>
     public void Damage(RepoName repo) => _ = _damaged.Add(repo);
 
+    /// <summary>The stored 'files' row of a path in the repo's published index, as the build wrote it.</summary>
+    /// <param name="repo">The repo.</param>
+    /// <param name="path">The repo-relative path.</param>
+    /// <returns>The row, or null when the repo has no index or the path no row.</returns>
+    public FileRecord? StoredFile(RepoName repo, string path)
+        => _live.TryGetValue(repo, out var data) && data.Files.TryGetValue(path, out var file) ? file : null;
+
+    /// <summary>The 'skipped_files' rows of the repo's published index.</summary>
+    /// <param name="repo">The repo.</param>
+    /// <returns>The rows; empty when the repo has no index.</returns>
+    public IReadOnlyList<SkippedFile> StoredSkippedFiles(RepoName repo)
+        => _live.TryGetValue(repo, out var data) ? [.. data.SkippedFiles] : [];
+
     /// <inheritdoc />
     public ValueTask<Result<IndexHeader?>> ReadHeader(RepoName repo, CancellationToken cancellationToken)
         => ValueTask.FromResult(

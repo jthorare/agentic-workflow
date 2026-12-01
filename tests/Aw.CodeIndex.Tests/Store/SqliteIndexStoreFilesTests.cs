@@ -68,7 +68,7 @@ public sealed partial class SqliteIndexStoreFilesTests : IDisposable
     }
 
     [Fact]
-    public async Task The_schema_has_every_table_and_index_of_version_1()
+    public async Task The_schema_has_every_table_and_index_of_version_2()
     {
         await Publish(Store());
 
@@ -89,9 +89,22 @@ public sealed partial class SqliteIndexStoreFilesTests : IDisposable
         Assert.Equal(
             [
                 "bands", "bands_key", "bodies", "call_sites", "call_sites_name", "deps", "edges", "edges_dst", "edges_name", "edges_src", "edges_uq",
-                "embeddings", "files", "graph_edges", "graph_nodes", "layers", "meta", "symbols", "symbols_file", "symbols_name", "symbols_shape",
+                "embeddings", "files", "graph_edges", "graph_nodes", "layers", "meta", "skipped_files", "symbols", "symbols_file", "symbols_name", "symbols_shape",
             ],
             names);
+    }
+
+    [Fact]
+    public void The_schema_version_is_2()
+        => Assert.Equal(2, CodeIndexRules.SchemaVersion);
+
+    [Fact]
+    public async Task The_files_table_has_a_skip_column_and_skipped_files_has_path_reason_and_size()
+    {
+        await Publish(Store());
+
+        Assert.Equal("skip", await Scalar(LiveFile, "SELECT name FROM pragma_table_info('files') WHERE name = 'skip'"));
+        Assert.Equal("path,reason,size", await Scalar(LiveFile, "SELECT group_concat(name) FROM pragma_table_info('skipped_files')"));
     }
 
     [Fact]

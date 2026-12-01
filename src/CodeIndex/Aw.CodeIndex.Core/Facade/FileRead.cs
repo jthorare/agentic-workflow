@@ -11,4 +11,7 @@ public enum FileRead
 
     /// <summary>The index holds the file but the parser skipped it.</summary>
     ParseSkipped,
+
+    /// <summary>The snapshot left the file out (too large, denied, a symlink, ...) so the index holds no 'files' row for it; <see cref="FileSymbolsEntry.Skip"/> says why.</summary>
+    SnapshotSkipped,
 }

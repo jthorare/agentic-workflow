@@ -1534,3 +1534,46 @@ Aw.CodeIndex.Core.Facade.FileRead
 Aw.CodeIndex.Core.Facade.FileRead.NotIndexed = 0 -> Aw.CodeIndex.Core.Facade.FileRead
 Aw.CodeIndex.Core.Facade.FileRead.ParseSkipped = 2 -> Aw.CodeIndex.Core.Facade.FileRead
 Aw.CodeIndex.Core.Facade.FileRead.Read = 1 -> Aw.CodeIndex.Core.Facade.FileRead
+Aw.CodeIndex.Core.Facade.FileRead.SnapshotSkipped = 3 -> Aw.CodeIndex.Core.Facade.FileRead
+Aw.CodeIndex.Core.Facade.FileSkip
+Aw.CodeIndex.Core.Facade.FileSkip.<Clone>$() -> Aw.CodeIndex.Core.Facade.FileSkip!
+Aw.CodeIndex.Core.Facade.FileSkip.Bytes.get -> long?
+Aw.CodeIndex.Core.Facade.FileSkip.Bytes.init -> void
+Aw.CodeIndex.Core.Facade.FileSkip.Deconstruct(out string! Reason, out long? Bytes) -> void
+Aw.CodeIndex.Core.Facade.FileSkip.Equals(Aw.CodeIndex.Core.Facade.FileSkip? other) -> bool
+Aw.CodeIndex.Core.Facade.FileSkip.FileSkip(string! Reason, long? Bytes) -> void
+Aw.CodeIndex.Core.Facade.FileSkip.Reason.get -> string!
+Aw.CodeIndex.Core.Facade.FileSkip.Reason.init -> void
+Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Skip.get -> Aw.CodeIndex.Core.Facade.FileSkip?
+Aw.CodeIndex.Core.Facade.FileSymbolsEntry.Skip.init -> void
+Aw.CodeIndex.Core.Model.FileRecord.Skip.get -> string?
+Aw.CodeIndex.Core.Model.FileRecord.Skip.init -> void
+const Aw.CodeIndex.Core.Model.FileSkipWords.BlobMissing = "blob-missing" -> string!
+const Aw.CodeIndex.Core.Model.FileSkipWords.NoParser = "no-parser" -> string!
+const Aw.CodeIndex.Core.Model.FileSkipWords.ParserFailed = "parser-failed" -> string!
+const Aw.CodeIndex.Core.Model.FileSkipWords.Quarantined = "quarantined" -> string!
+Aw.CodeIndex.Core.Model.FileSkipWords
+Aw.CodeIndex.Core.Model.SkippedFile
+Aw.CodeIndex.Core.Model.SkippedFile.<Clone>$() -> Aw.CodeIndex.Core.Model.SkippedFile!
+Aw.CodeIndex.Core.Model.SkippedFile.Deconstruct(out string! Path, out Aw.CodeIndex.Core.Model.SkipReason Reason, out long? Size) -> void
+Aw.CodeIndex.Core.Model.SkippedFile.Equals(Aw.CodeIndex.Core.Model.SkippedFile? other) -> bool
+Aw.CodeIndex.Core.Model.SkippedFile.Path.get -> string!
+Aw.CodeIndex.Core.Model.SkippedFile.Path.init -> void
+Aw.CodeIndex.Core.Model.SkippedFile.Reason.get -> Aw.CodeIndex.Core.Model.SkipReason
+Aw.CodeIndex.Core.Model.SkippedFile.Reason.init -> void
+Aw.CodeIndex.Core.Model.SkippedFile.Size.get -> long?
+Aw.CodeIndex.Core.Model.SkippedFile.Size.init -> void
+Aw.CodeIndex.Core.Model.SkippedFile.SkippedFile(string! Path, Aw.CodeIndex.Core.Model.SkipReason Reason, long? Size) -> void
+Aw.CodeIndex.Core.Model.SnapshotInventory.SkippedFiles.get -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.SkippedFile!>!
+Aw.CodeIndex.Core.Model.SnapshotInventory.SkippedFiles.init -> void
+Aw.CodeIndex.Core.Ports.IIndexBuild.WriteSkippedFiles(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.SkippedFile!>! files, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+override Aw.CodeIndex.Core.Facade.FileSkip.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Facade.FileSkip.GetHashCode() -> int
+override Aw.CodeIndex.Core.Facade.FileSkip.ToString() -> string!
+override Aw.CodeIndex.Core.Model.SkippedFile.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Model.SkippedFile.GetHashCode() -> int
+override Aw.CodeIndex.Core.Model.SkippedFile.ToString() -> string!
+static Aw.CodeIndex.Core.Facade.FileSkip.operator !=(Aw.CodeIndex.Core.Facade.FileSkip? left, Aw.CodeIndex.Core.Facade.FileSkip? right) -> bool
+static Aw.CodeIndex.Core.Facade.FileSkip.operator ==(Aw.CodeIndex.Core.Facade.FileSkip? left, Aw.CodeIndex.Core.Facade.FileSkip? right) -> bool
+static Aw.CodeIndex.Core.Model.SkippedFile.operator !=(Aw.CodeIndex.Core.Model.SkippedFile? left, Aw.CodeIndex.Core.Model.SkippedFile? right) -> bool
+static Aw.CodeIndex.Core.Model.SkippedFile.operator ==(Aw.CodeIndex.Core.Model.SkippedFile? left, Aw.CodeIndex.Core.Model.SkippedFile? right) -> bool

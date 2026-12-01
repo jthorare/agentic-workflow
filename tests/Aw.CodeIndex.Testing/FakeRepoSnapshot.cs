@@ -18,6 +18,7 @@ public sealed class FakeRepoSnapshot : IRepoSnapshot
     private readonly Dictionary<CommitSha, List<Entry>> _commits = [];
     private readonly Dictionary<string, byte[]> _blobs = new(StringComparer.Ordinal);
     private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _unreadable = new(StringComparer.Ordinal);
 
     /// <summary>Adds a regular file to a commit's tree.</summary>
     /// <param name="commit">The commit.</param>
@@ -51,6 +52,16 @@ public sealed class FakeRepoSnapshot : IRepoSnapshot
     public FakeRepoSnapshot WithMissingBlob(CommitSha commit, string path)
     {
         _ = _missing.Add(Tree(commit).Single(e => string.Equals(e.Path, path, StringComparison.Ordinal)).Blob);
+        return this;
+    }
+
+    /// <summary>Makes a blob unreadable after the inventory kept it: the tree still lists the file with its size, but a read of its blob answers null (the object store lost it between the listing and the read).</summary>
+    /// <param name="commit">The commit whose tree holds the file.</param>
+    /// <param name="path">The path.</param>
+    /// <returns>This fake.</returns>
+    public FakeRepoSnapshot WithUnreadableBlob(CommitSha commit, string path)
+    {
+        _ = _unreadable.Add(Tree(commit).Single(e => string.Equals(e.Path, path, StringComparison.Ordinal)).Blob);
         return this;
     }
 
@@ -94,7 +105,7 @@ public sealed class FakeRepoSnapshot : IRepoSnapshot
     private sealed class Reader(FakeRepoSnapshot owner) : IBlobReader
     {
         public ValueTask<Result<byte[]?>> Read(string blob, CancellationToken cancellationToken)
-            => ValueTask.FromResult<Result<byte[]?>>(!owner._missing.Contains(blob) && owner._blobs.TryGetValue(blob, out var bytes) ? bytes : null);
+            => ValueTask.FromResult<Result<byte[]?>>(!owner._missing.Contains(blob) && !owner._unreadable.Contains(blob) && owner._blobs.TryGetValue(blob, out var bytes) ? bytes : null);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

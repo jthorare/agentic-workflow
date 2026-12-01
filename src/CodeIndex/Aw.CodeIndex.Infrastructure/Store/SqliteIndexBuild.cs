@@ -27,6 +27,9 @@ internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnect
         return SqliteFailure.Guard("Replacing the dependencies", async () => await WriteDeps(deps, cancellationToken).ConfigureAwait(false));
     }
 
+    public ValueTask<Result<Unit>> WriteSkippedFiles(IReadOnlyList<SkippedFile> files, CancellationToken cancellationToken)
+        => throw new NotSupportedException();
+
     public ValueTask<Result<Unit>> SetLayer(LayerRecord layer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(layer);
