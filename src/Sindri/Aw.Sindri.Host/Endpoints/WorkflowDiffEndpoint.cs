@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.DiffWorkflow;
 
@@ -11,6 +12,16 @@ namespace Aw.Sindri.Host.Endpoints;
 /// </summary>
 internal static class WorkflowDiffEndpoint
 {
+    internal static RouteGroupBuilder MapWorkflowDiff(this RouteGroupBuilder group)
+    {
+        _ = group.MapGet("/workflows/{slug}/diff", static async (string slug, string? from, string? to, IService<DiffWorkflowRequest, DiffWorkflowResponse> service, CancellationToken ct) =>
+        {
+            var bound = Bind(slug, from, to);
+            return bound.IsError ? ((Result<DiffWorkflowResponse>)bound.Error).ToHttpResult() : (await service.Handle(bound.Value, ct).ConfigureAwait(false)).ToHttpResult();
+        });
+        return group;
+    }
+
     /// <summary>Binds a diff read: the slug, and the two revisions the query names.</summary>
     /// <param name="slug">The route value.</param>
     /// <param name="from">The ?from= value: the revision before.</param>

@@ -51,7 +51,7 @@ internal static class WorkflowReadEndpoints
             var parsed = Run(run);
             return parsed.IsError ? ((Result<GetWorkflowRunResponse>)parsed.Error).ToHttpResult() : (await service.Handle(new GetWorkflowRunRequest(parsed.Value), ct).ConfigureAwait(false)).ToHttpResult();
         });
-        return group;
+        return group.MapWorkflowDiff();
     }
 
     // why: four optional query values; the limit is the one that must be a number, so a value that is not a whole number 1 or more is refused here, not turned into the default
