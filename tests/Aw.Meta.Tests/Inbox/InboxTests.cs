@@ -62,6 +62,21 @@ public sealed class InboxTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task All_shows_the_not_owner_mark_and_keeps_showing_it_after_a_defer()
+    {
+        await _world.Ready();
+        await Receive(("m1", "t1-ui", "ready #190 079c2541"));
+
+        _ = await Dismiss().Handle(new DismissInboxRequest(MessageId.From("m1"), "meant #191", NotOwner: true), CancellationToken.None);
+        var dismissed = (await Items(all: true)).Single().State;
+        _ = await Defer().Handle(new DeferInboxRequest(MessageId.From("m1"), "later", "+30m"), CancellationToken.None);
+        var deferred = (await Items(all: true)).Single().State;
+
+        Assert.Equal("dismissed (not owner)", dismissed);
+        Assert.Equal("deferred (not owner)", deferred);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Without_a_team_config_it_fails_with_AW_META_002()
     {
         var result = await List().Handle(new ListInboxRequest(All: false), CancellationToken.None);
