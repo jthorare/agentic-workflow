@@ -16,6 +16,9 @@ internal sealed partial class RunDetailViewModel
     /// <summary>Opens the run a re-run started; the page sets it. Sent the answer that said "started".</summary>
     internal Func<WorkflowRerunStarted, CancellationToken, Task>? Reran { get; set; }
 
+    /// <summary>True when the run's workflow was deleted; the page sets it. Such a run offers no re-run: the engine refuses it (SND-GRAPH-008).</summary>
+    internal Func<bool>? WorkflowGone { get; set; }
+
     /// <summary>The id of the run this one re-ran, or empty when it is no re-run; the line under the header opens it.</summary>
     public string RerunOfId { get; private set { Set(ref field, value); OnChanged(nameof(HasRerunOf)); } } = string.Empty;
 
@@ -25,13 +28,13 @@ internal sealed partial class RunDetailViewModel
     /// <summary>True when the run is a re-run: the line shows.</summary>
     public bool HasRerunOf => RerunOfId.Length > 0;
 
-    // The steps a re-run may start from (the engine's rules: RerunWorkflowRunService, SND-GRAPH-126 and -127): only an ended run has any; a step with item rows is in a for_each body
+    // The steps a re-run may start from (the engine's rules: RerunWorkflowRunService, SND-GRAPH-126 and -127): only an ended run of a workflow that still exists has any; a step with item rows is in a for_each body
     // (the engine says to re-run from the for_each step); a step the run skipped is not; and no step has a failed step before it. "Before" is the graph's, so a step parallel to the
     // failed one stays. A step the graph of the run's revision does not know (not read yet, or it failed to read) falls back to the order the steps were served in.
     private HashSet<string> RerunnableSteps(WorkflowRunView run)
     {
         var steps = new HashSet<string>(StringComparer.Ordinal);
-        if (RunStatus.IsLive(run.Status))
+        if (RunStatus.IsLive(run.Status) || WorkflowGone?.Invoke() == true)
         {
             return steps;
         }
