@@ -338,6 +338,82 @@ public sealed class SyncProblemsTests
     public void A_session_id_that_is_not_a_plain_id_is_refused(string session) =>
         Assert.Equal(MetaErrors.Invalid.Code, new SyncProblemsValidator().Validate(new SyncProblemsRequest(session)).Error.Code);
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_append_that_fails_after_the_claim_keeps_the_event_and_the_next_sync_appends_it_once()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        var failing = new FailingEventStore(_events) { Fail = true };
+
+        var broken = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+        Assert.True(broken.IsError);
+        Assert.Empty(await Written());
+        Assert.Contains("problem.opened", (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value, StringComparison.Ordinal);
+
+        failing.Fail = false;
+        var next = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+        var again = await Sync();
+
+        Assert.True(next.IsSuccess);
+        Assert.Equal(["problem.opened"], await Kinds());
+        Assert.Equal(0, again.Opened);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task After_a_successful_sync_the_stored_row_has_no_pending_events()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        _ = await Sync();
+
+        var row = ProblemMemory.Parse((await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value);
+
+        Assert.Empty(row.Pending);
+        _ = Assert.Single(row.Open);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_version_1_row_keeps_its_open_set_and_no_pending_events_and_the_next_sync_opens_nothing_again()
+    {
+        var key = S1 + "|missing-exe|rg|retry-guard/1";
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg", Key: key, Failures: 1, Tool: "Bash"));
+        var v1 = "{\"v\":1,\"open\":{\"" + key + "\":{\"kind\":\"missing-exe\",\"resource\":\"rg\",\"tool\":\"Bash\",\"failures\":1,\"denies\":0,\"advisories\":0}},\"seen\":[]}";
+
+        var parsed = ProblemMemory.Parse(v1);
+        _ = await _world.Values.Set(KvKeys.ProblemSync(S1), v1, CancellationToken.None);
+        var response = await Sync();
+
+        Assert.Equal(key, Assert.Single(parsed.Open.Keys), StringComparer.Ordinal);
+        Assert.Empty(parsed.Pending);
+        Assert.Equal(0, response.Opened);
+        Assert.Empty(await Written());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_sync_on_an_unchanged_file_appends_nothing_and_leaves_the_row_alone()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        _ = await Sync();
+        var row = (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value;
+
+        _ = await Sync();
+
+        Assert.Equal(["problem.opened"], await Kinds());
+        Assert.Equal(row, (await _world.Values.Get(KvKeys.ProblemSync(S1), CancellationToken.None)).Value);
+    }
+
+    private sealed class FailingEventStore(IMetaEventStore inner) : IMetaEventStore
+    {
+        public bool Fail { get; set; }
+
+        public ValueTask<Result<long>> Append(Core.Events.MetaEvent metaEvent, CancellationToken cancellationToken) =>
+            Fail ? ValueTask.FromResult(Results.Failure<long>(MetaErrors.Invalid.With("append failed"))) : inner.Append(metaEvent, cancellationToken);
+
+        public ValueTask<Result<Core.Events.MetaEventPage>> Read(long after, string? kind, string? lane, int max, CancellationToken cancellationToken) => inner.Read(after, kind, lane, max, cancellationToken);
+
+        public ValueTask<Result<IReadOnlyList<Core.Events.MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) => inner.ReadNewest(kind, lane, max, cancellationToken);
+
+        public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) => inner.Prune(olderThan, cancellationToken);
+    }
+
     private sealed class BarrierKeyValueStore(IKeyValueStore inner, int parties) : IKeyValueStore
     {
         private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);

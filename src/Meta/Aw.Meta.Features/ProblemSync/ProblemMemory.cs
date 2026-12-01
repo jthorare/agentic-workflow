@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -6,17 +7,21 @@ namespace Aw.Meta.Features.ProblemSync;
 
 /// <summary>
 /// One session's problem-sync memory, kept as one key-value row: the open problems by key and the overrides already reported
-/// (their ids). A row that does not parse reads as empty, so the next sync rebuilds it from the file.
+/// (their ids), and the events claimed but not yet appended (<see cref="Pending"/>). A row that does not parse reads as empty, so
+/// the next sync rebuilds it from the file. A version 1 row has no pending events and reads as memory with none.
 /// </summary>
 /// <param name="Open">The open problems by key.</param>
 /// <param name="SeenOverrides">The ids of the overrides already reported, from the last file read.</param>
 internal sealed record ProblemMemory(IReadOnlyDictionary<string, ProblemState> Open, IReadOnlyList<string> SeenOverrides)
 {
-    private const int Version = 1;
+    private const int Version = 2;
+
+    /// <summary>The events the diff produced that no run has confirmed appended, oldest first.</summary>
+    internal IReadOnlyList<PendingEvent> Pending { get; init; } = [];
 
     internal static ProblemMemory Empty { get; } = new(new Dictionary<string, ProblemState>(StringComparer.Ordinal), []);
 
-    internal bool IsEmpty => Open.Count == 0 && SeenOverrides.Count == 0;
+    internal bool IsEmpty => Open.Count == 0 && SeenOverrides.Count == 0 && Pending.Count == 0;
 
     internal string ToJson()
     {
@@ -46,10 +51,26 @@ internal sealed record ProblemMemory(IReadOnlyDictionary<string, ProblemState> O
             }
 
             writer.WriteEndArray();
+            WritePending(writer);
             writer.WriteEndObject();
         }
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private void WritePending(Utf8JsonWriter writer)
+    {
+        writer.WriteStartArray("pending");
+        foreach (var item in Pending)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("kind", item.Kind);
+            writer.WriteString("at", item.At.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+            writer.WriteString("fields", item.Fields);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
     }
 
     internal static ProblemMemory Parse(string? text)
@@ -63,12 +84,12 @@ internal sealed record ProblemMemory(IReadOnlyDictionary<string, ProblemState> O
         {
             using var document = JsonDocument.Parse(text);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("v", out var version) || !version.TryGetInt32(out var number) || number != Version)
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("v", out var version) || !version.TryGetInt32(out var number) || number is < 1 or > Version)
             {
                 return Empty;
             }
 
-            return new ProblemMemory(OpenOf(root), SeenOf(root));
+            return new ProblemMemory(OpenOf(root), SeenOf(root)) { Pending = PendingOf(root) };
         }
         catch (JsonException)
         {
@@ -89,6 +110,23 @@ internal sealed record ProblemMemory(IReadOnlyDictionary<string, ProblemState> O
         }
 
         return open;
+    }
+
+    private static List<PendingEvent> PendingOf(JsonElement root)
+    {
+        var pending = new List<PendingEvent>();
+        if (root.TryGetProperty("pending", out var items) && items.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in items.EnumerateArray().Where(static i => i.ValueKind == JsonValueKind.Object))
+            {
+                if (DateTimeOffset.TryParse(Text(item, "at"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) && Text(item, "kind") is { Length: > 0 } kind)
+                {
+                    pending.Add(new PendingEvent(kind, at, Text(item, "fields")));
+                }
+            }
+        }
+
+        return pending;
     }
 
     private static List<string> SeenOf(JsonElement root)
