@@ -3,6 +3,48 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
 /// <summary>The concept layer (continued): the flat row list the view draws, the tiles grouped into sections (#2976).</summary>
 internal sealed partial class ConceptLayerViewModel
 {
-    /// <summary>What the list draws: section headers, concept tiles and the "+N more" line. Items are <see cref="ConceptTileViewModel"/>, <see cref="ConceptHeaderRow"/> or <see cref="ConceptMoreRow"/>.</summary>
-    public IReadOnlyList<object> Rows => throw new NotSupportedException("Rows is not built yet (#2976).");
+    /// <summary>
+    /// What the list draws, top to bottom: Pinned (a header, up to 8 tiles, "+N more"), Changed lately, All concepts by size, then Other last.
+    /// A section with no tiles has no header. Items are <see cref="ConceptTileViewModel"/>, <see cref="ConceptHeaderRow"/> or <see cref="ConceptMoreRow"/>.
+    /// </summary>
+    public IReadOnlyList<object> Rows
+    {
+        get
+        {
+            var tiles = Tiles;
+            var byId = new Dictionary<string, ConceptTileViewModel>(StringComparer.Ordinal);
+            foreach (var tile in tiles)
+            {
+                _ = byId.TryAdd(tile.Id, tile);
+            }
+
+            var sections = ConceptSections.Split([.. tiles.Select(t => new ConceptSectionInput(t.Id, t.Name, t.Size.Code, t.LastChanged, t.Card.Pin is not null, IsOther(t)))], _clock.GetUtcNow());
+            List<object> rows = [];
+            AddSection(rows, "pinned", Labels.ContextConceptsPinned, sections.Pinned, byId);
+            if (sections.MorePinned > 0)
+            {
+                rows.Add(new ConceptMoreRow(Labels.ContextConceptsMorePinned(sections.MorePinned)));
+            }
+
+            AddSection(rows, "active", Labels.ContextConceptsActive, sections.Active, byId);
+            AddSection(rows, "all", Labels.ContextConceptsAll, sections.All, byId);
+            if (sections.Other is { } other)
+            {
+                rows.Add(byId[other.Id]);
+            }
+
+            return rows;
+        }
+    }
+
+    private static void AddSection(List<object> rows, string key, string title, IReadOnlyList<ConceptSectionInput> section, Dictionary<string, ConceptTileViewModel> byId)
+    {
+        if (section.Count == 0)
+        {
+            return;
+        }
+
+        rows.Add(new ConceptHeaderRow(key, title));
+        rows.AddRange(section.Select(c => byId[c.Id]));
+    }
 }
