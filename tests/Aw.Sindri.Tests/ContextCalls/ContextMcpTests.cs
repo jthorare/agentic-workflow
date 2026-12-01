@@ -23,6 +23,7 @@ namespace Aw.Sindri.Tests.ContextCalls;
 public sealed class ContextMcpTests : IDisposable
 {
     private const string Secret = "ghp_s1mPlantedTokenForTheScrubberTest0123456789";
+    internal const string PlantedSecret = Secret;   // why: the one planted token, shared with the anchor error body tests
     private readonly FixtureRepo _repo = FixtureRepo.Build();
 
     public void Dispose() => _repo.Dispose();
