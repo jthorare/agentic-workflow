@@ -86,5 +86,23 @@ printf 'x="$AW_STATE_DIR/zz-chain-path"\n' > "$TMP/chain/config/lib/b.sh"
 out="$(check_tree "$TMP/chain")"; rc=$?
 if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-chain-path'; then ok "self-check: a state path two sourcing hops deep fails"; else bad "self-check: a state path two sourcing hops deep passed (rc=$rc)"; fi
 
+# the ${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/<path> form (#4782) is scanned too
+copy_tree "$TMP/braced"
+printf '#!/usr/bin/env bash\nx="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/zz-x"\n' >> "$TMP/braced/config/hooks/judge-health.sh"
+out="$(check_tree "$TMP/braced")"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-x'; then ok "self-check: a state path in the \${HOME:-} form fails"; else bad "self-check: a state path in the \${HOME:-} form passed (rc=$rc)"; fi
+
+# a path named only on a comment line is not a use (#4782)
+copy_tree "$TMP/comment"
+printf '# reads $AW_STATE_DIR/zz-comment-only and ${AW_STATE_DIR}/zz-comment-two\n  # also ${AW_STATE_DIR:-$HOME/.agentic-workflow}/zz-comment-three\n' >> "$TMP/comment/config/hooks/judge-health.sh"
+out="$(check_tree "$TMP/comment")"; rc=$?
+if [ "$rc" = 0 ]; then ok "self-check: a state path only on a comment line passes"; else bad "self-check: a comment-only state path was flagged"; printf '  %s\n' "$out"; fi
+
+# ${AW_STATE_DIR} form
+copy_tree "$TMP/plainbrace"
+printf 'x="${AW_STATE_DIR}/zz-plainbrace"\n' >> "$TMP/plainbrace/config/hooks/judge-health.sh"
+out="$(check_tree "$TMP/plainbrace")"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-plainbrace'; then ok "self-check: a state path in the \${AW_STATE_DIR} form fails"; else bad "self-check: a state path in the \${AW_STATE_DIR} form passed (rc=$rc)"; fi
+
 echo "$PASS passed, $SKIP skipped, $FAIL failed"
 [ "$FAIL" = 0 ]
