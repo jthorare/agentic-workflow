@@ -209,4 +209,26 @@ public sealed class OpenedConceptLateAnswerTests
         Expect.Sequence(["all"], Selected(page));
         await ExpectNothingShownOrSeen(page, prefs, "after a second concept was opened");
     }
+
+    [Fact]
+    public async Task A_pages_answer_that_lands_after_the_repo_filter_changed_shows_nothing_and_writes_no_seen_key()
+    {
+        var (page, prefs, api) = await Opened();
+        var hold = new TaskCompletionSource();
+        api.WholeMapGate = hold;
+        page.Whole.ChooseTab("pages");
+        var read = page.ConceptPagesRead;
+        api.WholeMapGate = null;
+
+        await page.PickRepo("other-repo", Token);
+        hold.SetResult();
+        await read;
+        await page.SeenWritten;
+
+        var seen = await Seen(prefs);
+        Expect.Equal("other-repo", page.SelectedRepo);
+        Expect.True(!page.Whole.ShowPages, "after the repo filter changed, the section shows");
+        Expect.Sequence([], page.Whole.Pages.Rows.Select(static r => r.Name));
+        Expect.True(!seen.Contains(Availability, StringComparer.Ordinal), "after the repo filter changed, the seen store holds: " + string.Join(", ", seen));
+    }
 }
