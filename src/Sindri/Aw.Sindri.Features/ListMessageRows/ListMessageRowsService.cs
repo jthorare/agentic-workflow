@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Messages;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.ListMessageRows;
 
@@ -12,7 +13,8 @@ namespace Aw.Sindri.Features.ListMessageRows;
 /// </summary>
 /// <param name="store">messages.db.</param>
 /// <param name="callers">The caller, for the session filter.</param>
-internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContextAccessor callers) : IService<ListMessageRowsRequest, ListMessageRowsResponse>
+/// <param name="profile">The live profile, for messages.requestPhrases (#3952).</param>
+internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContextAccessor callers, IProfileSource profile) : IService<ListMessageRowsRequest, ListMessageRowsResponse>
 {
     internal const int MaxLimit = 200;
 
@@ -28,6 +30,8 @@ internal sealed class ListMessageRowsService(IMessagesStore store, ICallerContex
             return rows.Error;
         }
 
+        // Red stub of #3952: the profile is loaded but its phrases are not used yet.
+        _ = await profile.Load(cancellationToken).ConfigureAwait(false);
         var all = Triaged(request.List, rows.Value);
         var start = 0;
         if (request.After is { } after)
