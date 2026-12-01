@@ -120,6 +120,23 @@ stop "$P"; RC=$?
 chmod 700 "$RG"
 check "marker not writable: problem-sync and stop-check still run, exit 0" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
+# Issue 4664: a session with only a problem feed file (no retry-guard file) syncs too; the marker works the same.
+PF="$AW_STATE_DIR/problem-feed/context-guard"; mkdir -p "$PF"
+printf '{"version":1}' > "$PF/s-1.json"
+: > "$CALLS"
+stop "$P"; RC=$?
+check "feed file only: problem-sync runs with the session, then stop-check" "$RC:$(paste -sd'|' "$CALLS")" "0:problem-sync --session s-1|stop-check --session s-1 --transcript /t/s-1.jsonl"
+check "feed file only: the marker is left" "$([ -f "$RG/s-1.synced" ] && echo yes || echo no)" "yes"
+rm -f "$PF/s-1.json"
+: > "$CALLS"
+stop "$P"
+check "feed file gone: problem-sync runs once more with --json, then stop-check" "$(paste -sd'|' "$CALLS")" "problem-sync --session s-1 --json|stop-check --session s-1 --transcript /t/s-1.jsonl"
+check "feed file gone: the marker is removed after the sync" "$([ -e "$RG/s-1.synced" ] && echo kept || echo gone)" "gone"
+printf '{"version":1}' > "$PF/.hid.json"
+: > "$CALLS"
+stop '{"session_id":".hid","transcript_path":"/t/h.jsonl","stop_hook_active":false}'
+check "feed file under a session id that is not a plain id: problem-sync is not called" "$(cat "$CALLS")" "stop-check --session .hid --transcript /t/h.jsonl"
+rm -f "$PF/.hid.json"
 # Issue 4664. The marker goes only after a sync that ran and passed; a resolving sync that keeps failing is tried
 # PROBLEM_SYNC_MAX_TRIES (5) times, the count kept in the marker; every sync runs under a time budget, with or without `timeout`.
 FLOG="$AW_STATE_DIR/logs/failopen.log"
