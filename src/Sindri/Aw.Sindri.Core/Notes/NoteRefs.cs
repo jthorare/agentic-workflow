@@ -63,7 +63,7 @@ public static partial class NoteRefs
 
     private static NoteRef? From(Match m, string? defaultRepo) =>
         m.Groups["gh"].Success ? FromUrl(m)
-        : m.Groups["lu"].Success ? new NoteRef(NoteRefKind.Linear, null, 0, m.Groups["luk"].Value, m.Index, m.Length)
+        : m.Groups["lu"].Success ? new NoteRef(NoteRefKind.Linear, repo: null, number: 0, key: m.Groups["luk"].Value, m.Index, m.Length)
         : m.Groups["or"].Success ? Github(NoteRefKind.GitHubItem, m.Groups["or"].Value, m.Groups["orn"].Value, m)
         : m.Groups["lk"].Success ? FromKey(m)
         : defaultRepo is null ? null : Github(NoteRefKind.GitHubItem, defaultRepo, m.Groups["bn"].Value, m);
@@ -74,11 +74,11 @@ public static partial class NoteRefs
     private static NoteRef? FromKey(Match m)
     {
         var key = m.Groups["lk"].Value;
-        return _notKeys.Contains(key[..key.IndexOf('-', StringComparison.Ordinal)]) ? null : new NoteRef(NoteRefKind.Linear, null, 0, key, m.Index, m.Length);
+        return _notKeys.Contains(key[..key.IndexOf('-', StringComparison.Ordinal)]) ? null : new NoteRef(NoteRefKind.Linear, repo: null, number: 0, key: key, m.Index, m.Length);
     }
 
     private static NoteRef? Github(NoteRefKind kind, string repo, string number, Match m) =>
-        int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? new NoteRef(kind, repo, n, null, m.Index, m.Length) : null;
+        int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? new NoteRef(kind, repo, n, key: null, m.Index, m.Length) : null;
 
     // Characters a reference may not start in: code fences, inline code and [[wiki links]].
     private static bool[] SkippedChars(string text)
@@ -92,11 +92,11 @@ public static partial class NoteRefs
             if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
             {
                 fenced = !fenced;
-                Array.Fill(skipped, true, start, end - start);
+                Array.Fill(skipped, value: true, startIndex: start, count: end - start);
             }
             else if (fenced)
             {
-                Array.Fill(skipped, true, start, end - start);
+                Array.Fill(skipped, value: true, startIndex: start, count: end - start);
             }
             else
             {
@@ -116,7 +116,7 @@ public static partial class NoteRefs
             var length = text[i] == '`' ? Backticks(text, i, end) : text[i] == '[' && i + 1 < end && text[i + 1] == '[' ? Wiki(text, i, end) : 0;
             if (length > 0)
             {
-                Array.Fill(skipped, true, i, length);
+                Array.Fill(skipped, value: true, startIndex: i, count: length);
             }
 
             i += Math.Max(length, 1);
