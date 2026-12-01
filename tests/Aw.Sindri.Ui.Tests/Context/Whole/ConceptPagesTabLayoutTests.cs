@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
@@ -241,7 +242,7 @@ public sealed class ConceptPagesTabLayoutTests : FrameHost
     {
         var (window, shell, _) = await OnPagesIn(1280);
         var tabs = Named<ItemsControl>(window, "WholeConceptTabs");
-        var code = tabs.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is ConceptTabItem { Key: "code" });
+        var code = tabs.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is ConceptTabItem item && string.Equals(item.Key, "code", StringComparison.Ordinal));
         var centre = code.TranslatePoint(new Point(code.Bounds.Width / 2, code.Bounds.Height / 2), window)!.Value;
 
         var hit = window.InputHitTest(centre) as Visual;
