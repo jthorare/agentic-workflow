@@ -193,7 +193,7 @@ internal sealed partial class WholeMapViewModel
 
     private void ConceptMapChanged()
     {
-        foreach (var name in (string[])[nameof(ShowConceptMap), nameof(ConceptMapText), nameof(ConceptMapNote), nameof(ConceptMapState), nameof(IsConceptMapLoading), nameof(IsConceptMapFailed), nameof(IsConceptMapEmpty), nameof(IsConceptMapReady)])
+        foreach (var name in (string[])[nameof(ShowConceptMap), nameof(ConceptMapText), nameof(ConceptMapNote), nameof(ConceptMapGeometry), nameof(ConceptMapState), nameof(IsConceptMapLoading), nameof(IsConceptMapFailed), nameof(IsConceptMapEmpty), nameof(IsConceptMapReady)])
         {
             OnChanged(name);
         }

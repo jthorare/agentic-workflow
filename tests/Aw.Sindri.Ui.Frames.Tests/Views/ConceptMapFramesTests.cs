@@ -191,4 +191,29 @@ public sealed class ConceptMapFramesTests : FrameHost
         await Until(window, () => shell.Context.Whole.ConceptMapGeometry is { Nodes.Count: > 0 });
         Assert.False(Visible(window, "WholeConceptMapLoading"));
     });
+
+    [Fact]
+    public Task The_empty_line_shows_when_the_server_cut_nothing() => OnUi(async () =>
+    {
+        var (window, shell) = await Opened(q => q.Concept is null ? ContextAnswers.WholeMap(q)
+            : string.Equals(q.ConceptTab, MapTab, StringComparison.Ordinal) ? Empty()
+            : Concept(map: false));
+        shell.Context.Whole.ChooseTab(MapTab);
+        await Until(window, () => Visible(window, "WholeConceptMapEmpty"));
+
+        Assert.Equal(Aw.Sindri.Ui.ViewModels.Context.Whole.WholeMapViewModel.ConceptMapEmptyText, Named<TextBlock>(window, "WholeConceptMapEmpty").Text);
+        Assert.False(Visible(window, "WholeConceptMapWorld"));
+        Assert.True(Visible(window, "WholeConceptTabs"));
+    });
+
+    // The map answer of a concept whose cut holds no node.
+    private static RouteAnswer Empty()
+    {
+        var golden = GoldenFiles.Node("context-whole", "concept-open");
+        golden["nodes"] = new JsonArray();
+        golden["edges"] = new JsonArray();
+        golden["counts"] = new JsonObject { ["nodes"] = 0, ["edges"] = 0, ["byKind"] = new JsonObject() };
+        golden["conceptMap"] = new JsonObject { ["cap"] = 40, ["nodes"] = 0, ["edges"] = 0 };
+        return new RouteAnswer(HttpStatusCode.OK, golden.ToJsonString());
+    }
 }
