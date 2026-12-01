@@ -100,7 +100,7 @@ internal sealed class HealthPill : ObservableObject
         var normal = NormalWord(health, profile);
         (Glyph, Word, Age) = Words(state, age, normal);
         var own = Own(health);
-        (ProcessGlyph, ProcessWord, _) = Words(state, age, NormalWord(own, profile with { Unreadable = false }));
+        (ProcessGlyph, ProcessWord, _) = Words(state, age, NormalWord(own, profile with { Unreadable = false, CardLook = false }));
         Problems = state == ShellState.Normal && health is not null ? string.Join(" · ", health.Problems.Where(p => !_viewsCodes.Contains(p.Code)).Select(p => p.Clause ?? p.Text)) : string.Empty;
         Text = string.Join(" · ", ((string[])[Word, Age, Problems]).Where(t => t.Length > 0));
         var ownProblems = state == ShellState.Normal && own is not null ? string.Join(" · ", own.Problems.Where(p => !_viewsCodes.Contains(p.Code)).Select(p => p.Clause ?? p.Text)) : string.Empty;
@@ -121,7 +121,8 @@ internal sealed class HealthPill : ObservableObject
     /// <summary>What the profile file says beside the server's health word: the server ignores the profile, so the pill must not trust a "healthy" next to a missing or unreadable one.</summary>
     /// <param name="Missing">True on a home with no profile yet: the pill says Not set up instead of Healthy.</param>
     /// <param name="Unreadable">True when the profile file can't be read: the pill says needs a look instead of Healthy.</param>
-    internal readonly record struct PillProfile(bool Missing = false, bool Unreadable = false);
+    /// <param name="CardLook">True when a card (a context source in backoff, the code index, a late service) needs a look: the pill says Degraded instead of Healthy (#4010).</param>
+    internal readonly record struct PillProfile(bool Missing = false, bool Unreadable = false, bool CardLook = false);
 
     private static (StateGlyph Glyph, string Word, string Age) Words(ShellState state, TimeSpan age, (StateGlyph Glyph, string Word, bool Healthy) normal) => state switch
     {
@@ -142,6 +143,7 @@ internal sealed class HealthPill : ObservableObject
         {
             (true, _) when profile.Unreadable => (StateGlyph.Warning, Labels.PillNeedsLook, false),
             (true, _) when profile.Missing => (StateGlyph.None, Labels.NotSetUp, false),
+            (true, _) when profile.CardLook => (StateGlyph.Warning, Labels.HealthWord("degraded"), false),
             (_, not null) => (Glyphs(health.Word), Labels.HealthWord(health.Word), healthy),
             _ => (StateGlyph.Ok, Labels.Running, true),
         };

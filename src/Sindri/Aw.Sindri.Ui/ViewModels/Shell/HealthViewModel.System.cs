@@ -162,7 +162,10 @@ internal sealed partial class HealthViewModel
     private void ShowSystemState()
     {
         var look = NeedsLook();
-        Sentence = SentenceFor(new SentenceInputs(State, _health is not null, Pill.IsHealthy || (IsProfileUnreadable && string.Equals(_health?.Word, "healthy", StringComparison.Ordinal)), Pill.Problems, _health?.Sentence, look));
+        Pill.Show(State, clock.GetUtcNow() - (_projectedAt ?? _heard), _failedRefreshes >= NotRespondingAfter, _health, new HealthPill.PillProfile(IsProfileMissing, IsProfileUnreadable, look.Length > 0));
+        StripName = Pill.IsDataStale ? HealthLine + " · " + Labels.Stale : HealthLine;
+        var serverHealthy = string.Equals(_health?.Word, "healthy", StringComparison.Ordinal);
+        Sentence = SentenceFor(new SentenceInputs(State, _health is not null, Pill.IsHealthy || (look.Length > 0 && serverHealthy), Pill.Problems, _health?.Sentence, look));
         (ToneWarn, ToneError) = ToneFor(State, _health?.Word, look.Length > 0);
         ProblemLines = [.. (_health?.Problems ?? []).Select(p => HealthProblemLine.From(p, _health?.Word))];
         OnChanged(nameof(HasProblemLines));

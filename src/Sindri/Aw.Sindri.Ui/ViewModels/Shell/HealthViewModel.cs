@@ -280,12 +280,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
     }
 
     // The pill for the state now (under the gate): its age counts from the last event, status or answered ping.
-    private void Word()
-    {
-        Pill.Show(State, clock.GetUtcNow() - (_projectedAt ?? _heard), _failedRefreshes >= NotRespondingAfter, _health, new HealthPill.PillProfile(IsProfileMissing, IsProfileUnreadable));
-        StripName = Pill.IsDataStale ? HealthLine + " · " + Labels.Stale : HealthLine;
-        ShowSystemState();
-    }
+    private void Word() => ShowSystemState();
 
     // §4.1 Stale: "After 3 failed refreshes: Sindri not responding: run sindri doctor".
     private const int NotRespondingAfter = 3;
