@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.TestWorkflow;
 using Aw.Sindri.Host;
-using Aw.Sindri.Host.Mcp;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 
@@ -21,6 +20,7 @@ public sealed class WorkflowTestToolTests
 {
     private const string ArgumentsInvalid = "SND-CONTEXT-022";
     private static readonly WorkflowSlug _slug = WorkflowSlug.From("morning-check");
+    private static readonly string[] _properties = ["slug", "revision", "trigger", "withModel", "withAgents"];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -42,7 +42,7 @@ public sealed class WorkflowTestToolTests
 
         Assert.Equal("object", schema["type"]!.GetValue<string>());
         Assert.Equal(["slug"], schema["required"]!.AsArray().Select(static r => r!.GetValue<string>()), StringComparer.Ordinal);
-        Assert.All(new[] { "slug", "revision", "trigger", "withModel", "withAgents" }, name => Assert.NotNull(schema["properties"]?[name]));
+        Assert.All(_properties, name => Assert.NotNull(schema["properties"]?[name]));
     }
 
     [Fact]

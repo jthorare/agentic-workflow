@@ -132,7 +132,7 @@ public sealed class CliWorkflowTestTests : IDisposable
 
         Assert.Equal(2, code);
         Assert.StartsWith("SND-AUTH-002 ", _error.ToString(), StringComparison.Ordinal);
-        Assert.Single(api.Paths);
+        _ = Assert.Single(api.Paths);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -174,7 +174,10 @@ public sealed class CliWorkflowTestTests : IDisposable
             }
         }
 
-        public Api(HttpStatusCode status, string body) => _answers.Enqueue((status, body));
+        public Api(HttpStatusCode status, string body)
+        {
+            _answers.Enqueue((status, body));
+        }
 
         public List<string> Paths { get; } = [];
 
