@@ -8,12 +8,17 @@ namespace Aw.Context.Tests.OpenPulls;
 internal sealed class CountingRecordStore(IRecordStore inner) : IRecordStore
 {
     private int _closedRowsRead;
+    private int _lists;
+
+    /// <summary>How many times <see cref="List"/> was called.</summary>
+    public int Lists => Volatile.Read(ref _lists);
 
     /// <summary>The rows in Closed, Merged or Canceled state that <see cref="List"/> returned.</summary>
     public int ClosedRowsRead => Volatile.Read(ref _closedRowsRead);
 
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> List(RecordFilter filter, RecordKey? after, int limit, CancellationToken cancellationToken)
     {
+        _ = Interlocked.Increment(ref _lists);
         var page = await inner.List(filter, after, limit, cancellationToken).ConfigureAwait(false);
         if (!page.IsError)
         {
@@ -56,4 +61,6 @@ internal sealed class CountingRecordStore(IRecordStore inner) : IRecordStore
     public ValueTask<Result<int>> Purge(SourceId source, CancellationToken cancellationToken) => inner.Purge(source, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<ProjectRow>>> ProjectFacts(SourceId source, RecordAudience audience, CancellationToken cancellationToken) => inner.ProjectFacts(source, audience, cancellationToken);
+
+    public ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken) => inner.DueForReread(source, staleBefore, limit, cancellationToken);
 }

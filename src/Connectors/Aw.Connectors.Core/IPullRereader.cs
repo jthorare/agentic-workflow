@@ -11,4 +11,11 @@ public interface IPullRereader
     /// <param name="cancellationToken">The caller's cancellation.</param>
     /// <returns>The records read, in the order of the keys, how many keys the read went through and the first error: a failed read does not stop the next key's, a rate limit ends the read with the ones read so far.</returns>
     public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken);
+
+    /// <summary>Reads the pull requests again, skipping the changed-paths read of a key whose head commit is still the one named in <paramref name="knownHeads"/> (#4645): paths change only with the head, so the caller keeps the stored ones.</summary>
+    /// <param name="keys">Record keys, as above.</param>
+    /// <param name="knownHeads">The stored head commit of each key that has one.</param>
+    /// <param name="cancellationToken">The caller's cancellation.</param>
+    /// <returns>As <see cref="Reread(IReadOnlyList{string}, CancellationToken)"/>; an item whose head matched has no path links.</returns>
+    public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, IReadOnlyDictionary<string, string> knownHeads, CancellationToken cancellationToken);
 }
