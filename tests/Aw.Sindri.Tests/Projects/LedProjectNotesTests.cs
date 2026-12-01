@@ -1,9 +1,12 @@
 using Aw.Kernel.Testing;
+using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Projects;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 using Aw.Sindri.Features.ChangeProject;
+using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Projects;
@@ -61,6 +64,46 @@ public sealed class LedProjectNotesTests
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Expect.Equal((null, 2L), (_h.Payload<ProjectLedNoted>(Assert.Single(_h.Slice.Store.Events)).Notes, result.Value.Version));
+    }
+
+    [Fact]
+    public async Task Clearing_the_notes_and_setting_a_branch_in_one_edit_records_both()
+    {
+        await _h.Lease();
+        _h.OwnerLeads();
+        await _h.SeedLedNotes(version: 1, notes: "old");
+        using var human = _h.Human();
+        var login = new BranchSource("acme/api", "feat/login", IsPrefix: false);
+
+        var result = await _h.Change().Handle(Change(new ProjectEdit(ClearNotes: true, Branches: [login]), version: 1), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        var payload = _h.Payload<ProjectLedNoted>(Assert.Single(_h.Slice.Store.Events));
+        Expect.Equal((null, 2L), (payload.Notes, payload.Version));
+        Assert.Equal([login], payload.Branches);
+    }
+
+    [Fact]
+    public async Task Two_branches_only_saves_carry_the_same_scrubbed_notes()
+    {
+        await _h.Lease();
+        _h.OwnerLeads();
+        await _h.SeedLedNotes(version: 1, notes: "token ghp_" + new string('a', 36) + " then call the vendor");
+        using var human = _h.Human();
+        var change = _h.Change(new RedactingScrubber(Redactor.Default));
+        var login = new BranchSource("acme/api", "feat/login", IsPrefix: false);
+
+        var first = await change.Handle(Change(new ProjectEdit(Branches: [login]), version: 1), Token);
+        var once = _h.Payload<ProjectLedNoted>(_h.Slice.Store.Events[^1]);
+        await _h.Views.Fold(EventTypes.ProjectLedNoted, once);
+        var second = await change.Handle(Change(new ProjectEdit(Branches: [login with { Name = "feat/other" }]), version: 2), Token);
+        var twice = _h.Payload<ProjectLedNoted>(_h.Slice.Store.Events[^1]);
+
+        Assert.True(first.IsSuccess, first.IsError ? first.Error.ToString() : null);
+        Assert.True(second.IsSuccess, second.IsError ? second.Error.ToString() : null);
+        Assert.NotNull(once.Notes);
+        Assert.DoesNotContain("ghp_", once.Notes, StringComparison.Ordinal);
+        Expect.Equal((once.Notes, 3L), (twice.Notes, twice.Version));
     }
 
     [Fact]
