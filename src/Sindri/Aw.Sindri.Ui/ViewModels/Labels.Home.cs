@@ -14,4 +14,7 @@ internal static partial class Labels
 
     /// <summary>"Nothing running. Start a workflow to see it here."</summary>
     internal const string HomeNothingRunning = "Nothing running. Start a workflow to see it here.";
+
+    /// <summary>Home's Running and Queued panels when the first queue read failed.</summary>
+    internal const string QueueReadFailed = "Couldn't read the queue just now.";
 }
