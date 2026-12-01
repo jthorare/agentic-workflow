@@ -1,0 +1,195 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels.Workflows;
+using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
+
+namespace Aw.Sindri.Ui.Tests.Workflows;
+
+/// <summary>#3204: "Re-run from here" on a run's page. Which steps offer it, the one call it sends, what each answer does, and the line on a run that is itself a re-run.</summary>
+[Lane(TestLane.Unit)]
+public sealed class RunRerunTests
+{
+    private const string NewRun = "morning-check@1:4";   // what the fake's default re-run answer starts
+
+    private readonly WorkflowsFixture _f = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    // The "finished" golden with its status and node runs replaced: [node, itemIndex, status] per node run.
+    private void ServeNodes(string status, params (string Node, int Item, string Status)[] nodes)
+    {
+        var run = Golden("workflow-runs-run", "finished");
+        run["status"] = status;
+        run["nodes"] = new JsonArray([.. nodes.Select(static n => (JsonNode?)new JsonObject { ["node"] = n.Node, ["itemIndex"] = n.Item, ["status"] = n.Status, ["input"] = null, ["output"] = null, ["truncated"] = false, ["error"] = null, ["agent"] = null, ["raw"] = null, ["seconds"] = null })]);
+        _f.ServeRun(run);
+    }
+
+    private void ServeNewRun()
+    {
+        var run = Golden("workflow-runs-run", "finished");
+        run["id"] = NewRun;
+        _f.Server.WorkflowRunAnswers[NewRun] = new RouteAnswer(HttpStatusCode.OK, run.ToJsonString());
+    }
+
+    private async Task<WorkflowsPageViewModel> Opened()
+    {
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        await page.OpenRun(RunId, Token);
+        return page;
+    }
+
+    private static NodeRunViewModel Row(WorkflowsPageViewModel page, string node) => page.Run.Groups.Single(g => string.Equals(g.Node, node, StringComparison.Ordinal)).Runs[0];
+
+    [Fact]
+    public async Task An_ended_run_offers_the_action_on_each_of_its_steps()
+    {
+        var page = await Opened();
+
+        Assert.True(Row(page, "start").CanRerun);
+        Assert.True(Row(page, "agent").CanRerun);
+        Assert.Equal("Re-run from here", Row(page, "agent").RerunText);
+    }
+
+    [Theory]
+    [InlineData("running")]
+    [InlineData("waiting")]
+    public async Task A_run_still_going_offers_none(string status)
+    {
+        ServeNodes(status, ("start", 0, "succeeded"), ("agent", 0, status));
+
+        var page = await Opened();
+
+        Assert.All(page.Run.Groups.SelectMany(static g => g.Runs), static r => Assert.False(r.CanRerun));
+    }
+
+    [Fact]
+    public async Task Steps_after_the_first_failed_one_offer_none()
+    {
+        ServeNodes("failed", ("one", 0, "succeeded"), ("two", 0, "failed"), ("three", 0, "succeeded"));
+
+        var page = await Opened();
+
+        Assert.Equal([true, true, false], page.Run.Groups.Select(static g => g.Runs[0].CanRerun));   // the engine refuses a step after a failed one (SND-GRAPH-126)
+    }
+
+    [Fact]
+    public async Task A_step_in_a_for_each_body_offers_none_but_the_for_each_step_does()
+    {
+        ServeNodes("succeeded", ("start", 0, "succeeded"), ("each", 0, "succeeded"), ("body", 1, "succeeded"), ("body", 2, "succeeded"));
+
+        var page = await Opened();
+
+        Assert.True(Row(page, "each").CanRerun);
+        Assert.All(page.Run.Groups.Single(static g => string.Equals(g.Node, "body", StringComparison.Ordinal)).Runs, static r => Assert.False(r.CanRerun));
+    }
+
+    [Fact]
+    public async Task The_failed_step_has_its_action_on_the_failure_card_and_not_twice()
+    {
+        _f.ServeRun("failed");
+
+        var page = await Opened();
+
+        Assert.True(page.Run.Failure?.CanRerun);
+        Assert.False(Row(page, "agent").CanRerun);   // the card carries it
+        Assert.True(Row(page, "start").CanRerun);
+    }
+
+    [Fact]
+    public async Task Pressing_it_sends_one_rerun_with_the_step_and_opens_the_new_run()
+    {
+        ServeNewRun();
+        var page = await Opened();
+
+        await Row(page, "agent").Rerun(Token);
+
+        Assert.Equal([(RunId, "agent")], _f.Server.RerunWorkflowRuns);
+        Assert.Equal(NewRun, page.Run.Id);
+        Assert.True(page.IsRun);
+    }
+
+    [Fact]
+    public async Task The_failure_cards_action_sends_the_failed_step()
+    {
+        _f.ServeRun("failed");
+        ServeNewRun();
+        var page = await Opened();
+
+        await page.Run.Failure!.Rerun(Token);
+
+        Assert.Equal([(RunId, "agent")], _f.Server.RerunWorkflowRuns);
+        Assert.Equal(NewRun, page.Run.Id);
+    }
+
+    [Fact]
+    public async Task A_second_press_while_the_call_is_on_the_way_sends_nothing()
+    {
+        ServeNewRun();
+        var page = await Opened();
+        var held = new TaskCompletionSource();
+        _f.Server.RerunWorkflowRunGate = held;
+        var row = Row(page, "agent");
+
+        var first = row.Rerun(Token);
+        Assert.False(row.CanPressRerun);
+        Assert.Equal("Re-running…", row.RerunText);
+        await row.Rerun(Token);
+        held.SetResult();
+        await first;
+
+        _ = Assert.Single(_f.Server.RerunWorkflowRuns);
+    }
+
+    [Fact]
+    public async Task A_refusal_shows_its_message_stays_on_the_run_and_the_action_comes_back()
+    {
+        _f.Server.RerunWorkflowRunAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-GRAPH-126", "an earlier step failed");
+        var page = await Opened();
+        var row = Row(page, "agent");
+
+        await row.Rerun(Token);
+
+        Assert.StartsWith("Couldn't re-run from this step.", page.Run.NoticeText, StringComparison.Ordinal);
+        Assert.Equal(RunId, page.Run.Id);
+        Assert.True(Row(page, "agent").CanPressRerun);
+        Assert.True(row.CanPressRerun);
+    }
+
+    [Theory]
+    [InlineData("queued", "The re-run is queued: another run of this workflow is still going.")]
+    [InlineData("skipped", "The re-run was skipped: another run of this workflow is in flight.")]
+    public async Task A_queued_or_skipped_re_run_says_so_and_stays_on_the_run(string status, string note)
+    {
+        _f.Server.RerunWorkflowRunAnswer = new RouteAnswer(HttpStatusCode.OK, $$"""{"run":"{{NewRun}}","status":"{{status}}","source":"{{RunId}}","restored":[],"rerun":[]}""");
+        var page = await Opened();
+
+        await Row(page, "agent").Rerun(Token);
+
+        Assert.Equal(note, page.Run.NoticeText);
+        Assert.Equal(RunId, page.Run.Id);
+    }
+
+    [Fact]
+    public async Task A_run_that_is_a_re_run_says_which_run_and_step_it_re_ran_and_the_line_opens_that_run()
+    {
+        var run = Golden("workflow-runs-run", "finished");
+        run["id"] = NewRun;
+        run["trigger"] = JsonNode.Parse($$"""{"kind":"rerun","of":"{{RunId}}","fromNode":"agent"}""");
+        run["triggerKind"] = "rerun";
+        _f.Server.WorkflowRunAnswers[NewRun] = new RouteAnswer(HttpStatusCode.OK, run.ToJsonString());
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+
+        await page.OpenRun(NewRun, Token);
+
+        Assert.True(page.Run.HasRerunOf);
+        Assert.Equal("Re-run of run #1 from Check the repos", page.Run.RerunOfText);   // the step's title in the revision, not its id
+        Assert.Equal("Started by a re-run", page.Run.TriggerText);
+        await page.OpenRun(page.Run.RerunOfId, Token);
+        Assert.Equal(RunId, page.Run.Id);
+        Assert.False(page.Run.HasRerunOf);
+    }
+}
