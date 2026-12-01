@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Reviews;
 
-/// <summary>A Reviews list that could not be read has Try again and no raw code in its line (#3065).</summary>
+/// <summary>A Reviews list that could not be read has Retry and no raw code in its line (#3065).</summary>
 [Lane(TestLane.Unit)]
 public sealed class ReviewsRetryTests
 {
@@ -19,7 +19,7 @@ public sealed class ReviewsRetryTests
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal((true, "Try again", "Couldn't read your PRs just now. Github returned 502"), (page.HasError, page.RetryText, page.Error));
+        Assert.Equal((true, "Retry", "Couldn't read your PRs just now. Github returned 502"), (page.HasError, page.RetryText, page.Error));
         Assert.DoesNotContain("SND-REVIEW-502", page.Error, StringComparison.Ordinal);
     }
 

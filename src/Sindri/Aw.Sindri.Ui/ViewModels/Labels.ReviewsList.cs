@@ -136,9 +136,36 @@ internal static partial class Labels
         : age.TotalDays < 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalHours} h")
         : string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays} d");
 
-    /// <summary>The Reviews list's Try again button.</summary>
-    internal const string ReviewsRetry = "Try again";
-
     /// <summary>The page when a read failed: the reason follows (never the code).</summary>
     internal static string ReviewsFailed(Error error) => "Couldn't read your PRs just now. " + Capitalised(error.Message);
+
+    /// <summary>What the Reviews page is for, over a login prompt.</summary>
+    internal const string ReviewsLoginPageLine = "Your open PRs and the ones waiting on your review.";
+
+    /// <summary>The Reconnect button.</summary>
+    internal const string ReviewsReconnect = "Reconnect GitHub";
+
+    /// <summary>The Retry button.</summary>
+    internal const string ReviewsRetry = "Retry";
+
+    /// <summary>The words over the typed login box when a fix is offered first.</summary>
+    internal const string ReviewsLoginOrType = "Or type your GitHub login";
+
+    /// <summary>The words over the typed login box when it is the only way.</summary>
+    internal const string ReviewsLoginType = "Type your GitHub login";
+
+    /// <summary>The typed login box's placeholder.</summary>
+    internal const string ReviewsLoginPlaceholder = "octocat";
+
+    /// <summary>The connection gave no login and nothing says why.</summary>
+    internal static string ReviewsLoginUnread(string connection) => $"Sindri couldn't read your login from GitHub ({connection}).";
+
+    /// <summary>The connection's token is refused or gone.</summary>
+    internal static string ReviewsLoginSignIn(string connection) => $"GitHub turned down Sindri's sign-in for {connection}.";
+
+    /// <summary>GitHub did not answer.</summary>
+    internal static string ReviewsLoginUnreachable(string connection) => $"GitHub didn't answer for {connection}.";
+
+    /// <summary>The connection is a GitHub host Sindri doesn't read logins from.</summary>
+    internal static string ReviewsLoginUnsupportedHost(string connection) => $"Sindri can't read your login from {connection}'s GitHub host.";
 }

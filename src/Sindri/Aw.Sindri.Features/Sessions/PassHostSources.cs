@@ -66,7 +66,10 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
 
     private TmuxServerView? Ask(string socket)
     {
-        var (outcome, result) = pass.Run("tmux", _serverOf.GetValueOrDefault(socket), token => tmux.Read(socket, token));
+        // A socket named by TMUX has no known server pid: key it by name. GetValueOrDefault gave pid 0, which Prune drops every pass (no process 0),
+        // so a read that ignores cancel was started again on every pass (#4735).
+        int? server = _serverOf.TryGetValue(socket, out var pid) ? pid : null;
+        var (outcome, result) = pass.Run("tmux", server, token => tmux.Read(socket, token));
         if (outcome != SourceOutcome.Done)
         {
             pass.Note("tmux", outcome);
