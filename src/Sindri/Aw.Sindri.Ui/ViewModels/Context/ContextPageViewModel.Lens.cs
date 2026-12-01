@@ -49,9 +49,8 @@ internal sealed partial class ContextPageViewModel
     /// <summary>Whether there is a refusal to show.</summary>
     public bool HasProblem => Problem.Length > 0;
 
-    /// <summary>True when the last search found nothing, or several items: a plain sentence with one action, not the refusal banner (#3677).</summary>
-    public bool IsMiss => HasProblem
-        && (string.Equals(_problemCode, "SND-CONTEXT-003", StringComparison.Ordinal) || string.Equals(_problemCode, "SND-CONTEXT-037", StringComparison.Ordinal));
+    /// <summary>True when the last search found nothing, or several items, or none of an answer's items are on the map: a plain sentence with one action, not the refusal banner (#3677).</summary>
+    public bool IsMiss => HasProblem && _problemIsMiss;
 
     /// <summary>Whether the refusal banner shows: a refusal that is not a miss.</summary>
     public bool ShowBanner => HasProblem && !IsMiss;

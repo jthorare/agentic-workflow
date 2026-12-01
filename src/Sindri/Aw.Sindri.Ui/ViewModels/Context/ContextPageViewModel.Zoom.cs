@@ -27,7 +27,7 @@ internal sealed partial class ContextPageViewModel
         if (Whole.SearchesAsList)
         {
             Whole.ShowSearchList(hits);   // above 60 nodes the matches are the ranked list, never a zoom on the canvas (#3674); a search on a search's list replaces it
-            Problem = hits.Count == 0 ? Labels.ContextWholeNoMatch : string.Empty;
+            SetProblem(hits.Count == 0 ? Labels.ContextWholeNoMatch : string.Empty, miss: hits.Count == 0);
             Head = Whole.Head;
             ChangedWhole();
             OnChanged(nameof(IsZoomedIn));
@@ -44,7 +44,7 @@ internal sealed partial class ContextPageViewModel
 
         if (!zoomed)
         {
-            SetProblem(Labels.ContextWholeNoMatch);
+            SetProblem(Labels.ContextWholeNoMatch, miss: true);
         }
 
         Head = Whole.Head;

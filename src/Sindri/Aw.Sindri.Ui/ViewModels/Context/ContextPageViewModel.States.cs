@@ -90,18 +90,24 @@ internal sealed partial class ContextPageViewModel
     public ControlViewModel? ProblemFix => HasProblem && string.Equals(_problemCode, NoMapCode, StringComparison.Ordinal) ? BuildControl ??= MakeBuildControl() : null;
 
     private string? _problemCode;
+    private bool _problemIsMiss;
 
-    // The sentence and its code change together, so a code never outlives the words it came with.
-    private void SetProblem(string text, string? code = null)
+    // The sentence, its code and its miss mark change together, so none outlives the words it came with.
+    private void SetProblem(string text, string? code = null, bool miss = false)
     {
         Problem = text;
         _problemCode = code;
+        _problemIsMiss = miss;
     }
+
+    // A search that found nothing, or several items: the two refusals that read as a plain sentence with Clear (#3677).
+    private static bool IsSearchMissCode(string code) =>
+        string.Equals(code, "SND-CONTEXT-003", StringComparison.Ordinal) || string.Equals(code, "SND-CONTEXT-037", StringComparison.Ordinal);
 
     // The banner for a refused read: its plain words, and its code so the banner knows which fix to offer.
     private void ShowProblem(Error error, string? words = null)
     {
-        SetProblem(words ?? Labels.ContextProblem(error.Code, error.Message), error.Code);
+        SetProblem(words ?? Labels.ContextProblem(error.Code, error.Message), error.Code, IsSearchMissCode(error.Code));
         OnChanged(nameof(ProblemFix));
     }
 
