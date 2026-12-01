@@ -131,4 +131,15 @@ public interface IRecordStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>One row per project, ordered by title then key; none for a source with no projects.</returns>
     public ValueTask<Result<IReadOnlyList<ProjectRow>>> ProjectFacts(SourceId source, RecordAudience audience, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Picks the open pull requests of a source a sync tick reads again (#4645): not removed, not blocked, state Open, and either 'mergeable' or the head branch unknown in the stored pull facts,
+    /// or the record's sync time at or before <paramref name="staleBefore"/>. The longest unread first, the key (ordinal) breaking a tie, at most <paramref name="limit"/>; one query, no links read.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="staleBefore">A record synced at or before this instant is due whatever its facts.</param>
+    /// <param name="limit">The most keys, 1 to 1,000.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The due keys in the order above; none when nothing is due.</returns>
+    public ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken);
 }

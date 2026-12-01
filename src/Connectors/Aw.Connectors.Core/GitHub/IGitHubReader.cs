@@ -36,6 +36,14 @@ public interface IGitHubReader
     /// <returns>The detail (a rate limit is a value in the result), or an error from the Connectors catalogue.</returns>
     public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, CancellationToken cancellationToken);
 
+    /// <summary>Reads a pull request as above, but when its head commit is <paramref name="knownHead"/> skips GET /pulls/{n}/files (#4645): the detail then has no paths.</summary>
+    /// <param name="repo">'owner/name'.</param>
+    /// <param name="number">The pull request number.</param>
+    /// <param name="knownHead">The head commit the caller already holds the paths of; null reads the paths always.</param>
+    /// <param name="cancellationToken">The caller's cancellation.</param>
+    /// <returns>The detail (a rate limit is a value in the result), or an error from the Connectors catalogue.</returns>
+    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, string? knownHead, CancellationToken cancellationToken);
+
     /// <summary>Reads who reviewed a pull request and how far it has moved since: each reviewer's latest review (GET /pulls/{n}/reviews, pending ones skipped), then one compare against <paramref name="head"/> per distinct reviewed commit that is not the head.</summary>
     /// <param name="repo">'owner/name'.</param>
     /// <param name="number">The pull request number.</param>
