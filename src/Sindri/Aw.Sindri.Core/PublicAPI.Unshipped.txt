@@ -25868,3 +25868,19 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.<Clone>$() -> Aw.Sindri.Core.Projects.Truth.ProjectHealthRule!
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.Deconstruct(out Aw.Sindri.Core.Projects.Truth.ProjectTruthLevel? Level, out string! Text) -> void
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.Equals(Aw.Sindri.Core.Projects.Truth.ProjectHealthRule? other) -> bool
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.Level.get -> Aw.Sindri.Core.Projects.Truth.ProjectTruthLevel?
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.Level.init -> void
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.ProjectHealthRule(Aw.Sindri.Core.Projects.Truth.ProjectTruthLevel? Level, string! Text) -> void
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.Text.get -> string!
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.Text.init -> void
+Aw.Sindri.Core.Projects.Truth.ProjectHealthRules
+static Aw.Sindri.Core.Projects.Truth.ProjectHealthRules.All.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Truth.ProjectHealthRule!>!
+override Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.GetHashCode() -> int
+override Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.ToString() -> string!
+static Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.operator !=(Aw.Sindri.Core.Projects.Truth.ProjectHealthRule? left, Aw.Sindri.Core.Projects.Truth.ProjectHealthRule? right) -> bool
+static Aw.Sindri.Core.Projects.Truth.ProjectHealthRule.operator ==(Aw.Sindri.Core.Projects.Truth.ProjectHealthRule? left, Aw.Sindri.Core.Projects.Truth.ProjectHealthRule? right) -> bool

@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Projects.Cards;
+using Aw.Sindri.Core.Projects.Truth;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.GetProject;
@@ -9,4 +10,5 @@ namespace Aw.Sindri.Features.GetProject;
 /// <param name="Freshness">The freshness line's parts.</param>
 /// <param name="Project">The card.</param>
 /// <param name="Hidden">Whether it sits in the Hidden fold.</param>
-public sealed record GetProjectResponse(AsOf AsOf, string? Viewer, IReadOnlyList<ProjectFreshnessRow> Freshness, ProjectCard Project, bool Hidden);
+/// <param name="HealthRules">The fixed rules behind the derived health, for the peek (issue 3168).</param>
+public sealed record GetProjectResponse(AsOf AsOf, string? Viewer, IReadOnlyList<ProjectFreshnessRow> Freshness, ProjectCard Project, bool Hidden, IReadOnlyList<ProjectHealthRule>? HealthRules = null);

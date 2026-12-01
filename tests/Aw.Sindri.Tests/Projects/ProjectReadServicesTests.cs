@@ -1,6 +1,7 @@
 using Aw.Context.Testing.Engine;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Projects.Truth;
 using Aw.Sindri.Features.GetProject;
 using Aw.Sindri.Features.ListProjects;
 using Aw.Sindri.Features.ProjectFacts;
@@ -102,5 +103,18 @@ public sealed class ProjectReadServicesTests
         var result = await Get().Handle(new GetProjectRequest("not a project"), Token);
 
         Expect.Equal(SindriErrors.ProjectNotFound.Code, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task GetProject_serves_the_fixed_health_rules_the_derivation_reads()
+    {
+        await _h.SeedHandMade();
+        using var entered = _h.Human();
+
+        var result = await Get().Handle(new GetProjectRequest(ProjectRows.HandMadeId.Value), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.NotNull(result.Value.HealthRules);
+        Assert.Equal(ProjectHealthRules.All, result.Value.HealthRules);
     }
 }
