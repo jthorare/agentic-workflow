@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Aw.Connectors.Core.GitHub;
 using Aw.Connectors.Features;
-using Aw.Connectors.Infrastructure.GitHub;
 using Aw.Connectors.Testing;
 using Aw.Connectors.Testing.GitHub;
 using Aw.Context.Core.Audience;
@@ -92,7 +91,7 @@ public sealed class ContextReviewFactsTests
         var server = new FakeGitHubServer()
             .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest())
             .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x"));
-        var reader = new GitHubClient(new HttpClient(server), new GitHubClientSettings(), new PublicHost(), TimeProvider.System);
+        var reader = GitHubWireReader.Over(server, TimeProvider.System);
         var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton<IGitHubReader>(reader).AddConnectorsFeatures().BuildServiceProvider();
         var settings = GitHubSettings.Create(["acme/api"], token: null, host: null, allowPrivateHost: false, commentCap: null).Value;
         var connector = provider.GetRequiredService<IGitHubConnectorFactory>().Create(settings, reader, TimeSpan.FromDays(30));
@@ -104,11 +103,6 @@ public sealed class ContextReviewFactsTests
 
         var pull = Assert.Single(snapshot.Pulls);
         Assert.Equal(("feat/x", false), (pull.HeadRef, pull.Mergeable));
-    }
-
-    private sealed class PublicHost : IHostResolver
-    {
-        public ValueTask<IReadOnlyList<System.Net.IPAddress>> Resolve(string host, CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<System.Net.IPAddress>>([System.Net.IPAddress.Parse("140.82.112.5")]);
     }
 
     private sealed class FakeNow(DateTimeOffset now) : TimeProvider

@@ -19,6 +19,5 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Aw.Connectors.Tests" />
     <InternalsVisibleTo Include="Aw.Connectors.Testing" />
-    <InternalsVisibleTo Include="Aw.Sindri.Tests" />
   </ItemGroup>
 </Project>

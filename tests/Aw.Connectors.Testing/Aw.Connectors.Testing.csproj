@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Connectors/Aw.Connectors.Core/Aw.Connectors.Core.csproj" />
     <ProjectReference Include="../../src/Connectors/Aw.Connectors.Features/Aw.Connectors.Features.csproj" />
+    <ProjectReference Include="../../src/Connectors/Aw.Connectors.Infrastructure/Aw.Connectors.Infrastructure.csproj" />
     <ProjectReference Include="../Aw.Kernel.Testing/Aw.Kernel.Testing.csproj" />
   </ItemGroup>
 </Project>

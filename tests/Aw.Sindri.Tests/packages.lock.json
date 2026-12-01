@@ -609,6 +609,7 @@
         "dependencies": {
           "Aw.Connectors.Core": "[1.0.0, )",
           "Aw.Connectors.Features": "[1.0.0, )",
+          "Aw.Connectors.Infrastructure": "[1.0.0, )",
           "Aw.Kernel.Testing": "[1.0.0, )"
         }
       },

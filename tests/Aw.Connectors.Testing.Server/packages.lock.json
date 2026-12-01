@@ -61,11 +61,20 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.connectors.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Connectors.Core": "[1.0.0, )",
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
       "aw.connectors.testing": {
         "type": "Project",
         "dependencies": {
           "Aw.Connectors.Core": "[1.0.0, )",
           "Aw.Connectors.Features": "[1.0.0, )",
+          "Aw.Connectors.Infrastructure": "[1.0.0, )",
           "Aw.Kernel.Testing": "[1.0.0, )"
         }
       },
