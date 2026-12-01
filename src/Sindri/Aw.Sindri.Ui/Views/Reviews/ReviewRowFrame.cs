@@ -17,17 +17,16 @@ internal sealed class ReviewRowFrame : Border
     /// <summary>Opens the row's review page, as Enter does.</summary>
     internal void Invoke() => RaiseEvent(new RoutedEventArgs(InvokedEvent));
 
-    /// <inheritdoc />
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
-    {
-        base.OnPointerReleased(e);
+    /// <summary>Makes the frame; a left click on it opens the PR even when a parent list's selection handling has marked the release handled.</summary>
+    public ReviewRowFrame() => AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble, handledEventsToo: true);
 
-        // A left click on the row opens the PR, as Enter does; a click that landed on a button inside the row is that control's own.
-        if (!e.Handled && e.InitialPressMouseButton == MouseButton.Left && new Rect(Bounds.Size).Contains(e.GetPosition(this))
+    // A left click on the row opens the PR, as Enter does; a click that landed on a button inside the row is that control's own.
+    private void OnReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.Left && new Rect(Bounds.Size).Contains(e.GetPosition(this))
             && !(e.Source is Visual source && source.GetSelfAndVisualAncestors().TakeWhile(v => !ReferenceEquals(v, this)).Any(v => v is Button)))
         {
             Invoke();
-            e.Handled = true;
         }
     }
 
