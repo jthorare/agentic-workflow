@@ -17,9 +17,12 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
     /// <summary>The most of a transcript's end that is read.</summary>
     public const int TailBytes = 256 * 1024;
 
+    /// <summary>The source of an ok reading whose transcript still ends in a stop that has passed its reset.</summary>
+    internal const string ResetPassed = "transcript, reset passed";
+
     private sealed record Look(bool Readable, UsageStop? Stop, string? Why);
 
-    private sealed record PaneLook(bool Readable, PaneUsage? Usage, string? Why);
+    private sealed record PaneLook(bool Readable, PaneUsage? Usage, string? Why, bool AtPrompt = false);
 
     /// <summary>Reads every lane but the meta lane, then the meta.</summary>
     /// <param name="team">The team.</param>
@@ -101,7 +104,7 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
         var capture = await pane.Capture(tmuxSession, cancellationToken).ConfigureAwait(false);
         return capture.IsError
             ? new PaneLook(Readable: false, Usage: null, "the pane can't be read: " + capture.Error.Message.ReplaceLineEndings(" "))
-            : new PaneLook(Readable: true, UsagePane.Read(capture.Value, reference, clock.LocalTimeZone), Why: null);
+            : new PaneLook(Readable: true, UsagePane.Read(capture.Value, reference, clock.LocalTimeZone), Why: null, UsagePane.AtEmptyPrompt(capture.Value));
     }
 
     private async ValueTask<UsageReading> Combine(string subject, string tmuxSession, Look transcript, UsageConfig usage, CancellationToken cancellationToken)
@@ -116,11 +119,14 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
         var fromPane = screen.Usage is { Stop: not null, Current: true } ? screen.Usage : null;
 
         // A transcript only says the last turn was the stop. Once its reset and the margin have passed, the window is back
-        // (#4661). A stop the pane still shows stays limited: that is the watch's cue to resume the lane.
-        var fromTranscript = fromPane is null && transcript.Stop is { ResetsAt: { } resets } && now >= resets + TimeSpan.FromSeconds(usage.ResumeMarginSeconds)
-            ? null
-            : transcript.Stop;
-        return Verdict(subject, fromPane, fromTranscript);
+        // (#4661). A stop the pane still shows stays limited: that is the watch's cue to resume the lane. A lane whose
+        // last turn is still the stop has done nothing since, so an empty idle prompt means it waits to be resumed.
+        if (fromPane is null && transcript.Stop is { ResetsAt: { } resets } && now >= resets + TimeSpan.FromSeconds(usage.ResumeMarginSeconds))
+        {
+            return new UsageReading(subject, UsageState.Ok, Stop: null, Idle: screen.Readable && screen.AtPrompt, Reason: null, ResetPassed);
+        }
+
+        return Verdict(subject, fromPane, transcript.Stop);
     }
 
     // Limited when either source shows a stop; the stop with a reset time wins.
