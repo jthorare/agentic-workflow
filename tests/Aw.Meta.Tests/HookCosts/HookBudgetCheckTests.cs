@@ -313,7 +313,7 @@ public sealed class HookBudgetCheckTests
 
         var outcome = await Check();
 
-        Assert.Equal<string?>([null, "hook b.gate of session sess-a"], [.. outcome.Over.Select(static e => e.FlagHeldBy)], StringComparer.Ordinal);
+        Assert.Equal([null, "hook b.gate of session sess-a"], [.. outcome.Over.Select(static e => e.FlagHeldBy)], StringComparer.Ordinal);
         using var state = JsonDocument.Parse(_store.Kept ?? string.Empty);
         var entries = state.RootElement.GetProperty("over").EnumerateArray().ToList();
         Assert.False(entries[0].TryGetProperty("flagHeldBy", out _));
