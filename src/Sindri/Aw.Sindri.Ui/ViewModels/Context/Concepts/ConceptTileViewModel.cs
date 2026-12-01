@@ -59,9 +59,10 @@ internal sealed class ConceptTileViewModel
     /// <summary>Whether the card shows the new suggested pages line.</summary>
     public bool HasNewSuggested => NewSuggested > 0;
 
-    /// <summary>The same card with its new suggested pages line gone (the owner opened the concept's Pages section).</summary>
+    /// <summary>The same card with its new suggested pages count set (0 drops the line).</summary>
+    /// <param name="count">How many suggested pages are still unseen.</param>
     /// <returns>The new card.</returns>
-    internal ConceptTileViewModel WithoutNewSuggested() => new(Id, Name, Summary, Size, IsSetByPerson, Terms, _open) { Card = Card, Pages = Pages, SuggestedPages = SuggestedPages, LastChanged = LastChanged, Zone = Zone };
+    internal ConceptTileViewModel WithNewSuggested(int count) => new(Id, Name, Summary, Size, IsSetByPerson, Terms, _open) { Card = Card, Pages = Pages, SuggestedPages = SuggestedPages, NewSuggested = count, LastChanged = LastChanged, Zone = Zone };
 
     /// <summary>The summary; empty when the server gave none.</summary>
     public string Summary { get; }
