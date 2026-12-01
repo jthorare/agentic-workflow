@@ -24,5 +24,5 @@ internal sealed partial class ContextPageViewModel
     // The concepts the question's anchors landed in, each once, in order; ids the concept layer does not hold cannot be opened, so they are left out.
     private void ShowBreadcrumb(List<string> landed) =>
         Breadcrumb = [.. landed.Distinct(StringComparer.Ordinal).Select(id => (id, tile: Concepts.Find(id))).Where(c => c.tile is not null)
-            .Select((c, i) => new ConceptCrumb(c.id, c.tile!.Name, i == 0 ? string.Empty : Labels.ContextBreadcrumbJoin))];
+            .Select((c, i) => new ConceptCrumb(c.id, c.tile!.Name, i == 0 ? string.Empty : Labels.ContextBreadcrumbJoin))];   // why: the Where above keeps only found tiles
 }
