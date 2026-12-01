@@ -15,11 +15,11 @@ public static partial class NoteDailyTemplate
     public static string Render(string? template, string title, DateOnly date, TimeOnly time) =>
         string.IsNullOrWhiteSpace(template)
             ? "## Today\n\n## Captured\n"
-            : Variable().Replace(template, m => m.Groups[1].Value switch
+            : Variable.Replace(template, m => m.Groups["v"].Value switch
             {
                 "title" => title,
                 "time" => time.ToString("HH:mm", CultureInfo.InvariantCulture),
-                _ => Tokens().Replace(m.Groups[2].Value, t => Token(t.Value, date, time)),
+                _ => Tokens.Replace(m.Groups["f"].Value, t => Token(t.Value, date, time)),
             });
 
     // Obsidian spells formats the moment.js way: YYYY, MM, DD, dddd; text in [brackets] is literal.
@@ -45,11 +45,11 @@ public static partial class NoteDailyTemplate
 
     /// <summary>The moment tokens and [literal] escapes this toolkit knows.</summary>
     /// <returns>The pattern.</returns>
-    internal static Regex TokenPattern() => Tokens();
+    internal static Regex TokenPattern() => Tokens;
 
-    [GeneratedRegex(@"\{\{(title|time|date:([^}]*))\}\}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Variable();
+    [GeneratedRegex(@"\{\{(?<v>title|time|date:(?<f>[^}]*))\}\}", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Variable { get; }
 
-    [GeneratedRegex(@"\[[^\]]*\]|YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|DD|D|HH|mm", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Tokens();
+    [GeneratedRegex(@"\[[^\]]*\]|YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|DD|D|HH|mm", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Tokens { get; }
 }

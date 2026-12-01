@@ -17,9 +17,9 @@ public static partial class NoteOpenTasks
             var open = new List<string>();
             foreach (var line in text.Split('\n'))
             {
-                if (Checkbox().Match(line) is { Success: true } m && seen.Add(m.Groups[2].Value) && m.Groups[1].Value == " ")
+                if (Checkbox.Match(line) is { Success: true } m && seen.Add(m.Groups["t"].Value) && m.Groups["b"].Value == " ")
                 {
-                    open.Add(m.Groups[2].Value);
+                    open.Add(m.Groups["t"].Value);
                 }
             }
 
@@ -29,6 +29,6 @@ public static partial class NoteOpenTasks
         return tasks;
     }
 
-    [GeneratedRegex(@"^\s*[-*]\s+\[( |x|X)\]\s+(.+?)\s*$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Checkbox();
+    [GeneratedRegex(@"^\s*[-*]\s+\[(?<b> |x|X)\]\s+(?<t>.+?)\s*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Checkbox { get; }
 }

@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Core.Notes;
 
-/// <summary>The three keys Sindri takes from a vault's <c>.obsidian/daily-notes.json</c> (notes page spec §4.2).</summary>
+/// <summary>The three keys Sindri takes from a vault's ".obsidian/daily-notes.json" (notes page spec §4.2).</summary>
 /// <param name="folder">Where Obsidian keeps daily notes, or null.</param>
 /// <param name="format">Obsidian's (moment.js) date format of the file name, or null.</param>
 /// <param name="template">The template note, or null.</param>

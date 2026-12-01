@@ -14,13 +14,10 @@ public static class NotePath
         }
 
         var path = relative.EndsWith('/') ? relative[..^1] : relative;
-        if (path.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        var parts = path.Split('/');
-        var drive = parts[0] is [var letter, ':', ..] && char.IsAsciiLetter(letter);
-        return drive || parts.Any(p => p.Length == 0 || string.Equals(p, ".", StringComparison.Ordinal) || string.Equals(p, "..", StringComparison.Ordinal)) ? null : path;
+        return path.Length == 0 ? string.Empty : BadParts(path.Split('/')) ? null : path;
     }
+
+    private static bool BadParts(string[] parts) =>
+        (parts[0] is [var letter, ':', ..] && char.IsAsciiLetter(letter))
+        || parts.Any(p => p.Length == 0 || string.Equals(p, ".", StringComparison.Ordinal) || string.Equals(p, "..", StringComparison.Ordinal));
 }
