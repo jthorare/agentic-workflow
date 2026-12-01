@@ -1,3 +1,4 @@
+using Aw.Context.Core;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Infrastructure.Store;
@@ -11,8 +12,11 @@ internal sealed partial class SqliteRecordStore
 {
     public async ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 1000);
+        if (limit is < 1 or > 1000)
+        {
+            return ContextErrors.QueryInvalid.With("a pick returns 1 to 1,000 keys");
+        }
+
         var read = await BeginRead(cancellationToken).ConfigureAwait(false);
         if (read.IsError || read.Value is not { } session)
         {
