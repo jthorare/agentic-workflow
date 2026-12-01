@@ -144,6 +144,16 @@ internal static class NeedsYouRows
         Cli = "sindri recipe approve " + id,
     };
 
+    /// <summary>A failed live run of a workflow: the row's open route is the run's own page (#4019).</summary>
+    internal static NeedsYouEntry RunFailed(string run = "morning-check@1:1") => new("run-failed:" + run, NeedsYouUrgency.Colour)
+    {
+        Kind = "run-failed",
+        Title = "Run of morning-check failed",
+        Label = "workflow · run failed",
+        Subject = new NeedsYouSubject("workflow-run", "morning-check.1:1"),
+        Open = new NeedsYouOpenView("workflow-run/" + run, "Open the run"),
+    };
+
     /// <summary>A pulse row with just an id, for lists that need many.</summary>
     internal static NeedsYouEntry Many(int n)
     {

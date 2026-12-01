@@ -73,4 +73,7 @@ internal enum DeepLinkKind
 
     /// <summary>'linear/&lt;KEY&gt;': a Linear issue's read-only sheet (Linear hub spec §3), such as 'linear/ENG-12'; the same text as the sindri://linear/ENG-12 link.</summary>
     Issue,
+
+    /// <summary>'workflow-run/&lt;slug&gt;@&lt;rev&gt;:&lt;n&gt;': one workflow run's page over the Workflows page, the route a run-failed row serves; the subject is the run id.</summary>
+    WorkflowRun,
 }

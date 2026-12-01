@@ -139,6 +139,7 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
         ("linear", DeepLinkKind.Issue),
         ("connection", DeepLinkKind.Connection),
         ("memory", DeepLinkKind.Memory),
+        ("workflow-run", DeepLinkKind.WorkflowRun),
     ];
 
     // Each kind's own rule for its subject.
