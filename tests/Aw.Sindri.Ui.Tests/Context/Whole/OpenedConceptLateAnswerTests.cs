@@ -228,7 +228,7 @@ public sealed class OpenedConceptLateAnswerTests
         var seen = await Seen(prefs);
         Expect.Equal("other-repo", page.SelectedRepo);
         Expect.True(!page.Whole.ShowPages, "after the repo filter changed, the section shows");
-        Expect.Sequence([], page.Whole.Pages.Rows.Select(static r => r.Name));
+        Expect.Equal(0, page.Whole.Pages.Rows.Count);
         Expect.True(!seen.Contains(Availability, StringComparer.Ordinal), "after the repo filter changed, the seen store holds: " + string.Join(", ", seen));
     }
 }
