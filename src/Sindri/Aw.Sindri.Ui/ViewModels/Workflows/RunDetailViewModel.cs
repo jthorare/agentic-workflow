@@ -1,20 +1,18 @@
-using System.Text.Json;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>One run with every node's status, input, output and error. Nodes keep the order they were served in, grouped by node id.</summary>
-internal sealed class RunDetailViewModel(ISindriApi api, TimeProvider clock) : ObservableObject
+internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider clock, IClipboard? clipboard = null) : ObservableObject
 {
     private int _reads;
     private Uri? _url;
+    private string? _toMarkSeen;
 
     /// <summary>The run's id.</summary>
     public string Id { get; private set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>"Run morning-check@1:1".</summary>
-    public string TitleText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The served status word; empty before the first answer.</summary>
     public string Status { get; private set => Set(ref field, value); } = string.Empty;
@@ -52,7 +50,7 @@ internal sealed class RunDetailViewModel(ISindriApi api, TimeProvider clock) : O
     /// <summary>True when there is a note under the run's title.</summary>
     public bool HasNotice => NoticeText.Length > 0;
 
-    /// <summary>"Started by manual".</summary>
+    /// <summary>"Started by hand".</summary>
     public string TriggerText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>"Revision 1".</summary>
@@ -61,11 +59,29 @@ internal sealed class RunDetailViewModel(ISindriApi api, TimeProvider clock) : O
     /// <summary>"Started 4m ago" while it is live, "Ended 5m ago" after.</summary>
     public string WhenText { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>"1,200 / 5,000 tokens", "1,200 tokens" with no budget, "1,200 / 1,000 tokens, at its budget" (#4690), or empty when the run used none and has no budget (#3805).</summary>
+    public string TokensText { get; private set { Set(ref field, value); OnChanged(nameof(HasTokens)); } } = string.Empty;
+
+    /// <summary>True when Sindri says the run ended on its own token budget ('tokens.overBudget', whatever budget is served): the tokens line shows in the failed colour (#4550, #4601, #4657).</summary>
+    public bool TokensOver { get; private set => Set(ref field, value); }
+
+    /// <summary>True when the run's tokens are at or over its budget and Sindri does not say the run ended on it: the tokens line shows in the attention colour and says "at its budget" (#4690).</summary>
+    public bool TokensAtBudget { get; private set => Set(ref field, value); }
+
+    /// <summary>True when the header shows the run's tokens.</summary>
+    public bool HasTokens => TokensText.Length > 0;
+
     /// <summary>Why the run failed, as served; empty otherwise.</summary>
     public string ErrorText { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>True when the run has an error.</summary>
-    public bool HasError => ErrorText.Length > 0;
+    /// <summary>True when the run has an error that Sindri gave no sentence for (a run with one shows <see cref="Failure"/> and keeps the text under its Details).</summary>
+    public bool HasError => ErrorText.Length > 0 && Failure is null;
+
+    /// <summary>The failed step in words, or null.</summary>
+    public RunFailureViewModel? Failure { get; private set => Set(ref field, value); }
+
+    /// <summary>True when the failure has a sentence.</summary>
+    public bool HasFailure => Failure is not null;
 
     /// <summary>The run's outputs as indented JSON; empty while none.</summary>
     public string OutputsText { get; private set => Set(ref field, value); } = string.Empty;
@@ -95,7 +111,18 @@ internal sealed class RunDetailViewModel(ISindriApi api, TimeProvider clock) : O
     /// <summary>The sentence for a failed read.</summary>
     public string FailedText { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>Reads one run and shows it.</summary>
+    /// <summary>Opens the run page on one run: reads it, and marks a failed run seen once for this open so its Home row clears.</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="runId">The run.</param>
+    /// <param name="cancellationToken">Cancels the read and the mark.</param>
+    /// <returns>A task that completes when the run is shown or the failure is.</returns>
+    internal Task Open(Uri url, string runId, CancellationToken cancellationToken)
+    {
+        _toMarkSeen = runId;
+        return Read(url, runId, cancellationToken);
+    }
+
+    /// <summary>Reads one run and shows it. A read alone never marks the run seen; only <see cref="Open"/> does.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="runId">The run.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -104,18 +131,7 @@ internal sealed class RunDetailViewModel(ISindriApi api, TimeProvider clock) : O
     {
         var read = ++_reads;
         _url = url;
-        if (!string.Equals(Id, runId, StringComparison.Ordinal))
-        {
-            Id = runId;
-            Groups = [];   // another run: nothing of the old one stays
-            Graph = null;
-            (Status, Tone, NoticeText) = (string.Empty, ChipTone.Neutral, string.Empty);
-            (ChipWord, ChipGlyph, ChipToneWord) = (string.Empty, string.Empty, "neutral");
-            (IsFailed, FailedText) = (false, string.Empty);
-            (TitleText, TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (Labels.WfRunTitle(runId), string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
-            Changed();
-        }
-
+        SwitchTo(runId);
         IsReading = Groups.Count == 0;
         if (IsReading)
         {
@@ -131,36 +147,106 @@ internal sealed class RunDetailViewModel(ISindriApi api, TimeProvider clock) : O
         IsReading = false;
         if (run.IsError)
         {
+            if (string.Equals(_startingId, runId, StringComparison.Ordinal))
+            {
+                ShowStarting(runId);   // the views row is not there yet: not a failure
+                return;
+            }
+
             (IsFailed, FailedText) = (true, Labels.WfRunFailed(run.Error));
             return;
         }
 
+        (_startingId, _timedOutId, DidNotStart) = (null, null, false);   // the run landed, late or not: it replaces the did-not-start page
         (IsFailed, FailedText) = (false, string.Empty);
         Show(run.Value);
+        await MarkSeen(url, run.Value, cancellationToken).ConfigureAwait(true);
+    }
+
+    // A read of another run empties the page first; the old open's mark is not wanted then.
+    private void SwitchTo(string runId)
+    {
+        if (string.Equals(Id, runId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (!string.Equals(_toMarkSeen, runId, StringComparison.Ordinal))
+        {
+            _toMarkSeen = null;
+        }
+
+        Empty(runId);
+    }
+
+    // Another run: nothing of the old one stays.
+    private void Empty(string runId)
+    {
+        Id = runId;
+        Groups = [];
+        Graph = null;
+        (Status, Tone, NoticeText) = (string.Empty, ChipTone.Neutral, string.Empty);
+        (ChipWord, ChipGlyph, ChipToneWord) = (string.Empty, string.Empty, "neutral");
+        (IsFailed, FailedText) = (false, string.Empty);
+        (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+        Failure = null;
+        (_rerunnable, _loopOf, _rerunning) = ([], [], false);
+        ClearRerunOf();
+        Changed();
+    }
+
+    // Once per open: the first read that shows the run failed sends the mark; a run that ended another way has nothing to mark.
+    // The read does not say whether the run is a test run, so the mark goes anyway and Sindri answers Marked=false for one.
+    private async Task MarkSeen(Uri url, WorkflowRunView run, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(_toMarkSeen, run.Id, StringComparison.Ordinal) || RunStatus.IsLive(run.Status))
+        {
+            return;
+        }
+
+        _toMarkSeen = null;
+        if (string.Equals(run.Status, "failed", StringComparison.Ordinal))
+        {
+            _ = await api.MarkWorkflowRunSeen(url, run.Id, cancellationToken).ConfigureAwait(true);   // best effort: a failed mark leaves the Home row, the page shows the run as read
+        }
     }
 
     private void Show(WorkflowRunView run)
     {
         var (glyph, word) = Labels.WfChip(run.Status);
-        TitleText = Labels.WfRunTitle(run.Id);
         (ChipWord, ChipGlyph) = (word, glyph);
         (Status, Tone) = (run.Status, RunStatus.Tone(run.Status));
         ChipToneWord = RunStatus.ToneWord(run.Status);
-        TriggerText = Labels.WfStartedBy(KindOf(run.Trigger));
+        TriggerText = Labels.WfStartedBy(TriggerKindOf(run));
         RevisionText = Labels.WfRunRevision(run.Revision);
+        TokensText = Labels.WfRunTokensLine(run.Tokens);
+        TokensOver = run.Tokens is { OverBudget: true };   // Sindri says it; the app reads no error text (#4657)
+        TokensAtBudget = Labels.WfRunAtBudget(run.Tokens);   // at its cap, not ended on it: attention, not failed (#4690)
         var live = RunStatus.IsLive(run.Status);
         WhenText = live
             ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)
             : Labels.JobWhen(running: false, clock.GetUtcNow() - (run.EndedAt ?? run.StartedAt));
         ErrorText = run.Error ?? string.Empty;
+        ReadLoops(run);
+        _rerunnable = RerunnableSteps(run);
+        _rerunnable.ExceptWith(_loopOf.Keys);   // the engine refuses a step of a loop; its for_each is the step to re-run from
+        ShowRerunOf(run);
+        Failure = KeepingNote(Failure, FailureOf(run));
         OutputsText = WorkflowJson.Pretty(run.Outputs);
-        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode))];
+        var types = NodeTypes(Shape);
+        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key)))];
+        MarkReused();
+        KeepRerunning();
+        // No next-run time on purpose (#4188): this page shows a past run, so its Schedule card carries no "next ..." chip.
         Graph = Shape is { } shape && shape.Revision == run.Revision ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(shape, Statuses(run))) : null;
         Changed();
     }
 
     /// <summary>The run's graph with each node's status, or null when the run walked another revision than the one read (positions belong to a revision).</summary>
     public WorkflowGraphViewModel? Graph { get; private set => Set(ref field, value); }
+
+    /// <summary>What a failed step's Edit step button calls with the step's id: the page opens the workflow on it.</summary>
+    internal Func<string, CancellationToken, Task>? EditStep { get; set; }
 
     /// <summary>The workflow revision the page read, set before <see cref="Read"/>; null draws no graph.</summary>
     internal WorkflowView? Shape { get; set; }
@@ -169,97 +255,17 @@ internal sealed class RunDetailViewModel(ISindriApi api, TimeProvider clock) : O
     /// <param name="cancelling">True while the call is on the way.</param>
     internal void SetCancelling(bool cancelling) => IsCancelling = cancelling;
 
-    /// <summary>
-    /// Take over or Hand back on one agent node: sent once (a press while one is on the way does nothing), the note says what Sindri answered, and a success reads the run again.
-    /// A refusal shows the server's text and reads nothing.
-    /// </summary>
-    /// <param name="node">The node run the button belongs to.</param>
-    /// <param name="takeOver">True for Take over, false for Hand back.</param>
-    /// <param name="cancellationToken">Cancels the call and the read.</param>
-    /// <returns>A task that completes when the answer is shown.</returns>
-    private async Task ControlNode(NodeRunViewModel node, bool takeOver, CancellationToken cancellationToken)
-    {
-        if (_url is not { } url || node.IsBusy || !(takeOver ? node.CanTakeOver : node.CanHandBack))
-        {
-            return;
-        }
-
-        var id = Id;
-        node.IsBusy = true;
-        Note(string.Empty);
-        try
-        {
-            var (ok, note, agent) = await Send(url, id, node, takeOver, cancellationToken).ConfigureAwait(true);
-            if (!string.Equals(Id, id, StringComparison.Ordinal))
-            {
-                return;   // another run is open now
-            }
-
-            Note(note);
-            if (ok)
-            {
-                await Read(url, id, cancellationToken).ConfigureAwait(true);
-                KeepAnswered(node, agent);
-            }
-        }
-        finally
-        {
-            node.IsBusy = false;
-        }
-    }
-
-    // The read can lag the call (the engine writes its marker late), so what Sindri answered wins on the rebuilt row of the same node and item.
-    // A row the read shows with no agent has ended since the call: it keeps no button.
-    private void KeepAnswered(NodeRunViewModel node, string? agent)
-    {
-        var row = Groups.FirstOrDefault(g => string.Equals(g.Node, node.Node, StringComparison.Ordinal))?.Runs.FirstOrDefault(r => r.ItemIndex == node.ItemIndex);
-        if (row is { Agent: not null } && agent is not null)
-        {
-            row.Agent = agent;
-        }
-    }
-
-    private async Task<(bool Ok, string Note, string? Agent)> Send(Uri url, string id, NodeRunViewModel node, bool takeOver, CancellationToken cancellationToken)
-    {
-        var sent = takeOver
-            ? await api.TakeOverAgentNode(url, id, node.Node, node.ItemIndex, cancellationToken).ConfigureAwait(true)
-            : await api.HandBackAgentNode(url, id, node.Node, node.ItemIndex, cancellationToken).ConfigureAwait(true);
-        if (sent.IsSuccess)
-        {
-            return (true, takeOver ? Labels.WfTakeOverDone : Labels.WfHandBackDone, sent.Value.Agent);
-        }
-
-        return (false, takeOver ? Labels.WfTakeOverRefused(sent.Error) : Labels.WfHandBackRefused(sent.Error), null);
-    }
-
     /// <summary>Shows what Cancel said, in words.</summary>
     /// <param name="text">The note; empty clears it.</param>
     internal void Note(string text) => NoticeText = text;
 
-    // a node run per item of a for_each: the last one served speaks for the node
-    private static Dictionary<string, string> Statuses(WorkflowRunView run)
-    {
-        var statuses = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var node in run.Nodes)
-        {
-            statuses[node.Node] = node.Status;
-        }
-
-        return statuses;
-    }
-
     private void Changed()
     {
         OnChanged(nameof(HasError));
+        OnChanged(nameof(HasFailure));
         OnChanged(nameof(HasOutputs));
         OnChanged(nameof(IsError));
         OnChanged(nameof(CanCancel));
         OnChanged(nameof(CanPressCancel));
     }
-
-    // The trigger is the stored object; its "kind" names it. One without a kind reads as an unknown trigger rather than failing the run.
-    private static string KindOf(JsonElement? trigger) =>
-        trigger is { ValueKind: JsonValueKind.Object } t && t.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() is { Length: > 0 } text
-            ? text
-            : Labels.WfUnknownTrigger;
 }

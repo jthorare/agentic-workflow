@@ -21,6 +21,7 @@ namespace Aw.Meta.Infrastructure.Files;
 internal sealed class FileTeamCatalog(TeamLayout layout, ISessionDirectory sessions, JsonSerializerOptions json, TimeProvider clock) : ITeamCatalog
 {
     private const string GatesDirectory = "gates";
+    private const string HookCostsDirectory = "hook-costs";
 
     private readonly string _teamsDirectory = Path.Combine(layout.MetaRoot, "teams");
     private readonly string _legacyConfig = Path.Combine(layout.MetaRoot, "team.json");
@@ -133,8 +134,10 @@ internal sealed class FileTeamCatalog(TeamLayout layout, ISessionDirectory sessi
 
         var entries = Directory.EnumerateFileSystemEntries(layout.MetaRoot).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal).ToList();
         // The database first and team.json last: until the last move the legacy config still names the flat layout.
-        var moved = entries.Where(e => e is not ("teams" or GatesDirectory)).OrderBy(e => e.StartsWith(MetaDatabase.FileName, StringComparison.Ordinal) ? 0 : e == "team.json" ? 2 : 1).ThenBy(e => e, StringComparer.Ordinal).ToList();
+        var moved = entries.Where(e => e is not ("teams" or GatesDirectory or HookCostsDirectory)).OrderBy(e => e.StartsWith(MetaDatabase.FileName, StringComparison.Ordinal) ? 0 : e == "team.json" ? 2 : 1).ThenBy(e => e, StringComparer.Ordinal).ToList();
         var left = entries.Where(e => e == GatesDirectory).Select(e => e + " (not moved: after the migration the sweep roots are teams/<team>/gates, so sweep these gate trees with worktree-sweep before migrating; they are throwaway)").ToList();
+        // The hook budget state is the box's: the hooks' wrapper reads the over flags at meta/hook-costs/over, whatever the team.
+        left.AddRange(entries.Where(e => e == HookCostsDirectory).Select(static e => e + " (not moved: the hook budget state is the box's, and the hooks read its flags here)"));
         return new TeamMigration(name, layout.MetaRoot, target, moved, left, dryRun);
     }
 

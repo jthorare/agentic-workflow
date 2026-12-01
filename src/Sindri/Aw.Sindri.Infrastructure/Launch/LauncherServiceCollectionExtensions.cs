@@ -197,22 +197,32 @@ internal static class LauncherServiceCollectionExtensions
             $"the {which} profile can't be read, so its review.credential variable isn't scrubbed from the Step's environment: {message}") + "\"}");
 
     private static DetectionInputs Detection(IServiceProvider sp, Func<string, string?> environment) =>
-        new(environment, ViewerProcess.OnLoginPath, async ct => (await Create(sp, environment, new ViewerSection("warp")).Probe(ct).ConfigureAwait(false)).Present, TerminalTemplates.Load());
+        new(environment, ViewerProcess.OnLoginPath, async ct => (await Create(sp, environment, new ViewerSection("warp")).Probe(ct).ConfigureAwait(false)).Present, TerminalTemplates.Load())
+        {
+            ResolveTarget = static (program, ct) => ViewerProcess.Output("bash", ["-lc", "readlink -f -- \"$(command -v -- \"$1\")\"", "_", program], ct),
+        };
 
     private static ConfiguredViewer Viewer(IServiceProvider sp, Func<string, string?> environment) =>
         new(sp.GetRequiredService<ReloadingAgentCatalog>(), section => Create(sp, environment, section), Detection(sp, environment));
 
-    private static ITerminalViewer Create(IServiceProvider sp, Func<string, string?> environment, ViewerSection section)
-    {
-        var host = sp.GetRequiredService<TmuxSessionHost>();
-        var time = sp.GetRequiredService<TimeProvider>();
-        return section.Kind switch
+    /// <summary>The viewer adapter for a valid viewer section.</summary>
+    /// <param name="host">The session host the window viewers attach through.</param>
+    /// <param name="time">The clock of the viewers' observation window.</param>
+    /// <param name="environment">The environment reader.</param>
+    /// <param name="section">The viewer section, already checked by the reader.</param>
+    /// <returns>The adapter; 'print' for a kind that opens no window here.</returns>
+    internal static ITerminalViewer Create(ISessionHost host, TimeProvider time, Func<string, string?> environment, ViewerSection section) =>
+        section.Kind switch
         {
             "warp" when !OperatingSystem.IsWindows() => new WarpViewer(WarpOptions(environment), host, time, Redactor.Default),
+            "default-terminal" when !OperatingSystem.IsWindows() => new DefaultTerminalViewer(new DefaultTerminalOptions { GetEnv = environment }, host, time, Redactor.Default),
             "exec-template" => new ExecTemplateViewer(new ExecTemplateOptions(section.Name!, section.Argv!), host, time, Redactor.Default),   // why: a valid section has both
+            "rex" => new PrintViewer(note: PrintViewer.RexNote),   // a stated choice (#4698): Rex is aw-meta-launch's viewer, Sindri has none and prints
             _ => new PrintViewer(),
         };
-    }
+
+    private static ITerminalViewer Create(IServiceProvider sp, Func<string, string?> environment, ViewerSection section) =>
+        Create(sp.GetRequiredService<TmuxSessionHost>(), sp.GetRequiredService<TimeProvider>(), environment, section);
 
     /// <summary>A restart inside the 60 s window must not leave a launch file in Warp's palette (UI spec 6.3): swept once when the launcher service starts, not on each viewer build.</summary>
     private static void WarpSweep(IServiceProvider sp, Func<string, string?> environment)

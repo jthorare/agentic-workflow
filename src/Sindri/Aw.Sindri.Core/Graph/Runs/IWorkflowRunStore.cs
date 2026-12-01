@@ -32,6 +32,19 @@ public interface IWorkflowRunStore
     /// <returns>The run, now running; null when none is queued or another run is running or waiting.</returns>
     public ValueTask<Result<WorkflowRun?>> PromoteOldestQueued(WorkflowId workflow, CancellationToken cancellationToken);
 
+    /// <summary>The live runs of every workflow that ended 'failed' and have not been marked seen, newest first (a test run never counts; the Home failed-run row reads it).</summary>
+    /// <param name="limit">How many runs to keep, the newest first; 1 or more.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The runs; none when every failed run was seen.</returns>
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> FailedUnseen(int limit, CancellationToken cancellationToken);
+
+    /// <summary>Marks a failed run seen. The first mark wins: a run that is already seen keeps its time, and a run that did not fail stays unseen.</summary>
+    /// <param name="id">The run.</param>
+    /// <param name="at">When the owner saw it.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The run after the call, or SND-GRAPH-101.</returns>
+    public ValueTask<Result<WorkflowRun>> MarkSeen(WorkflowRunId id, DateTimeOffset at, CancellationToken cancellationToken);
+
     /// <summary>One run.</summary>
     /// <param name="id">The run.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -51,6 +64,21 @@ public interface IWorkflowRunStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The runs; none when the workflow has none.</returns>
     public ValueTask<Result<IReadOnlyList<WorkflowRun>>> Recent(WorkflowId workflow, int offset, int limit, CancellationToken cancellationToken);
+
+    /// <summary>How many runs a workflow has in every status and mode, test runs included (a delete says how many it keeps, Workflows page spec §4.9).</summary>
+    /// <param name="workflow">The workflow.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The count; 0 when the workflow has none.</returns>
+    public ValueTask<Result<int>> Count(WorkflowId workflow, CancellationToken cancellationToken);
+
+    /// <summary>A workflow's live runs that <paramref name="query"/> keeps (#4334), in the order of <see cref="Recent"/>, one page; the filter is part of the query, so the page cap never hides a match.</summary>
+    /// <param name="workflow">The workflow.</param>
+    /// <param name="query">The statuses, the start-time window and the cursor.</param>
+    /// <param name="offset">How many of the kept runs to skip, 0 or more.</param>
+    /// <param name="limit">How many runs to keep, 1 or more.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The runs; none when nothing matches.</returns>
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> Find(WorkflowId workflow, WorkflowRunQuery query, int offset, int limit, CancellationToken cancellationToken);
 
     /// <summary>Every run in 'running', over all workflows, oldest first (serve start reads it to find runs whose Temporal workflow was never started).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -114,7 +142,7 @@ public interface IWorkflowRunStore
     /// <returns>True when the row was removed; false when it was not running or does not exist.</returns>
     public ValueTask<Result<bool>> Discard(WorkflowRunId id, CancellationToken cancellationToken);
 
-    /// <summary>Writes one node run, replacing the row with the same run, node and item index. Input and output over <see cref="NodeRunLimits.PayloadBytes"/> are cut and 'Truncated' is set.</summary>
+    /// <summary>Writes one node run, replacing the row with the same run, node and item index. Input and output over <see cref="NodeRunLimits.PayloadBytes"/> are cut; 'Truncated' is set only when the output was cut (#3896).</summary>
     /// <param name="nodeRun">The node run.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The node run as stored, or SND-GRAPH-101 when the run does not exist.</returns>

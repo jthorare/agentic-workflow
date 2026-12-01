@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -15,7 +16,7 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The workflow reads (#2258, PR 8a), the routes behind 'sindri wf list|show|runs|run-show' and the workflow_list, workflow_get, workflow_runs and workflow_run_get tools:
-/// GET /sindri/workflows, /sindri/workflows/{slug}, /sindri/workflows/{slug}/runs and /sindri/workflow-runs/{run}; and GET /sindri/workflows/trigger-events, the trigger step's recent events (#3201). A slug or run id of the wrong shape is invalid input, not a 404.
+/// GET /sindri/workflows, /sindri/workflows/{slug}, /sindri/workflows/{slug}/runs (filtered by ?status, ?since, ?until and paged by ?before, #4334) and /sindri/workflow-runs/{run}; and GET /sindri/workflows/trigger-events, the trigger step's recent events (#3201). A slug or run id of the wrong shape is invalid input, not a 404.
 /// </summary>
 internal static class WorkflowReadEndpoints
 {
@@ -35,15 +36,15 @@ internal static class WorkflowReadEndpoints
             => (await service.Handle(new ListWorkflowTemplatesRequest(), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapGet("/workflows/docs", static async (string? question, string? page, IService<SearchWorkflowDocsRequest, SearchWorkflowDocsResponse> service, CancellationToken ct)
             => (await service.Handle(new SearchWorkflowDocsRequest(question, page), ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapGet("/workflows/{slug}", static async (string slug, IService<GetWorkflowRequest, GetWorkflowResponse> service, CancellationToken ct) =>
+        _ = group.MapGet("/workflows/{slug}", static async (string slug, string? revision, IService<GetWorkflowRequest, GetWorkflowResponse> service, CancellationToken ct) =>
         {
-            var parsed = Slug(slug);
-            return parsed.IsError ? ((Result<GetWorkflowResponse>)parsed.Error).ToHttpResult() : (await service.Handle(new GetWorkflowRequest(parsed.Value), ct).ConfigureAwait(false)).ToHttpResult();
+            var parsed = Show(slug, revision);
+            return parsed.IsError ? ((Result<GetWorkflowResponse>)parsed.Error).ToHttpResult() : (await service.Handle(parsed.Value, ct).ConfigureAwait(false)).ToHttpResult();
         });
-        _ = group.MapGet("/workflows/{slug}/runs", static async (string slug, IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse> service, CancellationToken ct) =>
+        _ = group.MapGet("/workflows/{slug}/runs", static async (string slug, HttpRequest http, IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse> service, CancellationToken ct) =>
         {
-            var parsed = Slug(slug);
-            return parsed.IsError ? ((Result<ListWorkflowRunsResponse>)parsed.Error).ToHttpResult() : (await service.Handle(new ListWorkflowRunsRequest(parsed.Value), ct).ConfigureAwait(false)).ToHttpResult();
+            var request = RunsPage(slug, http.Query);   // offset and limit (#3305), and the filter (#4334; #4466: a repeated ?status= adds to the list, like a comma list)
+            return request.IsError ? ((Result<ListWorkflowRunsResponse>)request.Error).ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
         });
         _ = group.MapGet("/workflow-runs/{run}", static async (string run, IService<GetWorkflowRunRequest, GetWorkflowRunResponse> service, CancellationToken ct) =>
         {
@@ -59,7 +60,7 @@ internal static class WorkflowReadEndpoints
         int? limit = null;
         if (Text(query, "limit") is { } text)
         {
-            if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) || parsed < 1)
+            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) || parsed < 1)
             {
                 return SindriErrors.InvalidInput.With($"'{text}' is not a limit (a whole number 1 or more)");
             }
@@ -70,7 +71,73 @@ internal static class WorkflowReadEndpoints
         return new ListTriggerEventsRequest(Text(query, "kind"), Text(query, "connection"), Text(query, "filter"), limit);
     }
 
+    // The app pages past the newest runs with ?before=, the run id a page starts after (#4557), as 'sindri wf runs --before' does; only the MCP tool workflow_runs still sends ?offset=; a value that is not a whole number is refused here, not read as the first page
+    private static Result<ListWorkflowRunsRequest> RunsPage(string slug, IQueryCollection query)
+    {
+        var parsed = Slug(slug);
+        if (parsed.IsError)
+        {
+            return parsed.Error;
+        }
+
+        var offset = Whole(query, "offset", least: 0, fallback: 0);
+        if (offset.IsError)
+        {
+            return offset.Error;
+        }
+
+        var limit = Whole(query, "limit", least: 1, ListWorkflowRunsService.Newest);
+        if (limit.IsError)
+        {
+            return limit.Error;
+        }
+
+        var statuses = query["status"];
+        var filter = RunsFilter.Parse(statuses.Count > 0 ? string.Join(',', statuses.ToArray()) : null, query["since"].FirstOrDefault(), query["until"].FirstOrDefault(), query["before"].FirstOrDefault());
+        return filter.IsError ? filter.Error : new ListWorkflowRunsRequest(parsed.Value, offset.Value, limit.Value) { Filter = filter.Value };
+    }
+
+    // A whole number query value of at least 'least', or the fallback when the call names none.
+    private static Result<int> Whole(IQueryCollection query, string name, int least, int fallback)
+    {
+        if (Text(query, name) is not { } text)
+        {
+            return fallback;
+        }
+
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed >= least
+            ? parsed
+            : SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"'{text}' is not a {name} (a whole number {least} or more)"));
+    }
+
     private static string? Text(IQueryCollection query, string name) => query.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
+
+    /// <summary>Binds a workflow read: the slug and the optional ?revision=N|latest.</summary>
+    /// <param name="slug">The route value.</param>
+    /// <param name="revision">The query value, or null.</param>
+    /// <returns>The request, or SND-API invalid input.</returns>
+    internal static Result<GetWorkflowRequest> Show(string slug, string? revision)
+    {
+        var parsed = Slug(slug);
+        if (parsed.IsError)
+        {
+            return parsed.Error;
+        }
+
+        if (revision is null)
+        {
+            return new GetWorkflowRequest(parsed.Value);
+        }
+
+        if (string.Equals(revision, "latest", StringComparison.Ordinal))
+        {
+            return new GetWorkflowRequest(parsed.Value, Revision: null, Newest: true);
+        }
+
+        return int.TryParse(revision, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1
+            ? new GetWorkflowRequest(parsed.Value, number)
+            : SindriErrors.InvalidInput.With($"'{revision}' is not a revision ('latest' or a whole number 1 or more)");
+    }
 
     /// <summary>Binds a workflow slug from a route value.</summary>
     /// <param name="slug">The route value.</param>

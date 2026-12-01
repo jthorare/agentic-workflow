@@ -9,15 +9,22 @@ internal sealed partial class FakeSindriApi
     private int _workflowsCalls;
     private int _allWorkflowsCalls;
     private int _workflowCalls;
+    private int _workflowNewestCalls;
+    private int _workflowAtCalls;
     private int _workflowRunsCalls;
+    private readonly List<(string Slug, string Before)> _workflowRunsPages = [];
     private int _workflowRunCalls;
     private readonly List<string> _startedWorkflows = [];
     private readonly List<string> _cancelledWorkflowRuns = [];
+    private readonly List<string> _seenWorkflowRuns = [];
     private readonly List<string> _agentNodeControls = [];
 
     private readonly List<string> _activatedWorkflows = [];
     private readonly List<string> _pausedWorkflows = [];
+    private readonly List<string> _deletedWorkflows = [];
     private readonly List<AppliedOps> _appliedOps = [];
+    private readonly List<string> _validatedWorkflows = [];
+    private readonly List<int?> _validatedRevisions = [];
     private readonly List<(string Slug, string Template)> _createdWorkflows = [];
 
     /// <summary>POST /sindri/workflows/{slug}/runs's answer: the started body by default (a refusal golden, such as workflows-slug-runs/not-active, to test a refusal).</summary>
@@ -25,6 +32,15 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>POST /sindri/workflow-runs/{run}/cancel's answer: the cancelled body by default.</summary>
     public RouteAnswer CancelWorkflowRunAnswer { get; set; } = RouteAnswer.SpecShaped("workflow-runs-run-cancel", "cancelled");
+
+    /// <summary>Holds POST /sindri/workflow-runs/{run}/cancel until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? CancelWorkflowRunGate { get; set; }
+
+    /// <summary>POST /sindri/workflow-runs/{run}/seen's answer: the marked body by default (a ProblemDetails to test a failed mark).</summary>
+    public RouteAnswer MarkWorkflowRunSeenAnswer { get; set; } = RouteAnswer.Api("workflow-runs-run-seen", "marked");
+
+    /// <summary>Every run a seen mark was sent for, in order.</summary>
+    public IReadOnlyList<string> SeenWorkflowRuns { get { lock (_gate) { return [.. _seenWorkflowRuns]; } } }
 
     /// <summary>POST .../takeover's answer: taken_over by default.</summary>
     public RouteAnswer TakeOverAgentNodeAnswer { get; set; } = RouteAnswer.Api("workflow-runs-run-nodes-node-takeover", "taken-over");
@@ -56,6 +72,15 @@ internal sealed partial class FakeSindriApi
     /// <summary>GET /sindri/workflows/{slug}/runs's answer per slug; a slug not here answers the SND-GRAPH-008 golden.</summary>
     public Dictionary<string, RouteAnswer> WorkflowRunsAnswers { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>GET /sindri/workflows/{slug}/runs?before=ID's answer for a slug and the run id the page starts after (#3305, #4557); null, or a null answer, serves the SND-GRAPH-008 golden.</summary>
+    public Func<string, string, RouteAnswer?>? WorkflowRunsPageAnswer { get; set; }
+
+    /// <summary>When set, a page read past the newest waits for it before answering (a test holds Show older runs in flight).</summary>
+    public TaskCompletionSource? WorkflowRunsPageGate { get; set; }
+
+    /// <summary>Every page read past the newest, in order: the slug and the run id sent as before.</summary>
+    public IReadOnlyList<(string Slug, string Before)> WorkflowRunsPages { get { lock (_gate) { return [.. _workflowRunsPages]; } } }
+
     /// <summary>GET /sindri/workflow-runs/{run}'s answer per run id; an id not here answers the SND-GRAPH-101 golden.</summary>
     public Dictionary<string, RouteAnswer> WorkflowRunAnswers { get; } = new(StringComparer.Ordinal);
 
@@ -73,6 +98,9 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>How many times one workflow was read.</summary>
     public int WorkflowCalls => Volatile.Read(ref _workflowCalls);
+
+    /// <summary>How many times one workflow was read with ?revision=latest (#3303).</summary>
+    public int WorkflowNewestCalls => Volatile.Read(ref _workflowNewestCalls);
 
     /// <summary>How many times a workflow's runs were read.</summary>
     public int WorkflowRunsCalls => Volatile.Read(ref _workflowRunsCalls);
@@ -107,12 +135,48 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowView>(api, WorkflowRoutes.One(slug), answer);
     }
 
+    /// <summary>What GET /workflows/{slug}?revision=latest answers per slug; the plain answer when none is set.</summary>
+    public Dictionary<string, RouteAnswer> WorkflowNewestAnswers { get; } = new(StringComparer.Ordinal);
+
+    public async Task<Result<WorkflowView>> WorkflowNewest(Uri api, string slug, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _workflowNewestCalls);
+        await WaitFor(WorkflowGates.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
+        var answer = WorkflowNewestAnswers.TryGetValue(slug, out var newest) ? newest : WorkflowAnswers.TryGetValue(slug, out var own) ? own : RouteAnswer.Problem("workflows-slug", "not-found");
+        return Answer<WorkflowView>(api, WorkflowRoutes.Newest(slug), answer);
+    }
+
+    /// <summary>What GET /workflows/{slug}?revision=N answers per slug and revision; a not-found problem when none is set (#4786).</summary>
+    public Dictionary<(string Slug, int Revision), RouteAnswer> WorkflowAtAnswers { get; } = [];
+
+    /// <summary>How many times one named revision of a workflow was read (#4786).</summary>
+    public int WorkflowAtCalls => Volatile.Read(ref _workflowAtCalls);
+
+    public Task<Result<WorkflowView>> WorkflowAt(Uri api, string slug, int revision, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _workflowAtCalls);
+        var answer = WorkflowAtAnswers.TryGetValue((slug, revision), out var own) ? own : RouteAnswer.Problem("workflows-slug", "not-found");
+        return Task.FromResult(Answer<WorkflowView>(api, WorkflowRoutes.At(slug, revision), answer));
+    }
+
     public async Task<Result<WorkflowRunList>> WorkflowRuns(Uri api, string slug, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _workflowRunsCalls);
         await WaitFor(WorkflowGates.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
         var answer = WorkflowRunsAnswers.TryGetValue(slug, out var own) ? own : RouteAnswer.Problem("workflows-slug-runs", "unknown-workflow");
         return Answer<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), answer);
+    }
+
+    public async Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, string before, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _workflowRunsPages.Add((slug, before));
+        }
+
+        await WaitFor(WorkflowRunsPageGate, cancellationToken).ConfigureAwait(false);
+        var answer = WorkflowRunsPageAnswer?.Invoke(slug, before) ?? RouteAnswer.Problem("workflows-slug-runs", "unknown-workflow");
+        return Answer<WorkflowRunList>(api, WorkflowRoutes.Runs(slug, before), answer);
     }
 
     public async Task<Result<WorkflowRunView>> WorkflowRun(Uri api, string runId, CancellationToken cancellationToken)
@@ -134,14 +198,47 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowRunStarted>(api, WorkflowRoutes.Runs(slug), StartWorkflowRunAnswer);
     }
 
-    public Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken)
+    /// <summary>POST /sindri/workflow-runs/{run}/rerun's answer: a started re-run "morning-check@1:4" of "morning-check@1:1" by default.</summary>
+    public RouteAnswer RerunWorkflowRunAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"run":"morning-check@1:4","status":"started","source":"morning-check@1:1","restored":["start"],"rerun":["agent"]}""");
+
+    /// <summary>Holds POST .../rerun until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? RerunWorkflowRunGate { get; set; }
+
+    /// <summary>Every re-run sent, in order: the source run and the step.</summary>
+    public IReadOnlyList<(string Run, string FromNode)> RerunWorkflowRuns { get { lock (_gate) { return [.. _rerunWorkflowRuns]; } } }
+
+    private readonly List<(string Run, string FromNode)> _rerunWorkflowRuns = [];
+
+    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _rerunWorkflowRuns.Add((runId, fromNode));
+        }
+
+        await WaitFor(RerunWorkflowRunGate, cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowRerunStarted>(api, WorkflowRoutes.Rerun(runId), RerunWorkflowRunAnswer);
+    }
+
+    public async Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _cancelledWorkflowRuns.Add(runId);
         }
 
-        return Task.FromResult(Answer<WorkflowRunCancelled>(api, WorkflowRoutes.Cancel(runId), CancelWorkflowRunAnswer));
+        await WaitFor(CancelWorkflowRunGate, cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowRunCancelled>(api, WorkflowRoutes.Cancel(runId), CancelWorkflowRunAnswer);
+    }
+
+    public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _seenWorkflowRuns.Add(runId);
+        }
+
+        return Task.FromResult(Answer<WorkflowRunSeen>(api, WorkflowRoutes.Seen(runId), MarkWorkflowRunSeenAnswer));
     }
 
     public async Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken)
@@ -205,8 +302,39 @@ internal sealed partial class FakeSindriApi
     /// <summary>The workflows Pause was sent for, in order.</summary>
     public IReadOnlyList<string> PausedWorkflows { get { lock (_gate) { return [.. _pausedWorkflows]; } } }
 
+    /// <summary>DELETE /sindri/workflows/{slug}'s answer.</summary>
+    public RouteAnswer DeleteWorkflowAnswer { get; set; } = RouteAnswer.Api("workflows-slug", "archived");
+
+    /// <summary>Holds DELETE /sindri/workflows/{slug} until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? DeleteWorkflowGate { get; set; }
+
+    /// <summary>The workflows Delete was sent for, in order.</summary>
+    public IReadOnlyList<string> DeletedWorkflows { get { lock (_gate) { return [.. _deletedWorkflows]; } } }
+
+    /// <summary>POST /sindri/workflows/validate's answer: no findings unless a test serves some (#3803).</summary>
+    public RouteAnswer ValidateWorkflowAnswer { get; set; } = RouteAnswer.SpecShaped("workflows-validate", "passed");
+
+    /// <summary>The workflows validate was sent for, in order.</summary>
+    public IReadOnlyList<string> ValidatedWorkflows { get { lock (_gate) { return [.. _validatedWorkflows]; } } }
+
+    /// <summary>The revision each validate asked for (null: the newest), in the order of <see cref="ValidatedWorkflows"/>.</summary>
+    public IReadOnlyList<int?> ValidatedRevisions { get { lock (_gate) { return [.. _validatedRevisions]; } } }
+
     /// <summary>The ops sent, in order.</summary>
     internal IReadOnlyList<AppliedOps> AppliedWorkflowOps { get { lock (_gate) { return [.. _appliedOps]; } } }
+
+    public async Task<Result<WorkflowValidated>> ValidateWorkflow(Uri api, string slug, int? revision, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _validatedWorkflows.Add(slug);
+            _validatedRevisions.Add(revision);
+        }
+
+        var answer = ValidateWorkflowAnswer;   // what was served when the call was made: a held call answers with it late
+        await HoldValidate(cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowValidated>(api, WorkflowRoutes.Validate(), answer);
+    }
 
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>
         Task.FromResult(Answer<WorkflowBlockList>(api, WorkflowRoutes.Blocks(), WorkflowBlocksAnswer));
@@ -253,5 +381,16 @@ internal sealed partial class FakeSindriApi
 
         await WaitFor(WorkflowStateGate, cancellationToken).ConfigureAwait(false);
         return Answer<WorkflowPaused>(api, WorkflowRoutes.Pause(slug), PauseWorkflowAnswer);
+    }
+
+    public async Task<Result<WorkflowArchived>> DeleteWorkflow(Uri api, string slug, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _deletedWorkflows.Add(slug);
+        }
+
+        await WaitFor(DeleteWorkflowGate, cancellationToken).ConfigureAwait(false);
+        return Answer<WorkflowArchived>(api, WorkflowRoutes.One(slug), DeleteWorkflowAnswer);
     }
 }

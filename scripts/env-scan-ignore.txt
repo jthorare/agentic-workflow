@@ -7,6 +7,7 @@ PATH # executable search path (OS)
 SHELL # the user's login shell, set by the OS (the lane drops to it when its agent exits)
 LANG # the locale, set by the OS or shell
 TERM # set by the terminal
+TERMINAL # the terminal program name, set by the user's desktop or shell (read by meta-launch.sh --init-launcher)
 USER # login name (OS)
 LOGNAME # login name (OS), read when USER is unset
 SUDO_USER # the account that ran sudo (sudo sets it)
@@ -75,6 +76,9 @@ NUGET_PACKAGES # NuGet's own variable; scripts/ci/bash-tests.sh keeps the real p
 PPID # the shell sets it (the aw:fleet hook walks up from it)
 EPOCHREALTIME # the shell sets it (bash 5; the aw:fleet hook timestamps with it)
 AW_HOOK_PROVIDER # set by the Codex and Cursor adapters (config/hooks/adapters/common.sh) for the hook they run, never by the user; the aw:fleet hook maps it to the provider directory
-EDITOR # the user's own editor choice; sindri-pod.sh profile edit opens the profile in it (vi when unset)
 ZDOTDIR # zsh's own config dir (set by the user's shell setup); scripts/launcher-lib.sh looks for zsh startup files there
 REVIEWS_AS # set per call inside scripts/sindri-ui-fixture.sh (the PR author the reviews fixture acts as), never by a user
+AW_HOOK_WD_INNER # set by a hook for its own watchdog child (config/hooks/{done-gate,prompt-sort,sindri-tasks}.sh, #3778), never by a user
+AW_HOOK_WD_TMP # the temp dir a hook's watchdog makes for its child and removes on every path (config/hooks/{done-gate,prompt-sort,sindri-tasks}.sh, #3778), never set by a user
+BASHPID # the shell sets it (bash 4+; config/hooks/hook-run.sh reports the wrapped hook's pid with it, #4621)
+LC_ALL # the locale override, set by the OS or shell (config/hooks/hook-run.sh saves and restores it around its stdin read, #4621)

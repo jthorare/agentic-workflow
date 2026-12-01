@@ -12,9 +12,9 @@ internal static class DecisionSql
 {
     internal const string InsertDecision =
         "INSERT INTO decisions (id, ts, question, content_class, provider, decision, confidence, reason_code, latency_ms, " +
-        "input_digest, undone_at, chain_position, skipped, outcome, approved_at) VALUES ($id, $ts, $question, $content_class, " +
-        "$provider, $decision, $confidence, $reason_code, $latency_ms, $input_digest, $undone_at, $chain_position, $skipped, " +
-        "$outcome, $approved_at)";
+        "input_digest, undone_at, chain_position, skipped, outcome, approved_at, input_tokens, output_tokens, model, hook_call) " +
+        "VALUES ($id, $ts, $question, $content_class, $provider, $decision, $confidence, $reason_code, $latency_ms, $input_digest, " +
+        "$undone_at, $chain_position, $skipped, $outcome, $approved_at, $input_tokens, $output_tokens, $model, $hook_call)";
 
     internal const string InsertDetails =
         "INSERT INTO decision_details (id, input_json, probabilities, rules_opinion, agreement, session_id, reasons, sent_images) " +
@@ -26,7 +26,8 @@ internal static class DecisionSql
     internal const string Find =
         "SELECT d.id, d.ts, d.question, d.content_class, d.provider, d.decision, d.confidence, d.reason_code, d.latency_ms, " +
         "d.input_digest, d.undone_at, d.chain_position, d.skipped, d.outcome, d.approved_at, " +
-        "x.id, x.input_json, x.probabilities, x.rules_opinion, x.agreement, x.session_id, x.reasons, x.sent_images " +
+        "x.id, x.input_json, x.probabilities, x.rules_opinion, x.agreement, x.session_id, x.reasons, x.sent_images, " +
+        "d.input_tokens, d.output_tokens, d.model, d.hook_call " +
         "FROM decisions d LEFT JOIN decision_details x ON x.id = d.id WHERE d.id = $id";
 
     internal const string MarkUndone = "UPDATE decisions SET undone_at = $at WHERE id = $id";
@@ -62,7 +63,9 @@ internal static class DecisionSql
         .Bind("$reason_code", d.ReasonCode).Bind("$latency_ms", d.LatencyMs).Bind("$input_digest", d.InputDigest)
         .BindNullable("$undone_at", d.UndoneAt).Bind("$chain_position", d.ChainPosition)
         .Bind("$skipped", json.Skipped(d.Skipped)).Bind("$outcome", DecisionText.Of(d.Outcome))
-        .BindNullable("$approved_at", d.ApprovedAt), "decision " + d.Id.Value);
+        .BindNullable("$approved_at", d.ApprovedAt).Bind("$input_tokens", d.Usage?.InputTokens)
+        .Bind("$output_tokens", d.Usage?.OutputTokens).Bind("$model", d.Usage?.Model)
+        .Bind("$hook_call", d.HookCall?.Value), "decision " + d.Id.Value);
 
     internal static SqlStatement Insert(DecisionId id, DecisionDetails x, DecisionJson json) => new(InsertDetails, c => c
         .Bind("$id", id.Value).Bind("$input_json", x.InputJson).Bind("$probabilities", json.Probabilities(x.Probabilities))

@@ -347,6 +347,10 @@
   <Style Selector="Border.sheet.covers Button.back">
     <Setter Property="IsVisible" Value="True" />
   </Style>
+  <!-- #3710: covering the page, Back and Close did the same thing; Back stays. -->
+  <Style Selector="Border.sheet.covers Button#SheetClose">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <!-- The 404 state's Back is the header's Back where the sheet covers the page. -->
   <Style Selector="Button.not-found-back">
     <Setter Property="IsVisible" Value="False" />
@@ -382,5 +386,21 @@
   <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <!-- An in-card action link (#4317): the link colour Connect Linear uses (#2548, #4429), no fill or border, a hand cursor, PrimaryHover under the pointer.
+       The keyboard ring is the app's one (Theme/FluentOverrides.axaml), drawn on :focus-visible only. Put it beside row-title, which keeps the layout. -->
+  <Style Selector="Button.accent-link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Link}" />
+  </Style>
+  <Style Selector="Button.accent-link:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.accent-link:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" />
+  </Style>
+  <!-- Brush.Link to Brush.PrimaryHover is only 1.21:1, so the colour step alone is faint: a text link also underlines under the pointer (#4537). -->
+  <Style Selector="Button.accent-link:pointerover :is(TextBlock)">
+    <Setter Property="TextDecorations" Value="Underline" />
   </Style>
 </Styles>

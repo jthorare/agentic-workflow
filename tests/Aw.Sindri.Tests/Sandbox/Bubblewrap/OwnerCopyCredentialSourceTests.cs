@@ -41,7 +41,8 @@ public sealed class OwnerCopyCredentialSourceTests
         var config = home.Root + "/.claude-run";
         Assert.Equal(new LoginMount(home.Root + "/.claude", home.Root + "/.claude", MountMode.ReadOnly), prepared.Mounts[0]);
         Assert.Equal(new LoginMount(prepared.Handle.Value, config, MountMode.ReadWrite), prepared.Mounts[1]);
-        Assert.Contains(new LoginMount(home.Root + "/.claude/settings.json", config + "/settings.json", MountMode.ReadOnly), prepared.Mounts);
+        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.EndsWith("/settings.json", StringComparison.Ordinal));   // #4650: the session's settings are a filtered copy in the config directory
+        Assert.Contains(new LoginMount(home.Root + "/.claude/statusline.sh", config + "/statusline.sh", MountMode.ReadOnly), prepared.Mounts);
         Assert.Contains(new LoginMount(home.Root + "/.claude/hooks", config + "/hooks", MountMode.ReadOnly), prepared.Mounts);
         Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.Contains("/projects", StringComparison.Ordinal) || m.SandboxPath.EndsWith("credentials.json", StringComparison.Ordinal));
         Assert.Equal(config, prepared.Environment["CLAUDE_CONFIG_DIR"]);
@@ -165,6 +166,82 @@ public sealed class OwnerCopyCredentialSourceTests
         var prepared = (await home.Source().Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value;
 
         Assert.False(File.Exists(prepared.Handle.Value + "/.claude.json"));
+        Assert.True(File.Exists(prepared.Handle.Value + "/.credentials.json"));
+    }
+
+    // The four dropped hooks as the lever installers write them (config/hooks/adapters/install-lib.sh): two inside the cost wrapper, all tagged; and one kept guard.
+    private static readonly string _ownerSettingsWithDroppedHooks = string.Join(
+        '\n',
+        """{""",
+        """  "model": "opus",""",
+        """  "hooks": {""",
+        """    "PreToolUse": [""",
+        """      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/block-destructive.sh # aw:block-destructive" } ] },""",
+        """      { "matcher": ".*", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/external-write-guard.sh # aw:external-write-guard" } ] },""",
+        """      { "matcher": "Agent", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/record-teammate-name.sh # aw:record-teammate-name" } ] },""",
+        """      { "matcher": "Agent", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/hook-run.sh aw:scope-gate /home/o/.claude/hooks/scope-gate.sh # aw:scope-gate" } ] },""",
+        """      { "matcher": "SendMessage", "hooks": [ { "type": "command", "command": "/home/o/.claude/hooks/hook-run.sh aw:send-gate /home/o/.claude/hooks/send-gate.sh # aw:send-gate" } ] }""",
+        """    ]""",
+        """  }""",
+        """}""");
+
+    private static readonly string[] _droppedHooks = ["external-write-guard", "record-teammate-name", "scope-gate", "send-gate"];
+
+    // The host file the session sees at a path: the last mount that covers it wins, as the binds are applied in order.
+    private static string HostPathOf(PreparedLogin prepared, string sandboxPath)
+    {
+        var mount = prepared.Mounts.Last(m => string.Equals(sandboxPath, m.SandboxPath, StringComparison.Ordinal) || sandboxPath.StartsWith(m.SandboxPath + "/", StringComparison.Ordinal));
+        return mount.HostPath + sandboxPath[mount.SandboxPath.Length..];
+    }
+
+    [Fact]
+    public async Task Prepared_claude_home_registers_no_dropped_hook()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        await File.WriteAllTextAsync(home.Root + "/.claude/settings.json", _ownerSettingsWithDroppedHooks, TestContext.Current.CancellationToken);
+
+        var prepared = (await home.Source().Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value;
+
+        var settings = await File.ReadAllTextAsync(HostPathOf(prepared, home.Root + "/.claude-run/settings.json"), TestContext.Current.CancellationToken);
+        Assert.All(_droppedHooks, hook => Assert.DoesNotContain(hook, settings, StringComparison.Ordinal));
+        Assert.Contains("block-destructive.sh", settings, StringComparison.Ordinal);
+        Assert.Contains("\"model\"", settings, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_settings_copy_is_mode_0600_and_the_owners_file_is_left_as_it_was()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        await File.WriteAllTextAsync(home.Root + "/.claude/settings.json", _ownerSettingsWithDroppedHooks, TestContext.Current.CancellationToken);
+
+        var prepared = (await home.Source().Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value;
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, Mode(prepared.Handle.Value + "/settings.json"));
+        Assert.Equal(_ownerSettingsWithDroppedHooks, await File.ReadAllTextAsync(home.Root + "/.claude/settings.json", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task An_owner_home_without_settings_stays_without_them()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        File.Delete(home.Root + "/.claude/settings.json");
+
+        var prepared = (await home.Source().Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value;
+
+        Assert.False(File.Exists(prepared.Handle.Value + "/settings.json"));
+        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.EndsWith("/settings.json", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Settings_that_cannot_be_parsed_are_not_copied_and_the_owners_file_is_not_bound()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        await File.WriteAllTextAsync(home.Root + "/.claude/settings.json", "{ \"hooks\": /home/o/.claude/hooks/send-gate.sh", TestContext.Current.CancellationToken);
+
+        var prepared = (await home.Source().Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value;
+
+        Assert.False(File.Exists(prepared.Handle.Value + "/settings.json"));
+        Assert.DoesNotContain(prepared.Mounts, m => m.SandboxPath.EndsWith("/settings.json", StringComparison.Ordinal));
         Assert.True(File.Exists(prepared.Handle.Value + "/.credentials.json"));
     }
 

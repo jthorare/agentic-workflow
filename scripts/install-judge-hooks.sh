@@ -48,7 +48,7 @@ if [ "$AW_PROVIDER" != "claude" ]; then
     if [ "${AW_NO_PROMPT_SORT:-0}" != "1" ]; then
       case "$AW_PROVIDER" in
         codex)
-          aw_hook_set UserPromptSubmit aw:prompt-sort prompt-sort.sh "" 6
+          aw_hook_set UserPromptSubmit aw:prompt-sort prompt-sort.sh "" 10
           echo "  judge: UserPromptSubmit prompt-sort hook installed for codex"
           ;;
         cursor)
@@ -63,9 +63,10 @@ else
   # shellcheck source=config/lib/merge-hook.sh
   source "$SCRIPT_DIR/config/lib/merge-hook.sh"
   mkdir -p "$HOOKS_DIR"
+  aw_install_failopen_lib "$HOOKS_DIR"   # the cost wrapper hook-run.sh and lib/hook-cost.sh (docs/hooks/hook-costs.md)
   cp "$SCRIPT_DIR/config/hooks/judge-health.sh" "$HOOKS_DIR/judge-health.sh"
   chmod +x "$HOOKS_DIR/judge-health.sh"
-  ENTRY=$(jq -nc --arg c "$HOOKS_DIR/judge-health.sh # aw:judge-health" '{hooks:[{type:"command",command:$c}]}')
+  ENTRY=$(jq -nc --arg c "$(aw_claude_hook_cmd "$HOOKS_DIR" aw:judge-health judge-health.sh) # aw:judge-health" '{hooks:[{type:"command",command:$c}]}')
   merge_hook "$SETTINGS_FILE" SessionStart aw:judge-health "$ENTRY"
   echo "  judge: SessionStart health hook installed"
   if [ "${AW_NO_PROMPT_SORT:-0}" != "1" ]; then
@@ -74,7 +75,9 @@ else
     # prompt-sort attaches the images its prompt names through lib/image-paths.sh next to it.
     mkdir -p "$HOOKS_DIR/lib"
     cp "$SCRIPT_DIR/config/lib/image-paths.sh" "$HOOKS_DIR/lib/image-paths.sh"
-    SORT_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/prompt-sort.sh # aw:prompt-sort" '{hooks:[{type:"command",command:$c,timeout:6}]}')
+    # and kills its timed-out script and children through lib/kill-tree.sh next to it.
+    cp "$SCRIPT_DIR/config/lib/kill-tree.sh" "$HOOKS_DIR/lib/kill-tree.sh"
+    SORT_ENTRY=$(jq -nc --arg c "$(aw_claude_hook_cmd "$HOOKS_DIR" aw:prompt-sort prompt-sort.sh) # aw:prompt-sort" '{hooks:[{type:"command",command:$c,timeout:10}]}')
     merge_hook "$SETTINGS_FILE" UserPromptSubmit aw:prompt-sort "$SORT_ENTRY"
     echo "  judge: UserPromptSubmit prompt-sort hook installed (shadow mode: records, injects nothing until a scaffold switch is on)"
   fi

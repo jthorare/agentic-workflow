@@ -20,9 +20,9 @@ internal sealed partial class ShellViewModel
 
     // ShellViewModel's constructor calls this one line: both view models exist, then each builder's hook wires its own part.
     [MemberNotNull(nameof(Agents), nameof(AgentSheet), nameof(Jobs), nameof(JobSheet), nameof(Connections), nameof(ConnectionSheet), nameof(MemoryPage), nameof(ResourcesPage), nameof(Workflows), nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd), nameof(Reviews), nameof(ReviewPage), nameof(ReviewFix), nameof(IssueSheet))]
-    private void InitAgents(IClipboard clipboard, ILauncher launcher)
+    private void InitAgents(IClipboard clipboard, ILauncher launcher, WindowPorts ports)
     {
-        Agents = new AgentsPageViewModel(_api, clipboard, _clock, Health.Catalog);
+        Agents = new AgentsPageViewModel(_api, clipboard, _clock, Health.Catalog, connector: ports.Terminal, stopper: ports.Stopper);
         AgentSheet = new SessionSheetViewModel(_api);
         InitAgentsPage();
         InitAgentSheet();
@@ -34,7 +34,7 @@ internal sealed partial class ShellViewModel
         InitConnections(launcher);   // Connections and Memory (PR 18a) ride this line for the same reason
         InitMemory();
         InitResources();   // the Resources page (PR 18b), a Memory-shaped page
-        InitWorkflows();   // likewise: the Workflows page reads while shown
+        InitWorkflows(clipboard);   // likewise: the Workflows page reads while shown
         InitJobs();   // the Jobs page is not an Agents page, but it rides the same constructor line: ShellViewModel.cs is at its size cap
     }
 

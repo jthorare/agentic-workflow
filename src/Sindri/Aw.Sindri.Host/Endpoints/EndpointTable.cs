@@ -38,7 +38,7 @@ internal static class EndpointTable
         _ = queries.MapListDecisions();
         _ = queries.MapListRequests();
         _ = queries.MapGetProfile();
-        _ = queries.MapGetSetup().MapGetOpenRuns();
+        _ = queries.MapGetSetup().MapGetOpenRuns().MapScanRepos();
         _ = queries.MapGetStatus();
         _ = queries.MapListCommands();
         _ = queries.MapListItems();
@@ -58,11 +58,15 @@ internal static class EndpointTable
         _ = queries.MapMemoryReads();
         _ = queries.MapResourceReads();
         _ = queries.MapToolkitReads();
+        _ = queries.MapProposalReads();
         _ = queries.MapListLinearProjects();
         _ = queries.MapGetProject();
         _ = queries.MapTodoReads();
+        _ = queries.MapHomeReads();
         _ = queries.MapWorkflowReads();
         _ = queries.MapGetProjects();
+        _ = queries.MapMessagesReads();
+        _ = queries.MapResolveLinks();
         _ = queries.MapGetLinearLookups();
         _ = queries.MapGetLinearSince();
         _ = queries.MapGetLinearConnection();
@@ -123,9 +127,9 @@ internal static class EndpointTable
     {
         // ---- commands: one line per slice, sorted ----
         _ = commands.MapApproveProfile();
-        _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion();
+        _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion();
         _ = commands.MapResumeJob();
-        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapToolkitWrites().MapChangeLinearIssue().MapTodoWrites();
+        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapTodoWrites();
         _ = commands.MapEndLearnMode().MapAllowDenial();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();

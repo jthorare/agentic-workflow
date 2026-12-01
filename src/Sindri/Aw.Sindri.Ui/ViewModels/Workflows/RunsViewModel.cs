@@ -10,14 +10,35 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// One workflow's runs, newest first as the API serves them, under the workflow's name and one line on the revision shown. A workflow with no active revision has no
 /// runs list (Sindri refuses it with SND-GRAPH-105); the page says so in its own words instead of showing an error.
 /// </summary>
-internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : ObservableObject
+internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) : ObservableObject
 {
     /// <summary>The refusal code for a workflow with no active revision.</summary>
     internal const string NotActive = "SND-GRAPH-105";
+    /// <summary>How long a Starting placeholder waits for the server's run row before it says the run did not start.</summary>
+    internal static readonly TimeSpan StartWait = TimeSpan.FromSeconds(10);
+
+    /// <summary>Raised with the run id when a Starting run's 10 s start deadline passes with no run row. The one timer is here; the list row and the run page both read this.</summary>
+    internal event EventHandler<ValueEventArgs<string>>? StartTimedOut;
+
+    private readonly UiContext _ui = new();
+    private readonly Dictionary<string, ITimer> _startTimers = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _didNotStart = new(StringComparer.Ordinal);
+
+    // The API and the clock, kept as fields so the other parts of this class (RunsViewModel.Paging.cs) read them too.
+    private readonly ISindriApi _api = api;
+    private readonly TimeProvider _clock = clock;
     private int _reads;
+    private int _pageGeneration;   // bumped when another workflow is opened or a re-read says it is off, never by a good re-read of the same one (#4558, #4580)
+    private List<RunRowViewModel> _all = [];
+    private bool _more;   // the server holds runs older than the ones read (it serves the newest 50): the filters and the count only see these
+    private readonly HashSet<string> _ticked = new(StringComparer.Ordinal);   // ticked run ids survive a re-read
+    private readonly List<string> _starting = [];   // runs Run now started whose views row the server has not shown yet: each is drawn as a Starting placeholder until its real row arrives
 
     /// <summary>The workflow's slug.</summary>
     public string Slug { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>When the open workflow's schedule fires next (#3758): from its last good workflow read (#4188, #4208), else from its list row at open. The graph's Schedule card shows it.</summary>
+    internal DateTimeOffset? NextRunAt { get; set; }
 
     /// <summary>The workflow's name.</summary>
     public string Title { get; private set => Set(ref field, value); } = string.Empty;
@@ -31,8 +52,8 @@ internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : Observ
     /// <summary>The shown revision as a graph at the positions Sindri served, or null until the workflow is read.</summary>
     public WorkflowGraphViewModel? Graph { get; private set => Set(ref field, value); }
 
-    /// <summary>The workflow as last read, or null: run detail draws its graph when the run walked this revision.</summary>
-    internal WorkflowView? Shown { get; private set => Set(ref field, value); }
+    /// <summary>The workflow as last read (the revision it runs, the newest when it is off), or null: run detail draws its graph when the run walked this revision. The graph on the page draws the newest revision.</summary>
+    internal WorkflowView? Shown { get; private set { Set(ref field, value); OnChanged(nameof(RunNowText)); OnChanged(nameof(IsArchived)); OnChanged(nameof(ShowsRunNow)); } }
 
     /// <summary>The runs, newest first.</summary>
     public ObservableCollection<RunRowViewModel> Rows { get; } = [];
@@ -45,8 +66,8 @@ internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : Observ
     public string RetryText => Labels.WfTryAgain;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>The Run now button's words: "Run now", or "Starting…" while its call is on the way.</summary>
-    public string RunNowText => IsStarting ? Labels.WfRunNowBusy : Labels.WfRunNow;
+    /// <summary>The Run now button's words: "Run now", "Run revision 1 (live)" while a newer revision is saved but not live, or "Starting…" while its call is on the way.</summary>
+    public string RunNowText => IsStarting ? Labels.WfRunNowBusy : Shown is { ActiveRevision: { } active } shown && active < shown.LatestRevision ? Labels.WfRunNowLive(active) : Labels.WfRunNow;
 
     /// <summary>True while Run now's call is on the way; a second press does nothing.</summary>
     public bool IsStarting { get; private set { Set(ref field, value); OnChanged(nameof(RunNowText)); OnChanged(nameof(CanPressRunNow)); } }
@@ -64,16 +85,16 @@ internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : Observ
     public bool HasNotice => NoticeText.Length > 0;
 
     /// <summary>True until the answer.</summary>
-    public bool IsReading { get; private set => Set(ref field, value); }
+    public bool IsReading { get; private set { Set(ref field, value); OnChanged(nameof(ShowsRunTable)); } }
 
     /// <summary>True when there are no runs to list.</summary>
-    public bool IsEmpty { get; private set => Set(ref field, value); }
+    public bool IsEmpty { get; private set { Set(ref field, value); OnChanged(nameof(ShowsRunTable)); } }
 
     /// <summary>"No runs yet." or "This workflow is off, so it has no runs."; empty otherwise.</summary>
     public string EmptyText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True when the read failed.</summary>
-    public bool IsFailed { get; private set => Set(ref field, value); }
+    public bool IsFailed { get; private set { Set(ref field, value); OnChanged(nameof(ShowsRunTable)); } }
 
     /// <summary>The sentence for a failed read.</summary>
     public string FailedText { get; private set => Set(ref field, value); } = string.Empty;
@@ -89,11 +110,16 @@ internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : Observ
         var read = ++_reads;
         if (!string.Equals(Slug, slug, StringComparison.Ordinal))
         {
+            (_all, _more, StatusFilter, DateFilter) = ([], false, string.Empty, string.Empty);
+            _ticked.Clear();
             Rows.Clear();   // another workflow: none of the old runs stay
+            ClearStarting();
             (Head, DetailText) = (string.Empty, string.Empty);
             (IsFailed, FailedText, IsEmpty, EmptyText) = (false, string.Empty, false, string.Empty);   // nor does the old one's failure or "off" line
             (CanRun, NoticeText) = (false, string.Empty);   // until this one's runs read says it is on
             (Graph, Shown) = (null, null);
+            ForgetOlder();   // nor its older pages
+            (_pageGeneration, IsLoadingMore) = (_pageGeneration + 1, false);   // an older page still on the way is the old workflow's: ShowMore drops it, and it holds no button here
         }
 
         (Slug, Title) = (slug, name);
@@ -103,8 +129,8 @@ internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : Observ
             (IsFailed, FailedText) = (false, string.Empty);   // the old failure line hides while this read is on its way
         }
 
-        var detailRead = api.Workflow(url, slug, cancellationToken);
-        var runsRead = api.WorkflowRuns(url, slug, cancellationToken);
+        var detailRead = _api.Workflow(url, slug, cancellationToken);
+        var runsRead = _api.WorkflowRuns(url, slug, cancellationToken);
         await Task.WhenAll(detailRead, runsRead).ConfigureAwait(true);
         var (detail, runs) = (await detailRead.ConfigureAwait(true), await runsRead.ConfigureAwait(true));
         if (read != _reads)
@@ -112,23 +138,39 @@ internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : Observ
             return;   // a newer read was asked for since
         }
 
-        Land(detail, runs);
+        // An edit made a revision newer than the live one: the graph draws that one (#3303), so a second read asks for it.
+        var newest = detail.IsSuccess && detail.Value.ActiveRevision is { } active && active < detail.Value.LatestRevision ? await _api.WorkflowNewest(url, slug, cancellationToken).ConfigureAwait(true) : detail;
+        if (read != _reads)
+        {
+            return;
+        }
+
+        Land(detail, newest, runs);
     }
 
+    // Every good read brings the time Sindri serves now, also none (#4188, #4208): an active workflow with no next run draws no chip. The stored time (the
+    // list row's at open) is kept only when the read failed.
+    private DateTimeOffset? NextFrom(Result<WorkflowView> detail) => detail.IsSuccess ? detail.Value.NextRunAt : NextRunAt;
+
     // What the two reads said: the line under the name and the graph from the workflow's read, the list (or "off", or the failure) from the runs read.
-    private void Land(Result<WorkflowView> detail, Result<WorkflowRunList> runs)
+    private void Land(Result<WorkflowView> detail, Result<WorkflowView> newest, Result<WorkflowRunList> runs)
     {
         IsReading = false;
         DetailText = detail.IsSuccess ? Detail(detail.Value) : string.Empty;
-        (Shown, Graph) = detail.IsSuccess ? (detail.Value, WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(detail.Value))) : (Shown, Graph);
+        var drawn = newest.IsSuccess ? newest : detail;   // the newest revision when it was read; else the live one
+        NextRunAt = NextFrom(detail);
+        (Shown, Graph) = detail.IsSuccess ? (detail.Value, drawn.IsSuccess ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(drawn.Value) { NextRunAt = NextRunAt, Clock = _clock }) : Graph) : (Shown, Graph);
         if (runs.IsSuccess)
         {
             CanRun = true;
             Show(runs.Value);
+            Paged(runs.Value);
         }
         else if (string.Equals(runs.Error.Code, NotActive, StringComparison.Ordinal))
         {
             Rows.Clear();
+            ForgetOlder();
+            (_pageGeneration, IsLoadingMore) = (_pageGeneration + 1, false);   // an older page asked for before it was turned off is dropped when it lands (#4580)
             (IsFailed, FailedText, IsEmpty, EmptyText, Head) = (false, string.Empty, true, Labels.WfRunsOff, string.Empty);
             CanRun = false;
         }
@@ -152,16 +194,32 @@ internal sealed class RunsViewModel(ISindriApi api, TimeProvider clock) : Observ
     private void Show(WorkflowRunList list)
     {
         (IsFailed, FailedText, CanRun) = (false, string.Empty, true);
-        Rows.Clear();
-        foreach (var run in list.Runs)
+        _all = [.. list.Runs.Select(run => new RunRowViewModel(run, _clock) { IsSelected = _ticked.Contains(run.Id) })];
+        _more = list.More;
+        foreach (var id in _starting.Where(s => list.Runs.Any(r => string.Equals(r.Id, s, StringComparison.Ordinal))).ToList())
         {
-            Rows.Add(new RunRowViewModel(run, clock));
+            _ = _starting.Remove(id);   // the real row is here: it replaces the placeholder
+            _ = _didNotStart.Remove(id);
+            StopStartTimer(id);
         }
 
+        _all.ForEach(Watch);
+        Apply();
+
         var running = list.Runs.Count(r => string.Equals(r.Status, "running", StringComparison.Ordinal));
-        Head = list.Runs.Count == 0 ? Labels.WfRunsHeadNone : Labels.WfRunsHead(running, list.Runs.Count);
-        (IsEmpty, EmptyText) = list.Runs.Count == 0 ? (true, Labels.WfRunsNone) : (false, string.Empty);
+        Head = list.Runs.Count == 0 ? Labels.WfRunsHeadNone : Labels.WfRunsHead(running, list.Runs.Count, list.More);
+        (IsEmpty, EmptyText) = list.Runs.Count == 0 && _starting.Count == 0 ? (true, Labels.WfRunsNone) : (false, string.Empty);
     }
+
+    // A tick on a row survives a re-read and moves the Compare count.
+    private void Watch(RunRowViewModel row) => row.PropertyChanged += (_, e) =>
+    {
+        if (string.Equals(e.PropertyName, nameof(RunRowViewModel.IsSelected), StringComparison.Ordinal))
+        {
+            _ = row.IsSelected ? _ticked.Add(row.Id) : _ticked.Remove(row.Id);
+            OnSelectionChanged();
+        }
+    };
 
     private static string Detail(WorkflowView workflow)
     {

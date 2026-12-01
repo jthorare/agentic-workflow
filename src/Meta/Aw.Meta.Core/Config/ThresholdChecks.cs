@@ -34,7 +34,16 @@ public static class ThresholdChecks
             : string.IsNullOrWhiteSpace(defects.Repo) ? "defects.repo must not be blank"
             : null;
 
-    private static string? AgentAndRoutingProblem(TeamConfig team) => GateModeProblem(team.Gate) ?? AgentProblem(team.Agent) ?? RoutingChecks.Problem(team);
+    private static string? ReviewProblem(TeamConfig team) =>
+        team.Review is not { } review ? null
+            : !string.Equals(review.Mode, ReviewConfig.OkMode, StringComparison.Ordinal) && !review.IsCounts
+                ? $"review.mode must be \"{ReviewConfig.OkMode}\" or \"{ReviewConfig.CountsMode}\", not \"{review.Mode}\""
+            : !team.Lanes.Contains(review.Lane, StringComparer.Ordinal) ? $"review.lane '{review.Lane}' is not a lane of the team"
+            : review.QaLane is { Length: > 0 } qa && !team.Lanes.Contains(qa, StringComparer.Ordinal) ? $"review.qaLane '{qa}' is not a lane of the team"
+            : null;
+
+    private static string? AgentAndRoutingProblem(TeamConfig team) =>
+        GateModeProblem(team.Gate) ?? ReviewProblem(team) ?? AgentProblem(team.Agent) ?? RoutingChecks.Problem(team);
 
     private static string? AgentProblem(string? agent) =>
         agent is null || IsAgentId(agent) ? null : $"agent must be an agent id (^[a-z][a-z0-9-]{{1,31}}$), not '{agent}'";

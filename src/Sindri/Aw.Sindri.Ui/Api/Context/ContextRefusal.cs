@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.Api.Context;
 
 /// <summary>
 /// The extra members of a context refusal (RFC 9457 §3.2): SND-CONTEXT-003 lists <c language="text">suggestedAnchors</c> and -037
-/// lists <c language="text">candidates</c>; a library refusal (SND-LIB-001) names its <c language="text">field</c>. They ride on the error as extensions, as the API wrote them.
+/// lists <c language="text">candidates</c>; a library refusal (SND-LIB-001) names its <c language="text">field</c>; a workflow delete refused for a run going (SND-GRAPH-115) names its <c language="text">runId</c>. They ride on the error as extensions, as the API wrote them.
 /// </summary>
 internal static class ContextRefusal
 {
@@ -17,8 +17,9 @@ internal static class ContextRefusal
     {
         ArgumentNullException.ThrowIfNull(error);
         // a job conflict carries the running job; a review settings or library refusal carries the request key it is about (field);
-        // a Linear write refusal carries what the sheet needs to go on (the 409's fields and live issue, a 504's client id, a 429's retryAfter)
-        if (!error.Code.StartsWith("SND-CONTEXT-", StringComparison.Ordinal) && !error.Code.StartsWith("SND-REVIEW-", StringComparison.Ordinal) && !error.Code.StartsWith("SND-LINEAR-", StringComparison.Ordinal) && !string.Equals(error.Code, "SND-JOB-409", StringComparison.Ordinal) && !string.Equals(error.Code, "SND-LIB-001", StringComparison.Ordinal))
+        // a Linear write refusal carries what the sheet needs to go on (the 409's fields and live issue, a 504's client id, a 429's retryAfter);
+        // a workflow delete refused for a run going (SND-GRAPH-115) carries the run's id (runId), which Open the run opens (#4545)
+        if (!error.Code.StartsWith("SND-AGENT-", StringComparison.Ordinal) && !error.Code.StartsWith("SND-CONTEXT-", StringComparison.Ordinal) && !error.Code.StartsWith("SND-REVIEW-", StringComparison.Ordinal) && !error.Code.StartsWith("SND-LINEAR-", StringComparison.Ordinal) && !string.Equals(error.Code, "SND-JOB-409", StringComparison.Ordinal) && !string.Equals(error.Code, "SND-LIB-001", StringComparison.Ordinal) && !string.Equals(error.Code, "SND-GRAPH-115", StringComparison.Ordinal))
         {
             return error;
         }

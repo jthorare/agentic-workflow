@@ -3,11 +3,13 @@
              xmlns:vm="using:Aw.Sindri.Ui.ViewModels.Context.Whole"
              x:Class="Aw.Sindri.Ui.Views.Context.Whole.PagesSectionView"
              x:DataType="vm:PagesSectionViewModel">
-  <!-- The Pages and actions section (pages spec §3.4, mockup section A): a concept's pages in its Why drill, or the pages in no concept over the concept cards (with a close button). -->
-  <Border Width="440" Padding="14,12"
+  <!-- The Pages and actions section (pages spec §3.4, mockup section A): a concept's pages on the Pages tab of its list or in its Why drill, or the pages in no concept over the concept cards
+       (with a close button). The host sets the width (#4651): the stage's on the Pages tab, a 440 px panel elsewhere. -->
+  <Border Padding="14,12"
           Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.LG}"
           AutomationProperties.Name="{Binding Head}">
-    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+    <!-- No row spacing here: an empty status takes no room, and the rows start 16 px under the buttons, the gap between two pages (#4651). -->
+    <Grid RowDefinitions="Auto,Auto,*">
       <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="8">
         <TextBlock x:Name="PagesHead" Classes="body-strong" Text="{Binding Head}" Focusable="True" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding Head}" />
         <Button x:Name="PagesClose" Grid.Column="1" Content="×" IsVisible="{Binding CanClose}" Click="OnClose" Padding="6,0" Background="Transparent" BorderThickness="0"
@@ -19,16 +21,16 @@
           <Button x:Name="PagesNewPage" Content="{Binding NewPageText}" IsVisible="{Binding CanWrite}" Click="OnNewPage" Padding="8,2" AutomationProperties.Name="{Binding NewPageText}" />
         </WrapPanel>
       </Grid>
-      <StackPanel Grid.Row="1" Spacing="4">
+      <StackPanel Grid.Row="1" Spacing="4" Margin="0,8,0,0" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <TextBlock x:Name="PagesStatus" Classes="caption subtle" Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
         <Button x:Name="PagesRetry" Content="{Binding RetryText}" IsVisible="{Binding IsFailed}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
       </StackPanel>
-      <ScrollViewer Grid.Row="2">
+      <ScrollViewer Grid.Row="2" Margin="0,16,0,0">
         <StackPanel Spacing="4">
           <ItemsControl x:Name="PagesRows" ItemsSource="{Binding Rows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PageRowViewModel">
-                <StackPanel Spacing="2" Margin="0,8,0,8" AutomationProperties.Name="{Binding RowName}">
+                <StackPanel Spacing="2" Margin="0,0,0,16" AutomationProperties.Name="{Binding RowName}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Classes="body-strong" Text="{Binding Name}" VerticalAlignment="Center" />
                     <ItemsControl ItemsSource="{Binding Marks}" VerticalAlignment="Center">
@@ -51,13 +53,14 @@
                   <ItemsControl ItemsSource="{Binding Actions}" Margin="16,2,0,0">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:PageActionRowViewModel">
-                        <WrapPanel>
-                          <Button Click="OnAction" IsVisible="{Binding Opens}" Padding="0,1" Background="Transparent" BorderThickness="0" AutomationProperties.Name="{Binding RowName}">
-                            <TextBlock Classes="body" Text="{Binding Name}" TextDecorations="Underline" />
+                        <!-- The name on the left, top-aligned; the detail wraps in its own column, so a wrapped line starts under the detail, never under the name (#4651). -->
+                        <Grid ColumnDefinitions="Auto,*">
+                          <Button Click="OnAction" IsVisible="{Binding Opens}" Padding="0,1" Background="Transparent" BorderThickness="0" VerticalAlignment="Top" AutomationProperties.Name="{Binding RowName}">
+                            <TextBlock Classes="body" Text="{Binding Name}" TextDecorations="Underline" TextWrapping="Wrap" MaxWidth="220" />
                           </Button>
-                          <TextBlock Classes="body" Text="{Binding Name}" IsVisible="{Binding !Opens}" Margin="0,1,0,0" VerticalAlignment="Center" />
-                          <TextBlock Classes="body subtle" Text="{Binding Detail}" Margin="4,1,0,0" TextWrapping="Wrap" VerticalAlignment="Center" />
-                        </WrapPanel>
+                          <TextBlock Classes="body" Text="{Binding Name}" IsVisible="{Binding !Opens}" Margin="0,1,0,0" VerticalAlignment="Top" TextWrapping="Wrap" MaxWidth="220" />
+                          <TextBlock Grid.Column="1" Classes="body subtle" Text="{Binding Detail}" Margin="4,1,0,0" TextWrapping="Wrap" VerticalAlignment="Top" />
+                        </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

@@ -35,6 +35,7 @@ internal static class QuestionCommand
         var request = new AskQuestionRequest(name, input)
         {
             SessionId = services.GetRequiredService<CallingSession>().Id,
+            HookCall = services.GetRequiredService<CallingHook>().Call,
             AllowedProviders = allowed,
         };
         var service = services.GetRequiredService<IService<AskQuestionRequest, AskQuestionResponse>>();

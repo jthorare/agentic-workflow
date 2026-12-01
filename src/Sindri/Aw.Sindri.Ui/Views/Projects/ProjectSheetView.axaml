@@ -5,10 +5,11 @@
              xmlns:views="using:Aw.Sindri.Ui.Views.Projects"
              x:Class="Aw.Sindri.Ui.Views.Projects.ProjectSheetView"
              x:DataType="pvm:ProjectSheetViewModel">
-  <!-- A project card's sheet (projects page spec §3.2) inside the shell's sheet: every field of the card, its links, then the actions its origin allows. Remove asks inline
+  <!-- A project card's sheet (projects page spec §3.2) inside the shell's sheet: every field of the card, its links, then the actions its origin allows (a led project: Hide, and Edit for its typed sources and notes, #4509). Remove asks inline
        and puts focus on Keep; a save shows "Saving…" and its error under the button; a stale version says so with Reload. Every named line is a Border the screen reader
-       reads as one text (a TextBlock's peer ignores a Name). Notes are read-only here. -->
-  <StackPanel x:Name="ProjectSheet" Spacing="{StaticResource Space.MD}">
+       reads as one text (a TextBlock's peer ignores a Name). Notes are edited through the page's row of the project (ProjectNotesEditor), read-only when the page has none. -->
+  <!-- #4702 item 9: the right margin (Space.SM, 12; the tokens are uniform Thickness only) keeps the boxes clear of ProjectSheetScroll's bar, which draws over the content's right edge. -->
+  <StackPanel x:Name="ProjectSheet" Spacing="{StaticResource Space.MD}" Margin="0,0,12,0">
     <TextBlock x:Name="ProjectLoading" Classes="body muted" Text="{Binding LoadingText}" IsVisible="{Binding IsLoading}" AutomationProperties.Name="{Binding LoadingText}" />
     <TextBlock x:Name="ProjectProblem" Classes="body" Text="{Binding ProblemText}" IsVisible="{Binding IsProblem}" TextWrapping="Wrap" AutomationProperties.Name="{Binding ProblemText}" />
     <Border x:Name="ProjectNote" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -57,47 +58,69 @@
         <TextBlock Classes="body" Text="{Binding Description}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>
 
-      <StackPanel Spacing="4" IsVisible="{Binding Notes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <StackPanel Spacing="4" IsVisible="{Binding HasNotesPlace}">
         <TextBlock Classes="eyebrow" Text="{Binding NotesHeading}" AutomationProperties.AccessibilityView="Raw" />
-        <Border x:Name="ProjectNotes" AutomationProperties.Name="{Binding Notes}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+        <Border x:Name="ProjectNotes" IsVisible="{Binding ShowsReadOnlyNotes}" AutomationProperties.Name="{Binding Notes}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body" Text="{Binding Notes}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <!-- Issue 3717: the notes are edited here, through the page's row of the project (the rows have no notes area). -->
+        <Border x:Name="ProjectNotesPlace" IsVisible="{Binding HasNotesCard}">
+          <views:ProjectNotesEditor x:Name="ProjectNotesEditorView" DataContext="{Binding NotesCard}" />
         </Border>
       </StackPanel>
 
-      <StackPanel x:Name="ProjectLinksRow" Spacing="4">
-        <TextBlock Classes="eyebrow" Text="{Binding LinksHeading}" AutomationProperties.AccessibilityView="Raw" />
-        <ItemsControl x:Name="ProjectLinksList" ItemsSource="{Binding Links}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="pvm:ProjectLinkItem">
-              <Panel>
-                <HyperlinkButton Name="ProjectLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
-                  <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
-                </HyperlinkButton>
-                <Border Name="ProjectLinkText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                  <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                </Border>
-              </Panel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+      <!-- #4702 item 10: the links, chips and repos hide while the form is open, whose boxes hold the same values. -->
+      <StackPanel x:Name="ProjectReadBlock" Spacing="{StaticResource Space.MD}" IsVisible="{Binding ShowsReadBlock}">
+        <StackPanel x:Name="ProjectLinksRow" Spacing="4">
+          <TextBlock Classes="eyebrow" Text="{Binding LinksHeading}" AutomationProperties.AccessibilityView="Raw" />
+          <ItemsControl x:Name="ProjectLinksList" ItemsSource="{Binding Links}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="pvm:ProjectLinkItem">
+                <Panel>
+                  <HyperlinkButton Name="ProjectLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
+                    <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
+                  </HyperlinkButton>
+                  <Border Name="ProjectLinkText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
 
-      <StackPanel x:Name="ProjectReposRow" Spacing="4" IsVisible="{Binding Repos.Count}">
-        <TextBlock Classes="eyebrow" Text="{Binding ReposHeading}" AutomationProperties.AccessibilityView="Raw" />
-        <ItemsControl x:Name="ProjectReposList" ItemsSource="{Binding Repos}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="pvm:ProjectLinkItem">
-              <Panel>
-                <HyperlinkButton Name="ProjectRepoLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
-                  <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
-                </HyperlinkButton>
-                <Border Name="ProjectRepoText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                  <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        <StackPanel x:Name="ProjectSourcesRow" Spacing="4" IsVisible="{Binding Sources.Count}">
+          <TextBlock Classes="eyebrow" Text="{Binding SourcesHeading}" AutomationProperties.AccessibilityView="Raw" />
+          <ItemsControl x:Name="ProjectSourcesList" ItemsSource="{Binding Sources}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Name="ProjectSourceChip" BorderThickness="1" BorderBrush="{DynamicResource Brush.HairlineStrong}" CornerRadius="{StaticResource Radius.XS}" Padding="6,1" Margin="0,0,6,6"
+                        AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                  <TextBlock Classes="caption" Text="{Binding}" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
-              </Panel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel x:Name="ProjectReposRow" Spacing="4" IsVisible="{Binding Repos.Count}">
+          <TextBlock Classes="eyebrow" Text="{Binding ReposHeading}" AutomationProperties.AccessibilityView="Raw" />
+          <ItemsControl x:Name="ProjectReposList" ItemsSource="{Binding Repos}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="pvm:ProjectLinkItem">
+                <Panel>
+                  <HyperlinkButton Name="ProjectRepoLink" Padding="0" Click="OnOpenLink" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Text}">
+                    <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
+                  </HyperlinkButton>
+                  <Border Name="ProjectRepoText" IsVisible="{Binding !CanOpen}" AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Classes="body muted" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
 
       <views:ReviewSettingsSection x:Name="ProjectReviewSettings" DataContext="{Binding ReviewSettings}" />
@@ -105,9 +128,9 @@
       <SelectableTextBlock x:Name="ProjectLinkLaunchFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
 
       <WrapPanel x:Name="ProjectActions" Orientation="Horizontal">
-        <Button x:Name="ProjectEdit" Content="{Binding EditText}" IsVisible="{Binding CanEdit}" IsEnabled="{Binding !IsEditing}" Click="OnEdit" Margin="0,0,8,8" AutomationProperties.Name="{Binding EditText}" />
+        <Button x:Name="ProjectEdit" Content="{Binding EditText}" IsVisible="{Binding CanEditSources}" IsEnabled="{Binding !IsEditing}" Click="OnEdit" Margin="0,0,8,8" AutomationProperties.Name="{Binding EditText}" />
         <Button x:Name="ProjectRemove" Content="{Binding RemoveText}" IsVisible="{Binding CanRemove}" Click="OnAskRemove" Margin="0,0,8,8" AutomationProperties.Name="{Binding RemoveText}" />
-        <Button x:Name="ProjectHide" Content="{Binding HideText}" IsVisible="{Binding CanHide}" Click="OnHide" Margin="0,0,8,8" AutomationProperties.Name="{Binding HideText}" />
+        <Button x:Name="ProjectHide" Content="{Binding HideText}" IsVisible="{Binding CanHide}" IsEnabled="{Binding !IsEditing}" Click="OnHide" Margin="0,0,8,8" AutomationProperties.Name="{Binding HideText}" />
         <Button x:Name="ProjectUnhide" Content="{Binding UnhideText}" IsVisible="{Binding CanUnhide}" Click="OnUnhide" Margin="0,0,8,8" AutomationProperties.Name="{Binding UnhideText}" />
       </WrapPanel>
 
@@ -125,29 +148,47 @@
 
       <StackPanel x:Name="ProjectStateForm" Spacing="8" IsVisible="{Binding CanSetState}">
         <TextBlock Classes="eyebrow" Text="{Binding StateLabel}" AutomationProperties.AccessibilityView="Raw" />
-        <ComboBox x:Name="ProjectStatePick" ItemsSource="{Binding StateChoices}" SelectedItem="{Binding SelectedState, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding StateLabel}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="pvm:ProjectStateChoice"><TextBlock Text="{Binding Word}" /></DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+        <ItemsControl x:Name="ProjectStateChips" ItemsSource="{Binding StateChips}" IsEnabled="{Binding !IsSaving}" AutomationProperties.Name="{Binding StateLabel}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pvm:ProjectStateChip">
+              <Button x:Name="ProjectStateChip" Classes.accent="{Binding IsPicked}" Content="{Binding Word}" Click="OnPickState" Margin="0,0,8,8" AutomationProperties.Name="{Binding Word}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <WrapPanel Orientation="Horizontal">
-          <Button x:Name="ProjectSetState" Content="{Binding SetStateText}" IsEnabled="{Binding !IsSaving}" Click="OnSetState" Margin="0,0,8,0" AutomationProperties.Name="{Binding SetStateText}" />
           <Button x:Name="ProjectClearState" Content="{Binding UseLinearStateText}" IsVisible="{Binding CanClearState}" IsEnabled="{Binding !IsSaving}" Click="OnClearState" AutomationProperties.Name="{Binding UseLinearStateText}" />
         </WrapPanel>
       </StackPanel>
 
       <StackPanel x:Name="ProjectEditForm" Spacing="8" IsVisible="{Binding IsEditing}">
+        <!-- #4509: a Linear project the owner leads takes branches, work items and notes here; the form says where the rest is edited and draws no name, target or links box. -->
+        <Border x:Name="ProjectEditInLinear" IsVisible="{Binding EditsInLinear}" AutomationProperties.Name="{Binding EditInLinearText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="body muted" Text="{Binding EditInLinearText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
         <StackPanel Spacing="2" IsVisible="{Binding CanEditName}">
           <TextBlock Classes="caption subtle" Text="{Binding NameLabel}" AutomationProperties.AccessibilityView="Raw" />
           <TextBox x:Name="ProjectEditName" Text="{Binding EditName, Mode=TwoWay}" AutomationProperties.Name="{Binding NameLabel}" />
         </StackPanel>
-        <StackPanel Spacing="2">
+        <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
           <TextBlock Classes="caption subtle" Text="{Binding TargetLabel}" AutomationProperties.AccessibilityView="Raw" />
           <TextBox x:Name="ProjectEditTarget" Text="{Binding EditTarget, Mode=TwoWay}" AutomationProperties.Name="{Binding TargetLabel}" />
         </StackPanel>
-        <StackPanel Spacing="2">
+        <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
           <TextBlock Classes="caption subtle" Text="{Binding LinksLabel}" AutomationProperties.AccessibilityView="Raw" />
           <TextBox x:Name="ProjectEditLinks" Text="{Binding EditLinks, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding LinksLabel}" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="caption subtle" Text="{Binding BranchesLabel}" AutomationProperties.AccessibilityView="Raw" />
+          <TextBox x:Name="ProjectEditBranches" Classes.field-invalid="{Binding BranchesInvalid}" Text="{Binding EditBranches, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding BranchesLabel}" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="caption subtle" Text="{Binding ItemsLabel}" AutomationProperties.AccessibilityView="Raw" />
+          <TextBox x:Name="ProjectEditItems" Classes.field-invalid="{Binding ItemsInvalid}" Text="{Binding EditItems, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding ItemsLabel}" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="caption subtle" Text="{Binding EditNotesLabel}" AutomationProperties.AccessibilityView="Raw" />
+          <TextBox x:Name="ProjectEditNotes" Text="{Binding EditNotes, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding EditNotesLabel}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button x:Name="ProjectSave" Content="{Binding SaveText}" IsEnabled="{Binding !IsSaving}" Click="OnSave" AutomationProperties.Name="{Binding SaveText}" />

@@ -62,6 +62,25 @@ public sealed class StopCheckCommandTests : IDisposable
         Assert.Contains("\"state\":\"open\"", all.Out.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
+    // #4608: --not-owner dismisses like a plain dismiss and needs no --reason; without it the reason stays required.
+    [Fact, Trait("Lane", "integration")]
+    public async Task Dismissing_with_not_owner_needs_no_reason_and_releases_a_blocked_stop()
+    {
+        await Ready();
+        await File.WriteAllTextAsync(Transcript, MetaWorld.PeerLine("m1", "t1-api", "ready #190 079c2541"), TestContext.Current.CancellationToken);
+        _ = await _cli.Run("inbox-sync", "--session", "s-meta", "--transcript", Transcript);
+
+        var bare = await _cli.Run("inbox-dismiss", "m1");
+        var blocked = await Stop();
+        var marked = await _cli.Run("inbox-dismiss", "m1", "--not-owner");
+        var released = await Stop();
+
+        Assert.NotEqual(0, bare.Exit);
+        Assert.Contains("--reason is required unless --not-owner is given", bare.Err, StringComparison.Ordinal);
+        Assert.Equal(1, blocked.Exit);
+        Assert.Equal((0, "dismissed m1, marked not the owner of its pull request"), (marked.Exit, marked.Out.Trim()));
+        Assert.Equal((0, string.Empty), (released.Exit, released.Out));
+    }
     [Fact, Trait("Lane", "integration")]
     public async Task The_loop_guard_limit_comes_from_AW_META_STOP_MAX_and_a_continuation_is_let_through_with_a_warning()
     {

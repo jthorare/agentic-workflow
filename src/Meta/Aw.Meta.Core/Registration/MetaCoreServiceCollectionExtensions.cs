@@ -1,4 +1,5 @@
 using Aw.Meta.Core.Coordination;
+using Aw.Meta.Core.HookCosts;
 using Aw.Meta.Core.Poll;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Core.Routing;
@@ -22,6 +23,8 @@ public static class MetaCoreServiceCollectionExtensions
         .AddScoped<InboxCounts>()
         .AddScoped<LaneRefresher>()
         .AddScoped<ObligationReader>()
+        .AddScoped<DelegationLedger>()
+        .AddScoped<LaneDelivery>()
         .AddScoped<MetaSession>()
         .AddScoped<MetaSweep>()
         .AddScoped<StopGuard>()
@@ -41,10 +44,13 @@ public static class MetaCoreServiceCollectionExtensions
         .AddScoped<GateWorkspace>()
         .AddScoped<GateStepRunner>()
         .AddScoped<TrainSelection>()
+        .AddScoped<LaneAddress>()
         .AddScoped<MergeReadiness>()
         .AddScoped<MergeQueueReader>()
         .AddScoped<HeavyReservation>()
         .AddScoped<ResourceAdvisor>()
         .AddScoped<WorktreeInspector>()
-        .AddScoped<WorktreeSweeper>();
+        .AddScoped<WorktreeSweeper>()
+        .AddScoped<WorktreeKeeper>()
+        .AddScoped<HookBudgetCheck>();
 }

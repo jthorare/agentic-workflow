@@ -18,6 +18,7 @@ public sealed class FakeGitHubReader : IGitHubReader
     private const int MaxIssueCommentPages = 10;
     private const int MaxFilePages = 3;
     private Error? _failure;
+    private readonly Dictionary<(string Repo, int Number), Error> _pullFailures = [];
 
     /// <summary>The calls made, in order.</summary>
     public IReadOnlyList<(string Repo, GitHubCursor After, int Limit)> Calls => _calls;
@@ -88,6 +89,17 @@ public sealed class FakeGitHubReader : IGitHubReader
     public FakeGitHubReader RateLimitComments(DateTimeOffset until)
     {
         _commentRateLimit = until;
+        return this;
+    }
+
+    /// <summary>Makes the pull request read of one pull request fail with <paramref name="error"/>; the others still answer.</summary>
+    /// <param name="repo">'owner/name'.</param>
+    /// <param name="number">The pull request number.</param>
+    /// <param name="error">The error.</param>
+    /// <returns>This fake.</returns>
+    public FakeGitHubReader FailPull(string repo, int number, Error error)
+    {
+        _pullFailures[(repo, number)] = error;
         return this;
     }
 
@@ -175,7 +187,10 @@ public sealed class FakeGitHubReader : IGitHubReader
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, CancellationToken cancellationToken)
+    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, CancellationToken cancellationToken) => PullRequest(repo, number, knownHead: null, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<Result<GitHubPullDetailRead>> PullRequest(string repo, int number, string? knownHead, CancellationToken cancellationToken)
     {
         _reads.Add(string.Create(CultureInfo.InvariantCulture, $"pull {repo}#{number}"));
         if (_failure is not null)
@@ -183,8 +198,14 @@ public sealed class FakeGitHubReader : IGitHubReader
             return ValueTask.FromResult<Result<GitHubPullDetailRead>>(_failure);
         }
 
+        if (_pullFailures.TryGetValue((repo, number), out var failed))
+        {
+            return ValueTask.FromResult<Result<GitHubPullDetailRead>>(failed);
+        }
+
         var detail = _pulls.TryGetValue((repo, number), out var found) ? found : new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, []);
-        return ValueTask.FromResult<Result<GitHubPullDetailRead>>(new GitHubPullDetailRead(detail with { Paths = [.. detail.Paths.Take(PageSize * MaxFilePages)] }, RateLimitedUntil: null));
+        var entry = (_issues.TryGetValue(repo, out var list) ? list : []).Find(i => i.Number == number && i.IsPullRequest);
+        return ValueTask.FromResult<Result<GitHubPullDetailRead>>(new GitHubPullDetailRead(detail with { Paths = knownHead is { Length: > 0 } && string.Equals(detail.HeadSha, knownHead, StringComparison.Ordinal) ? [] : [.. detail.Paths.Take(PageSize * MaxFilePages)], Entry = entry }, RateLimitedUntil: null));
     }
 
     /// <inheritdoc />

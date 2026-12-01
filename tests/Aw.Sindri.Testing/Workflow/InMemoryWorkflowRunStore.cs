@@ -8,9 +8,13 @@ namespace Aw.Sindri.Testing.Workflow;
 
 /// <summary>The in-memory <see cref="IWorkflowRunStore"/>. Passes <see cref="WorkflowRunStoreContract"/>.</summary>
 /// <param name="clock">The clock the end times come from.</param>
-public sealed class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunStore
+public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunStore
 {
     private readonly Lock _gate = new();
+
+    /// <summary>Gets or sets an error <see cref="Count"/> answers with instead of counting (a test makes the count fail); null counts.</summary>
+    public Error? CountFault { get; set; }
+
     private readonly List<WorkflowRun> _runs = [];
     private readonly Dictionary<WorkflowId, DateTimeOffset> _ticks = [];
     private readonly Dictionary<(WorkflowRunId Run, NodeId Node, int Item), NodeRun> _nodeRuns = [];
@@ -95,6 +99,40 @@ public sealed class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunS
     }
 
     /// <inheritdoc/>
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> FailedUnseen(int limit, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<WorkflowRun> failed = [.. _runs
+                .Where(static r => r.Status == WorkflowRunStatus.Failed && r.SeenAt is null && string.Equals(r.Mode, WorkflowRunMode.Live, StringComparison.Ordinal))
+                .OrderByDescending(static r => r.StartedAt)
+                .ThenByDescending(static r => r.Id.Value, StringComparer.Ordinal)
+                .Take(Math.Max(limit, 1))];
+            return Ok(failed);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<WorkflowRun>> MarkSeen(WorkflowRunId id, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var found = _runs.FindIndex(r => r.Id == id);
+            if (found < 0)
+            {
+                return Done<WorkflowRun>(NotFound(id));
+            }
+
+            if (_runs[found].Status == WorkflowRunStatus.Failed)
+            {
+                _runs[found] = _runs[found] with { SeenAt = _runs[found].SeenAt ?? at };
+            }
+
+            return Done<WorkflowRun>(_runs[found]);
+        }
+    }
+
+    /// <inheritdoc/>
     public ValueTask<Result<WorkflowRun>> Get(WorkflowRunId id, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -132,6 +170,20 @@ public sealed class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunS
                 .Skip(Math.Max(offset, 0))
                 .Take(Math.Min(Math.Max(limit, 1), RecentPageClamp ?? int.MaxValue))];
             return Ok(recent);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<int>> Count(WorkflowId workflow, CancellationToken cancellationToken)
+    {
+        if (CountFault is { } fault)
+        {
+            return ValueTask.FromResult<Result<int>>(fault);
+        }
+
+        lock (_gate)
+        {
+            return Ok(_runs.Count(r => r.WorkflowId == workflow));
         }
     }
 
@@ -240,9 +292,9 @@ public sealed class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunS
     public ValueTask<Result<NodeRun>> RecordNodeRun(NodeRun nodeRun, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(nodeRun);
-        var input = NodeRunLimits.Cap(nodeRun.Input, out var inputCut);
+        var input = NodeRunLimits.Cap(nodeRun.Input, out _);   // why: a cut input is for display; 'Truncated' says only that the output was cut (#3896)
         var output = NodeRunLimits.Cap(nodeRun.Output, out var outputCut);
-        var stored = nodeRun with { Input = input, Output = output, Truncated = nodeRun.Truncated || inputCut || outputCut };
+        var stored = NodeRunTimes.Stamp(nodeRun with { Input = input, Output = output, Truncated = nodeRun.Truncated || outputCut }, clock.GetUtcNow());
         lock (_gate)
         {
             if (!_runs.Exists(r => r.Id == stored.RunId))
@@ -250,7 +302,13 @@ public sealed class InMemoryWorkflowRunStore(TimeProvider clock) : IWorkflowRunS
                 return Done<NodeRun>(NotFound(stored.RunId));
             }
 
-            _nodeRuns[(stored.RunId, stored.NodeId, stored.ItemIndex)] = stored;
+            var key = (stored.RunId, stored.NodeId, stored.ItemIndex);
+            if (stored.StartedAt is null && _nodeRuns.TryGetValue(key, out var before))
+            {
+                stored = stored with { StartedAt = before.StartedAt };   // as the store keeps the first start
+            }
+
+            _nodeRuns[key] = stored;
             return Done<NodeRun>(stored);
         }
     }

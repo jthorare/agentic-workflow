@@ -90,6 +90,13 @@ mkdir -p "$HOOKS_DIR/lib"
 cp "$SCRIPT_DIR/config/lib/failopen.sh" "$HOOKS_DIR/lib/failopen.sh"
 # done-gate, scope-gate, send-gate and prompt-sort attach images through lib/image-paths.sh next to them.
 cp "$SCRIPT_DIR/config/lib/image-paths.sh" "$HOOKS_DIR/lib/image-paths.sh"
+# done-gate, prompt-sort and sindri-tasks kill a timed-out script and its children through lib/kill-tree.sh next to them.
+cp "$SCRIPT_DIR/config/lib/kill-tree.sh" "$HOOKS_DIR/lib/kill-tree.sh"
+# The cost wrapper (hook-run.sh, copied with config/hooks/*.sh above) records through lib/hook-cost.sh and stamps each record
+# with lib/VERSION (docs/hooks/hook-costs.md). The safety group below is never wrapped.
+cp "$SCRIPT_DIR/config/lib/hook-cost.sh" "$HOOKS_DIR/lib/hook-cost.sh"
+hooks_version="$(git -C "$SCRIPT_DIR" rev-parse --short=8 HEAD 2>/dev/null)" || hooks_version=""
+printf '%s\n' "${hooks_version:-unknown}" > "$HOOKS_DIR/lib/VERSION"
 
 # Merge safety hooks into existing settings.json
 if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then

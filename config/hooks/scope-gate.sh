@@ -22,10 +22,12 @@ for _aw_f in "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2> /dev/null && pwd)/lib/ima
   if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
 done
 type aw_images_attach > /dev/null 2>&1 || { aw_images_attach() { printf '%s' "$1"; }; aw_image_paths() { :; }; aw_image_files() { cat > /dev/null; }; }
-# No EXIT trap: on bash 3.2 a trap defers SIGTERM until a running $(judge …)
-# returns, so the host's timeout kill would take longer. A crash keeps its exit
-# code and is not counted under Claude Code (see "Fail-open logging" in
-# .agents/rules/hooks.md); under Codex/Cursor the adapter counts it.
+# No EXIT trap: on bash 3.2 a trap turns a set -u abort under set -e into exit 0. A crash keeps its exit code and
+# is not counted under Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under Codex/Cursor the
+# adapter counts it. The one trap is on TERM: Claude Code's host timeout sends TERM to the whole process group, so a
+# slow foreground command dies at once and the hook logs `host-term`, then re-raises TERM (exit 143, as without it).
+# A TERM sent to this pid alone would wait for the foreground command; the host doesn't send that.
+trap 'failopen host-term; trap - TERM; kill -TERM $$' TERM
 
 if [ -n "${AW_JUDGE_CHILD:-}" ]; then
   echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}'
@@ -63,7 +65,7 @@ SKILL_INTERNAL="$(printf '%s' "$INPUT" | jq -r '.tool_input.skill_internal // fa
 ACCEPTANCE="$PROMPT_TEXT"
 PROOF_COMMAND="$PROMPT_TEXT"
 
-JUDGE_INPUT="$(jq -nc --arg t "$AGENT_TYPE" --arg g "$GOAL" --arg a "$ACCEPTANCE" --arg p "$PROOF_COMMAND" --argjson si "$SKILL_INTERNAL" \
+JUDGE_INPUT="$(jq -nc --arg t "$AGENT_TYPE" --rawfile g <(printf '%s' "$GOAL") --rawfile a <(printf '%s' "$ACCEPTANCE") --rawfile p <(printf '%s' "$PROOF_COMMAND") --argjson si "$SKILL_INTERNAL" \
   '{agentType: $t, goal: $g, acceptanceCriteria: $a, proofCommand: $p, skillInternal: $si}')"
 JUDGE_INPUT="$(aw_images_attach "$JUDGE_INPUT" "$(aw_image_paths "$GOAL"$'\n'"$ACCEPTANCE" scope-gate)")"
 JUDGE_OUT="$(printf '%s' "$JUDGE_INPUT" | AW_SESSION_ID="$SESSION_ID" judge brief-scope 2>/dev/null)" || { failopen "judge-exit-$?"; allow; }
@@ -75,7 +77,7 @@ case "$DECISION" in
     SAVE_INPUT="$(jq -nc \
       --arg tu "$TOOL_USE_ID" --arg s "$SESSION_ID" --arg p "$PROMPT_ID" \
       --arg dn "$DISPATCH_NAME" --arg st "$AGENT_TYPE" \
-      --arg g "$GOAL" --arg a "$ACCEPTANCE" --arg pc "$PROOF_COMMAND" \
+      --rawfile g <(printf '%s' "$GOAL") --rawfile a <(printf '%s' "$ACCEPTANCE") --rawfile pc <(printf '%s' "$PROOF_COMMAND") \
       '{toolUseId: $tu, sessionId: $s, promptId: $p, dispatchName: (if $dn == "" then null else $dn end), subagentType: $st, goal: $g, acceptanceCriteria: $a, proofCommand: $pc}')"
     printf '%s' "$SAVE_INPUT" | judge brief save > /dev/null 2>&1 || true
     allow

@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
 
@@ -67,15 +68,28 @@ internal static class SuggestedPagesSeen
         return new Reading(next, counts);
     }
 
-    /// <summary>The store after the owner opened a concept's Pages section.</summary>
+    /// <summary>The store after the Pages section drew some of a concept's suggested pages.</summary>
     /// <param name="seen">The store as it is.</param>
     /// <param name="key">The concept's key in the store.</param>
-    /// <param name="current">The concept's suggested page keys now.</param>
-    /// <returns>The store with the concept's current keys seen.</returns>
+    /// <param name="current">The suggested page keys the section draws now.</param>
+    /// <returns>The store with the drawn keys added to the keys already seen, up to the per-concept cap.</returns>
     internal static IReadOnlyDictionary<string, IReadOnlyList<string>> Opened(IReadOnlyDictionary<string, IReadOnlyList<string>> seen, string key, IReadOnlyList<string> current)
     {
         ArgumentNullException.ThrowIfNull(seen);
         ArgumentNullException.ThrowIfNull(current);
-        return new Dictionary<string, IReadOnlyList<string>>(seen, StringComparer.Ordinal) { [key] = [.. current.Distinct(StringComparer.Ordinal)] };
+        return new Dictionary<string, IReadOnlyList<string>>(seen, StringComparer.Ordinal) { [key] = [.. current.Concat(seen.TryGetValue(key, out var stored) ? stored : []).Distinct(StringComparer.Ordinal).Take(UiPreferences.MaxSeenPagesPerConcept)] };
+    }
+
+    /// <summary>How many of a card's suggested pages the store does not hold as seen.</summary>
+    /// <param name="seen">The store.</param>
+    /// <param name="key">The concept's key in the store.</param>
+    /// <param name="cardKeys">The card's suggested page keys.</param>
+    /// <returns>The count still unseen.</returns>
+    internal static int Unseen(IReadOnlyDictionary<string, IReadOnlyList<string>> seen, string key, IReadOnlyList<string> cardKeys)
+    {
+        ArgumentNullException.ThrowIfNull(seen);
+        ArgumentNullException.ThrowIfNull(cardKeys);
+        var known = seen.TryGetValue(key, out var stored) ? stored.ToHashSet(StringComparer.Ordinal) : [];
+        return cardKeys.Distinct(StringComparer.Ordinal).Count(k => !known.Contains(k));
     }
 }

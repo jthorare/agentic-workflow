@@ -178,6 +178,77 @@ public sealed class WorktreeRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_lock_reason_with_a_line_break_is_printed_on_one_line()
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "usb disk\nback on monday" });
+
+        Assert.Contains("locked (git worktree lock): usb disk back on monday", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_control_character_in_a_lock_reason_is_printed_as_an_escape()
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "usb\u001b[31m disk\twith a tab\u007f" });
+
+        Assert.Contains(@"locked (git worktree lock): usb\x1B[31m disk\twith a tab\x7F", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    // Issue 4604: a hand-set lock can hold U+2028 or U+2029, which break the line in a terminal and in a log reader.
+    [Fact, Trait("Lane", "unit")]
+    public void A_line_or_paragraph_separator_in_a_lock_reason_is_printed_as_an_escape()
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "usb\u2028disk\u2029back on monday\u0085" });
+
+        Assert.Contains(@"locked (git worktree lock): usb\u2028disk\u2029back on monday\x85", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(60, "1 min")]
+    [InlineData(59 * 60, "59 min")]
+    [InlineData(60 * 60, "1 h")]
+    [InlineData((3 * 3600) + 1799, "3 h")]
+    [InlineData(47 * 3600, "47 h")]
+    [InlineData(48 * 3600, "2 d")]
+    [InlineData(40 * 86400, "40 d")]
+    public void A_locked_worktrees_reason_says_how_long_the_lock_has_stood(int seconds, string age)
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "shots queued", LockedFor = TimeSpan.FromSeconds(seconds) });
+
+        Assert.Contains("locked for " + age + " (git worktree lock): shots queued", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_lock_with_no_reason_says_how_long_it_has_stood_too()
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockedFor = TimeSpan.FromHours(3) });
+
+        Assert.Contains("locked for 3 h (git worktree lock)", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    // No age under a minute (a lock just set), and none when the lock file's time is unknown or later than now (a clock that moved back).
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null)]
+    [InlineData(59)]
+    [InlineData(0)]
+    [InlineData(-3600)]
+    public void A_lock_under_a_minute_old_or_of_unknown_age_is_printed_with_no_age(int? seconds)
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "shots queued", LockedFor = seconds is { } s ? TimeSpan.FromSeconds(s) : null });
+
+        Assert.Contains("locked (git worktree lock): shots queued", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    // The age is a note: a lock that has stood for a year still keeps the tree.
+    [Fact, Trait("Lane", "unit")]
+    public void An_old_lock_still_keeps_the_tree()
+    {
+        var verdict = Judge(Merged() with { Locked = true, LockReason = "shots queued", LockedFor = TimeSpan.FromDays(365) });
+
+        Assert.Equal(WorktreeDecision.Kept, verdict.Decision);
+        Assert.Contains("locked for 365 d (git worktree lock): shots queued", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_worktree_outside_the_allowed_roots_is_kept() => AssertKept(Judge(Merged() with { UnderAllowedRoot = false }), "allowed");
 
     [Fact, Trait("Lane", "unit")]

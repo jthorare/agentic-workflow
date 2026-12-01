@@ -62,7 +62,7 @@ Nothing else is needed: Sindri reads the doc where it lives (below), and `sindri
 
 | Root | Where | What is read |
 |---|---|---|
-| `aw` | `~/.agentic-workflow` (the profile's `context.sources.library.stateDir`) | `*.md` with `aw-doc: 1` under `<repo-slug>/plans/**`, `<repo-slug>/proof/*/` and `<repo-slug>/system-design/*/`. Tool state (`bin*/`, `cache/`, `skill-evals/`, `digests/`, `meta/`, logs) is never opened |
+| `aw` | `~/.agentic-workflow` (the profile's `context.sources.library.stateDir`; without that key `AW_SINDRI_LIBRARY_STATE_DIR`, else `AW_STATE_DIR`. The Sindri aot-smoke sets the first to an empty folder, so it reads no doc of the box) | `*.md` with `aw-doc: 1` under `<repo-slug>/plans/**`, `<repo-slug>/proof/*/` and `<repo-slug>/system-design/*/`. Tool state (`bin*/`, `cache/`, `skill-evals/`, `digests/`, `meta/`, logs) is never opened |
 | a vault's name | each `context.sources.library.vaults[].path` | every `*.md` with `aw-doc: 1`, minus `.obsidian/`, `.trash/`, any dot folder and the vault's `deny` globs |
 | `repo:<name>` | each profile repo | its doc globs (`docs/**/*.md` covers `docs/superpowers/specs/`); the ones with front matter are itemized |
 
@@ -142,4 +142,4 @@ Each error names the file, the line and the fix. A doc with an error is stored w
 
 ## What the skills write
 
-officeHours, system-design and specToProvenPR write this convention (spec Ph4a): officeHours' `plan.md` and domain docs, system-design's `doc.md` (generated from `packet.json`), specToProvenPR's `stages.md` and verification plan, and the `Covers:` line in PR bodies (`skills/_shared/pr-body.md`). Each runs `sindri library validate` on what it wrote, and prints "Skipped the design-doc check: sindri library isn't installed" when that verb isn't there yet.
+officeHours, system-design and specToProvenPR write this convention (spec Ph4a): officeHours' `plan.md` and domain docs, system-design's `doc.md` (generated from `packet.json`), specToProvenPR's `stages.md` and verification plan, and the `Covers:` line in PR bodies (`skills/_shared/pr-body.md`). officeHours' `plan.md` and system-design's TDD open with the ROI and data-analysis plan (`skills/_shared/roi-analysis.md`). system-design's `doc.md` ends its phases with a performance sweep and then a bug sweep, and officeHours' `TASKS.md` ends with the same two tasks. Each one carries its exit check (`skills/_shared/closing-sweeps.md`). Each runs `sindri library validate` on what it wrote, and prints "Skipped the design-doc check: sindri library isn't installed" when that verb isn't there yet.

@@ -18,12 +18,23 @@ if [ "$AW_PROVIDER" = "cursor" ]; then
   exit 0
 fi
 
+# The problem feed writer (issue 4664) and the lock it uses sit in lib/ beside the installed hook.
+install_feed_lib() {
+  mkdir -p "$1/lib"
+  for f in problem-feed.sh locks.sh heavy-config.sh; do cp "$ROOT/config/lib/$f" "$1/lib/$f"; done
+}
+
+# Uninstall removes only problem-feed.sh: only context-guard sources it. locks.sh and heavy-config.sh are shared with
+# retry-gate, and install-retry-guard.sh leaves its libs on uninstall too, so a safe "no other hook needs them" check doesn't exist.
+remove_feed_lib() { rm -f "$1/lib/problem-feed.sh"; }
+
 # Codex: PostToolUse(.*) via adapters/codex.sh; context-guard.sh reads the
 # rollout's token_count lines. State/config dirs are shared with Claude.
 if [ "$AW_PROVIDER" = "codex" ]; then
   aw_hooks_init codex
   if [ "${1:-}" = "--uninstall" ]; then
     aw_hook_unset PostToolUse aw:context-guard
+    remove_feed_lib "$AW_HOOKS_INSTALL_DIR"
     echo "  context-guard: hook entry removed from $AW_HOOKS_CONFIG"
     exit 0
   fi
@@ -31,6 +42,7 @@ fi
 
 if [ "$AW_PROVIDER" = "claude" ] && [ "${1:-}" = "--uninstall" ]; then
   merge_hook "$SETTINGS_FILE" PostToolUse aw:context-guard null
+  remove_feed_lib "$HOOKS_DIR"
   echo "  context-guard: hook entry removed from $SETTINGS_FILE"
   if [ -d "$STATE_DIR/context-guard" ]; then
     rm -r "$STATE_DIR/context-guard"
@@ -69,6 +81,7 @@ fi
 
 if [ "$AW_PROVIDER" = "codex" ]; then
   aw_hooks_stage
+  install_feed_lib "$AW_HOOKS_INSTALL_DIR"
   aw_hook_set PostToolUse aw:context-guard context-guard.sh ".*"
   echo "  context-guard: hook installed for codex (PostToolUse, every tool) in $AW_HOOKS_CONFIG"
   exit 0
@@ -77,6 +90,7 @@ fi
 mkdir -p "$HOOKS_DIR"
 cp "$ROOT/config/hooks/context-guard.sh" "$HOOKS_DIR/context-guard.sh"
 chmod +x "$HOOKS_DIR/context-guard.sh"
+install_feed_lib "$HOOKS_DIR"
 
 ENTRY="$(jq -nc --arg cmd "$HOOKS_DIR/context-guard.sh # aw:context-guard" '{matcher: ".*", hooks: [{type: "command", command: $cmd}]}')"
 merge_hook "$SETTINGS_FILE" PostToolUse aw:context-guard "$ENTRY"

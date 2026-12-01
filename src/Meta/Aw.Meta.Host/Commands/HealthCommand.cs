@@ -31,10 +31,13 @@ internal static class HealthCommand
                 .. (health.Lanes ?? []).Select(static l => $"lane {l.Lane} ({l.Agent}): {l.State}"),
                 .. ContextLine.Of(health.Context),
                 .. health.Consumer is { } consumer ? [$"consumer: {consumer}"] : Array.Empty<string>(),
+                .. Overrides(health),
                 .. HeavyLocks(health),
                 .. Adaptation(health),
                 .. health.OomPolicy is { } oom ? [$"oom policy: {oom}"] : Array.Empty<string>(),
                 .. health.StaleScripts is { } stale ? [$"stale scripts: {stale}"] : Array.Empty<string>(),
+                .. health.StaleBinaries is { } binaries ? [$"installed binaries: {binaries}"] : Array.Empty<string>(),
+                .. health.HookCosts is { } hooks ? [$"hooks: {hooks}"] : Array.Empty<string>(),
                 health.Attention ? "HEALTH ATTENTION" : "HEALTH OK",
             ]);
 
@@ -44,6 +47,16 @@ internal static class HealthCommand
         return string.Create(
             CultureInfo.InvariantCulture,
             $"memory: {host.MemAvailableKb / 1024} MB available of {host.MemTotalKb / 1024} MB ({host.AvailablePercent}%){(health.MemoryLow ? " LOW" : string.Empty)}; swap used {host.SwapUsedKb / 1024} MB (informational); disk free {host.DiskFreeBytes / (1024 * 1024 * 1024)} GB");
+    }
+
+    private static IEnumerable<string> Overrides(HealthResponse health)
+    {
+        if (health.ProblemOverrides > 0)
+        {
+            yield return string.Create(
+                CultureInfo.InvariantCulture,
+                $"retry guard overrides: {health.ProblemOverrides}{(health.ProblemOverridesCapped ? "+" : string.Empty)}{(health.ProblemOverrideReasons is { Count: > 0 } reasons ? " (last: " + string.Join("; ", reasons) + ")" : string.Empty)}");
+        }
     }
 
     private static IEnumerable<string> Adaptation(HealthResponse health)

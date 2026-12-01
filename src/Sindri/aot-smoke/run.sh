@@ -9,7 +9,7 @@
 # brings up the pinned Temporal dev server, so the temporal CLI must be installed: scripts/binaries-lock.sh fetch
 # temporal): doctor with nothing running, start headless with a live profile, a second serve refused by the lease,
 # the removed `profile approve` (a human's and a session's both print the removal line, exit 0), status (text and --json's apiVersion), /sindri/mcp's initialize and tools/list as a stateless MCP client, then the 12 tools' calls (sindri_queue, sindri_request filed as session:mcp, sindri_item refused, sindri_decide absent),
-# the views rebuild requested by a session and by the human, status's views and health lines, the item verbs (API P3: a human's item add, the queue and the item list, a session's item add, the human's item close, the done list and the queue again), the request verbs (API P4: a session's request, the needs-you list, a session's decide, the list again and the accepted requests), the ledger read (API P5: the human's lists command.handled, a session's doesn't, one item's events, and GET /events/catalog), QUERY /context/subgraph with a JSON body on the published host (POST is 405), the service and job verbs (API P6: the services list as JSON, a manual run of heartbeat followed to its end, a session's run, jobs show and the jobs list, pause and resume with a session's pause, and the services list after each; a manual run of index-sync so the last doctor's library row never depends on its 5-minute slot, #3628), a session's stop, status and doctor again (doctor with HOME on an empty scratch dir, so its
+# the views rebuild requested by a session and by the human, status's views and health lines, the item verbs (API P3: a human's item add, the queue and the item list, a session's item add, the human's item close, the done list and the queue again), the request verbs (API P4: a session's request, the needs-you list, a session's decide, the list again and the accepted requests), the ledger read (API P5: the human's lists command.handled, a session's doesn't, one item's events, and GET /events/catalog), QUERY /context/subgraph with a JSON body on the published host (POST is 405), the service and job verbs (API P6: the services list as JSON, a manual run of heartbeat followed to its end, a session's run, jobs show and the jobs list, pause and resume with a session's pause, and the services list after each; a manual run of index-sync so the last doctor's library row never depends on its 5-minute slot, #3628), setup with serve up, a session's stop, status, setup with serve down (#3319) and doctor again (doctor with HOME on an empty scratch dir, so its
 # context:mcp-scope row never reads the real provider files), and a one-node Code workflow (wf create, activate, run, run-show) whose node returns {"sum":3}, run by sindri-code-runner published into the same folder as the host (the sandbox must be able to confine it: a box that can't prints the failed run's error in the 'code-node:' line and the diff fails);
 # The normalized output (pids, ports, hashes, times, the host name and the temp path
 # masked) must equal expected.txt.
@@ -161,7 +161,27 @@ if [ -z "${DOTNET_ROOT:-}" ]; then
 fi
 
 export AW_SINDRI_HOME="$work/home" AW_SINDRI_PORT=0 AW_SINDRI_APP_NO_MCP=1   # no automatic MCP registration: it would write a local-scope entry for the temp repo into the real ~/.claude.json
+# A claude that does nothing: setup's "Connect your agents" step counts Claude Code installed on every box, not only on one with claude on
+# PATH (a CI runner has none, and the step said "Install Claude Code, Codex or Cursor." there). Nothing registers, so it never runs.
+mkdir -p "$work/stub-bin" && printf '#!/bin/sh\nexit 1\n' >"$work/stub-bin/claude" && chmod +x "$work/stub-bin/claude"
+export AW_SINDRI_CLAUDE_BIN="$work/stub-bin/claude"
+# Session watching off, through a launcher.json of the smoke's own (#4603): the collector otherwise reads this box's live agent processes and the tmux
+# server they run under every 2 s, and one slow or failed read turned the status below 'health degraded'. It also keeps the box's own launcher.json out of the run.
+printf '{ "schema": 1, "sessions": { "enabled": false } }\n' >"$work/launcher.json"
+export AW_LAUNCHER_CONFIG="$work/launcher.json"
 export AW_SINDRI_SKILLS_DIR="$work/no-skills"   # a folder that does not exist: the doctor's skills row says so the same way wherever the smoke runs, not by the checkout or toolkit it happens to find
+# The library's 'aw' root is this empty folder, not the box's $AW_STATE_DIR (~/.agentic-workflow): a plan.md any project wrote under the real
+# <repo>/plans/ made the doctor row "1 design doc" and the relink "0 of 1 records" (#4683). The profile keeps no context: section, which the
+# doctor's context:sources row prints.
+mkdir -p "$work/library-state"
+export AW_SINDRI_LIBRARY_STATE_DIR="$work/library-state"
+# AW_STATE_DIR is this run's own folder too: serve wrote codeindex/ and tmp/code-index under the box's real one (#4696). serve finds the pinned
+# temporal (cache/bin/temporal-<pin>/temporal, TemporalSettings) and graphify (cache/code-index/..., GraphifyOptions) under <state>/cache and
+# has no override for the temporal path, so cache is a link to the box's real cache (both are only read). Resolved before HOME changes.
+real_state="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
+mkdir -p "$work/state"
+[ ! -d "$real_state/cache" ] || ln -s "$real_state/cache" "$work/state/cache"
+export AW_STATE_DIR="$work/state"
 mkdir -p "$AW_SINDRI_HOME/profile"
 : >"$AW_SINDRI_HOME/.prover-scratch"   # the smoke runs as the prover in a home it created (setup-once spec §4 item 6): the marker lets it confirm, as sindri-prove.sh does
 mkdir -p "$work/repo"   # the repo 'smoke' the mcp() helper names in X-Sindri-Repo (sindri_request files against the profile's repo)
@@ -362,8 +382,10 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   settle
   run services
   code_node_run
+  run setup   # the steps with serve up (first-run spec §5.1)
   session stop
   run status
+  run setup   # serve down: serve, repo, profile and agent decided in process, the other four wait for Sindri to run (first-run spec decision 8, #3319)
   doctor
 } >"$out/actual.raw"
 

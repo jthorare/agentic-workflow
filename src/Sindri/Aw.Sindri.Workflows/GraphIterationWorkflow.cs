@@ -12,7 +12,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <summary>
 /// A batch of a 'for_each' (PR 9): for each of its items, in order, walks the loop's nodes (the body, then the 'collect') the way the run's walk does, one activity per
 /// block execution, writing a node row per item (the item's position counted from 1 is the row's item index). The batch has its own history, and its size is fixed by the batch size.
-/// The first node that fails and says 'stop' ends the batch; the nodes left for that item are 'skipped'.
+/// The first node that fails and says 'stop' ends the batch; the nodes left for that item are 'skipped'. A body node that fails and says 'skip-item' ends only its item:
+/// the nodes left for that item are 'skipped', the batch goes on with its next item and counts the item in its result (#3806).
 /// </summary>
 [Workflow("GraphIteration")]
 internal sealed partial class GraphIterationWorkflow
@@ -27,6 +28,7 @@ internal sealed partial class GraphIterationWorkflow
     private int _agentLaunchAttempts = GraphAgentLoop.DefaultAgentLaunchAttempts;
     private LoopShape? _shape;
     private int _last;
+    private int _skipped;
     private List<GraphNode> _left = [];
     private readonly Dictionary<(string Node, int Item), GraphAnswerInput> _answers = [];
     private (string Node, int Item)? _asking;
@@ -40,11 +42,12 @@ internal sealed partial class GraphIterationWorkflow
     {
         ArgumentNullException.ThrowIfNull(input);
         _run = input.Run;
+        (_budget, _used) = (input.Budget, input.Used);
         _agentLaunchAttempts = input.AgentLaunchAttempts > 0 ? input.AgentLaunchAttempts : GraphAgentLoop.DefaultAgentLaunchAttempts;
         _agents = new GraphAgentLoop(_run, _agentLaunchAttempts, Announce);
         try
         {
-            var spec = await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.LoadAsync(_run), _write).ConfigureAwait(true);
+            var spec = await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.LoadAsync(_run, keep: false), _write).ConfigureAwait(true);
             var found = LoopBody.Find(spec, input.ForEach);
             if (found.IsError)
             {
@@ -57,11 +60,11 @@ internal sealed partial class GraphIterationWorkflow
             {
                 if (await Walk(spec, found.Value, item).ConfigureAwait(true) is { } failure)
                 {
-                    return new GraphIterationResult(failure);
+                    return new GraphIterationResult(failure, Tokens: _spent);
                 }
             }
 
-            return new GraphIterationResult(Failure: null);
+            return new GraphIterationResult(Failure: null, _skipped, _spent);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
@@ -94,7 +97,8 @@ internal sealed partial class GraphIterationWorkflow
         _left = pending;
         _item = item;
         string? failure = null;
-        while (failure is null && pending.Find(n => GraphWalkRules.Ready(spec, n, decided)) is { } node)
+        var dropped = false;
+        while (failure is null && !dropped && pending.Find(n => GraphWalkRules.Ready(spec, n, decided)) is { } node)
         {
             _ = pending.Remove(node);
             if (!GraphWalkRules.Live(spec, node, taken))
@@ -106,6 +110,13 @@ internal sealed partial class GraphIterationWorkflow
 
             var outcome = await Execute(node, item).ConfigureAwait(true);
             _ = decided.Add(node.Id);
+            if (Drops(shape, node, outcome))
+            {
+                dropped = true;
+                _skipped++;
+                continue;
+            }
+
             failure = ItemFailure(spec, node, item, outcome);
             taken[node.Id] = outcome.Status == NodeRunStatus.Succeeded ? outcome.Taken : ["out"];
         }
@@ -144,12 +155,13 @@ internal sealed partial class GraphIterationWorkflow
         _current = node;
         _item = item;
         await Record(Row(node, item, NodeRunStatus.Running)).ConfigureAwait(true);
-        var outcome = await RunBlock(node, item).ConfigureAwait(true);
+        var outcome = OverBudget(node) ?? await RunBlock(node, item).ConfigureAwait(true);
         outcome = await Park(node, outcome).ConfigureAwait(true);
+        _spent += NodeRunUsage.Counted(outcome.Tokens);
 
         // why: as in the run's walk, once the block has answered the node's result is decided, so the write is not cancelled with the workflow
         _current = null;
-        await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.RecordNodeAsync(new NodeRun(_run, node.Id, item, outcome.Status, outcome.Input, outcome.Output, outcome.Truncated, outcome.Error, Usage: null, Raw: outcome.Raw)), _detached).ConfigureAwait(true);
+        await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.RecordNodeAsync(new NodeRun(_run, node.Id, item, outcome.Status, outcome.Input, outcome.Output, outcome.Truncated, outcome.Error, NodeRunUsage.Of(outcome.Tokens), outcome.Raw)), _detached).ConfigureAwait(true);
         return outcome;
     }
 

@@ -15,6 +15,7 @@ internal sealed partial class ProjectSheetView : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Watch();
+        ProjectNotesEditorView.EditPressed += OnEditNotes;
     }
 
     private ProjectSheetViewModel? Sheet => DataContext as ProjectSheetViewModel;
@@ -54,11 +55,36 @@ internal sealed partial class ProjectSheetView : UserControl
 
     private void OnEdit(object? sender, RoutedEventArgs e) => Sheet?.BeginEdit();
 
+    // Edit notes: a led sheet opens its form (focus in its notes box), any other the row's notes box (#4702 item 8).
+    private void OnEditNotes(object? sender, EventArgs e)
+    {
+        if (Sheet is not { } sheet)
+        {
+            return;
+        }
+
+        sheet.EditNotesPressed();
+        if (sheet.IsEditing)
+        {
+            _ = ProjectEditNotes.Focus();
+        }
+        else
+        {
+            ProjectNotesEditorView.FocusBox();
+        }
+    }
+
     private void OnCancelEdit(object? sender, RoutedEventArgs e) => Sheet?.CancelEdit();
 
     private void OnSave(object? sender, RoutedEventArgs e) => _ = Sheet?.Save(CancellationToken.None);
 
-    private void OnSetState(object? sender, RoutedEventArgs e) => _ = Sheet?.SetState(CancellationToken.None);
+    private void OnPickState(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProjectStateChip chip })
+        {
+            _ = Sheet?.PickState(chip.Choice, CancellationToken.None);
+        }
+    }
 
     private void OnClearState(object? sender, RoutedEventArgs e) => _ = Sheet?.ClearState(CancellationToken.None);
 

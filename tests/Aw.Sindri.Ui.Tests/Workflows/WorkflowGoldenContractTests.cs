@@ -52,12 +52,13 @@ public sealed class WorkflowGoldenContractTests
         Assert.Equal("manual", run.Trigger!.Value.GetProperty("kind").GetString());
         Assert.Equal("no drift", run.Outputs!.Value.GetProperty("summary").GetString());
         Assert.True(run.Error is null && run.ItemId is null);
-        Assert.Equal(["agent", "start"], run.Nodes.Select(n => n.Node), StringComparer.Ordinal);
-        Assert.Equal((0, "succeeded", false), (run.Nodes[0].ItemIndex, run.Nodes[0].Status, run.Nodes[0].Truncated));
-        Assert.Null(run.Nodes[0].Error);
-        Assert.Equal("Look for drift", run.Nodes[0].Input!.Value.GetProperty("prompt").GetString());
-        Assert.Equal("no drift", run.Nodes[0].Output!.Value.GetProperty("text").GetString());
-        Assert.Null(run.Nodes[1].Input);
+        Assert.Equal(["start", "agent"], run.Nodes.Select(n => n.Node), StringComparer.Ordinal);   // graph order (#3307)
+        Assert.Equal((0, "succeeded", false), (run.Nodes[1].ItemIndex, run.Nodes[1].Status, run.Nodes[1].Truncated));
+        Assert.Null(run.Nodes[1].Error);
+        Assert.Equal("Look for drift", run.Nodes[1].Input!.Value.GetProperty("prompt").GetString());
+        Assert.Equal("no drift", run.Nodes[1].Output!.Value.GetProperty("text").GetString());
+        Assert.Null(run.Nodes[0].Input);
+        Assert.Equal(new WorkflowRunTokens(Used: 0, Budget: null), run.Tokens);
     }
 
     [Fact]
@@ -66,8 +67,53 @@ public sealed class WorkflowGoldenContractTests
         var run = Read<WorkflowRunView>("workflow-runs-run", "running");
 
         Assert.True(run.Status == "running" && run.Outputs is null && run.EndedAt is null);
-        Assert.Null(run.Nodes[0].Output);
-        Assert.Equal(JsonValueKind.Object, run.Nodes[0].Input!.Value.ValueKind);
+        Assert.Null(run.Nodes[1].Output);
+        Assert.Equal(JsonValueKind.Object, run.Nodes[1].Input!.Value.ValueKind);
+    }
+
+    [Fact]
+    public void A_failed_node_run_reads_its_failure_field_for_field()
+    {
+        var run = Read<WorkflowRunView>("workflow-runs-run", "failed");
+
+        var agent = run.Nodes.Single(n => n.Node == "agent");
+        var failure = agent.Failure;
+        Assert.NotNull(failure);
+        Assert.Equal(("SND-LAUNCH-003", "Check the repos", "Choose an agent", "sindri profile set workflow.agent.target <id>"), (failure.Code, failure.Step, failure.FixLabel, failure.FixCommand));
+        Assert.StartsWith("The agent for step Check the repos", failure.Sentence, StringComparison.Ordinal);
+        Assert.Equal((null, agent.Error), (failure.SecondaryLabel, failure.Detail));
+        Assert.Null(failure.CalledRun);   // served as null for a failure that is not a called run's end (#4672)
+        Assert.Null(run.Nodes.Single(n => n.Node == "start").Failure);
+    }
+
+    [Fact]
+    public void A_called_run_that_ended_on_its_budget_and_its_parent_read_the_two_shapes_apart()
+    {
+        // #4693: one seeding, two reads. The parent's failure names the run it called and the budget is not its own; the called run is the one over its budget
+        var parent = Read<WorkflowRunView>("workflow-runs-run", "called-over-budget-parent");
+        var called = Read<WorkflowRunView>("workflow-runs-run", "called-over-budget");
+
+        var call = parent.Nodes.Single(n => n.Node == "call").Failure;
+        Assert.NotNull(call);
+        Assert.Equal(("SND-GRAPH-102", "Run workflow", "Open that run", null, called.Id), (call.Code, call.Step, call.FixLabel, call.FixCommand, call.CalledRun));
+        Assert.Equal("The run it called failed. A step didn't start: the run used its whole token budget.", call.Sentence);
+        Assert.Equal(new WorkflowRunTokens(Used: 0, Budget: null, OverBudget: false), parent.Tokens);
+
+        var refused = called.Nodes.Single(n => n.Node == "ask_more").Failure;
+        Assert.NotNull(refused);
+        Assert.Equal(("SND-GRAPH-135", "Ask more", "Raise the budget", null), (refused.Code, refused.Step, refused.FixLabel, refused.CalledRun));
+        Assert.Equal(("nightly@1:1", "nightly", "workflow_call"), (called.Id, called.Slug, called.TriggerKind));
+        Assert.Equal(new WorkflowRunTokens(Used: 548, Budget: 100, OverBudget: true), called.Tokens);
+    }
+
+    [Fact]
+    public void A_re_runs_read_marks_the_copied_step_restored_and_the_step_that_ran_again_not()
+    {
+        // #4785: the golden "rerun-restored" (run 2 re-ran run 1 from 'agent'; 'start' was copied)
+        var run = Read<WorkflowRunView>("workflow-runs-run", "rerun-restored");
+
+        Assert.Equal(("morning-check@1:2", "rerun"), (run.Id, run.Trigger!.Value.GetProperty("kind").GetString()));
+        Assert.Equal([("start", true), ("agent", false)], run.Nodes.Select(static n => (n.Node, n.Restored)));
     }
 
     [Fact]
@@ -92,6 +138,8 @@ public sealed class WorkflowGoldenContractTests
 
         var archived = Read<WorkflowArchived>("workflows-slug", "archived");
         Assert.Equal(("morning-check", DateTimeOffset.Parse("2026-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)), (archived.Slug, archived.ArchivedAt));
+        Assert.Equal((0, 0L), (archived.RunsKept, archived.BytesFreed));
+        Assert.Empty(archived.ResourcesStayed);
     }
 
     [Fact]
@@ -120,7 +168,7 @@ public sealed class WorkflowGoldenContractTests
         var cron = read.Groups[0].Blocks.Single(b => b.Type == "schedule").Config.Single(f => f.Name == "cron");
         Assert.Equal(("Runs at", "0 7 * * 1-5", "Every weekday at 7:00"), (cron.Caption, cron.Presets![0].Value, cron.Presets[0].Label));
         Assert.Equal("Summarize {{search.facts}}", prompt.ExampleConfig!.Value.GetProperty("prompt").GetString());
-        Assert.Equal(["http", "memory_search", "call_tool", "workflow_result"], read.Groups[1].Blocks.Select(b => b.Type), StringComparer.Ordinal);
+        Assert.Equal(["http", "memory_search", "skill_catalog", "call_tool", "transcript_batch", "transcript_turns", "workflow_result"], read.Groups[1].Blocks.Select(b => b.Type), StringComparer.Ordinal);
         Assert.Equal(["code", "collect", "for_each", "memory_forget", "condition", "only_new", "memory_write", "run_workflow", "wait"], read.Groups[3].Blocks.Select(b => b.Type), StringComparer.Ordinal);
         Assert.Equal(["ask_owner", "create_item", "notify"], read.Groups[4].Blocks.Select(b => b.Type), StringComparer.Ordinal);
     }

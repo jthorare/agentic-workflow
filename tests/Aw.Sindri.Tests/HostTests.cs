@@ -5,6 +5,7 @@ using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.CodeIndexReads;
+using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Server;
@@ -16,9 +17,17 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests;
 
-public sealed class HostTests
+public sealed class HostTests : IDisposable
 {
-    private static readonly string _stateRoot = Path.Combine(Path.GetTempPath(), "aw-sindri-di-test");
+    private readonly string _stateRoot = Directory.CreateTempSubdirectory("aw-sindri-di-test-").FullName;
+    public void Dispose()
+    {
+        if (Directory.Exists(_stateRoot))
+        {
+            Directory.Delete(_stateRoot, recursive: true);
+        }
+    }
+
 
     [Fact, Trait("Lane", "unit")]
     public void Every_registered_service_resolves_in_a_scope()
@@ -47,9 +56,10 @@ public sealed class HostTests
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(18, hosted.Count);
+        Assert.Equal(19, hosted.Count);
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
         _ = Assert.Single(hosted.OfType<QueuedClockStart>());
+        _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());
         _ = Assert.Single(hosted.OfType<SchedulerHost>());
         _ = Assert.Single(hosted.OfType<ProjectorHost>());
         _ = Assert.Single(hosted.OfType<LostSessionsHost>());
@@ -107,7 +117,7 @@ public sealed class HostTests
         Assert.True(logger.IsEnabled(LogLevel.Warning));
     }
 
-    private static IServiceCollection Compose(string? logLevel = null)
+    private IServiceCollection Compose(string? logLevel = null)
         => Composition.Compose(
             new ServiceCollection(),
             name => name switch { "AW_STATE_DIR" => _stateRoot, "AW_LOG_LEVEL" => logLevel, _ => null },
@@ -129,5 +139,19 @@ public sealed class HostTests
 
         var queued = provider.GetRequiredService<QueuedClock>();
         Assert.Equal((TimeSpan.FromMinutes(31), TimeSpan.Zero), (queued.For("demo", queued: true, clock.GetUtcNow()), queued.For("added", queued: true, clock.GetUtcNow())));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Serve_start_starts_the_source_look_clock_so_the_first_pass_limit_counts_from_serve_start_3832()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero));
+        await using var provider = Compose().AddSindriServe().AddOptions().AddSingleton<TimeProvider>(clock).BuildServiceProvider();
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+
+        var start = Assert.Single(provider.GetServices<IHostedService>().OfType<SourceSyncClockStart>());   // the host resolves its hosted services as serve starts
+        await start.StartAsync(TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(15));
+
+        Assert.Equal(TimeSpan.FromMinutes(15), provider.GetRequiredService<SourceSyncClock>().Running());
     }
 }

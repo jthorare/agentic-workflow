@@ -89,6 +89,8 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
             Pages = c.Pages ?? 0,
             SuggestedPages = c.SuggestedPages ?? [],
             NewSuggested = newSuggested is not null && newSuggested.TryGetValue(c.Id, out var count) ? count : 0,
+            LastChanged = c.LastChanged,
+            Zone = _zone,
         }).ToList();
         if (view.Other is { } other && other.Size.Total > 0)
         {
@@ -106,12 +108,13 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
         Changed();
     }
 
-    /// <summary>The owner opened a concept's Pages section: its card loses the new suggested pages line.</summary>
+    /// <summary>The Pages section showed some of a concept's suggested pages: its card says how many are still unseen (0 drops the line).</summary>
     /// <param name="id">The concept's id.</param>
-    internal void ClearNewSuggested(string id)
+    /// <param name="count">How many suggested pages are still unseen.</param>
+    internal void SetNewSuggested(string id, int count)
     {
         ArgumentNullException.ThrowIfNull(id);
-        _all = [.. _all.Select(t => string.Equals(t.Id, id, StringComparison.Ordinal) && t.HasNewSuggested ? t.WithoutNewSuggested() : t)];
+        _all = [.. _all.Select(t => string.Equals(t.Id, id, StringComparison.Ordinal) && t.NewSuggested != count ? t.WithNewSuggested(count) : t)];
         Changed();
     }
 

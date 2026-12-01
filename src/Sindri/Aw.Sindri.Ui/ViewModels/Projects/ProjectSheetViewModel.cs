@@ -99,8 +99,16 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>Linear's description, or null.</summary>
     public string? Description { get; private set => Set(ref field, value); }
 
-    /// <summary>The owner's notes, read-only here, or null.</summary>
-    public string? Notes { get; private set => Set(ref field, value); }
+    /// <summary>The owner's notes as the sheet read them, or null; drawn read-only only when the page has no row to edit them through (<see cref="NotesCard"/>).</summary>
+    public string? Notes
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            NotesPlaceChanged();
+        }
+    }
 
     /// <summary>The card's links: Open in Linear, then the owner's.</summary>
     public IReadOnlyList<ProjectLinkItem> Links { get; private set => Set(ref field, value); } = [];
@@ -112,9 +120,12 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     public IReadOnlyList<ProjectStateChoice> StateChoices { get; } = ProjectStateChoice.All;
 
     /// <summary>The state the picker holds.</summary>
-    public ProjectStateChoice? SelectedState { get; set => Set(ref field, value); }
+    public ProjectStateChoice? SelectedState { get; set { Set(ref field, value); OnChanged(nameof(StateChips)); } }
 
-    /// <summary>True when the card takes edits (attached or hand-made, not hidden).</summary>
+    /// <summary>The state chips: a row, the picked one marked; a press saves the state at once.</summary>
+    public IReadOnlyList<ProjectStateChip> StateChips => [.. StateChoices.Select(c => new ProjectStateChip(c, c == SelectedState))];
+
+    /// <summary>True when the card takes every edit, its links and target too (attached or hand-made, not hidden); a led card has <see cref="CanEditSources"/> only.</summary>
     public bool CanEdit { get; private set => Set(ref field, value); }
 
     /// <summary>True when the name is editable (hand-made).</summary>
@@ -136,7 +147,15 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     public bool CanUnhide { get; private set => Set(ref field, value); }
 
     /// <summary>True while the edit form is open.</summary>
-    public bool IsEditing { get; private set => Set(ref field, value); }
+    public bool IsEditing
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsReadBlock));
+        }
+    }
 
     /// <summary>The form's name.</summary>
     public string EditName { get; set => Set(ref field, value); } = string.Empty;
@@ -227,17 +246,15 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>Opens the edit form with the card's values.</summary>
     internal void BeginEdit()
     {
-        if (_one is not { } one || !CanEdit)
+        if (_one is not { } one || !CanEditSources)
         {
             return;
         }
 
-        (EditName, EditTarget, EditLinks) = (one.Project.Name, one.Project.Target ?? string.Empty, string.Join('\n', OwnerLinks(one.Project)));
+        (EditName, EditTarget, EditLinks, EditNotes) = (one.Project.Name, one.Project.Target ?? string.Empty, string.Join('\n', OwnerLinks(one.Project)), one.Project.Notes ?? string.Empty);
+        (EditBranches, EditItems) = (string.Join('\n', ProjectSourceText.Lines(one.Project.Branches)), string.Join('\n', one.Project.Items ?? []));
         (SaveError, IsConflict, IsEditing) = (string.Empty, false, true);
     }
-
-    /// <summary>Closes the form without saving.</summary>
-    internal void CancelEdit() => (IsEditing, SaveError, IsConflict) = (false, string.Empty, false);
 
     /// <summary>Asks "Remove … from your page?"; focus goes to Keep.</summary>
     internal void AskRemove()

@@ -9,6 +9,6 @@ internal sealed class DismissInboxValidator : IValidator<DismissInboxRequest>
     public Result<Unit> Validate(DismissInboxRequest value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return string.IsNullOrWhiteSpace(value.Reason) ? MetaErrors.Invalid.With("a reason is required") : Unit.Value;
+        return !value.NotOwner && string.IsNullOrWhiteSpace(value.Reason) ? MetaErrors.Invalid.With("a reason is required") : Unit.Value;
     }
 }

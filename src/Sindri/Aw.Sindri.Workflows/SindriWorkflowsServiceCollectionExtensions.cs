@@ -54,6 +54,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
         return services
             .AddSingleton<GraphMirror>()
             .AddSingleton<IForEachLimitSource, ProfileForEachLimits>()
+            .AddSingleton<IRunBudgetSource, ProfileRunBudget>()   // a run's token budget when its spec sets none: the profile's 'workflow.budget.tokens' (#3805)
             .AddSingleton<IGraphCallPort, GraphWorkflowCaller>()   // 'run_workflow' starts the other workflow's active revision (agent-first PR 9)
             .AddSingleton<IGraphResultPort, GraphRunResults>()   // 'workflow_result' reads a finished run (agent-first PR 9)
             .AddSingleton(static provider => FencedRegistry(provider))   // every write port is wrapped by its test version: it records instead of writing only while a test run's block runs (GraphFence)
@@ -81,7 +82,9 @@ public static class SindriWorkflowsServiceCollectionExtensions
              .. GraphBlockRegistry.ParkingBlocks(GraphFence.Question(provider.GetRequiredService<IQuestionPort>()), provider.GetRequiredService<TimeProvider>()),
              .. GraphBlockRegistry.MemoryBlocks(GraphFence.Memory(provider.GetRequiredService<IGraphMemoryPort>())),
              new CallToolBlock(GraphFence.Toolkits(provider.GetService<IRunningToolkits>() ?? NoToolkits.Instance), GraphFence.ConnectionTools(provider.GetRequiredService<IConnectionToolPort>())),   // 'call_tool' (PR 16b); with no toolkit runtime registered yet it reaches connections only
-             .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>())]);   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
+             .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>()),   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
+             .. GraphBlockRegistry.TranscriptBlocks(provider.GetRequiredService<IGraphTranscriptPort>(), provider.GetRequiredService<TimeProvider>()),   // 'transcript_turns' and 'transcript_batch' (issue 3787): read-only, so no fence
+             .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>())]);   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
 
     // Engine P8 U3: LaunchAgentStep, WatchAgentStep, CloseAgentStep and what they use, and the worker's set of activity classes.
     private static IServiceCollection AddAgentRuntime(this IServiceCollection services)

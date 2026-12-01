@@ -49,7 +49,7 @@ internal sealed partial class WorkflowsPageViewModel
     public string CloseEditorText => Labels.WfEditClose;
 
     /// <summary>The line shown when the form has no fields.</summary>
-    public string NoFieldsText => Labels.WfEditorNoFields;
+    public string NoFieldsText => IsNewStep ? Labels.WfEditorNewStepNoFields : Labels.WfEditorNoFields;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>The sheet's heading: the selected step and its kind, or the workflow's name when none is selected.</summary>
@@ -62,7 +62,10 @@ internal sealed partial class WorkflowsPageViewModel
     public string SaveText => Editor.IsSending ? Labels.WfEditSaving : Labels.WfEditSave;
 
     /// <summary>True when Save does something: the form has fields read for the workflow the page shows (and it is not archived), no edit is on the way and no reload is due.</summary>
-    public bool CanSave => Editor.Fields.Count > 0 && !Editor.IsSending && !Editor.NeedsReload && CanEdit && Editor.BaseRevision > 0 && string.Equals(Editor.Slug, Runs.Slug, StringComparison.Ordinal);
+    public bool CanSave => Editor.OneOfMet && (IsNewStep ? Editor.RequiredFilled && CanSend : Editor.Fields.Count > 0 && CanSend);
+
+    // no edit is on the way, no reload is due, and the workflow the page shows is the one the editor read
+    private bool CanSend => !Editor.IsSending && !Editor.NeedsReload && CanEdit && Editor.BaseRevision > 0 && string.Equals(Editor.Slug, Runs.Slug, StringComparison.Ordinal);
 
     /// <summary>Turns graph edit mode on: the edit bar shows and works, the sheet stays shut.</summary>
     internal void Edit()
@@ -83,6 +86,11 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
+        AsksSaveFirst = false;   // a question asked on another step's sheet does not carry over
+        Editor.ClearPendingStep();   // Step settings on a node leaves a new step that was being filled in
+        Editor.ClearRefusal();   // an earlier refusal (a graph edit, or the new step just left) is not shown on this sheet, not even while it reads (#3999)
+        OnChanged(nameof(IsNewStep));
+        OnChanged(nameof(NoFieldsText));
         (IsEditing, IsSettingsOpen, GraphEdit.SheetOpen) = (true, true, true);
         var (edit, slug) = (++_edits, Runs.Slug);
         var node = Runs.Graph?.SelectedId ?? string.Empty;
@@ -95,6 +103,17 @@ internal sealed partial class WorkflowsPageViewModel
         Editor.Select(node);
     }
 
+    /// <summary>Edit step on a failed step of a run: goes up to the workflow, selects the step on its graph and opens its sheet. A step the current revision no longer has opens the sheet on the workflow.</summary>
+    /// <param name="nodeId">The failed step's id.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>A task that completes when the form is made.</returns>
+    internal Task EditFailedStep(string nodeId, CancellationToken cancellationToken)
+    {
+        Back();
+        _ = Runs.Graph?.SelectNode(nodeId);
+        return OpenSettings(cancellationToken);
+    }
+
     /// <summary>Sends every changed field in ONE call on the revision read: all are saved or none, and a refusal or a stale answer keeps every edit in the form. A field with a problem stops the save before anything is sent.</summary>
     /// <param name="cancellationToken">Cancels the calls.</param>
     /// <returns>A task that completes when the answers are shown.</returns>
@@ -105,10 +124,7 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
-        var changed = Editor.Fields.Where(f => f.IsChanged).Select(f => (f.Name, f.Text)).ToList();
-        var slug = Runs.Slug;
-        await Editor.EditFields(changed, cancellationToken).ConfigureAwait(true);
-        await RereadRuns(slug, cancellationToken).ConfigureAwait(true);   // the page shows the revision Sindri holds now, so a graph edit next is not held as "never showed"
+        await (IsNewStep ? SaveNewStep(cancellationToken) : SaveFields(cancellationToken)).ConfigureAwait(true);
     }
 
     /// <summary>Reads the workflow again from the sheet's Reload button.</summary>
@@ -125,12 +141,20 @@ internal sealed partial class WorkflowsPageViewModel
     {
         if (_url is { } url && slug.Length > 0 && string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
         {
-            await Runs.Read(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
+            await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
         }
     }
 
-    /// <summary>Closes the sheet; edit mode stays on.</summary>
-    internal void CloseSettings() => (IsSettingsOpen, GraphEdit.SheetOpen) = (false, false);
+    /// <summary>Closes the sheet; edit mode stays on. A new step being filled in is dropped: nothing was sent, nothing is added.</summary>
+    internal void CloseSettings()
+    {
+        AsksSaveFirst = false;   // the question belongs to the sheet it was asked on
+        Editor.ClearPendingStep();
+        Editor.ClearRefusal();   // the sheet's refusal is not left on the page line once the sheet is gone (#3944)
+        (IsSettingsOpen, GraphEdit.SheetOpen) = (false, false);
+        OnChanged(nameof(IsNewStep));
+        OnChanged(nameof(NoFieldsText));
+    }
 
     /// <summary>Closes the sheet and leaves edit mode (Done, or leaving the workflow).</summary>
     internal void CloseEditor()
@@ -151,14 +175,16 @@ internal sealed partial class WorkflowsPageViewModel
                 OnChanged(nameof(CanEdit));
                 OnChanged(nameof(ShowsEdit));
                 OnChanged(nameof(DetailStateText));
+                OnChanged(nameof(DetailChipWord));
+                OnChanged(nameof(DetailChipGlyph));
+                OnChanged(nameof(DetailChipTone));
                 OnChanged(nameof(ShowsDetailState));
                 OnChanged(nameof(CanOpenSettings));
-                OnChanged(nameof(ShowsStepRow));
                 OnChanged(nameof(CanSave));
                 OnChanged(nameof(EditorHeading));
                 OnChanged(nameof(StepSummaryText));
                 OnChanged(nameof(HasStepSummary));
-                OnChanged(nameof(ShowsStepRow));
+                NotifySaved();
                 if (string.Equals(e.PropertyName, nameof(RunsViewModel.Graph), StringComparison.Ordinal) && !ReferenceEquals(_watchedGraph, Runs.Graph))
                 {
                     _watchedGraph?.PropertyChanged -= OnGraphChanged;   // the old workflow's graph stops reaching this page
@@ -206,6 +232,11 @@ internal sealed partial class WorkflowsPageViewModel
         {
             OnChanged(nameof(SaveText));
             OnChanged(nameof(CanSave));
+            if (!Editor.IsSending && _leaveWhenSaved)
+            {
+                _leaveWhenSaved = false;   // Done was pressed during the save: its result decides
+                LeaveIfSaved();
+            }
         }
         else if (string.Equals(e.PropertyName, nameof(OpsEditor.NeedsReload), StringComparison.Ordinal))
         {
@@ -217,5 +248,9 @@ internal sealed partial class WorkflowsPageViewModel
     {
         OnChanged(nameof(HasNoFields));
         OnChanged(nameof(CanSave));
+        foreach (var field in e.NewItems?.OfType<ConfigFieldViewModel>() ?? [])
+        {
+            field.PropertyChanged += (_, _) => OnChanged(nameof(CanSave));   // a new step's Save turns on as its required fields are filled
+        }
     }
 }

@@ -22,10 +22,12 @@ for _aw_f in "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2> /dev/null && pwd)/lib/ima
   if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
 done
 type aw_images_attach > /dev/null 2>&1 || { aw_images_attach() { printf '%s' "$1"; }; aw_image_paths() { :; }; aw_image_files() { cat > /dev/null; }; }
-# No EXIT trap: on bash 3.2 a trap defers SIGTERM until a running $(judge …)
-# returns, so the host's timeout kill would take longer. A crash keeps its exit
-# code and is not counted under Claude Code (see "Fail-open logging" in
-# .agents/rules/hooks.md); under Codex/Cursor the adapter counts it.
+# No EXIT trap: on bash 3.2 a trap turns a set -u abort under set -e into exit 0. A crash keeps its exit code and
+# is not counted under Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under Codex/Cursor the
+# adapter counts it. The one trap is on TERM: Claude Code's host timeout sends TERM to the whole process group, so a
+# slow foreground command dies at once and the hook logs `host-term`, then re-raises TERM (exit 143, as without it).
+# A TERM sent to this pid alone would wait for the foreground command; the host doesn't send that.
+trap 'failopen host-term; trap - TERM; kill -TERM $$' TERM
 # Installed layout first (scripts/install-wake-gating.sh copies locks.sh to
 # $HOOKS_DIR/lib/locks.sh alongside this script), then a raw repo-checkout
 # layout (config/hooks/send-gate.sh next to config/lib/locks.sh) — a bare
@@ -67,7 +69,7 @@ fi
 allow() {
   local msg="${1:-}" out=""
   if [ -n "$msg" ] && [ -n "${input:-}" ]; then
-    out="$(printf '%s' "$input" | jq -ce --arg m "$msg" '(.tool_input | select(type == "object" and (.to // "") != "") | .message = $m) as $u | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":$u}}' 2>/dev/null)" || out=""
+    out="$(printf '%s' "$input" | jq -ce --rawfile m <(printf '%s' "$msg") '(.tool_input | select(type == "object" and (.to // "") != "") | .message = $m) as $u | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":$u}}' 2>/dev/null)" || out=""
   fi
   if [ -n "$out" ]; then
     printf '%s\n' "$out"
@@ -124,7 +126,7 @@ if [ -n "${AW_META_LANE:-}" ] && [ -n "$TO" ]; then
   case "$TO" in main|team-lead|"$META_LANE") allow ;; esac
 fi
 
-JUDGE_INPUT="$(jq -nc --arg text "$MESSAGE" --arg sk "$SENDER_KIND" '{text: $text, senderKind: $sk}')"
+JUDGE_INPUT="$(jq -nc --rawfile text <(printf '%s' "$MESSAGE") --arg sk "$SENDER_KIND" '{text: $text, senderKind: $sk}')"
 JUDGE_INPUT="$(aw_images_attach "$JUDGE_INPUT" "$(aw_image_paths "$MESSAGE" send-gate)")"
 JUDGE_OUT="$(printf '%s' "$JUDGE_INPUT" | AW_SESSION_ID="$SESSION_ID" judge wake-gate 2>/dev/null)" || { failopen "judge-exit-$?"; allow; }
 DECISION="$(printf '%s' "$JUDGE_OUT" | jq -r '.decision // empty' 2>/dev/null)" || { failopen judge-output-unparsable; allow; }
@@ -166,7 +168,7 @@ case "$DECISION" in
     ;;
   batch|*)
     if acquire_lock "$LOCK_DIR" 5; then
-      jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg agent "$AGENT_TYPE" --arg to "$TO" --arg text "$MESSAGE" \
+      jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg agent "$AGENT_TYPE" --arg to "$TO" --rawfile text <(printf '%s' "$MESSAGE") \
         '{ts: $ts, agentType: (if $agent == "" then null else $agent end), to: (if $to == "" then null else $to end), text: $text}' >> "$OUTBOX_FILE"
       release_lock "$LOCK_DIR"
     else

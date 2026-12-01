@@ -58,6 +58,28 @@ Teams on the same repo share the default worktree roots (`~/repos/aw-wt`, `<repo
 `worktree-sweep` or merge trigger may remove another team's finished worktrees (the other rules still apply: an ended pull
 request, nothing unpushed, no process inside). Give each team its own `worktrees.roots` in its `team.json` to keep them apart.
 
+## Delegating owner requests
+
+`aw-meta delegate` files the issue in the team repo and records the delegation.
+
+- A non-Claude lane gets the `ACTION: #<n>` message at once. A Claude lane gets it when you send the printed text with SendMessage.
+- Not sure which lane? Run it without `--lane`: it files nothing and lists the lanes, with keyword matches marked.
+- `aw-meta delegated` shows what a lane still owes and what waits for the lane's answer.
+- `aw-meta delegate --drop <n>` forgets a delegation that no lane will take.
+
+The full contract is in `docs/csharp/meta.md`.
+
+## A ready for the wrong pull request
+
+In `review.mode: "counts"` the lane that sent a pull request's first ready owns its readies: `merge-check` ignores a ready from
+another lane. A plain `inbox-dismiss` does not change that, so the first ready owns the pull request, dismissed or not.
+
+When a lane sent a ready with the wrong pull request number, mark it: `aw-meta inbox-dismiss <id> --not-owner`. `merge-check` then
+drops that ready: it neither owns nor counts.
+
+Don't dismiss or defer a marked ready again. A later plain `inbox-dismiss` or `inbox-defer` replaces the whole resolution, so the
+mark is gone and the ready counts again, with no line that says so.
+
 ## Worktrees
 
 Nobody removes worktrees by hand. `aw-meta` does it on **triggers**, never on a timer (work builds up over time, and a
@@ -73,6 +95,10 @@ kept worktree with every reason.
 - `aw-meta worktree-sweep [--dry-run] [--pr N]`: remove the removable ones. `--dry-run` first when unsure.
 - `aw-meta worktree-sweep --path <dir> --done`: you are finished with a detached leftover tree (kept otherwise as "detached, not a gate tree"). It goes when its HEAD is in origin/main or on a pushed branch, it is clean and idle, and a sweep ran since it last changed; otherwise the output says why it stayed. Never forced.
 - A lane that finds its worktree kept for a reason it can clear (stop the process, commit and push) can ask you for a sweep.
+- `aw-meta worktree-keep <path> --reason <text>`: a lane runs it before it queues a job in its tree (screenshots, a gate script). `scripts/worktree-kept.sh --reason <text> -- <command...>` does the keep, the command and the release in one start, so tell lanes to queue jobs through it. The tree stays through every sweep, the `merge-run` one too, and the `WORKTREES` line reads "kept 1 (<path>: locked (git worktree lock): <text>)". That line is not an error: leave the tree alone. A lock older than a minute shows its age: "locked for 3 h (git worktree lock): <text>". The age is a note and no lock expires. Ask the lane about a keep that has stood for days. The reason is plain text on one line: the command refuses a control character, U+2028 or U+2029 with exit 2 and `AW-META-001`.
+- One keep per tree: a second `worktree-keep --reason` replaces the reason, and one `--release` frees the tree for every job. Two jobs in one tree share one reason, and the lane releases after the last job. The same reason again prints "unchanged".
+- `aw-meta worktree-keep <path> --release`: the lane runs it when the job ends. The release removes nothing. When the lane reports the release and the pull request already merged, run `aw-meta worktree-sweep --pr N` to remove the tree.
+- Tell a lane that lost a tree under a queued job to keep the tree first next time. Exit 2 with `AW-META-029` means the path is not a lane tree. It is the main worktree, the shared checkout, a gate tree, a path outside the worktree roots or no worktree of the repo.
 
 ## Which PRs the watch reports
 

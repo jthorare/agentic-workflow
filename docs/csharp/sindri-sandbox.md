@@ -117,7 +117,7 @@ The sandbox puts `dotnet`, `npm` and `npx` shims first on `PATH`. Each calls `he
 
 | Shim | Subcommand | Route |
 |---|---|---|
-| `dotnet` | `build`, `publish`, `format`, `pack`, `restore`, `run`; `test` without `--no-build` | `heavy --expensive` |
+| `dotnet` | `build`, `msbuild`, `publish`, `format`, `pack`, `restore`, `run`; `test` without `--no-build` | `heavy --expensive` |
 | `dotnet` | `test --no-build`, `new`, `sln`, every other | `heavy --light` |
 | `dotnet` | `--version`, `--info`, `--list-sdks`, `--list-runtimes` | direct |
 | `npm` | `ci`, `install`, `test` | `heavy --expensive` |
@@ -202,8 +202,23 @@ A repo declaration cannot add `github` or `packages` beyond what the session kin
 **Hooks inside the sandbox (§5; owner, 2026-10-18).** Hooks help performance and quality, so the default is to keep them. Only a hook that weakens the sandbox is treated:
 it is dropped when it answers `allow` in a way that bypasses `dontAsk`, and a hook that rewrites commands is kept with every denied command also denied in its rewritten form.
 `HookInventory.Scripts` holds each hook's row and `HookPermissionPolicy` applies it (`TreatmentOf`, `ForSession(installed)`); `DenyRuleExpansion.Expand(rules, hooks)` adds the rewritten
-forms for each kept `KeepDenyRewrites` hook. The adapter passes the installed hooks in `SandboxHostFacts.InstalledHooks`; a hook the inventory doesn't list is kept and named in the plan's notes
-(`PlanHooks.Notes`, printed by `sindri sandbox show` as `Note:` lines). The tests check the "answers" and "rewrites" columns against what each script prints.
+forms for each kept `KeepDenyRewrites` hook. `SandboxHostFacts.InstalledHooks` can carry the hooks installed on the box, but no adapter fills it yet, so the plan lists the inventory itself;
+a hook the inventory doesn't list is kept and named in the plan's notes (`PlanHooks.Notes`, printed by `sindri sandbox show` as `Note:` lines) once a caller passes the installed names.
+The tests check the "answers" and "rewrites" columns against what each script prints.
+**What puts a drop into effect (#4650).** A `--settings` file can only add hooks, so the drop happens in the config directory the Step reads. With the `owner-copy` login,
+`OwnerCopyCredentialSource` no longer binds the owner's `~/.claude/settings.json` into `~/.claude-run`. It writes a filtered copy into the per-launch copy directory, next to `.claude.json`,
+and that directory is the Step's `CLAUDE_CONFIG_DIR`. `DroppedHooks.WithoutDroppedHooks` makes the copy: it removes every hook command that names a `Drop` hook, then a matcher group left
+with no command, then an event left with no group. A command names hook `<n>` when it holds the tag `aw:<n>` as a word or a word whose file name is `<n>.sh` (`DroppedHooks.Names`);
+that covers the bare form, the form inside the cost wrapper (`hook-run.sh aw:<n> <dir>/<n>.sh # aw:<n>`) and a hand-written entry with no tag. The owner's own file is never changed.
+An owner home with no `settings.json` gets none, and a `settings.json` that is not JSON is not copied at all (like `.claude.json`). So an unfiltered file never reaches a Step. The kept safety hooks are lost in that case too: the Step has no hook file at all.
+The filter reads the file the way Claude Code does, with comments and trailing commas allowed; a filtered copy has neither. A file with no dropped hook is copied as it is.
+A command that chains scripts in one entry (`block-destructive.sh; send-gate.sh`) is removed whole, the kept guard in it too. The toolkit's installers write one script per entry,
+so only a hand-written entry can lose a guard this way.
+**The other hook files (#4712).** The same rule covers every user-level hook file a Step reads (`SessionHookFiles`). An `owner-copy` Codex Step gets a filtered copy of
+`~/.codex/hooks.json` in its copy directory (its `CODEX_HOME`), and the owner's file is not bound. A `separate-login` Step's agent home is Sindri's own and is bound read-write,
+so Prepare rewrites its `settings.json` (Claude Code) or `hooks.json` (Codex) in place when it holds a dropped hook; a file with none is not touched. A hook file there that
+is not JSON refuses the launch (`-017 no-login`, the detail names the file). The rewrite is one-way: if the plan later stops dropping a hook, that home gets it back only after `sindri sandbox login <target>` reinstalls the hooks. Not filtered yet: a repo's own `.claude/settings.json` (and `.codex/hooks.json`), which the Step
+reads from its worktree.
 **`rtk-rewrite` is strict in Steps (owner, 2026-10-18; enforced in SB-5a).** The hook still rewrites commands to their `rtk` form, but its `allow` grants no permission inside a Step:
 a Step runs only what its own tool list names, so `npm test` or `cargo build` in their `rtk` form don't run in a read-only Step whose list doesn't name them. SB-1 records the rule;
 SB-5a's rendered settings put it into effect.
@@ -216,8 +231,10 @@ SB-5a's rendered settings put it into effect.
 | `detect-secrets` | PreToolUse Bash | no | no | keep | denies only (exit 2): a guard that tightens |
 | `done-gate` | Stop | no | no | keep | blocks a stop (exit 2) until the brief's proof is shown; answers no permission |
 | `done-gate-annotate` | PostToolUse Agent | no | no | keep | annotates the result; never blocks or answers |
+| `dup-script-gate` | PreToolUse Bash\|Write | no | no | keep | points at a catalog helper as context (advisory) or denies a duplicate script (exit 2, block mode): a guard that tightens; answers no permission |
 | `external-write-guard` | PreToolUse * | allow | no | **drop** | answers 'allow' to every tool call it doesn't match, so with it every tool would pass 'dontAsk'; its external writes stay refused by the deny rule 'gh:*' and by 'dontAsk' for tools outside the Step's list |
 | `git-context` | SessionStart | no | no | keep | prints git context; answers nothing |
+| `hook-run` | in front of each wrapped hook (Claude Code) | no | no | keep | the cost wrapper: runs the wrapped hook, passes its output and exit code through unchanged and appends one cost record; answers nothing itself |
 | `judge-health` | SessionStart | no | no | keep | warns when the judge is degraded; answers nothing |
 | `meta-board-line` | UserPromptSubmit, PostToolUse | no | no | keep | acts only in a Meta lane (does nothing in a Sindri launch); prints the team board line as context; answers nothing |
 | `meta-lane-gate` | UserPromptSubmit, SessionStart, PostToolUse, Stop (Codex and Cursor lanes) | no | no | keep | acts only in a Meta lane (does nothing in a Sindri launch); blocks a stop, answers no permission |
@@ -228,6 +245,8 @@ SB-5a's rendered settings put it into effect.
 | `probe-log` | every event, while the probe is on | no | no | keep | logs the hook input; prints nothing |
 | `prompt-sort` | UserPromptSubmit | no | no | keep | may print a scaffold note; answers nothing |
 | `record-teammate-name` | PreToolUse Agent | allow | no | **drop** | always answers 'allow' to Agent, so every dispatch would pass 'dontAsk'; without it subagent-start-map uses its dispatch-order fallback |
+| `retry-gate` | PreToolUse * | no | no | keep | denies a call that already failed while its cause stands (exit 2) or adds advice: a guard that tightens; answers no permission |
+| `retry-record` | PostToolUse *, PostToolUseFailure * | no | no | keep | records and clears the session's failed calls; prints nothing, answers nothing |
 | `rtk-rewrite` | PreToolUse Bash | allow | yes | **keep, deny the rewritten forms; strict in Steps** | rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; its 'allow' grants nothing inside a Step, which runs only what its own list names (owner, 2026-10-18; enforced in SB-5a) |
 | `scope-gate` | PreToolUse Agent | allow | no | **drop** | answers 'allow' to an Agent dispatch with a good brief, so dispatches would pass 'dontAsk' |
 | `send-gate` | PreToolUse SendMessage | allow | yes | **drop** | answers 'allow' to SendMessage (and rewrites the message), so messages would pass 'dontAsk' |

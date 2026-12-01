@@ -156,6 +156,16 @@ public sealed class FailureSentenceTableTests
     }
 
     [Fact]
+    public void SND_GRAPH_135_says_the_step_did_not_start_because_the_run_used_its_token_budget()
+    {
+        var row = Row("SND-GRAPH-135");
+
+        Assert.Equal("Summarize didn't start: the run used its whole token budget.", FailureSentences.Say(row.Code, With(("step", "Summarize"))));
+        Assert.Equal("Raise the budget", row.FixLabel);
+        Assert.Contains("budget.tokens", row.FixCommand, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SND_GRAPH_107_says_the_run_already_ended_and_has_no_fix()
     {
         var row = Row("SND-GRAPH-107");
@@ -244,7 +254,7 @@ public sealed class FailureSentenceTableTests
     {
         var row = Row("SND-CODE-005");
 
-        Assert.Equal("Sindri can't run code steps: the code runner couldn't start.\nthe runner binary is not at /x/sindri-code-runner", FailureSentences.Say(row.Code, With(("message", "the runner binary is not at /x/sindri-code-runner"))));
+        Assert.Equal("Sindri can't run code steps: the code runner couldn't start.\nRunner binary not found at /x/sindri-code-runner. Install it beside the Sindri host.", FailureSentences.Say(row.Code, With(("message", "Runner binary not found at /x/sindri-code-runner. Install it beside the Sindri host."))));
         Assert.Null(row.FixLabel);
         Assert.Null(row.FixCommand);
     }

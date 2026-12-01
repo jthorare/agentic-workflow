@@ -36,7 +36,7 @@ internal sealed class PullGitHubService(IGitHubReader reader) : IService<PullGit
         List<ConnectorItem> items = [];
         foreach (var issue in issues)
         {
-            var one = await Enrich(request, issue, grouped.Value.Grouped, cancellationToken).ConfigureAwait(false);
+            var one = await Enrich(new EntryScope(request.Repo, request.CommentCap), issue, grouped.Value.Grouped, known: null, cancellationToken).ConfigureAwait(false);
             if (one.IsError)
             {
                 return one.Error;
@@ -76,12 +76,51 @@ internal sealed class PullGitHubService(IGitHubReader reader) : IService<PullGit
     /// <summary>The repo-wide comment read: the comments by entry number, or when the rate limit stopped it, its reset time.</summary>
     private sealed record RepoCommentRead(Dictionary<int, List<GitHubComment>> Grouped, DateTimeOffset? Limited);
 
-    private async ValueTask<Result<Enriched>> Enrich(PullGitHubRequest request, GitHubIssue issue, Dictionary<int, List<GitHubComment>> grouped, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads one pull request again by number whatever its change time (#4520): the pull request read gives its entry and detail in one reply, then its comments and reviews are read as
+    /// <see cref="Handle"/> reads them, so the record comes out the same as a list pull would make it, with what GitHub says now about 'mergeable' and the head branch.
+    /// </summary>
+    /// <param name="repo">The repo, 'owner/name'.</param>
+    /// <param name="number">The pull request's number.</param>
+    /// <param name="commentCap">The most comments the record keeps.</param>
+    /// <param name="knownHead">The head commit whose changed paths the caller holds: when GitHub still says it, the paths are not read and the item has no path links; null reads them.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The item, or null with the reset time when the rate limit stopped a read, or null with none when the reply lacked the entry's fields.</returns>
+    internal async ValueTask<Result<RereadPull>> Reread(string repo, int number, int commentCap, string? knownHead, CancellationToken cancellationToken)
+    {
+        var pull = await reader.PullRequest(repo, number, knownHead, cancellationToken).ConfigureAwait(false);
+        if (pull.IsError)
+        {
+            return pull.Error;
+        }
+
+        if (pull.Value.RateLimitedUntil is { } limited)
+        {
+            return new RereadPull(Item: null, limited);
+        }
+
+        if (pull.Value.Detail is not { Entry: { } issue } detail)
+        {
+            return new RereadPull(Item: null, Stopped: null);
+        }
+
+        var one = await Enrich(new EntryScope(repo, commentCap), issue, [], detail, cancellationToken).ConfigureAwait(false);
+        if (one.IsError)
+        {
+            return one.Error;
+        }
+
+        return one.Value.Stopped is { } until
+            ? new RereadPull(Item: null, until)
+            : new RereadPull(GitHubRecords.From(repo, issue, one.Value.Comments, one.Value.Detail, one.Value.Reviews), Stopped: null);
+    }
+
+    private async ValueTask<Result<Enriched>> Enrich(EntryScope scope, GitHubIssue issue, Dictionary<int, List<GitHubComment>> grouped, GitHubPullDetail? known, CancellationToken cancellationToken)
     {
         var comments = grouped.TryGetValue(issue.Number, out var found) ? found : [];
-        if (comments.Count < Math.Min(issue.Comments, request.CommentCap))
+        if (comments.Count < Math.Min(issue.Comments, scope.CommentCap))
         {
-            var all = await reader.IssueComments(request.Repo, issue.Number, cancellationToken).ConfigureAwait(false);
+            var all = await reader.IssueComments(scope.Repo, issue.Number, cancellationToken).ConfigureAwait(false);
             if (all.IsError)
             {
                 return all.Error;
@@ -95,32 +134,37 @@ internal sealed class PullGitHubService(IGitHubReader reader) : IService<PullGit
             comments = [.. all.Value.Items];
         }
 
-        var newest = comments.OrderByDescending(static c => c.CreatedAt).ThenByDescending(static c => c.Id).Take(request.CommentCap);
+        var newest = comments.OrderByDescending(static c => c.CreatedAt).ThenByDescending(static c => c.Id).Take(scope.CommentCap);
         var talk = new Enriched([.. newest.OrderBy(static c => c.CreatedAt).ThenBy(static c => c.Id)], Detail: null, [], Stopped: null);
-        return issue.IsPullRequest ? await PullFacts(request, issue, talk, cancellationToken).ConfigureAwait(false) : talk;
+        return issue.IsPullRequest ? await PullFacts(scope.Repo, issue, talk, known, cancellationToken).ConfigureAwait(false) : talk;
     }
 
-    // The single-pull-request read, then for an open one with a head the review read; a rate limit in either cuts the entry (nothing of it is kept).
-    private async ValueTask<Result<Enriched>> PullFacts(PullGitHubRequest request, GitHubIssue issue, Enriched talk, CancellationToken cancellationToken)
+    // The single-pull-request read (skipped when the caller already made it), then for an open one with a head the review read; a rate limit in either cuts the entry (nothing of it is kept).
+    private async ValueTask<Result<Enriched>> PullFacts(string repo, GitHubIssue issue, Enriched talk, GitHubPullDetail? known, CancellationToken cancellationToken)
     {
-        var pull = await reader.PullRequest(request.Repo, issue.Number, cancellationToken).ConfigureAwait(false);
-        if (pull.IsError)
+        var detail = known;
+        if (detail is null)
         {
-            return pull.Error;
+            var pull = await reader.PullRequest(repo, issue.Number, cancellationToken).ConfigureAwait(false);
+            if (pull.IsError)
+            {
+                return pull.Error;
+            }
+
+            if (pull.Value.RateLimitedUntil is { } limited)
+            {
+                return new Enriched([], Detail: null, [], limited);
+            }
+
+            detail = pull.Value.Detail;
         }
 
-        if (pull.Value.RateLimitedUntil is { } limited)
-        {
-            return new Enriched([], Detail: null, [], limited);
-        }
-
-        var detail = pull.Value.Detail;
         if (detail is not { Merged: false, HeadSha: { Length: > 0 } head } || !string.Equals(issue.State, "open", StringComparison.Ordinal))
         {
             return talk with { Detail = detail };
         }
 
-        var read = await reader.PullReviews(request.Repo, issue.Number, head, cancellationToken).ConfigureAwait(false);
+        var read = await reader.PullReviews(repo, issue.Number, head, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
@@ -130,6 +174,12 @@ internal sealed class PullGitHubService(IGitHubReader reader) : IService<PullGit
             ? new Enriched([], Detail: null, [], stopped)
             : talk with { Detail = detail, Reviews = read.Value.Reviews };
     }
+
+    /// <summary>What reading one pull request again gave: the item, or null with the time the rate limit lifts (or with none when the reply lacked the entry's fields).</summary>
+    internal sealed record RereadPull(ConnectorItem? Item, DateTimeOffset? Stopped);
+
+    /// <summary>The repo an entry is in and the most comments its record keeps.</summary>
+    private sealed record EntryScope(string Repo, int CommentCap);
 
     private sealed record Enriched(IReadOnlyList<GitHubComment> Comments, GitHubPullDetail? Detail, IReadOnlyList<ConnectorReview> Reviews, DateTimeOffset? Stopped);
 }

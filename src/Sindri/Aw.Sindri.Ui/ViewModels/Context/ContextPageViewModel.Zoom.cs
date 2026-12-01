@@ -24,6 +24,16 @@ internal sealed partial class ContextPageViewModel
         }
 
         var hits = await MapSearch.Search(AnchorText, cancellationToken).ConfigureAwait(true);
+        if (Whole.SearchesAsList)
+        {
+            Whole.ShowSearchList(hits);   // above 60 nodes the matches are the ranked list, never a zoom on the canvas (#3674); a search on a search's list replaces it
+            Problem = hits.Count == 0 ? Labels.ContextWholeNoMatch : string.Empty;
+            Head = Whole.Head;
+            ChangedWhole();
+            OnChanged(nameof(IsZoomedIn));
+            return;
+        }
+
         IReadOnlyList<string> keys = [.. hits.Select(h => h.Key)];
         _unopenedHitAreas = [];
         var zoomed = Whole.AnswerByArea ? await ZoomIntoAreas(api, keys, cancellationToken).ConfigureAwait(true) : Whole.Zoom(keys);
@@ -34,7 +44,7 @@ internal sealed partial class ContextPageViewModel
 
         if (!zoomed)
         {
-            Problem = Labels.ContextWholeNoMatch;
+            SetProblem(Labels.ContextWholeNoMatch);
         }
 
         Head = Whole.Head;
@@ -53,7 +63,7 @@ internal sealed partial class ContextPageViewModel
         var located = await Ports.Api.WholeMap(api, new WholeMapQuery("areas", Area: null, [.. keys.Take(MaxLocate)], MapVersion: null, Draft: false, Repo: _repo, Concept: OpenedConceptId), cancellationToken).ConfigureAwait(true);
         if (located.IsError)
         {
-            Problem = located.Error.Message;
+            ShowProblem(located.Error);
             return true;   // the refusal is the banner; nothing else says "no match"
         }
 
@@ -68,7 +78,7 @@ internal sealed partial class ContextPageViewModel
         var reads = await ReadAreas(api, touched, cancellationToken).ConfigureAwait(true);
         if (reads.FirstOrDefault(r => r.IsError) is { } failed)
         {
-            Problem = failed.Error.Message;
+            ShowProblem(failed.Error);
             return true;
         }
 
@@ -156,6 +166,11 @@ internal sealed partial class ContextPageViewModel
     {
         AnchorText = string.Empty;   // an empty box ends the search itself
         _ = BackToWholeMap();
+        if (HasProblem)
+        {
+            SetProblem(string.Empty);   // a miss (or a refusal) ends with the search, zoomed or not
+            Refresh();
+        }
     }
 
     /// <summary>Back to the whole map: the answer stops standing out and the camera fits the world again.</summary>
@@ -187,9 +202,10 @@ internal sealed partial class ContextPageViewModel
     {
         ForgetSelection();
         Map = null;
+        _questionFiles = null;   // the question went with its read, so the stage has nothing to say about it (#3844)
         Missing = [];
         Choices = [];
-        Problem = string.Empty;
+        SetProblem(string.Empty);
         Refresh();
     }
 }

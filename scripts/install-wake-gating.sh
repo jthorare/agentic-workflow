@@ -87,7 +87,7 @@ aw_install_failopen_lib "$HOOKS_DIR"
 
 cp "$ROOT/config/hooks/send-gate.sh" "$HOOKS_DIR/send-gate.sh"
 chmod +x "$HOOKS_DIR/send-gate.sh"
-SEND_GATE_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/send-gate.sh # aw:send-gate" '{matcher:"SendMessage", hooks:[{type:"command",command:$c}]}')
+SEND_GATE_ENTRY=$(jq -nc --arg c "$(aw_claude_hook_cmd "$HOOKS_DIR" aw:send-gate send-gate.sh) # aw:send-gate" '{matcher:"SendMessage", hooks:[{type:"command",command:$c}]}')
 merge_hook "$SETTINGS_FILE" PreToolUse aw:send-gate "$SEND_GATE_ENTRY"
 
 cp "$ROOT/config/hooks/record-teammate-name.sh" "$HOOKS_DIR/record-teammate-name.sh"

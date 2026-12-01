@@ -38,18 +38,36 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
         }
 
         var page = read.Value;
-        var items = Items(page, pull.NotBefore, pull.Before);
+        var items = Items(page.Items, pull.NotBefore, pull.Before);
         var removed = page.Removed.Select(static key => RecordKey.TryFrom(key, out var k) ? (RecordKey?)k : null).OfType<RecordKey>().ToList();
         return ContextCursor.TryFrom(page.Next.Value, out var next)
             ? new RecordPage(items, removed, next, page.CursorReset)
             : ConnectorsErrors.Invalid.With("the connector's cursor is longer than Context keeps (1024 characters); list fewer repos");
     }
 
-    // The page's records inside the window and the profile, mapped; the rest are counted or dropped.
-    private List<RecordItem> Items(ConnectorPage page, DateTimeOffset? notBefore, DateTimeOffset? before)
+    /// <inheritdoc />
+    public override ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken) => Reread(keys, new Dictionary<RecordKey, string>(), cancellationToken);
+
+    /// <inheritdoc />
+    public override async ValueTask<RecordReread> Reread(IReadOnlyList<RecordKey> keys, IReadOnlyDictionary<RecordKey, string> knownHeads, CancellationToken cancellationToken)
     {
-        var items = new List<RecordItem>(page.Items.Count);
-        foreach (var item in page.Items.Where(i => (notBefore is not { } start || i.UpdatedAt >= start) && (before is not { } end || i.UpdatedAt < end)))
+        ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(knownHeads);
+        if (connector is not IPullRereader rereader || keys.Count == 0)
+        {
+            return RecordReread.None;
+        }
+
+        var heads = knownHeads.ToDictionary(static p => p.Key.Value, static p => p.Value, StringComparer.Ordinal);
+        var read = await rereader.Reread([.. keys.Select(static k => k.Value)], heads, cancellationToken).ConfigureAwait(false);
+        return new RecordReread(Items(read.Items, notBefore: null, before: null), read.Asked, read.Failed);   // a stored record is read again whatever the window
+    }
+
+    // The page's records inside the window and the profile, mapped; the rest are counted or dropped.
+    private List<RecordItem> Items(IReadOnlyList<ConnectorItem> read, DateTimeOffset? notBefore, DateTimeOffset? before)
+    {
+        var items = new List<RecordItem>(read.Count);
+        foreach (var item in read.Where(i => (notBefore is not { } start || i.UpdatedAt >= start) && (before is not { } end || i.UpdatedAt < end)))
         {
             if (place(item) is not { } placement)
             {
@@ -76,7 +94,7 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
     }
 
     private static PullFacts? Pull(ConnectorPullFacts? facts) =>
-        facts is null ? null : new PullFacts(facts.RequestedReviewers, facts.HeadSha, [.. facts.Reviews.Select(static r => new ReviewedCommit(r.Login, r.Commit, r.NewCommits))]);
+        facts is null ? null : new PullFacts(facts.RequestedReviewers, facts.HeadSha, [.. facts.Reviews.Select(static r => new ReviewedCommit(r.Login, r.Commit, r.NewCommits, r.State))], facts.Mergeable, facts.HeadRef);
 
     // A pull request's Linear issue keys ("ENG-12") in its title and text, of the listed teams only, each once (projects page spec §4.5, source 2): the read side resolves the key through the
     // stored issue's identifier, as Linear's own GitHub integration matches.

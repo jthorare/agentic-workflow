@@ -32,6 +32,7 @@ echo '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","comm
 q bash "$ROOT/providers/codex/install-hooks.sh"
 check "codex: scripts staged in ~/.agentic-workflow/hooks" "$([ -x "$AWH/block-destructive.sh" ] && [ -x "$AWH/adapters/codex.sh" ] && [ -f "$AWH/lib/locks.sh" ] && [ -f "$AWH/lib/failopen.sh" ] && echo y)" "y"
 check "codex: image-paths.sh staged next to failopen.sh" "$([ -f "$AWH/lib/image-paths.sh" ] && echo y)" "y"
+check "codex: kill-tree.sh staged next to failopen.sh" "$([ -f "$AWH/lib/kill-tree.sh" ] && echo y)" "y"
 check "codex: 4 owned PreToolUse commands" "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("# aw:"))] | length' "$CODEX_FILE")" "4"
 check "codex: commands go through the adapter" \
   "$(jq -r '.hooks.PreToolUse[].hooks[].command | select(endswith("# aw:block-destructive"))' "$CODEX_FILE")" \
@@ -77,7 +78,13 @@ check "claude: SessionStart git-context then prism-context" "$(jq -c '[.hooks.Se
   '["~/.claude/hooks/git-context.sh","~/.claude/hooks/prism-context.sh"]'
 check "claude: scripts copied to CLAUDE_DIR/hooks" "$([ -x "$CD/hooks/done-gate.sh" ] && echo y)" "y"
 check "claude: HOOK-FAILOPEN logger installed next to the hooks" "$([ -f "$CD/hooks/lib/failopen.sh" ] && echo y)" "y"
+# Hook cost records (issue 4256): the writer, the wrapper and the version stamp land next to the hooks; the safety group
+# above stays unwrapped (its command lines are checked byte for byte).
+check "claude: hook cost writer installed" "$([ -f "$CD/hooks/lib/hook-cost.sh" ] && [ -x "$CD/hooks/hook-run.sh" ] && echo y)" "y"
+check "claude: lib/VERSION is a commit or unknown" "$(grep -cE '^([0-9a-f]{8}|unknown)$' "$CD/hooks/lib/VERSION" 2> /dev/null)" "1"
+check "claude: no safety hook runs through the cost wrapper" "$(jq '[.. | .command? // empty | select(contains("hook-run.sh"))] | length' "$CD/settings.json")" "0"
 check "claude: image-paths.sh installed next to failopen.sh" "$([ -f "$CD/hooks/lib/image-paths.sh" ] && echo y)" "y"
+check "claude: kill-tree.sh installed next to failopen.sh" "$([ -f "$CD/hooks/lib/kill-tree.sh" ] && echo y)" "y"
 snap="$(jq -Sc . "$CD/settings.json")"
 q env CLAUDE_DIR="$CD" bash "$ROOT/providers/claude/install-hooks.sh"
 check "claude: reinstall is idempotent" "$(jq -Sc . "$CD/settings.json")" "$snap"
@@ -106,7 +113,7 @@ q bash "$ROOT/scripts/install-context-guard.sh" --provider cursor
 check "context-guard cursor: unsupported, nothing written" "$([ -f "$CURSOR_FILE" ] && echo written || echo none)" "none"
 
 q bash "$ROOT/scripts/install-done-gate.sh" --provider codex
-check "done-gate codex: Stop, timeout 12" "$(jq -c '.hooks.Stop[0].hooks[0].timeout' "$CODEX_FILE")" "12"
+check "done-gate codex: Stop, timeout 25" "$(jq -c '.hooks.Stop[0].hooks[0].timeout' "$CODEX_FILE")" "25"
 q bash "$ROOT/scripts/install-done-gate.sh" --provider cursor
 check "done-gate cursor: stop" "$(jq -r '.hooks.stop[0].command | test("done-gate.sh.? # aw:done-gate$")' "$CURSOR_FILE")" "true"
 
@@ -123,7 +130,7 @@ check "external-write-guard cursor: shell + MCP + prompt" \
   "$(jq -c '[.hooks.beforeShellExecution, .hooks.beforeMCPExecution, .hooks.beforeSubmitPrompt | length]' "$CURSOR_FILE")" "[1,1,1]"
 
 q bash "$ROOT/scripts/install-judge-hooks.sh" --hook-only --provider codex
-check "judge codex: UserPromptSubmit prompt-sort, timeout 6" "$(jq -c '[.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:prompt-sort")) | .timeout]' "$CODEX_FILE")" "[6]"
+check "judge codex: UserPromptSubmit prompt-sort, timeout 10" "$(jq -c '[.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:prompt-sort")) | .timeout]' "$CODEX_FILE")" "[10]"
 check "judge codex: prompt-sort runs through the adapter" "$(jq -r '.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:prompt-sort")) | .command | contains("adapters/codex.sh")' "$CODEX_FILE")" "true"
 q bash "$ROOT/scripts/install-judge-hooks.sh" --hook-only --provider cursor
 check "judge cursor: no prompt-sort (beforeSubmitPrompt cannot inject context)" "$(jq -r '[.hooks.beforeSubmitPrompt[]?.command | select(endswith("# aw:prompt-sort"))] | length' "$CURSOR_FILE")" "0"
@@ -153,7 +160,7 @@ check "unknown provider is rejected" "$rc" "1"
 : > /dev/null
 echo '{"hooks":{}}' > "$CODEX_FILE"
 q bash "$ROOT/scripts/install-sindri-hooks.sh" --provider codex
-check "sindri-tasks codex: UserPromptSubmit through the adapter, timeout 1" "$(jq -c '[.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | [(.command | contains("adapters/codex.sh")), .timeout]]' "$CODEX_FILE")" "[[true,1]]"
+check "sindri-tasks codex: UserPromptSubmit through the adapter, timeout 4" "$(jq -c '[.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | [(.command | contains("adapters/codex.sh")), .timeout]]' "$CODEX_FILE")" "[[true,4]]"
 check "sindri-tasks codex: nudge still on SessionStart" "$(jq '[.hooks.SessionStart[].hooks[].command | select(endswith("# aw:sindri-nudge"))] | length' "$CODEX_FILE")" "1"
 check "sindri-tasks codex: script staged" "$([ -x "$AWH/sindri-tasks.sh" ] && echo y)" "y"
 q bash "$ROOT/scripts/install-sindri-hooks.sh" --provider codex
@@ -163,8 +170,40 @@ check "sindri-tasks cursor: none (beforeSubmitPrompt cannot add context)" "$(jq 
 check "sindri-tasks cursor: nudge installed" "$(jq -r '[.hooks.sessionStart[]?.command | select(endswith("# aw:sindri-nudge"))] | length' "$CURSOR_FILE")" "1"
 CDS="$WORK/claude-sindri"; mkdir -p "$CDS"; echo '{}' > "$CDS/settings.json"
 q env CLAUDE_SETTINGS_FILE="$CDS/settings.json" CLAUDE_HOOKS_DIR="$CDS/hooks" bash "$ROOT/scripts/install-sindri-hooks.sh"
-check "sindri-tasks claude: UserPromptSubmit entry, timeout 1" "$(jq -c '[.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | .timeout]' "$CDS/settings.json")" "[1]"
+check "sindri-tasks claude: UserPromptSubmit entry, timeout 4" "$(jq -c '[.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | .timeout]' "$CDS/settings.json")" "[4]"
 check "sindri-tasks claude: script copied" "$([ -x "$CDS/hooks/sindri-tasks.sh" ] && echo y)" "y"
+check "sindri-tasks claude: runs through the cost wrapper" "$(jq -r '.hooks.UserPromptSubmit[].hooks[] | select(.command | endswith("# aw:sindri-tasks")) | .command' "$CDS/settings.json")" \
+  "$CDS/hooks/hook-run.sh aw:sindri-tasks $CDS/hooks/sindri-tasks.sh # aw:sindri-tasks"
+check "sindri-nudge claude: runs through the cost wrapper" "$(jq -r '.hooks.SessionStart[].hooks[] | select(.command | endswith("# aw:sindri-nudge")) | .command' "$CDS/settings.json")" \
+  "$CDS/hooks/hook-run.sh aw:sindri-nudge $CDS/hooks/sindri-nudge.sh # aw:sindri-nudge"
+check "sindri claude: wrapper, writer and VERSION installed" "$([ -x "$CDS/hooks/hook-run.sh" ] && [ -f "$CDS/hooks/lib/hook-cost.sh" ] && [ -f "$CDS/hooks/lib/VERSION" ] && echo y)" "y"
+# The wrapped command runs: a SessionStart through it records one line and passes the hook's exit code through.
+printf '{"hook_event_name":"SessionStart","session_id":"sess-pih"}' \
+  | env AW_STATE_DIR="$WORK/state-pih" sh -c "$(jq -r '.hooks.SessionStart[].hooks[] | select(.command | endswith("# aw:sindri-nudge")) | .command' "$CDS/settings.json")" > /dev/null 2>&1
+check "sindri-nudge claude: the wrapped command records one line" "$(wc -l < "$WORK/state-pih/hook-costs/sess-pih.jsonl" 2> /dev/null | tr -d ' ')" "1"
+q env CLAUDE_SETTINGS_FILE="$CDS/settings.json" CLAUDE_HOOKS_DIR="$CDS/hooks" bash "$ROOT/scripts/install-sindri-hooks.sh"
+check "sindri claude: a reinstall keeps one wrapped entry" "$(jq '[.. | .command? // empty | select(endswith("# aw:sindri-tasks"))] | length' "$CDS/settings.json")" "1"
+
+# The cost wrapper on Claude: the listed hooks only (docs/hooks/hook-costs.md "Which Claude hooks are wrapped").
+CDW="$WORK/claude-wrap"; mkdir -p "$CDW"; echo '{}' > "$CDW/settings.json"
+for inst in install-done-gate install-scope-gate install-trait-check install-external-write-guard install-judge-hooks install-wake-gating install-retry-guard install-dup-script-guard; do
+  q env CLAUDE_SETTINGS_FILE="$CDW/settings.json" CLAUDE_HOOKS_DIR="$CDW/hooks" AW_STATE_DIR="$WORK/state-wrap" bash "$ROOT/scripts/$inst.sh"
+done
+wrapped_ids() { jq -r '[.. | .command? // empty | select(contains("/hook-run.sh ")) | capture("# (?<id>aw:[a-z-]+)$").id] | sort | unique | join(" ")' "$CDW/settings.json"; }
+bare_ids() { jq -r '[.. | .command? // empty | select(contains("/hook-run.sh ") | not) | capture("# (?<id>aw:[a-z-]+)$").id] | sort | unique | join(" ")' "$CDW/settings.json"; }
+check "claude levers: wrapped ids" "$(wrapped_ids)" "aw:done-gate aw:judge-health aw:prompt-sort aw:scope-gate aw:send-gate aw:trait-check-edit aw:trait-check-stop aw:turn-origin"
+check "claude levers: per-tool and policy hooks stay bare" "$(bare_ids)" \
+  "aw:done-gate-annotate aw:dup-script-gate aw:external-write-guard aw:outbox-flush aw:record-teammate-name aw:retry-gate aw:retry-record aw:subagent-start-map"
+check "claude levers: each wrapped command names its own script" \
+  "$(jq -r '[.. | .command? // empty | select(contains("/hook-run.sh ")) | test("/hook-run\\.sh aw:[a-z-]+ /[^ ]+/[a-z-]+\\.sh # aw:[a-z-]+$")] | all' "$CDW/settings.json")" "true"
+# The shapes the sandbox's dropped-hook filter matches (tests/fixtures/hooks/installed-commands.json); DroppedHooksTests reads the same file (#4712).
+SHAPES="$ROOT/tests/fixtures/hooks/installed-commands.json"
+for id in $(jq -r '.dropped | keys[]' "$SHAPES"); do
+  check "claude levers: $id is installed in its fixture shape" \
+    "$(jq -r --arg t "# aw:$id" '[.. | .command? // empty | select(endswith($t))] | unique | join("\n")' "$CDW/settings.json")" \
+    "$(jq -r --arg id "$id" --arg h "$CDW/hooks" '.shapes[.dropped[$id]] | gsub("<hooks>"; $h) | gsub("<id>"; $id)' "$SHAPES")"
+done
+check "claude levers: done-gate keeps its timeout" "$(jq -r '.hooks.Stop[].hooks[] | select(.command | endswith("# aw:done-gate")) | .timeout' "$CDW/settings.json")" "25"
 check "sindri-tasks dry run names the hook" "$(AW_DRY_RUN=1 bash "$ROOT/scripts/install-sindri-hooks.sh" --provider codex | grep -c 'sindri-tasks')" "1"
 
 # ---------------- probe --provider ----------------

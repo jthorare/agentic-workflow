@@ -15,12 +15,13 @@
        home.html .phead) and a body. Running and With you, and Queued, are GET /queue's groups (U2: at most five rows, then
        "Show all N in Queue"; each group's own empty sentence, E-18); Needs you is the served list (U3'). The health strip is the status as labelled cells and opens Health. -->
   <UserControl.Styles>
-    <!-- The two focus regions of Home (todo spec D6, §3.3): the one with focus draws its edge in the accent colour and its heading with it. -->
+    <!-- The two focus regions of Home (todo spec D6, §3.3): the one with focus draws its edge in the accent colour and its heading in the link
+         colour. The headings are 13 and 15 px, under the large-text size, so they need 4.5:1: Brush.Primary is 3.89:1 on Surface1, Brush.Link 5.3 (#4538). -->
     <Style Selector="Border.panel.region-focus">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
     <Style Selector="TextBlock.region-focus">
-      <Setter Property="Foreground" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Link}" />
     </Style>
     <!-- The setup meter's track stays visible at 0 of 5: Surface3 vanishes on the card. -->
     <Style Selector="ProgressBar.home-meter">

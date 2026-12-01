@@ -75,7 +75,7 @@ public sealed class CliWorkflowReadsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Wf_show_prints_the_revision_who_changed_it_and_the_graph()
+    public async Task Wf_show_prints_the_revision_who_changed_it_and_the_graph_and_no_next_run_line_when_none()
     {
         var spec = new GraphSpec(1, "Morning check", Description: null, Concurrency: null, Resources: null,
             Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, []), new GraphNode(NodeId.From("agent"), "run_agent", "Check the repos", [])],
@@ -93,6 +93,20 @@ public sealed class CliWorkflowReadsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Wf_show_prints_the_next_run_when_there_is_one()
+    {
+        var spec = new GraphSpec(1, "Morning check", Description: null, Concurrency: null, Resources: null,
+            Nodes: [new GraphNode(NodeId.From("start"), "schedule", Title: null, new JsonObject { ["cron"] = "0 7 * * *", ["timezone"] = "UTC" })], Edges: []);
+        var shown = new GetWorkflowResponse(WorkflowId.From("WF-00000000000000000000000000000001"), _slug, "Morning check", Revision: 1, ActiveRevision: 1, LatestRevision: 1, ArchivedAt: null,
+            "owner", "owner", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, [], NextRunAt: new DateTimeOffset(2026, 11, 9, 7, 0, 0, TimeSpan.Zero));
+
+        var code = await Verbs(_up, new Api(HttpStatusCode.OK, Body(shown))).Show(["morning-check"], Token);
+
+        Assert.Equal(0, code);
+        Assert.Equal("morning-check  Morning check\nshowing r1 (active r1); newest is r1, saved by owner 2026-11-08 09:30:00Z\nnext run 2026-11-09 07:00:00Z\nhash abc123\nnode start  schedule\n", Text);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Wf_show_needs_one_slug()
     {
         var api = new Api(HttpStatusCode.OK, "{}");
@@ -101,6 +115,57 @@ public sealed class CliWorkflowReadsTests : IDisposable
 
         Assert.Equal((2, 0), (code, api.Calls));
         Assert.Contains("usage: sindri wf show <slug>", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("2", "?revision=2")]
+    [InlineData("latest", "?revision=latest")]
+    public async Task Wf_show_revision_asks_the_route_for_that_revision(string revision, string query)
+    {
+        var api = new Api(HttpStatusCode.OK, Body(Shown()));
+
+        var code = await Verbs(_up, api).Show(["morning-check", "--revision", revision, "--json"], Token);
+
+        Assert.Equal((0, "/sindri/workflows/morning-check", query), (code, api.Path, api.Query));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_show_without_revision_sends_no_query()
+    {
+        var api = new Api(HttpStatusCode.OK, Body(Shown()));
+
+        var code = await Verbs(_up, api).Show(["morning-check"], Token);
+
+        Assert.Equal((0, string.Empty), (code, api.Query));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_show_revision_needs_a_value()
+    {
+        var api = new Api(HttpStatusCode.OK, "{}");
+
+        var code = await Verbs(_up, api).Show(["morning-check", "--revision"], Token);
+
+        Assert.Equal((2, 0), (code, api.Calls));
+        Assert.Contains("--revision <n|latest>", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_show_passes_the_servers_refusal_of_an_unknown_revision_through()
+    {
+        var api = new Api(HttpStatusCode.NotFound, "{\"type\":\"about:blank\",\"title\":\"SND-GRAPH-008\",\"status\":404,\"detail\":\"workflow 'morning-check' has no revision 9 (its newest is 2)\"}");
+
+        var code = await Verbs(_up, api).Show(["morning-check", "--revision", "9"], Token);
+
+        Assert.Equal(2, code);
+        Assert.StartsWith("SND-GRAPH-008 ", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    private static GetWorkflowResponse Shown()
+    {
+        var spec = new GraphSpec(1, "Morning check", Description: null, Concurrency: null, Resources: null, Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, [])], Edges: []);
+        return new GetWorkflowResponse(WorkflowId.From("WF-00000000000000000000000000000001"), _slug, "Morning check", Revision: 2, ActiveRevision: 1, LatestRevision: 2, ArchivedAt: null,
+            "owner", "session:s1", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, []);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -128,7 +193,8 @@ public sealed class CliWorkflowReadsTests : IDisposable
     public async Task Wf_run_show_prints_the_run_and_a_line_per_node_run()
     {
         var run = new GetWorkflowRunResponse(WorkflowRunId.Of(_slug, 1, 2), _slug, 1, "failed", JsonNode.Parse("{\"kind\":\"manual\"}"), Outputs: null, "node 'agent' failed", ItemId: null, _at, _at.AddMinutes(1),
-            [new NodeRunView(NodeId.From("agent"), 0, "failed", Input: null, Output: null, Truncated: false, "timed out"), new NodeRunView(NodeId.From("start"), 0, "succeeded", Input: null, Output: JsonNode.Parse("{}"), Truncated: false, Error: null)]);
+            [new NodeRunView(NodeId.From("agent"), 0, "failed", Input: null, Output: null, Truncated: false, "timed out"), new NodeRunView(NodeId.From("start"), 0, "succeeded", Input: null, Output: JsonNode.Parse("{}"), Truncated: false, Error: null)],
+            new RunTokens(Used: 0, Budget: null));
         var api = new Api(HttpStatusCode.OK, Body(run));
 
         var code = await Verbs(_up, api).RunShow(["morning-check@1:2"], Token);
@@ -173,10 +239,13 @@ public sealed class CliWorkflowReadsTests : IDisposable
 
         public string? Path { get; private set; }
 
+        public string? Query { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Calls++;
             Path = request.RequestUri?.AbsolutePath;
+            Query = request.RequestUri?.Query;
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, (int)status >= 400 ? "application/problem+json" : "application/json") });
         }
     }

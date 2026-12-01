@@ -15,12 +15,13 @@ namespace Aw.Meta.Core.Worktrees;
 /// <param name="values">Holds when the last sweep started.</param>
 /// <param name="files">When a worktree's files last changed.</param>
 /// <param name="bugfix">The bugfix runs' records: --discarded, and the trees of runs whose issue a merged pull request closed.</param>
-public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocations processes, MetaPaths paths, IKeyValueStore values, IWorktreeFiles files, IBugfixRecords bugfix)
+/// <param name="clock">Now, for how long a lock has stood.</param>
+public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocations processes, MetaPaths paths, IKeyValueStore values, IWorktreeFiles files, IBugfixRecords bugfix, TimeProvider clock)
 {
     /// <summary>The same inspection over other gh and git calls (a poll's, bound by its limit and the stop signal).</summary>
     /// <param name="github">The calls to use.</param>
     /// <returns>An inspector over them.</returns>
-    public WorktreeInspector Using(RepoCommands github) => new(github, processes, paths, values, files, bugfix);
+    public WorktreeInspector Using(RepoCommands github) => new(github, processes, paths, values, files, bugfix, clock);
 
     private const string GateCommitter = "aw-meta@localhost";
     private static readonly string[] _gateCommands = ["gate-run", "gate-rerun", "merge-run"];
@@ -82,7 +83,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         var directory = team.Repo;
         var fetched = fetch ? await repo.Fetch(directory, pr: null).ConfigureAwait(false) : Results.Ok();
         var main = fetched.IsError ? Results.Failure<string>(fetched.Error) : await repo.Sha(directory, "origin/main").ConfigureAwait(false);
-        var listed = main.IsError ? Results.Failure<string>(main.Error) : await repo.Git(directory, "worktree", "list", "--porcelain").ConfigureAwait(false);
+        var listed = main.IsError ? Results.Failure<string>(main.Error) : await repo.WorktreeList(directory).ConfigureAwait(false);
         var pulls = listed.IsError ? Results.Failure<IReadOnlyList<PrBranch>>(listed.Error) : await repo.Branches(directory).ConfigureAwait(false);
         var scan = pulls.IsError ? Results.Failure<IReadOnlyList<ProcessLocation>>(pulls.Error) : await processes.Locations(cancellationToken).ConfigureAwait(false);
         return scan.IsError
@@ -168,7 +169,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         }
 
         var ahead = await AheadOfPrHead(inspection.Team.Repo, entry, gatePr is null ? pull : null).ConfigureAwait(false);
-        var composed = Compose(inspection, entry, gatePr, pull, git.Value with { Changed = changed.Value, Ahead = ahead });
+        var composed = await WithLockAge(inspection, entry, Compose(inspection, entry, gatePr, pull, git.Value with { Changed = changed.Value, Ahead = ahead })).ConfigureAwait(false);
         return await WithBugfix(inspection, entry, composed).ConfigureAwait(false);
     }
 
@@ -231,6 +232,10 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             : (status.Value, physical.Value, committer.Value);
     }
 
+    // A process holding a file in the tree, leaving out the OS file browser (#4515).
+    private static List<ProcessLocation> OccupantsOf(IReadOnlyList<ProcessLocation> scan, List<string> places) =>
+        [.. scan.Where(p => !OsMetadata.IsFileBrowser(p.Command) && places.Exists(place => p.Paths.Any(path => WorktreeRoots.Inside(place, path))))];
+
     private static WorktreeFacts Compose(Inspection inspection, WorktreeEntry entry, int? gatePr, PrBranch? pull, GitFacts git)
     {
         var places = new[] { entry.Path, git.Physical }.Select(WorktreeRoots.Normalize).Distinct(StringComparer.Ordinal).ToList();
@@ -247,7 +252,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             HeadMerged = git.NotInMain == 0,
             UnpushedCommits = git.Unpushed,
             DirtyEntries = StatusPorcelain.Significant(git.Status, inspection.Team.Worktrees.EffectiveBuildOutputs),
-            Occupants = [.. inspection.Scan.Where(p => places.Exists(place => p.Paths.Any(path => WorktreeRoots.Inside(place, path))))],
+            Occupants = OccupantsOf(inspection.Scan, places),
             ChangedSinceSweep = git.Changed,
             ChangedSinceEnd = gatePr is null && pull is { State: PrState.Merged or PrState.Closed, EndedAt: { } ended } && !(inspection.Since > ended),
             EndedAtUnknown = gatePr is null && pull is { State: PrState.Merged or PrState.Closed, EndedAt: null },
@@ -259,6 +264,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             PrHead = HeadOf(pull),
             CommitsAfterPrHead = git.Ahead,
             Done = inspection.Scope.Done,
+            KeepBranchTrees = inspection.Team.Worktrees.KeepBranchTrees,
             KeepNoPr = !inspection.Scope.IncludeNoPr,
             GatePr = gatePr,
             HeadIsGateMerge = gatePr is not null && git.Committer == GateCommitter,
