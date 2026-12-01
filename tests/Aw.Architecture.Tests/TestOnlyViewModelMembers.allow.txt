@@ -1,0 +1,3 @@
+# Sindri UI view-model members that only tests reach, on purpose (ARCH-VMTESTONLY-001, #4831).
+# One `Type.Member  # reason` per line. The reason names the test seam. The failing test prints every offender in this shape.
+# The lead fills this from the first run's output.
