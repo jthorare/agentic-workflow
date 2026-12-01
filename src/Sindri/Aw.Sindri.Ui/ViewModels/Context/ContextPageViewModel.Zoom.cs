@@ -208,4 +208,7 @@ internal sealed partial class ContextPageViewModel
         SetProblem(string.Empty);
         Refresh();
     }
+
+    /// <summary>The person moved the map (drag, wheel, zoom keys): a question still waiting for the whole map is not zoomed to when it lands (#4599).</summary>
+    public void NoteMapMoved() => throw new NotSupportedException();
 }
