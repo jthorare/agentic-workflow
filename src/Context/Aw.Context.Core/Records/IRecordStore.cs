@@ -140,6 +140,6 @@ public interface IRecordStore
     /// <param name="staleBefore">A record synced at or before this instant is due whatever its facts.</param>
     /// <param name="limit">The most keys, 1 to 1,000.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The due keys in the order above; none when nothing is due.</returns>
+    /// <returns>The due keys in the order above; none when nothing is due; QueryInvalid for a limit outside 1 to 1,000.</returns>
     public ValueTask<Result<IReadOnlyList<RecordKey>>> DueForReread(SourceId source, DateTimeOffset staleBefore, int limit, CancellationToken cancellationToken);
 }
