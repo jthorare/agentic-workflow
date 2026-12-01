@@ -84,7 +84,7 @@ public static class HomeSessionRows
         return new HomeRaise(row, Edges(id, lane, team, repo));
     }
 
-    private static string Title(AskingReason reason, string who, string? tool) => (reason, tool) switch
+    private static string Title(AskingReason? reason, string who, string? tool) => (reason, tool) switch
     {
         (AskingReason.Approval, { } named) => $"{who}: asks to run {named}",
         (AskingReason.Approval, null) => $"{who}: asks for approval",
@@ -92,8 +92,9 @@ public static class HomeSessionRows
         _ => $"{who}: asks a question",
     };
 
-    private static string Why(AskingReason reason) => reason switch
+    private static string Why(AskingReason? reason) => reason switch
     {
+        null => "asking",
         AskingReason.Approval => "approval",
         AskingReason.Auth => "login",
         AskingReason.Input => "asking",
