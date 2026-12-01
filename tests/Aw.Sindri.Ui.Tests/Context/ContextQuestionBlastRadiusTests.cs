@@ -102,7 +102,7 @@ public sealed class ContextQuestionBlastRadiusTests
         Assert.All(page.AnswerFiles, f => Assert.Empty(f.TestedBy));
         Assert.False(page.HasAnswerTests);
         Assert.False(page.HasProblem);
-        Assert.Single(server.CodeQueries);
+        _ = Assert.Single(server.CodeQueries);
     }
 
     [Fact]
