@@ -67,9 +67,13 @@ internal sealed class GitHubConnector(
     private readonly PullGitHubService _entries = new(reader);
 
     /// <inheritdoc />
-    public async ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken)
+    public ValueTask<PullReread> Reread(IReadOnlyList<string> keys, CancellationToken cancellationToken) => Reread(keys, new Dictionary<string, string>(StringComparer.Ordinal), cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<PullReread> Reread(IReadOnlyList<string> keys, IReadOnlyDictionary<string, string> knownHeads, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(knownHeads);
         var items = new List<ConnectorItem>();
         Error? failed = null;
         var asked = 0;
@@ -78,7 +82,7 @@ internal sealed class GitHubConnector(
             // A key of no listed repo is gone through without a read. A failed read is reported and the next key is still read; only a rate limit ends the read.
             if (PullOf(key) is (var repo, var number))
             {
-                var one = await _entries.Reread(repo, number, commentCap, cancellationToken).ConfigureAwait(false);
+                var one = await _entries.Reread(repo, number, commentCap, knownHeads.TryGetValue(key, out var head) ? head : null, cancellationToken).ConfigureAwait(false);
                 var error = Problem(one, repo);
                 failed ??= error;
                 if (error is { Kind: ErrorKind.RateLimited })
