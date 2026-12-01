@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.ConnectMessages;
@@ -41,6 +42,7 @@ internal static class MessagesServiceCollectionExtensions
             .AddScoped<IValidator<ConnectMessagesRequest>, AcceptAllValidator<ConnectMessagesRequest>>().AddCommand<ConnectMessagesRequest, ConnectMessagesResponse, ConnectMessagesService>()
             .AddScoped<IValidator<MoveReadPointerRequest>, AcceptAllValidator<MoveReadPointerRequest>>().AddCommand<MoveReadPointerRequest, MoveReadPointerResponse, MoveReadPointerService>()
             .AddScoped<IValidator<MarkAllReadRequest>, AcceptAllValidator<MarkAllReadRequest>>().AddCommand<MarkAllReadRequest, MarkAllReadResponse, MarkAllReadService>()
+            .AddScoped<IDoctorChecks, MessagesDoctorChecks>()   // the four 'messages:*' rows (M1f, T1)
             .AddScoped<SyncMessagesService>()
             .AddSingleton<LedgerSnoozes>()
             .AddScoped<IScheduledService, RetainMessagesService>()

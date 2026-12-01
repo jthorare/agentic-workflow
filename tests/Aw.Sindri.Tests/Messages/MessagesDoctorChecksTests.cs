@@ -14,6 +14,8 @@ namespace Aw.Sindri.Tests.Messages;
 [Lane(TestLane.Integration)]
 public sealed class MessagesDoctorChecksTests : IDisposable
 {
+    private static readonly string[] _names = ["messages:token", "messages:sync", "messages:store", "messages:model"];
+
     private readonly ConnectionHarness _h = new();
     private readonly MessagesHome _home;
 
@@ -45,7 +47,7 @@ public sealed class MessagesDoctorChecksTests : IDisposable
     {
         var rows = await Rows();
 
-        Assert.True(new[] { "messages:token", "messages:sync", "messages:store", "messages:model" }.SequenceEqual(rows.Select(static r => r.Name), StringComparer.Ordinal));
+        Assert.True(_names.SequenceEqual(rows.Select(static r => r.Name), StringComparer.Ordinal));
         Assert.All(rows, static r =>
         {
             Assert.Equal(CheckState.Ok, r.State);
