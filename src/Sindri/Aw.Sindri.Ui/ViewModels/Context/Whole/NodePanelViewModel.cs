@@ -205,6 +205,17 @@ internal sealed partial class NodePanelViewModel : ObservableObject
     /// <summary>The short line shown when the launch failed: "Couldn't open the link" and the link to copy.</summary>
     public string LaunchFailedText => _launch.FailedText;
 
+    /// <summary>Gets a value indicating whether "Try again" shows: the last link or file launch was refused.</summary>
+    public bool CanRetryLaunch => _launch.CanRetry;
+
+    /// <summary>Gets the launch Try again button's words.</summary>
+    public string LaunchRetryText { get; } = Labels.TryAgain;
+
+    /// <summary>Makes the refused link or file launch again.</summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>When the system answered.</returns>
+    internal Task RetryLaunch(CancellationToken cancellationToken = default) => _launch.Retry(cancellationToken);
+
     /// <summary>Gets the open-file button's words.</summary>
     public string OpenFileText { get; } = Labels.ContextNodePanelOpenFile;
 

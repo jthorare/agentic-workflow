@@ -127,6 +127,17 @@ internal sealed partial class NodeCardViewModel(ContextPorts ports) : Observable
     /// <summary>"Couldn't open the link" and the link to copy; empty until a launch fails.</summary>
     public string LaunchFailedText => Launch.FailedText;
 
+    /// <summary>True when the system refused the record's link and the press can be repeated.</summary>
+    public bool CanRetryLaunch => Launch.CanRetry;
+
+    /// <summary>The launch Try again button's words.</summary>
+    public string LaunchRetryText { get; } = Labels.TryAgain;
+
+    /// <summary>Makes the refused launch again.</summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>When the system answered.</returns>
+    internal Task RetryLaunch(CancellationToken cancellationToken = default) => Launch.Retry(cancellationToken);
+
     /// <summary>Opens the record at its source through the launcher.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>When the system answered.</returns>

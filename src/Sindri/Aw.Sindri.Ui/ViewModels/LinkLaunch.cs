@@ -21,6 +21,14 @@ internal sealed class LinkLaunch(Func<ILauncher> launcher) : ObservableObject
     /// <summary>The line to show (and copy from) after a refused launch; empty otherwise.</summary>
     public string FailedText { get; private set; } = string.Empty;
 
+    /// <summary>True when the last launch was refused and the call that failed can be made again.</summary>
+    public bool CanRetry => false;
+
+    /// <summary>Makes the last refused launch again.</summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>True when the system opened it this time.</returns>
+    public Task<bool> Retry(CancellationToken cancellationToken = default) => Task.FromResult(false);
+
     /// <summary>Hands a web link to the system.</summary>
     /// <param name="uri">The link.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
