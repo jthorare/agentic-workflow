@@ -104,6 +104,13 @@ public interface IWorkflowRunStore
     /// <returns>The occurrence, or why it could not be read.</returns>
     public ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken);
 
+    /// <summary>The newest test run of a workflow's revision that has ended (succeeded, failed or cancelled), by start time: what "tested" reads (spec 2026-11-12 §3.2). A test still running is not counted, so a test in flight neither passes nor clears the revision.</summary>
+    /// <param name="workflow">The workflow.</param>
+    /// <param name="revision">The revision.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The run, or null when the revision has no ended test.</returns>
+    public ValueTask<Result<WorkflowRun?>> LatestEndedTest(WorkflowId workflow, int revision, CancellationToken cancellationToken);
+
     /// <summary>Records that a schedule tick was handled (fired, queued or skipped), so only later ticks fire. It only moves forward: an earlier tick than the one on record changes nothing.</summary>
     /// <param name="workflow">The workflow.</param>
     /// <param name="tick">The tick, in UTC.</param>

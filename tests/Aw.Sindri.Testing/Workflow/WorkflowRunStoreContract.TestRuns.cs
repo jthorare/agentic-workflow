@@ -156,8 +156,8 @@ public abstract partial class WorkflowRunStoreContract
         Expect.Equal(0, (await store.Count(WorkflowId.From("WF-00000000000000000000000000000009"), Token)).Value);
     }
 
-    private static WorkflowRun TestRunOf(int revision, int occurrence) =>
-        TestRun(occurrence) with { Id = WorkflowRunId.Of(_slug, revision, occurrence), Revision = revision };
+    private static WorkflowRun TestRunOf(int revision, int occurrence, WorkflowRunStatus status = WorkflowRunStatus.Running) =>
+        TestRun(occurrence, status) with { Id = WorkflowRunId.Of(_slug, revision, occurrence), Revision = revision };
 
     /// <summary>The first test of a revision is the first number of the test band, whatever live runs it has.</summary>
     /// <returns>The test.</returns>
@@ -184,5 +184,36 @@ public abstract partial class WorkflowRunStoreContract
         Expect.Equal(1_000_000_002, (await store.NextTestOccurrence(_workflow, 1, Token)).Value);
         Expect.Equal(1_000_000_008, (await store.NextTestOccurrence(_workflow, 2, Token)).Value);
         Expect.Equal(WorkflowRunNumbers.TestFirst, (await store.NextTestOccurrence(_workflow, 3, Token)).Value);
+    }
+
+    /// <summary>A revision with no ended test reads null, whatever live runs and other revisions' tests exist.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_revision_with_no_ended_test_has_no_latest_ended_test()
+    {
+        var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
+        _ = (await store.Insert(Run(1, WorkflowRunStatus.Succeeded), Token)).Value;
+        _ = (await store.Insert(TestRunOf(revision: 1, 1_000_000_000, WorkflowRunStatus.Running), Token)).Value;
+        _ = (await store.Insert(TestRunOf(revision: 2, 1_000_000_001, WorkflowRunStatus.Succeeded), Token)).Value;
+
+        Expect.Equal(expected: null, (await store.LatestEndedTest(_workflow, 1, Token)).Value);
+    }
+
+    /// <summary>The newest ended test of the revision is the one by start time; a later failure replaces an earlier pass, a test still running is skipped, and live runs never count.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task The_latest_ended_test_is_the_newest_ended_test_of_that_revision()
+    {
+        var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
+        _ = (await store.Insert(TestRunOf(revision: 1, 1_000_000_000, WorkflowRunStatus.Succeeded) with { StartedAt = Minute(1) }, Token)).Value;
+        _ = (await store.Insert(TestRunOf(revision: 1, 1_000_000_001, WorkflowRunStatus.Failed) with { StartedAt = Minute(2) }, Token)).Value;
+        _ = (await store.Insert(TestRunOf(revision: 1, 1_000_000_002, WorkflowRunStatus.Running) with { StartedAt = Minute(3) }, Token)).Value;
+        _ = (await store.Insert(TestRunOf(revision: 2, 1_000_000_003, WorkflowRunStatus.Succeeded) with { StartedAt = Minute(4) }, Token)).Value;
+        _ = (await store.Insert(Run(5, WorkflowRunStatus.Succeeded) with { StartedAt = Minute(5) }, Token)).Value;
+
+        var latest = (await store.LatestEndedTest(_workflow, 1, Token)).Value;
+
+        Expect.Equal(TestRunOf(revision: 1, 1_000_000_001).Id, latest!.Id);
+        Expect.Equal(WorkflowRunStatus.Failed, latest.Status);
     }
 }

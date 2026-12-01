@@ -212,6 +212,9 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     }
 
     /// <inheritdoc/>
+    public ValueTask<Result<WorkflowRun?>> LatestEndedTest(WorkflowId workflow, int revision, CancellationToken cancellationToken) => Ok<WorkflowRun?>(null);   // red stub: the fix reads the test rows
+
+    /// <inheritdoc/>
     public ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken)
     {
         lock (_gate)
