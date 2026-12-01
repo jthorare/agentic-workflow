@@ -104,7 +104,12 @@ internal sealed partial class ContextPageViewModel : ObservableObject
             Set(ref field, value);
             if (string.IsNullOrWhiteSpace(value))
             {
+                CancelTyping();
                 _ = BackToWholeMap();   // an empty box is no search: the full map again
+            }
+            else if (ShowConcepts && !_picking)
+            {
+                TypedAtConcepts(value);   // the concepts filter by name at once; the server read follows after a pause
             }
         }
     } = string.Empty;

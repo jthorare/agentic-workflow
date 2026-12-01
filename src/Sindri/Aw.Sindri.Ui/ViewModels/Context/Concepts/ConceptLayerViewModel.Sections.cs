@@ -12,6 +12,11 @@ internal sealed partial class ConceptLayerViewModel
         get
         {
             var tiles = Tiles;
+            if (SearchActive)
+            {
+                return MatchRows(tiles);
+            }
+
             var byId = new Dictionary<string, ConceptTileViewModel>(StringComparer.Ordinal);
             foreach (var tile in tiles)
             {
@@ -36,6 +41,22 @@ internal sealed partial class ConceptLayerViewModel
             return rows;
         }
     }
+
+    // A search: one list. The concepts whose name holds the typed text come first (name starts with it, then most files), the hits the server added after them.
+    private IReadOnlyList<object> MatchRows(IReadOnlyList<ConceptTileViewModel> tiles)
+    {
+        if (tiles.Count == 0)
+        {
+            return [];
+        }
+
+        var named = tiles.Where(NameHoldsTyped)
+            .OrderByDescending(t => t.Name.StartsWith(_typed, StringComparison.OrdinalIgnoreCase)).ThenByDescending(t => t.Size.Code).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase);
+        var added = tiles.Where(t => !NameHoldsTyped(t)).OrderByDescending(t => t.Size.Code).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase);
+        return [new ConceptHeaderRow("matches", Labels.ContextConceptsMatches), .. named, .. added];
+    }
+
+    private bool NameHoldsTyped(ConceptTileViewModel tile) => tile.Name.Contains(_typed, StringComparison.OrdinalIgnoreCase);
 
     private static void AddSection(List<object> rows, string key, string title, IReadOnlyList<ConceptSectionInput> section, Dictionary<string, ConceptTileViewModel> byId)
     {

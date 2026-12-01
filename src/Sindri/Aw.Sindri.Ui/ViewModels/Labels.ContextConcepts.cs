@@ -50,6 +50,9 @@ internal static partial class Labels
     /// <summary>The label over the concepts that changed in the last two weeks.</summary>
     internal const string ContextConceptsActive = "Changed lately";
 
+    /// <summary>The label over the concepts a search kept.</summary>
+    internal const string ContextConceptsMatches = "Matches";
+
     /// <summary>The label over every other concept.</summary>
     internal const string ContextConceptsAll = "All concepts, by size";
 

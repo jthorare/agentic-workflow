@@ -13,6 +13,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private IReadOnlyList<ConceptTileViewModel> _all = [];
     private HashSet<string>? _kept;
+    private string _typed = string.Empty;
     private IReadOnlyList<ConceptTileViewModel> Composed { get; set; } = [];
 
     internal ConceptLayerViewModel(Action<string> open, TimeProvider? clock = null)
@@ -180,6 +181,22 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
         Changed();
     }
 
+    /// <summary>A keystroke: the concepts whose name holds the text stay, at once and with no read; a blank text ends the search.</summary>
+    /// <param name="text">What is typed.</param>
+    internal void TypeSearch(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var typed = text.Trim();
+        if (typed.Length == 0)
+        {
+            _ = EndSearch();
+            return;
+        }
+
+        _typed = typed;
+        ApplySearch(_all.Where(t => t.Name.Contains(typed, StringComparison.OrdinalIgnoreCase)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
+    }
+
     /// <summary>The search ends: every concept is drawn again.</summary>
     /// <returns>True when a search was on.</returns>
     internal bool EndSearch()
@@ -204,7 +221,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
         Changed();
     }
 
-    private void ResetSearch() => (_kept, SearchActive, NoMatches) = (null, false, false);
+    private void ResetSearch() => (_kept, _typed, SearchActive, NoMatches) = (null, string.Empty, false, false);
 
     private void Changed()
     {
