@@ -25868,3 +25868,11 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Notes.NoteAppend
+static Aw.Sindri.Core.Notes.NoteAppend.Apply(string! fileText, System.DateOnly date, System.TimeOnly time, string! line) -> Aw.Sindri.Core.Notes.NoteAppendResult?
+Aw.Sindri.Core.Notes.NoteAppendResult
+Aw.Sindri.Core.Notes.NoteAppendResult.Line.get -> string!
+Aw.Sindri.Core.Notes.NoteAppendResult.NoteAppendResult(string! text, string! line) -> void
+Aw.Sindri.Core.Notes.NoteAppendResult.Text.get -> string!
+Aw.Sindri.Core.Notes.NoteDailyPath
+static Aw.Sindri.Core.Notes.NoteDailyPath.Relative(string? folder, string? format, System.DateOnly date) -> string?
