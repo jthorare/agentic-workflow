@@ -13797,6 +13797,8 @@ static readonly Aw.Sindri.Core.SindriErrors.ProjectNotFound -> Aw.Kernel.ErrorDe
 static readonly Aw.Sindri.Core.SindriErrors.ProjectNotSynced -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Projects.ProjectDraft
 Aw.Sindri.Core.Projects.ProjectDraft.<Clone>$() -> Aw.Sindri.Core.Projects.ProjectDraft!
+Aw.Sindri.Core.Projects.ProjectDraft.CarriedBranches.get -> int
+Aw.Sindri.Core.Projects.ProjectDraft.CarriedBranches.init -> void
 Aw.Sindri.Core.Projects.ProjectDraft.Equals(Aw.Sindri.Core.Projects.ProjectDraft? other) -> bool
 Aw.Sindri.Core.Projects.ProjectDraft.Linear.get -> string?
 Aw.Sindri.Core.Projects.ProjectDraft.Linear.init -> void

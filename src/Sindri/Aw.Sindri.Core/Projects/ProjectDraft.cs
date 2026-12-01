@@ -13,4 +13,8 @@ namespace Aw.Sindri.Core.Projects;
 /// <param name="Items">The typed work-item id sources (#4499), or null.</param>
 public sealed record ProjectDraft(string? Linear = null, string? Name = null, ProjectState? State = null, IReadOnlyList<string>? Links = null, string? Notes = null, DateOnly? Target = null,
     IReadOnlyList<Sources.BranchSource>? Branches = null,
-    IReadOnlyList<string>? Items = null);
+    IReadOnlyList<string>? Items = null)
+{
+    /// <summary>How many of <see cref="Branches"/> came from the project the owner led before (#4702), so a refusal over the cap can say so; 0 when the owner typed them.</summary>
+    public int CarriedBranches { get; init; }
+}

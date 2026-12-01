@@ -62,9 +62,12 @@ internal sealed class AttachProjectService(AttachProjectLookup lookup, ILedgerSt
         return appended.IsError ? appended.Error : new ProjectAccepted(appended.Value, id.Value, Version: 1, payload.Name ?? payload.Linear ?? id.Value);
     }
 
-    /// <summary>What the owner typed, with the Linear title as the name and the led notes, branches and items for each one not typed.</summary>
+    /// <summary>What the owner typed, with the Linear title as the name and the led notes, branches and items for each one not typed (#4702: the carried branch count goes along for the cap's message).</summary>
     private static (ProjectDraft Draft, bool Led, IReadOnlyList<ProjectAttachedRow> Attached) Draft(AttachProjectRequest request, AttachContext found) =>
-        (new ProjectDraft(found.Key, request.Name ?? found.Title, request.State, request.Links, request.Notes ?? found.LedNotes, request.Target, request.Branches ?? found.LedBranches, request.Items ?? found.LedItems), found.Led, found.Attached);
+        (new ProjectDraft(found.Key, request.Name ?? found.Title, request.State, request.Links, request.Notes ?? found.LedNotes, request.Target, request.Branches ?? found.LedBranches, request.Items ?? found.LedItems)
+        {
+            CarriedBranches = request.Branches is null ? found.LedBranches?.Count ?? 0 : 0,
+        }, found.Led, found.Attached);
 
     /// <summary>What a typed Linear project names; null when none was typed.</summary>
     private static Result<LinearProjectRef?> Linear(string? typed)
