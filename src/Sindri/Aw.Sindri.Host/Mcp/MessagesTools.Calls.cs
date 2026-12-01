@@ -66,7 +66,7 @@ internal static partial class MessagesTools
 
     private static async ValueTask<CallToolResult> CallShow(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        if (!MessageReadFilter.ShowsText(services.GetRequiredService<ICallerContextAccessor>().Current))
+        if (!MessageReadAccess.ShowsText(services.GetRequiredService<ICallerContextAccessor>().Current))
         {
             return McpResults.Failure(services, SindriErrors.AuthRefused.With(
                 "messages_show prints message text, which is the owner's (fix: read ids and counts with messages_list, messages_conversations and messages_thread, or ask the owner)"));

@@ -20,7 +20,7 @@ internal sealed class SearchMessagesService(IMessagesStore store, ICallerContext
     public async ValueTask<Result<SearchMessagesResponse>> Handle(SearchMessagesRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!MessageReadFilter.ShowsText(callers.Current))
+        if (!MessageReadAccess.ShowsText(callers.Current))
         {
             return SindriErrors.AuthRefused.With("Messages search is the owner's: a hit tells which conversations hold the words, so a session can't search (fix: ask the owner, or read ids and counts with messages_list, messages_conversations and messages_thread)");
         }
