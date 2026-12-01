@@ -25197,6 +25197,11 @@ const Aw.Sindri.Core.Home.HomeRunRows.ErrorChars = 80 -> int
 static Aw.Sindri.Core.Home.HomeRunRows.IdOf(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> Aw.Sindri.Core.Ids.HomeRowId
 static Aw.Sindri.Core.Home.HomeRunRows.RunOf(Aw.Sindri.Core.Ids.HomeRowId id) -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
 static Aw.Sindri.Core.Home.HomeRunRows.Failed(Aw.Sindri.Core.Graph.Runs.WorkflowRun! run, System.DateTimeOffset readAt, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Sindri.Core.Home.HomeRaise!
+Aw.Sindri.Core.Home.HomeReviewRows
+const Aw.Sindri.Core.Home.HomeReviewRows.SourceName = "home-reviews" -> string!
+const Aw.Sindri.Core.Home.HomeReviewRows.Weight = 5 -> int
+static Aw.Sindri.Core.Home.HomeReviewRows.IdOf(string! repo, int number) -> Aw.Sindri.Core.Ids.HomeRowId
+static Aw.Sindri.Core.Home.HomeReviewRows.Waiting(Aw.Sindri.Core.Reviews.ReviewRow! pull, System.DateTimeOffset readAt, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Sindri.Core.Home.HomeRaise!
 Aw.Sindri.Core.Home.MetaTeamRead
 Aw.Sindri.Core.Home.MetaTeamRead.<Clone>$() -> Aw.Sindri.Core.Home.MetaTeamRead!
 Aw.Sindri.Core.Home.MetaTeamRead.Deconstruct(out long RecycleAt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaLane!>! Lanes, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaQueuedPr!>! MergeQueue, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaUsage!>! Usage, out string? RepoDirectory, out string? Unavailable) -> void
