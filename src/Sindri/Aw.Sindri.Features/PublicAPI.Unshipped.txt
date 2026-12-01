@@ -6274,3 +6274,35 @@ Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.get -> System.DateTimeOffset?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.Since.init -> void
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.get -> string?
 Aw.Sindri.Features.ResolveLinks.ResolvedLink.WaitsOn.init -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.<Clone>$() -> Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest!
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.CarriesProtectedFields.get -> bool
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out string? HeadSha, out bool Undo) -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Equals(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest? other) -> bool
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.HeadSha.get -> string?
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.HeadSha.init -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Id.init -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.MarkHomeRowDoneRequest(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, string? HeadSha, bool Undo) -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Undo.get -> bool
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Undo.init -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Variant.get -> string!
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Version.get -> long
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Version.init -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.<Clone>$() -> Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse!
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.Deconstruct(out Aw.Sindri.Core.Home.HomeRow! Row) -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.Equals(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? other) -> bool
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.MarkHomeRowDoneResponse(Aw.Sindri.Core.Home.HomeRow! Row) -> void
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.Row.get -> Aw.Sindri.Core.Home.HomeRow!
+Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.Row.init -> void
+override Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.GetHashCode() -> int
+override Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.ToString() -> string!
+override Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.GetHashCode() -> int
+override Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.ToString() -> string!
+static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.operator !=(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest? left, Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest? right) -> bool
+static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest.operator ==(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest? left, Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneRequest? right) -> bool
+static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.operator !=(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? left, Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? right) -> bool
+static Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse.operator ==(Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? left, Aw.Sindri.Features.MarkHomeRowDone.MarkHomeRowDoneResponse? right) -> bool

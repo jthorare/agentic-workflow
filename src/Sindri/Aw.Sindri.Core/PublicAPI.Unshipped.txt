@@ -25009,7 +25009,7 @@ static Aw.Sindri.Core.Events.HomeRowWoke.operator !=(Aw.Sindri.Core.Events.HomeR
 static Aw.Sindri.Core.Events.HomeRowWoke.operator ==(Aw.Sindri.Core.Events.HomeRowWoke? left, Aw.Sindri.Core.Events.HomeRowWoke? right) -> bool
 Aw.Sindri.Core.Events.HomeRowDone
 Aw.Sindri.Core.Events.HomeRowDone.<Clone>$() -> Aw.Sindri.Core.Events.HomeRowDone!
-Aw.Sindri.Core.Events.HomeRowDone.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out System.DateTimeOffset? At) -> void
+Aw.Sindri.Core.Events.HomeRowDone.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version, out System.DateTimeOffset? At, out string? HeadSha) -> void
 Aw.Sindri.Core.Events.HomeRowDone.Equals(Aw.Sindri.Core.Events.HomeRowDone? other) -> bool
 Aw.Sindri.Core.Events.HomeRowDone.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
 Aw.Sindri.Core.Events.HomeRowDone.Id.init -> void
@@ -25017,7 +25017,9 @@ Aw.Sindri.Core.Events.HomeRowDone.Version.get -> long
 Aw.Sindri.Core.Events.HomeRowDone.Version.init -> void
 Aw.Sindri.Core.Events.HomeRowDone.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Events.HomeRowDone.At.init -> void
-Aw.Sindri.Core.Events.HomeRowDone.HomeRowDone(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, System.DateTimeOffset? At) -> void
+Aw.Sindri.Core.Events.HomeRowDone.HomeRowDone(Aw.Sindri.Core.Ids.HomeRowId Id, long Version, System.DateTimeOffset? At, string? HeadSha = null) -> void
+Aw.Sindri.Core.Events.HomeRowDone.HeadSha.get -> string?
+Aw.Sindri.Core.Events.HomeRowDone.HeadSha.init -> void
 override Aw.Sindri.Core.Events.HomeRowDone.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.HomeRowDone.GetHashCode() -> int
 override Aw.Sindri.Core.Events.HomeRowDone.ToString() -> string!
