@@ -25282,6 +25282,9 @@ static Aw.Sindri.Core.Home.MetaUsage.operator !=(Aw.Sindri.Core.Home.MetaUsage? 
 static Aw.Sindri.Core.Home.MetaUsage.operator ==(Aw.Sindri.Core.Home.MetaUsage? left, Aw.Sindri.Core.Home.MetaUsage? right) -> bool
 Aw.Sindri.Core.Home.IMetaTeamReader
 Aw.Sindri.Core.Home.IMetaTeamReader.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaTeamRead!>
+Aw.Sindri.Core.Home.HomeTodoRows
+const Aw.Sindri.Core.Home.HomeTodoRows.SourceName = "home-todos" -> string!
+static Aw.Sindri.Core.Home.HomeTodoRows.IdOf(Aw.Sindri.Core.Ids.TodoId todo) -> Aw.Sindri.Core.Ids.HomeRowId
 Aw.Sindri.Core.Home.HomeLaneRows
 const Aw.Sindri.Core.Home.HomeLaneRows.SourceName = "home-lanes" -> string!
 const Aw.Sindri.Core.Home.HomeLaneRows.LaneWeight = 4 -> int
