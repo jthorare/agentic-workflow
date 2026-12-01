@@ -166,6 +166,7 @@
                     </TextBlock>
                     <TextBlock Classes="caption subtle" Text="{Binding Reason}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="caption subtle" Text="{Binding TestedByText}" IsVisible="{Binding HasTests}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption subtle" Text="{Binding CalledFromText}" IsVisible="{Binding HasCallers}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

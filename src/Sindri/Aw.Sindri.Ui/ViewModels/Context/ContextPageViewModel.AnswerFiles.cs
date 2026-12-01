@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Context;
 
 namespace Aw.Sindri.Ui.ViewModels.Context;
@@ -6,7 +7,9 @@ namespace Aw.Sindri.Ui.ViewModels.Context;
 internal sealed partial class ContextPageViewModel
 {
     private const string CodePrefix = "code:";
-    private const int MaxAnswerFiles = 25;   // the rest are counted in words under the list
+    private const int MaxAnswerFiles = 25;
+    private const int CallerFiles = 5;       // the files of the answer whose outside callers are read
+    private const int CallersPerFile = 20;   // the most rows the index returns for each of them   // the rest are counted in words under the list
 
     private int _answerFilesHidden;
 
@@ -98,5 +101,32 @@ internal sealed partial class ContextPageViewModel
         OnChanged(nameof(AnswerFiles));
         OnChanged(nameof(AnswerTests));
         OnChanged(nameof(HasAnswerTests));
+    }
+
+    // The repo whose index answers the callers read: the repo the lens' code files name, else the picked repo, else the profile's only one; null when none is known.
+    private string? CallersRepo(Result<LensesView> lenses) =>
+        (lenses.IsSuccess ? lenses.Value.Bands.Code.Files.Select(f => f.Repo).FirstOrDefault(r => !string.IsNullOrEmpty(r)) : null)
+        ?? _repo
+        ?? (Repos.Count == 1 ? Repos[0] : null);
+
+    // One file-callers read for the top files of the answer, after the tests: which files outside the answer call into each. No repo makes no call. A refusal,
+    // an unreachable API or a newer Submit leaves the list as it is: no error is drawn for it.
+    private async Task ReadAnswerCallers(Uri api, string? repo, int generation, CancellationToken cancellationToken)
+    {
+        if (AnswerFiles.Count == 0 || string.IsNullOrEmpty(repo))
+        {
+            return;
+        }
+
+        var paths = AnswerFiles.Take(CallerFiles).Select(f => f.Path).ToList();
+        var result = await Ports.Api.FileCallers(api, repo, paths, CallersPerFile, cancellationToken).ConfigureAwait(true);
+        if (!result.IsSuccess || generation != _generation)
+        {
+            return;
+        }
+
+        var callers = result.Value.Rows.GroupBy(r => r.Callee.File, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Select(r => r.Caller.File).Distinct(StringComparer.Ordinal).ToList(), StringComparer.Ordinal);
+        AnswerFiles = [.. AnswerFiles.Select(f => callers.TryGetValue(f.Path, out var from) ? f with { CalledFrom = from } : f)];
+        OnChanged(nameof(AnswerFiles));
     }
 }

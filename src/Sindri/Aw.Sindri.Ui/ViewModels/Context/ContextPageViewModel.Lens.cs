@@ -98,6 +98,7 @@ internal sealed partial class ContextPageViewModel
         if (fromQuestion)
         {
             await ReadAnswerTests(api, anchors, generation, cancellationToken).ConfigureAwait(true);
+            await ReadAnswerCallers(api, CallersRepo(result), generation, cancellationToken).ConfigureAwait(true);
         }
     }
 
