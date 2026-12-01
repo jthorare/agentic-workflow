@@ -31,11 +31,27 @@ internal sealed partial class ProjectSheetViewModel
     /// <param name="card">The page's row of the project.</param>
     internal void EditNotesWith(ProjectCardViewModel? card) => NotesCard = card;
 
-    /// <summary>"Edit notes" under Notes was pressed (#4702 item 8).</summary>
-    internal void EditNotesPressed() => NotesCard?.BeginEdit();
+    /// <summary>"Edit notes" under Notes was pressed: a led sheet opens its own edit form, the Edit button's path (#4702 item 8); any other sheet opens the row's notes box.</summary>
+    internal void EditNotesPressed()
+    {
+        if (!EditsInLinear)
+        {
+            NotesCard?.BeginEdit();
+        }
+        else if (!IsEditing)
+        {
+            BeginEdit();   // an open form keeps what is typed in it
+        }
+    }
 
-    /// <summary>True when the read block (links, chips, repos) is drawn (#4702 item 10).</summary>
-    public bool ShowsReadBlock => IsShown;
+    /// <summary>The note in the edit form (#3719: one Save for every field).</summary>
+    public string EditNotes { get; set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Closes the form without saving.</summary>
+    internal void CancelEdit() => (IsEditing, SaveError, IsConflict) = (false, string.Empty, false);
+
+    /// <summary>True when the read block (links, chips, repos) is drawn: not while the form is open, whose boxes hold the same values (#4702 item 10).</summary>
+    public bool ShowsReadBlock => !IsEditing;
 
     private void NotesPlaceChanged()
     {

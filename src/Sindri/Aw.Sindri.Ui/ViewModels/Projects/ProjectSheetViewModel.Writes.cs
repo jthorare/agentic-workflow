@@ -21,9 +21,9 @@ internal sealed partial class ProjectSheetViewModel
         var card = one.Project;
         var (branches, items) = (ProjectSourceText.Branches(EditBranches), ProjectSourceText.Items(EditItems));
         (BranchesInvalid, ItemsInvalid) = (branches.Problem is not null, items.Problem is not null);
-        if ((branches.Problem ?? items.Problem) is { } problem)
+        if (BranchesInvalid || ItemsInvalid)
         {
-            SaveError = problem;
+            SaveError = string.Join('\n', new[] { branches.Problem, items.Problem }.OfType<string>());   // each red box says why, one line each
             return;
         }
 
@@ -86,7 +86,7 @@ internal sealed partial class ProjectSheetViewModel
     private static List<string>? ChangedItems(ProjectCardView card, IReadOnlyList<string> typed)
     {
         var once = typed.Distinct(StringComparer.Ordinal).ToList();
-        return once.SequenceEqual(card.Items ?? [], StringComparer.Ordinal) ? null : once;
+        return once.ToHashSet(StringComparer.Ordinal).SetEquals(card.Items ?? []) ? null : once;   // a set like the branches: the order is not a change
     }
 
     // The edited name when the name can be edited and differs, else null.
