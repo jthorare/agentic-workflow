@@ -45,7 +45,7 @@ internal sealed class FirstMapDoctorCheck(IJobViews jobs, IServicePauses pauses,
             return named;
         }
 
-        // why: when #3181 lands (RepoHead.DefaultTip), an off-default repo builds from its default tip; the rule then becomes "no default tip", and the PR landing second switches it
+        // why: #3181 lets the code index build an off-default repo from its default tip, but the map's heads and refresh tick (ContextMapRefreshService.MoveAndAlarm) still count only on-default repos, so the map waits on those alone
         var offDefault = heads.Value.Where(static h => !h.OnDefault).Select(static h => h.Repo.Value).ToHashSet(StringComparer.Ordinal);
         return [.. named.Where(r => !offDefault.Contains(r))];
     }
