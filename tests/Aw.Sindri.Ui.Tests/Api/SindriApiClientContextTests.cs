@@ -254,6 +254,21 @@ public sealed class SindriApiClientContextTests
     }
 
     [Fact]
+    public async Task FileCallers_reads_the_route_with_each_path_escaped_and_parses_the_rows()
+    {
+        var body = """{"stamp":{"repo":"r","state":"ok"},"rows":[{"callee":{"ref":"r:a/B.cs#B.Run","name":"B.Run","file":"a/B.cs","startLine":3},"caller":{"ref":"r:c/D.cs#D.Go","name":"D.Go","file":"c/D.cs","startLine":8},"line":9,"kind":"calls","basis":"syntax","confidence":"certain","coverage":"full"}],"unresolvedCount":1,"truncated":false}""";
+        var (client, server, handler) = Reach();
+        server.FileCallersAnswer = new RouteAnswer(HttpStatusCode.OK, body);
+
+        var view = await client.FileCallers(_api, "r", ["a/B.cs", "x y.cs"], 20, Token);
+
+        var seen = Assert.Single(handler.Requests);
+        Assert.Equal(("GET", "/sindri/code-index/file-callers", "?repo=r&path=a%2FB.cs&path=x%20y.cs&perFile=20"), (seen.Method, seen.Path, seen.Query));
+        var row = Assert.Single(view.Value.Rows);
+        Assert.Equal(("a/B.cs", "c/D.cs", 1), (row.Callee.File, row.Caller.File, view.Value.UnresolvedCount));
+    }
+
+    [Fact]
     public async Task IndexStatus_reads_the_status_route_as_the_human_and_parses_the_per_source_golden()
     {
         var (client, _, handler) = Reach();

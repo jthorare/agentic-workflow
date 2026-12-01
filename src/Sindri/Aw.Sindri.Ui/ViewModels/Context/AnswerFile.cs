@@ -15,4 +15,13 @@ internal sealed record AnswerFile(string Path, string Directory, string Name, st
 
     /// <summary>The covering tests in words, by file name.</summary>
     public string TestedByText => Labels.ContextTestedBy(TestedBy);
+
+    /// <summary>The paths of the files outside the answer that call into it; empty until the callers read answers (#4836).</summary>
+    public IReadOnlyList<string> CalledFrom { get; init; } = [];
+
+    /// <summary>Whether some outside file calls into it.</summary>
+    public bool HasCallers => CalledFrom.Count > 0;
+
+    /// <summary>The calling files in words: how many, then the first names.</summary>
+    public string CalledFromText => Labels.ContextCalledFrom(CalledFrom);
 }

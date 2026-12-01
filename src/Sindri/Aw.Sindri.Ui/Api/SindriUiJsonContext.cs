@@ -60,6 +60,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Context.PinsView))]
 [JsonSerializable(typeof(Context.SourcesView))]
 [JsonSerializable(typeof(CodeIndex.CodeIndexStatusView))]
+[JsonSerializable(typeof(CodeIndex.CodeFileCallersView))]
 [JsonSerializable(typeof(Sources.IndexStatusView))]
 // LANE ANCHOR U11a: one [JsonSerializable] per Agents record. Insert immediately below this marker, never between the markers.
 [JsonSerializable(typeof(Sessions.SessionList))]

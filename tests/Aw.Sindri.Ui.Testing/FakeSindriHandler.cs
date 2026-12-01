@@ -104,6 +104,8 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
             { } path when IsJobsOrSandbox(path) => await JobsOrSandbox(request, path, cancellationToken),
             ReviewRoutes.Settings when request.Method == HttpMethod.Get || request.Method == HttpMethod.Put => await ReviewSettingsRoute(request, cancellationToken),
             "/sindri/code-index/status" when request.Method == HttpMethod.Get => Answer(Counted(await server.CodeIndexStatus(uri, cancellationToken), server.CodeIndexStatusAnswer)),
+            "/sindri/code-index/file-callers" when request.Method == HttpMethod.Get => Answer(Counted(
+                await server.FileCallers(uri, Query(uri, "repo") ?? string.Empty, Queries(uri, "path"), int.Parse(Query(uri, "perFile") ?? "0", CultureInfo.InvariantCulture), cancellationToken), server.FileCallersServed)),
             "/sindri/index/status" when request.Method == HttpMethod.Get => Answer(Counted(await server.IndexStatus(uri, cancellationToken), server.IndexStatusAnswer)),
             "/sindri/setup" when request.Method == HttpMethod.Get => Answer(Counted(await server.Setup(uri, cancellationToken), server.SetupAnswer)),
             { } path when request.Method == HttpMethod.Post && IsSetupWrite(path) => await SetupWrite(request, path, cancellationToken),
@@ -388,6 +390,9 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
 
     private static string? Query(Uri uri, string name) =>
         uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2)).Where(p => p.Length == 2 && p[0] == name).Select(p => Uri.UnescapeDataString(p[1])).FirstOrDefault();
+
+    private static string[] Queries(Uri uri, string name) =>
+        [.. uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2)).Where(p => p.Length == 2 && p[0] == name).Select(p => Uri.UnescapeDataString(p[1]))];
 
     private static bool? Flag(Uri uri, string name) => Query(uri, name) is { } v ? string.Equals(v, "true", StringComparison.Ordinal) : null;
 

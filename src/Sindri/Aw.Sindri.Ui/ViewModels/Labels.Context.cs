@@ -44,6 +44,23 @@ internal static partial class Labels
     internal static string ContextTestedBy(IReadOnlyList<string> paths) =>
         paths.Count == 0 ? string.Empty : "Tested by " + string.Join(", ", paths.Select(p => p[(p.LastIndexOf('/') + 1)..]));
 
+    private const int CalledFromNames = 3;
+
+    /// <summary>The line under a file that files outside the answer call into.</summary>
+    /// <param name="paths">The calling files' paths.</param>
+    /// <returns>The line: the count, then the first names and how many more; empty when none.</returns>
+    internal static string ContextCalledFrom(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var names = string.Join(", ", paths.Take(CalledFromNames).Select(p => p[(p.LastIndexOf('/') + 1)..]));
+        var more = paths.Count > CalledFromNames ? string.Create(CultureInfo.InvariantCulture, $" and {paths.Count - CalledFromNames} more") : string.Empty;
+        return string.Create(CultureInfo.InvariantCulture, $"Called from {paths.Count} outside {(paths.Count == 1 ? "file" : "files")}: {names}{more}");
+    }
+
     /// <summary>The line under the files list when the answer named more files than it shows.</summary>
     /// <param name="more">How many files the list leaves off.</param>
     /// <returns>The line.</returns>

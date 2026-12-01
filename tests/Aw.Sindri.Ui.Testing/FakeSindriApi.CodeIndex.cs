@@ -29,4 +29,25 @@ internal sealed partial class FakeSindriApi
         await WaitFor(hold, cancellationToken).ConfigureAwait(false);
         return Answer<CodeIndexStatusView>(api, "/sindri/code-index/status", answer);
     }
+
+    private readonly List<FileCallersRead> _fileCallersReads = [];
+
+    /// <summary>GET /sindri/code-index/file-callers' scripted answer; null answers like a server that has no such route (a refusal).</summary>
+    public RouteAnswer? FileCallersAnswer { get; set; }
+
+    /// <summary>What the file-callers route answers: the script, else a refusal.</summary>
+    internal RouteAnswer FileCallersServed => FileCallersAnswer ?? _notServed;
+
+    /// <summary>Every file-callers read, in order.</summary>
+    public IReadOnlyList<FileCallersRead> FileCallersReads { get { lock (_gate) { return [.. _fileCallersReads]; } } }
+
+    public Task<Result<CodeFileCallersView>> FileCallers(Uri api, string repo, IReadOnlyList<string> paths, int perFile, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _fileCallersReads.Add(new FileCallersRead(repo, [.. paths], perFile));
+        }
+
+        return Task.FromResult(Answer<CodeFileCallersView>(api, CodeIndexRoutes.FileCallers(repo, paths, perFile), FileCallersServed));
+    }
 }
