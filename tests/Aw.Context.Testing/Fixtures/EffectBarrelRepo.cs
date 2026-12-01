@@ -37,7 +37,24 @@ public static class EffectBarrelRepo
     /// <summary>A consumer that names tags only in comments and strings.</summary>
     public const string OnlyText = "packages/app/src/uses/onlyText.ts";
 
+    /// <summary>The file that builds the Logger and Metrics layers (Layer.succeed, Layer.effect) and a Context.make of Logger.</summary>
+    public const string Layers = "packages/effect/src/layers.ts";
+
+    /// <summary>The file that wires layers: Layer.mergeAll of two layers and Layer.provide of a third.</summary>
+    public const string Wiring = "packages/app/src/live.ts";
+
+    /// <summary>The first driver file; its 'layer' is wired in <see cref="Wiring"/>.</summary>
+    public const string PgDriver = "packages/drivers/src/pg.ts";
+
+    /// <summary>A file that passes names that are no layers to Layer.provide.</summary>
+    public const string NotLayers = "packages/app/src/notLayers.ts";
+
     private const string Use = "export const run = Effect.gen(function* () {\n  const sql = yield* ";
+
+    private static readonly string[] _driverNames = ["pg", "mysql", "sqlite", "mssql", "libsql", "d1", "clickhouse", "bun", "node", "wasm"];
+
+    /// <summary>The ten driver files; each builds a layer of the SqlClient service.</summary>
+    public static IReadOnlyList<string> DriverFiles { get; } = [.. _driverNames.Select(static n => $"packages/drivers/src/{n}.ts")];
 
     /// <summary>The repo's files.</summary>
     public static IReadOnlyList<RepoFile> Files { get; } =
@@ -62,5 +79,15 @@ public static class EffectBarrelRepo
         new(NotTags, "import { Clock } from \"effect\";\n" + Use + "Clock.now;\n  const other = yield* Missing;\n});\n"),
         new(OnlyText, "import { Logger, Metrics } from \"effect\";\n// const l = yield* Logger;\n/* Effect.flatMap(Metrics, f) */\nexport const text = \"yield* Logger\";\n"),
         new(SideEffectConsumer, "import \"effect/sql\";\n"),
+        new(Layers, "import { Logger, Metrics } from \"./services.ts\";\n"
+            + "export const LoggerLive = Layer.succeed(Logger, { log: () => Effect.void });\n"
+            + "export const MetricsLive = Layer.effect(Metrics, Effect.sync(() => ({ read: 1 })));\n"
+            + "export const Defaults = Context.make(Logger, { log: () => Effect.void });\n"),
+        new(Wiring, "import { LoggerLive, MetricsLive } from \"../../effect/src/layers.ts\";\nimport * as Pg from \"../../drivers/src/pg.ts\";\n"
+            + "export const AppLive = Layer.mergeAll(MetricsLive, Pg.layer).pipe(Layer.provide(LoggerLive));\n"),
+        new(NotLayers, "import { Clock } from \"effect\";\nexport const a = Layer.provide(Clock.now);\nexport const b = Layer.provide(Missing);\n"),
+        .. DriverFiles.Select(static (path, i) => new RepoFile(path, i % 2 == 0
+            ? "import * as SqlClient from \"effect/sql/SqlClient\";\nexport const layer = Layer.effect(SqlClient.SqlClient, Effect.sync(() => SqlClient.make()));\n"
+            : "import { SqlClient } from \"effect/sql\";\nexport const layer = Layer.scoped(SqlClient.SqlClient, Effect.sync(() => SqlClient.make()));\n")),
     ];
 }
