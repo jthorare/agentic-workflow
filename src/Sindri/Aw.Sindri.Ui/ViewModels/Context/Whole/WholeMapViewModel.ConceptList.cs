@@ -135,6 +135,7 @@ internal sealed partial class WholeMapViewModel
             PagesFollow(answer);
         }
 
+        FitFromScratch();
         Changed();
         if (underPages && (Pages.IsLoading || Pages.IsFailed))
         {
