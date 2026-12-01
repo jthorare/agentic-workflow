@@ -135,6 +135,8 @@
       <!-- An opened area with more nodes than the canvas draws (#3674): the ranked list, 50 a page, never edges. -->
       <Border x:Name="WholeAreaListHost" IsVisible="{Binding ShowAreaList}" Background="{DynamicResource Brush.Surface1}" Padding="12">
         <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <!-- Shares the tab row: an area list has no tabs and a concept list has no why line. -->
+          <TextBlock x:Name="WholeAreaListWhy" Classes="caption subtle" Text="{Binding AreaListWhyText}" IsVisible="{Binding ShowAreaListWhy}" AutomationProperties.AutomationId="WholeAreaListWhy" AutomationProperties.Name="{Binding AreaListWhyText}" />
           <ItemsControl x:Name="WholeConceptTabs" ItemsSource="{Binding ConceptTabs}" IsVisible="{Binding IsConceptList}" AutomationProperties.Name="{x:Static vm:WholeMapViewModel.ConceptTabsName}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>

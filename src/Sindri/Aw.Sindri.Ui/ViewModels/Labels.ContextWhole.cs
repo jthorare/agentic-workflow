@@ -35,18 +35,29 @@ internal static partial class Labels
     internal const string ContextWholeAreaList = "Items of this feature, most linked first";
 
     /// <summary>The counts on an area tile of the whole-repo overview.</summary>
+    /// <param name="total">How many items the area holds, of every kind.</param>
     /// <param name="code">How many code files.</param>
     /// <param name="features">How many features.</param>
     /// <param name="records">How many records and decisions.</param>
-    /// <returns>"1980 code files · 71 features · 96 records".</returns>
-    internal static string ContextWholeTileCounts(int code, int features, int records) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{code} {(code == 1 ? "code file" : "code files")} · {features} {(features == 1 ? "feature" : "features")} · {records} {(records == 1 ? "record" : "records")}");
+    /// <returns>"26 items: 14 code files · 3 features · 1 record · 8 more"; no "more" part when the three kinds are all of it.</returns>
+    internal static string ContextWholeTileCounts(int total, int code, int features, int records)
+    {
+        var more = total - code - features - records;
+        var text = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{total} {(total == 1 ? "item" : "items")}: {code} {(code == 1 ? "code file" : "code files")} · {features} {(features == 1 ? "feature" : "features")} · {records} {(records == 1 ? "record" : "records")}");
+        return more > 0 ? string.Create(CultureInfo.InvariantCulture, $"{text} · {more} more") : text;
+    }
+
+    /// <summary>The line over an opened area that is a list because it holds more nodes than the canvas draws.</summary>
+    /// <param name="items">How many items the area holds.</param>
+    /// <returns>"120 items, too many to draw, shown as a list".</returns>
+    internal static string ContextWholeAreaListWhy(int items) => string.Create(CultureInfo.InvariantCulture, $"{items} {(items == 1 ? "item" : "items")}, too many to draw, shown as a list");
 
     /// <summary>The accessible name of one area tile of the overview.</summary>
     /// <param name="label">The area's name.</param>
     /// <param name="counts">The tile's counts line.</param>
-    /// <returns>"Billing, 12 code files · 2 features · 1 record. Press Enter to open."</returns>
+    /// <returns>"Billing, 15 items: 12 code files · 2 features · 1 record. Press Enter to open."</returns>
     internal static string ContextWholeAreaCardName(string label, string counts) => $"{label}, {counts}. Press Enter to open.";
 
     /// <summary>The line over the overview's tiles.</summary>

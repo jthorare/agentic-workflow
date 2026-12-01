@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 /// <param name="Key">The area's key.</param>
 /// <param name="Label">The area's name, never cut.</param>
 /// <param name="Members">How many items the area holds.</param>
-/// <param name="Counts">"1980 code files · 71 features · 96 records".</param>
+/// <param name="Counts">"26 items: 14 code files · 3 features · 1 record · 8 more".</param>
 /// <param name="Name">The accessible name.</param>
 /// <param name="Share">The area's share of the items the areas hold, 0 to 1; the bar under the tile.</param>
 /// <param name="Colour">The palette colour of the area, 0 to <see cref="WholePalette.Colours"/> - 1.</param>

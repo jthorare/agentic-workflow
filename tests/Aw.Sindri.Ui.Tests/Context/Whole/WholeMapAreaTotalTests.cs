@@ -59,10 +59,11 @@ public sealed class WholeMapAreaTotalTests
         var map = new WholeMapViewModel(() => _utc);
         map.Show(Repo(Payments(route: 3)));
 
+        string tile = map.AreaTiles[0].Counts;
         map.ShowArea(Opened(26));
         await map.AreaLaidOut;
 
-        Assert.StartsWith("26 items", map.AreaTiles.Count == 0 ? "26 items" : map.AreaTiles[0].Counts, StringComparison.Ordinal);
+        Assert.StartsWith("26 items", tile, StringComparison.Ordinal);
         Assert.StartsWith("26 nodes", map.AreaBarText, StringComparison.Ordinal);
     }
 

@@ -62,7 +62,7 @@ internal sealed partial class WholeMapViewModel
     private static AreaCard CardOf(WholeArea area, int colour, int total)
     {
         var label = area.Unassigned && area.Label.Length == 0 ? Labels.ContextFilesNoFeature : area.Label;
-        var counts = Labels.ContextWholeTileCounts(Of(area, "code"), Of(area, "feature"), Of(area, "record") + Of(area, "decision"));
+        var counts = Labels.ContextWholeTileCounts(area.ByKind.Values.Sum(), Of(area, "code"), Of(area, "feature"), Of(area, "record") + Of(area, "decision"));
         return new AreaCard(area.Key, label, area.Members, counts, Labels.ContextWholeAreaCardName(label, counts), (double)area.Members / total, colour);
     }
 

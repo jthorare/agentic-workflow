@@ -51,9 +51,9 @@ public sealed class WholeMapAreaTilesTests
         var map = Shown(Repo(200, _three));
 
         Assert.Equal(["Control plane and authentication", "Billing", "Tab groups"], map.AreaTiles.Select(t => t.Label), StringComparer.Ordinal);
-        Assert.Equal("1980 code files · 71 features · 96 records", map.AreaTiles[0].Counts);   // why: the records are the records and the decisions
-        Assert.Equal("1 code file · 1 feature · 0 records", map.AreaTiles[2].Counts);
-        Assert.Equal("Billing, 12 code files · 2 features · 1 record. Press Enter to open.", map.AreaTiles[1].Name);
+        Assert.Equal("2147 items: 1980 code files · 71 features · 96 records", map.AreaTiles[0].Counts);   // why: the records are the records and the decisions
+        Assert.Equal("2 items: 1 code file · 1 feature · 0 records", map.AreaTiles[2].Counts);
+        Assert.Equal("Billing, 15 items: 12 code files · 2 features · 1 record. Press Enter to open.", map.AreaTiles[1].Name);
     }
 
     [Fact]
