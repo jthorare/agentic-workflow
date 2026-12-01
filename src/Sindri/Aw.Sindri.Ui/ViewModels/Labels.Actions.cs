@@ -95,6 +95,7 @@ internal static partial class Labels
         ["ConnectMessages"] = "Connect Slack messages",
         ["MarkHomeRowDone:done"] = "Mark done",
         ["MarkHomeRowDone:undo"] = "Undo done",
+        ["SnoozeHomeRow:snooze"] = "Snooze",
         ["MarkAllRead:read"] = "Mark all read",
         ["MarkAllRead:unread"] = "Mark all unread",
         ["MoveReadPointer:read"] = "Mark read up to here",

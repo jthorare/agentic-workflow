@@ -19,7 +19,7 @@ public sealed class SnoozeHomeRowTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private SnoozeHomeRowService Service() => new();
+    private SnoozeHomeRowService Service() => new(_view, new HomeOwnerWriter(_h.Store, _h.Events, _h.Held), _h.Callers, _h.Clock);
 
     [Fact, Trait("Lane", "unit")]
     public async Task SnoozeHomeRow_stale_version_is_refused_and_writes_nothing()

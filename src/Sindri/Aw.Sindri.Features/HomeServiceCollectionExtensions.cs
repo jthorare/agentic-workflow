@@ -9,11 +9,12 @@ using Aw.Sindri.Features.HomeRuns;
 using Aw.Sindri.Features.ListHome;
 using Aw.Sindri.Features.ListHomeDone;
 using Aw.Sindri.Features.MarkHomeRowDone;
+using Aw.Sindri.Features.SnoozeHomeRow;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
 
-/// <summary>Registers the Home slices (home spec §8): the four reads behind the query chain, Done and Undo behind the command chain, and the collectors that raise and clear rows (E1).</summary>
+/// <summary>Registers the Home slices (home spec §8): the four reads behind the query chain, Done, Undo and Snooze behind the command chain, and the collectors that raise and clear rows (E1).</summary>
 internal static class HomeServiceCollectionExtensions
 {
     /// <summary>Adds ListHome, GetHomeRow, ListHomeDone, GetHomeRank and the built-in collectors.</summary>
@@ -28,6 +29,7 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<ListHomeDoneRequest>, AcceptAllValidator<ListHomeDoneRequest>>().AddQuery<ListHomeDoneRequest, ListHomeDoneResponse, ListHomeDoneService>()
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<IValidator<MarkHomeRowDoneRequest>, AcceptAllValidator<MarkHomeRowDoneRequest>>().AddCommand<MarkHomeRowDoneRequest, MarkHomeRowDoneResponse, MarkHomeRowDoneService>()
+            .AddScoped<IValidator<SnoozeHomeRowRequest>, AcceptAllValidator<SnoozeHomeRowRequest>>().AddCommand<SnoozeHomeRowRequest, SnoozeHomeRowResponse, SnoozeHomeRowService>()
             .AddScoped<HomeRowWriter>()
             .AddScoped<HomeOwnerWriter>()
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen

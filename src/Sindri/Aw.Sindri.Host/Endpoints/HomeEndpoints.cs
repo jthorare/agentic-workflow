@@ -9,12 +9,13 @@ using Aw.Sindri.Features.GetHomeRow;
 using Aw.Sindri.Features.ListHome;
 using Aw.Sindri.Features.ListHomeDone;
 using Aw.Sindri.Features.MarkHomeRowDone;
+using Aw.Sindri.Features.SnoozeHomeRow;
 
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The Home reads (home spec §8): GET /sindri/home?split=&amp;after=&amp;limit=&amp;snoozed=, GET /sindri/home/rows/{id} and GET /sindri/home/rank/{id} (the ids percent-encoded), and GET /sindri/home/done. Each binds, calls one service and maps the result.
-/// The writes: POST /sindri/home/rows/{id}/done and /undo with {version, headSha?} (the owner's, a session is refused); act, snooze and mute are later phases.
+/// The writes: POST /sindri/home/rows/{id}/done and /undo with {version, headSha?} and POST /sindri/home/rows/{id}/snooze with {version, until | preset, unlessReplied?} (the owner's, a session is refused); act and mute are later phases.
 /// </summary>
 internal static class HomeEndpoints
 {
@@ -50,6 +51,13 @@ internal static class HomeEndpoints
     {
         _ = group.MapPost("/home/rows/{id}/done", static (string id, HomeWriteBody? body, IService<MarkHomeRowDoneRequest, MarkHomeRowDoneResponse> service, CancellationToken ct) => Write(id, body, undo: false, service, ct));
         _ = group.MapPost("/home/rows/{id}/undo", static (string id, HomeWriteBody? body, IService<MarkHomeRowDoneRequest, MarkHomeRowDoneResponse> service, CancellationToken ct) => Write(id, body, undo: true, service, ct));
+        _ = group.MapPost("/home/rows/{id}/snooze", static async (string id, HomeWriteBody? body, IService<SnoozeHomeRowRequest, SnoozeHomeRowResponse> service, CancellationToken ct) =>
+        {
+            var rowId = RowId(id);
+            return rowId.IsError
+                ? rowId.ToHttpResult()
+                : (await service.Handle(new SnoozeHomeRowRequest(rowId.Value, body?.Version ?? 0, body?.Until, body?.Preset, body?.UnlessReplied ?? false), ct).ConfigureAwait(false)).ToHttpResult();
+        });
         return group;
     }
 
