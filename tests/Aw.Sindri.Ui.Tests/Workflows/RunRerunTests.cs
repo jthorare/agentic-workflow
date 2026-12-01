@@ -170,6 +170,21 @@ public sealed class RunRerunTests
     }
 
     [Fact]
+    public async Task A_run_of_a_deleted_workflow_offers_no_action()
+    {
+        var workflow = Golden("workflows-slug", "found");
+        workflow["archivedAt"] = "2026-01-02T00:00:00Z";
+        _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, workflow.ToJsonString());
+        _f.ServeRun("failed");
+
+        var page = await Opened();
+
+        Assert.NotNull(page.Run.Failure);
+        Assert.False(page.Run.Failure.CanRerun);   // the engine refuses with SND-GRAPH-008: the workflow is gone
+        Assert.All(page.Run.Groups.SelectMany(static g => g.Runs), static r => Assert.False(r.CanRerun));
+    }
+
+    [Fact]
     public async Task The_failed_step_has_its_action_on_the_failure_card_and_not_twice()
     {
         _f.ServeRun("failed");
