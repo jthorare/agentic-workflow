@@ -194,10 +194,8 @@ The card keeps the explain spec's rule: it shows for one starting point only, so
   decisions above it, its code below. Columns are ordered by the barycenter of the edges between areas, ties by key, so the layout
   is deterministic for a version and moves little between versions. The exact geometry is the ui lane's (`WholeMapLayout`, pure and
   unit-tested like `ContextMapLayout`).
-- **Zoom range.** The whole-map world is larger than F3's 1360 x 872, so its zoom floor is "fit the whole world" rather than 62%;
-  the ceiling stays 100%.
-- **Level of detail on zoom.** Below a zoom threshold (the ui lane picks it, about 35%), nodes are drawn as dots in their area's
-  colour with no labels and no pills, and each area shows one label; above it, the F3 chips and cards. Label pills for in-area edges
+- **Zoom range.** As shipped, the zoom floor is 50 % and the ceiling 200 % (`WholeDrillIn.MinZoom`, `WholeMapViewModel.MaxScale`, `WholeMapViewModel.ZoomLimits`). The first open fits the map inside that range, so a map too big for the stage opens at 50 % and shows part of the world. #3674 replaced the earlier "fit the whole world" floor and the 62 % to 100 % range.
+- **Level of detail on zoom.** As shipped, there is none: nodes always draw as chips with their words and each area keeps its label. The planned dots mode below about 35 % never ran. Commit 87c5b507d9 (#4414) deleted it, because the 50 % floor made it unreachable. Label pills for in-area edges
   stay hover-only (F3 decision 2).
 - **Cost.** At 500 nodes the page must not create one control per node and pill eagerly, as F3's single-neighbourhood page does
   today (`ContextMapWorld.PlaceAll`): the whole map draws nodes and edges in one `Render` pass (as `GraphEdgesControl` already does
@@ -205,7 +203,7 @@ The card keeps the explain spec's rule: it shows for one starting point only, so
   opening on the owner's box for a 500-node map, and panning at the display's frame rate.
 - **Mini-map.** The existing `MiniMapControl` (its node type is the Run canvas's `MiniMapNode`, and it is not focusable) gets an adapter from `areas` and `areaEdges` to `MiniMapNode`, and a keyboard story (arrow keys move the view box), so it works at both levels.
 - **First-open zoom.** "Fit the whole world" may fall below the detail threshold on a 500-node map; the first open therefore fits the world but never below the threshold's floor, and shows area labels (not node labels) when it is under it, so a person always reads something on opening.
-- **Accessibility.** Every area tile is focusable, has an accessible name (label, member count) and opens on Enter; Tab order is columns left to right, then the control row; the dots have no per-dot accessible nodes, so the page keeps an accessible list of the answer's nodes when zoomed in that J and K walk; an area is identified by its label and a shape or pattern as well as its colour, from a bounded palette in `Theme/` (more than the palette's colours reuse with a distinct pattern, no hex outside `Theme/`); focus moves to the zoom target when a query zooms in and back to the starting-point box on zoom out.
+- **Accessibility.** Every area tile is focusable, has an accessible name (label, member count) and opens on Enter; Tab order is columns left to right, then the control row; the page keeps an accessible list of the answer's nodes when zoomed in that J and K walk; an area is identified by its label and a shape or pattern as well as its colour, from a bounded palette in `Theme/` (more than the palette's colours reuse with a distinct pattern, no hex outside `Theme/`); focus moves to the zoom target when a query zooms in and back to the starting-point box on zoom out.
 
 ### 3.3 One click
 
