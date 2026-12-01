@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:rvm="using:Aw.Sindri.Ui.ViewModels.Reviews"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
+             xmlns:rvw="using:Aw.Sindri.Ui.Views.Reviews"
              x:Class="Aw.Sindri.Ui.Views.Reviews.ReviewsPage"
              x:DataType="rvm:ReviewsPageViewModel">
   <!-- The Reviews list (review page spec §6.1, §6.3, mockups list-main, list-state-*): the title with the sub line and the library header, the served notice
@@ -102,7 +103,7 @@
                         <ItemsControl ItemsSource="{Binding Rows}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="rvm:ReviewRowViewModel">
-                              <Border x:Name="ReviewRowFrame" Classes="review-row clickable" Focusable="True" BorderThickness="1" Padding="16,8"
+                              <rvw:ReviewRowFrame x:Name="ReviewRowFrame" Classes="review-row clickable" Focusable="True" BorderThickness="1" Padding="16,8"
                                       AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                                 <Grid ColumnDefinitions="*,140,70,120,160,140" AutomationProperties.AccessibilityView="Raw">
                                   <StackPanel>
@@ -126,7 +127,7 @@
                                   <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" />
                                   <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Doc}" />
                                 </Grid>
-                              </Border>
+                              </rvw:ReviewRowFrame>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>

@@ -1,4 +1,7 @@
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -16,14 +19,14 @@ namespace Aw.Sindri.Ui.Tests.Reviews;
 [Collection(HeadlessWindows.Name)]
 public sealed class ReviewsPageViewTests : FrameHost
 {
-    private async Task<(ShellWindow Window, ShellViewModel Shell)> OnReviews(string? scenario = null)
+    private async Task<(ShellWindow Window, ShellViewModel Shell)> OnReviews(string? scenario = null, double? width = null)
     {
         if (scenario is not null)
         {
             Server.ReviewsAnswer = RouteAnswer.Api("reviews", scenario);
         }
 
-        var (window, shell) = await Connected();
+        var (window, shell) = await Connected(width: width);
         shell.GoTo(PageId.Reviews);
         await Until(window, () => !shell.Reviews.IsLoading, "the Reviews page never read the list");
         return (window, shell);
@@ -126,5 +129,45 @@ public sealed class ReviewsPageViewTests : FrameHost
         var texts = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
         string[] heads = [ViewModels.Labels.ReviewsColPr, ViewModels.Labels.ReviewsColAuthor, ViewModels.Labels.ReviewsColAge, ViewModels.Labels.ReviewsColCi, ViewModels.Labels.ReviewsColRequired, ViewModels.Labels.ReviewsColDoc];
         Assert.Equal(heads, texts.Where(t => heads.Contains(t, StringComparer.Ordinal)).Take(6), StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task Beside_a_docked_sheet_the_PR_column_keeps_room_and_no_cell_overlaps_the_next() => OnUi(async () =>
+    {
+        var (window, _) = await OnReviews(width: 760);   // the page is ~740 px wide with an item sheet docked on its right (#2791)
+
+        var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
+        var grid = row.GetVisualDescendants().OfType<Grid>().First();
+        var cells = grid.Children.Where(c => c.IsEffectivelyVisible).OrderBy(c => c.Bounds.X).ToList();
+
+        Assert.True(cells[0].Bounds.Width >= 200, "the PR column is narrower than 200 px");
+        for (var i = 1; i < cells.Count; i++)
+        {
+            Assert.True(cells[i - 1].Bounds.Right <= cells[i].Bounds.X + 0.5, "a cell runs into the next one");
+        }
+    });
+
+    [Fact]
+    public Task J_from_a_fresh_page_focuses_the_first_PR_without_tabbing_in() => OnUi(async () =>
+    {
+        var (window, _) = await OnReviews();   // focus rests on the Reviews tab after it was activated
+
+        window.KeyPress(Key.J, RawInputModifiers.None, PhysicalKey.J, keySymbol: "j");
+
+        var focused = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ReviewRowFrame" && b.IsKeyboardFocusWithin);
+        Assert.Equal("Add retry budget to the sync worker", ((ViewModels.Reviews.ReviewRowViewModel)focused.DataContext!).Title);
+    });
+
+    [Fact]
+    public Task A_PR_row_has_an_invoke_action_that_opens_its_review_page() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
+
+        var invoke = ControlAutomationPeer.CreatePeerForElement(row).GetProvider<IInvokeProvider>();
+
+        Assert.NotNull(invoke);
+        invoke.Invoke();
+        await Until(window, () => shell.IsReviewPageShown, "invoking the row never opened its review page");
     });
 }
