@@ -57,5 +57,5 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<MapSearchView>> ContextSearch(Uri api, ContextSearchQuery query, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Get<MapSearchView>(api, ContextRoutes.Search(query), cancellationToken);
 }

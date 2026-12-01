@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 namespace Aw.Sindri.Ui.ViewModels.Context;
 
@@ -23,7 +24,12 @@ internal sealed partial class ContextPageViewModel
             return;
         }
 
-        var hits = await MapSearch.Search(AnchorText, cancellationToken).ConfigureAwait(true);
+        await ZoomIntoWhole(api, await MapSearch.Search(AnchorText, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
+    }
+
+    // The hits onto the whole map: the ranked list on the tiles, else the camera on them.
+    private async Task ZoomIntoWhole(Uri api, IReadOnlyList<MapSearchHit> hits, CancellationToken cancellationToken)
+    {
         if (Whole.SearchesAsList)
         {
             Whole.ShowSearchList(hits);   // above 60 nodes the matches are the ranked list, never a zoom on the canvas (#3674); a search on a search's list replaces it

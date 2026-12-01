@@ -170,6 +170,15 @@ internal static class ContextRoutes
         return With(Root + "/query", parts);
     }
 
+    internal static string Search(ContextSearchQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var parts = new List<string> { "q=" + Uri.EscapeDataString(query.Q) };
+        parts.AddRange(Limit(query.Limit));
+        Add(parts, "repo", query.Repo);
+        return With(Root + "/search", parts);
+    }
+
     internal static string Node(string key) => With(Root + "/node", ["key=" + Uri.EscapeDataString(key)]);
 
     private static List<string> Limit(int? limit) => limit is { } n ? [string.Create(CultureInfo.InvariantCulture, $"limit={n}")] : [];

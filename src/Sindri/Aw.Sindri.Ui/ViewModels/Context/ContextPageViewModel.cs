@@ -16,6 +16,7 @@ internal sealed partial class ContextPageViewModel : ObservableObject
     {
         Ports = ports;
         MapSearch = new DrawnMapSearch(() => Map);
+        RankedSearch = new ApiMapSearch(ports, () => _repo);
         InitReview();
         InitFileMap();
         InitSide();
@@ -109,6 +110,9 @@ internal sealed partial class ContextPageViewModel : ObservableObject
         }
     } = string.Empty;
 
-    /// <summary>The search over the map; the ranked full-text endpoint replaces it with one change.</summary>
+    /// <summary>The matches of an exact read: the nodes it drew.</summary>
     internal IMapSearch MapSearch { get; set; }
+
+    /// <summary>The ranked full-text search a partial name falls back to when the exact read finds no item of that name (#4434).</summary>
+    internal IMapSearch RankedSearch { get; set; }
 }
