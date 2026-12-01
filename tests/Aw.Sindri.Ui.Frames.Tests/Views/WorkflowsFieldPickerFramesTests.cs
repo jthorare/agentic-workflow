@@ -64,7 +64,7 @@ public sealed class WorkflowsFieldPickerFramesTests : FrameHost
         await Until(window, () => Picker(box).IsEffectivelyVisible, "typing / never opened the picker");
 
         var rows = Picker(box).GetVisualDescendants().OfType<Control>().Where(static c => string.Equals(c.Name, "EditorFieldPickerRow", StringComparison.Ordinal)).ToList();
-        Assert.Single(rows);   // the trigger's payload: the agent step reads only what runs before it
+        _ = Assert.Single(rows);   // the trigger's payload: the agent step reads only what runs before it
         Assert.Contains(Picker(box).GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, """= {"pr":7}""", StringComparison.Ordinal));   // the newest run's value fills in
 
         Press(window, Key.Enter, PhysicalKey.Enter);

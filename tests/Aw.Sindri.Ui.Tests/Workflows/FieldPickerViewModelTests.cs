@@ -33,10 +33,8 @@ public sealed class FieldPickerViewModelTests
     [InlineData("a /", 2, false)]
     [InlineData("/x", 0, false)]
     [InlineData("{{x}} /", 6, false)]
-    public void The_slash_opens_only_in_an_empty_field_or_after_two_braces(string text, int slashAt, bool opens)
-    {
+    public void The_slash_opens_only_in_an_empty_field_or_after_two_braces(string text, int slashAt, bool opens) =>
         Assert.Equal(opens, FieldPickerViewModel.Opens(text, slashAt, bare: false));
-    }
 
     [Fact]
     public void A_bare_field_takes_no_braces_so_only_an_empty_field_opens_it()
