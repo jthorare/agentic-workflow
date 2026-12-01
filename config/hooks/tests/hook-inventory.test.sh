@@ -66,5 +66,13 @@ printf 'x="$AW_STATE_DIR/zz-lib-path"\n' >> "$TMP/nolibpath/config/lib/heavy-con
 out="$(check_tree "$TMP/nolibpath")"; rc=$?
 if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-lib-path'; then ok "self-check: a state path in a sourced lib fails"; else bad "self-check: a state path in a sourced lib passed (rc=$rc)"; fi
 
+# a state path two sourcing hops away (hook -> lib/a.sh -> sibling b.sh) must still be checked
+copy_tree "$TMP/chain"
+printf '#!/usr/bin/env bash\n. "$(dirname "$0")/../lib/a.sh"\n' > "$TMP/chain/config/hooks/zz-chain.sh"
+printf '. "$(dirname "${BASH_SOURCE[0]}")/b.sh"\n' > "$TMP/chain/config/lib/a.sh"
+printf 'x="$AW_STATE_DIR/zz-chain-path"\n' > "$TMP/chain/config/lib/b.sh"
+out="$(check_tree "$TMP/chain")"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'zz-chain-path'; then ok "self-check: a state path two sourcing hops deep fails"; else bad "self-check: a state path two sourcing hops deep passed (rc=$rc)"; fi
+
 echo "$PASS passed, $SKIP skipped, $FAIL failed"
 [ "$FAIL" = 0 ]
