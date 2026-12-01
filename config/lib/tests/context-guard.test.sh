@@ -278,6 +278,20 @@ test_feed_is_written_past_the_threshold_and_grows_with_each_nudge() {
   echo "PASS: test_feed_is_written_past_the_threshold_and_grows_with_each_nudge"
 }
 
+# The feed file's key format is spelled in the hook's jq program and in aw-meta's tests. Both pin the same checked-in file:
+# this test compares what the real hook writes (updatedAt normalized) with it, and ProblemFeedFixtureTests in
+# tests/Aw.Meta.Tests/ProblemSync parses it through the real SyncProblemsService.
+test_feed_file_matches_the_golden_fixture_aw_meta_parses() {
+  local cfg state st transcript golden; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  golden="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tests/Aw.Meta.Tests/ProblemSync/Golden/context-guard-feed.json"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
+  [ "$(jq -c '.updatedAt = "<ts>"' "$(feed_file "$st" s1)")" = "$(cat "$golden")" ] \
+    || { echo "FAIL: the hook's feed file differs from $golden: $(cat "$(feed_file "$st" s1)")"; exit 1; }
+  echo "PASS: test_feed_file_matches_the_golden_fixture_aw_meta_parses"
+}
+
 test_feed_holds_one_session_key_for_the_lead_and_a_subagent() {
   # A subagent's hook reads the lead's transcript, so its tokens are the session's: the lead and a subagent share one key.
   local cfg state st transcript f; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
@@ -339,6 +353,7 @@ test_large_tool_result_after_last_assistant_line_still_reads_tokens
 test_over_1mb_trailing_content_still_reads_tokens
 test_digest_dir_override_and_default
 test_feed_is_written_past_the_threshold_and_grows_with_each_nudge
+test_feed_file_matches_the_golden_fixture_aw_meta_parses
 test_feed_holds_one_session_key_for_the_lead_and_a_subagent
 test_feed_problem_is_dropped_when_a_full_check_is_under_the_threshold
 test_under_the_threshold_with_no_feed_file_writes_nothing

@@ -540,4 +540,19 @@ public sealed class SyncProblemsTests
 
         Assert.Equal("the retry guard state file is not valid JSON", response.Warning);
     }
+
+    // The same file config/lib/tests/context-guard.test.sh compares with what the real hook writes, so the hook's key format and
+    // the key aw-meta opens cannot drift apart.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_feed_file_the_context_guard_hook_writes_opens_one_problem_with_the_hooks_key()
+    {
+        _files.PutFeed("context-guard", "s1", await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "ProblemSync", "Golden", "context-guard-feed.json"), TestContext.Current.CancellationToken));
+
+        var response = await Sync("s1");
+
+        Assert.Null(response.Warning);
+        var opened = Assert.Single(await Written());
+        Assert.Equal("problem.opened", opened.Kind);
+        Assert.Equal("s1|context-high|main|context-guard/1", Field(opened, "key"));
+    }
 }
