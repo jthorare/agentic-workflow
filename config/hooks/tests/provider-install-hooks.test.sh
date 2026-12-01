@@ -196,6 +196,13 @@ check "claude levers: per-tool and policy hooks stay bare" "$(bare_ids)" \
   "aw:done-gate-annotate aw:dup-script-gate aw:external-write-guard aw:outbox-flush aw:record-teammate-name aw:retry-gate aw:retry-record aw:subagent-start-map"
 check "claude levers: each wrapped command names its own script" \
   "$(jq -r '[.. | .command? // empty | select(contains("/hook-run.sh ")) | test("/hook-run\\.sh aw:[a-z-]+ /[^ ]+/[a-z-]+\\.sh # aw:[a-z-]+$")] | all' "$CDW/settings.json")" "true"
+# The shapes the sandbox's dropped-hook filter matches (tests/fixtures/hooks/installed-commands.json); DroppedHooksTests reads the same file (#4712).
+SHAPES="$ROOT/tests/fixtures/hooks/installed-commands.json"
+for id in $(jq -r '.dropped | keys[]' "$SHAPES"); do
+  check "claude levers: $id is installed in its fixture shape" \
+    "$(jq -r --arg t "# aw:$id" '[.. | .command? // empty | select(endswith($t))] | unique | join("\n")' "$CDW/settings.json")" \
+    "$(jq -r --arg id "$id" --arg h "$CDW/hooks" '.shapes[.dropped[$id]] | gsub("<hooks>"; $h) | gsub("<id>"; $id)' "$SHAPES")"
+done
 check "claude levers: done-gate keeps its timeout" "$(jq -r '.hooks.Stop[].hooks[] | select(.command | endswith("# aw:done-gate")) | .timeout' "$CDW/settings.json")" "25"
 check "sindri-tasks dry run names the hook" "$(AW_DRY_RUN=1 bash "$ROOT/scripts/install-sindri-hooks.sh" --provider codex | grep -c 'sindri-tasks')" "1"
 
