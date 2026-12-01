@@ -154,7 +154,8 @@ public sealed class SymbolsColumnTests
     {
         var panel = new CallsPanelViewModel(callers: false, Calls("stale", unresolved: 0));
 
-        Assert.Equal(("Callees", "from 7c3e1a2, not 1234567", true, (string?)null), (panel.Title, panel.Caption, panel.Dimmed, panel.Empty));
+        Assert.Equal(("Callees", "from 7c3e1a2, not 1234567", true), (panel.Title, panel.Caption, panel.Dimmed));
+        Assert.Null(panel.Empty);
     }
 
     [Fact]
