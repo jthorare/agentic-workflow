@@ -78,8 +78,8 @@ public sealed class ContextErrorExtensionsApiTests
         await using var host = await ContextMapApiTests.Approved(sessions: true, ct);
         await ContextMapApiTests.Import(host, AnchorSecretMap.WriteTo(host.Home));
         await using var mcp = await McpSession.Open(host, FixtureMap.Repo, ct);
-        var lenses = JsonSerializer.Serialize(new Dictionary<string, string[]> { ["anchors"] = [AnchorSecretMap.Shared, AnchorSecretMap.Other] });
-        var node = JsonSerializer.Serialize(new Dictionary<string, string> { ["key"] = AnchorSecretMap.Shared });
+        var lenses = JsonSerializer.Serialize(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["anchors"] = [AnchorSecretMap.Shared, AnchorSecretMap.Other] });
+        var node = JsonSerializer.Serialize(new Dictionary<string, string>(StringComparer.Ordinal) { ["key"] = AnchorSecretMap.Shared });
 
         foreach (var (tool, args) in new[] { ("context_lenses", lenses), ("context_node", node) })
         {

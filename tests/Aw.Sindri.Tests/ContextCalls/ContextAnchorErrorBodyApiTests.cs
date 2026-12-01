@@ -29,7 +29,7 @@ public sealed class ContextAnchorErrorBodyApiTests
 
         Assert.Equal((HttpStatusCode.Conflict, "SND-CONTEXT-037"), (answer.Status, answer.Code));
         Assert.DoesNotContain(ContextMcpTests.PlantedSecret, answer.Body, StringComparison.Ordinal);
-        Assert.Equal(AnchorSecretMap.Keys, Strings(answer.Body, "candidates"));   // why: D1, a key stays as stored
+        Assert.Equal(AnchorSecretMap.Keys, Strings(answer.Body, "candidates"), StringComparer.Ordinal);   // why: D1, a key stays as stored
         var labels = ChoiceLabels(answer.Body);
         Assert.Equal(2, labels.Count);
         Assert.All(labels, l => Assert.StartsWith("Tab groups", l, StringComparison.Ordinal));
@@ -51,7 +51,7 @@ public sealed class ContextAnchorErrorBodyApiTests
 
         Assert.Equal((HttpStatusCode.NotFound, "SND-CONTEXT-003"), (answer.Status, answer.Code));
         Assert.DoesNotContain(ContextMcpTests.PlantedSecret, answer.Body, StringComparison.Ordinal);
-        Assert.Contains(AnchorSecretMap.Keys[0], Strings(answer.Body, "suggestedAnchors"));   // why: D1, a key stays as stored
+        Assert.Contains(AnchorSecretMap.Keys[0], Strings(answer.Body, "suggestedAnchors"), StringComparer.Ordinal);   // why: D1, a key stays as stored
         Assert.Contains(ChoiceLabels(answer.Body), l => l.StartsWith("Tab groups", StringComparison.Ordinal));
     }
 
@@ -70,23 +70,4 @@ public sealed class ContextAnchorErrorBodyApiTests
 
     private static List<string> ChoiceLabels(string body) =>
         [.. JsonDocument.Parse(body).RootElement.GetProperty("choices").EnumerateArray().Select(e => e.GetProperty("label").GetString()!)];
-}
-
-/// <summary>The split-panes map with two more nodes that share one label holding a planted secret, both in the repo's session scope.</summary>
-internal static class AnchorSecretMap
-{
-    internal const string Shared = "Tab groups " + ContextMcpTests.PlantedSecret;
-    internal const string Other = "feature:tabs.tab-manager";
-    internal static readonly string[] Keys = ["concept:tabs.tab-groups", "concept:tabs.tab-groups-2"];
-
-    internal static string WriteTo(string directory)
-    {
-        var nodes = string.Concat(Keys.Select(k => $"  - key: {k}\n    label: \"{Shared}\"\n    provenance: deterministic\n"));
-        var edges = string.Concat(Keys.Select(k =>
-            $"  - from: code:src/tabs/TabManager.ts\n    to: {k}\n    type: implements\n    provenance: deterministic\n    evidence:\n      - key: repo:{FixtureMap.Repo}/src/tabs/TabManager.ts\n"));
-        var yaml = FixtureMap.Yaml.Replace("\nedges:\n", "\n" + nodes + "edges:\n" + edges, StringComparison.Ordinal);
-        var path = Path.Combine(directory, "anchor-secret-map.yaml");
-        File.WriteAllText(path, yaml);
-        return path;
-    }
 }
