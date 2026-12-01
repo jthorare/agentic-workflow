@@ -75,9 +75,6 @@ internal static partial class Labels
     /// <summary>The runs list for a workflow with no active revision (Sindri refuses the list for it).</summary>
     internal const string WfRunsOff = "This workflow is off, so it has no runs.";
 
-    /// <summary>The head of an empty runs list.</summary>
-    internal const string WfRunsHeadNone = "No runs";
-
     /// <summary>The runs list when a read failed: the reason follows.</summary>
     /// <param name="error">The failure.</param>
     /// <returns>The words.</returns>
