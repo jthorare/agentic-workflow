@@ -57,9 +57,10 @@ public sealed class ConceptMapFramesTests : FrameHost
         var golden = GoldenFiles.Node("context-whole", "concept-open");
         var nodes = map ? _nodes : [.. _nodes.Where(n => n.Key.StartsWith("code:", StringComparison.Ordinal))];
         golden["nodes"] = new JsonArray([.. nodes.Select(n => (JsonNode)Node(n.Key, n.Label))]);
-        golden["edges"] = map
+        JsonArray edges = map
             ? new JsonArray(Edge("surface:swap-board", "feature:swaps"), Edge("action:offer-shift", "surface:swap-board"), Edge("code:swaps.cs", "feature:swaps"), Edge("decision:why-swaps", "feature:swaps"))
-            : new JsonArray();
+            : [];
+        golden["edges"] = edges;
         golden["counts"] = new JsonObject { ["nodes"] = nodes.Length, ["edges"] = map ? 4 : 0, ["byKind"] = new JsonObject() };
         if (map)
         {
@@ -154,7 +155,7 @@ public sealed class ConceptMapFramesTests : FrameHost
 
         Assert.True(Visible(window, "WholeConceptTabs"));
         Assert.Equal(before.Count, shell.Context.Whole.ConceptTabs.Count);
-        Assert.Contains(MapTab, shell.Context.Whole.ConceptTabs.Select(t => t.Key));
+        Assert.Contains(MapTab, shell.Context.Whole.ConceptTabs.Select(t => t.Key), StringComparer.Ordinal);
         Assert.Contains(shell.Context.Whole.ConceptTabs, t => t.IsSelected && string.Equals(t.Key, MapTab, StringComparison.Ordinal));
     });
 
