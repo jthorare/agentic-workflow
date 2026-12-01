@@ -190,6 +190,8 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         (IsFailed, FailedText) = (false, string.Empty);
         (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         Failure = null;
+        (_rerunnable, _rerunning) = ([], false);
+        ClearRerunOf();
         Changed();
     }
 
@@ -225,10 +227,12 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
             ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)
             : Labels.JobWhen(running: false, clock.GetUtcNow() - (run.EndedAt ?? run.StartedAt));
         ErrorText = run.Error ?? string.Empty;
+        _rerunnable = RerunnableSteps(run);
+        ShowRerunOf(run);
         Failure = KeepingNote(Failure, FailureOf(run));
         OutputsText = WorkflowJson.Pretty(run.Outputs);
         var types = NodeTypes(Shape);
-        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty)))];
+        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key)))];
         // No next-run time on purpose (#4188): this page shows a past run, so its Schedule card carries no "next ..." chip.
         Graph = Shape is { } shape && shape.Revision == run.Revision ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(shape, Statuses(run))) : null;
         Changed();

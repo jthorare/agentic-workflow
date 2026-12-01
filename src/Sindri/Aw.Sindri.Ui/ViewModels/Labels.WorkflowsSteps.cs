@@ -51,4 +51,27 @@ internal static partial class Labels
 
     /// <summary>The line under an object field that isn't a JSON object.</summary>
     internal const string WfFieldNotObject = "Enter a JSON object, such as {\"key\": \"value\"}.";
+
+    /// <summary>The button that runs a run again from one step (#3204).</summary>
+    internal const string WfRerunFromHere = "Re-run from here";
+
+    /// <summary>The same button while its call is on the way.</summary>
+    internal const string WfRerunBusy = "Re-running\u2026";
+
+    /// <summary>The note when a re-run was queued behind a run of the workflow that is still going.</summary>
+    internal const string WfRerunQueued = "The re-run is queued: another run of this workflow is still going.";
+
+    /// <summary>The note when a re-run was skipped because another run of the workflow is in flight.</summary>
+    internal const string WfRerunSkipped = "The re-run was skipped: another run of this workflow is in flight.";
+
+    /// <summary>The note when a re-run was refused or failed: the reason follows.</summary>
+    /// <param name="error">The failure.</param>
+    /// <returns>The words.</returns>
+    internal static string WfRerunRefused(Error error) => "Couldn't re-run from this step. " + InstanceRefused(error);
+
+    /// <summary>The line under a re-run's header: which run it re-ran and from which step. The run's own number opens that run.</summary>
+    /// <param name="number">The source run's number ("3" of "check@1:3").</param>
+    /// <param name="step">The step's title.</param>
+    /// <returns>The words.</returns>
+    internal static string WfRerunOf(string number, string step) => "Re-run of run #" + number + " from " + step;
 }
