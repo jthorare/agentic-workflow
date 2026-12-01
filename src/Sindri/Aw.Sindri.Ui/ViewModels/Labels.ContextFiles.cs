@@ -38,6 +38,9 @@ internal static partial class Labels
             ? $"Function names come from an older index build ({(commit.Length > 7 ? commit[..7] : commit)}), so they may be out of date."
             : "Function names come from an older index build, so they may be out of date.";
 
+    /// <summary>The Files view's head while the first map is built.</summary>
+    internal const string ContextFilesMapBuilding = "The map is still building";
+
     /// <summary>The word while a folder is read.</summary>
     internal const string ContextFilesLoading = "Reading the files...";
 

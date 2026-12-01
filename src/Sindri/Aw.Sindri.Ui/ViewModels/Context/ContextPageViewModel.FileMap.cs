@@ -13,7 +13,14 @@ internal sealed partial class ContextPageViewModel
     internal CodeLensViewModel Code { get; } = new();
 
     [MemberNotNull(nameof(FileMap))]
-    private void InitFileMap() => FileMap = new FileMapViewModel(Ports) { OpenFile = OpenFileMap };
+    private void InitFileMap()
+    {
+        FileMap = new FileMapViewModel(Ports) { OpenFile = OpenFileMap, BuildingLine = FilesBuildingLine };
+        Follow((api, cancellationToken) => ShowFiles ? FileMap.Refresh(api, cancellationToken) : Task.CompletedTask);   // a published map is read again (#3675)
+    }
+
+    // The Files view's refusal while a build runs: the same progress the map view's overlay shows.
+    private string? FilesBuildingLine() => IsBuilding ? Labels.ContextBuildingLine(BuildingParts(), Labels.ContextFilesMapBuilding) : null;
 
     // Enter on a file row: the map around that file, as typing its key and asking would draw it (#3677).
     private Task OpenFileMap(string path)
