@@ -123,6 +123,22 @@
         </StackPanel>
       </StackPanel>
 
+      <StackPanel x:Name="ProjectHealthRulesRow" Spacing="4" IsVisible="{Binding HealthRules.Count}">
+        <TextBlock Classes="eyebrow" Text="{Binding HealthRulesHeading}" AutomationProperties.AccessibilityView="Raw" />
+        <ItemsControl x:Name="ProjectHealthRulesList" ItemsSource="{Binding HealthRules}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pvm:ProjectHealthRuleRow">
+              <Border Name="ProjectHealthRule" Padding="0,2" AutomationProperties.Name="{Binding SpokenText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                <StackPanel Orientation="Vertical" AutomationProperties.AccessibilityView="Raw">
+                  <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
+                  <TextBlock Classes="caption" Text="{Binding MatchedText}" IsVisible="{Binding IsMatched}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
       <views:ReviewSettingsSection x:Name="ProjectReviewSettings" DataContext="{Binding ReviewSettings}" />
 
       <SelectableTextBlock x:Name="ProjectLinkLaunchFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />

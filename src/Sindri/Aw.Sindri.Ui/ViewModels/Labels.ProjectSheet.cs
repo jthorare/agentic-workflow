@@ -75,6 +75,9 @@ internal static partial class Labels
     /// <summary>The heading over the fixed health rules (issue 3168).</summary>
     internal const string ProjectHealthRulesHeading = "How health is worked out";
 
+    /// <summary>The words beside the health rule that matches the project now.</summary>
+    internal const string ProjectHealthRuleMatched = "(matches now)";
+
     /// <summary>The repos heading.</summary>
     internal const string ProjectReposHeading = "Repos";
 

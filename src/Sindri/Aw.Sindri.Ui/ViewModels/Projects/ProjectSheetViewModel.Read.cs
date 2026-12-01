@@ -54,6 +54,7 @@ internal sealed partial class ProjectSheetViewModel
             _ => ChipTone.Fail,
         };
         DrawFacts(card);
+        HealthRules = RuleRows(one.HealthRules, card.Truth?.Health?.Level);
         Description = string.IsNullOrWhiteSpace(card.Description) ? null : card.Description;
         Notes = string.IsNullOrWhiteSpace(card.Notes) ? null : card.Notes;
         Links = [.. card.Links.Select(Link)];
@@ -152,6 +153,7 @@ internal sealed partial class ProjectSheetViewModel
         (Heading, StateText, ProblemText, Note, SaveError, RemoveQuestion, Announcement) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         (OriginChip, HealthWord, LeadText, TargetText, IssuesText, PrsText, ActivityText, FinishedText, Description, Notes) = (null, null, null, null, null, null, null, null, null, null);
         (Links, Repos, Sources, SelectedState) = ([], [], [], null);
+        HealthRules = [];
         (CanEdit, CanEditName, CanSetState, CanClearState, CanRemove, CanHide, CanUnhide) = (false, false, false, false, false, false, false);
         (CanEditSources, EditsInLinear) = (false, false);
         (IsEditing, IsConflict, IsConfirmingRemove) = (false, false, false);
