@@ -14,6 +14,9 @@ internal static partial class Labels
     /// <summary>The key hints under the Files list.</summary>
     internal const string ContextKeysFiles = "↑ ↓ move · Enter open · / ask · Esc back";
 
+    /// <summary>The key hints under a concept's Pages tab: its buttons, not the list, take the keys.</summary>
+    internal const string ContextKeysPages = "Tab next button · Enter press · / ask · Esc back";
+
     /// <summary>The key hints under the map and its item list.</summary>
     internal const string ContextKeysMap = "↑ ↓ move · Enter open · / ask · Esc up a layer";
 
