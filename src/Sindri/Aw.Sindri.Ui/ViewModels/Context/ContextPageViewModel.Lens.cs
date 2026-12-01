@@ -95,6 +95,10 @@ internal sealed partial class ContextPageViewModel
         }
 
         await Draw(api, result, fromQuestion, suggested, cancellationToken).ConfigureAwait(true);
+        if (fromQuestion)
+        {
+            await ReadAnswerTests(api, anchors, generation, cancellationToken).ConfigureAwait(true);
+        }
     }
 
     // The answer onto the page: the map, or the refusal with its suggestions (the read's own, else the question's).

@@ -75,4 +75,28 @@ internal sealed partial class ContextPageViewModel
         _answerFilesHidden = files.Count - AnswerFiles.Count;
         _questionFiles = fromQuestion ? files.Count : null;
     }
+
+    // One code lens read for the question's anchors, after the answer is drawn: which test files cover the listed files. A refusal, an unreachable API
+    // or a newer Submit leaves the list as it is: no error is drawn for it.
+    private async Task ReadAnswerTests(Uri api, IReadOnlyList<string> anchors, int generation, CancellationToken cancellationToken)
+    {
+        if (AnswerFiles.Count == 0)
+        {
+            return;
+        }
+
+        var result = await Ports.Api.Code(api, new CodeQuery(anchors, Draft: false, MapVersion: null), cancellationToken).ConfigureAwait(true);
+        if (!result.IsSuccess || generation != _generation)
+        {
+            return;
+        }
+
+        var covers = (result.Value.Files ?? []).GroupBy(f => f.Path, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.SelectMany(f => f.TestedBy).Distinct(StringComparer.Ordinal).ToList(), StringComparer.Ordinal);
+        AnswerFiles = [.. AnswerFiles.Select(f => covers.TryGetValue(f.Path, out var tests) ? f with { TestedBy = tests } : f)];
+        var covering = AnswerFiles.SelectMany(f => f.TestedBy).ToHashSet(StringComparer.Ordinal);
+        AnswerTests = [.. (result.Value.Tests ?? []).Select(t => t.Path).Where(covering.Contains).Distinct(StringComparer.Ordinal)];
+        OnChanged(nameof(AnswerFiles));
+        OnChanged(nameof(AnswerTests));
+        OnChanged(nameof(HasAnswerTests));
+    }
 }

@@ -165,12 +165,23 @@
                       <Run Classes="subtle" Text="{Binding Directory}" /><Run Text="{Binding Name}" FontWeight="SemiBold" />
                     </TextBlock>
                     <TextBlock Classes="caption subtle" Text="{Binding Reason}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption subtle" Text="{Binding TestedByText}" IsVisible="{Binding HasTests}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
           <TextBlock x:Name="ContextAnswerFilesMore" Classes="caption subtle" Text="{Binding AnswerFilesMore}" IsVisible="{Binding HasAnswerFilesMore}" AutomationProperties.Name="{Binding AnswerFilesMore}" />
+          <StackPanel x:Name="ContextAnswerTests" IsVisible="{Binding HasAnswerTests}" Spacing="2" AutomationProperties.Name="{Binding AnswerTestsName}">
+            <TextBlock Classes="caption subtle" Text="{Binding AnswerTestsName}" />
+            <ItemsControl ItemsSource="{Binding AnswerTests}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="caption" Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
         </StackPanel>
         <ItemsControl x:Name="ContextMissing" ItemsSource="{Binding Missing}" ItemTemplate="{StaticResource LineTemplate}" />
       </StackPanel>
