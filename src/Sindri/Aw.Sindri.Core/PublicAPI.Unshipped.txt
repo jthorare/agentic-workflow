@@ -25868,3 +25868,19 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Notes.NoteRefKind
+Aw.Sindri.Core.Notes.NoteRefKind.GitHubIssue = 1 -> Aw.Sindri.Core.Notes.NoteRefKind
+Aw.Sindri.Core.Notes.NoteRefKind.GitHubItem = 2 -> Aw.Sindri.Core.Notes.NoteRefKind
+Aw.Sindri.Core.Notes.NoteRefKind.GitHubPullRequest = 0 -> Aw.Sindri.Core.Notes.NoteRefKind
+Aw.Sindri.Core.Notes.NoteRefKind.Linear = 3 -> Aw.Sindri.Core.Notes.NoteRefKind
+Aw.Sindri.Core.Notes.NoteRef
+Aw.Sindri.Core.Notes.NoteRef.Key.get -> string?
+Aw.Sindri.Core.Notes.NoteRef.Kind.get -> Aw.Sindri.Core.Notes.NoteRefKind
+Aw.Sindri.Core.Notes.NoteRef.Length.get -> int
+Aw.Sindri.Core.Notes.NoteRef.NoteRef(Aw.Sindri.Core.Notes.NoteRefKind kind, string? repo, int number, string? key, int start, int length) -> void
+Aw.Sindri.Core.Notes.NoteRef.Number.get -> int
+Aw.Sindri.Core.Notes.NoteRef.Repo.get -> string?
+Aw.Sindri.Core.Notes.NoteRef.Start.get -> int
+Aw.Sindri.Core.Notes.NoteRefs
+static Aw.Sindri.Core.Notes.NoteRefs.Parse(string! text, string? defaultRepo = null) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Notes.NoteRef!>!
+static Aw.Sindri.Core.Notes.NoteRefs.ReplaceLine(string! text, int lineIndex, string! newRef) -> string?
