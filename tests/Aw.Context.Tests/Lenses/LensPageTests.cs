@@ -16,7 +16,7 @@ public sealed class LensPageTests
     {
         var map = Maps.Checked(Maps.Parse(MapTabsRepo.MapJson));
         var graph = OverrideApplier.Apply(map.Graph, map.Overrides).Graph;
-        return LensesBuilder.Build(new LensBasis("v13@7c3e1a2", Draft: false, _asOf), graph, NodeKey.From(Anchor), depth: 2).Value;
+        return LensesBuilder.Build(new LensBasis("v13@7c3e1a2", Draft: false, _asOf) { Scrub = AnchorScrub.None }, graph, NodeKey.From(Anchor), depth: 2).Value;
     }
 
     [Fact, Trait("Lane", "unit")]

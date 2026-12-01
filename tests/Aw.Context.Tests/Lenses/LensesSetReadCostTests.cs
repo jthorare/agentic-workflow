@@ -33,7 +33,7 @@ public sealed class LensesSetReadCostTests
 
     private static long BuildsDuring(GraphSnapshot graph, string[] anchors)
     {
-        var basis = new LensBasis("v2", Draft: false, _asOf) { MapCreated = _asOf, Files = [] };
+        var basis = new LensBasis("v2", Draft: false, _asOf) { Scrub = AnchorScrub.None, MapCreated = _asOf, Files = [] };
         var before = GraphIndex.Builds;
         _ = LensesBuilder.BuildSet(basis, graph, anchors, depth: 2);
         return GraphIndex.Builds - before;

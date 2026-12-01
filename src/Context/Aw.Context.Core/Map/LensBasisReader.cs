@@ -1,5 +1,6 @@
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Extract;
+using Aw.Context.Core.Graph;
 using Aw.Context.Core.Lenses;
 using Aw.Context.Core.Library;
 using Aw.Context.Core.Sync;
@@ -14,14 +15,12 @@ public sealed class LensBasisReader(IRepoReader repos, TimeProvider clock, IInde
 {
 
     /// <summary>The basis of a lenses or code answer over one visible map.</summary>
-    /// <param name="map">The map the caller may read.</param>
-    /// <param name="settings">The checked settings.</param>
-    /// <param name="scope">The profile's repos and the caller.</param>
-    /// <param name="draft">True when the draft was read.</param>
+    /// <param name="ask">The map, settings, scope, draft flag and anchor scrubber the basis is built from.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The basis.</returns>
-    public async ValueTask<LensBasis> For(VisibleMap map, ContextSettings settings, ContextScope scope, bool draft, CancellationToken cancellationToken)
+    public async ValueTask<LensBasis> For(BasisAsk ask, CancellationToken cancellationToken)
     {
+        (VisibleMap map, ContextSettings settings, ContextScope scope, bool draft, AnchorScrub scrub) = ask;
         var version = map.Snapshot.Version;
         var sources = await IntentSources(settings, scope, cancellationToken).ConfigureAwait(false);
         return new LensBasis(map.Snapshot.Tag, draft, clock.GetUtcNow())
@@ -31,6 +30,7 @@ public sealed class LensBasisReader(IRepoReader repos, TimeProvider clock, IInde
             MapRepo = version.Repo.Value,
             Files = await Files(version.Repo, settings, scope, cancellationToken).ConfigureAwait(false),
             IntentSources = sources,
+            Scrub = scrub,
         };
     }
 

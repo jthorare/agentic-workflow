@@ -42,7 +42,7 @@ internal sealed class GetCodeService(MapReader reader, LensBasisReader bases, Co
             return read.Error;
         }
 
-        var basis = (await bases.For(read.Value, settings.Value, request.Scope, request.Draft, cancellationToken).ConfigureAwait(false)) with { Scrub = new MapText(built.Value).Anchors };
+        var basis = await bases.For(new BasisAsk(read.Value, settings.Value, request.Scope, request.Draft, new MapText(built.Value).Anchors), cancellationToken).ConfigureAwait(false);
         var graphHalf = CodeLensBuilder.Build(basis, read.Value.Graph, anchors, walk ?? WalkOptions.Serial);
         if (graphHalf.IsError)
         {

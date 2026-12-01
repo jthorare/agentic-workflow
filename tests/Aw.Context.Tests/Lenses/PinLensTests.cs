@@ -10,7 +10,7 @@ namespace Aw.Context.Tests.Lenses;
 public sealed class PinLensTests
 {
     private static LensesView Lens(GraphSnapshot graph, string anchor, int depth) =>
-        LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, DateTimeOffset.Parse("2026-10-27T12:00:00Z", CultureInfo.InvariantCulture)), graph, NodeKey.From(anchor), depth).Value;
+        LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, DateTimeOffset.Parse("2026-10-27T12:00:00Z", CultureInfo.InvariantCulture)) { Scrub = AnchorScrub.None }, graph, NodeKey.From(anchor), depth).Value;
 
     private static GraphSnapshot Pinned() => new GraphBuilder()
         .Node("feature:orders", provenance: Provenance.Deterministic).Node("concept:money").Node("concept:people").Node("thing:orders-t").Node("thing:invoices")

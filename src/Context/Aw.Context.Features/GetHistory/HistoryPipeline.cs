@@ -39,7 +39,7 @@ internal sealed class HistoryPipeline(LensBasisReader bases, IIntentStore intent
 
         var found = resolved.Value;
         var version = inputs.Map.Snapshot.Version;
-        var basis = await bases.For(inputs.Map, settings, scope, inputs.Draft, cancellationToken).ConfigureAwait(false);
+        var basis = await bases.For(new BasisAsk(inputs.Map, settings, scope, inputs.Draft, inputs.Scrub), cancellationToken).ConfigureAwait(false);
         var cut = HistoryCut.Apply(Records(found, layer.Value, version.Created), Decisions(found), inputs.Window);
         var git = await Search(found, repos.Value, inputs, settings, cancellationToken).ConfigureAwait(false);
         var changes = HistoryCut.Changes(git.Changes);

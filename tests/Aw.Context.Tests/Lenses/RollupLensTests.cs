@@ -17,7 +17,7 @@ public sealed class RollupLensTests
         var map = FeatureRollup.Apply(RollupFixture.Files());
         var graph = new GraphSnapshot(map.Nodes, map.Edges, [], []);
 
-        var product = LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, DateTimeOffset.Parse("2026-10-27T12:00:00Z", CultureInfo.InvariantCulture)), graph, NodeKey.From(RollupFixture.Orders), depth).Value.Bands.Product;
+        var product = LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, DateTimeOffset.Parse("2026-10-27T12:00:00Z", CultureInfo.InvariantCulture)) { Scrub = AnchorScrub.None }, graph, NodeKey.From(RollupFixture.Orders), depth).Value.Bands.Product;
 
         var seen = product.Neighbors.Select(n => n.Node).Concat(product.Affects.Select(n => n.Node)).ToList();
         Assert.Equal(2, seen.Count(k => k.Kind == NodeKind.Feature));

@@ -51,7 +51,7 @@ public sealed class LensesHubSiblingTests
     }
 
     private static string[] Neighbors(GraphSnapshot graph, int depth) =>
-        [.. LensesBuilder.Build(new LensBasis("v1", Draft: false, _asOf), graph, NodeKey.From("feature:a"), depth).Value.Bands.Product.Neighbors.Select(n => n.Node.Value)];
+        [.. LensesBuilder.Build(new LensBasis("v1", Draft: false, _asOf) { Scrub = AnchorScrub.None }, graph, NodeKey.From("feature:a"), depth).Value.Bands.Product.Neighbors.Select(n => n.Node.Value)];
 
     private static GraphEdge Edge(string from, string to, EdgeType type) => new(NodeKey.From(from), NodeKey.From(to), type);
 

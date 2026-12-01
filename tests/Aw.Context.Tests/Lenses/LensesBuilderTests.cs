@@ -23,7 +23,7 @@ public sealed class LensesBuilderTests
     }
 
     private static LensesView Build(GraphSnapshot graph, string anchor, int depth, bool draft = false, string map = "v13@7c3e1a2") =>
-        LensesBuilder.Build(new LensBasis(map, draft, _asOf), graph, NodeKey.From(anchor), depth).Value;
+        LensesBuilder.Build(new LensBasis(map, draft, _asOf) { Scrub = AnchorScrub.None }, graph, NodeKey.From(anchor), depth).Value;
 
     private static LensesView Lenses(string anchor = Anchor, int depth = 2) => Build(Tabs(), anchor, depth);
 
@@ -301,7 +301,7 @@ public sealed class LensesBuilderTests
         var graph = new GraphBuilder().Node("feature:a").Alias("feature:old-a", "feature:a").Build();
 
         Assert.Equal("feature:a", Build(graph, "feature:old-a", depth: 1).Anchor.Key.Value);
-        Assert.Equal(ContextErrors.UnknownAnchor.Code, LensesBuilder.Build(new LensBasis("v1@a", Draft: false, _asOf), graph, NodeKey.From("feature:nope"), 1).Error.Code);
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, LensesBuilder.Build(new LensBasis("v1@a", Draft: false, _asOf) { Scrub = AnchorScrub.None }, graph, NodeKey.From("feature:nope"), 1).Error.Code);
     }
 
     private static LinkId SampleLink(string from, string to) => LinkIds.For(new GraphEdge(NodeKey.From(from), NodeKey.From(to), EdgeType.Implements));

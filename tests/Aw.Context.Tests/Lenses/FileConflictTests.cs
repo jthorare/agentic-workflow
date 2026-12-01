@@ -19,7 +19,7 @@ public sealed class FileConflictTests
     }
 
     private static IReadOnlyList<LensConflict> Conflicts(GraphSnapshot graph, string anchor = "feature:a")
-        => LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, _asOf), graph, K(anchor), depth: 1).Value.Conflicts;
+        => LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, _asOf) { Scrub = AnchorScrub.None }, graph, K(anchor), depth: 1).Value.Conflicts;
 
     [Fact, Trait("Lane", "unit")]
     public void A_decision_citing_a_file_that_implements_only_something_else_is_a_contradicts_conflict_on_the_decided_node()

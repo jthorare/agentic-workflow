@@ -48,7 +48,7 @@ internal sealed class GetLensesService(MapReader reader, LensBasisReader bases, 
             return read.IsError ? read.Error : anchor.Error;
         }
 
-        var basis = (await bases.For(read.Value, settings.Value, request.Scope, request.Read.Draft, cancellationToken).ConfigureAwait(false)) with { Cascade = QueryRules.CascadeFor(hops.Value, settings.Value) };
+        var basis = (await bases.For(new BasisAsk(read.Value, settings.Value, request.Scope, request.Read.Draft, new MapText(built.Value).Anchors), cancellationToken).ConfigureAwait(false)) with { Cascade = QueryRules.CascadeFor(hops.Value, settings.Value) };
         var lenses = LensesBuilder.Build(basis, read.Value.Graph, anchor.Value.Key, depth, read.Value.Conflicts);
         var view = await Enrich(lenses, settings.Value, (request.Scope, read.Value.Snapshot.Version, built.Value.Egress), cancellationToken).ConfigureAwait(false);
         return view.Map(v => LensTexts.Clean(DemotedFiles.Last(v, request.Scope.Repos), new MapText(built.Value, FencePolicies.For(request.Scope.Caller))));

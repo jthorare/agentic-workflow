@@ -10,7 +10,7 @@ namespace Aw.Context.Tests.Lenses;
 public sealed class TagsLensTests
 {
     private static LensesView Lens(GraphSnapshot graph, string anchor) =>
-        LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, DateTimeOffset.Parse("2026-10-27T12:00:00Z", CultureInfo.InvariantCulture)), graph, NodeKey.From(anchor), depth: 3).Value;
+        LensesBuilder.Build(new LensBasis("v1@abc", Draft: false, DateTimeOffset.Parse("2026-10-27T12:00:00Z", CultureInfo.InvariantCulture)) { Scrub = AnchorScrub.None }, graph, NodeKey.From(anchor), depth: 3).Value;
 
     private static GraphBuilder Modules() => new GraphBuilder()
         .Node("feature:work.a", provenance: Provenance.Deterministic).Node("feature:work.b", provenance: Provenance.Deterministic).Node("feature:work.c", provenance: Provenance.Deterministic)

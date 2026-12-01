@@ -3166,7 +3166,7 @@ Aw.Context.Core.Map.IMapFileReader
 Aw.Context.Core.Map.IMapFileReader.Read(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Map.MapFile!>!>
 Aw.Context.Core.Map.LensBasisReader
 Aw.Context.Core.Map.LensBasisReader.LensBasisReader(Aw.Context.Core.Extract.IRepoReader! repos, System.TimeProvider! clock, Aw.Context.Core.Sync.IIndexSync? sync = null) -> void
-Aw.Context.Core.Map.LensBasisReader.For(Aw.Context.Core.Map.VisibleMap! map, Aw.Context.Core.Engine.ContextSettings! settings, Aw.Context.Core.Engine.ContextScope! scope, bool draft, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Lenses.LensBasis!>
+Aw.Context.Core.Map.LensBasisReader.For(Aw.Context.Core.Map.BasisAsk! ask, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Lenses.LensBasis!>
 Aw.Context.Core.Map.MapAccess
 Aw.Context.Core.Map.MapBuildReport
 Aw.Context.Core.Map.MapBuildReport.<Clone>$() -> Aw.Context.Core.Map.MapBuildReport!
@@ -12686,3 +12686,23 @@ Aw.Context.Core.Lenses.LensBasis.Scrub.init -> void
 Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!
 Aw.Context.Core.Records.IRecordStore.DueForReread(Aw.Context.Core.Sources.SourceId source, System.DateTimeOffset staleBefore, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!>!>
 virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.RecordKey, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
+Aw.Context.Core.Map.BasisAsk
+Aw.Context.Core.Map.BasisAsk.<Clone>$() -> Aw.Context.Core.Map.BasisAsk!
+Aw.Context.Core.Map.BasisAsk.BasisAsk(Aw.Context.Core.Map.VisibleMap! Map, Aw.Context.Core.Engine.ContextSettings! Settings, Aw.Context.Core.Engine.ContextScope! Scope, bool Draft, Aw.Context.Core.Graph.AnchorScrub! Scrub) -> void
+Aw.Context.Core.Map.BasisAsk.Deconstruct(out Aw.Context.Core.Map.VisibleMap! Map, out Aw.Context.Core.Engine.ContextSettings! Settings, out Aw.Context.Core.Engine.ContextScope! Scope, out bool Draft, out Aw.Context.Core.Graph.AnchorScrub! Scrub) -> void
+Aw.Context.Core.Map.BasisAsk.Equals(Aw.Context.Core.Map.BasisAsk? other) -> bool
+override Aw.Context.Core.Map.BasisAsk.Equals(object? obj) -> bool
+override Aw.Context.Core.Map.BasisAsk.GetHashCode() -> int
+override Aw.Context.Core.Map.BasisAsk.ToString() -> string!
+static Aw.Context.Core.Map.BasisAsk.operator !=(Aw.Context.Core.Map.BasisAsk? left, Aw.Context.Core.Map.BasisAsk? right) -> bool
+static Aw.Context.Core.Map.BasisAsk.operator ==(Aw.Context.Core.Map.BasisAsk? left, Aw.Context.Core.Map.BasisAsk? right) -> bool
+Aw.Context.Core.Map.BasisAsk.Map.get -> Aw.Context.Core.Map.VisibleMap!
+Aw.Context.Core.Map.BasisAsk.Map.init -> void
+Aw.Context.Core.Map.BasisAsk.Settings.get -> Aw.Context.Core.Engine.ContextSettings!
+Aw.Context.Core.Map.BasisAsk.Settings.init -> void
+Aw.Context.Core.Map.BasisAsk.Scope.get -> Aw.Context.Core.Engine.ContextScope!
+Aw.Context.Core.Map.BasisAsk.Scope.init -> void
+Aw.Context.Core.Map.BasisAsk.Draft.get -> bool
+Aw.Context.Core.Map.BasisAsk.Draft.init -> void
+Aw.Context.Core.Map.BasisAsk.Scrub.get -> Aw.Context.Core.Graph.AnchorScrub!
+Aw.Context.Core.Map.BasisAsk.Scrub.init -> void

@@ -34,6 +34,6 @@ public sealed record LensBasis(string Map, bool Draft, DateTimeOffset AsOf)
     /// <summary>The repos in scope, for the globs they demote (<see cref="DemotedCode"/>); a subgraph read leaves out the demoted code nodes depth expansion alone would reach. Empty demotes nothing.</summary>
     public IReadOnlyList<ContextRepo> Repos { get; init; } = [];
 
-    /// <summary>The scrubber an anchor refusal's choice labels and detail leave through (SND-CONTEXT-003, -037; #4196). The service that answers a caller sets it from the call's map text; the default writes the text as stored.</summary>
-    public AnchorScrub Scrub { get; init; } = AnchorScrub.None;
+    /// <summary>The scrubber an anchor refusal's choice labels and detail leave through (SND-CONTEXT-003, -037; #4196). The service that answers a caller sets it from the call's map text; a basis cannot be built without naming one (#4669); a caller with no map text names <see cref="AnchorScrub.None"/>, which writes the text as stored.</summary>
+    public required AnchorScrub Scrub { get; init; }
 }
