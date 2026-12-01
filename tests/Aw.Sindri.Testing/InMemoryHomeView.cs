@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Testing;
 
-/// <summary>The Home view in memory (<see cref="IHomeViewReader"/>): the rows a test puts in, paged by the same rule as the real view (<see cref="HomePaging"/>).</summary>
+/// <summary>The Home view in memory (<see cref="IHomeViewReader"/>): the rows and edges a test puts in, ranked and paged by the same rule as the real view (<see cref="HomePaging"/>).</summary>
 public sealed class InMemoryHomeView : IHomeViewReader
 {
     private readonly Dictionary<string, HomeRow> _rows = new(StringComparer.Ordinal);
@@ -37,5 +37,5 @@ public sealed class InMemoryHomeView : IHomeViewReader
 
     /// <inheritdoc />
     public ValueTask<Result<HomeRow?>> Get(HomeRowId id, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<HomeRow?>>(_rows.GetValueOrDefault(id.Value));
+        ValueTask.FromResult<Result<HomeRow?>>(HomePaging.Ranked([.. _rows.Values], _edges, id));
 }

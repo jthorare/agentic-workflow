@@ -9,8 +9,8 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.GetHomeRank;
 
 /// <summary>
-/// The explain data of one Home row (home spec §4.2, §9): the rank record as the view stores it and the row's blocks list; SND-HOME-002 when the view holds no such row,
-/// or a session may not see it. It reads; the ranking itself is HomeRank's, which writes the stored record.
+/// The explain data of one Home row (home spec §4.2, §9): the rank record as the view ranks it at read (the same as the list shows) and the row's blocks list; SND-HOME-002 when the view holds no such row,
+/// or a session may not see it. It reads; the ranking is HomePaging's, at read.
 /// </summary>
 /// <param name="view">The Home view.</param>
 /// <param name="status">How fresh the views are.</param>

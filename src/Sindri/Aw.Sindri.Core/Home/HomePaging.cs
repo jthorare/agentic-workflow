@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Ids;
+
 namespace Aw.Sindri.Core.Home;
 
 /// <summary>The one rule for a page of Home rows (home spec §8), shared by every <see cref="IHomeViewReader"/> so the real view and its fake page the same way.</summary>
@@ -10,7 +12,7 @@ public static class HomePaging
     public const int MaxLimit = 200;
 
     /// <summary>
-    /// Orders <paramref name="rows"/> by rank position and then id (ordinal), keeps those of the query's group and states, starts after the row named by its cursor
+    /// Orders <paramref name="rows"/> (already ranked) by rank position and then id (ordinal), keeps those of the query's group and states, starts after the row named by its cursor
     /// (an unknown cursor starts at the top) and takes one page. The counts cover all of <paramref name="rows"/> the query's scope sees: a session's page and counts leave out other repos' rows.
     /// </summary>
     /// <param name="rows">Every row of the view.</param>
@@ -28,8 +30,21 @@ public static class HomePaging
     /// <returns>The page.</returns>
     public static HomePage Page(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeQuery query)
     {
+        ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(edges);
-        return PageOf(rows, query);
+        return PageOf(HomeRanker.Compute(rows, edges, HomeWeights.Default), query);
+    }
+
+    /// <summary>The row under <paramref name="id"/> as <see cref="Page(IReadOnlyList{HomeRow}, IReadOnlyList{HomeEdge}, HomeQuery)"/> ranks it, so the explain of a row agrees with the list.</summary>
+    /// <param name="rows">Every row of the view.</param>
+    /// <param name="edges">Every edge of the link view.</param>
+    /// <param name="id">The row's id.</param>
+    /// <returns>The ranked row, or null when no row has that id.</returns>
+    public static HomeRow? Ranked(IReadOnlyList<HomeRow> rows, IReadOnlyList<HomeEdge> edges, HomeRowId id)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(edges);
+        return HomeRanker.Compute(rows, edges, HomeWeights.Default).FirstOrDefault(r => string.Equals(r.Id.Value, id.Value, StringComparison.Ordinal));
     }
 
     private static HomePage PageOf(IReadOnlyList<HomeRow> rows, HomeQuery query)
