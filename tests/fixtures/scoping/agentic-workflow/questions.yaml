@@ -135,3 +135,61 @@ questions:
         why: "the heavy-job wrapper that takes those slots, not the skill lock"
       - path: scripts/tests/heavy-dead-holder.test.sh
         why: "dead-holder reclaim of heavy.sh and locks.sh, not skill-lock.sh"
+
+  - id: aw-06
+    question: "add a new key to the Sindri profile"
+    plain: "add a new key to the Sindri profile"
+    issue: 3215
+    touch:
+      - path: src/Sindri/Aw.Sindri.Core/Profile/SindriProfile.cs
+        why: "the profile record: a new top-level optional key is a new nullable member here, left out of the canonical JSON when absent so old profiles keep their hash"
+      - path: src/Sindri/Aw.Sindri.Core/Profile/ProfileRules.cs
+        why: "the profile's checks: a new key's allowed values are checked here when the profile is validated"
+    read:
+      - path: src/Sindri/Aw.Sindri.Core/Profile/ProfileHashing.cs
+        why: "the canonical hash an approval is tied to: shows why an absent key must not change it"
+      - path: src/Sindri/Aw.Sindri.Core/Profile/SetupSettings.cs
+        why: "a small optional block (the 'setup:' key) to model the new key's settings record on"
+    decoys:
+      - path: src/Sindri/Aw.Sindri.Features/SetProfileKey/SetProfileKeyService.cs
+        why: "sets the value of a key that already exists (sindri profile set); adding a key is not done there"
+    links_followed:
+      - "rg -n 'TodoSettings' src/Sindri   # the most recent top-level optional key and where it is wired"
+
+  - id: aw-07
+    question: "add a new ledger event type"
+    plain: "add a new ledger event type"
+    issue: 3215
+    touch:
+      - path: src/Sindri/Aw.Sindri.Core/Events/EventTypes.cs
+        why: "the event type names: a new type gets its name here"
+      - path: src/Sindri/Aw.Sindri.Core/Events/EventCatalog.cs
+        why: "the catalog of every event type with its payload: a new type is registered here"
+      - path: src/Sindri/Aw.Sindri.Core/Events/EventCatalogEntry.cs
+        why: "the shape of one catalog row, which the new type's row fills in"
+      - path: src/Sindri/Aw.Sindri.Core/Ledger/LedgerEvent.cs
+        why: "the ledger's event record: what an appended event carries"
+    read:
+      - path: src/Sindri/Aw.Sindri.Core/Events/ProfileApproved.cs
+        why: "one existing event payload to model the new type's payload on"
+    decoys:
+      - path: src/Sindri/Aw.Sindri.Infrastructure/Ledger/SqliteLedger.cs
+        why: "the ledger store that writes and reads events; adding a type does not edit it (the map reaches such files through the readers of events)"
+
+  - id: aw-08
+    question: "change the work item sheet's header text"
+    plain: "change the work item sheet's header text"
+    issue: 3215
+    touch:
+      - path: src/Sindri/Aw.Sindri.Ui/Views/Item/ItemSheet.axaml
+        why: "the sheet's view: its header (title, repo, state) is laid out here"
+      - path: src/Sindri/Aw.Sindri.Ui/ViewModels/Item/ItemText.cs
+        why: "the sheet's fixed words (Text.Details and the rest) the view binds to"
+    read:
+      - path: src/Sindri/Aw.Sindri.Ui/ViewModels/Item/ItemSheetViewModel.cs
+        why: "serves the title, repo and state the header shows"
+      - path: tests/Aw.Sindri.Ui.Tests/Item/ItemSheetLayoutTests.cs
+        why: "pins the sheet's layout: a header text change may move an assertion here"
+    decoys:
+      - path: src/Sindri/Aw.Sindri.Ui/ViewModels/Item/ItemSheetViewModel.Actions.cs
+        why: "the sheet's buttons and their actions, not its header"

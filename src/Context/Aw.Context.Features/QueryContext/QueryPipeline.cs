@@ -56,7 +56,8 @@ internal sealed partial class QueryPipeline(IScrubberFactory scrubberFactory, II
             return anchored.Error;
         }
 
-        var (graph, terms, miss) = anchored.Value;
+        var (anchoredGraph, terms, miss) = anchored.Value;
+        var graph = await WithCodeLeg(anchoredGraph, (request, inputs), (settings.Value, repos.Value, terms), new MapText(scrubbers.Value), cancellationToken).ConfigureAwait(false);
         var deadline = clock.GetUtcNow() + settings.Value.Deadline;
         var catalogSources = terms.Count == 0 ? [] : inputs.Catalog.For(settings.Value, repos.Value, scrubbers.Value).ToList();
         var (sources, degraded) = await WithRecordStore(catalogSources, (settings.Value, repos.Value), (inputs.AsOf, terms), (request, inputs.Map, valid.Value.Read), cancellationToken).ConfigureAwait(false);
