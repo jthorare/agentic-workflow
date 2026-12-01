@@ -12686,3 +12686,23 @@ Aw.Context.Core.Lenses.LensBasis.Scrub.init -> void
 Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!
 Aw.Context.Core.Records.IRecordStore.DueForReread(Aw.Context.Core.Sources.SourceId source, System.DateTimeOffset staleBefore, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!>!>
 virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.RecordKey, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
+const Aw.Context.Core.WholeMap.WholeMapAsk.MapTab = "map" -> string!
+const Aw.Context.Core.WholeMap.WholeMapRules.ConceptMapCap = 40 -> int
+Aw.Context.Core.WholeMap.WholeMapConceptMap
+Aw.Context.Core.WholeMap.WholeMapConceptMap.<Clone>$() -> Aw.Context.Core.WholeMap.WholeMapConceptMap!
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Cap.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Cap.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Deconstruct(out int Cap, out int Nodes, out int Edges) -> void
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Edges.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Edges.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Equals(Aw.Context.Core.WholeMap.WholeMapConceptMap? other) -> bool
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Nodes.get -> int
+Aw.Context.Core.WholeMap.WholeMapConceptMap.Nodes.init -> void
+Aw.Context.Core.WholeMap.WholeMapConceptMap.WholeMapConceptMap(int Cap, int Nodes, int Edges) -> void
+override Aw.Context.Core.WholeMap.WholeMapConceptMap.Equals(object? obj) -> bool
+override Aw.Context.Core.WholeMap.WholeMapConceptMap.GetHashCode() -> int
+override Aw.Context.Core.WholeMap.WholeMapConceptMap.ToString() -> string!
+static Aw.Context.Core.WholeMap.WholeMapConceptMap.operator !=(Aw.Context.Core.WholeMap.WholeMapConceptMap? left, Aw.Context.Core.WholeMap.WholeMapConceptMap? right) -> bool
+static Aw.Context.Core.WholeMap.WholeMapConceptMap.operator ==(Aw.Context.Core.WholeMap.WholeMapConceptMap? left, Aw.Context.Core.WholeMap.WholeMapConceptMap? right) -> bool
+Aw.Context.Core.WholeMap.WholeMapView.ConceptMap.get -> Aw.Context.Core.WholeMap.WholeMapConceptMap?
+Aw.Context.Core.WholeMap.WholeMapView.ConceptMap.init -> void

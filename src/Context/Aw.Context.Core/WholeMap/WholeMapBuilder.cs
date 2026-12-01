@@ -71,6 +71,11 @@ public static class WholeMapBuilder
             return Opened(ask.Area, scope, overview, graph, (map.Areas, map.Rules, map.Text, ask.RepoOf, ask.Page));
         }
 
+        if (ask.ConceptTab == WholeMapAsk.MapTab)
+        {
+            return OpenedConceptMap();
+        }
+
         return ask.ConceptTab is not null
             ? OpenedConceptList(ask, overview, (map.Concepts, graph.Edges), (map.Areas, map.Text))
             : OpenedConcept((ask.Concept ?? string.Empty, ask.PageRank), overview, (map.Concepts, graph.Edges), (map.Areas, map.Rules, map.Text, ask.RepoOf));
@@ -187,6 +192,10 @@ public static class WholeMapBuilder
             Pages = ConceptScope.Pages(graph.Concepts, graph.Edges, key, ask.PageRank),
         };
     }
+
+    // The concept's Map tab (#4830): a ranked cut of the concept's nodes, a quota per band, and the edges among the kept nodes only.
+    private static Result<WholeMapView> OpenedConceptMap() =>
+        throw new NotSupportedException("OpenedConceptMap is not built yet (#4830)");
 
     private static WholeMapConceptList ConceptListOf(List<GraphNode> items, (string Tab, int Page, int Pages) at, int inTab) =>
         new(at.Tab, at.Page, at.Pages, inTab, items.Count(n => n.Key.Kind == NodeKind.Code), items.Count(n => n.Key.Kind == NodeKind.Feature), items.Count(n => TabOf(n.Key.Kind) == "record"));

@@ -27,4 +27,7 @@ public sealed record WholeMapAsk(WholeMapBasis Basis, WholeMapDetail Detail, IRe
 
     /// <summary>Each node's repo by node key (<see cref="Graph.NodeRepos.Index"/> over the map before any repo cut), or null to leave the nodes' repos out.</summary>
     public IReadOnlyDictionary<string, string?>? RepoOf { get; init; }
+
+    /// <summary>The <see cref="ConceptTab"/> that answers the concept's Map tab (#4830): a ranked cut of <see cref="WholeMapRules.ConceptMapCap"/> nodes and the edges among them, in place of a member list.</summary>
+    public const string MapTab = "map";
 }

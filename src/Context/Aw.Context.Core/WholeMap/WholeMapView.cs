@@ -63,6 +63,11 @@ public sealed record WholeMapView(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WholeMapConceptList? ConceptList { get; init; }
 
+    /// <summary>The cut of an opened concept's Map tab (#4830), or null on any other answer; left out when null.</summary>
+    [JsonPropertyOrder(21)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WholeMapConceptMap? ConceptMap { get; init; }
+
     /// <summary>The opened area, or null; left out when null.</summary>
     [JsonPropertyOrder(14)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
