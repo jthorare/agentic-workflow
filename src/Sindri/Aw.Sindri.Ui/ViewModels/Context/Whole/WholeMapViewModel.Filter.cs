@@ -34,17 +34,17 @@ internal sealed partial class WholeMapViewModel
 
     /// <summary>
     /// The map's size and age: "412 items · 655 links · built 23 Oct 2026 06:00"; empty before the first answer. While a search or a zoom on an answer
-    /// filters the map it counts what is drawn against the whole: "13 of 412 items · 12 of 655 links · built ..." (issue 4306). Computed, so no copy goes stale.
+    /// filters the map it counts what is drawn against the whole: "13 of 412 items · 12 of 655 links · built ..." (issue 4306). The links number counts only
+    /// links that have a line at rest (<see cref="WholeEdgeSelection.HasLine"/>, issue 4618), unfiltered too, so a hover or pin that draws more lines never moves it.
+    /// Computed, so no copy goes stale.
     /// </summary>
     public string SizeText => _size is not { } size ? string.Empty
-        : Kept is null || Shown is not { } shown ? Labels.ContextWholeSize(size.Items, size.Links, size.Built)
-        : Labels.ContextWholeSizeFiltered((Math.Min(DrawnItems(shown), size.Items), size.Items), (Math.Min(DrawnLinks(shown), size.Links), size.Links), size.Built);
+        : Kept is null ? Labels.ContextWholeSize(size.Items, Geometry is { } whole ? Math.Min(WholeEdgeSelection.LinesDrawn(whole), size.Links) : size.Links, size.Built)
+        : Shown is not { } shown ? Labels.ContextWholeSize(size.Items, size.Links, size.Built)
+        : Labels.ContextWholeSizeFiltered((Math.Min(DrawnItems(shown), size.Items), size.Items), (Math.Min(WholeEdgeSelection.LinesDrawn(shown), size.Links), size.Links), size.Built);
 
     // The items drawn: each node, and what each tile holds.
     private static int DrawnItems(WholeMapGeometry shown) => shown.Nodes.Count + shown.Tiles.Sum(t => t.Members);
-
-    // The links drawn: each node edge, and what each line between two tiles stands for.
-    private static int DrawnLinks(WholeMapGeometry shown) => shown.Edges.Count + shown.AreaEdges.Sum(e => e.Count);
 
     // The filter was set or lifted: everything that reads the drawn set follows, the count line and the canvas's name with it (issue 4306).
     private void FilterChanged()

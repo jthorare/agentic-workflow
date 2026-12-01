@@ -1,10 +1,13 @@
 namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 
-/// <summary>Which node edges are drawn (q86): the ones inside one area, and every edge of the hovered or pinned node. The rest would be a hairball.</summary>
+/// <summary>Which node edges are drawn (q86): the ones inside one area that show (not a same-row link under its cards), and every edge of the hovered or pinned node. The rest would be a hairball.</summary>
 internal static class WholeEdgeSelection
 {
     /// <summary>Above this many drawn edges, a pill shows only on the focused node's edges.</summary>
     internal const int PillLimit = 12;
+
+    // Centres less than this far apart up and down are one row, px.
+    private const double SameRow = 1;
 
     /// <summary>The edges to draw.</summary>
     /// <param name="edges">Every node edge.</param>
@@ -15,8 +18,8 @@ internal static class WholeEdgeSelection
     {
         ArgumentNullException.ThrowIfNull(edges);
         ArgumentNullException.ThrowIfNull(nodes);
-        var area = nodes.ToDictionary(n => n.Key, n => n.AreaIndex, StringComparer.Ordinal);
-        return [.. edges.Where(e => Touches(e, focus) || (area.TryGetValue(e.From, out var a) && area.TryGetValue(e.To, out var b) && a == b))];
+        var byKey = nodes.ToDictionary(n => n.Key, StringComparer.Ordinal);
+        return [.. edges.Where(e => Touches(e, focus) || HasLine(e, byKey))];
     }
 
     /// <summary>Whether an edge's pill shows: always when the drawing is uncluttered, else only on the focused node's edges.</summary>
@@ -33,14 +36,30 @@ internal static class WholeEdgeSelection
     internal static bool Touches(PlacedEdge edge, string? focus) =>
         focus is not null && (string.Equals(edge.From, focus, StringComparison.Ordinal) || string.Equals(edge.To, focus, StringComparison.Ordinal));
 
-    /// <summary>Whether a node edge has a line a person can see with nothing hovered or pinned (stub: issue 4618).</summary>
+    /// <summary>
+    /// Whether a node edge has a line a person can see with nothing hovered or pinned (issue 4618). Both ends must be drawn. A link between two columns is
+    /// drawn only around the focus, and a link between two cards on one row runs centre to centre, so it lies under both cards. The canvas and the count
+    /// line both ask here, so the count can't say more links than the map has lines. Hover does not change it: the count shows the resting state, so it
+    /// doesn't flicker as the pointer moves.
+    /// </summary>
     /// <param name="edge">The edge.</param>
     /// <param name="nodes">The placed nodes by key.</param>
     /// <returns>True when the edge is drawn at rest.</returns>
-    internal static bool HasLine(PlacedEdge edge, IReadOnlyDictionary<string, PlacedNode> nodes) => throw new NotSupportedException();
+    internal static bool HasLine(PlacedEdge edge, IReadOnlyDictionary<string, PlacedNode> nodes)
+    {
+        ArgumentNullException.ThrowIfNull(edge);
+        ArgumentNullException.ThrowIfNull(nodes);
+        return nodes.TryGetValue(edge.From, out var from) && nodes.TryGetValue(edge.To, out var to)
+            && from.AreaIndex == to.AreaIndex && Math.Abs(edge.Y1 - edge.Y2) >= SameRow;
+    }
 
-    /// <summary>How many links of a geometry have a line at rest (stub: issue 4618).</summary>
+    /// <summary>How many links of a geometry have a line at rest.</summary>
     /// <param name="geometry">The geometry drawn.</param>
-    /// <returns>The node edges with a line plus what each line between two tiles stands for.</returns>
-    internal static int LinesDrawn(WholeMapGeometry geometry) => throw new NotSupportedException();
+    /// <returns>The node edges with a line, plus what each line between two tiles stands for.</returns>
+    internal static int LinesDrawn(WholeMapGeometry geometry)
+    {
+        ArgumentNullException.ThrowIfNull(geometry);
+        var nodes = geometry.Nodes.ToDictionary(n => n.Key, StringComparer.Ordinal);
+        return geometry.Edges.Count(e => HasLine(e, nodes)) + geometry.AreaEdges.Sum(e => e.Count);
+    }
 }
