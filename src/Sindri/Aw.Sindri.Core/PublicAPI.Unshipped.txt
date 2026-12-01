@@ -25870,3 +25870,9 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.HomeWrites.HomeOwnerWriter
+Aw.Sindri.Core.HomeWrites.HomeOwnerWriter.Append<TPayload>(string! type, TPayload payload, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.HomeWrites.HomeOwnerWriter.HomeOwnerWriter(Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Lease.HeldLease! held) -> void
+static readonly Aw.Sindri.Core.SindriErrors.HomeUndoExpired -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeVersionMismatch -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeVersionMissing -> Aw.Kernel.ErrorDefinition!

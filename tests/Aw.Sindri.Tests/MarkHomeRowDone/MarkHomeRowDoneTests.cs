@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Home;
+using Aw.Sindri.Core.HomeWrites;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Features.MarkHomeRowDone;
@@ -18,7 +19,7 @@ public sealed class MarkHomeRowDoneTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private MarkHomeRowDoneService Service() => new();
+    private MarkHomeRowDoneService Service() => new(_view, new HomeOwnerWriter(_h.Store, _h.Events, _h.Held), _h.Callers, _h.Clock);
 
     [Fact, Trait("Lane", "unit")]
     public async Task MarkHomeRowDone_stale_version_is_refused_and_writes_nothing()
@@ -41,13 +42,13 @@ public sealed class MarkHomeRowDoneTests
         _ = await _h.HoldLease();
         using var human = _h.Callers.Enter(A.Caller().Human().Build());
 
-        var answer = await Service().Handle(new MarkHomeRowDoneRequest(HomeRowId.From(Pr), Version: 3, HeadSha: "abc123", Undo: false), Token);
+        var answer = await Service().Handle(new MarkHomeRowDoneRequest(HomeRowId.From(Pr), Version: 3, HeadSha: "abc1234", Undo: false), Token);
 
         Assert.True(answer.IsSuccess, answer.IsError ? answer.Error.Message : null);
         Assert.Equal((4L, HomeState.Done, (DateTimeOffset?)_h.Clock.GetUtcNow()), (answer.Value.Row.Version, answer.Value.Row.State, answer.Value.Row.DoneAt));
         var recorded = Assert.Single(await HomeEvents());
         Assert.Equal(EventTypes.HomeRowDone, recorded.Envelope.Type);
-        Assert.Equal(new HomeRowDone(HomeRowId.From(Pr), Version: 4, _h.Clock.GetUtcNow(), HeadSha: "abc123"), _h.Events.Payload<HomeRowDone>(recorded).Value);
+        Assert.Equal(new HomeRowDone(HomeRowId.From(Pr), Version: 4, _h.Clock.GetUtcNow(), HeadSha: "abc1234"), _h.Events.Payload<HomeRowDone>(recorded).Value);
     }
 
     [Fact, Trait("Lane", "unit")]

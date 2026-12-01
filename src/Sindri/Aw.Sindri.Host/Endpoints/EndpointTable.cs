@@ -131,6 +131,7 @@ internal static class EndpointTable
         _ = commands.MapResumeJob();
         _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapTodoWrites();
         _ = commands.MapEndLearnMode().MapAllowDenial();
+        _ = commands.MapHomeWrites();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
         _ = commands.MapSetReviewLogin().MapSendReviewFix().MapLinearConnectionWrites();

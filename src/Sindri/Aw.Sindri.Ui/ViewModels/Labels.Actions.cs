@@ -93,6 +93,8 @@ internal static partial class Labels
         ["RerunWorkflowRun"] = "Re-run workflow run from a step",
         ["MarkWorkflowRunSeen"] = "Mark run seen",
         ["ConnectMessages"] = "Connect Slack messages",
+        ["MarkHomeRowDone:done"] = "Mark done",
+        ["MarkHomeRowDone:undo"] = "Undo done",
         ["MarkAllRead:read"] = "Mark all read",
         ["MarkAllRead:unread"] = "Mark all unread",
         ["MoveReadPointer:read"] = "Mark read up to here",
