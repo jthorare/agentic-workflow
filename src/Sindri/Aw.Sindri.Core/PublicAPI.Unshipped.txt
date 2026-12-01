@@ -25285,6 +25285,8 @@ Aw.Sindri.Core.Home.IMetaTeamReader.Read(System.Threading.CancellationToken canc
 Aw.Sindri.Core.Home.HomeTodoRows
 const Aw.Sindri.Core.Home.HomeTodoRows.SourceName = "home-todos" -> string!
 static Aw.Sindri.Core.Home.HomeTodoRows.IdOf(Aw.Sindri.Core.Ids.TodoId todo) -> Aw.Sindri.Core.Ids.HomeRowId
+const Aw.Sindri.Core.Home.HomeTodoRows.Weight = 3 -> int
+static Aw.Sindri.Core.Home.HomeTodoRows.Due(Aw.Sindri.Core.Todos.TodoRow! todo, System.DateTimeOffset readAt, System.TimeZoneInfo! zone) -> Aw.Sindri.Core.Home.HomeRaise!
 Aw.Sindri.Core.Home.HomeLaneRows
 const Aw.Sindri.Core.Home.HomeLaneRows.SourceName = "home-lanes" -> string!
 const Aw.Sindri.Core.Home.HomeLaneRows.LaneWeight = 4 -> int
