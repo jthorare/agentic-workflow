@@ -16,7 +16,15 @@ public static class WholeMapBuilder
 
     private const string OverBudget = "over-budget";
 
+    // The Map tab's bands and how many of the WholeMapRules.ConceptMapCap each may take first.
+    private const int WhyBand = 0;
+    private const int ProductBand = 1;
+    private const int CodeBand = 2;
+
     private static readonly string[] _tabs = ["code", "feature", "record"];
+
+    // How many of the cap each band may take first.
+    private static readonly (int Band, int Quota)[] _quotas = [(WhyBand, 10), (ProductBand, 20), (CodeBand, 10)];
 
     /// <summary>The answer for one graph.</summary>
     /// <param name="ask">The map version, the detail, the area to open and the keys to place.</param>
@@ -73,7 +81,7 @@ public static class WholeMapBuilder
 
         if (ask.ConceptTab == WholeMapAsk.MapTab)
         {
-            return OpenedConceptMap();
+            return OpenedConceptMap(ask, overview, (map.Concepts, graph.Edges), (map.Areas, map.Text));
         }
 
         return ask.ConceptTab is not null
@@ -122,6 +130,15 @@ public static class WholeMapBuilder
     // The members ranked (most links among them first, then kind and key) and cut to one page of WholeMapRules.AreaPageSize; a page past the last is the last.
     private static (List<GraphNode> Shown, int Page, int Pages) Paged(List<GraphNode> members, List<GraphEdge> inside, int asked)
     {
+        var ranked = RankByLinks(members, inside);
+        var pages = Math.Max(1, (ranked.Count + WholeMapRules.AreaPageSize - 1) / WholeMapRules.AreaPageSize);
+        var page = Math.Clamp(asked, 1, pages);
+        return ([.. ranked.Skip((page - 1) * WholeMapRules.AreaPageSize).Take(WholeMapRules.AreaPageSize)], page, pages);
+    }
+
+    // The members ranked: most links among them first (the edges in <paramref name="inside"/>), then kind and key.
+    private static List<GraphNode> RankByLinks(List<GraphNode> members, List<GraphEdge> inside)
+    {
         var links = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var e in inside)
         {
@@ -129,10 +146,7 @@ public static class WholeMapBuilder
             links[e.To.Value] = links.GetValueOrDefault(e.To.Value) + 1;
         }
 
-        var ranked = members.OrderByDescending(n => links.GetValueOrDefault(n.Key.Value)).ThenBy(n => n.Key.Kind).ThenBy(n => n.Key.Value, StringComparer.Ordinal).ToList();
-        var pages = Math.Max(1, (ranked.Count + WholeMapRules.AreaPageSize - 1) / WholeMapRules.AreaPageSize);
-        var page = Math.Clamp(asked, 1, pages);
-        return ([.. ranked.Skip((page - 1) * WholeMapRules.AreaPageSize).Take(WholeMapRules.AreaPageSize)], page, pages);
+        return [.. members.OrderByDescending(n => links.GetValueOrDefault(n.Key.Value)).ThenBy(n => n.Key.Kind).ThenBy(n => n.Key.Value, StringComparer.Ordinal)];
     }
 
     // One concept on its own: its members and what lies two levels below them (see ConceptScope), in band, kind and key order, and the edges among them. Nothing is cut.
@@ -193,9 +207,45 @@ public static class WholeMapBuilder
         };
     }
 
-    // The concept's Map tab (#4830): a ranked cut of the concept's nodes, a quota per band, and the edges among the kept nodes only.
-    private static Result<WholeMapView> OpenedConceptMap() =>
-        throw new NotSupportedException("OpenedConceptMap is not built yet (#4830)");
+    // The concept's Map tab (#4830): the concept's nodes (its own node left out) ranked by links, cut to WholeMapRules.ConceptMapCap with a quota per band, and the edges among the kept nodes only.
+    private static Result<WholeMapView> OpenedConceptMap(WholeMapAsk ask, WholeMapView overview, (ConceptIndex Concepts, List<GraphEdge> Edges) graph, (AreaIndex Areas, MapText Text) how)
+    {
+        var key = ask.Concept ?? string.Empty;
+        if (!graph.Concepts.Has(key))
+        {
+            return UnknownConcept();
+        }
+
+        var scoped = ConceptScope.Nodes(graph.Concepts, graph.Edges, key, ask.PageRank).Where(k => k != key).Select(k => graph.Concepts.Known[k]).ToList();
+        var scopedKeys = scoped.Select(n => n.Key.Value).ToHashSet(StringComparer.Ordinal);
+        var inside = graph.Edges.Where(e => scopedKeys.Contains(e.From.Value) && scopedKeys.Contains(e.To.Value)).ToList();
+        var kept = CutByBand(RankByLinks(scoped, inside));
+        var keptKeys = kept.Select(n => n.Key.Value).ToHashSet(StringComparer.Ordinal);
+        var between = inside.Where(e => keptKeys.Contains(e.From.Value) && keptKeys.Contains(e.To.Value)).ToList();
+        return overview with
+        {
+            Detail = WholeMapDetail.Nodes,
+            Nodes = Ranked(kept, how.Areas, how.Text, ask.RepoOf),
+            Edges = Edges(between),
+            Counts = Counts(kept, between.Count),
+            ConceptMap = new WholeMapConceptMap(WholeMapRules.ConceptMapCap, scoped.Count, inside.Count),
+        };
+    }
+
+    // The top WholeMapRules.ConceptMapCap of a ranked list: up to 10 of Why (records, decisions), 20 of Product and 10 of Code, each band in rank order; room a band leaves goes to the next in rank. Kept in rank order.
+    private static List<GraphNode> CutByBand(List<GraphNode> ranked)
+    {
+        var picked = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (band, quota) in _quotas)
+        {
+            picked.UnionWith(ranked.Where(n => BandOf(n.Key.Kind) == band).Take(quota).Select(n => n.Key.Value));
+        }
+
+        picked.UnionWith(ranked.Where(n => !picked.Contains(n.Key.Value)).Take(WholeMapRules.ConceptMapCap - picked.Count).Select(n => n.Key.Value));
+        return [.. ranked.Where(n => picked.Contains(n.Key.Value))];
+    }
+
+    private static int BandOf(NodeKind kind) => kind is NodeKind.Record or NodeKind.Decision ? WhyBand : kind == NodeKind.Code ? CodeBand : ProductBand;
 
     private static WholeMapConceptList ConceptListOf(List<GraphNode> items, (string Tab, int Page, int Pages) at, int inTab) =>
         new(at.Tab, at.Page, at.Pages, inTab, items.Count(n => n.Key.Kind == NodeKind.Code), items.Count(n => n.Key.Kind == NodeKind.Feature), items.Count(n => TabOf(n.Key.Kind) == "record"));

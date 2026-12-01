@@ -129,6 +129,7 @@ internal static class ContextApiScenarios
         ("context-whole", "session-own-repo", async (s, ct) => await s.FetchAsSession(WholeRoute(), ct)),
         ("context-whole", "session-other-repo-045", async (s, ct) => await s.FetchAsSession(WholeRoute("repo=elsewhere"), ct)),
         ("context-whole", "concept-open", async (s, ct) => await s.Fetch(WholeRoute("concept=concept%3Ascheduling"), ct)),
+        ("context-whole", "concept-map", async (s, ct) => await s.Fetch(WholeRoute("concept=concept%3Ascheduling&tab=map"), ct)),
         ("context-whole", "concept-other", async (s, ct) => await s.Fetch(WholeRoute("concept=concept%3Aother"), ct)),
         ("context-whole", "concept-unknown-200", async (s, ct) => await s.Fetch(WholeRoute("concept=concept%3Anope"), ct)),
         ("context-whole", "concept-area-open", async (s, ct) => await s.Fetch(WholeRoute("concept=concept%3Ascheduling&area=feature%3Ashifts"), ct)),
