@@ -12536,6 +12536,14 @@ Aw.Context.Core.Engine.QueryWindow.Offset.init -> void
 Aw.Context.Core.Engine.QueryWindow.Limit.get -> int
 Aw.Context.Core.Engine.QueryWindow.Limit.init -> void
 Aw.Context.Core.Engine.QueryWindow.Equals(Aw.Context.Core.Engine.QueryWindow? other) -> bool
+const Aw.Context.Core.Engine.QueryWindow.DefaultCodeLimit = 25 -> int
+const Aw.Context.Core.Engine.QueryWindow.DefaultRecordLimit = 10 -> int
+Aw.Context.Core.Engine.QueryWindow.CodeLimit.get -> int?
+Aw.Context.Core.Engine.QueryWindow.CodeLimit.init -> void
+Aw.Context.Core.Engine.QueryWindow.CodeOffset.get -> int?
+Aw.Context.Core.Engine.QueryWindow.CodeOffset.init -> void
+static Aw.Context.Core.Engine.QueryWindow.Cursor(int records, int code) -> string!
+static Aw.Context.Core.Engine.QueryWindow.FromCursor(string! cursor, int? limit) -> Aw.Context.Core.Engine.QueryWindow?
 Aw.Context.Core.Engine.QueryWindow.QueryWindow(int Offset, int Limit) -> void
 override Aw.Context.Core.Engine.QueryWindow.Equals(object? obj) -> bool
 override Aw.Context.Core.Engine.QueryWindow.GetHashCode() -> int

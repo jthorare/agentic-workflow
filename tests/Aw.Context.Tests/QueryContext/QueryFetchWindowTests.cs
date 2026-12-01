@@ -73,6 +73,22 @@ public sealed class QueryFetchWindowTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_page_after_the_first_continues_at_rank_11_and_reads_only_ten_records()
+    {
+        var whole = await Engines.Over(SourceOf(Matching)).Query(new ContextQuery("orientation") { Window = new QueryWindow(0, Matching) }, Engines.Human(), Token);
+        var first = await Engines.Over(SourceOf(Matching)).Query(new ContextQuery("orientation"), Engines.Human(), Token);
+        var docs = SourceOf(Matching);
+
+        var next = await Engines.Over(docs).Query(new ContextQuery("orientation") { Window = QueryWindow.FromCursor(first.Value.NextCursor!, limit: null) }, Engines.Human(), Token);
+
+        Assert.True(next.IsSuccess);
+        Assert.Equal(10, docs.BatchedReads);   // why: #4583 read every record from rank 26 on, the deadline problem of #3370
+        Assert.Equal(Records(whole.Value).Skip(10).Take(10).Select(static i => i.Text), Records(next.Value).Select(static i => i.Text), StringComparer.Ordinal);
+        Assert.Equal(new RecordMatches(Matched: Matching, Offset: 10, Read: 10), next.Value.Matches);
+        Assert.Equal("20:0", next.Value.NextCursor);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task An_item_no_sync_linked_reads_every_match_so_a_record_ranked_2nd_still_answers_through_a_window_of_1()
     {
         // why: the record that carries the tracker key may rank past the page; a windowed fetch would read rank 1 only and wrongly say unknown
