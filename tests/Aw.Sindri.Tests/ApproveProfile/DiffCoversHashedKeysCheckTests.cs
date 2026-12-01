@@ -76,6 +76,21 @@ public sealed class DiffCoversHashedKeysCheckTests
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
     }
 
+    [Fact]
+    public void Every_change_to_a_messages_key_changes_the_diff()
+    {
+        using var rules = JsonDocument.Parse("""[{"when":"dm"}]""");
+        var changed = new (string Key, SindriProfile Live)[]
+        {
+            ("messages.sync", _approved with { Messages = new MessagesSettings(Sync: "poll") }),
+            ("messages.retain.days", _approved with { Messages = new MessagesSettings(Retain: new MessagesDaysSettings(Days: 14)) }),
+            ("messages.keywords", _approved with { Messages = new MessagesSettings(Keywords: ["deploy"]) }),
+            ("messages.notify.rules", _approved with { Messages = new MessagesSettings(Notify: new MessagesNotifySettings(Rules: rules.RootElement.Clone())) }),
+        };
+
+        Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
+    }
+
     private static void AssertDiffSees(string key, SindriProfile live)
     {
         Assert.True(Hash(live) != Hash(_approved), $"{key}: the premise is that the hash changes");

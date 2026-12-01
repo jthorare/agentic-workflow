@@ -28,6 +28,9 @@ public static partial class SindriErrors
     /// <summary>SND-MSG-024: the token belongs to a different workspace than the connection (409, CLI exit 1).</summary>
     public static readonly ErrorDefinition MessagesWrongWorkspace = new("SND-MSG-024", ErrorKind.Conflict, "The token is for a different Slack workspace (fix: connect the right token)");
 
+    /// <summary>SND-MSG-029: a 'messages.*' profile key is out of range; the message carries the key path (messages spec §8.5; CLI exit 2).</summary>
+    public static readonly ErrorDefinition MessagesProfileInvalid = new("SND-MSG-029", ErrorKind.Invalid, "A messages profile key is out of range");
+
     /// <summary>SND-MSG-030: the pasted token is a bot, app-level or cookie token ('xoxb-', 'xapp-', 'xoxc-'), checked by prefix before any call (400, CLI exit 2).</summary>
     public static readonly ErrorDefinition MessagesNotUserToken = new("SND-MSG-030", ErrorKind.Invalid, "Messages needs the User OAuth Token (xoxp-) from OAuth & Permissions, User Token section");
 
@@ -39,5 +42,5 @@ public static partial class SindriErrors
 
     /// <summary>The Messages codes (messages spec §10), for <see cref="All"/>.</summary>
     private static ErrorDefinition[] EveryMessages() =>
-        [MessagesConversationUnknown, MessagesStoreUnusable, MessagesNotConnected, MessagesTokenInvalid, MessagesScopeMissing, MessagesRateLimited, MessagesAppBlocked, MessagesWrongWorkspace, MessagesNotUserToken, MessagesSlackUnreachable, MessagesTsInvalid];
+        [MessagesConversationUnknown, MessagesStoreUnusable, MessagesNotConnected, MessagesTokenInvalid, MessagesScopeMissing, MessagesRateLimited, MessagesAppBlocked, MessagesWrongWorkspace, MessagesProfileInvalid, MessagesNotUserToken, MessagesSlackUnreachable, MessagesTsInvalid];
 }

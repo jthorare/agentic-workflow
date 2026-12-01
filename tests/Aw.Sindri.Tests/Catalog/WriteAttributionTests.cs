@@ -28,6 +28,7 @@ public sealed class WriteAttributionTests
     {
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
+        ["POST /sindri/messages/connect"] = "the owner's (messages spec §5.1, #3272): a launched session gets SND-AUTH-002; the owner's connect writes the slack:messages connection row and its secret, and appends no ledger event",
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
         ["POST /sindri/linear/connection"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
         ["DELETE /sindri/linear/connection/write"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
@@ -48,7 +49,6 @@ public sealed class WriteAttributionTests
         ["POST /sindri/restart"] = "a stub until the restart commit (first-run spec decision 11): it stops the host, so the ledger can't be read after it, and refuses a caller without the human token",
         ["POST /sindri/setup/accounts/{provider}"] = "the owner's (first-run spec A8): a launched session gets SND-AUTH-002 and appends nothing; ConnectAccountTests covers the owner's connect",
         ["DELETE /sindri/setup/accounts/{provider}"] = "the owner's (first-run spec §4.2): a launched session gets SND-AUTH-002 and appends nothing; DisconnectAccountTests covers the owner's disconnect",
-        ["POST /sindri/messages/connect"] = "the owner's (messages spec §5.1): it writes the token to the secret store and the 'slack:messages' connection row, not the ledger; a stub until M1d (#3272)",
         ["POST /sindri/messages/conversations/{id}/read"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/conversations/{id}/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/lists/unread/read"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",

@@ -22,7 +22,7 @@ internal static partial class CommandTable
         _ => null,
     };
 
-    /// <summary>'sindri agents|skill|skills|setup|code-index|index|library …': the verbs that only call the control plane (the reads never start it; 'index sync', 'library sync' and 'setup --apply' may).</summary>
+    /// <summary>'sindri agents|skill|skills|setup|code-index|index|library|messages …': the verbs that only call the control plane (the reads never start it; 'index sync', 'library sync', 'setup --apply' and 'messages connect' may).</summary>
     private static async Task<int> ReadVerbs(string[] args, (ControlPlaneClient Client, Output Output) api, (IServiceProvider Services, StartCommand Start) host, AgentSession session, (CancellationToken Interrupt, CancellationToken Again) signals)
     {
         var (client, output) = api;
@@ -38,9 +38,16 @@ internal static partial class CommandTable
             ["index", .. var rest] => await Index(client, output, host).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["library", .. var rest] => await new LibraryVerbs(Index(client, output, host), client, output).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["transcripts", .. var rest] => await TranscriptsCommand.Run(rest, host.Services, output, fence: TranscriptsCommand.Fenced(session), ct).ConfigureAwait(false),   // in process: reads the transcript files, never starts or contacts serve; fenced unless a person is on a terminal
+            ["messages", .. var rest] => await new MessagesConnectVerbs(client, output, host.Start.EnsureRunning, host.Services.GetRequiredService<Core.Secrets.ISecretPrompts>(), Headers(session, host.Services)).Run(rest, ct).ConfigureAwait(false),   // 'messages connect': the owner's only, a session is refused before the prompt
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
     }
+
+    // 'setup --apply' may start serve (first-run spec decision 10); the other setup verbs read the setup offline. Its own method keeps ReadVerbs under the complexity limit (CA1502).
+    private static Task<int> Setup(string[] rest, (ControlPlaneClient Client, Output Output) api, (IServiceProvider Services, StartCommand Start) host, CancellationToken ct) =>
+        Array.Exists(rest, static a => string.Equals(a, "--apply", StringComparison.Ordinal))
+            ? new SetupApplyVerb(api.Client, api.Output, host.Start.EnsureRunning, host.Services.GetRequiredService<TimeProvider>()).Run(rest, ct)
+            : new SetupVerbs(api.Client, api.Output, host.Services.GetRequiredService<Kernel.Services.IService<Features.GetSetup.GetSetupOfflineRequest, Features.GetSetup.GetSetupResponse>>()).Run(rest, ct);
 
     private static IndexVerbs Index(ControlPlaneClient client, Output output, (IServiceProvider Services, StartCommand Start) host) =>
         new(client, output, new JobFollower(client, output, host.Services.GetRequiredService<TimeProvider>()), Interactive(), Console.In, host.Start.EnsureRunning);
