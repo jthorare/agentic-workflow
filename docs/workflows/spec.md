@@ -12,11 +12,26 @@ You never send positions. Sindri lays the graph out itself.
 | `description` | no | What the workflow is for. |
 | `concurrency` | no | How runs overlap: `one-per-workflow` (the default), `queue` or `unlimited`. See the concurrency page. |
 | `resources` | no | A named `database`, and a default `sandbox` size (`memory`, `wall`) for agent blocks. |
+| `budget` | no | `{ "tokens": N }`: the most tokens one run's `prompt` and `run_agent` nodes may use. See "Token budget" below. |
 | `result` | no | The id of the node whose output is the run's result, what `run_workflow` and `workflow_result` read. With no `result`, the result holds every node no edge leaves. See "The run's result". |
 | `nodes` | yes | The blocks the workflow uses. |
 | `edges` | no | The wires between nodes. |
 
 An unknown key anywhere in the document is refused.
+
+## Token budget
+
+`budget.tokens` caps the tokens of one run. The run adds up the input and output tokens of each `prompt` node and the tokens of each `run_agent` session.
+
+1. Before a `prompt` or `run_agent` node starts, the run compares its total with the budget.
+2. When the total has reached the budget, the node fails with `SND-GRAPH-135` and the model is not asked. The node's `onFailure` applies as for any failure.
+3. A node that starts under the budget may finish over it.
+4. Only `prompt` and `run_agent` nodes count tokens. Every other node (`http`, `call_tool`, `code` and the rest) adds 0 and is never refused by the budget. A node with no measured usage counts 0.
+5. A re-run from a step starts with the tokens of the steps it copied from the first run. A re-run from `b` after a 600-token `a` starts at 600.
+
+Example: with `"budget": {"tokens": 100}`, a first prompt that uses 120 tokens runs, and the next prompt fails with `SND-GRAPH-135`.
+
+A spec without `budget` takes the profile's `workflow.budget.tokens`. With neither, a run has no cap. `budget.tokens` must be a whole number above 0, or `sindri wf validate` reports `GRAPH-BUDGET-001`. The run page shows "N / M tokens", and `GET /sindri/workflow-runs/{run}` answers `tokens: {used, budget}`. The budget shown is the one the run started with, so a later change to the profile does not move it. A run from before the budget was kept (migration 0025) shows its spec's budget, else the profile's current one.
 
 ## Nodes
 
@@ -39,9 +54,9 @@ A run that succeeds keeps one result, an object keyed by node id. Another workfl
 
 - With `result`, it holds that one node: `"result": "rank"` gives `{"rank": {...}}`.
 - With no `result`, it holds every node no edge leaves that succeeded. In a straight line that is the last node. After a `condition`, it is the branch that ran.
-- A node that ran per item gives a list of its outputs, in item order.
+- A `for_each` body node named as `result` gives a list of its outputs, in item order. A `collect` gives its own output: `items`, `count` and `skipped`.
 - The result is kept up to 64 KB on its own. The other nodes' rows do not count, so a long run with a small last step still has a result.
-- A result node whose output was cut at 64 KB, or a result over 64 KB, is stored as `{"truncated":true,"bytes":N}`. A reader then fails with `SND-GRAPH-108`. Name a smaller node with `result`.
+- A result node whose output was cut at 64 KB, or a result over 64 KB, is stored as `{"truncated":true,"bytes":N}`. A reader then fails with `SND-GRAPH-108`. Name a smaller node with `result`. Only that exact shape counts: a step output with its own `truncated` field beside other fields is handed on as it is.
 - The run page still shows every node's own row.
 - An edit sets `result` with `{"op":"set_meta","result":"rank"}`. `""` clears it.
 

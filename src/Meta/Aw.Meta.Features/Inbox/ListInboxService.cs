@@ -69,6 +69,11 @@ internal sealed class ListInboxService(IMetaConfig config, IMessageStore message
     {
         var deferred = InboxState.IsDeferred(message, now);
         var state = InboxState.Of(message, owed, now);
+        if (message.Resolution is { NotOwner: true } && (state.StartsWith("dismissed", StringComparison.Ordinal) || state.StartsWith("deferred", StringComparison.Ordinal)))
+        {
+            state += " (not owner)";
+        }
+
         return new InboxItem(
             message.Id,
             message.FromName.Length > 0 ? message.FromName : message.From,

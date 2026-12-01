@@ -19,7 +19,7 @@ failopen() {
 pass() { cat > /dev/null 2>&1; exit 0; }
 [ -n "${AW_JUDGE_CHILD:-}" ] && pass
 [ -n "${AW_META_TEAM:-}" ] && [ -n "${AW_META_LANE:-}" ] || pass
-META="${AW_META_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-meta}"
+META="${AW_META_BIN:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/bin/aw-meta}"
 [ -x "$META" ] || pass
 INPUT="$(cat 2> /dev/null || true)"
 EVENT="$(printf '%s' "$INPUT" | jq -r '.hook_event_name // empty' 2> /dev/null)" || { failopen input-unparsable; exit 0; }
@@ -27,5 +27,5 @@ case "$EVENT" in UserPromptSubmit|PostToolUse) ;; *) exit 0 ;; esac
 OUT="$(AW_LOG_LEVEL=none AW_META_HOOK="$EVENT" "$META" board-line 2> /dev/null)"; rc=$?
 [ "$rc" = 0 ] || { failopen "board-line-exit-$rc"; exit 0; }
 [ -n "$OUT" ] || exit 0
-jq -nc --arg e "$EVENT" --arg m "$OUT" '{hookSpecificOutput: {hookEventName: $e, additionalContext: $m}}' 2> /dev/null || true
+jq -nc --arg e "$EVENT" --rawfile m <(printf '%s' "$OUT") '{hookSpecificOutput: {hookEventName: $e, additionalContext: $m}}' 2> /dev/null || true
 exit 0

@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -181,7 +182,7 @@ public sealed class ContextPageWindowTests
     // Each stage's host is its seam view, bound to that stage's view model (a Panel, or a lost binding, fails here).
     private static void AssertSeams(ShellViewModel shell, Control page)
     {
-        Control Host(string name) => page.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+        Control Host(string name) => page.GetLogicalDescendants().OfType<Control>().Single(c => c.Name == name);
         Assert.Same(shell.Context.FileMap, Assert.IsType<FileMapTree>(Host("FileMapHost")).DataContext);
         Assert.Same(shell.Context.Review, Assert.IsType<MapReviewPanel>(Host("ReviewHost")).DataContext);
         Assert.Same(shell.Context.Node, Assert.IsType<NodeCard>(Host("NodeHost")).DataContext);
@@ -193,6 +194,6 @@ public sealed class ContextPageWindowTests
         AssertSeams(shell, page);
         Assert.Equal(shell.Context.HasHead, page.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ContextHead").IsEffectivelyVisible);   // the head shows once the whole map is read (and not before)
         string[] hosts = ["LensStackHost", "FileMapHost", "ReviewHost", "NodeHost", "SourcesHost"];
-        Assert.All(hosts, h => Assert.Contains(page.GetVisualDescendants().OfType<Control>(), c => c.Name == h));
+        Assert.All(hosts, h => Assert.Contains(page.GetLogicalDescendants().OfType<Control>(), c => c.Name == h));
     }
 }

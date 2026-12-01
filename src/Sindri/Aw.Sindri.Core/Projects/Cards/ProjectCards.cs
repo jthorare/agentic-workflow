@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 
 namespace Aw.Sindri.Core.Projects.Cards;
@@ -33,8 +34,9 @@ public static class ProjectCards
         var ledCount = AddLed(inputs, snapshot, (open, finished, hidden), now, all);
         AddAttached(inputs, snapshot, (open, finished), now, all);
 
+        var (empty, tone) = EmptySentence(inputs, snapshot, ledCount);
         return new ProjectsPage(
-            EmptySentence(inputs, snapshot, ledCount),
+            empty,
             snapshot?.Owner?.Name,
             FreshnessRows(inputs, now),
             [.. open.OrderBy(static c => GroupRank(c.State)).ThenByDescending(static c => c.LastActivity.HasValue).ThenByDescending(static c => c.LastActivity).ThenBy(static c => c.Name, StringComparer.Ordinal)],
@@ -42,6 +44,7 @@ public static class ProjectCards
             [.. hidden.OrderBy(static c => c.Name, StringComparer.Ordinal)])
         {
             EmptyCode = EmptyCodeOf(inputs, snapshot),
+            EmptyTone = tone,
         };
     }
 
@@ -65,7 +68,7 @@ public static class ProjectCards
         {
             ledCount++;
             _ = hideRows.TryGetValue(fact.Key, out var hide);
-            var card = Led(fact, hide?.Version ?? 0, hide?.Notes);
+            var card = Typed(Led(fact, hide?.Version ?? 0, hide?.Notes), hide?.Branches, hide?.Items);
             if (hide is { Hidden: true })
             {
                 lists.Hidden.Add(card);
@@ -139,27 +142,37 @@ public static class ProjectCards
 
     private static List<ProjectLink> OwnerLinks(ProjectAttachedRow row) => [.. row.Links.Select(static l => new ProjectLink(l, l))];
 
+    // #4499: the typed sources ride on the card when the owner set any; none is null, so a card without them serializes as before
+    private static ProjectCard Typed(ProjectCard card, ProjectAttachedRow row) => Typed(card, row.Branches, row.Items);
+
+    // #4509: a led card's typed sources come from its hide row
+    private static ProjectCard Typed(ProjectCard card, IReadOnlyList<BranchSource>? branches, IReadOnlyList<string>? items) => card with
+    {
+        Branches = branches is { Count: > 0 } ? branches : null,
+        Items = items is { Count: > 0 } ? items : null,
+    };
+
     private static ProjectCard HandMade(ProjectAttachedRow row) =>
-        new(row.Id.Value, ProjectOrigin.HandMade, row.Name ?? string.Empty, Description: null, row.State, StateSetByOwner: row.State is not null, Health: null, Lead: null,
+        Typed(new(row.Id.Value, ProjectOrigin.HandMade, row.Name ?? string.Empty, Description: null, row.State, StateSetByOwner: row.State is not null, Health: null, Lead: null,
             row.Target, OpenIssues: null, Counting: false, OpenPrs: null, PrScope: null, row.EditedAt, row.FinishedAt, Repos: [],
-            OwnerLinks(row), row.Notes, Synced: true, row.Version);
+            OwnerLinks(row), row.Notes, Synced: true, row.Version), row);
 
     private static ProjectCard Unmatched(ProjectAttachedRow row, string linearKey, bool synced) =>
-        new(row.Id.Value, ProjectOrigin.Attached, row.Name ?? linearKey, Description: null, row.State, StateSetByOwner: row.State is not null, Health: null, Lead: null,
+        Typed(new(row.Id.Value, ProjectOrigin.Attached, row.Name ?? linearKey, Description: null, row.State, StateSetByOwner: row.State is not null, Health: null, Lead: null,
             row.Target, OpenIssues: null, Counting: false, OpenPrs: null, PrScope: null, LastActivity: null, row.FinishedAt, Repos: [],
-            OwnerLinks(row), row.Notes, synced, row.Version);
+            OwnerLinks(row), row.Notes, synced, row.Version), row);
 
     private static ProjectCard Merged(ProjectAttachedRow row, LinearProjectFact fact)
     {
         var linearState = StateOf(fact.StateRaw);
         var byOwner = row.State is not null;
         var linearFinished = LinearFinished(linearState, fact);
-        return new ProjectCard(
+        return Typed(new ProjectCard(
             row.Id.Value, ProjectOrigin.Attached, fact.Title, fact.Description, row.State ?? linearState, byOwner, MapHealth(fact.Health),
             fact.Lead is null ? null : new ProjectLead(fact.LeadIsOwner, fact.LeadIsOwner ? null : fact.Lead.Name),
             Date(fact.DueAt) ?? row.Target, fact.OpenIssues, fact.Counting, fact.OpenPrs, PrScope(fact), fact.LastActivity,
             byOwner ? row.FinishedAt ?? linearFinished : linearFinished ?? row.FinishedAt,
-            fact.Repos ?? [], LinearLinks(fact, OwnerLinks(row)), row.Notes, Synced: true, row.Version);
+            fact.Repos ?? [], LinearLinks(fact, OwnerLinks(row)), row.Notes, Synced: true, row.Version), row);
     }
 
     // why: the store holds only PRs the GitHub feed's window saw, so the count says which ones it is (spec §3)
@@ -196,36 +209,37 @@ public static class ProjectCards
         _ => null,
     };
 
-    private static string? EmptySentence(ProjectPageInputs inputs, ProjectFactsSnapshot? snapshot, int ledCount)
+    // why: the tone travels with the sentence, so a client styles a progress note and a failure apart without reading the wording (#4588)
+    private static (string? Sentence, ProjectsEmptyTone? Tone) EmptySentence(ProjectPageInputs inputs, ProjectFactsSnapshot? snapshot, int ledCount)
     {
         if (snapshot is null)
         {
-            return "Linear and GitHub data unavailable: " + OneLine(inputs.Facts.Error.Message);
+            return ("Linear and GitHub data unavailable: " + OneLine(inputs.Facts.Error.Message), ProjectsEmptyTone.Error);
         }
 
         if (!inputs.LinearConfigured && inputs.Attached.Count == 0)
         {
-            return "No projects yet. Connect Linear or add one by hand.";
+            return ("No projects yet. Connect Linear or add one by hand.", ProjectsEmptyTone.Note);
         }
 
         if (inputs.LinearTokenMissing)
         {
-            return $"{LinearToken.Missing}. Run {LinearToken.Connect} in your terminal to connect it.";
+            return ($"{LinearToken.Missing}. Run {LinearToken.Connect} in your terminal to connect it.", ProjectsEmptyTone.Error);
         }
 
         if (!snapshot.FirstReadDone)
         {
-            return "Linear is still syncing. Projects you lead show up when it's done.";
+            return ("Linear is still syncing. Projects you lead show up when it's done.", ProjectsEmptyTone.Note);
         }
 
         if (ledCount == 0 && inputs.Attached.Count == 0)
         {
-            return snapshot.Owner?.Name is { Length: > 0 } name
+            return (snapshot.Owner?.Name is { Length: > 0 } name
                 ? $"You don't lead any Linear projects as {name}. Attach one you drive, or add one by hand."
-                : "You don't lead any Linear projects. Attach one you drive, or add one by hand.";
+                : "You don't lead any Linear projects. Attach one you drive, or add one by hand.", ProjectsEmptyTone.Note);
         }
 
-        return null;
+        return (null, null);
     }
 
     private static List<ProjectFreshnessRow> FreshnessRows(ProjectPageInputs inputs, DateTimeOffset now)

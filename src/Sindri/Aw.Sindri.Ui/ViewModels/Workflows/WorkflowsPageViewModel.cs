@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
@@ -19,6 +18,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         List,
         Runs,
         Run,
+        Compare,
     }
 
     private const string RunAlreadyEnded = "SND-GRAPH-107";
@@ -34,16 +34,19 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     /// <summary>The page over its ports.</summary>
     /// <param name="api">The API.</param>
     /// <param name="clock">The clock the ages run on.</param>
-    internal WorkflowsPageViewModel(ISindriApi api, TimeProvider clock)
+    /// <param name="clipboard">Where a failed run's fix copies its command; null shows no copy button.</param>
+    internal WorkflowsPageViewModel(ISindriApi api, TimeProvider clock, IClipboard? clipboard = null)
     {
         (Api, _clock) = (api, clock);
         Runs = new RunsViewModel(api, clock);
-        Run = new RunDetailViewModel(api, clock);
-        Editor = new OpsEditor(api);
+        Run = new RunDetailViewModel(api, clock, clipboard) { EditStep = EditFailedStep, Reran = OpenRerun, RunRevision = (revision, token) => Start(revision, reopenRunPage: true, token), WorkflowGone = () => Runs.IsArchived, RunnableRevision = () => Runs.CanRun && !Runs.IsArchived && Runs.Shown is { ActiveRevision: not null } shown ? shown.LatestRevision : null, SavedRevision = () => Runs.IsArchived ? null : Runs.Shown?.LatestRevision };
+        Editor = new OpsEditor(api) { LastRunId = () => Runs.Rows.FirstOrDefault(static r => r.IsShownStatus)?.Id };   // the newest run gives the "/" picker its sample values (#3033)
         GraphEdit = new GraphEditViewModel(Editor, Runs, () => _url) { OpenNewStep = BeginNewStep };   // made with the page, not on first read: the canvas's Delete key raises on the graph, and the edit bar must already be listening
-        Runs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Runs.Title)) { NotifyCrumb(); } };
-        Run.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Run.Id)) { NotifyCrumb(); } };
+        Runs.StartTimedOut += (_, e) => Run.MarkDidNotStart(e.Value);   // one start deadline, owned by the runs model: the run page reads it, it starts no timer of its own
+        Runs.PropertyChanged += (_, e) => { if (string.Equals(e.PropertyName, nameof(Runs.Title), StringComparison.Ordinal)) { NotifyCrumb(); } };
+        Run.PropertyChanged += (_, e) => { if (string.Equals(e.PropertyName, nameof(Run.Id), StringComparison.Ordinal)) { NotifyCrumb(); } };
         WatchEditor();
+        WatchFindings();
     }
 
     /// <summary>The API the page reads.</summary>
@@ -66,15 +69,19 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     public string RetryText => Labels.WfTryAgain;
 
     /// <summary>The header's big title: the page on the list, the workflow's name on its runs, the run's id on a run.</summary>
-    public string PageTitle => _level switch { Level.Runs => Runs.Title, Level.Run => Run.Id, Level.List => Labels.Workflows, _ => Labels.Workflows };
+    public string PageTitle => _level switch { Level.Runs => Runs.Title, Level.Run => Run.Id, Level.Compare => Runs.Title, Level.List => Labels.Workflows, _ => Labels.Workflows };
 
-    /// <summary>The crumb above the title: "Workflows" from a workflow's runs, the workflow's name from a run.</summary>
-    public string CrumbText => _level == Level.Run ? Runs.Title : Labels.Workflows;
+    /// <summary>The crumb's accessible name: where it goes ("Back to Workflows"; "Back to Morning check's run" on a run opened through "Open that run").</summary>
+    public string CrumbName => ReturnRun is null ? Labels.WfBackTo(CrumbText) : CrumbText;
+
+    /// <summary>The crumb above the title: "Workflows" from a workflow's runs, the workflow's name from a run; on a run opened through "Open that run" it says where it goes, as its accessible name does (#4672).</summary>
+    public string CrumbText => ReturnRun is { } back ? Labels.WfBackToRunOf(back.Title) : _level is Level.Run or Level.Compare ? Runs.Title : Labels.Workflows;
 
     private void NotifyCrumb()
     {
         OnChanged(nameof(PageTitle));
         OnChanged(nameof(CrumbText));
+        OnChanged(nameof(CrumbName));
     }
 
 #pragma warning restore CA1822, MA0041
@@ -152,7 +159,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         await ReadList(url, cancellationToken).ConfigureAwait(true);
         if (_level == Level.Runs)
         {
-            await Runs.Read(url, Runs.Slug, Runs.Title, cancellationToken).ConfigureAwait(true);
+            await ReadRuns(url, Runs.Slug, Runs.Title, cancellationToken).ConfigureAwait(true);
         }
     }
 
@@ -164,7 +171,12 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     /// <summary>Reads the open workflow's runs again (the runs level's Try again).</summary>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>A task that completes when the runs are shown or the failure is.</returns>
-    internal Task RetryRuns(CancellationToken cancellationToken) => _url is { } url ? Runs.Read(url, Runs.Slug, Runs.Title, cancellationToken) : Task.CompletedTask;
+    internal Task RetryRuns(CancellationToken cancellationToken) => _url is { } url ? ReadRuns(url, Runs.Slug, Runs.Title, cancellationToken) : Task.CompletedTask;
+
+    /// <summary>Reads the open workflow's next page of older runs and appends it (the runs level's Show older runs, #3305).</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that completes when the page is shown or the failure is.</returns>
+    internal Task ShowOlderRuns(CancellationToken cancellationToken) => _url is { } url ? Runs.ShowMore(url, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Reads the open run again (the run level's Try again).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -175,6 +187,8 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     internal void Leave()
     {
         _reads++;
+        Runs.ForgetStarting();   // the start deadlines stop with the page (#3702)
+        Run.ForgetStarting();
         SetLevel(Level.List);
     }
 
@@ -186,13 +200,20 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     {
         SetLevel(Level.Runs);
         CloseEditor();
-        var name = Rows.FirstOrDefault(r => string.Equals(r.Slug, slug, StringComparison.Ordinal))?.NameText ?? slug;
+        var row = Rows.FirstOrDefault(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
+        var name = row?.NameText ?? slug;
+        Runs.NextRunAt = row?.NextRunAt;   // the Schedule card's next-run chip (#3758)
         if (_url is not { } url)
         {
             return Task.CompletedTask;
         }
 
-        var read = Runs.Read(url, slug, name, cancellationToken);   // sets the slug before its first await, so the buttons below read the right row
+        if (!string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
+        {
+            Run.ForgetStarting();   // another workflow: the run page no longer awaits the old one's run (Runs.Read clears its own)
+        }
+
+        var read = ReadRuns(url, slug, name, cancellationToken);   // sets the slug before its first await, so the buttons below read the right row
         ForgetStateNote();
         return read;
     }
@@ -211,7 +232,12 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     /// <summary>Goes up one level: a run to its workflow's runs, runs to the list.</summary>
     internal void Back()
     {
-        SetLevel(_level == Level.Run ? Level.Runs : Level.List);
+        SetLevel(_level is Level.Run or Level.Compare ? Level.Runs : Level.List);
+        if (_level == Level.Runs && _url is { } runsUrl)
+        {
+            _ = ReadRuns(runsUrl, Runs.Slug, Runs.Title, CancellationToken.None);   // a run that ended while its page was open finished on that page only: the table's row catches up (#4504)
+        }
+
         if (_listBehind && _url is { } url)
         {
             // An event came while one run was open: the rows (and the buttons they decide) catch up. The read is not awaited, so until it
@@ -227,58 +253,21 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
             return;
         }
 
-        _level = level;
+        (var left, _level) = (_level, level);
+        ForgetDelete(left == Level.List);   // the confirm was about the workflow on screen: leaving its level closes it. The notice goes only when the list is left
         CloseEditor();   // the sheet edits the workflow it was opened on: leaving the runs level ends it, so Save never writes to the wrong one
         OnChanged(nameof(IsList));
         OnChanged(nameof(ShowsHeaderNew));
         NotifyCrumb();
         OnChanged(nameof(IsRuns));
         OnChanged(nameof(IsRun));
+        OnChanged(nameof(IsCompare));
         OnChanged(nameof(ShowsListHead));
         OnChanged(nameof(ShowsDetailState));
         OnChanged(nameof(DetailStateText));
         OnChanged(nameof(DetailChipWord));
         OnChanged(nameof(DetailChipGlyph));
         OnChanged(nameof(DetailChipTone));
-        NotifyStateButtons();
-    }
-
-    private async Task ReadList(Uri url, CancellationToken cancellationToken)
-    {
-        var read = ++_reads;
-        _listBehind = false;
-        var list = await Api.Workflows(url, cancellationToken).ConfigureAwait(true);
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for since, or the page was left: its answer is the one to show
-        }
-
-        if (list.IsSuccess)
-        {
-            ShowList(list.Value);
-            return;
-        }
-
-        Fail(list.Error);
-    }
-
-    private void Fail(Error error)
-    {
-        var unreadable = string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
-        (IsReading, IsUnreadable) = (false, unreadable);
-        (IsFailed, FailedText) = unreadable ? (false, string.Empty) : (true, Labels.WfFailed(error));
-    }
-
-    private void ShowList(WorkflowList list)
-    {
-        (IsReading, IsUnreadable, IsFailed, FailedText) = (false, false, false, string.Empty);
-        var rows = list.Workflows.Select(w => new WorkflowRowViewModel(w, _clock)).ToList();
-        Patch.To(Rows, rows);
-        (HasHead, Head) = rows.Count == 0 ? (false, string.Empty) : (true, Labels.WfHead(rows.Count, rows.Count(r => r.IsActive)));
-        (IsEmpty, EmptyText) = rows.Count == 0 ? (true, Labels.WfNone) : (false, string.Empty);
-        OnChanged(nameof(ShowsEmpty));
-        OnChanged(nameof(ShowsHeaderNew));
-        NotifyCreate();   // a short id the list now holds is taken
         NotifyStateButtons();
     }
 }

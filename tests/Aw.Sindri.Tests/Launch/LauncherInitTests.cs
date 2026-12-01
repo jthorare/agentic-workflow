@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure;
@@ -43,19 +44,40 @@ public sealed class LauncherInitTests : IDisposable
     {
         var no_gui = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal) { ["TERM_PROGRAM"] = "kitty" }, "kitty") with { IsMac = false }, CancellationToken.None);
         var term = await TerminalDetection.Detect(new DetectionInputs(n => n == "DISPLAY" ? ":97" : n == "TERM_PROGRAM" ? "kitty" : null, (_, _) => ValueTask.FromResult(false), _ => ValueTask.FromResult(false), TerminalTemplates.Load()), CancellationToken.None);
-        var warp = await TerminalDetection.Detect(Detection(_gui, "kitty") with { WarpPresent = _ => ValueTask.FromResult(true) }, CancellationToken.None);
+        var warp = await TerminalDetection.Detect(Detection(_gui) with { WarpPresent = _ => ValueTask.FromResult(true) }, CancellationToken.None);
         var first = await TerminalDetection.Detect(Detection(_gui, "xterm", "kitty"), CancellationToken.None);
         var macNoDisplay = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal), "kitty") with { IsMac = true }, CancellationToken.None);
         var onlyXterm = await TerminalDetection.Detect(Detection(_gui, "xterm"), CancellationToken.None);
         var nothing = await TerminalDetection.Detect(Detection(_gui), CancellationToken.None);
 
         Expect.Equal("print", no_gui.Kind);
-        Expect.Equal("kitty", macNoDisplay.Template?.Id);   // macOS always has a GUI session
+        Expect.Equal("default-terminal", macNoDisplay.Kind);   // macOS always has a GUI session, and without Warp its registered default terminal opens .command files
         Expect.Equal("kitty", term.Template?.Id);
         Expect.Equal("warp", warp.Kind);
         Expect.Equal("kitty", first.Template?.Id);   // terminals.json order, not PATH order
         Expect.Equal("xterm", onlyXterm.Template?.Id);
         Expect.Equal("print", nothing.Kind);
+    }
+
+    [Fact]
+    public async Task Detection_puts_the_default_terminal_before_an_installed_Warp()
+    {
+        static ValueTask<bool> warpPresent(CancellationToken _) => ValueTask.FromResult(true);
+        var otherDefault = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERM_PROGRAM"] = "kitty" }, "kitty", "warp-terminal") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var terminalEnv = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERMINAL"] = "alacritty" }, "alacritty") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var inWarp = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERM_PROGRAM"] = "WarpTerminal" }, "kitty") with { WarpPresent = _ => ValueTask.FromResult(false) }, CancellationToken.None);
+        var warpTerminalEnv = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERMINAL"] = "/usr/bin/warp-terminal" }, "/usr/bin/warp-terminal") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var nothingElse = await TerminalDetection.Detect(Detection(_gui) with { WarpPresent = warpPresent }, CancellationToken.None);
+        var warpBeforePathScan = await TerminalDetection.Detect(Detection(_gui, "xterm") with { WarpPresent = warpPresent }, CancellationToken.None);
+        var mac = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(StringComparer.Ordinal)) with { IsMac = true, WarpPresent = warpPresent }, CancellationToken.None);
+
+        Expect.Equal("kitty", otherDefault.Template?.Id);
+        Expect.Equal("alacritty", terminalEnv.Template?.Id);
+        Expect.Equal(("warp", "from $TERM_PROGRAM"), (inWarp.Kind, inWarp.Reason));
+        Expect.Equal(("warp", "from $TERMINAL"), (warpTerminalEnv.Kind, warpTerminalEnv.Reason));
+        Expect.Equal(("warp", "Warp is installed and no other terminal resolved"), (nothingElse.Kind, nothingElse.Reason));
+        Expect.Equal("warp", warpBeforePathScan.Kind);
+        Expect.Equal("default-terminal", mac.Kind);
     }
 
     [Fact]
@@ -75,6 +97,32 @@ public sealed class LauncherInitTests : IDisposable
         Expect.Equal("kitty", termProgram.Template?.Id);
     }
 
+    [Fact]
+    public async Task Detection_resolves_x_terminal_emulator_through_its_symlink_target()
+    {
+        static DetectionInputs Alternative(string? target, params string[] onPath) =>
+            Detection(_gui, ["x-terminal-emulator", .. onPath]) with { ResolveTarget = (_, _) => ValueTask.FromResult(target) };
+
+        var plain = await TerminalDetection.Detect(Alternative("/usr/bin/mytty"), CancellationToken.None);
+        var warp = await TerminalDetection.Detect(Alternative("/opt/warp/warp-terminal"), CancellationToken.None);
+        var known = await TerminalDetection.Detect(Alternative("/usr/bin/alacritty"), CancellationToken.None);
+        var unresolved = await TerminalDetection.Detect(Alternative(target: null), CancellationToken.None);
+
+        Expect.Equal(("exec-template", "x-terminal-emulator"), (plain.Kind, plain.Template?.Bin));
+        Expect.Sequence(["x-terminal-emulator", "-T", "{title}", "-e", "{cmd...}"], [.. plain.Template!.Argv]);
+        Expect.Equal("warp", warp.Kind);
+        Expect.Equal(("exec-template", "alacritty"), (known.Kind, known.Template?.Id));
+        Expect.Equal("x-terminal-emulator", unresolved.Template?.Bin);
+    }
+
+    [Fact]
+    public async Task Detection_takes_warp_terminal_from_TERM_PROGRAM()
+    {
+        var named = await TerminalDetection.Detect(Detection(new Dictionary<string, string>(_gui, StringComparer.Ordinal) { ["TERM_PROGRAM"] = "warp-terminal" }), CancellationToken.None);
+
+        Expect.Equal("warp", named.Kind);
+    }
+
     private static Dictionary<string, string> WithTerminal(string terminal) => new(_gui, StringComparer.Ordinal) { ["TERMINAL"] = terminal };
 
     [Fact]
@@ -88,6 +136,73 @@ public sealed class LauncherInitTests : IDisposable
         Expect.Equal("exec-template", config.Viewer?.Kind);
         Expect.Equal("xterm", config.Viewer?.Name);
         Expect.True(config.Problem is null && !config.Unusable, config.Problem ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task Init_with_viewer_default_terminal_writes_that_section_and_the_next_read_uses_it()
+    {
+        var report = await Setup(Detection(_gui, "xterm")).Init(new LaunchInitRequest("default-terminal", Force: false, ToStdout: false), CancellationToken.None);
+
+        Expect.True(report.IsSuccess, report.IsError ? report.Error.Message : string.Empty);
+        var config = Catalog().Current;
+        Expect.Equal("default-terminal", config.Viewer?.Kind);
+        Expect.True(config.Viewer?.Name is null && config.Viewer?.Argv is null && config.Problem is null && !config.Unusable);
+    }
+
+    [Fact]
+    public void A_default_terminal_viewer_loads_without_name_or_argv_and_refuses_either()
+    {
+        static Result<LauncherConfig> Read(string viewer) => LauncherConfigFile.Read(LauncherStartup.Builtins(), System.Text.Encoding.UTF8.GetBytes($$"""{ "schema": 1, "viewer": {{viewer}} }"""));
+
+        var bare = Read("""{ "kind": "default-terminal" }""");
+        var named = Read("""{ "kind": "default-terminal", "name": "Rex" }""");
+        var argv = Read("""{ "kind": "default-terminal", "argv": ["rex", "{cmd...}"] }""");
+
+        Expect.Equal("default-terminal", bare.Value.Viewer?.Kind);
+        Expect.True(named.IsError && argv.IsError);
+        Expect.Equal(SindriErrors.LauncherInvalid.Code, named.Error.Code);
+        Expect.Equal(SindriErrors.LauncherInvalid.Code, argv.Error.Code);
+    }
+
+    [Fact]
+    public void A_rex_viewer_loads_without_name_or_argv_and_refuses_either()
+    {
+        static Result<LauncherConfig> Read(string viewer) => LauncherConfigFile.Read(LauncherStartup.Builtins(), System.Text.Encoding.UTF8.GetBytes($$"""{ "schema": 1, "viewer": {{viewer}} }"""));
+
+        var bare = Read("""{ "kind": "rex" }""");
+        var named = Read("""{ "kind": "rex", "name": "Rex" }""");
+        var argv = Read("""{ "kind": "rex", "argv": ["rex", "new", "{cmd...}"] }""");
+
+        Expect.True(bare.IsSuccess, bare.IsError ? bare.Error.Message : string.Empty);
+        Expect.Equal("rex", bare.Value.Viewer?.Kind);
+        Expect.True(named.IsError && argv.IsError);
+        Expect.Equal(SindriErrors.LauncherInvalid.Code, named.Error.Code);
+        Expect.True(named.Error.Message.Contains("rex and print take neither", StringComparison.Ordinal), named.Error.Message);
+        Expect.True(argv.Error.Message.Contains("rex and print take neither", StringComparison.Ordinal), argv.Error.Message);
+    }
+
+    [Fact]
+    public async Task Show_says_rex_is_aw_meta_launchs_viewer_and_sindri_prints()
+    {
+        await File.WriteAllTextAsync(FilePath, """{ "schema": 1, "viewer": { "kind": "rex" } }""", TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);   // why: a group-writable launcher.json is a problem of its own (umask 002 boxes)
+        }
+
+        var report = (await Setup(Detection(_gui, "xterm")).Show(only: null, CancellationToken.None)).Value;
+
+        Expect.Equal(("rex (aw-meta-launch's viewer; Sindri prints the attach command)", "file"), (report.Terminal, report.TerminalSource));
+        Expect.True(report.Problems.Count == 0, string.Join("; ", report.Problems));
+    }
+
+    [Fact]
+    public async Task Init_with_viewer_rex_is_refused_and_names_aw_meta_launch()
+    {
+        var refused = await Setup(Detection(_gui, "xterm")).Init(new LaunchInitRequest("rex", Force: false, ToStdout: false), CancellationToken.None);
+
+        Expect.True(refused.IsError && refused.Error.Message.Contains("aw-meta-launch --init-launcher --viewer rex", StringComparison.Ordinal), refused.IsError ? refused.Error.Message : "written");
+        Expect.True(!File.Exists(FilePath));
     }
 
     [Fact]

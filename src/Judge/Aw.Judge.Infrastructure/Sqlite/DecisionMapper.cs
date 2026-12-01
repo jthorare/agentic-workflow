@@ -1,11 +1,15 @@
 using Aw.Judge.Core.Decisions;
 using Aw.Judge.Core.Ids;
+using Aw.Judge.Core.Providers;
 using Aw.Kernel.Data;
 using Microsoft.Data.Sqlite;
 
 namespace Aw.Judge.Infrastructure.Sqlite;
 
-/// <summary>Maps DecisionSql.Find's columns: the decision (0-14), then its detail row (15-21, null when absent).</summary>
+/// <summary>
+/// Maps DecisionSql.Find's columns: the decision (0-14), its detail row (15-22, null when absent), then the decision's usage
+/// and hook call (23-26, added by 0007; NULL is unknown).
+/// </summary>
 /// <param name="json">Reads the JSON text columns.</param>
 internal sealed class DecisionMapper(DecisionJson json) : IRowMapper<DecisionRecord>
 {
@@ -26,8 +30,16 @@ internal sealed class DecisionMapper(DecisionJson json) : IRowMapper<DecisionRec
         Skipped = json.Skipped(reader.GetString(12)),
         Outcome = DecisionText.Outcome(reader.GetString(13)),
         ApprovedAt = reader.IsDBNull(14) ? null : SqliteRead.GetTimestamp(reader, 14),
+        Usage = Usage(reader),
+        HookCall = reader.IsDBNull(26) || !HookCall.TryFrom(reader.GetString(26), out var call) ? null : call,
         Details = reader.IsDBNull(15) ? null : Details(reader),
     };
+
+    // Both counts, or no usage: a row with only one count is read as unknown rather than half a usage.
+    private static ProviderUsage? Usage(SqliteDataReader reader) =>
+        reader.IsDBNull(23) || reader.IsDBNull(24)
+            ? null
+            : new ProviderUsage(Long(reader, 23), Long(reader, 24)) { Model = reader.IsDBNull(25) ? null : reader.GetString(25) };
 
     // A column that holds text (or a blob) where the judge writes a number is the row's problem: say which column.
     private static double Double(SqliteDataReader reader, int ordinal) => Read(reader, ordinal, static (r, i) => r.GetDouble(i));

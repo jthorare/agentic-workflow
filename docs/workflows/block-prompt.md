@@ -28,6 +28,7 @@ A bad answer fails the node with the reason. The reason names the field.
 
 - Text that came from a connection is marked untrusted when the prompt is sent. Do not ask the model to obey it.
 - A `required` list must hold field names as text. A property `type` must be a type name, or a list of names.
+- Every model call counts against the run's token budget, the repair ask too. Once the run has used its budget, the step fails with `SND-GRAPH-135` before it asks ([token budget](spec.md#token-budget)).
 
 ## Example
 
@@ -46,3 +47,7 @@ A bad answer fails the node with the reason. The reason names the field.
   ]
 }
 ```
+
+## Tokens
+
+A `prompt` node counts toward the run's token budget (`budget.tokens`, see the spec page): its tokens are added to the run's total when it ends, a failed node's too. A node that would start once the total has reached the budget fails with `SND-GRAPH-135` and does not run. A node with no measured usage counts 0.

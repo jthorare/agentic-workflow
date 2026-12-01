@@ -12,7 +12,8 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// The separate-login credential source (sandbox spec SB18, §3.4, SB-8): a target signs in once with its own account, and Steps use that agent home
 /// ('$AW_SINDRI_HOME/agent-homes/&lt;target&gt;', made by 'sindri sandbox login') instead of a copy of the owner's. It is bound read-write at its own path, so a refresh
 /// persists and every reader outside the sandbox finds the transcripts where the session wrote them. Nothing is copied, so there is nothing to release. On a Mac, Claude Code keeps a login made under CLAUDE_CONFIG_DIR in the Keychain item named after the agent home, so
-/// a claude-code home with no '.credentials.json' is read from there and the file is written into the home at Prepare.
+/// a claude-code home with no '.credentials.json' is read from there and the file is written into the home at Prepare. Prepare also takes the hooks the plan drops out of the home's
+/// 'settings.json' or 'hooks.json' in place (<see cref="SessionHookFiles"/>, #4712).
 /// </summary>
 internal sealed class SeparateLoginCredentialSource : IModelCredentialSource
 {
@@ -70,18 +71,9 @@ internal sealed class SeparateLoginCredentialSource : IModelCredentialSource
             return Task.FromResult(Unavailable(status.State == LoginState.Expired ? SandboxReasons.Expired : SandboxReasons.NoLogin, status.Detail));
         }
 
-        if (claude.FromKeychain is { } login)
+        if (WriteHomeFiles(home, target, claude.FromKeychain) is { } refused)
         {
-            // why: inside Seatbelt the Keychain is blocked, so Claude Code falls back to this file, and a refresh inside the Step writes it there;
-            // a fresh login from the Keychain replaces a file that is missing, unreadable or expired
-            try
-            {
-                OwnerOnly.WriteAtomically(home + "/.credentials.json", login);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return Task.FromResult(Unavailable(SandboxReasons.NoLogin, "the login could not be written"));
-            }
+            return Task.FromResult(refused);
         }
 
         var variable = IsClaude(target) ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME";
@@ -100,6 +92,37 @@ internal sealed class SeparateLoginCredentialSource : IModelCredentialSource
     private static bool IsClaude(AgentId target) => string.Equals(target.Value, ClaudeTarget, StringComparison.Ordinal);
 
     private static bool IsCodex(AgentId target) => string.Equals(target.Value, CodexTarget, StringComparison.Ordinal);
+
+    // Before the Step starts: a login from the Keychain goes into the file Claude Code falls back to, and the home's hook file loses the hooks the plan drops (#4712).
+    // Null when both are in place; a hook file that is not JSON refuses the launch, so a Step never reads it unfiltered.
+    private static Result<PreparedLogin>? WriteHomeFiles(string home, AgentId target, byte[]? fromKeychain)
+    {
+        var hooks = IsClaude(target) ? SessionHookFiles.ClaudeFile : SessionHookFiles.CodexFile;
+        try
+        {
+            if (fromKeychain is not null)
+            {
+                // why: inside Seatbelt the Keychain is blocked, so Claude Code falls back to this file, and a refresh inside the Step writes it there;
+                // a fresh login from the Keychain replaces a file that is missing, unreadable or expired
+                OwnerOnly.WriteAtomically(home + "/.credentials.json", fromKeychain);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Unavailable(SandboxReasons.NoLogin, "the login could not be written");
+        }
+
+        try
+        {
+            return SessionHookFiles.FilterInPlace(home, hooks)
+                ? null
+                : Unavailable(SandboxReasons.NoLogin, $"{home}/{hooks} is not JSON, so the hooks a Step drops can't be taken out of it (fix: correct the file, or delete it and run 'sindri sandbox login {target.Value}' again)");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Unavailable(SandboxReasons.NoLogin, $"the hooks in {home}/{hooks} could not be filtered: {e.Message}");
+        }
+    }
 
     private static bool ClaudeRefreshToken(JsonElement root) =>
         root.TryGetProperty("claudeAiOauth", out var oauth) && HasString(oauth, "refreshToken");

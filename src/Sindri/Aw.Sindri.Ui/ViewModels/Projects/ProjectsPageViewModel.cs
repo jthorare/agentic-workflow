@@ -61,6 +61,9 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     /// <summary>True when there are cards and a sentence: the banner.</summary>
     public bool IsBanner { get; private set => Set(ref field, value); }
 
+    /// <summary>Whether the banner is a plain note, not an error (#4588): the served tone is "note"; a missing or unknown tone keeps the red look.</summary>
+    public bool BannerIsNote { get; private set => Set(ref field, value); }
+
     /// <summary>True when the quiet "Linear not connected" line shows instead of a red box (#3719).</summary>
     public bool ShowsLinearNote { get; private set => Set(ref field, value); }
 
@@ -89,6 +92,17 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
 
     /// <summary>True when the page is wide enough for the Items and Target columns and the health reason; narrower, a row keeps its name, PRs, Blocked on and Active.</summary>
     public bool ShowsWide { get; private set => Set(ref field, value); } = true;
+
+    /// <summary>True when the page is wide enough for the words Sort and Group in the bar's two menu buttons; narrower, the buttons show only their values.</summary>
+    public bool ShowsBarLabels
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(SearchPlaceholder));
+        }
+    } = true;
 
     /// <summary>The last read's failure line; empty when the last read worked.</summary>
     public string Error { get; private set => Set(ref field, value); } = string.Empty;
@@ -126,6 +140,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     {
         ShowsAgents = width >= Labels.ProjectsAgentsFrom;
         ShowsWide = width >= Labels.ProjectsWideFrom;
+        ShowsBarLabels = width >= Labels.ProjectsBarLabelsFrom;
     }
 
     /// <summary>Re-reads the list (on connect and on every event); while the page isn't shown it only remembers where the API is.</summary>
@@ -219,6 +234,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         IsLinearMissing = string.Equals(list.EmptyCode, "linear-missing", StringComparison.Ordinal);
         ShowsLinearNote = list.Projects.Count > 0 && IsLinearMissing;
         IsBanner = list.Projects.Count > 0 && list.Empty is not null && !ShowsLinearNote;
+        BannerIsNote = string.Equals(list.EmptyTone, "note", StringComparison.Ordinal);
         FactsMissing = ProjectRows.FactsMissing(list);
         DefaultView(list);
         _list = list;

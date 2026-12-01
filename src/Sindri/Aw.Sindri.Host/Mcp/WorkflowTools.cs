@@ -33,6 +33,9 @@ internal static partial class WorkflowTools
     /// <summary>workflow_run's name.</summary>
     internal const string Run = "workflow_run";
 
+    /// <summary>workflow_rerun's name.</summary>
+    internal const string Rerun = "workflow_rerun";
+
     /// <summary>workflow_cancel's name.</summary>
     internal const string Cancel = "workflow_cancel";
 
@@ -123,7 +126,7 @@ internal static partial class WorkflowTools
     private static Tool DeleteTool { get; } = new()
     {
         Name = Delete,
-        Description = "Archive a workflow: it leaves the list and turns off for good. Its revisions and runs stay readable.",
+        Description = "Delete a workflow that is off and has no run in flight (an active one is SND-GRAPH-114, one with a run going SND-GRAPH-115): it leaves the list for good, its revisions and runs stay readable and its resources are deleted. The answer says how many runs stayed, how many bytes were freed and which resources could not be deleted.",
         InputSchema = ContextTools.Schema(new JsonObject { ["slug"] = ContextTools.Property("string", SlugText) }, required: ["slug"]),
         Annotations = Write(destructive: true),
     };
@@ -131,12 +134,27 @@ internal static partial class WorkflowTools
     private static Tool RunTool { get; } = new()
     {
         Name = Run,
-        Description = "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions.",
+        Description = "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, "
+            + "the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", SlugText),
             ["payload"] = ContextTools.Property("object", "What the manual trigger hands on, a JSON object"),
+            ["revision"] = ContextTools.Property("integer", "A saved revision to run once instead of the active one (workflow_get shows the newest); the active revision does not change", minimum: 1),
         }, required: ["slug"]),
+        Annotations = Write(),
+    };
+
+    private static Tool RerunTool { get; } = new()
+    {
+        Name = Rerun,
+        Description = "Re-run an ended run from one step: a new run of that run's revision. The steps before 'from' keep their stored output, 'from' and the steps after it run again. Refused while the run is in flight (SND-GRAPH-125), when an earlier step did not succeed (SND-GRAPH-126), when every step before 'from' was skipped on a dead branch (SND-GRAPH-127), or for a step inside a for_each body (re-run from the for_each step). Answers started, queued or skipped like workflow_run.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["run"] = ContextTools.Property("string", "The ended run to start from, '<slug>@<revision>:<occurrence>'"),
+            ["from"] = ContextTools.Property("string", "The node id of the step to run first again"),
+            ["input"] = ContextTools.Property("object", "A JSON object that replaces the step's stored input (the engine does not read it yet)"),
+        }, required: ["run", "from"]),
         Annotations = Write(),
     };
 
@@ -168,6 +186,6 @@ internal static partial class WorkflowTools
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
-    /// <summary>The eleven tools.</summary>
-    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, CancelTool, DocsTool, BlocksTool];
+    /// <summary>The twelve tools.</summary>
+    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, RerunTool, CancelTool, DocsTool, BlocksTool];
 }

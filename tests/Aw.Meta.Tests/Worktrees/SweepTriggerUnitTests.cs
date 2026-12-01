@@ -1,6 +1,8 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Meta.Core;
+using Aw.Meta.Core.Commands;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Watch;
 using Aw.Meta.Features.MergeRun;
@@ -41,6 +43,29 @@ public sealed class SweepTriggerUnitTests
         Assert.True(result.IsSuccess);
         Assert.Equal((true, "sha", null), (result.Value.Merged, result.Value.Sha, result.Value.Worktrees));
         Assert.Empty(_world.Log.Lines);
+    }
+
+    // Issue 4604: a tree its lane kept with worktree-keep (git worktree lock) stays, and the merge-run line names it and the lane's reason.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_merge_line_names_a_locked_tree_and_its_reason()
+    {
+        const string lane = "/work/.claude/worktrees/lane";
+        _ = _world.Runner
+            .When("git fetch", string.Empty)
+            .When("rev-parse --verify --quiet origin/main", "mainsha\n")
+            .When("worktree list --porcelain", "worktree /work\nHEAD aaaaaaa\nbranch refs/heads/main\n\nworktree " + lane + "\nHEAD bbbbbbb\nbranch refs/heads/feat\nlocked shots queued\n")
+            .When("gh pr list", "[{\"number\":7,\"state\":\"MERGED\",\"headRefName\":\"feat\",\"headRefOid\":\"bbbbbbb\",\"mergedAt\":\"" + A.At(90).ToString("O", CultureInfo.InvariantCulture) + "\"}]")
+            .When("--not origin/main", "0\n")
+            .When("--not --remotes", "0\n")
+            .When("status --porcelain", string.Empty)
+            .When("rev-parse --show-toplevel", request => new CommandResult(0, request.Cwd + "\n", string.Empty, TimedOut: false));
+        _world.WorktreeFiles.Touch(lane, A.At(60));
+        await _world.Ready();
+
+        var result = await new SweepAfterMergeService(new FakeMerge(merged: true), _world.Config, _world.Sweeper).Handle(new MergeRunRequest(7), CancellationToken.None);
+
+        Assert.Equal("WORKTREES merge-run #7: removed 0; kept 1 (" + lane + ": locked (git worktree lock): shots queued)", result.Value.Worktrees);
+        Assert.DoesNotContain(_world.Runner.Lines, l => l.Contains("worktree move", StringComparison.Ordinal) || l.Contains("worktree remove", StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]

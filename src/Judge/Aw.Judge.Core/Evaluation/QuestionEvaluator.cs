@@ -42,7 +42,7 @@ public sealed partial class QuestionEvaluator(IDecisionLog log, IInputRedactor r
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(rawInput);
         var (rawNode, wellFormed) = RawNode(rawInput);
-        var run = new EvaluationRun(DecisionId.From(ids.NewId().ToString()), clock.GetUtcNow(), rawNode) { SessionId = context.SessionId, Generic = wellFormed ? GenericImages.From(rawNode) : null };
+        var run = new EvaluationRun(DecisionId.From(ids.NewId().ToString()), clock.GetUtcNow(), rawNode) { SessionId = context.SessionId, HookCall = context.HookCall, Generic = wellFormed ? GenericImages.From(rawNode) : null };
         var settings = context.Override;
         if (settings is { Enabled: false })
         {
@@ -285,6 +285,7 @@ public sealed partial class QuestionEvaluator(IDecisionLog log, IInputRedactor r
             RulesOpinion = opinion,
             Agreement = agreement,
             SentImages = answer.SentImages,
+            Usage = answer.Usage,
         };
     }
 }

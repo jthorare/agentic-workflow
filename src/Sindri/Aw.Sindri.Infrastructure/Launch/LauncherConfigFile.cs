@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -14,7 +15,7 @@ internal static class LauncherConfigFile
 {
     internal static readonly System.Text.Json.JsonSerializerOptions Json = AwJson.CreateOptions(LauncherJsonContext.Default);
 
-    private static readonly string[] _viewerKinds = ["warp", "exec-template", "print"];
+    private static readonly string[] _viewerKinds = ["warp", "default-terminal", "rex", "exec-template", "print"];
     private static readonly string[] _hostKinds = ["tmux", "none", "t3"];
 
     /// <summary>The catalog and the sessions section from the built-ins and an optional user file.</summary>
@@ -69,7 +70,7 @@ internal static class LauncherConfigFile
 
         var template = v.Kind == "exec-template";
         return template != (v.Name is { Length: > 0 } && v.Argv is { Count: > 0 }) || (!template && (v.Name is not null || v.Argv is not null))
-            ? "viewer: exec-template needs name and argv; warp and print take neither"
+            ? "viewer: exec-template needs name and argv; warp, default-terminal, rex and print take neither"
             : AgentSections.Argv(v.Argv, "viewer.argv");
     }
 
@@ -96,8 +97,18 @@ internal static class LauncherConfigFile
 
         return s.PollSeconds is < 1 or > 30
             ? "sessions.pollSeconds is 1 to 30"
+            : s.Scope is not null && ScopeOf(s.Scope) is null
+            ? "sessions.scope is 'all' or 'own'"
             : (s.Providers ?? []).FirstOrDefault(static id => !AgentId.TryFrom(id, out _)) is { } bad ? $"sessions.providers: '{bad}' isn't an agent id" : null;
     }
+
+    /// <summary>The scope a 'sessions.scope' value names, or null for any other text.</summary>
+    internal static SessionScope? ScopeOf(string value) => value switch
+    {
+        "all" => SessionScope.All,
+        "own" => SessionScope.Own,
+        _ => null,
+    };
 
     private static Result<IReadOnlyList<AgentEntry>> Agents(Dictionary<string, AgentSection> builtins, Dictionary<string, AgentSection>? added)
     {

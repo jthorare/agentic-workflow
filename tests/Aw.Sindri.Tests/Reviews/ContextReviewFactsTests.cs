@@ -1,4 +1,9 @@
 using System.Text.Json;
+using Aw.Connectors.Core.GitHub;
+using Aw.Connectors.Features;
+using Aw.Connectors.Infrastructure.GitHub;
+using Aw.Connectors.Testing;
+using Aw.Connectors.Testing.GitHub;
 using Aw.Context.Core.Audience;
 using Aw.Context.Core.ConceptSynthesis;
 using Aw.Context.Core.Engine;
@@ -17,7 +22,9 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.ReviewListFacts;
+using Aw.Sindri.Host.IndexSources;
 using Aw.Sindri.Tests.Workflow.Blocks.Input;
+using Microsoft.Extensions.DependencyInjection;
 using RecordKey = Aw.Context.Core.Sources.RecordKey;
 
 namespace Aw.Sindri.Tests.Reviews;
@@ -74,6 +81,39 @@ public sealed class ContextReviewFactsTests
         Assert.False(web.ReviewersRead);
         Assert.Equal(("github", true, null), (snapshot.Github!.Source, snapshot.Github.Usable, snapshot.Github.LastCode));
         Assert.Equal(["owner:library", "repo:acme/api", "repo:acme/web"], _context.AskedAudience!.Allowed.Select(static k => k.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    /// <summary>#4520: a head branch and a merge flag travel GitHub's JSON -> GitHubWire.ReadPull -> the connector -> ConnectorFeed.Pull -> the stored PullFacts -> the review list's ReviewPull; a dropped argument anywhere ends in a null here.</summary>
+    [Fact]
+    public async Task A_head_branch_and_merge_flag_in_GitHubs_reply_reach_the_review_list_through_the_whole_chain()
+    {
+        await Approve();
+        using var caller = _h.Callers.EnterService("reviews-test");
+        var server = new FakeGitHubServer()
+            .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest())
+            .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x"));
+        var reader = new GitHubClient(new HttpClient(server), new GitHubClientSettings(), new PublicHost(), TimeProvider.System);
+        var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton<IGitHubReader>(reader).AddConnectorsFeatures().BuildServiceProvider();
+        var settings = GitHubSettings.Create(["acme/api"], token: null, host: null, allowPrivateHost: false, commentCap: null).Value;
+        var connector = provider.GetRequiredService<IGitHubConnectorFactory>().Create(settings, reader, TimeSpan.FromDays(30));
+        var feed = new ConnectorFeed(SourceId.From("github"), connector, new ProfileRepoMap(["acme/api"], [ContextRepoName.From("api")]).Place);
+
+        var item = Assert.Single((await feed.Pull(new RecordPull(After: null, Limit: 50, NotBefore: null), Ct)).Value.Items);
+        _context.Pulls = [Pull(item.Key.Value, RecordState.Open, item.Pull)];
+        var snapshot = (await Facts().Read(Ct)).Value;
+
+        var pull = Assert.Single(snapshot.Pulls);
+        Assert.Equal(("feat/x", false), (pull.HeadRef, pull.Mergeable));
+    }
+
+    private sealed class PublicHost : IHostResolver
+    {
+        public ValueTask<IReadOnlyList<System.Net.IPAddress>> Resolve(string host, CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<System.Net.IPAddress>>([System.Net.IPAddress.Parse("140.82.112.5")]);
+    }
+
+    private sealed class FakeNow(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     [Fact]

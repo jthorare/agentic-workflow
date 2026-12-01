@@ -223,4 +223,32 @@ public sealed class ZoomViewTests
         var far = new ZoomView(1, 0, 0).PanBy(-5000, 0).Kept(stage, world);
         Assert.Equal(120 - 1360, far.X + (world.X * far.Scale), 6);
     }
+
+    [Fact]
+    public void A_zoom_the_camera_is_still_on_is_fitted_again_when_the_stage_changes()
+    {
+        var zoomed = new ZoomView(1.142, 10, -20);
+
+        Assert.True(ZoomView.ZoomNeedsRefit(zoomed, new Size(1024, 466), zoomed, new Size(1024, 446)));
+    }
+
+    [Fact]
+    public void A_zoom_on_an_unchanged_stage_is_left_alone()
+    {
+        var zoomed = new ZoomView(1.142, 10, -20);
+
+        Assert.False(ZoomView.ZoomNeedsRefit(zoomed, new Size(1024, 446), zoomed, new Size(1024, 446)));
+    }
+
+    [Fact]
+    public void A_camera_the_person_moved_off_the_zoom_is_never_fitted_again()
+    {
+        var zoomed = new ZoomView(1.142, 10, -20);
+
+        Assert.False(ZoomView.ZoomNeedsRefit(zoomed, new Size(1024, 466), zoomed with { X = 40 }, new Size(1024, 446)));
+    }
+
+    [Fact]
+    public void No_kept_zoom_means_no_refit() =>
+        Assert.False(ZoomView.ZoomNeedsRefit(zoomed: null, zoomedStage: default, ZoomView.Identity, new Size(1024, 446)));
 }

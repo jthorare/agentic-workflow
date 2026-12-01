@@ -16,6 +16,7 @@ using Aw.Sindri.Features.DeleteWorkflow;
 using Aw.Sindri.Features.ListWorkflowBlocks;
 using Aw.Sindri.Features.PauseWorkflow;
 using Aw.Sindri.Features.ReplaceWorkflow;
+using Aw.Sindri.Features.RerunWorkflowRun;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Features.SearchWorkflowDocs;
 using Aw.Sindri.Features.ValidateWorkflow;
@@ -42,6 +43,7 @@ internal static partial class WorkflowTools
         Pause => CallPause(services, arguments, ct),
         Delete => CallDelete(services, arguments, ct),
         Run => CallRun(services, arguments, ct),
+        Rerun => CallRerun(services, arguments, ct),
         Cancel => CallCancel(services, arguments, ct),
         Docs => CallDocs(services, arguments, ct),
         Blocks => CallBlocks(services, arguments, ct),
@@ -164,21 +166,49 @@ internal static partial class WorkflowTools
         }
 
         var answer = await services.GetRequiredService<IService<DeleteWorkflowRequest, DeleteWorkflowResponse>>().Handle(new DeleteWorkflowRequest(slug.Value, By(services)), ct).ConfigureAwait(false);
-        return McpResults.From(services, answer, static gone => gone.Slug.Value + " is archived");
+        return McpResults.From(services, answer, static gone => gone.Sentence());
     }
 
     private static async ValueTask<CallToolResult> CallRun(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var slug = McpArguments.Only(Run, arguments, ["slug", "payload"]) is { } refused ? refused : Slug(Run, arguments);
-        var payload = Json(Run, arguments, "payload", JsonValueKind.Object);
-        if (slug.IsError || payload.IsError)
+        var request = BindRun(services, arguments);
+        if (request.IsError)
         {
-            return McpResults.Failure(services, slug.IsError ? slug.Error : payload.Error);
+            return McpResults.Failure(services, request.Error);
         }
 
-        var caller = services.GetRequiredService<ICallerContextAccessor>().Current;
-        var answer = await services.GetRequiredService<IService<RunWorkflowRequest, RunWorkflowResponse>>().Handle(new RunWorkflowRequest(slug.Value, payload.Value, caller?.Actor ?? "owner"), ct).ConfigureAwait(false);
+        var answer = await services.GetRequiredService<IService<RunWorkflowRequest, RunWorkflowResponse>>().Handle(request.Value, ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static started => $"{started.Status} {started.Run.Value}{(started.Reason is null ? string.Empty : ": " + started.Reason)}");
+    }
+
+    // The slug, the payload and the optional revision to run once (#3691; a whole number of 1 or more, so a wrap past int is refused here, not run).
+    private static Result<RunWorkflowRequest> BindRun(IServiceProvider services, IDictionary<string, JsonElement>? arguments)
+    {
+        var slug = McpArguments.Only(Run, arguments, ["slug", "payload", "revision"]) is { } refused ? refused : Slug(Run, arguments);
+        var payload = Json(Run, arguments, "payload", JsonValueKind.Object);
+        var revision = McpArguments.OptionalLong(Run, arguments, "revision", min: 1, max: int.MaxValue);
+        if (slug.IsError || payload.IsError || revision.IsError)
+        {
+            return slug.IsError ? slug.Error : payload.IsError ? payload.Error : revision.Error;
+        }
+
+        return new RunWorkflowRequest(slug.Value, payload.Value, By(services), (int?)revision.Value);
+    }
+
+    private static async ValueTask<CallToolResult> CallRerun(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var run = McpArguments.Only(Rerun, arguments, ["run", "from", "input"]) is { } refused
+            ? refused
+            : McpArguments.RequiredString(Rerun, arguments, "run", "morning-check@3:12").Bind(WorkflowReadEndpoints.Run);
+        var from = McpArguments.RequiredString(Rerun, arguments, "from", "send-digest");
+        var input = Json(Rerun, arguments, "input", JsonValueKind.Object);
+        if (run.IsError || from.IsError || input.IsError)
+        {
+            return McpResults.Failure(services, run.IsError ? run.Error : from.IsError ? from.Error : input.Error);
+        }
+
+        var answer = await services.GetRequiredService<IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>>().Handle(new RerunWorkflowRunRequest(run.Value, from.Value, input.Value, By(services)), ct).ConfigureAwait(false);
+        return McpResults.From(services, answer, static started => $"{started.Status} {started.Run.Value} from {started.Source.Value}");
     }
 
     private static async ValueTask<CallToolResult> CallCancel(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

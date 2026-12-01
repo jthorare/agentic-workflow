@@ -56,7 +56,7 @@ aw_install_failopen_lib "$HOOKS_DIR"
 # hook before it can say so (#3778).
 cp "$ROOT/config/hooks/done-gate.sh" "$HOOKS_DIR/done-gate.sh"
 chmod +x "$HOOKS_DIR/done-gate.sh"
-STOP_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/done-gate.sh # aw:done-gate" '{hooks:[{type:"command",command:$c,timeout:25}]}')
+STOP_ENTRY=$(jq -nc --arg c "$(aw_claude_hook_cmd "$HOOKS_DIR" aw:done-gate done-gate.sh) # aw:done-gate" '{hooks:[{type:"command",command:$c,timeout:25}]}')
 merge_hook "$SETTINGS_FILE" Stop aw:done-gate "$STOP_ENTRY"
 
 # done-gate-annotate.sh only ever calls `judge brief get` (a plain sqlite

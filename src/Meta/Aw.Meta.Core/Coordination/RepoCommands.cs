@@ -37,6 +37,14 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <returns>The trimmed output, or AW-META-012 / AW-META-009.</returns>
     public ValueTask<Result<string>> Git(string cwd, params string[] args) => Run(cwd, ["git", .. args]);
 
+    /// <summary>
+    /// Lists the repo's worktrees with "git worktree list --porcelain", the whole output kept. Any other call keeps the last 64 KB of its
+    /// output, and a list of some 500 worktrees is longer: cut, it lost the main worktree and the trees git lists first (issue 4604).
+    /// </summary>
+    /// <param name="repo">A directory of the repo.</param>
+    /// <returns>The porcelain output, or AW-META-012 / AW-META-009.</returns>
+    public ValueTask<Result<string>> WorktreeList(string repo) => Run(repo, ["git", "worktree", "list", "--porcelain"], int.MaxValue);
+
     /// <summary>Runs gh in a directory.</summary>
     /// <param name="cwd">The working directory.</param>
     /// <param name="args">The arguments after "gh".</param>
@@ -52,6 +60,16 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
     {
         var json = await Gh(repo, "pr", "view", Number(pr), "--json", fields).ConfigureAwait(false);
         return json.IsError ? json.Error : GhJson.View(json.Value) is { } view ? view : Unexpected("gh pr view");
+    }
+
+    /// <summary>Reads one pull request with the fields a `gh pr list` row holds, by running `gh pr view &lt;n&gt; --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName` (#4554).</summary>
+    /// <param name="repo">The repo directory.</param>
+    /// <param name="pr">The pull request number.</param>
+    /// <returns>The pull request, or an error.</returns>
+    public async ValueTask<Result<PrView>> Summary(string repo, int pr)
+    {
+        var json = await Gh(repo, "pr", "view", Number(pr), "--json", "state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName").ConfigureAwait(false);
+        return json.IsError ? json.Error : GhJson.Pull(json.Value, pr) is { } view ? view : Unexpected("gh pr view");
     }
 
     /// <summary>Reads what a CI gate needs of a pull request: its head, base branch, review decision and merge state.</summary>
@@ -215,9 +233,9 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
         return json.IsError ? json.Error : GhJson.MergeCommit(json.Value) is { } sha ? sha : Unexpected("gh pr view --json mergeCommit");
     }
 
-    private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv)
+    private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv, int tailCharacters = CommandRequest.DefaultTailCharacters)
     {
-        var ran = await runner.Run(new CommandRequest(argv, _limit) { Cwd = cwd }, _cancellation).ConfigureAwait(false);
+        var ran = await runner.Run(new CommandRequest(argv, _limit) { Cwd = cwd, TailCharacters = tailCharacters }, _cancellation).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;

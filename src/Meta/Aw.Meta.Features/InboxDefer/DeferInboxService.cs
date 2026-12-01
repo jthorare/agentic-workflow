@@ -19,7 +19,11 @@ internal sealed class DeferInboxService(IMessageStore messages, TimeProvider clo
             return MetaErrors.Invalid.With($"can't read '{request.Until}' as a time; use +30m, +2h, +1d or an ISO 8601 time");
         }
 
-        var resolved = await messages.Resolve(request.Id, new MessageResolution(MessageResolutionKind.Deferred, request.Reason.Trim(), until), cancellationToken).ConfigureAwait(false);
+        // The not-owner mark sticks once a message has it (#4623).
+        var all = await messages.Messages(cancellationToken).ConfigureAwait(false);
+        var marked = all.IsSuccess && all.Value.FirstOrDefault(m => m.Id == request.Id) is { Resolution.NotOwner: true };
+        var resolution = new MessageResolution(MessageResolutionKind.Deferred, request.Reason.Trim(), until) { NotOwner = marked };
+        var resolved = await messages.Resolve(request.Id, resolution, cancellationToken).ConfigureAwait(false);
         return resolved.IsError ? resolved.Error : new DeferInboxResponse(request.Id, until);
     }
 }

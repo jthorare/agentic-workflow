@@ -201,7 +201,7 @@ public sealed class LaneRecycleTests
 
         Assert.True(result.IsSuccess);
         Assert.True(result.Value.DryRun);
-        Assert.Equal(5, result.Value.Steps.Count);
+        Assert.Equal(6, result.Value.Steps.Count);
         Assert.Empty(_world.Panes.Woken);
         Assert.Empty(_world.Log.Lines);
         Assert.Equal(487_000L, result.Value.OldTokens);

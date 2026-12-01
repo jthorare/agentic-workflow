@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Meta.Core.Events;
 using Aw.Meta.Core.Ports;
 
@@ -14,4 +15,10 @@ public sealed class MetaEventSink(IMetaEventStore store)
     public async ValueTask Emit(MetaEvent metaEvent, CancellationToken cancellationToken) =>
         // Advisory, like the running log: the command's own work is done, and a missed event is rebuilt from the next snapshot.
         _ = await store.Append(metaEvent, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Appends one event and says whether it worked, for a caller that must not lose the event.</summary>
+    /// <param name="metaEvent">The event.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The new event's id, or the store's error.</returns>
+    public ValueTask<Result<long>> Append(MetaEvent metaEvent, CancellationToken cancellationToken) => store.Append(metaEvent, cancellationToken);
 }

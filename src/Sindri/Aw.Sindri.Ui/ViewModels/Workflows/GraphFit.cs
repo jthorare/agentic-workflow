@@ -27,8 +27,35 @@ internal static class GraphFit
     internal static GraphFitResult Compute(GraphFitInput input, double canvasWidth, double canvasHeight, double textScale)
     {
         ArgumentNullException.ThrowIfNull(input);
+        var fit = FitAt(input, canvasWidth, canvasHeight, textScale, 100);
+
+        // #4149: while the map shows, no card column may sit under it. A layout that reaches into the map's gutter wraps again at the width left of it; that only
+        // makes the graph taller, so the map still shows and nothing flips back. A layout that already leaves the gutter free is kept.
+        // The narrower wrap never fits at a larger zoom (narrower and taller), so its ladder starts at the first fit's zoom, not at 100 % (#4191). That holds while
+        // GraphZoom.MapShowsPast is over 1: NeedsGutter needs the map shown, the map shows only past MapShowsPast times the canvas at the fit's zoom, and FitAt
+        // returns above its floor only when the graph fits inside 1 times the canvas, so a fit that needs the gutter already stopped at the floor (#4214).
+        return NeedsGutter(fit, canvasWidth, canvasHeight) ? FitAt(input, Math.Max(1, canvasWidth - GraphZoom.MapGutterFor(canvasWidth)), canvasHeight, textScale, Percent(fit.Zoom)) : fit;
+    }
+
+    private static bool NeedsGutter(GraphFitResult fit, double canvasWidth, double canvasHeight)
+    {
+        if (fit.Cards.Count == 0)
+        {
+            return false;
+        }
+
+        var right = fit.Cards.Values.Max(c => c.X + c.Width);
+        var bottom = fit.Cards.Values.Max(c => c.Y + c.Height);
+        return GraphZoom.MapShown(right, bottom, fit.Zoom, (canvasWidth, canvasHeight)) && (right * fit.Zoom) > canvasWidth - GraphZoom.MapGutterFor(canvasWidth) + 0.5;
+    }
+
+    private static int Percent(double zoom) => (int)Math.Round(zoom * 100, MidpointRounding.AwayFromZero);
+
+    // The largest zoom from startPercent down to the 12 px floor at which the layout wrapped at this width fits the canvas.
+    private static GraphFitResult FitAt(GraphFitInput input, double canvasWidth, double canvasHeight, double textScale, int startPercent)
+    {
         var floor = Floor(textScale);
-        var percent = 100;
+        var percent = startPercent;
         while (true)
         {
             var zoom = percent / 100.0;
@@ -61,6 +88,48 @@ internal static class GraphFit
         // Lanes come in threes per row gap: down the right pad, left along the gap, down the left pad.
         var (down, across) = (fit.ReturnLanes[3 * row], fit.ReturnLanes[(3 * row) + 1]);
         return [new GraphPoint(down.X, start.Y), new GraphPoint(down.X, across.Y), new GraphPoint(across.X, across.Y), new GraphPoint(across.X, end.Y)];
+    }
+
+    /// <summary>Where the <paramref name="slot"/>-th of <paramref name="slots"/> wrapped edges of one fork leaves its card: the first takes the lowest exit, so the later ones pass above its way down and nothing crosses at the card (#4470).</summary>
+    /// <param name="start">The card's right middle.</param>
+    /// <param name="slot">This edge's place among the fork's wrapped edges, from 0 (true before false).</param>
+    /// <param name="slots">How many wrapped edges the fork has.</param>
+    /// <param name="u">The text scale.</param>
+    /// <returns>The exit point; the right middle itself for a fork with one wrapped edge.</returns>
+    internal static GraphPoint Exit(GraphPoint start, int slot, int slots, double u) => slots <= 1 ? start : new GraphPoint(start.X, start.Y + ((((slots - 1) / 2.0) - slot) * 10 * u));
+
+    /// <summary>The corners of one of the wrapped edges that leave one fork (#4470): each takes its own lane, nested like the arms of a U: the first is innermost (its way down nearest the cards, its
+    /// lane highest, its way into the left pad rightmost) and the later ones run outside it, so no two share a horizontal run and the lines cross at most once.</summary>
+    /// <param name="fit">The layout.</param>
+    /// <param name="edge">The edge: its source, target, exit (already moved by <see cref="Exit"/>) and landing.</param>
+    /// <param name="place">This edge's place from 0 and how many wrapped edges the fork has.</param>
+    /// <param name="u">The text scale.</param>
+    /// <returns>The four corners, or none when the edge does not wrap.</returns>
+    internal static IReadOnlyList<GraphPoint> Route(GraphFitResult fit, GraphEdgeViewModel edge, (int Slot, int Slots) place, double u)
+    {
+        ArgumentNullException.ThrowIfNull(fit);
+        ArgumentNullException.ThrowIfNull(edge);
+        var (slot, slots) = place;
+        if (slots <= 1 || !fit.RowOf.TryGetValue(edge.From, out var row) || !fit.RowOf.TryGetValue(edge.To, out var next) || next != row + 1 || fit.ReturnLanes.Count < (3 * row) + 3)
+        {
+            return Route(fit, edge.From, edge.To, edge.Start, edge.End);
+        }
+
+        var (down, across) = (fit.ReturnLanes[3 * row], fit.ReturnLanes[(3 * row) + 1]);
+        var downX = down.X - (4 * u) + (slot * Math.Min(10 * u, 16 * u / (slots - 1)));
+        var laneY = across.Y + ((slot - ((slots - 1) / 2.0)) * Math.Min(28 * u, 48 * u / (slots - 1)));
+        var leftX = across.X + ((slots - 1 - slot) * 5);
+        return [new GraphPoint(downX, edge.Start.Y), new GraphPoint(downX, laneY), new GraphPoint(leftX, laneY), new GraphPoint(leftX, edge.End.Y)];
+    }
+
+    /// <summary>Where a wrapped branch edge's pill sits: just above its own lane, left of its way down, clear of the cards above and of every other line.</summary>
+    /// <param name="route">The edge's corners (the second is where it turns onto its lane).</param>
+    /// <param name="u">The text scale.</param>
+    /// <returns>The pill's centre.</returns>
+    internal static GraphPoint LabelBeside(IReadOnlyList<GraphPoint> route, double u)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        return new GraphPoint(route[1].X - (36 * u), route[1].Y - (12 * u));
     }
 
     // A fork's arms stay in the fork's row: a layout that wraps them onto the next row is not a fit, so Fit tries a smaller zoom.

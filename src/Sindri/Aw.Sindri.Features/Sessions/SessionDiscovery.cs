@@ -29,7 +29,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
 
         if (settings.ConfigProblem is not null)
         {
-            problems.Add(SessionProblems.Launcher);
+            problems.Add(SessionProblems.Launcher(settings.Scope));
         }
 
         return problems;
@@ -41,6 +41,9 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     /// <summary>The sources still running from an earlier pass that gave up on them: by name, so a blocked source is reported again and never started a second time.</summary>
     private readonly Dictionary<string, Task> _abandoned = new(StringComparer.Ordinal);
 
+    /// <summary>Each source's late passes in a row, from the first of them; a source's on-time pass removes it (#4649).</summary>
+    private readonly Dictionary<string, LateRun> _lateRuns = new(StringComparer.Ordinal);
+
     /// <summary>
     /// One pass. The process table gets the whole <paramref name="budget"/> (past it, null: the caller keeps the previous snapshot); every other source gets its own
     /// fifth of it, so one slow source is one problem row and the rest stay live (collector spec §4.1).
@@ -48,11 +51,11 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     internal Discovered? Discover(TimeSpan budget, CancellationToken cancellationToken)
     {
         var problems = new List<SessionProblem>();
-        var pass = new SourcePass(_abandoned, budget, problems, time, cancellationToken);
+        var pass = new SourcePass(_abandoned, _lateRuns, budget, problems, time, cancellationToken);
         var (outcome, table) = pass.Run("processes", pid: null, processes.Read);
         if (outcome == SourceOutcome.TimedOut)
         {
-            return null;
+            return null;   // no Settle, no late streak: the collector's overrun row counts these passes and names the kept list's age from the third (#4244, #4735)
         }
 
         if (table is null)
@@ -86,8 +89,14 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
 
         candidates.AddRange(found.Where(f => !live.ContainsKey(f.Process.Pid)).Select(f => FromProcess(f, hooks, pass)));
         var sources = hosts.ForPass(pass);
-        return new Discovered([.. candidates.Select(c => c with { Host = SessionHosts.Detect(sources, byPid, c) })], problems, Good: true) { Unknown = unknown };
+        var detected = candidates.Select(c => c with { Host = SessionHosts.Detect(sources, byPid, c) }).ToList();   // read now: Settle counts what this pass read
+        var ownLaunches = OwnLaunches();
+        pass.Settle();
+        return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true) { Unknown = unknown };
     }
+
+    /// <summary>This home's launch records, read once per pass and only under scope 'own'.</summary>
+    private IReadOnlySet<LaunchId> OwnLaunches() => settings.Scope == SessionScope.All ? new HashSet<LaunchId>() : hosts.OwnLaunches();
 
     /// <summary>A process whose environment can't be read is unknown, never "not a judge child": it is left out of this pass and its previous state is kept.</summary>
     private bool IsJudgeChild(ProcessEntry process, SourcePass pass, HashSet<(int Pid, long StartTicks)> unknown)
@@ -99,7 +108,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
             return environment.ContainsKey("AW_JUDGE_CHILD");
         }
 
-        pass.Note("environment");
+        pass.Note("environment", outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);
         _ = unknown.Add((pid, process.StartTicks));
         return true;   // left out of this pass either way; the service keeps what it showed before
     }

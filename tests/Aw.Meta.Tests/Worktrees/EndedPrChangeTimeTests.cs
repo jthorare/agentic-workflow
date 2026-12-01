@@ -40,6 +40,7 @@ public sealed class EndedPrChangeTimeTests
             .When("--not --remotes", "0\n")
             .When("status --porcelain", string.Empty)
             .When("rev-parse --show-toplevel", request => new CommandResult(0, request.Cwd + "\n", string.Empty, TimedOut: false))
+            .When("worktree move", string.Empty)
             .When("worktree remove", string.Empty)
             .When("worktree prune", string.Empty);
     }

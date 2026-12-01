@@ -13,8 +13,8 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.ChangeProject;
 
 /// <summary>
-/// Writes the notes of a Linear project the owner leads (owner q158), behind <see cref="ChangeProjectService"/>: checks through the project facts that the owner leads it (SND-PROJECT-404 when not), reads its row
-/// (the hide row, which holds the card's version and notes), decides on the version the owner saw, scrubs the notes, and appends 'project.led.noted' keyed by the Linear key and
+/// Writes the notes and the typed sources (#4509) of a Linear project the owner leads (owner q158), behind <see cref="ChangeProjectService"/>: checks through the project facts that the owner leads it (SND-PROJECT-404 when not), reads its row
+/// (the hide row, which holds the card's version, notes and typed sources), decides on the version the owner saw, scrubs the notes, and appends 'project.led.noted' keyed by the Linear key and
 /// the version it moves to. Losing the race for that key is SND-PROJECT-409.
 /// </summary>
 /// <param name="views">The hide rows.</param>
@@ -24,7 +24,7 @@ namespace Aw.Sindri.Features.ChangeProject;
 /// <param name="scrubber">Redacts the notes.</param>
 internal sealed class LedProjectNotes(IViewReader views, IProjectFacts facts, ILedgerStore ledger, EventFactory events, ITextScrubber scrubber)
 {
-    /// <summary>Writes the notes.</summary>
+    /// <summary>Writes the notes, branches and items the edit names.</summary>
     /// <param name="caller">The caller, already checked as the owner.</param>
     /// <param name="grant">The lease grant for the append.</param>
     /// <param name="request">The led project's Linear key, the card version the owner saw and the edit.</param>
