@@ -33,9 +33,10 @@ echo "$1|${AW_META_HOOK:-}" >> "$HOOKLOG"   # the command and the hook event the
 if [ "$1" = outbox-record ] || [ "$1" = lane-reply ]; then cat > "$STDIN_SEEN"; fi
 # problem-sync as the real one behaves: with --json it prints one object when it ran. STUB_SYNC_SILENT=1 = the team gate let it
 # through without a sync (exit 0, nothing printed); STUB_SYNC_RC = its own exit code; STUB_SYNC_SLEEP = it hangs that many seconds.
+SYNC_JSON='{"opened":0,"changed":0,"escalated":0,"resolved":0,"overridden":0}'
 if [ "$1" = problem-sync ]; then
   [ -z "${STUB_SYNC_SLEEP:-}" ] || exec sleep "$STUB_SYNC_SLEEP"
-  case " $* " in *" --json "*) [ -n "${STUB_SYNC_SILENT:-}" ] || echo "${STUB_SYNC_OUT:-{\"opened\":0,\"changed\":0,\"escalated\":0,\"resolved\":0,\"overridden\":0}}" ;; esac
+  case " $* " in *" --json "*) [ -n "${STUB_SYNC_SILENT:-}" ] || echo "${STUB_SYNC_OUT:-$SYNC_JSON}" ;; esac
   exit "${STUB_SYNC_RC:-${STUB_RC:-0}}"
 fi
 # inbox as the real one behaves (#2498): STUB_INBOX_EMPTY=1 = nothing open, STUB_INBOX_BODY = one open message. Plain `inbox` always
@@ -159,7 +160,7 @@ fi
 # A sync that hangs is ended at the budget (AW_META_PROBLEM_SYNC_BUDGET_MS, default 10000), on a box with `timeout` and on one without
 # (stock macOS): NOBIN holds what the hook and the stub need and no timeout.
 NOBIN="$WORK/nobin"; mkdir -p "$NOBIN"
-for t in bash cat jq dirname sleep pgrep pkill rm date mkdir mktemp wc mv find paste sed grep; do
+for t in bash cat jq dirname sleep pgrep pkill rm date mkdir mktemp wc mv find paste sed grep head; do
   tp="$(type -P "$t")" && ln -s "$tp" "$NOBIN/$t"
 done
 printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
@@ -200,7 +201,7 @@ check "budget 0 with no timeout on PATH: the default budget, not an instant kill
 PATH="$FAKEBIN:$PATH" stop "$P"
 check "mktemp that fails without a template: the hook gives it one, the sync output counts and the marker goes" "$(marker):$(causes)" "gone:"
 : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
-STUB_SYNC_OUT='{"opened":0' stop "$P"
+STUB_SYNC_OUT='warning: no team' stop "$P"
 check "sync exit 0 with output that is not a JSON object: not counted as run, the marker stays with count 1" "$(marker):$(causes)" "kept:1:problem-sync-not-run"
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
 # HOME and AW_STATE_DIR unset, aw-meta still found through AW_META_BIN: the retry-guard path has no home to stand on, and the hook
