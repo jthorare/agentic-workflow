@@ -25909,5 +25909,6 @@ static Aw.Sindri.Core.Profile.HomeSettings.Weights(Aw.Sindri.Core.Profile.Sindri
 static Aw.Sindri.Core.Home.HomePaging.Page(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! edges, Aw.Sindri.Core.Home.HomeQuery! query, Aw.Sindri.Core.Home.HomeWeights! weights) -> Aw.Sindri.Core.Home.HomePage!
 static Aw.Sindri.Core.Home.HomePaging.Ranked(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! edges, Aw.Sindri.Core.Ids.HomeRowId id, Aw.Sindri.Core.Home.HomeWeights! weights) -> Aw.Sindri.Core.Home.HomeRow?
 Aw.Sindri.Core.Home.HomeKindNames
+static Aw.Sindri.Core.Home.HomeKindNames.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Home.HomeKindNames.Of(Aw.Sindri.Core.Home.HomeKind kind) -> string!
 static Aw.Sindri.Core.Home.HomeKindNames.TryParse(string! name, out Aw.Sindri.Core.Home.HomeKind kind) -> bool

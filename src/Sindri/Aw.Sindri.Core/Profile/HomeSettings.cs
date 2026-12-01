@@ -13,7 +13,21 @@ public sealed record HomeSettings([property: JsonIgnore(Condition = JsonIgnoreCo
     /// <returns>The weights.</returns>
     public static HomeWeights Weights(SindriProfile? profile)
     {
-        _ = profile;
-        return HomeWeights.Default;
+        var set = profile?.Home?.Rank?.Weights;
+        if (set is null)
+        {
+            return HomeWeights.Default;
+        }
+
+        var overrides = new Dictionary<HomeKind, int>();
+        foreach (var (reason, weight) in set)
+        {
+            if (HomeKindNames.TryParse(reason, out var kind))
+            {
+                overrides[kind] = weight;   // why: a reason the checks refused never gets here from an approved profile; one left over is skipped
+            }
+        }
+
+        return new HomeWeights(overrides);
     }
 }

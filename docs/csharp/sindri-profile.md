@@ -29,6 +29,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `sandbox` | `SandboxSettings` | no | built-in defaults | How a Step's session is confined (sandbox spec §9, `docs/csharp/sindri-sandbox.md`). A profile with no `sandbox:` section is valid and gets the defaults below. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `review` | `PrReviewSettings` | no | none | The PR review page's settings (PR review page spec `2026-11-04-sindri-pr-review-page-design.md` §7): your GitHub login, a posting credential, named settings and which repos belong to which project. Not `workflow.review` (the review lens models). Left out of the canonical JSON when absent, so a profile without it keeps its hash. An older Sindri refuses a profile with a `review` key as unknown, so downgrading means removing it first |
 | `todo` | `TodoSettings` | no | none | The todo list's settings (todo spec `2026-11-07-sindri-todo-design.md` §4.5). `todo.obsidian` (`{ vault, note }`) is the one Obsidian note the todos sync with: `vault` is the `name` of one of `context.sources.library.vaults`, and `note` is a path inside that vault, such as `Todo.md`: relative, ending `.md`, no `..`, not inside a dot folder, not matched by the vault's `deny` globs. A bad value is `SND-TODO-002` with the key path (`profile validate`, `profile set`, `todo note set` and the Settings card all refuse it). Write both fields with `sindri todo note set <vault> <note>` and take the key out with `sindri todo note stop`; both are live at once. The note must not be a symlink or have more than one hard link, which `POST /sindri/todos/note/check` and the sync check where the file is read. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `home` | `HomeSettings` | no | none | How the Home list orders its rows (Home spec `2026-11-12-sindri-home-inbox-design.md` §4.2). `home.rank.weights.<reason>` sets the weight, a whole number from 0 to 9, of one row reason. A weight out of range or a reason Home doesn't know is a profile error naming the key (`profile validate`, `profile set`). Live at once: Home reads the weights on every list. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 
 ### `repos[]`
 
@@ -459,4 +460,11 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `obsidian` | `{ vault, note }` | no | none | The one Obsidian note the todos sync with. Absent: no sync. `sindri todo note set` writes it and `sindri todo note stop` removes it, live at once. |
 | `vault` | string | no | none | Under `todo.obsidian`: the name of a vault in `context.sources.library.vaults`. |
 | `note` | string | no | none | Under `todo.obsidian`: the note's path inside that vault, such as `Todo.md`. |
+
+### `home`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `rank` | `{ weights }` | no | none | How the Home list orders its rows. Absent: the spec's weights. |
+| `weights` | map of reason to 0..9 | no | none | Under `home.rank`: the weight of each reason you name, such as `dm: 9`. A reason you leave out keeps its default: asking, question, decision 6; review-requested, review-new-commits, pr-ready-merge 5; mention, dm, run-failed, agent-limited, lane-recycle, thread-reply, keyword 4; issue-assigned, todo-due 3; system 2. The reasons are `decision`, `question`, `run-failed`, `system`, `agent-asking`, `agent-limited`, `lane-recycle`, `pr-ready-merge`, `review-requested`, `review-new-commits`, `mention`, `dm`, `thread-reply`, `keyword`, `issue-assigned` and `todo-due`. A weight over 9 or under 0, or a name not in this list, is a profile error. |
 
