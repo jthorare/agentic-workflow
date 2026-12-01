@@ -68,6 +68,44 @@ internal static class ConceptScope
         return [.. PageOrder.Of(pages, edges, rank).Take(PageCap)];
     }
 
+    /// <summary>What the concept's Pages tab reads (#4643): the pages, every action on them, and the far ends their rows mark (code behind a page or action, concepts an action expresses, decisions on an action).</summary>
+    /// <param name="index">The map's concepts.</param>
+    /// <param name="edges">The map's edges.</param>
+    /// <param name="concept">The concept's key.</param>
+    /// <param name="rank">Each profile page's index by page id, or null to keep owner pages in node order.</param>
+    /// <returns>The page keys in the section's order, the core keys (pages, their actions and the concept's own node) and every key to send.</returns>
+    internal static (List<string> Pages, HashSet<string> Core, HashSet<string> All) PagesView(ConceptIndex index, IReadOnlyList<GraphEdge> edges, string concept, IReadOnlyDictionary<string, int>? rank = null)
+    {
+        var pages = Pages(index, edges, concept, rank);
+        var core = pages.ToHashSet(StringComparer.Ordinal);
+        foreach (var edge in edges.Where(e => e is { Type: EdgeType.On, From.Kind: NodeKind.Action } && core.Contains(e.To.Value)))
+        {
+            _ = core.Add(edge.From.Value);
+        }
+
+        var all = new HashSet<string>(core, StringComparer.Ordinal);
+        foreach (var edge in edges.Where(e => IsFarEnd(e, core)))
+        {
+            _ = all.Add(core.Contains(edge.To.Value) ? edge.From.Value : edge.To.Value);
+        }
+
+        if (index.Known.ContainsKey(concept))
+        {
+            _ = core.Add(concept);
+            _ = all.Add(concept);
+        }
+
+        return (pages, core, all);
+    }
+
+    // An edge a page or action row reads: code implementing one, a decision deciding an action, or an action expressing a concept.
+    private static bool IsFarEnd(GraphEdge edge, HashSet<string> core) => edge.Type switch
+    {
+        EdgeType.Implements or EdgeType.Decides => core.Contains(edge.To.Value) && !core.Contains(edge.From.Value),
+        EdgeType.Expresses => edge.From.Kind == NodeKind.Action && core.Contains(edge.From.Value) && !core.Contains(edge.To.Value),
+        _ => false,
+    };
+
     // The nodes that express the concept, and each action's pages.
     private static (HashSet<string> Sources, ILookup<string, string> On) Expressing(ConceptIndex index, IReadOnlyList<GraphEdge> edges, string concept) =>
         (edges.Where(e => e.Type == EdgeType.Expresses && e.To.Value == concept && index.Known.ContainsKey(e.From.Value)).Select(e => e.From.Value).ToHashSet(StringComparer.Ordinal),

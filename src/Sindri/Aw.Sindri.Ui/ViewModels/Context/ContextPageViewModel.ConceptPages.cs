@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context;
 
 /// <summary>
 /// An opened concept's Pages and actions section (<see cref="ContextPageViewModel"/>, continued; #4274, pages spec §3.4, §3.5): the Pages tab of the concept's member list reads the
-/// concept's own map (no tab) for the section alone, the list stays on the stage; the suggested pages count as seen once the section showed them.
+/// pages-only answer (tab=pages) for the section alone, the list stays on the stage; the suggested pages count as seen once the section showed them.
 /// </summary>
 internal sealed partial class ContextPageViewModel
 {
@@ -37,7 +37,7 @@ internal sealed partial class ContextPageViewModel
         }
     }
 
-    // The concept's own map, asked without a tab: the answer that holds the pages, their actions and the edges the section's rows are made of (a list answer names the page keys only).
+    // The pages-only answer (tab=pages, #4643): the pages, their actions and the edges the section's rows are made of, without the concept's members and code.
     private async Task ReadConceptPages(CancellationToken cancellationToken)
     {
         if (Ports.ApiUrl() is not { } api || OpenedConceptId is not { } concept)
@@ -49,7 +49,7 @@ internal sealed partial class ContextPageViewModel
         Whole.Pages.Loading();
         try
         {
-            var read = await Ports.Api.WholeMap(api, new WholeMapQuery("auto", Area: null, [], MapVersion: null, Draft: false, Repo: _repo, Concept: concept), cancellationToken).ConfigureAwait(true);
+            var read = await Ports.Api.WholeMap(api, new WholeMapQuery("auto", Area: null, [], MapVersion: null, Draft: false, Repo: _repo, Concept: concept, ConceptTab: "pages"), cancellationToken).ConfigureAwait(true);
             if (read.IsSuccess && IsNewestPagesRead(asked, concept))
             {
                 Whole.ShowConceptPages(read.Value);

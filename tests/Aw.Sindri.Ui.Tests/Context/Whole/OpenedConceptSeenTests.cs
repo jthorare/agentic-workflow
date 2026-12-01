@@ -42,8 +42,8 @@ public sealed class OpenedConceptSeenTests
     // A tab asks for the list; the concept asked without a tab is its own map, which holds the pages and their actions (time-off set by a person, week and availability suggested).
     private static RouteAnswer Answer(WholeMapQuery query, bool pages) =>
         query.Concept is null ? ContextAnswers.WholeMap(query)
-        : query.ConceptTab is { } tab ? Json(List(tab, query.Page, pages))
-        : Json(PagesSectionTests.Scheduling());
+        : (query.ConceptTab is null || string.Equals(query.ConceptTab, "pages", StringComparison.Ordinal)) ? Json(PagesSectionTests.Scheduling())
+        : Json(List(query.ConceptTab!, query.Page, pages));
 
     private static void Rebuild(FakeSindriApi api, params string[] keys) =>
         api.ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok([AConcepts.Concept(Billing, "Billing") with { SuggestedPages = keys }]));
@@ -236,7 +236,7 @@ public sealed class OpenedConceptSeenTests
     public async Task A_failed_read_for_the_Pages_tab_is_the_sections_failure_line_and_writes_nothing()
     {
         var (page, prefs, api) = await Opened();
-        api.WholeMapAnswer = query => query.Concept is not null && query.ConceptTab is null
+        api.WholeMapAnswer = query => query.Concept is not null && string.Equals(query.ConceptTab, "pages", StringComparison.Ordinal)
             ? RouteAnswer.Problem(HttpStatusCode.InternalServerError, "SND-CONTEXT-999", "The map could not be read.")
             : Answer(query, pages: true);
 

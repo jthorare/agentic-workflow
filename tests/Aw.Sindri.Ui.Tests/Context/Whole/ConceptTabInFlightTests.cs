@@ -38,8 +38,8 @@ public sealed class ConceptTabInFlightTests
     // A tab asks for the list; the concept asked without a tab is its own map, which holds the pages and their actions.
     private static RouteAnswer Answer(WholeMapQuery query) =>
         query.Concept is null ? ContextAnswers.WholeMap(query)
-        : query.ConceptTab is { } tab ? new RouteAnswer(HttpStatusCode.OK, JsonSerializer.Serialize(List(tab, query.Page), SindriApiClient.Json))
-        : new RouteAnswer(HttpStatusCode.OK, JsonSerializer.Serialize(PagesSectionTests.Scheduling(), SindriApiClient.Json));
+        : (query.ConceptTab is null || string.Equals(query.ConceptTab, "pages", StringComparison.Ordinal)) ? new RouteAnswer(HttpStatusCode.OK, JsonSerializer.Serialize(PagesSectionTests.Scheduling(), SindriApiClient.Json))
+        : new RouteAnswer(HttpStatusCode.OK, JsonSerializer.Serialize(List(query.ConceptTab!, query.Page), SindriApiClient.Json));
 
     // The owner opens Billing: its member list, the All tab, is on the stage.
     private static async Task<(ContextPageViewModel Page, FakeSindriApi Api)> Opened()

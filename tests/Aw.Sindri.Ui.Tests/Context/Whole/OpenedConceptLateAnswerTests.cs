@@ -44,8 +44,8 @@ public sealed class OpenedConceptLateAnswerTests
     // A tab asks for the list; the concept asked without a tab is its own map, which holds the pages and their actions.
     private static RouteAnswer Answer(WholeMapQuery query) =>
         query.Concept is null ? ContextAnswers.WholeMap(query)
-        : query.ConceptTab is { } tab ? Json(List(tab, query.Page))
-        : Json(PagesSectionTests.Scheduling());
+        : (query.ConceptTab is null || string.Equals(query.ConceptTab, "pages", StringComparison.Ordinal)) ? Json(PagesSectionTests.Scheduling())
+        : Json(List(query.ConceptTab!, query.Page));
 
     private static void Rebuild(FakeSindriApi api, params string[] keys) =>
         api.ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok([AConcepts.Concept(Billing, "Billing") with { SuggestedPages = keys }, AConcepts.Concept(Payroll, "Payroll")]));

@@ -16,6 +16,9 @@ public static class WholeMapBuilder
 
     private const string OverBudget = "over-budget";
 
+    // The tab value that asks for a concept's pages only (#4643); tested before TabName, which maps an unknown tab to "all".
+    private const string PagesTab = "pages";
+
     private static readonly string[] _tabs = ["code", "feature", "record"];
 
     /// <summary>The answer for one graph.</summary>
@@ -69,6 +72,11 @@ public static class WholeMapBuilder
 
             var scope = ask.Concept is null ? null : ConceptScope.Nodes(map.Concepts, graph.Edges, ask.Concept, ask.PageRank);
             return Opened(ask.Area, scope, overview, graph, (map.Areas, map.Rules, map.Text, ask.RepoOf, ask.Page));
+        }
+
+        if (ask.ConceptTab == PagesTab)
+        {
+            return OpenedConceptPages(ask, overview, (map.Concepts, graph.Edges), (map.Areas, map.Text));
         }
 
         return ask.ConceptTab is not null
@@ -185,6 +193,30 @@ public static class WholeMapBuilder
             Counts = Counts(mine, inside.Count),
             ConceptList = list,
             Pages = ConceptScope.Pages(graph.Concepts, graph.Edges, key, ask.PageRank),
+        };
+    }
+
+    // A concept's Pages tab (#4643): its pages, their actions and the nodes their rows mark, and the edges among the pages, actions and the concept. No areas, no member list.
+    private static Result<WholeMapView> OpenedConceptPages(WholeMapAsk ask, WholeMapView overview, (ConceptIndex Concepts, List<GraphEdge> Edges) graph, (AreaIndex Areas, MapText Text) how)
+    {
+        var key = ask.Concept ?? string.Empty;
+        if (!graph.Concepts.Has(key))
+        {
+            return UnknownConcept();
+        }
+
+        var (pages, core, all) = ConceptScope.PagesView(graph.Concepts, graph.Edges, key, ask.PageRank);
+        var shown = all.Select(k => graph.Concepts.Known[k]).ToList();
+        var inside = graph.Edges.Where(e => core.Contains(e.From.Value) && core.Contains(e.To.Value)).ToList();
+        return overview with
+        {
+            Detail = WholeMapDetail.Nodes,
+            Nodes = Ranked(shown, how.Areas, how.Text, ask.RepoOf),
+            Edges = Edges(inside),
+            Counts = Counts(shown, inside.Count),
+            Areas = [],
+            AreaEdges = [],
+            Pages = pages,
         };
     }
 

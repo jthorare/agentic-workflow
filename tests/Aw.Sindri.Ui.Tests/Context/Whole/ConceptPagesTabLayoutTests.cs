@@ -114,7 +114,7 @@ public sealed class ConceptPagesTabLayoutTests : FrameHost
     private async Task<(ShellWindow Window, ShellViewModel Shell)> Opened(int width)
     {
         Server.ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok([AConcepts.Concept(ConceptId, "Self scheduling", "People pick and swap shifts.", features: 2, records: 1, decisions: 1, code: 3)]));
-        Server.WholeMapAnswer = q => q.Concept is null ? ContextAnswers.WholeMap(q) : q.ConceptTab is { } tab ? Json(List(tab)) : Json(Own());
+        Server.WholeMapAnswer = q => q.Concept is null ? ContextAnswers.WholeMap(q) : q.ConceptTab is not { } tab || string.Equals(tab, "pages", StringComparison.Ordinal) ? Json(Own()) : Json(List(tab));
         var (window, shell) = await Connected(width: width, height: 900);
         shell.GoTo(PageId.Context);
         await Until(window, () => shell.Context.ShowWhole || shell.Context.ShowConcepts, "setup: the Context page never showed its map or its concepts");
