@@ -150,7 +150,7 @@ internal static class GraphAnswer
         return own.Select(o => (Node: o.Key.Value, Depth: 0, Rank: RankOf(o.Anchor.Value)))
             .Concat(affected.Values.Select(a => (Node: a.Node.Value, a.Depth, Rank: RankOf(a.Path[0]))))
             .GroupBy(s => s.Node, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Select(s => (s.Depth, s.Rank)).Min(), StringComparer.Ordinal);
+            .ToDictionary(g => g.Key, g => g.Min(s => (s.Depth, s.Rank)), StringComparer.Ordinal);
     }
 
     // The files that implement or tag a reached node, best first: shallower cascade depth, then better anchor rank, then path.
@@ -159,7 +159,7 @@ internal static class GraphAnswer
         var decisions = graph.Decisions.Select(d => (Key: d.ToKey().Value, Row: d)).ToDictionary(d => d.Key, d => d.Row, StringComparer.Ordinal);
         return graph.Edges.Where(e => e.Type is EdgeType.Implements or EdgeType.Tags && standing.ContainsKey(e.To.Value))
             .GroupBy(e => e.From.Value, StringComparer.Ordinal)
-            .Select(g => (File: g.Key, Edges: g, Place: g.Select(e => standing[e.To.Value]).Min()))
+            .Select(g => (File: g.Key, Edges: g, Place: g.Min(e => standing[e.To.Value])))
             .OrderBy(f => f.Place.Depth).ThenBy(f => f.Place.Rank).ThenBy(f => f.File, StringComparer.Ordinal)
             .Select(f =>
             {
@@ -170,7 +170,7 @@ internal static class GraphAnswer
                 var targets = g.Select(e => e.To.Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
                 var score = Math.Round((1.0 / (1 + f.Place.Depth)) - (f.Place.Rank * 0.00001), 6, MidpointRounding.ToEven);
                 var item = new ResultItem("code", f.File, text.Line(f.File["code:".Length..]), text.Line("implements " + string.Join(", ", targets)), score,
-                    [Reason(targets, nodes, decisions, graph, text)], provenance, confirmed, trust, [MapMarker]) { Depth = f.Place.Depth };
+                    [Reason(targets, nodes, decisions, graph, text)], provenance, confirmed, trust, [MapMarker]) with { Depth = f.Place.Depth };
                 return new PackCandidate("code", item with { Tokens = TokenEstimate.Of(item.Title) + TokenEstimate.Of(item.Text) }, MapMarker);
             });
     }
