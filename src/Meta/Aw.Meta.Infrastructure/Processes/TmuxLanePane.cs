@@ -71,7 +71,7 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
     public async ValueTask<Result<string?>> Socket(CancellationToken cancellationToken)
     {
         var name = await SocketName(cancellationToken).ConfigureAwait(false);
-        return Results.Success<string?>(name.IsError ? null : name.Value);
+        return Results.Success(name.IsError ? null : name.Value);
     }
 
     public async ValueTask<Result<Unit>> Type(string session, string text, CancellationToken cancellationToken) =>
