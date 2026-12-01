@@ -20,7 +20,8 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
     /// <summary>The source of an ok reading whose transcript still ends in a stop that has passed its reset.</summary>
     internal const string ResetPassed = "transcript, reset passed";
 
-    private sealed record Look(bool Readable, UsageStop? Stop, string? Why);
+    // Live: the session id came from the live lookup, so the transcript is the session the pane runs now.
+    private sealed record Look(bool Readable, UsageStop? Stop, string? Why, bool Live = false);
 
     private sealed record PaneLook(bool Readable, PaneUsage? Usage, string? Why, bool AtPrompt = false);
 
@@ -90,7 +91,7 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
             return new Look(Readable: false, Stop: null, "no transcript found for the session");
         }
 
-        return new Look(Readable: true, UsageTranscript.Read(read.Lines, read.ModifiedAt, clock.LocalTimeZone), Why: null);
+        return new Look(Readable: true, UsageTranscript.Read(read.Lines, read.ModifiedAt, clock.LocalTimeZone), Why: null, Live: live.IsSuccess && live.Value is not null);
     }
 
     private async ValueTask<PaneLook> Pane(string tmuxSession, DateTimeOffset reference, CancellationToken cancellationToken)
@@ -120,10 +121,11 @@ public sealed class UsageReader(ILaneFiles files, ILaneSessions sessions, IClaud
 
         // A transcript only says the last turn was the stop. Once its reset and the margin have passed, the window is back
         // (#4661). A stop the pane still shows stays limited: that is the watch's cue to resume the lane. A lane whose
-        // last turn is still the stop has done nothing since, so an empty idle prompt means it waits to be resumed.
+        // last turn is still the stop has done nothing since, so an empty idle prompt means it waits to be resumed. Only a
+        // transcript found through the live session id counts: after a /clear the recorded one is the old session's.
         if (fromPane is null && transcript.Stop is { ResetsAt: { } resets } && now >= resets + TimeSpan.FromSeconds(usage.ResumeMarginSeconds))
         {
-            return new UsageReading(subject, UsageState.Ok, Stop: null, Idle: screen.Readable && screen.AtPrompt, Reason: null, ResetPassed);
+            return new UsageReading(subject, UsageState.Ok, Stop: null, Idle: transcript.Live && screen.Readable && screen.AtPrompt, Reason: null, ResetPassed);
         }
 
         return Verdict(subject, fromPane, transcript.Stop);
