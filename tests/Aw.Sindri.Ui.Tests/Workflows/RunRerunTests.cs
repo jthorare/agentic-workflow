@@ -53,6 +53,22 @@ public sealed class RunRerunTests
         _f.ServeRun(run);
     }
 
+    private const string SiblingSpec = """
+        {"version":1,"name":"Siblings","nodes":[{"id":"start","type":"manual","config":{}},{"id":"one","type":"transform","config":{}},{"id":"two","type":"transform","config":{}},{"id":"after","type":"transform","config":{}}],"edges":[{"from":"start","to":"one"},{"from":"start","to":"two"},{"from":"one","to":"after"}]}
+        """;
+
+    // A failed run of SiblingSpec: "one" failed, its parallel sibling "two" succeeded after it in the list, and "after" never ran.
+    private void ServeFailedSibling()
+    {
+        ServeSpec(SiblingSpec);
+        var run = Golden("workflow-runs-run", "failed");
+        var failed = run["nodes"]![1]!.DeepClone();
+        failed["node"] = "one";
+        run["error"] = "node 'one' failed: SND-LAUNCH-003: the agent target 'claude-code' is not installed";
+        run["nodes"] = new JsonArray(Node("start", 0, "succeeded"), failed, Node("two", 0, "succeeded"), Node("after", 0, "skipped"));
+        _f.ServeRun(run);
+    }
+
     private static JsonObject Node(string node, int item, string status) =>
         new() { ["node"] = node, ["itemIndex"] = item, ["status"] = status, ["input"] = null, ["output"] = null, ["truncated"] = false, ["error"] = null, ["agent"] = null, ["raw"] = null, ["seconds"] = null };
 
@@ -128,6 +144,29 @@ public sealed class RunRerunTests
         await page.Run.Failure!.Rerun(Token);
 
         Assert.Equal([(RunId, "each")], _f.Server.RerunWorkflowRuns);
+    }
+
+    [Fact]
+    public async Task A_step_parallel_to_the_failed_one_offers_its_action_though_it_is_listed_after_it()
+    {
+        ServeFailedSibling();
+        var page = await Opened();
+
+        Assert.True(Row(page, "two").CanRerun);   // the engine only refuses a step after a failed one in the graph (SND-GRAPH-126)
+        Assert.True(Row(page, "start").CanRerun);
+        Assert.True(page.Run.Failure?.CanRerun);
+        Assert.False(Row(page, "after").CanRerun);   // "one" feeds it and failed
+    }
+
+    [Fact]
+    public async Task A_step_the_run_skipped_does_not_offer_the_action()
+    {
+        ServeSpec(SiblingSpec);
+        ServeNodes("succeeded", ("start", 0, "succeeded"), ("one", 0, "succeeded"), ("two", 0, "skipped"));
+        var page = await Opened();
+
+        Assert.True(Row(page, "one").CanRerun);
+        Assert.False(Row(page, "two").CanRerun);   // the branch to it was not taken: the engine refuses it (SND-GRAPH-127)
     }
 
     [Fact]
