@@ -27,7 +27,7 @@ public sealed class WholeMapViewModelTests
         map.Show(WholeMapLayoutTests.Draft("nodes-small"));
 
         Assert.Equal(("Context · the whole map · v1", false, false), (map.Head, map.ByArea, map.HasNote));
-        Assert.Equal("14 items · 15 links · built 1 Jan 2026 00:00", map.SizeText);
+        Assert.Equal($"14 items · {WholeMapDrawnLinksTests.RestingLinks(map.Shown!)} links · built 1 Jan 2026 00:00", map.SizeText);   // only links with a line (#4618)
         Assert.Equal((true, false, false), (map.IsReady, map.IsLoading, map.IsFailed));
     }
 

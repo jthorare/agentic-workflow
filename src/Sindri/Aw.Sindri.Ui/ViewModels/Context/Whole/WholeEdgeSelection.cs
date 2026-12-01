@@ -32,4 +32,15 @@ internal static class WholeEdgeSelection
     /// <returns>True when it is.</returns>
     internal static bool Touches(PlacedEdge edge, string? focus) =>
         focus is not null && (string.Equals(edge.From, focus, StringComparison.Ordinal) || string.Equals(edge.To, focus, StringComparison.Ordinal));
+
+    /// <summary>Whether a node edge has a line a person can see with nothing hovered or pinned (stub: issue 4618).</summary>
+    /// <param name="edge">The edge.</param>
+    /// <param name="nodes">The placed nodes by key.</param>
+    /// <returns>True when the edge is drawn at rest.</returns>
+    internal static bool HasLine(PlacedEdge edge, IReadOnlyDictionary<string, PlacedNode> nodes) => throw new NotSupportedException();
+
+    /// <summary>How many links of a geometry have a line at rest (stub: issue 4618).</summary>
+    /// <param name="geometry">The geometry drawn.</param>
+    /// <returns>The node edges with a line plus what each line between two tiles stands for.</returns>
+    internal static int LinesDrawn(WholeMapGeometry geometry) => throw new NotSupportedException();
 }

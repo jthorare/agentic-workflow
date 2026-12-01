@@ -13,12 +13,14 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 public sealed class WholeMapFilteredCountsTests
 {
     private const string Match = "feature:tabs.tab-groups";
-    private const string Whole = "14 items · 15 links · built 1 Jan 2026 00:00";
 
     private static readonly TimeZoneInfo _utc = TimeZoneInfo.Utc;
     private static readonly DateTimeOffset _built = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     public static TheoryData<string> Filters => ["search", "zoom"];
+
+    // The whole map's line: the links number counts only links with a line at rest (#4618).
+    private static string Whole(WholeMapViewModel map) => $"14 items · {WholeMapDrawnLinksTests.RestingLinks(map.Geometry!)} links · built 1 Jan 2026 00:00";
 
     private static WholeMapViewModel Show()
     {
@@ -75,7 +77,7 @@ public sealed class WholeMapFilteredCountsTests
 
         var shown = map.Shown!;
         Assert.True(shown.Nodes.Count > 0 && shown.Nodes.Count < map.Geometry!.Nodes.Count);
-        Assert.Equal(Labels.ContextWholeSizeFiltered((shown.Nodes.Count, counts.Nodes), (shown.Edges.Count, counts.Edges), _built), map.SizeText);
+        Assert.Equal(Labels.ContextWholeSizeFiltered((shown.Nodes.Count, counts.Nodes), (WholeMapDrawnLinksTests.RestingLinks(shown), counts.Edges), _built), map.SizeText);
     }
 
     [Theory]
@@ -118,7 +120,7 @@ public sealed class WholeMapFilteredCountsTests
 
         Lift(map, how);
 
-        Assert.Equal(Whole, line);
+        Assert.Equal(Whole(map), line);
         Assert.Equal((line, name), (map.SizeText, map.CanvasName));
         Assert.Equal(bands, map.Shown!.Bands.Select(b => b.Meta), StringComparer.Ordinal);
     }
@@ -148,7 +150,7 @@ public sealed class WholeMapFilteredCountsTests
 
         Filter(map, "search");
 
-        Assert.Equal("6 of 14 items · 6 of 15 links · built 1 Jan 2026 00:00", map.SizeText);
+        Assert.Equal("6 of 14 items · 4 of 15 links · built 1 Jan 2026 00:00", map.SizeText);
     }
 
     [Fact]
@@ -169,7 +171,7 @@ public sealed class WholeMapFilteredCountsTests
     {
         var map = Show();
 
-        Assert.Equal(Whole, map.SizeText);
+        Assert.Equal(Whole(map), map.SizeText);
         Assert.Equal(14, map.Shown!.Nodes.Count);
         Assert.Contains(map.Shown!.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
         Assert.Equal(14, map.Shown!.Nodes.Select(n => n.Rect).Distinct().Count());   // no card sits on another
@@ -179,6 +181,6 @@ public sealed class WholeMapFilteredCountsTests
         Lift(map, "search");
 
         Assert.Contains(map.Shown!.Nodes, n => string.Equals(n.Key, "thing:pane-layout", StringComparison.Ordinal));
-        Assert.Equal(Whole, map.SizeText);
+        Assert.Equal(Whole(map), map.SizeText);
     }
 }
