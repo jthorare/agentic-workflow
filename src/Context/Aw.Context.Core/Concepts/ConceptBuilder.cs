@@ -34,14 +34,15 @@ public static class ConceptBuilder
 
         var (known, edges) = Known(graph);
         var index = ConceptIndex.Of(known, edges);
-        var matching = index.Concepts.Where(n => Matches(index, n, query.Q)).ToList();
+        var (kept, twinsOf) = ConceptFolding.Apply(index, pins);
+        var matching = kept.Where(n => Matches(index, n, query.Q) || TwinsOf(twinsOf, n).Any(t => Matches(index, t, query.Q))).ToList();
         var (offset, size) = slice.Value;
         var page = matching.Skip(offset).Take(size).ToList();
         var end = offset + page.Count;
         var other = new ConceptOther(NodeKey.From(ConceptKeys.Other), OtherName, Size(index, index.MembersOf(ConceptKeys.Other)));
         var pages = PageReader.ByConcept(graph);
-        var rows = page.Select(n => Row(index, n, text, pins, pages.GetValueOrDefault(n.Key.Value)) with { LastChanged = LastChanged(index, n, basis.Changed) }).ToList();
-        return new ConceptsView(1, basis.Repo, basis.MapVersion, index.Concepts.Count == 0 ? ConceptStates.Empty : ConceptStates.Ok, Code: null, rows, other, Links(index, edges, page), ConceptPages.Next(basis.MapVersion, end, matching.Count)) { PagesInNoConcept = PagesInNoConcept.Of(graph).Count };
+        var rows = page.Select(n => Fold(Row(index, n, text, pins, pages.GetValueOrDefault(n.Key.Value)) with { LastChanged = LastChanged(index, n, basis.Changed) }, index, n, TwinsOf(twinsOf, n), text)).ToList();
+        return new ConceptsView(1, basis.Repo, basis.MapVersion, kept.Count == 0 ? ConceptStates.Empty : ConceptStates.Ok, Code: null, rows, other, Links(index, edges, page), ConceptPages.Next(basis.MapVersion, end, matching.Count)) { PagesInNoConcept = PagesInNoConcept.Of(graph).Count };
     }
 
     /// <summary>The repo-relative paths of the code files behind the concepts of one page: what the caller asks git for before <see cref="Build"/>.</summary>
@@ -65,6 +66,20 @@ public static class ConceptBuilder
         var (offset, size) = slice.Value;
         var page = index.Concepts.Where(n => Matches(index, n, query.Q)).Skip(offset).Take(size);
         return [.. page.SelectMany(n => index.CodeKeysOf(index.MembersOf(n.Key.Value))).Select(CodePath).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+    }
+
+    private static IReadOnlyList<GraphNode> TwinsOf(Dictionary<string, List<GraphNode>> twinsOf, GraphNode node) => twinsOf.TryGetValue(node.Key.Value, out var twins) ? twins : [];
+
+    // The kept row stands for its twins: their names in Also, and the union of their members in the counts (a partition, so it adds up).
+    private static ConceptRow Fold(ConceptRow row, ConceptIndex index, GraphNode node, IReadOnlyList<GraphNode> twins, MapText text)
+    {
+        if (twins.Count == 0)
+        {
+            return row;
+        }
+
+        var members = ConceptFolding.Members(index, node, twins);
+        return row with { Size = Size(index, members), Also = [.. twins.Select(t => text.Label(t.Label, TrustPolicy.ForNode(t, t.Provenance == Provenance.Human)))] };
     }
 
     private static string CodePath(string codeKey) => codeKey[CodeKeyPrefix.Length..];
