@@ -47,4 +47,17 @@ internal sealed partial class ConceptLayerViewModel
         rows.Add(new ConceptHeaderRow(key, title));
         rows.AddRange(section.Select(c => byId[c.Id]));
     }
+
+    // Sets each shown tile's bar against the biggest shown concept (Other never sets the scale); the tiles are the same objects each call.
+    private static IReadOnlyList<ConceptTileViewModel> WithBars(IReadOnlyList<ConceptTileViewModel> shown)
+    {
+        var biggest = shown.Where(t => !IsOther(t)).Select(t => t.Size.Code).DefaultIfEmpty().Max();
+        foreach (var tile in shown)
+        {
+            var muted = IsOther(tile);
+            (tile.IsMuted, tile.BarWidth) = (muted, muted ? 0 : ConceptBar.Width(tile.Size.Code, biggest));
+        }
+
+        return shown;
+    }
 }

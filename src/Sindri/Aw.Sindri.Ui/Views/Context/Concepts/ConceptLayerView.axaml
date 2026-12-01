@@ -11,6 +11,9 @@
     <Style Selector="Border.concept-row StackPanel.pin-slot">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <Style Selector="Border.concept-row.muted TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+    </Style>
     <Style Selector="Border.concept-row:pointerover StackPanel.pin-slot, Border.concept-row:focus-within StackPanel.pin-slot">
       <Setter Property="IsVisible" Value="True" />
     </Style>
@@ -43,17 +46,21 @@
           <DataTemplate x:DataType="vm:ConceptTileViewModel">
             <Border Classes="concept-row" Margin="0,0,0,4" AutomationProperties.AutomationId="{Binding AutomationId}"
                     Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.MD}"
-                    Classes.needs-you="{Binding NeedsYou}" ClipToBounds="True">
+                    Classes.needs-you="{Binding NeedsYou}" Classes.muted="{Binding IsMuted}" ClipToBounds="True">
               <StackPanel>
                 <Grid ColumnDefinitions="*,Auto">
                   <Button Classes="result-open" Click="OnOpen" Padding="14,8" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Background="Transparent" BorderThickness="0"
                           ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AutomationId="{Binding OpenAutomationId}">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="16">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16">
                       <TextBlock Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding MarkText}" IsVisible="{Binding HasMark}" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Classes="caption" Text="{Binding NewSuggestedText}" IsVisible="{Binding HasNewSuggested}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Classes="caption subtle" Text="{Binding FilesText}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="4" Classes="caption subtle" Text="{Binding ChangedText}" IsVisible="{Binding HasChanged}" MinWidth="88" VerticalAlignment="Center" />
+                      <!-- The bar: a fixed 120 px slot so the file counts line up; the fill is the share of the biggest concept's files (square root). -->
+                      <Panel Grid.Column="3" Width="120" VerticalAlignment="Center">
+                        <Border Height="6" Width="{Binding BarWidth}" HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource Brush.Primary}" IsVisible="{Binding HasBar}" AutomationProperties.AutomationId="ConceptBar" />
+                      </Panel>
+                      <TextBlock Grid.Column="4" Classes="caption subtle" Text="{Binding FilesText}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="5" Classes="caption subtle" Text="{Binding ChangedText}" IsVisible="{Binding HasChanged}" MinWidth="88" VerticalAlignment="Center" />
                     </Grid>
                   </Button>
                   <!-- The pin buttons: out of sight until the pointer or the keyboard is on the row. -->

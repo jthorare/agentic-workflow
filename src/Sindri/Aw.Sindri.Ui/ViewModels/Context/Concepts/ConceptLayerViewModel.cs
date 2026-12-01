@@ -22,7 +22,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     }
 
     /// <summary>The concepts drawn, the concept of the unassigned nodes last; while a search is on, only the ones it kept.</summary>
-    public IReadOnlyList<ConceptTileViewModel> Tiles => _kept is null ? Composed : [.. Composed.Where(t => _kept.Contains(t.Id))];
+    public IReadOnlyList<ConceptTileViewModel> Tiles => WithBars(_kept is null ? Composed : [.. Composed.Where(t => _kept.Contains(t.Id))]);
 
     /// <summary>The line over the cards when the glossary has no terms yet; empty otherwise.</summary>
     public string TermsNote { get; private set; } = string.Empty;
