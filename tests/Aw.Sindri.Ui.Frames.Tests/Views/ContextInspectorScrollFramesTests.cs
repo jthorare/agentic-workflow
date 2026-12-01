@@ -23,7 +23,7 @@ public sealed class ContextInspectorScrollFramesTests : FrameHost
     public Task A_tall_inspector_scrolls_so_the_callees_can_be_reached() => OnUi(async () =>
     {
         Server.CodeAnswer = RouteAnswer.Api("context-code", "edges-and-lexical");
-        var (window, shell) = await Connected(width: 1280, height: 900);
+        var (window, shell) = await Connected(width: 1280, height: 720);
         shell.GoTo(PageId.Context);
         Settle(window);
         shell.Context.AnchorText = (string)GoldenFiles.Node("context-lenses", "map-tabs")["anchor"]!["key"]!;
@@ -35,17 +35,17 @@ public sealed class ContextInspectorScrollFramesTests : FrameHost
         var inspector = Named<Border>(window, "ContextInspector");
         var code = Named<Control>(window, "CodeHost");
         var callees = Named<Control>(window, "CalleesSection");
-        var height = window.ClientSize.Height;
+        var height = Math.Min(window.ClientSize.Height, BottomEdge(inspector, window));   // the inspector clips at its own bottom edge
 
         var before = BottomEdge(callees, window);
         Assert.True(
             before > height,
-            string.Create(CultureInfo.InvariantCulture, $"the fixture does not overflow: the callees' bottom edge is {before:0} and the window is {height:0} high"));
+            string.Create(CultureInfo.InvariantCulture, $"the fixture does not overflow: the callees' bottom edge is {before:0} and the inspector shows down to {height:0}"));
 
         var scrollers = code.GetVisualAncestors().OfType<ScrollViewer>().Where(s => s.GetVisualAncestors().Contains(inspector)).ToList();
         Assert.True(
             scrollers.Count == 1,
-            string.Create(CultureInfo.InvariantCulture, $"the inspector (bounds {inspector.Bounds}) has {scrollers.Count} ScrollViewer(s) around the code lens, want 1; the callees' bottom edge is {before:0} in a {height:0} high window"));
+            string.Create(CultureInfo.InvariantCulture, $"the inspector (bounds {inspector.Bounds}) has {scrollers.Count} ScrollViewer(s) around the code lens, want 1; the callees' bottom edge is {before:0} with the inspector showing down to {height:0}"));
         var scroller = scrollers[0];
 
         scroller.ScrollToEnd();
@@ -55,7 +55,7 @@ public sealed class ContextInspectorScrollFramesTests : FrameHost
         var after = BottomEdge(callees, window);
         Assert.True(
             after > 0 && after <= height,
-            string.Create(CultureInfo.InvariantCulture, $"after ScrollToEnd (offset {scroller.Offset.Y:0}, extent {scroller.Extent.Height:0}, viewport {scroller.Viewport.Height:0}) the callees' bottom edge is {after:0} in a {height:0} high window"));
+            string.Create(CultureInfo.InvariantCulture, $"after ScrollToEnd (offset {scroller.Offset.Y:0}, extent {scroller.Extent.Height:0}, viewport {scroller.Viewport.Height:0}) the callees' bottom edge is {after:0}, the inspector shows down to {height:0}"));
     });
 
     private static double BottomEdge(Control control, Window window) =>
