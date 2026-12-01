@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Messages;
 using Aw.Sindri.Features.MessagesDoctor;
+using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Microsoft.Extensions.DependencyInjection;
@@ -133,7 +134,7 @@ public sealed class MessagesSearchStatusTests
     {
         await using var scope = host.App.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var checks = new MessagesDoctorChecks(services.GetRequiredService<IConnectionStore>(), services.GetRequiredService<ILedgerReader>(), services.GetRequiredService<IMessagesStore>(), services.GetRequiredService<TimeProvider>(), new Aw.Sindri.Testing.Connections.FakeEnvironment());
+        var checks = new MessagesDoctorChecks(services.GetRequiredService<IConnectionStore>(), services.GetRequiredService<ILedgerReader>(), services.GetRequiredService<IMessagesStore>(), services.GetRequiredService<TimeProvider>(), new FakeEnvironment());
         return await checks.Run(Cancel);
     }
 

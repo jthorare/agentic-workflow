@@ -5,6 +5,7 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Messages;
 using Aw.Sindri.Features.GetConversationMessages;
 using Aw.Sindri.Features.GetMessagesStatus;
@@ -64,8 +65,8 @@ public sealed class CliMessagesVerbsTests : IDisposable
 
     internal static MessagesVerbs Verbs(RoutedApi api, IHumanTokenStore tokens, (StringWriter Out, StringWriter Error) io, FakeControlPlaneProbe? probe = null, IReadOnlyList<DoctorCheck>? rows = null) =>
         new(new ControlPlaneClient(probe ?? _up, SliceHarness.Json,
-            CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), tokens, _ => ValueTask.FromResult((Core.Ids.RepoName?)null)), handler: api),
-            new Output(io.Out, io.Error, SliceHarness.Json), _ => ValueTask.FromResult<IReadOnlyList<DoctorCheck>>(rows ?? []));
+            CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), tokens, _ => ValueTask.FromResult((RepoName?)null)), handler: api),
+            new Output(io.Out, io.Error, SliceHarness.Json), _ => new ValueTask<IReadOnlyList<DoctorCheck>>(rows ?? []));
 
     private MessagesVerbs Owner(RoutedApi api, FakeControlPlaneProbe? probe = null, IReadOnlyList<DoctorCheck>? rows = null) =>
         Verbs(api, InMemoryHumanTokenStore.WithToken(), (_out, _error), probe, rows);
