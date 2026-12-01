@@ -201,8 +201,10 @@ if command -v "$1" > /dev/null 2>&1; then
   fi
   child=$! pg=$!
   # The watcher wakes this shell with USR1 at the timeout; it kills its own sleep when it is stopped.
-  # The trap is set before the sleep starts, so a TERM in between can't leave the sleep behind (#4290).
-  ( sp=""; trap '[ -n "$sp" ] && kill "$sp" 2> /dev/null; exit 0' TERM; sleep "$timeout_s" & sp=$!; wait "$sp" && kill -USR1 $$ 2> /dev/null ) > /dev/null 2>&1 < /dev/null &
+  # The trap is set before the sleep starts, so a TERM in between can't leave the sleep behind (#4290). It kills the
+  # sleep by job spec: bash knows %1 once the `&` command is done, where a saved `$!` left a gap a TERM could land in
+  # and orphan the sleep for the whole timeout (#4750).
+  ( trap 'kill %1 2> /dev/null; exit 0' TERM; sleep "$timeout_s" & wait %1 && kill -USR1 $$ 2> /dev/null ) > /dev/null 2>&1 < /dev/null &
   watcher=$!
   # wait returns early when a trapped signal arrives; the command is reaped once kill -0 no longer finds it.
   while :; do
