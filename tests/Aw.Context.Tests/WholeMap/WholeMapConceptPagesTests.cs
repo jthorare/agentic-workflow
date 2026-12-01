@@ -5,7 +5,7 @@ using Aw.Context.Tests.Concepts;
 
 namespace Aw.Context.Tests.WholeMap;
 
-/// <summary>An opened concept's Pages tab (#4643): the answer to <c>tab=pages</c> holds only the pages, their actions and the nodes the section's rows read, so its size follows the pages and not the concept's code.</summary>
+/// <summary>An opened concept's Pages tab (#4643): the answer to tab=pages holds only the pages, their actions and the nodes the section's rows read, so its size follows the pages and not the concept's code.</summary>
 public sealed class WholeMapConceptPagesTests
 {
     private static readonly WholeMapBasis _basis = new("v7", MapCommit: null, Draft: false, DateTimeOffset.UnixEpoch, Repo: null);
@@ -49,12 +49,24 @@ public sealed class WholeMapConceptPagesTests
     {
         var nodes = (view.Nodes ?? []).ToDictionary(static n => n.Key.Value, static n => n, StringComparer.Ordinal);
         var edges = view.Edges ?? [];
-        string Action(string key) => string.Create(CultureInfo.InvariantCulture,
-            $"{key} code={string.Join('+', edges.Where(e => e.Type == EdgeType.Implements && e.To.Value == key).Select(static e => e.From.Value).Order(StringComparer.Ordinal))}" +
-            $" also={string.Join('+', edges.Where(e => e.Type == EdgeType.Expresses && e.From.Value == key && e.To.Value != "concept:big" && nodes.ContainsKey(e.To.Value)).Select(static e => e.To.Value).Order(StringComparer.Ordinal))}" +
-            $" decisions={edges.Count(e => e.Type == EdgeType.Decides && e.To.Value == key)}");
-        return [.. (view.Pages ?? []).Where(nodes.ContainsKey).Select(page => string.Create(CultureInfo.InvariantCulture,
-            $"{page} pageCode={edges.Any(e => e.Type == EdgeType.Implements && e.To.Value == page)} [{string.Join("; ", edges.Where(e => e.Type == EdgeType.On && e.To.Value == page && nodes.TryGetValue(e.From.Value, out var n) && n.Kind == NodeKind.Action).Select(static e => e.From.Value).Order(StringComparer.Ordinal).Select(Action))}]"))];
+        return [.. (view.Pages ?? []).Where(nodes.ContainsKey).Select(page => Page(page, nodes, edges))];
+    }
+
+    private static string Page(string page, IReadOnlyDictionary<string, WholeMapNode> nodes, IReadOnlyList<WholeMapEdge> edges)
+    {
+        var code = edges.Any(e => e.Type == EdgeType.Implements && e.To.Value == page);
+        var actions = edges.Where(e => e.Type == EdgeType.On && e.To.Value == page && IsAction(nodes, e.From.Value)).Select(static e => e.From.Value).Order(StringComparer.Ordinal).Select(a => Action(a, nodes, edges));
+        return $"{page} pageCode={code} [{string.Join("; ", actions)}]";
+    }
+
+    private static bool IsAction(IReadOnlyDictionary<string, WholeMapNode> nodes, string key) => nodes.TryGetValue(key, out var n) && n.Kind == NodeKind.Action;
+
+    private static string Action(string key, IReadOnlyDictionary<string, WholeMapNode> nodes, IReadOnlyList<WholeMapEdge> edges)
+    {
+        var code = edges.Where(e => e.Type == EdgeType.Implements && e.To.Value == key).Select(static e => e.From.Value).Order(StringComparer.Ordinal);
+        var also = edges.Where(e => e.Type == EdgeType.Expresses && e.From.Value == key && e.To.Value != "concept:big" && nodes.ContainsKey(e.To.Value)).Select(static e => e.To.Value).Order(StringComparer.Ordinal);
+        var decisions = edges.Count(e => e.Type == EdgeType.Decides && e.To.Value == key);
+        return string.Create(CultureInfo.InvariantCulture, $"{key} code={string.Join('+', code)} also={string.Join('+', also)} decisions={decisions}");
     }
 
     [Fact, Trait("Lane", "unit")]
