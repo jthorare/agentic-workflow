@@ -138,6 +138,11 @@ internal sealed partial class ContextPageViewModel
                 (IsBuilding, _buildJob, _servedBuilding, _notReady, NoMap) = (false, null, false, MapNotReadyView.None, false);   // the build the answer named is done: the map is here
                 ChangedStates();
             }
+            else if (NoMap)
+            {
+                _notReady = MapNotReadyView.None;   // an early plain No map answer, then a good read: the map is here, the overlay goes (#3046)
+                NoteRead();
+            }
 
             if (!HasStack)
             {
