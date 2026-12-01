@@ -46,11 +46,11 @@ contract: bump `v`.
 | `call` | string or null | The call's id, `<sid>:<pid>:<t0>`: the exact `AW_HOOK_CALL` value the hook saw (below). `null` only for a value that fails its rule. |
 
 | `skip` | `1`, or absent | Present only on a call the budget skip answered: the hook did not run (see "Budget skip"). Such a record has `rc` 0, `out` 0 and `err` 0, and `us` is the time the check took. |
-| `wd` | `1`, or absent | Present only on a call the hook's own watchdog ended (see "Watchdog kills"). Such a record has `rc` 0, and `us` is about the watchdog's budget. |
+| `wd` | `1`, `0`, `null` or absent | Present only on a call the hook's own watchdog ended (see "Watchdog kills"). Such a record has `rc` 0, and `us` is about the watchdog's budget. |
 
 A line is left out and counted as invalid when its `ts` is neither absent, `null` nor a whole number from 0 to 253402300799 (the last second of
-the year 9999): `99999999999999999999` and `2.5e11` are invalid lines, `0` is a record dated 1970. A line whose `wd` is present and not `1`
-is invalid too.
+the year 9999): `99999999999999999999` and `2.5e11` are invalid lines, `0` is a record dated 1970. A line whose `wd` is present and is not `null`, `0` or `1`
+is invalid too; `null` and `0` mean no kill, like an absent `wd`.
 
 `judge` and `cache` fields stay absent until a later PR, when the hooks report them. A reader ignores a field it does not know.
 `skip` and `wd` came in that way, so `v` is still `1`.
