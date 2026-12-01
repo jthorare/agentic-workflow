@@ -1,10 +1,11 @@
+using System.Globalization;
 using Aw.Sindri.Core.Notes;
 
 namespace Aw.Sindri.Tests.Notes;
 
 public sealed class NoteOpenTasksTests
 {
-    private static string Show(IReadOnlyList<NoteOpenTask> tasks) => string.Join("|", tasks.Select(t => $"{t.Day:MM-dd} {t.Text}"));
+    private static string Show(IReadOnlyList<NoteOpenTask> tasks) => string.Join('|', tasks.Select(t => t.Day.ToString("MM-dd", CultureInfo.InvariantCulture) + " " + t.Text));
 
     [Fact, Trait("Lane", "unit")]
     public void Open_tasks_come_newest_day_first_in_file_order()

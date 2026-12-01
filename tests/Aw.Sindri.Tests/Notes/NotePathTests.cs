@@ -29,7 +29,5 @@ public sealed class NotePathTests
     [InlineData("C:/x.md")]
     [InlineData("c:x.md")]
     public void A_path_that_leaves_the_vault_or_is_not_plain_gives_null(string path)
-    {
-        Assert.True(NotePath.Normalize(path) is null, $"'{path}' was accepted (Part of #3035)");
-    }
+        => Assert.True(NotePath.Normalize(path) is null, $"'{path}' was accepted (Part of #3035)");
 }

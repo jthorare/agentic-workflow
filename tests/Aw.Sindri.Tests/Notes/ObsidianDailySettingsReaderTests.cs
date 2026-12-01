@@ -13,7 +13,7 @@ public sealed class ObsidianDailySettingsReaderTests
         var s = Read("""{"folder":"Journal","format":"DD-MM-YYYY","template":"Templates/Daily","autorun":true}""");
 
         Assert.True(
-            s is { Folder: "Journal", Format: "DD-MM-YYYY", Template: "Templates/Daily" },
+            s is not null && string.Equals(s.Folder, "Journal", StringComparison.Ordinal) && string.Equals(s.Format, "DD-MM-YYYY", StringComparison.Ordinal) && string.Equals(s.Template, "Templates/Daily", StringComparison.Ordinal),
             $"settings were {s?.Folder}|{s?.Format}|{s?.Template} (Part of #3035)");
     }
 
@@ -46,9 +46,7 @@ public sealed class ObsidianDailySettingsReaderTests
     [InlineData("[]")]
     [InlineData("")]
     public void A_file_that_escapes_the_vault_or_is_not_the_expected_shape_is_refused(string json)
-    {
-        Assert.True(Read(json) is null, $"'{json}' was accepted (Part of #3035)");
-    }
+        => Assert.True(Read(json) is null, $"'{json}' was accepted (Part of #3035)");
 
     [Fact, Trait("Lane", "unit")]
     public void A_file_over_64_KiB_is_refused()

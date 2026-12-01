@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core.Notes;
 
 namespace Aw.Sindri.Tests.Notes;
@@ -11,7 +12,7 @@ public sealed class NoteDailyDaysTests
     {
         var previous = NoteDailyDays.Previous(_days, new DateOnly(2026, 11, 12));
 
-        Assert.True(previous == new DateOnly(2026, 11, 11), $"previous was {previous} (Part of #3035)");
+        Assert.True(previous == new DateOnly(2026, 11, 11), $"previous was {previous?.ToString(CultureInfo.InvariantCulture)} (Part of #3035)");
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -19,7 +20,7 @@ public sealed class NoteDailyDaysTests
     {
         var next = NoteDailyDays.Next(_days, new DateOnly(2026, 11, 11));
 
-        Assert.True(next == new DateOnly(2026, 11, 12), $"next was {next} (Part of #3035)");
+        Assert.True(next == new DateOnly(2026, 11, 12), $"next was {next?.ToString(CultureInfo.InvariantCulture)} (Part of #3035)");
     }
 
     [Fact, Trait("Lane", "unit")]

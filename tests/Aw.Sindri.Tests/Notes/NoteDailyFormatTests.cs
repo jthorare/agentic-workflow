@@ -35,9 +35,7 @@ public sealed class NoteDailyFormatTests
     [InlineData("[a/b]YYYY")]
     [InlineData("YYYY'MM")]
     public void A_format_with_an_unknown_token_or_an_escape_gives_null(string moment)
-    {
-        Assert.True(NoteDailyFormat.ToDotNet(moment) is null, $"'{moment}' was accepted (Part of #3035)");
-    }
+        => Assert.True(NoteDailyFormat.ToDotNet(moment) is null, $"'{moment}' was accepted (Part of #3035)");
 
     [Fact, Trait("Lane", "unit")]
     public void The_converted_format_makes_the_file_path_of_the_day()
