@@ -50,7 +50,7 @@ internal static class GraphAnswer
         candidates.AddRange(own.Select(o => Fact(nodes[o.Key.Value], graph, text, o.Key.Value == o.Anchor.Value ? "anchor" : "own-scope of " + o.Anchor.Value)));
         candidates.AddRange(affected.Values.OrderBy(a => a.Depth).ThenBy(a => a.Node.Value, StringComparer.Ordinal).Select(a => Affects(a, nodes, text)));
         candidates.AddRange(Decisions(graph, reached, text));
-        candidates.AddRange(Code(graph, reached, text));
+        candidates.AddRange(Code(graph, Standing(own, affected, anchors), nodes, text));
         var cites = new Dictionary<string, Citation>(StringComparer.Ordinal);
         if (candidates.Count > 0)
         {
@@ -142,19 +142,49 @@ internal static class GraphAnswer
                 return new PackCandidate("decisions", item with { Tokens = TokenEstimate.Of(item.Title) + TokenEstimate.Of(item.Text) }, MapMarker);
             });
 
-    private static IEnumerable<PackCandidate> Code(GraphSnapshot graph, HashSet<string> reached, MapText text) =>
-        graph.Edges.Where(e => e.Type is EdgeType.Implements or EdgeType.Tags && reached.Contains(e.To.Value))
-            .GroupBy(e => e.From.Value, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g =>
+    // Where each reached node stands: its cascade depth (0 for an anchor's own scope) and the rank of the anchor it came from (the order the question matched them in).
+    private static Dictionary<string, (int Depth, int Rank)> Standing(List<(NodeKey Key, NodeKey Anchor)> own, Dictionary<string, AffectedNode> affected, IReadOnlyList<GraphNode> anchors)
+    {
+        var ranks = anchors.Select((a, i) => (a.Key.Value, Rank: i)).ToDictionary(a => a.Value, a => a.Rank, StringComparer.Ordinal);
+        int RankOf(string anchor) => ranks.GetValueOrDefault(anchor, ranks.Count);
+        return own.Select(o => (Node: o.Key.Value, Depth: 0, Rank: RankOf(o.Anchor.Value)))
+            .Concat(affected.Values.Select(a => (Node: a.Node.Value, a.Depth, Rank: RankOf(a.Path[0]))))
+            .GroupBy(s => s.Node, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(s => (s.Depth, s.Rank)).Min(), StringComparer.Ordinal);
+    }
+
+    // The files that implement or tag a reached node, best first: shallower cascade depth, then better anchor rank, then path.
+    private static IEnumerable<PackCandidate> Code(GraphSnapshot graph, Dictionary<string, (int Depth, int Rank)> standing, Dictionary<string, GraphNode> nodes, MapText text)
+    {
+        var decisions = graph.Decisions.Select(d => (Key: d.ToKey().Value, Row: d)).ToDictionary(d => d.Key, d => d.Row, StringComparer.Ordinal);
+        return graph.Edges.Where(e => e.Type is EdgeType.Implements or EdgeType.Tags && standing.ContainsKey(e.To.Value))
+            .GroupBy(e => e.From.Value, StringComparer.Ordinal)
+            .Select(g => (File: g.Key, Edges: g, Place: g.Select(e => standing[e.To.Value]).Min()))
+            .OrderBy(f => f.Place.Depth).ThenBy(f => f.Place.Rank).ThenBy(f => f.File, StringComparer.Ordinal)
+            .Select(f =>
             {
+                var g = f.Edges;
                 var provenance = g.Any(e => e.Provenance == Provenance.Model) ? Provenance.Model : g.All(e => e.Provenance == Provenance.Human) ? Provenance.Human : Provenance.Deterministic;
                 var confirmed = provenance == Provenance.Human;
                 var trust = TrustPolicy.For(provenance, confirmed);
-                var targets = g.Select(e => e.To.Value).Order(StringComparer.Ordinal).ToList();
-                var item = new ResultItem("code", g.Key, text.Line(g.Key["code:".Length..]), text.Line("implements " + string.Join(", ", targets)), Score: null,
-                    [.. targets.Select(t => "implements→" + t)], provenance, confirmed, trust, [MapMarker]);
+                var targets = g.Select(e => e.To.Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+                var score = Math.Round((1.0 / (1 + f.Place.Depth)) - (f.Place.Rank * 0.00001), 6, MidpointRounding.ToEven);
+                var item = new ResultItem("code", f.File, text.Line(f.File["code:".Length..]), text.Line("implements " + string.Join(", ", targets)), score,
+                    [Reason(targets, nodes, decisions, graph, text)], provenance, confirmed, trust, [MapMarker]) { Depth = f.Place.Depth };
                 return new PackCandidate("code", item with { Tokens = TokenEstimate.Of(item.Title) + TokenEstimate.Of(item.Text) }, MapMarker);
             });
+    }
+
+    // "implements Tab grouping, decided by Group tabs by window": the features' titles and the titles of the decisions that decide them.
+    private static string Reason(List<string> targets, Dictionary<string, GraphNode> nodes, Dictionary<string, DecisionRow> decisions, GraphSnapshot graph, MapText text)
+    {
+        var titles = targets.Select(t => nodes.TryGetValue(t, out var node) ? text.Fact(node).Label : t).ToList();
+        var deciders = graph.Edges.Where(e => e.Type == EdgeType.Decides && targets.Contains(e.To.Value, StringComparer.Ordinal) && decisions.ContainsKey(e.From.Value))
+            .Select(e => e.From.Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(k => text.Label(decisions[k].Wording, TrustPolicy.For(decisions[k].Provenance, decisions[k].Provenance == Provenance.Human))).ToList();
+        var sentence = "implements " + string.Join(" and ", titles);
+        return deciders.Count == 0 ? sentence : sentence + ", decided by " + string.Join(" and ", deciders);
+    }
 
     private static ResultItem Item(NodeFact fact, string? text, (Provenance Provenance, bool Confirmed, Trust Trust) facts, string why)
     {
