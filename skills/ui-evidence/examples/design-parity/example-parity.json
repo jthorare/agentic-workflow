@@ -1,4 +1,5 @@
 {
+  "schema": "ui-evidence.parity/1",
   "runId": "frn-4241-example",
   "host": "http://localhost:3000",
   "provenance": "seeded",
@@ -8,8 +9,9 @@
     "w": 1512,
     "h": 1100
   },
-  "frames": {
-    "A-empty": {
+  "frames": [
+    {
+      "name": "A-empty",
       "designRegion": {
         "x": 328,
         "y": 234,
@@ -42,13 +44,15 @@
       "boxChecks": [],
       "knownDifferences": [],
       "files": {
-        "design": "A-empty-design.png",
-        "implementation": "A-empty-implementation.png",
-        "diff": "A-empty-diff.png",
-        "sideBySide": "A-empty-side-by-side.png"
-      }
+        "design": "/tmp/ui-evidence/frn-4241-example/A-empty-design.png",
+        "implementation": "/tmp/ui-evidence/frn-4241-example/A-empty-implementation.png",
+        "diff": "/tmp/ui-evidence/frn-4241-example/A-empty-diff.png",
+        "sideBySide": "/tmp/ui-evidence/frn-4241-example/A-empty-side-by-side.png"
+      },
+      "designNode": null
     },
-    "A2-column": {
+    {
+      "name": "A2-column",
       "designRegion": {
         "x": 328,
         "y": 152,
@@ -81,13 +85,15 @@
       "boxChecks": [],
       "knownDifferences": [],
       "files": {
-        "design": "A2-column-design.png",
-        "implementation": "A2-column-implementation.png",
-        "diff": "A2-column-diff.png",
-        "sideBySide": "A2-column-side-by-side.png"
-      }
+        "design": "/tmp/ui-evidence/frn-4241-example/A2-column-design.png",
+        "implementation": "/tmp/ui-evidence/frn-4241-example/A2-column-implementation.png",
+        "diff": "/tmp/ui-evidence/frn-4241-example/A2-column-diff.png",
+        "sideBySide": "/tmp/ui-evidence/frn-4241-example/A2-column-side-by-side.png"
+      },
+      "designNode": null
     },
-    "B-filled-expanded": {
+    {
+      "name": "B-filled-expanded",
       "designRegion": {
         "x": 328,
         "y": 234,
@@ -120,13 +126,15 @@
       "boxChecks": [],
       "knownDifferences": [],
       "files": {
-        "design": "B-filled-expanded-design.png",
-        "implementation": "B-filled-expanded-implementation.png",
-        "diff": "B-filled-expanded-diff.png",
-        "sideBySide": "B-filled-expanded-side-by-side.png"
-      }
+        "design": "/tmp/ui-evidence/frn-4241-example/B-filled-expanded-design.png",
+        "implementation": "/tmp/ui-evidence/frn-4241-example/B-filled-expanded-implementation.png",
+        "diff": "/tmp/ui-evidence/frn-4241-example/B-filled-expanded-diff.png",
+        "sideBySide": "/tmp/ui-evidence/frn-4241-example/B-filled-expanded-side-by-side.png"
+      },
+      "designNode": null
     },
-    "C-popover": {
+    {
+      "name": "C-popover",
       "designRegion": {
         "x": 602,
         "y": 418,
@@ -159,11 +167,12 @@
       "boxChecks": [],
       "knownDifferences": [],
       "files": {
-        "design": "C-popover-design.png",
-        "implementation": "C-popover-implementation.png",
-        "diff": "C-popover-diff.png",
-        "sideBySide": "C-popover-side-by-side.png"
-      }
+        "design": "/tmp/ui-evidence/frn-4241-example/C-popover-design.png",
+        "implementation": "/tmp/ui-evidence/frn-4241-example/C-popover-implementation.png",
+        "diff": "/tmp/ui-evidence/frn-4241-example/C-popover-diff.png",
+        "sideBySide": "/tmp/ui-evidence/frn-4241-example/C-popover-side-by-side.png"
+      },
+      "designNode": null
     }
-  }
+  ]
 }
