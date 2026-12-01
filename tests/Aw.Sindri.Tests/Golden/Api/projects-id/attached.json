@@ -70,5 +70,27 @@
       "blockedOnYou": false
     }
   },
-  "hidden": false
+  "hidden": false,
+  "healthRules": [
+    {
+      "level": null,
+      "text": "A PR is blocked when its CI is red, it can't merge, or a reviewer asked for changes. Drafts don't count, and a project with no open PR has no health."
+    },
+    {
+      "level": "offTrack",
+      "text": "Off track: half or more of the open PRs are blocked."
+    },
+    {
+      "level": "atRisk",
+      "text": "At risk: at least one open PR is blocked."
+    },
+    {
+      "level": "unknown",
+      "text": "CI not checked yet: no PR is blocked, but some have no CI result for their latest push."
+    },
+    {
+      "level": "onTrack",
+      "text": "On track: every open PR has a CI result and none is blocked."
+    }
+  ]
 }

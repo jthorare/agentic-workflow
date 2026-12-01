@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Projects;
 using Aw.Sindri.Core.Projects.Cards;
+using Aw.Sindri.Core.Projects.Truth;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.GetProject;
@@ -50,7 +51,7 @@ internal sealed class GetProjectService(IProjectPages pages, IViewReader views, 
 
         return card is null
             ? SindriErrors.ProjectNotFound.With($"No project {typed}. `sindri projects` lists them.")
-            : new GetProjectResponse(status.Current.AsOf, page.Viewer, page.Freshness, card, hidden);
+            : new GetProjectResponse(status.Current.AsOf, page.Viewer, page.Freshness, card, hidden, ProjectHealthRules.All);
     }
 
     // why: an attached project's card answers to its prj_ id, so a Linear key the owner typed is mapped through the attached row that holds it
