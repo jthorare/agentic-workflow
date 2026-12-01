@@ -144,6 +144,24 @@ public sealed class RunRerunTests
     }
 
     [Fact]
+    public async Task A_run_read_while_the_call_is_on_the_way_keeps_the_action_off_on_the_card_and_the_rows()
+    {
+        _f.ServeRun("failed");
+        ServeNewRun();
+        var page = await Opened();
+        var held = new TaskCompletionSource();
+        _f.Server.RerunWorkflowRunGate = held;
+        var first = page.Run.Failure!.Rerun(Token);
+
+        await page.Run.Read(Url, RunId, Token);   // a workflow event re-reads the open run and builds the card and rows again
+
+        Assert.False(page.Run.Failure!.CanPressRerun);
+        Assert.False(Row(page, "start").CanPressRerun);
+        held.SetResult();
+        await first;
+    }
+
+    [Fact]
     public async Task A_refusal_shows_its_message_stays_on_the_run_and_the_action_comes_back()
     {
         _f.Server.RerunWorkflowRunAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-GRAPH-126", "an earlier step failed");
