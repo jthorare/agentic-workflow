@@ -2503,6 +2503,8 @@ Aw.Meta.Core.Config.ReviewConfig.ReviewConfig(string! Lane, string! Mode = "ok")
 Aw.Meta.Core.Config.ReviewConfig.Mode.get -> string!
 Aw.Meta.Core.Config.ReviewConfig.Mode.init -> void
 Aw.Meta.Core.Config.ReviewConfig.IsCounts.get -> bool
+Aw.Meta.Core.Config.ReviewConfig.QaLane.get -> string?
+Aw.Meta.Core.Config.ReviewConfig.QaLane.init -> void
 const Aw.Meta.Core.Config.ReviewConfig.OkMode = "ok" -> string!
 const Aw.Meta.Core.Config.ReviewConfig.CountsMode = "counts" -> string!
 Aw.Meta.Core.Merge.ReviewFacts.Hold.get -> string?

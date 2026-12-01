@@ -16,6 +16,10 @@ public sealed record ReviewConfig(string Lane, string Mode = ReviewConfig.OkMode
     /// <summary>The ready line's counts are enough; the reviewer only vetoes with a HOLD.</summary>
     public const string CountsMode = "counts";
 
+    /// <summary>A lane name from the team's lanes whose "qa holds #pr" or "HOLD #pr" line stops the review path too, until the lane's
+    /// "qa passed sha" at the head or a later "OK #pr at sha" lifts it; null (the default) reads no qa lane.</summary>
+    public string? QaLane { get; init; }
+
     /// <summary>Whether the ready line's counts are enough without an OK.</summary>
     [JsonIgnore]
     public bool IsCounts => string.Equals(Mode, CountsMode, StringComparison.Ordinal);
