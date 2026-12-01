@@ -2,7 +2,7 @@
 name: ui-before-after
 description: Use when a vitalizecare/web-app PR or branch changes what users see (an app screen or a Storybook component) and needs before|after proof - labelled main vs PR crops, recordings, accessibility or pixel checks, Figma parity, or staff and manager views. Use it whenever someone asks for screenshots, a before/after or proof table for a PR body, or wants to show a UI change to a reviewer, even if they don't name the skill.
 argument-hint: "<pr-number-or-issue-id> [--storybook] [--axe] [--pixel] [--record] [--down]"
-allowed-tools: Bash(bash *), Bash(git *), Bash(gh *), Bash(node *), Bash(curl *), Read, Write, Edit, Glob, Grep, AskUserQuestion
+allowed-tools: Bash(bash *), Bash(git *), Bash(gh *), Bash(node *), Bash(curl *), Agent, SendMessage, Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -26,6 +26,19 @@ Call scripts by absolute path, `bash "$SCRIPTS/<name>.sh"`, with no `cd` in fron
 The PR body gets a "Claim | main \| PR" table, one row per claim, each with its labelled main | PR crop, plus "Not proven".
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
+
+## Run it in a subagent
+
+A session that built the change already holds a large context, and every proof turn reads all of it again. **Spawn a subagent** for steps 1 to 6: one general-purpose agent, in the foreground, on a smaller model when your host lets you pick one. You are the parent, so do not run those steps yourself. If you are that subagent, run the steps and spawn no other. **Fallback:** if subagent spawning is unavailable, run every step yourself and write the Mismatches list before step 7.
+
+The brief holds what the subagent cannot find by itself:
+
+- The PR number or issue id (the `<n>` folder name), the PR worktree path, and the head sha to prove.
+- The claims: the issue's "ui before and after" text, or your own list of what changed on which screen, in the user's words.
+- What you know: the flags the screen needs, the seed profile to impersonate, the Figma frame link, and the options (`--storybook`, `--record`).
+- This file's path. The subagent reads it and follows steps 1 to 6, including step 4's second run that composes the Figma panels into the images. It changes no code, makes no commit and attaches nothing.
+
+It returns the `body.md` path, the table, and a **Mismatches** list: every claim the pictures do not show, every difference from Figma in size, position or colour, everything on the PR side that the Figma frame does not have, and every bug it saw on the PR side, each with its image path. Colour counts even when no claim names it: read the text and icon colours in `act` (`getComputedStyle`) and compare them with the Figma panel. Open only those images yourself. When a mismatch is a code bug, fix it, commit, and **Message a running agent** (the same subagent) to run step 3 again: it keeps its scenario and the stacks stay up. Run step 7 (attach) and step 8 yourself once the PR exists, and write the result block yourself.
 
 ## Never
 
