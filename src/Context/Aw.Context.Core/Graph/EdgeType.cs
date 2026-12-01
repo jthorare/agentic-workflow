@@ -77,4 +77,8 @@ public enum EdgeType
     /// <summary>Code → Thing: a file yields or pipes a service another file defines (issue 2983).</summary>
     [JsonStringEnumMemberName("uses")]
     Uses,
+
+    /// <summary>Code → Code: a file wires the layer another file defines, such as 'Layer.provide(Inner)' in Effect (issue 2983). Last because the store and map files key by the enum's names.</summary>
+    [JsonStringEnumMemberName("layer-wires")]
+    LayerWires,
 }

@@ -30,6 +30,7 @@ public static class EdgeRules
         [EdgeType.Expresses] = ("expresses", _onSurface, [NodeKind.Concept]),
         [EdgeType.Provides] = ("provides", [NodeKind.Code], [NodeKind.Thing]),
         [EdgeType.Uses] = ("uses", [NodeKind.Code], [NodeKind.Thing]),
+        [EdgeType.LayerWires] = ("layer-wires", [NodeKind.Code], [NodeKind.Code]),
     };
 
     /// <summary>Whether an edge of <paramref name="type"/> may go from a <paramref name="from"/> node to a <paramref name="to"/> node.</summary>
