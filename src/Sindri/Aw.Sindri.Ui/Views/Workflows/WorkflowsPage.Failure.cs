@@ -37,10 +37,10 @@ internal sealed partial class WorkflowsPage
 #pragma warning restore MA0155
 
     // The called run is gone, so "Open that run" went off and the note shows under it. A focused button that goes off drops focus (#4682): with none, Tab and Esc reach nothing.
-    // Focus goes to the crumb, the way out of this run to the run's workflow, unless the person moved it meanwhile (#4693).
+    // Focus goes to the crumb, the way out of this run to the run's workflow, unless the person moved it or left the run page meanwhile (#4693).
     private void RefocusAfterOpenOff()
     {
-        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null && WorkflowsBack.IsEffectivelyVisible)
+        if (DataContext is WorkflowsPageViewModel { IsRun: true } && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null && WorkflowsBack.IsEffectivelyVisible)
         {
             _ = WorkflowsBack.Focus(NavigationMethod.Tab);
         }
