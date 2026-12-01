@@ -61,10 +61,13 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
             return tested.Error;
         }
 
-        return new GetWorkflowResponse(record.Id, record.Slug, record.Name, shown.Value.Revision, record.ActiveRevision, record.LatestRevision, record.ArchivedAt, record.CreatedBy,
-            newest.Value.CreatedBy, newest.Value.CreatedAt, shown.Value.SpecHash, SpecJson(shown.Value.Spec), WorkflowPositions.Of(shown.Value.Spec), [.. shown.Value.Spec.Nodes.Select(Summary)],
-            WorkflowNextRun.Of(record, running.Value.Spec, clock.GetUtcNow()), tested.Value);
+        return Respond(record, shown.Value, newest.Value, running.Value, tested.Value);
     }
+
+    private GetWorkflowResponse Respond(WorkflowRecord record, WorkflowRevision shown, WorkflowRevision newest, WorkflowRevision running, TestedView? tested) =>
+        new(record.Id, record.Slug, record.Name, shown.Revision, record.ActiveRevision, record.LatestRevision, record.ArchivedAt, record.CreatedBy,
+            newest.CreatedBy, newest.CreatedAt, shown.SpecHash, SpecJson(shown.Spec), WorkflowPositions.Of(shown.Spec), [.. shown.Spec.Nodes.Select(Summary)],
+            WorkflowNextRun.Of(record, running.Spec, clock.GetUtcNow()), tested);
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
     {
@@ -96,7 +99,7 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
             return latest.Error;
         }
 
-        return latest.Value is { Status: WorkflowRunStatus.Succeeded } passed ? new TestedView(passed.Id, TestedMode.Of(passed.TestOptions)) : (TestedView?)null;
+        return latest.Value is { Status: WorkflowRunStatus.Succeeded } passed ? new TestedView(passed.Id, TestedMode.Of(passed.TestOptions)) : null;
     }
 
     // why: GraphJson.Write always writes a JSON object, so Parse never answers null

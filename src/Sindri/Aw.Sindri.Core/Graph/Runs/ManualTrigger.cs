@@ -1,20 +1,17 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Sindri.Core;
-using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Schedule;
 
-namespace Aw.Sindri.Features.RunWorkflow;
+namespace Aw.Sindri.Core.Graph.Runs;
 
 /// <summary>The trigger of a run somebody starts by hand: a run (POST .../runs) or a test run (POST .../test) hands the workflow the same shape.</summary>
-internal static class ManualTrigger
+public static class ManualTrigger
 {
     /// <summary>Reads the payload text a caller gave.</summary>
     /// <param name="text">The payload as JSON text, or null for none.</param>
     /// <returns>The payload object, null for none, or SND-GRAPH-106 when the text is not a JSON object.</returns>
-    internal static Result<JsonObject?> Payload(string? text)
+    public static Result<JsonObject?> Payload(string? text)
     {
         if (text is null)
         {
@@ -37,7 +34,7 @@ internal static class ManualTrigger
     /// <param name="by">Who started it.</param>
     /// <param name="now">The start time.</param>
     /// <returns>The trigger object.</returns>
-    internal static JsonObject Build(WorkflowRevision revision, JsonObject? payload, string by, DateTimeOffset now)
+    public static JsonObject Build(WorkflowRevision revision, JsonObject? payload, string by, DateTimeOffset now)
     {
         var trigger = new JsonObject { ["kind"] = WorkflowRunNumbers.Manual, ["payload"] = payload, ["by"] = by };
         if (revision.Spec.Nodes.FirstOrDefault(static n => string.Equals(n.Type, "schedule", StringComparison.Ordinal)) is { } schedule)

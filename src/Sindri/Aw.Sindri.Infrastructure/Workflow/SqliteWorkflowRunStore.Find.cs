@@ -14,7 +14,7 @@ internal sealed partial class SqliteWorkflowRunStore
     {
         var latest = await RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
             (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.LatestEndedTest, c => c.Bind("$workflow", workflow.Value).Bind("$revision", revision)), WorkflowRunMapper.Instance, token), cancellationToken).ConfigureAwait(false);
-        return latest.IsError ? latest.Error : latest.Value.Count == 0 ? (WorkflowRun?)null : latest.Value[0];
+        return latest.IsError ? latest.Error : latest.Value.Count == 0 ? null : latest.Value[0];
     }
 
     public async ValueTask<Result<int>> NextTestOccurrence(WorkflowId workflow, int revision, CancellationToken cancellationToken)
