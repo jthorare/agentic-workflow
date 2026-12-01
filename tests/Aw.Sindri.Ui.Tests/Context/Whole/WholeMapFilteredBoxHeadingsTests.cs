@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Tests.Context.Whole;
 /// <summary>
 /// Issues 4610 and 4633, the class: a camera box is bounded by the cards it was asked to show. However a filter is set (a search, a zoom on an answer, a
 /// drill into a band), every box the whole map hands the canvas (the fit box and each zoom request) has the top, the bottom and the height of
-/// <see cref="WholeZoomBox.Around"/> on those cards, whatever the distance to the column headings; its sides reach only the columns that hold a card (the
+/// <see cref="WholeZoomBox.Around"/> on those cards, whatever the distance to the column headings; its sides stay inside the columns that hold a card (the
 /// canvas keeps a heading in view by where it draws it). The inputs are every node of 4 layout drafts and a tall map: one column of 800 code cards and
 /// one feature card in a second column, linked from the lowest code card.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed class WholeMapFilteredBoxHeadingsTests
     private static List<string> Keys(string draft, WholeMapViewModel map) =>
         draft == Tall ? ["code:f000", "code:f400", "code:f799", "feature:next"] : [.. map.Geometry!.Nodes.Select(n => n.Key)];
 
-    /// <summary>What a box gets wrong against the rule: the cards' own top, bottom and height, and sides that reach the columns holding a card and no other.</summary>
+    /// <summary>What a box gets wrong against the rule: the cards' own top, bottom and height, and sides inside the columns holding a card.</summary>
     /// <param name="shown">What is drawn.</param>
     /// <param name="box">The box the camera gets.</param>
     /// <param name="targets">The cards the camera was asked to show.</param>
@@ -65,21 +65,19 @@ public sealed class WholeMapFilteredBoxHeadingsTests
     {
         var cards = WholeZoomBox.Around(targets);
         var holding = shown.Columns.Where(c => targets.Any(r => r.CenterX >= c.Rect.X && r.CenterX <= c.Rect.Right)).ToList();
-        var (left, right) = holding.Aggregate((Left: cards.X, cards.Right), (span, c) => (Left: Math.Min(span.Left, c.Rect.X), Right: Math.Max(span.Right, c.Rect.Right)));
         var wrong = new List<string>();
         if (Math.Abs(box.Y - cards.Y) > Eps || Math.Abs(box.Bottom - cards.Bottom) > Eps || Math.Abs(box.Height - cards.Height) > Eps)
         {
             wrong.Add(string.Create(CultureInfo.InvariantCulture, $"its top {box.Y}, bottom {box.Bottom} and height {box.Height} are not the cards' {cards.Y}, {cards.Bottom} and {cards.Height}"));
         }
 
-        if (box.X > cards.X + Eps || box.Right < cards.Right - Eps)
+        if (holding.Count > 0)
         {
-            wrong.Add(string.Create(CultureInfo.InvariantCulture, $"its sides {box.X}..{box.Right} do not hold the cards' {cards.X}..{cards.Right}"));
-        }
-
-        if (box.X < left - Eps || box.Right > right + Eps)
-        {
-            wrong.Add(string.Create(CultureInfo.InvariantCulture, $"its sides {box.X}..{box.Right} run past the columns that hold a card, {left}..{right}"));
+            var (left, right) = (holding.Min(c => c.Rect.X), holding.Max(c => c.Rect.Right));
+            if (box.X < left - Eps || box.Right > right + Eps)
+            {
+                wrong.Add(string.Create(CultureInfo.InvariantCulture, $"its sides {box.X}..{box.Right} run past the columns that hold a card, {left}..{right}"));
+            }
         }
 
         return string.Join("; ", wrong);
@@ -159,7 +157,16 @@ public sealed class WholeMapFilteredBoxHeadingsTests
 
             Assert.True(map.IsDrilled);
             Assert.True(map.FitBox.HasValue);
-            KeepsTheRule(map, map.FitBox!.Value, Shown(map), $"{draft}, a drill into {band}");
+            var cards = Shown(map);
+            if (cards.Count == 0)
+            {
+                Assert.Equal(map.Geometry.World, map.FitBox);   // a band with no card drawn has no cards' box: the fit falls back to the world
+            }
+            else
+            {
+                KeepsTheRule(map, map.FitBox!.Value, cards, $"{draft}, a drill into {band}");
+            }
+
             Assert.True(map.ExitDrill());
         }
     }

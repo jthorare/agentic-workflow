@@ -28,7 +28,7 @@ internal static class WholeMapFilter
         };
     }
 
-    /// <summary>The box the camera and the minimap fit: the kept nodes and tiles, padded, widened to the columns that hold them; the whole world when nothing is kept.</summary>
+    /// <summary>The box the camera and the minimap fit: the kept nodes and tiles, padded, cut sideways to the columns that hold them; the whole world when nothing is kept.</summary>
     /// <param name="shown">The filtered geometry.</param>
     /// <param name="world">The whole world, for when nothing is kept.</param>
     /// <returns>The box.</returns>
@@ -40,11 +40,11 @@ internal static class WholeMapFilter
     }
 
     /// <summary>
-    /// The one place a camera box is built while a filter is on (issues 4610, 4633): the padded box round some cards, widened sideways to the columns that
-    /// hold them, so a column heading is not cut at the sides. The top and the bottom are the cards' own: a heading is kept in view by the canvas, which
+    /// The one place a camera box is built while a filter is on (issues 4610, 4633): the padded box round some cards, cut sideways to the columns that
+    /// hold them, so a neighbour's column is not in the box. The top and the bottom are the cards' own: a heading is kept in view by the canvas, which
     /// draws it at the top of the stage while its column is on screen, so a card low in a tall column does not zoom the map out to reach it.
     /// </summary>
-    /// <param name="shown">What is drawn: the columns that hold a card widen the box. The map by feature has no columns, so its box is the cards' alone.</param>
+    /// <param name="shown">What is drawn: the columns that hold a card bound the box's sides. The map by feature has no columns, so its box is the cards' alone.</param>
     /// <param name="rects">The cards the camera goes to.</param>
     /// <returns>The box; no box when there are no cards.</returns>
     internal static WholeRect BoxAround(WholeMapGeometry shown, IReadOnlyList<WholeRect> rects)
@@ -57,12 +57,13 @@ internal static class WholeMapFilter
         }
 
         var box = WholeZoomBox.Around(rects);
-        var (left, right) = (box.X, box.Right);
-        foreach (var column in shown.Columns.Where(c => rects.Any(r => r.CenterX >= c.Rect.X && r.CenterX <= c.Rect.Right)))
+        var holding = shown.Columns.Where(c => rects.Any(r => r.CenterX >= c.Rect.X && r.CenterX <= c.Rect.Right)).ToList();
+        if (holding.Count == 0)
         {
-            (left, right) = (Math.Min(left, column.Rect.X), Math.Max(right, column.Rect.Right));
+            return box;
         }
 
+        var (left, right) = (Math.Max(box.X, holding.Min(c => c.Rect.X)), Math.Min(box.Right, holding.Max(c => c.Rect.Right)));
         return new WholeRect(left, box.Y, right - left, box.Height);
     }
 

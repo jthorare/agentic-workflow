@@ -73,7 +73,7 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
     public Task A_search_for_the_lowest_card_zooms_like_a_card_box_and_keeps_card_and_heading_on_the_stage() => OnUi(async () =>
     {
         var tall = Tall();
-        Server.WholeMapAnswer = q => q is { Area: null, Concept: null, Draft: false, Locate.Count: 0 } ? tall : ContextAnswers.WholeMap(q);
+        Server.WholeMapAnswer = q => q is { Area: null, Concept: null, Draft: false } ? tall : ContextAnswers.WholeMap(q);
         Server.LensesAnswer = _ => RouteAnswer.Api("context-lenses", "map-tabs");
         var (window, shell) = await Connected(width: 1280, height: 900);
         shell.GoTo(PageId.Context);
