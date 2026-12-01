@@ -226,14 +226,10 @@ nothing is open, and that empty object resolves what the store held. `errorHash`
 A stored row that does not parse reads as empty and is rebuilt from the file. That sync opens the file's problems again once, and
 appends `problem.overridden` again for every override the file holds, up to 50.
 
-`problem-sync` writes an event at most once, and it can lose one. It writes the stored row first and appends the events after it.
-Two things lose events for good, because the row already holds the new state:
-
-- The process dies between the two writes, for example when the hook's `timeout 10` kills it.
-- An append fails. The event sink drops the error.
-
-The order stays this way on purpose: appending first would let two runs at once both append the same edge. After a lost
-`problem.opened`, the later edges of that key (`problem.changed`, `problem.resolved`) are still written.
+`problem-sync` delivers each event at least once. It writes the stored row first, with the new events in a `pending` list, then appends
+them in order and clears the list. A killed process (the hook's `timeout 10`) or a failed append leaves the events pending, and the
+next run appends them before its own. An event can appear twice: two runs at once can both find the same pending events, and a
+crash after an append but before the clear repeats it. A version 1 row (no `pending`) still reads as the same open set.
 
 The store keeps one small row per session that ever had a retry guard file; nothing prunes them yet.
 

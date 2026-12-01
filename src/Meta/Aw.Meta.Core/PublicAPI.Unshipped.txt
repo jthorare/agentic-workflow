@@ -2815,6 +2815,7 @@ Aw.Meta.Core.Events.MetaEventPage.Deconstruct(out System.Collections.Generic.IRe
 static Aw.Meta.Core.Events.MetaEventPage.operator ==(Aw.Meta.Core.Events.MetaEventPage? left, Aw.Meta.Core.Events.MetaEventPage? right) -> bool
 static Aw.Meta.Core.Events.MetaEventPage.operator !=(Aw.Meta.Core.Events.MetaEventPage? left, Aw.Meta.Core.Events.MetaEventPage? right) -> bool
 Aw.Meta.Core.Coordination.MetaEventSink
+Aw.Meta.Core.Coordination.MetaEventSink.Append(Aw.Meta.Core.Events.MetaEvent! metaEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Meta.Core.Coordination.MetaEventSink.Emit(Aw.Meta.Core.Events.MetaEvent! metaEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Meta.Core.Coordination.MetaEventSink.MetaEventSink(Aw.Meta.Core.Ports.IMetaEventStore! store) -> void
 Aw.Meta.Core.Events.MetaEvents
