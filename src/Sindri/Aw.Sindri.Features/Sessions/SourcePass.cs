@@ -18,18 +18,21 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
     private readonly HashSet<string> _late = new(StringComparer.Ordinal);
     private readonly HashSet<string> _answered = new(StringComparer.Ordinal);
 
-    /// <summary>Reads one source (for one process, when <paramref name="pid"/> is given) under its own deadline; abandonment is keyed by source and pid, so one stuck pid blocks only itself.</summary>
-    internal (SourceOutcome Outcome, T? Value) Run<T>(string name, int? pid, Func<CancellationToken, T> read)
+    /// <summary>
+    /// Reads one source (for one process, when <paramref name="pid"/> is given, or for one socket, when <paramref name="socket"/> is) under its own deadline; abandonment is keyed by
+    /// source and pid or socket, so one stuck pid or socket blocks only itself (#4834).
+    /// </summary>
+    internal (SourceOutcome Outcome, T? Value) Run<T>(string name, int? pid, Func<CancellationToken, T> read, string? socket = null)
     {
-        var result = Attempt(name, pid, read);
+        var result = Attempt(name, pid, socket, read);
         _ = (result.Outcome == SourceOutcome.TimedOut ? _late : _answered).Add(name);
         return result;
     }
 
-    private (SourceOutcome Outcome, T? Value) Attempt<T>(string name, int? pid, Func<CancellationToken, T> read)
+    private (SourceOutcome Outcome, T? Value) Attempt<T>(string name, int? pid, string? socket, Func<CancellationToken, T> read)
     {
         shutdown.ThrowIfCancellationRequested();
-        var key = pid is { } p ? string.Create(CultureInfo.InvariantCulture, $"{name}:{p}") : name;
+        var key = pid is { } p ? string.Create(CultureInfo.InvariantCulture, $"{name}:{p}") : socket is null ? name : $"{name}:{socket}";   // a socket path starts with "/", so Prune never reads it as a pid
         if (_failed.Contains(key) || (abandoned.TryGetValue(key, out var running) && !running.IsCompleted))
         {
             _ = _failed.Add(key);
