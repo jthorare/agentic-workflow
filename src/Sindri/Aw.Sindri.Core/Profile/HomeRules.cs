@@ -15,7 +15,7 @@ internal static class HomeRules
     /// <returns>SND-PROFILE-002 naming the key path and the fix, or null.</returns>
     internal static Error? Check(HomeSettings? home)
     {
-        foreach (var (reason, weight) in (home?.Rank?.Weights ?? new Dictionary<string, int>()).OrderBy(static p => p.Key, StringComparer.Ordinal))
+        foreach (var (reason, weight) in (home?.Rank?.Weights ?? new Dictionary<string, int>(StringComparer.Ordinal)).OrderBy(static p => p.Key, StringComparer.Ordinal))
         {
             var path = "home.rank.weights." + reason;
             if (!HomeKindNames.TryParse(reason, out _))

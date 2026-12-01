@@ -27,6 +27,7 @@ public sealed class HomeWeights
         HomeKind.ReviewRequested or HomeKind.ReviewNewCommits or HomeKind.PrReadyMerge => 5,
         HomeKind.IssueAssigned or HomeKind.TodoDue => 3,
         HomeKind.System => 2,
-        _ => 4,
+        HomeKind.RunFailed or HomeKind.AgentLimited or HomeKind.LaneRecycle or HomeKind.Mention or HomeKind.Dm or HomeKind.ThreadReply or HomeKind.Keyword => 4,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
 }

@@ -6,9 +6,9 @@ namespace Aw.Sindri.Core.Home;
 /// <summary>The name of each <see cref="HomeKind"/> on the wire and in the profile ('home.rank.weights.&lt;reason&gt;'): the member's JsonStringEnumMemberName.</summary>
 public static class HomeKindNames
 {
-    private static readonly IReadOnlyDictionary<HomeKind, string> _names = Enum.GetValues<HomeKind>().ToDictionary(static k => k, static k => NameOf(k));
+    private static readonly Dictionary<HomeKind, string> _names = Enum.GetValues<HomeKind>().ToDictionary(static k => k, static k => NameOf(k));
 
-    private static readonly IReadOnlyDictionary<string, HomeKind> _kinds = _names.ToDictionary(static p => p.Value, static p => p.Key, StringComparer.Ordinal);
+    private static readonly Dictionary<string, HomeKind> _kinds = _names.ToDictionary(static p => p.Value, static p => p.Key, StringComparer.Ordinal);
 
     /// <summary>Every name, in the order of the kinds.</summary>
     public static IReadOnlyList<string> All { get; } = [.. _names.OrderBy(static p => p.Key).Select(static p => p.Value)];

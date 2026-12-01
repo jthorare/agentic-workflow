@@ -6,5 +6,5 @@ namespace Aw.Sindri.Core.Profile;
 internal static class HomeDiff
 {
     internal static IEnumerable<(string Key, string Value)> Keys(HomeSettings? home) =>
-        (home?.Rank?.Weights ?? new Dictionary<string, int>()).Select(static p => ($"home.rank.weights.{p.Key}", p.Value.ToString(CultureInfo.InvariantCulture)));
+        (home?.Rank?.Weights ?? new Dictionary<string, int>(StringComparer.Ordinal)).Select(static p => ($"home.rank.weights.{p.Key}", p.Value.ToString(CultureInfo.InvariantCulture)));
 }
