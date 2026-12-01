@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Ui.Views.Context.Whole;
 
 internal sealed partial class WholeMapView
 {
+    [StructLayout(LayoutKind.Auto)]
     private readonly record struct KeptZoom(Rect Box, ZoomView View);
 
     private KeptZoom? _kept;      // the last zoom the view made (a search, an answer): its box and the view it landed on, kept while the camera stays on it
