@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Meta.Core.Ports;
 
@@ -33,22 +35,28 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
 
         var before = HookBudgetStateJson.Read(kept.Value);
         HashSet<string> live = [.. listed.Value.Select(static f => f.Session).Where(static s => !string.Equals(s, HookCostSession.NoSession, StringComparison.Ordinal))];
-        var read = await Read(Due(listed.Value, live, before), cancellationToken).ConfigureAwait(false);
+        var known = before.Sessions.Where(m => live.Contains(m.Session)).ToList();
+
+        var read = await ReadDue(listed.Value, live, before, known, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
         }
 
-        var table = await Table(read.Value, cancellationToken).ConfigureAwait(false);
-        if (table.IsError)
+        var hooks = known.SelectMany(static m => m.Hooks).Concat(read.Value.SelectMany(static s => s.Records.Select(static r => r.Hook))).Distinct(StringComparer.Ordinal).ToList();
+        var sources = await store.Sources(Variables(hooks), cancellationToken).ConfigureAwait(false);
+        if (sources.IsError)
         {
-            return table.Error;
+            return sources.Error;
         }
 
-        var outcome = Judge(before, live, read.Value, table.Value, now);
+        var table = HookBudgetTable.From(sources.Value);
+        var outcome = Judge(before, live, read.Value, table, now);
+        var (over, losers) = Collide(outcome.Over);
+        outcome = new HookBudgetOutcome(over, Told(outcome.Notices, losers));
         if (read.Value.Count > 0 || outcome.Over.Count != before.Over.Count)
         {
-            var saved = await store.Save(HookBudgetStateJson.Write(new HookBudgetState(now, outcome.Over)), HookBudgetStateJson.Flags(outcome.Over, Skipped(read.Value, table.Value)), cancellationToken).ConfigureAwait(false);
+            var saved = await Keep(now, outcome, (losers, before, listed.Value, read.Value, sources.Value), cancellationToken).ConfigureAwait(false);
             if (saved.IsError)
             {
                 return saved.Error;
@@ -58,17 +66,31 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
         return outcome;
     }
 
-    // The session and hook pairs the wrapper may skip: the hook's setting allows it, and the session holds enough timed calls of it.
-    private static Func<string, string, bool> Skipped(IReadOnlyList<HookSessionRead> read, HookBudgetTable table) =>
-        (session, hook) => table.Skips(hook) && read.FirstOrDefault(s => string.Equals(s.Session, session, StringComparison.Ordinal)) is { } found && HookBudgetRules.EnoughToSkip(found.Records, hook);
+    // A session that is over is read again only when its file looks different from the one it was judged from, or a budget setting
+    // of a hook in those sessions changed: the result is the one a full read gives.
+    private async ValueTask<Result<IReadOnlyList<HookSessionRead>>> ReadDue(IReadOnlyList<HookCostFile> listed, HashSet<string> live, HookBudgetState before, List<HookSessionMark> known, CancellationToken cancellationToken)
+    {
+        var unchanged = before.Over.Count == 0 || (before.Budgets is { } fingerprint && string.Equals(fingerprint, await Fingerprint(known.SelectMany(static m => m.Hooks), cancellationToken).ConfigureAwait(false), StringComparison.Ordinal));
+        return await Read(Due(listed, live, before, unchanged), cancellationToken).ConfigureAwait(false);
+    }
 
-    // The sessions to read: a file written since the last check began, and every session with a budget still over (a changed budget shows at once).
-    private static List<string> Due(IReadOnlyList<HookCostFile> listed, HashSet<string> live, HookBudgetState before) =>
+    private async ValueTask<Result<Unit>> Keep(DateTimeOffset now, HookBudgetOutcome outcome, (Dictionary<(string Session, string Hook), (string Session, string Hook)> Losers, HookBudgetState Before, IReadOnlyList<HookCostFile> Listed, IReadOnlyList<HookSessionRead> Read, HookBudgetSources Sources) judged, CancellationToken cancellationToken)
+    {
+        var marks = Marks(outcome.Over, judged.Losers, judged.Before, judged.Listed, judged.Read);
+        var state = new HookBudgetState(now, outcome.Over) { Sessions = marks, Budgets = marks.Count > 0 ? Fingerprint(judged.Sources, marks.SelectMany(static m => m.Hooks)) : null };
+        return await store.Save(HookBudgetStateJson.Write(state), HookBudgetStateJson.Flags(outcome.Over), cancellationToken).ConfigureAwait(false);
+    }
+
+    // The sessions to read: a file written since the last check began, and a session with a budget over whose file or budgets changed (a changed budget shows at once).
+    private static List<string> Due(IReadOnlyList<HookCostFile> listed, HashSet<string> live, HookBudgetState before, bool unchanged) =>
     [
         .. listed
-            .Where(f => live.Contains(f.Session) && (before.CheckedAt is not { } at || f.Modified >= at - _margin || before.Over.Any(e => string.Equals(e.Session, f.Session, StringComparison.Ordinal))))
+            .Where(f => live.Contains(f.Session) && (before.CheckedAt is not { } at || f.Modified >= at - _margin || (before.Over.Any(e => string.Equals(e.Session, f.Session, StringComparison.Ordinal)) && (!unchanged || !Same(before.Sessions, f)))))
             .Select(static f => f.Session),
     ];
+
+    private static bool Same(IReadOnlyList<HookSessionMark> marks, HookCostFile file) =>
+        marks.FirstOrDefault(m => string.Equals(m.Session, file.Session, StringComparison.Ordinal)) is { } mark && mark.Size == file.Size && mark.Modified == file.Modified;
 
     // A session that was not read keeps its entries; one whose file is gone (the 14-day sweep) loses them without a notice.
     private static HookBudgetOutcome Judge(HookBudgetState before, HashSet<string> live, IReadOnlyList<HookSessionRead> read, HookBudgetTable table, DateTimeOffset now)
@@ -84,6 +106,81 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
         }
 
         return new HookBudgetOutcome(over, notices);
+    }
+
+    // Two flags can name one file (session "a" with hook "b.c", session "a.b" with hook "c"): the first by session and hook keeps it,
+    // the other has no flag, and its entries say so (Flag false, not skipped), in the state as on disk.
+    private static (List<HookOverEntry> Over, Dictionary<(string Session, string Hook), (string Session, string Hook)> Losers) Collide(IReadOnlyList<HookOverEntry> over)
+    {
+        var owners = new Dictionary<string, (string Session, string Hook)>(StringComparer.Ordinal);
+        var losers = new Dictionary<(string Session, string Hook), (string Session, string Hook)>();
+        foreach (var group in over.Where(static e => e.Flag).GroupBy(static e => (e.Session, e.Hook)).OrderBy(static g => g.Key.Session, StringComparer.Ordinal).ThenBy(static g => g.Key.Hook, StringComparer.Ordinal))
+        {
+            if (!owners.TryAdd($"{group.Key.Session}.{group.Key.Hook}", group.Key))
+            {
+                losers[group.Key] = owners[$"{group.Key.Session}.{group.Key.Hook}"];
+            }
+        }
+
+        return ([.. over.Select(e => losers.ContainsKey((e.Session, e.Hook)) && e.Flag ? e with { Flag = false, Skipped = false } : e)], losers);
+    }
+
+    private static List<HookBudgetNotice> Told(IReadOnlyList<HookBudgetNotice> notices, Dictionary<(string Session, string Hook), (string Session, string Hook)> losers) =>
+    [
+        .. notices.Select(n => n.Over && losers.TryGetValue((n.Session, n.Hook), out var owner)
+            ? n with { Text = $"{n.Text}. It gets no flag file: the name {n.Session}.{n.Hook} is taken by hook {owner.Hook} of session {owner.Session}" }
+            : n),
+    ];
+
+    // The file each session that is over was judged from. A session with no flag for a taken name has no mark: it is read again
+    // at the next check, so it gets its flag when the name is free.
+    private static List<HookSessionMark> Marks(IReadOnlyList<HookOverEntry> over, Dictionary<(string Session, string Hook), (string Session, string Hook)> losers, HookBudgetState before, IReadOnlyList<HookCostFile> listed, IReadOnlyList<HookSessionRead> read)
+    {
+        var marks = new List<HookSessionMark>();
+        foreach (var session in over.GroupBy(static e => e.Session, StringComparer.Ordinal))
+        {
+            var justRead = read.FirstOrDefault(s => string.Equals(s.Session, session.Key, StringComparison.Ordinal));
+            var file = listed.FirstOrDefault(f => string.Equals(f.Session, session.Key, StringComparison.Ordinal));
+            if (session.Any(e => losers.ContainsKey((e.Session, e.Hook))))
+            {
+                continue;
+            }
+
+            if (justRead is not null && file is not null)
+            {
+                marks.Add(new HookSessionMark(session.Key, file.Size, file.Modified, [.. justRead.Records.Select(static r => r.Hook).Distinct(StringComparer.Ordinal)]));
+            }
+            else if (before.Sessions.FirstOrDefault(m => string.Equals(m.Session, session.Key, StringComparison.Ordinal)) is { } kept)
+            {
+                marks.Add(kept);
+            }
+        }
+
+        return marks;
+    }
+
+    private static string[] Variables(IEnumerable<string> hooks) =>
+        [.. hooks.Distinct(StringComparer.Ordinal).SelectMany(static hook => HookBudgetKeys.All.Select(key => HookBudgetKeys.Variable(hook, key)).Append(HookBudgetTable.EnforceVariable(hook)))];
+
+    private async ValueTask<string> Fingerprint(IEnumerable<string> hooks, CancellationToken cancellationToken)
+    {
+        var hookList = hooks.ToList();
+        var sources = await store.Sources(Variables(hookList), cancellationToken).ConfigureAwait(false);
+        return sources.IsError ? string.Empty : Fingerprint(sources.Value, hookList);
+    }
+
+    // What decides every budget and setting of these hooks: their variables that are set, the box file and the defaults.
+    private static string Fingerprint(HookBudgetSources sources, IEnumerable<string> hooks)
+    {
+        HashSet<string> names = [.. Variables(hooks)];
+        var text = new StringBuilder();
+        foreach (var (name, value) in sources.Overrides.Where(o => names.Contains(o.Key)).OrderBy(static o => o.Key, StringComparer.Ordinal))
+        {
+            _ = text.Append(name).Append('=').Append(value).Append('\n');
+        }
+
+        _ = text.Append('\0').Append(sources.Box).Append('\0').Append(sources.Defaults);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
     private async ValueTask<Result<IReadOnlyList<HookSessionRead>>> Read(List<string> sessions, CancellationToken cancellationToken)
@@ -104,17 +201,5 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
         }
 
         return Results.Success<IReadOnlyList<HookSessionRead>>(read);
-    }
-
-    private async ValueTask<Result<HookBudgetTable>> Table(IReadOnlyList<HookSessionRead> sessions, CancellationToken cancellationToken)
-    {
-        string[] variables = [.. sessions.SelectMany(static s => s.Records).Select(static r => r.Hook).Distinct(StringComparer.Ordinal).SelectMany(static hook => HookBudgetKeys.All.Select(key => HookBudgetKeys.Variable(hook, key)).Append(HookBudgetTable.EnforceVariable(hook)))];
-        var sources = await store.Sources(variables, cancellationToken).ConfigureAwait(false);
-        if (sources.IsError)
-        {
-            return sources.Error;
-        }
-
-        return HookBudgetTable.From(sources.Value);
     }
 }

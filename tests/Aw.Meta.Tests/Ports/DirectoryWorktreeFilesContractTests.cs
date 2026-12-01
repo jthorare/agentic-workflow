@@ -28,6 +28,19 @@ public sealed class DirectoryWorktreeFilesContractTests : WorktreeFilesContract,
         return repo;
     }
 
+    protected override string ArrangeLock(DateTimeOffset? lockedAt)
+    {
+        var gitDirectory = Directory.CreateTempSubdirectory("aw-meta-gitdir-").FullName;
+        _directories.Add(gitDirectory);
+        if (lockedAt is { } at)
+        {
+            File.WriteAllText(Path.Combine(gitDirectory, "locked"), "shots queued\n");
+            File.SetLastWriteTimeUtc(Path.Combine(gitDirectory, "locked"), at.UtcDateTime);
+        }
+
+        return gitDirectory;
+    }
+
     // Ideas' review of #2847: a malformed file reads as "not configured", so the caller falls back to the default root. Only the
     // file adapter reads a file, so these cases live here, not in the shared contract.
     [Theory]

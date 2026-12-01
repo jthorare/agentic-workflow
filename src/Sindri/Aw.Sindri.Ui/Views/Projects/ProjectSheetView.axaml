@@ -5,7 +5,7 @@
              xmlns:views="using:Aw.Sindri.Ui.Views.Projects"
              x:Class="Aw.Sindri.Ui.Views.Projects.ProjectSheetView"
              x:DataType="pvm:ProjectSheetViewModel">
-  <!-- A project card's sheet (projects page spec §3.2) inside the shell's sheet: every field of the card, its links, then the actions its origin allows. Remove asks inline
+  <!-- A project card's sheet (projects page spec §3.2) inside the shell's sheet: every field of the card, its links, then the actions its origin allows (a led project: Hide, and Edit for its typed sources and notes, #4509). Remove asks inline
        and puts focus on Keep; a save shows "Saving…" and its error under the button; a stale version says so with Reload. Every named line is a Border the screen reader
        reads as one text (a TextBlock's peer ignores a Name). Notes are edited through the page's row of the project (ProjectNotesEditor), read-only when the page has none. -->
   <StackPanel x:Name="ProjectSheet" Spacing="{StaticResource Space.MD}">
@@ -124,7 +124,7 @@
       <SelectableTextBlock x:Name="ProjectLinkLaunchFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
 
       <WrapPanel x:Name="ProjectActions" Orientation="Horizontal">
-        <Button x:Name="ProjectEdit" Content="{Binding EditText}" IsVisible="{Binding CanEdit}" IsEnabled="{Binding !IsEditing}" Click="OnEdit" Margin="0,0,8,8" AutomationProperties.Name="{Binding EditText}" />
+        <Button x:Name="ProjectEdit" Content="{Binding EditText}" IsVisible="{Binding CanEditSources}" IsEnabled="{Binding !IsEditing}" Click="OnEdit" Margin="0,0,8,8" AutomationProperties.Name="{Binding EditText}" />
         <Button x:Name="ProjectRemove" Content="{Binding RemoveText}" IsVisible="{Binding CanRemove}" Click="OnAskRemove" Margin="0,0,8,8" AutomationProperties.Name="{Binding RemoveText}" />
         <Button x:Name="ProjectHide" Content="{Binding HideText}" IsVisible="{Binding CanHide}" Click="OnHide" Margin="0,0,8,8" AutomationProperties.Name="{Binding HideText}" />
         <Button x:Name="ProjectUnhide" Content="{Binding UnhideText}" IsVisible="{Binding CanUnhide}" Click="OnUnhide" Margin="0,0,8,8" AutomationProperties.Name="{Binding UnhideText}" />
@@ -158,15 +158,19 @@
       </StackPanel>
 
       <StackPanel x:Name="ProjectEditForm" Spacing="8" IsVisible="{Binding IsEditing}">
+        <!-- #4509: a Linear project the owner leads takes branches, work items and notes here; the form says where the rest is edited and draws no name, target or links box. -->
+        <Border x:Name="ProjectEditInLinear" IsVisible="{Binding EditsInLinear}" AutomationProperties.Name="{Binding EditInLinearText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="body muted" Text="{Binding EditInLinearText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
         <StackPanel Spacing="2" IsVisible="{Binding CanEditName}">
           <TextBlock Classes="caption subtle" Text="{Binding NameLabel}" AutomationProperties.AccessibilityView="Raw" />
           <TextBox x:Name="ProjectEditName" Text="{Binding EditName, Mode=TwoWay}" AutomationProperties.Name="{Binding NameLabel}" />
         </StackPanel>
-        <StackPanel Spacing="2">
+        <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
           <TextBlock Classes="caption subtle" Text="{Binding TargetLabel}" AutomationProperties.AccessibilityView="Raw" />
           <TextBox x:Name="ProjectEditTarget" Text="{Binding EditTarget, Mode=TwoWay}" AutomationProperties.Name="{Binding TargetLabel}" />
         </StackPanel>
-        <StackPanel Spacing="2">
+        <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
           <TextBlock Classes="caption subtle" Text="{Binding LinksLabel}" AutomationProperties.AccessibilityView="Raw" />
           <TextBox x:Name="ProjectEditLinks" Text="{Binding EditLinks, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding LinksLabel}" />
         </StackPanel>

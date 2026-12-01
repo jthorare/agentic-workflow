@@ -102,4 +102,22 @@ public sealed class TranscriptDenialsTests
             [new DenialObservation(DenialKind.Policy, "send-gate", DenialRules.HookFailOpen), new DenialObservation(DenialKind.Policy, "scope-gate", DenialRules.HookFailOpen)],
             read);
     }
+
+    [Fact]
+    public void A_budget_skip_row_is_no_hook_failure_and_shows_no_denial()
+    {
+        // The owner's enforce:skip setting skipped the hook (issue 4630, item 12): the hook did not break.
+        string[] lines =
+        [
+            "{\"ts\":\"2026-11-30T10:00:00Z\",\"event\":\"HOOK-FAILOPEN\",\"hook\":\"sindri-tasks\",\"cause\":\"budget-skip\",\"provider\":\"claude\"}",
+            "{\"ts\":\"2026-11-30T10:00:01Z\",\"event\":\"HOOK-FAILOPEN\",\"hook\":\"sindri-tasks\",\"cause\":\"jq-missing\",\"provider\":\"claude\"}",
+            "{\"ts\":\"2026-11-30T10:00:02Z\",\"event\":\"HOOK-FAILOPEN\",\"hook\":\"send-gate\",\"provider\":\"claude\"}",
+        ];
+
+        var read = FailOpenLog.Read(lines);
+
+        Assert.Equal(
+            [new DenialObservation(DenialKind.Policy, "sindri-tasks", DenialRules.HookFailOpen), new DenialObservation(DenialKind.Policy, "send-gate", DenialRules.HookFailOpen)],
+            read);
+    }
 }

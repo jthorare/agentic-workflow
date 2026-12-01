@@ -220,6 +220,27 @@ public sealed class KeepWorktreeTests
         Assert.Equal(["git worktree unlock " + Lane, "git worktree lock --reason shots queued " + Lane, "git worktree lock --reason old job " + Lane], LockCalls());
     }
 
+    // Issue 4604: the put-back's own git error was dropped, so the text gave no cause for the tree being unlocked.
+    [Fact, Trait("Lane", "unit")]
+    public async Task When_the_old_lock_can_not_be_put_back_either_the_text_holds_both_git_errors()
+    {
+        _ = _world.Runner
+            .When("worktree lock --reason shots queued", _ => new CommandResult(1, string.Empty, "fatal: the new lock was refused\n", TimedOut: false))
+            .When("worktree lock --reason old job", _ => new CommandResult(1, string.Empty, "fatal: the put-back was refused\n", TimedOut: false));
+
+        var result = await Run(Main + Tree(Lane, locked: "old job"), new KeepWorktreeRequest(Lane, "shots queued"));
+
+        Assert.True(result.IsError);
+        Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
+        Assert.Contains("fatal: the new lock was refused", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("fatal: the put-back was refused", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("the tree is unlocked now", result.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', result.Error.Message);
+        Assert.True(
+            result.Error.Message.IndexOf("the new lock was refused", StringComparison.Ordinal) < result.Error.Message.IndexOf("the put-back was refused", StringComparison.Ordinal),
+            result.Error.Message);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task An_unlock_git_refuses_before_a_relock_is_an_error_and_no_lock_is_tried()
     {
