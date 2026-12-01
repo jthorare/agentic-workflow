@@ -59,7 +59,7 @@ internal sealed partial class WholeMapCanvas
         return Math.Sqrt(Math.Pow(p.X - (e.X1 + (t * dx)), 2) + Math.Pow(p.Y - (e.Y1 + (t * dy)), 2));
     }
 
-    // The hovered link gets a halo and 2 px, the selected one 1.5 px, both in the wire colour; the tooltip names "A → B".
+    // The hovered link gets a halo and 2 px, the selected one 1.5 px, both in the wire colour; the tooltip names "A reads B", and both are drawn again over the nodes they pass (line only).
     private void HoverLink(Point at)
     {
         var link = Map?.Hovered is null ? LinkAt(at) : null;
@@ -91,15 +91,30 @@ internal sealed partial class WholeMapCanvas
         return link is not null;
     }
 
-    private void DrawLinkEmphasis(DrawingContext context, PlacedEdge edge)
+    // After the cards: the hovered or selected link's line again, over the nodes it passes, so the eye follows it across them. No halo: it would blur node text.
+    private void DrawLinkOverNodes(DrawingContext context, WholeMapGeometry geometry, WholeRect view)
+    {
+        foreach (var edge in geometry.Edges.Where(e => (e == _hoverLink || e == _selectedLink) && Overlaps(view, e.X1, e.Y1, e.X2, e.Y2)))
+        {
+            using (context.PushOpacity(EdgeOpacity(edge)))
+            {
+                DrawLinkEmphasis(context, edge, halo: false);
+            }
+        }
+    }
+
+    private void DrawLinkEmphasis(DrawingContext context, PlacedEdge edge, bool halo = true)
     {
         var wire = Brush("Brush.WireHi");
         var line = (new Point(edge.X1, edge.Y1), new Point(edge.X2, edge.Y2));
         if (edge == _hoverLink)
         {
-            using (context.PushOpacity(HaloOpacity))
+            if (halo)
             {
-                context.DrawLine(new Pen(wire, HaloWidth), line.Item1, line.Item2);
+                using (context.PushOpacity(HaloOpacity))
+                {
+                    context.DrawLine(new Pen(wire, HaloWidth), line.Item1, line.Item2);
+                }
             }
 
             context.DrawLine(new Pen(wire, 2), line.Item1, line.Item2);

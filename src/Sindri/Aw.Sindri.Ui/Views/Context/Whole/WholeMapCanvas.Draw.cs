@@ -34,6 +34,7 @@ internal sealed partial class WholeMapCanvas
             }
 
             DrawNodes(context, geometry, view);
+            DrawLinkOverNodes(context, geometry, view);   // the hovered or selected link, over the cards it passes (#4677)
             DrawStuckBand(context, geometry);   // after the cards, before the headings: it sticks under the heading (#4791)
             DrawHeaders(context, geometry, view);   // after the cards, so a stuck heading covers what scrolls under it (#4633)
         }
