@@ -35,7 +35,7 @@ public sealed class WorkflowTestToolTests
             .AddSingleton<IService<TestWorkflowRequest, TestWorkflowResponse>>(tests).BuildServiceProvider();
 
     [Fact]
-    public async Task The_tool_is_listed_with_an_object_schema_that_needs_only_the_slug()
+    public void The_tool_is_listed_with_an_object_schema_that_needs_only_the_slug()
     {
         var tool = Assert.Single(Host.Mcp.WorkflowTools.All, static t => t.Name == Host.Mcp.WorkflowTools.Test);
         var schema = JsonNode.Parse(tool.InputSchema.GetRawText())!;
@@ -43,7 +43,6 @@ public sealed class WorkflowTestToolTests
         Assert.Equal("object", schema["type"]!.GetValue<string>());
         Assert.Equal(["slug"], schema["required"]!.AsArray().Select(static r => r!.GetValue<string>()), StringComparer.Ordinal);
         Assert.All(new[] { "slug", "revision", "trigger", "withModel", "withAgents" }, name => Assert.NotNull(schema["properties"]?[name]));
-        await Task.CompletedTask;
     }
 
     [Fact]

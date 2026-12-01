@@ -4,7 +4,7 @@ using ModelContextProtocol.Protocol;
 namespace Aw.Sindri.Host.Mcp;
 
 /// <summary>
-/// The workflow write tools (#2258, PR 8b), plus workflow_docs and workflow_blocks: workflow_create, workflow_apply_ops, workflow_replace, workflow_validate, workflow_activate, workflow_pause, workflow_delete, workflow_run and workflow_cancel.
+/// The workflow write tools (#2258, PR 8b), plus workflow_docs and workflow_blocks: workflow_create, workflow_apply_ops, workflow_replace, workflow_validate, workflow_activate, workflow_pause, workflow_delete, workflow_run, workflow_test and workflow_cancel.
 /// Each is one call to the service its HTTP route calls, as the session that made the call. The read tools are <see cref="WorkflowReadTools"/>. workflow_run shares the loop guard (SND-GRAPH-109) with the HTTP route and the CLI: it lives in RunWorkflowService.
 /// </summary>
 internal static partial class WorkflowTools
@@ -189,6 +189,6 @@ internal static partial class WorkflowTools
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
-    /// <summary>The twelve tools.</summary>
-    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, RerunTool, CancelTool, DocsTool, BlocksTool];
+    /// <summary>The thirteen tools.</summary>
+    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, TestTool, RerunTool, CancelTool, DocsTool, BlocksTool];
 }
