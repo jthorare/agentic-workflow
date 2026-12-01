@@ -1,5 +1,6 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Scheduling;
+using Aw.Sindri.Features.CollectMessagesHome;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.ConnectMessages;
 using Aw.Sindri.Features.GetConversationMessages;
@@ -44,6 +45,9 @@ internal static class MessagesServiceCollectionExtensions
             .AddScoped<SyncMessagesService>()
             .AddSingleton<LedgerSnoozes>()
             .AddScoped<IScheduledService, RetainMessagesService>()
-            .AddSingleton(RetainMessagesService.BuiltIn);   // the nightly retention pass runs without a profile entry, so PauseService refuses it
+            .AddSingleton(RetainMessagesService.BuiltIn)   // the nightly retention pass runs without a profile entry, so PauseService refuses it
+            .AddScoped<IService<CollectMessagesHomeRequest, CollectMessagesHomeResponse>, CollectMessagesHomeService>()
+            .AddScoped<IScheduledService, MessagesHomeService>()
+            .AddSingleton(MessagesHomeService.BuiltIn);   // M1i: the Home collector, every 30 s without a profile entry
     }
 }

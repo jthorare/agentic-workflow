@@ -53,7 +53,7 @@ public sealed class MessagesHomeCollectorTests : IDisposable
 
         Assert.Equal((1, 0, 1), (first.Value.Raised, first.Value.Cleared, first.Value.Tray));
         Assert.Equal((0, 0, 1), (second.Value.Raised, second.Value.Cleared, second.Value.Tray));
-        Assert.Single(await Events(EventTypes.HomeRowRaised));
+        _ = Assert.Single(await Events(EventTypes.HomeRowRaised));
 
         // I answer: the thread leaves Needs reply and the episode ends
         _ = await _home.Put(new StoredMessage(Sam, MessagesHome.Ts(Now.AddMinutes(-3)), ThreadTs: null, "U0JOI", "on it", Mine: true, NamesMe: false));
@@ -67,7 +67,12 @@ public sealed class MessagesHomeCollectorTests : IDisposable
         var again = await Collect();
 
         Assert.Equal((1, 0, 1), (again.Value.Raised, again.Value.Cleared, again.Value.Tray));
-        Assert.Equal(2, (await Events(EventTypes.HomeRowRaised)).Count);
+        var raises = await Events(EventTypes.HomeRowRaised);
+        Assert.Equal(2, raises.Count);
+
+        // the Home row id is the Messages row key (M1h's Done and snooze write to it), and each episode's raise has a key of its own
+        Assert.All(raises, e => Assert.StartsWith($"{EventTypes.HomeRowRaised}:{SamKey}:v", e.IdempotencyKey, StringComparison.Ordinal));
+        Assert.NotEqual(raises[0].IdempotencyKey, raises[1].IdempotencyKey, StringComparer.Ordinal);
         Assert.Equal(HomeKind.Dm, (await View(SamKey))?.Kind);
     }
 
@@ -99,7 +104,7 @@ public sealed class MessagesHomeCollectorTests : IDisposable
         Assert.Empty(await Events(EventTypes.HomeRowRaised));
     }
 
-    private static CollectMessagesHomeService Collector() => new();
+    private CollectMessagesHomeService Collector() => new(_home.Store, _view, _harness.Store, _harness.Events);
 
     private async Task<Result<CollectMessagesHomeResponse>> Collect()
     {
