@@ -47,8 +47,18 @@ public sealed class ContextQuestionCallersTests
         {
             files.Add(new JsonObject
             {
-                ["path"] = Recycle, ["implements"] = new JsonArray("thing:lanes"), ["tests"] = new JsonArray(), ["provenance"] = "model", ["confidence"] = 0.7,
-                ["confirmed"] = false, ["suggested"] = true, ["linkId"] = null, ["label"] = Recycle, ["kind"] = "code", ["trust"] = "untrusted", ["repo"] = Repo,
+                ["path"] = Recycle,
+                ["implements"] = new JsonArray("thing:lanes"),
+                ["tests"] = new JsonArray(),
+                ["provenance"] = "model",
+                ["confidence"] = 0.7,
+                ["confirmed"] = false,
+                ["suggested"] = true,
+                ["linkId"] = null,
+                ["label"] = Recycle,
+                ["kind"] = "code",
+                ["trust"] = "untrusted",
+                ["repo"] = Repo,
             });
         }
 
@@ -61,7 +71,13 @@ public sealed class ContextQuestionCallersTests
 
     private static JsonObject Row(string calleeFile, string callerFile) => new()
     {
-        ["callee"] = Hit(calleeFile, "Run"), ["caller"] = Hit(callerFile, "Start"), ["line"] = 5, ["kind"] = "calls", ["basis"] = "syntax", ["confidence"] = "certain", ["coverage"] = "full",
+        ["callee"] = Hit(calleeFile, "Run"),
+        ["caller"] = Hit(callerFile, "Start"),
+        ["line"] = 5,
+        ["kind"] = "calls",
+        ["basis"] = "syntax",
+        ["confidence"] = "certain",
+        ["coverage"] = "full",
     };
 
     private static RouteAnswer Callers(params JsonObject[] rows) => new(HttpStatusCode.OK, new JsonObject
@@ -97,7 +113,8 @@ public sealed class ContextQuestionCallersTests
         await page.Submit(Token);
 
         var read = Assert.Single(server.FileCallersReads);
-        Assert.Equal((Repo, files.Take(5).ToList()), (read.Repo, read.Paths.ToList()));   // one call, the top five paths
+        Assert.Equal(Repo, read.Repo);   // one call, the top five paths
+        Assert.Equal(files.Take(5), read.Paths);
         Assert.Equal(["src/Cli/Main.cs", "src/Cli/Other.cs", "src/Cli/Third.cs", "src/Cli/Fourth.cs"], page.AnswerFiles[0].CalledFrom);   // each caller file once
         Assert.Equal("Called from 4 outside files: Main.cs, Other.cs, Third.cs and 1 more", page.AnswerFiles[0].CalledFromText);
         Assert.Empty(page.AnswerFiles[1].CalledFrom);
