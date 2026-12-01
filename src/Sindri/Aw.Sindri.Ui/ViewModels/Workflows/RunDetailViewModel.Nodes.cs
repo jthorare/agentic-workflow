@@ -25,12 +25,13 @@ internal sealed partial class RunDetailViewModel
     // A re-run keeps the run's revision (#4787): the card says so, and offers the workflow's newest saved revision as a fresh run, the one "Run revision N once" runs.
     private RerunRevision RevisionsOf(WorkflowRunView run)
     {
+        var laterEdits = SavedRevision?.Invoke() is { } saved && saved > run.Revision;   // a paused workflow has them too; only the button needs a runnable one (#4825)
         if (RunnableRevision?.Invoke() is not { } newer || newer <= run.Revision)
         {
-            return new RerunRevision(run.Revision);
+            return new RerunRevision(run.Revision, HasLaterEdits: laterEdits);
         }
 
-        return new RerunRevision(run.Revision, newer, token => RunRevision?.Invoke(newer, token) ?? Task.CompletedTask);
+        return new RerunRevision(run.Revision, newer, token => RunRevision?.Invoke(newer, token) ?? Task.CompletedTask, HasLaterEdits: true);
     }
 
     // why: every read of the open run builds its card again, and a workflow event of any workflow is such a read; the line under "Open that run" was put there by a press,
