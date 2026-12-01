@@ -211,8 +211,14 @@ and that directory is the Step's `CLAUDE_CONFIG_DIR`. `DroppedHooks.WithoutDropp
 with no command, then an event left with no group. A command names hook `<n>` when it holds the tag `aw:<n>` as a word or a word whose file name is `<n>.sh` (`DroppedHooks.Names`);
 that covers the bare form, the form inside the cost wrapper (`hook-run.sh aw:<n> <dir>/<n>.sh # aw:<n>`) and a hand-written entry with no tag. The owner's own file is never changed.
 An owner home with no `settings.json` gets none, and a `settings.json` that is not JSON is not copied at all (like `.claude.json`), so an unfiltered file never reaches a Step.
-Not filtered yet: a `separate-login` agent home (its `settings.json` holds no dropped hook only because `sindri sandbox login` never installs one), Codex's `.codex/hooks.json`,
-and a repo's own `.claude/settings.json`.
+The filter reads the file the way Claude Code does, with comments and trailing commas allowed; a filtered copy has neither. A file with no dropped hook is copied as it is.
+A command that chains scripts in one entry (`block-destructive.sh; send-gate.sh`) is removed whole, the kept guard in it too. The toolkit's installers write one script per entry,
+so only a hand-written entry can lose a guard this way.
+**The other hook files (#4712).** The same rule covers every user-level hook file a Step reads (`SessionHookFiles`). An `owner-copy` Codex Step gets a filtered copy of
+`~/.codex/hooks.json` in its copy directory (its `CODEX_HOME`), and the owner's file is not bound. A `separate-login` Step's agent home is Sindri's own and is bound read-write,
+so Prepare rewrites its `settings.json` (Claude Code) or `hooks.json` (Codex) in place when it holds a dropped hook; a file with none is not touched. A hook file there that
+is not JSON refuses the launch (`-017 no-login`, the detail names the file). Not filtered yet: a repo's own `.claude/settings.json` (and `.codex/hooks.json`), which the Step
+reads from its worktree.
 **`rtk-rewrite` is strict in Steps (owner, 2026-10-18; enforced in SB-5a).** The hook still rewrites commands to their `rtk` form, but its `allow` grants no permission inside a Step:
 a Step runs only what its own tool list names, so `npm test` or `cargo build` in their `rtk` form don't run in a read-only Step whose list doesn't name them. SB-1 records the rule;
 SB-5a's rendered settings put it into effect.

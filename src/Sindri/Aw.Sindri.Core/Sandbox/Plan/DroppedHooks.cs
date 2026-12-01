@@ -13,6 +13,9 @@ public static class DroppedHooks
     private static readonly char[] _wordEnds = [' ', '\t', '\n', '\r', ';', '&', '|', '(', ')'];
     private static readonly char[] _quotes = ['"', '\''];
 
+    // Claude Code reads a settings file with comments and trailing commas (#4712), so the filter must too, or such a file gives the Step no hooks at all.
+    private static readonly JsonDocumentOptions _lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
     /// <summary>
     /// Whether a settings hook command runs the hook: it holds the tag 'aw:&lt;hook&gt;' as a word, or a word whose file name is '&lt;hook&gt;.sh'.
     /// That covers the bare form, the form inside the cost wrapper ('hook-run.sh aw:&lt;hook&gt; &lt;script&gt;') and a hand-written entry with no tag.
@@ -42,7 +45,7 @@ public static class DroppedHooks
     /// The settings file's text without the hooks a sandboxed session drops: every hook command that names a <see cref="HookTreatment.Drop"/> hook is removed,
     /// then a matcher group left with no command, then an event left with no group. Nothing else changes its meaning.
     /// </summary>
-    /// <param name="settingsJson">The text of a Claude Code 'settings.json'.</param>
+    /// <param name="settingsJson">The text of a Claude Code 'settings.json' or a Codex 'hooks.json' (the same hooks shape); comments and trailing commas are allowed, and the filtered text has none.</param>
     /// <returns>
     /// The filtered text; the given text itself when it registers no dropped hook (also when it has no 'hooks' object); null when the text is not JSON,
     /// so the caller never hands an unfiltered file to a session.
@@ -52,7 +55,7 @@ public static class DroppedHooks
         ArgumentNullException.ThrowIfNull(settingsJson);
         try
         {
-            var root = JsonNode.Parse(settingsJson);
+            var root = JsonNode.Parse(settingsJson, nodeOptions: null, _lenient);
             return root is JsonObject settings && settings["hooks"] is JsonObject events && RemoveFromEvents(events) ? settings.ToJsonString() : settingsJson;
         }
         catch (Exception e) when (e is JsonException or ArgumentException)

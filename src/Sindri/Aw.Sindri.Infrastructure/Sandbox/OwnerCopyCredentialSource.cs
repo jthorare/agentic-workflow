@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// <summary>
 /// The owner-copy credential source (sandbox spec SB18, §3.1, §3.4; spike item 2): the session gets the owner's own login as a per-launch 0600 copy in a directory
 /// bound at '~/.claude-run' or '~/.codex-run', and the CLI is pointed at it. The copy is never synced back, and the original stays read-only with its login file masked.
-/// The Claude Code copy directory also holds the session's 'settings.json': the owner's file without the hooks the plan drops (<see cref="ClaudeSessionSettings"/>, #4650).
+/// Each copy directory also holds the session's hook file ('settings.json', Codex's 'hooks.json'): the owner's file without the hooks the plan drops (<see cref="SessionHookFiles"/>, #4650, #4712).
 /// A refresh may rotate the token and kill the owner's login, so a session never refreshes: a login that expires within the run's planned time is -017 'expired'.
 /// </summary>
 internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
@@ -271,11 +271,11 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
             OwnerOnly.WriteAtomically(directory + "/.claude.json", settings);   // the owner's MCP servers keep their names, not the tokens they were given
         }
 
-        ClaudeSessionSettings.Write(_claudeHome, directory);   // #4650: a copy without the hooks the plan drops, never the owner's own file
+        SessionHookFiles.Write(_claudeHome, directory, SessionHookFiles.ClaudeFile);   // #4650: a copy without the hooks the plan drops, never the owner's own file
 
         var config = _options.Home + "/.claude-run";
         List<LoginMount> mounts = [new(_claudeHome, _claudeHome, MountMode.ReadOnly), new(directory, config, MountMode.ReadWrite)];
-        mounts.AddRange(ReadOnlyEntries(_claudeHome, config, _claudeScratch).Where(m => !string.Equals(m.SandboxPath, config + "/" + ClaudeSessionSettings.FileName, StringComparison.Ordinal)));
+        mounts.AddRange(SessionHookFiles.Except(ReadOnlyEntries(_claudeHome, config, _claudeScratch), config, SessionHookFiles.ClaudeFile));
         return Prepared(mounts, "CLAUDE_CONFIG_DIR", config, directory);
     }
 
@@ -285,9 +285,10 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
         OwnerOnly.EnsureDirectory(directory);
         Stamp(directory);   // first: a sweep that meets the copy mid-Prepare sees it as new
         CopyFile(_codexHome + "/auth.json", directory + "/auth.json");
+        SessionHookFiles.Write(_codexHome, directory, SessionHookFiles.CodexFile);   // #4712: Codex's user-level hooks, filtered like Claude Code's settings
         var config = _options.Home + "/.codex-run";
         List<LoginMount> mounts = [new(_codexHome, _codexHome, MountMode.ReadOnly), new(directory, config, MountMode.ReadWrite)];
-        mounts.AddRange(ReadOnlyEntries(_codexHome, config, _codexScratch));
+        mounts.AddRange(SessionHookFiles.Except(ReadOnlyEntries(_codexHome, config, _codexScratch), config, SessionHookFiles.CodexFile));
         if (Directory.Exists(_codexHome + "/sessions"))
         {
             mounts.Add(new LoginMount(_codexHome + "/sessions", config + "/sessions", MountMode.ReadWrite));   // Sindri's readers find Codex transcripts in the owner's sessions
