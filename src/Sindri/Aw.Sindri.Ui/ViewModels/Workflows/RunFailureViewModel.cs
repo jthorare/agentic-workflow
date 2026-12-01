@@ -13,7 +13,6 @@ internal sealed class RunFailureViewModel : ObservableObject
     private readonly string? _command;
     private readonly Func<CancellationToken, Task>? _rerun;
     private readonly Func<CancellationToken, Task>? _runNewer;
-    private readonly bool _hasLaterEdits;
 
     /// <summary>The header of one failed run.</summary>
     /// <param name="failure">The failed node run's failure, as served.</param>
@@ -27,7 +26,7 @@ internal sealed class RunFailureViewModel : ObservableObject
     {
         (_command, _rerun, Step) = (failure.FixCommand, rerun, failure.Step);
         revisions ??= new RerunRevision(0);
-        (_runNewer, _hasLaterEdits, RerunNoteText, RunNewerText) = (revisions.Start, revisions.HasLaterEdits, revisions.NoteText, revisions.NewerText);
+        (_runNewer, HasLaterEdits, RerunNoteText, RunNewerText) = (revisions.Start, revisions.HasLaterEdits, revisions.NoteText, revisions.NewerText);
         HeadingText = Labels.WfFailedAt(failure.Step);
         SentenceText = failure.Sentence;
         DetailText = detail;
@@ -42,6 +41,8 @@ internal sealed class RunFailureViewModel : ObservableObject
     }
 
     private string Step { get; }
+
+    private bool HasLaterEdits { get; }
 
     /// <summary>"Failed at Check".</summary>
     public string HeadingText { get; }
@@ -92,7 +93,7 @@ internal sealed class RunFailureViewModel : ObservableObject
     public string RerunName => Labels.WfRerunStepName(Step);
 
     /// <summary>True when the caption under the re-run button shows: only when a newer revision is saved, so there are edits the re-run leaves out (#4787), even when the card can't start that revision (#4825).</summary>
-    public bool HasRerunNote => CanRerun && _hasLaterEdits;
+    public bool HasRerunNote => CanRerun && HasLaterEdits;
 
     /// <summary>The caption under the re-run button: "Re-run uses revision 1, without your later edits", because a re-run keeps the run's revision (#4787).</summary>
     public string RerunNoteText { get; }
