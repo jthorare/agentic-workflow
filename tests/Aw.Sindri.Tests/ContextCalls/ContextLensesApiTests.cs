@@ -202,6 +202,25 @@ public sealed class ContextLensesApiTests : IDisposable
     }
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task Filemap_with_a_filter_lists_matching_files_from_every_path_and_counts_the_whole_repo()
+    {
+        TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
+        await using var host = await Host();
+
+        var root = await host.Http.Ask(Get($"/sindri/context/filemap?repo={FixtureMap.Repo}", Terminal(host)));
+        var found = await host.Http.Ask(Get($"/sindri/context/filemap?repo={FixtureMap.Repo}&path=src/layout/&filter=TABMANAGER", Terminal(host)));
+        var none = await host.Http.Ask(Get($"/sindri/context/filemap?repo={FixtureMap.Repo}&filter=zzzz-no-such-file", Terminal(host)));
+
+        Assert.Equal(HttpStatusCode.OK, found.Status);
+        var view = Json(found.Body);
+        var hit = Assert.Single(view.GetProperty("entries").EnumerateArray());
+        Assert.Equal(("src/tabs/TabManager.ts", "TabManager.ts", "file"), (hit.GetProperty("path").GetString(), hit.GetProperty("name").GetString(), hit.GetProperty("type").GetString()));
+        Assert.Equal(1, view.GetProperty("total").GetInt32());
+        Assert.Equal(Json(root.Body).GetProperty("totals").GetProperty("files").GetInt32(), view.GetProperty("totals").GetProperty("files").GetInt32());
+        Assert.Equal((HttpStatusCode.OK, 0), (none.Status, Json(none.Body).GetProperty("entries").GetArrayLength()));
+    }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
     public async Task Context_lenses_over_mcp_returns_the_lenses_as_structured_content_and_a_session_off_is_020()
     {
         var ct = TestContext.Current.CancellationToken;

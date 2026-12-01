@@ -172,6 +172,7 @@ internal static class ContextApiScenarios
         ("context-filemap", "src", async (s, ct) => await s.Fetch($"/sindri/context/filemap?repo={Repo}&path=src/", ct)),
         ("context-filemap", "src-tabs", async (s, ct) => await s.Fetch($"/sindri/context/filemap?repo={Repo}&path=src/tabs/", ct)),
         ("context-filemap", "src-unmapped", async (s, ct) => await s.Fetch($"/sindri/context/filemap?repo={Repo}&path=src/tabs/&unmapped=true", ct)),
+        ("context-filemap", "filter-tab", async (s, ct) => await s.Fetch($"/sindri/context/filemap?repo={Repo}&path=src/&filter=tab", ct)),
         ("context-filemap", "repo-outside-045", async (s, ct) => await s.Fetch("/sindri/context/filemap?repo=elsewhere", ct)),
         ("context-filemap", "no-draft-044", async (s, ct) => await s.Fetch($"/sindri/context/filemap?repo={Repo}&draft=true", ct)),
         ("context-map", "map-tabs-anchor", async (s, ct) => await s.Fetch($"/sindri/context/map?anchor={Anchor}", ct)),

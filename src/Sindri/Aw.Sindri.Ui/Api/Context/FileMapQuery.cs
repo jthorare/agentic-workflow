@@ -7,4 +7,8 @@ namespace Aw.Sindri.Ui.Api.Context;
 /// <param name="Draft">True to read the draft map.</param>
 /// <param name="Cursor">The previous page's nextCursor, passed back unchanged, or null for the first page.</param>
 /// <param name="Limit">The page size, or null for the server's default.</param>
-internal sealed record FileMapQuery(string Repo, string? Path, bool UnmappedOnly, bool Draft, string? Cursor = null, int? Limit = null);
+internal sealed record FileMapQuery(string Repo, string? Path, bool UnmappedOnly, bool Draft, string? Cursor = null, int? Limit = null)
+{
+    /// <summary>Text to find in any path of the repo, or null to list the directory.</summary>
+    public string? Filter { get; init; }
+}

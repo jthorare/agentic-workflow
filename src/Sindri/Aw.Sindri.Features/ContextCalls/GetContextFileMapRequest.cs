@@ -10,4 +10,8 @@ namespace Aw.Sindri.Features.ContextCalls;
 /// <param name="Draft">True to read the draft map.</param>
 /// <param name="Cursor">The previous answer's nextCursor, or null for the first page.</param>
 /// <param name="Limit">Entries per page (200 when null, at most 1000).</param>
-public sealed record GetContextFileMapRequest(string Repo, string? Path = null, bool Unmapped = false, bool Draft = false, string? Cursor = null, int? Limit = null) : IQuery<FileMapView>;
+public sealed record GetContextFileMapRequest(string Repo, string? Path = null, bool Unmapped = false, bool Draft = false, string? Cursor = null, int? Limit = null) : IQuery<FileMapView>
+{
+    /// <summary>Text to find in any path of the repo (GET ...&amp;filter=): the answer lists the best matches as files with their full paths, and its totals count the whole repo.</summary>
+    public string? Filter { get; init; }
+}

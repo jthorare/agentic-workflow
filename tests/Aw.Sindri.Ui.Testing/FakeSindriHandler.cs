@@ -181,7 +181,7 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
         switch (uri.AbsolutePath["/sindri/context/".Length..])
         {
             case "filemap":
-                var files = new FileMapQuery(query["repo"] ?? string.Empty, Path: query["path"], UnmappedOnly: query["unmapped"] == "true", Draft: query["draft"] == "true", Cursor: query["cursor"], Limit: limit);
+                var files = new FileMapQuery(query["repo"] ?? string.Empty, Path: query["path"], UnmappedOnly: query["unmapped"] == "true", Draft: query["draft"] == "true", Cursor: query["cursor"], Limit: limit) { Filter = query["filter"] };
                 _ = await server.FileMap(uri, files, cancellationToken);
                 return Answer(server.FileMapFor(files));
             case "map/review":

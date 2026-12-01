@@ -48,6 +48,9 @@ internal sealed class FileRowViewModel
     /// <summary>The name, as served.</summary>
     public string Name { get; }
 
+    /// <summary>The folders of a search hit's path with the trailing slash ("src/tabs/"), shown dimmed before the name; empty for a file at the top and for every row of a folder listing.</summary>
+    public string DirectoryText { get; } = string.Empty;
+
     /// <summary>The path, as served (a folder's ends in a slash).</summary>
     public string Path { get; }
 

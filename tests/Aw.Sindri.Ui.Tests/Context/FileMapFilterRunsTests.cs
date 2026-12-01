@@ -36,7 +36,7 @@ public sealed class FileMapFilterRunsTests
         }
 
         body["entries"] = entries;
-        var api = new FakeSindriApi { FileMapAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, body.ToJsonString()) };
+        var api = new FakeSindriApi { FileMapResponder = FilteredFileMap.Over((JsonObject)body) };
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         return (new FileMapViewModel(new ContextPorts(api, () => new Uri("http://127.0.0.1:1/"), clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { })), clock);

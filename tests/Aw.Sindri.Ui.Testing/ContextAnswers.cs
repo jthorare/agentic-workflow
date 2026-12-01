@@ -114,6 +114,11 @@ internal static class ContextAnswers
             return RouteAnswer.Problem("context-filemap", "repo-outside-045");
         }
 
+        if (!string.IsNullOrEmpty(query.Filter))
+        {
+            return FilteredFileMap.Hits((System.Text.Json.Nodes.JsonObject)GoldenFiles.Node("context-filemap", "src-tabs"), query.Filter);
+        }
+
         if (query.UnmappedOnly)
         {
             return RouteAnswer.Api("context-filemap", "src-unmapped");

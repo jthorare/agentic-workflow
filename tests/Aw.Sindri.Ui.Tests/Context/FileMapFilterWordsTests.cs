@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Context;
 
-/// <summary>UX pass C-8: a filter that matches nothing says so and names the filter; "Nothing in this folder." stays for a folder that is empty, and the counts say how much of the folder the filter shows.</summary>
+/// <summary>UX pass C-8: a filter that matches nothing says so and names the filter; "Nothing in this folder." stays for a folder that is empty, and the counts say how many of the repo's files the filter found.</summary>
 [Lane(TestLane.Unit)]
 public sealed class FileMapFilterWordsTests
 {
@@ -45,12 +45,13 @@ public sealed class FileMapFilterWordsTests
     }
 
     [Fact]
-    public async Task A_filter_that_matches_shows_how_many_of_the_folder_it_shows()
+    public async Task A_filter_that_matches_shows_how_many_of_the_repos_files_it_found()
     {
         var files = await Filtered("Tab");
 
         Assert.False(files.IsNoMatch);
-        Assert.Equal(Labels.ContextFilesFilteredCount(files.Rows.Count, files.Loaded), files.ShownTotalsText);
+        Assert.Equal(3, files.Rows.Count);
+        Assert.Equal("3 of 22,214 files", files.ShownTotalsText);   // the repo's real file count, not the folder's
     }
 
     [Fact]

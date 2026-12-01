@@ -36,7 +36,7 @@ public sealed class FileMapScaleTests
         }
 
         body["entries"] = entries;
-        var api = new FakeSindriApi { FileMapAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, body.ToJsonString()) };
+        var api = new FakeSindriApi { FileMapResponder = FilteredFileMap.Over((JsonObject)body) };
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         return (new FileMapViewModel(new ContextPorts(api, () => new Uri("http://127.0.0.1:1/"), clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { })), clock);
@@ -58,7 +58,7 @@ public sealed class FileMapScaleTests
     }
 
     [Fact]
-    public async Task The_filter_narrows_the_flat_list_and_clearing_it_brings_every_entry_back()
+    public async Task The_filter_lists_the_server_matches_and_clearing_it_brings_every_entry_back()
     {
         var (files, clock) = Big();
         await files.Load("src/tabs/", Token);
@@ -67,7 +67,7 @@ public sealed class FileMapScaleTests
         clock.Advance(FileMapViewModel.FilterDelay);
         await Settled(files, 1);
 
-        Assert.Equal(Entries / 10, files.Rows.Count);
+        Assert.Equal(FilteredFileMap.Cap, files.Rows.Count);
         Assert.All(files.Rows.Take(50), r => Assert.StartsWith("alpha", r.Name, StringComparison.Ordinal));
 
         files.FilterText = string.Empty;
@@ -100,7 +100,7 @@ public sealed class FileMapScaleTests
     }
 
     [Fact]
-    public async Task A_folder_read_while_a_filter_is_set_shows_only_what_matches()
+    public async Task A_folder_read_while_a_filter_is_set_searches_again_and_shows_only_what_matches()
     {
         var (files, clock) = Big();
         await files.Load("src/tabs/", Token);
@@ -109,6 +109,7 @@ public sealed class FileMapScaleTests
         await Settled(files, 1);
 
         await files.Load("src/tabs/", Token);
+        await Settled(files, 2);   // the new read asks the server for the filter again
 
         Assert.Equal(10, files.Rows.Count);
     }

@@ -55,7 +55,9 @@ public sealed class FileMapPagingTests
 
     private static (FileMapViewModel Files, FakeSindriApi Api, FakeTimeProvider Clock) Paged(bool pages = true)
     {
-        var api = new FakeSindriApi { FileMapResponder = q => Page(q, q.Path ?? string.Empty, pages) };
+        var api = new FakeSindriApi { FileMapResponder = q => q.Filter is { Length: > 0 } text
+            ? FilteredFileMap.Hits(JsonNode.Parse(Page(q with { Filter = null, Cursor = null, Limit = null }, "src/tabs/", pages: false).Body)!.AsObject(), text)
+            : Page(q, q.Path ?? string.Empty, pages) };
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         return (new FileMapViewModel(new ContextPorts(api, () => new Uri("http://127.0.0.1:1/"), clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { })), api, clock);
@@ -152,16 +154,18 @@ public sealed class FileMapPagingTests
     }
 
     [Fact]
-    public async Task A_filter_reads_the_rest_of_the_folder_and_covers_all_of_it_when_it_has_arrived()
+    public async Task A_filter_asks_the_server_for_every_path_and_reads_no_more_pages_of_the_folder()
     {
         var (files, api, clock) = Paged();
         await files.Load("src/tabs/", Token);
 
         files.FilterText = "f49";
         clock.Advance(FileMapViewModel.FilterDelay);
-        await Until(() => files.Loaded == Total && files.Rows.Count == 11 && string.Equals(files.Note, Labels.ContextMapNamesDetail, StringComparison.Ordinal));
+        await Until(() => files.FilterRuns == 1);
 
-        Assert.Equal(3, api.FileMapQueries.Count);
-        Assert.All(files.Rows, r => Assert.Contains("f49", r.Name, StringComparison.Ordinal));
+        Assert.Equal(2, api.FileMapQueries.Count);
+        Assert.Equal(("f49", (string?)null), (api.FileMapQueries[^1].Filter, api.FileMapQueries[^1].Path));
+        Assert.Equal(11, files.Rows.Count);
+        Assert.All(files.Rows, r => Assert.Contains("f49", r.Path, StringComparison.Ordinal));
     }
 }
