@@ -25876,3 +25876,14 @@ Aw.Sindri.Core.Notes.NoteAppendResult.NoteAppendResult(string! text, string! lin
 Aw.Sindri.Core.Notes.NoteAppendResult.Text.get -> string!
 Aw.Sindri.Core.Notes.NoteDailyPath
 static Aw.Sindri.Core.Notes.NoteDailyPath.Relative(string? folder, string? format, System.DateOnly date) -> string?
+Aw.Sindri.Core.Notes.NoteDailyTemplate
+static Aw.Sindri.Core.Notes.NoteDailyTemplate.Render(string? template, string! title, System.DateOnly date, System.TimeOnly time) -> string!
+Aw.Sindri.Core.Notes.NoteDailyDays
+static Aw.Sindri.Core.Notes.NoteDailyDays.Previous(System.Collections.Generic.IEnumerable<System.DateOnly>! existing, System.DateOnly day) -> System.DateOnly?
+static Aw.Sindri.Core.Notes.NoteDailyDays.Next(System.Collections.Generic.IEnumerable<System.DateOnly>! existing, System.DateOnly day) -> System.DateOnly?
+Aw.Sindri.Core.Notes.NoteOpenTask
+Aw.Sindri.Core.Notes.NoteOpenTask.Day.get -> System.DateOnly
+Aw.Sindri.Core.Notes.NoteOpenTask.NoteOpenTask(System.DateOnly day, string! text) -> void
+Aw.Sindri.Core.Notes.NoteOpenTask.Text.get -> string!
+Aw.Sindri.Core.Notes.NoteOpenTasks
+static Aw.Sindri.Core.Notes.NoteOpenTasks.Carry(System.Collections.Generic.IReadOnlyDictionary<System.DateOnly, string!>! earlier) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Notes.NoteOpenTask!>!
