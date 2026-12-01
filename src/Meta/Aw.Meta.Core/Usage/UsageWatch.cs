@@ -69,6 +69,13 @@ public static class UsageWatch
                 Notes.Add($"usage: {subject} is working again");
                 Edges.Add(new UsageEdge(Limited: false, subject, Until: null));
             }
+
+            // A meta whose transcript stop passed its reset reads ok without a due look; it still needs the wake.
+            if (string.Equals(subject, Meta, StringComparison.Ordinal) && !entry.Resumed)
+            {
+                Lines.Add(MetaWake);
+                Notes.Add("usage: the meta's window is back; woke it");
+            }
         }
 
         internal UsageEntry Limited(UsageReading reading, UsageStop stop, UsageEntry? known)
