@@ -64,6 +64,10 @@ public static partial class ContextErrors
     /// <summary>SND-CONTEXT-032: the map file refers to a node it doesn't define (an edge end, an alias target, a decided node); nothing was written.</summary>
     public static readonly ErrorDefinition MapNodeUndefined = new("SND-CONTEXT-032", ErrorKind.Invalid, "The map file refers to an undefined node");
 
+    /// <summary>SND-CONTEXT-262: a map file's node key, edge end, alias, decision record or override target would be redacted or blocked by the scrubber; the key is the id an answer sends raw, so the file is refused and nothing is written (#4840).</summary>
+    // why: declared here, not in a partial file, so it is initialized before the Attention set below reads its Code
+    public static readonly ErrorDefinition MapKeySecret = new("SND-CONTEXT-262", ErrorKind.Invalid, "A map key looks like a secret");
+
     /// <summary>SND-CONTEXT-033: an export path outside $AW_SINDRI_HOME/context/exports/ (a worktree path is SND-CONTEXT-005).</summary>
     public static readonly ErrorDefinition ExportOutsideHome = new("SND-CONTEXT-033", ErrorKind.Invalid, "Export path outside the exports folder");
 
