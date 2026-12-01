@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -169,5 +170,18 @@ public sealed class ReviewsPageViewTests : FrameHost
         Assert.NotNull(invoke);
         invoke.Invoke();
         await Until(window, () => shell.IsReviewPageShown, "invoking the row never opened its review page");
+    });
+
+    [Fact]
+    public Task A_left_click_on_a_PR_row_opens_its_review_page() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
+        var centre = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(centre, MouseButton.Left);
+        window.MouseUp(centre, MouseButton.Left);
+
+        await Until(window, () => shell.IsReviewPageShown, "a click on the row never opened its review page");
     });
 }
