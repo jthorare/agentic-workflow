@@ -33,8 +33,8 @@ internal sealed class HomeProjection(EventFactory events) : IProjection
     // the owner's and the collectors' state moves: each sets the version and the state fields of one row
     private ValueTask<Result<Unit>> States(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken) => recorded.Envelope.Type switch
     {
-        EventTypes.HomeRowSnoozed => Edit<HomeRowSnoozed>(recorded, rows, static p => p.Id, static (row, p) => row with { Version = p.Version, State = HomeState.Snoozed, SnoozeUntil = p.Until }, cancellationToken),
-        EventTypes.HomeRowWoke => Edit<HomeRowWoke>(recorded, rows, static p => p.Id, static (row, p) => row with { Version = p.Version, State = HomeState.Open, SnoozeUntil = null }, cancellationToken),
+        EventTypes.HomeRowSnoozed => Edit<HomeRowSnoozed>(recorded, rows, static p => p.Id, (row, p) => row with { Version = p.Version, State = HomeState.Snoozed, SnoozeUntil = p.Until, SnoozeUnlessReplied = p.UnlessReplied, SnoozedAt = recorded.Envelope.OccurredAt }, cancellationToken),
+        EventTypes.HomeRowWoke => Edit<HomeRowWoke>(recorded, rows, static p => p.Id, static (row, p) => row with { Version = p.Version, State = HomeState.Open, SnoozeUntil = null, SnoozeUnlessReplied = false, SnoozedAt = null }, cancellationToken),
         EventTypes.HomeRowDone => Edit<HomeRowDone>(recorded, rows, static p => p.Id, (row, p) => row with { Version = p.Version, State = HomeState.Done, DoneAt = p.At ?? recorded.Envelope.OccurredAt }, cancellationToken),
         EventTypes.HomeRowRevived => Edit<HomeRowRevived>(recorded, rows, static p => p.Id, static (row, p) => row with { Version = p.Version, State = HomeState.Open, DoneAt = null }, cancellationToken),
         EventTypes.HomeRowMuted => Edit<HomeRowMuted>(recorded, rows, static p => p.Id, static (row, p) => row with { Version = p.Version, State = HomeState.Muted }, cancellationToken),

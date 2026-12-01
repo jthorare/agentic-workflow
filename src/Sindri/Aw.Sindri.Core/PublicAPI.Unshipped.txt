@@ -25945,3 +25945,21 @@ static Aw.Sindri.Core.Home.HomeRevive.Decide(System.DateTimeOffset doneAt, strin
 static Aw.Sindri.Core.Home.HomeRevive.ActivityOf(Aw.Sindri.Core.Home.HomeRow! fresh) -> Aw.Sindri.Core.Home.HomeActivity!
 Aw.Sindri.Core.Home.IHomeActivityReader
 Aw.Sindri.Core.Home.IHomeActivityReader.Latest(Aw.Sindri.Core.Home.HomeRow! row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Home.HomeActivity!>!>
+Aw.Sindri.Core.Home.HomePlan.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Raised, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Changed, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>! Cleared, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeWaking!>! Revived) -> void
+Aw.Sindri.Core.Home.HomePlan.Revived.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeWaking!>!
+Aw.Sindri.Core.Home.HomePlan.HomePlan(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Raised, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! Changed, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>! Cleared, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeWaking!>! Revived) -> void
+Aw.Sindri.Core.Home.HomeWaking
+Aw.Sindri.Core.Home.HomeWaking.<Clone>$() -> Aw.Sindri.Core.Home.HomeWaking!
+Aw.Sindri.Core.Home.HomeWaking.Deconstruct(out Aw.Sindri.Core.Ids.HomeRowId Id, out long Version) -> void
+Aw.Sindri.Core.Home.HomeWaking.Equals(Aw.Sindri.Core.Home.HomeWaking? other) -> bool
+Aw.Sindri.Core.Home.HomeWaking.Id.get -> Aw.Sindri.Core.Ids.HomeRowId
+Aw.Sindri.Core.Home.HomeWaking.Id.init -> void
+Aw.Sindri.Core.Home.HomeWaking.Version.get -> long
+Aw.Sindri.Core.Home.HomeWaking.Version.init -> void
+Aw.Sindri.Core.Home.HomeWaking.HomeWaking(Aw.Sindri.Core.Ids.HomeRowId Id, long Version) -> void
+override Aw.Sindri.Core.Home.HomeWaking.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.HomeWaking.GetHashCode() -> int
+override Aw.Sindri.Core.Home.HomeWaking.ToString() -> string!
+static Aw.Sindri.Core.Home.HomeWaking.operator !=(Aw.Sindri.Core.Home.HomeWaking? left, Aw.Sindri.Core.Home.HomeWaking? right) -> bool
+static Aw.Sindri.Core.Home.HomeWaking.operator ==(Aw.Sindri.Core.Home.HomeWaking? left, Aw.Sindri.Core.Home.HomeWaking? right) -> bool
+Aw.Sindri.Core.HomeWrites.HomeRowWriter.Wake(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeWaking!>! woken, Aw.Sindri.Core.Scheduling.ScheduledRun! run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>

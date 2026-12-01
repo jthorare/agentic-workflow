@@ -45,6 +45,31 @@ public sealed class HomeRowWriter(ILedgerStore ledger, EventFactory events)
         return written;
     }
 
+    /// <summary>Writes one 'home.row.woke' per row of <paramref name="woken"/>. The key is the row's next version, so a row woken twice by the same version writes once.</summary>
+    /// <param name="woken">The rows to wake.</param>
+    /// <param name="run">The pass: its grant.</param>
+    /// <param name="cancellationToken">Cancels the writes.</param>
+    /// <returns>How many events were new, or the failed append's error.</returns>
+    public async ValueTask<Result<int>> Wake(IReadOnlyList<HomeWaking> woken, ScheduledRun run, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(woken);
+        ArgumentNullException.ThrowIfNull(run);
+        var written = 0;
+        foreach (var waking in woken)
+        {
+            var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.HomeRowWoke}:{waking.Id.Value}:v{waking.Version}");
+            var appended = await ledger.Append(events.Entry(EventTypes.HomeRowWoke, new HomeRowWoke(waking.Id, waking.Version), key), run.Grant, cancellationToken).ConfigureAwait(false);
+            if (appended.IsError)
+            {
+                return appended.Error;
+            }
+
+            written += appended.Value.AlreadyRecorded ? 0 : 1;
+        }
+
+        return written;
+    }
+
     // why: a change carries the source's fields only; the rank and blocks list are the ranker's (A1), so they stay null and the view keeps what it has
     private static HomeRowChanged Changed(HomeRaise change) =>
         new(change.Row.Id, change.Row.Version, change.Row.Title, change.Row.Facts, change.Row.WaitsOn, Rank: null, BlocksList: null, change.Row.Links, change.Row.Actions, change.Row.Source, change.Edges);
