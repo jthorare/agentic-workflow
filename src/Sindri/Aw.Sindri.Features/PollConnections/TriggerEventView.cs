@@ -9,4 +9,5 @@ namespace Aw.Sindri.Features.PollConnections;
 /// <param name="Summary">One line for the row ('acme/app#42 Fix login (ada)').</param>
 /// <param name="Payload">The trigger JSON a run started by this event gets.</param>
 /// <param name="WouldMatch">Whether a trigger with the asked filter takes it (true when no filter was given).</param>
-internal sealed record TriggerEventView(string DeliveryId, string Connection, DateTimeOffset OccurredAt, string Summary, JsonObject Payload, bool WouldMatch);
+/// <param name="WhyNot">When it would not match, the first reason in product words ('repo is not acme/api'); null when it matches.</param>
+internal sealed record TriggerEventView(string DeliveryId, string Connection, DateTimeOffset OccurredAt, string Summary, JsonObject Payload, bool WouldMatch, string? WhyNot = null);

@@ -42,4 +42,9 @@ public sealed class ConditionExpression
     /// <param name="resolve">Reads a reference's value; null for a missing one.</param>
     /// <returns>The truthiness of the result.</returns>
     public bool Evaluate(Func<string, JsonNode?> resolve) => Evaluator.IsTrue(_root, resolve);
+
+    /// <summary>Says in product words why the expression is false ('repo is not acme/api'); it evaluates the same tree <see cref="Evaluate"/> does.</summary>
+    /// <param name="resolve">Reads a reference's value; null for a missing one.</param>
+    /// <returns>The reason, or null when the expression is true.</returns>
+    public string? WhyNot(Func<string, JsonNode?> resolve) => ConditionWhy.Of(_root, resolve);
 }

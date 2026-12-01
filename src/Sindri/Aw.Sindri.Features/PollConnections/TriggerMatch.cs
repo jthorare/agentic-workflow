@@ -16,16 +16,25 @@ internal static class TriggerMatch
     /// <param name="connection">The connection.</param>
     /// <param name="polled">The event.</param>
     /// <returns>True when the trigger takes the event.</returns>
-    internal static bool Wants(string? filter, ConnectionName connection, PolledEvent polled)
+    internal static bool Wants(string? filter, ConnectionName connection, PolledEvent polled) => WhyNot(filter, connection, polled) is null;
+
+    /// <summary>Says why a trigger with this filter would not take the event, in product words ('repo is not acme/api'). It runs the same filter <see cref="Wants"/> does.</summary>
+    /// <param name="filter">The filter text, or null.</param>
+    /// <param name="connection">The connection.</param>
+    /// <param name="polled">The event.</param>
+    /// <returns>The reason, or null when the trigger takes the event.</returns>
+    internal static string? WhyNot(string? filter, ConnectionName connection, PolledEvent polled)
     {
         ArgumentNullException.ThrowIfNull(polled);
         if (string.IsNullOrWhiteSpace(filter))
         {
-            return true;
+            return null;
         }
 
+        // why: a filter that can't be read keeps no event (the validator refuses it when the workflow is saved)
         return ConditionExpression.TryParse(filter, out var expression, out _) && expression is not null
-            && expression.Evaluate(name => Resolve(name, connection, polled));
+            ? expression.WhyNot(name => Resolve(name, connection, polled))
+            : "the filter can't be read";
     }
 
     /// <summary>The trigger JSON of a run: kind, connection, event, delivery id, time and the event's fields (provider text, untrusted).</summary>

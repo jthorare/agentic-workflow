@@ -46,7 +46,7 @@ internal sealed class ListTriggerEventsService(RecentEvents recent) : IService<L
         }
 
         var events = recent.Newest(kind.Value, connection.Value, request.Limit ?? DefaultLimit).Select(r => View(r, request.Filter)).ToList();
-        return new ListTriggerEventsResponse(kind.Value.Key, events, Example: null);   // why: the example payload is the event catalog's sample (engine, #3201); null until it ships
+        return new ListTriggerEventsResponse(kind.Value.Key, events, EventKindSchemas.Find(kind.Value.Key)?.Sample.DeepClone().AsObject());   // why: the kind's sample payload, so the step has something to show before an event is seen; null for a kind without a schema
     }
 
     private static Result<ConnectionName?> Connection(string? text)
@@ -79,7 +79,8 @@ internal sealed class ListTriggerEventsService(RecentEvents recent) : IService<L
     {
         var polled = seen.Event;
         var payload = JsonNode.Parse(TriggerMatch.Trigger(seen.Connection, polled))!.AsObject();   // why: Trigger writes a JSON object
-        return new TriggerEventView(polled.DeliveryKey, seen.Connection.ToString(), polled.OccurredAt, Summary(polled), payload, TriggerMatch.Wants(filter, seen.Connection, polled));
+        var why = TriggerMatch.WhyNot(filter, seen.Connection, polled);
+        return new TriggerEventView(polled.DeliveryKey, seen.Connection.ToString(), polled.OccurredAt, Summary(polled), payload, why is null, why);
     }
 
     // 'acme/app#42 Fix login (ada)', 'acme/app refs/heads/main fed789 (eve)'; the kind when the event has none of these fields.
