@@ -25868,3 +25868,19 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Notes.NoteLink
+Aw.Sindri.Core.Notes.NoteLink.Alias.get -> string?
+Aw.Sindri.Core.Notes.NoteLink.Heading.get -> string?
+Aw.Sindri.Core.Notes.NoteLink.Length.get -> int
+Aw.Sindri.Core.Notes.NoteLink.NoteLink(string! target, string? alias, string? heading, int start, int length) -> void
+Aw.Sindri.Core.Notes.NoteLink.Start.get -> int
+Aw.Sindri.Core.Notes.NoteLink.Target.get -> string!
+Aw.Sindri.Core.Notes.NoteLinks
+static Aw.Sindri.Core.Notes.NoteLinks.Parse(string! text) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Notes.NoteLink!>!
+Aw.Sindri.Core.Notes.NoteMention
+Aw.Sindri.Core.Notes.NoteMention.Length.get -> int
+Aw.Sindri.Core.Notes.NoteMention.NoteMention(int start, int length) -> void
+Aw.Sindri.Core.Notes.NoteMention.Start.get -> int
+Aw.Sindri.Core.Notes.NoteMentions
+static Aw.Sindri.Core.Notes.NoteMentions.Find(string! text, string! title, System.Collections.Generic.IReadOnlyList<string!>! aliases) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Notes.NoteMention!>!
+static Aw.Sindri.Core.Notes.NoteMentions.Link(string! text, Aw.Sindri.Core.Notes.NoteMention! mention, string! target) -> string!
