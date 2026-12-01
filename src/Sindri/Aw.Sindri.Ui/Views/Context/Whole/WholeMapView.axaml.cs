@@ -124,6 +124,8 @@ internal sealed partial class WholeMapView : UserControl
 
     private void OnNodePanelClose(object? sender, RoutedEventArgs e) => _ = _map?.Panel.Close();
 
+    private void OnNodePanelLaunchRetry(object? sender, RoutedEventArgs e) => _ = _map?.Panel.RetryLaunch();
+
     private void OnNodePanelRetry(object? sender, RoutedEventArgs e) => _ = _map?.Panel.Retry();
 
     private void OnNodeSectionRetry(object? sender, RoutedEventArgs e)

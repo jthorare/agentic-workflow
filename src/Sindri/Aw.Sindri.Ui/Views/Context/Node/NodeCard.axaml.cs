@@ -20,5 +20,7 @@ internal sealed partial class NodeCard : UserControl
 
     private void OnCopyPath(object? sender, RoutedEventArgs e) => _ = (DataContext as NodeCardViewModel)?.CopyPath();
 
+    private void OnLaunchRetry(object? sender, RoutedEventArgs e) => _ = (DataContext as NodeCardViewModel)?.RetryLaunch();
+
     private void OnOpenFile(object? sender, RoutedEventArgs e) => _ = (DataContext as NodeCardViewModel)?.OpenLocalFile();
 }
