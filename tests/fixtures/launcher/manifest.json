@@ -20,6 +20,18 @@
       "note": "warp viewer"
     },
     {
+      "file": "viewer-default-terminal.json",
+      "schema": "valid",
+      "bash": "accept",
+      "note": "default-terminal viewer: no name, no argv"
+    },
+    {
+      "file": "viewer-rex.json",
+      "schema": "valid",
+      "bash": "accept",
+      "note": "rex viewer (aw-meta-launch's; Sindri reads the kind and prints the attach command): no name, no argv"
+    },
+    {
       "file": "host-none.json",
       "schema": "valid",
       "bash": "accept",
@@ -78,6 +90,13 @@
       "schema": "invalid",
       "bash": "refuse",
       "note": "print takes no name"
+    },
+    {
+      "file": "viewer-rex-with-argv.json",
+      "schema": "invalid",
+      "bash": "refuse",
+      "note": "rex takes no argv",
+      "tagWhy": "the viewer kind is a field SL-1 uses, and its reader refuses name or argv on warp, print, default-terminal and rex"
     },
     {
       "file": "unknown-host-key.json",

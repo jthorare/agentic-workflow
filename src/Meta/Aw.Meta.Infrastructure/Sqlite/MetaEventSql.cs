@@ -24,6 +24,12 @@ internal static class MetaEventSql
         c => c.Bind("$after", after).Bind("$kind", kind).Bind("$lane", lane).Bind("$max", max),
         "events after " + after.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+    // The inner query takes the highest ids, the outer one puts them back in id order.
+    internal static SqlStatement ReadNewest(string? kind, string? lane, int max) => new(
+        "SELECT id, at, kind, lane, fields FROM (SELECT id, at, kind, lane, fields FROM meta_events WHERE ($kind IS NULL OR kind = $kind) AND ($lane IS NULL OR lane = $lane) ORDER BY id DESC LIMIT $max) ORDER BY id ASC",
+        c => c.Bind("$kind", kind).Bind("$lane", lane).Bind("$max", max),
+        "newest events");
+
     // AUTOINCREMENT keeps the highest id ever assigned in sqlite_sequence, so it survives a prune that empties the table.
     internal static readonly SqlStatement Bounds = new(
         "SELECT (SELECT MIN(id) FROM meta_events), COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'meta_events'), 0)",

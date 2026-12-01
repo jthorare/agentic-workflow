@@ -13,7 +13,7 @@ namespace Aw.Context.Testing.Records;
 /// vectors are stored only for a chunk that still has their hash, and a purge removes one source and no other.
 /// </summary>
 /// <typeparam name="TStore">The implementation.</typeparam>
-public abstract class RecordStoreContract<TStore>
+public abstract partial class RecordStoreContract<TStore>
     where TStore : IRecordStore
 {
     private static readonly string _owner = typeof(TStore).Name;
@@ -54,6 +54,66 @@ public abstract class RecordStoreContract<TStore>
         var replay = ContractCheck.Ok(_owner, await store.Commit(batch, CancellationToken.None));
         ContractCheck.That(_owner, replay == new CommitReport(0, 1, 0), "a replay counts the record as unchanged");
         ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Stamps(CancellationToken.None)).DeleteEpoch == before.DeleteEpoch, "a replay removes no vector");
+    }
+
+    /// <summary>A record whose only change is its pull request facts (GitHub worked out 'mergeable' since the last read, #4520) is written, not skipped as unchanged.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_record_with_the_same_version_and_text_but_new_pull_facts_is_written()
+    {
+        var store = Create();
+        var key = "github:pr/acme/api/7";
+        var unknown = RecordSamples.Record(key, "v1", RecordSamples.Github) with { Pull = new PullFacts(["bob"], "abc", [], Mergeable: null, HeadRef: null) };
+        var known = unknown with { Pull = new PullFacts(["bob"], "abc", [], Mergeable: false, HeadRef: "feat/x") };
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(unknown, "words")), CancellationToken.None));
+
+        var again = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(unknown, "words")), CancellationToken.None));
+        var changed = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(known, "words")), CancellationToken.None));
+
+        ContractCheck.That(_owner, again == new CommitReport(0, 1, 0), "the same facts are unchanged");
+        ContractCheck.That(_owner, changed == new CommitReport(1, 0, 0), "new facts are a write");
+        var read = ContractCheck.Ok(_owner, await store.Get(RecordKey.From(key), CancellationToken.None));
+        ContractCheck.That(_owner, read?.Pull is { Mergeable: false } facts && string.Equals(facts.HeadRef, "feat/x", StringComparison.Ordinal), "the new facts read back");
+    }
+
+    /// <summary>A record committed again unchanged keeps its row but moves its sync time to the new batch's (#4520): the sync time says when a sync last read it, so the pull request re-read goes round the open ones.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_record_committed_again_unchanged_moves_its_sync_time()
+    {
+        var store = Create();
+        var record = RecordSamples.Record("github:pr/acme/api/8", "v1", RecordSamples.Github);
+        var later = record.SyncedAt.AddHours(2);
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(record, "words")), CancellationToken.None));
+
+        var again = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 2, RecordSamples.Write(record with { SyncedAt = later }, "words")), CancellationToken.None));
+
+        ContractCheck.That(_owner, again == new CommitReport(0, 1, 0), "the record is unchanged");
+        var read = ContractCheck.Ok(_owner, await store.Get(record.Key, CancellationToken.None));
+        ContractCheck.That(_owner, read?.SyncedAt == later, "the sync time moved to the second batch's");
+    }
+
+    /// <summary>A key a sync asked its feed for and got no record back (#4520) moves its sync time to the batch's and nothing else: no write, no stamp; a key that is not stored or is another source's is left alone.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_touched_key_moves_its_sync_time_and_writes_nothing()
+    {
+        var store = Create();
+        var record = RecordSamples.Record("github:pr/acme/api/9", "v1", RecordSamples.Github);
+        var other = RecordSamples.Record("linear:issue/9");
+        var later = RecordSamples.Now.AddHours(2);
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(record, "words")), CancellationToken.None));
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Linear, 1, RecordSamples.Write(other, "words")), CancellationToken.None));
+        var before = ContractCheck.Ok(_owner, await store.Stamps(CancellationToken.None));
+
+        var touched = ContractCheck.Ok(_owner, await store.Commit(
+            new RecordBatch(RecordSamples.Github, [], [], Position: null, later) { Touched = [record.Key, other.Key, RecordKey.From("github:pr/acme/api/404")] }, CancellationToken.None));
+
+        ContractCheck.That(_owner, touched == new CommitReport(0, 0, 0), "a touch is no write");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Get(record.Key, CancellationToken.None))?.SyncedAt == later, "the sync time moved to the batch's");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Get(other.Key, CancellationToken.None))?.SyncedAt == other.SyncedAt, "another source's record keeps its sync time");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Get(RecordKey.From("github:pr/acme/api/404"), CancellationToken.None)) is null, "a key that is not stored stays unstored");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, await store.Stamps(CancellationToken.None)).RecordStamp == before.RecordStamp, "the record stamp stays");
     }
 
     /// <summary>Every committed page moves the record stamp.</summary>

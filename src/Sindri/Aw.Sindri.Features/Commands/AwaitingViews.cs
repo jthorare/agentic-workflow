@@ -12,6 +12,9 @@ namespace Aw.Sindri.Features.Commands;
 /// gate, until the views reach the ledger head before its handler decides. While they rebuild it is SND-API-010, while
 /// they stall SND-VIEW-001, both at once; still behind after 2 s, SND-API-011. The handler isn't run on any of them.
 /// Commands that read no views (StopProcess, RebuildViews) pass straight through.
+/// A command registered with AddUngatedCommand (create, apply-ops and replace of a workflow among them) waits here BEFORE its handler takes the gate, because the handler takes the gate itself,
+/// around its write only (#3571, #4531). That is safe for those three: the workflow store reads and writes ledger.db, never views.db, so nothing they decide depends on the views, and
+/// their catalog rows do not set ReadsViews. A command that does read views must stay behind the gate (AddCommand).
 /// </summary>
 /// <param name="inner">The handler.</param>
 /// <param name="catalog">The command catalog.</param>

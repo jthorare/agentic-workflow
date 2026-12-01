@@ -76,6 +76,7 @@ internal sealed partial class WholeMapViewModel
         _ = Panel.Close();
         (_drilled, _drillOwn) = (band, false);
         DrillChanged();
+        NotePagesShown();
     }
 
     /// <summary>Leaves the drill: the concept's whole map again.</summary>

@@ -1,8 +1,11 @@
+using System.Text;
 using Aw.Kernel.Ids;
+using Aw.Kernel.Json;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Projects;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Tests.Projects;
@@ -237,7 +240,10 @@ public sealed class ProjectsProjectionTests
         var rebuilt = new ViewsHarness();
         await rebuilt.Apply(ledger);
         var row = (await LedRow(_v))!;
-        Assert.Equal(row, await LedRow(rebuilt));
+        var again = (await LedRow(rebuilt))!;
+        Assert.Equal(row with { Branches = null, Items = null }, again with { Branches = null, Items = null });   // a record compares its lists by reference, so they are compared by value below
+        Assert.Equal(row.Branches, again.Branches);
+        Assert.Equal(row.Items, again.Items);
         return row;
     }
 
@@ -279,6 +285,47 @@ public sealed class ProjectsProjectionTests
         var row = await FoldAndRebuild(Noted(1, "gone soon", version: 1), Noted(2, notes: null, version: 2));
 
         Assert.Equal((false, 2L, null), (row.Hidden, row.Version, row.Notes));
+    }
+
+    private static readonly BranchSource _login = new("acme/api", "feat/login", IsPrefix: false);
+    private const string Item = "ITM-0123456789abcdef0123456789abcdef";
+
+    private LedgerEvent Typed(long sequence, long version, IReadOnlyList<BranchSource>? branches, IReadOnlyList<string>? items, string? notes = null) =>
+        Recorded.Of(H.Events, EventTypes.ProjectLedNoted, new ProjectLedNoted(Command(), ProjectRows.LinearKey, notes, version, branches, items), sequence);
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Led_noted_folds_the_typed_lists_and_hide_and_a_notes_save_keep_them()
+    {
+        var row = await FoldAndRebuild(Typed(1, version: 1, [_login], [Item]), Hide(2, hidden: true, version: 2), Noted(3, "later", version: 3));
+
+        Assert.Equal((true, 3L, "later"), (row.Hidden, row.Version, row.Notes));
+        Assert.Equal([_login], row.Branches);
+        Assert.Equal([Item], row.Items);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_led_list_the_event_sends_replaces_the_rows_and_an_empty_list_clears_it()
+    {
+        var row = await FoldAndRebuild(Typed(1, version: 1, [_login], [Item]), Typed(2, version: 2, branches: [], items: null));
+
+        Assert.Empty(row.Branches!);
+        Assert.Equal([Item], row.Items);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_led_noted_event_written_before_the_typed_lists_keeps_the_rows_and_an_old_row_reads_as_none()
+    {
+        var typed = Typed(1, version: 1, [_login], items: null);
+        var noted = Noted(2, "old shape", version: 2);
+        var old = noted with { Envelope = noted.Envelope with { Payload = $$"""{"commandId":"{{Command().Value}}","linear":"{{ProjectRows.LinearKey}}","notes":"old shape","version":2}""" } };
+
+        var row = await FoldAndRebuild(typed, old);
+        var oldRow = AwJson.Deserialize<ProjectHiddenRow>(Encoding.UTF8.GetBytes($$"""{"linear":"{{ProjectRows.LinearKey}}","hidden":false,"version":1,"sequence":1,"notes":"n"}"""), SliceHarness.Json).Value;
+
+        Assert.Equal(("old shape", 2L), (row.Notes, row.Version));
+        Assert.Equal([_login], row.Branches);
+        Assert.Null(oldRow.Branches);
+        Assert.Null(oldRow.Items);
     }
 
     [Fact, Trait("Lane", "unit")]

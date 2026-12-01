@@ -1,6 +1,6 @@
 namespace Aw.Meta.Core.Worktrees;
 
-/// <summary>Reads the output of "git worktree list --porcelain".</summary>
+/// <summary>Reads the output of "git worktree list --porcelain". A lock reason git printed C-quoted is decoded (issue 4604); git prints a path as it is.</summary>
 internal static class PorcelainWorktrees
 {
     private const string BranchPrefix = "refs/heads/";
@@ -40,7 +40,7 @@ internal static class PorcelainWorktrees
         "worktree" => fields with { Path = value },
         "HEAD" => fields with { Head = value },
         "branch" => fields with { Branch = value.StartsWith(BranchPrefix, StringComparison.Ordinal) ? value[BranchPrefix.Length..] : value },
-        "locked" => fields with { Locked = true, LockReason = value.Length > 0 ? value : null },
+        "locked" => fields with { Locked = true, LockReason = value.Length > 0 ? GitQuoted.Unquote(value) : null },
         "prunable" => fields with { Prunable = true },
         _ => fields,
     };

@@ -30,7 +30,7 @@ internal sealed partial class WholeMapViewModel
     {
         ArgumentNullException.ThrowIfNull(name);
         Clear();
-        (_conceptName, _conceptKey) = (name, key);
+        (_conceptName, _conceptKey, ConceptTab, ConceptPage) = (name, key, "all", 1);
         Changed();
         OnChanged(nameof(HasConcept));
     }
@@ -39,7 +39,7 @@ internal sealed partial class WholeMapViewModel
     internal void LeaveConcept()
     {
         Clear();
-        (_conceptName, _conceptKey) = (null, null);
+        (_conceptName, _conceptKey, ConceptTab, ConceptPage) = (null, null, "all", 1);
         Pages.Clear();
         Changed();
         OnChanged(nameof(HasConcept));
@@ -108,12 +108,12 @@ internal sealed partial class WholeMapViewModel
         (_overview, _beforeZoom, IsAreaOpen, AreaTitle) = (null, null, false, string.Empty);
         (HitKeys, IsZoomed, MoreTouchedText, _zoomSet) = (new HashSet<string>(StringComparer.Ordinal), false, string.Empty, null);
         (SearchActive, NoMatches, _searchSet) = (false, false, null);
-        (_drilled, _drillOwn, _drillCut) = (null, false, null);
+        (_drilled, _drillOwn, _drillCut, _pagesTab) = (null, false, null, false);
         _ = Panel.Close();
         (Answer, Geometry) = (null, null);
         Areas = [];
         ForgetHighlight();
-        (Head, SizeText, ByAreaNote) = (string.Empty, string.Empty, string.Empty);
+        (Head, _size, ByAreaNote) = (string.Empty, null, string.Empty);
         (IsReady, IsLoading, IsFailed) = (false, false, false);
     }
 }

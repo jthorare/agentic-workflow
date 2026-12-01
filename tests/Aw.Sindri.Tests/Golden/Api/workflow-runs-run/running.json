@@ -41,5 +41,10 @@
       "seconds": null
     }
   ],
+  "tokens": {
+    "used": 0,
+    "budget": null,
+    "overBudget": false
+  },
   "triggerKind": "manual"
 }

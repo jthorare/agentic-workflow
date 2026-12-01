@@ -20,6 +20,86 @@ public sealed partial class HookInventoryTests
     private static IReadOnlyList<string> HookFiles() =>
         [.. Directory.GetFiles(Path.Combine(RepoRoot(), "config", "hooks"), "*.sh", SearchOption.TopDirectoryOnly).Order(StringComparer.Ordinal)];
 
+    /// <summary>The config/lib files a hook really loads: a lib/x.sh named on a non-comment line of a hook, then any config/lib file a found lib names on a non-comment line (lib/y.sh or a sibling y.sh), until nothing new comes in.</summary>
+    private static IReadOnlyList<string> SourcedLibs() => LibClosure(Path.Combine(RepoRoot(), "config", "lib"), HookFiles());
+
+    internal static IReadOnlyList<string> LibClosure(string libDir, IEnumerable<string> hookFiles)
+    {
+        static IEnumerable<string> Code(string file) => File.ReadAllLines(file).Where(line => !line.TrimStart().StartsWith('#'));
+
+        var found = new SortedSet<string>(
+            hookFiles.SelectMany(Code).SelectMany(line => LibRef.Matches(line).Select(m => m.Groups["n"].Value)).Where(n => File.Exists(Path.Combine(libDir, n + ".sh"))),
+            StringComparer.Ordinal);
+        var queue = new Queue<string>(found);
+        while (queue.TryDequeue(out var name))
+        {
+            foreach (var n in Code(Path.Combine(libDir, name + ".sh")).SelectMany(line => SiblingRef.Matches(line).Select(m => m.Groups["n"].Value)))
+            {
+                if (File.Exists(Path.Combine(libDir, n + ".sh")) && found.Add(n))
+                {
+                    queue.Enqueue(n);
+                }
+            }
+        }
+
+        return [.. found.Select(n => Path.Combine(libDir, n + ".sh"))];
+    }
+
+    /// <summary>The state paths named on non-comment lines of the files, in any of the four spellings of the state dir (the bash twin is config/hooks/tests/hook-inventory.test.sh).</summary>
+    internal static IReadOnlyList<string> StatePathsUsed(IEnumerable<string> files) =>
+        [.. files
+            .SelectMany(File.ReadAllLines)
+            .Where(line => !line.TrimStart().StartsWith('#'))
+            .SelectMany(line => StatePath.Matches(line).Select(m => m.Groups["p"].Value.TrimEnd('/', '"', '}')))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
+    [Fact, Trait("Lane", "unit")]
+    public void State_path_scan_sees_every_spelling_and_skips_comments()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var file = Path.Combine(dir, "h.sh");
+            File.WriteAllText(
+                file,
+                "a=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/p-one/x\"\n"
+                + "b=\"${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/p-two\"\n"
+                + "c=\"${AW_STATE_DIR}/p-three\"\n"
+                + "d=\"$AW_STATE_DIR/p-four\"\n"
+                + "e=\"$AW_STATE_DIR/policy/${id//\\//-}.mode\"\n"
+                + "  # $AW_STATE_DIR/p-comment\n");
+
+            Assert.Equal(["p-four", "p-one/x", "p-three", "p-two", "policy"], StatePathsUsed([file]));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Lib_closure_follows_a_lib_sourced_by_a_lib()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var lib = Directory.CreateDirectory(Path.Combine(dir, "lib")).FullName;
+            var hook = Path.Combine(dir, "h.sh");
+            File.WriteAllText(hook, ". lib/a.sh\n# lib/zz.sh\n");
+            File.WriteAllText(Path.Combine(lib, "a.sh"), ". \"$(dirname \"${BASH_SOURCE[0]}\")/b.sh\"\n# c.sh\n");
+            File.WriteAllText(Path.Combine(lib, "b.sh"), ". lib/c.sh\n");
+            File.WriteAllText(Path.Combine(lib, "c.sh"), "x=1\n");
+            File.WriteAllText(Path.Combine(lib, "zz.sh"), "x=1\n");
+
+            Assert.Equal(["a.sh", "b.sh", "c.sh"], [.. LibClosure(lib, [hook]).Select(Path.GetFileName)]);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     private static IEnumerable<HookScript> ScriptRows() => HookInventory.Scripts.Where(s => s.Source.StartsWith("config/hooks/", StringComparison.Ordinal));
 
     private static HookScript RowFor(string file) =>
@@ -73,8 +153,8 @@ public sealed partial class HookInventoryTests
     [Fact, Trait("Lane", "unit")]
     public void Every_state_path_the_hooks_use_is_in_the_inventory()
     {
-        var files = HookFiles().Append(Path.Combine(RepoRoot(), "config", "lib", "failopen.sh")).ToList();
-        var used = files.SelectMany(f => StatePath.Matches(File.ReadAllText(f)).Select(m => m.Groups["p"].Value.TrimEnd('/', '"', '}'))).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var files = HookFiles().Concat(SourcedLibs()).ToList();
+        var used = StatePathsUsed(files);
 
         Assert.NotEmpty(used);
         foreach (var path in used)
@@ -115,6 +195,12 @@ public sealed partial class HookInventoryTests
     [GeneratedRegex("permissionDecision\"?\\s*:\\s*\"allow\"", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex AllowDecision { get; }
 
-    [GeneratedRegex("(?:AW_STATE_DIR:-\\$HOME/\\.agentic-workflow\\}|\\$AW_STATE_DIR)/(?<p>[A-Za-z0-9_./-]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("lib/(?<n>[A-Za-z0-9_-]+)\\.sh", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex LibRef { get; }
+
+    [GeneratedRegex("(?<n>[A-Za-z0-9_-]+)\\.sh", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex SiblingRef { get; }
+
+    [GeneratedRegex("(?:\\$\\{AW_STATE_DIR:-(?:\\$HOME|\\$\\{HOME:-\\})/\\.agentic-workflow\\}|\\$\\{AW_STATE_DIR\\}|\\$AW_STATE_DIR)/(?<p>[A-Za-z0-9_./-]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex StatePath { get; }
 }

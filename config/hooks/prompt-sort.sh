@@ -46,7 +46,7 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_JUDGE_CHILD:-}" ]; then
     _aw_kill_tree "$_aw_child"
   ) > /dev/null 2>&1 < /dev/null &
   _aw_wd=$!
-  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
+  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM INT
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
   # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.
@@ -77,10 +77,10 @@ case "$PROMPT" in
 esac
 # "/bugFixOrchestrator FRN-1", "/clear": slash word then space or end. A pasted
 # absolute path ("/Users/joi/x") has "/" after the first segment and passes.
-if printf '%s' "$PROMPT" | grep -qE '^[[:space:]]*/[A-Za-z][A-Za-z0-9:_-]*([[:space:]]|$)'; then exit 0; fi
+if grep -qE '^[[:space:]]*/[A-Za-z][A-Za-z0-9:_-]*([[:space:]]|$)' <<<"$PROMPT"; then exit 0; fi
 
 command -v judge >/dev/null 2>&1 || exit 0
-PAYLOAD="$(jq -nc --arg p "$PROMPT" --arg s "$SESSION_ID" '{prompt:$p, sessionId:$s}' 2>/dev/null)" || exit 0
+PAYLOAD="$(jq -nc --rawfile p <(printf '%s' "$PROMPT") --arg s "$SESSION_ID" '{prompt:$p, sessionId:$s}' 2>/dev/null)" || exit 0
 OUT_FILE="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || exit 0
 IN_FILE="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || { rm -f "$OUT_FILE"; exit 0; }
 trap 'rm -f "$OUT_FILE" "$IN_FILE"' EXIT

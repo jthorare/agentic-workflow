@@ -55,12 +55,15 @@ own_agent() {
   return 1
 }
 
-META="${AW_META_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-meta}"
+META="${AW_META_BIN:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/bin/aw-meta}"
 [ -x "$META" ] || pass   # not installed: nothing to gate
 own_agent || pass        # a nested agent instance inside the lane is not the lane
 # A lane name becomes a path component (the reply marker): letters, digits, '.', '_' and '-', and not only dots.
 { [[ "$AW_META_LANE" =~ ^[A-Za-z0-9._-]+$ ]] && [[ "$AW_META_LANE" =~ [^.] ]]; } || { failopen lane-name-invalid; pass; }
-LANE_DIR="${AW_META_DIR:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/meta}/lane-sessions"
+# No state directory (AW_META_DIR, AW_STATE_DIR and HOME all unset, #4627): the lane has no state to read or write, and the default
+# path would be /.agentic-workflow. Nothing to gate: exit 0, touching nothing.
+[ -n "${AW_META_DIR:-}" ] || [ -n "${AW_STATE_DIR:-}" ] || [ -n "${HOME:-}" ] || pass
+LANE_DIR="${AW_META_DIR:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/meta}/lane-sessions"
 REPLIED="$LANE_DIR/$AW_META_LANE.replied"   # the checksum of the reply last recorded
 OWED="$LANE_DIR/$AW_META_LANE.owed"         # the checksum of the owed list the last block showed
 # code_of <output>: "-AW-META-NNN" when aw-meta's first line is a coded error, appended to a failopen cause (the code, never the text)

@@ -67,7 +67,7 @@ aw_install_failopen_lib "$HOOKS_DIR"
 # hook before `judge` itself can fail open on a slow/timed-out model call.
 cp "$ROOT/config/hooks/scope-gate.sh" "$HOOKS_DIR/scope-gate.sh"
 chmod +x "$HOOKS_DIR/scope-gate.sh"
-SCOPE_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/scope-gate.sh # aw:scope-gate" '{matcher:"Agent", hooks:[{type:"command",command:$c,timeout:12}]}')
+SCOPE_ENTRY=$(jq -nc --arg c "$(aw_claude_hook_cmd "$HOOKS_DIR" aw:scope-gate scope-gate.sh) # aw:scope-gate" '{matcher:"Agent", hooks:[{type:"command",command:$c,timeout:12}]}')
 merge_hook "$SETTINGS_FILE" PreToolUse aw:scope-gate "$SCOPE_ENTRY"
 
 cp "$ROOT/config/hooks/subagent-start-map.sh" "$HOOKS_DIR/subagent-start-map.sh"

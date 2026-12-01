@@ -50,10 +50,12 @@ public static class MetaInfrastructureServiceCollectionExtensions
             .AddScoped<ITeamCatalog>(sp => new FileTeamCatalog(settings.Layout, sp.GetRequiredService<ISessionDirectory>(), sp.GetRequiredService<JsonSerializerOptions>(), sp.GetRequiredService<TimeProvider>()))
             .AddHostAdapters(HostPlatform.Current, settings.StateDirectory, settings.HeavyLock)
             .AddSingleton<IBuildInfo, AssemblyBuildInfo>()
+            .AddSingleton<IInstalledBinaries>(new DirectoryInstalledBinaries(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, "bin", "cs", "current", "inputs")))
             .AddSingleton<IHeavyReserve>(new FileHeavyReserve(settings.StateDirectory))
             .AddSingleton<ILogFiles, FileLogFiles>()
             .AddSingleton<IWorktreeFiles>(_ => new DirectoryWorktreeFiles(environment))
             .AddSingleton<IBugfixRecords>(new FileBugfixRecords(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, "bugfix")))
+            .AddHookFiles(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, environment)
             .AddSingleton<IDelay>(sp => new ClockDelay(sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ICommandRunner, SystemCommandRunner>()
             .AddSingleton<IWaiterLauncher, DetachedWaiterLauncher>()
@@ -79,4 +81,12 @@ public static class MetaInfrastructureServiceCollectionExtensions
         services
             .AddSingleton<ICodexRollouts>(new CodexSessionRollouts(Path.Combine(home, ".codex", "sessions")))
             .AddSingleton<ICodexModels>(new CodexModelsCache(Path.Combine(home, ".codex", "models_cache.json")));
+
+    // What the hooks leave under the state directory, read-only: the retry guard's state and the hook cost records; plus the hook
+    // budgets and the budget check's own files under meta/hook-costs (issue 4256).
+    private static IServiceCollection AddHookFiles(this IServiceCollection services, string root, Func<string, string?> environment) =>
+        services
+            .AddSingleton<IRetryGuardFiles>(new FileRetryGuardFiles(Path.Combine(root, "retry-guard"), Path.Combine(root, "problem-feed")))
+            .AddSingleton<IHookCostFiles>(new DirectoryHookCostFiles(Path.Combine(root, "hook-costs")))
+            .AddSingleton<IHookBudgetStore>(new FileHookBudgetStore(root, environment));
 }

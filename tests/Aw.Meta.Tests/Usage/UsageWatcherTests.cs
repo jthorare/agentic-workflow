@@ -99,7 +99,23 @@ public sealed class UsageWatcherTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_lane_that_is_limited_only_in_its_transcript_is_announced_but_not_typed_into()
+    public async Task A_transcript_only_lane_with_a_busy_pane_is_announced_but_not_typed_into()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n", A.At(58));
+        _w.World.Panes.Show("t1-ui", UsageWorld.Busy("⏺ fine"));
+        _ = await Tick();
+        PastTheReset();
+
+        var lines = await Tick();
+
+        Assert.Equal(["USAGE OK ui"], lines);
+        Assert.Empty(_w.World.Panes.Woken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_lane_at_an_empty_idle_prompt_gets_the_resume_line_once_its_reset_passes()
     {
         await _w.Ready();
         _w.LaneSession("ui", "s-ui");
@@ -108,9 +124,125 @@ public sealed class UsageWatcherTests
         PastTheReset();
 
         var lines = await Tick();
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(16));
+        var later = await Tick();
+
+        Assert.Equal(["USAGE OK ui"], lines);
+        Assert.Equal([("t1-ui", UsageWatch.ResumeLine)], _w.World.Panes.Woken);
+        Assert.Empty(later);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_lane_busy_at_the_reset_is_resumed_once_it_goes_idle()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n", A.At(58));
+        _w.World.Panes.Show("t1-ui", UsageWorld.Busy("⏺ fine"));
+        _ = await Tick();
+        PastTheReset();
+
+        var atReset = await Tick();
+        var stillBusy = await Tick();
+        _w.World.Panes.Show("t1-ui", UsageWorld.Idle("⏺ fine"));
+        var idle = await Tick();
+        var after = await Tick();
+
+        Assert.Equal(["USAGE OK ui"], atReset);
+        Assert.Empty(stillBusy);
+        Assert.Empty(idle);
+        Assert.Empty(after);
+        Assert.Equal([("t1-ui", UsageWatch.ResumeLine)], _w.World.Panes.Woken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_lane_waiting_for_an_idle_prompt_is_forgotten_once_its_transcript_goes_on()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n", A.At(58));
+        _w.World.Panes.Show("t1-ui", UsageWorld.Busy("⏺ fine"));
+        _ = await Tick();
+        PastTheReset();
+        _ = await Tick();
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n" + """{"type":"user","message":{"role":"user","content":"continue"},"timestamp":"2026-10-15T05:45:00.000Z"}""" + "\n", A.At(105));
+        _ = await Tick();
+        _w.World.Panes.Show("t1-ui", UsageWorld.Idle("⏺ fine"));
+
+        var later = await Tick();
+
+        Assert.Empty(later);
+        Assert.Empty(_w.World.Panes.Woken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task After_a_clear_the_live_lookup_missed_the_fresh_session_is_never_typed_into()
+    {
+        // The lane hit its limit, then was /cleared: its live id can't be found, so the reader falls back to the recorded
+        // id, whose old transcript still ends in the stop. The fresh session sits at an empty idle prompt.
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n", A.At(58));
+        _ = await Tick();
+        _w.World.LaneSessions.End("t1-ui");
+        PastTheReset();
+
+        var lines = await Tick();
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(16));
+        var later = await Tick();
+
+        Assert.Equal(["USAGE OK ui"], lines);
+        Assert.Empty(later);
+        Assert.Empty(_w.World.Panes.Woken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_lane_whose_transcript_went_on_after_the_stop_is_never_typed_into()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n", A.At(58));
+        _ = await Tick();
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n" + """{"type":"user","message":{"role":"user","content":"continue"},"timestamp":"2026-10-15T05:10:00.000Z"}""" + "\n", A.At(70));
+        PastTheReset();
+
+        var lines = await Tick();
 
         Assert.Equal(["USAGE OK ui"], lines);
         Assert.Empty(_w.World.Panes.Woken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_meta_past_its_reset_is_woken_once_and_never_typed_into()
+    {
+        await _w.Ready();
+        _w.World.ClaudeTranscripts.Put(MetaWorld.MetaSessionId, UsageWorld.LimitLine + "\n", A.At(58));
+        _ = await Tick();
+        PastTheReset();
+
+        var lines = await Tick();
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(16));
+        var later = await Tick();
+
+        Assert.Equal(["USAGE OK meta", UsageWatch.MetaWake], lines);
+        Assert.Empty(later);
+        Assert.Empty(_w.World.Panes.Woken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_only_lane_past_its_reset_is_reported_ok_once_not_every_probe()
+    {
+        await _w.Ready();
+        _w.LaneSession("ui", "s-ui");
+        _w.World.ClaudeTranscripts.Put("s-ui", UsageWorld.LimitLine + "\n", A.At(58));
+        _ = await Tick();
+        PastTheReset();
+        _ = await Tick();
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(16));
+
+        var later = await Tick();
+
+        Assert.Empty(later);
     }
 
     [Fact, Trait("Lane", "unit")]

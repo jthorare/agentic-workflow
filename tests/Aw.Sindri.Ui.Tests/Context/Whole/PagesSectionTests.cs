@@ -70,8 +70,8 @@ public sealed class PagesSectionTests
 
         Expect.Equal("From the map: week", week.FromMap);
         Expect.Sequence(["Copy last week", "Submit schedule"], week.Actions.Select(a => a.Name));
-        Expect.Equal("· on Schedule week · also in Approval workflow · 1 decision · code: SubmitButton.tsx", week.Actions[1].Detail);
-        Expect.Equal("· on Schedule week · No code found yet", week.Actions[0].Detail);
+        Expect.Equal("· on Schedule week\u00A0· also in Approval workflow\u00A0· 1 decision\u00A0· code: SubmitButton.tsx", week.Actions[1].Detail);
+        Expect.Equal("· on Schedule week\u00A0· No code found yet", week.Actions[0].Detail);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class PagesSectionTests
         map.Show(Scheduling());
         map.DrillInto(WholeBand.Intent);
 
-        Expect.Equal("· on Schedule week · 1 decision · code: SubmitButton.tsx", map.Pages.Rows[1].Actions[1].Detail);
+        Expect.Equal("· on Schedule week\u00A0· 1 decision\u00A0· code: SubmitButton.tsx", map.Pages.Rows[1].Actions[1].Detail);
     }
 
     [Fact]

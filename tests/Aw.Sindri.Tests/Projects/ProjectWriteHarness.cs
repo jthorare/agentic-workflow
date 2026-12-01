@@ -28,7 +28,9 @@ internal sealed partial class ProjectWriteHarness
 
     internal AttachProjectService Attach() => new(new AttachProjectLookup(Views.Views, Facts), Slice.Store, Slice.Held, Slice.Events, new MaskingScrubber(), Slice.Callers, Slice.Ids);
 
-    internal ChangeProjectService Change() => new(Views.Views, Slice.Store, Slice.Held, Slice.Events, new MaskingScrubber(), Slice.Callers, new LedProjectNotes(Views.Views, Facts, Slice.Store, Slice.Events, new MaskingScrubber()));
+    /// <summary>The change service; <paramref name="scrubber"/> replaces the masking one (both the attached and the led path).</summary>
+    internal ChangeProjectService Change(ITextScrubber? scrubber = null) =>
+        new(Views.Views, Slice.Store, Slice.Held, Slice.Events, scrubber ?? new MaskingScrubber(), Slice.Callers, new LedProjectNotes(Views.Views, Facts, Slice.Store, Slice.Events, scrubber ?? new MaskingScrubber()));
 
     /// <summary>Makes <see cref="ProjectRows.LinearKey"/> a project the owner leads, as far as the stored facts go.</summary>
     internal void OwnerLeads() => _ = Facts.With(ProjectRows.Snapshot(ProjectRows.Fact(leadIsOwner: true)));

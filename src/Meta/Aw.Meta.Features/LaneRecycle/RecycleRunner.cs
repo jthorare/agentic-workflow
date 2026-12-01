@@ -22,12 +22,14 @@ namespace Aw.Meta.Features.LaneRecycle;
 internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, ILaneFiles files, IRunningLog log, IDelay delay, TimeProvider clock, RecycleSettler settler)
 {
     internal const string ClearLine = "/clear";
+
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(180);
     private const string WaitSeconds = "180";
     internal static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
 
     internal static IReadOnlyList<string> Steps(RecyclePlan plan) =>
     [
+        $"check tmux session {plan.Session} is at least {PaneSubmitter.MinPaneWidth} columns wide",
         $"type {ClearLine} + Enter into tmux session {plan.Session} (the new session id, not the pane text, decides the clear went through)",
         $"wait up to {WaitSeconds} s for the lane's Claude to report a session id other than {plan.OldSession.Value} (~/.claude/sessions)",
         $"record the new id in lane-sessions/{plan.Lane}",
@@ -38,6 +40,12 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
     internal async ValueTask<Result<LaneRecycleResponse>> Run(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var started = clock.GetUtcNow();
+        var narrow = await pane.CheckWidth(plan.Session, cancellationToken).ConfigureAwait(false);
+        if (narrow.IsError)
+        {
+            return narrow.Error;
+        }
+
         var cleared = await pane.Submit(plan.Session, ClearLine, cancellationToken, exact: true).ConfigureAwait(false);
         if (cleared.IsError && !IsInputBoxMisread(cleared.Error))
         {

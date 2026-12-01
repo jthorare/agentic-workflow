@@ -19,7 +19,7 @@ internal sealed class LauncherInit(LauncherInitParts parts) : ILaunchSetup
         var chosen = request.Viewer is { Length: > 0 } name ? Named(name) : await TerminalDetection.Detect(parts.Detection, cancellationToken).ConfigureAwait(false);
         if (chosen is null)
         {
-            return KernelErrors.Invalid.With($"'{request.Viewer}' is not a viewer (fix: print, warp or one of {string.Join(", ", parts.Detection.Templates.Select(static t => t.Id))})");
+            return KernelErrors.Invalid.With($"'{request.Viewer}' is not a viewer (fix: print, warp, default-terminal or one of {string.Join(", ", parts.Detection.Templates.Select(static t => t.Id))}{(request.Viewer == "rex" ? "; rex is aw-meta-launch's viewer, written by aw-meta-launch --init-launcher --viewer rex --force" : string.Empty)})");
         }
 
         var json = Render(chosen);
@@ -96,12 +96,20 @@ internal sealed class LauncherInit(LauncherInitParts parts) : ILaunchSetup
     {
         if (config.Viewer is { } viewer && config.AttendedProblems.Count == 0)
         {
-            return (viewer.Kind == "exec-template" ? $"{viewer.Name} (exec-template)" : viewer.Kind, "file");
+            return (TerminalText(viewer), "file");
         }
 
         var detected = await TerminalDetection.Detect(parts.Detection, cancellationToken).ConfigureAwait(false);
         return (detected.Kind == "print" ? "print" : $"{detected.Label} ({detected.Kind})", "detected");
     }
+
+    // 'rex' reads as what Sindri does with it: it has no Rex viewer, so its own launches print (#4698).
+    private static string TerminalText(ViewerSection viewer) => viewer.Kind switch
+    {
+        "exec-template" => $"{viewer.Name} (exec-template)",
+        "rex" => "rex (aw-meta-launch's viewer; Sindri prints the attach command)",
+        _ => viewer.Kind,
+    };
 
     private static List<string> Problems(LauncherConfig config, string path)
     {
@@ -121,6 +129,7 @@ internal sealed class LauncherInit(LauncherInitParts parts) : ILaunchSetup
     {
         "print" => new DetectedTerminal("print", "print", Template: null, "--viewer"),
         "warp" => new DetectedTerminal("warp", "Warp", Template: null, "--viewer"),
+        "default-terminal" => new DetectedTerminal("default-terminal", "Default terminal", Template: null, "--viewer"),
         _ => parts.Detection.Templates.FirstOrDefault(t => string.Equals(t.Id, name, StringComparison.OrdinalIgnoreCase)) is { } template
             ? new DetectedTerminal("exec-template", template.Name, template, "--viewer")
             : null,

@@ -953,3 +953,7 @@ static Aw.Judge.Features.CheckImages.CheckImagesResponse.operator !=(Aw.Judge.Fe
 static Aw.Judge.Features.CheckImages.CheckImagesResponse.operator ==(Aw.Judge.Features.CheckImages.CheckImagesResponse? left, Aw.Judge.Features.CheckImages.CheckImagesResponse? right) -> bool
 Aw.Judge.Features.SortPrompt.SortPromptRequest.Images.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Judge.Features.SortPrompt.SortPromptRequest.Images.init -> void
+Aw.Judge.Features.AskQuestion.AskQuestionRequest.HookCall.get -> Aw.Judge.Core.Ids.HookCall?
+Aw.Judge.Features.AskQuestion.AskQuestionRequest.HookCall.init -> void
+Aw.Judge.Features.SortPrompt.SortPromptRequest.HookCall.get -> Aw.Judge.Core.Ids.HookCall?
+Aw.Judge.Features.SortPrompt.SortPromptRequest.HookCall.init -> void

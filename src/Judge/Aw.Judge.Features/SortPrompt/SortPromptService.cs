@@ -49,7 +49,7 @@ internal sealed class SortPromptService(IJudgeConfigStore configs, IBatchClassif
 
         var before = await Session(request.Session, cancellationToken).ConfigureAwait(false);
         var plan = ScaffoldPlanner.Plan(outcome, settings, before, request.Prompt);
-        await recorder.Record(new SortRecording(request.Prompt, sent, request.Session, outcome, plan, latency) { Images = attached.Images, ImagesDropped = attached.Dropped }, cancellationToken).ConfigureAwait(false);
+        await recorder.Record(new SortRecording(request.Prompt, sent, request.Session, outcome, plan, latency) { Images = attached.Images, ImagesDropped = attached.Dropped, HookCall = request.HookCall }, cancellationToken).ConfigureAwait(false);
         if (request.Session is { } session)
         {
             // A state file we can't write only costs the cooldown.

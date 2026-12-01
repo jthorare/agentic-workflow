@@ -36,6 +36,19 @@ internal static class UsagePane
         return new PaneUsage(stop, current, current && !busy && empty);
     }
 
+    /// <summary>Whether the pane sits at an empty input box with nothing running, whatever it printed before.</summary>
+    /// <param name="capture">What tmux capture-pane printed.</param>
+    /// <returns>True at an empty, idle prompt.</returns>
+    internal static bool AtEmptyPrompt(string capture)
+    {
+        ArgumentNullException.ThrowIfNull(capture);
+        var all = capture.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
+        var lines = all.Length > Window ? all[^Window..] : all;
+        var busy = lines.TakeLast(BusyWindow).Any(static l => l.Contains("to interrupt", StringComparison.Ordinal));
+        var prompt = Coordination.PromptRow.Find(lines);
+        return !busy && prompt >= 0 && Empty(lines[prompt]);
+    }
+
     // The wrapped second half of a message line: text, not a rule, a prompt or output.
     private static bool Continues(string line)
     {

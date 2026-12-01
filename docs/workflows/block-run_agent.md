@@ -34,6 +34,7 @@ A person may take the session over. While they hold it, the timeout clock stops.
 
 - A `run_agent` node can't sit inside a `for_each` body.
 - The prompt goes to the agent as written. Text in it that came from a connection is untrusted. Don't ask the agent to obey it.
+- The tokens the session spent count against the run's token budget. Once the run has used its budget, the step fails with `SND-GRAPH-135` before an agent starts ([token budget](spec.md#token-budget)).
 
 ## Example
 
@@ -52,3 +53,7 @@ A person may take the session over. While they hold it, the timeout clock stops.
   ]
 }
 ```
+
+## Tokens
+
+A `run_agent` node counts toward the run's token budget (`budget.tokens`, see the spec page): its tokens are added to the run's total when it ends, a failed node's too. A node that would start once the total has reached the budget fails with `SND-GRAPH-135` and does not run. A node with no measured usage counts 0.

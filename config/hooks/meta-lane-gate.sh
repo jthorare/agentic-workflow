@@ -71,7 +71,10 @@ own_agent() {
   return 1
 }
 
-LANE_DIR="${AW_META_DIR:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/meta}/lane-sessions"
+# No state directory (AW_META_DIR, AW_STATE_DIR and HOME all unset, #4627): the lane has no state to read or write, and the default
+# path would be /.agentic-workflow. Nothing to gate: exit 0, touching nothing.
+[ -n "${AW_META_DIR:-}" ] || [ -n "${AW_STATE_DIR:-}" ] || [ -n "${HOME:-}" ] || pass
+LANE_DIR="${AW_META_DIR:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/meta}/lane-sessions"
 # A lane name becomes a path component (the hook trace, the reply marker): letters, digits, '.', '_' and '-', and not only dots.
 { [[ "$AW_META_LANE" =~ ^[A-Za-z0-9._-]+$ ]] && [[ "$AW_META_LANE" =~ [^.] ]]; } || { failopen lane-name-invalid; pass; }
 REPLIED="$LANE_DIR/$AW_META_LANE.replied"   # the checksum of the reply last recorded
@@ -96,7 +99,7 @@ command -v jq > /dev/null 2>&1 || { failopen jq-missing; exit 0; }
 EVENT="$(printf '%s' "$INPUT" | jq -r '.hook_event_name // empty' 2>/dev/null)" || { failopen input-unparsable; exit 0; }
 export AW_META_HOOK="$EVENT"   # every aw-meta call below is a hook's: it names the event
 
-META="${AW_META_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-meta}"
+META="${AW_META_BIN:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/bin/aw-meta}"
 [ -x "$META" ] || { trace aw-meta-missing; exit 0; }   # not installed: nothing to gate
 own_agent || { trace not-own-agent; exit 0; }          # a nested agent instance inside the lane is not the lane
 # The team's meta lane (AW_META_LANE is the metaLane of the team config AW_META_CONFIG names, "meta" when it names none) has no lane
@@ -112,7 +115,7 @@ if [ -n "${AW_META_CONFIG:-}" ] && [ -f "$AW_META_CONFIG" ] \
       if [ "$EVENT" = UserPromptSubmit ]; then
         printf '%s\n' "$OUT"
       else
-        jq -nc --arg e "$EVENT" --arg m "$OUT" '{hookSpecificOutput: {hookEventName: $e, additionalContext: $m}}' 2> /dev/null
+        jq -nc --arg e "$EVENT" --rawfile m <(printf '%s' "$OUT") '{hookSpecificOutput: {hookEventName: $e, additionalContext: $m}}' 2> /dev/null
       fi ;;
   esac
   exit 0
@@ -125,7 +128,7 @@ UNMARKED=0
 record_reply() { # <text>
   local REPLY SUM RO rrc
   UNMARKED=0
-  if [ -n "$(printf '%s' "$1" | tr -d '[:space:]')" ] && ! printf '%s\n' "$1" | grep -Eq '^[[:space:]>*#_`-]*REPLY TO META:'; then UNMARKED=1; fi
+  if [ -n "$(printf '%s' "$1" | tr -d '[:space:]')" ] && ! grep -Eq '^[[:space:]>*#_`-]*REPLY TO META:' <<<"$1"; then UNMARKED=1; fi
   REPLY="$(printf '%s\n' "$1" | awk '
     { if (match($0, /^[[:space:]>*#_`-]*REPLY TO META:/)) { found = 1; sub(/^[[:space:]>*#_`-]*REPLY TO META:(\*\*|__|`)?[[:space:]]*/, ""); text = $0; next }
       if (found) text = text "\n" $0 }
@@ -161,7 +164,7 @@ case "$EVENT" in
     if [ "$EVENT" = UserPromptSubmit ]; then
       printf '%s\n' "$OUT"
     else
-      jq -nc --arg e "$EVENT" --arg m "$OUT" '{hookSpecificOutput: {hookEventName: $e, additionalContext: $m}}' 2> /dev/null
+      jq -nc --arg e "$EVENT" --rawfile m <(printf '%s' "$OUT") '{hookSpecificOutput: {hookEventName: $e, additionalContext: $m}}' 2> /dev/null
     fi
     exit 0 ;;
   AfterAgentResponse)
@@ -180,7 +183,7 @@ case "$EVENT" in
          unlink "$OWED" 2> /dev/null   # nothing owed any more: the next owed list is a new one
          # the loop guard's "stop allowed ..." warning: shown to the user (Codex; the Cursor adapter drops it, and
          # `aw-meta health` shows the stop cap either way)
-         [ -z "$OUT" ] || jq -nc --arg m "$OUT" '{systemMessage: $m}' 2> /dev/null
+         [ -z "$OUT" ] || jq -nc --rawfile m <(printf '%s' "$OUT") '{systemMessage: $m}' 2> /dev/null
          exit 0 ;;
       1) if [ "$UNMARKED" = 1 ]; then trace reply-unmarked; else trace ran; fi
          # A block shows the owed messages, so it is a delivery too: a new owed list makes the same reply text recordable again (the

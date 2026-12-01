@@ -22,6 +22,9 @@ internal sealed class EvaluationRun(DecisionId id, DateTimeOffset ts, JsonNode? 
     /// <summary>The calling session, when known.</summary>
     public SessionId? SessionId { get; init; }
 
+    /// <summary>The hook call the question came from (AW_HOOK_CALL), when known.</summary>
+    public HookCall? HookCall { get; init; }
+
     /// <summary>The input as read.</summary>
     public JsonNode? RawInput { get; } = rawInput;
 

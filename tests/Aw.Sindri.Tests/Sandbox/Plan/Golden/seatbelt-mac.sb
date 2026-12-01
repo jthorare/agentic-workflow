@@ -83,6 +83,10 @@
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/heavy-slots-cap"))
 ; heavy reads the meta reserve
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/heavy-meta-reserve"))
+; heavy --light reads the box-wide light-slot cap (lib/heavy-config.sh)
+(allow file-read* (subpath "/Users/owner/.agentic-workflow/heavy-light-cap"))
+; dup-script reads the owner's per-box policy switches (lib/policy.sh)
+(allow file-read* (subpath "/Users/owner/.agentic-workflow/policy"))
 ; the heavy wrapper
 (allow file-read* (subpath "/Users/owner/.agentic-workflow/bin-r1b"))
 ; the installed C# sindri and judge
@@ -101,6 +105,12 @@
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/probe"))
 ; context-guard writes digests; a Step can't read other sessions' excerpts
 (allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/digests"))
+; retry-record writes, and retry-gate reads, the session's failed calls; a Step starts with none
+(allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/retry-guard"))
+; context-guard (lib/problem-feed.sh) writes, and meta-stop-gate and turn-origin read, a producer's problems per session; a Step starts with none
+(allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/problem-feed"))
+; dup-script-gate (lib/dup-script.sh) records its matches and exceptions per session
+(allow file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app/workflow/areas/run-1/spool/duplicate-script"))
 ; other launches' session homes are absent
 (deny file-read* file-write* (subpath "/Users/owner/.agentic-workflow/sindri-app-sessions"))
 ; the session home's launches link resolves here; session-id-report and the turn-ended marker write to it

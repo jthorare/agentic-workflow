@@ -1,3 +1,4 @@
+using Aw.Context.Core.Graph;
 using Aw.Context.Core.History;
 using Aw.Context.Core.Map;
 
@@ -10,4 +11,8 @@ namespace Aw.Context.Features.GetHistory;
 /// <param name="Map">The map the caller sees.</param>
 /// <param name="Window">The window.</param>
 /// <param name="Draft">True when the draft is read.</param>
-internal sealed record HistoryInputs(VisibleMap Map, HistoryWindow Window, bool Draft);
+internal sealed record HistoryInputs(VisibleMap Map, HistoryWindow Window, bool Draft)
+{
+    /// <summary>The scrubber an anchor refusal's choice labels and detail leave through (#4196). Required: whoever starts a history read names it.</summary>
+    public required AnchorScrub Scrub { get; init; }
+}

@@ -1,0 +1,6 @@
+{"v":1,"ts":1795511000,"hook":"judge-health","hv":"eeafd73e","provider":"codex","event":"SessionStart","sid":"019a7c2e-codex-0001","rc":0,"us":20431,"out":0,"err":0,"call":"019a7c2e-codex-0001:41007:1795511000.103025"}
+{"v":1,"ts":1795511010,"hook":"block-destructive","hv":"eeafd73e","provider":"codex","event":"PreToolUse","sid":"019a7c2e-codex-0001","rc":0,"us":71220,"out":0,"err":0,"call":"019a7c2e-codex-0001:41014:1795511010.052236"}
+{"v":1,"ts":1795511011,"hook":"block-destructive","hv":"eeafd73e","provider":"codex","event":"PreToolUse","sid":"019a7c2e-codex-0001","rc":2,"us":69873,"out":0,"err":88,"call":"019a7c2e-codex-0001:41021:1795511011.053583"}
+{"v":1,"ts":1795511012,"hook":"retry-gate","hv":null,"provider":"codex","event":"PreToolUse","sid":"019a7c2e-codex-0001","rc":0,"us":9120,"out":0,"err":0,"call":"019a7c2e-codex-0001:41028:1795511012.114336"}
+{"v":1,"ts":1795511050,"hook":"done-gate","hv":"eeafd73e","provider":"codex","event":"Stop","sid":"019a7c2e-codex-0001","rc":0,"us":55087,"out":0,"err":139,"call":"019a7c2e-codex-0001:41035:1795511050.068369"}
+{"v":1,"ts":1795511051,"hook":"done-gate","hv":"eeafd73e","provider":"codex","eve

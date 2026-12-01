@@ -48,7 +48,7 @@ internal sealed class ProjectsProjection(EventFactory events) : IProjection
         var at = recorded.Envelope.OccurredAt;
         return new ProjectAttachedRow(
             attached.Id, attached.Linear, attached.Name, attached.State, attached.Links, attached.Notes ?? attached.Note, attached.Target,
-            Version: 1, at, IsFinished(attached.State) ? at : default(DateTimeOffset?), at, recorded.Sequence);
+            Version: 1, at, IsFinished(attached.State) ? at : default(DateTimeOffset?), at, recorded.Sequence, attached.Branches, attached.Items);
     }
 
     /// <summary>The row after a 'project.changed': the asked fields set, the cleared ones dropped, the version moved, and the finish time set when the state newly became Done or Canceled and dropped when it left them.</summary>
@@ -68,6 +68,8 @@ internal sealed class ProjectsProjection(EventFactory events) : IProjection
             Name = changed.Name ?? row.Name,
             State = state,
             Links = changed.Links ?? row.Links,
+            Branches = changed.Branches ?? row.Branches,
+            Items = changed.Items ?? row.Items,
             Notes = NotesAfter(row, changed),
             Target = changed.ClearTarget ? null : changed.Target ?? row.Target,
             Version = changed.Version,
@@ -75,6 +77,18 @@ internal sealed class ProjectsProjection(EventFactory events) : IProjection
             EditedAt = at,
             Sequence = recorded.Sequence,
         };
+    }
+
+    /// <summary>The led card's row after a 'project.led.noted': the notes it carries, the typed lists it sends (a list it leaves out, as every event before #4509 does, keeps the row's), the version moved, the hide state kept.</summary>
+    /// <param name="row">The row so far, or null when the card has none yet.</param>
+    /// <param name="noted">The payload.</param>
+    /// <param name="recorded">The recorded event.</param>
+    /// <returns>The new row.</returns>
+    public static ProjectHiddenRow Fold(ProjectHiddenRow? row, ProjectLedNoted noted, LedgerEvent recorded)
+    {
+        ArgumentNullException.ThrowIfNull(noted);
+        ArgumentNullException.ThrowIfNull(recorded);
+        return new ProjectHiddenRow(noted.Linear, row?.Hidden ?? false, noted.Version, recorded.Sequence, noted.Notes, noted.Branches ?? row?.Branches, noted.Items ?? row?.Items);
     }
 
     // events written before notes was renamed carry 'note' and 'clearNote' (owner q158): read them as the same field
@@ -127,11 +141,11 @@ internal sealed class ProjectsProjection(EventFactory events) : IProjection
             return hidden.Error;
         }
 
-        // one row holds both the hide state and the notes of a led card, so a hide keeps the notes the row already has
+        // one row holds the hide state, the notes and the typed sources of a led card, so a hide keeps the notes and sources the row already has
         var row = await rows.Get<ProjectHiddenRow>(ViewNames.ProjectHidden, hidden.Value.Linear, cancellationToken).ConfigureAwait(false);
         return row.IsError
             ? row.Error
-            : await rows.Put(ViewNames.ProjectHidden, hidden.Value.Linear, new ProjectHiddenRow(hidden.Value.Linear, hidden.Value.Hidden, hidden.Value.Version, recorded.Sequence, row.Value?.Notes), cancellationToken).ConfigureAwait(false);
+            : await rows.Put(ViewNames.ProjectHidden, hidden.Value.Linear, new ProjectHiddenRow(hidden.Value.Linear, hidden.Value.Hidden, hidden.Value.Version, recorded.Sequence, row.Value?.Notes, row.Value?.Branches, row.Value?.Items), cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> LedNoted(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
@@ -146,6 +160,6 @@ internal sealed class ProjectsProjection(EventFactory events) : IProjection
         var row = await rows.Get<ProjectHiddenRow>(ViewNames.ProjectHidden, noted.Value.Linear, cancellationToken).ConfigureAwait(false);
         return row.IsError
             ? row.Error
-            : await rows.Put(ViewNames.ProjectHidden, noted.Value.Linear, new ProjectHiddenRow(noted.Value.Linear, row.Value?.Hidden ?? false, noted.Value.Version, recorded.Sequence, noted.Value.Notes), cancellationToken).ConfigureAwait(false);
+            : await rows.Put(ViewNames.ProjectHidden, noted.Value.Linear, Fold(row.Value, noted.Value, recorded), cancellationToken).ConfigureAwait(false);
     }
 }

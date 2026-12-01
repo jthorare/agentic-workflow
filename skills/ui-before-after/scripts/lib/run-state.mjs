@@ -20,6 +20,14 @@ const failure = (promise) =>
     (error) => String(error?.message ?? error).split("\n")[0],
   );
 
+// A re-render after the crop can break these extras; the shot is already saved, so note it and go on.
+const saveOrNote = async (sideDir, base, extension, read) => {
+  let text;
+  const reason = await failure((async () => (text = await read()))());
+  if (reason) writeFileSync(join(sideDir, `${base}.error.txt`), `${reason}\n`);
+  else writeFileSync(join(sideDir, `${base}.${extension}`), text);
+};
+
 const axeViolations = async (page, target, axeSource) => {
   await page.addScriptTag({ content: axeSource });
   return target.evaluate(async (element) => {
@@ -83,11 +91,12 @@ export const runState = async (page, state, sideDir, viewport, { open, axeSource
     animations: "disabled",
   });
   if (state.aria) {
-    writeFileSync(join(sideDir, `${state.name}.aria.txt`), `${await target.ariaSnapshot()}\n`);
+    await saveOrNote(sideDir, `${state.name}.aria`, "txt", async () => `${await target.ariaSnapshot()}\n`);
   }
   if (axeSource) {
-    const violations = await axeViolations(page, target, axeSource);
-    writeFileSync(join(sideDir, `${state.name}.axe.json`), `${JSON.stringify(violations, null, 2)}\n`);
+    await saveOrNote(sideDir, `${state.name}.axe`, "json", async () => {
+      return `${JSON.stringify(await axeViolations(page, target, axeSource), null, 2)}\n`;
+    });
   }
   const link = figmaLink && (await figmaLink(page));
   if (link) writeFileSync(join(sideDir, `${state.name}.figma.txt`), `${link}\n`);

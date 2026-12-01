@@ -27,7 +27,7 @@ public static class CodeLensBuilder
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(anchors);
-        var resolved = AnchorSet.Resolve(graph, [.. anchors.Distinct(StringComparer.Ordinal)], depth: 0, options: null, walk);
+        var resolved = AnchorSet.Resolve(graph, new AnchorAsk([.. anchors.Distinct(StringComparer.Ordinal)], Depth: 0, Cascade: null, walk, basis.Scrub));
         if (resolved.IsError)
         {
             return resolved.Error;

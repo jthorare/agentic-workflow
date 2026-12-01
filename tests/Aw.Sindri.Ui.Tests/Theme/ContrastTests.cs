@@ -49,6 +49,8 @@ public sealed partial class ContrastTests
         ("Attention", "Surface1", 8.2, TextAa),
         ("Attention", "AttentionSoft", 7.4, TextAa),   // the attn chip
         ("Error", "ErrorSoft", 5.0, TextAa),   // the fail chip
+        ("Ink", "ErrorSoft", 16.4, TextAa),   // a failed run's card: its heading and sentence (#4691)
+        ("InkSubtle", "ErrorSoft", 5.4, TextAa),   // the note under "Open that run" on that card (#4691)
         ("Success", "SuccessSoft", 6.5, TextAa),   // the ok chip
         ("InkMuted", "Surface2", 11.5, TextAa),   // the neutral chip
         ("Ink", "AttentionSoft.Hover", 13.8, TextAa),   // a Needs You row's text under the pointer (#2611)
@@ -67,6 +69,10 @@ public sealed partial class ContrastTests
         ("WireHi", "Surface1", 5.6, NonText),
         ("RingAnchor", "Canvas", 13.6, NonText),
         ("RingAnchor", "Surface1", 12.5, NonText),
+        // link text at rest on a card, a tile and a lifted card (#4429)
+        ("Link", "Surface1", 5.3, TextAa),
+        ("Link", "Surface2", 4.9, TextAa),
+        ("Link", "Surface3", 4.5, TextAa),
     ];
 
     public static TheoryData<string, string, double, double> Pairs
@@ -170,6 +176,60 @@ public sealed partial class ContrastTests
         var ratio = Wcag.Contrast(BrushColor("PrimaryHover"), BrushColor("Clickable.Pressed"));
         Assert.True(ratio >= NonText, string.Create(CultureInfo.InvariantCulture, $"a selected row's pressed border is {ratio:F2}:1 on the pressed fill, below {NonText}"));
     }
+
+    // Link text at rest (#4429): Brush.Primary is 3.6 to 3.9:1 on a card, so the in-card links draw Brush.Link, which holds 4.5:1.
+    [Theory]
+    [InlineData("Views/Shell/ShellStyles.axaml", "Button.accent-link")]
+    [InlineData("Views/Todo/FromElsewhereLine.axaml", "Button.elsewhere-part.action-link TextBlock")]
+    [InlineData("Views/Shell/HomePage.axaml", "TextBlock.region-focus")]   // the focused region's heading (#4538): text, so it needs 4.5:1 too
+    public void In_card_link_text_rests_in_Brush_Link_with_4_5_to_1_on_cards(string file, string selector)
+    {
+        var foreground = XDocument.Load(Path.Combine(UiSource.Library, file)).Descendants()
+            .Where(e => string.Equals(e.Attribute("Selector")?.Value, selector, StringComparison.Ordinal))
+            .SelectMany(style => style.Elements())
+            .Single(e => string.Equals(e.Attribute("Property")?.Value, "Foreground", StringComparison.Ordinal)).Attribute("Value")?.Value;
+
+        Assert.Equal("{DynamicResource Brush.Link}", foreground);
+        foreach (var surface in new[] { "Surface1", "Surface2" })
+        {
+            var ratio = Wcag.Contrast(BrushColor("Link"), Background(surface));
+            Assert.True(ratio >= TextAa, string.Create(CultureInfo.InvariantCulture, $"Brush.Link on {surface} is {ratio:F2}:1, below {TextAa}"));
+        }
+    }
+
+    // The note under "Open that run" on a failed run's card (#4691): a subtle caption (InkSubtle) on the card's opaque ErrorSoft fill, 5.38:1,
+    // so it keeps its colour. This pins which two brushes the pair is, so a new fill or a dimmer note colour has to come back here.
+    [Fact]
+    public void The_note_under_Open_that_run_holds_4_5_to_1_on_the_failure_card()
+    {
+        var name = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Name";
+        var note = XDocument.Load(Path.Combine(UiSource.Library, "Views", "Workflows", "WorkflowsPage.axaml")).Descendants()
+            .Single(e => string.Equals(e.Attribute(name)?.Value, "RunFailureOpenNote", StringComparison.Ordinal));
+        var fill = StyleValue(Path.Combine("Views", "Controls", "ControlStyles.axaml"), "Border.run-failure", "Background");
+        var ink = StyleValue(Path.Combine("Views", "SindriApp.axaml"), "TextBlock.subtle", "Foreground");
+
+        Assert.Equal("caption subtle", note.Attribute("Classes")?.Value);
+        Assert.Contains(note.Ancestors(), e => string.Equals(e.Attribute("Classes")?.Value, "run-failure", StringComparison.Ordinal));
+        Assert.Equal("{DynamicResource Brush.ErrorSoft}", fill);
+        Assert.Equal("{DynamicResource Brush.InkSubtle}", ink);
+        var ratio = Wcag.Contrast(BrushColor("InkSubtle"), BrushColor("ErrorSoft"));
+        Assert.True(ratio >= TextAa, string.Create(CultureInfo.InvariantCulture, $"the note is {ratio:F2}:1 on the failure card, below {TextAa}"));
+    }
+
+    // The value a style in a Ui .axaml file sets for a property, found by one of the style's comma-separated selectors.
+    private static string? StyleValue(string file, string selector, string property) =>
+        XDocument.Load(Path.Combine(UiSource.Library, file)).Descendants()
+            .Where(e => e.Attribute("Selector")?.Value.Split(',').Select(part => part.Trim()).Contains(selector, StringComparer.Ordinal) ?? false)
+            .SelectMany(style => style.Elements())
+            .Single(e => string.Equals(e.Attribute("Property")?.Value, property, StringComparison.Ordinal)).Attribute("Value")?.Value;
+
+    // The region-focus headings (#4538) are Needs you's section-title and the Todo panel's body-strong title. Both sit under WCAG's large-text size
+    // (18.66 px bold, 24 px regular), so their colour needs 4.5:1, not 3:1: Brush.Primary (3.89:1 on Surface1) can't be their focus colour.
+    [Theory]
+    [InlineData("SectionTitle")]
+    [InlineData("BodyStrong")]
+    public void The_region_focus_headings_are_under_the_large_text_size(string style) =>
+        Assert.True(_tokens.Number($"Type.{style}.Size") < 18.66, $"Type.{style}.Size is large text: the region-focus heading could use 3:1");
 
     // Brush.Clickable.Pressed stays out on purpose: a press is momentary, and its 1.2:1 step over hover cannot also hold 4.5:1 for InkSubtle.
     [Theory]

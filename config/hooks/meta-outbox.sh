@@ -20,12 +20,12 @@ failopen() {
 # own socket). Anything else: no team selected. Mirrors scripts/meta-team-lib.sh.
 if [ -z "${AW_META_TEAM:-}" ] && [ -n "${TMUX:-}" ]; then
   sock="${TMUX%%,*}"; sock="${sock##*/}"
-  mroot="${AW_STATE_DIR:-$HOME/.agentic-workflow}/meta"
+  mroot="${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/meta"
   if [[ "$sock" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ "$sock" != default ] && { [ -f "$mroot/teams/$sock/team.json" ] || [ "$(jq -r 'if (.team | type) == "string" then .team else empty end' "$mroot/team.json" 2> /dev/null)" = "$sock" ]; }; then
     export AW_META_TEAM="$sock"
   fi
 fi
-META="${AW_META_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-meta}"
+META="${AW_META_BIN:-${AW_STATE_DIR:-${HOME:-}/.agentic-workflow}/bin/aw-meta}"
 [ -x "$META" ] || exit 0
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || { failopen empty-input; exit 0; }
@@ -33,5 +33,5 @@ OUT="$(printf '%s' "$INPUT" | AW_LOG_LEVEL=none "$META" outbox-record 2> /dev/nu
 [ "$rc" = 0 ] || { failopen "meta-exit-$rc"; exit 0; }
 W="$(printf '%s\n' "$OUT" | grep -m1 '^aw-meta: warning: ')"
 [ -n "$W" ] || exit 0
-jq -nc --arg m "$W" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $m}}' 2> /dev/null || true
+jq -nc --rawfile m <(printf '%s' "$W") '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $m}}' 2> /dev/null || true
 exit 0
