@@ -50,7 +50,7 @@ internal static class GraphAnswer
         candidates.AddRange(own.Select(o => Fact(nodes[o.Key.Value], graph, text, o.Key.Value == o.Anchor.Value ? "anchor" : "own-scope of " + o.Anchor.Value)));
         candidates.AddRange(affected.Values.OrderBy(a => a.Depth).ThenBy(a => a.Node.Value, StringComparer.Ordinal).Select(a => Affects(a, nodes, text)));
         candidates.AddRange(Decisions(graph, reached, text));
-        candidates.AddRange(Code(graph, reached, text));
+        candidates.AddRange(Code(graph, reached, [.. anchors.Where(a => a.Key.Kind == NodeKind.Thing).Select(a => a.Key.Value)], text));
         var cites = new Dictionary<string, Citation>(StringComparer.Ordinal);
         if (candidates.Count > 0)
         {
@@ -142,19 +142,26 @@ internal static class GraphAnswer
                 return new PackCandidate("decisions", item with { Tokens = TokenEstimate.Of(item.Title) + TokenEstimate.Of(item.Text) }, MapMarker);
             });
 
-    private static IEnumerable<PackCandidate> Code(GraphSnapshot graph, HashSet<string> reached, MapText text) =>
-        graph.Edges.Where(e => e.Type is EdgeType.Implements or EdgeType.Tags && reached.Contains(e.To.Value))
-            .GroupBy(e => e.From.Value, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g =>
-            {
-                var provenance = g.Any(e => e.Provenance == Provenance.Model) ? Provenance.Model : g.All(e => e.Provenance == Provenance.Human) ? Provenance.Human : Provenance.Deterministic;
-                var confirmed = provenance == Provenance.Human;
-                var trust = TrustPolicy.For(provenance, confirmed);
-                var targets = g.Select(e => e.To.Value).Order(StringComparer.Ordinal).ToList();
-                var item = new ResultItem("code", g.Key, text.Line(g.Key["code:".Length..]), text.Line("implements " + string.Join(", ", targets)), Score: null,
-                    [.. targets.Select(t => "implements→" + t)], provenance, confirmed, trust, [MapMarker]);
-                return new PackCandidate("code", item with { Tokens = TokenEstimate.Of(item.Title) + TokenEstimate.Of(item.Text) }, MapMarker);
-            });
+    // A thing anchor brings the code that writes it first (the definers: #3215), then the code implementing what is reached; a file in both is listed once with both reasons.
+    private static IEnumerable<PackCandidate> Code(GraphSnapshot graph, HashSet<string> reached, List<string> things, MapText text) =>
+        graph.Edges.Where(e => (e.Type is EdgeType.Implements or EdgeType.Tags && reached.Contains(e.To.Value)) || IsWriter(e, things))
+            .GroupBy(e => e.From.Value, StringComparer.Ordinal)
+            .OrderBy(g => g.Any(e => e.Type == EdgeType.Writes) ? 0 : 1).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => CodeCandidate(g.Key, [.. g], text));
+
+    private static bool IsWriter(GraphEdge edge, List<string> things) => edge.Type == EdgeType.Writes && edge.From.Kind == NodeKind.Code && things.Contains(edge.To.Value);
+
+    private static PackCandidate CodeCandidate(string key, List<GraphEdge> edges, MapText text)
+    {
+        var provenance = edges.Exists(e => e.Provenance == Provenance.Model) ? Provenance.Model : edges.TrueForAll(e => e.Provenance == Provenance.Human) ? Provenance.Human : Provenance.Deterministic;
+        var confirmed = provenance == Provenance.Human;
+        var trust = TrustPolicy.For(provenance, confirmed);
+        var verbs = edges.Select(e => (Verb: e.Type == EdgeType.Writes ? "writes" : "implements", Target: e.To.Value)).OrderBy(v => v.Verb == "writes" ? 0 : 1).ThenBy(v => v.Target, StringComparer.Ordinal).ToList();
+        var said = verbs.GroupBy(v => v.Verb, StringComparer.Ordinal).Select(g => g.Key + " " + string.Join(", ", g.Select(v => v.Target)));
+        var item = new ResultItem("code", key, text.Line(key["code:".Length..]), text.Line(string.Join("; ", said)), Score: null,
+            [.. verbs.Select(v => v.Verb + "→" + v.Target)], provenance, confirmed, trust, [MapMarker]);
+        return new PackCandidate("code", item with { Tokens = TokenEstimate.Of(item.Title) + TokenEstimate.Of(item.Text) }, MapMarker);
+    }
 
     private static ResultItem Item(NodeFact fact, string? text, (Provenance Provenance, bool Confirmed, Trust Trust) facts, string why)
     {
