@@ -33,7 +33,21 @@ internal sealed class ConceptSections
     /// <summary>Splits the concepts. A concept lands in one section: pinned beats active beats all. <paramref name="now"/> is the clock; this type never reads it.</summary>
     internal static ConceptSections Split(IReadOnlyList<ConceptSectionInput> concepts, DateTimeOffset now)
     {
-        _ = (concepts, now, new ConceptSections([], morePinned: 0, [], [], other: null));
-        throw new NotSupportedException();
+        var other = concepts.FirstOrDefault(c => c.IsOther);
+        var rest = concepts.Where(c => !c.IsOther).ToList();
+        var pins = rest.Where(c => c.Pinned).ToList();
+        var active = rest
+            .Where(c => !c.Pinned && c.LastChanged is { } at && at <= now && now - at <= ActiveWindow)
+            .OrderByDescending(c => c.LastChanged)
+            .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(ActiveShown)
+            .ToList();
+        var taken = active.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var all = rest
+            .Where(c => !c.Pinned && !taken.Contains(c.Id))
+            .OrderByDescending(c => c.Files)
+            .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new ConceptSections([.. pins.Take(PinnedShown)], Math.Max(0, pins.Count - PinnedShown), active, all, other);
     }
 }
