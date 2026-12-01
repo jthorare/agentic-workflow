@@ -46,7 +46,7 @@ internal static partial class Labels
     internal const string ProjectBranchesField = "Branches (one owner/name:branch per line, end with * for a prefix)";
 
     /// <summary>The items field (#4499).</summary>
-    internal const string ProjectItemsField = "Work items (one ITM- id per line)";
+    internal const string ProjectItemsField = "Work items (one id per line: ITM- and 32 hex characters, as copied from the item)";
 
     /// <summary>The sheet heading of the typed sources (#4499).</summary>
     internal const string ProjectSourcesHeading = "Branches and items";
@@ -55,7 +55,7 @@ internal static partial class Labels
     internal static string ProjectBranchLineBad(string line) => $"'{line}' isn't a branch: write owner/name:branch, like acme/api:feat/login (end with * for a prefix).";
 
     /// <summary>The line under Save when an items line is not an item id.</summary>
-    internal static string ProjectItemLineBad(string line) => $"'{line}' isn't a work item id: it looks like ITM- and 32 lowercase hex digits.";
+    internal static string ProjectItemLineBad(string line) => $"'{line}' isn't a work item id: an id is ITM- and 32 hex characters, as copied from the item.";
 
     /// <summary>The line under Save when a list has too many lines.</summary>
     internal static string ProjectSourcesTooMany(int count) => count.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " lines is too many: a project takes at most 20 branches and 20 items.";
