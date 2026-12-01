@@ -125,6 +125,7 @@ internal sealed partial class WholeMapViewModel
             Geometry = placed;
             _inView = placed.Nodes.Count;   // until the view reports what is on screen
             _below = 0;
+            FitFromScratch();
             Changed();
         }
     }
