@@ -27,6 +27,14 @@ internal sealed partial class WorkflowsPage
         }
     }
 
+    private async void OnRunNewerRevision(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel { Run.Failure: { } failure })
+        {
+            await failure.RunNewer(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnRerunStep(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: NodeRunViewModel node })

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Ui.ViewModels;
@@ -54,6 +55,21 @@ internal static partial class Labels
 
     /// <summary>The button that runs a run again from one step (#3204).</summary>
     internal const string WfRerunFromHere = "Re-run from here";
+
+    /// <summary>The failure card's re-run button, named for the step it re-runs from (#4787).</summary>
+    /// <param name="step">The failed step's title.</param>
+    /// <returns>The words.</returns>
+    internal static string WfRerunStep(string step) => "Re-run " + step;
+
+    /// <summary>The line under the failure card's re-run button: a re-run keeps the run's revision, so an edit made since does not apply (#4787).</summary>
+    /// <param name="revision">The revision the run walked.</param>
+    /// <returns>The words.</returns>
+    internal static string WfRerunKeepsRevision(int revision) => string.Create(CultureInfo.InvariantCulture, $"Runs revision {revision} again");
+
+    /// <summary>The button that starts a fresh run of a newer revision than the failed run's (#4787).</summary>
+    /// <param name="revision">The newer revision.</param>
+    /// <returns>The words.</returns>
+    internal static string WfRunNewerRevision(int revision) => string.Create(CultureInfo.InvariantCulture, $"Run revision {revision}");
 
     /// <summary>The same button while its call is on the way.</summary>
     internal const string WfRerunBusy = "Re-running\u2026";
