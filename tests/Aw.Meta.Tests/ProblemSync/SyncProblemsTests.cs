@@ -359,6 +359,21 @@ public sealed class SyncProblemsTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_run_that_appends_a_pending_opened_event_reports_it()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        var failing = new FailingEventStore(_events) { Fail = true };
+        _ = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+
+        failing.Fail = false;
+        var retry = await new SyncProblemsService(_files, _world.Values, new MetaEventSink(failing), _world.Clock).Handle(new SyncProblemsRequest(S1), CancellationToken.None);
+
+        Assert.True(retry.IsSuccess);
+        Assert.Equal(1, retry.Value.Opened);
+        Assert.Equal(["problem.opened"], await Kinds());
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task After_a_successful_sync_the_stored_row_has_no_pending_events()
     {
         Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
