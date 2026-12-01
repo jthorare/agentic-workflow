@@ -62,6 +62,6 @@ public sealed class WorkflowsOpenThatRunFocusFramesTests : FrameHost
         open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));   // a keyboard press: the called run's read answers 404, so the button goes off with a note under it
         await Until(window, () => Visible(window, "RunFailureOpenNote") && !open.IsEffectivelyEnabled, "the card never showed the note and turned the button off");
 
-        await Until(window, () => window.FocusManager?.GetFocusedElement() is Control { IsEffectivelyEnabled: true, Focusable: true }, "focus was lost when Open that run went off: nothing on the page has it");
+        await Until(window, () => Named<Button>(window, "WorkflowsBack").IsFocused, "focus was lost when Open that run went off: it did not land on the crumb (WorkflowsBack)");
     });
 }
