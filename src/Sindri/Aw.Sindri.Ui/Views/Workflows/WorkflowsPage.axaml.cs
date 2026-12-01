@@ -24,13 +24,15 @@ internal sealed partial class WorkflowsPage : UserControl
         base.OnAttachedToVisualTree(e);
         _pages = this.FindAncestorOfType<ScrollViewer>();
         _pages?.PropertyChanged += OnPagesProperty;
-        LayoutUpdated += OnLayoutUpdated;   // the title's text, its scale or the crumb's text changed: the crumb follows the title's baseline
+        LayoutUpdated += OnLayoutUpdated;   // the stages' height follows the page's layout
+        HookCrumb();
     }
 
     /// <inheritdoc/>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         LayoutUpdated -= OnLayoutUpdated;
+        UnhookCrumb();
         _pages?.PropertyChanged -= OnPagesProperty;
         _pages = null;
         base.OnDetachedFromVisualTree(e);
