@@ -32,18 +32,18 @@ public sealed class ContextCoverageFramesTests : FrameHost
     // flags on the full golden drew "Nothing searched" over a full map (design's hold on #4062).
     private static void NothingSearched(JsonNode node)
     {
-        var bands = node["bands"]!;
+        JsonNode bands = node["bands"]!;
         Empty(bands["intent"]!, "records", "decisions");
         Empty(bands["product"]!, "own", "neighbors", "affects", "edges");
         Empty(bands["code"]!, "files");
         bands["code"]!["counts"]!["featuresWithNoCode"] = 0;
-        var coverage = node["coverage"]!;
+        JsonNode coverage = node["coverage"]!;
         coverage["scope"] = 0;
         coverage["gaps"] = new JsonArray();
         Zero(coverage["intent"]!, "covered", "of");
         Zero(coverage["product"]!, "confirmed", "of");
         Zero(coverage["code"]!, "implemented", "of", "suggested");
-        foreach (var band in (string[])["intent", "product", "code"])
+        foreach (string band in (string[])["intent", "product", "code"])
         {
             node["searched"]!["bands"]![band]!["empty"] = true;
         }
@@ -52,7 +52,7 @@ public sealed class ContextCoverageFramesTests : FrameHost
     // Each list emptied, and its count beside it zeroed.
     private static void Empty(JsonNode band, params string[] lists)
     {
-        foreach (var list in lists)
+        foreach (string list in lists)
         {
             band[list] = new JsonArray();
             band["counts"]![list] = 0;
@@ -61,7 +61,7 @@ public sealed class ContextCoverageFramesTests : FrameHost
 
     private static void Zero(JsonNode counts, params string[] names)
     {
-        foreach (var name in names)
+        foreach (string name in names)
         {
             counts[name] = 0;
         }
@@ -71,7 +71,7 @@ public sealed class ContextCoverageFramesTests : FrameHost
     // "index not built" reason or code (the golden's unavailable answer did, which left the stale frame's Code band contradicting its sentence).
     private static void NamesStale(JsonNode node)
     {
-        var symbols = node["bands"]!["code"]!["symbols"]!.AsObject();
+        JsonObject symbols = node["bands"]!["code"]!["symbols"]!.AsObject();
         symbols["state"] = "stale";
         _ = symbols.Remove("reason");
         _ = symbols.Remove("code");
