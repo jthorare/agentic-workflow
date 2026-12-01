@@ -18,7 +18,7 @@ public sealed record ReviewConfig(string Lane, string Mode = ReviewConfig.OkMode
     public const string CountsMode = "counts";
 
     /// <summary>A lane name from the team's lanes whose "qa holds #pr" or "HOLD #pr" line stops the review path too, until the lane's
-    /// "qa passed sha" or a later "OK #pr at sha" at the head lifts it; null (the default) reads no qa lane. A name that is not a lane
+    /// "qa passed sha" (or "qa passed #pr at sha") or a later "OK #pr at sha" at the head lifts it; null (the default) reads no qa lane. A name that is not a lane
     /// of the team is AW-META-003 at load.</summary>
     public string? QaLane { get; init; }
 

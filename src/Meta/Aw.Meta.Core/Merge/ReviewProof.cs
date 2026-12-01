@@ -161,10 +161,11 @@ public static partial class ReviewProof
         return standing.Hold is not null && PassSha(line, pr) is { } sha ? standing with { Passed = [.. standing.Passed, sha] } : standing;
     }
 
-    // The sha a qa line passes: "OK #pr at sha" for this pull request, or "qa passed sha"; null for any other line.
+    // The sha a qa line passes: "OK #pr at sha" for this pull request, or "qa passed sha" ("qa passed #pr at sha" for this pull
+    // request, the form the qa lane sends meta, #4797); null for any other line.
     private static string? PassSha(string line, int pr) =>
         OkLine.Match(line) is { Success: true } ok ? (SamePr(ok, pr) ? ok.Groups["sha"].Value : null)
-            : QaLine.Match(line) is { Success: true } passed && passed.Groups["sha"].Success ? passed.Groups["sha"].Value
+            : QaLine.Match(line) is { Success: true } passed && passed.Groups["sha"].Success && (!passed.Groups["pr"].Success || SamePr(passed, pr)) ? passed.Groups["sha"].Value
             : null;
 
     private static bool SamePr(Match match, int pr) =>
@@ -243,7 +244,7 @@ public static partial class ReviewProof
     [GeneratedRegex(@"\A[ \t]*qa holds #(?<pr>[0-9]+)(?![0-9A-Za-z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
     private static partial Regex QaHoldLine { get; }
 
-    [GeneratedRegex(@"\A[ \t]*qa (?:not yet|passed (?<sha>[0-9a-f]{7,40}))(?![0-9A-Za-z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"\A[ \t]*qa (?:not yet|passed (?:#(?<pr>[0-9]+) at )?(?<sha>[0-9a-f]{7,40}))(?![0-9A-Za-z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
     private static partial Regex QaLine { get; }
 
     [GeneratedRegex(@"\Aready #[0-9]+ (?:`(?<sha>[0-9a-f]{7,40})`|(?<sha>[0-9a-f]{7,40})(?!`))(?![0-9A-Za-z])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
