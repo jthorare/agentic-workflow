@@ -24,7 +24,8 @@ others=$(lease_others "$n")
 if [ ! -d "$path" ]; then
   git -C "$repo" worktree add -q --detach "$path" origin/main
 elif [ "$others" -eq 0 ]; then
-  git -C "$path" checkout -q --detach origin/main
+  # Only builds run here. -f drops what a build left in tracked files, such as a bun.lock rewrite.
+  git -C "$path" checkout -q -f --detach origin/main
   echo "proof-main refreshed to origin/main" >&2
 else
   echo "proof-main kept at $(git -C "$path" rev-parse --short=7 HEAD): $others other run(s) hold it" >&2

@@ -234,6 +234,42 @@ test("axe waits for a run already in progress, such as Storybook's a11y addon, i
   ]);
 });
 
+test("an axe run that throws is saved as a note and the next state still runs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ui-before-after-state-"));
+  const page = { ...pageThatRecordsShots(), addScriptTag: async () => {} };
+  const target = {
+    ...locatorWithBox({ x: 10, y: 10, width: 50, height: 20 }),
+    evaluate: async () => {
+      throw new Error("No elements found for include in page Context\nstack line");
+    },
+  };
+  target.first = () => target;
+
+  await runState(page, { name: "field", claim: "Field", crop: () => target }, dir, { width: 1440, height: 900 }, {
+    axeSource: "window.axe = {}",
+  });
+
+  assert.equal(readFileSync(join(dir, "field.axe.error.txt"), "utf8"), "No elements found for include in page Context\n");
+  assert.equal(existsSync(join(dir, "field.axe.json")), false);
+});
+
+test("an aria snapshot that throws is saved as a note and the next state still runs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ui-before-after-state-"));
+  const page = pageThatRecordsShots();
+  const target = {
+    ...locatorWithBox({ x: 10, y: 10, width: 50, height: 20 }),
+    ariaSnapshot: async () => {
+      throw new Error("ariaSnapshot timeout\nstack line");
+    },
+  };
+  target.first = () => target;
+
+  await runState(page, { name: "field", claim: "Field", aria: true, crop: () => target }, dir, { width: 1440, height: 900 });
+
+  assert.equal(readFileSync(join(dir, "field.aria.error.txt"), "utf8"), "ariaSnapshot timeout\n");
+  assert.equal(existsSync(join(dir, "field.aria.txt")), false);
+});
+
 test("without axe source, no axe file is written", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ui-before-after-state-"));
   const page = pageThatRecordsShots();

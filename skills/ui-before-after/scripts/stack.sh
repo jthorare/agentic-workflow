@@ -154,10 +154,18 @@ cmd_up() {
   done
 
   if [ "$reseed" -eq 1 ] || needs_prepare "$record"; then
+    # Prepare runs a plain `bun install`, which rewrites a lockfile that another bun version wrote.
+    # Put a clean lockfile back, so proof.sh still sees a clean tree and no one commits the rewrite.
+    lockfile_was_clean=0
+    git diff --quiet -- bun.lock 2>/dev/null && lockfile_was_clean=1
     bash scripts/worktree.sh prepare >"$STATE_DIR/$name.prepare.log" 2>&1 || {
       echo "prepare failed; see $STATE_DIR/$name.prepare.log" >&2
       exit 1
     }
+    if [ "$lockfile_was_clean" -eq 1 ] && ! git diff --quiet -- bun.lock 2>/dev/null; then
+      git checkout -q -- bun.lock
+      echo "prepare rewrote bun.lock; put back the committed one" >&2
+    fi
     printf '{ "preparedAt": "%s", "seedDay": "%s" }\n' "$(git rev-parse HEAD)" "$(date +%F)" >"$record"
   fi
 
