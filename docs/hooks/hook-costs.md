@@ -22,7 +22,8 @@ contract: bump `v`.
 - **Retention.** A file or marker older than 14 days (by mtime) is removed. A `SessionStart` (Cursor `sessionStart`)
   record runs that sweep, and so does the first record of each UTC day on the box, so a box whose sessions run for weeks
   still sweeps. An empty stamp file `.swept.<day>` (days since 1970) in `hook-costs/` marks the day as swept; every
-  other record costs one `[ -e ]` test.
+  other record costs one `[ -e ]` test. The day comes from the record's time, so on bash below 4.2 (no `EPOCHREALTIME` and no
+  `printf '%(%s)T'`, so `ts` is null) only a `SessionStart` sweeps.
 - `AW_JUDGE_CHILD` set (a hook run by the judge's own model call): nothing is written. `AW_HOOK_COST_DISABLE=1`: nothing is
   written. The writer never calls judge, aw-meta or any other toolkit CLI.
 
