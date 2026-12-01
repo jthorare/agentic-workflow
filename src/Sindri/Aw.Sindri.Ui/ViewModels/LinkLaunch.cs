@@ -38,9 +38,10 @@ internal sealed class LinkLaunch(Func<ILauncher> launcher) : ObservableObject
     public async Task<bool> Open(Uri uri, CancellationToken cancellationToken)
     {
         var opened = await launcher().OpenUri(uri, cancellationToken).ConfigureAwait(true);
-        Func<CancellationToken, Task<bool>> again = token => Open(uri, token);
-        Record(opened, Labels.LaunchFailed(uri.AbsoluteUri), opened ? null : again);
+        Record(opened, Labels.LaunchFailed(uri.AbsoluteUri), opened ? null : Again);
         return opened;
+
+        Task<bool> Again(CancellationToken token) => Open(uri, token);
     }
 
     /// <summary>Hands a file to the system.</summary>
@@ -51,9 +52,10 @@ internal sealed class LinkLaunch(Func<ILauncher> launcher) : ObservableObject
     {
         var system = launcher();
         var opened = await system.OpenFile(path, cancellationToken).ConfigureAwait(true);
-        Func<CancellationToken, Task<bool>> again = token => OpenPath(path, token);
-        Record(opened, system.FileExists(path) ? Labels.NoAppOpens(Path.GetExtension(path)) : Labels.FileNotOnMachine, opened ? null : again);
+        Record(opened, system.FileExists(path) ? Labels.NoAppOpens(Path.GetExtension(path)) : Labels.FileNotOnMachine, opened ? null : Again);
         return opened;
+
+        Task<bool> Again(CancellationToken token) => OpenPath(path, token);
     }
 
     /// <summary>Records an answer the caller got without launching (a path the app refuses to open).</summary>
