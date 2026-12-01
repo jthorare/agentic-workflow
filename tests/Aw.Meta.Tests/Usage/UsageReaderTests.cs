@@ -1,3 +1,5 @@
+using Aw.Meta.Core.Ids;
+using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Usage;
 using Aw.Meta.Testing;
 
@@ -98,6 +100,21 @@ public sealed class UsageReaderTests
         Assert.Equal(UsageState.Ok, ui.State);
         Assert.True(ui.Idle);
         Assert.Equal("transcript, reset passed", ui.Source);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_transcript_found_only_through_the_recorded_session_id_is_never_idle()
+    {
+        // No live id (a /clear the lookup missed): the recorded transcript may be the old session's, so nothing is typed.
+        await _w.Ready();
+        _w.World.LaneFiles.Put(new LaneRecord("ui", SessionId.From("s-ui"), Agent: null, A.At(1)));
+        _w.World.ClaudeTranscripts.Put("s-ui", LimitLineWithNewline(), A.At(58));
+        _w.World.Clock.Advance(TimeSpan.FromMinutes(40));
+
+        var ui = (await Read())[1];
+
+        Assert.Equal(UsageState.Ok, ui.State);
+        Assert.False(ui.Idle);
     }
 
     [Fact, Trait("Lane", "unit")]
