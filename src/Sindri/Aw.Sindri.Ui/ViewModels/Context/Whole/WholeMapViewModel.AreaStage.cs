@@ -65,6 +65,12 @@ internal sealed partial class WholeMapViewModel
     /// <summary>Gets whether the stage is the ranked list: an area is open and its page holds more nodes than the canvas draws.</summary>
     public bool ShowAreaList => (IsAreaOpen && Stage == WholeStage.List) || IsConceptList || IsSearchList;
 
+    /// <summary>Gets whether the line saying why an opened area is a list shows.</summary>
+    public bool ShowAreaListWhy => false;
+
+    /// <summary>Gets the line saying why an opened area is a list: "120 items, too many to draw, shown as a list".</summary>
+    public string AreaListWhyText => string.Empty;
+
     /// <summary>Gets whether the open area has more than one page.</summary>
     public bool HasAreaPages => (IsAreaOpen || IsConceptList || IsSearchList) && AreaPages > 1;
 
