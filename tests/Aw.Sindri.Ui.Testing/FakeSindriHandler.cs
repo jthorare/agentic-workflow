@@ -244,6 +244,10 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
             case "map/publish":
                 _ = await server.MapPublish(uri, cancellationToken);
                 return Answer(server.MapPublishAnswer);
+            case "search":
+                var search = new ContextSearchQuery(query["q"] ?? string.Empty, int.TryParse(query["limit"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var searchLimit) ? searchLimit : null, query["repo"]);
+                _ = await server.ContextSearch(uri, search, cancellationToken);
+                return Answer(server.ContextSearchAnswer(search));
             default:
                 return await ConceptsRead(uri, query, cancellationToken);
         }

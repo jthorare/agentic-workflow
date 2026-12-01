@@ -54,4 +54,8 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<QueryAnchorsView>> QueryAnchors(Uri api, string text, CancellationToken cancellationToken, string? concept = null) =>
         Get<QueryAnchorsView>(api, ContextRoutes.QueryAnchors(text, concept), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<MapSearchView>> ContextSearch(Uri api, ContextSearchQuery query, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }
