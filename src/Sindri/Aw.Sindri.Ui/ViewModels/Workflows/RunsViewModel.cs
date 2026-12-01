@@ -32,6 +32,8 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
     private List<RunRowViewModel> _all = [];
     private bool _more;   // the server holds runs older than the ones read (it serves the newest 50): the filters and the count only see these
     private readonly HashSet<string> _ticked = new(StringComparer.Ordinal);   // ticked run ids survive a re-read
+    private string _detail = string.Empty;   // the line under the name, without "never run"
+    private bool _runsEmpty;   // the last runs read succeeded and listed none
     private readonly List<string> _starting = [];   // runs Run now started whose views row the server has not shown yet: each is drawn as a Starting placeholder until its real row arrives
 
     /// <summary>The workflow's slug.</summary>
@@ -114,7 +116,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
             _ticked.Clear();
             Rows.Clear();   // another workflow: none of the old runs stay
             ClearStarting();
-            (Head, DetailText) = (string.Empty, string.Empty);
+            (Head, DetailText, _detail, _runsEmpty) = (string.Empty, string.Empty, string.Empty, false);
             (IsFailed, FailedText, IsEmpty, EmptyText) = (false, string.Empty, false, string.Empty);   // nor does the old one's failure or "off" line
             (CanRun, NoticeText) = (false, string.Empty);   // until this one's runs read says it is on
             (Graph, Shown) = (null, null);
@@ -156,7 +158,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
     private void Land(Result<WorkflowView> detail, Result<WorkflowView> newest, Result<WorkflowRunList> runs)
     {
         IsReading = false;
-        DetailText = detail.IsSuccess ? Detail(detail.Value) : string.Empty;
+        (_detail, _runsEmpty) = (detail.IsSuccess ? Detail(detail.Value) : string.Empty, false);
         var drawn = newest.IsSuccess ? newest : detail;   // the newest revision when it was read; else the live one
         NextRunAt = NextFrom(detail);
         (Shown, Graph) = detail.IsSuccess ? (detail.Value, drawn.IsSuccess ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(drawn.Value) { NextRunAt = NextRunAt, Clock = _clock }) : Graph) : (Shown, Graph);
@@ -178,6 +180,8 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
         {
             (IsFailed, FailedText, IsEmpty, EmptyText) = (true, Labels.WfRunsFailed(runs.Error), false, string.Empty);
         }
+
+        RefreshDetail();
     }
 
     /// <summary>Turns Run now off: Sindri said the workflow has no active revision.</summary>
@@ -185,7 +189,11 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
 
     /// <summary>Marks Run now's call as on the way, or as done.</summary>
     /// <param name="starting">True while the call is on the way.</param>
-    internal void SetStarting(bool starting) => IsStarting = starting;
+    internal void SetStarting(bool starting)
+    {
+        IsStarting = starting;
+        RefreshDetail();
+    }
 
     /// <summary>Shows what Run now said, in words.</summary>
     /// <param name="text">The note; empty clears it.</param>
@@ -209,7 +217,11 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
         var running = list.Runs.Count(r => string.Equals(r.Status, "running", StringComparison.Ordinal));
         Head = list.Runs.Count == 0 ? string.Empty : Labels.WfRunsHead(running, list.Runs.Count, list.More);
         (IsEmpty, EmptyText) = list.Runs.Count == 0 && _starting.Count == 0 ? (true, Labels.WfRunsNone) : (false, string.Empty);
+        _runsEmpty = list.Runs.Count == 0;
     }
+
+    // The line under the name says "never run" only while the runs list is empty and no run is starting (#2970): the runs card is below the graph.
+    private void RefreshDetail() => DetailText = _runsEmpty && _detail.Length > 0 && _starting.Count == 0 && !IsStarting ? Labels.WfNeverRun(_detail) : _detail;
 
     // A tick on a row survives a re-read and moves the Compare count.
     private void Watch(RunRowViewModel row) => row.PropertyChanged += (_, e) =>

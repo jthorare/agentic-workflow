@@ -99,6 +99,11 @@ internal static partial class Labels
         CultureInfo.InvariantCulture,
         $"{(hasActive && latest >= 2 ? (shown == latest ? $"Revision {shown} · " : $"Revision {shown} of {latest} · ") : string.Empty)}{nodes} {(nodes == 1 ? "step" : "steps")} · created by {WfActor(createdBy)}");
 
+    /// <summary>The line under a workflow's name for a workflow that never ran: the line, then "never run".</summary>
+    /// <param name="detail">The line from <see cref="WfDetail"/>.</param>
+    /// <returns>The words.</returns>
+    internal static string WfNeverRun(string detail) => detail + " · never run";
+
     /// <summary>A trigger kind as a word ("manual" is "Manual").</summary>
     /// <param name="kind">The kind as served.</param>
     /// <returns>The word.</returns>
