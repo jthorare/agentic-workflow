@@ -14,6 +14,17 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>The button's words: "Test run", or "Testing…" while its call is on the way.</summary>
     public string TestText => IsTesting ? Labels.WfTestBusy : Labels.WfTestRun;
 
+    /// <summary>The arrow's accessible name.</summary>
+#pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
+    public string TestMenuText => Labels.WfTestMenu;
+
+    /// <summary>The menu's fenced item: its words and what it does, one line.</summary>
+    public string TestFencedItemText => Labels.WfTestRun + " · " + Labels.WfTestFencedNote;
+
+    /// <summary>The menu's with-model item: its words and what it does, one line.</summary>
+    public string TestModelItemText => Labels.WfTestWithModel + " · " + Labels.WfTestModelNote;
+#pragma warning restore CA1822, MA0041
+
     /// <summary>
     /// Test run: starts a test run of the open workflow, fenced or with the model, and opens its page. Sent once, never retried; a second press while it is on the way does nothing.
     /// A refusal shows its words where Run now's do.

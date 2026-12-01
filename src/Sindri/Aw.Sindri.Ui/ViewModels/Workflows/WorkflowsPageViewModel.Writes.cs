@@ -258,6 +258,7 @@ internal sealed partial class WorkflowsPageViewModel
     {
         OnChanged(nameof(CanActivate));
         OnChanged(nameof(CanPause));
+        OnChanged(nameof(CanPressTest));
         OnChanged(nameof(CanDelete));
         OnChanged(nameof(DeleteConfirmText));   // its "It is off now." follows the row
         NotifySaved();

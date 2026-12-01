@@ -198,6 +198,18 @@
       <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
         <TextBlock x:Name="RunsHead" Classes="caption subtle" LineHeight="{DynamicResource Type.BodyStrong.LineHeight}" Text="{Binding Runs.Head}" VerticalAlignment="Center" />
         <Button x:Name="RunNow" VerticalAlignment="Center" IsVisible="{Binding Runs.ShowsRunNow}" Content="{Binding Runs.RunNowText}" Click="OnRunNow" IsEnabled="{Binding Runs.CanPressRunNow}" AutomationProperties.Name="{Binding Runs.RunNowText}" />
+        <!-- #3200: Test run (fenced) and, on its arrow, Test with model. Offered while the workflow is off too: testing comes before Activate. -->
+        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding Runs.ShowsRunNow}">
+          <Button x:Name="WorkflowTest" Content="{Binding TestText}" Click="OnTestRun" IsEnabled="{Binding CanPressTest}" AutomationProperties.AutomationId="WorkflowTest" AutomationProperties.Name="{Binding TestText}" />
+          <Button x:Name="WorkflowTestMore" Classes="command-control" Content="▾" IsEnabled="{Binding CanPressTest}" AutomationProperties.AutomationId="WorkflowTestMore" AutomationProperties.Name="{Binding TestMenuText}">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem x:Name="WorkflowTestFenced" Header="{Binding TestFencedItemText}" Click="OnTestRun" AutomationProperties.AutomationId="WorkflowTestFenced" />
+                <MenuItem x:Name="WorkflowTestModel" Header="{Binding TestModelItemText}" Click="OnTestWithModel" AutomationProperties.AutomationId="WorkflowTestModel" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
         <Button x:Name="WorkflowEdit" VerticalAlignment="Center" IsVisible="{Binding ShowsEdit}" Content="{Binding EditText}" Click="OnEdit" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding EditText}" />
         <Button x:Name="WorkflowActivate" VerticalAlignment="Center" IsVisible="{Binding ShowActivateButton}" Content="{Binding ActivateText}" Click="OnActivate" AutomationProperties.AutomationId="WorkflowActivate" AutomationProperties.Name="{Binding ActivateText}" />
         <Button x:Name="WorkflowPause" VerticalAlignment="Center" IsVisible="{Binding CanPause}" Content="{Binding PauseText}" Click="OnPause" AutomationProperties.AutomationId="WorkflowPause" AutomationProperties.Name="{Binding PauseText}" />
