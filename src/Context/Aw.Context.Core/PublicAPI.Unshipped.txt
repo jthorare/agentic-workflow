@@ -12686,3 +12686,5 @@ Aw.Context.Core.Lenses.LensBasis.Scrub.init -> void
 Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!
 Aw.Context.Core.Records.IRecordStore.DueForReread(Aw.Context.Core.Sources.SourceId source, System.DateTimeOffset staleBefore, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!>!>
 virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.RecordKey, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
+Aw.Context.Core.Extract.EffectServicePass
+static Aw.Context.Core.Extract.EffectServicePass.Run(Aw.Context.Core.Engine.ContextRepoName repo, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Extract.RepoFile!>! files) -> Aw.Context.Core.Extract.ExtractedMap!
