@@ -68,16 +68,16 @@ internal sealed partial class NodePanelViewModel : ObservableObject
     /// <summary>Gets a value indicating whether the read failed.</summary>
     public bool IsFailed { get; private set; }
 
-    /// <summary>Gets a value indicating whether Retry shows (stub: not built yet).</summary>
-    public bool CanRetry => true;
+    /// <summary>Gets a value indicating whether Retry shows: the read failed and none is in flight.</summary>
+    public bool CanRetry => IsFailed && !IsLoading && Key is not null;
 
     /// <summary>Gets the Retry button's words.</summary>
     public string RetryText { get; } = Labels.ContextWholeRetry;
 
-    /// <summary>Reads the same node again (stub: not built yet).</summary>
+    /// <summary>Reads the same node again (the Retry button on a failed panel).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the panel shows the answer or the failure.</returns>
-    internal Task Retry(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    internal Task Retry(CancellationToken cancellationToken = default) => CanRetry && Key is { } key ? Open(key, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Gets the key of the node the panel is about; null when closed.</summary>
     internal string? Key { get; private set; }
@@ -287,7 +287,7 @@ internal sealed partial class NodePanelViewModel : ObservableObject
 
     private void Changed()
     {
-        foreach (var name in (string[])[nameof(IsOpen), nameof(IsLoading), nameof(IsFailed), nameof(Kind), nameof(Title), nameof(SourceText), nameof(HasSource), nameof(HasLink), nameof(HasNoLink), nameof(HasOpenFile), nameof(CopyPathText), nameof(OpenSourceName), nameof(OpenSourceText), nameof(LaunchFailed), nameof(LaunchFailedText), nameof(Description), nameof(HasDescription), nameof(Groups), nameof(HasGroups), nameof(Sections), nameof(HasSections)])
+        foreach (var name in (string[])[nameof(IsOpen), nameof(IsLoading), nameof(IsFailed), nameof(CanRetry), nameof(Kind), nameof(Title), nameof(SourceText), nameof(HasSource), nameof(HasLink), nameof(HasNoLink), nameof(HasOpenFile), nameof(CopyPathText), nameof(OpenSourceName), nameof(OpenSourceText), nameof(LaunchFailed), nameof(LaunchFailedText), nameof(Description), nameof(HasDescription), nameof(Groups), nameof(HasGroups), nameof(Sections), nameof(HasSections)])
         {
             OnChanged(name);
         }

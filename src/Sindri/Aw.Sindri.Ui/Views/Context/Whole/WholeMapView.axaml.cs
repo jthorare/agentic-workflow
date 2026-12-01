@@ -124,6 +124,8 @@ internal sealed partial class WholeMapView : UserControl
 
     private void OnNodePanelClose(object? sender, RoutedEventArgs e) => _ = _map?.Panel.Close();
 
+    private void OnNodePanelRetry(object? sender, RoutedEventArgs e) => _ = _map?.Panel.Retry();
+
     private void OnNodePanelOpenFile(object? sender, RoutedEventArgs e) => _ = _map?.Panel.OpenLocalFile();
 
     private void OnNodePanelCopyPath(object? sender, RoutedEventArgs e) => _ = _map?.Panel.CopyPath();
