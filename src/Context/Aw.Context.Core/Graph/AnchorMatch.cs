@@ -28,7 +28,10 @@ public static class AnchorMatch
         "or", "s", "the", "this", "that", "to", "was", "what", "when", "where", "which", "who", "why", "with",
     };
 
-    /// <summary>The node <paramref name="name"/> names: a key, then an alias, then a label (case ignored).</summary>
+    /// <summary>
+    /// The node <paramref name="name"/> names: a key, then an alias, then a label (case ignored).
+    /// A key is tried first and matched as stored, so the keys a refusal lists stay raw: they are what the next ask sends back (#4674; see <see cref="AnchorScrub"/>).
+    /// </summary>
     /// <param name="graph">The graph a caller may see.</param>
     /// <param name="name">A node key, alias or label.</param>
     /// <param name="scrub">The answer's scrubber for a refusal's choice labels and detail (#3045, #4196). Required, so no call site leaves it out without saying so; <see cref="AnchorScrub.None"/> writes the text as stored.</param>
@@ -76,6 +79,7 @@ public static class AnchorMatch
 
     // SND-CONTEXT-003: the detail names the keys to try; the extensions list them bare and as choices with label and kind (#2809).
     // The detail echoes the caller's text, so it leaves through the scrubber like the labels do; the bare keys stay as stored (#4196).
+    // The suggested keys stay as stored, like 'candidates' on Resolve: a scrubbed key would pick nothing (#4674).
     private static Error Unknown(GraphSnapshot graph, string trimmed, IReadOnlyList<NodeKey> suggested, AnchorScrub scrub)
     {
         var hint = suggested.Count == 0 ? "sindri context map status" : "try " + string.Join(", ", suggested.Select(k => k.Value));

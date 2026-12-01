@@ -173,6 +173,8 @@ learns why. Refusals are tool errors
 | `SND-CONTEXT-022` | An argument of the wrong type, or one the tool doesn't have |
 | `SND-CONTEXT-023` | A tool Sindri doesn't have |
 
+**Keys in a refusal stay as stored.** The labels and the message of `SND-CONTEXT-003` and `SND-CONTEXT-037` pass through the scrubber. The node keys do not (`candidates`, `suggestedAnchors`, each choice's `key`). Every answer that shows a node already carries its raw key. The next ask sends a key back as written, and a scrubbed key matches no node. Map import should stop a secret in a key (follow-up #4840). The decision is in #4674.
+
 ### Registering it, per work repo
 
 Registration is per work repo and never user-wide, so sessions in personal repos (where Prism is registered) never see
