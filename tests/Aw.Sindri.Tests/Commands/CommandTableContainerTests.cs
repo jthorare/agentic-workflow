@@ -70,7 +70,7 @@ public sealed class CommandTableContainerTests : IDisposable
         "context lenses", "context map whole", "context map", "context query words",
         "wf create w --template t", "wf edit w --base 1 --ops []", "wf activate w", "wf pause w", "wf delete w",
         "wf validate --slug w", "wf run w", "wf cancel r1", "wf rerun r1", "wf seen r1", "wf takeover r1 n1",
-        "wf handback r1 n1", "wf list", "wf blocks", "wf docs", "wf show w", "wf runs w", "wf run-show r1", "answer r1 yes"];
+        "wf handback r1 n1", "wf list", "wf blocks", "wf docs", "wf show w", "wf runs w", "wf run-show r1", "wf diff w --from 1 --to 2", "answer r1 yes"];
 
     /// <summary>
     /// Every Client arm resolves only what ComposeClient registers: a GetRequiredService of a full-only type under a client
