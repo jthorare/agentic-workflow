@@ -25,9 +25,10 @@ internal sealed partial class RunDetailViewModel
     /// <summary>True when the run is a re-run: the line shows.</summary>
     public bool HasRerunOf => RerunOfId.Length > 0;
 
-    // The steps a re-run may start from: only an ended run has any; a step with item rows is in a for_each body (the engine says to re-run from the for_each step);
-    // and no step after the first one that failed (SND-GRAPH-126: an earlier step failed).
-    private static HashSet<string> RerunnableSteps(WorkflowRunView run)
+    // The steps a re-run may start from (the engine's rules: RerunWorkflowRunService, SND-GRAPH-126 and -127): only an ended run has any; a step with item rows is in a for_each body
+    // (the engine says to re-run from the for_each step); a step the run skipped is not; and no step has a failed step before it. "Before" is the graph's, so a step parallel to the
+    // failed one stays. A step the graph of the run's revision does not know (not read yet, or it failed to read) falls back to the order the steps were served in.
+    private HashSet<string> RerunnableSteps(WorkflowRunView run)
     {
         var steps = new HashSet<string>(StringComparer.Ordinal);
         if (RunStatus.IsLive(run.Status))
@@ -36,17 +37,18 @@ internal sealed partial class RunDetailViewModel
         }
 
         var inBody = run.Nodes.Where(static n => n.ItemIndex > 0).Select(static n => n.Node).ToHashSet(StringComparer.Ordinal);
-        foreach (var step in run.Nodes.GroupBy(static n => n.Node, StringComparer.Ordinal))
+        var failed = run.Nodes.Where(static n => string.Equals(n.Status, "failed", StringComparison.Ordinal)).Select(static n => n.Node).ToHashSet(StringComparer.Ordinal);
+        var statuses = Statuses(run);
+        var afterFailure = false;   // list order: a step served after the first failed one
+        foreach (var node in run.Nodes.Select(static n => n.Node).Distinct(StringComparer.Ordinal))
         {
-            if (!inBody.Contains(step.Key))
+            var blocked = _rules?.Knows(node) == true ? _rules.Before(node).Overlaps(failed) : afterFailure;
+            if (!blocked && !inBody.Contains(node) && !string.Equals(statuses[node], "skipped", StringComparison.Ordinal))
             {
-                _ = steps.Add(step.Key);
+                _ = steps.Add(node);
             }
 
-            if (step.Any(static n => string.Equals(n.Status, "failed", StringComparison.Ordinal)))
-            {
-                break;
-            }
+            afterFailure |= failed.Contains(node);
         }
 
         return steps;

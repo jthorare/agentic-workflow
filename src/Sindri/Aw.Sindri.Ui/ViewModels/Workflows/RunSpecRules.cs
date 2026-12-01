@@ -47,6 +47,11 @@ internal sealed class RunSpecRules
         return rules;
     }
 
+    /// <summary>Whether the revision has the step.</summary>
+    /// <param name="node">The step's id.</param>
+    /// <returns>True when the spec names it.</returns>
+    internal bool Knows(string node) => _types.ContainsKey(node);
+
     /// <summary>The step's own title in this revision, else its id.</summary>
     /// <param name="node">The step's id.</param>
     /// <returns>The title.</returns>
