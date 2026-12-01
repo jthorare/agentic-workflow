@@ -22,16 +22,17 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <!-- The banner over the rows (#4588): red for an error the server names (data unavailable, the Linear key missing), the plain card with a hairline and a grey dot for a note (still syncing). -->
-    <Style Selector="Border.card.banner">
+    <Style Selector="Border.card.projects-banner">
+      <Setter Property="Padding" Value="24,10" />
       <Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Error}" />
     </Style>
-    <Style Selector="Border.card.banner Ellipse.banner-dot"><Setter Property="Fill" Value="{DynamicResource Brush.Error}" /></Style>
-    <Style Selector="Border.card.banner.note">
+    <Style Selector="Border.card.projects-banner Ellipse.banner-dot"><Setter Property="Fill" Value="{DynamicResource Brush.Error}" /></Style>
+    <Style Selector="Border.card.projects-banner.note">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
     </Style>
-    <Style Selector="Border.card.banner.note Ellipse.banner-dot"><Setter Property="Fill" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <Style Selector="Border.card.projects-banner.note Ellipse.banner-dot"><Setter Property="Fill" Value="{DynamicResource Brush.InkSubtle}" /></Style>
     <Style Selector="TextBlock.failing"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <!-- The views' tabs: one segmented control; the view shown sits on Surface3 with its words in ink. -->
     <Style Selector="Button.view-tab">
@@ -178,7 +179,7 @@
       <TextBlock x:Name="ProjectsLinearNoteText" Classes="caption subtle" Text="{Binding LinearNote}" VerticalAlignment="Center" AutomationProperties.Name="{Binding LinearNote}" />
       <Button x:Name="ProjectsConnectNote" Content="{Binding ConnectText}" Click="OnConnect" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
     </StackPanel>
-    <Border x:Name="ProjectsBanner" Classes="card banner" Classes.note="{Binding BannerIsNote}" BorderThickness="1" IsVisible="{Binding IsBanner}">
+    <Border x:Name="ProjectsBanner" Classes="card projects-banner" Classes.note="{Binding BannerIsNote}" BorderThickness="1" IsVisible="{Binding IsBanner}">
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
         <Ellipse x:Name="ProjectsBannerDot" Classes="banner-dot" Width="8" Height="8" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
         <Border x:Name="ProjectsBannerName" VerticalAlignment="Center" AutomationProperties.Name="{Binding Sentence}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
