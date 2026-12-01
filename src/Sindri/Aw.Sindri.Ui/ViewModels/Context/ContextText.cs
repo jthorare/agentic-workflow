@@ -37,7 +37,7 @@ internal static class ContextText
             _ = text.Append('\n');
             if (file.HasTests)
             {
-                _ = text.Append("  tested by: ").Append(string.Join(", ", file.TestedBy)).Append('\n');
+                _ = text.Append("  tested by: ").AppendJoin(", ", file.TestedBy).Append('\n');
             }
         }
 
