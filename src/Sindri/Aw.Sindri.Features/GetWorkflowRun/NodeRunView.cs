@@ -21,4 +21,8 @@ internal sealed record NodeRunView(NodeId Node, int ItemIndex, string Status, Js
 {
     /// <summary>How long the node ran in seconds; null while it has not ended or when the row has no times. Issue 3683.</summary>
     public double? Seconds { get; init; }
+
+    /// <summary>True when a re-run copied this row from its source run instead of running the step again (#4785); left out when false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Restored { get; init; }
 }
