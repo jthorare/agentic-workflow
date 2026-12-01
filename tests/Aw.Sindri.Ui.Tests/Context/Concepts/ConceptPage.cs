@@ -11,10 +11,10 @@ namespace Aw.Sindri.Ui.Tests.Context.Concepts;
 internal static class ConceptPage
 {
     /// <summary>The page, made but not yet shown.</summary>
-    internal static async Task<ContextPageViewModel> Made(FakeSindriApi api, Preferences? prefs = null)
+    internal static async Task<ContextPageViewModel> Made(FakeSindriApi api, Preferences? prefs = null, FakeTimeProvider? time = null)
     {
         var clipboard = new FakeClipboard();
-        var clock = new FakeTimeProvider(A.Noon);
+        var clock = time ?? new FakeTimeProvider(A.Noon);
         var catalog = new CatalogViewModel(clipboard, clock);
         var url = new Uri("http://127.0.0.1:1/");
         catalog.Show(url, api, (await api.Commands(url, TestContext.Current.CancellationToken)).Value);
@@ -22,9 +22,9 @@ internal static class ConceptPage
     }
 
     /// <summary>The page, shown.</summary>
-    internal static async Task<ContextPageViewModel> Shown(FakeSindriApi api, Preferences? prefs = null)
+    internal static async Task<ContextPageViewModel> Shown(FakeSindriApi api, Preferences? prefs = null, FakeTimeProvider? time = null)
     {
-        var page = await Made(api, prefs);
+        var page = await Made(api, prefs, time);
         await page.Opened(TestContext.Current.CancellationToken);
         return page;
     }
