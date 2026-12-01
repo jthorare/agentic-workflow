@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Projects;
@@ -19,7 +20,7 @@ internal sealed partial class ProjectSheetViewModel
 
         var card = one.Project;
         var (branches, items) = (ProjectSourceText.Branches(EditBranches), ProjectSourceText.Items(EditItems));
-        (BranchesInvalid, ItemsInvalid) = (branches.Problem is not null, branches.Problem is null && items.Problem is not null);
+        (BranchesInvalid, ItemsInvalid) = (branches.Problem is not null, items.Problem is not null);
         if ((branches.Problem ?? items.Problem) is { } problem)
         {
             SaveError = problem;
@@ -27,7 +28,7 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         var change = EditedChange(card, branches.Value, items.Value);
-        if (EditsInLinear && IsEmpty(change))
+        if (IsEmpty(change))
         {
             IsEditing = false;   // nothing was edited
             return;
@@ -41,13 +42,13 @@ internal sealed partial class ProjectSheetViewModel
 
     // The form's fields with its typed sources: a list goes along only when it differs from the card's.
     private ProjectChange EditedChange(ProjectCardView card, IReadOnlyList<ProjectBranchView> branches, IReadOnlyList<string> items) =>
-        EditedChange(card) with { Branches = ChangedBranches(card, branches), Items = items.SequenceEqual(card.Items ?? [], StringComparer.Ordinal) ? null : items };
+        EditedChange(card) with { Branches = ChangedBranches(card, branches), Items = ChangedItems(card, items) };
 
     // The form's fields as a change: only what differs from the card read, an emptied target or notes as a clear. A led card sends its notes only: its name, links and target are Linear's (#4509).
     private ProjectChange EditedChange(ProjectCardView card)
     {
-        var notes = EditNotes.Trim();
-        var change = new ProjectChange(card.Version, Notes: NewText(notes, card.Notes), ClearNotes: notes.Length == 0 && !string.IsNullOrEmpty(card.Notes));
+        var (notes, was) = (EditNotes.Trim(), card.Notes?.Trim());
+        var change = new ProjectChange(card.Version, Notes: NewText(notes, was), ClearNotes: notes.Length == 0 && !string.IsNullOrEmpty(was));
         if (!CanEdit)
         {
             return change;
@@ -71,14 +72,21 @@ internal sealed partial class ProjectSheetViewModel
         public bool Equals(ProjectBranchView? x, ProjectBranchView? y) =>
             x is not null && y is not null && string.Equals(x.Repo, y.Repo, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Name, y.Name, StringComparison.Ordinal) && x.Prefix == y.Prefix;
 
-        public int GetHashCode(ProjectBranchView obj) => HashCode.Combine(obj.Repo.ToUpperInvariant(), obj.Name, obj.Prefix);
+        public int GetHashCode(ProjectBranchView obj) => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Repo), obj.Name, obj.Prefix);
     }
 
     // The typed branches, none twice (the server's key: repo without case, name, prefix), when they differ from the card's (an emptied field is an empty list), else null.
     private static List<ProjectBranchView>? ChangedBranches(ProjectCardView card, IReadOnlyList<ProjectBranchView> typed)
     {
-        var once = typed.DistinctBy(static b => (b.Repo.ToUpperInvariant(), b.Name, b.Prefix)).ToList();
-        return once.SequenceEqual(card.Branches ?? [], _branchKey) ? null : once;
+        var once = typed.DistinctBy(static b => b, _branchKey).ToList();
+        return once.ToHashSet(_branchKey).SetEquals(card.Branches ?? []) ? null : once;   // a set: the order is not a change
+    }
+
+    // The typed items, none twice, when they differ from the card's, else null.
+    private static List<string>? ChangedItems(ProjectCardView card, IReadOnlyList<string> typed)
+    {
+        var once = typed.Distinct(StringComparer.Ordinal).ToList();
+        return once.SequenceEqual(card.Items ?? [], StringComparer.Ordinal) ? null : once;
     }
 
     // The edited name when the name can be edited and differs, else null.
@@ -165,7 +173,7 @@ internal sealed partial class ProjectSheetViewModel
     /// <returns>A task that ends when the answer is drawn.</returns>
     internal async Task Hide(CancellationToken cancellationToken)
     {
-        if (_one is not { } one || !CanHide)
+        if (_one is not { } one || !CanHide || IsEditing)
         {
             return;
         }
@@ -218,9 +226,23 @@ internal sealed partial class ProjectSheetViewModel
             return true;
         }
 
+        MarkRefusedField(answer.Error);
         IsConflict = string.Equals(answer.Error.Code, Conflict, StringComparison.Ordinal);
         SaveError = IsConflict ? Labels.ProjectChangedElsewhere : Labels.ProjectWriteFailed(answer.Error);
         return false;
+    }
+
+    // SND-PROJECT-004 names its field in the "field" member or at the start of its message ("branches: ..."): the box of a typed list gets the outline the client check gives it.
+    private void MarkRefusedField(Error error)
+    {
+        if (!string.Equals(error.Code, "SND-PROJECT-004", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var field = error.Extensions?.Where(m => string.Equals(m.Key, "field", StringComparison.Ordinal) && m.Value.ValueKind == JsonValueKind.String).Select(m => m.Value.GetString()).FirstOrDefault()
+            ?? error.Message.Split(':')[0];
+        (BranchesInvalid, ItemsInvalid) = (string.Equals(field, "branches", StringComparison.Ordinal), string.Equals(field, "items", StringComparison.Ordinal));
     }
 
     // A state write leaves an open edit form and its typed fields alone; the form's own Save closes it.

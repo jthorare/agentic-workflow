@@ -49,7 +49,7 @@ public sealed class ProjectTypedSourcesTests
     }
 
     [Fact]
-    public async Task The_edit_form_opens_with_the_typed_lines_and_an_untouched_form_sends_neither_list()
+    public async Task The_edit_form_opens_with_the_typed_lines_and_an_untouched_form_sends_nothing()
     {
         _f.Serve(ProjectSheetFixture.Attached, Typed);
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
@@ -58,8 +58,7 @@ public sealed class ProjectTypedSourcesTests
         await sheet.Save(Token);
 
         Assert.Equal(("acme/api:feat/login\nacme/api:fix/*", ItemA), (sheet.EditBranches, sheet.EditItems));
-        var change = Assert.IsType<ProjectChange>(Assert.Single(_f.Server.ProjectWrites).Body);
-        Assert.Equal((null, null), (change.Branches, change.Items));
+        Assert.Empty(_f.Server.ProjectWrites);
     }
 
     [Fact]
@@ -134,8 +133,7 @@ public sealed class ProjectTypedSourcesTests
 
         await sheet.Save(Token);
 
-        var change = Assert.IsType<ProjectChange>(Assert.Single(_f.Server.ProjectWrites).Body);
-        Assert.Null(change.Branches);
+        Assert.Empty(_f.Server.ProjectWrites);
     }
 
     [Fact]
