@@ -285,7 +285,7 @@ for a hook with no flag file.
 `aw-meta health` shows the same `hooks:` line, and `team-migrate` leaves the folder where it is, because the hooks' wrapper reads the
 flags at `meta/hook-costs/over/`. The state also holds the size and write time of each over session's file and a fingerprint of the
 budget settings: a session whose file and settings did not change is not read again. Two flags that would share one file name
-(session `a` with hook `b.c`, session `a.b` with hook `c`) get one file: the first by session and hook keeps it, the other has `flag`
+(session `a` with hook `b.c`, session `a.b` with hook `c`) get one file: the one that already holds it keeps it while it stays over (when none holds it, the first by session and hook gets it), the other has `flag`
 false, `flagHeldBy` names the holder ("hook b.c of session a"), its `over budget:` line ends in `[no flag: the file name a.b.c belongs to hook b.c of session a]`
 and its notice says so. A hook that had a flag and has none now (another hook took the name, or it must always run) gets one notice.
 

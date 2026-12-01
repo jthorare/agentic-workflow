@@ -52,7 +52,7 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
 
         var table = HookBudgetTable.From(sources.Value);
         var outcome = Judge(before, live, read.Value, table, now);
-        var (over, losers) = Collide(outcome.Over);
+        var (over, losers) = Collide(outcome.Over, before.Over);
         outcome = new HookBudgetOutcome(over, Lost(Told(outcome.Notices, losers), before.Over, over));
         if (read.Value.Count > 0 || outcome.Over.Count != before.Over.Count)
         {
@@ -108,17 +108,20 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
         return new HookBudgetOutcome(over, notices);
     }
 
-    // Two flags can name one file (session "a" with hook "b.c", session "a.b" with hook "c"): the first by session and hook keeps it,
+    // Two flags can name one file (session "a" with hook "b.c", session "a.b" with hook "c"): the one that held it keeps it (else the first by session and hook),
     // the other has no flag, and its entries say so (Flag false, not skipped), in the state as on disk.
-    private static (List<HookOverEntry> Over, Dictionary<(string Session, string Hook), (string Session, string Hook)> Losers) Collide(IReadOnlyList<HookOverEntry> over)
+    private static (List<HookOverEntry> Over, Dictionary<(string Session, string Hook), (string Session, string Hook)> Losers) Collide(IReadOnlyList<HookOverEntry> over, IReadOnlyList<HookOverEntry> before)
     {
         var owners = new Dictionary<string, (string Session, string Hook)>(StringComparer.Ordinal);
         var losers = new Dictionary<(string Session, string Hook), (string Session, string Hook)>();
-        foreach (var group in over.Where(static e => e.Flag).GroupBy(static e => (e.Session, e.Hook)).OrderBy(static g => g.Key.Session, StringComparer.Ordinal).ThenBy(static g => g.Key.Hook, StringComparer.Ordinal))
+        HashSet<(string Session, string Hook)> held = [.. before.Where(static e => e.Flag).Select(static e => (e.Session, e.Hook))];
+        var ordered = over.Where(static e => e.Flag).Select(static e => (e.Session, e.Hook)).Distinct().OrderBy(static k => k.Session, StringComparer.Ordinal).ThenBy(static k => k.Hook, StringComparer.Ordinal).ToList();
+        // A hook that held its file name keeps it while it stays over; the rest are given a name in order, when it has no owner.
+        foreach (var key in ordered.Where(held.Contains).Concat(ordered.Where(k => !held.Contains(k))))
         {
-            if (!owners.TryAdd($"{group.Key.Session}.{group.Key.Hook}", group.Key))
+            if (!owners.TryAdd($"{key.Session}.{key.Hook}", key))
             {
-                losers[group.Key] = owners[$"{group.Key.Session}.{group.Key.Hook}"];
+                losers[key] = owners[$"{key.Session}.{key.Hook}"];
             }
         }
 
