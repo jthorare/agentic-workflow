@@ -238,6 +238,26 @@ public sealed class SyncProblemsTests
         Assert.Equal(["problem.opened"], await Kinds());
     }
 
+    // #4816: the loser of the claim rereads while the winner still holds its pending events in the row; it must leave them to the winner.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sync_that_loses_the_claim_never_appends_the_pending_events_the_winner_is_still_flushing()
+    {
+        Guard(S1, new GuardProblem("h1", "missing-exe", "rg"));
+        var racing = new BarrierKeyValueStore(_world.Values, parties: 2);
+        var held = new HeldFirstAppendStore(_events);
+        SyncProblemsService Racer() => new(_files, racing, new MetaEventSink(held), _world.Clock);
+
+        var one = Racer().Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask();
+        var two = Racer().Handle(new SyncProblemsRequest(S1), CancellationToken.None).AsTask();
+        _ = await Task.WhenAny(one, two);
+        held.Release();
+        var results = await Task.WhenAll(one, two);
+
+        Assert.All(results, static r => Assert.True(r.IsSuccess));
+        Assert.Equal(1, results.Sum(static r => r.Value.Opened));
+        Assert.Equal(["problem.opened"], await Kinds());
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_state_file_that_does_not_parse_writes_nothing_keeps_the_store_and_warns()
     {
@@ -425,6 +445,34 @@ public sealed class SyncProblemsTests
         public ValueTask<Result<Core.Events.MetaEventPage>> Read(long after, string? kind, string? lane, int max, CancellationToken cancellationToken) => inner.Read(after, kind, lane, max, cancellationToken);
 
         public ValueTask<Result<IReadOnlyList<Core.Events.MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) => inner.ReadNewest(kind, lane, max, cancellationToken);
+
+        public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) => inner.Prune(olderThan, cancellationToken);
+    }
+
+    // Holds the first append until it is released: the run that appends first waits there, before it clears its pending events, so
+    // the other run rereads the row while those events are still in it.
+    private sealed class HeldFirstAppendStore(IMetaEventStore inner) : IMetaEventStore
+    {
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _appends;
+
+        public void Release() => _release.TrySetResult();
+
+        public async ValueTask<Result<long>> Append(Core.Events.MetaEvent metaEvent, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _appends) == 1)
+            {
+                await _release.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            }
+
+            return await inner.Append(metaEvent, cancellationToken);
+        }
+
+        public ValueTask<Result<Core.Events.MetaEventPage>> Read(long after, string? kind, string? lane, int max, CancellationToken cancellationToken) =>
+            inner.Read(after, kind, lane, max, cancellationToken);
+
+        public ValueTask<Result<IReadOnlyList<Core.Events.MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken) =>
+            inner.ReadNewest(kind, lane, max, cancellationToken);
 
         public ValueTask<Result<int>> Prune(DateTimeOffset olderThan, CancellationToken cancellationToken) => inner.Prune(olderThan, cancellationToken);
     }
