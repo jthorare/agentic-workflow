@@ -74,4 +74,9 @@ internal static partial class Labels
     /// <param name="step">The step's title.</param>
     /// <returns>The words.</returns>
     internal static string WfRerunOf(string number, string step) => "Re-run of run #" + number + " from " + step;
+
+    /// <summary>The chip of a step a re-run took from its source run instead of running it again (#4785); pressing it opens that run.</summary>
+    /// <param name="number">The source run's number ("3" of "check@1:3").</param>
+    /// <returns>The words.</returns>
+    internal static string WfReusedFrom(string number) => "Reused from run #" + number;
 }

@@ -32,6 +32,7 @@ internal static class WorkflowReadScenarios
         ("workflow-runs-run", "running"), ("workflow-runs-run", "finished"), ("workflow-runs-run", "not-found"),
         ("workflow-runs-run", "agent-waiting"), ("workflow-runs-run", "agent-taken-over"), ("workflow-runs-run", "failed"),
         ("workflow-runs-run", "called-over-budget-parent"), ("workflow-runs-run", "called-over-budget"),
+        ("workflow-runs-run", "rerun-restored"),
     ];
 
     /// <summary>Whether this class owns the scenario.</summary>
@@ -137,6 +138,12 @@ internal static class WorkflowReadScenarios
         }
 
         await Create(host, _morning, _morningSlug, "Morning check", activate: true, ct);
+        if (string.Equals(scenario, "rerun-restored", StringComparison.Ordinal))
+        {
+            await RerunRestoredRun(host, ct);
+            return await Ask(host, Get(RunRoute(2), human));
+        }
+
         if (string.Equals(scenario, "finished", StringComparison.Ordinal))
         {
             await FinishedRun(host, ct);
@@ -231,6 +238,20 @@ internal static class WorkflowReadScenarios
         const string Error = "SND-LAUNCH-003: the agent target 'claude-code' is not installed";
         _ = (await runs.RecordNodeRun(new NodeRun(id, NodeId.From("agent"), 0, NodeRunStatus.Failed, Input: "{\"prompt\":\"Look for drift\"}", Output: null, Truncated: false, Error, Usage: null), ct)).Value;
         _ = (await runs.SetStatus(id, WorkflowRunStatus.Failed, outputs: null, error: "node 'agent' failed: " + Error, ct)).Value;
+    }
+
+    // #4785: run 1 failed on 'agent'; run 2 is its re-run from 'agent': 'start' was copied from run 1 (the read says "restored": true) and 'agent' ran again.
+    private static async Task RerunRestoredRun(GoldenHost host, CancellationToken ct)
+    {
+        await FailedRun(host, ct);
+        var runs = host.App.Services.GetRequiredService<IWorkflowRunStore>();
+        var source = WorkflowRunId.Of(_morningSlug, 1, 1);
+        var id = WorkflowRunId.Of(_morningSlug, 1, 2);
+        var trigger = $"{{\"kind\":\"rerun\",\"of\":\"{source.Value}\",\"fromNode\":\"agent\",\"by\":\"human:ui\"}}";
+        _ = (await runs.Insert(Run(host, 2, WorkflowRunStatus.Running, "manual", error: null) with { Trigger = trigger }, ct)).Value;
+        _ = (await runs.RecordNodeRun(new NodeRun(id, NodeId.From("start"), 0, NodeRunStatus.Succeeded, Input: null, Output: "{\"kind\":\"manual\"}", Truncated: false, Error: null, Usage: null), ct)).Value;
+        _ = (await runs.RecordNodeRun(new NodeRun(id, NodeId.From("agent"), 0, NodeRunStatus.Succeeded, Input: "{\"prompt\":\"Look for drift\"}", Output: "{\"text\":\"no drift\"}", Truncated: false, Error: null, Usage: null), ct)).Value;
+        _ = (await runs.SetStatus(id, WorkflowRunStatus.Succeeded, "{\"summary\":\"no drift\"}", error: null, ct)).Value;
     }
 
     // #4693: Morning check's 'run_workflow' step called Nightly, and that run ended on its own 100-token budget. One seeding, two reads:

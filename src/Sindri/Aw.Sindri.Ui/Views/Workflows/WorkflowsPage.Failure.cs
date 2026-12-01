@@ -43,6 +43,14 @@ internal sealed partial class WorkflowsPage
         }
     }
 
+    private async void OnOpenReusedSource(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: NodeRunViewModel { IsReused: true } row } && DataContext is WorkflowsPageViewModel page)
+        {
+            await page.OpenRun(row.ReusedFromId, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnOpenFailedStep(object? sender, RoutedEventArgs e)
     {
         if (DataContext is WorkflowsPageViewModel page)

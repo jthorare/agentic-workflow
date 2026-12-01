@@ -517,7 +517,10 @@
                         <StackPanel Spacing="4" Margin="0,4">
                           <StackPanel Orientation="Horizontal" Spacing="12" AutomationProperties.AccessibilityView="Raw">
                             <TextBlock Classes="body-strong" Text="{Binding TitleText}" IsVisible="{Binding HasTitle}" />
-                            <controls:StateChipView Word="{Binding ChipWord}" Tone="{Binding ChipToneWord}" Glyph="{Binding ChipGlyph}" />
+                            <controls:StateChipView Word="{Binding ChipWord}" Tone="{Binding ChipToneWord}" Glyph="{Binding ChipGlyph}" IsVisible="{Binding ShowsStatusChip}" />
+                            <Button Name="StepReused" Classes="copy" Click="OnOpenReusedSource" IsVisible="{Binding IsReused}" AutomationProperties.Name="{Binding ReusedText}">
+                              <TextBlock Classes="caption" Text="{Binding ReusedText}" AutomationProperties.AccessibilityView="Raw" />
+                            </Button>
                             <TextBlock Name="StepDuration" Classes="caption subtle" Text="{Binding DurationText}" IsVisible="{Binding DurationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
                           </StackPanel>
                           <Button HorizontalAlignment="Left" Content="{Binding TakeOverText}" Click="OnTakeOverNode" IsVisible="{Binding CanTakeOver}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding TakeOverText}" />

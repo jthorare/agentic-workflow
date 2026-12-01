@@ -119,6 +119,10 @@ internal sealed partial class RunDetailViewModel
         RerunOfText = Labels.WfRerunOf(source[(source.LastIndexOf(':') + 1)..], TitleOf(node));
     }
 
+    private static void MarkReused()
+    {
+    }
+
     private void ClearRerunOf() => (RerunOfId, RerunOfText) = (string.Empty, string.Empty);
 
     // The step's own title in the revision the page read, else its id.
