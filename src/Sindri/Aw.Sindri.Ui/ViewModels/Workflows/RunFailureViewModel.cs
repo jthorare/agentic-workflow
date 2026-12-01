@@ -90,10 +90,10 @@ internal sealed class RunFailureViewModel : ObservableObject
     /// <summary>The button's accessible name: the visible "Re-run {step}" plus "from here", so the name holds the label (#4787).</summary>
     public string RerunName => Labels.WfRerunStepName(Step);
 
-    /// <summary>True when the row under the buttons has anything to show: the revision line or the newer-revision button.</summary>
-    public bool HasRevisionRow => CanRerun || ShowRunNewer;
+    /// <summary>True when the caption under the re-run button shows: only when a newer revision is offered, so there are edits the re-run leaves out (#4787).</summary>
+    public bool HasRerunNote => CanRerun && ShowRunNewer;
 
-    /// <summary>The line under the re-run button: "Runs revision 1 again", because a re-run keeps the run's revision (#4787).</summary>
+    /// <summary>The caption under the re-run button: "Re-run uses revision 1, without your later edits", because a re-run keeps the run's revision (#4787).</summary>
     public string RerunNoteText { get; }
 
     /// <summary>True when a newer revision exists than the one the run walked and the card can start it (#4787).</summary>

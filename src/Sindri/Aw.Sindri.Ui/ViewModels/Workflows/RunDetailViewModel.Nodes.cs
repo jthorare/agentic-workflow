@@ -22,15 +22,14 @@ internal sealed partial class RunDetailViewModel
         return new RunFailureViewModel(failed, run.Error ?? failed.Detail, clipboard, clock, failedNode.Node, _rerunnable.Contains(target) ? token => RerunFrom(target, token) : null, RevisionsOf(run));
     }
 
-    // A re-run keeps the run's revision (#4787): the card says so, and offers the page's newer revision as a fresh run.
+    // A re-run keeps the run's revision (#4787): the card says so, and offers the workflow's newest saved revision as a fresh run, the one "Run revision N once" runs.
     private RerunRevision RevisionsOf(WorkflowRunView run)
     {
-        if (Shape is not { } shape || shape.Revision <= run.Revision || WorkflowGone?.Invoke() == true)
+        if (RunnableRevision?.Invoke() is not { } newer || newer <= run.Revision)
         {
             return new RerunRevision(run.Revision);
         }
 
-        var newer = shape.Revision;
         return new RerunRevision(run.Revision, newer, token => RunRevision?.Invoke(newer, token) ?? Task.CompletedTask);
     }
 

@@ -69,7 +69,7 @@ internal static partial class Labels
     /// <summary>The line under the failure card's re-run button: a re-run keeps the run's revision, so an edit made since does not apply (#4787).</summary>
     /// <param name="revision">The revision the run walked.</param>
     /// <returns>The words.</returns>
-    internal static string WfRerunKeepsRevision(int revision) => string.Create(CultureInfo.InvariantCulture, $"Runs revision {revision} again");
+    internal static string WfRerunKeepsRevision(int revision) => string.Create(CultureInfo.InvariantCulture, $"Re-run uses revision {revision}, without your later edits");
 
     /// <summary>The button that starts a fresh run of a newer revision than the failed run's (#4787).</summary>
     /// <param name="revision">The newer revision.</param>

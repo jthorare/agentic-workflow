@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Workflows;
@@ -35,7 +34,7 @@ public sealed class RunRerunRevisionTests
     {
         var page = await Failed();
 
-        Assert.Equal("Runs revision 1 again", page.Run.Failure!.RerunNoteText);
+        Assert.Equal("Re-run uses revision 1, without your later edits", page.Run.Failure!.RerunNoteText);
     }
 
     [Fact]
@@ -82,7 +81,7 @@ public sealed class RunRerunRevisionTests
         live["activeRevision"] = active;
         live["revision"] = active ?? latest;
         live["latestRevision"] = latest;
-        var newest = (JsonNode)live.DeepClone();
+        var newest = live.DeepClone();
         newest["revision"] = latest;
         _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, live.ToJsonString());
         _f.Server.WorkflowNewestAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, newest.ToJsonString());
@@ -111,5 +110,14 @@ public sealed class RunRerunRevisionTests
         await page.OpenRun(RunId, Token);
 
         Assert.Equal("Run revision 3", page.Run.Failure!.RunNewerText);
+    }
+
+    [Fact]
+    public async Task The_caption_shows_only_when_a_newer_revision_is_offered()
+    {
+        var same = await Failed();
+        var newer = await Failed("found-latest");
+
+        Assert.Equal((false, true), (same.Run.Failure!.HasRerunNote, newer.Run.Failure!.HasRerunNote));
     }
 }
