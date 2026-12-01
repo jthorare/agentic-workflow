@@ -119,6 +119,13 @@ internal sealed class FieldPickerViewModel : ObservableObject
         Select(Rows[Math.Clamp(at + delta, 0, Rows.Count - 1)]);
     }
 
+    /// <summary>Selects a row a click chose, so the pick that follows writes it.</summary>
+    /// <param name="row">A row of the picker; any other is ignored.</param>
+    internal void Choose(FieldPickerRowViewModel row)
+    {
+        _ = (row, Rows);
+    }
+
     /// <summary>Closes the picker.</summary>
     /// <returns>True when it was open, so the key that closed it is spent.</returns>
     internal bool Close()

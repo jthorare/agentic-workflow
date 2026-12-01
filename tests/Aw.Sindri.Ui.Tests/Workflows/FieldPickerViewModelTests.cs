@@ -103,6 +103,31 @@ public sealed class FieldPickerViewModelTests
     }
 
     [Fact]
+    public void A_click_selects_its_row_and_the_pick_writes_that_row()
+    {
+        var picker = Picker();
+        _ = picker.TryOpen("/", 1);
+
+        picker.Choose(picker.Rows[2]);
+
+        Assert.Equal("agent.drifted", picker.Selected?.Reference);
+        Assert.True(picker.Rows[2].IsSelected);
+        Assert.False(picker.Rows[0].IsSelected);
+        Assert.Equal("{{agent.drifted}}", picker.Complete("/", 1)?.Text);
+    }
+
+    [Fact]
+    public void A_row_that_is_not_in_the_picker_is_not_chosen()
+    {
+        var picker = Picker();
+        _ = picker.TryOpen("/", 1);
+
+        picker.Choose(new FieldPickerRowViewModel("x", "X", "x", "y", "string"));
+
+        Assert.Equal("trigger.payload", picker.Selected?.Reference);
+    }
+
+    [Fact]
     public void Typing_after_the_slash_filters_by_step_field_or_reference()
     {
         var picker = Picker();
