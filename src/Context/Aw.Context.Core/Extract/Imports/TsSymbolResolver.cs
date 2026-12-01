@@ -10,7 +10,8 @@ internal sealed class TsSymbolResolver
     /// <summary>The <see cref="ResolvedSymbol.Name"/> of a symbol that is a whole module: a name bound by 'export * as Ns' or 'import * as Ns'.</summary>
     internal const string WholeModule = "*";
 
-    private const int MaxDepth = 16;
+    // scoping spec 5.1 item 1: a walk follows at most this many re-export hops
+    private const int MaxHops = 8;
 
     private readonly TsResolver _modules;
     private readonly Dictionary<string, string> _text;
@@ -69,9 +70,9 @@ internal sealed class TsSymbolResolver
 
     private ResolvedSymbol? Exported(string file, string name, HashSet<(string, string)> seen, int depth)
     {
-        if (depth >= MaxDepth || !seen.Add((file, name)))
+        if (depth > MaxHops || !seen.Add((file, name)))
         {
-            return null;   // a re-export cycle, or a chain longer than any real barrel
+            return null;   // a re-export cycle, or a chain longer than the cap
         }
 
         var exports = ExportsOf(file);
