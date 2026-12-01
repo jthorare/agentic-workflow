@@ -34,7 +34,7 @@ public sealed class FileMapViewModelTests
         var src = files.Rows[0];
         Assert.Equal((true, Labels.ContextFilesCount(4), Labels.ContextFilesIntent(records: 1, decisions: 0)), (src.IsDirectory, src.FilesText, src.IntentText));
         var readme = files.Rows[1];
-        Assert.Equal((false, Labels.ContextFilesIntentNone), (readme.IsDirectory, readme.IntentText));
+        Assert.Equal((false, string.Empty), (readme.IsDirectory, readme.IntentText));
         Assert.Equal([(Labels.ContextFilesTop, false)], files.Crumbs.Select(c => (c.Text, c.IsLink)));
     }
 
@@ -55,7 +55,7 @@ public sealed class FileMapViewModelTests
         Assert.Equal(Labels.ContextMapInMap, mapped.StatusWord);
         Assert.DoesNotContain("%", mapped.ForText, StringComparison.Ordinal);
         var pinned = Assert.Single(files.Rows, r => string.Equals(r.Name, "Pinned.ts", StringComparison.Ordinal));
-        Assert.Equal((false, Labels.ContextFilesNoFeature), (pinned.IsSuggested, pinned.ForText));
+        Assert.Equal((false, string.Empty), (pinned.IsSuggested, pinned.ForText));
     }
 
     [Fact]

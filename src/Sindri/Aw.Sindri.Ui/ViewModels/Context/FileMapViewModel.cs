@@ -90,7 +90,17 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
     } = string.Empty;
 
     /// <summary>The rows of the folder shown, built as the list scrolls to them.</summary>
-    public IReadOnlyList<FileRowViewModel> Rows { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<FileRowViewModel> Rows
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ColumnLayout));
+            OnChanged(nameof(HasForColumn));
+            OnChanged(nameof(HasIntentColumn));
+        }
+    } = [];
 
     /// <summary>The folder shown as a breadcrumb: "~ / src / tabs", each step but the last a link to that level.</summary>
     public IReadOnlyList<Crumb> Crumbs { get; private set => Set(ref field, value); } = [Crumb.Top(isLink: false)];
