@@ -65,7 +65,7 @@ public sealed class WholeMapFilteredBoxHeadingsTests
     {
         var cards = WholeZoomBox.Around(targets);
         var holding = shown.Columns.Where(c => targets.Any(r => r.CenterX >= c.Rect.X && r.CenterX <= c.Rect.Right)).ToList();
-        var (left, right) = holding.Aggregate((cards.X, cards.Right), (span, c) => (Math.Min(span.Item1, c.Rect.X), Math.Max(span.Item2, c.Rect.Right)));
+        var (left, right) = holding.Aggregate((Left: cards.X, cards.Right), (span, c) => (Left: Math.Min(span.Left, c.Rect.X), Right: Math.Max(span.Right, c.Rect.Right)));
         var wrong = new List<string>();
         if (Math.Abs(box.Y - cards.Y) > Eps || Math.Abs(box.Bottom - cards.Bottom) > Eps || Math.Abs(box.Height - cards.Height) > Eps)
         {

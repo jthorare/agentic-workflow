@@ -10,7 +10,6 @@ using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Context;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
-using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Context.Whole;
 using Aw.Sindri.Ui.Views.Controls;
 
@@ -41,14 +40,22 @@ public sealed class WholeMapLowHitFramesTests : FrameHost
         return new RouteAnswer(HttpStatusCode.OK, golden.ToJsonString());
     }
 
-    private static JsonNode Area(string key, string label, int members, bool unassigned) =>
-        new JsonObject { ["key"] = key, ["label"] = label, ["trust"] = "trusted", ["members"] = members, ["byKind"] = new JsonObject(), ["unassigned"] = unassigned };
+    private static JsonObject Area(string key, string label, int members, bool unassigned) =>
+        new() { ["key"] = key, ["label"] = label, ["trust"] = "trusted", ["members"] = members, ["byKind"] = new JsonObject(), ["unassigned"] = unassigned };
 
-    private static JsonNode Node(string key, string label, string kind, string area) =>
-        new JsonObject
+    private static JsonObject Node(string key, string label, string kind, string area) =>
+        new()
         {
-            ["key"] = key, ["label"] = label, ["kind"] = kind, ["area"] = area, ["alsoIn"] = new JsonArray(), ["trust"] = "trusted",
-            ["provenance"] = "human", ["confidence"] = 1, ["confirmed"] = true, ["repo"] = "aw-split-panes",
+            ["key"] = key,
+            ["label"] = label,
+            ["kind"] = kind,
+            ["area"] = area,
+            ["alsoIn"] = new JsonArray(),
+            ["trust"] = "trusted",
+            ["provenance"] = "human",
+            ["confidence"] = 1,
+            ["confirmed"] = true,
+            ["repo"] = "aw-split-panes",
         };
 
     private static void Rest(Window window, WholeMapView whole)

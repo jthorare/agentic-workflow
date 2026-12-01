@@ -73,7 +73,7 @@ internal sealed partial class WholeMapCanvas
             var stuck = strip.Y > column.Rect.Y;
             if (stuck)
             {
-                context.DrawRectangle(backing, null, strip);
+                context.DrawRectangle(backing, pen: null, strip);
             }
 
             context.DrawLine(rule, new Point(strip.X, strip.Bottom), new Point(strip.Right, strip.Bottom));

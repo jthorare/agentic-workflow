@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -37,7 +36,7 @@ public sealed class WholeMapSearchHeadingsFitTests
         var box = map.FitBox!.Value;
         var cards = shown.Nodes.Select(n => n.Rect).Concat(shown.Tiles.Select(t => t.Rect)).ToList();
         var broken = WholeMapFilteredBoxHeadingsTests.Breaks(shown, box, cards);
-        Assert.True(broken.Length == 0, string.Create(CultureInfo.InvariantCulture, $"the fit box {box} breaks the rule: {broken}"));
+        Assert.True(broken.Length == 0, $"the fit box {box} breaks the rule: {broken}");
         Assert.Equal(WholeZoomBox.Around(cards).Y, box.Y);
     }
 }
