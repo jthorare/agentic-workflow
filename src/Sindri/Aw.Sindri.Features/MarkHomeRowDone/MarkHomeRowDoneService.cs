@@ -25,19 +25,9 @@ internal sealed class MarkHomeRowDoneService(IHomeViewReader view, HomeOwnerWrit
     public async ValueTask<Result<MarkHomeRowDoneResponse>> Handle(MarkHomeRowDoneRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
+        if (Refusal(request) is { } refused)
         {
-            return SindriErrors.AuthRefused.With("Done and Undo on Home are the owner's to do; a session can't (fix: ask the owner)");
-        }
-
-        if (request.Version < 1)
-        {
-            return SindriErrors.HomeVersionMissing.With("name the row version you read (fix: --version N, or read the row first)");
-        }
-
-        if (request.HeadSha is { } sha && !(sha.Length is >= 7 and <= 64 && sha.All(char.IsAsciiHexDigit)))
-        {
-            return SindriErrors.InvalidInput.With("headSha is a commit sha of 7 to 64 hex characters");
+            return refused;
         }
 
         var found = await view.Get(request.Id, cancellationToken).ConfigureAwait(false);
@@ -57,6 +47,24 @@ internal sealed class MarkHomeRowDoneService(IHomeViewReader view, HomeOwnerWrit
         }
 
         return request.Undo ? await Revive(row, cancellationToken).ConfigureAwait(false) : await Done(row, request.HeadSha, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The checks made before the view is read: the caller, the version named and the PR head's shape.
+    private Error? Refusal(MarkHomeRowDoneRequest request)
+    {
+        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
+        {
+            return SindriErrors.AuthRefused.With("Done and Undo on Home are the owner's to do; a session can't (fix: ask the owner)");
+        }
+
+        if (request.Version < 1)
+        {
+            return SindriErrors.HomeVersionMissing.With("name the row version you read (fix: --version N, or read the row first)");
+        }
+
+        return request.HeadSha is { } sha && !(sha.Length is >= 7 and <= 64 && sha.All(char.IsAsciiHexDigit))
+            ? SindriErrors.InvalidInput.With("headSha is a commit sha of 7 to 64 hex characters")
+            : null;
     }
 
     // why: a row already done answers as it is, so a repeated Done (a second key press) writes nothing
