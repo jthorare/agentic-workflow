@@ -11,6 +11,8 @@ namespace Aw.Context.Core.Map;
 /// would redact or block never enters the map: import and its preview refuse the file (SND-CONTEXT-262), naming the key
 /// path and the rule, never the key text.
 /// </summary>
+// why: internal so only Features can call it; Features sees it through InternalsVisibleTo, and MA0182 only looks inside this assembly
+#pragma warning disable MA0182
 internal static class MapKeyScreen
 {
     private const int Shown = 10;
