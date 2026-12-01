@@ -331,7 +331,7 @@ public sealed class HookBudgetCheckTests
 
         Assert.False(Assert.Single(lost.Over).Flag);
         var notice = Assert.Single(lost.Notices);
-        Assert.Equal("hook prompt-sort in session s-1 no longer gets a flag file: it denied a call (exit 2), so it must always run", notice.Text);
+        Assert.Equal("hook prompt-sort in session s-1 no longer gets a flag file: the hook must always run", notice.Text);
         Assert.Empty(_store.Flags);
         Assert.Empty(after.Notices);
     }

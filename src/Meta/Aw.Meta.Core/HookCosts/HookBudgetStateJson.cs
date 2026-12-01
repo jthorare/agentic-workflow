@@ -76,6 +76,11 @@ internal static class HookBudgetStateJson
             writer.WriteBoolean("flag", entry.Flag);
             writer.WriteString("since", entry.Since.ToString("O", CultureInfo.InvariantCulture));
             writer.WriteBoolean("skipped", entry.Skipped);
+            if (entry.FlagHeldBy is { } heldBy)
+            {
+                writer.WriteString("flagHeldBy", heldBy);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -129,6 +134,7 @@ internal static class HookBudgetStateJson
         return new HookOverEntry(session, hook, key, Number(entry, "value"), Number(entry, "limit"), entry.TryGetProperty("flag", out var flag) && flag.ValueKind == JsonValueKind.True, since)
         {
             Skipped = entry.TryGetProperty("skipped", out var skipped) && skipped.ValueKind == JsonValueKind.True,
+            FlagHeldBy = Text(entry, "flagHeldBy"),
         };
     }
 

@@ -59,7 +59,7 @@ internal static class HookCostsCommand
                 string.Create(CultureInfo.InvariantCulture, $"hook costs: {response.Records} records in {response.Sessions} session files; skipped lines: {response.Skipped.CutOff} cut off, {response.Skipped.Oversize} over 4 KiB, {response.Skipped.Invalid} invalid"),
                 .. response.Rows.Count == 0 ? Array.Empty<string>() : [$"{"provider",-8} {"hook",-24} {"calls",6} {"p50 ms",10} {"p95 ms",10} {"total ms",10} {"untimed",7} {"killed",6} {"out B",10} {"err B",10}  rc"],
                 .. response.Rows.Select(Row),
-                .. response.Over.Select(static o => $"over budget: session {o.Session} {o.Hook} {o.Key} {Number(o.Value)} > {Number(o.Limit)} (set {HookBudgetKeys.Variable(o.Hook, o.Key)}){(o.Skipped ? $" [skipped: hooks.{o.Hook}.enforce is skip]" : o.Flag ? string.Empty : " [must always run: no flag]")}"),
+                .. response.Over.Select(static o => $"over budget: session {o.Session} {o.Hook} {o.Key} {Number(o.Value)} > {Number(o.Limit)} (set {HookBudgetKeys.Variable(o.Hook, o.Key)}){(o.Skipped ? $" [skipped: hooks.{o.Hook}.enforce is skip]" : o.Flag ? string.Empty : o.FlagHeldBy is { } holder ? $" [no flag: the file name {o.Session}.{o.Hook} belongs to {holder}]" : " [must always run: no flag]")}"),
                 .. response.Notices.Select(static n => $"NOTICE {n.Text}"),
             ]);
 

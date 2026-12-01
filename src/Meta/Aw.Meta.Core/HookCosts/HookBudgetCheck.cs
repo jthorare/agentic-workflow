@@ -53,7 +53,7 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
         var table = HookBudgetTable.From(sources.Value);
         var outcome = Judge(before, live, read.Value, table, now);
         var (over, losers) = Collide(outcome.Over);
-        outcome = new HookBudgetOutcome(over, Told(outcome.Notices, losers));
+        outcome = new HookBudgetOutcome(over, Lost(Told(outcome.Notices, losers), before.Over, over));
         if (read.Value.Count > 0 || outcome.Over.Count != before.Over.Count)
         {
             var saved = await Keep(now, outcome, (losers, before, listed.Value, read.Value, sources.Value), cancellationToken).ConfigureAwait(false);
@@ -122,7 +122,31 @@ public sealed class HookBudgetCheck(IHookCostFiles files, IHookBudgetStore store
             }
         }
 
-        return ([.. over.Select(e => losers.ContainsKey((e.Session, e.Hook)) && e.Flag ? e with { Flag = false, Skipped = false } : e)], losers);
+        return ([.. over.Select(e => losers.ContainsKey((e.Session, e.Hook)) && e.Flag ? e with { Flag = false, Skipped = false, FlagHeldBy = Holder(losers[(e.Session, e.Hook)]) } : e)], losers);
+    }
+
+    private static string Holder((string Session, string Hook) owner) => $"hook {owner.Hook} of session {owner.Session}";
+
+    // A hook that had a flag file and has none now, with no other notice for it in this check, gets one: because another hook took
+    // the name, or because it must always run now.
+    private static List<HookBudgetNotice> Lost(List<HookBudgetNotice> notices, IReadOnlyList<HookOverEntry> before, IReadOnlyList<HookOverEntry> over)
+    {
+        var told = new List<HookBudgetNotice>(notices);
+        foreach (var group in over.GroupBy(static e => (e.Session, e.Hook)))
+        {
+            var (session, hook) = group.Key;
+            if (group.Any(static e => e.Flag) || !before.Any(e => e.Flag && string.Equals(e.Session, session, StringComparison.Ordinal) && string.Equals(e.Hook, hook, StringComparison.Ordinal))
+                || notices.Exists(n => n.Over && string.Equals(n.Session, session, StringComparison.Ordinal) && string.Equals(n.Hook, hook, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            var first = group.First();
+            var why = first.FlagHeldBy is { } holder ? $"the name {session}.{hook} is now held by {holder}" : "the hook must always run";
+            told.Add(new HookBudgetNotice(session, hook, first.Key, Over: true, first.Value, first.Limit, $"hook {hook} in session {session} no longer gets a flag file: {why}"));
+        }
+
+        return told;
     }
 
     private static List<HookBudgetNotice> Told(IReadOnlyList<HookBudgetNotice> notices, Dictionary<(string Session, string Hook), (string Session, string Hook)> losers) =>

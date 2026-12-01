@@ -278,7 +278,7 @@ for a hook with no flag file.
 | `records` | number | Records the rows sum. |
 | `skipped` | object | Lines left out: `cutOff`, `oversize`, `invalid` and `total`. |
 | `rows` | array | One row per provider and hook: `provider`, `hook`, `calls`, `unknownTime`, `p50Ms`, `p95Ms`, `totalMs`, `outBytes`, `errBytes`, `rc` (an array of `{rc, calls}`), `budgetSkips` and `watchdogKills`. |
-| `over` | array | Every budget a hook is over now: `session`, `hook`, `key`, `value`, `limit`, `flag` (an over flag file exists), `since` and `skipped` (the wrapper skips the hook in that session). |
+| `over` | array | Every budget a hook is over now: `session`, `hook`, `key`, `value`, `limit`, `flag` (an over flag file exists), `since`, `skipped` (the wrapper skips the hook in that session), and `flagHeldBy` (present when another hook of another session holds the flag's file name). |
 | `notices` | array | The changes this run saw, each told once: `session`, `hook`, `key`, `over` (false when the hook came back under), `value`, `limit` and `text`. |
 
 `aw-meta` keeps what it judged in `$AW_STATE_DIR/meta/hook-costs/state.json`. That folder is the box's, not a team's: every team's
@@ -286,7 +286,8 @@ for a hook with no flag file.
 flags at `meta/hook-costs/over/`. The state also holds the size and write time of each over session's file and a fingerprint of the
 budget settings: a session whose file and settings did not change is not read again. Two flags that would share one file name
 (session `a` with hook `b.c`, session `a.b` with hook `c`) get one file: the first by session and hook keeps it, the other has `flag`
-false and its notice says so.
+false, `flagHeldBy` names the holder ("hook b.c of session a"), its `over budget:` line ends in `[no flag: the file name a.b.c belongs to hook b.c of session a]`
+and its notice says so. A hook that had a flag and has none now (another hook took the name, or it must always run) gets one notice.
 
 ## Fixture
 
