@@ -10554,6 +10554,8 @@ static readonly Aw.Context.Core.ContextErrors.PinLineUnreadable -> Aw.Kernel.Err
 static readonly Aw.Context.Core.ContextErrors.PinNotInProfile -> Aw.Kernel.ErrorDefinition!
 Aw.Context.Core.Concepts.ConceptRow.Pinned.get -> bool
 Aw.Context.Core.Concepts.ConceptRow.Pinned.init -> void
+Aw.Context.Core.Concepts.ConceptRow.Also.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Context.Core.Concepts.ConceptRow.Also.init -> void
 Aw.Context.Core.Concepts.ConceptRow.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Context.Core.Concepts.ConceptRow.Aliases.init -> void
 Aw.Context.Core.Concepts.ConceptTermsRow.OwnerTerms.get -> System.Collections.Generic.IReadOnlyList<string!>?

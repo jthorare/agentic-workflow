@@ -35,4 +35,8 @@ public sealed record ConceptRow(NodeKey Id, string Name, string Summary, string 
     /// <summary>The newest change time among the code files of the concept's features (from git); null (left out of the answer) when none is known.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateTimeOffset? LastChanged { get; init; }
+
+    /// <summary>The names of the near-duplicate suggestions folded into this row (#2975), in fold order; null (left out of the answer) when none folded.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Also { get; init; }
 }
