@@ -9,7 +9,9 @@
 #   aw_sq <text>                          single-quote one shell word
 #   aw_hook_set <event> <id> <script> [matcher] [timeout] [script-args...]
 #                                         install one owned entry, wrapped in the
-#                                         provider adapter (codex/cursor)
+#                                         provider adapter (codex/cursor), or in
+#                                         hook-run.sh for a cost-wrapped Claude id
+#   aw_claude_hook_cmd <dir> <id> <script>   a Claude command, cost-wrapped or bare
 #   aw_hook_set_cmd <event> <id> <command> [matcher] [timeout]
 #                                         install one owned entry verbatim
 #   aw_hook_unset <event> <id>            remove our entry (never touches others)
@@ -69,11 +71,49 @@ aw_hooks_init() {
 # <hooks-dir>/lib/, where every fail-open hook looks for its HOOK-FAILOPEN logger, and config/lib/image-paths.sh beside it,
 # where the hooks that attach images for the judge (done-gate, scope-gate, send-gate, prompt-sort) look, and
 # config/lib/kill-tree.sh, which the watchdog hooks (done-gate, prompt-sort, sindri-tasks) kill a timed-out script with.
+# It also lays down the hook cost pieces (issue 4256, docs/hooks/hook-costs.md): lib/hook-cost.sh (the record writer the
+# adapters and the wrapper source), hook-run.sh (the Claude wrapper) and lib/VERSION (aw_write_hooks_version).
 aw_install_failopen_lib() {
   mkdir -p "$1/lib"
   cp "$AW_TOOLKIT_ROOT/config/lib/failopen.sh" "$1/lib/failopen.sh"
   cp "$AW_TOOLKIT_ROOT/config/lib/image-paths.sh" "$1/lib/image-paths.sh"
   cp "$AW_TOOLKIT_ROOT/config/lib/kill-tree.sh" "$1/lib/kill-tree.sh"
+  cp "$AW_TOOLKIT_ROOT/config/lib/hook-cost.sh" "$1/lib/hook-cost.sh"
+  cp "$AW_TOOLKIT_ROOT/config/hooks/hook-run.sh" "$1/hook-run.sh"
+  chmod +x "$1/hook-run.sh"
+  aw_write_hooks_version "$1"
+}
+
+# aw_write_hooks_version <hooks-dir> — <hooks-dir>/lib/VERSION: the toolkit commit (8 hex characters), or `unknown`
+# outside a git checkout. The cost records carry it as `hv`; bash reads it with no fork.
+aw_write_hooks_version() {
+  local v
+  v="$(git -C "$AW_TOOLKIT_ROOT" rev-parse --short=8 HEAD 2> /dev/null)" || v=""
+  [ -n "$v" ] || v=unknown
+  mkdir -p "$1/lib"
+  printf '%s\n' "$v" > "$1/lib/VERSION"
+}
+
+# aw_hook_cost_wrapped <id> — true for the Claude hooks the cost wrapper sits in front of: they run at most once per turn,
+# or the wrapper's ~7 ms is small next to their own cost (docs/hooks/hook-costs.md "Which Claude hooks are wrapped").
+# Every other id is never wrapped: the Bash safety group (a missing wrapper exits 127, which Claude treats as allow), the
+# policy hooks and the per-tool hooks.
+aw_hook_cost_wrapped() {
+  case "$1" in
+    aw:judge-health | aw:sindri-nudge | aw:prompt-sort | aw:sindri-tasks | aw:turn-origin | aw:done-gate \
+      | aw:trait-check-stop | aw:trait-check-edit | aw:scope-gate | aw:send-gate) return 0 ;;
+  esac
+  return 1
+}
+
+# aw_claude_hook_cmd <hooks-dir> <id> <script> — the Claude command for a hook, without the owner tag:
+# `<dir>/hook-run.sh <id> <dir>/<script>` for a wrapped id, `<dir>/<script>` for any other.
+aw_claude_hook_cmd() {
+  if aw_hook_cost_wrapped "$2"; then
+    printf '%s/hook-run.sh %s %s/%s' "$1" "$2" "$1" "$3"
+  else
+    printf '%s/%s' "$1" "$3"
+  fi
 }
 
 # Copy every canonical hook, the adapters, lib/locks.sh (send-gate.sh
@@ -121,7 +161,7 @@ aw_hook_set() {
   local event="$1" id="$2" script="$3" matcher="${4:-}" timeout="${5:-}" cmd
   shift 3; [ $# -gt 0 ] && shift; [ $# -gt 0 ] && shift
   case "$AW_HOOK_PROVIDER" in
-    claude) cmd="$AW_HOOKS_INSTALL_DIR/$script" ;;
+    claude) cmd="$(aw_claude_hook_cmd "$AW_HOOKS_INSTALL_DIR" "$id" "$script")" ;;
     *) cmd="$(aw_sq "$AW_HOOKS_INSTALL_DIR/adapters/$AW_HOOK_PROVIDER.sh") ${AW_HOOK_ADAPTER_FLAGS:+$AW_HOOK_ADAPTER_FLAGS }$(aw_sq "$AW_HOOKS_INSTALL_DIR/$script")" ;;
   esac
   [ $# -gt 0 ] && cmd="$cmd $*"

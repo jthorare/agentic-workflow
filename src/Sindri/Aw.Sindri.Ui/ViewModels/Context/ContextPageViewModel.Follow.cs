@@ -90,6 +90,7 @@ internal sealed partial class ContextPageViewModel
     {
         var before = Whole.Answer;
         Whole.LeaveConcept();   // clears the drawn map, so the concept layer is not shown beside it
+        _questionFiles = null;   // a question that missed must not say "the map draws nothing" while the newer map is read (#3844)
         ChangedWhole();
         var reading = OpenFirst(cancellationToken);
         var generation = _openGeneration;   // OpenFirst bumps it before its first await; a repo switch while it reads bumps it again

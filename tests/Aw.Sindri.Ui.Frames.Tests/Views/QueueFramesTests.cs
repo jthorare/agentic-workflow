@@ -1,11 +1,13 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -198,6 +200,33 @@ public sealed class QueueFramesTests : IDisposable
         Assert.Equal("Nothing running.", Named<TextBlock>(window, "RunningEmpty").Text);
         Frame(window, "queue-empty");
     });
+
+    // #4537: Create item is an accent-link. It was a plain Button whose "clickable" class only styles a Border, so Fluent drew its grey box under the pointer.
+    [Fact]
+    public Task The_empty_queue_Create_item_link_rests_in_the_link_colour_and_underlines_under_the_pointer() => OnUi(async () =>
+    {
+        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        var (window, shell) = await Connected(s => !s.Queue.IsLoading);
+        shell.GoTo(PageId.Work);
+        Settle(window);
+
+        var link = Named<Button>(window, "QueueCreateLink");
+        var presenter = link.GetVisualDescendants().OfType<ContentPresenter>().First(p => string.Equals(p.Name, "PART_ContentPresenter", StringComparison.Ordinal));
+        var text = link.GetVisualDescendants().OfType<TextBlock>().First();
+        Assert.True(link.Classes.Contains("accent-link"), "Create item has no accent-link class");
+        Assert.Equal(TokenColor("Brush.Link"), (link.Foreground as ISolidColorBrush)?.Color);
+        Assert.True(text.TextDecorations is not { Count: > 0 }, "Create item is underlined at rest");
+
+        ((IPseudoClasses)link.Classes).Set(":pointerover", value: true);
+        Settle(window);
+        Frame(window, "queue-empty-create-hover");
+        Assert.Equal(TokenColor("Brush.PrimaryHover"), (presenter.Foreground as ISolidColorBrush)?.Color);
+        Assert.Equal(Colors.Transparent, (presenter.Background as ISolidColorBrush)?.Color);
+        Assert.True(text.TextDecorations is { Count: > 0 }, "Create item does not underline under the pointer");
+    });
+
+    private static Color TokenColor(string key) =>
+        Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var value) && value is ISolidColorBrush brush ? brush.Color : throw new InvalidOperationException($"{key} is not a brush token");
 
     // §4.1: skeleton rows on the first load only.
     [Fact]

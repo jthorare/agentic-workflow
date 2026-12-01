@@ -21,6 +21,14 @@ public interface IMetaEventStore
     /// <returns>The page: the events ascending by id, the oldest id still kept and the highest id ever assigned.</returns>
     public ValueTask<Result<MetaEventPage>> Read(long after, string? kind, string? lane, int max, CancellationToken cancellationToken);
 
+    /// <summary>The newest events, at most <paramref name="max"/> of them: the end of the log, where <see cref="Read"/> from 0 gives its start.</summary>
+    /// <param name="kind">Only this kind, or null for every kind.</param>
+    /// <param name="lane">Only this lane, or null for every lane.</param>
+    /// <param name="max">At most this many events.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The events, ascending by id.</returns>
+    public ValueTask<Result<IReadOnlyList<MetaEvent>>> ReadNewest(string? kind, string? lane, int max, CancellationToken cancellationToken);
+
     /// <summary>Drops the events older than <paramref name="olderThan"/>.</summary>
     /// <param name="olderThan">The cutoff.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

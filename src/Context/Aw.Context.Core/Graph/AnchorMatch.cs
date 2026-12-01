@@ -31,14 +31,15 @@ public static class AnchorMatch
     /// <summary>The node <paramref name="name"/> names: a key, then an alias, then a label (case ignored).</summary>
     /// <param name="graph">The graph a caller may see.</param>
     /// <param name="name">A node key, alias or label.</param>
+    /// <param name="scrub">The answer's scrubber for a refusal's choice labels and detail (#3045, #4196). Required, so no call site leaves it out without saying so; <see cref="AnchorScrub.None"/> writes the text as stored.</param>
     /// <param name="repos">The repos in scope; a demoted file's code node is never suggested. Null suggests every node.</param>
     /// <param name="pins">The pins the caller sees; a whole-alias match resolves to the pin's concept. Null reads none.</param>
-    /// <param name="label">The answer's scrubber for a choice label, the one a question's suggestions go through (#3045); null leaves the label as stored.</param>
     /// <returns>The node; SND-CONTEXT-037 when a label names several (the message lists them); SND-CONTEXT-003 with suggestions when nothing matches.</returns>
-    public static Result<GraphNode> Resolve(GraphSnapshot graph, string name, IReadOnlyList<ContextRepo>? repos = null, IAliasPins? pins = null, Func<string, string>? label = null)
+    public static Result<GraphNode> Resolve(GraphSnapshot graph, string name, AnchorScrub scrub, IReadOnlyList<ContextRepo>? repos = null, IAliasPins? pins = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(scrub);
         var trimmed = name.Trim();
         if (NodeKey.TryFrom(trimmed, out var key) && graph.Resolve(key) is { } byKey)
         {
@@ -55,9 +56,9 @@ public static class AnchorMatch
         if (byLabel.Count > 1)
         {
             return ContextErrors.AmbiguousAnchor
-                .With($"'{Shown(trimmed)}' is the name of {byLabel.Count} nodes: {string.Join(", ", byLabel.Select(n => n.Key.Value))} (fix: ask by key)")
+                .With(scrub.Detail($"'{Shown(trimmed)}' is the name of {byLabel.Count} nodes: {string.Join(", ", byLabel.Select(n => n.Key.Value))} (fix: ask by key)"))
                 .WithExtension("candidates", [.. byLabel.Select(n => n.Key.Value).Where(Listable)], SettingsJsonContext.Default.ListString)
-                .WithExtension("choices", [.. Choices(byLabel, label)], SettingsJsonContext.Default.ListAnchorChoice);
+                .WithExtension("choices", [.. Choices(byLabel, scrub.Label)], SettingsJsonContext.Default.ListAnchorChoice);
         }
 
         if (ByAlias(graph, trimmed, pins) is { } aliased)
@@ -70,18 +71,19 @@ public static class AnchorMatch
             return near;
         }
 
-        return Unknown(graph, trimmed, Suggest(graph, Words(trimmed), except: [], repos ?? []), label);
+        return Unknown(graph, trimmed, Suggest(graph, Words(trimmed), except: [], repos ?? []), scrub);
     }
 
     // SND-CONTEXT-003: the detail names the keys to try; the extensions list them bare and as choices with label and kind (#2809).
-    private static Error Unknown(GraphSnapshot graph, string trimmed, IReadOnlyList<NodeKey> suggested, Func<string, string>? label)
+    // The detail echoes the caller's text, so it leaves through the scrubber like the labels do; the bare keys stay as stored (#4196).
+    private static Error Unknown(GraphSnapshot graph, string trimmed, IReadOnlyList<NodeKey> suggested, AnchorScrub scrub)
     {
         var hint = suggested.Count == 0 ? "sindri context map status" : "try " + string.Join(", ", suggested.Select(k => k.Value));
-        var unknown = ContextErrors.UnknownAnchor.With($"no node is named '{Shown(trimmed)}' (fix: {hint})");
+        var unknown = ContextErrors.UnknownAnchor.With(scrub.Detail($"no node is named '{Shown(trimmed)}' (fix: {hint})"));
         return suggested.Count == 0
             ? unknown
             : unknown.WithExtension("suggestedAnchors", [.. suggested.Select(k => k.Value).Where(Listable)], SettingsJsonContext.Default.ListString)
-                .WithExtension("choices", [.. Choices(suggested.Select(graph.Resolve).OfType<GraphNode>(), label)], SettingsJsonContext.Default.ListAnchorChoice);
+                .WithExtension("choices", [.. Choices(suggested.Select(graph.Resolve).OfType<GraphNode>(), scrub.Label)], SettingsJsonContext.Default.ListAnchorChoice);
     }
 
     /// <summary>The nodes a question names by their whole label, and others it comes close to.</summary>
@@ -200,9 +202,9 @@ public static class AnchorMatch
     /// A question's suggestions and an SND-CONTEXT-003 or -037 refusal both build their choices here, with the same scrubber (#3045).
     /// </summary>
     /// <param name="nodes">The nodes, in the order of the bare key list beside them.</param>
-    /// <param name="label">The answer's scrubber for a label; null leaves the label as stored.</param>
+    /// <param name="label">The answer's scrubber for a label. Required (#4196); null leaves the label as stored and says so at the call site.</param>
     /// <returns>One choice per listable node.</returns>
-    public static IReadOnlyList<AnchorChoice> Choices(IEnumerable<GraphNode> nodes, Func<string, string>? label = null)
+    public static IReadOnlyList<AnchorChoice> Choices(IEnumerable<GraphNode> nodes, Func<string, string>? label)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         return [.. nodes.Where(n => Listable(n.Key.Value)).Select(n => new AnchorChoice(n.Key.Value, ChoiceLabel(n, label), n.Key.Value[..n.Key.Value.IndexOf(':', StringComparison.Ordinal)]))];

@@ -61,10 +61,10 @@ mkdir -p "$HOOKS_DIR"
 aw_install_failopen_lib "$HOOKS_DIR"
 cp "$ROOT/config/hooks/trait-check.sh" "$HOOKS_DIR/trait-check.sh"
 chmod +x "$HOOKS_DIR/trait-check.sh"
-EDIT_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/trait-check.sh # aw:trait-check-edit" --argjson t "$EDIT_TIMEOUT" \
+EDIT_ENTRY=$(jq -nc --arg c "$(aw_claude_hook_cmd "$HOOKS_DIR" aw:trait-check-edit trait-check.sh) # aw:trait-check-edit" --argjson t "$EDIT_TIMEOUT" \
   '{matcher:"Edit|Write|MultiEdit|NotebookEdit", hooks:[{type:"command",command:$c,timeout:$t}]}')
 merge_hook "$SETTINGS_FILE" PostToolUse aw:trait-check-edit "$EDIT_ENTRY"
-STOP_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/trait-check.sh # aw:trait-check-stop" --argjson t "$STOP_TIMEOUT" \
+STOP_ENTRY=$(jq -nc --arg c "$(aw_claude_hook_cmd "$HOOKS_DIR" aw:trait-check-stop trait-check.sh) # aw:trait-check-stop" --argjson t "$STOP_TIMEOUT" \
   '{hooks:[{type:"command",command:$c,timeout:$t}]}')
 merge_hook "$SETTINGS_FILE" Stop aw:trait-check-stop "$STOP_ENTRY"
 

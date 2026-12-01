@@ -1,0 +1,1 @@
+{"version":1,"policy":"context-guard/1","session":"s1","provider":"claude","problems":{"context-high":{"key":"s1|context-high|main|context-guard/1","kind":"context-high","resource":"main","tool":"","failures":1,"denies":0,"advisories":1}},"updatedAt":"<ts>"}

@@ -50,6 +50,9 @@ public sealed partial class MapText(Scrubbers scrubbers, FencePolicy policy)
     /// <returns>The cleaned label.</returns>
     public string ChoiceLabel(string label) => Cleaned(label, singleLine: true);
 
+    /// <summary>The scrubber of an anchor refusal (SND-CONTEXT-003, -037): a choice's label through <see cref="ChoiceLabel"/>, the detail through <see cref="Line"/> (egress only, never cut, so plain text comes out as written).</summary>
+    public AnchorScrub Anchors => field ??= new AnchorScrub(ChoiceLabel, Line);
+
     /// <summary>A short plain-text summary of a longer text: one line, cut on a word to at most <paramref name="max"/> characters with '…', fenced when untrusted. It is scrubbed before the cut, so a cut never splits a secret the scrubber would have caught.</summary>
     /// <param name="text">The text as stored.</param>
     /// <param name="trust">Its trust.</param>

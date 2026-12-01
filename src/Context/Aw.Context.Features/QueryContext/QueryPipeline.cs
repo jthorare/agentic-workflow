@@ -118,7 +118,7 @@ internal sealed partial class QueryPipeline(IScrubberFactory scrubberFactory, II
         if (query.Node is { } node)
         {
             var text = new MapText(scrubbers);
-            var anchor = map.Bind(m => AnchorMatch.Resolve(m.Graph, node, request.Scope.Repos, PinContext.AliasPins(settings, request.Scope.Repos, m.Graph), text.ChoiceLabel));
+            var anchor = map.Bind(m => AnchorMatch.Resolve(m.Graph, node, text.Anchors, request.Scope.Repos, PinContext.AliasPins(settings, request.Scope.Repos, m.Graph)));
             if (anchor.IsError)
             {
                 return anchor.Error;

@@ -1,0 +1,83 @@
+{
+  "id": "nightly@1:1",
+  "slug": "nightly",
+  "revision": 1,
+  "status": "failed",
+  "trigger": {
+    "kind": "workflow_call",
+    "payload": null,
+    "callDepth": 1,
+    "parentRun": "morning-check@1:1",
+    "node": "call",
+    "index": 0,
+    "by": "workflow:morning-check"
+  },
+  "outputs": null,
+  "error": "node 'ask_more' failed: SND-GRAPH-135: the run has used 548 of its 100-token budget, so 'ask_more' did not start",
+  "itemId": null,
+  "startedAt": "2026-01-01T00:02:00.0000000Z",
+  "endedAt": "2026-01-01T00:00:00.0000000Z",
+  "nodes": [
+    {
+      "node": "start",
+      "itemIndex": 0,
+      "status": "succeeded",
+      "input": null,
+      "output": {
+        "payload": null,
+        "parentRun": "morning-check@1:1",
+        "callDepth": 1,
+        "by": "workflow:morning-check"
+      },
+      "truncated": false,
+      "error": null,
+      "agent": null,
+      "raw": null,
+      "seconds": null
+    },
+    {
+      "node": "ask",
+      "itemIndex": 0,
+      "status": "succeeded",
+      "input": {
+        "prompt": "Sum up the night"
+      },
+      "output": {
+        "text": "a quiet night"
+      },
+      "truncated": false,
+      "error": null,
+      "agent": null,
+      "raw": null,
+      "seconds": 0
+    },
+    {
+      "node": "ask_more",
+      "itemIndex": 0,
+      "status": "failed",
+      "input": null,
+      "output": null,
+      "truncated": false,
+      "error": "SND-GRAPH-135: the run has used 548 of its 100-token budget, so 'ask_more' did not start",
+      "agent": null,
+      "raw": null,
+      "failure": {
+        "code": "SND-GRAPH-135",
+        "step": "Ask more",
+        "sentence": "Ask more didn't start: the run used its whole token budget.",
+        "fixLabel": "Raise the budget",
+        "fixCommand": "sindri wf edit <slug> --base <n> --file <spec.json> (set budget.tokens)",
+        "secondaryLabel": null,
+        "detail": "SND-GRAPH-135: the run has used 548 of its 100-token budget, so 'ask_more' did not start",
+        "calledRun": null
+      },
+      "seconds": null
+    }
+  ],
+  "tokens": {
+    "used": 548,
+    "budget": 100,
+    "overBudget": true
+  },
+  "triggerKind": "workflow_call"
+}

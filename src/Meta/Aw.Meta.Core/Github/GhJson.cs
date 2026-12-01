@@ -24,6 +24,24 @@ public static class GhJson
         }
     }
 
+    /// <summary>Reads `gh pr view --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName`: one pull request with the fields a listing row holds.</summary>
+    /// <param name="json">The output.</param>
+    /// <param name="number">The pull request number asked for (the output's own number is not read).</param>
+    /// <returns>The pull request, or null when the output is not a JSON object.</returns>
+    public static PrView? Pull(string json, int number)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object ? View(document.RootElement, number) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Reads `gh pr list --json number,state,isDraft,headRefOid,mergeable`.</summary>
     /// <param name="json">The output.</param>
     /// <returns>The pull requests, or null when the output is not a JSON array.</returns>
@@ -36,7 +54,7 @@ public static class GhJson
             return document.RootElement.ValueKind == JsonValueKind.Array
                 ? [.. document.RootElement.EnumerateArray()
                     .Where(item => item.ValueKind == JsonValueKind.Object && item.TryGetProperty("number", out var number) && number.TryGetInt32(out _))
-                    .Select(View)]
+                    .Select(item => View(item, item.GetProperty("number").GetInt32()))]
                 : null;
         }
         catch (JsonException)
@@ -195,8 +213,8 @@ public static class GhJson
     private static JsonElement? Child(JsonElement item, string name) =>
         item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object ? value : null;
 
-    private static PrView View(JsonElement item) => new(
-        item.GetProperty("number").GetInt32(),
+    private static PrView View(JsonElement item, int number) => new(
+        number,
         State(Text(item, "state")),
         Flag(item, "isDraft"),
         Text(item, "headRefOid"),

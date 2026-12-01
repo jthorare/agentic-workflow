@@ -164,11 +164,13 @@ Aw.Meta.Features.InboxDefer.DeferInboxResponse.Until.get -> System.DateTimeOffse
 Aw.Meta.Features.InboxDefer.DeferInboxResponse.Until.init -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.<Clone>$() -> Aw.Meta.Features.InboxDismiss.DismissInboxRequest!
-Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Deconstruct(out Aw.Meta.Core.Ids.MessageId Id, out string! Reason) -> void
-Aw.Meta.Features.InboxDismiss.DismissInboxRequest.DismissInboxRequest(Aw.Meta.Core.Ids.MessageId Id, string! Reason) -> void
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Deconstruct(out Aw.Meta.Core.Ids.MessageId Id, out string! Reason, out bool NotOwner) -> void
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.DismissInboxRequest(Aw.Meta.Core.Ids.MessageId Id, string! Reason, bool NotOwner = false) -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Equals(Aw.Meta.Features.InboxDismiss.DismissInboxRequest? other) -> bool
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Id.get -> Aw.Meta.Core.Ids.MessageId
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Id.init -> void
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.NotOwner.get -> bool
+Aw.Meta.Features.InboxDismiss.DismissInboxRequest.NotOwner.init -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Reason.get -> string!
 Aw.Meta.Features.InboxDismiss.DismissInboxRequest.Reason.init -> void
 Aw.Meta.Features.InboxDismiss.DismissInboxResponse
@@ -1217,6 +1219,8 @@ Aw.Meta.Features.ReportDefect.ReportDefectResponse.Url.get -> string?
 Aw.Meta.Features.ReportDefect.ReportDefectResponse.Url.init -> void
 Aw.Meta.Features.Status.StatusResponse.Defects.get -> string?
 Aw.Meta.Features.Status.StatusResponse.Defects.init -> void
+Aw.Meta.Features.Status.StatusResponse.RecycleStuck.get -> string?
+Aw.Meta.Features.Status.StatusResponse.RecycleStuck.init -> void
 override Aw.Meta.Features.ReportDefect.ReportDefectRequest.Equals(object? obj) -> bool
 override Aw.Meta.Features.ReportDefect.ReportDefectRequest.GetHashCode() -> int
 override Aw.Meta.Features.ReportDefect.ReportDefectRequest.ToString() -> string!
@@ -1407,3 +1411,121 @@ Aw.Meta.Features.Delegate.DelegateResponse.MovedNotice.get -> string?
 Aw.Meta.Features.Delegate.DelegateResponse.MovedNotice.init -> void
 Aw.Meta.Features.Delegate.DelegateResponse.MovedProblem.get -> string?
 Aw.Meta.Features.Delegate.DelegateResponse.MovedProblem.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.<Clone>$() -> Aw.Meta.Features.ProblemSync.SyncProblemsRequest!
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.SyncProblemsRequest(string! Session) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Deconstruct(out string! Session) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Equals(Aw.Meta.Features.ProblemSync.SyncProblemsRequest? other) -> bool
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Session.get -> string!
+Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Session.init -> void
+override Aw.Meta.Features.ProblemSync.SyncProblemsRequest.Equals(object? obj) -> bool
+override Aw.Meta.Features.ProblemSync.SyncProblemsRequest.GetHashCode() -> int
+override Aw.Meta.Features.ProblemSync.SyncProblemsRequest.ToString() -> string!
+static Aw.Meta.Features.ProblemSync.SyncProblemsRequest.operator !=(Aw.Meta.Features.ProblemSync.SyncProblemsRequest? left, Aw.Meta.Features.ProblemSync.SyncProblemsRequest? right) -> bool
+static Aw.Meta.Features.ProblemSync.SyncProblemsRequest.operator ==(Aw.Meta.Features.ProblemSync.SyncProblemsRequest? left, Aw.Meta.Features.ProblemSync.SyncProblemsRequest? right) -> bool
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.<Clone>$() -> Aw.Meta.Features.ProblemSync.SyncProblemsResponse!
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.SyncProblemsResponse(int Opened, int Changed, int Escalated, int Resolved, int Overridden, string? Warning = null) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Deconstruct(out int Opened, out int Changed, out int Escalated, out int Resolved, out int Overridden, out string? Warning) -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Equals(Aw.Meta.Features.ProblemSync.SyncProblemsResponse? other) -> bool
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Opened.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Opened.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Changed.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Changed.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Escalated.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Escalated.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Resolved.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Resolved.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Overridden.get -> int
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Overridden.init -> void
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Warning.get -> string?
+Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Warning.init -> void
+override Aw.Meta.Features.ProblemSync.SyncProblemsResponse.Equals(object? obj) -> bool
+override Aw.Meta.Features.ProblemSync.SyncProblemsResponse.GetHashCode() -> int
+override Aw.Meta.Features.ProblemSync.SyncProblemsResponse.ToString() -> string!
+static Aw.Meta.Features.ProblemSync.SyncProblemsResponse.operator !=(Aw.Meta.Features.ProblemSync.SyncProblemsResponse? left, Aw.Meta.Features.ProblemSync.SyncProblemsResponse? right) -> bool
+static Aw.Meta.Features.ProblemSync.SyncProblemsResponse.operator ==(Aw.Meta.Features.ProblemSync.SyncProblemsResponse? left, Aw.Meta.Features.ProblemSync.SyncProblemsResponse? right) -> bool
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrides.get -> int
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrides.init -> void
+Aw.Meta.Features.Health.HealthResponse.ProblemOverridesCapped.get -> bool
+Aw.Meta.Features.Health.HealthResponse.ProblemOverridesCapped.init -> void
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Features.Health.HealthResponse.ProblemOverrideReasons.init -> void
+Aw.Meta.Features.Health.HealthResponse.StaleBinaries.get -> string?
+Aw.Meta.Features.Health.HealthResponse.StaleBinaries.init -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest
+Aw.Meta.Features.HookCosts.HookCostsRequest.<Clone>$() -> Aw.Meta.Features.HookCosts.HookCostsRequest!
+Aw.Meta.Features.HookCosts.HookCostsRequest.Deconstruct(out string? Session, out System.TimeSpan? Since, out int? Top) -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Equals(Aw.Meta.Features.HookCosts.HookCostsRequest? other) -> bool
+Aw.Meta.Features.HookCosts.HookCostsRequest.HookCostsRequest(string? Session = null, System.TimeSpan? Since = null, int? Top = null) -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Session.get -> string?
+Aw.Meta.Features.HookCosts.HookCostsRequest.Session.init -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Since.get -> System.TimeSpan?
+Aw.Meta.Features.HookCosts.HookCostsRequest.Since.init -> void
+Aw.Meta.Features.HookCosts.HookCostsRequest.Top.get -> int?
+Aw.Meta.Features.HookCosts.HookCostsRequest.Top.init -> void
+override Aw.Meta.Features.HookCosts.HookCostsRequest.Equals(object? obj) -> bool
+override Aw.Meta.Features.HookCosts.HookCostsRequest.GetHashCode() -> int
+override Aw.Meta.Features.HookCosts.HookCostsRequest.ToString() -> string!
+static Aw.Meta.Features.HookCosts.HookCostsRequest.operator !=(Aw.Meta.Features.HookCosts.HookCostsRequest? left, Aw.Meta.Features.HookCosts.HookCostsRequest? right) -> bool
+static Aw.Meta.Features.HookCosts.HookCostsRequest.operator ==(Aw.Meta.Features.HookCosts.HookCostsRequest? left, Aw.Meta.Features.HookCosts.HookCostsRequest? right) -> bool
+Aw.Meta.Features.HookCosts.HookCostsResponse
+Aw.Meta.Features.HookCosts.HookCostsResponse.<Clone>$() -> Aw.Meta.Features.HookCosts.HookCostsResponse!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Deconstruct(out int Sessions, out int Records, out Aw.Meta.Core.HookCosts.HookCostSkips! Skipped, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRow!>! Rows, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>! Over, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>! Notices) -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Equals(Aw.Meta.Features.HookCosts.HookCostsResponse? other) -> bool
+Aw.Meta.Features.HookCosts.HookCostsResponse.HookCostsResponse(int Sessions, int Records, Aw.Meta.Core.HookCosts.HookCostSkips! Skipped, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRow!>! Rows, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>! Over, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>! Notices) -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Sessions.get -> int
+Aw.Meta.Features.HookCosts.HookCostsResponse.Sessions.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Records.get -> int
+Aw.Meta.Features.HookCosts.HookCostsResponse.Records.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Skipped.get -> Aw.Meta.Core.HookCosts.HookCostSkips!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Skipped.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Rows.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookCostRow!>!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Rows.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Over.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookOverEntry!>!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Over.init -> void
+Aw.Meta.Features.HookCosts.HookCostsResponse.Notices.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.HookCosts.HookBudgetNotice!>!
+Aw.Meta.Features.HookCosts.HookCostsResponse.Notices.init -> void
+override Aw.Meta.Features.HookCosts.HookCostsResponse.Equals(object? obj) -> bool
+override Aw.Meta.Features.HookCosts.HookCostsResponse.GetHashCode() -> int
+override Aw.Meta.Features.HookCosts.HookCostsResponse.ToString() -> string!
+static Aw.Meta.Features.HookCosts.HookCostsResponse.operator !=(Aw.Meta.Features.HookCosts.HookCostsResponse? left, Aw.Meta.Features.HookCosts.HookCostsResponse? right) -> bool
+static Aw.Meta.Features.HookCosts.HookCostsResponse.operator ==(Aw.Meta.Features.HookCosts.HookCostsResponse? left, Aw.Meta.Features.HookCosts.HookCostsResponse? right) -> bool
+Aw.Meta.Features.Health.HealthResponse.HookCosts.get -> string?
+Aw.Meta.Features.Health.HealthResponse.HookCosts.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.<Clone>$() -> Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Deconstruct(out string! Path, out string? Reason, out bool Release) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Equals(Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? other) -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.KeepWorktreeRequest(string! Path, string? Reason = null, bool Release = false) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Path.get -> string!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Path.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Reason.get -> string?
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Reason.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Release.get -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Release.init -> void
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.Equals(object? obj) -> bool
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.GetHashCode() -> int
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.ToString() -> string!
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.operator !=(Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? right) -> bool
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest.operator ==(Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeRequest? right) -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.<Clone>$() -> Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Deconstruct(out string! Path, out bool Kept, out string? Reason, out bool WasKept, out string? PreviousReason) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Equals(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? other) -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.KeepWorktreeResponse(string! Path, bool Kept, string? Reason, bool WasKept, string? PreviousReason) -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Path.get -> string!
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Path.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Kept.get -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Kept.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Reason.get -> string?
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Reason.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.WasKept.get -> bool
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.WasKept.init -> void
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.PreviousReason.get -> string?
+Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.PreviousReason.init -> void
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.Equals(object? obj) -> bool
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.GetHashCode() -> int
+override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.ToString() -> string!
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.operator !=(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? right) -> bool
+static Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.operator ==(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? right) -> bool

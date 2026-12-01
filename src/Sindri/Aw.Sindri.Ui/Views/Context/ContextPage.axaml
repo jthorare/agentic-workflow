@@ -117,10 +117,9 @@
 
     <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" RowSpacing="8">
       <StackPanel Spacing="8">
-        <!-- A miss is a plain sentence with its one action, no banner and no red mark (#3677). -->
+        <!-- A miss is a plain sentence, no banner and no red mark (#3677). -->
         <StackPanel x:Name="ContextMiss" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsMiss}">
           <TextBlock Classes="body" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding Problem}" />
-          <Button x:Name="ContextMissClear" Click="OnClearSearch" Content="{Binding SearchClearText}" AutomationProperties.Name="{Binding SearchClearText}" />
         </StackPanel>
         <Border x:Name="ContextProblem" Classes="refusal" IsVisible="{Binding ShowBanner}" AutomationProperties.Name="{Binding Problem}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <StackPanel Orientation="Horizontal" Spacing="10">
@@ -189,7 +188,7 @@
         </Panel>
         <!-- The pages in no concept, over the concept cards on the right; the close button and Esc close it. -->
         <Panel IsVisible="{Binding ShowNoConcept}" HorizontalAlignment="Right">
-          <wv:PagesSectionView x:Name="NoConceptPages" DataContext="{Binding NoConceptPages}" VerticalAlignment="Stretch" Margin="14" />
+          <wv:PagesSectionView x:Name="NoConceptPages" DataContext="{Binding NoConceptPages}" Width="440" VerticalAlignment="Stretch" Margin="14" />
         </Panel>
         <!-- The page's first state: the whole map, read when the page opens (whole-map spec §3.1); a query's neighbourhood replaces it for now. -->
         <Panel x:Name="WholeMapHost" IsVisible="{Binding ShowWhole}">
@@ -242,13 +241,15 @@
           <fv:FileMapTree x:Name="FileMapHost" DataContext="{Binding FileMap}" />
         </Border>
         <Border x:Name="ContextInspector" IsVisible="{Binding InspectorOpen}" ClipToBounds="True" HorizontalAlignment="Right" Width="480" Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1,0,0,0">
-          <!-- No ScrollViewer here: while the inspector is hidden its template is never applied, so the hosts would not be in the visual tree. -->
-          <StackPanel Spacing="{StaticResource Size.PanelGap}">
-            <rv:MapReviewPanel x:Name="ReviewHost" DataContext="{Binding Review}" />
-            <nv:NodeCard x:Name="NodeHost" DataContext="{Binding Node}" />
-            <sv:SourcesPanel x:Name="SourcesHost" DataContext="{Binding Sources}" />
-            <cv:CodeCallsPanel x:Name="CodeHost" DataContext="{Binding Code}" />
-          </StackPanel>
+          <!-- The inspector scrolls so the code lens stays reachable at any height; a hidden ScrollViewer never applies its template, so host lookups go through the logical tree. -->
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="{StaticResource Size.PanelGap}">
+              <rv:MapReviewPanel x:Name="ReviewHost" DataContext="{Binding Review}" />
+              <nv:NodeCard x:Name="NodeHost" DataContext="{Binding Node}" />
+              <sv:SourcesPanel x:Name="SourcesHost" DataContext="{Binding Sources}" />
+              <cv:CodeCallsPanel x:Name="CodeHost" DataContext="{Binding Code}" />
+            </StackPanel>
+          </ScrollViewer>
         </Border>
       </Panel>
       <!-- The one key-hint row under the list (#3677). -->

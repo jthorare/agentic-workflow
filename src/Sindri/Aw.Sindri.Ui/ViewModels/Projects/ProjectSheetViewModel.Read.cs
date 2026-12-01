@@ -57,6 +57,7 @@ internal sealed partial class ProjectSheetViewModel
         Description = string.IsNullOrWhiteSpace(card.Description) ? null : card.Description;
         Notes = string.IsNullOrWhiteSpace(card.Notes) ? null : card.Notes;
         Links = [.. card.Links.Select(Link)];
+        Sources = ProjectSourceText.Chips(card.Branches, card.Items);
         Repos = [.. card.Repos.Select(Repo)];
         if (!keepPick || SelectedState is null)
         {
@@ -77,7 +78,7 @@ internal sealed partial class ProjectSheetViewModel
         FinishedText = card.FinishedAt is { } finished ? Labels.ProjectFinishedOn(card.State, finished) : null;
     }
 
-    // What the origin allows: a led card only hides, an attached or hand-made one edits, sets its state and is removed, a hidden one only comes back.
+    // What the origin allows: a led card hides and takes typed sources and notes (#4509), an attached or hand-made one edits, sets its state and is removed, a hidden one only comes back.
     private void DrawActions(ProjectCardView card, bool hidden)
     {
         var attached = string.Equals(card.Origin, "attached", StringComparison.Ordinal);
@@ -86,7 +87,8 @@ internal sealed partial class ProjectSheetViewModel
         CanEdit = CanSetState = CanRemove = owned;
         CanEditName = owned && handMade;
         CanClearState = owned && attached && card.StateSetByOwner;
-        CanHide = !hidden && string.Equals(card.Origin, "led", StringComparison.Ordinal);
+        CanHide = EditsInLinear = !hidden && string.Equals(card.Origin, "led", StringComparison.Ordinal);
+        CanEditSources = owned || EditsInLinear;
         CanUnhide = hidden;
     }
 
@@ -149,8 +151,9 @@ internal sealed partial class ProjectSheetViewModel
         _one = null;
         (Heading, StateText, ProblemText, Note, SaveError, RemoveQuestion, Announcement) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         (OriginChip, HealthWord, LeadText, TargetText, IssuesText, PrsText, ActivityText, FinishedText, Description, Notes) = (null, null, null, null, null, null, null, null, null, null);
-        (Links, Repos, SelectedState) = ([], [], null);
+        (Links, Repos, Sources, SelectedState) = ([], [], [], null);
         (CanEdit, CanEditName, CanSetState, CanClearState, CanRemove, CanHide, CanUnhide) = (false, false, false, false, false, false, false);
+        (CanEditSources, EditsInLinear) = (false, false);
         (IsEditing, IsConflict, IsConfirmingRemove) = (false, false, false);
     }
 }

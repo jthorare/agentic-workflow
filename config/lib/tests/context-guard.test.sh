@@ -9,6 +9,7 @@ trap __aw_tmp_clean EXIT
 . "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/test-grep.sh"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$DIR/../../hooks/context-guard.sh"
+unset AW_META_LANE   # a lane caller must not turn the feed off for the rows below
 
 # A real assistant transcript line, in the REAL message.usage key order
 # (input_tokens, cache_creation_input_tokens, cache_read_input_tokens,
@@ -256,7 +257,106 @@ test_digest_dir_override_and_default() {
   echo "PASS: test_digest_dir_override_and_default"
 }
 
+# Issue 4664: past the threshold the full check also writes the problem feed ($AW_STATE_DIR/problem-feed/context-guard/<sid>.json).
+feed_file() { printf '%s/problem-feed/context-guard/%s.json' "$1" "$2"; }
+
+test_feed_is_written_past_the_threshold_and_grows_with_each_nudge() {
+  local cfg state st transcript f; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  local in="{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}"
+  AW_STATE_DIR="$st" run_hook "$in" "$cfg" "$state" 100 > /dev/null
+  f="$(feed_file "$st" s1)"
+  [ "$(jq -c '[.version, .policy, .session, (.problems | length)]' "$f" 2>/dev/null)" = '[1,"context-guard/1","s1",1]' ] \
+    || { echo "FAIL: feed shape wrong: $(cat "$f" 2>&1)"; exit 1; }
+  [ "$(jq -c '.problems | to_entries[0].value | [.key, .kind, .resource, .tool, .failures, .advisories, .denies]' "$f")" = '["s1|context-high|main|context-guard/1","context-high","main","",1,1,0]' ] \
+    || { echo "FAIL: problem wrong: $(cat "$f")"; exit 1; }
+  head -c 500 /dev/zero | tr '\0' ' ' >> "$transcript"
+  AW_STATE_DIR="$st" run_hook "$in" "$cfg" "$state" 100 > /dev/null
+  [ "$(jq -c '.problems | to_entries[0].value | [.failures, .advisories]' "$f")" = '[2,2]' ] \
+    || { echo "FAIL: the second nudge should count 2: $(cat "$f")"; exit 1; }
+  echo "PASS: test_feed_is_written_past_the_threshold_and_grows_with_each_nudge"
+}
+
+# The feed file's key format is spelled in the hook's jq program and in aw-meta's tests. Both pin the same checked-in file:
+# this test compares what the real hook writes (updatedAt normalized) with it, and SyncProblemsTests in
+# tests/Aw.Meta.Tests/ProblemSync parses it through the real SyncProblemsService.
+test_feed_file_matches_the_golden_fixture_aw_meta_parses() {
+  local cfg state st transcript golden; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  golden="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tests/Aw.Meta.Tests/ProblemSync/Golden/context-guard-feed.json"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
+  [ "$(jq -c '.updatedAt = "<ts>"' "$(feed_file "$st" s1)")" = "$(cat "$golden")" ] \
+    || { echo "FAIL: the hook's feed file differs from $golden: $(cat "$(feed_file "$st" s1)")"; exit 1; }
+  echo "PASS: test_feed_file_matches_the_golden_fixture_aw_meta_parses"
+}
+
+test_feed_holds_one_session_key_for_the_lead_and_a_subagent() {
+  # A subagent's hook reads the lead's transcript, so its tokens are the session's: the lead and a subagent share one key.
+  local cfg state st transcript f; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
+  usage_line 5000 260000 >> "$transcript"
+  AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"agent_id\":\"a1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
+  f="$(feed_file "$st" s1)"
+  [ "$(jq -c '[.problems[] | [.key, .resource, .failures]]' "$f")" = '[["s1|context-high|main|context-guard/1","main",2]]' ] \
+    || { echo "FAIL: the lead and a subagent should share one session key: $(cat "$f")"; exit 1; }
+  echo "PASS: test_feed_holds_one_session_key_for_the_lead_and_a_subagent"
+}
+
+test_feed_problem_is_dropped_when_a_full_check_is_under_the_threshold() {
+  local cfg state st transcript f; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  local in="{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}"
+  AW_STATE_DIR="$st" run_hook "$in" "$cfg" "$state" 100 > /dev/null
+  usage_line 5000 1000 >> "$transcript"   # a /clear or a handoff: the last assistant turn is small again
+  AW_STATE_DIR="$st" run_hook "$in" "$cfg" "$state" 100 > /dev/null
+  f="$(feed_file "$st" s1)"
+  [ "$(jq -c '.problems' "$f" 2>/dev/null)" = '{}' ] || { echo "FAIL: the problem should be dropped: $(cat "$f" 2>&1)"; exit 1; }
+  echo "PASS: test_feed_problem_is_dropped_when_a_full_check_is_under_the_threshold"
+}
+
+test_under_the_threshold_with_no_feed_file_writes_nothing() {
+  local cfg state st transcript; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 1000 > "$transcript"
+  AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
+  [ ! -e "$st/problem-feed" ] || { echo "FAIL: a small session must not make a feed folder"; exit 1; }
+  echo "PASS: test_under_the_threshold_with_no_feed_file_writes_nothing"
+}
+
+test_skip_path_writes_no_feed() {
+  local cfg state st transcript out; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100 > /dev/null
+  rm -rf "$st/problem-feed"
+  out="$(AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100000)"   # no growth: the skip path
+  [ -z "$out" ] && [ ! -e "$st/problem-feed" ] || { echo "FAIL: the skip path must write nothing, got: $out"; exit 1; }
+  echo "PASS: test_skip_path_writes_no_feed"
+}
+
+test_a_lane_session_nudges_but_writes_no_feed() {
+  local cfg state st transcript out; cfg="$(mktemp -d)"; state="$(mktemp -d)"; st="$(mktemp -d)"
+  echo '{"thresholdTokens": 200000}' > "$cfg/config.json"
+  transcript="$(mktemp -d)/t.jsonl"; usage_line 5000 250000 > "$transcript"
+  out="$(AW_META_LANE=api AW_STATE_DIR="$st" run_hook "{\"session_id\":\"s1\",\"transcript_path\":\"$transcript\"}" "$cfg" "$state" 100)"
+  echo "$out" | jq -e '.hookSpecificOutput.additionalContext' > /dev/null || { echo "FAIL: the lane still gets the nudge, got: $out"; exit 1; }
+  [ ! -e "$st/problem-feed" ] || { echo "FAIL: aw-meta watch covers lanes; no feed file"; exit 1; }
+  echo "PASS: test_a_lane_session_nudges_but_writes_no_feed"
+}
+
 test_large_tool_result_after_last_assistant_line_still_reads_tokens
 test_over_1mb_trailing_content_still_reads_tokens
 test_digest_dir_override_and_default
+test_feed_is_written_past_the_threshold_and_grows_with_each_nudge
+test_feed_file_matches_the_golden_fixture_aw_meta_parses
+test_feed_holds_one_session_key_for_the_lead_and_a_subagent
+test_feed_problem_is_dropped_when_a_full_check_is_under_the_threshold
+test_under_the_threshold_with_no_feed_file_writes_nothing
+test_skip_path_writes_no_feed
+test_a_lane_session_nudges_but_writes_no_feed
 echo "All context-guard tests passed."

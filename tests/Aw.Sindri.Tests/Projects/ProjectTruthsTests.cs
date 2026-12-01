@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Projects.Sources;
 using Aw.Sindri.Core.Projects.Truth;
 using Aw.Sindri.Core.Projects.TruthSources;
 using Aw.Sindri.Core.Reviews;
@@ -23,6 +24,11 @@ public sealed class ProjectTruthsTests
     private static ReviewPull Pull(int number, string repo = Api, bool draft = false, string[]? requested = null, string sha = "abc", ReviewedAt[]? reviews = null) =>
         new(repo, number, $"PR {number.ToString(CultureInfo.InvariantCulture)}", "sam", draft, _now.AddDays(-5), _now.AddDays(-1), sha, requested ?? [], reviews ?? [], ReviewersRead: true, [], $"https://github.com/{repo}/pull/{number.ToString(CultureInfo.InvariantCulture)}");
 
+    // #4333: a PR the forge says cannot merge (Mergeable false) or that has a reviewer's latest review at CHANGES_REQUESTED; null is unknown and counts for neither
+    private static ReviewPull Conflicted(int number) => Pull(number) with { Mergeable = false };
+
+    private static ReviewPull Changes(int number) => Pull(number) with { Reviews = [new ReviewedAt("sam", "abc", NewCommits: 0, State: "CHANGES_REQUESTED")] };
+
     private static string Key(int number, string repo = Api) => $"{repo}#{number.ToString(CultureInfo.InvariantCulture)}";
 
     // every pull gets a passing summary of its head unless 'summaries' overrides it or 'unchecked' leaves it out
@@ -33,7 +39,8 @@ public sealed class ProjectTruthsTests
         IReadOnlyList<ProjectTruthItem>? items = null,
         IReadOnlyList<ProjectTruthAgent>? agents = null,
         bool noSummaries = false,
-        string? owner = null)
+        string? owner = null,
+        DateTimeOffset? now = null)
     {
         var all = new Dictionary<string, ReviewSummary>(StringComparer.Ordinal);
         foreach (var pull in pulls ?? [])
@@ -49,7 +56,7 @@ public sealed class ProjectTruthsTests
             all[key] = summary;
         }
 
-        return new(sources ?? _apiOnly, new ProjectTruthFacts(pulls ?? [], all, items ?? [], agents ?? [], owner));
+        return new(sources ?? _apiOnly, new ProjectTruthFacts(pulls ?? [], all, items ?? [], agents ?? [], owner), now);
     }
 
     private static ReviewSummary Red(DateTimeOffset at) => new("abc", ReviewCi.Fail, RequiredOpen: null, at);
@@ -64,6 +71,38 @@ public sealed class ProjectTruthsTests
 
         Assert.Equal(_webPull, sources.PullUrls.ToArray());
         Assert.Equal(_apiAndInfra, sources.Repos.Order(StringComparer.Ordinal).ToArray());
+    }
+
+    // #4333: a project names a branch, or a branch prefix, with a real github.com link: its tree page, or the branch search
+    [Fact]
+    public void Sources_read_a_branch_page_and_a_branch_search_as_a_branch_and_a_prefix_and_a_branch_name_may_hold_slashes()
+    {
+        var sources = ProjectTruths.SourcesOf(
+            ["https://github.com/acme/api/tree/feat/login-form", "https://github.com/acme/api/branches/all?query=feat%2Flogin", "https://github.com/acme/web/tree/main/", "https://github.com/acme/web/tree/", "https://github.com/acme/web/branches/all"],
+            linearRepos: [],
+            profileRepos: []);
+
+        Assert.Empty(sources.Repos);
+        Assert.Equal([new BranchSource("acme/api", "feat/login-form", IsPrefix: false), new BranchSource("acme/api", "feat/login", IsPrefix: true), new BranchSource("acme/web", "main", IsPrefix: false)], sources.Branches);
+    }
+
+    [Fact]
+    public void A_pr_counts_for_a_project_that_names_its_head_branch_or_a_prefix_of_it_in_that_repo_only()
+    {
+        BranchSource[] named = [new("acme/api", "feat/login-form", IsPrefix: false), new("acme/api", "fix/", IsPrefix: true)];
+        ReviewPull[] pulls =
+        [
+            Pull(1) with { HeadRef = "feat/login-form" },
+            Pull(2) with { HeadRef = "feat/login-form-2" },
+            Pull(3) with { HeadRef = "fix/crash-on-open" },
+            Pull(4) with { HeadRef = null },
+            Pull(5, Web) with { HeadRef = "feat/login-form" },
+            Pull(6) with { HeadRef = "FEAT/login-form" },
+        ];
+
+        var truth = ProjectTruths.Build(Inputs(sources: new ProjectSources([], [], named), pulls: pulls));
+
+        Assert.Equal([1, 3], truth.OpenPrs.Select(static p => p.Number).Order());
     }
 
     [Fact]
@@ -110,6 +149,30 @@ public sealed class ProjectTruthsTests
 
         var pr = truth.OpenPrs.Single();
         Assert.Equal((ProjectPrState.CiRed, (DateTimeOffset?)at), (pr.State, pr.DecidedAt));
+    }
+
+    // #4506: the age is the failing check's own completed time when the CI read carried one, else when Sindri first saw the head red
+    [Fact]
+    public void A_red_prs_age_comes_from_when_its_failing_check_completed_not_from_when_sindri_first_saw_it()
+    {
+        var summary = new ReviewSummary("abc", ReviewCi.Fail, RequiredOpen: null, _now.AddHours(-1), FailedAt: _now.AddDays(-3));
+        var truth = ProjectTruths.Build(Inputs(pulls: [Pull(1)], summaries: new Dictionary<string, ReviewSummary>(StringComparer.Ordinal) { [Key(1)] = summary }, now: _now));
+
+        var pr = truth.OpenPrs.Single();
+
+        Assert.Equal((ProjectPrState.CiRed, (DateTimeOffset?)_now.AddDays(-3)), (pr.State, pr.DecidedAt));
+        Assert.Equal("At risk: 1 of 1 PR red for 3 d", truth.Health!.Reason.Replace("Off track", "At risk", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_red_prs_age_reads_from_when_it_was_first_seen_when_no_failing_check_carried_a_time()
+    {
+        var summary = new ReviewSummary("abc", ReviewCi.Fail, RequiredOpen: null, _now.AddHours(-1), FailedAt: null);
+
+        var truth = ProjectTruths.Build(Inputs(pulls: [Pull(1)], summaries: new Dictionary<string, ReviewSummary>(StringComparer.Ordinal) { [Key(1)] = summary }, now: _now));
+
+        Assert.Equal((DateTimeOffset?)_now.AddHours(-1), truth.OpenPrs.Single().DecidedAt);
+        Assert.EndsWith("red for 1 h", truth.Health!.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -208,6 +271,81 @@ public sealed class ProjectTruthsTests
         var truth = ProjectTruths.Build(Inputs(pulls: pulls, summaries: summaries));
 
         Assert.Equal((ProjectTruthLevel.AtRisk, "At risk: 3 of 9 PRs red"), (truth.Health!.Level, truth.Health.Reason));
+    }
+
+    // #4333: the reason says how long the oldest red PR has been red, from the CI summary's own time and the page's clock
+    [Theory]
+    [InlineData(259_200, "At risk: 3 of 9 PRs red for 3 d")]
+    [InlineData(18_000, "At risk: 3 of 9 PRs red for 5 h")]
+    [InlineData(900, "At risk: 3 of 9 PRs red for 15 min")]
+    [InlineData(20, "At risk: 3 of 9 PRs red for under 1 min")]
+    public void Health_names_how_long_the_oldest_red_pr_has_been_red(int oldestSeconds, string reason)
+    {
+        ReviewPull[] pulls = [.. Enumerable.Range(1, 9).Select(static n => Pull(n))];
+        var oldest = _now.AddSeconds(-oldestSeconds);
+        var summaries = new Dictionary<string, ReviewSummary>(StringComparer.Ordinal) { [Key(1)] = Red(_now), [Key(2)] = Red(oldest), [Key(3)] = Red(_now.AddSeconds(-oldestSeconds / 2)) };
+
+        var truth = ProjectTruths.Build(Inputs(pulls: pulls, summaries: summaries, now: _now));
+
+        Assert.Equal((ProjectTruthLevel.AtRisk, reason), (truth.Health!.Level, truth.Health.Reason));
+    }
+
+    [Fact]
+    public void Health_age_comes_before_the_unchecked_tail_and_also_reads_on_an_off_track_project()
+    {
+        ReviewPull[] pulls = [.. Enumerable.Range(1, 3).Select(static n => Pull(n))];
+        var summaries = new Dictionary<string, ReviewSummary>(StringComparer.Ordinal) { [Key(1)] = Red(_now.AddDays(-2)), [Key(2)] = Red(_now.AddDays(-4)) };
+        var open = Inputs(pulls: pulls, summaries: summaries, now: _now);
+        var facts = open.Facts with { Summaries = open.Facts.Summaries.Where(static e => e.Key != Key(3)).ToDictionary(static e => e.Key, static e => e.Value, StringComparer.Ordinal) };
+
+        var truth = ProjectTruths.Build(open with { Facts = facts });
+
+        Assert.Equal((ProjectTruthLevel.OffTrack, "Off track: 2 of 3 PRs red for 4 d, 1 not checked yet"), (truth.Health!.Level, truth.Health.Reason));
+    }
+
+    [Fact]
+    public void Health_age_is_left_out_when_the_page_gave_no_clock_or_no_red_pr_has_a_time()
+    {
+        ReviewPull[] pulls = [.. Enumerable.Range(1, 9).Select(static n => Pull(n))];
+        var summaries = Enumerable.Range(1, 3).ToDictionary(static n => Key(n), _ => Red(_now.AddDays(-2)), StringComparer.Ordinal);
+
+        var without = ProjectTruths.Build(Inputs(pulls: pulls, summaries: summaries));
+
+        Assert.Equal("At risk: 3 of 9 PRs red", without.Health!.Reason);
+    }
+
+    [Fact]
+    public void Health_says_how_many_prs_have_conflicts_and_changes_requested_after_the_red_part_and_before_the_unchecked_tail()
+    {
+        ReviewPull[] pulls = [Pull(1), Pull(2), Conflicted(3), Conflicted(4), Changes(5), Pull(6), Pull(7), Pull(8), Pull(9)];
+        var summaries = new Dictionary<string, ReviewSummary>(StringComparer.Ordinal) { [Key(1)] = Red(_now.AddDays(-3)) };
+        var open = Inputs(pulls: pulls, summaries: summaries, now: _now);
+        var facts = open.Facts with { Summaries = open.Facts.Summaries.Where(static e => e.Key != Key(9)).ToDictionary(static e => e.Key, static e => e.Value, StringComparer.Ordinal) };
+
+        var truth = ProjectTruths.Build(open with { Facts = facts });
+
+        Assert.Equal((ProjectTruthLevel.AtRisk, "At risk: 1 of 9 PRs red for 3 d, 2 with conflicts, 1 changes requested, 1 not checked yet"), (truth.Health!.Level, truth.Health.Reason));
+    }
+
+    [Fact]
+    public void Health_without_a_red_pr_names_the_blocked_ones_and_a_pr_that_is_unknown_to_the_forge_counts_for_neither()
+    {
+        ReviewPull[] pulls = [Conflicted(1), Changes(2), Pull(3) with { Mergeable = null }, Pull(4) with { Reviews = [new ReviewedAt("sam", "abc", NewCommits: 0, State: null)] }, Pull(5), Pull(6), Pull(7), Pull(8), Pull(9)];
+
+        var truth = ProjectTruths.Build(Inputs(pulls: pulls));
+
+        Assert.Equal((ProjectTruthLevel.AtRisk, "At risk: 2 of 9 PRs blocked: 1 with conflicts, 1 changes requested"), (truth.Health!.Level, truth.Health.Reason));
+    }
+
+    [Fact]
+    public void Health_counts_a_pr_that_is_red_and_conflicted_once_and_a_draft_not_at_all()
+    {
+        ReviewPull[] pulls = [Conflicted(1), Pull(2), Pull(3) with { Draft = true, Mergeable = false }];
+        var summaries = new Dictionary<string, ReviewSummary>(StringComparer.Ordinal) { [Key(1)] = Red(_now.AddHours(-2)) };
+
+        var truth = ProjectTruths.Build(Inputs(pulls: pulls, summaries: summaries, now: _now));
+
+        Assert.Equal((ProjectTruthLevel.OffTrack, "Off track: 1 of 2 PRs red for 2 h, 1 with conflicts"), (truth.Health!.Level, truth.Health.Reason));
     }
 
     [Fact]

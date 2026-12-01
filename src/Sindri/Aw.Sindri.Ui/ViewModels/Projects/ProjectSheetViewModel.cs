@@ -125,7 +125,7 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>The state chips: a row, the picked one marked; a press saves the state at once.</summary>
     public IReadOnlyList<ProjectStateChip> StateChips => [.. StateChoices.Select(c => new ProjectStateChip(c, c == SelectedState))];
 
-    /// <summary>True when the card takes edits (attached or hand-made, not hidden).</summary>
+    /// <summary>True when the card takes every edit, its links and target too (attached or hand-made, not hidden); a led card has <see cref="CanEditSources"/> only.</summary>
     public bool CanEdit { get; private set => Set(ref field, value); }
 
     /// <summary>True when the name is editable (hand-made).</summary>
@@ -147,7 +147,15 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     public bool CanUnhide { get; private set => Set(ref field, value); }
 
     /// <summary>True while the edit form is open.</summary>
-    public bool IsEditing { get; private set => Set(ref field, value); }
+    public bool IsEditing
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsReadBlock));
+        }
+    }
 
     /// <summary>The form's name.</summary>
     public string EditName { get; set => Set(ref field, value); } = string.Empty;
@@ -238,20 +246,15 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>Opens the edit form with the card's values.</summary>
     internal void BeginEdit()
     {
-        if (_one is not { } one || !CanEdit)
+        if (_one is not { } one || !CanEditSources)
         {
             return;
         }
 
         (EditName, EditTarget, EditLinks, EditNotes) = (one.Project.Name, one.Project.Target ?? string.Empty, string.Join('\n', OwnerLinks(one.Project)), one.Project.Notes ?? string.Empty);
+        (EditBranches, EditItems) = (string.Join('\n', ProjectSourceText.Lines(one.Project.Branches)), string.Join('\n', one.Project.Items ?? []));
         (SaveError, IsConflict, IsEditing) = (string.Empty, false, true);
     }
-
-    /// <summary>The note in the edit form (#3719: one Save for every field).</summary>
-    public string EditNotes { get; set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>Closes the form without saving.</summary>
-    internal void CancelEdit() => (IsEditing, SaveError, IsConflict) = (false, string.Empty, false);
 
     /// <summary>Asks "Remove … from your page?"; focus goes to Keep.</summary>
     internal void AskRemove()

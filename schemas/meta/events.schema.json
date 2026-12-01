@@ -62,7 +62,7 @@
         "kind": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
-          "description": "Dotted lower-case. Known kinds: obligation.opened, obligation.closed, context.high, context.ok, lane.down, lane.up, usage.limited, usage.ok, merge.recorded, heavy.wait.long, job.started, job.ended, box.health."
+          "description": "Dotted lower-case. Known kinds: obligation.opened, obligation.closed, context.high, context.ok, lane.down, lane.up, usage.limited, usage.ok, merge.recorded, heavy.wait.long, job.started, job.ended, box.health, problem.opened, problem.changed, problem.escalated, problem.resolved, problem.overridden."
         },
         "lane": {
           "type": [
@@ -526,6 +526,193 @@
                   },
                   "disk_free_mb": {
                     "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "problem.opened",
+                  "problem.escalated",
+                  "problem.resolved"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "type": "object",
+                "required": [
+                  "session",
+                  "key",
+                  "kind",
+                  "resource",
+                  "tool",
+                  "failures",
+                  "denies",
+                  "advisories",
+                  "tier"
+                ],
+                "properties": {
+                  "session": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "resource": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  },
+                  "failures": {
+                    "type": "integer"
+                  },
+                  "denies": {
+                    "type": "integer"
+                  },
+                  "advisories": {
+                    "type": "integer"
+                  },
+                  "tier": {
+                    "enum": [
+                      "1",
+                      "2-3",
+                      "4+"
+                    ]
+                  },
+                  "distinct_errors": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "problem.changed"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "type": "object",
+                "required": [
+                  "session",
+                  "key",
+                  "kind",
+                  "resource",
+                  "tool",
+                  "failures",
+                  "denies",
+                  "advisories",
+                  "tier",
+                  "previous_kind",
+                  "previous_tier"
+                ],
+                "properties": {
+                  "session": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "resource": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  },
+                  "failures": {
+                    "type": "integer"
+                  },
+                  "denies": {
+                    "type": "integer"
+                  },
+                  "advisories": {
+                    "type": "integer"
+                  },
+                  "tier": {
+                    "enum": [
+                      "1",
+                      "2-3",
+                      "4+"
+                    ]
+                  },
+                  "distinct_errors": {
+                    "type": "integer"
+                  },
+                  "previous_kind": {
+                    "type": "string"
+                  },
+                  "previous_tier": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "problem.overridden"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "type": "object",
+                "required": [
+                  "session",
+                  "hash",
+                  "kind",
+                  "reason",
+                  "at"
+                ],
+                "properties": {
+                  "session": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
                   }
                 }
               }

@@ -1,4 +1,5 @@
 using Aw.Judge.Core.Ids;
+using Aw.Judge.Core.Providers;
 
 namespace Aw.Judge.Core.Decisions;
 
@@ -49,6 +50,15 @@ public sealed record DecisionRecord
 
     /// <summary>How it ended.</summary>
     public required DecisionOutcome Outcome { get; init; }
+
+    /// <summary>
+    /// The tokens and model the deciding provider's CLI reported, or null when it reported none (unknown, never 0): a rule, Jev,
+    /// an escalation, or a CLI that prints no usage. Kept on the decision row, so it outlives the detail row's pruning.
+    /// </summary>
+    public ProviderUsage? Usage { get; init; }
+
+    /// <summary>The hook call the question came from (AW_HOOK_CALL), or null when the variable was unset or malformed.</summary>
+    public HookCall? HookCall { get; init; }
 
     /// <summary>The detail row, or null when it was never written or has been pruned.</summary>
     public DecisionDetails? Details { get; init; }
