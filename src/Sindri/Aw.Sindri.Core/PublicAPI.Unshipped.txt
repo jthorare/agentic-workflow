@@ -25868,3 +25868,12 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Home.HomeWeights
+Aw.Sindri.Core.Home.HomeWeights.HomeWeights(System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Home.HomeKind, int>! overrides) -> void
+Aw.Sindri.Core.Home.HomeWeights.Of(Aw.Sindri.Core.Home.HomeKind kind) -> int
+static Aw.Sindri.Core.Home.HomeWeights.Default.get -> Aw.Sindri.Core.Home.HomeWeights!
+Aw.Sindri.Core.Home.HomeRanker
+const Aw.Sindri.Core.Home.HomeRanker.MaxBlocks = 99 -> int
+const Aw.Sindri.Core.Home.HomeRanker.MaxBlocksList = 20 -> int
+const Aw.Sindri.Core.Home.HomeRanker.MaxHops = 3 -> int
+static Aw.Sindri.Core.Home.HomeRanker.Compute(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeEdge!>! edges, Aw.Sindri.Core.Home.HomeWeights! weights) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>!

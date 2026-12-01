@@ -1,0 +1,12 @@
+{
+  "edges": [
+    { "from": "lane:recycle:meta", "to": "gh:ready:jthorare/agentic-workflow#3099", "edge": "item-of" },
+    { "from": "lane:recycle:meta", "to": "gh:ready:jthorare/agentic-workflow#3101", "edge": "item-of" },
+    { "from": "gh:ready:jthorare/agentic-workflow#3099", "to": "gh:ready:jthorare/agentic-workflow#3101", "edge": "merge-order" },
+    { "from": "gh:ready:jthorare/agentic-workflow#3101", "to": "linear:issue:ENG-3040", "edge": "closes" },
+    { "from": "gh:review:jthorare/agentic-workflow#3120", "to": "linear:issue:ENG-3055", "edge": "closes" },
+    { "from": "gh:review:jthorare/agentic-workflow#3120", "to": "gh:pr:jthorare/agentic-workflow#3125", "edge": "stacked" },
+    { "from": "lane:recycle:ideas", "to": "gh:pr:jthorare/agentic-workflow#3078", "edge": "item-of" },
+    { "from": "lane:recycle:ideas", "to": "linear:issue:ENG-3014", "edge": "item-of" }
+  ]
+}
