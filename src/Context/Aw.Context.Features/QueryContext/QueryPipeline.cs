@@ -78,9 +78,14 @@ internal sealed partial class QueryPipeline(IScrubberFactory scrubberFactory, II
 
         var notes = await AnswerNotes(graph, (fetched.Count, degraded, searched.Notes), cancellationToken).ConfigureAwait(false);
         var versions = await Versions(fetched, sources, deadline, degraded, cancellationToken).ConfigureAwait(false);
-        var built = new ResultAssembly(scrubbers.Value.Egress, QueryId.From("q_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), clock.GetUtcNow())
-            .Build(request.Query, new RecordPart(fetched, versions, degraded), DemotedLast(graph, request.Scope.Repos));
-        return built with { Filtered = DemotedFiles.Counts(CodeKeys(graph), request.Scope.Repos), Notes = notes, Matches = matches };
+        return Assembled(request, (scrubbers.Value.Egress, graph), new RecordPart(fetched, versions, degraded), (notes, matches));
+    }
+
+    private ContextResult Assembled(QueryContextRequest request, (IEgressScrubber Egress, GraphPart Graph) scrub, RecordPart part, (IReadOnlyList<string>? Notes, RecordMatches? Matches) answer)
+    {
+        var built = new ResultAssembly(scrub.Egress, QueryId.From("q_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), clock.GetUtcNow())
+            .Build(request.Query, part, DemotedLast(scrub.Graph, request.Scope.Repos));
+        return built with { Filtered = DemotedFiles.Counts(CodeKeys(scrub.Graph), request.Scope.Repos), Notes = answer.Notes, Matches = answer.Matches };
     }
 
     // The page of ranked records the caller reads (#3370): no window reads every match (#938). An item question whose key no sync
