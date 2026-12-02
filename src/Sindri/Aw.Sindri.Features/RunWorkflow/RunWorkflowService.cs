@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Graph.Schedule;
+using Aw.Sindri.Core.Graph.Triggers;
 using Aw.Sindri.Core.Graph.Validation;
 
 namespace Aw.Sindri.Features.RunWorkflow;
@@ -29,7 +29,6 @@ namespace Aw.Sindri.Features.RunWorkflow;
 internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, IGraphLaunchRuns launches, ICallerContextAccessor callers, TimeProvider clock, IWorkflowChecker checker)
     : IService<RunWorkflowRequest, RunWorkflowResponse>
 {
-    private const string TriggerKind = WorkflowRunNumbers.Manual;
     private const int Page = 200;
     private const string SetupActor = "service:setup";
     private static readonly WorkflowSlug _helloSindri = WorkflowSlug.From("hello-sindri");
@@ -37,7 +36,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
     public async ValueTask<Result<RunWorkflowResponse>> Handle(RunWorkflowRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var payload = Payload(request.Payload);
+        var payload = ManualTrigger.Payload(request.Payload);
         if (payload.IsError)
         {
             return payload.Error;
@@ -71,7 +70,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
             return revision.Error;
         }
 
-        var trigger = HandTrigger(revision.Value, payload.Value, request.By);
+        var trigger = ManualTrigger.Build(revision.Value, payload.Value, request.By, clock.GetUtcNow());
         return await Start(new Trigger(record, revision.Value, trigger.ToJsonString()), cancellationToken).ConfigureAwait(false);
     }
 
@@ -92,17 +91,6 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);
         var result = validator.Validate(revision.Value.Spec, GraphMode.Activate);
         return result.Passed ? revision : SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Select(static f => f.ToString())));
-    }
-
-    private JsonObject HandTrigger(WorkflowRevision revision, JsonObject? payload, string by)
-    {
-        var trigger = new JsonObject { ["kind"] = TriggerKind, ["payload"] = payload, ["by"] = by };
-        if (revision.Spec.Nodes.FirstOrDefault(static n => string.Equals(n.Type, "schedule", StringComparison.Ordinal)) is { } schedule)
-        {
-            ScheduleStamp.Add(trigger, clock.GetUtcNow(), ScheduleStamp.ZoneOf(schedule));   // why: a hand start has no tick; the schedule node's outputs read the start time in the node's zone (#3569)
-        }
-
-        return trigger;
     }
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
@@ -177,23 +165,6 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
 
         var parent = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
         return parent.IsError ? parent.Error : WorkflowLoopRule.Decide(parent.Value, slug);
-    }
-
-    private static Result<JsonObject?> Payload(string? text)
-    {
-        if (text is null)
-        {
-            return (JsonObject?)null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(text) is JsonObject payload ? payload : SindriErrors.GraphBadPayload.With("the payload is valid JSON but not an object; wrap it, for example {\"value\": ...}");
-        }
-        catch (JsonException e)
-        {
-            return SindriErrors.GraphBadPayload.With($"the payload is not valid JSON: {e.Message}");
-        }
     }
 
     private async ValueTask<Result<RunWorkflowResponse>> Start(Trigger trigger, CancellationToken cancellationToken)

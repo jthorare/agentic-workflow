@@ -1442,6 +1442,46 @@
     }
   },
   {
+    "name": "workflow_test",
+    "description": "Start a test run of a workflow's newest saved revision (revision names another) after it passes the activation checks. The workflow may be off. Nothing real is sent or written: notifications, items, writes and agents are recorded as 'would have' rows. It answers the run at once (mode 'test'); read it with workflow_run_get. A session may not turn on withModel or withAgents (they spend the owner's usage; SND-AUTH-002). Picking a real event and pinning outputs are not built yet.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "The workflow's slug, such as morning-check (workflow_list names them)"
+        },
+        "revision": {
+          "type": "integer",
+          "description": "A saved revision to test; the newest when left out",
+          "minimum": 1
+        },
+        "trigger": {
+          "type": "object",
+          "description": "The trigger payload the test hands the workflow, a JSON object; empty when left out"
+        },
+        "withModel": {
+          "type": "boolean",
+          "description": "True to let 'prompt' steps call the model for real (owner only)"
+        },
+        "withAgents": {
+          "type": "boolean",
+          "description": "True to let 'run_agent' steps start a real agent in the sandbox (owner only)"
+        }
+      },
+      "required": [
+        "slug"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "workflow_rerun",
     "description": "Re-run an ended run from one step: a new run of that run's revision. The steps before 'from' keep their stored output, 'from' and the steps after it run again. Refused while the run is in flight (SND-GRAPH-125), when an earlier step did not succeed (SND-GRAPH-126), when every step before 'from' was skipped on a dead branch (SND-GRAPH-127), or for a step inside a for_each body (re-run from the for_each step). Answers started, queued or skipped like workflow_run.",
     "inputSchema": {
