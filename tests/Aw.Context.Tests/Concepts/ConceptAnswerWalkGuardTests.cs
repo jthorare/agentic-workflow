@@ -3,6 +3,7 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Map;
 using Aw.Context.Core.Overrides;
+using Aw.Context.Testing.Map;
 using Aw.Context.Tests.Map;
 using Aw.Kernel;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,7 +48,7 @@ public sealed class ConceptAnswerWalkGuardTests : IDisposable
     /// <summary>Counts the calls that load a map's graph, then asks the fake store.</summary>
     private sealed class CountingGraphStore : IGraphStore
     {
-        public IGraphStore Inner { get; set; } = null!;
+        public FakeGraphStore Inner { get; set; } = null!;
 
         public int Loads { get; private set; }
 
