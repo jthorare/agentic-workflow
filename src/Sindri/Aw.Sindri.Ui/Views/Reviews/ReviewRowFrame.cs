@@ -18,7 +18,10 @@ internal sealed class ReviewRowFrame : Border
     internal void Invoke() => RaiseEvent(new RoutedEventArgs(InvokedEvent));
 
     /// <summary>Makes the frame; a left click on it opens the PR even when a parent list's selection handling has marked the release handled.</summary>
-    public ReviewRowFrame() => AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+    public ReviewRowFrame()
+    {
+        AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
 
     // A left click on the row opens the PR, as Enter does; a click that landed on a button inside the row is that control's own.
     private void OnReleased(object? sender, PointerReleasedEventArgs e)
