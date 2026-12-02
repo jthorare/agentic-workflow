@@ -83,7 +83,7 @@ internal sealed class CodeLeg(ICodeSymbolSource source, TimeProvider clock)
                         found[site.Path] = hits = new FileHits(site.Path);
                     }
 
-                    hits.Symbols.TryAdd(term, site.Name);
+                    _ = hits.Symbols.TryAdd(term, site.Name);   // first spelling wins; a later hit on the same term is not an error
                 }
             }
         }
