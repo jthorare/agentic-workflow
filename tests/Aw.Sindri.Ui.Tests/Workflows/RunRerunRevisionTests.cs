@@ -144,4 +144,18 @@ public sealed class RunRerunRevisionTests
 
         Assert.Equal((false, true), (same.Run.Failure!.HasRerunNote, newer.Run.Failure!.HasRerunNote));
     }
+
+    // #4825: a paused workflow can't start the newer revision, but a re-run still walks the old one, so the caption still warns about the later edits.
+    [Fact]
+    public async Task A_paused_workflow_with_a_newer_revision_keeps_the_caption()
+    {
+        Serve(active: null, latest: 2);
+        _f.Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Api("workflows-slug-runs", "list-three");
+        _f.ServeRun("failed");
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        await page.OpenRun(RunId, Token);
+
+        Assert.Equal((true, false, "Re-run uses revision 1, without your later edits"), (page.Run.Failure!.HasRerunNote, page.Run.Failure.ShowRunNewer, page.Run.Failure.RerunNoteText));
+    }
 }
