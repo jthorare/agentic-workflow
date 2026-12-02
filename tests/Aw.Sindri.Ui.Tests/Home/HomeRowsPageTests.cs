@@ -212,7 +212,10 @@ public sealed class HomeRowsPageTests
     {
         var (page, home) = ShowEmpty();
         var degraded = AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(GoldenFiles.Api("home", "fixture")), SindriApiClient.Json).Value
-            with { Degraded = [new HomeDegradedView("source-stale", "GitHub last read 12 min ago")] };
+            with
+            {
+                Degraded = [new HomeDegradedView("source-stale", "GitHub last read 12 min ago")],
+            };
 
         home.Show(degraded, _now);
         Settle(_windows[0]);
