@@ -56,6 +56,7 @@ internal static partial class Labels
         ["DisconnectAccount"] = "Disconnect an account",
         ["ChangeLinearIssue"] = "Edit Linear issue",
         ["SendReviewFix"] = "Send review fix",
+        ["PostOwnerReview"] = "Post review",
         ["CommentLinearIssue"] = "Comment on Linear issue",
         ["CreateLinearIssue"] = "Create Linear issue",
         ["ListLinearTeams"] = "List Linear teams",
