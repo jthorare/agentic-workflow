@@ -64,7 +64,7 @@ public sealed class CodeLegQueryTests
 
         Assert.Empty(result.Anchors);
         var item = Assert.Single(CodeItems(result), i => string.Equals(i.Node, "code:" + Catalog, StringComparison.Ordinal));
-        Assert.Contains("symbol EventCatalog matches 'event'", item.Why);
+        Assert.Contains("symbol EventCatalog matches 'event'", item.Why, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -73,8 +73,8 @@ public sealed class CodeLegQueryTests
         var result = await Ask("a ledger event", Index());
 
         var nodes = CodeNodes(result);
-        Assert.Contains("code:" + Catalog, nodes);
-        Assert.Contains("code:" + LedgerEvent, nodes);
+        Assert.Contains("code:" + Catalog, nodes, StringComparer.Ordinal);
+        Assert.Contains("code:" + LedgerEvent, nodes, StringComparer.Ordinal);
         Assert.True(Array.IndexOf(nodes, "code:" + LedgerEvent) < Array.IndexOf(nodes, "code:" + Catalog), "LedgerEvent.cs matches 'ledger' and 'event'; EventCatalog.cs matches 'event' only");
     }
 
@@ -85,8 +85,8 @@ public sealed class CodeLegQueryTests
 
         var nodes = CodeNodes(result);
         Assert.Equal("code:" + LedgerWriter, nodes[0]);
-        Assert.Single(nodes, n => string.Equals(n, "code:" + LedgerWriter, StringComparison.Ordinal));
-        Assert.Contains("code:" + LedgerEvent, nodes);
+        _ = Assert.Single(nodes, n => string.Equals(n, "code:" + LedgerWriter, StringComparison.Ordinal));
+        Assert.Contains("code:" + LedgerEvent, nodes, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -95,8 +95,8 @@ public sealed class CodeLegQueryTests
         var result = await Ask("add a new event", Index());
 
         var nodes = CodeNodes(result);
-        Assert.Contains("code:" + Catalog, nodes);
-        Assert.DoesNotContain("code:" + AddHandler, nodes);
+        Assert.Contains("code:" + Catalog, nodes, StringComparer.Ordinal);
+        Assert.DoesNotContain("code:" + AddHandler, nodes, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -105,8 +105,8 @@ public sealed class CodeLegQueryTests
         var unpinned = await Ask("report on billing", Index());
         var pinned = await Ask("report on billing", Index(), concept: "billing");
 
-        Assert.Contains("code:" + Billing, CodeNodes(unpinned));
-        Assert.DoesNotContain("code:" + Billing, CodeNodes(pinned));
+        Assert.Contains("code:" + Billing, CodeNodes(unpinned), StringComparer.Ordinal);
+        Assert.DoesNotContain("code:" + Billing, CodeNodes(pinned), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
