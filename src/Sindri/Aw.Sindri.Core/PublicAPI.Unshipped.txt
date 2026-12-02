@@ -25874,6 +25874,6 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
-Aw.Sindri.Core.Graph.Runs.ManualTrigger
-static Aw.Sindri.Core.Graph.Runs.ManualTrigger.Build(Aw.Sindri.Core.Graph.WorkflowRevision! revision, System.Text.Json.Nodes.JsonObject? payload, string! by, System.DateTimeOffset now) -> System.Text.Json.Nodes.JsonObject!
-static Aw.Sindri.Core.Graph.Runs.ManualTrigger.Payload(string? text) -> Aw.Kernel.Result<System.Text.Json.Nodes.JsonObject?>!
+Aw.Sindri.Core.Graph.Triggers.ManualTrigger
+static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Build(Aw.Sindri.Core.Graph.WorkflowRevision! revision, System.Text.Json.Nodes.JsonObject? payload, string! by, System.DateTimeOffset now) -> System.Text.Json.Nodes.JsonObject!
+static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Payload(string? text) -> Aw.Kernel.Result<System.Text.Json.Nodes.JsonObject?>!

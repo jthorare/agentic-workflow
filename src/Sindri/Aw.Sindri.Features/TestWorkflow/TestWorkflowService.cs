@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Graph.Triggers;
 using Aw.Sindri.Core.Graph.Validation;
 
 namespace Aw.Sindri.Features.TestWorkflow;

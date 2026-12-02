@@ -1,9 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Schedule;
 
-namespace Aw.Sindri.Core.Graph.Runs;
+namespace Aw.Sindri.Core.Graph.Triggers;
 
 /// <summary>The trigger of a run somebody starts by hand: a run (POST .../runs) or a test run (POST .../test) hands the workflow the same shape.</summary>
 public static class ManualTrigger
