@@ -24,9 +24,10 @@ public static class NoteDailyFormat
         var last = 0;
         foreach (var match in NoteDailyTemplate.TokenPattern().Matches(moment).Cast<Match>())
         {
-            if (!Plain(moment.AsSpan(last, match.Index - last)) || !Append(result, match.Value))
+            var between = moment.AsSpan(last, match.Index - last);
+            if (!Plain(between) || !Append(result.Append(between), match.Value))
             {
-                return null;
+                return null;   // the separators before a token are copied as they are
             }
 
             last = match.Index + match.Length;
