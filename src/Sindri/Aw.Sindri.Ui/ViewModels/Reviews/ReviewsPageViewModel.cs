@@ -270,6 +270,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         }
 
         ShowConnect(list.Connect);
+        ShowLoginReason(list.LoginPrompt);
         EmptyLines = list.Empty is { } empty ? [empty.Text, empty.Hint, empty.Teams] : null;
         Patch.To(Groups, shown);
         OnChanged(nameof(ShowHints));

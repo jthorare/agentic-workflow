@@ -21,7 +21,7 @@ OUT="$HOME/.agentic-workflow/vitalizecare-web-app/ui-before-after"   # UI_BEFORE
 
 Call scripts by absolute path, `bash "$SCRIPTS/<name>.sh"`, with no `cd` in front, and in the foreground: a cold run takes ~5 min, and a backgrounded one reports "done" at once. Write scenario files with the file-write capability, not a heredoc. Outputs: `$OUT/pr-<n>/` (an issue id `<n>` also gets the `pr-` prefix).
 
-**Needs:** a web-app checkout at `$WEB_APP_ROOT` (default `~/work/web-app`) with `node_modules` (the runner loads Playwright and `sharp` from it), whose `scripts/worktree.sh` gives each worktree its own slot stack. `stack.sh` runs `bun install` in the PR worktree itself. Also Docker, `gh` 2.102+ (`gh pr edit --attach`), and an AWS SSO session for `vitalize-health`.
+**Needs:** a web-app checkout at `$WEB_APP_ROOT` (default `~/work/web-app`) with `node_modules` (the runner loads Playwright and `sharp` from it), whose `scripts/worktree.sh` gives each worktree its own slot stack. `stack.sh` runs `bun install` in the PR worktree itself. Also Docker, `gh` 2.102+ (`gh pr edit --attach`), and an active AWS SSO session (`aws sts get-caller-identity` succeeds with your usual profile).
 
 The PR body gets a "Claim | main \| PR" table, one row per claim, each with its labelled main | PR crop, plus "Not proven".
 
@@ -97,7 +97,7 @@ Default export `{ route, ready?, flags?, impersonate?, states }`.
 
 ## Exit codes
 
-- `stack.sh`: 1 slot 0 or prepare failed; 2 AWS SSO expired (**Ask the user** to run `aws sso login --profile vitalize-health`; stop); 3 port held by something else (report, don't touch); 4 not ready in 300 s; 5 another start never finished.
+- `stack.sh`: 1 slot 0 or prepare failed; 2 AWS SSO expired (**Ask the user** to run `aws sso login`; stop); 3 port held by something else (report, don't touch); 4 not ready in 300 s; 5 another start never finished.
 - `proof.sh` passes those through; 1 = dirty PR worktree, or a run failed ("auto sign-in did not happen", impersonation, or `ready-timeout.png`: fix scenario or stack, not the picture); 64 = unknown option.
 
 ## A state is "missing"
