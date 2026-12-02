@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Context.Core.Engine;
-using Aw.Context.Core.Graph;
 using Aw.Context.Core.Lenses;
 using Aw.Context.Testing.Graph;
 using Aw.Context.Testing.Map;
@@ -24,7 +23,7 @@ public sealed class FileMapFilterTests
 
         var view = Find(files, "tab").Value;
 
-        Assert.Equal(["src/tab", "src/tabs.ts", "lib/old/tabs.ts", "src/mytab.ts", "tab/readme.md"], view.Entries.Select(e => e.Path));
+        Assert.Equal(["src/tab", "src/tabs.ts", "lib/old/tabs.ts", "src/mytab.ts", "tab/readme.md"], view.Entries.Select(e => e.Path), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -34,7 +33,7 @@ public sealed class FileMapFilterTests
 
         var hit = Assert.Single(view.Entries);
         Assert.Equal(("TabManager.ts", "src/tabs/TabManager.ts", FileEntryType.File), (hit.Name, hit.Path, hit.Type));
-        Assert.Equal(("", (string?)null), (view.Path, view.NextCursor));
+        Assert.Equal(("", null), (view.Path, view.NextCursor));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -68,7 +67,7 @@ public sealed class FileMapFilterTests
     {
         var view = Find(["src/a.ts", "b.ts"], "  ").Value;
 
-        Assert.Equal(["src/", "b.ts"], view.Entries.Select(e => e.Path));
+        Assert.Equal(["src/", "b.ts"], view.Entries.Select(e => e.Path), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -76,6 +75,6 @@ public sealed class FileMapFilterTests
     {
         var view = Find(["src/a.ts", "src/b.ts"], "src/", unmapped: true).Value;
 
-        Assert.Equal(["src/a.ts", "src/b.ts"], view.Entries.Select(e => e.Path));
+        Assert.Equal(["src/a.ts", "src/b.ts"], view.Entries.Select(e => e.Path), StringComparer.Ordinal);
     }
 }
