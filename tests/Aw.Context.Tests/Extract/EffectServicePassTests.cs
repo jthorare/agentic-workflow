@@ -1,6 +1,5 @@
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Extract;
-using Aw.Context.Core.Graph;
 using Aw.Context.Testing.Fixtures;
 
 namespace Aw.Context.Tests.Extract;
@@ -26,7 +25,7 @@ public sealed class EffectServicePassTests
 
         var node = Assert.Single(map.Nodes, n => string.Equals(n.Key.Value, Sql, StringComparison.Ordinal));
         Assert.Equal("effect/sql/SqlClient", node.Label);
-        Assert.Contains($"{EffectBarrelRepo.Service} -> {Sql}", Edges("Provides"));
+        Assert.Contains($"{EffectBarrelRepo.Service} -> {Sql}", Edges("Provides"), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -34,9 +33,9 @@ public sealed class EffectServicePassTests
     {
         var provides = Edges("Provides");
 
-        Assert.Contains($"{EffectBarrelRepo.Services} -> {Logger}", provides);
-        Assert.Contains($"{EffectBarrelRepo.Services} -> {Metrics}", provides);
-        Assert.Contains($"{EffectBarrelRepo.Services} -> {Cache}", provides);
+        Assert.Contains($"{EffectBarrelRepo.Services} -> {Logger}", provides, StringComparer.Ordinal);
+        Assert.Contains($"{EffectBarrelRepo.Services} -> {Metrics}", provides, StringComparer.Ordinal);
+        Assert.Contains($"{EffectBarrelRepo.Services} -> {Cache}", provides, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -44,11 +43,11 @@ public sealed class EffectServicePassTests
     {
         var uses = Edges("Uses");
 
-        Assert.Contains($"{EffectBarrelRepo.YieldsLogger} -> {Logger}", uses);   // the tag comes through the package root barrel
-        Assert.Contains($"packages/app/src/bySubpath.ts -> {Sql}", uses);   // a namespace re-exported by a subpath barrel
-        Assert.Contains($"packages/app/src/byRename.ts -> {Sql}", uses);   // renamed on import
-        Assert.Contains($"packages/app/src/byNamespaceOfBarrel.ts -> {Sql}", uses);   // Ns.Member.Member
-        Assert.Contains($"packages/app/src/byNamespaceOfFile.ts -> {Sql}", uses);
+        Assert.Contains($"{EffectBarrelRepo.YieldsLogger} -> {Logger}", uses, StringComparer.Ordinal);   // the tag comes through the package root barrel
+        Assert.Contains($"packages/app/src/bySubpath.ts -> {Sql}", uses, StringComparer.Ordinal);   // a namespace re-exported by a subpath barrel
+        Assert.Contains($"packages/app/src/byRename.ts -> {Sql}", uses, StringComparer.Ordinal);   // renamed on import
+        Assert.Contains($"packages/app/src/byNamespaceOfBarrel.ts -> {Sql}", uses, StringComparer.Ordinal);   // Ns.Member.Member
+        Assert.Contains($"packages/app/src/byNamespaceOfFile.ts -> {Sql}", uses, StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -56,19 +55,15 @@ public sealed class EffectServicePassTests
     {
         var uses = Edges("Uses");
 
-        Assert.Contains($"{EffectBarrelRepo.PipesTags} -> {Metrics}", uses);   // Effect.flatMap(Metrics, ...)
-        Assert.Contains($"{EffectBarrelRepo.PipesTags} -> {Cache}", uses);   // pipe(Cache, ...)
+        Assert.Contains($"{EffectBarrelRepo.PipesTags} -> {Metrics}", uses, StringComparer.Ordinal);   // Effect.flatMap(Metrics, ...)
+        Assert.Contains($"{EffectBarrelRepo.PipesTags} -> {Cache}", uses, StringComparer.Ordinal);   // pipe(Cache, ...)
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_name_that_is_not_a_tag_makes_no_edge()
-    {
+    public void A_name_that_is_not_a_tag_makes_no_edge() =>
         Assert.DoesNotContain(Run().Edges, e => string.Equals(e.From.Value, "code:" + EffectBarrelRepo.NotTags, StringComparison.Ordinal));   // Clock.now is no tag, Missing is not imported
-    }
 
     [Fact, Trait("Lane", "unit")]
-    public void Text_in_comments_and_strings_makes_no_edge()
-    {
+    public void Text_in_comments_and_strings_makes_no_edge() =>
         Assert.DoesNotContain(Run().Edges, e => string.Equals(e.From.Value, "code:" + EffectBarrelRepo.OnlyText, StringComparison.Ordinal));
-    }
 }

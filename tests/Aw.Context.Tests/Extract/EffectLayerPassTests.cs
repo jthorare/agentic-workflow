@@ -1,6 +1,5 @@
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Extract;
-using Aw.Context.Core.Graph;
 using Aw.Context.Testing.Fixtures;
 
 namespace Aw.Context.Tests.Extract;
@@ -22,8 +21,8 @@ public sealed class EffectLayerPassTests
     {
         var provides = Edges("Provides");
 
-        Assert.Contains($"{EffectBarrelRepo.Layers} -> {Logger}", provides);   // Layer.succeed(Logger, ...) and Context.make(Logger, ...)
-        Assert.Contains($"{EffectBarrelRepo.Layers} -> {Metrics}", provides);   // Layer.effect(Metrics, ...)
+        Assert.Contains($"{EffectBarrelRepo.Layers} -> {Logger}", provides, StringComparer.Ordinal);   // Layer.succeed(Logger, ...) and Context.make(Logger, ...)
+        Assert.Contains($"{EffectBarrelRepo.Layers} -> {Metrics}", provides, StringComparer.Ordinal);   // Layer.effect(Metrics, ...)
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -31,16 +30,14 @@ public sealed class EffectLayerPassTests
     {
         var wires = Edges("LayerWires");
 
-        Assert.Contains($"{EffectBarrelRepo.Wiring} -> {EffectBarrelRepo.Layers}", wires);   // Layer.provide(LoggerLive) and a mergeAll of MetricsLive: one edge
-        Assert.Contains($"{EffectBarrelRepo.Wiring} -> {EffectBarrelRepo.PgDriver}", wires);   // Layer.mergeAll(..., Pg.layer) through a namespace import
+        Assert.Contains($"{EffectBarrelRepo.Wiring} -> {EffectBarrelRepo.Layers}", wires, StringComparer.Ordinal);   // Layer.provide(LoggerLive) and a mergeAll of MetricsLive: one edge
+        Assert.Contains($"{EffectBarrelRepo.Wiring} -> {EffectBarrelRepo.PgDriver}", wires, StringComparer.Ordinal);   // Layer.mergeAll(..., Pg.layer) through a namespace import
         Assert.Equal(2, wires.Count(w => w.StartsWith(EffectBarrelRepo.Wiring, StringComparison.Ordinal)));
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_name_that_is_not_a_layer_makes_no_wire()
-    {
+    public void A_name_that_is_not_a_layer_makes_no_wire() =>
         Assert.DoesNotContain(Edges("LayerWires"), w => w.StartsWith(EffectBarrelRepo.NotLayers, StringComparison.Ordinal));   // Clock.now declares no layer, Missing is not imported
-    }
 
     [Fact, Trait("Lane", "unit")]
     public void Ten_driver_layers_of_one_service_all_implement_it()
