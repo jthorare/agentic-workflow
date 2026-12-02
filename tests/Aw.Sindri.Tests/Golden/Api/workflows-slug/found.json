@@ -62,5 +62,6 @@
       "kindTitle": "Run agent"
     }
   ],
-  "nextRunAt": null
+  "nextRunAt": null,
+  "tested": null
 }
