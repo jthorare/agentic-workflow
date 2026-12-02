@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.GetWorkflowRun;
@@ -34,6 +35,6 @@ internal sealed record GetWorkflowRunResponse(
     /// <summary>The trigger kind: 'manual', 'schedule', 'cli' or 'agent' (same words as the run list). Issue 3683.</summary>
     public string TriggerKind { get; init; } = "";
 
-    /// <summary>'live' or 'test' (<see cref="Aw.Sindri.Core.Graph.Runs.WorkflowRunMode"/>): a test run's steps record "would have" rows and nothing real happened (Workflows page spec §3.2).</summary>
-    public string Mode { get; init; } = Aw.Sindri.Core.Graph.Runs.WorkflowRunMode.Live;
+    /// <summary>'live' or 'test' (<see cref="WorkflowRunMode"/>): a test run's steps record "would have" rows and nothing real happened (Workflows page spec §3.2).</summary>
+    public string Mode { get; init; } = WorkflowRunMode.Live;
 }
