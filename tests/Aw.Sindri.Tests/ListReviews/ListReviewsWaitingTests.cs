@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
@@ -37,7 +38,7 @@ public sealed class ListReviewsWaitingTests
 
     private static ReviewRow Row(int number) =>
         new("jthorare/agentic-workflow", number, "fix: the home rank", "ana", Draft: false, KnownInstants.Epoch, KnownInstants.Epoch,
-            ReviewWaitingKind.Requested, "review requested", NewCommits: null, ReviewCi.Pass, RequiredOpen: null, ReviewRequiredState.NotRead, RequiredText: null, ClaimsDoc: false, $"/reviews/jthorare/agentic-workflow/{number}");
+            ReviewWaitingKind.Requested, "review requested", NewCommits: null, ReviewCi.Pass, RequiredOpen: null, ReviewRequiredState.NotRead, RequiredText: null, ClaimsDoc: false, string.Create(CultureInfo.InvariantCulture, $"/reviews/jthorare/agentic-workflow/{number}"));
 
     private static ReviewListGroup Group(ReviewGroupKind kind, ReviewRow row) =>
         new(kind, kind.ToString(), [new ReviewSection(ReviewSectionBy.Repo, Key: null, "jthorare/agentic-workflow", [row])]);

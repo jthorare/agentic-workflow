@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.HomeWrites;
@@ -8,7 +7,6 @@ using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Scheduling;
-using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.HomeReviews;
 using Aw.Sindri.Testing;
 
