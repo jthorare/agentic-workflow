@@ -23,7 +23,7 @@ internal sealed class FileRowViewModel
         StatusWord = Labels.ContextFilesStatus(entry.Status);
         FilesText = Labels.ContextFilesCount(entry.Files);
         ForText = For(entry.Features);
-        IntentText = entry.Intent is { } intent ? Labels.ContextFilesIntent(intent.Records, intent.Decisions) : Labels.ContextFilesIntentNone;
+        IntentText = entry.Intent is { } intent ? Labels.ContextFilesIntent(intent.Records, intent.Decisions) : string.Empty;
         SymbolsText = IsDirectory ? string.Empty : symbols?.Cell(Path) ?? string.Empty;
         SymbolsOpacity = symbols?.Dimmed == true ? MapHighlightStyle.DimmedOpacity : 1;
         SymbolsTip = string.Equals(SymbolsText, Labels.ContextSymbolsNoRow, StringComparison.Ordinal) ? symbols?.NoRowTipFor(Path) : null;
@@ -96,7 +96,7 @@ internal sealed class FileRowViewModel
     {
         if (features.Count == 0)
         {
-            return Labels.ContextFilesNoFeature;
+            return string.Empty;
         }
 
         var homes = features.Where(f => !IsTag(f)).ToList();

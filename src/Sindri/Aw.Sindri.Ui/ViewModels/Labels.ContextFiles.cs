@@ -58,9 +58,6 @@ internal static partial class Labels
     /// <returns>"also tagged: auth, audit".</returns>
     internal static string ContextFilesAlsoTagged(string names) => "also tagged: " + names;
 
-    /// <summary>What a file with no ticket or decision says.</summary>
-    internal const string ContextFilesIntentNone = "None";
-
     /// <summary>The word for a file with no link.</summary>
     internal const string ContextFilesUnmapped = "Not in the map";
 
@@ -72,10 +69,8 @@ internal static partial class Labels
     /// <summary>A row's tickets and decisions.</summary>
     /// <param name="records">How many tickets.</param>
     /// <param name="decisions">How many decisions.</param>
-    /// <returns>"1 ticket · 2 decisions", or <see cref="ContextFilesIntentNone"/>.</returns>
-    internal static string ContextFilesIntent(int records, int decisions) => records == 0 && decisions == 0
-        ? ContextFilesIntentNone
-        : Dots(records > 0 ? Count(records, "ticket", "tickets") : null, decisions > 0 ? Count(decisions, "decision", "decisions") : null);
+    /// <returns>"1 ticket · 2 decisions", or empty when there are none.</returns>
+    internal static string ContextFilesIntent(int records, int decisions) => Dots(records > 0 ? Count(records, "ticket", "tickets") : null, decisions > 0 ? Count(decisions, "decision", "decisions") : null);
 
     /// <summary>The totals line over the table.</summary>
     /// <param name="files">All files.</param>

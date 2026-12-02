@@ -214,7 +214,7 @@
             </Border>
 
             <!-- The pages (§3.3), each shown by the view model's page flag. -->
-            <ScrollViewer x:Name="Pages" IsVisible="{Binding IsPagesShown}" Classes.fixed-page="{Binding IsProjects}">
+            <ScrollViewer x:Name="Pages" IsVisible="{Binding IsPagesShown}" Classes.fixed-page="{Binding IsFixedPage}">
               <Panel x:Name="PageContent" Classes="page-content" Classes.edge="{Binding IsEdgeTabShown}">
                 <views:HomePage x:Name="HomePage" IsVisible="{Binding IsHomeShown}" />
                 <!-- Projects (Projects page spec §7): the owner's projects in state groups. -->

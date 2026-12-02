@@ -21,7 +21,7 @@ public sealed class ContextFilesLabelsTests
     }
 
     [Theory]
-    [InlineData(0, 0, "None")]
+    [InlineData(0, 0, "")]
     [InlineData(1, 0, "1 ticket")]
     [InlineData(0, 2, "2 decisions")]
     [InlineData(2, 1, "2 tickets · 1 decision")]

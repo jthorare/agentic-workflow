@@ -50,33 +50,6 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
     /// <summary>The symbols column of the folder shown (S-9); null before a read.</summary>
     internal SymbolsColumnViewModel? Symbols { get; private set; }
 
-    /// <summary>The symbols column's heading.</summary>
-    public string ColSymbols { get; } = Labels.ContextSymbolsColumn;
-
-    /// <summary>The heading with where the names came from ("symbols · from 7c3e1a2", "· stale"): provenance in words, since a dimmed cell says it by colour alone. When the index cannot answer, each cell says why instead.</summary>
-    public string SymbolsHeading => Symbols is { Unavailable: false } column ? Labels.Dots(ColSymbols, column.Caption) : ColSymbols;
-
-    /// <summary>The first column's heading.</summary>
-    public string ColFile { get; } = Labels.ContextFilesColFile;
-
-    /// <summary>The second column's heading.</summary>
-    public string ColFor { get; } = Labels.ContextFilesColFor;
-
-    /// <summary>The third column's heading.</summary>
-    public string ColIntent { get; } = Labels.ContextMapAreaIntent;
-
-    /// <summary>The breadcrumb's name.</summary>
-    public string CrumbsName { get; } = Labels.ContextFilesCrumbsName;
-
-    /// <summary>The word while a folder is read.</summary>
-    public string LoadingWord { get; } = Labels.ContextFilesLoading;
-
-    /// <summary>The word for a folder with nothing in it.</summary>
-    public string EmptyWord { get; } = Labels.ContextFilesEmpty;
-
-    /// <summary>The filter box's hint.</summary>
-    public string FilterHint { get; } = Labels.ContextFilesFilter;
-
     /// <summary>The filter box's text; once typing pauses the rows are the repo's files whose path holds it, best match first.</summary>
     public string FilterText
     {
@@ -95,7 +68,17 @@ internal sealed partial class FileMapViewModel(ContextPorts ports) : ObservableO
     } = string.Empty;
 
     /// <summary>The rows of the folder shown, built as the list scrolls to them.</summary>
-    public IReadOnlyList<FileRowViewModel> Rows { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<FileRowViewModel> Rows
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ColumnLayout));
+            OnChanged(nameof(HasForColumn));
+            OnChanged(nameof(HasIntentColumn));
+        }
+    } = [];
 
     /// <summary>The folder shown as a breadcrumb: "~ / src / tabs", each step but the last a link to that level.</summary>
     public IReadOnlyList<Crumb> Crumbs { get; private set => Set(ref field, value); } = [Crumb.Top(isLink: false)];
