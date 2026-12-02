@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context;
 /// The pause after the last keystroke at the concept layer (#2976): each keystroke cancels the previous wait and starts a new one.
 /// A holder, not a token field on the page, so the page's other calls aren't asked to pass the typing token (MA0040).
 /// </summary>
-internal sealed class TypingPause
+internal sealed class TypingPause : IDisposable
 {
     private CancellationTokenSource? _pause;
 
@@ -27,4 +27,7 @@ internal sealed class TypingPause
             pause.Dispose();
         }
     }
+
+    /// <summary>Cancels and frees the current wait.</summary>
+    public void Dispose() => Cancel();
 }
