@@ -185,7 +185,7 @@ public sealed class CliWorkflowTestTests : IDisposable
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Paths.Add(request.RequestUri?.AbsolutePath ?? "");
+            Paths.Add(Uri.UnescapeDataString(request.RequestUri?.AbsolutePath ?? ""));   // why: the verb escapes the run id (@ and : in drift-check@2:...); the asserts read it plain
             if (request.Content is not null)
             {
                 Sent = await request.Content.ReadAsStringAsync(cancellationToken);
