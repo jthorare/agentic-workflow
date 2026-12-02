@@ -112,7 +112,7 @@ public sealed class MapNotReadyTests
     [Fact]
     public async Task A_good_read_after_a_plain_no_map_answer_drops_the_No_map_state()
     {
-        bool mapped = false;
+        var mapped = false;
         var api = new FakeSindriApi
         {
             WholeMapAnswer = _ => mapped
