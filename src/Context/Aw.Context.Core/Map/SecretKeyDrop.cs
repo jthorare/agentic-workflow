@@ -13,6 +13,8 @@ namespace Aw.Context.Core.Map;
 /// that decides the filter.
 /// </summary>
 /// <param name="egress">The egress scrubber built from the profile's extra patterns.</param>
+// why: internal so only the map build can drop nodes; BuildMapService in Features uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
+#pragma warning disable MA0182
 internal sealed class SecretKeyDrop(IEgressScrubber egress)
 {
     private readonly HashSet<string> _keys = new(StringComparer.Ordinal);
@@ -63,7 +65,7 @@ internal sealed class SecretKeyDrop(IEgressScrubber egress)
     /// <param name="overrides">The rows.</param>
     /// <returns>The rows that remain.</returns>
     public IReadOnlyList<MapOverride> Overrides(IReadOnlyList<MapOverride> overrides) =>
-        [.. overrides.Where(o => !IsGone(_keys, o.Target.Value) && (o.Other is null || !IsGone(_keys, o.Other.Value)))];
+        [.. overrides.Where(o => !IsGone(_keys, o.Target.Value) && (o.Other is null || !IsGone(_keys, o.Other.Value.Value)))];
 
     private bool IsGone(HashSet<string> gone, string key) => gone.Contains(key) || MapKeyScreen.IsSecretShaped(egress, key);
 }
