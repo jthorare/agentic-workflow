@@ -15,6 +15,8 @@ public sealed class CliReviewVerbsTests : IDisposable
 {
     private const string Head = "0123456789abcdef0123456789abcdef01234567";
     private static readonly FakeControlPlaneProbe _probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3));
+    private static readonly string[] _fixParts = ["\"kind\":\"check\"", "\"text\":\"Retry budget never resets\"", $"\"head\":\"{Head}\""];
+    private static readonly string[] _lineParts = ["\"kind\":\"line\"", "\"path\":\"src/Sync.cs\"", "\"line\":42", "\"side\":\"old\"", "\"item\":\"itm_x\""];
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
 
@@ -42,9 +44,9 @@ public sealed class CliReviewVerbsTests : IDisposable
         var code = await Verbs(api).Run(["review", "fix", "acme/api#2071", "Retry budget never resets", "--head", Head], Token);
 
         var call = api.Calls[^1];
-        Assert.True(code == 0, $"exit {code}, error '{_error}' (Part of #4859)");
+        Assert.True(code == 0, $"error '{_error}' (Part of #4859)");
         Assert.Equal(("POST", "/sindri/reviews/acme/api/2071/fix"), (call.Method, call.Path));
-        Assert.All(new[] { "\"kind\":\"check\"", "\"text\":\"Retry budget never resets\"", $"\"head\":\"{Head}\"" }, part => Assert.Contains(part, call.Body, StringComparison.Ordinal));
+        Assert.All(_fixParts, part => Assert.Contains(part, call.Body, StringComparison.Ordinal));
         Assert.Contains("fix task", _out.ToString(), StringComparison.Ordinal);
     }
 
@@ -56,8 +58,8 @@ public sealed class CliReviewVerbsTests : IDisposable
         var code = await Verbs(api).Run(["review", "fix", "acme/api/7", "off by one", "--kind", "line", "--path", "src/Sync.cs", "--line", "42", "--side", "old", "--head", Head, "--item", "itm_x"], Token);
 
         var body = api.Calls[^1].Body;
-        Assert.True(code == 0, $"exit {code}, error '{_error}' (Part of #4859)");
-        Assert.All(new[] { "\"kind\":\"line\"", "\"path\":\"src/Sync.cs\"", "\"line\":42", "\"side\":\"old\"", "\"item\":\"itm_x\"" }, part => Assert.Contains(part, body, StringComparison.Ordinal));
+        Assert.True(code == 0, $"error '{_error}' (Part of #4859)");
+        Assert.All(_lineParts, part => Assert.Contains(part, body, StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -67,7 +69,7 @@ public sealed class CliReviewVerbsTests : IDisposable
 
         var code = await Verbs(api).Run(["review", "fix", "acme/api#2071", "x", "--head", Head, "--json"], Token);
 
-        Assert.True(code == 0 && _out.ToString().Contains("\"went\":\"session\"", StringComparison.Ordinal), $"exit {code}, out '{_out}' (Part of #4859)");
+        Assert.True(code == 0 && _out.ToString().Contains("\"went\":\"session\"", StringComparison.Ordinal), $"out '{_out}' (Part of #4859)");
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -80,7 +82,7 @@ public sealed class CliReviewVerbsTests : IDisposable
 
         var code = await Verbs(api).Run(["review", "fix", pr, "text", "--head", Head], Token);
 
-        Assert.True(code == 2 && _error.ToString().Contains("sindri review fix <pr> <text>", StringComparison.Ordinal) && api.Calls.Count == 0, $"exit {code}, error '{_error}', {api.Calls.Count} calls (Part of #4859)");
+        Assert.True(code == 2 && _error.ToString().Contains("sindri review fix <pr> <text>", StringComparison.Ordinal) && api.Calls.Count == 0, $"error '{_error}' (Part of #4859)");
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -90,7 +92,7 @@ public sealed class CliReviewVerbsTests : IDisposable
 
         var code = await Verbs(api).Run(["review", "fix", "acme/api#5", "text", "--head", "abc"], Token);
 
-        Assert.True(code == 2 && api.Calls.Count == 0, $"exit {code}, {api.Calls.Count} calls (Part of #4859)");
+        Assert.True(code == 2 && api.Calls.Count == 0, "a refused head still called the API or exited wrong (Part of #4859)");
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -100,7 +102,7 @@ public sealed class CliReviewVerbsTests : IDisposable
 
         var code = await Verbs(api).Run(["review", "post", "acme/api#5", "approve", "looks good"], Token);
 
-        Assert.True(code == 2 && _error.ToString().Contains("#3099", StringComparison.Ordinal) && api.Calls.Count == 0, $"exit {code}, error '{_error}', {api.Calls.Count} calls (Part of #4859)");
+        Assert.True(code == 2 && _error.ToString().Contains("#3099", StringComparison.Ordinal) && api.Calls.Count == 0, $"error '{_error}' (Part of #4859)");
     }
 
     [Theory, Trait("Lane", "unit")]
