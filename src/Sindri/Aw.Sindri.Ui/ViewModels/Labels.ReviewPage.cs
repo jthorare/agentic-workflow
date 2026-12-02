@@ -78,12 +78,6 @@ internal static partial class Labels
 
     internal const string ReviewBack = "Reviews";
 
-    /// <summary>The not-synced page's button: adds the PR's repo through the setup route.</summary>
-    internal const string ReviewAddRepo = "Add this repo";
-
-    /// <summary>The not-synced page after the add started.</summary>
-    internal const string ReviewRepoAdding = "Adding the repo. Sindri reads its PRs in a moment: press Try again then.";
-
     internal const string ReviewTryAgain = "Try again";
 
     internal const string ReviewBackButton = "← Reviews";

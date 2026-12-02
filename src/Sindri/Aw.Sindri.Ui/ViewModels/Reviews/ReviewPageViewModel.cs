@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
@@ -12,18 +11,16 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
 {
     private readonly ISindriApi _api;
     private readonly ReviewPanelMemory _memory;
-    private readonly IFolderPicker _folders;
     private Uri? _url;
     private string _repo = string.Empty;
     private int _number;
     private int _reads;
-    private bool _repoAdding;   // Add this repo started a job: Try again reads the page once it ran
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
-    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, IFolderPicker? folders = null)
+    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null)
     {
-        (_api, _memory, _folders) = (api, memory ?? new ReviewPanelMemory(), folders ?? NullFolderPicker.Instance);
+        (_api, _memory) = (api, memory ?? new ReviewPanelMemory());
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
         ShowLoading();
@@ -40,7 +37,6 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
             OnChanged(nameof(ShowsState));
             OnChanged(nameof(IsLoginPrompt));
             OnChanged(nameof(ShowsTryAgain));
-            OnChanged(nameof(ShowsAddRepo));
         }
     } = ReviewPageState.Loading;
 
@@ -246,7 +242,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
 
     private void ShowLoading()
     {
-        (State, _repoAdding) = (ReviewPageState.Loading, false);
+        State = ReviewPageState.Loading;
         (StateHeading, StateText) = (string.Empty, string.Empty);
         ClearHeader();
         Patch(Strip, [
