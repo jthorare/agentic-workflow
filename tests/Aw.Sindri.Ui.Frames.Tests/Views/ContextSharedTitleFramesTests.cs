@@ -48,7 +48,7 @@ public sealed class ContextSharedTitleFramesTests : FrameHost
         Assert.Equal(3, rows.Count);
         var paths = rows.Select(r => r.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => string.Equals(t.Name, "ChoicePath", StringComparison.Ordinal))).ToList();
         Assert.Equal([" · tabs.pane-split", " · pane-split"], paths.Take(2).Select(p => p is { IsEffectivelyVisible: true } ? p.Text ?? string.Empty : string.Empty), StringComparer.Ordinal);
-        Assert.All(paths.Take(2), p => Assert.Equal(TokenColor("Brush.InkSubtle"), Assert.IsAssignableFrom<ISolidColorBrush>(p?.Foreground).Color));
+        Assert.All(paths.Take(2), p => Assert.Equal(TokenColor("Brush.InkSubtle"), Assert.IsType<ISolidColorBrush>(p?.Foreground, exactMatch: false).Color));
         Assert.False(paths[2] is { IsEffectivelyVisible: true }, "a unique title drew a path");
         Assert.All(rows, r => Assert.InRange(r.TranslatePoint(new Point(r.Bounds.Width, 0), window)?.X ?? double.MaxValue, 0d, window.Bounds.Width));
     });

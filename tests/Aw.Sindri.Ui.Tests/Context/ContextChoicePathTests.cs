@@ -25,8 +25,10 @@ public sealed class ContextChoicePathTests
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         var page = new ContextPageViewModel(new ContextPorts(new FakeSindriApi { LensesAnswer = _ => _shared }, () => new Uri("http://127.0.0.1:1/"), clipboard, clock,
-            new CatalogViewModel(clipboard, clock), _ => { }));
-        page.AnchorText = "layout:panes";
+            new CatalogViewModel(clipboard, clock), _ => { }))
+        {
+            AnchorText = "layout:panes",
+        };
         await page.Submit(Token);
         return page;
     }
