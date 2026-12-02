@@ -11,9 +11,15 @@ internal sealed class FileColumnsGrid : Grid
 
     private const string AllColumns = "2*,3*,2*,2*";
 
-    public FileColumnsGrid() => ColumnDefinitions = ColumnDefinitions.Parse(AllColumns);
+    public FileColumnsGrid()
+    {
+        ColumnDefinitions = ColumnDefinitions.Parse(AllColumns);
+    }
 
-    static FileColumnsGrid() => LayoutProperty.Changed.AddClassHandler<FileColumnsGrid>(static (grid, e) => grid.ColumnDefinitions = ColumnDefinitions.Parse((string?)e.NewValue ?? AllColumns));
+    static FileColumnsGrid()
+    {
+        LayoutProperty.Changed.AddClassHandler<FileColumnsGrid>(static (grid, e) => grid.ColumnDefinitions = ColumnDefinitions.Parse((string?)e.NewValue ?? AllColumns));
+    }
 
     /// <summary>The widths.</summary>
     public string Layout
