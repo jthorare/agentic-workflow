@@ -20,14 +20,28 @@ internal sealed record ReviewFixArguments(string Owner, string Repo, int Number,
         }
 
         var kind = f.GetValueOrDefault("--kind") ?? "check";
-        var head = f.GetValueOrDefault("--head");
-        var line = f.GetValueOrDefault("--line");
-        var parsedLine = 0;
-        var bad = !_kinds.Contains(kind, StringComparer.Ordinal)
-            || (head is not null && !IsSha(head))
-            || (line is not null && !int.TryParse(line, NumberStyles.None, CultureInfo.InvariantCulture, out parsedLine))
-            || f.GetValueOrDefault("--side") is not (null or "new" or "old");
-        return bad ? null : new ReviewFixArguments(target.Owner, target.Repo, target.Number, text, kind, head, f.GetValueOrDefault("--source"), f.GetValueOrDefault("--path"), line is null ? null : parsedLine, f.GetValueOrDefault("--side"), f.GetValueOrDefault("--item"), f.ContainsKey("--json"));
+        return ShapeOk(kind, f) && TryLine(f, out var line)
+            ? new ReviewFixArguments(target.Owner, target.Repo, target.Number, text, kind, f.GetValueOrDefault("--head"), f.GetValueOrDefault("--source"), f.GetValueOrDefault("--path"), line, f.GetValueOrDefault("--side"), f.GetValueOrDefault("--item"), f.ContainsKey("--json"))
+            : null;
+    }
+
+    // the kind is known, a given head is 40 hex digits, a given side is new or old
+    private static bool ShapeOk(string kind, Dictionary<string, string?> flags) =>
+        _kinds.Contains(kind, StringComparer.Ordinal)
+        && (flags.GetValueOrDefault("--head") is not { } head || IsSha(head))
+        && (flags.GetValueOrDefault("--side") is not { } side || string.Equals(side, "new", StringComparison.Ordinal) || string.Equals(side, "old", StringComparison.Ordinal));
+
+    private static bool TryLine(Dictionary<string, string?> flags, out int? line)
+    {
+        line = null;
+        if (flags.GetValueOrDefault("--line") is not { } text)
+        {
+            return true;
+        }
+
+        var ok = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number);
+        line = ok ? number : null;
+        return ok;
     }
 
     private static (string Owner, string Repo, int Number)? Pr(string pr)
