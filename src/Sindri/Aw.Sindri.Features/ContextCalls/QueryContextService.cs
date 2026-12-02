@@ -41,17 +41,27 @@ internal sealed class QueryContextService(ContextScopes scopes, IContextEngine e
             return (QueryWindow?)null;
         }
 
-        var take = int.MaxValue;
-        var skip = 0;
-        var limitOk = limit is null || (int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out take) && take >= 1);
+        var limitOk = TryLimit(limit, out var take);
         if (offset is null && after is not null)
         {
             return limitOk && QueryWindow.FromCursor(after, limit is null ? null : take) is { } next ? next : bad;
         }
 
-        return limitOk && (offset is null || int.TryParse(offset, NumberStyles.None, CultureInfo.InvariantCulture, out skip))
-            ? new QueryWindow(skip, take)
-            : bad;
+        return limitOk && TryOffset(offset, out var skip) ? new QueryWindow(skip, take) : bad;
+    }
+
+    // No limit = the rest (int.MaxValue); a given one is a whole number of 1 or more.
+    private static bool TryLimit(string? limit, out int take)
+    {
+        take = int.MaxValue;
+        return limit is null || (int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out take) && take >= 1);
+    }
+
+    // No offset = from the start; a given one is a whole number of 0 or more.
+    private static bool TryOffset(string? offset, out int skip)
+    {
+        skip = 0;
+        return offset is null || int.TryParse(offset, NumberStyles.None, CultureInfo.InvariantCulture, out skip);
     }
 
     private static Result<ContextRepoName?> Repo(string name) =>

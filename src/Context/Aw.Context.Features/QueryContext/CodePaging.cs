@@ -13,15 +13,25 @@ internal static class CodePaging
 {
     internal static ContextResult WithCodePage(this ContextResult result, ContextQuery query, IReadOnlyList<ContextRepo> repos)
     {
-        var window = query.Window;
-        var offset = window?.CodeOffset ?? window?.Offset ?? 0;
+        var offset = query.Window?.CodeOffset ?? query.Window?.Offset ?? 0;
         var code = result.Sections.FirstOrDefault(s => s.Name == "code");
-        var page = code is null ? null : CodeRanker.Rank(code.Items, query.Text ?? query.Symbol, query.Symbol, (offset, window?.CodeLimit ?? window?.Limit ?? CodeRanker.DefaultLimit),
-            item => item.Node is { } node && NodeKey.TryFrom(node, out var key) && DemotedCode.IsDemoted(key, repos));
-        var sections = page is null ? result.Sections : result.Sections.Select(s => s.Name == "code" ? s with { Items = page.Items } : s).ToList();
+        var page = code is null ? null : RankCode(code, query, repos, offset);
         var codeEnd = page is null ? 0 : Math.Min(offset, page.Total) + page.Items.Count;
-        return result with { Sections = sections, CodeMatched = page?.Total, NextCursor = Next(result.Matches, (codeEnd, page?.Total ?? 0)) };
+        var next = Next(result.Matches, (codeEnd, page?.Total ?? 0));
+        return ReplaceCode(result, page) with { CodeMatched = page?.Total, NextCursor = next };
     }
+
+    private static RankedPage RankCode(ResultSection code, ContextQuery query, IReadOnlyList<ContextRepo> repos, int offset)
+    {
+        var limit = query.Window?.CodeLimit ?? query.Window?.Limit ?? CodeRanker.DefaultLimit;
+        return CodeRanker.Rank(code.Items, query.Text ?? query.Symbol, query.Symbol, (offset, limit), item => IsDemoted(item, repos));
+    }
+
+    private static bool IsDemoted(ResultItem item, IReadOnlyList<ContextRepo> repos) =>
+        item.Node is { } node && NodeKey.TryFrom(node, out var key) && DemotedCode.IsDemoted(key, repos);
+
+    private static ContextResult ReplaceCode(ContextResult result, RankedPage? page) =>
+        page is null ? result : result with { Sections = [.. result.Sections.Select(s => s.Name == "code" ? s with { Items = page.Items } : s)] };
 
     // A cursor when either list has more; each list's position is where its page stopped.
     private static string? Next(RecordMatches? matches, (int CodeEnd, int CodeTotal) code)
