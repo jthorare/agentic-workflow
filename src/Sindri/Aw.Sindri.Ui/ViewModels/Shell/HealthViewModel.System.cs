@@ -164,14 +164,20 @@ internal sealed partial class HealthViewModel
         var look = NeedsLook();
         Pill.Show(State, clock.GetUtcNow() - (_projectedAt ?? _heard), _failedRefreshes >= NotRespondingAfter, _health, new HealthPill.PillProfile(IsProfileMissing, IsProfileUnreadable, look.Length > 0));
         StripName = Pill.IsDataStale ? HealthLine + " · " + Labels.Stale : HealthLine;
-        var serverHealthy = string.Equals(_health?.Word, "healthy", StringComparison.Ordinal);
-        Sentence = SentenceFor(new SentenceInputs(State, _health is not null, Pill.IsHealthy || (look.Length > 0 && serverHealthy), Pill.Problems, _health?.Sentence, look));
+        Sentence = HeadlineSentence(look);
         (ToneWarn, ToneError) = ToneFor(State, _health?.Word, look.Length > 0);
         ProblemLines = [.. (_health?.Problems ?? []).Select(p => HealthProblemLine.From(p, _health?.Word)).Concat(CardProblemLines())];
         OnChanged(nameof(HasProblemLines));
         ShowAgentsCard();
         ShowViewsCard();
         ShowStateBox();
+    }
+
+    // The headline sentence: the server's own when it has one, else the pill's problems.
+    private string HeadlineSentence(string look)
+    {
+        var serverHealthy = string.Equals(_health?.Word, "healthy", StringComparison.Ordinal);
+        return SentenceFor(new SentenceInputs(State, _health is not null, Pill.IsHealthy || (look.Length > 0 && serverHealthy), Pill.Problems, _health?.Sentence, look));
     }
 
     // (warn, error): red when the control plane cannot be read or is stalled; amber when it needs a look; else none.

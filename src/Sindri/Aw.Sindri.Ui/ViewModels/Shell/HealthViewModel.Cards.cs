@@ -135,7 +135,7 @@ internal sealed partial class HealthViewModel
     // The Code index card read again: the headline follows it.
     private void CodeIndexChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(CodeIndexCardViewModel.Word) or nameof(CodeIndexCardViewModel.LookProblems))
+        if (string.Equals(e.PropertyName, nameof(CodeIndexCardViewModel.Word), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(CodeIndexCardViewModel.LookProblems), StringComparison.Ordinal))
         {
             lock (_gate)
             {
@@ -147,7 +147,7 @@ internal sealed partial class HealthViewModel
     // The Context index card read again: the headline follows it.
     private void ContextIndexChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ContextIndexCardViewModel.Word) or nameof(ContextIndexCardViewModel.LookProblems))
+        if (string.Equals(e.PropertyName, nameof(ContextIndexCardViewModel.Word), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(ContextIndexCardViewModel.LookProblems), StringComparison.Ordinal))
         {
             lock (_gate)
             {
