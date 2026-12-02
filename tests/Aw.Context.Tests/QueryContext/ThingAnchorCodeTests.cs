@@ -63,9 +63,9 @@ public sealed class ThingAnchorCodeTests
     {
         var result = await Ask("add a new event");
 
-        Assert.Contains(Thing, result.Anchors);
+        Assert.Contains(Thing, result.Anchors, StringComparer.Ordinal);
         var nodes = CodeNodes(result);
-        Assert.Equal(["code:" + Both, "code:" + Catalog, "code:" + Types, "code:" + View], nodes.Take(4));
+        Assert.Equal(["code:" + Both, "code:" + Catalog, "code:" + Types, "code:" + View], nodes.Take(4), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -74,8 +74,8 @@ public sealed class ThingAnchorCodeTests
         var result = await Ask("add a new event");
 
         var item = Assert.Single(result.Sections.Where(s => s.Name == "code").SelectMany(s => s.Items), i => string.Equals(i.Node, "code:" + Both, StringComparison.Ordinal));
-        Assert.Contains("writes→" + Thing, item.Why);
-        Assert.Contains("implements→feature:ledger.view", item.Why);
+        Assert.Contains("writes→" + Thing, item.Why, StringComparison.Ordinal);
+        Assert.Contains("implements→feature:ledger.view", item.Why, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -83,7 +83,7 @@ public sealed class ThingAnchorCodeTests
     {
         var nodes = CodeNodes(await Ask("add a new event"));
 
-        Assert.Single(nodes, n => string.Equals(n, "code:" + Catalog, StringComparison.Ordinal));
+        _ = Assert.Single(nodes, n => string.Equals(n, "code:" + Catalog, StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -91,10 +91,10 @@ public sealed class ThingAnchorCodeTests
     {
         var result = await Ask("the ledger view");
 
-        Assert.Contains("feature:ledger.view", result.Anchors);
+        Assert.Contains("feature:ledger.view", result.Anchors, StringComparer.Ordinal);
         var nodes = CodeNodes(result);
-        Assert.Contains("code:" + View, nodes);
-        Assert.DoesNotContain("code:" + Catalog, nodes);
-        Assert.DoesNotContain("code:" + Types, nodes);
+        Assert.Contains("code:" + View, nodes, StringComparer.Ordinal);
+        Assert.DoesNotContain("code:" + Catalog, nodes, StringComparer.Ordinal);
+        Assert.DoesNotContain("code:" + Types, nodes, StringComparer.Ordinal);
     }
 }
