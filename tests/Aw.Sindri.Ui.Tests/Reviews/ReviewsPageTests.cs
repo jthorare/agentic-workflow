@@ -164,7 +164,7 @@ public sealed class ReviewsPageTests
     [Fact]
     public void An_unreachable_sindri_reads_in_words_and_no_port_or_code()
     {
-        var text = Labels.ReviewsFailed(new Aw.Kernel.Error("SND-UI-002", Aw.Kernel.ErrorKind.Unavailable, "nothing answered at 127.0.0.1:37655"));
+        var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-002", Kernel.ErrorKind.Unavailable, "nothing answered at 127.0.0.1:37655"));
 
         Assert.Equal("Couldn't read your PRs just now. Sindri isn't answering. Try again in a moment.", text);
     }
