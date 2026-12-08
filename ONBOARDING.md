@@ -11,7 +11,7 @@ A how-to guide for engineers and PMs who want to use Agentic Workflow in their o
 > | **Terminal** | `bash` blocks: `./setup.sh`, `git pull`, `sindri status` | Your shell (zsh, bash) |
 > | **Agent session** | Blocks labeled *In your agent session*: `/bootstrap`, `/review 123` | Start `claude`, `codex`, or `cursor-agent` in the repo, then type the skill at the agent's prompt |
 >
-> Skills are written `/<name>`, the Claude Code and Cursor syntax. In Codex, use `$<name>` (for example, `$review`). If you type a skill into your terminal, the shell treats it as a file path and fails with `zsh: no such file or directory: /prismStatus`.
+> Skills are written `/<name>`, the Claude Code and Cursor syntax. In Codex, use `$<name>` (for example, `$review`). If you type a skill into your terminal, the shell treats it as a file path and fails with `zsh: no such file or directory: /review`.
 
 ---
 
@@ -23,7 +23,7 @@ Once it's installed, every Claude Code, Codex, or Cursor session on your machine
 |-------|----------------------|
 | **Skills** (`/officeHours`, `/review`, `/rootCause`, …) | Packaged workflows for planning, design, building, reviewing, debugging, and shipping. They work the same way in every provider. |
 | **Safety hooks** | Block `rm -rf`, `git reset --hard`, force-push, pushes to `main`/`master`, and commands that contain secrets. They also add git context when a session starts. |
-| **MCP servers** | `serena` (symbol navigation), `prism-mcp` (memory across sessions), `xcodebuildmcp` (iOS simulator, macOS only) |
+| **MCP servers** | `serena` (symbol navigation), `xcodebuildmcp` (iOS simulator, macOS only) |
 | **Token savers** | `rtk` rewrites noisy shell commands into compact ones. |
 | **Judge** | `judge` makes quick, low-cost decisions for the hooks. |
 
@@ -36,7 +36,7 @@ You don't install anything per repo. Skills and hooks are global. The only per-r
 ### Prerequisites
 
 - At least one agent CLI: `claude`, `codex`, or `cursor-agent`
-- Node.js >= 22 (see `.nvmrc`; only for `dembrandt`, `prism-mcp`, `xcodebuildmcp` and the schema checkers)
+- Node.js >= 22 (see `.nvmrc`; only for `dembrandt`, `xcodebuildmcp` and the schema checkers)
 - Docker Desktop, **installed and running** (Serena needs it)
 - `gh`, installed and logged in (`gh auth login`)
 - `jq` (`brew install jq`)
@@ -72,7 +72,6 @@ Open a new agent session in any git repo (for example, `cd` into it and run `cla
 | Session start output | An `=== Git Context ===` block with your branch and recent commits |
 | Type `/` (or `$` in Codex) | Skills such as `officeHours`, `review`, and `rootCause` appear |
 | Ask the agent to run `rm -rf /tmp/x` | `BLOCKED: rm -rf is destructive and irreversible.` |
-| In the session, run `/prismStatus` | Reports whether the prism-mcp dashboard and MCP connection are reachable |
 | In a terminal, run `ls ~/.agentic-workflow/` | `toolkit` (symlink to your clone) and `providers` |
 
 ### Common first-day problems
@@ -80,8 +79,7 @@ Open a new agent session in any git repo (for example, `cd` into it and run `cla
 | Symptom | Fix |
 |---------|-----|
 | `serena` MCP fails to connect | Docker isn't running. Start Docker Desktop, then restart the session. |
-| `⚠ prism-mcp dashboard unreachable at :7180` at session start | The Mind Palace dashboard isn't up. It only affects memory features. Run `/prismStatus` in your agent session for details. |
-| `zsh: no such file or directory: /prismStatus` (or any `/<skill>`) | You typed a skill into your terminal. Skills run inside the agent: start `claude` (or `codex`, `cursor-agent`), then type `/prismStatus` at its prompt. |
+| `zsh: no such file or directory: /review` (or any `/<skill>`) | You typed a skill into your terminal. Skills run inside the agent: start `claude` (or `codex`, `cursor-agent`), then type `/review` at its prompt. |
 | Skills missing in Codex or Cursor | Re-run `./setup.sh --providers <name>`, then check `~/.agentic-workflow/providers` |
 | Hooks do nothing in Codex | You haven't trusted them yet. Run `/hooks` in `codex`. |
 | A skill says the toolkit isn't installed | `~/.agentic-workflow/toolkit` is missing or broken. Re-run `./setup.sh` from your clone. |
@@ -248,7 +246,7 @@ Skill output lives outside your repo, so it never clutters your git status. Trea
 
 ### Coordinate multiple agents
 
-Agents hand off through Prism handoffs (`session_save_handoff` / `session_load_context`), judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ### Trim skills per repo *(Claude Code only)*
 

@@ -1,6 +1,6 @@
 # Agentic Workflow
 
-A portable, provider-agnostic workflow toolkit for AI coding agents. It works the same way in **Claude Code**, **Codex**, and **Cursor**: 59 native skills plus 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), a repo bootstrapper, safety hooks, a cheap-decision judge, Sindri (the C# control plane and workflow engine), and a token-efficiency tool (the rtk command rewriter).
+A portable, provider-agnostic workflow toolkit for AI coding agents. It works the same way in **Claude Code**, **Codex**, and **Cursor**: 58 native skills plus 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), a repo bootstrapper, safety hooks, a cheap-decision judge, Sindri (the C# control plane and workflow engine), and a token-efficiency tool (the rtk command rewriter).
 
 There is one canonical core: skills, hook logic, MCP servers, and judge. Each provider gets a thin adapter on top. Skills describe *capabilities* ("ask the user", "spawn a subagent", "call an MCP tool"), and each provider maps those to its own tools. See [Providers](#providers) and [`planning/PROVIDERS.md`](planning/PROVIDERS.md).
 
@@ -98,7 +98,7 @@ The toolkit treats Claude Code, Codex, and Cursor as equal hosts. `setup.sh` ins
 | Skills installed to | `~/.claude/skills/` | `~/.codex/skills/` | `~/.cursor/skills/` |
 | Repo instructions | `CLAUDE.md` (symlink to `AGENTS.md`) + `.claude/rules` (symlink) | `AGENTS.md` (Rules Index) | `AGENTS.md` + `.cursor/rules/*.mdc` (symlinks) |
 | Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) |
-| MCP servers (serena, prism-mcp, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) |
+| MCP servers (serena, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) |
 | Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` |
 | Scorer transcript source | Yes | Yes | Involvement only (no token/cost data) |
 | Statusline + shell integration | Yes | — | — |
@@ -133,7 +133,7 @@ After setup, a couple of provider-specific steps remain:
 ## Prerequisites
 
 - At least one agent CLI: [Claude Code](https://claude.com/claude-code) (`claude`), [Codex](https://github.com/openai/codex) (`codex`), or [Cursor CLI](https://cursor.com/cli) (`cursor-agent`)
-- Node.js >= 22 (only for `dembrandt`, `prism-mcp`, `xcodebuildmcp` and the schema checkers; no toolkit package is built with it). The .NET SDK is pinned in `global.json` and installed by `setup.sh` when missing
+- Node.js >= 22 (only for `dembrandt`, `xcodebuildmcp` and the schema checkers; no toolkit package is built with it). The .NET SDK is pinned in `global.json` and installed by `setup.sh` when missing
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running (required for Serena LSP)
 - [GitHub CLI (`gh`)](https://cli.github.com/) installed and authenticated (required by review skills)
 - [`jq`](https://jqlang.github.io/jq/) installed (required by hooks and the statusline; `brew install jq` on macOS)
@@ -154,8 +154,8 @@ The setup script:
 - Installs the safety hooks (`block-destructive.sh`, `block-push-main.sh`, `detect-secrets.sh`, `rtk-rewrite.sh`) and session-context hooks for each provider. Claude Code uses them natively; Codex and Cursor go through their hook adapters.
 - Publishes the C# binaries (`sindri`, `sindri-ui`, `judge`, `aw-packets`, `bugfix-state`, `ui-evidence`, `aw-readiness`) with `scripts/install-cs.sh` into `$AW_STATE_DIR/bin/cs/` and links them into `~/.local/bin`; removes what an older TypeScript install left (`scripts/cutover-clean-ts.sh`)
 - Builds the Serena Docker images (base TS/Python image; opt-in C# and Swift extensions) and installs the `serena-docker` wrapper to `~/.local/bin/`
-- Registers the MCP servers (`serena`, `prism-mcp`, and `xcodebuildmcp` on macOS) with each selected provider, and removes old `agentic-bridge` and `headroom` registrations and the leftover `mcp-bridge/` build output (the MCP bridge was retired)
-- Configures `prism-mcp` (persistent memory, downloaded on first use) with its Mind Palace dashboard at `http://localhost:7180` (`PRISM_DASHBOARD_PORT`). The `prism-context.sh` session-start hook warns if the dashboard is unreachable; `/prismStatus` runs a full health check
+- Registers the MCP servers (`serena` and `xcodebuildmcp` on macOS) with each selected provider, and removes old `agentic-bridge` and `headroom` registrations and the leftover `mcp-bridge/` build output (the MCP bridge was retired)
+- Retires Prism MCP registrations, startup skills and prompt hooks on re-run. Existing `~/.prism-mcp` databases and installed Prism binaries stay on disk. Restart agent sessions after setup to drop their loaded Prism tools. Running `prism connect` separately can register Prism again.
 - Installs rtk
 - Installs [tldraw offline](https://github.com/tldraw/tldraw-offline), a local whiteboard agents can drive to draw diagrams (`brew install --cask tldraw` on macOS, the pinned AppImage on Linux; skip with `--no-tldraw`). Its agent skills come from the app: open it and choose **Develop → Install Agent Skills** (setup prints this until a provider has the skill), and keep the app open while an agent draws
 - With `--with-warp-layout` (opt-in, macOS, needs Warp.app), installs the Warp window layout (`scripts/warp-screen-layout/install.sh`, adds a block to `~/.zshrc`): Control-Option-1 through 0 tiles that many open Warp windows. Run setup from a Warp or Cursor terminal so the mover inherits that app's Accessibility access
@@ -166,7 +166,7 @@ The setup script:
 
 ### 1. Skills
 
-59 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
+58 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
 
 | Stage | Skills |
 |-------|--------|
@@ -176,7 +176,7 @@ The setup script:
 | C# scaffolds | `new-package`, `new-slice`, `new-toolkit` |
 | Review | `review`, `postReview`, `addressReview`, `cso` |
 | Debug & QA | `rootCause`, `bugHunt`, `bugReport`, `bugFixOrchestrator`, `testAudit` |
-| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `prismStatus`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
+| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
 | Repo setup | `bootstrap` |
 
 Skills write their artifacts to `~/.agentic-workflow/<repo-slug>/<domain>/`, and downstream skills discover them from there.
@@ -193,7 +193,7 @@ Run `/bootstrap` (`$bootstrap` in Codex) in any repo to generate its documentati
 
 ### 3. Agent Handoffs
 
-Agents hand off through Prism handoffs (`session_save_handoff` / `session_load_context`), judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ### 4. Judge
 
@@ -254,7 +254,7 @@ The full list is under Commands in [`AGENTS.md`](AGENTS.md).
 agentic-workflow/
 ├── AGENTS.md                # Canonical repo instructions (CLAUDE.md is a symlink to it)
 ├── .agents/rules/           # Glob-scoped rules, the only copy (.claude/rules, .cursor/rules/*.mdc are symlinks)
-├── skills/                  # 59 native skills (+ _shared/ fragments, incl. capabilities.md)
+├── skills/                  # 58 native skills (+ _shared/ fragments, incl. capabilities.md)
 ├── bootstrap/               # /bootstrap — repo documentation generator
 ├── providers/<name>/        # Per-provider installers: install.sh, install-hooks.sh (claude, codex, cursor)
 ├── config/                  # Settings, MCP config, statusline, hooks (+ hooks/adapters/ for codex, cursor)

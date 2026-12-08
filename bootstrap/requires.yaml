@@ -1,2 +1,2 @@
 bins: [curl, docker, git]
-mcp: [prism-mcp, serena]
+mcp: [serena]

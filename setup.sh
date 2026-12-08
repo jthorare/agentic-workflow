@@ -218,18 +218,21 @@ fi
 # Note: skills/_shared/ is intentionally excluded from MANAGED_SKILLS. It is not
 # linked into any provider's skills dir — skills read it through the stable path
 # $HOME/.agentic-workflow/toolkit/skills/_shared (toolkit symlink created below).
-MANAGED_SKILLS=(review postReview addressReview enhancePrompt rootCause bugHunt bugReport shipRelease syncDocs weeklyRetro officeHours productReview archReview withInterview design-analyze design-analyze-web design-analyze-ios design-language design-evolve design-evolve-web design-evolve-ios design-mockup design-mockup-web design-mockup-ios design-implement design-implement-web design-implement-ios design-refine design-verify design-verify-web design-verify-ios design-verify-desktop verify-app verify-web verify-ios verify-desktop autoplan planDesignReview planDevexReview cso design-shotgun landAndDeploy canary prismStatus specToProvenPR testAudit judge ui-evidence bugFixOrchestrator new-package new-slice new-toolkit meta system-design system-design-video clickable-prototype formal-verify ui-before-after)
+MANAGED_SKILLS=(review postReview addressReview enhancePrompt rootCause bugHunt bugReport shipRelease syncDocs weeklyRetro officeHours productReview archReview withInterview design-analyze design-analyze-web design-analyze-ios design-language design-evolve design-evolve-web design-evolve-ios design-mockup design-mockup-web design-mockup-ios design-implement design-implement-web design-implement-ios design-refine design-verify design-verify-web design-verify-ios design-verify-desktop verify-app verify-web verify-ios verify-desktop autoplan planDesignReview planDevexReview cso design-shotgun landAndDeploy canary specToProvenPR testAudit judge ui-evidence bugFixOrchestrator new-package new-slice new-toolkit meta system-design system-design-video clickable-prototype formal-verify ui-before-after)
 
-# Stale standalone copies of impeccable skills from an older setup.sh that
+# Retire Prism skills, then stale standalone copies of impeccable skills from an older setup.sh that
 # copied (cp -r) individual skills. Canonical pbakaus/impeccable v3.1.1+ is a
 # single umbrella skill, fetched via the External Skill Packs section.
 # Removed from every provider skills dir on each run (idempotent).
-DEPRECATED_SKILLS=(reflect correct bolder critique audit polish animate distill colorize typeset arrange quieter harden onboard delight clarify normalize extract adapt optimize overdrive teach-impeccable)
+DEPRECATED_SKILLS=(prismStatus prism-startup reflect correct bolder critique audit polish animate distill colorize typeset arrange quieter harden onboard delight clarify normalize extract adapt optimize overdrive teach-impeccable)
 
 echo "=== Agentic Workflow Setup ==="
 echo "  providers: $PROVIDERS"
 aw_dry && echo "  mode:      DRY RUN — nothing will be written"
 echo ""
+
+# Prism provisions its startup skill into the shared native-skills directory.
+( DEPRECATED_SKILLS=(prism-startup prismStatus); aw_remove_deprecated_skills "$HOME/.agents/skills" )
 
 # Also clean up the old impeccable-cache directory from the previous setup.sh era
 if [ -d "$HOME/.claude/impeccable-cache" ]; then
@@ -509,23 +512,20 @@ else
 fi
 
 # --- MCP server catalog (registered with every selected provider) ---
-PRISM_VERSION="20.21.17"       # pin: bump here when upgrading (5.1.0 hung on MCP initialize)
 XCODEBUILDMCP_VERSION="2.3.0"  # pin: bump here when upgrading (keep config/mcp.json in sync)
 
 AW_MCP_SERVERS="$(jq -nc \
   --arg serena "$HOME/.local/bin/serena-docker" \
-  --arg prism "prism-mcp-server@$PRISM_VERSION" \
   --arg xcode "xcodebuildmcp@$XCODEBUILDMCP_VERSION" \
   --arg darwin "$([ "$(uname)" = "Darwin" ] && echo 1 || echo 0)" '
   [ {name: "serena", command: $serena, args: []},
-    {name: "prism-mcp", command: "npx", args: ["-y", $prism], env: {PRISM_DASHBOARD_PORT: "7180"}},
     (if $darwin == "1" then {name: "xcodebuildmcp", command: "npx", args: ["-y", $xcode, "mcp"]} else empty end)
   ]')"
 export AW_MCP_SERVERS
 # Servers the toolkit no longer ships: each provider removes them from an existing install (agentic-bridge, the MCP
 # bridge, retired 2026-10-10: never used; the ledger and judge's outbox carry agent handoffs; headroom, the content
 # compression MCP server, retired 2026-10-18: about 4.2 GB of RAM per Claude session; it returns only as the proxy wrapper below).
-AW_MCP_RETIRED="agentic-bridge headroom"
+AW_MCP_RETIRED="agentic-bridge headroom prism-mcp"
 export AW_MCP_RETIRED
 # The bridge package itself: after the pull only its ignored output (dist, node_modules, bridge.db) is left.
 aw_remove_retired_dir "$SCRIPT_DIR" mcp-bridge
@@ -678,7 +678,6 @@ echo "  Design:           design-analyze [web|ios], design-language, design-evol
 echo "                    design-mockup [web|ios], design-shotgun, design-implement [web|ios],"
 echo "                    design-refine, design-verify [web|ios]"
 echo "  Verification:     verify-app, verify-web, verify-ios, verify-desktop, ui-evidence, ui-before-after, formal-verify"
-echo "  Memory/Status:    prismStatus"
 echo "  C# scaffolds:     new-package, new-slice, new-toolkit"
 echo "  Utilities:        enhancePrompt, judge, bootstrap"
 echo ""

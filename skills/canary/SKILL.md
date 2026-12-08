@@ -2,7 +2,7 @@
 name: canary
 description: "Use when a deploy just went out and someone wants to know whether prod is okay: error rate climbing, latency creeping up, odd log lines, or a smoke probe failing after release. Watches those for a window against the pre-deploy numbers and returns HEALTHY, DEGRADED or UNHEALTHY. Not for shipping or deploying itself (shipRelease, landAndDeploy)."
 argument-hint: "[release-id] [--duration <sec>] [--setup]"
-allowed-tools: Bash, Read, Write, Skill, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash, Read, Write, Skill, AskUserQuestion
 ---
 
 # Canary — Post-Deploy Monitoring
@@ -10,7 +10,7 @@ allowed-tools: Bash, Read, Write, Skill, AskUserQuestion, mcp__prism-mcp__sessio
 Watches prod error rate, latency, logs, and custom probes for a configurable window after deploy. Returns a verdict that drives the next-step chain.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 

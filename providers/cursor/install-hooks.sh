@@ -49,8 +49,8 @@ aw_hook_set preToolUse aw:rtk-rewrite rtk-rewrite.sh Shell
 echo "  preToolUse(Shell): rtk-rewrite"
 
 aw_hook_set sessionStart aw:git-context git-context.sh
-aw_hook_set sessionStart aw:prism-context prism-context.sh
-echo "  sessionStart: git-context, prism-context"
+aw_retire_prism_hooks "$AW_HOOKS_CONFIG" "$AW_HOOKS_INSTALL_DIR"
+echo "  sessionStart: git-context (retired prism-context removed)"
 
 echo "  hooks by owner:"
 hook_owners "$AW_HOOKS_CONFIG" | awk -F'\t' '{printf "    %-22s %-22s %s\n", $1, $3, $2}'

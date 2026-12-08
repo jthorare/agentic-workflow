@@ -2,12 +2,12 @@
 name: postReview
 description: "Use when a finished review is saved locally and you want its findings on the pull request: put the reviewers' comments on GitHub, publish the review, push the comments up. Posts one batched GitHub review per reviewer agent. Not for running a review (use review) or fixing its findings (use addressReview)."
 argument-hint: [pr-number]
-allowed-tools: Bash(gh *), Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Read, Write, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(gh *), Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Read, Write, AskUserQuestion
 ---
 <!-- MEMORY: SKIP -->
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # Post Review to GitHub
 

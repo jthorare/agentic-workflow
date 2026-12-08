@@ -2,7 +2,7 @@
 name: rootCause
 description: Use BEFORE fixing any bug — a failing or flaky test, a bug report or customer complaint, an error, crash or stack trace, a regression, or anything described as broken, wrong or not working, even when the fix looks small. Finds and proves the root cause first with scope frozen to the module boundary. Not for new features, refactors, or explaining how code works.
 argument-hint: "[--depth N] [--investigate-only] [error-message-or-issue-description | canary incident JSON]"
-allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash *repo-config.sh*), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash *repo-config.sh*), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Root Cause Analysis
@@ -12,7 +12,7 @@ allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash
 A passing test does not end the run. Every run, fixed or not, ends with the **Done checklist** at the end of Phase 6: the report, the handoff, the result file (under `AW_RESULT=1`) and the `aw-result` block.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: fixed, unfixed, diagnosed, a scope breach or a stop. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Your final reply always opens with the `aw-result` block (callers parse it, whatever `AW_RESULT` is); the result file never stands in for it.
 

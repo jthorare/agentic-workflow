@@ -76,8 +76,7 @@ uses the path form above.
 In the skill: when `AW_RESULT_SKILL` equals its own name it writes the result to `AW_RESULT_FILE` instead of
 `$AW_DIR/results/<skill>-<ts>.json`, and a question goes in `"waiting": "<one line>"` (a non-empty string; `null` and `""`
 mean no question), printed, turn ended, never AskUserQuestion. Unset, nothing changes
-(`skills/_shared/output-contract.md`, "Under Sindri"). Under `AW_RESULT_SKILL` a failing prism-mcp call is a one-line
-note, never a stop (the sandbox has no route to it).
+(`skills/_shared/output-contract.md`, "Under Sindri").
 
 Sindri reads the file at each turn end, inside the Step's own watch. `waiting` is checked before the outcome map, so a
 skill that also wrote an unmapped `status` is still a waiting row.

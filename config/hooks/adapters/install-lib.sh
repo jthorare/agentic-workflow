@@ -184,3 +184,34 @@ aw_hook_unset() {
 aw_unsupported() {
   echo "  $1: skipped for $AW_HOOK_PROVIDER — $2 (see config/hooks/adapters/README.md)"
 }
+
+# Remove the retired Prism integration, including hooks installed by prism connect.
+# Keep other commands in a shared group and all unrelated event metadata.
+aw_retire_prism_hooks() {
+  local config="$1" hooks_dir="$2" tmp
+  if [ "${AW_DRY_RUN:-0}" = 1 ]; then
+    echo "  [dry-run] would remove Prism hooks from $config"
+    return 0
+  fi
+  if [ -f "$config" ]; then
+    tmp="$(mktemp "${config}.XXXXXX")"
+    if jq '
+      def prism:
+        (.command // "") | (endswith("# aw:prism-context")
+          or test("/prism-context\\.sh$")
+          or test("/hooks/prism-route/on_prompt\\.py([[:space:]\u0027\u0022]|$)"));
+      if .hooks then .hooks |= with_entries(
+        .value |= map(if has("hooks") then
+          .hooks |= map(select(prism | not)) | select(.hooks | length > 0)
+        else select(prism | not) end)
+        | select(.value | length > 0)) else . end
+    ' "$config" > "$tmp"; then
+      mv "$tmp" "$config"
+    else
+      rm -f "$tmp"
+      echo "Cannot remove Prism hooks from $config: invalid hook configuration" >&2
+      return 1
+    fi
+  fi
+  rm -f "$hooks_dir/prism-context.sh"
+}

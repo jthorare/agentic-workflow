@@ -70,6 +70,10 @@ if [ "$UNINSTALL" = 1 ]; then
   exit 0
 fi
 
+# shellcheck source=../../config/hooks/adapters/install-lib.sh
+source "$SCRIPT_DIR/config/hooks/adapters/install-lib.sh"
+aw_retire_prism_hooks "$SETTINGS_FILE" "$HOOKS_DIR"
+
 # --- Safety Hooks ---
 echo ""
 echo "Installing safety hooks..."
@@ -121,21 +125,6 @@ if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
         && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
     fi
     echo "  hooks.SessionStart: git-context added"
-  fi
-
-  # Add prism-context SessionStart hook if not already present
-  if ! jq -e '.hooks.SessionStart[]? | select(.hooks[]?.command | test("prism-context"))' "$SETTINGS_FILE" &>/dev/null; then
-    HOOK_ENTRY='[{"hooks":[{"type":"command","command":"'"$CMD_DIR"'/prism-context.sh"}]}]'
-    if jq -e 'has("hooks") and (.hooks | has("SessionStart"))' "$SETTINGS_FILE" &>/dev/null; then
-      jq --argjson entry '{"hooks":[{"type":"command","command":"'"$CMD_DIR"'/prism-context.sh"}]}' '.hooks.SessionStart += [$entry]' \
-        "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
-        && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
-    else
-      jq --argjson entries "$HOOK_ENTRY" '.hooks.SessionStart = $entries' \
-        "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
-        && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
-    fi
-    echo "  hooks.SessionStart: prism-context added"
   fi
 
   # Remove the legacy bridge-context SessionStart hook left by older installs

@@ -2,11 +2,11 @@
 name: design-implement-web
 description: "Use when an approved web mockup should become production code: React or Next.js components, CSS variables and a Tailwind theme generated from the design tokens. Scans for hardcoded values and checks the page against the mockup before calling it done. Not for SwiftUI or iOS (design-implement-ios)."
 argument-hint: "<screen-name>"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Bash(source *), AskUserQuestion, Skill, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff, mcp__prism-mcp__session_task_route, mcp__prism-mcp__prism_infer
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Bash(source *), AskUserQuestion, Skill
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
 **Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing. Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble-extended.md` (component inventory, pipeline overview).
@@ -86,7 +86,6 @@ rg -n '\b[0-9]+px\b' <each changed file>
 
 Report every hit as `file:line — <matched value>`. For each: replace it with the corresponding token variable, or record an explicit justification when no token corresponds (e.g. `1px` hairline borders). Unjustified hits must be fixed before Step 4.
 
-**Dark factory (optional):** follow `$SHARED_DIR/dark-factory.md` using its "design-implement (token-compliance)" objective template — gate on `dark-factory.json`, route via `mcp: prism-mcp/session_task_route`, run `mcp: prism-mcp/prism_infer` only on a `claw` target, and verify any reported violations yourself (re-search) before acting on them. Config absent ⇒ skip silently. The content search above runs regardless.
 
 ## Step 4: Verification Gate (mandatory)
 

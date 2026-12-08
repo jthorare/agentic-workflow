@@ -1,2 +1,2 @@
 bins: [python3]
-mcp: [playwright, prism-mcp]
+mcp: [playwright]

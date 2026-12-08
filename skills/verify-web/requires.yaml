@@ -1,2 +1,2 @@
 bins: [git, judge]
-mcp: [design-comparison, playwright, prism-mcp]
+mcp: [design-comparison, playwright]

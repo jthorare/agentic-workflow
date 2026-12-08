@@ -37,7 +37,7 @@ check "codex: 4 owned PreToolUse commands" "$(jq '[.hooks.PreToolUse[].hooks[].c
 check "codex: commands go through the adapter" \
   "$(jq -r '.hooks.PreToolUse[].hooks[].command | select(endswith("# aw:block-destructive"))' "$CODEX_FILE")" \
   "'$AWH/adapters/codex.sh' '$AWH/block-destructive.sh' # aw:block-destructive"
-check "codex: SessionStart git-context + prism-context" "$(jq '[.hooks.SessionStart[].hooks[].command | select(test("# aw:(git|prism)-context$"))] | length' "$CODEX_FILE")" "2"
+check "codex: SessionStart git-context" "$(jq '[.hooks.SessionStart[].hooks[].command | select(test("# aw:git-context$"))] | length' "$CODEX_FILE")" "1"
 check "codex: foreign hook kept first" "$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$CODEX_FILE")" "/usr/local/bin/theirs.sh"
 snap="$(jq -Sc . "$CODEX_FILE")"
 q bash "$ROOT/providers/codex/install-hooks.sh"
@@ -58,7 +58,7 @@ check "cursor: flat entry shape" \
   "$(jq -c '.hooks.beforeShellExecution[] | select(.command | endswith("# aw:detect-secrets"))' "$CURSOR_FILE")" \
   "$(jq -nc --arg c "'$AWH/adapters/cursor.sh' '$AWH/detect-secrets.sh' # aw:detect-secrets" '{command:$c}')"
 check "cursor: rtk on preToolUse(Shell)" "$(jq -r '.hooks.preToolUse[] | select(.command | endswith("# aw:rtk-rewrite")) | .matcher' "$CURSOR_FILE")" "Shell"
-check "cursor: sessionStart context hooks" "$(jq '.hooks.sessionStart | length' "$CURSOR_FILE")" "2"
+check "cursor: sessionStart context hooks" "$(jq '.hooks.sessionStart | length' "$CURSOR_FILE")" "1"
 check "cursor: version kept at 1" "$(jq '.version' "$CURSOR_FILE")" "1"
 snap="$(jq -Sc . "$CURSOR_FILE")"
 q bash "$ROOT/providers/cursor/install-hooks.sh"
@@ -74,8 +74,8 @@ CD="$WORK/claude"; mkdir -p "$CD"; echo '{}' > "$CD/settings.json"
 q env CLAUDE_DIR="$CD" bash "$ROOT/providers/claude/install-hooks.sh"
 check "claude: Bash safety group" "$(jq -c '[.hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[].command]' "$CD/settings.json")" \
   '["~/.claude/hooks/block-destructive.sh","~/.claude/hooks/block-push-main.sh","~/.claude/hooks/detect-secrets.sh","~/.claude/hooks/rtk-rewrite.sh"]'
-check "claude: SessionStart git-context then prism-context" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' "$CD/settings.json")" \
-  '["~/.claude/hooks/git-context.sh","~/.claude/hooks/prism-context.sh"]'
+check "claude: SessionStart git-context" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' "$CD/settings.json")" \
+  '["~/.claude/hooks/git-context.sh"]'
 check "claude: scripts copied to CLAUDE_DIR/hooks" "$([ -x "$CD/hooks/done-gate.sh" ] && echo y)" "y"
 check "claude: HOOK-FAILOPEN logger installed next to the hooks" "$([ -f "$CD/hooks/lib/failopen.sh" ] && echo y)" "y"
 # Hook cost records (issue 4256): the writer, the wrapper and the version stamp land next to the hooks; the safety group
@@ -99,7 +99,7 @@ printf '#!/usr/bin/env bash\n' > "$CL/hooks/bridge-context.sh"
 echo '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.claude/hooks/bridge-context.sh"}]},{"hooks":[{"type":"command","command":"/opt/theirs.sh"},{"type":"command","command":"~/.claude/hooks/bridge-context.sh"}]}]}}' > "$CL/settings.json"
 q env CLAUDE_DIR="$CL" bash "$ROOT/providers/claude/install-hooks.sh"
 check "claude: legacy bridge-context entries removed, foreign kept" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' "$CL/settings.json")" \
-  '["/opt/theirs.sh","~/.claude/hooks/git-context.sh","~/.claude/hooks/prism-context.sh"]'
+  '["/opt/theirs.sh","~/.claude/hooks/git-context.sh"]'
 check "claude: legacy bridge-context.sh copy removed" "$([ -e "$CL/hooks/bridge-context.sh" ] && echo present || echo absent)" "absent"
 snap="$(jq -Sc . "$CL/settings.json")"
 q env CLAUDE_DIR="$CL" bash "$ROOT/providers/claude/install-hooks.sh"
@@ -221,4 +221,27 @@ q bash "$ROOT/scripts/probe.sh" --provider cursor off
 check "probe cursor: off removes everything" "$(jq -c '.hooks' "$CURSOR_FILE")" '{}'
 check "probe claude (default) untouched by provider runs" "$([ -e "$HOME/.claude/settings.json" ] && echo touched || echo untouched)" "untouched"
 
-exit $fail
+# Upgrade removes Prism's startup and prompt hooks, including mixed groups.
+# Fresh-install assertions cannot catch stale commands surviving an upgrade.
+for provider in claude codex cursor; do
+  UPGRADE="$WORK/upgrade-$provider"
+  mkdir -p "$UPGRADE/hooks"
+  printf 'retired hook\n' > "$UPGRADE/hooks/prism-context.sh"
+  config="$UPGRADE/hooks.json"
+  if [ "$provider" = cursor ]; then
+    echo '{"version":1,"hooks":{"sessionStart":[{"command":"old # aw:prism-context"},{"command":"keep-start","timeout":9}],"beforeSubmitPrompt":[{"command":"python3 /home/user/.cursor/hooks/prism-route/on_prompt.py --v3"},{"command":"keep-prompt"}]}}' > "$config"
+  else
+    echo '{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"~/.claude/hooks/prism-context.sh"},{"type":"command","command":"python3 /home/user/.codex/hooks/prism-route/on_prompt.py --v5"},{"type":"command","command":"keep-start","timeout":9}]}],"UserPromptSubmit":[{"hooks":[{"type":"command","command":"python3 /home/user/.claude/hooks/prism-route/on_prompt.py --v3"},{"type":"command","command":"keep-prompt"}]}]}}' > "$config"
+  fi
+  before="$(cat "$config")"
+  q env AW_DRY_RUN=1 SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
+  check "$provider: retirement dry-run succeeds" "$?" "0"
+  check "$provider: retirement dry-run leaves settings unchanged" "$(cat "$config")" "$before"
+  q env SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
+  check "$provider: upgrade succeeds" "$?" "0"
+  check "$provider: upgrade removes Prism commands" "$(jq '[.. | objects | .command? // empty | select(contains("prism"))] | length' "$config")" "0"
+  check "$provider: upgrade preserves unrelated hooks and timeout" "$(jq '[.. | objects | select(.command? == "keep-start" and .timeout == 9), select(.command? == "keep-prompt")] | length' "$config")" "2"
+  check "$provider: upgrade removes retired script" "$([ -e "$UPGRADE/hooks/prism-context.sh" ] && echo exists || echo absent)" "absent"
+done
+
+exit "$fail"

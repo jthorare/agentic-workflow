@@ -79,5 +79,5 @@ Limits:
 
 Credentials: GitHub none, model login owner-copy
 The agent's own policy: asks, 65 rules; its own sandbox: auto
-Hooks kept: block-destructive, block-push-main, context-guard, detect-secrets, done-gate, done-gate-annotate, dup-script-gate, fleet-state, git-context, hook-run, judge-health, meta-board-line, meta-lane-gate, meta-outbox, meta-stop-gate, outbox-flush, prism-context, probe-log, prompt-sort, retry-gate, retry-record, rtk-rewrite, session-id-report, sindri-nudge, sindri-tasks, subagent-start-map, trait-check, turn-origin, winch
+Hooks kept: block-destructive, block-push-main, context-guard, detect-secrets, done-gate, done-gate-annotate, dup-script-gate, fleet-state, git-context, hook-run, judge-health, meta-board-line, meta-lane-gate, meta-outbox, meta-stop-gate, outbox-flush, probe-log, prompt-sort, retry-gate, retry-record, rtk-rewrite, session-id-report, sindri-nudge, sindri-tasks, subagent-start-map, trait-check, turn-origin, winch
 Hooks left out: external-write-guard, record-teammate-name, scope-gate, send-gate

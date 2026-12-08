@@ -24,7 +24,6 @@ public sealed class HookPermissionPolicyTests
     [InlineData("meta-outbox", HookTreatment.Keep)]
     [InlineData("meta-stop-gate", HookTreatment.Keep)]
     [InlineData("outbox-flush", HookTreatment.Keep)]
-    [InlineData("prism-context", HookTreatment.Keep)]
     [InlineData("probe-log", HookTreatment.Keep)]
     [InlineData("prompt-sort", HookTreatment.Keep)]
     [InlineData("record-teammate-name", HookTreatment.Drop)]

@@ -32,7 +32,7 @@ Referenced via: SHARED_DIR pattern (CD2).
   question tool — do not ask in free text when the tool exists.
 - **Spawn a subagent** / **Dispatch in parallel:** bold phrase. See `parallel-dispatch.md` for fan-out rules.
 - **Invoke skill `<name>`:** bold phrase with the skill name.
-- MCP tools are written `mcp: <server>/<tool>` (e.g. `mcp: prism-mcp/session_load_context`,
+- MCP tools are written `mcp: <server>/<tool>` (e.g. `mcp: serena/find_symbol`,
   `mcp: playwright/browser_navigate`). Resolve to the provider's MCP calling convention above.
 - `allowed-tools` in SKILL.md frontmatter uses Claude Code tool names. Other providers ignore it; do
   not treat it as a list of tools to call.
