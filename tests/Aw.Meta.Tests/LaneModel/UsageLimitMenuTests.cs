@@ -31,4 +31,8 @@ public sealed class UsageLimitMenuTests
     [Fact, Trait("Lane", "unit")]
     public void An_empty_pane_is_not_the_menu()
     => Assert.False(UsageLimitMenu.IsShown(string.Empty));
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_menu_is_found_when_Claude_Code_pads_with_no_break_spaces()
+        => Assert.True(UsageLimitMenu.IsShown(LimitScreens.Menu.Replace("  ", "\u00a0\u00a0", StringComparison.Ordinal).Replace("❯ ", "❯\u00a0", StringComparison.Ordinal)));
 }

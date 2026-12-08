@@ -18,6 +18,6 @@ public static partial class UsageLimitMenu
         return Choice.IsMatch(capture);
     }
 
-    [GeneratedRegex(@"^[ \t]*[❯>]?[ \t]*\d\.[ \t]*(?:Stop and wait for limit to reset|Wait here, then continue automatically)", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^[^\S\r\n]*[❯>]?[^\S\r\n]*\d\.[^\S\r\n]*(?:Stop and wait for limit to reset|Wait here, then continue automatically)", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex Choice { get; }
 }

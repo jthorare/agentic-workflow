@@ -16,7 +16,7 @@ internal static class ModelConfirmation
     internal static string? Find(string before, string after, string line)
     {
         var lines = after.Split('\n');
-        var echo = Array.FindLastIndex(lines, l => string.Equals(l.TrimStart('❯', ' ', '\t').TrimEnd(), line, StringComparison.Ordinal));
+        var echo = Array.FindLastIndex(lines, l => string.Equals(Clean(l), line, StringComparison.Ordinal));
         if (echo >= 0 && lines.Skip(echo + 1).FirstOrDefault(IsConfirmation) is { } answered)
         {
             return Clean(answered);
@@ -30,5 +30,6 @@ internal static class ModelConfirmation
 
     private static bool IsConfirmation(string line) => Clean(line).StartsWith(Prefix, StringComparison.Ordinal);
 
-    private static string Clean(string line) => line.TrimStart('⎿', ' ', '\t').TrimEnd();
+    // Claude Code pads with no-break spaces: every white-space character, not only ' ', is trimmed and each run reads as one space.
+    private static string Clean(string line) => string.Join(' ', line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).TrimStart('⎿', '❯', ' ');
 }

@@ -31,4 +31,13 @@ public sealed class ModelSwitchConfirmTests
     [Fact, Trait("Lane", "unit")]
     public void Prose_that_quotes_the_choice_is_not_the_confirm()
         => Assert.False(ModelSwitchConfirm.IsShown("⏺ It asked Switching to Opus 5.5 and I said Yes, switch to it.\n" + LimitScreens.Rule + "\n❯ \n" + LimitScreens.Rule + "\n"));
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_confirm_is_found_when_Claude_Code_pads_with_no_break_spaces()
+    {
+        var padded = LimitScreens.SwitchConfirm.Replace("  ", "\u00a0\u00a0", StringComparison.Ordinal).Replace("❯ 1.", "❯\u00a01.", StringComparison.Ordinal);
+
+        Assert.True(ModelSwitchConfirm.IsShown(padded));
+        Assert.True(ModelSwitchConfirm.YesSelected(padded));
+    }
 }

@@ -27,9 +27,9 @@ public static partial class ModelSwitchConfirm
         return IsShown(capture) && YesWithCursor.IsMatch(capture);
     }
 
-    [GeneratedRegex(@"^[ \t]*[❯>]?[ \t]*1\.[ \t]*Yes, switch to", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^[^\S\r\n]*[❯>]?[^\S\r\n]*1\.[^\S\r\n]*Yes, switch to", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex Yes { get; }
 
-    [GeneratedRegex(@"^[ \t]*[❯>][ \t]*1\.[ \t]*Yes, switch to", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^[^\S\r\n]*[❯>][^\S\r\n]*1\.[^\S\r\n]*Yes, switch to", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex YesWithCursor { get; }
 }
