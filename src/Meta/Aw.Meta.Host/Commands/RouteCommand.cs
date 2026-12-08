@@ -11,7 +11,7 @@ internal static class RouteCommand
         NeedsConfig: true,
         static context => CommandOutput.Call<RouteRequest, RouteResponse>(context, new RouteRequest(context.Line.Has("apply"), context.Line["lane"], context.Line.Has("force")), Text, static r => r.Attention));
 
-    private static string Text(RouteResponse response)
+    internal static string Text(RouteResponse response)
     {
         var lines = (response.Warnings ?? []).Concat(response.Suggestions.Select(static s => s.ToString()).Concat(response.Skipped.Select(static s => $"keep {s.Lane}: {s.Reason}"))).ToList();
         if (response.Applied)
