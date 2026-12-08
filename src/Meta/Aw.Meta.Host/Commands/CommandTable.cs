@@ -52,6 +52,7 @@ internal static class CommandTable
         LaneSendCommand.Entry,
         LanesContextCommand.Entry,
         LaneRecycleCommand.Entry,
+        LaneModelCommand.Entry,
         LaneInboxCommand.Entry,
         BoardLineCommand.Entry,
         LaneStopCheckCommand.Entry,

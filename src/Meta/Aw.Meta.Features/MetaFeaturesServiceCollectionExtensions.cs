@@ -124,6 +124,8 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<LaneRecycleService>()
         .AddScoped<IValidator<LaneRecycleRequest>, LaneRecycleValidator>()
         .Validated<LaneRecycleService, LaneRecycleRequest, LaneRecycleResponse>()
+        .AddScoped<LaneModelGuard>()
+        .AddScoped<LaneModelRunner>()
         .AddScoped<LaneModelService>()
         .AddScoped<IValidator<LaneModelRequest>, LaneModelValidator>()
         .Validated<LaneModelService, LaneModelRequest, LaneModelResponse>()

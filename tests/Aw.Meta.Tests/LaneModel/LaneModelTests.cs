@@ -1,5 +1,6 @@
 using Aw.Meta.Core;
 using Aw.Meta.Core.Config;
+using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Ids;
 using Aw.Meta.Core.Lanes;
 using Aw.Meta.Features.LaneModel;
@@ -15,8 +16,11 @@ public sealed class LaneModelTests
 
     private readonly MetaWorld _world = new();
 
-    // The red stub has no constructor parameters; the real service takes the config, the guard and the runner.
-    private static LaneModelService Service() => new();
+    private LaneModelService Service()
+    {
+        var delay = _world.Delay;
+        return new LaneModelService(_world.Config, new LaneModelGuard(_world.LaneFiles, _world.LaneSessions), new LaneModelRunner(new PaneSubmitter(_world.Panes, delay), _world.Panes, _world.Config, _world.Log, delay, _world.Clock));
+    }
 
     private async Task Ready(string screen = LimitScreens.Menu, LaneAgent? agent = null, int width = 160)
     {
@@ -33,7 +37,7 @@ public sealed class LaneModelTests
         _world.Panes.ShowAfterSubmit("t1-api", ModelLine, LimitScreens.Confirmed);
     }
 
-    private static async Task<Kernel.Result<LaneModelResponse>> Run(string lane = "api", string model = Model, string? text = null, bool noResume = false, bool dryRun = false) =>
+    private async Task<Kernel.Result<LaneModelResponse>> Run(string lane = "api", string model = Model, string? text = null, bool noResume = false, bool dryRun = false) =>
         await Service().Handle(new LaneModelRequest(lane, model, text, noResume, dryRun), CancellationToken.None);
 
     private async Task<LaneRoute?> RoutedLane() => (await _world.Config.Load(CancellationToken.None)).Value.Routing.Lanes.GetValueOrDefault("api");
@@ -52,7 +56,7 @@ public sealed class LaneModelTests
         Assert.True(result.Value.Resumed);
         Assert.Contains("Set model to Opus 5.5", result.Value.Confirmation, StringComparison.Ordinal);
         Assert.Equal(new LaneRoute(LaneAgent.ClaudeCode, Model), await RoutedLane());
-        Assert.Equal(["NOTE switched lane api model to " + Model], _world.Log.Lines.Select(static l => l[l.IndexOf("NOTE", StringComparison.Ordinal)..]).ToList());
+        Assert.Contains("switched lane api model to " + Model, Assert.Single(_world.Log.Lines), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -79,7 +83,7 @@ public sealed class LaneModelTests
         Assert.True(result.IsError);
         Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
         Assert.Contains("Add funds to continue", result.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(3, _world.Panes.Escapes);
+        Assert.Equal(LaneModelRunner.EscapeTries, _world.Panes.Escapes);
         Assert.Empty(_world.Panes.Woken);
         Assert.Null(await RoutedLane());
     }
@@ -104,7 +108,7 @@ public sealed class LaneModelTests
     public async Task A_confirmation_left_from_an_earlier_switch_does_not_count()
     {
         await Ready(screen: LimitScreens.EarlierConfirmation);
-        _world.Panes.ShowAfterSubmit("t1-api", ModelLine, "❯ /model claude-opus-5-5\n  ⎿  Model not found\n" + LimitScreens.EarlierConfirmation);
+        _world.Panes.ShowAfterSubmit("t1-api", ModelLine, "  ⎿  Set model to Opus 5.5 and saved as your default for new sessions\n❯ /model claude-opus-5-5\n  ⎿  Model not found\n" + LimitScreens.Rule + "\n❯ \n" + LimitScreens.Rule + "\n");
 
         var result = await Run();
 

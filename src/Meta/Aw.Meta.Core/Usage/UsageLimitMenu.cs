@@ -1,7 +1,13 @@
+using System.Text.RegularExpressions;
+
 namespace Aw.Meta.Core.Usage;
 
-/// <summary>Finds the menu Claude Code shows in a lane's pane when a per-model usage limit hits ("What do you want to do?" with "Stop and wait for limit to reset" as its first choice).</summary>
-public static class UsageLimitMenu
+/// <summary>
+/// Finds the menu Claude Code shows in a lane's pane when a per-model usage limit hits:
+/// "What do you want to do?" over "1. Stop and wait for limit to reset", "2. Wait here, then continue automatically at ...", "3. Add funds ...".
+/// A line is a choice only when it starts with the number (after the cursor mark), so prose that quotes a choice is not the menu.
+/// </summary>
+public static partial class UsageLimitMenu
 {
     /// <summary>Whether the pane text shows the usage-limit menu.</summary>
     /// <param name="capture">What the pane shows.</param>
@@ -9,6 +15,9 @@ public static class UsageLimitMenu
     public static bool IsShown(string capture)
     {
         ArgumentNullException.ThrowIfNull(capture);
-        throw new NotSupportedException("red: the usage-limit menu matcher is not written yet");
+        return Choice.IsMatch(capture);
     }
+
+    [GeneratedRegex(@"^[ \t]*[❯>]?[ \t]*\d\.[ \t]*(?:Stop and wait for limit to reset|Wait here, then continue automatically)", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex Choice { get; }
 }

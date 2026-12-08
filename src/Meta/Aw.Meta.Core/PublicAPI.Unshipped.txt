@@ -3411,3 +3411,4 @@ override Aw.Meta.Core.Merge.LaneRef.GetHashCode() -> int
 override Aw.Meta.Core.Merge.LaneRef.ToString() -> string!
 static Aw.Meta.Core.Merge.LaneRef.operator !=(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
 static Aw.Meta.Core.Merge.LaneRef.operator ==(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
+static Aw.Meta.Core.Coordination.PaneSubmitter.LastLines(string! capture) -> string!
