@@ -3432,6 +3432,6 @@ override Aw.Meta.Core.Routing.RouteModelHint.GetHashCode() -> int
 override Aw.Meta.Core.Routing.RouteModelHint.ToString() -> string!
 static Aw.Meta.Core.Routing.RouteModelHint.operator !=(Aw.Meta.Core.Routing.RouteModelHint? left, Aw.Meta.Core.Routing.RouteModelHint? right) -> bool
 static Aw.Meta.Core.Routing.RouteModelHint.operator ==(Aw.Meta.Core.Routing.RouteModelHint? left, Aw.Meta.Core.Routing.RouteModelHint? right) -> bool
-Aw.Meta.Core.Usage.ModelSwitchConfirm
-static Aw.Meta.Core.Usage.ModelSwitchConfirm.IsShown(string! capture) -> bool
-static Aw.Meta.Core.Usage.ModelSwitchConfirm.YesSelected(string! capture) -> bool
+Aw.Meta.Core.Coordination.ModelSwitchConfirm
+static Aw.Meta.Core.Coordination.ModelSwitchConfirm.IsShown(string! capture) -> bool
+static Aw.Meta.Core.Coordination.ModelSwitchConfirm.YesSelected(string! capture) -> bool

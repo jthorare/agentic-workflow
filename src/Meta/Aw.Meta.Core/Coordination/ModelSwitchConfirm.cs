@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Aw.Meta.Core.Usage;
+namespace Aw.Meta.Core.Coordination;
 
 /// <summary>
 /// Finds the confirm Claude Code shows after /model in a session with history:

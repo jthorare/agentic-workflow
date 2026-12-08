@@ -1,4 +1,4 @@
-using Aw.Meta.Core.Usage;
+using Aw.Meta.Core.Coordination;
 
 namespace Aw.Meta.Tests.LaneModel;
 
