@@ -2117,6 +2117,8 @@ Aw.Meta.Core.Usage.UsageKind
 Aw.Meta.Core.Usage.UsageKind.Other = 3 -> Aw.Meta.Core.Usage.UsageKind
 Aw.Meta.Core.Usage.UsageKind.Session = 1 -> Aw.Meta.Core.Usage.UsageKind
 Aw.Meta.Core.Usage.UsageKind.Weekly = 2 -> Aw.Meta.Core.Usage.UsageKind
+Aw.Meta.Core.Usage.UsageLimitMenu
+static Aw.Meta.Core.Usage.UsageLimitMenu.IsShown(string! capture) -> bool
 Aw.Meta.Core.Poll.UsageMonitor
 Aw.Meta.Core.Poll.UsageMonitor.Check(Aw.Meta.Core.Config.TeamConfig! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
 Aw.Meta.Core.Usage.UsageReader
@@ -3361,6 +3363,7 @@ Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.init -> void
 const Aw.Meta.Core.HookCosts.HookBudgetKeys.WatchdogKills = "watchdogKills" -> string!
 static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Meta.Core.MetaErrors.PaneTooNarrow -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Meta.Core.MetaErrors.ModelSwitchRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Meta.Core.Ports.ILanePane.Width(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
 Aw.Meta.Core.Worktrees.KeepOutcome
 Aw.Meta.Core.Worktrees.KeepOutcome.<Clone>$() -> Aw.Meta.Core.Worktrees.KeepOutcome!

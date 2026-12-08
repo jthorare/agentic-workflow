@@ -16,6 +16,7 @@ using Aw.Meta.Features.Inbox;
 using Aw.Meta.Features.InboxDefer;
 using Aw.Meta.Features.InboxDismiss;
 using Aw.Meta.Features.LaneInbox;
+using Aw.Meta.Features.LaneModel;
 using Aw.Meta.Features.LaneRecycle;
 using Aw.Meta.Features.LaneReply;
 using Aw.Meta.Features.Lanes;
@@ -123,6 +124,9 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<LaneRecycleService>()
         .AddScoped<IValidator<LaneRecycleRequest>, LaneRecycleValidator>()
         .Validated<LaneRecycleService, LaneRecycleRequest, LaneRecycleResponse>()
+        .AddScoped<LaneModelService>()
+        .AddScoped<IValidator<LaneModelRequest>, LaneModelValidator>()
+        .Validated<LaneModelService, LaneModelRequest, LaneModelResponse>()
         .AddScoped<BoardLineService>()
         .Plain<BoardLineService, BoardLineRequest, BoardLineResponse>()
         .AddScoped<LaneInboxService>()

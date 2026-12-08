@@ -16,6 +16,7 @@ using Aw.Meta.Features.Inbox;
 using Aw.Meta.Features.InboxDefer;
 using Aw.Meta.Features.InboxDismiss;
 using Aw.Meta.Features.LaneInbox;
+using Aw.Meta.Features.LaneModel;
 using Aw.Meta.Features.LaneRecycle;
 using Aw.Meta.Features.LaneReply;
 using Aw.Meta.Features.Lanes;
@@ -87,6 +88,7 @@ namespace Aw.Meta.Host;
 [JsonSerializable(typeof(LaneSendResponse))]
 [JsonSerializable(typeof(LanesContextResponse))]
 [JsonSerializable(typeof(LaneRecycleResponse))]
+[JsonSerializable(typeof(LaneModelResponse))]
 [JsonSerializable(typeof(BoardLineResponse))]
 [JsonSerializable(typeof(LaneInboxResponse))]
 [JsonSerializable(typeof(LaneStopCheckResponse))]

@@ -1529,3 +1529,49 @@ override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.GetHashCode() -> int
 override Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.ToString() -> string!
 static Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.operator !=(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? right) -> bool
 static Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse.operator ==(Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? left, Aw.Meta.Features.WorktreeKeep.KeepWorktreeResponse? right) -> bool
+Aw.Meta.Features.LaneModel.LaneModelRequest
+Aw.Meta.Features.LaneModel.LaneModelRequest.<Clone>$() -> Aw.Meta.Features.LaneModel.LaneModelRequest!
+Aw.Meta.Features.LaneModel.LaneModelRequest.Deconstruct(out string! Lane, out string! Model, out string? Text, out bool NoResume, out bool DryRun) -> void
+Aw.Meta.Features.LaneModel.LaneModelRequest.DryRun.get -> bool
+Aw.Meta.Features.LaneModel.LaneModelRequest.DryRun.init -> void
+Aw.Meta.Features.LaneModel.LaneModelRequest.Equals(Aw.Meta.Features.LaneModel.LaneModelRequest? other) -> bool
+Aw.Meta.Features.LaneModel.LaneModelRequest.Lane.get -> string!
+Aw.Meta.Features.LaneModel.LaneModelRequest.Lane.init -> void
+Aw.Meta.Features.LaneModel.LaneModelRequest.LaneModelRequest(string! Lane, string! Model, string? Text, bool NoResume, bool DryRun) -> void
+Aw.Meta.Features.LaneModel.LaneModelRequest.Model.get -> string!
+Aw.Meta.Features.LaneModel.LaneModelRequest.Model.init -> void
+Aw.Meta.Features.LaneModel.LaneModelRequest.NoResume.get -> bool
+Aw.Meta.Features.LaneModel.LaneModelRequest.NoResume.init -> void
+Aw.Meta.Features.LaneModel.LaneModelRequest.Text.get -> string?
+Aw.Meta.Features.LaneModel.LaneModelRequest.Text.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse
+Aw.Meta.Features.LaneModel.LaneModelResponse.<Clone>$() -> Aw.Meta.Features.LaneModel.LaneModelResponse!
+Aw.Meta.Features.LaneModel.LaneModelResponse.Confirmation.get -> string?
+Aw.Meta.Features.LaneModel.LaneModelResponse.Confirmation.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.Deconstruct(out string! Lane, out string! Model, out bool DryRun, out System.Collections.Generic.IReadOnlyList<string!>! Steps, out bool MenuDismissed, out string? Confirmation, out bool Resumed, out string? Warning) -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.DryRun.get -> bool
+Aw.Meta.Features.LaneModel.LaneModelResponse.DryRun.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.Equals(Aw.Meta.Features.LaneModel.LaneModelResponse? other) -> bool
+Aw.Meta.Features.LaneModel.LaneModelResponse.Lane.get -> string!
+Aw.Meta.Features.LaneModel.LaneModelResponse.Lane.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.LaneModelResponse(string! Lane, string! Model, bool DryRun, System.Collections.Generic.IReadOnlyList<string!>! Steps, bool MenuDismissed, string? Confirmation, bool Resumed, string? Warning = null) -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.MenuDismissed.get -> bool
+Aw.Meta.Features.LaneModel.LaneModelResponse.MenuDismissed.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.Model.get -> string!
+Aw.Meta.Features.LaneModel.LaneModelResponse.Model.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.Resumed.get -> bool
+Aw.Meta.Features.LaneModel.LaneModelResponse.Resumed.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.Steps.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Meta.Features.LaneModel.LaneModelResponse.Steps.init -> void
+Aw.Meta.Features.LaneModel.LaneModelResponse.Warning.get -> string?
+Aw.Meta.Features.LaneModel.LaneModelResponse.Warning.init -> void
+override Aw.Meta.Features.LaneModel.LaneModelRequest.Equals(object? obj) -> bool
+override Aw.Meta.Features.LaneModel.LaneModelRequest.GetHashCode() -> int
+override Aw.Meta.Features.LaneModel.LaneModelRequest.ToString() -> string!
+override Aw.Meta.Features.LaneModel.LaneModelResponse.Equals(object? obj) -> bool
+override Aw.Meta.Features.LaneModel.LaneModelResponse.GetHashCode() -> int
+override Aw.Meta.Features.LaneModel.LaneModelResponse.ToString() -> string!
+static Aw.Meta.Features.LaneModel.LaneModelRequest.operator !=(Aw.Meta.Features.LaneModel.LaneModelRequest? left, Aw.Meta.Features.LaneModel.LaneModelRequest? right) -> bool
+static Aw.Meta.Features.LaneModel.LaneModelRequest.operator ==(Aw.Meta.Features.LaneModel.LaneModelRequest? left, Aw.Meta.Features.LaneModel.LaneModelRequest? right) -> bool
+static Aw.Meta.Features.LaneModel.LaneModelResponse.operator !=(Aw.Meta.Features.LaneModel.LaneModelResponse? left, Aw.Meta.Features.LaneModel.LaneModelResponse? right) -> bool
+static Aw.Meta.Features.LaneModel.LaneModelResponse.operator ==(Aw.Meta.Features.LaneModel.LaneModelResponse? left, Aw.Meta.Features.LaneModel.LaneModelResponse? right) -> bool
