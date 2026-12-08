@@ -1,8 +1,8 @@
 # Shared Preamble (extended)
 
-Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`. Run **Session Close** at the end of the skill.
+Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 
-> **Agentic Workflow** — 57 native skills + 4 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
+> **Agentic Workflow** — 58 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
 >
 > | Skill | Purpose |
 > |-------|---------|
@@ -52,7 +52,6 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`. Run **Se
 > | `/clickable-prototype` | 2-3 live, clickable design options inside the real running app, local only, never pushed |
 > | `/landAndDeploy` | Merge → deploy → smoke → chain canary |
 > | `/canary` | Post-deploy monitoring with custom probes |
-> | `/prismStatus` | Health check for prism-mcp |
 > | `/specToProvenPR` | Approved spec → proven, review-clean PRs, one shippable stage at a time |
 > | `/judge` | Tune, inspect, and undo `judge` decisions in-session |
 > | `/ui-evidence` | Playwright UI evidence for a web app PR, published ask-first |
@@ -85,58 +84,3 @@ Prefer **Serena** for all code exploration — LSP-based symbol lookup is faster
 | Module/file structure overview | `serena: get_symbols_overview` |
 | Search for a string or pattern | search files (fallback) |
 | Read a full file | read file (fallback) |
-
-## Session Context
-
-Load prior work state for this repo from prism-mcp before starting.
-
-**1. Derive a topic string** — synthesize 3–5 words from the skill argument and task intent:
-- `/officeHours add dark mode` → `"dark mode UI feature"`
-- `/rootCause TypeError cannot read properties` → `"TypeError cannot read properties"`
-- `/review 42` → use the PR title once fetched: `"PR {title} review"`
-- No argument → use the most specific descriptor available: `"{REPO_SLUG} {skill-name}"`
-
-**2. Load context from prism-mcp:**
-```
-mcp: prism-mcp/session_load_context — project: REPO_SLUG, level: "standard",
-  toolAction: "Loading session context", toolSummary: "<skill-name> context recovery"
-```
-
-Store the returned `expected_version` — you will need it at Session Close.
-
-**3. Surface results:**
-- If the response contains a non-empty summary or prior decisions:
-  > **Prior context:** {summary}
-  Use this to inform your approach before continuing.
-- If prism-mcp returns an error, surface it and stop:
-  > "prism-mcp unavailable: {error}. Ensure prism-mcp is running and registered."
-- Under `AW_RESULT_SKILL` (a Sindri Step) prism-mcp is unreachable by design: a failure here is one line in your reply ("prism-mcp unavailable, no prior context"), never a stop and never a `waiting`. Skip the ledger and handoff saves in Session Close the same way.
-
-## Session Close
-
-> **Run at the end of every skill**, after all work is complete and the report has been shown to the user.
-
-Save a structured ledger entry and update the live handoff state for this repo.
-
-**1. Save ledger entry (immutable audit trail):**
-```
-mcp: prism-mcp/session_save_ledger — project: REPO_SLUG,
-  conversation_id: "<skill-name>-<ISO-timestamp, e.g. 2026-04-08T14:32:00Z>",
-  summary: "<one paragraph describing what was accomplished this session>",
-  todos: ["<any open items left incomplete>", ...],
-  files_changed: ["<paths of files created or modified>", ...],
-  decisions: ["<key decisions made during this skill run>", ...]
-```
-
-**2. Update handoff state (mutable live state for next session):**
-```
-mcp: prism-mcp/session_save_handoff — project: REPO_SLUG,
-  expected_version: <value returned by session_load_context>,
-  open_todos: ["<open items not yet completed>", ...],
-  active_branch: "<current git branch from: git branch --show-current>",
-  last_summary: "<one sentence: what this skill just did>",
-  key_context: "<critical facts the next session must know — constraints, decisions, blockers>"
-```
-
-If either call fails, surface the error:
-> "prism-mcp session save failed: {error}. Context may not persist to next session."

@@ -8,7 +8,7 @@
 # after AW_PROMPT_SORT_BUDGET_MS of wall-clock time, default 4000) or bad judge output prints nothing.
 # Machine text and slash commands never reach node (same prefixes as
 # turn-origin.sh and judge/src/prompt-sort/tier1.ts). Never prints skill names:
-# Prism's prism-route hook already does keyword skill routing.
+# Skill selection stays with the host.
 set -uo pipefail
 # HOOK-FAILOPEN: record why this hook printed nothing (config/lib/failopen.sh, installed at <hooks>/lib/failopen.sh).
 # Logging only, in a subshell with its output discarded: it never changes this hook's exit code or output.

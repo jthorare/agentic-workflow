@@ -10,7 +10,7 @@ allowed-tools: Bash(bash *), Bash(java *), Bash(SHARED_DIR=*), Bash(source *), B
 Write the behavior as a small TLA+ model, say in plain words what must always and eventually hold, and let TLC try every interleaving within small bounds. A pass means no behavior of the model, within those bounds, breaks a property. A failure comes with the exact sequence of steps that breaks it.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: pass, violation, a spec error, missing tools or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 

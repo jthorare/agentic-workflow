@@ -1,2 +1,2 @@
 bins: [git]
-mcp: [prism-mcp, xcodebuildmcp]
+mcp: [xcodebuildmcp]

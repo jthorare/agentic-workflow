@@ -2,7 +2,7 @@
 name: officeHours
 description: "Use when someone has a half-formed feature or product idea and needs a spec before anything gets built: who it is for, what can go wrong, EARS requirements, split into product, engineering, design and task docs. Not for rewriting a prompt with doc context or for reviewing a finished plan."
 argument-hint: "[feature-or-problem-description]"
-allowed-tools: Bash(git *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, WebFetch, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(git *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, WebFetch, AskUserQuestion
 ---
 
 # Office Hours — Spec-Driven Brainstorming
@@ -10,7 +10,7 @@ allowed-tools: Bash(git *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*), Age
 Runs a structured brainstorming session and produces four domain-owned outputs (one per team) so every participant leaves with a clear assignment rather than a monolithic doc no one owns.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 **Writing rules:** write every doc, spec and PR body this skill makes in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better.
 
@@ -580,7 +580,6 @@ On any ✗: fix the flagged section and re-run the check (max 2 passes). If a �
 > "Self-check flagged: {failing criteria + evidence}. Fix before writing? (yes/no)"
 If no: proceed to Step 7 and note the open issues in the Step 8 report.
 
-**Optional adversarial delegation:** per `_shared/dark-factory.md` (officeHours doc-quality objective template) — gate-checked there; skip silently when not enabled. Delegated findings feed the same table above.
 
 ## Step 7: Write the Output Directory
 

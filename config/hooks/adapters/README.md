@@ -46,7 +46,6 @@ the `aw:*` entries.
 | `detect-secrets.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `rtk-rewrite.sh` | PreToolUse `Bash` (`updatedInput`) | PreToolUse (`updatedInput`; dropped when the shell input isn't `{command: string}`) | `preToolUse` `Shell` (`updated_input`, merged over the original input) |
 | `git-context.sh` | SessionStart | SessionStart (plain text becomes developer context) | `sessionStart` → `additional_context` |
-| `prism-context.sh` | SessionStart | SessionStart | `sessionStart` → `additional_context` |
 | `judge-health.sh` | SessionStart (`scripts/install-judge-hooks.sh`) | SessionStart (`install-judge-hooks.sh --provider codex`) | `sessionStart` (`install-judge-hooks.sh --provider cursor`) |
 | `sindri-nudge.sh` | SessionStart (`install-sindri-hooks.sh`) | SessionStart (`--provider codex`) | `sessionStart` → `additional_context` (`--provider cursor`) |
 | `sindri-tasks.sh` | UserPromptSubmit (`install-sindri-hooks.sh`, timeout 4) | UserPromptSubmit (`--provider codex`): the adapter forwards plain stdout as developer context | **unmapped**: `beforeSubmitPrompt` output is `{continue: true}` only, it cannot carry context |

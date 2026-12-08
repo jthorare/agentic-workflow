@@ -175,7 +175,7 @@ learns why. Refusals are tool errors
 
 ### Registering it, per work repo
 
-Registration is per work repo and never user-wide, so sessions in personal repos (where Prism is registered) never see
+Registration is per work repo and never user-wide, so sessions in personal repos never see
 work context. In the work repo's main checkout:
 
 ```bash

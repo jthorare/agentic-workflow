@@ -1,8 +1,7 @@
 namespace Aw.Judge.Core.PromptSort;
 
 /// <summary>
-/// The four scaffolds. No generic skills: Prism's routing hook already matches keywords to skills. The one workflow named
-/// here, /bugFixOrchestrator, is not in its matcher.
+/// The four scaffolds clarify the task. Skill selection stays with the host.
 /// </summary>
 internal static class ScaffoldCatalog
 {

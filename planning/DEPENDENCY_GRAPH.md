@@ -5,7 +5,7 @@
 | Requirement | Value |
 |-------------|-------|
 | .NET | 10 (LTS), SDK pinned in `global.json`; NativeAOT for hook and CLI entry points, `sindri` and `ui-evidence` framework-dependent |
-| Node.js | >= 22, setup prerequisite only (`dembrandt`, `prism-mcp`, `xcodebuildmcp`, the schema checkers) |
+| Node.js | >= 22, setup prerequisite only (`dembrandt`, `xcodebuildmcp`, the schema checkers) |
 
 ## Package Dependencies
 

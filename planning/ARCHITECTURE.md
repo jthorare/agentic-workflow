@@ -10,7 +10,7 @@ Agentic Workflow (repo: `agentic-workflow`) is a portable, provider-agnostic wor
 - the C# binaries: `judge` and the other tool ports, and Sindri (control plane, workflow engine, context engine), published by `scripts/install-cs.sh`
 - a centralized output directory for cross-skill artifact sharing
 
-A thin **provider adapter layer** (see below and `planning/PROVIDERS.md`) installs that core into each provider. Skills are symlinked into each installed provider's skills directory. They are invoked as `/<name>` in Claude Code and Cursor and as `$<name>` in Codex. Agents hand off through Prism handoffs (`session_save_handoff` / `session_load_context`), judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+A thin **provider adapter layer** (see below and `planning/PROVIDERS.md`) installs that core into each provider. Skills are symlinked into each installed provider's skills directory. They are invoked as `/<name>` in Claude Code and Cursor and as `$<name>` in Codex. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ```mermaid
 graph TD
@@ -93,7 +93,7 @@ graph LR
         Skills["skills/*/SKILL.md<br/>(capability phrases)"]
         Hooks["config/hooks/*.sh<br/>(canonical protocol)"]
         Rules["AGENTS.md + .agents/rules/"]
-        MCPs["MCP servers<br/>(serena, prism-mcp, ...)"]
+        MCPs["MCP servers<br/>(serena, ...)"]
     end
 
     Setup["setup.sh --providers ..."] --> PClaude["providers/claude/"]
@@ -189,7 +189,7 @@ agentic-workflow/
 │   ├── verify-web/                      # /verify-web — standalone web app verification using Playwright
 │   ├── verify-ios/                      # /verify-ios — standalone iOS app verification using XcodeBuildMCP
 │   ├── _preamble.md                     # Shared preamble core (capability map, voice; < 1 KB) — every SKILL.md reads it
-│   ├── _preamble-extended.md            # Skill index, prism context, Session Close — skipped when AW_PREAMBLE=off
+│   ├── _preamble-extended.md            # Skill index and codebase navigation — skipped when AW_PREAMBLE=off
 │   ├── _design-preamble.md              # Design preamble core (load the design language; < 1 KB) — design skills read it
 │   ├── _design-preamble-extended.md     # Component inventory, pipeline overview — UI-building design skills, skipped when AW_PREAMBLE=off
 │   └── _shared/                         # Shared fragments, resolved via ~/.agentic-workflow/toolkit/skills/_shared
@@ -207,8 +207,7 @@ agentic-workflow/
 │       ├── block-push-main.sh           #     PreToolUse — blocks git push to main/master
 │       ├── detect-secrets.sh            #     PreToolUse — blocks AWS keys, GitHub tokens, Bearer tokens
 │       ├── rtk-rewrite.sh              #     PreToolUse — rewrites eligible bash commands to rtk equivalents for token compression (runs 4th)
-│       ├── git-context.sh              #     SessionStart — injects current branch, recent commits, working tree status
-│       └── prism-context.sh            #     SessionStart — one-line warning if the prism-mcp dashboard is unreachable
+│       └── git-context.sh              #     SessionStart — injects current branch, recent commits, working tree status
 ├── src/ · tests/                        # The C# build: judge (claude-cli, codex-cli, cursor-cli), Sindri, evidence, bugfix, packets, readiness, meta, forge
 ├── scripts/                             # Utility scripts
 │   ├── sync-rules.sh                    #   Emit .claude/rules/, .cursor/rules/*.mdc, AGENTS.md rules index

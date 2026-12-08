@@ -88,7 +88,7 @@ Rules:
 A skill Sindri can chain has `skills/<name>/block.yaml` beside its `SKILL.md` (author guide: `docs/csharp/sindri-skills.md`; schema: `schemas/skill-block.schema.json`).
 
 - Its `## Result block` holds exactly one fenced `aw-result` block: a JSON example of the result. The manifest's outputs read its top-level keys (`from: verdict`) or an artifact by file name (`artifacts[resolution.md]`), so the example lists both.
-- Under `AW_RESULT_SKILL=<this skill>` the skill writes the result to `AW_RESULT_FILE` with the same keys as the block, and a question goes in `"waiting"` (a non-empty string), never AskUserQuestion; a failing prism-mcp call is a note, not a stop. `scripts/check-skill-requires.sh` checks that the Result block says so.
+- Under `AW_RESULT_SKILL=<this skill>` the skill writes the result to `AW_RESULT_FILE` with the same keys as the block, and a question goes in `"waiting"` (a non-empty string), never AskUserQuestion. `scripts/check-skill-requires.sh` checks that the Result block says so.
 - `node scripts/check-skill-blocks.mjs` checks every manifest against its SKILL.md (ids, args, outcomes, outputs, fact keys). Quote a flow-map label that has a comma.
 - Each block has two eval cases, `<skill>-sindri-done` and `<skill>-sindri-waiting`.
 
@@ -98,7 +98,7 @@ The shared preamble lives in one file, `skills/_preamble.md`. Every SKILL.md ref
 
 ```markdown
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (skill index, provider capability map, bootstrap check, session context). Run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (skill index, provider capability map and bootstrap check).
 ```
 
 Design skills add a second reference to `skills/_design-preamble.md` (`<!-- design-preamble -->`). Edit the shared file directly — there is nothing to propagate.
@@ -159,7 +159,6 @@ officeHours → autoplan ⟨productReview · archReview · planDesignReview · p
    → cso (pre-ship security check — recommended; manual or hook-gated, see skills/cso/SKILL.md § Pre-ship integration)
    → review → rootCause → bugHunt → shipRelease → landAndDeploy → canary → syncDocs → weeklyRetro
    verify-app (anytime — standalone verification of running app)
-   prismStatus (anytime — health check for prism-mcp)
 ```
 
 ## Meta-Orchestration

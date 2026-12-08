@@ -2,7 +2,7 @@
 name: bugHunt
 description: Fix-and-verify loop with atomic commits and regression test generation. Three tiers — quick (lint+typecheck), standard (unit+integration), exhaustive (full suite + edge cases).
 argument-hint: "[--tier quick|standard|exhaustive] [--from-report <path> --item N] [--from-investigation <path>] [--depth N] [bug-description-or-test-command]"
-allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(SHARED_DIR=*), Bash(source *), Bash(cat *), Bash(echo *), Bash(mkdir *), Bash(ls *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff, mcp__prism-mcp__session_task_route, mcp__prism-mcp__prism_infer
+allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(SHARED_DIR=*), Bash(source *), Bash(cat *), Bash(echo *), Bash(mkdir *), Bash(ls *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Bug Hunt
@@ -10,7 +10,7 @@ allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo
 Fix-and-verify loop with atomic commits, regression test generation, and tiered verification.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
@@ -56,20 +56,7 @@ Once the defect is located and before choosing a fix, read `$SHARED_DIR/prevent-
 
 > How can we prevent this class of bugs from happening again—not just fix this instance? Consider enforceable constraints such as lint rules, analyzers, type/API design, shared primitives, state-machine or architecture changes, and checks that catch other instances of the same failure.
 
-Follow steps 1-4 of that file (name the class and invariant, search for the other instances, pick the smallest mechanism, keep mitigation apart from prevention) and write the handoff block (Failure class, Invariant, Affected scope, Prevention decision, Mitigation, Proof). With `--from-investigation`, adopt the handoff's block instead of redoing it; if it has none, write it now. A dark-factory objective (Step 3.5) carries this block too.
-
-## Step 3.5: Dark Factory (optional)
-
-Follow `skills/_shared/dark-factory.md` — the gate (CD12), the route/infer/verify flow, and the **bugHunt fix objective template** are all preserved there. Fill the template with the root cause from Step 3 and the failing command from Step 2:
-
-```bash
-SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-cat "$SHARED_DIR/dark-factory.md"
-```
-
-- Gate disabled or config absent ⇒ skip silently to Step 4 (don't mention dark factory).
-- Delegated fix **verified by the host** (re-run `TEST_CMD` per the shared flow) ⇒ commit it as in Step 4.2, then **continue at Step 5 and Step 6** — a dark-factory fix never skips the regression test or tier verification.
-- Unavailable, refused, or failed verification ⇒ manual Step 4.
+Follow steps 1-4 of that file (name the class and invariant, search for the other instances, pick the smallest mechanism, keep mitigation apart from prevention) and write the handoff block (Failure class, Invariant, Affected scope, Prevention decision, Mitigation, Proof). With `--from-investigation`, adopt the handoff's block instead of redoing it; if it has none, write it now.
 
 ## Step 4: Fix
 

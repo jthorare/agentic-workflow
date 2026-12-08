@@ -1,2 +1,2 @@
 bins: [gh, git]
-mcp: [prism-mcp, serena]
+mcp: [serena]

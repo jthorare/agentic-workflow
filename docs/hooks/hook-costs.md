@@ -212,7 +212,7 @@ Never wrapped: the Bash safety group (`block-destructive`, `block-push-main`, `d
 `providers/claude/install-hooks.sh`, whose command lines do not change), the policy hooks (`retry-gate`, `dup-script-gate`), the
 per-tool hooks (`context-guard`, `external-write-guard`, `retry-record`, `fleet-state`) and every other hook. Why: on Claude a
 missing wrapper exits 127, a non-blocking error, so the call goes through. And a hook on every Bash call would pay ~7 ms each
-time. `git-context` and `prism-context` stay unwrapped too: their installer adds them only when absent, so a wrap would reach
+time. `git-context` stays unwrapped too: its installer adds it only when absent, so a wrap would reach
 fresh installs only.
 
 ## Budget skip

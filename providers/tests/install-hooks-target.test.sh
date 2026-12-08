@@ -33,7 +33,7 @@ check "claude: Bash safety commands are rooted at DIR/hooks" \
   "$CT/hooks/block-destructive.sh,$CT/hooks/block-push-main.sh,$CT/hooks/detect-secrets.sh,$CT/hooks/rtk-rewrite.sh"
 check "claude: SessionStart commands are rooted at DIR/hooks" \
   "$(jq -r '[.hooks.SessionStart[].hooks[].command] | join(",")' "$CT/settings.json")" \
-  "$CT/hooks/git-context.sh,$CT/hooks/prism-context.sh"
+  "$CT/hooks/git-context.sh"
 check "claude: no command points at ~/.claude" "$(grep -c '\.claude' "$CT/settings.json")" "0"
 check "claude: the real home is untouched" "$(home_files)" "0"
 snap="$(jq -Sc . "$CT/settings.json")"
