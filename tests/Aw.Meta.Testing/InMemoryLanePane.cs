@@ -49,6 +49,21 @@ public sealed class InMemoryLanePane : ILanePane
     /// <param name="screen">What the pane shows after the Escape.</param>
     public void ShowAfterEscape(string session, string screen) => _afterEscape[session] = screen;
 
+    private readonly Dictionary<string, Queue<string>> _afterBareEnter = new(StringComparer.Ordinal);
+
+    /// <summary>Queues what the session shows after the next Enter pressed with nothing in the input box, as when Enter answers a confirm menu. Each Enter takes one queued screen.</summary>
+    /// <param name="session">The session name.</param>
+    /// <param name="screen">What the pane shows after that Enter.</param>
+    public void ShowAfterBareEnter(string session, string screen)
+    {
+        if (!_afterBareEnter.TryGetValue(session, out var queue))
+        {
+            _afterBareEnter[session] = queue = new Queue<string>();
+        }
+
+        queue.Enqueue(screen);
+    }
+
     /// <summary>Makes a submitted line change what the session shows, as when Claude Code answers a slash command.</summary>
     /// <param name="session">The session name.</param>
     /// <param name="line">The line that is submitted.</param>
@@ -138,6 +153,10 @@ public sealed class InMemoryLanePane : ILanePane
             {
                 _screens[session] = answered;
             }
+        }
+        else if (_afterBareEnter.TryGetValue(session, out var queue) && queue.Count > 0)
+        {
+            _screens[session] = queue.Dequeue();
         }
 
         return Done.Unit();

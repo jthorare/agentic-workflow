@@ -263,4 +263,71 @@ public sealed class LaneModelTests
         Assert.Equal(0, _world.Panes.Escapes);
         Assert.Empty(_world.Panes.Woken);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_confirm_after_the_model_command_gets_Enter_and_the_switch_then_counts()
+    {
+        await Ready(screen: LimitScreens.Limited);
+        _world.Panes.ShowAfterSubmit("t1-api", ModelLine, LimitScreens.SwitchConfirm);
+        _world.Panes.ShowAfterBareEnter("t1-api", LimitScreens.Confirmed);
+
+        var result = await Run(noResume: true);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([("t1-api", ModelLine)], _world.Panes.Woken);
+        Assert.Equal(2, _world.Panes.Enters);
+        Assert.Equal(new LaneRoute(LaneAgent.ClaudeCode, Model), await RoutedLane());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pane_already_on_the_confirm_gets_Enter_and_no_second_model_command()
+    {
+        await Ready(screen: LimitScreens.SwitchConfirm);
+        _world.Panes.ShowAfterBareEnter("t1-api", LimitScreens.Confirmed);
+
+        var result = await Run(noResume: true);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(1, _world.Panes.Enters);
+        Assert.Equal(new LaneRoute(LaneAgent.ClaudeCode, Model), await RoutedLane());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_confirm_with_the_cursor_on_No_is_refused_and_Enter_is_not_pressed()
+    {
+        var onNo = LimitScreens.SwitchConfirm.Replace("❯ 1. Yes", "  1. Yes", StringComparison.Ordinal).Replace("  2. No", "❯ 2. No", StringComparison.Ordinal);
+        await Ready(screen: onNo);
+
+        var result = await Run();
+
+        Assert.True(result.IsError);
+        Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
+        Assert.Contains("No, go back", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, _world.Panes.Enters);
+        Assert.Null(await RoutedLane());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_confirm_that_stays_after_Enter_stops_the_switch()
+    {
+        await Ready(screen: LimitScreens.Limited);
+        _world.Panes.ShowAfterSubmit("t1-api", ModelLine, LimitScreens.SwitchConfirm);
+
+        var result = await Run();
+
+        Assert.True(result.IsError);
+        Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
+        Assert.Null(await RoutedLane());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_dry_run_mentions_the_confirm()
+    {
+        await Ready();
+
+        var result = await Run(dryRun: true);
+
+        Assert.Contains(result.Value.Steps, static s => s.Contains("Yes, switch", StringComparison.Ordinal));
+    }
 }
