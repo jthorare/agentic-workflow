@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Meta.Core.Ports;
+using Aw.Meta.Core.Usage;
 
 namespace Aw.Meta.Core.Coordination;
 
@@ -88,7 +89,8 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
                 return shown.Error;
             }
 
-            if (!InputHolds(shown.Value, line))
+            // A confirm menu (/model in a session with history) means the line left the box: another Enter would answer it.
+            if (!InputHolds(shown.Value, line) || ModelSwitchConfirm.IsShown(shown.Value))
             {
                 return Results.Ok();
             }

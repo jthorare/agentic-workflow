@@ -25,6 +25,9 @@ internal sealed class LaneModelRunner(PaneSubmitter submitter, ILanePane pane, I
     /// <summary>How many times Escape is pressed while the usage-limit menu stays open.</summary>
     internal const int EscapeTries = 3;
 
+    /// <summary>How many times Enter answers the model-switch confirm.</summary>
+    internal const int ConfirmEnters = 3;
+
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
     internal static readonly TimeSpan Poll = TimeSpan.FromSeconds(1);
     private const string WaitSeconds = "30";
@@ -34,7 +37,7 @@ internal sealed class LaneModelRunner(PaneSubmitter submitter, ILanePane pane, I
         $"check tmux session {plan.Session} is at least {PaneSubmitter.MinPaneWidth} columns wide",
         $"read the pane of {plan.Session}; while it shows the usage-limit menu (\"What do you want to do?\"), press Escape (up to {EscapeTries.ToString(System.Globalization.CultureInfo.InvariantCulture)} times) and read it back",
         $"type {plan.ModelLine} + Enter into tmux session {plan.Session} (the input box must hold exactly that line before Enter)",
-        $"wait up to {WaitSeconds} s for Claude Code to print its \"Set model to ...\" confirmation",
+        $"wait up to {WaitSeconds} s for Claude Code to print its \"Set model to ...\" confirmation; when it first asks \"Yes, switch to ...\" (a session with history: the full history gets re-read), press Enter on that choice, up to {ConfirmEnters.ToString(System.Globalization.CultureInfo.InvariantCulture)} times, and refuse when the cursor is on \"No\"; a pane already on that confirm is answered without typing /model again",
         $"write routing.lanes.{plan.Lane}.model = {plan.Model} to the team config",
         $"log a note \"switched lane {plan.Lane} model to {plan.Model}\" to the running log",
         .. plan.Resume is { } resume ? (string[])[$"type \"{resume}\" + Enter (and check it was submitted)"] : [],
@@ -60,10 +63,14 @@ internal sealed class LaneModelRunner(PaneSubmitter submitter, ILanePane pane, I
             return before.Error;
         }
 
-        var typed = await submitter.Submit(plan.Session, plan.ModelLine, cancellationToken, exact: true).ConfigureAwait(false);
-        if (typed.IsError && !typed.Error.Message.Contains("still in the input box", StringComparison.Ordinal))
+        // A pane already on the confirm (an earlier run typed /model and stopped there) is answered, not typed into again.
+        if (!ModelSwitchConfirm.IsShown(before.Value))
         {
-            return typed.Error;
+            var typed = await submitter.Submit(plan.Session, plan.ModelLine, cancellationToken, exact: true).ConfigureAwait(false);
+            if (typed.IsError && !typed.Error.Message.Contains("still in the input box", StringComparison.Ordinal))
+            {
+                return typed.Error;
+            }
         }
 
         // Claude Code's answer, not the pane check of the typed line, decides the switch went through.
@@ -146,12 +153,22 @@ internal sealed class LaneModelRunner(PaneSubmitter submitter, ILanePane pane, I
     private async ValueTask<Result<string>> Confirmed(ModelPlan plan, string before, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + Wait;
+        var entered = 0;
         while (true)
         {
             var shown = await pane.Capture(plan.Session, cancellationToken).ConfigureAwait(false);
             if (shown.IsError)
             {
                 return shown.Error;
+            }
+
+            if (ModelSwitchConfirm.IsShown(shown.Value))
+            {
+                var answered = await AnswerConfirm(plan, shown.Value, entered++, cancellationToken).ConfigureAwait(false);
+                if (answered.IsError)
+                {
+                    return answered.Error;
+                }
             }
 
             if (ModelConfirmation.Find(before, shown.Value, plan.ModelLine) is { } found)
@@ -166,6 +183,17 @@ internal sealed class LaneModelRunner(PaneSubmitter submitter, ILanePane pane, I
 
             await delay.Wait(Poll, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // Enter on "1. Yes, switch to ..." only; with the cursor elsewhere, or after the bounded presses, the pane is left as it is.
+    private async ValueTask<Result<Unit>> AnswerConfirm(ModelPlan plan, string capture, int pressed, CancellationToken cancellationToken)
+    {
+        if (!ModelSwitchConfirm.YesSelected(capture) || pressed >= ConfirmEnters)
+        {
+            return MetaErrors.CommandFailed.With($"{plan.Session} asks whether to switch to the new model and Enter would not answer \"Yes, switch\" (the cursor is not on it, or {ConfirmEnters.ToString(System.Globalization.CultureInfo.InvariantCulture)} Enter presses did not close it); nothing more was sent. The pane's last lines: {PaneSubmitter.LastLines(capture)}");
+        }
+
+        return await pane.PressEnter(plan.Session, cancellationToken).ConfigureAwait(false);
     }
 
     // Reads the config again: it is the one route --apply writes, and a minute-old copy would undo a move made meanwhile.

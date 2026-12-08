@@ -1,7 +1,13 @@
+using System.Text.RegularExpressions;
+
 namespace Aw.Meta.Core.Usage;
 
-/// <summary>Finds the confirm Claude Code shows after /model in a session with history ("Switching to Opus 5.5 means the full history gets re-read").</summary>
-public static class ModelSwitchConfirm
+/// <summary>
+/// Finds the confirm Claude Code shows after /model in a session with history:
+/// "This conversation is cached for the current model. Switching to Opus 5.5 means the full history gets re-read." over
+/// "1. Yes, switch to Opus 5.5" and "2. No, go back". The choice line must start with its number (after the cursor mark), so prose that quotes it is not the confirm.
+/// </summary>
+public static partial class ModelSwitchConfirm
 {
     /// <summary>Whether the pane text shows the confirm.</summary>
     /// <param name="capture">What the pane shows.</param>
@@ -9,15 +15,21 @@ public static class ModelSwitchConfirm
     public static bool IsShown(string capture)
     {
         ArgumentNullException.ThrowIfNull(capture);
-        throw new NotSupportedException("red: the model-switch confirm matcher is not written yet");
+        return capture.Contains("Switching to", StringComparison.Ordinal) && Yes.IsMatch(capture);
     }
 
-    /// <summary>Whether the cursor is on "1. Yes, switch to ...".</summary>
+    /// <summary>Whether the cursor is on "1. Yes, switch to ...", so Enter accepts the switch.</summary>
     /// <param name="capture">What the pane shows.</param>
     /// <returns>True when Enter would accept the switch.</returns>
     public static bool YesSelected(string capture)
     {
         ArgumentNullException.ThrowIfNull(capture);
-        throw new NotSupportedException("red: the model-switch confirm matcher is not written yet");
+        return IsShown(capture) && YesWithCursor.IsMatch(capture);
     }
+
+    [GeneratedRegex(@"^[ \t]*[❯>]?[ \t]*1\.[ \t]*Yes, switch to", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex Yes { get; }
+
+    [GeneratedRegex(@"^[ \t]*[❯>][ \t]*1\.[ \t]*Yes, switch to", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex YesWithCursor { get; }
 }
