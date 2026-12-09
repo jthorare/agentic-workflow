@@ -12,6 +12,7 @@
 #   ./setup.sh [--providers ...] --with-warp-layout  # macOS: also install the Warp window layout (Control-Option-1 through 0; opt-in, edits ~/.zshrc)
 #   ./setup.sh [--providers ...] --with-mods     # also install the Claude Code mods in mods/ (pr-line, my-prs) through `claude plugin` (opt-in)
 #   ./setup.sh [--providers ...] --with-tmux     # also install the toolkit's tmux config to ~/.tmux.conf (opt-in; old file backed up)
+#   ./setup.sh [--providers ...] --with-memory-sync  # also copy Claude's memories to codex, cursor and antigravity as an index + files (opt-in; they can hold work details)
 #   ./setup.sh --profile <web-app|ios|personal> --target <dir> [--dry-run]
 #
 # --providers defaults to every provider whose CLI is installed
@@ -31,7 +32,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -147,6 +148,7 @@ WITH_MODS=0
 WITH_TLDRAW=1
 WITH_TMUX=0
 WITH_WARP_LAYOUT=0
+WITH_MEMORY_SYNC=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --providers) PROVIDERS_ARG="${2:-}"; shift 2 || { echo "--providers needs a value"; exit 1; } ;;
@@ -161,6 +163,7 @@ while [ $# -gt 0 ]; do
     --no-tldraw) WITH_TLDRAW=0; shift ;;
     --with-tmux) WITH_TMUX=1; shift ;;
     --with-warp-layout) WITH_WARP_LAYOUT=1; shift ;;
+    --with-memory-sync) WITH_MEMORY_SYNC=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
   esac
@@ -646,6 +649,25 @@ if [ "$WITH_TMUX" = "1" ]; then
   echo ""
   echo "=== tmux config ==="
   bash "$SCRIPT_DIR/scripts/install-tmux.sh" || echo "  WARN: tmux: install-tmux.sh failed (non-fatal)"
+fi
+
+# --- Claude memories for the other tools (opt-in: ./setup.sh --with-memory-sync): mirrors Claude's memory files to
+# ~/.agentic-workflow/memory/ and writes an index of them into codex (AGENTS.md block), antigravity (GEMINI.md block) and cursor
+# (~/.cursor/rules/aw-memory.mdc). Only for the selected providers that are not claude. Once per setup run, one-way. Memories
+# can hold work details, so it never runs by default. Fail-open: a failure warns and setup goes on. ---
+echo ""
+echo "=== Claude memories for other tools ==="
+if [ "$WITH_MEMORY_SYNC" = "1" ]; then
+  _mem_targets="$(echo $(for _p in $PROVIDERS; do [ "$_p" = claude ] || echo "$_p"; done) | tr ' ' ',')"
+  if [ -z "$_mem_targets" ]; then
+    echo "  skipped: no provider besides claude selected"
+  elif aw_dry; then
+    bash "$SCRIPT_DIR/scripts/sync-memories.sh" --dry-run --providers "$_mem_targets" || echo "  WARN: memory sync: sync-memories.sh failed (non-fatal)"
+  else
+    bash "$SCRIPT_DIR/scripts/sync-memories.sh" --providers "$_mem_targets" || echo "  WARN: memory sync: sync-memories.sh failed (non-fatal)"
+  fi
+else
+  echo "  skipped (opt-in: --with-memory-sync)"
 fi
 
 # --- Provider registry (read by the skill preamble) ---
