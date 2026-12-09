@@ -12,19 +12,22 @@ JUDGE_BIN="${AW_JUDGE_BIN:-judge}"
 source "$ROOT/config/lib/merge-hook.sh"
 # shellcheck source=../config/hooks/adapters/install-lib.sh
 source "$ROOT/config/hooks/adapters/install-lib.sh"
-# Usage: scripts/install-external-write-guard.sh [--provider claude|codex|cursor] [--uninstall]
+# Usage: scripts/install-external-write-guard.sh [--provider claude|codex|cursor|antigravity] [--uninstall]
+export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
 # Codex: PreToolUse(.*) + UserPromptSubmit. Cursor: beforeShellExecution
 # (git push / gh pr) + beforeMCPExecution (Linear/Slack) + beforeSubmitPrompt.
+# Antigravity: PreToolUse (every tool, matcher "*") + PreInvocation (the adapter maps the first model call of a turn to
+# UserPromptSubmit for turn-origin).
 if [ "$AW_PROVIDER" != "claude" ]; then
   aw_hooks_init "$AW_PROVIDER"
-  if [ "$AW_PROVIDER" = "codex" ]; then
-    GUARD_EVENTS="PreToolUse"; ORIGIN_EVENT=UserPromptSubmit
-  else
-    GUARD_EVENTS="beforeShellExecution beforeMCPExecution"; ORIGIN_EVENT=beforeSubmitPrompt
-  fi
+  case "$AW_PROVIDER" in
+    codex) GUARD_EVENTS="PreToolUse"; ORIGIN_EVENT=UserPromptSubmit ;;
+    antigravity) GUARD_EVENTS="PreToolUse"; ORIGIN_EVENT=PreInvocation ;;
+    *) GUARD_EVENTS="beforeShellExecution beforeMCPExecution"; ORIGIN_EVENT=beforeSubmitPrompt ;;
+  esac
   if [ "${1:-}" = "--uninstall" ]; then
     for ev in $GUARD_EVENTS; do aw_hook_unset "$ev" aw:external-write-guard; done
     aw_hook_unset "$ORIGIN_EVENT" aw:turn-origin
@@ -37,11 +40,10 @@ if [ "$AW_PROVIDER" != "claude" ]; then
   fi
   aw_hooks_stage
   for ev in $GUARD_EVENTS; do
-    if [ "$AW_PROVIDER" = "codex" ]; then
-      aw_hook_set "$ev" aw:external-write-guard external-write-guard.sh ".*"
-    else
-      aw_hook_set "$ev" aw:external-write-guard external-write-guard.sh
-    fi
+    case "$AW_PROVIDER" in
+      codex) aw_hook_set "$ev" aw:external-write-guard external-write-guard.sh ".*" ;;
+      *) aw_hook_set "$ev" aw:external-write-guard external-write-guard.sh ;;  # cursor: no matcher; antigravity: "*" by default
+    esac
   done
   aw_hook_set "$ORIGIN_EVENT" aw:turn-origin turn-origin.sh
   echo "  external-write-guard: external-write-guard ($GUARD_EVENTS), turn-origin ($ORIGIN_EVENT) hooks installed for $AW_PROVIDER in $AW_HOOKS_CONFIG"

@@ -80,11 +80,19 @@ the `aw:*` entries.
 
 ### Antigravity
 
-Only the base set is mapped: `block-destructive.sh`, `block-push-main.sh`, `detect-secrets.sh` and
-`rtk-rewrite.sh` on PreToolUse `run_command`, and `git-context.sh` on SessionStart. Every lever
-hook is **unmapped**: `scripts/install-*.sh` take `--provider claude|codex|cursor` only, and setup
-prints `lever hooks: skipped for antigravity`. The adapter already maps PreInvocation (first call
-of a turn → UserPromptSubmit), PostToolUse and Stop, so a lever is an installer change, not an
+Mapped: `block-destructive.sh`, `block-push-main.sh`, `detect-secrets.sh` and `rtk-rewrite.sh` on
+PreToolUse `run_command`, `git-context.sh` on SessionStart, and these levers (each installer takes
+`--provider antigravity`; `providers/antigravity/install.sh` runs them):
+- `judge-health.sh` and `sindri-nudge.sh` on SessionStart.
+- `done-gate.sh` on Stop (timeout 25s). `done-gate-annotate.sh` has no equivalent.
+- `external-write-guard.sh` on PreToolUse (matcher `*`) and `turn-origin.sh` on PreInvocation. The guard
+  denies only when the turn began as an auto-continue, so an `allow` on a user turn is normal.
+
+Every other lever is **unmapped**: those `scripts/install-*.sh` refuse `--provider antigravity` (the
+parser opts in per script with `AW_PROVIDER_ANTIGRAVITY=1`), and setup prints which were skipped.
+`prompt-sort.sh` and `sindri-tasks.sh` need PreInvocation context injection, which is mapped in the
+adapter but not yet verified against a live `agy` run. The adapter already maps PreInvocation (first
+call of a turn → UserPromptSubmit), PostToolUse and Stop, so a lever is an installer change, not an
 adapter change.
 
 Protocol facts, seen with `agy` 1.5.27 on 2026-12-08:

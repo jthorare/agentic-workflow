@@ -65,9 +65,14 @@ antigravity_register_mcp() {
 antigravity_install_hooks() {
   echo ""
   TOOLKIT_DIR="$TOOLKIT_DIR" AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/providers/antigravity/install-hooks.sh"
-  # The lever installers (judge, sindri, retry guard, dup-script gate, wake gating, context-guard, scope-gate, done-gate,
-  # external-write guard) take --provider claude|codex|cursor only: none is mapped for Antigravity yet.
-  echo "  lever hooks: skipped for antigravity (not mapped yet; see config/hooks/adapters/README.md)"
+  # Lever hooks mapped for agy (each honors AW_DRY_RUN itself): judge-health and sindri-nudge on SessionStart, done-gate on
+  # Stop, external-write-guard on PreToolUse + turn-origin on PreInvocation. Not mapped yet: retry guard, dup-script gate,
+  # wake gating, context-guard, scope-gate, trait-check (see config/hooks/adapters/README.md).
+  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-judge-hooks.sh" --provider antigravity
+  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-sindri-hooks.sh" --provider antigravity
+  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-done-gate.sh" --provider antigravity
+  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-external-write-guard.sh" --provider antigravity
+  echo "  lever hooks: retry guard, dup-script gate, wake gating, context-guard, scope-gate, trait-check skipped for antigravity (not mapped yet)"
 }
 
 antigravity_install_agents() {
