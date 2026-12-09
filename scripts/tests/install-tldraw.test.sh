@@ -79,6 +79,12 @@ out="$(AW_DEPS_OS=Darwin run)"
 contains "a present app is left alone" "$out" "tldraw: app already installed"
 lacks "a present app is not reinstalled" "$(cat "$CALLS")" "install --cask"
 
+# The renamed app ("tldraw office.app") next to the expected path counts as installed: brew refuses to install over it.
+mkdir -p "$WORK/Renamed/tldraw office.app"; : > "$CALLS"
+out="$(AW_TLDRAW_APP="$WORK/Renamed/tldraw offline.app" AW_DEPS_OS=Darwin run)"
+contains "the renamed app counts as installed" "$out" "tldraw: app already installed"
+lacks "the renamed app is not reinstalled" "$(cat "$CALLS")" "install --cask"
+
 out="$(PATH="/usr/bin:/bin" AW_TLDRAW_APP="$WORK/none.app" AW_DEPS_OS=Darwin run)"; rc=$?
 check "no Homebrew is non-fatal" "$rc" "0"
 contains "no Homebrew points at the download page" "$out" "Homebrew not found"
