@@ -225,15 +225,10 @@ aw_unsupported() {
   echo "  $1: skipped for $AW_HOOK_PROVIDER — $2 (see config/hooks/adapters/README.md)"
 }
 
-# Remove the Prism integration, including hooks installed by prism connect, unless setup ran with --with-prism
-# (AW_WITH_PRISM=1, Prism is opt-in). Keep other commands in a shared group and all unrelated event metadata.
+# Remove the Prism integration, including hooks installed by prism connect. Keep other commands in a shared group and all unrelated event metadata.
 # Handles the nested ({hooks: {Event: [...]}}), Cursor flat and Antigravity named ({name: {Event: [...]}}) shapes.
 aw_retire_prism_hooks() {
   local config="$1" hooks_dir="$2" tmp
-  if [ "${AW_WITH_PRISM:-0}" = 1 ]; then
-    echo "  Prism hooks: kept (--with-prism)"
-    return 0
-  fi
   if [ "${AW_DRY_RUN:-0}" = 1 ]; then
     echo "  [dry-run] would remove Prism hooks from $config"
     return 0

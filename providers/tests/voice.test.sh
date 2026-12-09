@@ -330,8 +330,6 @@ test_prism_block_is_retired() {
   printf 'mine above\n<!-- >>> prism connect managed: v1 -->\nprism stuff\n<!-- <<< prism connect managed: v1 -->\n\n\nmine below\n' > "$f"
   AW_DRY_RUN=1 aw_retire_prism_block "$f" >/dev/null
   [ "$(count prism "$f")" = 3 ] || fail "prism: dry run should leave the block"
-  AW_WITH_PRISM=1 aw_retire_prism_block "$f" >/dev/null
-  [ "$(count prism "$f")" = 3 ] || fail "prism: --with-prism should keep the block"
   aw_retire_prism_block "$f" >/dev/null
   [ "$(cat "$f")" = "$(printf 'mine above\nmine below')" ] || fail "prism: block and its trailing blank lines should go, the rest stays: $(cat "$f")"
   aw_retire_prism_block "$f" >/dev/null

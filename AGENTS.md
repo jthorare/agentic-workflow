@@ -197,7 +197,7 @@ scripts/sindri-ui-fixture.sh up|stall|unstall|drift|down   # The Sindri UI's pro
 scripts/skill-evals.sh [--skills a,b | --changed | --all] [--family a,b] [--kind routing|behaviour|both] [--runs N] [--max-cost-usd N] [--family-max-cost-usd N] [--gate warn|block] [--preamble on|off] [--dry-run | --selftest | --lint-descriptions | --status]   # Skill evals (#1107; spec docs/superpowers/specs/2026-10-25-skill-revamp-evals-design.md): stages evals/ and skills/ outside any git repo, rewrites only the staged defaults (AW_PREAMBLE off unless --preamble on, AW_GIT_MODE readonly, AW_RESULT 1), runs `claude plugin eval` under `env -i` with stub gh/curl first on PATH, keeps the $60/day tally in $AW_STATE_DIR/skill-evals/spend.jsonl; bootstrap/ counts as a skill dir; a skill's family set (evals/_families/<family>/<member>/, first-Skill-call trace graders) runs too when its description changed or `--family` names it, under its own $12 cap; lane leads and the owner run it for real (it spends shared usage), builders only --selftest, --dry-run, --lint-descriptions, --status; exit 0 pass, 1 below threshold, 2 budget refused, 3 environment, 4 routing gate missed (--gate block), 64 usage
 
 # Setup (from repo root)
-./setup.sh --providers claude,codex,cursor,antigravity --dry-run   # Print every change, write nothing (add --with-prism to keep Prism; off by default)
+./setup.sh --providers claude,codex,cursor,antigravity --dry-run   # Print every change, write nothing
 ./setup.sh [--providers ...]            # Default: detect installed CLIs. Links skills, installs
                                         # hooks + levers + MCP servers per provider (and removes retired ones), builds
                                         # the C# binaries (install-cs.sh), Serena image

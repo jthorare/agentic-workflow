@@ -442,14 +442,13 @@ aw_install_voice() {
 }
 
 # The `prism connect` block in a global instruction file (<!-- >>> prism connect managed: ... --> through
-# <!-- <<< prism connect managed: ... -->), removed unless setup ran with --with-prism (AW_WITH_PRISM=1). Prism is opt-in:
+# <!-- <<< prism connect managed: ... -->), removed: the toolkit no longer ships Prism, and
 # its block tells the agent to call session_bootstrap first and stop on "Prism startup failure" when Prism isn't running.
 # Text outside the block is kept; a start marker with no end marker leaves the file alone.
 # Usage: aw_retire_prism_block <file>
 aw_retire_prism_block() {
   local file="$1" tmp
   [ -f "$file" ] && grep -q '^<!-- >>> prism connect managed:' "$file" || return 0
-  if [ "${AW_WITH_PRISM:-0}" = 1 ]; then echo "  prism: kept the prism connect block in $file (--with-prism)"; return 0; fi
   if aw_dry; then echo "  [dry-run] would remove the prism connect block from $file"; return 0; fi
   tmp="$(mktemp)"
   awk '

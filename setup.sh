@@ -12,8 +12,6 @@
 #   ./setup.sh [--providers ...] --with-warp-layout  # macOS: also install the Warp window layout (Control-Option-1 through 0; opt-in, edits ~/.zshrc)
 #   ./setup.sh [--providers ...] --with-mods     # also install the Claude Code mods in mods/ (pr-line, my-prs) through `claude plugin` (opt-in)
 #   ./setup.sh [--providers ...] --with-tmux     # also install the toolkit's tmux config to ~/.tmux.conf (opt-in; old file backed up)
-#   ./setup.sh [--providers ...] --with-prism    # keep Prism: register prism-mcp and leave prism connect's hooks, skills and blocks (opt-in;
-#                                                # without it setup removes them)
 #   ./setup.sh --profile <web-app|ios|personal> --target <dir> [--dry-run]
 #
 # --providers defaults to every provider whose CLI is installed
@@ -33,7 +31,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -149,7 +147,6 @@ WITH_MODS=0
 WITH_TLDRAW=1
 WITH_TMUX=0
 WITH_WARP_LAYOUT=0
-AW_WITH_PRISM=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --providers) PROVIDERS_ARG="${2:-}"; shift 2 || { echo "--providers needs a value"; exit 1; } ;;
@@ -164,12 +161,11 @@ while [ $# -gt 0 ]; do
     --no-tldraw) WITH_TLDRAW=0; shift ;;
     --with-tmux) WITH_TMUX=1; shift ;;
     --with-warp-layout) WITH_WARP_LAYOUT=1; shift ;;
-    --with-prism) AW_WITH_PRISM=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
   esac
 done
-export AW_DRY_RUN TOOLKIT_DIR AW_WITH_PRISM
+export AW_DRY_RUN TOOLKIT_DIR
 
 # shellcheck source=providers/lib.sh
 source "$SCRIPT_DIR/providers/lib.sh"
@@ -240,17 +236,8 @@ echo "  providers: $PROVIDERS"
 aw_dry && echo "  mode:      DRY RUN — nothing will be written"
 echo ""
 
-# Prism is opt-in (--with-prism). Without it, prism connect's startup skill goes too, from every provider's skills dir and
-# from the shared native-skills directory it provisions into. With it, that skill stays (prismStatus is gone from the repo
-# either way, so its old link is always removed).
-if [ "$AW_WITH_PRISM" = "1" ]; then
-  _kept=(); for _s in "${DEPRECATED_SKILLS[@]}"; do [ "$_s" = prism-startup ] || _kept+=("$_s"); done
-  DEPRECATED_SKILLS=("${_kept[@]}"); unset _kept _s
-  echo "  prism: kept (--with-prism): prism-mcp is registered, prism connect's hooks, skills and blocks stay"
-  echo ""
-else
-  ( DEPRECATED_SKILLS=(prism-startup prismStatus); aw_remove_deprecated_skills "$HOME/.agents/skills" )
-fi
+# Prism provisions its startup skill into the shared native-skills directory.
+( DEPRECATED_SKILLS=(prism-startup prismStatus); aw_remove_deprecated_skills "$HOME/.agents/skills" )
 
 # Also clean up the old impeccable-cache directory from the previous setup.sh era
 if [ -d "$HOME/.claude/impeccable-cache" ]; then
@@ -531,23 +518,18 @@ fi
 
 # --- MCP server catalog (registered with every selected provider) ---
 XCODEBUILDMCP_VERSION="2.3.0"  # pin: bump here when upgrading (keep config/mcp.json in sync)
-PRISM_VERSION="20.21.17"       # pin, --with-prism only: bump here when upgrading (5.1.0 hung on MCP initialize)
 
 AW_MCP_SERVERS="$(jq -nc \
   --arg serena "$HOME/.local/bin/serena-docker" \
   --arg xcode "xcodebuildmcp@$XCODEBUILDMCP_VERSION" \
-  --arg prism "prism-mcp-server@$PRISM_VERSION" \
-  --arg withprism "$AW_WITH_PRISM" \
   --arg darwin "$([ "$(uname)" = "Darwin" ] && echo 1 || echo 0)" '
   [ {name: "serena", command: $serena, args: []},
-    (if $withprism == "1" then {name: "prism-mcp", command: "npx", args: ["-y", $prism], env: {PRISM_DASHBOARD_PORT: "7180"}} else empty end),
     (if $darwin == "1" then {name: "xcodebuildmcp", command: "npx", args: ["-y", $xcode, "mcp"]} else empty end)
   ]')"
 export AW_MCP_SERVERS
 # Servers the toolkit no longer ships: each provider removes them from an existing install (agentic-bridge, the MCP
 # bridge, retired 2026-10-10: never used; the ledger and judge's outbox carry agent handoffs; headroom, the content
-# compression MCP server, retired 2026-10-18: about 4.2 GB of RAM per Claude session; it returns only as the proxy wrapper below;
-# prism-mcp, opt-in since 2026-12-08: with --with-prism it is in AW_MCP_SERVERS, and a name in both is never removed).
+# compression MCP server, retired 2026-10-18: about 4.2 GB of RAM per Claude session; it returns only as the proxy wrapper below).
 AW_MCP_RETIRED="agentic-bridge headroom prism-mcp"
 export AW_MCP_RETIRED
 # The bridge package itself: after the pull only its ignored output (dist, node_modules, bridge.db) is left.

@@ -16,7 +16,7 @@ check() {
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
-unset AW_WITH_PRISM ANTIGRAVITY_CONFIG_DIR ANTIGRAVITY_HOOKS_FILE AW_STATE_DIR AW_HOOKS_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR SETTINGS_FILE TOOLKIT_DIR AW_DRY_RUN
+unset ANTIGRAVITY_CONFIG_DIR ANTIGRAVITY_HOOKS_FILE AW_STATE_DIR AW_HOOKS_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR SETTINGS_FILE TOOLKIT_DIR AW_DRY_RUN
 BIN="$WORK/bin"; mkdir -p "$BIN"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN/judge"; chmod +x "$BIN/judge"
 export PATH="$BIN:$PATH"
@@ -269,10 +269,5 @@ for provider in claude codex cursor antigravity; do
 done
 check "antigravity: a named hook left empty by the retire is dropped" "$(jq -r 'has("prism-context")' "$WORK/upgrade-antigravity/hooks.json")" "false"
 
-# --with-prism (AW_WITH_PRISM=1) keeps every Prism hook.
-KEEP="$WORK/keep-flag"; mkdir -p "$KEEP/hooks"
-echo '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.codex/hooks/prism-context.sh"}]}]}}' > "$KEEP/hooks.json"
-q env AW_WITH_PRISM=1 CODEX_HOOKS_FILE="$KEEP/hooks.json" AW_HOOKS_DIR="$KEEP/hooks" bash "$ROOT/providers/codex/install-hooks.sh"
-check "--with-prism: Prism hook kept" "$(jq '[.. | objects | .command? // empty | select(contains("prism"))] | length' "$KEEP/hooks.json")" "1"
 
 exit "$fail"
