@@ -40,11 +40,11 @@ Prefer these catalog agents when they match:
 
 ## Additional Review Dimensions
 
-Always evaluate the diff for these concerns and include the relevant specialist if findings exist:
+Evaluate the diff for these concerns and include the relevant specialist when the diff changes that kind of surface:
 
-### Runtime Behavior & Accessibility (auto-assign)
-- If the diff touches routes, pages, or UI components: **always** assign a runtime-behavior reviewer — `qa-expert` with focus "runtime behavior: exercise the changed flows against the injected {evidence} pack; flag any changed user-facing path with no evidence coverage"
-- If the diff contains JSX/HTML changes: **always** assign `accessibility-tester` (labels, roles, heading order, keyboard reachability)
+### Runtime Behavior & Accessibility
+- If the diff changes what a user sees or does on routes, pages, or UI components: assign a runtime-behavior reviewer — `qa-expert` with focus "runtime behavior: exercise the changed flows against the injected {evidence} pack; flag any changed user-facing path with no evidence coverage"
+- If the diff changes markup a user interacts with (JSX/HTML): assign `accessibility-tester` (labels, roles, heading order, keyboard reachability)
 
 ### SQL Safety
 If the diff touches SQL queries, database access code, or ORM usage:
@@ -65,9 +65,9 @@ Fall back to built-in agent types (e.g. `backend-developer`, `frontend-developer
 
 ## Rules
 
-- Always include at least one agent, even for small diffs; aim for 2–5. Don't over-assign.
-- For mixed PRs (e.g. TypeScript + SQL migration), assign multiple agents — one per concern.
-- Security and performance are always worth including for backend changes that touch auth, data, or APIs.
+- Include at least one agent. Split the diff by the context a reviewer needs to hold (a migration and its callers, a UI flow and its evidence, an auth path), not by job title. A small diff gets one reviewer.
+- For mixed PRs (e.g. TypeScript + SQL migration), assign one agent per concern.
+- Add a security or performance reviewer when the diff changes auth, data access or a hot path, not by default.
 - Do not overlap scopes — assign each concern to the most relevant agent only.
 
 ## Output Format

@@ -75,7 +75,7 @@ Domain rules live in `.agents/rules/` (canonical) and are emitted per provider (
 
 ## Codebase Navigation
 
-Prefer **Serena** for all code exploration — LSP-based symbol lookup is faster and more precise than file scanning.
+When the host has a `serena` MCP server, use it for symbol lookups (it resolves symbols through the language server). Otherwise search and read files.
 
 | Task | Tool |
 |------|------|

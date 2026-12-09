@@ -31,6 +31,9 @@ Referenced via: SHARED_DIR pattern (CD2).
 - **Ask the user:** bold phrase, followed by the question and options. Use the provider's structured
   question tool — do not ask in free text when the tool exists.
 - **Spawn a subagent** / **Dispatch in parallel:** bold phrase. See `parallel-dispatch.md` for fan-out rules.
+- A named custom agent (`qa-runner`, `lean-coder`, `lean-researcher`, `lean-reviewer`) comes from
+  `setup.sh --install-agents`. When the host lacks it, spawn a general-purpose subagent whose brief starts with
+  the body of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/agents/<name>.md`.
 - **Invoke skill `<name>`:** bold phrase with the skill name.
 - MCP tools are written `mcp: <server>/<tool>` (e.g. `mcp: serena/find_symbol`,
   `mcp: playwright/browser_navigate`). Resolve to the provider's MCP calling convention above.

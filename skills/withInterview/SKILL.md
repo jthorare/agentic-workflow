@@ -71,7 +71,7 @@ If the user selects **multiple subagents**, follow up on each: its focus/scope, 
 
 Continue asking follow-up rounds as needed. Each round: reference previous answers ("You mentioned X — does that mean...?"), go deeper on underspecified areas, surface edge cases and error paths, clarify testing expectations and acceptance criteria.
 
-**Run at least 3 rounds** unless the user explicitly says to skip ahead. Keep going past 3 until you can honestly emit the line `Remaining ambiguities: none` — followed by a bullet list of what each round resolved. That literal line is required in the final round; you may not summarize-and-confirm without it. Each round should be a focused set of 2-5 questions (numbered, with Theme column, appended to `$PLAN_DIR/interview.md`), not a wall of text.
+Keep asking rounds until you can honestly emit the line `Remaining ambiguities: none` — followed by a bullet list of what each round resolved. A clear request may need no drill-down round at all. That literal line is required in the final round; you may not summarize-and-confirm without it. Each round should be a focused set of 2-5 questions (numbered, with Theme column, appended to `$PLAN_DIR/interview.md`), not a wall of text.
 
 ### Final Round: Summarize, Persist, and Confirm
 
@@ -114,7 +114,7 @@ If the target was "none — execute directly", begin the work yourself using the
 - Each round should be focused: 2-5 questions max per round.
 - Always reference previous answers when asking follow-ups to show you're building understanding.
 - The subagent question always gets its own dedicated round.
-- Minimum 3 rounds; only the user saying "skip" collapses the interview — and even then, still ask the subagent question, get confirmation, and write both artifacts before proceeding.
+- No round minimum: stop when no ambiguity is left. The user saying "skip" ends it early — and even then, still ask the subagent question, get confirmation, and write both artifacts before proceeding.
 
 ## Next steps
 
