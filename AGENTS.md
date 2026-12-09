@@ -1,6 +1,6 @@
 # AGENTS.md — Agentic Workflow
 
-> Agentic Workflow — provider-agnostic agent workflow toolkit for Claude Code, Codex, and Cursor: 58 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), config archive, repo bootstrapper, and a token-efficiency tool (rtk).
+> Agentic Workflow — provider-agnostic agent workflow toolkit for Claude Code, Codex, Cursor and Antigravity (`agy`): 58 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), config archive, repo bootstrapper, and a token-efficiency tool (rtk).
 
 Domain-specific rules live in `.agents/rules/` — one file per rule, the only copy. `.claude/rules` and `.cursor/rules/*.mdc` are symlinks to it (auto-loaded by Claude Code and Cursor), and `CLAUDE.md` is a symlink to this file. Codex reads the Rules Index at the bottom of this file. After adding or removing a rule, run `scripts/sync-rules.sh`.
 
@@ -47,7 +47,7 @@ agentic-workflow/
 ├── skills/        # 58 provider-neutral skills (linked into each provider's skills dir)
 ├── bootstrap/     # /bootstrap skill — repo documentation generator
 ├── config/        # Settings, MCP config, statusline, safety hooks, sindri-nudge SessionStart hook, sindri-tasks UserPromptSubmit hook, meta Stop/outbox hooks, non-Claude lane hooks (meta-lane-gate, session-id-report), the opt-in aw:fleet session-state hook (fleet-state, `--with-fleet`), the reply voice (`voice/`, inlined into each provider's global instructions) (+ hooks/adapters/ per provider)
-├── providers/     # Per-provider installers (claude, codex, cursor)
+├── providers/     # Per-provider installers (claude, codex, cursor, antigravity)
 ├── context/       # Pinned external deployments: code-index.lock (graphify, Ollama model), graphify.pin
 ├── planning/      # Project documentation
 ├── src/           # C# build: Aw.Kernel (+ .Data, .Telemetry), Redaction, Aw.Analyzers, the tool ports (Packets, Readiness, BugFix; Judge, Evidence), UiDriver (the generic Avalonia UI driver and `aw-ui-driver`), Meta (aw-meta, the /meta harness), Toolkit (the `Aw.Sindri.Toolkit` SDK that /new-toolkit toolkits reference; packed by install-cs.sh, never referenced by Sindri), Forge (the forge port with GitHub and file adapters), CodeIndex (the Sindri code index block: symbols, callers and callees per repo; library only) and later the new Sindri app — each Core · Features · Infrastructure · Host
@@ -197,7 +197,7 @@ scripts/sindri-ui-fixture.sh up|stall|unstall|drift|down   # The Sindri UI's pro
 scripts/skill-evals.sh [--skills a,b | --changed | --all] [--family a,b] [--kind routing|behaviour|both] [--runs N] [--max-cost-usd N] [--family-max-cost-usd N] [--gate warn|block] [--preamble on|off] [--dry-run | --selftest | --lint-descriptions | --status]   # Skill evals (#1107; spec docs/superpowers/specs/2026-10-25-skill-revamp-evals-design.md): stages evals/ and skills/ outside any git repo, rewrites only the staged defaults (AW_PREAMBLE off unless --preamble on, AW_GIT_MODE readonly, AW_RESULT 1), runs `claude plugin eval` under `env -i` with stub gh/curl first on PATH, keeps the $60/day tally in $AW_STATE_DIR/skill-evals/spend.jsonl; bootstrap/ counts as a skill dir; a skill's family set (evals/_families/<family>/<member>/, first-Skill-call trace graders) runs too when its description changed or `--family` names it, under its own $12 cap; lane leads and the owner run it for real (it spends shared usage), builders only --selftest, --dry-run, --lint-descriptions, --status; exit 0 pass, 1 below threshold, 2 budget refused, 3 environment, 4 routing gate missed (--gate block), 64 usage
 
 # Setup (from repo root)
-./setup.sh --providers claude,codex,cursor --dry-run   # Print every change, write nothing
+./setup.sh --providers claude,codex,cursor,antigravity --dry-run   # Print every change, write nothing (add --with-prism to keep Prism; off by default)
 ./setup.sh [--providers ...]            # Default: detect installed CLIs. Links skills, installs
                                         # hooks + levers + MCP servers per provider (and removes retired ones), builds
                                         # the C# binaries (install-cs.sh), Serena image

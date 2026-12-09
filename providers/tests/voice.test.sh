@@ -324,6 +324,25 @@ test_existing_voice_name_is_kept() {
   echo "PASS: test_existing_voice_name_is_kept"
 }
 
+test_prism_block_is_retired() {
+  setup_env
+  local f="$SANDBOX/GEMINI.md"
+  printf 'mine above\n<!-- >>> prism connect managed: v1 -->\nprism stuff\n<!-- <<< prism connect managed: v1 -->\n\n\nmine below\n' > "$f"
+  AW_DRY_RUN=1 aw_retire_prism_block "$f" >/dev/null
+  [ "$(count prism "$f")" = 3 ] || fail "prism: dry run should leave the block"
+  AW_WITH_PRISM=1 aw_retire_prism_block "$f" >/dev/null
+  [ "$(count prism "$f")" = 3 ] || fail "prism: --with-prism should keep the block"
+  aw_retire_prism_block "$f" >/dev/null
+  [ "$(cat "$f")" = "$(printf 'mine above\nmine below')" ] || fail "prism: block and its trailing blank lines should go, the rest stays: $(cat "$f")"
+  aw_retire_prism_block "$f" >/dev/null
+  [ "$(cat "$f")" = "$(printf 'mine above\nmine below')" ] || fail "prism: a rerun should change nothing"
+  printf 'a\n<!-- >>> prism connect managed: v1 -->\nno end\n' > "$f"
+  aw_retire_prism_block "$f" >/dev/null 2>&1
+  [ "$(count prism "$f")" = 1 ] || fail "prism: a block with no end marker should be left alone"
+  teardown_env
+  echo "PASS: test_prism_block_is_retired"
+}
+
 test_inline_voice_stays_under_budget
 test_block_created_in_missing_file
 test_block_appended_and_outside_text_kept
@@ -338,4 +357,5 @@ test_user_name_matcher
 test_render_replaces_every_placeholder_literally
 test_skills_and_agents_read_the_voice
 test_existing_voice_name_is_kept
+test_prism_block_is_retired
 echo "ALL PASS"

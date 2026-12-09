@@ -441,6 +441,30 @@ aw_install_voice() {
   echo "  voice: $1 (replies to $name)"
 }
 
+# The `prism connect` block in a global instruction file (<!-- >>> prism connect managed: ... --> through
+# <!-- <<< prism connect managed: ... -->), removed unless setup ran with --with-prism (AW_WITH_PRISM=1). Prism is opt-in:
+# its block tells the agent to call session_bootstrap first and stop on "Prism startup failure" when Prism isn't running.
+# Text outside the block is kept; a start marker with no end marker leaves the file alone.
+# Usage: aw_retire_prism_block <file>
+aw_retire_prism_block() {
+  local file="$1" tmp
+  [ -f "$file" ] && grep -q '^<!-- >>> prism connect managed:' "$file" || return 0
+  if [ "${AW_WITH_PRISM:-0}" = 1 ]; then echo "  prism: kept the prism connect block in $file (--with-prism)"; return 0; fi
+  if aw_dry; then echo "  [dry-run] would remove the prism connect block from $file"; return 0; fi
+  tmp="$(mktemp)"
+  awk '
+    /^<!-- >>> prism connect managed:/ { skip = 1; next }
+    /^<!-- <<< prism connect managed:/ && skip { skip = 0; drop_blank = 1; next }
+    skip { next }
+    drop_blank && /^[[:space:]]*$/ { next }
+    { drop_blank = 0; print }
+    END { if (skip) exit 3 }
+  ' "$file" > "$tmp" || { rm -f "$tmp"; echo "  WARN: $file has a prism connect start marker but no end marker; left it alone" >&2; return 0; }
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+  echo "  prism: removed the prism connect block from $file"
+}
+
 # Write $HOME/.agentic-workflow/providers: one "<name> <skills-dir>" line per
 # installed provider. Lines for providers not touched by this run are kept as
 # long as their skills dir still exists (so `--providers codex` doesn't drop

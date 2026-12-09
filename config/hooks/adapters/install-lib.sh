@@ -2,8 +2,10 @@
 # Used by providers/<name>/install-hooks.sh, the scripts/install-*.sh lever
 # installers, and scripts/probe.sh.
 #
-#   aw_hooks_init <claude|codex|cursor>   sets AW_HOOK_PROVIDER, AW_HOOKS_CONFIG,
+#   aw_hooks_init <claude|codex|cursor|antigravity>
+#                                         sets AW_HOOK_PROVIDER, AW_HOOKS_CONFIG,
 #                                         AW_HOOKS_INSTALL_DIR, AW_HOOKS_FLAT
+#                                         (0 nested, 1 Cursor's flat list, 2 Antigravity's named hooks)
 #   aw_hooks_stage                        copy canonical hooks + adapters + lib/locks.sh
 #                                         into AW_HOOKS_INSTALL_DIR (codex/cursor)
 #   aw_sq <text>                          single-quote one shell word
@@ -24,6 +26,8 @@
 #   codex   config ${CODEX_HOOKS_FILE:-${CODEX_HOME:-~/.codex}/hooks.json}
 #           scripts ${AW_HOOKS_DIR:-${AW_STATE_DIR:-~/.agentic-workflow}/hooks}
 #   cursor  config ${CURSOR_HOOKS_FILE:-~/.cursor/hooks.json}
+#           scripts ${AW_HOOKS_DIR:-${AW_STATE_DIR:-~/.agentic-workflow}/hooks}
+#   antigravity config ${ANTIGRAVITY_HOOKS_FILE:-${ANTIGRAVITY_CONFIG_DIR:-~/.gemini/config}/hooks.json}
 #           scripts ${AW_HOOKS_DIR:-${AW_STATE_DIR:-~/.agentic-workflow}/hooks}
 
 AW_INSTALL_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,6 +67,10 @@ aw_hooks_init() {
       AW_HOOKS_CONFIG="${CURSOR_HOOKS_FILE:-$HOME/.cursor/hooks.json}"
       AW_HOOKS_INSTALL_DIR="${AW_HOOKS_DIR:-$state/hooks}"
       AW_HOOKS_FLAT=1 ;;
+    antigravity)
+      AW_HOOKS_CONFIG="${ANTIGRAVITY_HOOKS_FILE:-${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}/hooks.json}"
+      AW_HOOKS_INSTALL_DIR="${AW_HOOKS_DIR:-$state/hooks}"
+      AW_HOOKS_FLAT=2 ;;
     *) echo "unknown provider '$AW_HOOK_PROVIDER'" >&2; return 1 ;;
   esac
 }
@@ -139,7 +147,9 @@ aw_hooks_stage() {
 aw_hook_set_cmd() {
   local event="$1" id="$2" cmd="$3" matcher="${4:-}" timeout="${5:-}" entry
   cmd="$cmd # $id"
-  if [ "$AW_HOOKS_FLAT" = "1" ]; then
+  if [ "$AW_HOOKS_FLAT" = "2" ]; then
+    aw_hook_named_set "$AW_HOOKS_CONFIG" "$event" "$id" "$cmd" "$matcher" "$timeout"
+  elif [ "$AW_HOOKS_FLAT" = "1" ]; then
     entry="$(jq -nc --arg c "$cmd" --arg m "$matcher" --arg t "$timeout" \
       '{command: $c} + (if $m == "" then {} else {matcher: $m} end)
                      + (if $t == "" then {} else {timeout: ($t | tonumber)} end)')"
@@ -168,8 +178,38 @@ aw_hook_set() {
   aw_hook_set_cmd "$event" "$id" "$cmd" "$matcher" "$timeout"
 }
 
+# Antigravity's hooks.json is {"<hook name>": {"<Event>": [...]}, ...}: one named hook per aw:<id>, so ours never share an
+# entry with anyone else's. PreToolUse and PostToolUse take {matcher, hooks: [handler]} groups; every other event takes the
+# handlers directly. A missing or empty file starts as {}; a file that isn't a JSON object is refused, untouched.
+# aw_hook_named_set <config> <event> <id> <command> [matcher] [timeout]
+aw_hook_named_set() {
+  local config="$1" event="$2" id="$3" cmd="$4" matcher="${5:-}" timeout="${6:-}" tmp
+  mkdir -p "$(dirname "$config")"
+  [ -s "$config" ] || echo '{}' > "$config"
+  jq -e 'type == "object"' "$config" > /dev/null 2>&1 || { echo "  WARN: $config is not a JSON object; left it alone" >&2; return 1; }
+  tmp="$(mktemp "${config}.XXXXXX")"
+  jq --arg ev "$event" --arg id "$id" --arg c "$cmd" --arg m "$matcher" --arg t "$timeout" '
+    ({type: "command", command: $c} + (if $t == "" then {} else {timeout: ($t | tonumber)} end)) as $h
+    | .[$id] = ((.[$id] // {}) | .[$ev] = (if ($ev == "PreToolUse" or $ev == "PostToolUse")
+        then [{matcher: (if $m == "" then "*" else $m end), hooks: [$h]}] else [$h] end))
+  ' "$config" > "$tmp" && mv "$tmp" "$config" || { rm -f "$tmp"; return 1; }
+}
+
+# aw_hook_named_unset <config> <event> <id> — drop our event from the named hook, and the hook once no event is left.
+aw_hook_named_unset() {
+  local config="$1" tmp
+  [ -s "$config" ] || return 0
+  tmp="$(mktemp "${config}.XXXXXX")"
+  jq --arg ev "$2" --arg id "$3" '
+    if has($id) then (.[$id] |= del(.[$ev])) | (if (.[$id] | keys - ["enabled"] | length) == 0 then del(.[$id]) else . end)
+    else . end
+  ' "$config" > "$tmp" && mv "$tmp" "$config" || { rm -f "$tmp"; return 1; }
+}
+
 aw_hook_unset() {
-  if [ "$AW_HOOKS_FLAT" = "1" ]; then
+  if [ "$AW_HOOKS_FLAT" = "2" ]; then
+    aw_hook_named_unset "$AW_HOOKS_CONFIG" "$1" "$2"
+  elif [ "$AW_HOOKS_FLAT" = "1" ]; then
     [ -f "$AW_HOOKS_CONFIG" ] || return 0
     merge_hook_flat "$AW_HOOKS_CONFIG" "$1" "$2" null
   else
@@ -185,10 +225,15 @@ aw_unsupported() {
   echo "  $1: skipped for $AW_HOOK_PROVIDER — $2 (see config/hooks/adapters/README.md)"
 }
 
-# Remove the retired Prism integration, including hooks installed by prism connect.
-# Keep other commands in a shared group and all unrelated event metadata.
+# Remove the Prism integration, including hooks installed by prism connect, unless setup ran with --with-prism
+# (AW_WITH_PRISM=1, Prism is opt-in). Keep other commands in a shared group and all unrelated event metadata.
+# Handles the nested ({hooks: {Event: [...]}}), Cursor flat and Antigravity named ({name: {Event: [...]}}) shapes.
 aw_retire_prism_hooks() {
   local config="$1" hooks_dir="$2" tmp
+  if [ "${AW_WITH_PRISM:-0}" = 1 ]; then
+    echo "  Prism hooks: kept (--with-prism)"
+    return 0
+  fi
   if [ "${AW_DRY_RUN:-0}" = 1 ]; then
     echo "  [dry-run] would remove Prism hooks from $config"
     return 0
@@ -200,12 +245,18 @@ aw_retire_prism_hooks() {
         (.command // "") | (endswith("# aw:prism-context")
           or test("/prism-context\\.sh$")
           or test("/hooks/prism-route/on_prompt\\.py([[:space:]\u0027\u0022]|$)"));
-      if .hooks then .hooks |= with_entries(
-        .value |= map(if has("hooks") then
-          .hooks |= map(select(prism | not)) | select(.hooks | length > 0)
-        else select(prism | not) end)
-        | select(.value | length > 0)) else . end
-    ' "$config" > "$tmp"; then
+      def events: with_entries(
+        if (.value | type) == "array" then
+          .value |= map(if has("hooks") then
+            .hooks |= map(select(prism | not)) | select(.hooks | length > 0)
+          else select(prism | not) end)
+          | select(.value | length > 0)
+        else . end);
+      if (.hooks | type) == "object" then .hooks |= events
+      elif ($named == "2") then with_entries(
+        if (.value | type) == "object" then .value |= events | select(.value | keys - ["enabled"] | length > 0) else . end)
+      else . end
+    ' --arg named "${AW_HOOKS_FLAT:-0}" "$config" > "$tmp"; then
       mv "$tmp" "$config"
     else
       rm -f "$tmp"

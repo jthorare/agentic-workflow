@@ -82,3 +82,5 @@ AW_HOOK_WD_INNER # set by a hook for its own watchdog child (config/hooks/{done-
 AW_HOOK_WD_TMP # the temp dir a hook's watchdog makes for its child and removes on every path (config/hooks/{done-gate,prompt-sort,sindri-tasks}.sh, #3778), never set by a user
 BASHPID # the shell sets it (bash 4+; config/hooks/hook-run.sh reports the wrapped hook's pid with it, #4621)
 LC_ALL # the locale override, set by the OS or shell (config/hooks/hook-run.sh saves and restores it around its stdin read, #4621)
+AW_HOOKS_FLAT # internal: set by aw_hooks_init in config/hooks/adapters/install-lib.sh (0 nested, 1 Cursor flat, 2 Antigravity named), never by a person
+AWS_PROFILE # the AWS CLI profile, set by the person or their shell (read by skills/ui-before-after/scripts/stack.sh)

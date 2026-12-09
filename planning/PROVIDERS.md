@@ -1,25 +1,25 @@
 # Providers
 
-Agentic Workflow supports three agent hosts: **Claude Code**, **Codex**, and **Cursor**.
+Agentic Workflow supports four agent hosts: **Claude Code**, **Codex**, **Cursor** and **Antigravity** (`agy`).
 One canonical core (skills, hook logic, MCP servers, judge) plus a thin adapter per
 provider. Skill text names capabilities, not tools — see `skills/_shared/capabilities.md`.
 
 ## Observed on this machine (2026-09-28)
 
-| | Claude Code | Codex | Cursor |
-|---|---|---|---|
-| CLI | `claude` 2.1.284 | `codex` 0.158.0 | `cursor-agent` 2026.09.02 |
-| Headless run | `claude -p` | `codex exec` | `cursor-agent -p` |
-| User config | `~/.claude/settings.json` | `~/.codex/config.toml` | `~/.cursor/cli-config.json`, `~/.cursor/mcp.json` |
-| Skills dir (user) | `~/.claude/skills/<name>/SKILL.md` | `~/.codex/skills/` (toolkit installs here; Codex also reads `~/.agents/skills/`, left alone because Cursor-owned dirs live there) | `~/.cursor/skills/` (toolkit installs here); also reads `~/.claude/skills`, `~/.codex/skills`, `~/.grok/skills`, `~/.agents/skills`, dedup by name |
+| | Claude Code | Codex | Cursor | Antigravity (2026-12-08) |
+|---|---|---|---|---|
+| CLI | `claude` 2.1.284 | `codex` 0.158.0 | `cursor-agent` 2026.09.02 | `agy` 1.5.27 |
+| Headless run | `claude -p` | `codex exec` | `cursor-agent -p` | `agy -p` |
+| User config | `~/.claude/settings.json` | `~/.codex/config.toml` | `~/.cursor/cli-config.json`, `~/.cursor/mcp.json` | `~/.gemini/config/` (`hooks.json`, `mcp_config.json`); `~/.gemini/settings.json` belongs to the Gemini CLI and is left alone |
+| Skills dir (user) | `~/.claude/skills/<name>/SKILL.md` | `~/.codex/skills/` (toolkit installs here; Codex also reads `~/.agents/skills/`, left alone because Cursor-owned dirs live there) | `~/.cursor/skills/` (toolkit installs here); also reads `~/.claude/skills`, `~/.codex/skills`, `~/.grok/skills`, `~/.agents/skills`, dedup by name | `~/.gemini/config/skills/` (toolkit installs here; whether agy follows symlinked skill dirs is not checked yet) |
 | Custom agents | `~/.claude/agents/*.md` | `~/.codex/agents/<name>.toml` (`name`, `description`, `developer_instructions`; `model` omitted, Claude pin mapped to `model_reasoning_effort`) | `~/.cursor/agents/*.md` (real files; `model: fast\|inherit`, `readonly`) |
-| Ask user | `AskUserQuestion` | `request_user_input` | `AskQuestion` |
-| Subagents | `Agent` | `spawn_agent` / `wait_agent` / `send_message` (feature `multi_agent` stable) | `Task` |
-| Hooks | `settings.json` `hooks` (PreToolUse, SessionStart, Stop, …); canonical scripts run directly | `~/.codex/hooks.json` via `adapters/codex.sh`; **trust required**: run `/hooks` in `codex` and trust the `aw:*` entries | `~/.cursor/hooks.json` (`beforeShellExecution`, `sessionStart`, `stop`, …) via `adapters/cursor.sh`; user hooks run from `~/.cursor/` (adapter cds to the workspace root); invalid hook JSON blocks (adapter always prints valid JSON) |
-| MCP register | `claude mcp add --scope user` | `codex mcp add` | jq merge into `~/.cursor/mcp.json` `mcpServers`; new servers may need `cursor-agent mcp enable <name>` |
-| MCP retire | `claude mcp remove --scope user`, and `--scope local` from each project directory in `~/.claude.json` that still exists and, inside a git repo, is the main repository's root (not a subdirectory or linked worktree) | `codex mcp remove` | jq delete from `~/.cursor/mcp.json` `mcpServers` |
-| Transcripts | `~/.claude/projects/<proj>/<session>.jsonl` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | `~/.cursor/projects/<proj>/agent-transcripts/<id>/<id>.jsonl` |
-| Repo instructions | `CLAUDE.md`, `.claude/rules/*.md` (`paths:` frontmatter) | `AGENTS.md` (nested) | `AGENTS.md`, `.cursor/rules/*.mdc` (`globs:`, `alwaysApply:`) |
+| Ask user | `AskUserQuestion` | `request_user_input` | `AskQuestion` | not checked |
+| Subagents | `Agent` | `spawn_agent` / `wait_agent` / `send_message` (feature `multi_agent` stable) | `Task` | not checked |
+| Hooks | `settings.json` `hooks` (PreToolUse, SessionStart, Stop, …); canonical scripts run directly | `~/.codex/hooks.json` via `adapters/codex.sh`; **trust required**: run `/hooks` in `codex` and trust the `aw:*` entries | `~/.cursor/hooks.json` (`beforeShellExecution`, `sessionStart`, `stop`, …) via `adapters/cursor.sh`; user hooks run from `~/.cursor/` (adapter cds to the workspace root); invalid hook JSON blocks (adapter always prints valid JSON) | `~/.gemini/config/hooks.json`, named hooks (`{"aw:<id>": {"PreToolUse": [...]}}`) via `adapters/antigravity.sh`; a PreToolUse hook that prints `{}` DENIES the tool, so the adapter always prints a decision; lever hooks not mapped yet |
+| MCP register | `claude mcp add --scope user` | `codex mcp add` | jq merge into `~/.cursor/mcp.json` `mcpServers`; new servers may need `cursor-agent mcp enable <name>` | jq merge into `~/.gemini/config/mcp_config.json` `mcpServers` |
+| MCP retire | `claude mcp remove --scope user`, and `--scope local` from each project directory in `~/.claude.json` that still exists and, inside a git repo, is the main repository's root (not a subdirectory or linked worktree) | `codex mcp remove` | jq delete from `~/.cursor/mcp.json` `mcpServers` | jq delete from `~/.gemini/config/mcp_config.json` `mcpServers` |
+| Transcripts | `~/.claude/projects/<proj>/<session>.jsonl` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | `~/.cursor/projects/<proj>/agent-transcripts/<id>/<id>.jsonl` | `~/.gemini/antigravity-cli/conversations/` (format not checked) |
+| Repo instructions | `CLAUDE.md`, `.claude/rules/*.md` (`paths:` frontmatter) | `AGENTS.md` (nested) | `AGENTS.md`, `.cursor/rules/*.mdc` (`globs:`, `alwaysApply:`) | `GEMINI.md`, `AGENTS.md` (not checked which wins) |
 
 Rows marked with paths or event names should be re-verified against each provider's docs/CLI before
 relying on them; record corrections here.
@@ -33,9 +33,9 @@ relying on them; record corrections here.
 | Provider registry | `$HOME/.agentic-workflow/providers` (`<name> <skills-dir>` per line) | Written by `setup.sh` |
 | Repo instructions | `AGENTS.md` | `CLAUDE.md` → symlink to `AGENTS.md` |
 | Scoped rules | `.agents/rules/<name>.md` — the only copy (frontmatter `description`, `globs`, `paths` (same list), `alwaysApply`) | `.claude/rules` → dir symlink; `.cursor/rules/<name>.mdc` → per-file symlinks; Rules Index table in `AGENTS.md` (all via `scripts/sync-rules.sh`) |
-| Reply voice | `config/voice/reply.md` (inline) + `reply-examples.md` (read on demand) | Claude: `aw:voice` block in `~/.claude/CLAUDE.md`. Codex: same block in `$CODEX_HOME/AGENTS.md`. Every provider: setup also writes the rendered copy `$AW_STATE_DIR/voice/reply.md`; Cursor has no global rules file, so setup prints a note to paste that copy. Every skill reads the rendered copy through `skills/_preamble.md`. The name: `AW_USER_NAME`, else the name already in an installed copy, else the account's name. No uninstall: removing a provider leaves its `aw:voice` block in place |
-| Hooks | `config/hooks/*.sh` (Claude protocol: JSON stdin, exit 2 = deny) | Claude: run directly. Codex/Cursor: `config/hooks/adapters/{codex,cursor}.sh` (export `AW_PROVIDER`); mapping in `config/hooks/adapters/README.md` |
-| Installer | `setup.sh --providers claude,codex,cursor [--dry-run]` (default: detect installed CLIs) | `providers/<name>/install.sh` + `install-hooks.sh`; levers via `scripts/install-*.sh --provider <name>` |
+| Reply voice | `config/voice/reply.md` (inline) + `reply-examples.md` (read on demand) | Claude: `aw:voice` block in `~/.claude/CLAUDE.md`. Codex: same block in `$CODEX_HOME/AGENTS.md`. Every provider: setup also writes the rendered copy `$AW_STATE_DIR/voice/reply.md`; Antigravity: same block in `~/.gemini/GEMINI.md` (`ANTIGRAVITY_RULES_FILE`). Cursor has no global rules file, so setup prints a note to paste that copy. Every skill reads the rendered copy through `skills/_preamble.md`. The name: `AW_USER_NAME`, else the name already in an installed copy, else the account's name. No uninstall: removing a provider leaves its `aw:voice` block in place |
+| Hooks | `config/hooks/*.sh` (Claude protocol: JSON stdin, exit 2 = deny) | Claude: run directly. Codex/Cursor/Antigravity: `config/hooks/adapters/{codex,cursor,antigravity}.sh` (export `AW_PROVIDER`); mapping in `config/hooks/adapters/README.md` |
+| Installer | `setup.sh --providers claude,codex,cursor,antigravity [--dry-run] [--with-prism]` (default: detect installed CLIs) | `providers/<name>/install.sh` + `install-hooks.sh`; levers via `scripts/install-*.sh --provider <name>` (not Antigravity yet) |
 | Judge | `src/Judge` (C#) | `claude-cli`, `codex-cli`, `cursor-cli` (+ `rules`, `jev`) |
 
 ## Notes
