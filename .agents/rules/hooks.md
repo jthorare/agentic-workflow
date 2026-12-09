@@ -11,7 +11,7 @@ alwaysApply: false
 
 # Hooks Rules
 
-Safety hooks run automatically via each provider's hook system (Claude Code, Codex, Cursor). Hook logic is written once in `config/hooks/*.sh` against the Claude Code protocol (JSON on stdin, exit 2 = deny). Claude Code runs those scripts directly; for Codex and Cursor an adapter translates the host's hook I/O to that protocol. The full event mapping (including unmapped levers) is in `config/hooks/adapters/README.md`.
+Safety hooks run automatically via each provider's hook system (Claude Code, Codex, Cursor, Antigravity). Hook logic is written once in `config/hooks/*.sh` against the Claude Code protocol (JSON on stdin, exit 2 = deny). Claude Code runs those scripts directly; for Codex, Cursor and Antigravity an adapter translates the host's hook I/O to that protocol. The full event mapping (including unmapped levers) is in `config/hooks/adapters/README.md`.
 
 ## Per-Provider Adapters
 
@@ -20,8 +20,9 @@ Safety hooks run automatically via each provider's hook system (Claude Code, Cod
 | Claude Code | `~/.claude/settings.json` `hooks` (`PreToolUse`, `SessionStart`, …) | none — canonical scripts run directly from `~/.claude/hooks/` | `providers/claude/install-hooks.sh` |
 | Codex | `~/.codex/hooks.json` | `config/hooks/adapters/codex.sh` | `providers/codex/install-hooks.sh` |
 | Cursor | `~/.cursor/hooks.json` (`beforeShellExecution`, `sessionStart`, `stop`, …) | `config/hooks/adapters/cursor.sh` | `providers/cursor/install-hooks.sh` |
+| Antigravity | `~/.gemini/config/hooks.json` (named hooks: `PreToolUse`, `SessionStart`, `PreInvocation`, `Stop`, …) | `config/hooks/adapters/antigravity.sh` | `providers/antigravity/install-hooks.sh` |
 
-An adapter reads the host's stdin, normalizes it to `{"tool_name": "...", "tool_input": {...}}`, `cd`s to the session's working directory, exports `AW_PROVIDER=codex|cursor`, runs the canonical hook, and maps its exit code/stdout back to the host's allow/deny response. `config/hooks/adapters/common.sh` holds shared parsing; `install-lib.sh` holds the install helpers (`aw_hooks_init`, `aw_hooks_stage`, `aw_hook_set`, `aw_hook_unset`).
+An adapter reads the host's stdin, normalizes it to `{"tool_name": "...", "tool_input": {...}}`, `cd`s to the session's working directory, exports `AW_PROVIDER=codex|cursor|antigravity`, runs the canonical hook, and maps its exit code/stdout back to the host's allow/deny response. `config/hooks/adapters/common.sh` holds shared parsing; `install-lib.sh` holds the install helpers (`aw_hooks_init`, `aw_hooks_stage`, `aw_hook_set`, `aw_hook_unset`).
 
 Put provider-specific parsing in the adapter, not the canonical hook. The one exception is data the adapter can't provide from stdin. For example, `context-guard.sh` falls back to Codex rollout `token_count` lines when the transcript has no Claude `assistant` line, and `done-gate.sh` falls back to `last_assistant_message`. Such fallbacks must leave Claude Code behavior unchanged. List every one of them in the adapters README.
 
@@ -30,7 +31,8 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 **Provider facts:**
 - **Codex** only runs hooks you have trusted. After installing, open `codex`, run `/hooks`, and trust the `aw:*` entries. Codex stores trust in `config.toml` as `[hooks.state."<hooks.json>:<event>:<group>:<handler>"] trusted_hash`, a key by position and a hash of the matcher, command text and timeout. So an installer must never move an entry or reword its command: `merge_hook` replaces an owned entry in place, and `aw_hook_set` quotes the adapter and script paths the same way for every installer. Change what a hook does by editing the script behind its path, not the command line; a changed command needs trust again (`providers/tests/codex-hooks-stable.test.sh`).
 - **Cursor** runs user hooks from `~/.cursor/`, so the adapter `cd`s to `cwd` → `workspace_roots[0]` → `$CURSOR_PROJECT_DIR`. Cursor blocks the action when a hook returns invalid or missing JSON, so the adapter always prints valid JSON and falls back to `allow` on its own errors.
-- Codex and Cursor copies of the scripts go to `~/.agentic-workflow/hooks/` (with `adapters/` and `lib/locks.sh`). Every entry ends in `# aw:<id>`, and `config/lib/merge-hook.sh` only touches entries carrying its own tag.
+- **Antigravity** (`agy`) denies a tool when a PreToolUse hook prints `{}` or nothing, so its adapter always prints `{"decision": …}` and falls back to `allow` on its own errors. Only the base hooks are installed; lever installers skip it.
+- Codex, Cursor and Antigravity copies of the scripts go to `~/.agentic-workflow/hooks/` (with `adapters/` and `lib/locks.sh`). Every entry ends in `# aw:<id>`, and `config/lib/merge-hook.sh` only touches entries carrying its own tag.
 
 ## PreToolUse Hooks (matcher: `Bash`; Cursor: `beforeShellExecution`)
 
@@ -94,7 +96,7 @@ Each provider's `install-hooks.sh` installs them by copying, not symlinking, so 
 
 `providers/{claude,codex}/install-hooks.sh --target-dir DIR` installs into DIR as an agent config home (a separate-login home, SB-8): `DIR/settings.json` or `DIR/hooks.json`, scripts under `DIR/hooks/`, and command strings that name `DIR/hooks`. The owner's `~/.claude`, `~/.codex` and state dir are not touched; a missing DIR exits 2 with usage. Test: `providers/tests/install-hooks-target.test.sh`.
 
-Tests (all run under a temp `HOME`): `config/hooks/tests/{codex-adapter,cursor-adapter,failopen,provider-install-hooks,probe-log,judge-health,sindri-nudge,sindri-tasks,meta-hooks,fleet-state,hook-inventory}.test.sh`, plus `config/lib/tests/{prompt-sort,install-prompt-sort,trait-check,install-trait-check}.test.sh` (run through the `config/lib/tests/*.test.sh` glob).
+Tests (all run under a temp `HOME`): `config/hooks/tests/{codex-adapter,cursor-adapter,antigravity-adapter,failopen,provider-install-hooks,probe-log,judge-health,sindri-nudge,sindri-tasks,meta-hooks,fleet-state,hook-inventory}.test.sh`, plus `config/lib/tests/{prompt-sort,install-prompt-sort,trait-check,install-trait-check}.test.sh` (run through the `config/lib/tests/*.test.sh` glob).
 
 ## Hook cost records
 

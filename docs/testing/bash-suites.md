@@ -163,6 +163,7 @@ bash scripts/tests/aw-pr-watch.test.sh       # scripts/aw-pr-watch.sh (the read-
 bash scripts/tests/meta-teams.test.sh
 bash config/hooks/tests/codex-adapter.test.sh
 bash config/hooks/tests/cursor-adapter.test.sh
+bash config/hooks/tests/antigravity-adapter.test.sh   # config/hooks/adapters/antigravity.sh on agy 1.x payloads: run_command -> Bash, deny/ask/allow always as a decision (agy denies on {}), the rtk rewrite as overwrite.CommandLine, fail-open allow, a 200 KB command, SessionStart and the first PreInvocation as injectSteps, later PreInvocations skipped, Stop
 bash config/hooks/tests/provider-install-hooks.test.sh
 bash config/hooks/tests/probe-log.test.sh
 bash config/hooks/tests/judge-health.test.sh

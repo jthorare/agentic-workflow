@@ -87,22 +87,22 @@ The officeHours MD files are **ephemeral**. Once the context is in GitHub issues
 
 ## Providers
 
-The toolkit treats Claude Code, Codex, and Cursor as equal hosts. `setup.sh` installs for every provider CLI it detects, or for the ones you name with `--providers`.
+The toolkit treats Claude Code, Codex, Cursor and the Antigravity CLI (`agy`) as equal hosts. `setup.sh` installs for every provider CLI it detects, or for the ones you name with `--providers`.
 
 ### Support matrix
 
-| Feature | Claude Code | Codex | Cursor |
-|---------|-------------|-------|--------|
-| Native skills + external packs | Yes | Yes | Yes |
-| Invocation | `/<name>` | `$<name>` | `/<name>` |
-| Skills installed to | `~/.claude/skills/` | `~/.codex/skills/` | `~/.cursor/skills/` |
-| Repo instructions | `CLAUDE.md` (symlink to `AGENTS.md`) + `.claude/rules` (symlink) | `AGENTS.md` (Rules Index) | `AGENTS.md` + `.cursor/rules/*.mdc` (symlinks) |
-| Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) |
-| MCP servers (serena, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) |
-| Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` |
-| Scorer transcript source | Yes | Yes | Involvement only (no token/cost data) |
-| Statusline + shell integration | Yes | — | — |
-| Plugin marketplaces | Yes | — | — |
+| Feature | Claude Code | Codex | Cursor | Antigravity |
+|---------|-------------|-------|--------|-------------|
+| Native skills + external packs | Yes | Yes | Yes | Yes |
+| Invocation | `/<name>` | `$<name>` | `/<name>` | `/<name>` |
+| Skills installed to | `~/.claude/skills/` | `~/.codex/skills/` | `~/.cursor/skills/` | `~/.gemini/config/skills/` |
+| Repo instructions | `CLAUDE.md` (symlink to `AGENTS.md`) + `.claude/rules` (symlink) | `AGENTS.md` (Rules Index) | `AGENTS.md` + `.cursor/rules/*.mdc` (symlinks) | `GEMINI.md` / `AGENTS.md` |
+| Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) | Via adapter (`config/hooks/adapters/antigravity.sh`); base hooks only, no lever hooks yet |
+| MCP servers (serena, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) | merged into `~/.gemini/config/mcp_config.json` |
+| Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` | — |
+| Scorer transcript source | Yes | Yes | Involvement only (no token/cost data) | — |
+| Statusline + shell integration | Yes | — | — | — |
+| Plugin marketplaces | Yes | — | — | — |
 
 The per-provider paths, tool names, and hook event names are recorded in [`planning/PROVIDERS.md`](planning/PROVIDERS.md). The capability-to-tool map that skills rely on lives in [`skills/_shared/capabilities.md`](skills/_shared/capabilities.md).
 
@@ -121,7 +121,7 @@ The per-provider paths, tool names, and hook event names are recorded in [`plann
 ./setup.sh --providers claude               # Claude Code only
 ./setup.sh --providers codex                # Codex only
 ./setup.sh --providers cursor               # Cursor only
-./setup.sh --providers claude,codex,cursor  # explicit list
+./setup.sh --providers claude,codex,cursor,antigravity  # explicit list
 ```
 
 Setup is idempotent, so you can re-run it with a different `--providers` list to add a provider later. Add `--dry-run` to print every change without writing anything.
@@ -155,7 +155,7 @@ The setup script:
 - Publishes the C# binaries (`sindri`, `sindri-ui`, `judge`, `aw-packets`, `bugfix-state`, `ui-evidence`, `aw-readiness`) with `scripts/install-cs.sh` into `$AW_STATE_DIR/bin/cs/` and links them into `~/.local/bin`; removes what an older TypeScript install left (`scripts/cutover-clean-ts.sh`)
 - Builds the Serena Docker images (base TS/Python image; opt-in C# and Swift extensions) and installs the `serena-docker` wrapper to `~/.local/bin/`
 - Registers the MCP servers (`serena` and `xcodebuildmcp` on macOS) with each selected provider, and removes old `agentic-bridge` and `headroom` registrations and the leftover `mcp-bridge/` build output (the MCP bridge was retired)
-- Retires Prism MCP registrations, startup skills and prompt hooks on re-run. Existing `~/.prism-mcp` databases and installed Prism binaries stay on disk. Restart agent sessions after setup to drop their loaded Prism tools. Running `prism connect` separately can register Prism again.
+- Retires Prism MCP registrations, startup skills and prompt hooks on re-run. Existing `~/.prism-mcp` databases and installed Prism binaries stay on disk. Restart agent sessions after setup to drop their loaded Prism tools. It also removes the `prism connect` block from `~/.claude/CLAUDE.md`, `$CODEX_HOME/AGENTS.md` and `~/.gemini/GEMINI.md`. Running `prism connect` separately can register Prism again.
 - Installs rtk
 - Installs [tldraw offline](https://github.com/tldraw/tldraw-offline), a local whiteboard agents can drive to draw diagrams (`brew install --cask tldraw` on macOS, the pinned AppImage on Linux; skip with `--no-tldraw`). Its agent skills come from the app: open it and choose **Develop → Install Agent Skills** (setup prints this until a provider has the skill), and keep the app open while an agent draws
 - With `--with-warp-layout` (opt-in, macOS, needs Warp.app), installs the Warp window layout (`scripts/warp-screen-layout/install.sh`, adds a block to `~/.zshrc`): Control-Option-1 through 0 tiles that many open Warp windows. Run setup from a Warp or Cursor terminal so the mover inherits that app's Accessibility access
@@ -262,5 +262,5 @@ agentic-workflow/
 ├── scripts/                 # sync-rules.sh, serena-docker, probe.sh, install-*.sh, refresh-external-pins.sh
 ├── planning/                # Project documentation (see planning/PROVIDERS.md)
 ├── Dockerfile.serena*       # Serena base image + opt-in C# / Swift extensions
-└── setup.sh                 # One-command setup: ./setup.sh [--providers claude,codex,cursor]
+└── setup.sh                 # One-command setup: ./setup.sh [--providers claude,codex,cursor,antigravity]
 ```

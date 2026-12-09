@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Agentic Workflow — one-command setup for Claude Code, Codex, and Cursor.
+# Agentic Workflow — one-command setup for Claude Code, Codex, Cursor and the Antigravity CLI (agy).
 #
 # Usage:
-#   ./setup.sh [--providers claude,codex,cursor] [--dry-run]
+#   ./setup.sh [--providers claude,codex,cursor,antigravity] [--dry-run]
 #   ./setup.sh --install-agents [--providers ...] [--dry-run]
 #   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
 #   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
@@ -15,7 +15,7 @@
 #   ./setup.sh --profile <web-app|ios|personal> --target <dir> [--dry-run]
 #
 # --providers defaults to every provider whose CLI is installed
-# (`claude`, `codex`, `cursor-agent`/`cursor`). Shared steps (C# binaries,
+# (`claude`, `codex`, `cursor-agent`/`cursor`, `agy`). Shared steps (C# binaries,
 # Serena image, external pack clone, rtk) run once;
 # per-provider steps live in providers/<name>/install.sh.
 #
@@ -28,7 +28,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TOOLKIT_DIR="$SCRIPT_DIR"
 CLAUDE_DIR="$HOME/.claude"
 
-ALL_PROVIDERS="claude codex cursor"
+ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
   sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
@@ -192,19 +192,24 @@ else
 fi
 PROVIDERS="$(echo $PROVIDERS)"
 if [ -z "$PROVIDERS" ]; then
-  echo "No supported agent CLI found (claude, codex, cursor-agent). Install one, or pass --providers."
+  echo "No supported agent CLI found (claude, codex, cursor-agent, agy). Install one, or pass --providers."
   exit 1
 fi
 for _p in $PROVIDERS; do
   "${_p}_detect" || echo "WARN: --providers includes $_p but its CLI is not on PATH; installing files anyway"
 done
 export AW_PROVIDERS="$PROVIDERS"
+# The opt-in lever scripts (install-meta, install-fleet, install-headroom) take --provider claude|codex|cursor only; Antigravity
+# gets a skip line from each step below instead.
+LEVER_PROVIDERS="$(echo $(for _p in $PROVIDERS; do [ "$_p" = antigravity ] || echo "$_p"; done))"
+aw_lever_skip_note() { case " $PROVIDERS " in *" antigravity "*) echo "  $1: skipped for antigravity (not mapped yet)" ;; esac; }
 
 # --- --install-agents ---
 # Installs config/agents/*.md (lean pinned-model agent types) for each provider:
 #   claude → ~/.claude/agents/*.md (verbatim)
 #   codex  → ~/.codex/agents/*.toml (translated)
 #   cursor → ~/.cursor/agents/*.md (translated frontmatter)
+#   antigravity → skipped (agy's subagent types are built in)
 # Ownership tracked in ~/.agentic-workflow/managed/agents[-<provider>].json.
 if [ "$MODE" = "agents" ]; then
   echo "=== Agentic Workflow: installing lean agent types ($PROVIDERS) ==="
@@ -555,21 +560,23 @@ if [ "$WITH_META" = "1" ]; then
   # shellcheck source=config/lib/setup-meta-step.sh
   source "$SCRIPT_DIR/config/lib/setup-meta-step.sh"
   if aw_dry; then
-    for _p in $PROVIDERS; do echo "  [dry-run] would run scripts/install-meta.sh --provider $_p"; done
+    for _p in $LEVER_PROVIDERS; do echo "  [dry-run] would run scripts/install-meta.sh --provider $_p"; done
   else
     # any install-meta failure (exit 3, a refused worktree or a tree that is not the team's repo, an unsupported OS, a failed
     # publish) fails setup at its end with install-meta's message: there is no quiet skip, so a reinstall never leaves an old
     # binary in place without saying so (#2283)
     # (set -e must not end setup here: the rc is kept, the rest of setup runs, and the exit code and message come last)
-    aw_setup_meta_step "$SCRIPT_DIR" $PROVIDERS || META_RC=$?
+    aw_setup_meta_step "$SCRIPT_DIR" $LEVER_PROVIDERS || META_RC=$?
   fi
+  aw_lever_skip_note meta
 fi
 
 # --- Session state hook (opt-in: ./setup.sh --with-fleet): the aw:fleet hook writes one small state file per session
 # (running, asking, idle, ended; never a prompt or tool input) for Sindri's session collector. Per provider, after the provider
 # install, since its entries merge into the settings that install copies from the template. ---
 if [ "$WITH_FLEET" = "1" ]; then
-  for _p in $PROVIDERS; do
+  aw_lever_skip_note fleet
+  for _p in $LEVER_PROVIDERS; do
     if aw_dry; then
       echo "  [dry-run] would run scripts/install-fleet.sh --provider $_p"
     else
@@ -596,7 +603,8 @@ fi
 # setup goes on. ---
 echo ""
 echo "=== headroom proxy wrapper ==="
-for _p in $PROVIDERS; do
+aw_lever_skip_note headroom
+for _p in $LEVER_PROVIDERS; do
   if aw_dry; then
     bash "$SCRIPT_DIR/scripts/install-headroom.sh" --provider "$_p" --dry-run || echo "  WARN: headroom: install-headroom.sh --provider $_p failed (non-fatal)"
   else

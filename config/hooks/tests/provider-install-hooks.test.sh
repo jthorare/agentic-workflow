@@ -16,7 +16,7 @@ check() {
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
-unset AW_STATE_DIR AW_HOOKS_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR SETTINGS_FILE TOOLKIT_DIR AW_DRY_RUN
+unset ANTIGRAVITY_CONFIG_DIR ANTIGRAVITY_HOOKS_FILE AW_STATE_DIR AW_HOOKS_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR SETTINGS_FILE TOOLKIT_DIR AW_DRY_RUN
 BIN="$WORK/bin"; mkdir -p "$BIN"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN/judge"; chmod +x "$BIN/judge"
 export PATH="$BIN:$PATH"
@@ -221,27 +221,53 @@ q bash "$ROOT/scripts/probe.sh" --provider cursor off
 check "probe cursor: off removes everything" "$(jq -c '.hooks' "$CURSOR_FILE")" '{}'
 check "probe claude (default) untouched by provider runs" "$([ -e "$HOME/.claude/settings.json" ] && echo touched || echo untouched)" "untouched"
 
+# ---------------- antigravity (named hooks in ~/.gemini/config/hooks.json) ----------------
+AGY_FILE="$HOME/.gemini/config/hooks.json"
+mkdir -p "$HOME/.gemini/config"
+echo '{"theirs":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./theirs.sh"}]}]}}' > "$AGY_FILE"
+q bash "$ROOT/providers/antigravity/install-hooks.sh"
+check "antigravity: one named hook per owned script" \
+  "$(jq -r '[keys[] | select(startswith("aw:"))] | sort | join(",")' "$AGY_FILE")" \
+  "aw:block-destructive,aw:block-push-main,aw:detect-secrets,aw:git-context,aw:rtk-rewrite"
+check "antigravity: PreToolUse entry on run_command through the adapter" \
+  "$(jq -c '."aw:block-destructive".PreToolUse' "$AGY_FILE")" \
+  "$(jq -nc --arg c "'$AWH/adapters/antigravity.sh' '$AWH/block-destructive.sh' # aw:block-destructive" '[{matcher:"run_command",hooks:[{type:"command",command:$c}]}]')"
+check "antigravity: SessionStart has no matcher group" "$(jq -r '."aw:git-context".SessionStart[0] | has("matcher")' "$AGY_FILE")" "false"
+check "antigravity: foreign hook kept" "$(jq -c '.theirs' "$AGY_FILE")" '{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./theirs.sh"}]}]}'
+snap="$(jq -Sc . "$AGY_FILE")"
+q bash "$ROOT/providers/antigravity/install-hooks.sh"
+check "antigravity: reinstall is idempotent" "$(jq -Sc . "$AGY_FILE")" "$snap"
+cmd="$(jq -r '."aw:block-push-main".PreToolUse[0].hooks[0].command' "$AGY_FILE")"
+out="$(jq -nc --arg cwd "$WORK" '{conversationId:"c",cwd:$cwd,hookEventName:"PreToolUse",toolCall:{id:"1",name:"run_command",args:{CommandLine:"git push origin main"}}}' | sh -c "$cmd" 2> /dev/null)"
+check "antigravity: installed command denies push to main" "$(printf '%s' "$out" | jq -r .decision)" "deny"
+q bash "$ROOT/providers/antigravity/install-hooks.sh" --uninstall
+check "antigravity: uninstall leaves only the foreign hook" "$(jq -c . "$AGY_FILE")" '{"theirs":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./theirs.sh"}]}]}}'
+
 # Upgrade removes Prism's startup and prompt hooks, including mixed groups.
 # Fresh-install assertions cannot catch stale commands surviving an upgrade.
-for provider in claude codex cursor; do
+for provider in claude codex cursor antigravity; do
   UPGRADE="$WORK/upgrade-$provider"
   mkdir -p "$UPGRADE/hooks"
   printf 'retired hook\n' > "$UPGRADE/hooks/prism-context.sh"
   config="$UPGRADE/hooks.json"
-  if [ "$provider" = cursor ]; then
+  if [ "$provider" = antigravity ]; then
+    echo '{"prism-context":{"SessionStart":[{"type":"command","command":"~/.gemini/hooks/prism-context.sh"}]},"mine":{"enabled":true,"SessionStart":[{"type":"command","command":"keep-start","timeout":9},{"type":"command","command":"old # aw:prism-context"}],"PreInvocation":[{"type":"command","command":"python3 /home/user/.gemini/hooks/prism-route/on_prompt.py --v3"},{"type":"command","command":"keep-prompt"}]}}' > "$config"
+  elif [ "$provider" = cursor ]; then
     echo '{"version":1,"hooks":{"sessionStart":[{"command":"old # aw:prism-context"},{"command":"keep-start","timeout":9}],"beforeSubmitPrompt":[{"command":"python3 /home/user/.cursor/hooks/prism-route/on_prompt.py --v3"},{"command":"keep-prompt"}]}}' > "$config"
   else
     echo '{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"~/.claude/hooks/prism-context.sh"},{"type":"command","command":"python3 /home/user/.codex/hooks/prism-route/on_prompt.py --v5"},{"type":"command","command":"keep-start","timeout":9}]}],"UserPromptSubmit":[{"hooks":[{"type":"command","command":"python3 /home/user/.claude/hooks/prism-route/on_prompt.py --v3"},{"type":"command","command":"keep-prompt"}]}]}}' > "$config"
   fi
   before="$(cat "$config")"
-  q env AW_DRY_RUN=1 SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
+  q env AW_DRY_RUN=1 SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" ANTIGRAVITY_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
   check "$provider: retirement dry-run succeeds" "$?" "0"
   check "$provider: retirement dry-run leaves settings unchanged" "$(cat "$config")" "$before"
-  q env SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
+  q env SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" ANTIGRAVITY_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
   check "$provider: upgrade succeeds" "$?" "0"
   check "$provider: upgrade removes Prism commands" "$(jq '[.. | objects | .command? // empty | select(contains("prism"))] | length' "$config")" "0"
   check "$provider: upgrade preserves unrelated hooks and timeout" "$(jq '[.. | objects | select(.command? == "keep-start" and .timeout == 9), select(.command? == "keep-prompt")] | length' "$config")" "2"
   check "$provider: upgrade removes retired script" "$([ -e "$UPGRADE/hooks/prism-context.sh" ] && echo exists || echo absent)" "absent"
 done
+check "antigravity: a named hook left empty by the retire is dropped" "$(jq -r 'has("prism-context")' "$WORK/upgrade-antigravity/hooks.json")" "false"
+
 
 exit "$fail"
