@@ -1,6 +1,6 @@
 # PR champion loop (shared)
 
-The one copy of what happens after a PR opens: review it to zero blocking findings, mark it ready, watch it
+The one copy of what happens after a PR opens: review it once and fix what blocks, mark it ready, watch it
 until it is merge-ready, and report. Called by `shipRelease`, `bugFixOrchestrator` and `specToProvenPR`.
 A caller passes `--no-champion` to skip all of it. A caller's own steps (proof, re-proof) stay in the caller.
 
@@ -32,12 +32,12 @@ fallback. Any login that ends in `[bot]` is a review bot, and every PR kind runs
 
 ## Steps
 
-1. **Review loop (cap 5).** Skip it when the PR's kind is in `skipReviewLoop`. Otherwise **Invoke skill `review`**,
-   then **Invoke skill `addressReview`** on the blocking findings, and repeat until a `/review` run returns zero
-   blocking findings. Stop at 5 runs. At the cap with only suggestions left: fix the new ones, answer the
-   repeats in writing on their threads. At the cap with a blocking finding still open: stop, report the
-   findings that keep coming back, and ask the user. A caller that has stricter review rules (for example
-   specToProvenPR's re-proof after review fixes) applies them around this step.
+1. **Review once.** Skip it when the PR's kind is in `skipReviewLoop`. Otherwise **Invoke skill `review`**, then
+   **Invoke skill `addressReview`** on the blocking findings. Run `/review` a second time only when a fix changed
+   behavior (non-test source beyond a rename or a wording change), and never more than that. A blocking finding
+   still open after the second run: stop, report it, and **Ask the user**. Suggestions get a fix or a written
+   answer on their thread; they never start another run. A caller's own rules around review fixes (for example
+   specToProvenPR's re-proof) wrap this step.
 2. **Mark ready.** `gh pr ready <n>`. Skip when the PR is already ready.
 3. **Watch.** When `AW_RESULT_SKILL` is set (a Sindri Step), skip steps 3 and 4: run steps 1-2, then report `merge-ready` only if the checks you can read are green, and write "watch skipped: running as a Sindri Step" in the report, because a Step must not wait for hours and Sindri's workflow owns the watching. Otherwise one pass reads three things:
    ```bash
@@ -73,7 +73,7 @@ fallback. Any login that ends in `[bot]` is a review bot, and every PR kind runs
 |-----------|--------|
 | merge-ready (step 5) | report with sha |
 | PR merged or closed by someone else | report that, with the final state |
-| review cap hit with a blocking finding | report and ask |
+| a blocking finding still open after the second review | report and ask |
 | 8 hours elapsed | stop report |
 | owner says stop | stop report |
 | `readonly` | review result and the list of writes not made |

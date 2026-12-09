@@ -129,7 +129,7 @@ Create the PR with `gh pr create --base {base} --head {branch} --title "{branch}
 
 ## Step 6.5: PR champion loop
 
-Unless `--no-champion` was passed, read `$SHARED_DIR/pr-champion.md` and follow it on the PR from Step 6: review and address to zero blocking findings, `gh pr ready`, then watch bot and human comments, CI and conflicts until the PR is merge-ready. It never merges. A PR opened as a draft under the draft-only rule (Step 6) stays a draft: run only the review loop and the watch, and skip `gh pr ready`; say why in the report. When the loop reports merge-ready (or stops), continue to Step 7. `/landAndDeploy --wait` waits for the human merge, so the two do not fight.
+Unless `--no-champion` was passed, read `$SHARED_DIR/pr-champion.md` and follow it on the PR from Step 6: review once and fix what blocks (one more review only when a fix changed behavior), `gh pr ready`, then watch bot and human comments, CI and conflicts until the PR is merge-ready. It never merges. A PR opened as a draft under the draft-only rule (Step 6) stays a draft: run only the review step and the watch, and skip `gh pr ready`; say why in the report. When the loop reports merge-ready (or stops), continue to Step 7. `/landAndDeploy --wait` waits for the human merge, so the two do not fight.
 
 ## Step 7: Auto-chain `/landAndDeploy`
 

@@ -53,9 +53,9 @@ Store this change context — all agents in Step 3 will receive it.
 
 ## Step 3: Spawn Update Agents
 
-For each document in scope, **Spawn a subagent** to update it. **Dispatch in parallel** — all applicable agents at once, per `_shared/parallel-dispatch.md`.
+Update one or two documents yourself. When several documents need substantial rewrites, **Spawn a subagent** per document and **Dispatch in parallel**, per `_shared/parallel-dispatch.md`.
 
-Each agent receives:
+Each update (yours or an agent's) works from:
 - The full contents of the target document (read it first)
 - The commit log and diff stats from Step 2
 - Specific instructions per document type (below)

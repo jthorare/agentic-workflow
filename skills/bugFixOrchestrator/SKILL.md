@@ -298,7 +298,7 @@ Outcome:
    not use it. Then `git -C "$REPO" checkout bugfix/<ticket-slug>`. In a meta lane (`AW_META_TEAM` and
    `AW_META_LANE` set) don't remove it: ship from that worktree, where the branch is checked out; the tree
    goes away through meta's merge and close triggers or a sweep meta runs.
-5. **Ship (default).** A resolved fix ships unless the person said not to (an explicit "do not open a PR" or "stop at the branch" wins over everything here). The chain is `/shipRelease` for the winning branch (outside a meta lane; in one, from the worktree that holds the branch). It opens the PR and runs the PR champion loop (`$SHARED_DIR/pr-champion.md`); `--no-champion` passes on to it. Merging stays the person's call.
+5. **Ship (default).** A resolved fix ships unless the person said not to (an explicit "do not open a PR" or "stop at the branch" wins over everything here). The chain is `/shipRelease` for the winning branch (outside a meta lane; in one, from the worktree that holds the branch). It opens the PR and runs the PR champion (`$SHARED_DIR/pr-champion.md`: one review, then the watch until merge-ready); `--no-champion` passes on to it. Merging stays the person's call.
 6. **After the merge and deploy** (when the person comes back with "deployed", or `/landAndDeploy` finished): re-check the reported URL or entity with the same check or a fresh look and say what you saw. Then, with the person's OK (**Ask the user**), close the tracker issue and file each follow-up row of the sweep to `tickets.followUpTeam` in state `tickets.followUpState` (`bash "$SHARED_DIR/repo-config.sh" get repo tickets --json`; no config: file them where the ticket lives and say where).
 
 Report to the user:
