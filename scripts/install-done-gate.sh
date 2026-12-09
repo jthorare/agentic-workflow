@@ -11,11 +11,13 @@ JUDGE_BIN="${AW_JUDGE_BIN:-judge}"
 source "$ROOT/config/lib/merge-hook.sh"
 # shellcheck source=../config/hooks/adapters/install-lib.sh
 source "$ROOT/config/hooks/adapters/install-lib.sh"
-# Usage: scripts/install-done-gate.sh [--provider claude|codex|cursor] [--uninstall]
+# Usage: scripts/install-done-gate.sh [--provider claude|codex|cursor|antigravity] [--uninstall]
+export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
-# Codex / Cursor: done-gate on Stop / stop through the provider adapter.
+# Codex / Cursor / Antigravity: done-gate on Stop / stop through the provider adapter (agy's Stop event: continuationActive
+# becomes stop_hook_active, and done-gate falls back to last_assistant_message when there's no transcript).
 # done-gate-annotate has no equivalent (see config/hooks/adapters/README.md).
 if [ "$AW_PROVIDER" != "claude" ]; then
   aw_hooks_init "$AW_PROVIDER"

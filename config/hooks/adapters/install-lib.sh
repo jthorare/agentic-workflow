@@ -45,8 +45,13 @@ aw_parse_provider_args() {
       *) AW_ARGS+=("$1"); shift ;;
     esac
   done
+  # Antigravity is opt-in per installer: a lever script sets AW_PROVIDER_ANTIGRAVITY=1 before this call once it maps its hooks
+  # to agy events. Every other script keeps refusing it, so it can't fall into a codex- or cursor-shaped branch by accident.
   case "$AW_PROVIDER" in
     claude|codex|cursor) return 0 ;;
+    antigravity)
+      [ "${AW_PROVIDER_ANTIGRAVITY:-0}" = "1" ] && return 0
+      echo "provider 'antigravity' is not mapped for this script yet (expected claude, codex, or cursor)" >&2; return 1 ;;
     *) echo "unknown provider '$AW_PROVIDER' (expected claude, codex, or cursor)" >&2; return 1 ;;
   esac
 }

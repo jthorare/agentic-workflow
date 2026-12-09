@@ -243,6 +243,34 @@ check "antigravity: installed command denies push to main" "$(printf '%s' "$out"
 q bash "$ROOT/providers/antigravity/install-hooks.sh" --uninstall
 check "antigravity: uninstall leaves only the foreign hook" "$(jq -c . "$AGY_FILE")" '{"theirs":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./theirs.sh"}]}]}}'
 
+# Antigravity lever hooks: judge-health + sindri-nudge (SessionStart), done-gate (Stop), external-write-guard (PreToolUse) +
+# turn-origin (PreInvocation). Others stay refused for antigravity.
+q bash "$ROOT/providers/antigravity/install-hooks.sh"
+for s in install-judge-hooks install-sindri-hooks install-done-gate install-external-write-guard; do
+  q bash "$ROOT/scripts/$s.sh" --provider antigravity
+done
+check "antigravity levers: named hooks added" \
+  "$(jq -r '[keys[] | select(startswith("aw:"))] | sort | join(",")' "$AGY_FILE")" \
+  "aw:block-destructive,aw:block-push-main,aw:detect-secrets,aw:done-gate,aw:external-write-guard,aw:git-context,aw:judge-health,aw:rtk-rewrite,aw:sindri-nudge,aw:turn-origin"
+check "antigravity levers: judge-health and sindri-nudge are bare SessionStart handlers" \
+  "$(jq -c '[."aw:judge-health".SessionStart[0].command, ."aw:sindri-nudge".SessionStart[0].command | endswith("# aw:judge-health") or endswith("# aw:sindri-nudge")]' "$AGY_FILE")" "[true,true]"
+check "antigravity levers: done-gate on Stop with a 25s timeout" "$(jq -c '."aw:done-gate".Stop[0].timeout' "$AGY_FILE")" "25"
+check "antigravity levers: external-write-guard matches every tool" "$(jq -r '."aw:external-write-guard".PreToolUse[0].matcher' "$AGY_FILE")" "*"
+check "antigravity levers: turn-origin runs on PreInvocation" "$(jq -r '."aw:turn-origin" | keys | join(",")' "$AGY_FILE")" "PreInvocation"
+check "antigravity levers: no UserPromptSubmit lever (prompt-sort, sindri-tasks) installed" \
+  "$(jq -r '[.[] | keys[]] | map(select(. == "UserPromptSubmit")) | length' "$AGY_FILE")" "0"
+snap="$(jq -Sc . "$AGY_FILE")"
+for s in install-judge-hooks install-sindri-hooks install-done-gate install-external-write-guard; do
+  q bash "$ROOT/scripts/$s.sh" --provider antigravity
+done
+check "antigravity levers: reinstall is idempotent" "$(jq -Sc . "$AGY_FILE")" "$snap"
+check "antigravity levers: an unmapped lever installer still refuses antigravity" "$(bash "$ROOT/scripts/install-retry-guard.sh" --provider antigravity > /dev/null 2>&1; echo $?)" "1"
+for s in install-done-gate install-external-write-guard; do q bash "$ROOT/scripts/$s.sh" --provider antigravity --uninstall; done
+check "antigravity levers: uninstall drops done-gate, external-write-guard and turn-origin" \
+  "$(jq -r '[keys[] | select(. == "aw:done-gate" or . == "aw:external-write-guard" or . == "aw:turn-origin")] | length' "$AGY_FILE")" "0"
+q bash "$ROOT/providers/antigravity/install-hooks.sh" --uninstall
+jq 'del(."aw:judge-health", ."aw:sindri-nudge")' "$AGY_FILE" > "$AGY_FILE.tmp" && mv "$AGY_FILE.tmp" "$AGY_FILE"
+
 # Upgrade removes Prism's startup and prompt hooks, including mixed groups.
 # Fresh-install assertions cannot catch stale commands surviving an upgrade.
 for provider in claude codex cursor antigravity; do
