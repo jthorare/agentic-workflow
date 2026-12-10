@@ -162,6 +162,7 @@ The setup script:
 - With `--with-memory-sync` (opt-in), copies Claude's memories to the other selected tools (`scripts/sync-memories.sh`): the memory files are mirrored to `~/.agentic-workflow/memory/`, and an index of one `file: description` line per memory goes into an `aw:memory` block of `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md`, and into `~/.cursor/rules/aw-memory.mdc`. One-way and rerunnable; set `AW_MEMORY_SRC_ROOTS` if Claude's config dir is not `~/.claude`. Opt-in because memories can hold work details
 - Opt-in (`./setup.sh --with-mods`, or `scripts/install-mods.sh [--dry-run]`): installs the Claude Code mods in `mods/` (`pr-line`, a PR status line under the prompt, and `my-prs`, a `/prs` pane) through `claude plugin`; their options (bot reviewers, check prefixes, home repo) are set with `claude plugin configure <mod>`
 - **Claude Code only:** copies `settings.json`, installs the statusline and shell integration, and adds plugin marketplaces and plugins
+- **Antigravity only:** adds `alias agy='agy --dangerously-skip-permissions'` to existing `~/.zshrc` and `~/.bashrc` so interactive sessions start without permission prompts (`AW_NO_AGY_BYPASS=1` opts out)
 
 ## Contents
 

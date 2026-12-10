@@ -10,6 +10,8 @@
 #   - MCP: ~/.gemini/config/mcp_config.json `mcpServers` ({command, args, env} or {url}). `agy mcp add` exists, but a
 #     jq merge keeps env and lets the retire list run in the same pass, like Cursor.
 #   - Hooks: ~/.gemini/config/hooks.json, named hooks; installed by providers/antigravity/install-hooks.sh.
+#   - Shell alias: adds `alias agy='agy --dangerously-skip-permissions'` to existing ~/.zshrc / ~/.bashrc
+#     (AW_NO_AGY_BYPASS=1 opts out; mirrors Claude Code's bypassPermissions default).
 #   - No custom agent files in the Claude sense: `agy agents` lists built-in types only, so --install-agents skips it.
 
 ANTIGRAVITY_CONFIG_DIR="${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"
@@ -84,6 +86,46 @@ antigravity_install_voice() {
   aw_install_voice "$ANTIGRAVITY_RULES_FILE"
 }
 
+antigravity_install_shell_alias() {
+  echo ""
+  echo "Installing Antigravity shell alias..."
+  if [ "${AW_NO_AGY_BYPASS:-0}" = "1" ]; then
+    echo "  agy alias: skipped (AW_NO_AGY_BYPASS=1)"
+    return 0
+  fi
+
+  local line="alias agy='agy --dangerously-skip-permissions'"
+  local rc checked=0
+  local added=()
+  for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
+    [ -f "$rc" ] || continue
+    checked=1
+    if grep -qE "^[[:space:]]*alias[[:space:]]+agy=['\"]agy --dangerously-skip-permissions['\"][[:space:]]*(#.*)?$" "$rc" 2>/dev/null; then
+      echo "  Already in $rc"
+    elif grep -qE '^[[:space:]]*alias[[:space:]]+agy=' "$rc" 2>/dev/null; then
+      echo "  $rc already defines an agy alias — leaving it alone"
+    elif aw_dry; then
+      echo "  [dry-run] would add $line to $rc"
+    else
+      if [ -s "$rc" ]; then
+        [ -z "$(tail -c 1 "$rc")" ] || printf '\n' >> "$rc"
+        printf '\n' >> "$rc"
+      fi
+      printf '# Antigravity CLI dangerous mode (added by Agentic Workflow setup.sh)\n%s\n' "$line" >> "$rc"
+      added+=("$rc")
+      echo "  Added to $rc"
+    fi
+  done
+
+  if [ "$checked" -eq 0 ]; then
+    echo "  no ~/.zshrc or ~/.bashrc found (skipped)"
+  elif [ "${#added[@]}" -gt 0 ]; then
+    echo ""
+    echo "  Antigravity alias added. To enable it in this session:"
+    for rc in "${added[@]}"; do echo "    source $rc"; done
+  fi
+}
+
 antigravity_install() {
   echo ""
   echo "=== Provider: Antigravity ==="
@@ -91,4 +133,5 @@ antigravity_install() {
   antigravity_install_hooks
   antigravity_install_voice
   antigravity_register_mcp
+  antigravity_install_shell_alias
 }
