@@ -24,6 +24,7 @@ internal sealed partial class RunsViewModel
         }
 
         _starting.Add(runId);
+        RefreshDetail();
         if (revision is { } asked)
         {
             _startRevisions[runId] = asked;
@@ -96,6 +97,7 @@ internal sealed partial class RunsViewModel
     internal void DropStarting(string runId)
     {
         _ = _starting.Remove(runId);
+        RefreshDetail();
         _ = _startRevisions.Remove(runId);
         _ = _didNotStart.Remove(runId);
         StopStartTimer(runId);
