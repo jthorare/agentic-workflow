@@ -43,7 +43,7 @@ internal sealed class SourcesPanelViewModel(ContextPorts ports) : ObservableObje
         }
 
         var sure = Labels.ContextInspSure(node.Confirmed, node.Provenance, node.Confidence);
-        var origin = new SourceRowViewModel(Labels.ContextInspOrigin(node.Provenance), string.Empty, sure);
+        var origin = new SourceRowViewModel(Labels.ContextInspOrigin(node.Provenance), Labels.EmptyCell, sure);
         Put(origin);
         if (Ports.ApiUrl() is not { } api)
         {
