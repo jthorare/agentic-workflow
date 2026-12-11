@@ -37,10 +37,11 @@ internal sealed class RouteService(IMetaConfig config, UsageReader reader, LaneS
         }
 
         var plan = RoutePlanner.Plan(team.Routing, await standings.Read(team, readings.Value, cancellationToken).ConfigureAwait(false));
-        var shown = new RouteResponse([.. plan.Suggestions.Where(s => Wanted(request, s.Lane))], [.. plan.Skipped.Where(s => Wanted(request, s.Lane))], Applied: false, Attention: false, await Warnings(team.Routing, cancellationToken).ConfigureAwait(false));
+        var shown = new RouteResponse([.. plan.Suggestions.Where(s => Wanted(request, s.Lane))], [.. plan.Skipped.Where(s => Wanted(request, s.Lane))], Applied: false, Attention: false, await Warnings(team.Routing, cancellationToken).ConfigureAwait(false), [.. (plan.ModelHints ?? []).Where(h => Wanted(request, h.Lane))]);
+        // --apply writes the provider moves only; a model hint is acted on with lane-model, which writes its own entry once the lane's pane confirms.
         if (!request.Apply || shown.Suggestions.Count == 0)
         {
-            return shown with { Attention = shown.Suggestions.Count > 0 };
+            return shown with { Attention = shown.Suggestions.Count > 0 || shown.ModelHints?.Count > 0 };
         }
 
         return await Apply(team, shown, request.Force, cancellationToken).ConfigureAwait(false);

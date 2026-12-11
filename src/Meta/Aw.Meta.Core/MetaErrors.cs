@@ -95,7 +95,10 @@ public static class MetaErrors
     /// <summary>AW-META-030: lane-recycle found the lane's pane too narrow to show Claude's input box, so it typed nothing (#4598).</summary>
     public static readonly ErrorDefinition PaneTooNarrow = new("AW-META-030", ErrorKind.Conflict, "The lane's tmux pane is too narrow to show Claude's input box");
 
+    /// <summary>AW-META-031: lane-model refused before it typed anything: the lane is not a live Claude lane, or is the meta lane.</summary>
+    public static readonly ErrorDefinition ModelSwitchRefused = new("AW-META-031", ErrorKind.Conflict, "The lane's model can't be switched");
+
     /// <summary>Every Meta error, for ErrorCatalogue.Validate.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
-        [Invalid, NoTeamConfig, ConfigInvalid, TranscriptUnreadable, MessageNotFound, QuestionNotFound, GateStepNotFound, LogUnwritable, CommandNotStarted, HostUnreadable, ConfigExists, CommandFailed, LogUnreadable, LaneVariablesUnset, LaneNotRecorded, UnknownLane, ClaudeLane, QueueEntryNotFound, TeamAmbiguous, TeamMigrationRefused, RecycleRefused, RecycleTimedOut, BoardContended, NoRequiredChecks, WorktreeRootInRepo, WorktreeHomeUnknown, EventInvalid, StackExtensionMissing, WorktreeNotKeepable, PaneTooNarrow];
+        [Invalid, NoTeamConfig, ConfigInvalid, TranscriptUnreadable, MessageNotFound, QuestionNotFound, GateStepNotFound, LogUnwritable, CommandNotStarted, HostUnreadable, ConfigExists, CommandFailed, LogUnreadable, LaneVariablesUnset, LaneNotRecorded, UnknownLane, ClaudeLane, QueueEntryNotFound, TeamAmbiguous, TeamMigrationRefused, RecycleRefused, RecycleTimedOut, BoardContended, NoRequiredChecks, WorktreeRootInRepo, WorktreeHomeUnknown, EventInvalid, StackExtensionMissing, WorktreeNotKeepable, PaneTooNarrow, ModelSwitchRefused];
 }
