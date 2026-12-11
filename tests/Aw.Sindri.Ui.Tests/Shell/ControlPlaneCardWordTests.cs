@@ -29,6 +29,24 @@ public sealed class ControlPlaneCardWordTests
         Assert.Equal(StateGlyph.Warning, pill.ProcessGlyph);
     }
 
+    [Fact]
+    public void A_stuck_workflow_instance_keeps_the_control_plane_card_degraded()
+    {
+        var pill = Shown(new HealthProblemView("SND-ENGINE-002", "1 workflow instance is stuck on a signal with no timer", "1 workflow instance is stuck"));
+
+        Assert.Equal(Labels.HealthWord("degraded"), pill.ProcessWord, StringComparer.Ordinal);
+        Assert.Equal(StateGlyph.Warning, pill.ProcessGlyph);
+    }
+
+    [Fact]
+    public void A_missing_profile_reads_not_set_up_on_the_card_not_degraded()
+    {
+        var pill = new HealthPill();
+        pill.Show(ShellState.Normal, TimeSpan.FromSeconds(2), notResponding: false, new HealthView("healthy", []), new HealthPill.PillProfile(Missing: true));
+
+        Assert.Equal(Labels.NotSetUp, pill.ProcessWord, StringComparer.Ordinal);
+    }
+
     private static HealthPill Shown(HealthProblemView problem)
     {
         var pill = new HealthPill();
