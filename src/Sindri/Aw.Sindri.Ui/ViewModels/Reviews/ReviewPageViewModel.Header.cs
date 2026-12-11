@@ -22,6 +22,9 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>"Open on GitHub".</summary>
     public string OpenOnGitHubText => Labels.ReviewOpenOnGitHub;
 
+    /// <summary>True when Try again can fix the state: a failed read or an offline uncached page.</summary>
+    public bool ShowsTryAgain => State is ReviewPageState.Failed or ReviewPageState.OfflineUncached;
+
     /// <summary>"Open on GitHub ↗".</summary>
     public string OpenOnGitHubArrowText => Labels.ReviewOpenOnGitHubArrow;
 #pragma warning restore CA1822, MA0041

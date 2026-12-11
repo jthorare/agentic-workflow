@@ -136,8 +136,8 @@ internal static partial class Labels
         : age.TotalDays < 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalHours} h")
         : string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays} d");
 
-    /// <summary>The page when a read failed: the reason follows.</summary>
-    internal static string ReviewsFailed(Error error) => "Couldn't read your PRs just now. " + InstanceRefused(error);
+    /// <summary>The page when a read failed: the reason follows (never the code).</summary>
+    internal static string ReviewsFailed(Error error) => "Couldn't read your PRs just now. " + Capitalised(error.Message);
 
     /// <summary>What the Reviews page is for, over a login prompt.</summary>
     internal const string ReviewsLoginPageLine = "Your open PRs and the ones waiting on your review.";
