@@ -54,5 +54,6 @@
     "budget": null,
     "overBudget": false
   },
-  "triggerKind": "rerun"
+  "triggerKind": "rerun",
+  "mode": "live"
 }

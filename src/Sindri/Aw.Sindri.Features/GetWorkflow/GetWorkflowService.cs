@@ -6,6 +6,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Schedule;
 
 namespace Aw.Sindri.Features.GetWorkflow;
@@ -17,7 +18,8 @@ namespace Aw.Sindri.Features.GetWorkflow;
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="catalog">The block types; each node's summary line comes from its type.</param>
 /// <param name="clock">The time the next run is measured from (issue 3756).</param>
-internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCatalog catalog, TimeProvider clock) : IService<GetWorkflowRequest, GetWorkflowResponse>
+/// <param name="runs">The runs; the newest ended test of the shown revision says whether it was tested.</param>
+internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCatalog catalog, TimeProvider clock, IWorkflowRunStore runs) : IService<GetWorkflowRequest, GetWorkflowResponse>
 {
     public async ValueTask<Result<GetWorkflowResponse>> Handle(GetWorkflowRequest request, CancellationToken cancellationToken)
     {
@@ -53,10 +55,19 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
             return running.Error;
         }
 
-        return new GetWorkflowResponse(record.Id, record.Slug, record.Name, shown.Value.Revision, record.ActiveRevision, record.LatestRevision, record.ArchivedAt, record.CreatedBy,
-            newest.Value.CreatedBy, newest.Value.CreatedAt, shown.Value.SpecHash, SpecJson(shown.Value.Spec), WorkflowPositions.Of(shown.Value.Spec), [.. shown.Value.Spec.Nodes.Select(Summary)],
-            WorkflowNextRun.Of(record, running.Value.Spec, clock.GetUtcNow()));
+        var tested = await Tested(record.Id, shown.Value.Revision, cancellationToken).ConfigureAwait(false);
+        if (tested.IsError)
+        {
+            return tested.Error;
+        }
+
+        return Respond(record, shown.Value, newest.Value, running.Value, tested.Value);
     }
+
+    private GetWorkflowResponse Respond(WorkflowRecord record, WorkflowRevision shown, WorkflowRevision newest, WorkflowRevision running, TestedView? tested) =>
+        new(record.Id, record.Slug, record.Name, shown.Revision, record.ActiveRevision, record.LatestRevision, record.ArchivedAt, record.CreatedBy,
+            newest.CreatedBy, newest.CreatedAt, shown.SpecHash, SpecJson(shown.Spec), WorkflowPositions.Of(shown.Spec), [.. shown.Spec.Nodes.Select(Summary)],
+            WorkflowNextRun.Of(record, running.Spec, clock.GetUtcNow()), tested);
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
     {
@@ -78,6 +89,18 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
     // why: triggers fire the ACTIVE revision, so the next run is its schedule's, also when the request shows another revision (the list row says the same)
     private async ValueTask<Result<WorkflowRevision>> Running(WorkflowRecord record, Result<WorkflowRevision> shown, CancellationToken cancellationToken) =>
         record.ActiveRevision is { } active && active != shown.Value.Revision ? await workflows.GetRevision(record.Id, active, cancellationToken).ConfigureAwait(false) : shown;
+
+    // why: tested means the newest ended test of this revision passed; a later failed test clears it, and a test still running changes nothing (spec 2026-11-12 §3.2, §5.3)
+    private async ValueTask<Result<TestedView?>> Tested(WorkflowId workflow, int revision, CancellationToken cancellationToken)
+    {
+        var latest = await runs.LatestEndedTest(workflow, revision, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError)
+        {
+            return latest.Error;
+        }
+
+        return latest.Value is { Status: WorkflowRunStatus.Succeeded } passed ? new TestedView(passed.Id, TestedMode.Of(passed.TestOptions)) : null;
+    }
 
     // why: GraphJson.Write always writes a JSON object, so Parse never answers null
     private static JsonNode SpecJson(GraphSpec spec) => JsonNode.Parse(GraphJson.Write(spec))!;

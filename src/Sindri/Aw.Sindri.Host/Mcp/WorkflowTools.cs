@@ -4,7 +4,7 @@ using ModelContextProtocol.Protocol;
 namespace Aw.Sindri.Host.Mcp;
 
 /// <summary>
-/// The workflow write tools (#2258, PR 8b), plus workflow_docs and workflow_blocks: workflow_create, workflow_apply_ops, workflow_replace, workflow_validate, workflow_activate, workflow_pause, workflow_delete, workflow_run and workflow_cancel.
+/// The workflow write tools (#2258, PR 8b), plus workflow_docs and workflow_blocks: workflow_create, workflow_apply_ops, workflow_replace, workflow_validate, workflow_activate, workflow_pause, workflow_delete, workflow_run, workflow_test and workflow_cancel.
 /// Each is one call to the service its HTTP route calls, as the session that made the call. The read tools are <see cref="WorkflowReadTools"/>. workflow_run shares the loop guard (SND-GRAPH-109) with the HTTP route and the CLI: it lives in RunWorkflowService.
 /// </summary>
 internal static partial class WorkflowTools
@@ -32,6 +32,9 @@ internal static partial class WorkflowTools
 
     /// <summary>workflow_run's name.</summary>
     internal const string Run = "workflow_run";
+
+    /// <summary>workflow_test's name.</summary>
+    internal const string Test = "workflow_test";
 
     /// <summary>workflow_rerun's name.</summary>
     internal const string Rerun = "workflow_rerun";
@@ -186,6 +189,22 @@ internal static partial class WorkflowTools
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
-    /// <summary>The twelve tools.</summary>
-    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, RerunTool, CancelTool, DocsTool, BlocksTool];
+    private static Tool TestTool { get; } = new()
+    {
+        Name = Test,
+        Description = "Start a test run of a workflow's newest saved revision (revision names another) after it passes the activation checks. The workflow may be off. Nothing real is sent or written: notifications, items, writes and agents are recorded as 'would have' rows. "
+            + "It answers the run at once (mode 'test'); read it with workflow_run_get. A session may not turn on withModel or withAgents (they spend the owner's usage; SND-AUTH-002). Picking a real event and pinning outputs are not built yet.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["slug"] = ContextTools.Property("string", SlugText),
+            ["revision"] = ContextTools.Property("integer", "A saved revision to test; the newest when left out", minimum: 1),
+            ["trigger"] = ContextTools.Property("object", "The trigger payload the test hands the workflow, a JSON object; empty when left out"),
+            ["withModel"] = ContextTools.Property("boolean", "True to let 'prompt' steps call the model for real (owner only)"),
+            ["withAgents"] = ContextTools.Property("boolean", "True to let 'run_agent' steps start a real agent in the sandbox (owner only)"),
+        }, required: ["slug"]),
+        Annotations = Write(),
+    };
+
+    /// <summary>The thirteen tools.</summary>
+    internal static IReadOnlyList<Tool> All { get; } = [CreateTool, ApplyOpsTool, ReplaceTool, ValidateTool, ActivateTool, PauseTool, DeleteTool, RunTool, TestTool, RerunTool, CancelTool, DocsTool, BlocksTool];
 }
