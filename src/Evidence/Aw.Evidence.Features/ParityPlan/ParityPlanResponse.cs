@@ -4,8 +4,8 @@ using Aw.Evidence.Core.Publishing;
 namespace Aw.Evidence.Features.ParityPlan;
 
 /// <summary>The attachment plan.</summary>
-/// <param name="Provenance">The run's data provenance (seeded or scrubbed: unknown never gets a plan).</param>
-/// <param name="AskFirst">Always true: uploading needs the user's yes.</param>
+/// <param name="Provenance">The run's data provenance (informational; uploads are never blocked on provenance).</param>
+/// <param name="AskFirst">Always false: local/preview runs use seeded or scrubbed data and upload directly.</param>
 /// <param name="ReviewBlocked">Whether some image is still unreviewed.</param>
 /// <param name="Unreviewed">The images still to open and review.</param>
 /// <param name="Plan">One attachment per frame.</param>

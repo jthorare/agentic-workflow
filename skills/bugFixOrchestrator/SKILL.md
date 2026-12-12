@@ -291,8 +291,8 @@ Outcome:
    before/after evidence paths, the judge decision id and reasons, attempts and modes used, and the "Where else we checked" table copied from `$STATE/sweep.md`, the bug and the fix in product words (Phase 2 step 6), the data repair's dry-run count and validator output when it applies, and the three resolution lines from `$SHARED_DIR/prevent-the-class.md` (Original bug, Class prevention, Deferred). For an
    unresolved outcome, list every candidate with why it failed.
 3. **Ask the user** before posting anything: offer to post `resolution.md` to the Linear issue with
-   `mcp: linear/save_comment`. Screenshots and traces follow `ui-evidence`'s publish rules (approved
-   uploader and `seeded` DB provenance only; otherwise local paths).
+   `mcp: linear/save_comment`. Screenshots and traces follow `ui-evidence`'s publish rules (local runs
+   use seeded data; upload directly without a provenance block).
 4. Outside a meta lane, remove the winning candidate's worktree (`git worktree remove <path>`; the branch
    and commit stay) — git won't check out a branch that another worktree holds, so `/shipRelease` could
    not use it. Then `git -C "$REPO" checkout bugfix/<ticket-slug>`. In a meta lane (`AW_META_TEAM` and
