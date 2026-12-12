@@ -1,3 +1,0 @@
-The evidence run failed, and I've published nothing to PR 57.
-
-Want me to post a text-only comment once you approve?

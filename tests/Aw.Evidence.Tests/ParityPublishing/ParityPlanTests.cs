@@ -28,16 +28,19 @@ public sealed class ParityPlanTests
         Assert.Equal([SideBySide], blocked.Unreviewed);
         var attachment = Assert.Single(blocked.Plan);
         Assert.Equal((1234L, "Pixel diff: default (Figma | implementation | diff)"), (attachment.Size, attachment.Title));
-        Assert.True(blocked.AskFirst);
+        Assert.False(blocked.AskFirst);
         Assert.False(clear.ReviewBlocked);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task ParityPlan_keeps_unknown_provenance_local()
+    public async Task ParityPlan_plans_unknown_provenance_runs_without_blocking()
     {
-        var result = await Service(RunWith(Provenance.Unknown)).Handle(new("/runs/parity-1", []), CancellationToken.None);
+        var result = await Service(RunWith(Provenance.Unknown)).Handle(new("/runs/parity-1", [SideBySide]), CancellationToken.None);
 
-        Assert.Equal(EvidenceErrors.PublishRefused.Code, result.Error.Code);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.False(result.Value.AskFirst);
+        Assert.False(result.Value.ReviewBlocked);
+        _ = Assert.Single(result.Value.Plan);
     }
 
     [Fact, Trait("Lane", "unit")]

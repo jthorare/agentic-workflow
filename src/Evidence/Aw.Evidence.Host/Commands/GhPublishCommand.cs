@@ -8,7 +8,7 @@ namespace Aw.Evidence.Host.Commands;
 
 /// <summary>
 /// The 'gh-publish' command: pushes a run's images to the PR's evidence branch and writes pr-comment.md. Exit 0 pushed,
-/// 1 bad usage or input or provenance not seeded (nothing pushed), 3 an image is not in --reviewed (nothing pushed), 4 gh failed.
+/// 1 bad usage or input (nothing pushed), 3 an image is not in --reviewed (nothing pushed), 4 gh failed.
 /// </summary>
 internal static class GhPublishCommand
 {

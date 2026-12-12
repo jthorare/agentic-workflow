@@ -12,8 +12,7 @@ using Aw.Kernel.Services;
 namespace Aw.Evidence.Features.GhPublish;
 
 /// <summary>
-/// Reads the run, refuses unless its data is seeded or scrubbed and every image was reviewed, commits the images to the PR's evidence branch
-/// through gh and writes pr-comment.md.
+/// Reads the run, verifies every image was reviewed, commits the images to the PR's evidence branch through gh, and writes pr-comment.md.
 /// </summary>
 internal sealed class GhPublishService(IRunFiles files, IGhRunner gh, JsonSerializerOptions json) : IService<GhPublishRequest, GhPublishResponse>
 {
@@ -26,11 +25,6 @@ internal sealed class GhPublishService(IRunFiles files, IGhRunner gh, JsonSerial
         }
 
         var (provenance, images, comment) = run.Value;
-        if (!PublishPolicy.CanEmbedImagesInPr(provenance, hasApprovedUploader: true))
-        {
-            return EvidenceErrors.PublishRefused.With(
-                $"the run's data is {Name(provenance)}: only seeded or scrubbed data goes to GitHub (a local script run needs --provenance seeded; a preview run is scrubbed; a parity run carries its own)");
-        }
 
         var contents = new List<(string Local, byte[] Content)>();
         foreach (var image in images)
@@ -119,12 +113,4 @@ internal sealed class GhPublishService(IRunFiles files, IGhRunner gh, JsonSerial
 
     private static string Embed(string body, IReadOnlyDictionary<string, string> urls) =>
         string.Join('\n', [body, string.Empty, .. urls.Select(static u => $"![{RunPath.NameOf(u.Key)}]({u.Value})")]) + "\n";
-
-    private static string Name(Provenance provenance) => provenance switch
-    {
-        Provenance.Seeded => "seeded",
-        Provenance.Scrubbed => "scrubbed",
-        Provenance.Unknown => "unknown",
-        _ => "unknown",
-    };
 }

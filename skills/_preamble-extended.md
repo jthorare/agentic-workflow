@@ -54,7 +54,7 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 > | `/canary` | Post-deploy monitoring with custom probes |
 > | `/specToProvenPR` | Approved spec → proven, review-clean PRs, one shippable stage at a time |
 > | `/judge` | Tune, inspect, and undo `judge` decisions in-session |
-> | `/ui-evidence` | Playwright UI evidence for a web app PR, published ask-first |
+> | `/ui-evidence` | Playwright UI evidence for a web app PR, posted with images |
 > | `/bugFixOrchestrator` | Bug ticket → rootCause → implementers → proven, judge-checked resolution |
 > | `/new-package` | Scaffold a C# package that passes every check, with one red test |
 > | `/new-slice` | Add one C# use case (slice) to a package, red first |
