@@ -40,10 +40,11 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 |------|--------|------------|
 | `block-destructive.sh` | `rm -rf`, `git reset --hard`, `git push --force` (not `--force-with-lease`), `git checkout .`, `git clean -f` | Use safer alternatives (trash, stash, etc.) |
 | `block-push-main.sh` | `git push` to main/master (explicit ref or implicit via current branch) | Create a feature branch and open a PR |
+| `block-worktree-add.sh` | `git worktree add` inside a clove-managed repo (when `clove` is on PATH) | Use `clove new <branch> --json` instead |
 | `detect-secrets.sh` | AWS keys (`AKIA...`), GitHub tokens (`ghp_/gho_/ghs_`), Bearer tokens in curl, secret env var assignments (>20 chars) | Use `.env` files, secrets manager, or `gh auth login` |
 | `rtk-rewrite.sh` | Rewrites eligible commands (`git`, `vitest`, `npm test`, `tsc`, `eslint`, `cargo`, `next build`) to `rtk <command>` for token compression | — |
 
-`rtk-rewrite.sh` runs 4th in the Bash chain — after all three safety hooks — so safety checks always see the original unmodified command.
+`rtk-rewrite.sh` runs last in the Bash chain — after the safety hooks — so safety checks always see the original unmodified command.
 
 ## SessionStart Hooks
 
@@ -74,6 +75,7 @@ All hook scripts live in `config/hooks/`:
 |------|------|---------|
 | `block-destructive.sh` | PreToolUse | `Bash` |
 | `block-push-main.sh` | PreToolUse | `Bash` |
+| `block-worktree-add.sh` | PreToolUse | `Bash` |
 | `detect-secrets.sh` | PreToolUse | `Bash` |
 | `rtk-rewrite.sh` | PreToolUse | `Bash` |
 | `git-context.sh` | SessionStart | — |

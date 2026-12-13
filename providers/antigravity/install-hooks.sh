@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/config/hooks/adapters/install-lib.sh"
 aw_hooks_init antigravity
 
-SAFETY_IDS="aw:block-destructive aw:block-push-main aw:detect-secrets"
+SAFETY_IDS="aw:block-destructive aw:block-push-main aw:block-worktree-add aw:detect-secrets"
 
 if [ "${1:-}" = "--uninstall" ]; then
   for id in $SAFETY_IDS aw:rtk-rewrite; do aw_hook_unset PreToolUse "$id"; done
@@ -38,9 +38,10 @@ echo "  hooks: copied to $AW_HOOKS_INSTALL_DIR (adapter: adapters/antigravity.sh
 # Named hooks for one event run in file order; the safety three go first so rtk-rewrite sees the original command.
 aw_hook_set PreToolUse aw:block-destructive block-destructive.sh run_command
 aw_hook_set PreToolUse aw:block-push-main block-push-main.sh run_command
+aw_hook_set PreToolUse aw:block-worktree-add block-worktree-add.sh run_command
 aw_hook_set PreToolUse aw:detect-secrets detect-secrets.sh run_command
 aw_hook_set PreToolUse aw:rtk-rewrite rtk-rewrite.sh run_command
-echo "  PreToolUse(run_command): block-destructive, block-push-main, detect-secrets, rtk-rewrite"
+echo "  PreToolUse(run_command): block-destructive, block-push-main, block-worktree-add, detect-secrets, rtk-rewrite"
 
 aw_hook_set SessionStart aw:git-context git-context.sh
 aw_retire_prism_hooks "$AW_HOOKS_CONFIG" "$AW_HOOKS_INSTALL_DIR"

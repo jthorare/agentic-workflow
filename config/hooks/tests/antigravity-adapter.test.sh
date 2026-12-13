@@ -54,6 +54,16 @@ check "bare script name + trailing owner tag" "$(printf '%s' "$OUT" | jq -r .dec
 run "$(pre 'git push origin main')" "$HOOKS/block-push-main.sh"
 check "push to main: deny" "$(printf '%s' "$OUT" | jq -r .decision)" "deny"
 
+cat > "$BIN/clove" <<'STUB'
+#!/usr/bin/env bash
+printf '{"name":"repo","golden":{"generation":1}}\n'
+STUB
+chmod +x "$BIN/clove"
+run "$(pre 'git worktree add ../wt feat/x')" "$HOOKS/block-worktree-add.sh"
+check "worktree add in clove repo: deny" "$(printf '%s' "$OUT" | jq -r .decision)" "deny"
+check "worktree add in clove repo: reason names clove new" "$(printf '%s' "$OUT" | jq -r '.reason | test("clove new")')" "true"
+rm -f "$BIN/clove"
+
 if [ -f "$HOOKS/rtk-rewrite.sh" ]; then
   run "$(pre 'git status')" "$HOOKS/rtk-rewrite.sh"
   check "rtk: allow" "$(printf '%s' "$OUT" | jq -r .decision)" "allow"

@@ -45,7 +45,7 @@ if [ -n "$TARGET_DIR" ]; then
 fi
 aw_hooks_init codex
 
-SAFETY_IDS="aw:block-destructive aw:block-push-main aw:detect-secrets aw:rtk-rewrite"
+SAFETY_IDS="aw:block-destructive aw:block-push-main aw:block-worktree-add aw:detect-secrets aw:rtk-rewrite"
 CONTEXT_IDS="aw:git-context aw:prism-context"
 
 if [ "$UNINSTALL" = 1 ]; then
@@ -71,9 +71,10 @@ echo "  hooks: copied to $AW_HOOKS_INSTALL_DIR (adapter: adapters/codex.sh)"
 BASH_MATCHER='^(Bash|exec_command)$'
 aw_hook_set PreToolUse aw:block-destructive block-destructive.sh "$BASH_MATCHER"
 aw_hook_set PreToolUse aw:block-push-main block-push-main.sh "$BASH_MATCHER"
+aw_hook_set PreToolUse aw:block-worktree-add block-worktree-add.sh "$BASH_MATCHER"
 aw_hook_set PreToolUse aw:detect-secrets detect-secrets.sh "$BASH_MATCHER"
 aw_hook_set PreToolUse aw:rtk-rewrite rtk-rewrite.sh "$BASH_MATCHER"
-echo "  PreToolUse: block-destructive, block-push-main, detect-secrets, rtk-rewrite"
+echo "  PreToolUse: block-destructive, block-push-main, block-worktree-add, detect-secrets, rtk-rewrite"
 
 aw_hook_set SessionStart aw:git-context git-context.sh
 aw_retire_prism_hooks "$AW_HOOKS_CONFIG" "$AW_HOOKS_INSTALL_DIR"

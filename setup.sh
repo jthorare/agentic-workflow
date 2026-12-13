@@ -9,6 +9,7 @@
 #   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher (opt-in)
 #   ./setup.sh [--providers ...] --with-fleet    # also install the aw:fleet session-state hook for Sindri's session collector (opt-in)
 #   ./setup.sh [--providers ...] --no-tldraw     # skip the tldraw offline app (the canvas agents draw diagrams on)
+#   ./setup.sh [--providers ...] --no-clove      # skip installing clove (copy-on-write git worktrees)
 #   ./setup.sh [--providers ...] --with-warp-layout  # macOS: also install the Warp window layout (Control-Option-1 through 0; opt-in, edits ~/.zshrc)
 #   ./setup.sh [--providers ...] --with-mods     # also install the Claude Code mods in mods/ (pr-line, my-prs) through `claude plugin` (opt-in)
 #   ./setup.sh [--providers ...] --with-tmux     # also install the toolkit's tmux config to ~/.tmux.conf (opt-in; old file backed up)
@@ -32,7 +33,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -146,6 +147,7 @@ WITH_META=0
 WITH_FLEET=0
 WITH_MODS=0
 WITH_TLDRAW=1
+WITH_CLOVE=1
 WITH_TMUX=0
 WITH_WARP_LAYOUT=0
 WITH_MEMORY_SYNC=0
@@ -161,6 +163,7 @@ while [ $# -gt 0 ]; do
     --with-fleet) WITH_FLEET=1; shift ;;
     --with-mods) WITH_MODS=1; shift ;;
     --no-tldraw) WITH_TLDRAW=0; shift ;;
+    --no-clove) WITH_CLOVE=0; shift ;;
     --with-tmux) WITH_TMUX=1; shift ;;
     --with-warp-layout) WITH_WARP_LAYOUT=1; shift ;;
     --with-memory-sync) WITH_MEMORY_SYNC=1; shift ;;
@@ -623,6 +626,19 @@ if [ "$WITH_TLDRAW" = "1" ]; then
   echo ""
   echo "=== tldraw offline ==="
   bash "$SCRIPT_DIR/scripts/install-tldraw.sh" || echo "  WARN: tldraw: install-tldraw.sh failed (non-fatal)"
+fi
+
+# --- clove (skip: --no-clove): copy-on-write git worktrees (~1s with deps). Installs the CLI (brew on macOS/brew,
+# npm @pborck/clove elsewhere), shell-init, background service, agent hooks (Claude/Codex/OpenCode/Pi), and
+# Antigravity clove skills + GEMINI.md block. Fail-open: a failure warns and setup goes on. ---
+if [ "$WITH_CLOVE" = "1" ]; then
+  echo ""
+  echo "=== clove ==="
+  if aw_dry; then
+    bash "$SCRIPT_DIR/scripts/install-clove.sh" --dry-run || echo "  WARN: clove: install-clove.sh failed (non-fatal)"
+  else
+    bash "$SCRIPT_DIR/scripts/install-clove.sh" || echo "  WARN: clove: install-clove.sh failed (non-fatal)"
+  fi
 fi
 
 # --- Warp screen layout (opt-in: ./setup.sh --with-warp-layout): Control-Option-1 through 0 tiles open windows of the default terminal. Once, not

@@ -9,6 +9,7 @@ public sealed class HookPermissionPolicyTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("block-destructive", HookTreatment.Keep)]
     [InlineData("block-push-main", HookTreatment.Keep)]
+    [InlineData("block-worktree-add", HookTreatment.Keep)]
     [InlineData("context-guard", HookTreatment.Keep)]
     [InlineData("detect-secrets", HookTreatment.Keep)]
     [InlineData("done-gate", HookTreatment.Keep)]
