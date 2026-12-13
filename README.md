@@ -183,6 +183,24 @@ context_calls=src/Sindri/Aw.Sindri.Features/ContextCalls
 
 Set `AW_PROMPT_SORT_COMMANDS=1` in the agent host environment to suggest cataloged helpers on prompt submission. The prompt-sort hook searches the repo and toolkit catalogs with `aw-commands`. Judge sends up to ten matching ids and purposes with its existing Jev request. When Jev picks one, the model receives its catalog id, argument list, working directory, and declared effects. For entries over 1,200 characters it receives only the lookup command.
 
+### Bulk writer pilot
+
+Use the writer for one new file when you can specify its content and the check it must pass. For example, prepare a brief for a CLI fixture based on one already in Git.
+
+```bash
+fixture=tests/fixtures/launcher/viewer-print-copy.json
+"$bulk_reader" prepare-write --spec 'Copy the reference JSON without changing any fields.' \
+  --target "$fixture" \
+  --check "cmp tests/fixtures/launcher/viewer-print.json '$fixture'" \
+  -- tests/fixtures/launcher/viewer-print.json
+```
+
+1. Give the brief to one implementation worker in an isolated Git worktree. In T3 Code, use `delegate_task` with `role: "implementation"` and `isolation: "worktree"`. Omit `target` to inherit the thread's configured provider and model.
+2. Wait for the worker to report its worktree path and the check result. If the check passed, run `collect-write` from the parent checkout. Pass the worktree path with `--worktree` and the expected file with `--target`.
+3. Save stdout as a patch outside the checkout. Review it, then run `git apply --check` and `git apply` on the patch. Run the same check in the parent checkout.
+
+The reference files must match the parent commit. Collection checks that both worktrees have the same commit and that the worker's only Git-visible change is the new file.
+
 ## Contents
 
 ### 1. Skills

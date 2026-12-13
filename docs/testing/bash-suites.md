@@ -38,6 +38,7 @@ bash providers/tests/install-hooks-target.test.sh   # --target-dir on providers/
 bash providers/tests/install-skills-target.test.sh  # providers/install-skills.sh --target-dir DIR: DIR/skills/<name> links into the toolkit (the managed set from setup.sh, plus bootstrap), the real home untouched, usage exit 2, idempotent, dry run links nothing (SB-8)
 bash scripts/tests/sync-rules.test.sh
 bash scripts/tests/test-grep.test.sh
+bash scripts/tests/bulk-write.test.sh   # Isolated fixture patch, unrelated changes, and references that differ from HEAD
 bash scripts/tests/check-deps.test.sh
 bash scripts/tests/check-rules.test.sh
 bash scripts/tests/check-launcher.test.sh   # launcher.json schema, fixtures, built-ins and argvHash goldens (node scripts/check-launcher.mjs; Ajv is a dev dependency of scripts/)
