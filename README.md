@@ -181,6 +181,24 @@ context_calls=src/Sindri/Aw.Sindri.Features/ContextCalls
 3. Give the brief to one research worker through the current host. In T3 Code, call `orchestrator_capabilities` before the first delegation in the thread. Pass the brief as `task` to `delegate_task` with `role: "research"` and `isolation: "shared"`. Omit `target` to inherit the thread's provider, model, and options. If the user chose another model, select its configured provider instance from the capabilities. In other hosts, use their native subagent tool and session defaults.
 4. Read the worker's answer and open the cited lines before relying on them. For a pilot comparison, use the host's usage counters and measure total task time against local search and targeted reads.
 
+### Bulk writer pilot
+
+Use the writer for one new file when you can specify its content and the check it must pass. For example, prepare a brief for a CLI fixture based on one already in Git.
+
+```bash
+fixture=tests/fixtures/launcher/viewer-print-copy.json
+"$bulk_reader" prepare-write --spec 'Copy the reference JSON without changing any fields.' \
+  --target "$fixture" \
+  --check "cmp tests/fixtures/launcher/viewer-print.json '$fixture'" \
+  -- tests/fixtures/launcher/viewer-print.json
+```
+
+1. Give the brief to one implementation worker in an isolated Git worktree. In T3 Code, use `delegate_task` with `role: "implementation"` and `isolation: "worktree"`. Omit `target` to inherit the thread's configured provider and model.
+2. Wait for the worker to report its worktree path and the check result. If the check passed, run `collect-write` from the parent checkout. Pass the worktree path with `--worktree` and the expected file with `--target`.
+3. Save stdout as a patch outside the checkout. Review it, then run `git apply --check` and `git apply` on the patch. Run the same check in the parent checkout.
+
+The reference files must match the parent commit. Collection checks that both worktrees have the same commit and that the worker's only Git-visible change is the new file.
+
 ## Contents
 
 ### 1. Skills
