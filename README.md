@@ -164,6 +164,23 @@ The setup script:
 - **Claude Code only:** copies `settings.json`, installs the statusline and shell integration, and adds plugin marketplaces and plugins
 - **Antigravity only:** adds `alias agy='agy --dangerously-skip-permissions'` to existing `~/.zshrc` and `~/.bashrc` so interactive sessions start without permission prompts (`AW_NO_AGY_BYPASS=1` opts out)
 
+## Bulk reader pilot
+
+Use the bulk reader for a focused question across several source files. It needs Python 3.9 or later and an agent host that supports delegation. Run these commands from the checkout you want to inspect.
+
+```bash
+bulk_reader="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/bulk-read.py"
+context_calls=src/Sindri/Aw.Sindri.Features/ContextCalls
+"$bulk_reader" find 'ContextScopes' "$context_calls"
+"$bulk_reader" prepare --question "How does map export resolve its scope?" -- \
+  "$context_calls/ExportContextMapService.cs" "$context_calls/ContextScopes.cs"
+```
+
+1. Run `find` to list candidate files locally. It defaults to `rg`. Choose `--engine bgrep` to use [Blood grep](https://blood-lang.org/bgrep) if it is on your PATH.
+2. Run `prepare` with the paths you picked. It checks up to 12 UTF-8 files and 80,000 bytes of source. The brief contains the checkout, question, and paths.
+3. Give the brief to one research worker through the current host. In T3 Code, call `orchestrator_capabilities` before the first delegation in the thread. Pass the brief as `task` to `delegate_task` with `role: "research"` and `isolation: "shared"`. Omit `target` to inherit the thread's provider, model, and options. If the user chose another model, select its configured provider instance from the capabilities. In other hosts, use their native subagent tool and session defaults.
+4. Read the worker's answer and open the cited lines before relying on them. For a pilot comparison, use the host's usage counters and measure total task time against local search and targeted reads.
+
 ## Contents
 
 ### 1. Skills
