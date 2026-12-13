@@ -81,6 +81,13 @@ if grep -qE '^[[:space:]]*/[A-Za-z][A-Za-z0-9:_-]*([[:space:]]|$)' <<<"$PROMPT";
 
 command -v judge >/dev/null 2>&1 || exit 0
 PAYLOAD="$(jq -nc --rawfile p <(printf '%s' "$PROMPT") --arg s "$SESSION_ID" '{prompt:$p, sessionId:$s}' 2>/dev/null)" || exit 0
+# Use the same validated repo and toolkit catalogs as aw-commands show.
+if [ "${AW_PROMPT_SORT_COMMANDS:-0}" = 1 ] && command -v aw-commands >/dev/null 2>&1; then
+  matches="$(aw-commands search --json " ${PROMPT:0:4000}" 2>/dev/null)" || matches="[]"
+  candidates="$(printf '%s' "$matches" |
+    jq -c 'reduce .[] as $e ({}; .[$e.id] //= $e.purpose)' 2>/dev/null)" || candidates="{}"
+  PAYLOAD="$(jq -c --argjson candidates "$candidates" '. + {commands:$candidates}' <<< "$PAYLOAD")" || exit 0
+fi
 OUT_FILE="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || exit 0
 IN_FILE="$(mktemp "${AW_HOOK_WD_TMP:-${TMPDIR:-/tmp}}/aw-hook.XXXXXX" 2>/dev/null)" || { rm -f "$OUT_FILE"; exit 0; }
 trap 'rm -f "$OUT_FILE" "$IN_FILE"' EXIT
@@ -95,5 +102,15 @@ PID=$!
 # A crashed or failed judge never contributes output; the prompt proceeds.
 wait "$PID" 2>/dev/null || exit 0
 CONTEXT="$(jq -r '.context // empty' "$OUT_FILE" 2>/dev/null)" || exit 0
+if [ -n "${matches:-}" ]; then
+  selected="${CONTEXT##*$'\n'}"
+  case "$selected" in
+    "Project helper: aw-commands show "*)
+      id="${selected#Project helper: aw-commands show }"
+      helper="$(jq -c --arg id "$id" 'first(.[] | select(.id == $id) | {id, run, effects}) | select((tojson | length) <= 1200)' <<< "$matches" 2>/dev/null)" || helper=""
+      [ -z "$helper" ] || CONTEXT="$CONTEXT"$'\n'"Catalog entry: $helper"
+      ;;
+  esac
+fi
 [ -n "$CONTEXT" ] && printf '%s\n' "$CONTEXT"
 exit 0

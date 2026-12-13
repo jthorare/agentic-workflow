@@ -44,7 +44,7 @@ internal sealed class SortPromptService(IJudgeConfigStore configs, IBatchClassif
     {
         var started = clock.GetTimestamp();
         var sent = recorder.Redact(request.Prompt);
-        var (outcome, attached) = await Sort(request, config, settings, sent, cancellationToken).ConfigureAwait(false);
+        var (outcome, attached, command) = await Sort(request, config, settings, sent, cancellationToken).ConfigureAwait(false);
         var latency = clock.GetElapsedTime(started);
 
         var before = await Session(request.Session, cancellationToken).ConfigureAwait(false);
@@ -56,7 +56,7 @@ internal sealed class SortPromptService(IJudgeConfigStore configs, IBatchClassif
             _ = await sessions.Write(session, SortSessionUpdate.Next(before, outcome, plan, ScaffoldPlanner.NamesWorkflow(request.Prompt)), cancellationToken).ConfigureAwait(false);
         }
 
-        return plan.Context;
+        return command is null ? plan.Context : string.Join('\n', new[] { plan.Context, $"Project helper: aw-commands show {command}" }.Where(static line => line.Length > 0));
     }
 
     private async ValueTask<SortSession> Session(SessionId? session, CancellationToken cancellationToken) =>
@@ -65,20 +65,41 @@ internal sealed class SortPromptService(IJudgeConfigStore configs, IBatchClassif
             : SortSession.Empty;
 
     // One batched request carrying the redacted, capped prompt, and the images the hook sent (best effort). Every way Jev has no answer is the heuristics alone.
-    private async ValueTask<(SortOutcome Outcome, Attached Attached)> Sort(SortPromptRequest request, JudgeConfig config, PromptSortSettings settings, string sent, CancellationToken cancellationToken)
+    private async ValueTask<(SortOutcome Outcome, Attached Attached, string? Command)> Sort(SortPromptRequest request, JudgeConfig config, PromptSortSettings settings, string sent, CancellationToken cancellationToken)
     {
         if (!JevInclusion.Of(config.Providers, request.Providers))
         {
-            return (PromptSorter.Heuristic(request.Prompt, "no-jev"), Attached.None);
+            return (PromptSorter.Heuristic(request.Prompt, "no-jev"), Attached.None, null);
         }
 
         var (read, dropped) = images is null || request.Images.Count == 0
             ? ([], [])
             : await SortImages.Read(images, request.Images, cancellationToken).ConfigureAwait(false);
-        var batch = new BatchRequest(JsonValue.Create(sent), PromptSorter.Questions, settings.Budget < _minBudget ? _minBudget : settings.Budget) { Images = read, ImagesBestEffort = read.Count > 0 };
+        var choices = CommandChoices(request);
+        var questions = choices.Count == 1 ? PromptSorter.Questions :
+            [.. PromptSorter.Questions, new ChoiceBatchQuestion("project_command", "Which helper directly serves this request? Choose none if unsure.", choices)];
+        var batch = new BatchRequest(JsonValue.Create(sent), questions, settings.Budget < _minBudget ? _minBudget : settings.Budget) { Images = read, ImagesBestEffort = read.Count > 0 };
         var answered = await jev.Classify(batch, config.Providers, request.Providers, cancellationToken).ConfigureAwait(false);
         var attached = new Attached(read, [.. dropped, .. answered.ImageNotes ?? []]);
-        return (Outcome(request, answered), attached);
+        return (Outcome(request, answered), attached, SelectedCommand(answered, choices));
+    }
+
+    private static string? SelectedCommand(ProviderResult answered, Dictionary<string, string> choices) =>
+        answered is BatchDecided decided && decided.Answers.GetValueOrDefault("project_command") is ChoiceBatchAnswer { Choice: var choice }
+            && choice != "none" && choices.ContainsKey(choice) ? choice : null;
+
+    private Dictionary<string, string> CommandChoices(SortPromptRequest request)
+    {
+        var choices = new Dictionary<string, string>(StringComparer.Ordinal) { ["none"] = "No helper directly fits" };
+        foreach (var (id, purpose) in request.Commands?.Take(10) ?? [])
+        {
+            if (id.Length is > 0 and <= 64 && char.IsAsciiLetterOrDigit(id[0]) && id.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') && purpose is { Length: > 0 and <= 200 })
+            {
+                _ = choices.TryAdd(id, recorder.Redact(purpose));
+            }
+        }
+
+        return choices;
     }
 
     private static SortOutcome Outcome(SortPromptRequest request, ProviderResult answered) => answered switch
