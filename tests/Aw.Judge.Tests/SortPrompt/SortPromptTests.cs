@@ -10,6 +10,28 @@ public sealed class SortPromptTests
 {
     private static readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("bulk-read", "Project helper: aw-commands show bulk-read")]
+    [InlineData("none", null)]
+    [InlineData("unknown", null)]
+    public async Task Only_a_catalog_choice_adds_a_helper(string choice, string? expected)
+    {
+        var answers = new Dictionary<string, BatchAnswer>(StringComparer.Ordinal)
+        {
+            ["project_command"] = new ChoiceBatchAnswer(choice, 1, new Dictionary<string, double>(StringComparer.Ordinal)),
+        };
+        var harness = new SortPromptHarness(FakeBatchClassifier.Answering(answers));
+        var request = A.SortPromptRequest().Build() with
+        {
+            Commands = new Dictionary<string, string>(StringComparer.Ordinal) { ["bulk-read"] = "Prepare a research brief" },
+        };
+
+        var result = await harness.Service.Handle(request, _ct);
+
+        Assert.Equal(expected, result.Value.Context);
+        Assert.Equal(12, Assert.Single(harness.Jev.Asked).Questions.Count);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task SortPrompt_records_the_decision_its_axes_and_its_run_and_adds_no_context_while_every_scaffold_is_off()
     {

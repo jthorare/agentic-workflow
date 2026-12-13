@@ -181,6 +181,8 @@ context_calls=src/Sindri/Aw.Sindri.Features/ContextCalls
 3. Give the brief to one research worker through the current host. In T3 Code, call `orchestrator_capabilities` before the first delegation in the thread. Pass the brief as `task` to `delegate_task` with `role: "research"` and `isolation: "shared"`. Omit `target` to inherit the thread's provider, model, and options. If the user chose another model, select its configured provider instance from the capabilities. In other hosts, use their native subagent tool and session defaults.
 4. Read the worker's answer and open the cited lines before relying on them. For a pilot comparison, use the host's usage counters and measure total task time against local search and targeted reads.
 
+Set `AW_PROMPT_SORT_COMMANDS=1` in the agent host environment to suggest cataloged helpers on prompt submission. The prompt-sort hook searches the repo and toolkit catalogs with `aw-commands`. Judge sends up to ten matching ids and purposes with its existing Jev request. When Jev picks one, the model receives its catalog id, argument list, working directory, and declared effects. For entries over 1,200 characters it receives only the lookup command.
+
 ## Contents
 
 ### 1. Skills

@@ -20,6 +20,7 @@ make_fake_judge() {
 { echo "ARGS: $*"; echo "ENV_SESSION: ${AW_SESSION_ID:-}"; echo "STDIN: $(cat)"; } >> "$FAKE_LOG"
 case "${FAKE_MODE:-context}" in
   context) echo '{"id":"d1","fired":["brief"],"context":"Prompt sorter note: state Goal and Verify."}' ;;
+  helper) echo '{"context":"Project helper: aw-commands show bulk-read"}' ;;
   silent) echo '{"id":"d1","fired":[],"context":""}' ;;
   slow) echo "$$" > "${FAKE_LOG%/*}/judge.pid"; sleep 5; echo '{"context":"too late"}' ;;
   crash) echo '{"context":"partial"}'; exit 3 ;;
@@ -49,6 +50,21 @@ test_prints_context_and_passes_prompt_and_session_to_judge() {
   [ "$(grep '^STDIN:' "$bin/calls.log" | sed 's/^STDIN: //' | jq -r '.prompt + "|" + .sessionId')" = "fix the login button|s1" ] || { echo "FAIL: payload wrong"; exit 1; }
   echo "PASS: test_prints_context_and_passes_prompt_and_session_to_judge"
 }
+
+test_selected_helper_reaches_model() {
+  local bin out
+  bin="$(make_fake_judge)"
+  cat > "$bin/aw-commands" <<'EOF'
+#!/bin/sh
+echo '[{"id":"bulk-read","purpose":"research brief","run":{"argv":["bulk-read"]},"effects":"read-only"},{"id":"other","purpose":"other helper"}]'
+EOF
+  chmod +x "$bin/aw-commands"
+  out="$(run_hook "$bin" helper '{"prompt":"prepare a research brief"}' AW_PROMPT_SORT_COMMANDS=1)"
+  sed -n 's/^STDIN: //p' "$bin/calls.log" | jq -e '.commands == {"bulk-read":"research brief","other":"other helper"}' >/dev/null
+  tail -1 <<< "$out" | sed 's/^Catalog entry: //' | jq -e '.id == "bulk-read" and .run.argv == ["bulk-read"]' >/dev/null
+  echo "PASS: test_selected_helper_reaches_model"
+}
+test_selected_helper_reaches_model
 
 test_silent_when_no_scaffold_fires() {
   local bin out; bin="$(make_fake_judge)"
