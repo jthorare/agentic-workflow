@@ -30,7 +30,7 @@ check "claude: settings.json lands in the target dir" "$([ -f "$CT/settings.json
 check "claude: hook scripts land in DIR/hooks" "$([ -x "$CT/hooks/block-destructive.sh" ] && [ -f "$CT/hooks/lib/failopen.sh" ] && echo y)" "y"
 check "claude: Bash safety commands are rooted at DIR/hooks" \
   "$(jq -r '[.hooks.PreToolUse[].hooks[].command] | join(",")' "$CT/settings.json")" \
-  "$CT/hooks/block-destructive.sh,$CT/hooks/block-push-main.sh,$CT/hooks/detect-secrets.sh,$CT/hooks/rtk-rewrite.sh"
+  "$CT/hooks/block-destructive.sh,$CT/hooks/block-push-main.sh,$CT/hooks/block-worktree-add.sh,$CT/hooks/detect-secrets.sh,$CT/hooks/rtk-rewrite.sh"
 check "claude: SessionStart commands are rooted at DIR/hooks" \
   "$(jq -r '[.hooks.SessionStart[].hooks[].command] | join(",")' "$CT/settings.json")" \
   "$CT/hooks/git-context.sh"

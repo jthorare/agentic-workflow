@@ -50,6 +50,7 @@ the `aw:*` entries.
 |----------------|-------------|-------|--------|
 | `block-destructive.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `block-push-main.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
+| `block-worktree-add.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `detect-secrets.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `rtk-rewrite.sh` | PreToolUse `Bash` (`updatedInput`) | PreToolUse (`updatedInput`; dropped when the shell input isn't `{command: string}`) | `preToolUse` `Shell` (`updated_input`, merged over the original input) |
 | `git-context.sh` | SessionStart | SessionStart (plain text becomes developer context) | `sessionStart` → `additional_context` |
@@ -80,7 +81,7 @@ the `aw:*` entries.
 
 ### Antigravity
 
-Mapped: `block-destructive.sh`, `block-push-main.sh`, `detect-secrets.sh` and `rtk-rewrite.sh` on
+Mapped: `block-destructive.sh`, `block-push-main.sh`, `block-worktree-add.sh`, `detect-secrets.sh` and `rtk-rewrite.sh` on
 PreToolUse `run_command`, `git-context.sh` on SessionStart, and these levers (each installer takes
 `--provider antigravity`; `providers/antigravity/install.sh` runs them):
 - `judge-health.sh` and `sindri-nudge.sh` on SessionStart.

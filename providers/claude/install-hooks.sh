@@ -58,7 +58,7 @@ if [ "$UNINSTALL" = 1 ]; then
   # reference the same copies.
   if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
     jq --arg re "$HOOKS_PATH_RE" '
-      def ours: test("/" + $re + "/(block-destructive|block-push-main|detect-secrets|rtk-rewrite|git-context|prism-context)\\.sh$");
+      def ours: test("/" + $re + "/(block-destructive|block-push-main|block-worktree-add|detect-secrets|rtk-rewrite|git-context|prism-context)\\.sh$");
       if .hooks then
         .hooks.PreToolUse = [ .hooks.PreToolUse[]? | select((.matcher == "Bash" and ([.hooks[]? | (.command // "") | ours] | all)) | not) ]
         | .hooks.SessionStart = [ .hooks.SessionStart[]? | .hooks = [ .hooks[]? | select((.command // "") | ours | not) ] | select(.hooks | length > 0) ]
@@ -105,7 +105,7 @@ printf '%s\n' "${hooks_version:-unknown}" > "$HOOKS_DIR/lib/VERSION"
 # Merge safety hooks into existing settings.json
 if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
   # Replace any existing Bash matcher entry with the canonical one (fully idempotent, handles version drift)
-  HOOK_BASH_ENTRY='{"matcher":"Bash","hooks":[{"type":"command","command":"'"$CMD_DIR"'/block-destructive.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-push-main.sh"},{"type":"command","command":"'"$CMD_DIR"'/detect-secrets.sh"},{"type":"command","command":"'"$CMD_DIR"'/rtk-rewrite.sh"}]}'
+  HOOK_BASH_ENTRY='{"matcher":"Bash","hooks":[{"type":"command","command":"'"$CMD_DIR"'/block-destructive.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-push-main.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-worktree-add.sh"},{"type":"command","command":"'"$CMD_DIR"'/detect-secrets.sh"},{"type":"command","command":"'"$CMD_DIR"'/rtk-rewrite.sh"}]}'
   jq --argjson entry "$HOOK_BASH_ENTRY" \
     '.hooks.PreToolUse = ([.hooks.PreToolUse[]? | select(.matcher != "Bash")] + [$entry])' \
     "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \

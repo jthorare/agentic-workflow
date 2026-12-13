@@ -38,6 +38,7 @@ public static class HookInventory
     [
         Keep("block-destructive", "PreToolUse Bash", "denies only (exit 2): a guard that tightens"),
         Keep("block-push-main", "PreToolUse Bash", "denies only (exit 2): a guard that tightens"),
+        Keep("block-worktree-add", "PreToolUse Bash", "denies only (exit 2): a guard that tightens"),
         Keep("context-guard", "PostToolUse *", "adds context and writes digests; answers nothing"),
         Keep("detect-secrets", "PreToolUse Bash", "denies only (exit 2): a guard that tightens"),
         Keep("done-gate", "Stop", "blocks a stop (exit 2) until the brief's proof is shown; answers no permission"),
