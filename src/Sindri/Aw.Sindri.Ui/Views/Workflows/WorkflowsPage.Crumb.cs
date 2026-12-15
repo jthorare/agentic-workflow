@@ -1,28 +1,49 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Views.Workflows;
 
 #pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
-/// <summary>The Workflows page, continued: the crumb follows the title's baseline (#2807), aligned once per change of its text, the title or the width (#3655).</summary>
+/// <summary>The Workflows page, continued: the crumb follows the title's baseline (#2807), aligned when the title's or the crumb's size changes (#3655, #2899).</summary>
 internal sealed partial class WorkflowsPage
 {
-    // What the crumb was last aligned for: its words, the title's words and size (the text scale), and the page's width. The walk for the crumb's TextBlock runs once, not on every layout.
-    private (string? Crumb, string? Title, double Width, double Size)? _aligned;
+    // A size change allows this many alignment passes: a part that moved looks again after the next layout, and a gap that never
+    // settles under half a pixel (rounding at some scales) must not re-post forever, or the UI thread never goes idle.
+    private const int CrumbPasses = 3;
+
     private TextBlock? _crumbText;
+    private int _crumbPassesLeft;
 
-    private void OnLayoutUpdated(object? sender, EventArgs e)
+    // The title's text or scale, or the crumb's text changed: the crumb follows the title's baseline. The first alignment does not wait for a size change.
+    private void HookCrumb()
     {
-        SizeStages();
-        if (!WorkflowsBack.IsVisible)
-        {
-            _aligned = null;
-            return;
-        }
+        WorkflowsTitle.SizeChanged += OnCrumbSizeChanged;
+        WorkflowsBack.SizeChanged += OnCrumbSizeChanged;
+        _crumbPassesLeft = CrumbPasses;
+        Dispatcher.UIThread.Post(AlignCrumbs, DispatcherPriority.Loaded);
+    }
 
-        var key = (WorkflowsBack.Content as string, WorkflowsTitle.Text, Bounds.Width, WorkflowsTitle.FontSize);
-        if (_aligned == key)
+    private void UnhookCrumb()
+    {
+        WorkflowsTitle.SizeChanged -= OnCrumbSizeChanged;
+        WorkflowsBack.SizeChanged -= OnCrumbSizeChanged;
+    }
+
+    // The crumb and the title change size when their words, the text scale or the page's width change, and a first arrange counts as one: SizeChanged covers each, a layout pass of some other control does not (#2899).
+    private void OnCrumbSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        _crumbPassesLeft = CrumbPasses;
+        AlignCrumbs();
+    }
+
+    // The stages follow the page's layout, not the crumb's: they stay on every layout pass.
+    private void OnLayoutUpdated(object? sender, EventArgs e) => SizeStages();
+
+    private void AlignCrumbs()
+    {
+        if (!WorkflowsBack.IsVisible)
         {
             return;
         }
@@ -34,7 +55,10 @@ internal sealed partial class WorkflowsPage
 
         var moved = AlignCrumb(WorkflowsBack, _crumbText);
         moved |= AlignCrumb(WorkflowsCrumbSep, WorkflowsCrumbSep);
-        _aligned = moved ? null : key;   // a part that moved changes the layout: look again on the next pass, and stop once it settles
+        if (moved && --_crumbPassesLeft > 0)
+        {
+            Dispatcher.UIThread.Post(AlignCrumbs, DispatcherPriority.Loaded);   // a moved part can shift the title: look again after that layout, until the gap is under half a pixel or the passes run out
+        }
     }
 
     // Moves a top-aligned crumb part down by the gap between its text's baseline and the page title's (#2807).
