@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.Jobs;
 /// The process-local runner (API P6 unit C): one task per job outside the command gate, with a writer for its progress lines and its end. The work runs
 /// under the starting caller (plan 1.4 (d)) and a token linked from the job's own source (tripped by CancelJob) and the host's stop. A cancelled job
 /// writes no end of its own (CancelJob appended 'job.cancelled'); a job the host's stop cancelled writes none either, recovery ends it at the next start.
-/// It takes no heavy-job slot: a job that needs one (the context map build) takes it itself.
+/// The rebuild gate spans the work of an index build, map build or concept scan.
 /// </summary>
 /// <param name="openScope">Opens a DI scope for each job's work.</param>
 /// <param name="jobs">Where the work reads its job context.</param>
@@ -227,6 +227,7 @@ internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jo
             var scope = openScope();
             await using (scope.Lifetime.ConfigureAwait(false))
             {
+                using var turn = await scope.Rebuilds.Enter(start.Kind, start.Caller.Class == CallerClass.Service, queue.Offer, run.Source.Token).ConfigureAwait(false);
                 using var caller = start.Service is { } service ? callers.EnterService(service.Value) : callers.Enter(start.Caller);   // RunService's work is the service's own run (D6)
                 using var job = jobs.Enter(new JobContext(start.Job, start.Kind, new QueueProgress(queue), waits is null ? null : new RunWaiting(run, waits, writer)));
                 return await start.Definition.Run(scope.Resolve, start.Request, run.Source.Token).ConfigureAwait(false);
