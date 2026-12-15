@@ -55,4 +55,29 @@ public interface IRepoReader
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The full shas, the merge base and the changed paths (a rename is a deletion plus an addition); SND-CONTEXT-110 when the clone doesn't hold a sha, 111 when the commits share no merge base, 048 when the checkout can't be read.</returns>
     public ValueTask<Result<RepoChanges>> Changes(ContextRepo repo, DiffRange range, CancellationToken cancellationToken);
+
+    /// <summary>Reads a bounded batch in request order. Readers without bulk access use the same single-file checks.</summary>
+    /// <param name="repo">The checkout.</param>
+    /// <param name="commit">The pinned commit.</param>
+    /// <param name="paths">Paths to read, including duplicates.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>All files in order or the first failure.</returns>
+    public async ValueTask<Result<IReadOnlyList<RepoFile>>> ReadBatch(ContextRepo repo, string commit, IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(paths);
+        var files = new List<RepoFile>(paths.Count);
+        foreach (var path in paths)
+        {
+            var text = await Read(repo, commit, path, cancellationToken).ConfigureAwait(false);
+            if (text.IsError)
+            {
+                return text.Error;
+            }
+
+            files.Add(new RepoFile(path, text.Value));
+        }
+
+        return Kernel.Results.Success<IReadOnlyList<RepoFile>>(files);
+    }
 }

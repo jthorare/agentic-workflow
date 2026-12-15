@@ -41,6 +41,36 @@ internal sealed class GitRepoReader(GitCli git) : IRepoReader
             : Results.Success<IReadOnlyList<string>>([.. deleted.Value.Where(p => !tree.Value.ContainsKey(p) && !repo.Denies(p)).Order(StringComparer.Ordinal)]);
     }
 
+    public async ValueTask<Result<IReadOnlyList<RepoFile>>> ReadBatch(ContextRepo repo, string commit, IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(paths);
+        var ids = await BlobIds(repo, commit, paths, cancellationToken).ConfigureAwait(false);
+        if (ids.IsError || paths.Any(path => !ids.Value.ContainsKey(path)))
+        {
+            return Unreadable(repo, commit);
+        }
+
+        var blobs = await git.Blobs(repo.Path, [.. ids.Value.Values], cancellationToken).ConfigureAwait(false);
+        if (blobs.IsError)
+        {
+            return Unreadable(repo, commit);
+        }
+
+        var files = new List<RepoFile>(paths.Count);
+        foreach (var path in paths)
+        {
+            if (!blobs.Value.TryGetValue(ids.Value[path], out var text) || text is null)
+            {
+                return Unreadable(repo, commit);
+            }
+
+            files.Add(new RepoFile(path, text));
+        }
+
+        return Results.Success<IReadOnlyList<RepoFile>>(files);
+    }
+
     public async ValueTask<Result<string>> Read(ContextRepo repo, string commit, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repo);
