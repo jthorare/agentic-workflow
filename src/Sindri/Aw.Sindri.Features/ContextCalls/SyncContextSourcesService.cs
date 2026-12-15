@@ -75,6 +75,14 @@ internal sealed class SyncContextSourcesService(ContextScopes scopes, IContextEn
             return new[] { named };
         }
 
+        // The only service starting a SyncSources job is context-sync-gaps. Check
+        // stored progress again at dispatch: index-sync may have finished meanwhile.
+        if (scope.Caller.Kind == ContextCallerKind.Service)
+        {
+            var progress = await engine.Progress(scope, cancellationToken).ConfigureAwait(false);
+            return progress.IsError ? progress.Error : Results.Success<IReadOnlyList<string>>([.. progress.Value.Where(static p => p.NeedsRecovery()).Select(static p => p.Source.Value).Distinct(StringComparer.Ordinal)]);
+        }
+
         var view = await engine.Sources(scope, cancellationToken).ConfigureAwait(false);
         return view.IsError ? view.Error : Results.Success<IReadOnlyList<string>>([.. view.Value.Sources.Where(static r => r.Kind == SourceKind.Intent).Select(static r => r.Source.Value).Distinct(StringComparer.Ordinal)]);
     }

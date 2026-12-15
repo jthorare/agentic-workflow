@@ -12,7 +12,7 @@ using Aw.Kernel.Services;
 namespace Aw.Context.Features.ShowMapStatus;
 
 /// <summary>The current version, its counts, its orphaned overrides and how many earlier versions are kept; a session sees its repo's scope only. With an anchor it also gives the coverage of that node's own scope, from the function the lenses use.</summary>
-internal sealed class ShowMapStatusService(IGraphStore store, IScrubberFactory scrubbers) : IService<ShowMapStatusRequest, MapStatusView>
+internal sealed class ShowMapStatusService(IGraphStore store, IScrubberFactory scrubbers, MapStatusCache? cache = null) : IService<ShowMapStatusRequest, MapStatusView>
 {
     public async ValueTask<Result<MapStatusView>> Handle(ShowMapStatusRequest request, CancellationToken cancellationToken)
     {
@@ -21,15 +21,31 @@ internal sealed class ShowMapStatusService(IGraphStore store, IScrubberFactory s
             return refused;
         }
 
-        var versions = await store.Versions(cancellationToken).ConfigureAwait(false);
-        if (versions.IsError || versions.Value.FirstOrDefault(v => v.Status == MapVersionStatus.Current) is not { } version)
+        var current = await store.Snapshot(draft: false, cancellationToken).ConfigureAwait(false);
+        if (current.IsError || current.Value is not { } snapshot)
         {
-            return versions.IsError ? versions.Error : ContextErrors.NoMap.With("there is no map yet (fix: sindri context map import <file>)");
+            return current.IsError ? current.Error : ContextErrors.NoMap.With("there is no map yet (fix: sindri context map import <file>)");
         }
 
-        var graph = await store.Read(version.Number, cancellationToken).ConfigureAwait(false);
-        var overrides = await store.Overrides(cancellationToken).ConfigureAwait(false);
-        var visible = graph.IsError ? graph.Error : overrides.IsError ? overrides.Error : MapAccess.View(graph.Value, overrides.Value, request.Scope, pending: false);
+        var versions = await store.Versions(cancellationToken).ConfigureAwait(false);
+        if (versions.IsError)
+        {
+            return versions.Error;
+        }
+
+        var summary = Summary(snapshot, request);
+        var retained = versions.Value.Count(v => v.Status == MapVersionStatus.Retained);
+        return summary.IsError ? summary.Error : await Status(snapshot.Version, retained, summary.Value, request.Scope, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Result<StatusSummary> Summary(MapSnapshot snapshot, ShowMapStatusRequest request) =>
+        cache is not null && request.Anchor is null && request.Scope.Caller.Kind != ContextCallerKind.Session
+            ? cache.Read(snapshot, request.Scope, () => Summarize(snapshot, request))
+            : Summarize(snapshot, request);
+
+    private Result<StatusSummary> Summarize(MapSnapshot snapshot, ShowMapStatusRequest request)
+    {
+        var visible = MapAccess.View(snapshot.Graph, snapshot.Overrides, request.Scope, pending: false);
         if (visible.IsError)
         {
             return visible.Error;
@@ -42,26 +58,24 @@ internal sealed class ShowMapStatusService(IGraphStore store, IScrubberFactory s
             return coverage.Error;
         }
 
-        var retained = versions.Value.Count(v => v.Status == MapVersionStatus.Retained);
-        return await Status(new StatusParts(version, retained, shown, layer, coverage.Value), request.Scope, cancellationToken).ConfigureAwait(false);
+        var orphaned = OverrideApplier.Apply(shown, layer).Orphaned.Count;
+        return new StatusSummary(MapCounts.Of(shown, layer.Count), orphaned, RoleCounter.CodePaths(shown, snapshot.Version.Repo.Value), coverage.Value);
     }
 
     // The view of the current version as the caller reads it, with the commit of every repo it maps (issue 3308).
-    private async ValueTask<Result<MapStatusView>> Status(StatusParts parts, ContextScope scope, CancellationToken cancellationToken)
+    private async ValueTask<Result<MapStatusView>> Status(MapVersion version, int retained, StatusSummary summary, ContextScope scope, CancellationToken cancellationToken)
     {
-        var (version, retained, shown, layer, coverage) = parts;
         var heads = await store.Heads(version.Number, cancellationToken).ConfigureAwait(false);
         if (heads.IsError)
         {
             return heads.Error;
         }
 
-        var orphaned = OverrideApplier.Apply(shown, layer).Orphaned.Count;
-        return new MapStatusView(version, MapCounts.Of(shown, layer.Count), orphaned, retained, ScopedTo(scope.Caller), coverage)
+        return new MapStatusView(version, summary.Counts, summary.Orphaned, retained, ScopedTo(scope.Caller), summary.Coverage)
         {
             RulesOlder = RulesOlder(version, scope),
             Checks = version.Checks,
-            Roles = Roles(shown, version, scope),
+            Roles = Roles(summary, version, scope),
             Heads = Heads(heads.Value, ScopedTo(scope.Caller)),
         };
     }
@@ -71,10 +85,10 @@ internal sealed class ShowMapStatusService(IGraphStore store, IScrubberFactory s
         version.Ruleset is { } recorded && MapRuleset.Running(scope) is { } running && !string.Equals(recorded, running, StringComparison.Ordinal);
 
     // The role counts of the repos the caller reads, over the map as it sees it; null (left out) when no repo configures a role or has a role-like file outside every glob (issue 1105).
-    private static IReadOnlyList<RepoRoles>? Roles(GraphSnapshot shown, MapVersion version, ContextScope scope)
+    private static IReadOnlyList<RepoRoles>? Roles(StatusSummary summary, MapVersion version, ContextScope scope)
     {
         var own = ScopedTo(scope.Caller);
-        var counted = RoleCounter.Of([.. scope.Repos.Where(r => own is null || r.Name == own)], RoleCounter.CodePaths(shown, version.Repo.Value), version.Dropped);
+        var counted = RoleCounter.Of([.. scope.Repos.Where(r => own is null || r.Name == own)], summary.Paths, version.Dropped);
         return counted.Count == 0 ? null : counted;
     }
 
@@ -100,7 +114,4 @@ internal sealed class ShowMapStatusService(IGraphStore store, IScrubberFactory s
         var node = AnchorMatch.Resolve(applied, anchor, new MapText(built.Value).Anchors, scope.Repos);
         return node.IsError ? node.Error : Results.Success<LensCoverage?>(LensCoverageBuilder.ForAnchor(applied, node.Value.Key));
     }
-
-    // What Handle has read and checked, handed to Status in one piece (AW1006: at most 5 parameters).
-    private sealed record StatusParts(MapVersion Version, int Retained, GraphSnapshot Shown, IReadOnlyList<MapOverride> Layer, LensCoverage? Coverage);
 }

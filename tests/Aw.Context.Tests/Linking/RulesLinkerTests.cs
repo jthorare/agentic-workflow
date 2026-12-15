@@ -38,6 +38,20 @@ public sealed class RulesLinkerTests
     private static string Sha(string span) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(span)));
 
     [Fact, Trait("Lane", "unit")]
+    public void Sharing_a_graph_index_preserves_links_and_reads_the_latest_known_records()
+    {
+        var graph = Map();
+        var lookup = new RulesLinker.LinkIndex(graph);
+        const string Text = "SPL-104 src/layout/SplitPane.ts paneResizeStep \"Tabs\" Split orientation";
+        foreach (var known in new IReadOnlyList<IntentRecord>[] { [], _known })
+        {
+            var expected = RulesLinker.Link(_r103, Text, graph, (known, _teams), []);
+            var actual = RulesLinker.LinkIndexed(_r103, Text, (lookup, known, _teams, []), (null, null));
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void IssueKey_in_text_links_record_to_record_only_for_profile_teams()
     {
         var links = RulesLinker.Link(_r103, "Depends on SPL-104, not on OTH-7; this one is SPL-103.", Map(), (_known, _teams), []);

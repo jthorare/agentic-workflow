@@ -38,8 +38,7 @@ internal sealed class ContextSources(
             return progress.Error;
         }
 
-        var indexGap = progress.Value.Any(static p => !p.Usable);
-        return indexGap;
+        return progress.Value.Any(static p => p.NeedsRecovery());
     }
 
     public ValueTask<Result<SourcesView>> Status(ContextScope scope, CancellationToken cancellationToken) =>

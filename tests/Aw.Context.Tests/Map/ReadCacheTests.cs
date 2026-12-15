@@ -2,6 +2,7 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Map;
 using Aw.Context.Core.Overrides;
+using Aw.Context.Features.ShowMapStatus;
 using Aw.Context.Infrastructure.Graph;
 using Aw.Context.Infrastructure.Intent;
 using Aw.Context.Infrastructure.Store;
@@ -20,6 +21,28 @@ public sealed class ReadCacheTests : IDisposable
     private readonly MapWorld _world = new();
 
     public void Dispose() => _world.Dispose();
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Status_polls_share_counts_until_the_profile_graph_or_overrides_change()
+    {
+        _ = await _world.ImportFixture();
+        var map = (await _world.Store.Snapshot(draft: false, MapWorld.None)).Value!;
+        var cache = new MapStatusCache();
+        var builds = 0;
+        void Poll(MapSnapshot snapshot, ContextScope scope) =>
+            _ = cache.Read(snapshot, scope, () => new StatusSummary(new MapCounts(++builds, 0, 0, 0, 0), 0, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal), Coverage: null));
+
+        Poll(map, MapWorld.Human);
+        Poll(map, MapWorld.Human);
+        Assert.Equal(1, builds);
+        Poll(map, MapWorld.Human with { OmitPages = true });
+        Assert.Equal(2, builds);
+        var rename = new MapOverride(OverrideAction.Rename, map.Graph.Nodes[0].Key, "avery", DateTimeOffset.UnixEpoch, "Renamed");
+        Poll(map with { Overrides = [rename] }, MapWorld.Human with { OmitPages = true });
+        Assert.Equal(3, builds);
+        Poll(map with { Graph = map.Graph with { }, Overrides = [rename] }, MapWorld.Human with { OmitPages = true });
+        Assert.Equal(4, builds);
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Reads_of_an_unchanged_map_build_its_view_once_and_a_new_override_or_caller_builds_it_again()

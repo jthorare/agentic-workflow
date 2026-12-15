@@ -131,6 +131,9 @@ public static partial class ContextFeaturesServiceCollectionExtensions
             : new UnconfiguredContextLinearWrites();
 
 
+    private static IServiceCollection AddMapCaches(this IServiceCollection services) =>
+        services.AddSingleton<MapViewCache>().AddSingleton<MapStatusCache>();
+
     private static IServiceCollection AddRecordSearch(this IServiceCollection services) => services.AddScoped<RecordSearch>();
 
     private static IServiceCollection AddIndexSync(this IServiceCollection services) => services.AddScoped<FeedDecisions>().AddScoped<TickSteps>().AddScoped<ConceptSynthesisRun>().AddScoped<IIndexSync, IndexSync>()
@@ -165,7 +168,7 @@ public static partial class ContextFeaturesServiceCollectionExtensions
         .AddScoped<IService<ProposeFromScopeRequest, ProposeResult>, ProposeFromScopeService>()
         .AddScoped<IService<GetProposalsRequest, ProposalsView>, GetProposalsService>()
         .AddScoped<IService<GetFileMapRequest, FileMapView>, GetFileMapService>()
-        .AddSingleton<MapViewCache>()
+        .AddMapCaches()
         .AddScoped<MapReader>()
         .AddScoped<MapAdmin>()
         .AddScoped<MapReview>()

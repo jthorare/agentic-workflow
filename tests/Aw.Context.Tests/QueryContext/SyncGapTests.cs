@@ -19,6 +19,18 @@ public sealed class SyncGapTests
     private async Task<bool> Gap(string? settings) =>
         (await Engines.Over(new FixedSourceCatalog(), intentStore: _intents, indexSync: _index).HasSyncGap(Engines.Human(settings), Ct)).Value;
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("running")]
+    [InlineData("backoff")]
+    public async Task Recovery_leaves_busy_and_backed_off_feeds_alone(string pull)
+    {
+        var missing = SourceProgress.From(_linear, phase: null, lastSync: null, lastCode: null);
+        _index.Standing = [missing with { Pull = pull }];
+        Assert.False(await Gap("{}"));
+        _index.Standing = [missing with { Pull = "failed" }];
+        Assert.True(await Gap("{}"));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task No_configured_intent_source_is_no_gap()
     {
