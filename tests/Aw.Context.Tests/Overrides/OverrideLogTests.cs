@@ -10,6 +10,26 @@ public sealed class OverrideLogTests
     private static readonly DateTimeOffset _t3 = SampleDrafts.At.AddMinutes(2);
 
     [Fact, Trait("Lane", "unit")]
+    public void Finding_active_decisions_costs_less_than_two_hash_and_sort_passes()
+    {
+        var rows = Enumerable.Range(0, 512)
+            .Select(i => SampleDrafts.Row(OverrideAction.Accept, "feature:tabs", at: _t1.AddSeconds(i)))
+            .ToArray();
+        var history = rows.Concat(rows.Take(256).Select(row => SampleDrafts.Undo(row, _t1.AddHours(1)))).Reverse().ToArray();
+        _ = OverrideLog.Active(history);
+        _ = OverrideLog.Ordered(history);
+
+        var start = GC.GetAllocatedBytesForCurrentThread();
+        _ = OverrideLog.Ordered(history);
+        var sorted = GC.GetAllocatedBytesForCurrentThread();
+        var active = OverrideLog.Active(history);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - sorted;
+
+        Assert.Equal(rows.Skip(256), active);
+        Assert.True(allocated < 2 * (sorted - start), "Finding active rows should hash and sort each row only once");
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Ordered_sorts_by_time_then_by_id()
     {
         var late = SampleDrafts.Row(OverrideAction.Rename, "feature:a", "A", at: _t2);

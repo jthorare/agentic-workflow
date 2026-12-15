@@ -11,9 +11,10 @@ public static partial class OverrideApplier
     /// O(overrides × graph): minutes on a 24k-node draft). A removed entry leaves a hole, so the graph comes back in the same order.
     /// An add, a move or a merge (rare, a person's edits) runs the copying step on a snapshot and indexes the result again.
     /// </summary>
-    private sealed class Working
+    private sealed partial class Working
     {
         private readonly Action? _copied;
+        private readonly HashSet<string> _wantedLinks;
         private GraphSnapshot _source = GraphSnapshot.Empty;
         private List<GraphNode?> _nodes = [];
         private List<GraphEdge?> _edges = [];
@@ -24,9 +25,10 @@ public static partial class OverrideApplier
         private Dictionary<string, List<int>> _aliasesByAlias = [];
         private Dictionary<string, List<int>> _aliasesByTarget = [];
 
-        internal Working(GraphSnapshot graph, Action? copied)
+        internal Working(GraphSnapshot graph, IReadOnlyList<MapOverride> active, Action? copied)
         {
             _copied = copied;
+            _wantedLinks = active.Where(o => o.Link.HasValue).Select(o => o.Link.GetValueOrDefault().Value).ToHashSet(StringComparer.Ordinal);
             Load(graph);
         }
 
@@ -243,7 +245,7 @@ public static partial class OverrideApplier
             var slot = _edges.Count - 1;
             if (_edgesByLink is not null)
             {
-                At(_edgesByLink, LinkIds.For(edge).Value).Add(slot);
+                IndexLink(_edgesByLink, edge, slot);
             }
 
             At(_edgesByEnd, edge.From.Value).Add(slot);
@@ -251,23 +253,6 @@ public static partial class OverrideApplier
             {
                 At(_edgesByEnd, edge.To.Value).Add(slot);
             }
-        }
-
-        private Dictionary<string, List<int>> EdgesByLink()
-        {
-            if (_edgesByLink is null)
-            {
-                _edgesByLink = new(StringComparer.Ordinal);
-                for (var i = 0; i < _edges.Count; i++)
-                {
-                    if (_edges[i] is { } edge)
-                    {
-                        At(_edgesByLink, LinkIds.For(edge).Value).Add(i);
-                    }
-                }
-            }
-
-            return _edgesByLink;
         }
 
         private static List<int> At(Dictionary<string, List<int>> index, string key)

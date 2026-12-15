@@ -142,6 +142,10 @@ dotnet publish "$tree/src/Sindri/Aw.Sindri.CodeRunner/Aw.Sindri.CodeRunner.cspro
 # Framework-dependent: the runtimeconfig names the shared framework and no runtime ships beside the host.
 pub="$out/bin"
 grep -q '"name": "Microsoft.AspNetCore.App"' "$pub/sindri.runtimeconfig.json" || { echo "aot-sindri-smoke: sindri.runtimeconfig.json names no shared framework" >&2; exit 1; }
+jq -e '.runtimeOptions.configProperties | .["System.GC.Server"] == false and .["System.GC.ConserveMemory"] == 5' "$pub/sindri.runtimeconfig.json" >/dev/null || {
+  echo "aot-sindri-smoke: the published host lost its workstation GC settings" >&2
+  exit 1
+}
 [ ! -e "$pub/System.Private.CoreLib.dll" ] || { echo "aot-sindri-smoke: the publish is self-contained (System.Private.CoreLib.dll beside the host)" >&2; exit 1; }
 # The Temporal SDK and its native core bridge for this platform are in the publish output.
 [ -f "$pub/Temporalio.dll" ] || { echo "aot-sindri-smoke: Temporalio.dll is missing from the publish output" >&2; exit 1; }
