@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Jobs;
-using Aw.Sindri.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Jobs;
@@ -15,11 +14,11 @@ public sealed class RebuildGateTests
         var ct = TestContext.Current.CancellationToken;
         using var gate = new RebuildGate(new FakeTimeProvider(), () => false);
         var lines = new List<string>();
-        var index = await gate.Enter(JobKind.From("BuildCodeIndex"), true, lines.Add, ct);
-        var map = gate.Enter(JobKind.From("RefreshContextMap"), true, lines.Add, ct).AsTask();
+        var index = await gate.Enter(JobKind.From("BuildCodeIndex"), automatic: true, lines.Add, ct);
+        var map = gate.Enter(JobKind.From("RefreshContextMap"), automatic: true, lines.Add, ct).AsTask();
         Assert.False(map.IsCompleted);
-        Assert.Null(await gate.Enter(JobKind.From("EchoJob"), true, lines.Add, ct));
-        Assert.Single(lines);
+        Assert.Null(await gate.Enter(JobKind.From("EchoJob"), automatic: true, lines.Add, ct));
+        _ = Assert.Single(lines);
         index!.Dispose();
         using var lease = await map.WaitAsync(ct);
         Assert.NotNull(lease);
@@ -30,11 +29,11 @@ public sealed class RebuildGateTests
     {
         using var gate = new RebuildGate(new FakeTimeProvider(), () => true);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var work = gate.Enter(JobKind.From("BuildCodeIndex"), true, _ => { }, stop.Token).AsTask();
+        var work = gate.Enter(JobKind.From("BuildCodeIndex"), automatic: true, _ => { }, stop.Token).AsTask();
         Assert.False(work.IsCompleted);
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
-        using var manual = await gate.Enter(JobKind.From("BuildContextMap"), false, _ => { }, TestContext.Current.CancellationToken);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
+        using var manual = await gate.Enter(JobKind.From("BuildContextMap"), automatic: false, _ => { }, TestContext.Current.CancellationToken);
         Assert.NotNull(manual);
     }
 
@@ -45,7 +44,7 @@ public sealed class RebuildGateTests
         var high = true;
         using var gate = new RebuildGate(clock, () => high);
         var ct = TestContext.Current.CancellationToken;
-        var work = gate.Enter(JobKind.From("ScanContextConcepts"), true, _ => { }, ct).AsTask();
+        var work = gate.Enter(JobKind.From("ScanContextConcepts"), automatic: true, _ => { }, ct).AsTask();
         high = false;
         clock.Advance(TimeSpan.FromSeconds(29));
         Assert.False(work.IsCompleted);
