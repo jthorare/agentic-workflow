@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.Jobs;
 /// The process-local runner (API P6 unit C): one task per job outside the command gate, with a writer for its progress lines and its end. The work runs
 /// under the starting caller (plan 1.4 (d)) and a token linked from the job's own source (tripped by CancelJob) and the host's stop. A cancelled job
 /// writes no end of its own (CancelJob appended 'job.cancelled'); a job the host's stop cancelled writes none either, recovery ends it at the next start.
-/// It takes no heavy-job slot: a job that needs one (the context map build) takes it itself.
+/// The rebuild gate spans the work of an index build, map build or concept scan.
 /// </summary>
 /// <param name="openScope">Opens a DI scope for each job's work.</param>
 /// <param name="jobs">Where the work reads its job context.</param>
@@ -20,8 +20,9 @@ namespace Aw.Sindri.Features.Jobs;
 /// <param name="writer">Appends the job's own events.</param>
 /// <param name="registry">Releases a job's (kind, key) claim when it ends.</param>
 /// <param name="shutdown">A stop, or a lost lease, cancels every running job (unit F).</param>
+/// <param name="rebuilds">Serializes rebuilds across job kinds and repository keys.</param>
 /// <param name="waits">Where a job that parks on a signal waits (setup-once spec §5.6); a parked job holds no slot.</param>
-internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jobs, ICallerContextAccessor callers, JobEventWriter writer, JobRegistry registry, IShutdown shutdown, JobWaits? waits = null)
+internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jobs, ICallerContextAccessor callers, JobEventWriter writer, JobRegistry registry, IShutdown shutdown, RebuildGate rebuilds, JobWaits? waits = null)
     : IJobRunner, IAsyncDisposable, IDisposable
 {
     private readonly ConcurrentDictionary<string, JobRun> _runs = new(StringComparer.Ordinal);
@@ -224,6 +225,7 @@ internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jo
         var start = run.Start;
         try
         {
+            using var turn = await rebuilds.Enter(start.Kind, start.Caller.Class == CallerClass.Service, queue.Offer, run.Source.Token).ConfigureAwait(false);
             var scope = openScope();
             await using (scope.Lifetime.ConfigureAwait(false))
             {
