@@ -122,4 +122,21 @@ public sealed class RouteServiceTests
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
         Assert.Contains(result.Value.Warnings!, w => w.Contains("scripts/install-meta.sh --provider codex", StringComparison.Ordinal) && w.Contains("/hooks", StringComparison.Ordinal));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_limited_Claude_lane_with_no_provider_equivalent_still_needs_attention_for_its_model_hint_and_apply_writes_nothing()
+    {
+        await _w.Ready(RoutingWorld.Cfg() with { Equivalents = new Dictionary<string, string>(StringComparer.Ordinal) });
+        _w.U.LimitLane("ui");
+
+        var result = await _w.Service().Handle(new RouteRequest(Apply: true, Force: true), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value.Suggestions);
+        var hint = Assert.Single(result.Value.ModelHints ?? []);
+        Assert.Equal(("ui", "sonnet"), (hint.Lane, hint.ToModel));
+        Assert.True(result.Value.Attention);
+        Assert.False(result.Value.Applied);
+        Assert.Empty((await _w.U.World.Config.Load(CancellationToken.None)).Value.Routing.Lanes);
+    }
 }

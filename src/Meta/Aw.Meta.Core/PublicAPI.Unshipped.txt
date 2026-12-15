@@ -2041,6 +2041,7 @@ Aw.Meta.Core.Ports.ILanePane.ClearInput(string! session, System.Threading.Cancel
 Aw.Meta.Core.Ports.ILanePane.Capture(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Meta.Core.Ports.ILanePane.PanePid(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
 Aw.Meta.Core.Ports.ILanePane.PressEnter(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Ports.ILanePane.PressEscape(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Meta.Core.Ports.ILanePane.Type(string! session, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Meta.Core.Ports.ILaneSessions
 Aw.Meta.Core.Ports.ILaneSessions.Current(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Ids.SessionId?>!>
@@ -2116,6 +2117,8 @@ Aw.Meta.Core.Usage.UsageKind
 Aw.Meta.Core.Usage.UsageKind.Other = 3 -> Aw.Meta.Core.Usage.UsageKind
 Aw.Meta.Core.Usage.UsageKind.Session = 1 -> Aw.Meta.Core.Usage.UsageKind
 Aw.Meta.Core.Usage.UsageKind.Weekly = 2 -> Aw.Meta.Core.Usage.UsageKind
+Aw.Meta.Core.Usage.UsageLimitMenu
+static Aw.Meta.Core.Usage.UsageLimitMenu.IsShown(string! capture) -> bool
 Aw.Meta.Core.Poll.UsageMonitor
 Aw.Meta.Core.Poll.UsageMonitor.Check(Aw.Meta.Core.Config.TeamConfig! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
 Aw.Meta.Core.Usage.UsageReader
@@ -2333,10 +2336,8 @@ Aw.Meta.Core.Routing.ProviderWindow.UsedPct.get -> double
 Aw.Meta.Core.Routing.ProviderWindow.UsedPct.init -> void
 Aw.Meta.Core.Routing.RoutePlan
 Aw.Meta.Core.Routing.RoutePlan.<Clone>$() -> Aw.Meta.Core.Routing.RoutePlan!
-Aw.Meta.Core.Routing.RoutePlan.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSuggestion!>! Suggestions, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSkip!>! Skipped) -> void
 Aw.Meta.Core.Routing.RoutePlan.Equals(Aw.Meta.Core.Routing.RoutePlan? other) -> bool
 Aw.Meta.Core.Routing.RoutePlanner
-Aw.Meta.Core.Routing.RoutePlan.RoutePlan(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSuggestion!>! Suggestions, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSkip!>! Skipped) -> void
 Aw.Meta.Core.Routing.RoutePlan.Skipped.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSkip!>!
 Aw.Meta.Core.Routing.RoutePlan.Skipped.init -> void
 Aw.Meta.Core.Routing.RoutePlan.Suggestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSuggestion!>!
@@ -3360,6 +3361,7 @@ Aw.Meta.Core.HookCosts.HookCostRow.WatchdogKills.init -> void
 const Aw.Meta.Core.HookCosts.HookBudgetKeys.WatchdogKills = "watchdogKills" -> string!
 static readonly Aw.Meta.Core.MetaErrors.WorktreeNotKeepable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Meta.Core.MetaErrors.PaneTooNarrow -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Meta.Core.MetaErrors.ModelSwitchRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Meta.Core.Ports.ILanePane.Width(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
 Aw.Meta.Core.Worktrees.KeepOutcome
 Aw.Meta.Core.Worktrees.KeepOutcome.<Clone>$() -> Aw.Meta.Core.Worktrees.KeepOutcome!
@@ -3407,3 +3409,29 @@ override Aw.Meta.Core.Merge.LaneRef.GetHashCode() -> int
 override Aw.Meta.Core.Merge.LaneRef.ToString() -> string!
 static Aw.Meta.Core.Merge.LaneRef.operator !=(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
 static Aw.Meta.Core.Merge.LaneRef.operator ==(Aw.Meta.Core.Merge.LaneRef? left, Aw.Meta.Core.Merge.LaneRef? right) -> bool
+static Aw.Meta.Core.Coordination.PaneSubmitter.LastLines(string! capture) -> string!
+Aw.Meta.Core.Routing.RouteModelHint
+Aw.Meta.Core.Routing.RouteModelHint.<Clone>$() -> Aw.Meta.Core.Routing.RouteModelHint!
+Aw.Meta.Core.Routing.RouteModelHint.Deconstruct(out string! Lane, out string? FromModel, out string! ToModel, out string! Reason) -> void
+Aw.Meta.Core.Routing.RouteModelHint.Equals(Aw.Meta.Core.Routing.RouteModelHint? other) -> bool
+Aw.Meta.Core.Routing.RouteModelHint.FromModel.get -> string?
+Aw.Meta.Core.Routing.RouteModelHint.FromModel.init -> void
+Aw.Meta.Core.Routing.RouteModelHint.Lane.get -> string!
+Aw.Meta.Core.Routing.RouteModelHint.Lane.init -> void
+Aw.Meta.Core.Routing.RouteModelHint.Reason.get -> string!
+Aw.Meta.Core.Routing.RouteModelHint.Reason.init -> void
+Aw.Meta.Core.Routing.RouteModelHint.RouteModelHint(string! Lane, string? FromModel, string! ToModel, string! Reason) -> void
+Aw.Meta.Core.Routing.RouteModelHint.ToModel.get -> string!
+Aw.Meta.Core.Routing.RouteModelHint.ToModel.init -> void
+Aw.Meta.Core.Routing.RoutePlan.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSuggestion!>! Suggestions, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSkip!>! Skipped, out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteModelHint!>? ModelHints) -> void
+Aw.Meta.Core.Routing.RoutePlan.ModelHints.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteModelHint!>?
+Aw.Meta.Core.Routing.RoutePlan.ModelHints.init -> void
+Aw.Meta.Core.Routing.RoutePlan.RoutePlan(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSuggestion!>! Suggestions, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteSkip!>! Skipped, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.RouteModelHint!>? ModelHints = null) -> void
+override Aw.Meta.Core.Routing.RouteModelHint.Equals(object? obj) -> bool
+override Aw.Meta.Core.Routing.RouteModelHint.GetHashCode() -> int
+override Aw.Meta.Core.Routing.RouteModelHint.ToString() -> string!
+static Aw.Meta.Core.Routing.RouteModelHint.operator !=(Aw.Meta.Core.Routing.RouteModelHint? left, Aw.Meta.Core.Routing.RouteModelHint? right) -> bool
+static Aw.Meta.Core.Routing.RouteModelHint.operator ==(Aw.Meta.Core.Routing.RouteModelHint? left, Aw.Meta.Core.Routing.RouteModelHint? right) -> bool
+Aw.Meta.Core.Coordination.ModelSwitchConfirm
+static Aw.Meta.Core.Coordination.ModelSwitchConfirm.IsShown(string! capture) -> bool
+static Aw.Meta.Core.Coordination.ModelSwitchConfirm.YesSelected(string! capture) -> bool

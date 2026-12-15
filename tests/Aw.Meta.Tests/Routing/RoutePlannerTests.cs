@@ -154,4 +154,50 @@ public sealed class RoutePlannerTests
 
         Assert.Equal("codex", Assert.Single(plan.Suggestions).ToAgent);
     }
+
+    // A per-model limit stops one Claude model: a lane on it can go on another model in place, whatever the provider table says.
+    [Fact, Trait("Lane", "unit")]
+    public void A_limited_Claude_lane_gets_a_hint_to_move_to_another_listed_Claude_model_in_place()
+    {
+        var plan = RoutePlanner.Plan(Cfg(), [Standing("ui", "claude-code", "opus", limited: true)]);
+
+        var hint = Assert.Single(plan.ModelHints ?? []);
+        Assert.Equal(("ui", "opus", "sonnet"), (hint.Lane, hint.FromModel, hint.ToModel));
+        Assert.Equal("switch ui from claude-code/opus to claude-code/sonnet because limited: session limit, resets 2026-10-15 05:30:00Z; run: aw-meta lane-model ui --model sonnet", hint.ToString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_hint_comes_with_the_provider_move_when_there_is_one()
+    {
+        var plan = RoutePlanner.Plan(Cfg(), [Standing("ui", "claude-code", "opus", limited: true), Standing("api", "codex", "gpt-5.4-mini", usedPct: 20)]);
+
+        _ = Assert.Single(plan.Suggestions);
+        _ = Assert.Single(plan.ModelHints ?? []);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_lane_with_no_model_known_gets_the_first_listed_model_and_a_line_without_a_from()
+    {
+        var plan = RoutePlanner.Plan(Cfg(defaultModel: null), [Standing("ui", "claude-code", model: null, limited: true)]);
+
+        var hint = Assert.Single(plan.ModelHints ?? []);
+        Assert.Equal("opus", hint.ToModel);
+        Assert.StartsWith("switch ui to claude-code/opus because", hint.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void No_hint_for_a_lane_with_room_a_Codex_lane_a_lone_Claude_model_a_pending_relaunch_or_the_meta()
+    {
+        var oneModel = Cfg() with { Models = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["claude-code"] = ["opus"], ["codex"] = ["gpt-5.5"] } };
+
+        Assert.Empty(RoutePlanner.Plan(Cfg(), [Standing("ui", "claude-code", "opus")]).ModelHints ?? []);
+        Assert.Empty(RoutePlanner.Plan(Cfg(), [Standing("ui", "codex", "gpt-5.5", usedPct: 99)]).ModelHints ?? []);
+        Assert.Empty(RoutePlanner.Plan(oneModel, [Standing("ui", "claude-code", "opus", limited: true)]).ModelHints ?? []);
+        Assert.Empty(RoutePlanner.Plan(Cfg(), [Standing("ui", "codex", "gpt-5.5", limited: true, runningAgent: "claude-code")]).ModelHints ?? []);
+        Assert.Empty(RoutePlanner.Plan(Cfg(), [Standing("meta", "claude-code", "opus", limited: true, isMeta: true)]).ModelHints ?? []);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void With_switch_when_limited_off_there_is_no_hint()
+        => Assert.Empty(RoutePlanner.Plan(Cfg(switchWhenLimited: false), [Standing("ui", "claude-code", "opus", limited: true)]).ModelHints ?? []);
 }

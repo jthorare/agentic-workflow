@@ -38,6 +38,38 @@ public sealed class InMemoryLanePane : ILanePane
     /// <summary>How many leading characters the next typed text loses before it reaches the input box, as when a lane's prompt reads them as keys (#3443).</summary>
     public int EatNextTyped { get; set; }
 
+    /// <summary>How many Escape presses were made.</summary>
+    public int Escapes { get; private set; }
+
+    private readonly Dictionary<string, string> _afterEscape = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Session, string Line), string> _afterSubmit = [];
+
+    /// <summary>Makes the next Escape change what the session shows, as when it dismisses a menu.</summary>
+    /// <param name="session">The session name.</param>
+    /// <param name="screen">What the pane shows after the Escape.</param>
+    public void ShowAfterEscape(string session, string screen) => _afterEscape[session] = screen;
+
+    private readonly Dictionary<string, Queue<string>> _afterBareEnter = new(StringComparer.Ordinal);
+
+    /// <summary>Queues what the session shows after the next Enter pressed with nothing in the input box, as when Enter answers a confirm menu. Each Enter takes one queued screen.</summary>
+    /// <param name="session">The session name.</param>
+    /// <param name="screen">What the pane shows after that Enter.</param>
+    public void ShowAfterBareEnter(string session, string screen)
+    {
+        if (!_afterBareEnter.TryGetValue(session, out var queue))
+        {
+            _afterBareEnter[session] = queue = new Queue<string>();
+        }
+
+        queue.Enqueue(screen);
+    }
+
+    /// <summary>Makes a submitted line change what the session shows, as when Claude Code answers a slash command.</summary>
+    /// <param name="session">The session name.</param>
+    /// <param name="line">The line that is submitted.</param>
+    /// <param name="screen">What the pane shows once it is submitted.</param>
+    public void ShowAfterSubmit(string session, string line, string screen) => _afterSubmit[(session, line)] = screen;
+
     /// <summary>When set, <see cref="ClearInput"/> leaves the input box as it is, as when the agent ignores Ctrl+U.</summary>
     public bool IgnoreClear { get; set; }
 
@@ -117,6 +149,31 @@ public sealed class InMemoryLanePane : ILanePane
         else if (_pending.Remove(session, out var text))
         {
             _woken.Add((session, text));
+            if (_afterSubmit.TryGetValue((session, text), out var answered))
+            {
+                _screens[session] = answered;
+            }
+        }
+        else if (_afterBareEnter.TryGetValue(session, out var queue) && queue.Count > 0)
+        {
+            _screens[session] = queue.Dequeue();
+        }
+
+        return Done.Unit();
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<Unit>> PressEscape(string session, CancellationToken cancellationToken)
+    {
+        if (!_panes.ContainsKey(session))
+        {
+            return Done.Failed<Unit>(MetaErrors.CommandFailed.With($"no such session: {session}"));
+        }
+
+        Escapes++;
+        if (_afterEscape.Remove(session, out var screen))
+        {
+            _screens[session] = screen;
         }
 
         return Done.Unit();
