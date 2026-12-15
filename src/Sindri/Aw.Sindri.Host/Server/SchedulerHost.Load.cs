@@ -28,6 +28,7 @@ internal sealed partial class SchedulerHost
             "context-concept-scan" => 180,
             "index-sync" or "context-sync" => 210,
             "context-sync-gaps" => 300,
+            "evolution" => 600,
             "index-embed" or "code-index-embed" => 240,
             "index-decisions" or "context-docs-refresh" or "context-upkeep" => 270,
             _ => 0,

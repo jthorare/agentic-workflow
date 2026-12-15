@@ -638,6 +638,8 @@ API P6. A job is work a command starts and does not wait for: the command is acc
 
 ## Proposals
 
+[Evolution](sindri-evolution.md) checks local sessions daily for repeated manual steps and missed helpers. Open Workflows > Evolution to review findings.
+
 Issue 3787, piece 3. A proposal is a typed request to change the toolkit (a skill edit, a style rule, docs or code), mined from local agent sessions. It lives in the ledger file (migration 24) and nothing here edits a repo.
 
 - **Tables.** `proposal` (the model's draft as JSON in `body`, `state`, `tier`, gate `attempts`, `held_by`, `origin`, and the optional `draft_branch` and `draft_commit`), `proposal_source` (the turns behind it, per session, recorded by code) and `proposal_public` (the generalized text that passed the leak gate: the only text that may leave the box). A ledger older than 22 reads as no proposals.

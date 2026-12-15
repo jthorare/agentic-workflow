@@ -9,6 +9,9 @@ internal static partial class Labels
     /// <summary>The page's one-line purpose.</summary>
     internal const string WfPurpose = "Automations Sindri runs. Open one to see its runs and what each step did.";
 
+    internal const string Evolution = "Evolution";
+    internal const string EvolutionMissing = "No report opened. Run sindri services run evolution and try again.";
+
     /// <summary>The page before its first answer.</summary>
     internal const string WfReading = "Reading workflows…";
 

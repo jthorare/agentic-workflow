@@ -1,5 +1,4 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.ReviewPage;
 
