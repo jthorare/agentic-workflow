@@ -163,6 +163,17 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(data["outside_meta"], 1)
         self.assertEqual(data["findings"][0]["outside_meta"], 1)
 
+    def test_installed_wrapper_and_script_count_as_one_helper_per_session(self):
+        scripts = ev.TOOLKIT / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / "aw-pr-watch.sh").touch()
+        (ev.BIN / "commands.json").write_text(json.dumps({"entries": [{"run": {"argv": ["aw-pr-watch"]}}]}))
+        self.session("a", "aw-pr-watch --pr 3; scripts/aw-pr-watch.sh --pr 4")
+        self.session("b", "/usr/local/bin/aw-pr-watch --pr 7")
+        self.scan()
+        self.assertEqual(ev.inventory(self.db, self.now)["scripts"],
+                         [{"name": "aw-pr-watch.sh", "sessions": 2, "listed": True}])
+
     def test_publish_requires_approval(self):
         with self.assertRaises(SystemExit):
             ev.publish(self.db, mock.Mock(approve=False))

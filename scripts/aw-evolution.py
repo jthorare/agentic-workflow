@@ -50,6 +50,10 @@ RULES = {
     "workflow": ("Repeated PR and review sequences", "shipRelease", 2,
                  "When asked to follow a PR through review, record the PR and head, watch for changes with aw-pr-watch and recheck review threads after each push. Preserve the owner's merge decision."),
 }
+WRAPPERS = {"heavy": "heavy.sh", "aw-pr-watch": "aw-pr-watch.sh",
+            "aw-commands": "aw-commands.sh", "aw-run": "aw-run.sh",
+            "aw-evolution": "aw-evolution.py", "meta-gate-reserve": "meta-gate-reserve.sh"}
+
 PROMPTS = {
     "handoff": r"^(?:read and continue from .{0,220}handoff|(?:please )?(?:write|give|make|create) (?:me )?a handoff)",
     "continue": r"^(?:continue|keep going|go ahead|proceed|next step|carry on)[.!\s]*$",
@@ -185,6 +189,8 @@ def signals(kind, text):
         yield "inline." + digest(re.sub(r"\s+", " ", cmd).encode())[:16]
     if len(cmd) >= 12 and "sleep " not in cmd and "aw-pr-watch" not in cmd:
         yield "retry." + digest(cmd.encode())[:16]
+    for wrapper in re.findall(r"(?:^|[;&|/\n])\s*(heavy|aw-pr-watch|aw-commands|aw-run|aw-evolution|meta-gate-reserve)(?=\s|$)", cmd):
+        yield "used." + digest(WRAPPERS[wrapper].encode())[:16]
     for script in re.findall(r"(?:^|[\s;/])(?:scripts/)?([\w.-]+\.(?:sh|py|mjs|js))(?=\s|$)", cmd):
         yield "used." + digest(script.encode())[:16]
 
@@ -205,10 +211,10 @@ def database():
     CREATE TABLE IF NOT EXISTS outcome(rule TEXT PRIMARY KEY, result TEXT);
     CREATE TABLE IF NOT EXISTS dismissed(rule TEXT PRIMARY KEY);
     """)
-    if db.execute("PRAGMA user_version").fetchone()[0] < 1:
+    if db.execute("PRAGMA user_version").fetchone()[0] < 2:
         with db:
-            db.execute("DELETE FROM checkpoint WHERE ref IN (SELECT ref FROM provider WHERE name='codex')")
-            db.execute("PRAGMA user_version=1")
+            db.execute("DELETE FROM checkpoint")
+            db.execute("PRAGMA user_version=2")
     return db
 
 
@@ -295,6 +301,7 @@ def inventory(db, now):
                 catalog.update(Path(word).name for word in e["run"]["argv"] if isinstance(word, str))
         except (ValueError, KeyError, TypeError, OSError):
             continue
+    catalog.update(WRAPPERS[name] for name in list(catalog) if name in WRAPPERS)
     scripts = files(TOOLKIT / "scripts", "**/*")
     usage = dict(db.execute("SELECT kind,count(distinct ref) FROM signal WHERE at>=? GROUP BY kind", (now-WEEK,)))
     workflows = []
