@@ -25,6 +25,9 @@ namespace Aw.Context.Core.Sync;
 public sealed record SourceProgress(SourceId Source, SyncPhase? Phase, DateTimeOffset? LastSync, string? LastCode, bool Usable, bool Complete, int? ReReading = null,
     string? Pull = null, int? Records = null, DateTimeOffset? LastCommit = null, string? LastError = null, string? LastErrorText = null, int? Failures = null, DateTimeOffset? NextTry = null)
 {
+    /// <summary>Whether automatic gap recovery should pull this source now. A running pull or a retry delay belongs to the feed.</summary>
+    public bool NeedsRecovery() => !Usable && Pull is not ("running" or "backoff");
+
     /// <summary>The progress of a source from its stored phase: usable once Recent is through, complete once Backfill is through.</summary>
     /// <param name="source">The source.</param>
     /// <param name="phase">Its stored phase (the one the next pull belongs to), or null before the first page.</param>

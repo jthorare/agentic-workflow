@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Aw.Context.Core.Graph;
-using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
 
 namespace Aw.Context.Core.Linking;
@@ -43,7 +42,12 @@ public static partial class RulesLinker
         ArgumentNullException.ThrowIfNull(map.Known);
         ArgumentNullException.ThrowIfNull(map.Teams);
         ArgumentNullException.ThrowIfNull(map.Pins);
-        var run = new Run(record, Bounded(text), map.Graph, map.Known, map.Teams);
+        return LinkIndexed(record, text, (new LinkIndex(map.Graph), map.Known, map.Teams, map.Pins), rules);
+    }
+
+    internal static IReadOnlyList<IntentLink> LinkIndexed(RecordKey record, string text, (LinkIndex Index, IReadOnlyCollection<IntentRecord> Known, IReadOnlySet<string> Teams, IReadOnlyList<PinAliases> Pins) map, (Action<LinkRule>? TimedOut, Action<LinkRule>? Before) rules)
+    {
+        var run = new Run(record, Bounded(text), map.Index, map.Known, map.Teams);
         void Step(LinkRule rule, Action step)
         {
             try
@@ -67,7 +71,7 @@ public static partial class RulesLinker
         return run.Result();
     }
 
-    private sealed partial class Run(RecordKey record, string text, GraphSnapshot graph, IReadOnlyList<IntentRecord> known, IReadOnlySet<string> teams)
+    private sealed partial class Run(RecordKey record, string text, LinkIndex lookup, IReadOnlyCollection<IntentRecord> known, IReadOnlySet<string> teams)
     {
         private readonly Dictionary<(string Target, LinkRule Rule), IntentLink> _found = [];
         private readonly StringBuilder _rest = new(text);
@@ -90,7 +94,7 @@ public static partial class RulesLinker
             foreach (var (index, length) in RepoPaths(rest))
             {
                 var path = rest.Substring(index, length);
-                if (graph.Nodes.FirstOrDefault(n => n.Key.Value == "code:" + path) is { } code)
+                if (lookup.Files.TryGetValue("code:" + path, out var code))
                 {
                     Add(code.Key.Value, LinkRule.Path, ByPath, path);
                     LinkImplemented(code, path);
@@ -101,10 +105,9 @@ public static partial class RulesLinker
 
         public void QuotedTitles()
         {
-            var byLabel = graph.Nodes.Where(n => n.Key.Kind is not (NodeKind.Record or NodeKind.Decision)).ToLookup(n => n.Label.Trim(), StringComparer.OrdinalIgnoreCase);
             foreach (var match in Quoted.Matches(_rest.ToString()).ToList())
             {
-                var nodes = byLabel[match.Groups["title"].Value.Trim()].ToList();
+                var nodes = lookup.Labels[match.Groups["title"].Value.Trim()].ToList();
                 if (nodes.Count == 1)
                 {
                     Add(nodes[0].Key.Value, LinkRule.QuotedTitle, ByName, match.Groups["title"].Value);
@@ -123,7 +126,7 @@ public static partial class RulesLinker
 
         public void IdentifierTokens()
         {
-            var identifiers = Identifiers(graph);
+            var identifiers = lookup.Tokens;
             foreach (var match in Token.Matches(_rest.ToString()).ToList())
             {
                 if (identifiers.TryGetValue(match.Value, out var nodes) && nodes.Count == 1)
@@ -137,9 +140,9 @@ public static partial class RulesLinker
         // Glossary aliases (feature:glossary/<slug>) are offered through graph.Aliases like any other alias once they are in the map.
         public void Names()
         {
-            var phrases = Phrases(graph);
+            var phrases = lookup.Names;
             var words = Words(_rest.ToString());
-            foreach (var phrase in phrases.Keys.OrderByDescending(p => p.Length).ThenBy(p => p, StringComparer.Ordinal))
+            foreach (var phrase in lookup.OrderedNames)
             {
                 if (!words.Contains(phrase, StringComparison.Ordinal))
                 {
@@ -177,7 +180,7 @@ public static partial class RulesLinker
 
         private void LinkImplemented(GraphNode code, string span)
         {
-            foreach (var edge in graph.Edges.Where(e => e.Type == EdgeType.Implements && e.From.Value == code.Key.Value && e.Provenance != Provenance.Model))
+            foreach (var edge in lookup.Implemented[code.Key.Value])
             {
                 Add(edge.To.Value, LinkRule.Path, ByPath, span);
             }
@@ -198,7 +201,7 @@ public static partial class RulesLinker
 
     private static bool IsTeamKey(string issueKey, IReadOnlySet<string> teams) => teams.Contains(issueKey[..issueKey.IndexOf('-', StringComparison.Ordinal)]);
 
-    private static IntentRecord? RecordFor(string issueKey, IReadOnlyList<IntentRecord> known, IReadOnlySet<string> teams) =>
+    private static IntentRecord? RecordFor(string issueKey, IReadOnlyCollection<IntentRecord> known, IReadOnlySet<string> teams) =>
         IsTeamKey(issueKey, teams) ? known.FirstOrDefault(r => r.Aliases.Contains(issueKey, StringComparer.Ordinal)) : null;
 
     private static Dictionary<string, SortedSet<string>> Identifiers(GraphSnapshot graph)

@@ -11,6 +11,18 @@ namespace Aw.Sindri.Tests.Server;
 public sealed class SchedulerReanchorTests
 {
     [Fact]
+    public async Task Gap_recovery_waits_for_the_first_regular_sync_slot()
+    {
+        var gaps = new ScriptedService(ScriptedService.Worked) { Name = "context-sync-gaps" };
+        await using var rig = await SchedulerRig.Start([gaps], (gaps.Name, "1m"));
+        await rig.Begin();
+        await rig.Step(299);
+        Expect.Equal(0, gaps.Runs);
+        await rig.Step(2);
+        Expect.Equal(1, gaps.Runs);
+    }
+
+    [Fact]
     public async Task Startup_staggers_index_and_map_without_delaying_other_services()
     {
         var tidy = new ScriptedService(ScriptedService.Worked);

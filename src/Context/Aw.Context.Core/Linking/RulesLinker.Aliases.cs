@@ -19,12 +19,16 @@ public static partial class RulesLinker
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(pins);
-        var nodes = graph.Nodes.Where(n => n.Key.Kind == NodeKind.Concept).ToDictionary(n => n.Key.Value, n => n.Key, StringComparer.Ordinal);
+        return MatchPins(record, text, new LinkIndex(graph), pins);
+    }
+
+    private static IReadOnlyList<IntentLink> MatchPins(RecordKey record, string text, LinkIndex lookup, IReadOnlyList<PinAliases> pins)
+    {
         var words = Significant(text);
         var found = new Dictionary<string, IntentLink>(StringComparer.Ordinal);
         foreach (var pin in pins)
         {
-            if (!nodes.TryGetValue("concept:" + pin.Id.Value, out var target) || found.ContainsKey(target.Value))
+            if (!lookup.Concepts.TryGetValue("concept:" + pin.Id.Value, out var target) || found.ContainsKey(target.Value))
             {
                 continue;
             }
@@ -72,7 +76,7 @@ public static partial class RulesLinker
     {
         public void Aliases(IReadOnlyList<PinAliases> pins)
         {
-            foreach (var link in RulesLinker.Aliases(record, text, graph, pins))
+            foreach (var link in MatchPins(record, text, lookup, pins))
             {
                 _ = _found.TryAdd((link.Target.Value, link.Rule), link);
             }
