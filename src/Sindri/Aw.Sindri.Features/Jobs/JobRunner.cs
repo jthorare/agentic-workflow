@@ -20,9 +20,8 @@ namespace Aw.Sindri.Features.Jobs;
 /// <param name="writer">Appends the job's own events.</param>
 /// <param name="registry">Releases a job's (kind, key) claim when it ends.</param>
 /// <param name="shutdown">A stop, or a lost lease, cancels every running job (unit F).</param>
-/// <param name="rebuilds">Serializes rebuilds across job kinds and repository keys.</param>
 /// <param name="waits">Where a job that parks on a signal waits (setup-once spec §5.6); a parked job holds no slot.</param>
-internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jobs, ICallerContextAccessor callers, JobEventWriter writer, JobRegistry registry, IShutdown shutdown, RebuildGate rebuilds, JobWaits? waits = null)
+internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jobs, ICallerContextAccessor callers, JobEventWriter writer, JobRegistry registry, IShutdown shutdown, JobWaits? waits = null)
     : IJobRunner, IAsyncDisposable, IDisposable
 {
     private readonly ConcurrentDictionary<string, JobRun> _runs = new(StringComparer.Ordinal);
@@ -225,10 +224,10 @@ internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jo
         var start = run.Start;
         try
         {
-            using var turn = await rebuilds.Enter(start.Kind, start.Caller.Class == CallerClass.Service, queue.Offer, run.Source.Token).ConfigureAwait(false);
             var scope = openScope();
             await using (scope.Lifetime.ConfigureAwait(false))
             {
+                using var turn = await scope.Rebuilds.Enter(start.Kind, start.Caller.Class == CallerClass.Service, queue.Offer, run.Source.Token).ConfigureAwait(false);
                 using var caller = start.Service is { } service ? callers.EnterService(service.Value) : callers.Enter(start.Caller);   // RunService's work is the service's own run (D6)
                 using var job = jobs.Enter(new JobContext(start.Job, start.Kind, new QueueProgress(queue), waits is null ? null : new RunWaiting(run, waits, writer)));
                 return await start.Definition.Run(scope.Resolve, start.Request, run.Source.Token).ConfigureAwait(false);
