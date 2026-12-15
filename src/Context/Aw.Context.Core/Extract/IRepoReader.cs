@@ -78,6 +78,6 @@ public interface IRepoReader
             files.Add(new RepoFile(path, text.Value));
         }
 
-        return Results.Success<IReadOnlyList<RepoFile>>(files);
+        return Kernel.Results.Success<IReadOnlyList<RepoFile>>(files);
     }
 }
