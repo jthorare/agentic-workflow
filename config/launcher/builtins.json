@@ -53,6 +53,25 @@
       "mcp": "none",
       "model": "cursor-flag",
       "policy": "cursor-config"
+    },
+    "antigravity": {
+      "label": "Antigravity",
+      "bin": "agy",
+      "open": ["{bin}", "--prompt-interactive", "{seed}"],
+      "resume": ["{bin}", "--conversation", "{sessionId}"],
+      "sessionId": "reported",
+      "sessionIdPattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "reportedId": {
+        "hook": false,
+        "newestFile": null,
+        "capture": "/\\.gemini/antigravity(?:-cli)?/presence/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.lock$"
+      },
+      "processName": "agy",
+      "transcripts": null,
+      "usage": "none",
+      "mcp": "none",
+      "model": "none",
+      "policy": "none"
     }
   }
 }

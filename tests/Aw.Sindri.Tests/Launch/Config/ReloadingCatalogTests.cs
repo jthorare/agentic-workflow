@@ -28,14 +28,14 @@ public sealed class ReloadingCatalogTests : IDisposable
 
     [Fact, Trait("Lane", "unit")]
     public void With_no_file_and_no_env_the_catalog_is_the_builtins() =>
-        AssertIds(Catalog(), "claude-code", "codex", "cursor");
+        AssertIds(Catalog(), "claude-code", "codex", "cursor", "antigravity");
 
     [Fact, Trait("Lane", "unit")]
     public void The_state_directory_file_is_read_when_the_env_names_none()
     {
         _ = Write("launcher.json", AiderOnly);
 
-        AssertIds(Catalog(), "claude-code", "codex", "cursor", "aider");
+        AssertIds(Catalog(), "claude-code", "codex", "cursor", "antigravity", "aider");
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -46,7 +46,7 @@ public sealed class ReloadingCatalogTests : IDisposable
 
         var catalog = Catalog(env);
 
-        AssertIds(catalog, "claude-code", "codex", "cursor", "tool");
+        AssertIds(catalog, "claude-code", "codex", "cursor", "antigravity", "tool");
         Assert.Equal(env, catalog.Path);
     }
 
@@ -55,7 +55,7 @@ public sealed class ReloadingCatalogTests : IDisposable
     {
         _ = Write("launcher.json", AiderOnly);
 
-        AssertIds(Catalog(Path.Combine(_home, "nowhere.json")), "claude-code", "codex", "cursor");
+        AssertIds(Catalog(Path.Combine(_home, "nowhere.json")), "claude-code", "codex", "cursor", "antigravity");
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -70,7 +70,7 @@ public sealed class ReloadingCatalogTests : IDisposable
 
         _ = Write("launcher.json", AiderOnly.Replace("aider", "tool", StringComparison.Ordinal), stamp.AddSeconds(1));
 
-        AssertIds(catalog, "claude-code", "codex", "cursor", "tool");
+        AssertIds(catalog, "claude-code", "codex", "cursor", "antigravity", "tool");
         Assert.NotSame(first, catalog.Current);
         Assert.Equal(path, catalog.Path);
     }
@@ -93,13 +93,13 @@ public sealed class ReloadingCatalogTests : IDisposable
     {
         var path = Write("launcher.json", AiderOnly);
         var catalog = Catalog();
-        Assert.Equal(4, catalog.All.Count);
+        Assert.Equal(5, catalog.All.Count);
 
         File.Delete(path);
-        Assert.Equal(3, catalog.All.Count);
+        Assert.Equal(4, catalog.All.Count);
 
         _ = Write("launcher.json", "not json");
-        Assert.Equal(3, catalog.All.Count);
+        Assert.Equal(4, catalog.All.Count);
         Assert.True(catalog.Current.Unusable);
     }
 

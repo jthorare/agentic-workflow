@@ -1,5 +1,7 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels.Workflows;
 using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
@@ -11,6 +13,24 @@ public sealed class WorkflowsPageViewModelTests
     private readonly WorkflowsFixture _f = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Evolution_opens_the_desktop_report_or_explains_the_first_scan()
+    {
+        var launcher = new FakeLauncher();
+        var path = Path.Combine(Path.GetTempPath(), "evolution", "index.html");
+        var page = new WorkflowsPageViewModel(_f.Server, _f.Clock)
+        {
+            Evolution = WindowPorts.None with { Launcher = launcher, EvolutionReport = path },
+        };
+        Assert.True(page.HasEvolution);
+        await page.OpenEvolution(Token);
+        Assert.Contains("sindri services run evolution", page.EvolutionNote, StringComparison.Ordinal);
+        launcher.AddFile(path);
+        await page.OpenEvolution(Token);
+        Assert.Empty(page.EvolutionNote);
+        Assert.Equal(path, Assert.Single(launcher.Opened));
+    }
 
     [Fact]
     public async Task The_list_shows_each_workflow_with_its_state_revision_and_who_changed_it()

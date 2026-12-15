@@ -11,6 +11,18 @@ namespace Aw.Sindri.Tests.Server;
 public sealed class SchedulerReanchorTests
 {
     [Fact]
+    public async Task Evolution_does_not_scan_during_startup()
+    {
+        var scan = new ScriptedService(ScriptedService.Worked) { Name = "evolution" };
+        await using var rig = await SchedulerRig.Start([scan], (scan.Name, "24h"));
+        await rig.Begin();
+        await rig.Step(599);
+        Expect.Equal(0, scan.Runs);
+        await rig.Step(2);
+        Expect.Equal(1, scan.Runs);
+    }
+
+    [Fact]
     public async Task Gap_recovery_waits_for_the_first_regular_sync_slot()
     {
         var gaps = new ScriptedService(ScriptedService.Worked) { Name = "context-sync-gaps" };

@@ -10,7 +10,7 @@ public sealed class SectionErrorTests
     {
         var config = LauncherText.Isolated("{\n  \"schema\": 1,\n  \"agents\": {\n    \"fine\": { \"label\": \"F\", \"bin\": \"f\", \"open\": [\"{bin}\"], \"sessionId\": \"none\" },\n    \"broken\": { \"label\": \"x\" }\n  }\n}\n");
 
-        Assert.Equal(["claude-code", "codex", "cursor", "fine"], config.Agents.Select(static a => a.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(["claude-code", "codex", "cursor", "antigravity", "fine"], config.Agents.Select(static a => a.Id.Value), StringComparer.Ordinal);
         var dropped = Assert.Single(config.Dropped);
         Assert.Equal(("broken", 5), (dropped.Id, dropped.Line));
         Assert.Contains("agents.broken", dropped.Reason, StringComparison.Ordinal);
@@ -35,7 +35,7 @@ public sealed class SectionErrorTests
         _ = Assert.Single(config.AttendedProblems);
         Assert.Null(config.Problem);
         Assert.False(config.Unusable);
-        Assert.Equal(3, config.Agents.Count);
+        Assert.Equal(4, config.Agents.Count);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -48,7 +48,7 @@ public sealed class SectionErrorTests
 
         Assert.True(config.Unusable);
         Assert.NotNull(config.Problem);
-        Assert.Equal(["claude-code", "codex", "cursor"], config.Agents.Select(static a => a.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(["claude-code", "codex", "cursor", "antigravity"], config.Agents.Select(static a => a.Id.Value), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

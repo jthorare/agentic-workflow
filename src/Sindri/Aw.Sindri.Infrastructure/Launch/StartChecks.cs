@@ -18,6 +18,7 @@ internal sealed class StartChecks(Func<string, string?> environment) : IStartChe
         {
             "claude-code" => (Has("ANTHROPIC_API_KEY") || ClaudeLogin(home), "claude"),
             "codex" => (Has("OPENAI_API_KEY") || File.Exists(Path.Combine(environment("CODEX_HOME") is { Length: > 0 } codex ? codex : Path.Combine(home, ".codex"), "auth.json")), "codex login"),
+            "antigravity" => (File.Exists(Path.Combine(home, ".gemini", "antigravity-cli", "antigravity-oauth-token")), "agy login"),
             _ => (true, agent.Bin),
         };
         return ValueTask.FromResult(new AgentReadiness(OnPath(agent.Bin), signedIn, command));

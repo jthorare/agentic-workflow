@@ -18,7 +18,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
 {
-    internal const string StartUsage = "agents start --repo <r> --agent claude-code|codex [--prompt <text>] [--worktree] [--act-id <id>] [--json]";
+    internal const string StartUsage = "agents start --repo <r> --agent claude-code|codex|antigravity|agy [--prompt <text>] [--worktree] [--act-id <id>] [--json]";
     internal const string RemoveUsage = "agents worktree remove <actId> [--json]";
 
     internal async Task<int> Start(string[] args, bool json, CancellationToken ct)
@@ -111,7 +111,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
             return SindriErrors.InvalidInput.With($"'{repo}' is not a repo name");
         }
 
-        if (!AgentId.TryFrom(agent, out var agentId))
+        if (!AgentId.TryFrom(agent == "agy" ? "antigravity" : agent, out var agentId))
         {
             return SindriErrors.InvalidInput.With($"'{agent}' is not an agent id");
         }

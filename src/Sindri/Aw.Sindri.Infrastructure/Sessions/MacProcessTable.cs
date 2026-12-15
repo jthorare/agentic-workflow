@@ -16,7 +16,8 @@ internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments argu
 {
     internal const string Ps = "/bin/ps";
     internal const string Lsof = "/usr/sbin/lsof";
-    private const int FdLimit = 64;
+    // agy holds its conversation lock beyond the first 100 descriptors on busy terminals.
+    private const int FdLimit = 256;
 
     public Result<IReadOnlyList<ProcessEntry>> Read(CancellationToken cancellationToken)
     {
@@ -44,7 +45,7 @@ internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments argu
         tools.Run(Lsof, ["-a", "-p", Number(pid), "-d", "cwd", "-F", "n"], CancellationToken.None) is { } output ? MacLsof.Cwd(output) : null;
 
     public IReadOnlyList<string> OpenFiles(int pid) =>
-        tools.Run(Lsof, ["-a", "-p", Number(pid), "-d", "0-65535", "-F", "ftdn"], CancellationToken.None) is { } output ? MacLsof.OpenFiles(output, FdLimit) : [];
+        tools.Run(Lsof, ["-nP", "-a", "-p", Number(pid), "-d", "0-65535", "-F", "ftdn"], CancellationToken.None) is { } output ? MacLsof.OpenFiles(output, FdLimit) : [];
 
     private static string Number(int pid) => pid.ToString(CultureInfo.InvariantCulture);
 

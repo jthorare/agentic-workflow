@@ -426,11 +426,11 @@ public sealed class NewAgentFormTests
     }
 
     [Fact]
-    public void The_form_offers_Claude_Code_and_Codex_only_in_v1()
+    public void The_form_offers_Claude_Code_Codex_and_Antigravity()
     {
         var form = Form();
 
-        Assert.Equal(["claude-code", "codex"], form.Agents.Select(a => a.Id), StringComparer.Ordinal);
+        Assert.Equal(["claude-code", "codex", "antigravity"], form.Agents.Select(a => a.Id), StringComparer.Ordinal);
     }
 
     [Fact]

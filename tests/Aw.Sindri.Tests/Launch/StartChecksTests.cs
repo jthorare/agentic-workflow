@@ -49,6 +49,19 @@ public sealed class StartChecksTests : IDisposable
         Assert.False(ready.SignedIn);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Antigravity_checks_the_login_marker_without_reading_the_token()
+    {
+        var agent = new AgentEntry(AgentId.From("antigravity"), "Antigravity", "agy", ProcessName: null, Transcripts: null, Resume: null);
+        var checks = Checks();
+        var before = await checks.Agent(agent, Token);
+        Assert.False(before.SignedIn);
+        Assert.Equal("agy login", before.SignInCommand);
+        var dir = Directory.CreateDirectory(Path.Combine(_home.Path, "home", ".gemini", "antigravity-cli"));
+        await File.WriteAllTextAsync(Path.Combine(dir.FullName, "antigravity-oauth-token"), string.Empty, Token);
+        Assert.True((await checks.Agent(agent, Token)).SignedIn);
+    }
+
     private StartChecks Checks(params (string Name, string Value)[] set)
     {
         var environment = set.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
