@@ -23,7 +23,9 @@ internal sealed class ScriptedService(params Result<ScheduledResult>[] script) :
 
     public int Runs => Volatile.Read(ref _runs);
 
-    public ServiceName Identity() => ServiceName.From("tidy");
+    public string Name { get; init; } = "tidy";
+
+    public ServiceName Identity() => ServiceName.From(Name);
 
     public ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken) =>
         ValueTask.FromResult(script[Math.Min(Interlocked.Increment(ref _runs), script.Length) - 1]);
