@@ -296,6 +296,38 @@
           "pr": "gh\\s+pr\\s+(?:view|checks|status)\\s+([0-9]+)|pulls/([0-9]+)|--pr[\\s=]+([0-9]+)"
         }
       }
+    },
+    {
+      "id": "evolution-report",
+      "purpose": "Read the latest local Sindri Evolution report for repeated handoffs, PR loops and missed helper scripts",
+      "terms": [
+        "evolution",
+        "handoffs",
+        "loops",
+        "repeated",
+        "scripts",
+        "helper",
+        "usage"
+      ],
+      "run": {
+        "argv": [
+          "aw-evolution",
+          "report"
+        ],
+        "cwd": "any"
+      },
+      "prerequisites": [
+        "aw-evolution on PATH",
+        "python3 and a completed evolution scan"
+      ],
+      "effects": "read-only",
+      "output": "Local JSON with counts, evidence references, trials and inventory",
+      "stop": "Exits after reading the report. No scan or network calls.",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-15"
+      }
     }
   ]
 }

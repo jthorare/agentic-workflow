@@ -651,4 +651,3 @@ if __name__ == "__main__":
         main()
     except (OSError, sqlite3.Error, subprocess.SubprocessError) as error:
         raise SystemExit(f"Evolution failed ({type(error).__name__}). Check the local state, toolkit and command prerequisites.")
-
