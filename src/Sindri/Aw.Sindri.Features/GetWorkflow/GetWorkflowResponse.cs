@@ -19,6 +19,7 @@ namespace Aw.Sindri.Features.GetWorkflow;
 /// <param name="Positions">Where each node of the graph is drawn.</param>
 /// <param name="Summaries">The line each node shows on the canvas, one per node, built from its config.</param>
 /// <param name="NextRunAt">When the active schedule next runs, the same value as the list row; null when it is off, archived, run by hand or by an event (issue 3756).</param>
+/// <param name="Tested">Set when the newest test of the shown revision passed: its run and how it ran; null when the revision was never tested or its newest test failed (a later failure clears it).</param>
 internal sealed record GetWorkflowResponse(
     WorkflowId Id,
     WorkflowSlug Slug,
@@ -34,4 +35,5 @@ internal sealed record GetWorkflowResponse(
     JsonNode Spec,
     IReadOnlyList<NodePosition> Positions,
     IReadOnlyList<NodeSummary>? Summaries = null,
-    DateTimeOffset? NextRunAt = null);
+    DateTimeOffset? NextRunAt = null,
+    TestedView? Tested = null);

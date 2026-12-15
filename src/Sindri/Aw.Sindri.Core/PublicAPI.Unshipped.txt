@@ -19793,8 +19793,8 @@ Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Mode.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Concurrency.get -> Aw.Sindri.Core.Graph.Runs.GraphConcurrency
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Concurrency.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Equals(Aw.Sindri.Core.Graph.Runs.GraphStartRequest? other) -> bool
-Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowId Workflow, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug Slug, out int Revision, out int Occurrence, out string! Trigger, out Aw.Sindri.Core.Graph.Runs.GraphConcurrency Concurrency, out string! Mode, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>? Restored) -> void
-Aw.Sindri.Core.Graph.Runs.GraphStartRequest.GraphStartRequest(Aw.Sindri.Core.Graph.Ids.WorkflowId Workflow, Aw.Sindri.Core.Graph.Ids.WorkflowSlug Slug, int Revision, int Occurrence, string! Trigger, Aw.Sindri.Core.Graph.Runs.GraphConcurrency Concurrency, string! Mode = "live", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>? Restored = null) -> void
+Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowId Workflow, out Aw.Sindri.Core.Graph.Ids.WorkflowSlug Slug, out int Revision, out int Occurrence, out string! Trigger, out Aw.Sindri.Core.Graph.Runs.GraphConcurrency Concurrency, out string! Mode, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>? Restored, out string? TestOptions) -> void
+Aw.Sindri.Core.Graph.Runs.GraphStartRequest.GraphStartRequest(Aw.Sindri.Core.Graph.Ids.WorkflowId Workflow, Aw.Sindri.Core.Graph.Ids.WorkflowSlug Slug, int Revision, int Occurrence, string! Trigger, Aw.Sindri.Core.Graph.Runs.GraphConcurrency Concurrency, string! Mode = "live", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>? Restored = null, string? TestOptions = null) -> void
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Occurrence.get -> int
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Occurrence.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Restored.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>?
@@ -19803,6 +19803,8 @@ Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Revision.get -> int
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Revision.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Slug.get -> Aw.Sindri.Core.Graph.Ids.WorkflowSlug
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Slug.init -> void
+Aw.Sindri.Core.Graph.Runs.GraphStartRequest.TestOptions.get -> string?
+Aw.Sindri.Core.Graph.Runs.GraphStartRequest.TestOptions.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Trigger.get -> string!
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Trigger.init -> void
 Aw.Sindri.Core.Graph.Runs.GraphStartRequest.Workflow.get -> Aw.Sindri.Core.Graph.Ids.WorkflowId
@@ -19817,6 +19819,10 @@ Aw.Sindri.Core.Graph.Runs.IGraphRunStarter
 Aw.Sindri.Core.Graph.Runs.IGraphRunStarter.Start(Aw.Sindri.Core.Graph.Runs.GraphStartRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.GraphStart!>!>
 Aw.Sindri.Core.Graph.Ids.WorkflowRunId.Occurrence.get -> int
 Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.LatestOccurrence(Aw.Sindri.Core.Graph.Ids.WorkflowId workflow, string! triggerKind, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int?>!>
+Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.LatestEndedTest(Aw.Sindri.Core.Graph.Ids.WorkflowId workflow, int revision, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.WorkflowRun?>!>
+Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.NextTestOccurrence(Aw.Sindri.Core.Graph.Ids.WorkflowId workflow, int revision, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+const Aw.Sindri.Core.Graph.Runs.WorkflowRunNumbers.TestFirst = 1000000000 -> int
+const Aw.Sindri.Core.Graph.Runs.WorkflowRunNumbers.TestLast = 1999999999 -> int
 Aw.Sindri.Core.Scheduling.IStoreCheckpoints
 Aw.Sindri.Core.Scheduling.IStoreCheckpoints.Run(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Scheduling.StoreCheckpoint!>!>
 Aw.Sindri.Core.Scheduling.StoreCheckpoint
@@ -25868,3 +25874,6 @@ static Aw.Sindri.Core.Projects.TruthSources.ProjectTruths.SourcesOf(System.Colle
 Aw.Sindri.Core.Sandbox.Plan.DroppedHooks
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.Names(string! command, string! hook) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! settingsJson) -> string?
+Aw.Sindri.Core.Graph.Triggers.ManualTrigger
+static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Build(Aw.Sindri.Core.Graph.WorkflowRevision! revision, System.Text.Json.Nodes.JsonObject? payload, string! by, System.DateTimeOffset now) -> System.Text.Json.Nodes.JsonObject!
+static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Payload(string? text) -> Aw.Kernel.Result<System.Text.Json.Nodes.JsonObject?>!

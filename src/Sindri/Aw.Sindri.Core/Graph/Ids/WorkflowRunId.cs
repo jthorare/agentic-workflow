@@ -37,8 +37,12 @@ public readonly partial struct WorkflowRunId : ITypedId<WorkflowRunId, string>
     public int Occurrence => int.Parse(Value.AsSpan(Value.IndexOf(':', StringComparison.Ordinal) + 1), NumberStyles.None, CultureInfo.InvariantCulture);
 
     private static Vogen.Validation Validate(string value) =>
-        Shape.IsMatch(value) ? Vogen.Validation.Ok : Vogen.Validation.Invalid("A run id is '<slug>@<revision>:<occurrence>', both numbers 1 or more (a test run's stand-in for a call it only recorded has 'TEST-' before the slug)");
+        Shape.IsMatch(value) && FitsInt(value) ? Vogen.Validation.Ok : Vogen.Validation.Invalid("A run id is '<slug>@<revision>:<occurrence>', both numbers 1 or more and the occurrence at most 2147483647 (a test run's stand-in for a call it only recorded has 'TEST-' before the slug)");
 
-    [GeneratedRegex("^(TEST-)?[a-z0-9][a-z0-9-]{0,62}@[1-9][0-9]{0,8}:[1-9][0-9]{0,8}\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    // why: the occurrence reads as an int, and ten digits hold more than an int does (spec 2026-11-12 §3.2: live runs use nine digits, test runs count from 1,000,000,000 up to the int ceiling)
+    private static bool FitsInt(string value) =>
+        int.TryParse(value.AsSpan(value.IndexOf(':', StringComparison.Ordinal) + 1), NumberStyles.None, CultureInfo.InvariantCulture, out _);
+
+    [GeneratedRegex("^(TEST-)?[a-z0-9][a-z0-9-]{0,62}@[1-9][0-9]{0,8}:[1-9][0-9]{0,9}\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Shape { get; }
 }

@@ -11,7 +11,6 @@ using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowTemplates;
 using Aw.Sindri.Features.PinWorkflowOutput;
 using Aw.Sindri.Features.PollConnections;
-using Aw.Sindri.Features.TestWorkflow;
 using Aw.Sindri.Features.ValidateWorkflow;
 using Aw.Sindri.Host;
 using Aw.Sindri.Tests.WorkflowWrites;
@@ -104,14 +103,6 @@ public sealed class WorkflowsPageContractTests
         Assert.Equal(finding.Nodes.Count > 0 ? finding.Nodes[0] : null, finding.Node);
         Assert.False(string.IsNullOrWhiteSpace(finding.Fix));
         Assert.Equal(finding.Id, result.Value.Findings.First(f => f.Code == finding.Code && f.Node == finding.Node && f.Field == finding.Field).Id);
-    }
-
-    [Fact]
-    public async Task The_test_route_stub_refuses_with_not_built()
-    {
-        var result = await new TestWorkflowService().Handle(new TestWorkflowRequest(Slug, Revision: null, Trigger: null, TriggerEvent: null, Pins: null, WithModel: false, WithAgents: false, "owner"), Token);
-
-        Assert.Equal("SND-GRAPH-119", result.Error.Code);
     }
 
     [Fact]

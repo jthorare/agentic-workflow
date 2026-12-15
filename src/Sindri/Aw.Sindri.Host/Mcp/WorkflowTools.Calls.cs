@@ -43,6 +43,7 @@ internal static partial class WorkflowTools
         Pause => CallPause(services, arguments, ct),
         Delete => CallDelete(services, arguments, ct),
         Run => CallRun(services, arguments, ct),
+        Test => CallTest(services, arguments, ct),
         Rerun => CallRerun(services, arguments, ct),
         Cancel => CallCancel(services, arguments, ct),
         Docs => CallDocs(services, arguments, ct),

@@ -2401,7 +2401,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/workflows/{slug}/test",
-      "cli": "sindri wf test <slug> [--revision <n>]",
+      "cli": "sindri wf test <slug> [--revision <n>] [--payload <json>] [--with-model] [--with-agents]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
