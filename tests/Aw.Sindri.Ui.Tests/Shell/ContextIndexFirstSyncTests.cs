@@ -63,6 +63,20 @@ public sealed class ContextIndexFirstSyncTests
     }
 
     [Fact]
+    public async Task A_recent_phase_source_that_finished_its_backfill_before_does_not_read_first_sync()
+    {
+        var commit = _clock.GetUtcNow().AddMinutes(-1);
+        _server.IndexStatusAnswer = new RouteAnswer(HttpStatusCode.OK,
+            $$"""{"sources":[{"source":"github","phase":"recent","usable":true,"complete":true,"lastSync":"{{commit:O}}","lastCode":null,"pull":"idle","records":900,"lastCommit":"{{commit:O}}","needsLook":false}]}""");
+        var card = new ContextIndexCardViewModel(_server, _clock);
+
+        await card.Refresh(_api, Token);
+
+        // why: a finished first pass (Complete) means a later Recent read is not a first sync (#4138 item 4)
+        Assert.DoesNotContain(card.Lines, l => l.Text.Contains("first sync", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_re_read_whose_pull_failed_keeps_its_failure_words()
     {
         _server.IndexStatusAnswer = new RouteAnswer(HttpStatusCode.OK,
