@@ -20,10 +20,15 @@ public static partial class OverrideApplier
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(overrides);
+        return ApplyActive(graph, OverrideLog.Active(overrides), copied);
+    }
+
+    internal static AppliedMap ApplyActive(GraphSnapshot graph, IReadOnlyList<MapOverride> active, Action? copied)
+    {
         var orphaned = new List<MapOverride>();
         var inapplicable = new List<MapOverride>();
-        var working = new Working(graph, copied);
-        foreach (var o in OverrideLog.Active(overrides))
+        var working = new Working(graph, active, copied);
+        foreach (var o in active)
         {
             if (!working.Apply(o))
             {

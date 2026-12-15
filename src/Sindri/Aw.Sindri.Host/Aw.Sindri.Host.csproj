@@ -7,6 +7,9 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
+    <!-- A local desktop companion shares memory with the user's other apps. Server GC retained several GiB
+         after a large map read. Keep background collections enabled so the API can still answer during a GC. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
     <!-- Kept from the NativeAOT days on purpose: the host's code uses the invariant culture and ordinal comparisons
          throughout, and invariant globalization keeps the published host free of an ICU dependency on Linux. -->
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -19,6 +22,10 @@
     <AssemblyName>sindri</AssemblyName>
     <RootNamespace>Aw.Sindri.Host</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
