@@ -21,7 +21,7 @@ internal sealed partial class ReviewsPage : UserControl
 
     private void OnReconnect(object? sender, RoutedEventArgs e) => Page?.PressReconnect();
 
-    private void OnRetry(object? sender, RoutedEventArgs e) => _ = Page?.PressRetry(CancellationToken.None);
+    private void OnRetry(object? sender, RoutedEventArgs e) => _ = Page?.Retry(CancellationToken.None);
 
     private void OnConnect(object? sender, RoutedEventArgs e) => Page?.PressConnect();
 

@@ -27,11 +27,15 @@
       </Button>
     </Grid>
 
-    <TextBlock x:Name="ReviewsError" Classes="caption subtle" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Grid x:Name="ReviewsErrorRow" ColumnDefinitions="*,Auto" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <TextBlock x:Name="ReviewsError" Classes="caption subtle" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <Button x:Name="ReviewsRetry" Grid.Column="1" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
+    </Grid>
     <TextBlock x:Name="ReviewsNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Notice}" />
     <StackPanel x:Name="ReviewsStale" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
       <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
+      <Button x:Name="ReviewsStaleRetry" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
     </StackPanel>
 
     <StackPanel x:Name="ReviewsLoading" Spacing="8" IsVisible="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw">

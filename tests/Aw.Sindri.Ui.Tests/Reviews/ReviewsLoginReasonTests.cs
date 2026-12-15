@@ -61,7 +61,7 @@ public sealed class ReviewsLoginReasonTests
         var page = await Prompt("unreachable");
         var reads = _f.Server.ReviewsCalls;
 
-        await page.PressRetry(Token);
+        await page.Retry(Token);
 
         Assert.Equal(reads + 1, _f.Server.ReviewsCalls);
     }

@@ -36,6 +36,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
             OnChanged(nameof(ShowsPage));
             OnChanged(nameof(ShowsState));
             OnChanged(nameof(IsLoginPrompt));
+            OnChanged(nameof(ShowsTryAgain));
         }
     } = ReviewPageState.Loading;
 
