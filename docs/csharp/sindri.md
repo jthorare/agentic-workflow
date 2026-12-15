@@ -979,3 +979,7 @@ bash src/Sindri/aot-smoke/run.sh                                                
 ```
 
 The item detail route (`GET /sindri/items/{itemId}`) carries a `launch` block (modes, default agent, attach and resume targets, confirm, blockers; UI spec E-2), and doctor prints `launcher`, `launcher:agents` and `launcher:adoption` rows (and a `launcher:stalled` warn row naming each agent session that went idle with no report and was not relaunched, `SND-ENGINE-005`). The session launcher (`launcher.json`, the agent catalog, terminal templates and the T3 Code fallback) is in `docs/csharp/sindri-launcher.md`; the profile reference is in `docs/csharp/sindri-profile.md`.
+
+### Startup timing for automatic maintenance
+
+The scheduler leaves the first two minutes free of scheduled index builds and map refreshes. Reads can use the last published map. The earliest automatic starts, measured from scheduler creation, are code indexing at 120 seconds, map refresh at 150, concept scan at 180, source sync at 210, embedding at 240 and decisions, docs refresh and upkeep at 270. A later due time still wins. Reloading the profile keeps the original deadlines. Manual runs and workflow timers keep their usual behavior.
