@@ -137,7 +137,7 @@ commit="$(git -C "$root" rev-parse --verify -q HEAD 2> /dev/null || true)"
 [ -n "$commit" ] || die "the C# binaries can only be published from a git checkout"
 # shellcheck source=lib/sindri-build-inputs.sh
 source "$here/lib/sindri-build-inputs.sh"
-PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py config/lib/heavy-config.sh)
+PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh)
 sha256() { shasum -a 256 2> /dev/null || sha256sum; }
 # hash_list <list> <header line>...: sha256 (16 hex) of the header lines, the file list and git's hash of each listed file. A git that
 # dies (killed under memory pressure) stops the script with a message; piped into sha256 it ended the script silently (#3218).
@@ -598,6 +598,11 @@ publish() {
   if [ -f "$tree/scripts/aw-evolution.py" ]; then
     install -m 755 "$tree/scripts/aw-evolution.py" "$stage/aw-evolution" || die "staging aw-evolution failed"
   fi
+  local helper
+  for helper in "$tree"/scripts/evolution/aw-evo-*.py; do
+    [ -f "$helper" ] || continue
+    install -m 755 "$helper" "$stage/$(basename "$helper" .py)" || die "staging evolution helper failed"
+  done
   # The read-only PR watcher (#4221), when the tree has it.
   if [ -f "$tree/scripts/aw-pr-watch.sh" ]; then
     install -m 755 "$tree/scripts/aw-pr-watch.sh" "$stage/aw-pr-watch" || die "staging scripts/aw-pr-watch.sh failed"
@@ -745,6 +750,11 @@ link() {
   say "current -> $stamp"
   link_through_current heavy "$heavy"
   link_through_current meta-gate-reserve "$reserve"
+  local helper
+  for helper in "$base/$stamp"/aw-evo-*; do
+    [ -x "$helper" ] || continue
+    link_through_current "$(basename "$helper")" "$link_dir/$(basename "$helper")"
+  done
   if [ -x "$base/$stamp/aw-evolution" ]; then link_through_current aw-evolution "$link_dir/aw-evolution"; fi
   if [ -x "$base/$stamp/aw-pr-watch" ]; then link_through_current aw-pr-watch "$pr_watch"; fi
   if [ -x "$base/$stamp/aw-commands" ]; then link_through_current aw-commands "$link_dir/aw-commands"; fi

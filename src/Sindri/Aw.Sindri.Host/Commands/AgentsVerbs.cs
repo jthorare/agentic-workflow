@@ -58,7 +58,7 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
             return await output.Error(SindriErrors.InvalidInput.With("the one argument is the session: <provider>/<id>, for example claude-code/3970893f-… (" + Usage + ")")).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<SessionView>($"/sindri/sessions/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}", ct).ConfigureAwait(false);
+        var answer = await client.Get<SessionView>($"/sindri/sessions/{Uri.EscapeDataString(provider == "agy" ? "antigravity" : provider)}/{Uri.EscapeDataString(id)}", ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -79,7 +79,7 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
                 return SindriErrors.InvalidInput.With($"'{args[i]}' isn't an argument of this command (or it needs a value): {Usage}");
             }
 
-            pairs.Add((args[i][2..], args[i + 1]));
+            pairs.Add((args[i][2..], args[i] == "--provider" && args[i + 1] == "agy" ? "antigravity" : args[i + 1]));
         }
 
         return UrlQuery.Of(pairs);

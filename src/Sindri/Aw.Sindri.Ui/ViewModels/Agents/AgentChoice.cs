@@ -13,5 +13,5 @@ internal sealed record AgentChoice(string Id, string Label, string Short)
     internal static AgentChoice Codex { get; } = new("codex", "Codex", "codex");
 
     /// <summary>The choices, in order.</summary>
-    internal static IReadOnlyList<AgentChoice> All { get; } = [ClaudeCode, Codex];
+    internal static IReadOnlyList<AgentChoice> All { get; } = [ClaudeCode, Codex, new("antigravity", "Antigravity", "agy")];
 }

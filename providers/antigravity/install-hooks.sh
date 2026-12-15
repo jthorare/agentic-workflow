@@ -19,6 +19,7 @@ SAFETY_IDS="aw:block-destructive aw:block-push-main aw:block-worktree-add aw:det
 
 if [ "${1:-}" = "--uninstall" ]; then
   for id in $SAFETY_IDS aw:rtk-rewrite; do aw_hook_unset PreToolUse "$id"; done
+  aw_hook_unset PostToolUse aw:evolution-agy
   aw_hook_unset SessionStart aw:git-context
   echo "  antigravity hooks: safety + SessionStart entries removed from $AW_HOOKS_CONFIG"
   exit 0
@@ -43,6 +44,7 @@ aw_hook_set PreToolUse aw:detect-secrets detect-secrets.sh run_command
 aw_hook_set PreToolUse aw:rtk-rewrite rtk-rewrite.sh run_command
 echo "  PreToolUse(run_command): block-destructive, block-push-main, block-worktree-add, detect-secrets, rtk-rewrite"
 
+aw_hook_set PostToolUse aw:evolution-agy evolution-agy.sh run_command
 aw_hook_set SessionStart aw:git-context git-context.sh
 aw_retire_prism_hooks "$AW_HOOKS_CONFIG" "$AW_HOOKS_INSTALL_DIR"
 echo "  SessionStart: git-context"

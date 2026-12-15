@@ -38,7 +38,10 @@ internal static class AgentEnvironment
         return env;
     }
 
-    /// <summary>The argv: the agent's executable, then the prompt after '--' as one element, so a prompt that starts with '-' arrives as typed. No prompt starts the agent at its own prompt.</summary>
+    /// <summary>The argv: the agent's executable, then the interactive prompt for agy or the prompt after '--' as one element, so a prompt that starts with '-' arrives as typed. No prompt starts the agent at its own prompt.</summary>
     internal static IReadOnlyList<string> Argv(AgentEntry agent, string? prompt) =>
-        string.IsNullOrEmpty(prompt) ? [agent.Bin] : [agent.Bin, "--", prompt];
+        string.IsNullOrEmpty(prompt) ? [agent.Bin] : WithPrompt(agent, prompt);
+
+    private static IReadOnlyList<string> WithPrompt(AgentEntry agent, string prompt) =>
+        agent.Id.Value == "antigravity" ? [agent.Bin, "--prompt-interactive", prompt] : [agent.Bin, "--", prompt];
 }

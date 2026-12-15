@@ -1,6 +1,12 @@
 # Evolution
 
-Evolution checks seven days of local Claude Code, Codex and Cursor activity, including subagents. A signal is a reason to check the evidence. An intentional handoff or normal CI wait can match.
+Evolution checks seven days of local Claude Code, Codex, Cursor and Antigravity activity. Coverage depends on each provider’s local files. A signal is a reason to check the evidence. An intentional handoff or normal CI wait can match.
+
+## Antigravity
+
+Choose Antigravity in Agents → New agent or use `sindri agents start --repo web-app --agent agy`. The launcher checks for the CLI and its login marker. Run `agy login` if needed. Both `sindri agents --provider agy --json` and `--provider antigravity` select the same sessions. The collector looks for the UUID in each process’s open presence lock. It falls back to a PID and start time when it cannot find the lock. The launcher uses `agy --conversation UUID` for resume. This integration covers interactive CLI sessions. T3, unattended agent steps and the full transcript reader do not implement an Antigravity driver.
+
+Evolution reads prompt history from `~/.gemini/{antigravity-cli,antigravity}/history.jsonl` when present. It groups rows by conversation ID and uses the millisecond timestamp. It skips binary conversation databases. Installing the Antigravity provider adds the `aw:evolution-agy` PostToolUse hook. It records shell signals and hashes for future run_command calls. Earlier commands cannot be recovered from prompt history. A missing worker, busy database or disabled worker can leave gaps. Set AW_EVOLUTION_DISABLE=1 in the agent environment to disable hook collection.
 
 ## Review
 
@@ -41,7 +47,20 @@ Inventory covers toolkit scripts and their usage by basename, catalogs in the to
 3. After merge, update local main and install. Scans check the instruction in local main, the installed build-info commit and the current toolkit skill. This recognizes squash merges without contacting GitHub. Closed unmerged drafts stay pending.
 4. When installation is observed, Evolution records the preceding week's affected-session rate. Seven days later it compares the next week. Fewer than five follow-up sessions give insufficient evidence. A lower rate counts as improved. A flat or higher rate flags the change for review. The same draft cannot be generated twice.
 
-The draft test checks the text. Follow-up measures behavior. The worker does not synthesize new scripts or orchestration graphs.
+## Generate a helper or workflow
+
+Preview either type locally, even before a finding reaches two sessions.
+
+```sh
+aw-evolution generate handoff --kind script
+aw-evolution generate handoff --kind workflow --project web-app
+```
+
+Each command prints the paths under `$AW_SINDRI_HOME/evolution/drafts/handoff`. Repeating it replaces the preview for that type. For an open finding, use `draft` with the same arguments to create a local review branch. Only one trial per rule can be tracked. Review the branch before publishing.
+
+- Scripts use fixed command arguments without a shell. A draft adds an executable, a dry-run test and an entry in config/commands.toolkit.json. The installer links the helper as `aw-evo-handoff`. Pass `--plan file.json` with e.g. `{"steps":["head","status","diff"]}` to customize it. Available operations are status, diff, head, log, checks, review, watch, diagnose, catalog and rules.
+- Workflows use a manual trigger, one to eight agent instructions and an owner notification. A custom plan supplies the instructions in the same steps array. Only provide trusted instructions. Inspection-only prompts are guidance, not a permission boundary. A structural test and `sindri wf validate` run before saving. Import checks the named repo against the live profile. After merging, run `sindri wf create evolution-handoff --file workflows/evolution/handoff.json` from the toolkit checkout. Review it before using `sindri wf activate evolution-handoff`. Follow-up starts when the active spec matches the merged graph. The workflow uses the configured Step agent.
+
 
 ## Limits
 

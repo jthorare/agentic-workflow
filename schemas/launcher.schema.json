@@ -88,7 +88,8 @@
     "builtinAgents": [
       "claude-code",
       "codex",
-      "cursor"
+      "cursor",
+      "antigravity"
     ],
     "agentIdPattern": "^[a-z][a-z0-9-]{1,31}$",
     "placeholders": [
@@ -128,7 +129,7 @@
       "$ref": "#/$defs/host"
     },
     "agents": {
-      "description": "Entries merged over the built-in claude-code, codex and cursor entries. A built-in id needs \"override\": true; any other id adds an entry, which carries no \"override\": true and names label, bin, open and sessionId.",
+      "description": "Entries merged over the built-in claude-code, codex, cursor and antigravity entries. A built-in id needs \"override\": true; any other id adds an entry, which carries no \"override\": true and names label, bin, open and sessionId.",
       "type": "object",
       "propertyNames": {
         "$ref": "#/$defs/agentId"
@@ -173,6 +174,39 @@
           "description": "The built-in has no reportedId, so an override that sets sessionId: reported must bring one."
         },
         "codex": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/builtinOverride"
+            },
+            {
+              "if": {
+                "properties": {
+                  "reportedId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "reportedId"
+                ]
+              },
+              "then": {
+                "required": [
+                  "sessionId"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "enum": [
+                      "pre-chosen-uuid",
+                      "none"
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "description": "The built-in is sessionId: reported with a reportedId, so an override that nulls reportedId must move sessionId off reported."
+        },
+        "antigravity": {
           "allOf": [
             {
               "$ref": "#/$defs/builtinOverride"

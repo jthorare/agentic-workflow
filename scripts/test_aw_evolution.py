@@ -110,6 +110,60 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(self.scan()["findings"])
         self.assertEqual(ev.scan(self.db, self.now + 8*ev.DAY)["sessions"], 0)
 
+    def test_agy_groups_shared_history_and_hook_by_conversation(self):
+        history = self.home / ".gemini/antigravity-cli/history.jsonl"
+        history.parent.mkdir(parents=True)
+        row = {"display": "keep going", "timestamp": int(self.now*1000), "conversationId": "private-id"}
+        history.write_text("".join(json.dumps(dict(row, conversationId=cid)) + "\n"
+                                   for cid in ["private-id", "private-id", "another"]))
+        ev.record_agy({"hook_event_name": "PostToolUse", "session_id": "private-id",
+                       "tool_name": "Bash", "tool_input": {"command": "aw-commands search private-value"}})
+        for _ in range(2):
+            self.assertEqual(self.scan()["providers"], {"antigravity": 2})
+        count, hits = ev.measure(self.db, self.now-1, self.now+10)
+        self.assertEqual(count, 2)
+        self.assertEqual(len(hits["continue"]), 2)
+        self.assertEqual(len(hits["catalog"]), 1)
+        self.assertNotIn("private", "".join(self.db.iterdump()))
+        history.write_text(json.dumps(row) + "\n")
+        self.assertEqual(self.scan()["providers"], {"antigravity": 1})
+        self.assertEqual(self.db.execute("SELECT count(*) FROM signal WHERE kind='shell'").fetchone()[0], 1)
+
+    def test_script_draft_registers_a_tested_command_on_its_own_branch(self):
+        for name in ("config/commands.toolkit.json", "scripts/aw-commands.sh"):
+            path = ev.TOOLKIT / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((Path(__file__).resolve().parents[1] / name).read_bytes())
+        ev.git("init", "-b", "main")
+        ev.git("config", "user.name", "Tests")
+        ev.git("config", "user.email", "tests@example.invalid")
+        ev.git("add", ".")
+        ev.git("commit", "-m", "initial")
+        self.session("a")
+        self.session("b")
+        self.scan()
+        ev.draft(self.db, "poll", self.now+2, "script")
+        head, branch = self.db.execute("select head,branch from trial").fetchone()
+        self.assertFalse(ev.git("status", "--porcelain"))
+        self.assertIn("aw-evo-poll", ev.git("show", head + ":config/commands.toolkit.json"))
+        self.assertIn("100755", ev.git("ls-tree", head, "scripts/evolution/aw-evo-poll.py"))
+        ev.git("branch", "-D", branch)
+        self.assertTrue(ev.present("poll", branch, head, head))
+
+    def test_generation_restricts_operations_and_supplies_graph_references(self):
+        for kind, steps in [("script", ["rm"]), ("script", []), ("script", ["status"]*9),
+                            ("workflow", ["{{trigger.payload}}"])]:
+            with self.assertRaises(SystemExit):
+                ev.generate("handoff", kind, "repo", {"steps": steps})
+        files, _ = ev.generate("handoff", "workflow", "repo", {"steps": ["inspect", "verify"]})
+        nodes = json.loads(files["workflows/evolution/handoff.json"])["nodes"]
+        self.assertIn("{{step1.summary}}", nodes[2]["config"]["prompt"])
+        self.assertEqual(nodes[-1]["config"]["body"], "{{step2.summary}}")
+        with mock.patch.object(ev.subprocess, "run", return_value=mock.Mock(stdout='{"passed":false}')):
+            with self.assertRaises(SystemExit):
+                ev.preview("handoff", "workflow", "repo", None)
+        self.assertFalse((ev.ROOT / "drafts/handoff/workflow/workflows").exists())
+
     def test_git_draft_keeps_worktree_and_detects_install(self):
         self.session("a")
         self.session("b")
