@@ -19,8 +19,8 @@ internal sealed partial class ContextPageViewModel
     /// <summary>The refresh button (the catalog's RefreshContextMap), or null while the catalog has no such row.</summary>
     public ControlViewModel? RefreshControl { get; private set; }
 
-    /// <summary>Whether the older-rules line shows: the whole map is on the stage and its status says the rules are older.</summary>
-    public bool ShowRulesOlder => _rulesOlder && ShowWhole;
+    /// <summary>Whether the older-rules line shows: the whole map is on the stage, its status says the rules are older and the refresh button exists (a state never shows without its fix).</summary>
+    public bool ShowRulesOlder => _rulesOlder && ShowWhole && RefreshControl is not null;
 
     /// <summary>The structure reason the live map was kept with (numbers only), or empty.</summary>
     public string StructureText => _structure is { } reason ? Labels.ContextStructurePrefix + reason : string.Empty;
@@ -29,7 +29,7 @@ internal sealed partial class ContextPageViewModel
     public bool ShowStructure => _structure is not null && ShowWhole;
 
     /// <summary>Whether the refresh button shows beside the line.</summary>
-    public bool ShowRulesRefresh => ShowRulesOlder && RefreshControl is not null;
+    public bool ShowRulesRefresh => ShowRulesOlder;
 
     // Registered once: whenever the control plane is reachable and the whole map is drawn, its status is read once per answer (the whole map's own answer does not carry the rules).
     private void InitRules() => Follow(ReadRules);
@@ -49,6 +49,7 @@ internal sealed partial class ContextPageViewModel
         {
             Func<CancellationToken, Task<Result<CommandAcceptedView>>> send = StartRefresh;
             RefreshControl ??= Ports.Catalog.On(RefreshAction, subject: string.Empty, send);
+            OnChanged(nameof(RefreshControl));   // why: the view binds the button's DataContext to it; without this the button draws blank
         }
 
         OnChanged(nameof(ShowRulesOlder));
