@@ -1,13 +1,13 @@
 ---
 name: autoplan
 description: "Use when a plan should be vetted from every angle before anyone builds it: product, architecture, design, developer experience and security in one pass. Runs the five review lenses in parallel and merges them into one verdict with the places they disagree. Not for a request about a single lens; that goes to the lens skill."
-argument-hint: "[plan-path] [--mode mvp|growth|scale|pivot] [--slim]"
-allowed-tools: Bash(ls *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion
+argument-hint: "[plan-path | plan-dir | system-design packet dir] [--mode mvp|growth|scale|pivot] [--slim] [--revise] [--round N | --fresh]"
+allowed-tools: Bash(ls *), Bash(SHARED_DIR=*), Bash(bash *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Autoplan — Plan Meta-Orchestrator
 
-Fans out five review lenses in parallel against a plan document, then consolidates findings into a single decision-ready report.
+Fans out five review lenses in parallel against a plan, then consolidates their findings into one decision-ready report. Each run is a numbered round with its own folder; from round 2 on, the lenses review only what changed.
 
 <!-- preamble -->
 **Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
@@ -16,114 +16,184 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 
 ## Overview
 
-Dispatches five subagents in parallel (product, architecture, design, devex, security), each writing its own review file directly into the feature dir. After all return, consolidates: dedupes findings into one normalized severity table, surfaces cross-lens tensions (e.g., "product wants X but security blocks Y"), derives an overall verdict, recommends top 3 next actions. One command for full plan vetting.
+1. Round 1 sends the whole plan to five subagents in parallel: product, architecture, design, devex and security.
+2. A consolidator merges their files into one findings table with stable ids (`R1-01`), names the cross-lens tensions and derives the verdict by rule.
+3. `ledger.json` keeps every finding with its status: `open`, `fixed`, `owner-decision` or `wontfix`.
+4. Round 2 and later diff the plan against the last round. A lens that passed last round and whose surface the diff didn't touch carries its pass and doesn't run. The others check only two things: did the edits close their open findings, and did the edits break something.
+5. `--revise` loops: fix, re-review, stop at 0 open CRITICAL and HIGH, or hand the rest to the owner after 3 rounds.
+
+`scripts/rounds.sh` does every deterministic part: the round folder, the plan snapshot and its diff, which lenses run, the ledger, the verdict checks and the round cap. Its tests: `scripts/rounds.test.sh`. Never redo one of those parts by hand.
 
 ## Inputs
 
-- Plan doc path (arg), OR auto-discover per `_shared/plan-discovery.md`:
-  ```bash
-  SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-  source "$SHARED_DIR/repo-slug.sh"
-  PLAN_DIR=$(ls -1dt "$AW_DIR/plans/"*/ 2>/dev/null | head -1)
-  ```
-  Resolve files inside the plan dir per `_shared/plan-layout.md`. If nothing is found, stop and ask the user for the plan path.
-- `--mode mvp|growth|scale|pivot` (optional) — forwarded verbatim to `productReview` (its default is `mvp`, which under-reviews growth/scale-stage plans).
-- `--slim` (optional) — forwarded verbatim to every lens: write compact reviews (tables and verdict only, minimal prose).
+- The plan, one of:
+  - a plan folder or its `plan.md` (layout: `_shared/plan-layout.md`);
+  - another single plan file (a spec);
+  - a `/system-design` packet folder, the one holding `packet.json`. The lenses read its pages and cards directly (`_shared/plan-layout.md` "System-design packet"); never export it to a `plan.md` first.
+  - plan text pasted into the request: write it to `$AW_DIR/plans/<slug>/plan.md` first (slug from its title: lowercase, hyphens), then use that folder.
+- No plan named: auto-discover per `_shared/plan-discovery.md`. Nothing found: stop and ask the user for the plan path.
+- `--mode mvp|growth|scale|pivot`: forwarded to `productReview` (its default `mvp` under-reviews growth and scale plans).
+- `--slim`: forwarded to every lens (compact reviews). Rounds 2 and later always pass it.
+- `--revise`: after each round, apply the fixes and run the next round, up to 3 rounds (Step 7).
+- `--fresh`: a full review of every lens, ignoring the last round. `--round N`: reopen round N when it never finished (a crash mid-round).
+
+Where things go (`rounds.sh paths <plan>` prints them):
+
+| Plan | Root (ledger, latest review) | Round folders |
+|---|---|---|
+| plan folder or `plan.md` | `$AW_DIR/plans/<folder name>/` | `<root>/rounds/r<N>/` |
+| other single file | `$AW_DIR/plans/<file name without .md>/` | `<root>/rounds/r<N>/` |
+| `/system-design` packet | `<packet>/reviews/` | `<packet>/reviews/r<N>/` |
 
 ## Steps
 
-1. Resolve the plan doc path via the Inputs block above. Derive `<feature>` as the parent dir name of the plan.md. Compute the absolute feature dir path: `$AW_DIR/plans/<feature>/`.
-
-2. **Dispatch in parallel** 5 subagents per `_shared/parallel-dispatch.md` (all five launched together — one batch, never sequential). Every agent receives the absolute plan.md path and an explicit `--output` path inside the feature dir — no agent invents its own output location, and nothing needs moving afterward. Append `--slim` to every invocation when given.
-
-   - **`productReview` agent** → "Invoke the `productReview` skill with `--plan <plan-path> --output <feature-dir>/product-review.md`" — append `--mode <mode>` when `--mode` was given.
-   - **`archReview` agent** → "Invoke the `archReview` skill with `--plan <plan-path> --output <feature-dir>/arch-review.md`."
-     Add to that prompt: "Schema check: every new table must say why a column (usually a foreign key) on an existing table can't hold it. A new table without that reason is a finding. Source check: every number, limit and rule in the plan must carry `owner decision (<where>)` or `agent default`; list each untagged one as a finding, to move to open questions."
-     (When the plan has a state machine, protocol or concurrency, the archReview agent runs the formal check itself; autoplan has no formal-verify step and does not run it again.)
-   - **`planDesignReview` agent** → "Invoke the `planDesignReview` skill with `--plan <plan-path> --output <feature-dir>/design-review.md`."
-   - **`planDevexReview` agent** → "Invoke the `planDevexReview` skill with `--plan <plan-path> --output <feature-dir>/devex-review.md`."
-   - **`cso --plan` agent** → "Invoke the `cso` skill with `--plan <plan-path> --output <feature-dir>/security-review.md`."
-
-3. **Existence-check before consolidation** (per `_shared/parallel-dispatch.md`). After all 5 agents return, verify each expected output exists and is non-empty:
+1. **Open the round.** Resolve the plan per Inputs, then run one block:
 
    ```bash
    SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
    source "$SHARED_DIR/repo-slug.sh"
-   FEATURE_DIR="$AW_DIR/plans/<feature>"
-   for f in product-review arch-review design-review devex-review security-review; do
-     [ -s "$FEATURE_DIR/$f.md" ] && echo "OK: $f.md" || echo "MISSING OUTPUT: $f.md"
-   done
+   ROUNDS="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh"
+   bash "$ROUNDS" start "<plan>"          # add --fresh or --round N when given
    ```
 
-   A missing or empty output is a **named failure**: record it in the Lens status table and in the summary. Never fill in findings from memory for a lens whose file is missing.
+   It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. Exit 1 means round N already finished: start the next one.
 
-4. Read every present review file. Fill the Lens status table from the Step 3 check output plus each file's own `verdict:` line — never from memory.
+2. **Dispatch in parallel** one subagent per `run` lens, per `_shared/parallel-dispatch.md` (one batch, never one after another). A `carry` lens gets no subagent. Each agent gets the plan path and the `output=` path from its line, and writes nowhere else.
 
-5. **Consolidate:** produce `plans/<feature>/consolidated-review.md`:
+   | Lens | Model tier | Prompt: "Invoke the `<skill>` skill with ..." |
+   |---|---|---|
+   | `productReview` | default tier in round 1, fast tier in round 2 and later | `--plan <plan> --output <output>`, plus `--mode <mode>` when given |
+   | `archReview` | strong tier | `--plan <plan> --output <output>` |
+   | `planDesignReview` | fast tier | `--plan <plan> --output <output>` |
+   | `planDevexReview` | fast tier | `--plan <plan> --output <output>` |
+   | `cso` | strong tier | `--plan <plan> --output <output>` |
+
+   - Add `--slim` to every prompt when given.
+   - A line with `prior=` (round 2 and later): add `--prior-findings <prior> --diff <diff> --slim`. The lens then runs its delta mode (`_shared/plan-delta.md`).
+   - Packet: add "This is a /system-design packet: read doc.md, tdd.html, prs/pr-*.md, product-design.html and status.md."
+   - Add to the `archReview` prompt: "Schema check: every new table must say why a column (usually a foreign key) on an existing table can't hold it. A new table without that reason is a finding. Source check: every number, limit and rule in the plan must carry `owner decision (<where>)` or `agent default`; list each untagged one as a finding, to move to open questions." In delta mode both checks cover only the changed lines. When the plan has a state machine, protocol or concurrency, the archReview agent runs the formal check itself; autoplan does not run it again.
+
+3. **Check each lens file** the moment its agent returns:
+
+   ```bash
+   bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh" check "<output>" --lens <name>
+   ```
+
+   - Exit 0 prints `verdict=<V>`.
+   - Exit 1 names what is wrong: no summary header, no trailing `verdict:` line, or the two disagree. Send that lens agent back once with the message: "Fix only the summary header and the last line, per `_shared/plan-delta.md`." A second failure stays: the round records that lens as `INVALID`.
+   - A missing or empty file is a named failure (`MISSING`). Never fill in findings from memory for a lens whose file is missing.
+
+4. **Consolidate in a subagent.** Spawn a subagent on the default tier to write `<round_dir>/consolidated-review.md`. Give it the round folder, `<root>/ledger.json` (when it exists) and the template below. You read only each lens file's summary header (its first 8 lines) and the consolidated file; the full lens prose stays in the subagent.
+
+   Rules for the consolidator:
+   - **Ids.** A finding already in the ledger keeps its id. A new finding gets `R<N>-<nn>` (`R2-01`, `R2-02`). Lens-local ids (`A-3`, `P1`) go in the finding text, never in the id column.
+   - **Normalized findings** lists every finding still open after this round: new ones, and prior ones a lens marked `open`. A carried lens's open MEDIUM and LOW rows stay in the ledger and need no row.
+   - **Ledger updates** lists every prior id whose status changed this round, with the lens's evidence as the note.
+   - **Verdict** comes from the rule, never judgment: any open CRITICAL gives BLOCKED; any open HIGH, or a MISSING or INVALID lens, gives NEEDS_WORK; otherwise PASS.
+
    ```markdown
    # Consolidated Plan Review — <feature>
-   
-   **Plan:** <relative path>
-   **Reviewed:** <ISO date>
-   **Lenses applied:** product · arch · design · devex · security
-   
+
+   **Plan:** <path> · **Round:** <N> (diff vs r<N-1>, or "full review") · **Reviewed:** <ISO date>
+   **Lenses applied:** <the lenses that ran> · **Carried:** <the carried lenses, or "none">
+
    ## Normalized findings
-   <Schema per `_shared/severity.md`. Map each lens's vocabulary via its legacy table
-   (P0→CRITICAL, P1→HIGH, etc.). Dedupe overlapping findings across lenses: keep one
-   row, list every raising lens in the lens column. Empty ⇒ literal `None.`>
+   <Schema per `_shared/severity.md`. Map each lens's words via its legacy table (P0→CRITICAL, P1→HIGH).
+   Dedupe across lenses: keep one row and list every raising lens in the lens column. Empty: the literal `None.`>
    | id | severity | lens | location | finding | recommended fix |
    |---|---|---|---|---|---|
-   
+
+   ## Ledger updates
+   <Round 2 and later. Empty: the literal `None.`>
+   | id | status | note |
+   |---|---|---|
+
    ## Top tensions (cross-lens)
-   <Numbered list. Each item: short title, the lenses in tension, the two finding ids
-   in tension, the trade-off, recommended resolution.
-   Floor: at least 1 tension for every pair of lenses that both produced HIGH-or-worse
-   findings. If a HIGH-producing pair genuinely has no tension, state it explicitly:
-   "No tension between <lens A> and <lens B>: <reason>." An empty section without
-   these statements is invalid.>
-   
+   <Numbered list. Each item: short title, the lenses in tension, the two finding ids in tension, the trade-off,
+   the recommended resolution. Floor: at least 1 tension for every pair of lenses that both produced HIGH-or-worse
+   findings. A HIGH-producing pair with no real tension gets the line "No tension between <lens A> and <lens B>:
+   <reason>." An empty section without these lines is invalid.>
+
    ## Per-lens highlights
    ### Product
    - Top wins: <bullets>
    - Top gaps: <bullets>
-   - File: `plans/<feature>/product-review.md`
+   - File: `<round_dir>/product-review.md`
    ### Architecture / Design / Devex / Security
-   <same shape each>
-   
+   <same shape each; a carried lens: "Carried: passed in r<M>, surface unchanged.">
+
    ## Recommended next actions
    1. <action> — <why> — <which lens raised it>
    2. <action> — <why> — <which lens raised it>
    3. <action> — <why> — <which lens raised it>
-   
+
    ## Lens status
    | Lens | File | Status |
    |---|---|---|
-   | Product | product-review.md | ✓ / partial / MISSING — from Step 3 output |
+   | Product | product-review.md | <its verdict> / CARRIED-PASS (unchanged surface) / MISSING / INVALID |
    | Architecture | arch-review.md | … |
    | Design | design-review.md | … |
    | Devex | devex-review.md | … |
    | Security | security-review.md | … |
-   
+
    ## Overall verdict
-   <Rule-derived per `_shared/severity.md` (CD9) from the Normalized findings table —
-   never judgment-called: any CRITICAL ⇒ BLOCKED; any HIGH ⇒ NEEDS_WORK; only
-   MEDIUM/LOW or lenses skipped-with-reason ⇒ PASS. A MISSING lens caps the verdict
-   at NEEDS_WORK. One sentence citing the driving finding ids, then end the file with
-   the literal final line:>
+   <One sentence citing the driving finding ids, then the literal final line, with nothing after it:>
    verdict: <PASS|NEEDS_WORK|BLOCKED>
    ```
 
-6. Print a short summary to stdout (5-line lens status table + overall verdict + top 3 next actions) so the user sees the result without opening the file.
+5. **Finish the round:**
+
+   ```bash
+   SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+   source "$SHARED_DIR/repo-slug.sh"
+   bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh" finish "<plan>" <N>
+   ```
+
+   - It checks the trailing `verdict:` line and checks that the verdict matches the rule over the open findings and lens statuses. It checks the ids, then writes `ledger.json` and copies the review to `<root>/consolidated-review.md`.
+   - Exit 0 prints `verdict=`, `open_critical=`, `open_high=`, `open_medium=`, `open_low=` and `lens <name> <status>` lines.
+   - Exit 1 names each problem and writes nothing. Send the consolidator back with those lines, then run `finish` again. Fix the table or the verdict to what the rule gives. Never edit the verdict to silence the check.
+
+6. **Report.** Print the 5-line lens status (from the `lens` lines of `finish`), the overall verdict, the open counts and the top 3 next actions.
+
+7. **Revise (`--revise` only).** Note the round this run started at as `N0`, then loop:
+
+   1. Ask the script whether to go on. The last line it prints is the decision.
+
+      ```bash
+      SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+      source "$SHARED_DIR/repo-slug.sh"
+      bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh" converge "<plan>" --start <N0>
+      ```
+
+   2. `stop pass` (0 open CRITICAL and HIGH): stop. List the open MEDIUM and LOW findings as optional notes for whoever builds the plan.
+   3. `stop cap` (3 rounds and blockers remain): stop. **Ask the user** once, a numbered list with one item per open CRITICAL and HIGH finding: id, finding, recommended fix. Don't start round 4.
+   4. `continue`: sort each open CRITICAL and HIGH finding into one of two lists.
+      - Technical fixes: a wrong path, a validator error, a missing lock or fence, a schema or migration mistake. The plan text alone settles them.
+      - Owner decisions: scope, product trade-offs and the cross-lens tensions.
+   5. Owner decisions: **Ask the user** once, a numbered list, before you change anything. Record each answer with `rounds.sh mark`, in a block opened like the one above.
+      - The answer accepts the finding as it stands: run `rounds.sh mark "<plan>" <id> owner-decision "<answer>"`.
+      - The answer drops the finding: run `rounds.sh mark "<plan>" <id> wontfix "<answer>"`.
+      - The answer changes the plan: add it to the fix list.
+   6. Apply the fix list.
+      - A plan folder or file: **Spawn a subagent** on the default tier as the reviser. Brief: apply each fix in place; rewrite, don't append. Replace the superseded text and delete text the fix makes dead. Add no "changes in round N" section or changelog to the plan. Touch only the sections the findings name.
+      - A packet: **Invoke skill `system-design`** in its Revision mode with the packet folder and the fix list (ids, fixes, owner answers). Never edit `packet.json` or `doc.md` by hand; `write_packet.py` writes them.
+   7. Go back to Step 1 without `--fresh`. When `start` prints `warn: the plan grew`, send the reviser back to cut the plan before Step 2.
+
+   Without `--revise`, the run stops after Step 6.
 
 ## Outputs
 
-All under `$AW_DIR/plans/<feature>/`: `product-review.md` · `arch-review.md` · `design-review.md` · `devex-review.md` · `security-review.md` · `consolidated-review.md`
+- Root (see Inputs): `ledger.json` and `consolidated-review.md`, the copy of the latest round's review.
+- Round folder `r<N>/`:
+  - `plan-snapshot/`: a copy of the plan files; `plan.diff` against the last round (round 2 and later);
+  - `surfaces.txt` and `lenses.tsv`: the touched surfaces and the run or carry plan;
+  - `prior-<lens>.md` per rerun lens, the reviews of the lenses that ran, and `consolidated-review.md`.
 
 ## Next steps
 
-- If the overall verdict is **not BLOCKED**: `/specToProvenPR <feature-dir>/plan.md` — hand the vetted plan to staged implementation; the consolidated review and lens files ride along in the feature dir
-- If **BLOCKED** — address the CRITICAL findings (edit the plan or re-run `/officeHours`), then re-run `/autoplan`
-- `/design-shotgun` — if visual exploration is recommended by the design lens
+- If the overall verdict is **not BLOCKED**: `/specToProvenPR <plan>`. It hands the vetted plan to staged implementation; the ledger and the latest review sit in the root.
+- If **BLOCKED** and you ran without `--revise`: fix the CRITICAL findings (edit the plan, or re-run `/officeHours`), then re-run `/autoplan`. It opens the next round and re-reviews only the diff.
+- `/design-shotgun` when the design lens recommends visual exploration.
 
 ## Result block
 
@@ -135,13 +205,13 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/autoplan-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
-Keys: `skill` (`autoplan`), `artifacts` (absolute paths: `consolidated-review.md` and each lens's review file in the feature dir), `summary` (one line),
-plus `feature_dir` (absolute path of `$AW_DIR/plans/<feature>`); `verdict` (`PASS | NEEDS_WORK | BLOCKED`, copied from the report's last `verdict:` line); `lenses` (object: lens name to that lens's verdict, or `MISSING`).
+Keys: `skill` (`autoplan`), `artifacts` (absolute paths: the root `consolidated-review.md`, the round's `consolidated-review.md` and each lens review written this round), `summary` (one line),
+plus `feature_dir` (absolute path of the root); `round` (the last finished round, a number); `ledger` (absolute path of `ledger.json`); `verdict` (`PASS | NEEDS_WORK | BLOCKED`, the `verdict=` line `rounds.sh finish` printed for the last round, never retyped from the report); `lenses` (object: lens name to its status from the `lens` lines of `finish`: a verdict, `CARRIED-PASS`, `MISSING` or `INVALID`).
 
 The block is the result file's JSON copied unchanged, never retyped from memory: the same keys and the same absolute paths (Read the file back if it is no longer in view). Its shape:
 
 ```aw-result
-{ "skill": "autoplan", "artifacts": ["<absolute consolidated-review.md path>", "<absolute path of each lens's review file>"], "summary": "<one line>", "feature_dir": "<absolute $AW_DIR/plans/<feature> path>", "verdict": "PASS | NEEDS_WORK | BLOCKED", "lenses": { "<lens>": "<its verdict, or MISSING>" } }
+{ "skill": "autoplan", "artifacts": ["<absolute root consolidated-review.md path>", "<absolute round consolidated-review.md path>", "<absolute path of each lens review written this round>"], "summary": "<one line>", "feature_dir": "<absolute root path>", "round": 2, "ledger": "<absolute ledger.json path>", "verdict": "PASS | NEEDS_WORK | BLOCKED", "lenses": { "<lens>": "<its verdict, CARRIED-PASS, MISSING or INVALID>" } }
 ```
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.
