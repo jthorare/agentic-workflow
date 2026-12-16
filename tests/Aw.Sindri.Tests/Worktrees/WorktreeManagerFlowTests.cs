@@ -128,6 +128,41 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
+    public async Task Sweep_apply_keeps_a_fresh_tree_at_its_base_after_main_moved_on()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var made = (await rig.Create(human, "feat/at-base")).Value;
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "main moves on");   // the tip is now an older commit of main, and still the base
+
+        var view = Assert.Single((await rig.List(human)).Value.Worktrees, w => w.Tracked);
+        var sweep = await rig.Sweep(human, apply: true);
+
+        Assert.False(view.Merged || view.Reclaimable);
+        Assert.Empty(sweep.Value.Reclaimed);
+        Assert.True(Directory.Exists(made.Path));
+    }
+
+    [Fact]
+    public async Task Sweep_apply_keeps_a_squash_merged_tree_because_a_squash_merge_is_not_detected()
+    {
+        // why: pinned on purpose. A squash merge leaves the branch's commits out of main, so ancestry can't see it; keeping the tree is the safe side (owner and review, 2026-12-16).
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var made = (await rig.Create(human, "feat/squashed")).Value;
+        await WorktreeRig.Commit(made.Path);
+        _ = await rig.Repo.Git("merge", "--squash", "-q", "feat/squashed");
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash feat/squashed");
+
+        var view = Assert.Single((await rig.List(human)).Value.Worktrees, w => w.Tracked);
+        var sweep = await rig.Sweep(human, apply: true);
+
+        Assert.False(view.Merged || view.Reclaimable);
+        Assert.Empty(sweep.Value.Reclaimed);
+        Assert.True(Directory.Exists(made.Path));
+    }
+
+    [Fact]
     public async Task Sweep_apply_keeps_a_fresh_tree_whose_branch_was_fast_forwarded_to_main()
     {
         using var rig = await WorktreeRig.Create();
