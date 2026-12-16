@@ -126,6 +126,37 @@ expect "path-only diffstat counts patch lines" "$g5" "changed_lines=900"
 expect "path-only diffstat is normal" "$g5" "tier=normal"
 expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
 
+# Patch parsing (#5128): paths with spaces, quoted paths, content lines that look like headers, per-file counts.
+hunk() { # path add_count [del_count]: one file section with a real @@ header
+  printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,%s +1,%s @@\n' "$1" "$1" "$1" "$1" "${3:-0}" "$2"
+  for i in $(seq 1 "${3:-0}"); do echo "-old$i"; done
+  for i in $(seq 1 "$2"); do echo "+new$i"; done
+}
+printf 'My App/auth/a.py\nMy App/auth/b.py\nMy App/auth/c.py\n' > "$G/sp.stat"
+{ hunk "My App/auth/a.py" 300; hunk "My App/auth/b.py" 300; hunk "My App/auth/c.py" 300; } > "$G/sp.patch"
+g6="$(bash "$HERE/size-gate.sh" --diffstat "$G/sp.stat" --patch "$G/sp.patch")"
+expect "spaced paths count their lines" "$g6" "changed_lines=900"
+expect "spaced paths are normal" "$g6" "tier=normal"
+
+printf 'src/auth/a.py\nsrc/auth/b.py\n' > "$G/pp.stat"
+# a.py's body holds a content line "++ x" shown as "+++ x"
+{
+  printf 'diff --git a/src/auth/a.py b/src/auth/a.py\n--- a/src/auth/a.py\n+++ b/src/auth/a.py\n@@ -1,2 +1,4 @@\n-gone\n-- sql comment\n+new1\n+++ x\n+new3\n+new4\n'
+  hunk src/auth/b.py 5 2
+} > "$G/pp.patch"
+g7="$(bash "$HERE/size-gate.sh" --diffstat "$G/pp.stat" --patch "$G/pp.patch")"
+expect "two files: each file's own counts add up (a: 4+2, b: 5+2)" "$g7" "changed_lines=13"
+expect "two files: not the whole patch for each" "$g7" "source_lines=13"
+
+printf 'src/auth/a.py\n' > "$G/ha.stat"
+bash "$HERE/size-gate.sh" --diffstat "$G/ha.stat" --patch "$G/pp.patch" > "$G/ha.out"
+expect_in_file "content line ++ x does not start a file; -- line counts" "$G/ha.out" "changed_lines=6"
+
+printf '"src/auth/caf\\303\\251.py"\n' > "$G/q.stat"
+{ printf 'diff --git "a/src/auth/caf\\303\\251.py" "b/src/auth/caf\\303\\251.py"\n--- "a/src/auth/caf\\303\\251.py"\n+++ "b/src/auth/caf\\303\\251.py"\n@@ -0,0 +1,900 @@\n'; for i in $(seq 1 900); do echo "+l$i"; done; } > "$G/q.patch"
+g8="$(bash "$HERE/size-gate.sh" --diffstat "$G/q.stat" --patch "$G/q.patch")"
+expect "quoted path counts its lines" "$g8" "changed_lines=900"
+
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
 mkdir -p src/pay .agents/rules docs
