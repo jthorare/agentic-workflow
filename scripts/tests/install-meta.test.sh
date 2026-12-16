@@ -272,6 +272,20 @@ check "two teams naming the same repo, run from another tree: still refused" "$R
 jq -n --arg r "$WORK/canon2" '{team:"v2",repo:$r}' > "$AW_STATE_DIR/meta/teams/v2/team.json"
 OUT="$(bash "$WORK/tree/scripts/install-meta.sh" --provider claude 2>&1)"; RC=$?
 check "two teams naming different repos: refused, exit 3, nothing linked" "$RC:$(link)" "3:none"
+# A team on an app repo (no scripts/meta-launch.sh) names no toolkit tree, so it doesn't make the choice ambiguous
+mkdir -p "$WORK/app"
+jq -n --arg r "$WORK/app" '{team:"v2",repo:$r}' > "$AW_STATE_DIR/meta/teams/v2/team.json"
+OUT="$(bash "$WORK/tree/scripts/install-meta.sh" --provider claude 2>&1)"; RC=$?
+check "a toolkit team and an app-repo team, run from the toolkit repo: installs, linked into it" "$RC:$(link)" "0:$WORK/tree/scripts/meta-launch.sh"
+rm -f "$CLAUDE_LOCAL_BIN/aw-meta-launch"
+OUT="$(bash "$WORK/wt/scripts/install-meta.sh" --provider claude 2>&1)"; RC=$?
+check "a toolkit team and an app-repo team, run from another tree: still refused" "$RC:$(link)" "3:none"
+jq -n --arg r "$WORK/app" '{team:"old",repo:$r}' > "$AW_STATE_DIR/meta/teams/old/team.json"
+OUT="$(bash "$WORK/tree/scripts/install-meta.sh" --provider claude 2>&1)"; RC=$?
+check "only app-repo teams, normal checkout: installs, linked into it" "$RC:$(link)" "0:$WORK/tree/scripts/meta-launch.sh"
+rm -f "$CLAUDE_LOCAL_BIN/aw-meta-launch"
+OUT="$(bash "$WORK/wt/scripts/install-meta.sh" --provider claude 2>&1)"; RC=$?
+check "only app-repo teams, linked worktree: refused as a worktree" "$RC:$(printf '%s' "$OUT" | grep -c 'linked git worktree'):$(link)" "3:1:none"
 rm -rf "$AW_STATE_DIR/meta/teams" "$AW_STATE_DIR/meta/team.json"
 
 # A checkout behind origin/main says so on the last line (no fetch is made: only refs that are already there count)
