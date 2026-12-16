@@ -29,7 +29,7 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=specToProvenPR`. A pe
 
 A stage is **DONE** only when all three gates are green at once:
 
-1. **PROOF**: the spec's behavior was observed in the running app (not merely unit-tested), with an evidence pack captured per `_shared/evidence-pack.md` (`pack.json` verdict not FAIL) and an independent cross-check for every claim.
+1. **PROOF**: the spec's behavior was observed in the running app (not merely unit-tested), with an evidence pack captured per `_shared/evidence-pack.md` (`pack.json` verdict not FAIL) and an independent cross-check for every claim. A stage with no UI files gets verdict SKIPPED, and `manual-test.md` holds its proof.
 2. **REVIEW**: every blocking finding from the review step (see "Blocking or not" below) is fixed or answered on its thread with a reason a reader can check, and every non-blocking finding is resolved in writing.
 3. **GREEN**: the full test suite and CI pass.
 
@@ -96,6 +96,7 @@ A `fail` sends the stage back to step 3 with those lines, and a new subagent re-
 - **Baseline check:** if `$AW_DIR/design/screens.json` baselines cover any of this stage's screens, `/design-verify` is **mandatory**; a FAIL diff (>10%) is stage-blocking.
 - **Evidence pack (per `_shared/evidence-pack.md`):** verify-* writes `verification/<run-id>/pack.json` + report. Write `$STAGE_DIR/evidence.md` — verdict line, journey table, mockup diff %, each cross-check as its recorded command **with raw output side-by-side**, a pointer to the `<run-id>` dir, and a link to `manual-test.md`.
 - `pack.json` verdict FAIL, or proof not observed → fix and return to step 3. **REQUIRED:** superpowers:verification-before-completion.
+- `pack.json` verdict SKIPPED (its `skip_reason` says the diff touches no UI files) is not a failure, and it is not "proof not observed". A stage with no UI takes its proof from `manual-test.md`: the API, CLI or database journey of step 4. Go on to step 6. Only FAIL sends a stage back.
 
 **6. Gather UI evidence — when the spec calls for it.** Decide from the spec and the diff, and write the decision (with its reason) in `evidence.md`:
 - **Run `/ui-evidence`** when the stage changes what a user sees or does in a web app (routes, pages, components, forms, flows) and the app runs on the local stack. Follow that skill: doctor the stack, plan with `qa-runner`, run headless, lint. Add the run's `summary.json` and its screenshots to `$STAGE_DIR` and reference them from `evidence.md`. For a spec with design mockups or Figma frames, use its design-parity mode (`parity`) as well.

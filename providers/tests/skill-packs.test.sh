@@ -24,7 +24,7 @@ source "$ROOT/providers/lib.sh"
 source "$ROOT/providers/skill-packs.sh"
 
 # --- 1. every skill dir is in exactly one native pack, and every pack entry is a skill dir ---
-on_disk="$(cd "$ROOT/skills" && for d in */; do d="${d%/}"; case "$d" in _*) ;; *) [ -f "$d/SKILL.md" ] && echo "$d" ;; esac; done | sort)"
+on_disk="$(cd "$ROOT/skills" && for d in */; do d="${d%/}"; if [ "${d#_}" = "$d" ] && [ -f "$d/SKILL.md" ]; then echo "$d"; fi; done | sort)"
 in_packs="$(for p in $AW_NATIVE_PACKS; do aw_pack_skills "$p"; done | sort)"
 check "no skill is in two packs" "$(printf '%s\n' "$in_packs" | uniq -d)" ""
 check "every skill dir is in a pack" "$(comm -23 <(printf '%s\n' "$on_disk") <(printf '%s\n' "$in_packs" | sort -u))" ""

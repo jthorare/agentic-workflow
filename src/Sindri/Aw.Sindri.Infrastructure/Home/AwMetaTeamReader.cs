@@ -9,7 +9,8 @@ namespace Aw.Sindri.Infrastructure.Home;
 /// <see cref="IMetaTeamReader"/> over the aw-meta program (AW_SINDRI_AW_META, else 'aw-meta' on the PATH), run through <see cref="IToolRunner"/> with an argument list and no shell:
 /// 'lanes-context --json', 'status --json', 'usage --json' and 'team-list --json'. 'lanes-context' and 'usage' exit 1 when something needs attention and still print JSON, so exit 0
 /// and 1 both parse stdout; a missing program, a timeout, any other exit or JSON that does not parse makes the whole read unavailable (home spec §8, 'lanes-unavailable').
-/// 'team-list' is optional: without it the read has no repository directory.
+/// 'team-list' is optional: without it the read has no repository directory. For Boards (D12) it is the fallback of the meta.db reader: 'owner --json' for the open
+/// questions and 'status --json' for one pull request's gate, each with '--team &lt;team&gt;' when a team is named (checked by <see cref="MetaQueryRules"/> first).
 /// </summary>
 /// <param name="runner">Runs aw-meta.</param>
 /// <param name="environment">Reads AW_SINDRI_AW_META.</param>
@@ -29,11 +30,11 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
 
     private MetaTeamRead ReadBlocking(CancellationToken cancellationToken)
     {
-        var program = environment(ProgramVariable) is { Length: > 0 } set ? set : "aw-meta";
+        var program = Program();
         var answers = new List<string>();
         foreach (var command in _required)
         {
-            var (output, problem) = Run(program, command, cancellationToken);
+            var (output, problem) = Run(program, [command, "--json"], cancellationToken);
             if (problem is not null)
             {
                 return MetaTeamRead.NotAvailable(problem);
@@ -42,9 +43,60 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
             answers.Add(output);
         }
 
-        var (teamList, teamProblem) = Run(program, "team-list", cancellationToken);
+        var (teamList, teamProblem) = Run(program, ["team-list", "--json"], cancellationToken);
         return Parse(answers, teamProblem is null ? teamList : null);
     }
+
+    public async ValueTask<MetaBoardRead> ReadBoard(string? team, CancellationToken cancellationToken) =>
+        MetaQueryRules.TeamProblem(team) is { } refused
+            ? MetaBoardRead.Empty(team, MetaReadOutcome.Refused, refused)
+            : await Task.Run(() => ReadBoardBlocking(team, cancellationToken), cancellationToken).ConfigureAwait(false);
+
+    public async ValueTask<MetaPrGate> ReadPrGate(string? team, int pr, CancellationToken cancellationToken) =>
+        (MetaQueryRules.TeamProblem(team) ?? MetaQueryRules.PrProblem(pr)) is { } refused
+            ? MetaPrGate.Empty(pr, team, MetaReadOutcome.Refused, refused)
+            : await Task.Run(() => ReadPrGateBlocking(team, pr, cancellationToken), cancellationToken).ConfigureAwait(false);
+
+    private MetaBoardRead ReadBoardBlocking(string? team, CancellationToken cancellationToken)
+    {
+        var (output, problem) = Run(Program(), WithTeam("owner", team), cancellationToken);
+        if (problem is not null)
+        {
+            return MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, problem);
+        }
+
+        try
+        {
+            return new MetaBoardRead(team, MetaReadOutcome.Cli, AwMetaJson.OwnerQuestions(output), [], [], Problem: null);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)   // boundary: aw-meta's JSON is outside text
+        {
+            return MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, $"aw-meta printed JSON this build can't read ({e.GetType().Name})");
+        }
+    }
+
+    private MetaPrGate ReadPrGateBlocking(string? team, int pr, CancellationToken cancellationToken)
+    {
+        var (output, problem) = Run(Program(), WithTeam("status", team), cancellationToken);
+        if (problem is not null)
+        {
+            return MetaPrGate.Empty(pr, team, MetaReadOutcome.Unavailable, problem);
+        }
+
+        try
+        {
+            return AwMetaJson.PrGate(output, pr, team);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)   // boundary: aw-meta's JSON is outside text
+        {
+            return MetaPrGate.Empty(pr, team, MetaReadOutcome.Unavailable, $"aw-meta printed JSON this build can't read ({e.GetType().Name})");
+        }
+    }
+
+    // why: the team was checked by MetaQueryRules, so it can't pass as another option; aw-meta takes --team anywhere on the line
+    private static string[] WithTeam(string command, string? team) => team is null ? [command, "--json"] : [command, "--json", "--team", team];
+
+    private string Program() => environment(ProgramVariable) is { Length: > 0 } set ? set : "aw-meta";
 
     private static MetaTeamRead Parse(List<string> answers, string? teamList)
     {
@@ -58,9 +110,10 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
         }
     }
 
-    private (string Output, string? Problem) Run(string program, string command, CancellationToken cancellationToken)
+    private (string Output, string? Problem) Run(string program, string[] arguments, CancellationToken cancellationToken)
     {
-        var run = runner.Run(program, [command, "--json"], _timeout, options: null, cancellationToken);
+        var command = arguments[0];
+        var run = runner.Run(program, arguments, _timeout, options: null, cancellationToken);
         return run.Outcome switch
         {
             ToolOutcome.Missing => ("", $"{program} is not on the PATH (set {ProgramVariable} or install aw-meta)"),

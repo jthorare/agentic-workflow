@@ -89,6 +89,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -98,6 +99,9 @@ fi
 bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {number} --out "$R" \
   ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
 ```
+
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: review
+nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 `prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes
 `{number}.patch`, `{number}-diffstat.txt`, `{number}-files.txt` and `{number}-diff-index.txt` (each file's first and
@@ -130,8 +134,8 @@ them with `git show <base>:<path>`, never from the working tree. A PR can't weak
 it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
 at 40 KB. The bundle lists rule files the PR edits at the end, as data.
 
-`learnings.md` is append-only and `/addressReview` writes it. Each line is `CAUGHT` or `FALSE_POSITIVE` for one earlier
-finding. This run reads it and never writes it.
+This run reads `learnings.md` and never writes it. Its line formats and its writer:
+`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
 The evidence paths become `{evidence}` for the lenses: the `pack.json` and `comparison-report.json` paths, or the
 literal `none`. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
@@ -261,7 +265,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 
 ## Step 8: Write the state file
 
-Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every field name below.
+Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every field name below. Each field's meaning,
+writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
 ```json
 {
@@ -310,7 +315,7 @@ Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every 
 
 - `lenses` lists every subagent that ran: lens names, `formal-check` and `verifier`.
 - Each `reviewers[]` entry is one lens. A merged finding sits under the lens whose `id` it kept.
-- `line` is the line in the new version of the file. An older file may carry `diff_position` instead; leave it there.
+- An older file may carry `diff_position` in place of `line`; leave it there.
 
 **Re-runs.** When the file exists, set `review_run` to the old value + 1 and `previous_run_finding_count` to the old
 total finding count. Then carry old findings over:

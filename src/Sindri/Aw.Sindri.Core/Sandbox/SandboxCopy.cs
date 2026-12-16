@@ -29,6 +29,7 @@ public static class SandboxCopy
         Row("SND-LAUNCH-016", "fs-deny", "The sandbox could not hide your private files (SSH keys, Sindri's data) from the Step. Open the details, fix what they name, then Check again.") with { AttendedText = "The sandbox could not hide your private files (SSH keys, Sindri's data) from this session. Open the details, fix what they name, then Check again." },
         Row("SND-LAUNCH-016", "fs-write", "The sandbox could not give the Step its workspace to write in.") with { AttendedText = "The sandbox could not give this session its workspace to write in." },
         Row("SND-LAUNCH-016", "git-ref", "The sandbox could not let the Step commit on its own branch only.") with { AttendedText = "The sandbox could not let this session commit on its own branch only." },
+        Row("SND-LAUNCH-016", "git-meta-ro", "The sandbox could not keep the Step's clone's git data read-only.") with { AttendedText = "The sandbox could not keep this session's clone's git data read-only." },
         Row("SND-LAUNCH-016", "env", "The sandbox found a secret in the Step's environment.") with { AttendedText = "The sandbox found a secret in this session's environment." },
         Row("SND-LAUNCH-016", "hooks-run", "Your safety hooks did not run inside the sandbox (`<which>`).") with { AttendedText = "Your safety hooks did not run inside the sandbox (`<which>`)." },
         Row("SND-LAUNCH-016", "net-forward", "The sandbox could not reach Sindri from inside.") with { AttendedText = "The sandbox could not reach Sindri from inside." },
