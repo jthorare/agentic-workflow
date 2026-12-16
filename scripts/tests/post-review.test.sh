@@ -6,8 +6,8 @@
 #   build     one review: a finding on a changed line is an inline comment, a finding off every hunk, a `general` one
 #             and one with no line go in the body; a re-run skips ids that are posted, addressed or in an earlier body.
 #   backfill  posted_comment_id and thread_id per inline finding: by the `aw-finding` marker, else by path and line.
-#             REST `reviews/{id}/comments` answers `line: null, side: null, position: N`, so the line comes from the
-#             comment's diff_hunk.
+#             A REST `reviews/{id}/comments` answer has no line or side key, only `position: N`, so the line comes
+#             from the comment's diff_hunk.
 # The `evidence` subcommand and build's --evidence have their own suite, post-review-evidence.test.sh.
 # Bash 3.2 compatible (the macOS runner).
 set -euo pipefail
@@ -162,7 +162,7 @@ build_with "$STATE" "$FIX/pr.json"
 eq "0" "$(plan '.inline | length')" "the next build posts no inline finding again"
 build_with "$FIX/state.json" "$FIX/pr.json"
 
-echo "backfill: by the REST shape (line: null, side: null, position: N), no marker"
+echo "backfill: by the REST shape (no line or side key, position: N), no marker"
 backfill_with "$FIX/post-comments.rest.json"
 eq "9001 PRRT_missing_file
 9001 PRRT_missing_file" "$(issue orders-missing-file '\(.posted_comment_id) \(.thread_id)')" \
@@ -195,11 +195,34 @@ backfill_with "$TMPROOT/none.json"
 eq "0 3 true" "$(printf '%s %s %s' "$(report .matched)" "$(report '.unmatched | length')" "$(jq -r .posted "$STATE")")" \
   "no comments: nothing matched, three unmatched, the state still marked posted"
 
+echo "backfill: the line of one comment"
+# hits <comment json> <line>: how many findings match when the one finding sits on that line of f.sh.
+hits() {
+  printf '%s\n' "$1" | jq '[. + {id: 1, path: "f.sh"}]' > "$TMPROOT/one.comments.json"
+  jq -n --argjson l "$2" '{inline: [{key: "k", id: "k", path: "f.sh", line: $l}]}' > "$TMPROOT/one.plan.json"
+  printf '{"reviewers": [{"issues": [{"id": "k"}]}]}\n' > "$TMPROOT/one.state.json"
+  bash "$SCRIPT" backfill --state "$TMPROOT/one.state.json" --plan "$TMPROOT/one.plan.json" \
+    --comments "$TMPROOT/one.comments.json" --threads "$FIX/post-threads.json" | jq -r .matched
+}
+eq "0 0" "$(hits '{"diff_hunk": "@@ -10,3 +10,2 @@\n a\n-b"}' 10) $(hits '{"diff_hunk": "@@ -10,3 +10,2 @@\n a\n-b"}' 11)" \
+  "a diff_hunk that ends on a removed line (side LEFT) has no new-file line"
+eq "1 0" "$(hits '{"line": 9, "original_line": 7}' 7) $(hits '{"line": 9, "original_line": 7}' 9)" \
+  "original_line, the line at the reviewed sha, is read before line"
+eq "1" "$(hits '{"line": null, "original_line": 91, "side": "RIGHT"}' 91)" "the pulls/N/comments shape after a push (line: null) matches by original_line"
+eq "1 0" "$(hits '{"diff_hunk": "@@ -0,0 +1,100 @@\n+x\n"}' 1) $(hits '{"diff_hunk": "@@ -0,0 +1,100 @@\n+x\n"}' 2)" \
+  "a diff_hunk that ends in a newline counts no extra line"
+eq "1 0" "$(hits '{"diff_hunk": "@@ -5,2 +5,2 @@\n a\n-b\n+c\n\\ No newline at end of file"}' 6) $(hits '{"diff_hunk": "@@ -5,2 +5,2 @@\n a\n-b\n+c\n\\ No newline at end of file"}' 7)" \
+  "a \"\\ No newline at end of file\" line is not counted"
+eq "0" "$(hits '{"diff_hunk": "@@ -5,2 +5,1 @@\n a\n-b\n\\ No newline at end of file"}' 5)" \
+  "a removed line followed by \"\\ No newline at end of file\" is still a removed line"
+
 echo "backfill: inputs"
 eq 1 "$(rc_of bash "$SCRIPT" backfill --state "$STATE" --plan "$PLAN" --comments "$TMPROOT/no-such.json" --threads "$FIX/post-threads.json")" "a missing comments file exits 1"
 eq 2 "$(rc_of bash "$SCRIPT" backfill --state "$STATE" --plan "$PLAN" --comments "$TMPROOT/none.json")" "backfill with no --threads exits 2"
 eq 2 "$(rc_of bash "$SCRIPT" bogus)" "an unknown subcommand exits 2"
 eq 2 "$(rc_of bash "$SCRIPT")" "no subcommand exits 2"
+eq "#   post-review.sh hunks <pr.diff>|# Exit 0 ok, 1 bad input, 2 usage." \
+  "$(bash "$SCRIPT" 2>&1 >/dev/null | sed -n '4p;$p' | paste -sd'|' - || true)" "usage prints the header through its Exit line, and no code"
 
 echo
 echo "passed: $PASS, failed: $FAIL"
