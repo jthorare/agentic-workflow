@@ -1211,6 +1211,125 @@
               }
             ]
           }
+        },
+        {
+          "type": "run_skill",
+          "title": "Run skill",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "skill",
+              "type": "text",
+              "required": true,
+              "caption": "Skill block",
+              "advanced": false
+            },
+            {
+              "name": "repo",
+              "type": "text",
+              "required": true,
+              "caption": "Repository",
+              "advanced": false
+            },
+            {
+              "name": "inputs",
+              "type": "object",
+              "required": false,
+              "caption": "What the skill gets",
+              "advanced": false
+            },
+            {
+              "name": "timeout",
+              "type": "text",
+              "required": true,
+              "caption": "Stop after (at most 48h)",
+              "advanced": false
+            },
+            {
+              "name": "agent",
+              "type": "text",
+              "required": false,
+              "caption": "Agent",
+              "choices": [
+                {
+                  "value": "claude-code",
+                  "label": "Claude Code"
+                },
+                {
+                  "value": "codex",
+                  "label": "Codex"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "connections",
+              "type": "text list",
+              "required": false,
+              "caption": "Connections it can use",
+              "advanced": true
+            }
+          ],
+          "outputs": {
+            "outcome": "string",
+            "status": "string",
+            "branch": "string",
+            "commit": "string",
+            "sessionId": "string?",
+            "usage": "object"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "skill": "review",
+            "repo": "web",
+            "inputs": {
+              "pr": "{{trigger.number}}"
+            },
+            "timeout": "2h"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Review PRs",
+            "concurrency": "unlimited",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual"
+              },
+              {
+                "id": "review",
+                "type": "run_skill",
+                "config": {
+                  "skill": "review",
+                  "repo": "web",
+                  "inputs": {
+                    "pr": "{{trigger.number}}"
+                  },
+                  "timeout": "2h"
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "Review says {{review.outcome}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "review"
+              },
+              {
+                "from": "review",
+                "to": "tell",
+                "output": "needsChanges"
+              }
+            ]
+          }
         }
       ]
     },
