@@ -10,13 +10,15 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The boards (boards spec D14): without an id the list from the 'boards' view, oldest first; with one the board composed at read time by <see cref="OpenPrBoardComposer"/> (its stored cards with the live state of their PRs, and the open PRs
-/// no card holds as PR-only cards). SND-BOARD-404 when no board has that id; SND-API-INVALID when the id isn't an id.
+/// no card holds as PR-only cards). SND-BOARD-404 when no board has that id; SND-API-INVALID when the id isn't an id. Both reads first make the default board of each profile
+/// repo no board reads yet (<see cref="DefaultBoards"/>, issue 5044), and show it before the views hold it.
 /// </summary>
 /// <param name="views">The boards.</param>
 /// <param name="composer">Composes one board with the open PRs.</param>
+/// <param name="defaults">Makes the default boards that are missing.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer composer, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardsRequest, GetBoardsResponse>
+internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer composer, DefaultBoards defaults, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardsRequest, GetBoardsResponse>
 {
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
@@ -39,7 +41,8 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
         }
 
         var sessions = links.Value.OrderByDescending(static l => l.At).ThenBy(static l => l.Session.Value, StringComparer.Ordinal).ToList();
-        var boards = rows.Value.OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        var made = await defaults.Ensure(rows.Value, cancellationToken).ConfigureAwait(false);
+        var boards = rows.Value.Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         if (request.Board is null)
         {
             return new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions);
@@ -50,7 +53,10 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
             return SindriErrors.InvalidInput.With($"'{request.Board}' is not a board id");
         }
 
-        var composed = await composer.Compose(id, cancellationToken).ConfigureAwait(false);
+        // a default board made by this read, or one the views don't hold yet, is composed from its recorded row
+        var composed = made.FirstOrDefault(b => b.Id == id) is { } fresh
+            ? await composer.Compose(fresh, cancellationToken).ConfigureAwait(false)
+            : await composer.Compose(id, cancellationToken).ConfigureAwait(false);
         if (composed.IsError)
         {
             return composed.Error;

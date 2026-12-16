@@ -26665,3 +26665,11 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static readonly Aw.Sindri.Core.SindriErrors.BoardNameTaken -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.DefaultBoard
+const Aw.Sindri.Core.Boards.DefaultBoard.MaxName = 80 -> int
+static Aw.Sindri.Core.Boards.DefaultBoard.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.DefaultBoard.IdOf(string! repo) -> Aw.Sindri.Core.Ids.BoardId
+static Aw.Sindri.Core.Boards.DefaultBoard.For(string! repo) -> Aw.Sindri.Core.Events.BoardCreated!
+static Aw.Sindri.Core.Boards.DefaultBoard.Reads(Aw.Sindri.Core.Boards.BoardRow! board, string? repo) -> bool
+static Aw.Sindri.Core.Boards.DefaultBoard.Name(string? typed) -> string?
