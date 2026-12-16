@@ -150,7 +150,9 @@ public sealed class WorktreeManagerFlowTests
         using var rig = await WorktreeRig.Create();
         var human = WorktreeRig.Human();
         var made = (await rig.Create(human, "feat/squashed")).Value;
-        await WorktreeRig.Commit(made.Path);
+        await File.WriteAllTextAsync(Path.Combine(made.Path, "squashed.txt"), "work", Token);   // why: a real change, so the squash has something to commit (an empty commit squashes to nothing)
+        await TempGitRepo.GitIn(made.Path, "add", "squashed.txt");
+        await TempGitRepo.GitIn(made.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "work in squashed");
         _ = await rig.Repo.Git("merge", "--squash", "-q", "feat/squashed");
         _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash feat/squashed");
 
