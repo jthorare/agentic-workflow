@@ -59,6 +59,9 @@ public static partial class SandboxReasons
     /// <summary>-016: the 'git-ref' canary.</summary>
     public const string GitRef = "git-ref";
 
+    /// <summary>-016: the 'git-meta-ro' canary: a standalone clone's '.git' can't be written or renamed.</summary>
+    public const string GitMetaRo = "git-meta-ro";
+
     /// <summary>-016: the 'env' canary.</summary>
     public const string Env = "env";
 
@@ -117,7 +120,7 @@ public static partial class SandboxReasons
         (SindriErrors.LaunchSandboxUnavailable.Code, NoCgroupControllers), (SindriErrors.LaunchSandboxUnavailable.Code, NoForwarder), (SindriErrors.LaunchSandboxUnavailable.Code, UnsupportedPlatform), (SindriErrors.LaunchSandboxUnavailable.Code, NoSeatbelt),
         (SindriErrors.LaunchUnconfinable.Code, FormNone), (SindriErrors.LaunchUnconfinable.Code, FormReserved), (SindriErrors.LaunchUnconfinable.Code, ToolNotExpressible), (SindriErrors.LaunchUnconfinable.Code, BinDenied), (SindriErrors.LaunchUnconfinable.Code, PathHidden),
         (SindriErrors.LaunchUnconfinable.Code, HostNotTmux), (SindriErrors.LaunchUnconfinable.Code, WorktreeOutsideRepo), (SindriErrors.LaunchUnconfinable.Code, NoStoredPlan),
-        (SindriErrors.LaunchSelfCheckFailed.Code, FsDeny), (SindriErrors.LaunchSelfCheckFailed.Code, FsWrite), (SindriErrors.LaunchSelfCheckFailed.Code, GitRef), (SindriErrors.LaunchSelfCheckFailed.Code, Env), (SindriErrors.LaunchSelfCheckFailed.Code, Login),
+        (SindriErrors.LaunchSelfCheckFailed.Code, FsDeny), (SindriErrors.LaunchSelfCheckFailed.Code, FsWrite), (SindriErrors.LaunchSelfCheckFailed.Code, GitRef), (SindriErrors.LaunchSelfCheckFailed.Code, GitMetaRo), (SindriErrors.LaunchSelfCheckFailed.Code, Env), (SindriErrors.LaunchSelfCheckFailed.Code, Login),
         (SindriErrors.LaunchSelfCheckFailed.Code, HooksRun), (SindriErrors.LaunchSelfCheckFailed.Code, NetForward), (SindriErrors.LaunchSelfCheckFailed.Code, NetDeny),
         (SindriErrors.LaunchLoginUnavailable.Code, NoLogin), (SindriErrors.LaunchLoginUnavailable.Code, Expired), (SindriErrors.LaunchLoginUnavailable.Code, SourceUnsupported),
         (SindriErrors.LaunchGitHubTokenFailed.Code, NoKey), (SindriErrors.LaunchGitHubTokenFailed.Code, HttpStatus), (SindriErrors.LaunchGitHubTokenFailed.Code, NoNetwork),

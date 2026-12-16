@@ -11,9 +11,9 @@ internal static class GitProcess
 
     /// <summary>
     /// Runs git in <paramref name="repository"/>. <paramref name="hardened"/> is for a folder the owner just picked and Sindri has not trusted: no fsmonitor and no hooks path ('-c core.fsmonitor= -c core.hooksPath=/dev/null') and no
-    /// system config, so reading it runs nothing the folder brings.
+    /// system config, so reading it runs nothing the folder brings. <paramref name="budget"/> replaces the 30 s bound (<see cref="Timeout.InfiniteTimeSpan"/> for a checkout that must never be cut off half-made).
     /// </summary>
-    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false)
+    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null)
     {
         string[] guard = hardened ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
         var start = ChildEnvironment.Start("git", ["-C", repository, .. guard, .. args]);
@@ -38,14 +38,14 @@ internal static class GitProcess
 
         using (git)
         {
-            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, cancellationToken).ConfigureAwait(false);
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget ?? _budget, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task<GitRun> Answer(Process git, CancellationToken cancellationToken)
+    private static async Task<GitRun> Answer(Process git, TimeSpan budget, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(_budget);
+        deadline.CancelAfter(budget);
         try
         {
             var output = git.StandardOutput.ReadToEndAsync(deadline.Token);

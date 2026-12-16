@@ -235,7 +235,7 @@ trap - INT TERM HUP USR1
 jq -n --arg cwd "$PWD" --arg start "$start_iso" --arg end "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson exit "$code" \
   --arg outcome "$outcome" --argjson timedOut "$timed" --argjson interrupted "$interrupted" --arg signal "$signal" \
   '{argv: $ARGS.positional, cwd: $cwd, start: $start, end: $end, exit: $exit, outcome: $outcome, timedOut: $timedOut,
-    interrupted: $interrupted, signal: (if $signal == "" then null else $signal end)}' --args "$@" > "$dir/meta.json"
+    interrupted: $interrupted, signal: (if $signal == "" then null else $signal end)}' --args -- "$@" > "$dir/meta.json"
 
 # --- the summary -----------------------------------------------------------------------------------------------------
 # Built from the files with wc, tail and grep -m, so a log of any size costs only the lines shown.

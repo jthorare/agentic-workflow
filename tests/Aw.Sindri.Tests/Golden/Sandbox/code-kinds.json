@@ -40,6 +40,7 @@
         "fs-deny",
         "fs-write",
         "git-ref",
+        "git-meta-ro",
         "env",
         "hooks-run",
         "net-forward",

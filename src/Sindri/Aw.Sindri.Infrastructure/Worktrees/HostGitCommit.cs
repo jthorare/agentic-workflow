@@ -1,0 +1,198 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Infrastructure.Workflow;
+
+namespace Aw.Sindri.Infrastructure.Worktrees;
+
+/// <summary>
+/// The host's commit for a session (<see cref="IHostGitCommit"/>). It commits only in the worktree the launch record names, and only when that path is its own real path (no symlink along it)
+/// and git's top level. git runs with no system or global config (GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null), no hooks, no fsmonitor, no ssh, no signing, and every clean, smudge and
+/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
+/// </summary>
+/// <param name="identity">The author and committer; null reads the owner's global 'user.name' and 'user.email' once (the commit itself runs with no global config), else 'Sindri &lt;sindri@localhost&gt;'.</param>
+internal sealed class HostGitCommit((string Name, string Email)? identity = null) : IHostGitCommit
+{
+    private static readonly TimeSpan _budget = TimeSpan.FromSeconds(60);
+
+    // No system or global config, and none of git's own variables that would point it at another repo, index, helper or config.
+    private static readonly Dictionary<string, string?> _environment = new(StringComparer.Ordinal)
+    {
+        ["GIT_CONFIG_NOSYSTEM"] = "1",
+        ["GIT_CONFIG_GLOBAL"] = "/dev/null",
+        ["GIT_TERMINAL_PROMPT"] = "0",
+        ["LC_ALL"] = "C",
+        ["GIT_DIR"] = null,
+        ["GIT_WORK_TREE"] = null,
+        ["GIT_INDEX_FILE"] = null,
+        ["GIT_EXEC_PATH"] = null,
+        ["GIT_SSH_COMMAND"] = null,
+        ["GIT_EXTERNAL_DIFF"] = null,
+        ["GIT_CONFIG_COUNT"] = null,
+        ["GIT_CONFIG_PARAMETERS"] = null,
+    };
+
+    private static readonly string[] _guard =
+    [
+        "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "core.sshCommand=false", "-c", "commit.gpgsign=false", "-c", "gpg.program=false", "-c", "core.editor=false",
+    ];
+
+    public async ValueTask<Result<string>> Commit(HostGitCommitRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Validate() is { } invalid)
+        {
+            return invalid;
+        }
+
+        var worktree = request.Worktree.TrimEnd('/');
+        if (await Verify(worktree, request.Paths, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var (name, email) = await Identity(cancellationToken).ConfigureAwait(false);
+        var filters = await Run(worktree, ["config", "--local", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
+        string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. FilterGuard(filters.Exit == 0 ? filters.Output : string.Empty)];
+        var added = await Run(worktree, ["add", "--all", "--", .. request.Paths], input: null, guard, cancellationToken).ConfigureAwait(false);
+        if (added.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git add failed in {worktree}: {Reason(added)}");
+        }
+
+        var committed = await Run(worktree, ["commit", "--no-verify", "--no-edit", "-F", "-", "--", .. request.Paths], request.Message, guard, cancellationToken).ConfigureAwait(false);
+        if (committed.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git commit failed in {worktree}: {Reason(committed)}");
+        }
+
+        var head = await Run(worktree, ["rev-parse", "--verify", "HEAD^{commit}"], input: null, guard, cancellationToken).ConfigureAwait(false);
+        return head.Exit == 0 && head.Output.Length == 40 ? head.Output : SindriErrors.WorktreeGitFailed.With($"the new commit in {worktree} can't be read: {Reason(head)}");
+    }
+
+    private (string Name, string Email)? _owner = identity;
+
+    // The owner's identity, read with git's normal config (a read runs nothing); the commit runs without that config, so it is passed back as '-c' values.
+    private async ValueTask<(string Name, string Email)> Identity(CancellationToken cancellationToken)
+    {
+        if (_owner is { } known)
+        {
+            return known;
+        }
+
+        var name = await GitProcess.Run("/", ["config", "--global", "--get", "user.name"], cancellationToken).ConfigureAwait(false);
+        var email = await GitProcess.Run("/", ["config", "--global", "--get", "user.email"], cancellationToken).ConfigureAwait(false);
+        _owner = (name.Exit == 0 && name.Output.Length > 0 ? name.Output : "Sindri", email.Exit == 0 && email.Output.Length > 0 ? email.Output : "sindri@localhost");
+        return _owner.Value;
+    }
+
+    /// <summary>Why the commit is refused: the worktree is reached through a symlink, is not git's top level, or a path goes through a symlink. Null when it may go on.</summary>
+    private static async Task<Error?> Verify(string worktree, IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(worktree) || !string.Equals(RealPath.Of(worktree), worktree, StringComparison.Ordinal))
+        {
+            return SindriErrors.WorktreeInvalid.With($"{worktree} is not a folder reached without a symlink");
+        }
+
+        var top = await Run(worktree, ["rev-parse", "--show-toplevel"], input: null, _guard, cancellationToken).ConfigureAwait(false);
+        if (top.Exit != 0 || !string.Equals(top.Output, worktree, StringComparison.Ordinal))
+        {
+            return SindriErrors.WorktreeInvalid.With($"{worktree} is not the top level of a git worktree");
+        }
+
+        return paths.FirstOrDefault(p => ThroughLink(worktree, p)) is { } linked
+            ? SindriErrors.WorktreeInvalid.With($"'{linked}' goes through a symlink; name the files inside the worktree itself")
+            : null;
+    }
+
+    // Each folder between the worktree and the file must be a real folder: a link would let a commit read outside the worktree.
+    private static bool ThroughLink(string worktree, string path)
+    {
+        var current = worktree;
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var part in parts[..^1])
+        {
+            current = current + "/" + part;
+            if (new DirectoryInfo(current) is { Exists: true, LinkTarget: not null } || new FileInfo(current).LinkTarget is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>'-c filter.&lt;name&gt;.clean=' and the rest for every filter driver the repo's config names, so none of its commands runs (an empty command is no filter).</summary>
+    internal static IEnumerable<string> FilterGuard(string names)
+    {
+        var drivers = names.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(static n => n.StartsWith("filter.", StringComparison.Ordinal) && n.LastIndexOf('.') is var dot and > 7 ? n[7..dot] : null)
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal);
+        foreach (var driver in drivers)
+        {
+            foreach (var key in new[] { "clean=", "smudge=", "process=", "required=false" })
+            {
+                yield return "-c";
+                yield return $"filter.{driver}.{key}";
+            }
+        }
+    }
+
+    private static async Task<GitRun> Run(string worktree, string[] args, string? input, IReadOnlyList<string> guard, CancellationToken cancellationToken)
+    {
+        var start = ChildEnvironment.Start("git", ["-C", worktree, .. guard, .. args], _environment);
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.RedirectStandardInput = true;
+        Process? git;
+        try
+        {
+            git = Process.Start(start);
+        }
+        catch (Win32Exception e) // boundary: no git on PATH is an expected failure the caller reports
+        {
+            return new GitRun(-1, string.Empty, $"git can't run: {e.Message}");
+        }
+
+        using (git)
+        {
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, input, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<GitRun> Answer(Process git, string? input, CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(_budget);
+        try
+        {
+            if (input is not null)
+            {
+                await git.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
+            }
+
+            git.StandardInput.Close();
+            var output = git.StandardOutput.ReadToEndAsync(deadline.Token);
+            var error = git.StandardError.ReadToEndAsync(deadline.Token);
+            await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+            return new GitRun(git.ExitCode, (await output.ConfigureAwait(false)).Trim(), await error.ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            git.Kill();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            return new GitRun(-1, string.Empty, "git didn't answer within 60 s");
+        }
+    }
+
+    private static string Reason(GitRun run) => run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(CultureInfo.InvariantCulture);
+}

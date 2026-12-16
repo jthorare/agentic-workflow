@@ -12,9 +12,17 @@ internal sealed partial class WorkflowsPageViewModel
 
     public string EvolutionNote { get; private set => Set(ref field, value); } = string.Empty;
 
+    private LinkLaunch EvolutionLaunch => field ??= new LinkLaunch(() => Evolution.Launcher);
+
     internal async Task OpenEvolution(CancellationToken cancellationToken)
     {
-        var opened = Evolution.EvolutionReport is { } path && await Evolution.Launcher.OpenFile(path, cancellationToken).ConfigureAwait(true);
+        if (Evolution.EvolutionReport is not { } path)
+        {
+            EvolutionNote = Labels.EvolutionMissing;
+            return;
+        }
+
+        var opened = await EvolutionLaunch.OpenPath(path, cancellationToken).ConfigureAwait(true);
         EvolutionNote = opened ? string.Empty : Labels.EvolutionMissing;
     }
 }
