@@ -26465,3 +26465,8 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Sessions.FleetStateFile.Env.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Sessions.FleetStateFile.Env.init -> void
+Aw.Sindri.Core.Sessions.RexBlockId
+const Aw.Sindri.Core.Sessions.RexBlockId.MaxLength = 128 -> int
+static Aw.Sindri.Core.Sessions.RexBlockId.IsValid(string? value) -> bool

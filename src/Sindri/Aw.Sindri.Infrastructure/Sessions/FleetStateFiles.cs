@@ -18,6 +18,7 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
 {
     internal const string Marker = ".aw-fleet";
     internal const int MaxPerProvider = 512;
+    private const string RexBlockName = "REX_BLOCK";
     internal static readonly TimeSpan Retention = TimeSpan.FromHours(24);
 
     private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(SessionsJsonContext.Default);
@@ -141,6 +142,7 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
             Transcript = d.Transcript,
             AgentPid = d.AgentPid,
             AgentStartTicks = d.AgentStartTicks,
+            Env = d.Env is null ? new Dictionary<string, string>(StringComparer.Ordinal) : EnvironmentAllowlist.Filter(d.Env.Where(static e => !string.Equals(e.Key, RexBlockName, StringComparison.Ordinal) || RexBlockId.IsValid(e.Value))),
         };
     }
 
