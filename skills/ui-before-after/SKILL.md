@@ -1,6 +1,6 @@
 ---
 name: ui-before-after
-description: Use when a vitalizecare/web-app PR or branch changes what users see (an app screen or a Storybook component) and needs before|after proof - labelled main vs PR crops, recordings, accessibility or pixel checks, Figma parity, or staff and manager views. Use it whenever someone asks for screenshots, a before/after or proof table for a PR body, or wants to show a UI change to a reviewer, even if they don't name the skill.
+description: Use when a vitalizecare/web-app PR or branch changes what users see (an app screen or a Storybook component) and needs before|after proof - labelled main vs PR crops, recordings, accessibility or pixel checks, Figma parity, or staff and manager views. Use it whenever someone asks for screenshots, a before/after or proof table for a PR body, or wants to show a UI change to a reviewer.
 argument-hint: "<pr-number-or-issue-id> [--storybook] [--axe] [--pixel] [--record] [--down]"
 allowed-tools: Bash(bash *), Bash(git *), Bash(gh *), Bash(node *), Bash(curl *), Agent, SendMessage, Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
