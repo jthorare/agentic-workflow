@@ -711,7 +711,7 @@ test_claude_prune_removes_the_retired_marketplace() {
   echo "$out" | has "marketplace compound-engineering-plugin: kept (cached-only@compound-engineering-plugin" || fail "a cached-only plugin should keep the marketplace: $out"
   rm -rf "$cache/compound-engineering-plugin/cached-only"
   # installed_plugins.json's top-level .plugins is not read from settings.json, and .enabledPlugins not from installed.
-  jq '.enabledPlugins = {} | .plugins = {"x@compound-engineering-plugin": true}' "$SANDBOX/s.bak" >"$s"
+  jq 'del(.enabledPlugins) | .plugins = {"x@compound-engineering-plugin": true}' "$SANDBOX/s.bak" >"$s"
   out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
   ! echo "$out" | has "x@compound-engineering-plugin" || fail "settings.json .plugins must not count: $out"
   cp "$SANDBOX/s.bak" "$s"
