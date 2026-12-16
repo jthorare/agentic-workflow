@@ -157,6 +157,9 @@ check "$T"; expect_rc "a full path through a variable, without the call, fails" 
 expect_out "the script is named by its path under the skill" '^skills/demo/SKILL\.md: runs skills/demo/scripts/run\.sh but .* call names scripts/run\.sh'
 expect_no_out "a toolkit script outside the skill is not a finding" 'locks\.sh'
 
+T="$(planted via-var-full-path-quote "$SET_TK"$'\n''bash "$TK"/skills/demo/scripts/run.sh go')"
+check "$T"; expect_rc "a full path through a variable with the quote closed before the slash, without the call, fails" 1
+
 T="$(planted via-dotdot 'SHARED_DIR="'"$TK"'/skills/_shared"'$'\n''X="$SHARED_DIR/../demo"'$'\n''bash "$X/scripts/run.sh"; source "$SHARED_DIR/repo-slug.sh"')"
 check "$T"; expect_rc "a variable set as \$SHARED_DIR/../<name>, without the call, fails" 1
 expect_out "the script is named" 'runs \$X/scripts/run\.sh but .* call names scripts/run\.sh'

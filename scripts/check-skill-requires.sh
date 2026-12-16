@@ -86,7 +86,10 @@ has_opening() {
 #   - the full path ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/DIR/<rel>: how is DIR, rel is the path under DIR
 # A variable set through ONE other variable is followed (#5053): with `TK="${AW_TOOLKIT:-...}"`, `X="$TK/DIR/scripts"` makes X
 # a NAME, and `$TK/DIR/<rel>` is a full path. `/<part>/..` is folded first, so `"$SHARED_DIR/../<name>"` works too. Limit: one
-# level only. A variable set through a variable that is itself set through a variable is not seen.
+# level only. A variable set through a variable that is itself set through a variable is not seen. A name keeps every
+# value it is ever set to, so a later `OUT="$AW_DIR/out"` does not clear an earlier `OUT="$S/tmp"` (no real skill does
+# this). A variable that holds a folder under the skill (`W="$S/whiteboard"`) is a NAME like any other, so the call
+# must name the script under W (`require-scripts.sh "$W" render.ts`), not `whiteboard/render.ts`.
 # The quote may close before the slash: `"$S"/<rel>`. <rel> ends in .sh, .py, .mjs, .js or .ts.
 own_scripts() {
   perl -e '
