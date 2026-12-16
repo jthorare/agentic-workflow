@@ -3435,3 +3435,25 @@ static Aw.Meta.Core.Routing.RouteModelHint.operator ==(Aw.Meta.Core.Routing.Rout
 Aw.Meta.Core.Coordination.ModelSwitchConfirm
 static Aw.Meta.Core.Coordination.ModelSwitchConfirm.IsShown(string! capture) -> bool
 static Aw.Meta.Core.Coordination.ModelSwitchConfirm.YesSelected(string! capture) -> bool
+Aw.Meta.Core.Watch.PrReview
+Aw.Meta.Core.Watch.PrReview.At.get -> System.DateTimeOffset?
+Aw.Meta.Core.Watch.PrReview.At.init -> void
+Aw.Meta.Core.Watch.PrReview.Author.get -> string?
+Aw.Meta.Core.Watch.PrReview.Author.init -> void
+Aw.Meta.Core.Watch.PrReview.<Clone>$() -> Aw.Meta.Core.Watch.PrReview!
+Aw.Meta.Core.Watch.PrReview.Decision.get -> string!
+Aw.Meta.Core.Watch.PrReview.Decision.init -> void
+Aw.Meta.Core.Watch.PrReview.Deconstruct(out string! Decision, out string? Author, out string? State, out System.DateTimeOffset? At) -> void
+Aw.Meta.Core.Watch.PrReview.Equals(Aw.Meta.Core.Watch.PrReview? other) -> bool
+Aw.Meta.Core.Watch.PrReview.PrReview(string! Decision, string? Author, string? State, System.DateTimeOffset? At) -> void
+Aw.Meta.Core.Watch.PrReview.State.get -> string?
+Aw.Meta.Core.Watch.PrReview.State.init -> void
+Aw.Meta.Core.Watch.PrView.Review.get -> Aw.Meta.Core.Watch.PrReview?
+Aw.Meta.Core.Watch.PrView.Review.init -> void
+Aw.Meta.Core.Watch.WatchedPr.Review.get -> Aw.Meta.Core.Watch.PrReview?
+Aw.Meta.Core.Watch.WatchedPr.Review.init -> void
+override Aw.Meta.Core.Watch.PrReview.Equals(object? obj) -> bool
+override Aw.Meta.Core.Watch.PrReview.GetHashCode() -> int
+override Aw.Meta.Core.Watch.PrReview.ToString() -> string!
+static Aw.Meta.Core.Watch.PrReview.operator !=(Aw.Meta.Core.Watch.PrReview? left, Aw.Meta.Core.Watch.PrReview? right) -> bool
+static Aw.Meta.Core.Watch.PrReview.operator ==(Aw.Meta.Core.Watch.PrReview? left, Aw.Meta.Core.Watch.PrReview? right) -> bool
