@@ -293,8 +293,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
      the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
      findings on one `path` that got the same id, by the rule of item 2.
-   - After `--run`, pass each finding of this run on the same `path` that has a line, as `<lens id>@<line>`, this
-     finding included. Pass the same list on each call for that `path`. A finding with no line gets no `--run`.
+   - After `--run`, pass each finding of this run on the same `path` as `<lens id>@<line>`, this finding included.
+     A finding with no line goes in as `<lens id>@`. Pass the same list on every call for that `path`.
    - After `--other`, pass the ids that belong to another `path`: `$other` from the state file, then each id the
      script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
      `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front

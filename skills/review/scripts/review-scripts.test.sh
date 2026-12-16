@@ -478,6 +478,28 @@ got="$(fid id a.sh x --line 14 s10=x@10 s20=x@20 --run x@14)"
 if [ "$got" = s10 ]; then ok; else bad "saved lens ids, tie goes to the smaller shift: got '$got', want s10"; fi
 got="$(fid id a.sh x --line 15 s10=x@10 s20=x@20 --run x@15)"
 if [ "$got" = s20 ]; then ok; else bad "saved lens ids, tie on the shift size goes to the negative one: got '$got', want s20"; fi
+# A finding with no line is in --run as `x@`. It pairs with a saved entry with no line, and the finding with a line
+# keeps its own entry, in both call orders. Saved e0 at 10 and e1 with no line; this run has x at 12 and x with no line.
+for order in lined nolined; do
+  if [ "$order" = lined ]; then
+    a="$(fid id a.sh x --line 12 e0=x@10 e1=x@ --run x@12 x@)"
+    b="$(fid id a.sh x e0=x@10 e1=x@ --seen "$a@12" --run x@12 x@)"
+  else
+    b="$(fid id a.sh x e0=x@10 e1=x@ --run x@12 x@)"
+    a="$(fid id a.sh x --line 12 e0=x@10 e1=x@ --seen "$b@" --run x@12 x@)"
+  fi
+  if [ "$a" = e0 ] && [ "$b" = e1 ]; then ok; else bad "no-line finding, $order call first: got line 12 '$a' and no line '$b', want e0 and e1"; fi
+done
+# A finding with no line and no saved entry with no line gets a new id, never the id of an entry with a line.
+got="$(fid id a.sh x e0=x@10 --run x@12 x@)"
+if [ "$got" = a-x ]; then ok; else bad "no-line finding with no saved no-line entry: got '$got', want a-x"; fi
+got="$(fid id a.sh x e0=x@10 --run x@)"
+if [ "$got" = a-x ]; then ok; else bad "no-line finding beside an unpaired lined entry: got '$got', want a-x"; fi
+# A --run list that doesn't name this finding is a usage error.
+rc=0; bash "$HERE/finding-id.sh" id a.sh x e0=x@10 --run x@12 >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "no-line call, --run without x@: exit $rc, want 2"; fi
+rc=0; bash "$HERE/finding-id.sh" id a.sh x --line 3 e0=x@10 --run x@12 x@ >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "lined call, --run without x@3: exit $rc, want 2"; fi
 # No --run: the nearest saved line still picks the id.
 got="$(fid id x.sh x --line 16 x-x=x@10 x-x-2=x@20)"
 if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no --run takes the nearest line: got '$got'"; fi

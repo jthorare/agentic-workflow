@@ -6,7 +6,7 @@
 # for the same problem gets its folder in front: <folder-slug>-<file-slug>-<problem-slug> (rule 4 of `id`).
 #
 # Usage: finding-id.sh file-slug PATH
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -16,7 +16,7 @@
 #   4. Nothing left (a name of punctuation only): the slug is `file`.
 #   a.test.sh -> a-test, a.g.cs -> a-g, .env.example -> env-example, Foo_Bar.cs -> foo-bar, dir/x.y.z.md -> x-y-z
 #
-# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...] prints the id to store for a lens finding on PATH.
+# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -34,7 +34,8 @@
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
 #   Each --run LENS@LINE is one finding this run has on PATH, as its lens id and its line: every finding of the run on
-#   PATH, this one included, in any order. It needs --line, and LENS_ID@N must be one of them. Rule 2a reads it.
+#   PATH, this one included, in any order. A finding with no line is `LENS@`. LENS_ID@N must be one of them, or
+#   LENS_ID@ for a call with no --line. Rule 2a reads it.
 #   A known id of PATH may have folder slugs in front, put there by rule 4 on an earlier call. It is read without
 #   them too: on src/b/index.ts, `b-index-x` and `src-b-index-x` are read as `index-x`.
 #   The answer is the first of rules 1 to 3 that applies, and rule 4 then checks it:
@@ -63,8 +64,11 @@
 #              smaller shift size, then to the negative shift.
 #         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
-#         Every call reads the same --run, so the pairs don't depend on the call order. A finding left without a
-#         pair, or whose entry a seen id took, takes the first free entry with an empty LINE, in the order given.
+#         Every call reads the same --run, so the pairs don't depend on the call order. The run's findings with no
+#         line take the entries with an empty LINE, in the order given: with M such findings, the first M such
+#         entries. They never take an entry with a LINE, and with none free they get a new id. A finding with a line
+#         left without a pair, or whose entry a seen id took, takes the first free entry with an empty LINE after
+#         those M, in the order given.
 #         Without --run, the free entry whose LINE is nearest N wins, a tie goes to the lower LINE, and an entry with
 #         an empty LINE, or a call with no N, comes after every entry with a known distance, in the order given.
 #         So `x`, `x` and `x-sh` on x.sh at lines 1, 5 and 9 get their run 1 ids back in any call or state file
@@ -114,7 +118,7 @@ file_slug() { # path -> the file slug
   printf '%s' "${s:-file}"
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...]"
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
@@ -122,7 +126,7 @@ case "$cmd" in
     file_slug "$1"; echo
     ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
     line="" saved="" lensed="" seen="" other="" run="" mode=saved
@@ -154,7 +158,7 @@ case "$cmd" in
     done
     [ -n "$lens" ] || die "LENS_ID has no letter or digit"
     if [ -n "$run" ]; then
-      case "$line" in "" | *[!0-9]*) die "--run needs --line N" ;; esac
+      case "$line" in *[!0-9]*) die "--run needs a number for --line" ;; esac
       case "
 $run" in *"
 $lens@$line
@@ -305,8 +309,12 @@ $1
       return 0
     }
     # Rule 2a with --run: pair this lens id's findings and entries by the line shift most of them share.
-    if [ -n "$run" ]; then
-      peers="$(printf '%s' "$run" | sed -n "s/^$lens@//p" | sort -n)"
+    # The run's findings of this lens id with no line. They take the first that many entries with no line, in the
+    # order given, and a finding with a line never takes one of those.
+    nolines=0
+    if [ -n "$run" ]; then nolines="$(printf '%s' "$run" | grep -c -x -F -- "$lens@" || true)"; fi
+    if [ -n "$run" ] && [ -n "$line" ]; then
+      peers="$(printf '%s' "$run" | sed -n "s/^$lens@\([0-9][0-9]*\)\$/\1/p" | sort -n)"
       ents="$(printf '%s' "$lensed" | while IFS= read -r entry; do
         [ -n "$entry" ] || continue
         rest="${entry#*=}" at="${rest##*@}"
@@ -359,14 +367,20 @@ $1
     fi
     # Rule 2a: the free entry with this lens id whose line is nearest N; a tie goes to the lower line, and an entry
     # with no line (or a call with no N) comes after every entry with a known distance, in the order given. With
-    # --run, only the entries with no line are left to pick from here.
-    pick="" pick_d="" pick_at=""
+    # --run, only the entries with no line are left to pick from here: a finding with no line takes one of the first
+    # `nolines` of them, and a finding with a line one of the rest.
+    pick="" pick_d="" pick_at="" k=0
     while IFS= read -r entry; do
       [ -n "$entry" ] || continue
       id="${entry%%=*}" rest="${entry#*=}"
       at="${rest##*@}"
-      if [ "$(slug "${rest%@*}")" != "$lens" ] || ! free "$id"; then continue; fi
-      if [ -n "$run" ] && [ -n "$at" ]; then continue; fi
+      [ "$(slug "${rest%@*}")" = "$lens" ] || continue
+      if [ -n "$run" ]; then
+        [ -z "$at" ] || continue
+        k=$((k + 1))
+        if [ -z "$line" ]; then [ "$k" -le "$nolines" ] || continue; else [ "$k" -gt "$nolines" ] || continue; fi
+      fi
+      free "$id" || continue
       d=""
       case "$line:$at" in
         *[!0-9:]* | :* | *:) ;;
