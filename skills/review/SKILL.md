@@ -89,6 +89,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -98,6 +99,9 @@ fi
 bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {number} --out "$R" \
   ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
 ```
+
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: review
+nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 `prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes
 `{number}.patch`, `{number}-diffstat.txt`, `{number}-files.txt` and `{number}-diff-index.txt` (each file's first and
@@ -120,8 +124,9 @@ R="$AW_DIR/reviews"
 bash "$S/collect-rules.sh" --base "{base_sha}" --diffstat "$R/{number}-diffstat.txt" --out "$R/{number}-rules.md"
 : > "$R/{number}-learnings.txt"
 [ -f "$R/learnings.md" ] && tail -n 30 "$R/learnings.md" > "$R/{number}-learnings.txt"
-ls -1dt "$AW_DIR/verification/"*/ 2>/dev/null | head -1   # newest pack.json dir
-ls -1dt "$AW_DIR/design/verify/"*/ 2>/dev/null | head -1  # newest comparison-report.json dir
+E="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts"
+bash "$E/evidence-select.sh" pick --root "$AW_DIR/verification" --pr {number} --branch "{headRefName}" --head "{head_sha}"   # this PR's pack.json dir
+bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} --branch "{headRefName}" --head "{head_sha}"  # this PR's comparison-report.json dir
 ```
 
 `{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
@@ -130,11 +135,15 @@ them with `git show <base>:<path>`, never from the working tree. A PR can't weak
 it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
 at 40 KB. The bundle lists rule files the PR edits at the end, as data.
 
-`learnings.md` is append-only and `/addressReview` writes it. Each line is `CAUGHT` or `FALSE_POSITIVE` for one earlier
-finding. This run reads it and never writes it.
+This run reads `learnings.md` and never writes it. Its line formats and its writer:
+`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
+
+`evidence-select.sh pick` prints a run folder only when its record names this PR, its head branch or its head commit
+(`_shared/evidence-pack.md`, "The pack of a PR"). An empty line means no run on record proves this PR. Never give the
+lenses the newest folder in its place: that folder can prove another PR.
 
 The evidence paths become `{evidence}` for the lenses: the `pack.json` and `comparison-report.json` paths, or the
-literal `none`. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
+literal `none` when both lines are empty. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
 
 ## Step 4: Route by size and surface
 
@@ -261,7 +270,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 
 ## Step 8: Write the state file
 
-Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every field name below.
+Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every field name below. Each field's meaning,
+writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
 ```json
 {
@@ -310,7 +320,7 @@ Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every 
 
 - `lenses` lists every subagent that ran: lens names, `formal-check` and `verifier`.
 - Each `reviewers[]` entry is one lens. A merged finding sits under the lens whose `id` it kept.
-- `line` is the line in the new version of the file. An older file may carry `diff_position` instead; leave it there.
+- An older file may carry `diff_position` in place of `line`; leave it there.
 
 **Re-runs.** When the file exists, set `review_run` to the old value + 1 and `previous_run_finding_count` to the old
 total finding count. Then carry old findings over:

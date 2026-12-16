@@ -30,8 +30,7 @@ public sealed class HostGitCommitTests : IAsyncLifetime
         var hooks = Path.Combine(_repo.Path, ".git", "hooks");
         _ = Directory.CreateDirectory(hooks);
         var hook = Path.Combine(hooks, "pre-commit");
-        await File.WriteAllTextAsync(hook, $"#!/bin/sh\ntouch '{_marker}'\n", Token);
-        File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _ = ExecutableScript.Write(hook, $"touch '{_marker}'\n");
         _ = await _repo.Git("config", "core.hooksPath", hooks);
         _ = await _repo.Git("config", "core.fsmonitor", $"touch '{_marker}'; true");
         _ = await _repo.Git("config", "filter.evil.clean", $"touch '{_marker}'; cat");

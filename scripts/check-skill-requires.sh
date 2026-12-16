@@ -17,6 +17,9 @@
 #     skill that already has the opening, or that does not exist, is a finding, so the list only shrinks
 #   - a skill with a block.yaml (a Sindri block) has `AW_RESULT_FILE` and `waiting` in its Result block: under AW_RESULT_SKILL it
 #     writes the result there and hands a question back as `waiting`, never a picker (skill-flows spec §3.3)
+#   - every script the SKILL.md runs from its own toolkit directory, written `$S/<path>.sh|.py|.mjs|.js|.ts`, is named on a line
+#     that calls skills/_shared/require-scripts.sh (one line, no `\` continuation), so a toolkit checkout older than the skill
+#     stops the run with one message before the first script (#4993)
 # A skills/ directory without a SKILL.md (_shared, the preamble files) is not a skill.
 # Usage: scripts/check-skill-requires.sh [--root DIR] [--skip-bins]
 set -uo pipefail
@@ -128,6 +131,11 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       grep -qF -- "$word" <<<"$block_text" || finding "$skill_md" "has a block.yaml but its Result block never mentions $word (under AW_RESULT_SKILL it writes AW_RESULT_FILE and hands a question back as waiting)"
     done
   fi
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    awk -v rel="$rel" 'index($0, "require-scripts.sh") { n = split($0, w, /[[:space:]"\047`]+/); for (i = 1; i <= n; i++) if (w[i] == rel) found = 1 } END { exit !found }' "$skill_md" \
+      || finding "$skill_md" "runs \$S/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call after S is set; #4993)"
+  done < <(perl -ne 'print "$1\n" while m{\$S/([A-Za-z0-9_./-]+\.(?:sh|py|mjs|js|ts))(?![A-Za-z0-9_-])}g' "$skill_md" | sort -u)
   case "$UNSWEPT" in
     *" $dir "*) ;;
     *) has_opening "$skill_md" || finding "$skill_md" "the opening (before the first ## heading) does not run the Result block's gate: add the opening line from skills/_shared/output-contract.md" ;;
