@@ -1528,3 +1528,111 @@ static Aw.CodeIndex.Core.Facade.IndexBuildFiles.From(string! line) -> Aw.CodeInd
 static Aw.CodeIndex.Core.Facade.IndexBuildFiles.Newest(System.Collections.Generic.IEnumerable<string!>! lines) -> Aw.CodeIndex.Core.Facade.IndexBuildFiles?
 static Aw.CodeIndex.Core.Facade.IndexBuildFiles.operator !=(Aw.CodeIndex.Core.Facade.IndexBuildFiles? left, Aw.CodeIndex.Core.Facade.IndexBuildFiles? right) -> bool
 static Aw.CodeIndex.Core.Facade.IndexBuildFiles.operator ==(Aw.CodeIndex.Core.Facade.IndexBuildFiles? left, Aw.CodeIndex.Core.Facade.IndexBuildFiles? right) -> bool
+Aw.CodeIndex.Core.Model.ChangedFile
+Aw.CodeIndex.Core.Model.ChangedFile.<Clone>$() -> Aw.CodeIndex.Core.Model.ChangedFile!
+Aw.CodeIndex.Core.Model.ChangedFile.AddedLines.get -> System.Collections.Generic.IReadOnlyList<int>!
+Aw.CodeIndex.Core.Model.ChangedFile.AddedLines.init -> void
+Aw.CodeIndex.Core.Model.ChangedFile.ChangedFile(string! Path, bool Deleted, System.Collections.Generic.IReadOnlyList<int>! AddedLines) -> void
+Aw.CodeIndex.Core.Model.ChangedFile.Deconstruct(out string! Path, out bool Deleted, out System.Collections.Generic.IReadOnlyList<int>! AddedLines) -> void
+Aw.CodeIndex.Core.Model.ChangedFile.Deleted.get -> bool
+Aw.CodeIndex.Core.Model.ChangedFile.Deleted.init -> void
+Aw.CodeIndex.Core.Model.ChangedFile.Equals(Aw.CodeIndex.Core.Model.ChangedFile? other) -> bool
+Aw.CodeIndex.Core.Model.ChangedFile.Path.get -> string!
+Aw.CodeIndex.Core.Model.ChangedFile.Path.init -> void
+Aw.CodeIndex.Core.Model.RepoChanges
+Aw.CodeIndex.Core.Model.RepoChanges.<Clone>$() -> Aw.CodeIndex.Core.Model.RepoChanges!
+Aw.CodeIndex.Core.Model.RepoChanges.Base.get -> Aw.CodeIndex.Core.Values.CommitSha
+Aw.CodeIndex.Core.Model.RepoChanges.Base.init -> void
+Aw.CodeIndex.Core.Model.RepoChanges.Deconstruct(out Aw.CodeIndex.Core.Values.CommitSha Base, out Aw.CodeIndex.Core.Values.CommitSha Head, out System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ChangedFile!>! Files) -> void
+Aw.CodeIndex.Core.Model.RepoChanges.Equals(Aw.CodeIndex.Core.Model.RepoChanges? other) -> bool
+Aw.CodeIndex.Core.Model.RepoChanges.Files.get -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ChangedFile!>!
+Aw.CodeIndex.Core.Model.RepoChanges.Files.init -> void
+Aw.CodeIndex.Core.Model.RepoChanges.Head.get -> Aw.CodeIndex.Core.Values.CommitSha
+Aw.CodeIndex.Core.Model.RepoChanges.Head.init -> void
+Aw.CodeIndex.Core.Model.RepoChanges.RepoChanges(Aw.CodeIndex.Core.Values.CommitSha Base, Aw.CodeIndex.Core.Values.CommitSha Head, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ChangedFile!>! Files) -> void
+Aw.CodeIndex.Core.Ports.IIndexReader.ShapeMatches(Aw.CodeIndex.Core.Ports.ShapeProbe! probe, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.CloneCandidates!>!>
+Aw.CodeIndex.Core.Ports.IRepoDiff
+Aw.CodeIndex.Core.Ports.IRepoDiff.Changes(string! path, string? baseRef, string? headRef, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.RepoChanges!>!>
+Aw.CodeIndex.Core.Ports.IRepoDiff.MainCheckout(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.CodeIndex.Core.Ports.IRepoDiff.Text(string! path, Aw.CodeIndex.Core.Values.CommitSha commit, string! file, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.CodeIndex.Core.Ports.ShapeProbe
+Aw.CodeIndex.Core.Ports.ShapeProbe.<Clone>$() -> Aw.CodeIndex.Core.Ports.ShapeProbe!
+Aw.CodeIndex.Core.Ports.ShapeProbe.BandKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.CodeIndex.Core.Ports.ShapeProbe.BandKeys.init -> void
+Aw.CodeIndex.Core.Ports.ShapeProbe.Deconstruct(out string! ShapeHash, out System.ReadOnlyMemory<byte> MinHash, out System.Collections.Generic.IReadOnlyList<string!>! BandKeys, out int MinTokens) -> void
+Aw.CodeIndex.Core.Ports.ShapeProbe.Equals(Aw.CodeIndex.Core.Ports.ShapeProbe? other) -> bool
+Aw.CodeIndex.Core.Ports.ShapeProbe.MinHash.get -> System.ReadOnlyMemory<byte>
+Aw.CodeIndex.Core.Ports.ShapeProbe.MinHash.init -> void
+Aw.CodeIndex.Core.Ports.ShapeProbe.MinTokens.get -> int
+Aw.CodeIndex.Core.Ports.ShapeProbe.MinTokens.init -> void
+Aw.CodeIndex.Core.Ports.ShapeProbe.ShapeHash.get -> string!
+Aw.CodeIndex.Core.Ports.ShapeProbe.ShapeHash.init -> void
+Aw.CodeIndex.Core.Ports.ShapeProbe.ShapeProbe(string! ShapeHash, System.ReadOnlyMemory<byte> MinHash, System.Collections.Generic.IReadOnlyList<string!>! BandKeys, int MinTokens) -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.<Clone>$() -> Aw.CodeIndex.Core.Similarity.DuplicateFinding!
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Deconstruct(out string! Slug, out string! Path, out int Line, out string! Symbol, out string! ExistingPath, out int ExistingLine, out string! ExistingSymbol, out double Similarity, out Aw.CodeIndex.Core.Similarity.DuplicateKind Kind, out Aw.CodeIndex.Core.Similarity.DuplicateSeverity Severity) -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.DuplicateFinding(string! Slug, string! Path, int Line, string! Symbol, string! ExistingPath, int ExistingLine, string! ExistingSymbol, double Similarity, Aw.CodeIndex.Core.Similarity.DuplicateKind Kind, Aw.CodeIndex.Core.Similarity.DuplicateSeverity Severity) -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Equals(Aw.CodeIndex.Core.Similarity.DuplicateFinding? other) -> bool
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.ExistingLine.get -> int
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.ExistingLine.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.ExistingPath.get -> string!
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.ExistingPath.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.ExistingSymbol.get -> string!
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.ExistingSymbol.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Kind.get -> Aw.CodeIndex.Core.Similarity.DuplicateKind
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Kind.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Line.get -> int
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Line.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Path.get -> string!
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Path.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Severity.get -> Aw.CodeIndex.Core.Similarity.DuplicateSeverity
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Severity.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Similarity.get -> double
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Similarity.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Slug.get -> string!
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Slug.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Symbol.get -> string!
+Aw.CodeIndex.Core.Similarity.DuplicateFinding.Symbol.init -> void
+Aw.CodeIndex.Core.Similarity.DuplicateJudge
+Aw.CodeIndex.Core.Similarity.DuplicateKind
+Aw.CodeIndex.Core.Similarity.DuplicateKind.Logic = 0 -> Aw.CodeIndex.Core.Similarity.DuplicateKind
+Aw.CodeIndex.Core.Similarity.DuplicateKind.Test = 1 -> Aw.CodeIndex.Core.Similarity.DuplicateKind
+Aw.CodeIndex.Core.Similarity.DuplicateRules
+Aw.CodeIndex.Core.Similarity.DuplicateSeverity
+Aw.CodeIndex.Core.Similarity.DuplicateSeverity.Blocking = 0 -> Aw.CodeIndex.Core.Similarity.DuplicateSeverity
+Aw.CodeIndex.Core.Similarity.DuplicateSeverity.Issue = 1 -> Aw.CodeIndex.Core.Similarity.DuplicateSeverity
+Aw.CodeIndex.Core.Similarity.DuplicateSeverity.Suggestion = 2 -> Aw.CodeIndex.Core.Similarity.DuplicateSeverity
+const Aw.CodeIndex.Core.CodeIndexRules.MaxDiffFileBytes = 2097152 -> int
+const Aw.CodeIndex.Core.CodeIndexRules.MaxDuplicateCandidates = 20 -> int
+const Aw.CodeIndex.Core.CodeIndexRules.MinDuplicateTokens = 25 -> int
+const Aw.CodeIndex.Core.Similarity.DuplicateJudge.OverlapFloor = 0.25 -> double
+override Aw.CodeIndex.Core.Model.ChangedFile.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Model.ChangedFile.GetHashCode() -> int
+override Aw.CodeIndex.Core.Model.ChangedFile.ToString() -> string!
+override Aw.CodeIndex.Core.Model.RepoChanges.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Model.RepoChanges.GetHashCode() -> int
+override Aw.CodeIndex.Core.Model.RepoChanges.ToString() -> string!
+override Aw.CodeIndex.Core.Ports.ShapeProbe.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Ports.ShapeProbe.GetHashCode() -> int
+override Aw.CodeIndex.Core.Ports.ShapeProbe.ToString() -> string!
+override Aw.CodeIndex.Core.Similarity.DuplicateFinding.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Similarity.DuplicateFinding.GetHashCode() -> int
+override Aw.CodeIndex.Core.Similarity.DuplicateFinding.ToString() -> string!
+static Aw.CodeIndex.Core.Model.ChangedFile.operator !=(Aw.CodeIndex.Core.Model.ChangedFile? left, Aw.CodeIndex.Core.Model.ChangedFile? right) -> bool
+static Aw.CodeIndex.Core.Model.ChangedFile.operator ==(Aw.CodeIndex.Core.Model.ChangedFile? left, Aw.CodeIndex.Core.Model.ChangedFile? right) -> bool
+static Aw.CodeIndex.Core.Model.RepoChanges.operator !=(Aw.CodeIndex.Core.Model.RepoChanges? left, Aw.CodeIndex.Core.Model.RepoChanges? right) -> bool
+static Aw.CodeIndex.Core.Model.RepoChanges.operator ==(Aw.CodeIndex.Core.Model.RepoChanges? left, Aw.CodeIndex.Core.Model.RepoChanges? right) -> bool
+static Aw.CodeIndex.Core.Ports.ShapeProbe.operator !=(Aw.CodeIndex.Core.Ports.ShapeProbe? left, Aw.CodeIndex.Core.Ports.ShapeProbe? right) -> bool
+static Aw.CodeIndex.Core.Ports.ShapeProbe.operator ==(Aw.CodeIndex.Core.Ports.ShapeProbe? left, Aw.CodeIndex.Core.Ports.ShapeProbe? right) -> bool
+static Aw.CodeIndex.Core.Similarity.DuplicateFinding.operator !=(Aw.CodeIndex.Core.Similarity.DuplicateFinding? left, Aw.CodeIndex.Core.Similarity.DuplicateFinding? right) -> bool
+static Aw.CodeIndex.Core.Similarity.DuplicateFinding.operator ==(Aw.CodeIndex.Core.Similarity.DuplicateFinding? left, Aw.CodeIndex.Core.Similarity.DuplicateFinding? right) -> bool
+static Aw.CodeIndex.Core.Similarity.DuplicateJudge.CalledNames(System.Collections.Generic.IReadOnlyList<string!>! tokens, string! ownName) -> System.Collections.Generic.IReadOnlySet<string!>!
+static Aw.CodeIndex.Core.Similarity.DuplicateJudge.Kebab(string! name) -> string!
+static Aw.CodeIndex.Core.Similarity.DuplicateJudge.Overlap(System.Collections.Generic.IReadOnlySet<string!>! left, System.Collections.Generic.IReadOnlySet<string!>! right) -> double
+static Aw.CodeIndex.Core.Similarity.DuplicateJudge.Severity(Aw.CodeIndex.Core.Similarity.DuplicateKind kind, double similarity, double overlap, int tokens) -> Aw.CodeIndex.Core.Similarity.DuplicateSeverity?
+static Aw.CodeIndex.Core.Similarity.DuplicateJudge.Slug(string! newName, string! existingName, System.Collections.Generic.ISet<string!>! taken) -> string!
+static Aw.CodeIndex.Core.Similarity.DuplicateRules.IsGeneratedPath(string! path) -> bool
+static Aw.CodeIndex.Core.Similarity.DuplicateRules.IsGeneratedText(string! text) -> bool
+static Aw.CodeIndex.Core.Similarity.DuplicateRules.IsTest(string! path) -> bool
+Aw.CodeIndex.Core.Model.SymbolRefs
+static Aw.CodeIndex.Core.Model.SymbolRefs.Assign(Aw.CodeIndex.Core.Values.RepoName repo, string! path, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ParsedSymbol!>! symbols) -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Values.SymbolRef?>!

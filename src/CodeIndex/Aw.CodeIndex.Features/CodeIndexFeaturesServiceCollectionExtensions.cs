@@ -2,6 +2,7 @@ using Aw.CodeIndex.Core.Embedding;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Features.BuildCodeIndex;
 using Aw.CodeIndex.Features.EmbedCodeIndex;
+using Aw.CodeIndex.Features.FindDuplicates;
 using Aw.Kernel.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,6 +24,7 @@ public static class CodeIndexFeaturesServiceCollectionExtensions
             .AddSingleton<BuildLayers>()
             .AddSingleton<IService<BuildCodeIndexRequest, BuildReport>, BuildCodeIndexService>()
             .AddSingleton<IService<EmbedCodeIndexRequest, EmbedCodeIndexResponse>, EmbedCodeIndexService>()
+            .AddSingleton<IService<FindDuplicatesRequest, DuplicatesAnswer>, FindDuplicatesService>()   // the duplicate check (issue 4928): in process, read-only, no model
             .AddSingleton<ICodeIndex, CodeIndexFacade>();
     }
 }
