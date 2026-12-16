@@ -50,7 +50,7 @@ With `--plan` the run stops after triage. It shows what a full run would do and 
 2. Write the work list `$AW_DIR/reviews/{N}-worklist.json` as Step 4 says.
 3. Write the triage to `$AW_DIR/reviews/{N}-triage.json`, also when you triaged inline.
 4. Print the plan below.
-5. End with the [Result block](#result-block): `fixed` is 0, `remaining` is the number of items on the list.
+5. End with the [Result block](#result-block): `fixed` is 0, `remaining` is the number of items on the list that aren't `resolve_only`.
 
 A `--plan` run never does any of these:
 
@@ -154,9 +154,12 @@ Never drop every `[bot]` author. Review bots post real findings.
 
 ## Step 4: Build the work list
 
-1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. If the file doesn't exist, go on with GitHub alone.
-2. **Merge by id.** A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source: review` (Step 10's learnings read it) and the local `body`, the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
-3. **Already fixed, still open.** A GitHub thread whose matching entry has `addressed: true` needs no new fix. Mark it `resolve_only: true` with the entry's `fix_commit`. Step 9 replies and resolves it.
+1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An entry with `source: github` skips the severity filter and keeps `source: github`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. An entry with `addressed: false` can carry a saved `fix_commit`: an earlier run committed the fix and didn't push it. That entry is ordinary work, not a Step 4.3 put-back item, and Step 7 takes its commit. If the file doesn't exist, go on with GitHub alone.
+2. **Merge by id.** Match each GitHub thread against every entry of the file, also the ones Step 4.1 left out for severity. A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source` (Step 10's learnings read it), `fix_commit` and `body`. For a `source: review` entry that body is the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
+3. **Addressed, still open.** A GitHub thread whose matching entry has `addressed: true` is one of three cases. Take the first that fits:
+   - The entry's `outcome` is `answered` or `rejected`. Mark the item `resolve_only: true`. Step 9 resolves the thread and posts no new reply.
+   - The entry has a non-null `fix_commit`. Mark the item `resolve_only: true` and carry that `fix_commit`. Step 9 replies with that sha and resolves the thread.
+   - The entry has `fix_commit: null`: a `readonly` run edited the files and committed nothing, so no fix is on the remote. The item is not `resolve_only`. Put it on the list as work, like an entry with `addressed: false`. This run fixes, commits and pushes it, and Step 10 writes the real `fix_commit`. The `readonly` edit can still be in the checkout, uncommitted. Step 6 finds it and Step 7 commits it.
 4. **GitHub items skip the severity filter.** An open thread is open until it gets a fix or a written answer, so even a nit thread stays on the list.
 5. **Write the list** with each item's full `body` to `$AW_DIR/reviews/{N}-worklist.json`. Implementers read bodies from this file, never through `gh api`.
 
@@ -168,7 +171,11 @@ Open: X GitHub threads (Y from review bots), Z top-level comments, W local findi
 Already addressed: M
 ```
 
-A merged item counts once, as a local finding. It counts in W also when its severity is below the default filter and the run has no `--all`. It never counts in V. X counts only the GitHub threads with no local match. A Step 4.3 `resolve_only` item counts in M only, never in X or W.
+A merged item whose local entry has `addressed: false` counts once. With a `source: review` entry it counts as a local finding, in W. It counts in W also when its severity is below the default filter and the run has no `--all`. It never counts in V. With a `source: github` entry it counts in X when it has a `thread_id`, else in Z. X also counts the GitHub threads with no local match.
+
+M is every entry of the file with `addressed: true`, minus the ones Step 4.3 put back on the list as work. Those count like an entry with `addressed: false`. A `resolve_only` item counts in M only, never in X or W.
+
+A `resolve_only` item is still on the list: the list is empty only when it holds no item.
 
 If the list is empty, stop: "Nothing open on PR #{N}. Run /postReview if the saved review isn't published yet."
 
@@ -190,12 +197,21 @@ Check out the PR branch:
 gh pr checkout {N}
 ```
 
+Before dispatch, list each group's files that already have an uncommitted edit:
+```bash
+git status --porcelain -- <group files> | cut -c4-
+```
+These are the group's dirty files. Take them only for a group that holds a put-back item: a Step 4.3 entry with `addressed: true` and `fix_commit: null`. A `readonly` run can leave that item's fix there with no commit, so they count as this run's change.
+
+In any other group, a dirty file is the person's own work. Outside `readonly`, stop before dispatch and **Ask the user** to commit or move the edit first, naming each file (under Sindri, `waiting`). Never commit it. In `readonly`, go on: the run commits nothing, and its `Would run:` list leaves these files out of `git add`.
+
 Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-dispatch.md`). Each is a **Spawn a subagent** of type `lean-coder` (tier: default). A host without `lean-coder` uses a general-purpose subagent that can edit files. Each brief is [implementer-prompt.md](implementer-prompt.md) with:
 
 - `{module}`, `{focus}`, `{files}`, `{rules}`, `{exemplars}` and `{item_ids}` from the group.
 - `{worklist}`: the absolute path of `$AW_DIR/reviews/{N}-worklist.json`.
 - `{result_file}`: `$AW_DIR/reviews/{N}-result-<module-slug>.json`.
 - `{number}` and `{branch}`.
+- `{dirty_files}`: the dirty files of a put-back group, or `none`.
 
 Implementers edit files only. They don't commit, push or call `gh`. With no subagent capability, do each group's work yourself in order, following the implementer prompt.
 
@@ -205,11 +221,26 @@ When every implementer returns, check that every result file exists and isn't em
 
 1. **Commit per group**, in order, from the orchestrator (one index, no race):
    ```bash
-   git add -- <files the group changed>
+   git add -- <the group's changed_files and dirty files>
    git commit -m "fix: <group focus>" -m "Addresses review on #<N>:
    - [<severity>] <summary> (<item id>)"
    ```
-   Record each group's sha with `git rev-parse HEAD`.
+   Record each group's sha with `git rev-parse HEAD`. The file list is the result file's `changed_files`, plus the dirty files of a put-back group from Step 6. A group with no `fixed` item gets no commit: only `resolve_only` items, answers or rejections.
+
+   Save the sha before Step 8 pushes, so a failed push can't lose it. Write it into the `fix_commit` of each of the group's `fixed` items in `$AW_DIR/reviews/{N}.json`, and keep `addressed: false`. An item with no entry gets one, as Step 10 adds it. In `readonly`, write no `fix_commit`.
+
+   A group with a `fixed` item can have nothing to stage (`git diff --cached --quiet` exits 0). Then skip `git commit`. Find each `fixed` item's commit in this order:
+   1. Its saved `fix_commit` from an earlier run, when that sha is on the branch:
+      ```bash
+      git merge-base --is-ancestor <fix_commit> HEAD
+      ```
+   2. Otherwise, for an item with a GitHub comment, the newest commit on the branch that touches the group's files and is newer than that comment. Take `created_at` from Step 2's read: the first comment of the thread, or the top-level comment.
+      ```bash
+      git log -1 --format=%H --since=<created_at> HEAD -- <the group's files>
+      ```
+      This finds a fix the person committed by hand (Step 11 tells them to), and a fix whose saved sha a rebase or squash replaced. Write the sha it prints into the item's `fix_commit`, except in `readonly`. An item with no GitHub comment has no second check.
+
+   Step 8's push sends that commit when the remote lacks it. When both checks find nothing, the item has no commit and stays open. An implementer's `fixed` gets no reply without a commit from these checks.
 2. **Verify in a subagent.** **Spawn a subagent** (tier: default) to run the tests and, for user-facing fixes, the app check. Its brief:
    - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `aw-run -- <TEST_CMD>` (`capabilities.md` "Run a command with long output"). It reads failing lines with `aw-run show <run folder> --grep RE`, never the whole log.
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
@@ -229,10 +260,14 @@ For each item, by its result:
 
 | Result | Reply | Resolve the thread |
 |--------|-------|--------------------|
-| `fixed` (or `resolve_only`) | ``Fixed in `<sha>`: <what changed>`` | yes |
+| `fixed` | ``Fixed in `<sha>`: <what changed>`` | yes |
 | `answered` (a question) | the answer | yes |
 | `rejected` | `Not changed: <the technical reason a reader can check>` | yes, after the reply |
 | `unresolved` | none | no: it stays open for the next run |
+
+Outside `readonly`, a `fixed` item gets the reply and the resolve only when it has a commit from Step 7 and the Step 8 push succeeded. That commit is the group's commit of this run, or the one Step 7 found for an item with nothing to stage. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
+
+A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. Without one (its `outcome` is `answered` or `rejected`) it gets the resolve alone: the reply is from the earlier run.
 
 Never resolve a rejected thread without its reply. Commands:
 
@@ -253,7 +288,7 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
-1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`.
+1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false`, gets `unresolved_reason` and gets `fix_commit: null`, so a later run never cites an old sha for it. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run. It is `"verify failed: <the failing tests>"` when Step 7.2 failed for its group. It is `"the push failed: <git's error line>"` when it has a commit and the push failed, and `"no fix was committed for this item"` when it has no commit. A failed verify or push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
 2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 
@@ -264,7 +299,7 @@ Then append one line per outcome to `$AW_DIR/reviews/learnings.md`, only for `so
 - 2026-12-15 FALSE_POSITIVE <finding-id> <path> — <one line: the technical reason it was wrong>
 ```
 
-`fixed` writes `CAUGHT`. `rejected` writes `FALSE_POSITIVE`. Skipped, `unresolved` and `answered` items write nothing.
+`fixed` writes `CAUGHT`. `rejected` writes `FALSE_POSITIVE`. Skipped, `unresolved` and `answered` items write nothing. An item whose entry had `addressed: true` when the run began writes nothing: an earlier run wrote its line. That covers every `resolve_only` item and every item Step 4.3 put back on the list.
 
 ## Step 11: Report
 
@@ -299,7 +334,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/addressReview-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=addressReview`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`addressReview`), `artifacts` (absolute paths: the review state file `$AW_DIR/reviews/<pr>.json` and any files the fixes changed; under `--plan` the work list and the triage file), `summary` (one line),
-plus `pr` (PR number); `fixed` (count of items fixed); `remaining` (count of items still open).
+plus `pr` (PR number); `fixed` (count of items this run fixed; a `resolve_only` item never counts); `remaining` (count of items still open, with `addressed: false`; a `resolve_only` item never counts).
 
 ```aw-result
 {

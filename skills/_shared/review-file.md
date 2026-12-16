@@ -68,7 +68,7 @@ contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes
 | `summary` | One line | `review` | `postReview`; `addressReview` |
 | `body` | The full markdown comment. `postReview` posts it as written | `review`; `addressReview` | `postReview`; `addressReview` |
 | `type` | `inline` (a path and a line) or `general` | `review`; `addressReview` | `postReview` |
-| `addressed` | `false` until the finding has a verified fix, an answer or a rejection | `review` writes `false`; `addressReview` writes `true` | `postReview` (never posts an addressed finding); `addressReview` (takes `false` only); `review` (a full re-run keeps an addressed finding) |
+| `addressed` | `false` until the finding has a verified fix, an answer or a rejection | `review` writes `false`; `addressReview` writes `true` | `postReview` (never posts an addressed finding); `addressReview` (takes `false`; `true` with an open thread goes by its Step 4.3); `review` (a full re-run keeps an addressed finding) |
 | `posted_comment_id` | The REST id of the finding's GitHub comment, or `null` | `review` writes `null`; `postReview` after it posts; `addressReview` for a `github` entry | `postReview` (never posts it twice); `addressReview` (the reply); `review` (a full re-run keeps a posted finding) |
 | `thread_id` | The GraphQL node id of the review thread, or `null` | `review` writes `null`; `postReview` after it posts; `addressReview` for every GitHub thread it reads | `addressReview` (the resolve); `review` (as for `posted_comment_id`) |
 | `source` | `review` (a local `review` finding) or `github` (a thread or comment read from the PR) | `review`; `addressReview` | `addressReview` (only `review` findings get a learnings line) |
@@ -115,11 +115,12 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id` and `thread_id`. A new finding with an old `id` replaces the text, the severity and the `line`.
+`posted_comment_id`, `thread_id`, `fix_commit` and `outcome`. A new finding with an old `id` replaces the text, the severity and the `line`.
 
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.
-- A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id` or a `thread_id`.
+- A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id`, a `thread_id` or a
+  `fix_commit`.
 
 ## `$AW_DIR/reviews/learnings.md`
 
@@ -137,6 +138,7 @@ One line per outcome, only for `source: review` findings:
 - A `rejected` finding writes `FALSE_POSITIVE`.
 - Never write a line for a skipped or ignored finding. An `unresolved` or `answered` item writes nothing either.
 - A `source: github` item never writes a line.
+- An item that was `addressed: true` when the run began never writes a second line.
 
 ## Scratch files in `$AW_DIR/reviews/`
 
