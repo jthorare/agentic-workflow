@@ -1,0 +1,30 @@
+{
+  "architecture": [
+    ["Board View", "blue"],
+    ["Direct TerminalView", "blue"],
+    ["Centralized Mate", "violet"],
+    ["run_skill", "blue"],
+    ["CloveWorktrees", "blue"],
+    ["inbox-triage", "violet"],
+    ["GraphWorkflow", "green"],
+    ["Hands-off", "red"]
+  ],
+  "card-lifecycle": [
+    ["InProgress", "blue"],
+    ["WaitingOnYou", "violet"],
+    ["InReview", "blue"],
+    ["Done", "green"],
+    ["HandsOff", "red"],
+    ["NeedsMerge", "violet"]
+  ],
+  "triage-mate": [
+    ["Minion Workflows", "blue"],
+    ["inbox-triage", "blue"],
+    ["Centralized Mate", "violet"],
+    ["Settled", "green"],
+    ["Held", "violet"],
+    ["Open in Needs You", "red"],
+    ["Hard boundary", "red"],
+    ["Owner", "green"]
+  ]
+}
