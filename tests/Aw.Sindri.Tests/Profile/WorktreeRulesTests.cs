@@ -44,6 +44,6 @@ public sealed class WorktreeRulesTests
     {
         Assert.True(WorktreeSettings.UsesClove(new WorktreeSettings(WorktreeSettings.Clove)));
         Assert.False(WorktreeSettings.UsesClove(new WorktreeSettings(WorktreeSettings.GitWorktree)));
-        Assert.False(WorktreeSettings.UsesClove(null));
+        Assert.False(WorktreeSettings.UsesClove(settings: null));
     }
 }
