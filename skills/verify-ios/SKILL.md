@@ -2,7 +2,7 @@
 name: verify-ios
 description: "Use when an iOS or SwiftUI change needs checking on a simulator before it ships: someone wants the app launched, its screens exercised and each one called pass or fail, with accessibility labels checked. Writes an evidence pack. Not for web pages, desktop apps, or comparing screens to mockups (design-verify-ios)."
 argument-hint: "[--journey <plan.md>] [--lenses <csv>] [--visual] [--baseline] [--yes] [criteria or 'auto']"
-allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(ls *), Bash(mkdir *), Bash(date *), Read, Write, Glob, Grep, AskUserQuestion, mcp__xcodebuildmcp__session_show_defaults, mcp__xcodebuildmcp__list_sims, mcp__xcodebuildmcp__boot_sim, mcp__xcodebuildmcp__open_sim, mcp__xcodebuildmcp__build_sim, mcp__xcodebuildmcp__build_run_sim, mcp__xcodebuildmcp__get_app_bundle_id, mcp__xcodebuildmcp__install_app_sim, mcp__xcodebuildmcp__launch_app_sim, mcp__xcodebuildmcp__screenshot, mcp__xcodebuildmcp__snapshot_ui, mcp__xcodebuildmcp__list_schemes, mcp__xcodebuildmcp__discover_projs, mcp__design-comparison__compare_design
+allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(bash *), Bash(ls *), Bash(mkdir *), Bash(date *), Read, Write, Glob, Grep, AskUserQuestion, mcp__xcodebuildmcp__session_show_defaults, mcp__xcodebuildmcp__list_sims, mcp__xcodebuildmcp__boot_sim, mcp__xcodebuildmcp__open_sim, mcp__xcodebuildmcp__build_sim, mcp__xcodebuildmcp__build_run_sim, mcp__xcodebuildmcp__get_app_bundle_id, mcp__xcodebuildmcp__install_app_sim, mcp__xcodebuildmcp__launch_app_sim, mcp__xcodebuildmcp__screenshot, mcp__xcodebuildmcp__snapshot_ui, mcp__xcodebuildmcp__list_schemes, mcp__xcodebuildmcp__discover_projs, mcp__design-comparison__compare_design
 ---
 
 <!-- preamble -->
@@ -90,7 +90,10 @@ source "$SHARED_DIR/repo-slug.sh"
 RUN_ID="$(date -u +%Y%m%d-%H%M%S)-<slug>"   # <slug> = 2–4 word kebab summary of what is being verified
 mkdir -p "$AW_DIR/verification/$RUN_ID"
 echo "run dir: $AW_DIR/verification/$RUN_ID"
+bash "$SHARED_DIR/scripts/evidence-select.sh" stamp   # {"pr":…,"branch":…,"head":…}: copy into pack.json
 ```
+
+Copy the `pr`, `branch` and `head` of the `stamp` line into `pack.json` unchanged, a `null` included. They say which PR the pack proves: `/review`, `/shipRelease` and `/bugHunt` take a pack only when they match (`_shared/evidence-pack.md`, "The pack of a PR").
 
 **Plan source (first match wins):**
 
@@ -122,7 +125,7 @@ Screenshots follow the evidence-pack `<check>-<viewport>.png` convention, with t
 
 Write both files into `$AW_DIR/verification/$RUN_ID/` following the schema in `_shared/evidence-pack.md` exactly:
 
-- **`pack.json`** — `"schema": "evidence-pack/v1"`, `"skill": "verify-ios"`, `"platform": "ios"`, `base_url: null`, `plan` (journey-file path or null), `lenses[]` (every executed/skipped lens with per-check status + evidence), `journeys[]` (per-step status), `cross_checks[]`, `artifacts[]`, `mockup_diff`, `started_at`/`finished_at`.
+- **`pack.json`** — `"schema": "evidence-pack/v1"`, `"skill": "verify-ios"`, `"platform": "ios"`, `base_url: null`, `plan` (journey-file path or null), `lenses[]` (every executed/skipped lens with per-check status + evidence), `journeys[]` (per-step status), `cross_checks[]`, `artifacts[]`, `mockup_diff`, `started_at`/`finished_at`. Add the `pr`, `branch` and `head` that `stamp` printed in Step 4.
 - **`report.md`** — human-readable summary: app/scheme, simulator, mode, plan source, per-lens results table, issues found with screen/expected/actual/suggestion, artifact list.
 
 **Verdict rollup:** any journey or lens FAIL ⇒ `FAIL`; a waived journey, a SKIPPED-with-reason lens (gestures/appearance unavailable), or probe-skipped interactions ⇒ at most `WARN`; otherwise `PASS`.

@@ -11,17 +11,30 @@
 #       {event, commit_id, head_moved, blocking, inline:[...], body:[...], skipped:[...]}.
 #       <pr.json> is `gh pr view N --json number,title,url,headRefOid,baseRefName,author,reviews`; a missing field reads as empty.
 #       --body-only puts every finding in the review body (the retry after an HTTP 422).
+#       --evidence goes under "### Evidence" without its front matter. When its `head:` is a sha that does not start
+#       the PR's headRefOid, the section opens with "Proved at <sha>; the PR head is now <sha>." (7 characters each).
 #
-#   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <comments.json> --threads <threads.json>
+#   post-review.sh evidence --proof-dir <proof dir> --pr <pr.json>
+#       Print the path of the newest <proof dir>/*/evidence.md that belongs to this PR, or nothing (issue 4990). A file
+#       belongs to the PR by its front matter (the lines between a first line "---" and the next "---"):
+#         pr: <number | #number | PR link>   decides alone when present: it must name this PR
+#         branch: <name>                     equals the PR's headRefName
+#         head: <sha>                        7 or more hex characters that start the PR's headRefOid
+#       A field name matches in any case and may be indented; quotes and backticks around a value are dropped.
+#       A file with no front matter, or with none of these fields, belongs to no PR. <pr.json> needs number, headRefOid
+#       and headRefName; a missing field matches nothing. A file that belongs by `pr:` or `branch:` is printed even when
+#       its `head:` is an older sha: the PR moved on after the proof, and `build` says so in the review body.
+#
+#   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <N.post-comments.json> --threads <N.post-threads.json>
 #       Write posted_comment_id and thread_id into every issue of the plan's inline findings, set posted and posted_at, and
-#       print {matched, unmatched:[ids]}. <comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
-#       arrays); <threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
+#       print {matched, unmatched:[ids]}. <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
+#       arrays); <N.post-threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
 #
 # Exit 0 ok, 1 bad input, 2 usage.
 set -euo pipefail
 
 die() { echo "post-review: $*" >&2; exit "${2:-1}"; }
-usage() { sed -n '2,22p' "$0" >&2; exit 2; }
+usage() { sed -n '2,33p' "$0" >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 cmd="$1"; shift
@@ -61,7 +74,30 @@ case "$cmd" in
       [ -f "$hunks" ] || die "no hunks file: $hunks"
       hunks_json="$(jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {path: .[0], first: (.[1] | tonumber), last: (.[2] | tonumber)})' "$hunks")"
     fi
-    ev=""; [ -n "$evidence" ] && [ -f "$evidence" ] && ev="$(cat "$evidence")"
+    # The evidence text without its front matter; front matter that never closes is text, and stays.
+    ev=""
+    if [ -n "$evidence" ] && [ -f "$evidence" ]; then
+      ev="$(awk '
+        NR == 1 && /^---[ \t\r]*$/ { fm = 1; held = $0; next }
+        fm == 1 { if ($0 ~ /^---[ \t\r]*$/) { fm = 2 } else { held = held "\n" $0 }; next }
+        { print }
+        END { if (fm == 1) print held }' "$evidence")"
+      # The proof ran on an older head: say so first, so the reader does not take it for proof of this head.
+      pr_head="$(jq -r '.headRefOid // ""' "$pr" | tr 'A-F' 'a-f')"
+      ev_head="$(awk '
+        NR == 1 { if ($0 !~ /^---[ \t\r]*$/) exit; next }
+        /^---[ \t\r]*$/ { closed = 1; exit }
+        tolower($0) ~ /^[ \t]*head:/ && v == "" {
+          v = $0; sub(/^[ \t]*[A-Za-z]+:[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v)
+          gsub(/^["\047`]|["\047`]$/, "", v); sub(/[ \t,;(].*$/, "", v); gsub(/["\047`]/, "", v); v = tolower(v)
+        }
+        END { if (closed && length(v) >= 7 && v ~ /^[0-9a-f]+$/) print v }' "$evidence")"
+      if [ -n "$ev_head" ] && [ -n "$pr_head" ] && [ "${pr_head#"$ev_head"}" = "$pr_head" ]; then
+        ev="Proved at $(printf '%.7s' "$ev_head"); the PR head is now $(printf '%.7s' "$pr_head").
+
+$ev"
+      fi
+    fi
     plan="$(jq -n --slurpfile s "$state" --slurpfile p "$pr" --argjson hunks "$hunks_json" \
       --arg viewer "$viewer" --argjson rc "$rc" --argjson bodyonly "$bodyonly" --arg evidence "$ev" '
       def rank: {"blocking": 0, "issue": 1, "suggestion": 2, "nit": 3}[.] // 4;
@@ -127,6 +163,55 @@ case "$cmd" in
                          + {body: "\(.body // .summary // "")\n\n<!-- aw-finding: \(.id // .key) -->"} ] } }')"
     printf '%s\n' "$plan" | jq '.payload' > "$out"
     printf '%s\n' "$plan" | jq '.plan'
+    ;;
+
+  evidence)
+    proof="" pr=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --proof-dir) proof="${2:-}"; shift; [ $# -eq 0 ] || shift ;;
+        --pr) pr="${2:-}"; shift; [ $# -eq 0 ] || shift ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$proof" ] && [ -n "$pr" ] || usage
+    [ -f "$pr" ] || die "no PR file: $pr"
+    pr_number="$(jq -r '.number // "" | tostring' "$pr")" || die "unreadable PR file: $pr"
+    pr_branch="$(jq -r '.headRefName // ""' "$pr")"
+    pr_head="$(jq -r '.headRefOid // ""' "$pr")"
+    [ -d "$proof" ] || exit 0
+    # Newest first. `ls` fails when no stage folder holds an evidence.md: that is "nothing to attach".
+    found="$(ls -1t "$proof"/*/evidence.md 2>/dev/null || true)"
+    while IFS= read -r f; do
+      [ -n "$f" ] && [ -f "$f" ] || continue
+      if awk -v num="$pr_number" -v branch="$pr_branch" -v head="$pr_head" '
+        function value(line) {
+          sub(/^[ \t]*[A-Za-z]+:[ \t]*/, "", line); sub(/[ \t\r]+$/, "", line)
+          gsub(/^["\047`]|["\047`]$/, "", line)
+          return line
+        }
+        NR == 1 { if ($0 !~ /^---[ \t\r]*$/) { nofm = 1; exit }; next }
+        /^---[ \t\r]*$/ { closed = 1; exit }
+        { key = tolower($0); sub(/^[ \t]+/, "", key) }
+        key ~ /^pr:/ {
+          haspr = 1; v = value($0); sub(/\/+$/, "", v)
+          if (v ~ /\/pull\/[0-9]+$/) sub(/^.*\/pull\//, "", v); else sub(/^#/, "", v)
+          if (num != "" && v == num) prok = 1
+        }
+        key ~ /^branch:/ { v = value($0); if (branch != "" && v == branch) brok = 1 }
+        key ~ /^head:/ {
+          v = value($0); sub(/[ \t,;(].*$/, "", v); gsub(/["\047`]/, "", v); v = tolower(v)
+          if (length(v) >= 7 && v ~ /^[0-9a-f]+$/ && index(tolower(head), v) == 1) hdok = 1
+        }
+        END {
+          if (nofm || !closed) exit 1
+          if (haspr) exit (prok ? 0 : 1)
+          exit ((brok || hdok) ? 0 : 1)
+        }' "$f"; then
+        printf '%s\n' "$f"
+        exit 0
+      fi
+    done <<<"$found"
     ;;
 
   backfill)
