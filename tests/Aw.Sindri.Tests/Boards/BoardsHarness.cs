@@ -68,11 +68,14 @@ internal sealed class BoardsHarness
 
     internal GetBoardsService Reads() => new(
         Views.Views, new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock),
-        new DefaultBoards(Slice.Profiles, Tree, Slice.Store, Slice.Held, Slice.Events, Views.Progress, Slice.Clock, Seen), Views.Progress,
+        new DefaultBoards(Repos(), Writer(), Views.Progress, Seen), Views.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
-    internal CreateBoardService Create() =>
-        new(Views.Views, Slice.Profiles, Tree, Slice.Store, Slice.Held, Slice.Events, new PassThroughScrubber(), Slice.Callers, Slice.Ids, Slice.Clock);
+    internal CreateBoardService Create() => new(Views.Views, Repos(), Writer(), new PassThroughScrubber(), Slice.Callers, Slice.Ids);
+
+    private BoardRepos Repos() => new(Slice.Profiles, Tree, Slice.Clock, Seen);
+
+    private BoardWriter Writer() => new(Slice.Store, Slice.Held, Slice.Events);
 
     internal IDisposable Human() => Slice.Callers.Enter(A.Caller().Human().Build());
 

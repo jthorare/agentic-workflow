@@ -43,14 +43,16 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
         var sessions = links.Value.OrderByDescending(static l => l.At).ThenBy(static l => l.Session.Value, StringComparer.Ordinal).ToList();
         var made = await defaults.Ensure(rows.Value, cancellationToken).ConfigureAwait(false);
         var boards = rows.Value.Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
-        if (request.Board is null)
-        {
-            return new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions);
-        }
+        return request.Board is null
+            ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
+            : await One(request.Board, made, boards, sessions, cancellationToken).ConfigureAwait(false);
+    }
 
-        if (!BoardId.TryFrom(request.Board, out var id))
+    private async ValueTask<Result<GetBoardsResponse>> One(string board, IReadOnlyList<BoardRow> made, List<BoardRow> boards, List<SessionLinkRow> sessions, CancellationToken cancellationToken)
+    {
+        if (!BoardId.TryFrom(board, out var id))
         {
-            return SindriErrors.InvalidInput.With($"'{request.Board}' is not a board id");
+            return SindriErrors.InvalidInput.With($"'{board}' is not a board id");
         }
 
         // a default board made by this read, or one the views don't hold yet, is composed from its recorded row
@@ -63,7 +65,7 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
         }
 
         return composed.Value is null
-            ? SindriErrors.BoardNotFound.With($"No board {request.Board} (sindri board list shows them)")
+            ? SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)")
             : new GetBoardsResponse(status.Current.AsOf, boards, composed.Value, sessions);
     }
 }

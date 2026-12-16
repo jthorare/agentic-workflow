@@ -1,9 +1,4 @@
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -14,15 +9,11 @@ namespace Aw.Sindri.Features.Boards;
 /// reads gets none, and neither does a checkout with no usable origin. Nothing is made while this process holds no lease or while the views rebuild, stall or start, because the
 /// boards read then may be partial. A failed append is left for the next read: the read itself never fails here.
 /// </summary>
-/// <param name="approvals">The live profile's repos.</param>
-/// <param name="tree">Reads a checkout's origin.</param>
-/// <param name="ledger">Records the boards.</param>
-/// <param name="held">The lease this process holds.</param>
-/// <param name="events">Builds the entries.</param>
+/// <param name="repos">The live profile's repos.</param>
+/// <param name="writer">Records the boards.</param>
 /// <param name="status">Whether the views can be trusted.</param>
-/// <param name="clock">The read time.</param>
-/// <param name="seen">What this process knows already.</param>
-internal sealed class DefaultBoards(IApprovedProfile approvals, IRepoScanTree tree, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus status, TimeProvider clock, DefaultBoardsSeen seen)
+/// <param name="seen">The recorded boards the views don't hold yet.</param>
+internal sealed class DefaultBoards(BoardRepos repos, BoardWriter writer, IProjectorStatus status, DefaultBoardsSeen seen)
 {
     /// <summary>Records the default boards that are missing.</summary>
     /// <param name="boards">The boards of the views.</param>
@@ -31,45 +22,37 @@ internal sealed class DefaultBoards(IApprovedProfile approvals, IRepoScanTree tr
     public async ValueTask<IReadOnlyList<BoardRow>> Ensure(IReadOnlyList<BoardRow> boards, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(boards);
-        var views = status.Current;
-        if (held.Current is not { } grant || views.Rebuilding || views.Stalled || views.Starting)
+        if (!writer.Running || status.Current is not { Rebuilding: false, Stalled: false, Starting: false })
         {
             return seen.Waiting(boards);
         }
 
-        var profile = await approvals.ForRead(cancellationToken).ConfigureAwait(false);
-        var known = seen.Waiting(boards);
-        IReadOnlyList<RepoEntry> repos = profile.IsError ? [] : profile.Value?.Profile.Repos ?? [];
-        foreach (var checkout in repos)
+        var read = await repos.Read(cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            var now = clock.GetUtcNow();
-            if (await Repo(checkout.Path, now, cancellationToken).ConfigureAwait(false) is not { } repo || boards.Concat(known).Any(b => DefaultBoard.Reads(b, repo)))
-            {
-                continue;
-            }
-
-            var created = DefaultBoard.For(repo);
-            var appended = await ledger.Append(events.Entry(EventTypes.BoardCreated, created, $"{EventTypes.BoardCreated}:{created.Board.Value}"), grant, cancellationToken).ConfigureAwait(false);
-            if (appended.IsSuccess)
-            {
-                seen.Wait(new BoardRow(created.Board, created.Name, created.Columns, created.Repo, now));
-                known = seen.Waiting(boards);
-            }
+            return seen.Waiting(boards);
         }
 
-        return known;
+        foreach (var repo in read.Value.Select(static r => r.Repo).OfType<string>())
+        {
+            await Make(repo, boards, cancellationToken).ConfigureAwait(false);
+        }
+
+        return seen.Waiting(boards);
     }
 
-    // the checkout's 'owner/name' from its origin; git is asked once per checkout
-    private async ValueTask<string?> Repo(string checkout, DateTimeOffset now, CancellationToken cancellationToken)
+    // one repo's default board, unless a board of the views or one recorded a moment ago reads the repo already
+    private async ValueTask Make(string repo, IReadOnlyList<BoardRow> boards, CancellationToken cancellationToken)
     {
-        if (seen.Knows(checkout, now, out var repo))
+        if (boards.Concat(seen.Waiting(boards)).Any(b => DefaultBoard.Reads(b, repo)))
         {
-            return repo;
+            return;
         }
 
-        repo = RepoScanRules.Origin(await tree.Origin(checkout, cancellationToken).ConfigureAwait(false))?.Slug;
-        seen.Learn(checkout, repo, now);
-        return repo;
+        var recorded = await writer.Record(DefaultBoard.For(repo), cancellationToken).ConfigureAwait(false);
+        if (recorded.IsSuccess)
+        {
+            seen.Wait(recorded.Value.Board);
+        }
     }
 }
