@@ -57,15 +57,15 @@ Keep the commit list, the stat, the added and deleted paths and the patch path. 
 
 ## Step 3: Spawn Update Agents
 
-**Spawn a subagent** per target document that exists, on the fast tier (the host's smallest, cheapest model), and **Dispatch in parallel**, per `_shared/parallel-dispatch.md`. A doc update is a bounded edit with a clear source, so it needs no large model. A host with no subagent tool runs the same updates one after another in the main session.
+**Spawn a subagent** (tier: fast) per target document that exists, and **Dispatch in parallel**, per `_shared/parallel-dispatch.md`. A doc update is a bounded edit with a clear source, so it needs no large model. A host with no subagent tool runs the same updates one after another in the main session.
 
 Each agent's brief holds:
 - The target document's path (the agent reads it itself)
 - The commit list, the diff stat and the added and deleted paths from Step 2
-- The patch path `$AW_DIR/releases/sync-docs.patch`, with this rule: read only the slices the document needs (grep the patch for a path, or `git diff "$LAST_REF"..HEAD -- <path>`); never read the whole patch
+- The patch path `$AW_DIR/releases/sync-docs.patch`, passed by path per `_shared/parallel-dispatch.md` rule 7, with this rule: read only the slices the document needs (grep the patch for a path, or `git diff "$LAST_REF"..HEAD -- <path>`); never read the whole patch
 - Specific instructions per document type (below)
 
-**Common rules (append to every agent prompt):** make targeted in-place edits — do NOT rewrite the entire file; return one line, `UPDATED <path>: <what changed>` or `NO_CHANGES` (subject to the Step 3.5 post-check).
+**Common rules (append to every agent prompt):** make targeted in-place edits — do NOT rewrite the entire file; answer in the shape from `_shared/thin-orchestrator.md` "The subagent's answer", with the summary line `UPDATED <path>: <what changed>` or `NO_CHANGES` (subject to the Step 3.5 post-check).
 
 ### README Agent
 

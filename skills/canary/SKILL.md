@@ -120,9 +120,9 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
    - Append the row as one JSON line to `$AW_DIR/releases/<release-id>/canary-timeline.jsonl`.
 
    **Who runs the loop.** A window over 120 s runs in a background subagent (the watcher), so the main session never fills with probe turns:
-   1. **Spawn a subagent** in the background with the config path, the baseline values, the duration, the timeline path, the Step 8 rules and the Step 9 template. Per `_shared/parallel-dispatch.md` rule 5, it reports once, in its last message.
+   1. **Spawn a subagent** (tier: default) in the background with the config path, the baseline values, the duration, the timeline path, the Step 8 rules and the Step 9 template. What stays in the main session and what goes to the watcher follows `_shared/thin-orchestrator.md`. Per `_shared/parallel-dispatch.md` rule 5, it reports once, in its last message.
    2. The watcher runs the iterations, computes the verdict (Step 8) and writes `canary.md` (Step 9).
-   3. It returns only three things: the verdict line, the `canary.md` path, and the tripped threshold or anomaly lines (none when HEALTHY).
+   3. It answers in the shape from `_shared/thin-orchestrator.md` "The subagent's answer", and nothing else: `verdict: HEALTHY | DEGRADED | UNHEALTHY`, `artifact:` the absolute `canary.md` path, and up to 5 tripped threshold or anomaly lines (none when HEALTHY).
    4. The watcher only reads and probes. It never rolls back, re-deploys, edits the config or invokes another skill.
    5. The main session reads that return, then goes to Step 10. It opens `canary.md` only to quote a trigger.
 

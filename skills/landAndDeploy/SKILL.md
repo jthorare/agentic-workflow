@@ -98,10 +98,10 @@ source "$SHARED_DIR/repo-slug.sh"
 
 **Long waits leave the main session.** A wait that can last more than about two minutes runs outside the main conversation, so the session never fills with poll turns. Three waits qualify: the merge wait (Step 4), the CI pipeline watch (Step 9b) and a health poll whose first probe failed (Step 10). For each one:
 
-1. **Spawn a subagent** in the background (the watcher) with a brief that names the one thing to poll, the interval, the cap, the result file and the return line. Per `_shared/parallel-dispatch.md` rule 5, the watcher reports once, in its last message.
+1. **Spawn a subagent** (tier: fast) in the background (the watcher) with a brief that names the one thing to poll, the interval, the cap and the watch log. Polling is the PR-watch-loop case of `_shared/thin-orchestrator.md`. Per `_shared/parallel-dispatch.md` rule 5, the watcher reports once, in its last message.
 2. The watcher only reads: `gh pr view`, `gh run view`, `curl`. It never merges, never re-runs or cancels a pipeline, never reverts and never deploys.
-3. The watcher appends its progress to `$AW_DIR/releases/.watch-<pr>.log` and returns one line, for example `merged at 2026-12-15T10:42Z sha 3f9a1c2` or `timeout after 30m: still open`.
-4. The main session waits for that one line and goes on from it. A host with no subagent tool uses **Wait, then run again** from `_shared/capabilities.md` instead: one bounded shell loop per wait (`sleep 30`, re-check, stop at the cap), never one tool call per poll.
+3. The watcher appends its progress to `$AW_DIR/releases/.watch-<pr>.log`. It answers in the shape from `_shared/thin-orchestrator.md` "The subagent's answer": `verdict: pass | fail | blocked`, `artifact:` the watch log's absolute path, and up to 5 lines, for example `merged at 2026-12-15T10:42Z sha 3f9a1c2` or `timeout after 30m: still open`.
+4. The main session reads only that answer and goes on from it. A host with no subagent tool uses **Wait, then run again** from `_shared/capabilities.md` instead: one bounded shell loop per wait (`sleep 30`, re-check, stop at the cap), never one tool call per poll.
 
 **Long output goes to disk.** Run `deploy.command` and each `smokeTests[]` command through `aw-run` when `command -v aw-run` finds it (`aw-run -- bash -c '<command>'`): the full output stays in its run folder and the session reads the bounded summary. Without `aw-run`, redirect the output to `$AW_DIR/releases/<release-id>/deploy.log` (append, one header line per command) and read its last 50 lines.
 
@@ -137,7 +137,7 @@ source "$SHARED_DIR/repo-slug.sh"
    - **9b. `ci-deploy` mode:** run no deploy command. Hand the pipeline watch to a watcher, capped at `timeout` seconds:
      - GitHub Actions: find the run with `gh run list --workflow <ci.pipeline> --branch <ci.branch> --commit <merge-sha> --json databaseId,status,conclusion,url` (retry every 30 s until it appears), then poll `gh run view <id> --json status,conclusion,url` every 30 s until `status` is `completed`.
      - Buildkite: poll `curl -fsS -H "Authorization: Bearer ${<ci.tokenEnv>}" "https://api.buildkite.com/v2/organizations/<ci.org>/pipelines/<ci.pipeline>/builds?commit=<merge-sha>&branch=<ci.branch>"` every 30 s until the newest build's `state` is `passed`, `failed`, `canceled` or `blocked`. An empty token variable: stop and say which variable to set.
-     - The watcher returns one line: `passed <run url>`, `failed <run url> <failed job names>`, `blocked <run url>` (a manual approval step) or `timeout <what it saw last>`.
+     - The watcher's summary line is `passed <run url>`, `failed <run url> <failed job names>`, `blocked <run url>` (a manual approval step) or `timeout <what it saw last>`.
      - `passed`: record `deployed to <environment> at <short-sha>` and go on to Step 10.
      - `failed` or `canceled`: write `deploy.md` with FAILED status, the run URL and the failed job names; suggest `/rootCause`; exit.
      - `blocked` or `timeout`: mark the deploy DEGRADED with the reason and go to Step 14. Never approve, re-run or cancel the pipeline.
