@@ -17,7 +17,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    private const string Usage = "linear show <key> [--json] | linear comment <key> <text> [--json] | linear edit <key> [--title <text>] [--description <text>] [--json]   (add --no-start to any)";
+    private const string Usage = "linear show <key> [--json] | linear comment <key> <text> [--json] | linear reply <key> <comment-id> <text> [--json] | linear edit <key> [--title <text>] [--description <text>] [--json]   (add --no-start to any)";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -38,7 +38,7 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         return command.Verb switch
         {
             "show" => await Show(command, ct).ConfigureAwait(false),
-            "comment" => await Comment(command, ct).ConfigureAwait(false),
+            "comment" or "reply" => await Comment(command, ct).ConfigureAwait(false),
             _ => await Edit(command, ct).ConfigureAwait(false),
         };
     }
@@ -59,13 +59,13 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
 
     private async Task<int> Comment(Parsed command, CancellationToken ct)
     {
-        var sent = await client.Post<CommentLinearIssueBody, CommentLinearIssueResponse>(Route(command.Key) + "/comments", new CommentLinearIssueBody(Guid.NewGuid().ToString(), command.Text), ct).ConfigureAwait(false);
+        var sent = await client.Post<CommentLinearIssueBody, CommentLinearIssueResponse>(Route(command.Key) + "/comments", new CommentLinearIssueBody(Guid.NewGuid().ToString(), command.Text, command.Parent), ct).ConfigureAwait(false);
         if (sent.IsError)
         {
             return await output.Error(sent.Error).ConfigureAwait(false);
         }
 
-        return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"commented on {command.Key} ({sent.Value.Value.Comment.Id})", 0).ConfigureAwait(false);
+        return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"{(command.Parent is null ? "commented on" : "replied on")} {command.Key} ({sent.Value.Value.Comment.Id})", 0).ConfigureAwait(false);
     }
 
     private async Task<int> Edit(Parsed command, CancellationToken ct)
@@ -145,13 +145,14 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         var (words, flags) = parts;
         var title = flags.GetValueOrDefault("--title");
         var description = flags.GetValueOrDefault("--description");
-        return Shaped(verb, words, (title, description)) ? new Parsed(verb, words[0], words.Count > 1 ? words[1] : string.Empty, title, description, flags.ContainsKey("--json"), flags.ContainsKey("--no-start")) : Bad();
+        return Shaped(verb, words, (title, description)) ? new Parsed(verb, words[0], words.Count > 2 ? words[2] : words.Count > 1 ? words[1] : string.Empty, verb == "reply" ? words[1] : null, title, description, flags.ContainsKey("--json"), flags.ContainsKey("--no-start")) : Bad();
     }
 
     private static bool Shaped(string verb, List<string> words, (string? Title, string? Description) edit) => verb switch
     {
         "show" => words.Count == 1,
         "comment" => words.Count == 2 && !string.IsNullOrWhiteSpace(words[1]),
+        "reply" => words.Count == 3 && !string.IsNullOrWhiteSpace(words[2]),
         "edit" => words.Count == 1 && (edit.Title is not null || edit.Description is not null),
         _ => false,
     };
@@ -186,5 +187,5 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
 
     private static Error Bad() => SindriErrors.InvalidInput.With("usage: sindri " + Usage);
 
-    private sealed record Parsed(string Verb, string Key, string Text, string? Title, string? Description, bool Json, bool NoStart);
+    private sealed record Parsed(string Verb, string Key, string Text, string? Parent, string? Title, string? Description, bool Json, bool NoStart);
 }

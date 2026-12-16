@@ -142,11 +142,11 @@ public sealed class LinearWriteClientTests : IAsyncLifetime
         var parent = ExternalId.From(_linear.Comments.Single().Id);
         var clientId = NewClientId();
 
-        var view = (await _client.ReplyComment(_settings, IssueId, parent, "Agreed", clientId, Ct)).Value;
+        var view = (await _client.ReplyComment(_settings, IssueId, new LinearReplyDraft(parent, "Agreed", clientId), Ct)).Value;
 
         Assert.Equal(IssueId, view.Id);
         Assert.Contains(_linear.Comments, c => c.Id == clientId.Value && c.Body == "Agreed");
-        Assert.True((await _client.ReplyComment(_settings, IssueId, ExternalId.From("no-such-comment"), "x", NewClientId(), Ct)).IsError);
+        Assert.True((await _client.ReplyComment(_settings, IssueId, new LinearReplyDraft(ExternalId.From("no-such-comment"), "x", NewClientId()), Ct)).IsError);
     }
 
     [Fact]

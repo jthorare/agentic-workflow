@@ -12715,3 +12715,21 @@ override Aw.Context.Core.Linear.LinearProjectUpdateRow.GetHashCode() -> int
 override Aw.Context.Core.Linear.LinearProjectUpdateRow.ToString() -> string!
 static Aw.Context.Core.Linear.LinearProjectUpdateRow.operator !=(Aw.Context.Core.Linear.LinearProjectUpdateRow? left, Aw.Context.Core.Linear.LinearProjectUpdateRow? right) -> bool
 static Aw.Context.Core.Linear.LinearProjectUpdateRow.operator ==(Aw.Context.Core.Linear.LinearProjectUpdateRow? left, Aw.Context.Core.Linear.LinearProjectUpdateRow? right) -> bool
+Aw.Context.Core.Facade.IContextLinearWrites.Reply(Aw.Context.Core.Linear.LinearIssueKey! key, Aw.Context.Core.Linear.LinearReplyDraft! reply, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearWriteOutcome!>!>
+Aw.Context.Core.Linear.ILinearWrites.ReplyComment(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId issueId, Aw.Context.Core.Linear.LinearReplyDraft! reply, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearIssueView!>!>
+Aw.Context.Core.Linear.LinearReplyDraft
+Aw.Context.Core.Linear.LinearReplyDraft.Body.get -> string!
+Aw.Context.Core.Linear.LinearReplyDraft.Body.init -> void
+Aw.Context.Core.Linear.LinearReplyDraft.ClientId.get -> Aw.Context.Core.Linear.LinearClientId!
+Aw.Context.Core.Linear.LinearReplyDraft.ClientId.init -> void
+Aw.Context.Core.Linear.LinearReplyDraft.<Clone>$() -> Aw.Context.Core.Linear.LinearReplyDraft!
+Aw.Context.Core.Linear.LinearReplyDraft.Deconstruct(out Aw.Context.Core.Sources.ExternalId ParentId, out string! Body, out Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+Aw.Context.Core.Linear.LinearReplyDraft.Equals(Aw.Context.Core.Linear.LinearReplyDraft? other) -> bool
+Aw.Context.Core.Linear.LinearReplyDraft.LinearReplyDraft(Aw.Context.Core.Sources.ExternalId ParentId, string! Body, Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+Aw.Context.Core.Linear.LinearReplyDraft.ParentId.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearReplyDraft.ParentId.init -> void
+override Aw.Context.Core.Linear.LinearReplyDraft.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearReplyDraft.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearReplyDraft.ToString() -> string!
+static Aw.Context.Core.Linear.LinearReplyDraft.operator !=(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
+static Aw.Context.Core.Linear.LinearReplyDraft.operator ==(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool

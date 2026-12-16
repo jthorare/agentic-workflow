@@ -88,27 +88,27 @@ internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads
     }
 
     /// <inheritdoc />
-    public async ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, ExternalId parentId, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken)
+    public async ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, LinearReplyDraft reply, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(clientId);
-        var prepared = await Prepare(scope, LinearWriteLimits.Text("comment", body, required: true), key, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(reply);
+        var prepared = await Prepare(scope, LinearWriteLimits.Text("comment", reply.Body, required: true), key, cancellationToken).ConfigureAwait(false);
         if (prepared.IsError)
         {
             return prepared.Error;
         }
 
         var (settings, issue) = prepared.Value;
-        var owned = await OwnComment(settings, issue, parentId, cancellationToken).ConfigureAwait(false);
+        var owned = await OwnComment(settings, issue, reply.ParentId, cancellationToken).ConfigureAwait(false);
         if (owned is not null)
         {
             return owned;
         }
 
-        var sent = await writes.ReplyComment(settings, issue.Id, parentId, body, clientId, cancellationToken).ConfigureAwait(false);
+        var sent = await writes.ReplyComment(settings, issue.Id, reply, cancellationToken).ConfigureAwait(false);
         return await Finish(scope, new Write(sent, LinearWrittenFields.None, ByClientId: true), async () =>
         {
-            var comment = await reads.Comment(settings, ExternalId.From(clientId.Value), cancellationToken).ConfigureAwait(false);
+            var comment = await reads.Comment(settings, ExternalId.From(reply.ClientId.Value), cancellationToken).ConfigureAwait(false);
             return comment.IsSuccess && comment.Value is { } found && found.IssueId == issue.Id ? issue : null;
         }, cancellationToken).ConfigureAwait(false);
     }

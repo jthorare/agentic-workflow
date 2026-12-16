@@ -1,5 +1,7 @@
+using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
+using Aw.Context.Core.Sources;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -28,9 +30,9 @@ internal sealed class CommentLinearIssueService(LinearScopes scopes, IContextLin
         ArgumentNullException.ThrowIfNull(request);
         var key = LinearIssueKey.Parse(request.Key);
         var client = LinearClientId.Parse(request.ClientId);
-        if (key.IsError || client.IsError)
+        if (Invalid(request, key, client) is { } invalid)
         {
-            return SindriErrors.InvalidInput.With((key.IsError ? key.Error : client.Error).Message);
+            return invalid;
         }
 
         var scope = await scopes.Write(cancellationToken).ConfigureAwait(false);
@@ -45,7 +47,7 @@ internal sealed class CommentLinearIssueService(LinearScopes scopes, IContextLin
             return team.Error;
         }
 
-        var sent = await engine.Comment(key.Value, request.Body, client.Value, scope.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await Post(request, (key.Value, client.Value), scope.Value, cancellationToken).ConfigureAwait(false);
         if (sent.IsError)
         {
             return sent.Error.Code == LinearHubErrors.NoAnswer.Code ? Unconfirmed(key.Value, client.Value) : LinearWriteFailures.Of(sent.Error);
@@ -65,6 +67,17 @@ internal sealed class CommentLinearIssueService(LinearScopes scopes, IContextLin
             _ => Unconfirmed(key.Value, client.Value),
         };
     }
+
+    private static Error? Invalid(CommentLinearIssueRequest request, Result<LinearIssueKey> key, Result<LinearClientId> client) =>
+        key.IsError ? SindriErrors.InvalidInput.With(key.Error.Message)
+        : client.IsError ? SindriErrors.InvalidInput.With(client.Error.Message)
+        : request.ParentId is { } parent && !ExternalId.TryFrom(parent, out _) ? SindriErrors.InvalidInput.With($"'{parent}' is not a comment id")
+        : null;
+
+    private ValueTask<Result<LinearWriteOutcome>> Post(CommentLinearIssueRequest request, (LinearIssueKey Key, LinearClientId Client) ids, ContextScope scope, CancellationToken cancellationToken) =>
+        request.ParentId is { } parent
+            ? engine.Reply(ids.Key, new LinearReplyDraft(ExternalId.From(parent), request.Body, ids.Client), scope, cancellationToken)
+            : engine.Comment(ids.Key, request.Body, ids.Client, scope, cancellationToken);
 
     private static Error Unconfirmed(LinearIssueKey key, LinearClientId client) =>
         LinearWriteFailures.NoAnswer($"Linear didn't confirm the comment on {key} (fix: retry; the same client id is never posted twice)", client.Value);

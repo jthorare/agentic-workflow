@@ -187,19 +187,19 @@ public sealed class FakeContextLinearWrites : IContextLinearWrites
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, ExternalId parentId, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken)
+    public ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, LinearReplyDraft reply, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(clientId);
+        ArgumentNullException.ThrowIfNull(reply);
         lock (_gate)
         {
-            if (Refuse(scope) is null && LinearWriteLimits.Text("comment", body, required: true) is null && _comments.TryGetValue(parentId, out var on) && on != key)
+            if (Refuse(scope) is null && LinearWriteLimits.Text("comment", reply.Body, required: true) is null && _comments.TryGetValue(reply.ParentId, out var on) && on != key)
             {
-                return ValueTask.FromResult<Result<LinearWriteOutcome>>(LinearHubErrors.IssueNotFound.With($"No comment {parentId.Value} on {key}, so nothing was sent."));
+                return ValueTask.FromResult<Result<LinearWriteOutcome>>(LinearHubErrors.IssueNotFound.With($"No comment {reply.ParentId.Value} on {key}, so nothing was sent."));
             }
         }
 
-        return Write(scope, LinearWriteLimits.Text("comment", body, required: true), new FakeLinearWriteCall("Reply", key, clientId, Body: body, CommentId: parentId), () => ViewOf(key));
+        return Write(scope, LinearWriteLimits.Text("comment", reply.Body, required: true), new FakeLinearWriteCall("Reply", key, reply.ClientId, Body: reply.Body, CommentId: reply.ParentId), () => ViewOf(key));
     }
 
     /// <inheritdoc />

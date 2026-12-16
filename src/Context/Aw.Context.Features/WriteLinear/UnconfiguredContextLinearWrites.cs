@@ -20,7 +20,7 @@ internal sealed class UnconfiguredContextLinearWrites : IContextLinearWrites
 
     public ValueTask<Result<LinearWriteOutcome>> Comment(LinearIssueKey key, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearWriteOutcome>(scope));
 
-    public ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, ExternalId parentId, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearWriteOutcome>(scope));
+    public ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, LinearReplyDraft reply, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearWriteOutcome>(scope));
 
     /// <inheritdoc />
     public ValueTask<Result<LinearWriteOutcome>> EditComment(LinearIssueKey key, ExternalId commentId, string body, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearWriteOutcome>(scope));

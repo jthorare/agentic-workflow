@@ -32,10 +32,17 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
             return rows.Error;
         }
 
+        var links = await views.List<SessionLinkRow>(ViewNames.SessionLinks, cancellationToken).ConfigureAwait(false);
+        if (links.IsError)
+        {
+            return links.Error;
+        }
+
+        var sessions = links.Value.OrderByDescending(static l => l.At).ThenBy(static l => l.Session.Value, StringComparer.Ordinal).ToList();
         var boards = rows.Value.OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         if (request.Board is null)
         {
-            return new GetBoardsResponse(status.Current.AsOf, boards, Board: null);
+            return new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions);
         }
 
         if (!BoardId.TryFrom(request.Board, out var id))
@@ -51,6 +58,6 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
 
         return composed.Value is null
             ? SindriErrors.BoardNotFound.With($"No board {request.Board} (sindri board list shows them)")
-            : new GetBoardsResponse(status.Current.AsOf, boards, composed.Value);
+            : new GetBoardsResponse(status.Current.AsOf, boards, composed.Value, sessions);
     }
 }

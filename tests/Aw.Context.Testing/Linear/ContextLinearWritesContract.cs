@@ -91,7 +91,7 @@ public abstract class ContextLinearWritesContract<TWrites>
         ContractCheck.Fails(_owner, await writes.Change(IssueKey, ChangeTitle("New"), session, ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.Comment(IssueKey, "hello", _clientId, session, ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.EditComment(IssueKey, CommentId, "hello", session, ct), "SND-CONTEXT-020");
-        ContractCheck.Fails(_owner, await writes.Reply(IssueKey, CommentId, "hello", _clientId, session, ct), "SND-CONTEXT-020");
+        ContractCheck.Fails(_owner, await writes.Reply(IssueKey, new LinearReplyDraft(CommentId, "hello", _clientId), session, ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.Attach(IssueKey, _url, "PR 7", session, ct), "SND-CONTEXT-020");
         ContractCheck.That(_owner, Sent(writes) == 0, "a refused session sent nothing");
     }
@@ -117,7 +117,7 @@ public abstract class ContextLinearWritesContract<TWrites>
             ("an empty comment", await writes.Comment(IssueKey, "", _clientId, human, ct)),
             ("a 65,537-character comment", await writes.Comment(IssueKey, _textOver, _clientId, human, ct)),
             ("an edit to an empty comment", await writes.EditComment(IssueKey, CommentId, "", human, ct)),
-            ("an empty reply", await writes.Reply(IssueKey, CommentId, "", _clientId, human, ct)),
+            ("an empty reply", await writes.Reply(IssueKey, new LinearReplyDraft(CommentId, "", _clientId), human, ct)),
             ("an edit to a 65,537-character comment", await writes.EditComment(IssueKey, CommentId, _textOver, human, ct)),
             ("an attach with a relative link", await writes.Attach(IssueKey, new Uri("/acme/app/pull/7", UriKind.Relative), "PR 7", human, ct)),
             ("an attach with an http link", await writes.Attach(IssueKey, new Uri("http://github.com/acme/app/pull/7"), "PR 7", human, ct)),

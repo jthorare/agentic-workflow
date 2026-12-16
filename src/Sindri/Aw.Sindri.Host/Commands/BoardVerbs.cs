@@ -17,7 +17,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    private const string Usage = "board list [--json] [--no-start] | board show <board> [--json] [--no-start]";
+    private const string Usage = "board list [--json] [--no-start] | session links [--json] [--no-start] | board show <board> [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -29,6 +29,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         }
 
         var (board, json, noStart) = parsed.Value;
+        var sessions = args[0] == "links";
         var down = ensureRunning is null ? null : await ensureRunning(!noStart, ct).ConfigureAwait(false);
         if (down is not null)
         {
@@ -45,7 +46,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         var code = Stale(read.AsOf) ? 1 : 0;
         return json
             ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
-            : await output.Text(read.Board is { } composed ? Show(composed) : List(read.Boards), code).ConfigureAwait(false);
+            : await output.Text(sessions ? Links(read.Sessions) : read.Board is { } composed ? Show(composed) : List(read.Boards), code).ConfigureAwait(false);
     }
 
     private static bool Stale(AsOf asOf) => asOf.Stalled || asOf.Rebuilding;
@@ -79,11 +80,15 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
 
         return verb switch
         {
-            "list" => (null, json, noStart),
+            "list" or "links" => (null, json, noStart),
             "show" when board is not null => (board, json, noStart),
             _ => SindriErrors.InvalidInput.With("usage: sindri " + Usage),
         };
     }
+
+    private static string Links(IReadOnlyList<SessionLinkRow> sessions) => sessions.Count == 0
+        ? "no session links yet"
+        : string.Join('\n', sessions.Select(static s => $"{s.Session.Value}  {s.IssueKey ?? "-"}  {s.PrimaryPr ?? "-"}  card {s.Card?.Value ?? "-"}"));
 
     private static string List(IReadOnlyList<BoardRow> boards)
     {
