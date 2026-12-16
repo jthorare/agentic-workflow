@@ -25879,3 +25879,137 @@ static Aw.Sindri.Core.Sandbox.Plan.DroppedHooks.WithoutDroppedHooks(string! sett
 Aw.Sindri.Core.Graph.Triggers.ManualTrigger
 static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Build(Aw.Sindri.Core.Graph.WorkflowRevision! revision, System.Text.Json.Nodes.JsonObject? payload, string! by, System.DateTimeOffset now) -> System.Text.Json.Nodes.JsonObject!
 static Aw.Sindri.Core.Graph.Triggers.ManualTrigger.Payload(string? text) -> Aw.Kernel.Result<System.Text.Json.Nodes.JsonObject?>!
+Aw.Sindri.Core.Home.IMetaTeamReader.ReadBoard(string? team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaBoardRead!>
+Aw.Sindri.Core.Home.IMetaTeamReader.ReadPrGate(string? team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaPrGate!>
+Aw.Sindri.Core.Home.MetaBoardRead
+Aw.Sindri.Core.Home.MetaBoardRead.<Clone>$() -> Aw.Sindri.Core.Home.MetaBoardRead!
+Aw.Sindri.Core.Home.MetaBoardRead.Deconstruct(out string? Team, out Aw.Sindri.Core.Home.MetaReadOutcome Outcome, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>! OwnerQuestions, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaLaneMail!>! LaneMail, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>! Events, out string? Problem) -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Equals(Aw.Sindri.Core.Home.MetaBoardRead? other) -> bool
+Aw.Sindri.Core.Home.MetaBoardRead.Events.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>!
+Aw.Sindri.Core.Home.MetaBoardRead.Events.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.LaneMail.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaLaneMail!>!
+Aw.Sindri.Core.Home.MetaBoardRead.LaneMail.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.MetaBoardRead(string? Team, Aw.Sindri.Core.Home.MetaReadOutcome Outcome, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>! OwnerQuestions, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaLaneMail!>! LaneMail, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaEventRow!>! Events, string? Problem) -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Outcome.get -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaBoardRead.Outcome.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>!
+Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Problem.get -> string?
+Aw.Sindri.Core.Home.MetaBoardRead.Problem.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.Team.get -> string?
+Aw.Sindri.Core.Home.MetaBoardRead.Team.init -> void
+Aw.Sindri.Core.Home.MetaEventRow
+Aw.Sindri.Core.Home.MetaEventRow.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Home.MetaEventRow.At.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.<Clone>$() -> Aw.Sindri.Core.Home.MetaEventRow!
+Aw.Sindri.Core.Home.MetaEventRow.Deconstruct(out long Id, out System.DateTimeOffset At, out string! Kind, out string? Lane, out string! Fields) -> void
+Aw.Sindri.Core.Home.MetaEventRow.Equals(Aw.Sindri.Core.Home.MetaEventRow? other) -> bool
+Aw.Sindri.Core.Home.MetaEventRow.Fields.get -> string!
+Aw.Sindri.Core.Home.MetaEventRow.Fields.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.Id.get -> long
+Aw.Sindri.Core.Home.MetaEventRow.Id.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.Kind.get -> string!
+Aw.Sindri.Core.Home.MetaEventRow.Kind.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.Lane.get -> string?
+Aw.Sindri.Core.Home.MetaEventRow.Lane.init -> void
+Aw.Sindri.Core.Home.MetaEventRow.MetaEventRow(long Id, System.DateTimeOffset At, string! Kind, string? Lane, string! Fields) -> void
+Aw.Sindri.Core.Home.MetaLaneMail
+Aw.Sindri.Core.Home.MetaLaneMail.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Home.MetaLaneMail.At.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.<Clone>$() -> Aw.Sindri.Core.Home.MetaLaneMail!
+Aw.Sindri.Core.Home.MetaLaneMail.Deconstruct(out long Seq, out string! Lane, out string! Text, out System.DateTimeOffset At, out System.DateTimeOffset? DeliveredAt) -> void
+Aw.Sindri.Core.Home.MetaLaneMail.DeliveredAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaLaneMail.DeliveredAt.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.Equals(Aw.Sindri.Core.Home.MetaLaneMail? other) -> bool
+Aw.Sindri.Core.Home.MetaLaneMail.Lane.get -> string!
+Aw.Sindri.Core.Home.MetaLaneMail.Lane.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.MetaLaneMail(long Seq, string! Lane, string! Text, System.DateTimeOffset At, System.DateTimeOffset? DeliveredAt) -> void
+Aw.Sindri.Core.Home.MetaLaneMail.Seq.get -> long
+Aw.Sindri.Core.Home.MetaLaneMail.Seq.init -> void
+Aw.Sindri.Core.Home.MetaLaneMail.Text.get -> string!
+Aw.Sindri.Core.Home.MetaLaneMail.Text.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AnsweredAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AnsweredAt.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Answer.get -> string?
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Answer.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedAt.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedBy.get -> string!
+Aw.Sindri.Core.Home.MetaOwnerQuestion.AskedBy.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.<Clone>$() -> Aw.Sindri.Core.Home.MetaOwnerQuestion!
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Deconstruct(out int Number, out string! AskedBy, out string! Text, out System.DateTimeOffset AskedAt, out string? Answer, out System.DateTimeOffset? AnsweredAt) -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Equals(Aw.Sindri.Core.Home.MetaOwnerQuestion? other) -> bool
+Aw.Sindri.Core.Home.MetaOwnerQuestion.MetaOwnerQuestion(int Number, string! AskedBy, string! Text, System.DateTimeOffset AskedAt, string? Answer, System.DateTimeOffset? AnsweredAt) -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Number.get -> int
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Number.init -> void
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Text.get -> string!
+Aw.Sindri.Core.Home.MetaOwnerQuestion.Text.init -> void
+Aw.Sindri.Core.Home.MetaPrGate
+Aw.Sindri.Core.Home.MetaPrGate.<Clone>$() -> Aw.Sindri.Core.Home.MetaPrGate!
+Aw.Sindri.Core.Home.MetaPrGate.Deconstruct(out int Pr, out string? Team, out Aw.Sindri.Core.Home.MetaReadOutcome Outcome, out string? ReadyFrom, out System.DateTimeOffset? ReadyAt, out bool ReadyDismissed, out string! Gate, out string? GateHead, out System.DateTimeOffset? GateAt, out string? MergedSha, out bool HandedToGithub, out System.DateTimeOffset? DroppedAt, out string? Problem) -> void
+Aw.Sindri.Core.Home.MetaPrGate.DroppedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaPrGate.DroppedAt.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Equals(Aw.Sindri.Core.Home.MetaPrGate? other) -> bool
+Aw.Sindri.Core.Home.MetaPrGate.GateAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaPrGate.GateAt.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Gate.get -> string!
+Aw.Sindri.Core.Home.MetaPrGate.GateHead.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.GateHead.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Gate.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.HandedToGithub.get -> bool
+Aw.Sindri.Core.Home.MetaPrGate.HandedToGithub.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.MergedSha.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.MergedSha.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.MetaPrGate(int Pr, string? Team, Aw.Sindri.Core.Home.MetaReadOutcome Outcome, string? ReadyFrom, System.DateTimeOffset? ReadyAt, bool ReadyDismissed, string! Gate, string? GateHead, System.DateTimeOffset? GateAt, string? MergedSha, bool HandedToGithub, System.DateTimeOffset? DroppedAt, string? Problem) -> void
+Aw.Sindri.Core.Home.MetaPrGate.Outcome.get -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaPrGate.Outcome.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Pr.get -> int
+Aw.Sindri.Core.Home.MetaPrGate.Pr.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Problem.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.Problem.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.ReadyAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.MetaPrGate.ReadyAt.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.ReadyDismissed.get -> bool
+Aw.Sindri.Core.Home.MetaPrGate.ReadyDismissed.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.ReadyFrom.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.ReadyFrom.init -> void
+Aw.Sindri.Core.Home.MetaPrGate.Team.get -> string?
+Aw.Sindri.Core.Home.MetaPrGate.Team.init -> void
+Aw.Sindri.Core.Home.MetaQueryRules
+Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Cli = 1 -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Database = 0 -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Refused = 3 -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaReadOutcome.Unavailable = 2 -> Aw.Sindri.Core.Home.MetaReadOutcome
+const Aw.Sindri.Core.Home.MetaPrGate.NoGate = "none" -> string!
+const Aw.Sindri.Core.Home.MetaQueryRules.MaxTeamLength = 64 -> int
+override Aw.Sindri.Core.Home.MetaBoardRead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaBoardRead.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaBoardRead.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaEventRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaEventRow.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaEventRow.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaLaneMail.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaLaneMail.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaLaneMail.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaOwnerQuestion.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaOwnerQuestion.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaOwnerQuestion.ToString() -> string!
+override Aw.Sindri.Core.Home.MetaPrGate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaPrGate.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaPrGate.ToString() -> string!
+static Aw.Sindri.Core.Home.MetaBoardRead.Empty(string? team, Aw.Sindri.Core.Home.MetaReadOutcome outcome, string! problem) -> Aw.Sindri.Core.Home.MetaBoardRead!
+static Aw.Sindri.Core.Home.MetaBoardRead.operator !=(Aw.Sindri.Core.Home.MetaBoardRead? left, Aw.Sindri.Core.Home.MetaBoardRead? right) -> bool
+static Aw.Sindri.Core.Home.MetaBoardRead.operator ==(Aw.Sindri.Core.Home.MetaBoardRead? left, Aw.Sindri.Core.Home.MetaBoardRead? right) -> bool
+static Aw.Sindri.Core.Home.MetaEventRow.operator !=(Aw.Sindri.Core.Home.MetaEventRow? left, Aw.Sindri.Core.Home.MetaEventRow? right) -> bool
+static Aw.Sindri.Core.Home.MetaEventRow.operator ==(Aw.Sindri.Core.Home.MetaEventRow? left, Aw.Sindri.Core.Home.MetaEventRow? right) -> bool
+static Aw.Sindri.Core.Home.MetaLaneMail.operator !=(Aw.Sindri.Core.Home.MetaLaneMail? left, Aw.Sindri.Core.Home.MetaLaneMail? right) -> bool
+static Aw.Sindri.Core.Home.MetaLaneMail.operator ==(Aw.Sindri.Core.Home.MetaLaneMail? left, Aw.Sindri.Core.Home.MetaLaneMail? right) -> bool
+static Aw.Sindri.Core.Home.MetaOwnerQuestion.operator !=(Aw.Sindri.Core.Home.MetaOwnerQuestion? left, Aw.Sindri.Core.Home.MetaOwnerQuestion? right) -> bool
+static Aw.Sindri.Core.Home.MetaOwnerQuestion.operator ==(Aw.Sindri.Core.Home.MetaOwnerQuestion? left, Aw.Sindri.Core.Home.MetaOwnerQuestion? right) -> bool
+static Aw.Sindri.Core.Home.MetaPrGate.Empty(int pr, string? team, Aw.Sindri.Core.Home.MetaReadOutcome outcome, string? problem) -> Aw.Sindri.Core.Home.MetaPrGate!
+static Aw.Sindri.Core.Home.MetaPrGate.operator !=(Aw.Sindri.Core.Home.MetaPrGate? left, Aw.Sindri.Core.Home.MetaPrGate? right) -> bool
+static Aw.Sindri.Core.Home.MetaPrGate.operator ==(Aw.Sindri.Core.Home.MetaPrGate? left, Aw.Sindri.Core.Home.MetaPrGate? right) -> bool
+static Aw.Sindri.Core.Home.MetaQueryRules.PrProblem(int pr) -> string?
+static Aw.Sindri.Core.Home.MetaQueryRules.TeamProblem(string? team) -> string?
