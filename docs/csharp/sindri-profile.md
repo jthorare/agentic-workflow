@@ -29,6 +29,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `sandbox` | `SandboxSettings` | no | built-in defaults | How a Step's session is confined (sandbox spec §9, `docs/csharp/sindri-sandbox.md`). A profile with no `sandbox:` section is valid and gets the defaults below. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `review` | `PrReviewSettings` | no | none | The PR review page's settings (PR review page spec `2026-11-04-sindri-pr-review-page-design.md` §7): your GitHub login, a posting credential, named settings and which repos belong to which project. Not `workflow.review` (the review lens models). Left out of the canonical JSON when absent, so a profile without it keeps its hash. An older Sindri refuses a profile with a `review` key as unknown, so downgrading means removing it first |
 | `todo` | `TodoSettings` | no | none | The todo list's settings (todo spec `2026-11-07-sindri-todo-design.md` §4.5). `todo.obsidian` (`{ vault, note }`) is the one Obsidian note the todos sync with: `vault` is the `name` of one of `context.sources.library.vaults`, and `note` is a path inside that vault, such as `Todo.md`: relative, ending `.md`, no `..`, not inside a dot folder, not matched by the vault's `deny` globs. A bad value is `SND-TODO-002` with the key path (`profile validate`, `profile set`, `todo note set` and the Settings card all refuse it). Write both fields with `sindri todo note set <vault> <note>` and take the key out with `sindri todo note stop`; both are live at once. The note must not be a symlink or have more than one hard link, which `POST /sindri/todos/note/check` and the sync check where the file is read. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `boards` | `BoardSettings` | no | none | The boards' settings (boards spec `2026-12-15-sindri-clawban-boards`, D14). `boards.prSync` says which open PRs a board shows beside its cards and when one counts as stale. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 
 ### `repos[]`
 
@@ -459,4 +460,13 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `obsidian` | `{ vault, note }` | no | none | The one Obsidian note the todos sync with. Absent: no sync. `sindri todo note set` writes it and `sindri todo note stop` removes it, live at once. |
 | `vault` | string | no | none | Under `todo.obsidian`: the name of a vault in `context.sources.library.vaults`. |
 | `note` | string | no | none | Under `todo.obsidian`: the note's path inside that vault, such as `Todo.md`. |
+
+### `boards`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. The PRs come from the GitHub source's stored records (`context.sources.github.repos`); nothing calls GitHub for them. |
+| `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
+| `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |
+| `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
 

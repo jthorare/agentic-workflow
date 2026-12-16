@@ -95,12 +95,27 @@ public sealed class ViewsFileTests : IDisposable
         Assert.True(migrated.IsSuccess, migrated.IsError ? migrated.Error.Message : null);
         Assert.Equal(["key", "row_json", "seq", "kind", "grp", "state", "since", "snooze_until", "done_at"], Columns(path, "view_home_rows"));
         Assert.Equal(["key", "row_json", "seq", "item", "to_id", "edge"], Columns(path, "view_home_links"));
-        Assert.Equal(17, ViewsDatabase.Migrations.Count);   // no gaps (AW-DATA-005): 0017 follows 0016_items_state
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Migration_0018_creates_the_board_worktree_and_session_link_tables()
+    {
+        var path = Path.Combine(_home.Path, "boards.db");
+        var runner = new MigrationRunner(new SqliteConnectionFactory(new SqliteOptions(path)), new FakeTimeProvider(), backupBeforeUpgrade: false);
+
+        var migrated = await runner.Migrate(ViewsDatabase.Migrations, Token);
+
+        Assert.True(migrated.IsSuccess, migrated.IsError ? migrated.Error.Message : null);
+        Assert.Equal(["key", "row_json", "seq"], Columns(path, "view_boards"));
+        Assert.Equal(["key", "row_json", "seq", "board", "handsoff", "primarypr", "issuekey"], Columns(path, "view_board_cards"));
+        Assert.Equal(["key", "row_json", "seq", "projectid", "issuekey", "primarypr"], Columns(path, "view_session_links"));
+        Assert.Equal(["key", "row_json", "seq", "repo", "reclaimable", "primarypr"], Columns(path, "view_worktrees"));
+        Assert.Equal(18, ViewsDatabase.Migrations.Count);   // no gaps (AW-DATA-005): 0018 follows 0017_home_rows
     }
 
     [Fact, Trait("Lane", "unit")]
     public void Every_view_name_has_a_table() =>
-        Assert.Equal(["code-index", "decisions", "home-links", "home-rows", "item-aliases", "item-links", "item-timeline", "items", "jobs", "launches", "model-history", "model-runs", "needs_you", "profile", "project-attached", "project-hidden", "requests", "services", "todo", "workflow-runs"], ViewNames.All.Order(StringComparer.Ordinal).ToList());
+        Assert.Equal(["board-cards", "boards", "code-index", "decisions", "home-links", "home-rows", "item-aliases", "item-links", "item-timeline", "items", "jobs", "launches", "model-history", "model-runs", "needs_you", "profile", "project-attached", "project-hidden", "requests", "services", "session-links", "todo", "workflow-runs", "worktrees"], ViewNames.All.Order(StringComparer.Ordinal).ToList());
 
     [Fact, Trait("Lane", "integration")]
     public async Task A_views_db_at_schema_version_2_gains_the_request_tables_and_is_rebuilt()
