@@ -34,7 +34,7 @@ internal sealed class DefaultBoardsSeen
 
     /// <summary>Keeps a recorded board until the views hold it.</summary>
     /// <param name="board">The board, as the views will hold it.</param>
-    internal void Wait(BoardRow board) => _waiting.TryAdd(board.Id.Value, board);
+    internal void Wait(BoardRow board) => _ = _waiting.TryAdd(board.Id.Value, board);
 
     /// <summary>The recorded boards the views don't hold yet; one the views hold now is forgotten.</summary>
     /// <param name="held">The boards of the views.</param>

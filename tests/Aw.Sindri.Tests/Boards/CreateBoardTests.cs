@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CreateBoard;
 using Aw.Sindri.Host.Catalog;
 
@@ -90,7 +91,7 @@ public sealed class CreateBoardTests
     public async Task The_default_board_of_a_repo_holds_its_name_too()
     {
         var h = await BoardsHarness.Start();
-        _ = await h.Reads().Handle(new Features.Boards.GetBoardsRequest(), Token);   // makes 'web' for jthorare/web
+        _ = await h.Reads().Handle(new GetBoardsRequest(), Token);   // makes 'web' for jthorare/web
         await h.CatchUp();
         using var human = h.Human();
 
