@@ -5,7 +5,8 @@
 # child's own exit 124 is "failed", not "timeout"; a silent command is "ok (no output)", never "passed"; a timeout stops the
 # command's process group (grandchild too) with exit 124; a group member that outlives the KILL is "error" with its pid; an
 # interrupt stops the group with exit 130; leftovers of a finished command are stopped; argv is never eval'd; run folders are
-# private and distinct; the 7-day prune removes only run-shaped folders and keeps symlinks; `show` returns only the slice.
+# private and distinct; a wrapped command's --flags land in meta.json's argv; the 7-day prune removes only run-shaped
+# folders and keeps symlinks; `show` returns only the slice.
 # Run: bash scripts/tests/aw-run.test.sh
 set -uo pipefail
 unset TMUX
@@ -180,5 +181,13 @@ check "a 9 KB argv: the summary's argv is at most 203 characters" "$(jq -r '(.ar
 check "a 9 KB argv: meta.json keeps the whole argv" "$(jq -r '.argv[1] | length' "$(jq -r .artifactDir <<< "$out" 2> /dev/null)/meta.json" 2> /dev/null)" "9216"
 out="$(bash "$RUN" --json -- echo short)"
 check "a short argv: not cut" "$(jq -c '[.argv, .argvCut]' <<< "$out")" '[["echo","short"],false]'
+
+# --- a wrapped command's own --flags and -- reach meta.json as argv, never as jq options (#4971) ---
+out="$(bash "$RUN" --json -- echo --package x -- -n 2> "$WORK/flag.err")"; rc=$?
+check "a --flag argv: exit 0" "$rc" "0"
+check "a --flag argv: nothing on stderr" "$(cat "$WORK/flag.err")" ""
+check "a --flag argv: meta.json keeps argv as given" \
+  "$(jq -c .argv "$(jq -r .artifactDir <<< "$out" 2> /dev/null)/meta.json" 2> /dev/null)" '["echo","--package","x","--","-n"]'
+check "a --flag argv: the summary's argv matches" "$(jq -c .argv <<< "$out" 2> /dev/null)" '["echo","--package","x","--","-n"]'
 
 [ "$fail" = 0 ] && echo "all aw-run tests passed" || { echo "aw-run tests FAILED"; exit 1; }

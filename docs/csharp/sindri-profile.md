@@ -29,6 +29,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `sandbox` | `SandboxSettings` | no | built-in defaults | How a Step's session is confined (sandbox spec §9, `docs/csharp/sindri-sandbox.md`). A profile with no `sandbox:` section is valid and gets the defaults below. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `review` | `PrReviewSettings` | no | none | The PR review page's settings (PR review page spec `2026-11-04-sindri-pr-review-page-design.md` §7): your GitHub login, a posting credential, named settings and which repos belong to which project. Not `workflow.review` (the review lens models). Left out of the canonical JSON when absent, so a profile without it keeps its hash. An older Sindri refuses a profile with a `review` key as unknown, so downgrading means removing it first |
 | `todo` | `TodoSettings` | no | none | The todo list's settings (todo spec `2026-11-07-sindri-todo-design.md` §4.5). `todo.obsidian` (`{ vault, note }`) is the one Obsidian note the todos sync with: `vault` is the `name` of one of `context.sources.library.vaults`, and `note` is a path inside that vault, such as `Todo.md`: relative, ending `.md`, no `..`, not inside a dot folder, not matched by the vault's `deny` globs. A bad value is `SND-TODO-002` with the key path (`profile validate`, `profile set`, `todo note set` and the Settings card all refuse it). Write both fields with `sindri todo note set <vault> <note>` and take the key out with `sindri todo note stop`; both are live at once. The note must not be a symlink or have more than one hard link, which `POST /sindri/todos/note/check` and the sync check where the file is read. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `worktrees` | `WorktreeSettings` | no | none | How Sindri makes the worktrees its launches work in, and the worktree root (boards spec PR 2). `worktrees.strategy` is `git_worktree` (the default, `git worktree add`) or `clove` (a copy-on-write clone through the clove CLI); `worktrees.root` is the folder of per-repo roots. A bad value is `SND-PROFILE-002` with the key path. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `boards` | `BoardSettings` | no | none | The boards' settings (boards spec `2026-12-15-sindri-clawban-boards`, D14). `boards.prSync` says which open PRs a board shows beside its cards and when one counts as stale. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 
 ### `repos[]`
@@ -460,6 +461,13 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `obsidian` | `{ vault, note }` | no | none | The one Obsidian note the todos sync with. Absent: no sync. `sindri todo note set` writes it and `sindri todo note stop` removes it, live at once. |
 | `vault` | string | no | none | Under `todo.obsidian`: the name of a vault in `context.sources.library.vaults`. |
 | `note` | string | no | none | Under `todo.obsidian`: the note's path inside that vault, such as `Todo.md`. |
+
+### `worktrees`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `strategy` | `git_worktree` or `clove` | no | `git_worktree` | How a launch's worktree is made. `clove` runs `clove new --no-fetch --no-cd --no-setup --json` at the caller's path and removes with `clove remove --keep-branch --keep-forks`; a tree with uncommitted, untracked or unpushed work is never removed (`SND-WT-004`). Rollback: set it back to `git_worktree`. |
+| `root` | string | no | none | The folder that holds one worktree root per repo: a repo's root is `<root>/<repo>`. Absolute, or starting with `~/`; no `..`. The root is resolved on the host only, first match wins: `$AW_WORKTREE_ROOT` (as it is, the same as `skills/_shared/worktree-path.sh`), then this key, then `~/repos/aw-wt/<repo>`. A repo's `.agentic-workflow/worktrees.json` is never read for it. The sandbox accepts a worktree outside the repo only under this root or under `<repo>.clove/` (by real path); any other folder is `SND-LAUNCH-015`. |
 
 ### `boards`
 

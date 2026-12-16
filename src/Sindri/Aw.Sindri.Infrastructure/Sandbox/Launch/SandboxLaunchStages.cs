@@ -22,6 +22,9 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
     private readonly ConcurrentDictionary<LaunchId, (SandboxPlan Plan, AgentId Target)> _plans = new();
     private readonly ConcurrentDictionary<LaunchId, SessionId?> _sessions = new();
 
+    /// <summary>The repo's worktree root as the host resolves it ($AW_WORKTREE_ROOT, the profile's 'worktrees.root', the default), or null when there is none: the sandbox then trusts only the repo and '&lt;repo&gt;.clove'.</summary>
+    public Func<string, CancellationToken, ValueTask<string?>> WorktreeRoot { get; init; } = static (_, _) => ValueTask.FromResult<string?>(null);
+
     /// <inheritdoc/>
     public async ValueTask<Result<SandboxRequest>> Request(LaunchRequest request, SessionId? chosenSession, CancellationToken cancellationToken)
     {
@@ -48,7 +51,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var skill = await SkillEnvironment(request, run, cancellationToken).ConfigureAwait(false);
         var built = new SandboxRequest(
             request.Launch, request.Item, request.Agent, repo, request.Instance,
-            new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)),
+            new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)) { Facts = SandboxFactProbe.Probe(request.RepoPath, common, request.Worktree, await WorktreeRoot(request.RepoPath, cancellationToken).ConfigureAwait(false)) },
             RunNamespace(request),
             request.Step?.Policy, request.Attended,
             request.StepTimeout, LongMax: request.Skill is null ? LongMax(loaded) : null, SlotHeld: false,   // why: a skill launch skips the longMax cap, its state timeout is the only bound (RCP-SKILL-001); the heavy-slot fact is not on the launch request

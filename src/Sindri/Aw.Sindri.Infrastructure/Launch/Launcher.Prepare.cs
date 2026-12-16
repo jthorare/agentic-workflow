@@ -117,7 +117,7 @@ internal sealed partial class Launcher
     {
         if (request.Evaluator is not { } evaluator)
         {
-            return await LaunchWorktree.Ensure(request, cancellationToken).ConfigureAwait(false) is { } missing ? missing : request.Worktree ?? request.RepoPath;
+            return await LaunchWorktree.Ensure(parts.Worktrees, request, cancellationToken).ConfigureAwait(false) is { } missing ? missing : request.Worktree ?? request.RepoPath;
         }
 
         if (request.Attended || request.Step?.Policy is null)
