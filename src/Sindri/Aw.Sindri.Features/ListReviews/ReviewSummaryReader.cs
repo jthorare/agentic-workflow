@@ -127,7 +127,9 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
             checks, [.. files.Files.Select(static f => f.Path)], view.HeadSha, runs, Body: null, new HashSet<string>(StringComparer.Ordinal),
             pull.Claims.Count > 0 ? [.. pull.Claims.Select(static c => c.Ref)] : null, reference => pull.Claims.Any(c => c.Resolved && string.Equals(c.Ref, reference, StringComparison.Ordinal)));
         var ci = view.Checks.Runs is null ? FromState(view.Checks.State) : RequiredChecks.RollUp(runs, view.HeadSha);
-        var (known, open) = checks.Count == 0 ? (RequiredChecksKnown.NoneNamed, 0) : (RequiredChecksKnown.Decided, RequiredChecks.OpenCount(RequiredChecks.Evaluate(inputs)));
+        // why: the page calls it "no required checks" after the when globs drop checks, so the list decides on the same results or the row flips on page open (#5066)
+        var results = RequiredChecks.Evaluate(inputs);
+        var (known, open) = results.Count == 0 ? (RequiredChecksKnown.NoneNamed, 0) : (RequiredChecksKnown.Decided, RequiredChecks.OpenCount(results));
         return new ReviewSummary(view.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, kept: null), clock.GetUtcNow(), ci == ReviewCi.Fail ? RequiredChecks.OldestFailure(runs, view.HeadSha) : null);
     }
 
