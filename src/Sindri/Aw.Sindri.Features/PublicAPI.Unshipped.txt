@@ -6304,31 +6304,31 @@ Aw.Sindri.Features.Boards.GetBoardsResponse.Deconstruct(out Aw.Sindri.Core.Views
 Aw.Sindri.Features.Boards.GetBoardsResponse.GetBoardsResponse(Aw.Sindri.Core.Views.AsOf! AsOf, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardRow!>! Boards, Aw.Sindri.Core.Boards.ComposedBoard? Board, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>! Sessions) -> void
 Aw.Sindri.Features.Boards.GetBoardsResponse.Sessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>!
 Aw.Sindri.Features.Boards.GetBoardsResponse.Sessions.init -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.<Clone>$() -> Aw.Sindri.Features.CreateBoard.CreateBoardRequest!
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.Equals(Aw.Sindri.Features.CreateBoard.CreateBoardRequest? other) -> bool
-override Aw.Sindri.Features.CreateBoard.CreateBoardRequest.Equals(object? obj) -> bool
-override Aw.Sindri.Features.CreateBoard.CreateBoardRequest.GetHashCode() -> int
-override Aw.Sindri.Features.CreateBoard.CreateBoardRequest.ToString() -> string!
-static Aw.Sindri.Features.CreateBoard.CreateBoardRequest.operator !=(Aw.Sindri.Features.CreateBoard.CreateBoardRequest? left, Aw.Sindri.Features.CreateBoard.CreateBoardRequest? right) -> bool
-static Aw.Sindri.Features.CreateBoard.CreateBoardRequest.operator ==(Aw.Sindri.Features.CreateBoard.CreateBoardRequest? left, Aw.Sindri.Features.CreateBoard.CreateBoardRequest? right) -> bool
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.Name.get -> string!
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.Name.init -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.Repo.get -> string?
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.Repo.init -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null) -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardRequest.Deconstruct(out string! Name, out string? Repo) -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.<Clone>$() -> Aw.Sindri.Features.CreateBoard.CreateBoardResponse!
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.Equals(Aw.Sindri.Features.CreateBoard.CreateBoardResponse? other) -> bool
-override Aw.Sindri.Features.CreateBoard.CreateBoardResponse.Equals(object? obj) -> bool
-override Aw.Sindri.Features.CreateBoard.CreateBoardResponse.GetHashCode() -> int
-override Aw.Sindri.Features.CreateBoard.CreateBoardResponse.ToString() -> string!
-static Aw.Sindri.Features.CreateBoard.CreateBoardResponse.operator !=(Aw.Sindri.Features.CreateBoard.CreateBoardResponse? left, Aw.Sindri.Features.CreateBoard.CreateBoardResponse? right) -> bool
-static Aw.Sindri.Features.CreateBoard.CreateBoardResponse.operator ==(Aw.Sindri.Features.CreateBoard.CreateBoardResponse? left, Aw.Sindri.Features.CreateBoard.CreateBoardResponse? right) -> bool
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.Accepted.get -> Aw.Sindri.Core.Commands.CommandAccepted!
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.Accepted.init -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.Board.get -> Aw.Sindri.Core.Boards.BoardRow!
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.Board.init -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.CreateBoardResponse(Aw.Sindri.Core.Commands.CommandAccepted! Accepted, Aw.Sindri.Core.Boards.BoardRow! Board) -> void
-Aw.Sindri.Features.CreateBoard.CreateBoardResponse.Deconstruct(out Aw.Sindri.Core.Commands.CommandAccepted! Accepted, out Aw.Sindri.Core.Boards.BoardRow! Board) -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest
+Aw.Sindri.Features.Boards.CreateBoardRequest.<Clone>$() -> Aw.Sindri.Features.Boards.CreateBoardRequest!
+Aw.Sindri.Features.Boards.CreateBoardRequest.Equals(Aw.Sindri.Features.Boards.CreateBoardRequest? other) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.CreateBoardRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.CreateBoardRequest.operator !=(Aw.Sindri.Features.Boards.CreateBoardRequest? left, Aw.Sindri.Features.Boards.CreateBoardRequest? right) -> bool
+static Aw.Sindri.Features.Boards.CreateBoardRequest.operator ==(Aw.Sindri.Features.Boards.CreateBoardRequest? left, Aw.Sindri.Features.Boards.CreateBoardRequest? right) -> bool
+Aw.Sindri.Features.Boards.CreateBoardRequest.Name.get -> string!
+Aw.Sindri.Features.Boards.CreateBoardRequest.Name.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Repo.get -> string?
+Aw.Sindri.Features.Boards.CreateBoardRequest.Repo.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null) -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Deconstruct(out string! Name, out string? Repo) -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse
+Aw.Sindri.Features.Boards.CreateBoardResponse.<Clone>$() -> Aw.Sindri.Features.Boards.CreateBoardResponse!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Equals(Aw.Sindri.Features.Boards.CreateBoardResponse? other) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.CreateBoardResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.CreateBoardResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.CreateBoardResponse.operator !=(Aw.Sindri.Features.Boards.CreateBoardResponse? left, Aw.Sindri.Features.Boards.CreateBoardResponse? right) -> bool
+static Aw.Sindri.Features.Boards.CreateBoardResponse.operator ==(Aw.Sindri.Features.Boards.CreateBoardResponse? left, Aw.Sindri.Features.Boards.CreateBoardResponse? right) -> bool
+Aw.Sindri.Features.Boards.CreateBoardResponse.Accepted.get -> Aw.Sindri.Core.Commands.CommandAccepted!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Accepted.init -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.Board.get -> Aw.Sindri.Core.Boards.BoardRow!
+Aw.Sindri.Features.Boards.CreateBoardResponse.Board.init -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.CreateBoardResponse(Aw.Sindri.Core.Commands.CommandAccepted! Accepted, Aw.Sindri.Core.Boards.BoardRow! Board) -> void
+Aw.Sindri.Features.Boards.CreateBoardResponse.Deconstruct(out Aw.Sindri.Core.Commands.CommandAccepted! Accepted, out Aw.Sindri.Core.Boards.BoardRow! Board) -> void

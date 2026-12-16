@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Features.CreateBoard;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 

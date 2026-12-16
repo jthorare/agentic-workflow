@@ -1,6 +1,6 @@
 using Aw.Sindri.Core.Commands;
 
-namespace Aw.Sindri.Features.CreateBoard;
+namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Make a board (POST /sindri/boards, 'sindri board create &lt;name&gt; [--repo R]'; issue 5044): desk class, an agent session may run it; appends 'board.created'.</summary>
 /// <param name="Name">The board's name: 1 to 80 characters on one line.</param>

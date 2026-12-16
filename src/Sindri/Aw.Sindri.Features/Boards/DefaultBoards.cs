@@ -6,7 +6,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Makes the default board of each repo of the live profile the first time the boards are read (issue 5044): a repo whose origin is 'owner/name' and that no board reads gets
 /// one 'board.created', keyed by the board's id (<see cref="DefaultBoard.IdOf"/>), so a second read, two reads at once and a restart all record it once. A repo any board already
-/// reads gets none, and neither does a checkout with no usable origin. Nothing is made while this process holds no lease or while the views rebuild, stall or start, because the
+/// reads gets none, and neither does a checkout with no usable origin. Nothing is made while this process holds no lease (the record is refused) or while the views rebuild, stall or start, because the
 /// boards read then may be partial. A failed append is left for the next read: the read itself never fails here.
 /// </summary>
 /// <param name="repos">The live profile's repos.</param>
@@ -22,7 +22,7 @@ internal sealed class DefaultBoards(BoardRepos repos, BoardWriter writer, IProje
     public async ValueTask<IReadOnlyList<BoardRow>> Ensure(IReadOnlyList<BoardRow> boards, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(boards);
-        if (!writer.Running || status.Current is not { Rebuilding: false, Stalled: false, Starting: false })
+        if (status.Current is not { Rebuilding: false, Stalled: false, Starting: false })
         {
             return seen.Waiting(boards);
         }

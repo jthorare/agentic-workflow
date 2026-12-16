@@ -2,7 +2,6 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
-using Aw.Sindri.Features.CreateBoard;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;

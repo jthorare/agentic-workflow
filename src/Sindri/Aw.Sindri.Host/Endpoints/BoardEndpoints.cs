@@ -1,7 +1,6 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Features.CreateBoard;
 
 namespace Aw.Sindri.Host.Endpoints;
 

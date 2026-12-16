@@ -13,13 +13,10 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="events">Builds the entry.</param>
 internal sealed class BoardWriter(ILedgerStore ledger, HeldLease held, EventFactory events)
 {
-    /// <summary>Gets a value indicating whether this process holds the lease, so a board can be recorded.</summary>
-    public bool Running => held.Current is not null;
-
     /// <summary>Records the board.</summary>
     /// <param name="created">The board.</param>
     /// <param name="cancellationToken">Cancels the append.</param>
-    /// <returns>The event's sequence and the board as the views will hold it; SND not running without the lease; or the append's error.</returns>
+    /// <returns>The event's sequence and the board as the views will hold it; SND-API-001 without the lease; or the append's error.</returns>
     public async ValueTask<Result<(long Sequence, BoardRow Board)>> Record(BoardCreated created, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(created);

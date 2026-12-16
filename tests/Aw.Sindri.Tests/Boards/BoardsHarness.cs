@@ -6,7 +6,6 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Features.CreateBoard;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 

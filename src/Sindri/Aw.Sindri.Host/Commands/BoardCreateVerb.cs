@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.CreateBoard;
+using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Commands;
 

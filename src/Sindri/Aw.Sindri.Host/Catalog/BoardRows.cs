@@ -1,6 +1,6 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Features.CreateBoard;
+using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Catalog;
 

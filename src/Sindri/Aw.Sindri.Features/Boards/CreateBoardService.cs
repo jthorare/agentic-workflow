@@ -9,9 +9,8 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.Boards;
 
-namespace Aw.Sindri.Features.CreateBoard;
+namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Makes a board (issue 5044; desk, and an agent session may run it): the name is checked (<see cref="DefaultBoard.Name"/>) and scrubbed, a typed repo must be one of the live

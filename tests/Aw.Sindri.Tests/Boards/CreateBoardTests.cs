@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Features.CreateBoard;
 using Aw.Sindri.Host.Catalog;
 
 namespace Aw.Sindri.Tests.Boards;

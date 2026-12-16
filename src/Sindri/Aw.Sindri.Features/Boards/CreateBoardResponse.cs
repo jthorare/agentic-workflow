@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 
-namespace Aw.Sindri.Features.CreateBoard;
+namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A board was made.</summary>
 /// <param name="Accepted">The command id and the sequence its event was written at (the read-your-writes token).</param>
