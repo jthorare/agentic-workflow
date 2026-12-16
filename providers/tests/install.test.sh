@@ -549,7 +549,7 @@ test_external_pack_links_are_removed_from_every_provider_on_opt_out() {
 # directory. warp, slack, playwright and anything else stay.
 test_claude_plugins_default_list_and_prune() {
   setup_env
-  local bin="$SANDBOX/bin" calls="$SANDBOX/calls" out before p
+  local bin="$SANDBOX/bin" calls="$SANDBOX/calls" out before p mac
   local s="$HOME/.claude/settings.json" cache="$HOME/.claude/plugins/cache"
   mkdir -p "$bin" "$HOME/.claude/plugins"
   CLAUDE_DIR="$HOME/.claude"
@@ -569,7 +569,8 @@ JSON
   done
   AW_PACKS="core"
   [ "$(claude_plugins_wanted)" = "playwright@claude-plugins-official" ] || fail "default install list: $(claude_plugins_wanted)"
-  [ "$(AW_PACKS="core ios" claude_plugins_wanted)" = "playwright@claude-plugins-official swift-lsp@claude-plugins-official" ] || fail "ios install list"
+  mac="$(fake_uname Darwin)"
+  [ "$(PATH="$mac:$PATH" AW_PACKS="core ios" claude_plugins_wanted)" = "playwright@claude-plugins-official swift-lsp@claude-plugins-official" ] || fail "ios install list"
   jq -e '.enabledPlugins == {"playwright@claude-plugins-official": true} and (has("extraKnownMarketplaces") | not)' "$ROOT/config/settings.json" >/dev/null \
     || fail "config/settings.json should enable playwright only"
 
@@ -620,16 +621,136 @@ JSON
   ! grep -q "uninstall" "$calls" 2>/dev/null || fail "second prune ran an uninstall: $(cat "$calls")"
   [ "$before" = "$(cat "$s")" ] || fail "second prune changed settings.json"
 
-  # With the ios pack, swift-lsp is installed and never pruned.
+  # With the ios pack (on macOS), swift-lsp is installed and never pruned.
   jq '.enabledPlugins["swift-lsp@claude-plugins-official"] = true | .enabledPlugins["github@claude-plugins-official"] = true' "$s" >"$SANDBOX/s.json"; mv "$SANDBOX/s.json" "$s"
   rm -f "$calls"
   AW_PACKS="core ios"
-  PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins >/dev/null
+  PATH="$bin:$mac:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins >/dev/null
   jq -e '.enabledPlugins | has("swift-lsp@claude-plugins-official") and (has("github@claude-plugins-official") | not)' "$s" >/dev/null \
     || fail "ios pack: swift-lsp must stay and github must go: $(jq -c .enabledPlugins "$s")"
   grep -qx "plugins install swift-lsp@claude-plugins-official" "$calls" || fail "ios pack: swift-lsp not installed: $(cat "$calls")"
   teardown_env
   echo "PASS: test_claude_plugins_default_list_and_prune"
+}
+
+# #5021: when `claude plugins uninstall` fails, that plugin's enabledPlugins key and cache directory stay (the CLI still
+# lists it, and a listed plugin with no files is broken), and so does its marketplace. The other plugins are pruned.
+test_claude_prune_keeps_a_plugin_whose_uninstall_fails() {
+  setup_env
+  local bin="$SANDBOX/bin" calls="$SANDBOX/calls" out p
+  local s="$HOME/.claude/settings.json" cache="$HOME/.claude/plugins/cache" ce="compound-engineering@compound-engineering-plugin"
+  mkdir -p "$bin" "$HOME/.claude/plugins"
+  CLAUDE_DIR="$HOME/.claude"
+  cat >"$bin/claude" <<SH
+#!/usr/bin/env bash
+echo "\$*" >>"$calls"
+case "\$*" in "plugins uninstall $ce") exit 1 ;; esac
+SH
+  chmod +x "$bin/claude"
+  printf '{"enabledPlugins":{"github@claude-plugins-official":true,"%s":true},"extraKnownMarketplaces":{"compound-engineering-plugin":{"source":{"source":"github","repo":"x/y"}}}}\n' "$ce" >"$s"
+  jq '{version: 2, plugins: (.enabledPlugins | with_entries(.value = [{scope: "user"}]))}' "$s" >"$HOME/.claude/plugins/installed_plugins.json"
+  echo '{"claude-plugins-official":{},"compound-engineering-plugin":{}}' >"$HOME/.claude/plugins/known_marketplaces.json"
+  for p in claude-plugins-official/github compound-engineering-plugin/compound-engineering; do
+    mkdir -p "$cache/$p/1.0.0"; echo x >"$cache/$p/1.0.0/plugin.json"
+  done
+  AW_PACKS="core"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins)"
+  echo "$out" | has "WARN: plugin $ce: claude plugins uninstall failed" || fail "the failed uninstall should be named: $out"
+  grep -qx "plugins uninstall $ce" "$calls" || fail "the uninstall was not tried: $(cat "$calls")"
+  jq -e --arg p "$ce" '.enabledPlugins == {($p): true}' "$s" >/dev/null || fail "enabledPlugins after a failed uninstall: $(jq -c .enabledPlugins "$s")"
+  [ -f "$cache/compound-engineering-plugin/compound-engineering/1.0.0/plugin.json" ] || fail "cache dir removed after a failed uninstall"
+  [ ! -e "$cache/claude-plugins-official/github" ] || fail "github (uninstall ok) should still be pruned"
+  ! echo "$out" | has "plugin $ce: removed" || fail "nothing of the failed plugin should be removed: $out"
+  echo "$out" | has "marketplace compound-engineering-plugin: kept ($ce is still on this box)" || fail "the marketplace of a kept plugin should stay: $out"
+  jq -e '.extraKnownMarketplaces | has("compound-engineering-plugin")' "$s" >/dev/null || fail "extraKnownMarketplaces entry removed while its plugin is installed"
+  ! grep -q "marketplace remove" "$calls" || fail "marketplace removed while its plugin is installed: $(cat "$calls")"
+  teardown_env
+  echo "PASS: test_claude_prune_keeps_a_plugin_whose_uninstall_fails"
+}
+
+# #5021: --prune-plugins also removes the compound-engineering-plugin marketplace (settings entry and registration)
+# once no plugin from it is left. A plain run leaves it; another plugin from it keeps it; every other marketplace stays.
+test_claude_prune_removes_the_retired_marketplace() {
+  setup_env
+  local bin="$SANDBOX/bin" calls="$SANDBOX/calls" out before
+  local s="$HOME/.claude/settings.json" cache="$HOME/.claude/plugins/cache" ce="compound-engineering@compound-engineering-plugin"
+  local known="$HOME/.claude/plugins/known_marketplaces.json" installed="$HOME/.claude/plugins/installed_plugins.json"
+  mkdir -p "$bin" "$cache/compound-engineering-plugin/compound-engineering/1.0.0"
+  CLAUDE_DIR="$HOME/.claude"
+  printf '#!/usr/bin/env bash\necho "$*" >>"%s"\n' "$calls" >"$bin/claude"; chmod +x "$bin/claude"
+  printf '{"model":"opus","enabledPlugins":{"%s":true},"extraKnownMarketplaces":{"compound-engineering-plugin":{"source":{"source":"github","repo":"x/y"}},"claude-code-warp":{"source":{"source":"github","repo":"w/w"}}}}\n' "$ce" >"$s"
+  jq '{version: 2, plugins: (.enabledPlugins | with_entries(.value = [{scope: "user"}]))}' "$s" >"$installed"
+  echo '{"claude-plugins-official":{},"compound-engineering-plugin":{},"claude-code-warp":{}}' >"$known"
+  AW_PACKS="core"
+
+  before="$(cat "$s")"
+  out="$(PATH="$bin:$PATH" claude_install_plugins)"
+  ! echo "$out" | has "marketplace compound-engineering-plugin" || fail "plain run should not touch the marketplace: $out"
+  [ "$before" = "$(cat "$s")" ] && ! grep -q "marketplace remove" "$calls" || fail "plain run changed the marketplace"
+  rm -f "$calls"
+
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  echo "$out" | has "would run: claude plugins marketplace remove compound-engineering-plugin" || fail "dry run should name the marketplace removal: $out"
+  echo "$out" | has "would remove compound-engineering-plugin from extraKnownMarketplaces" || fail "dry run should name the settings entry: $out"
+  [ "$before" = "$(cat "$s")" ] && [ ! -s "$calls" ] || fail "dry run changed something"
+
+  # Another plugin from the marketplace keeps it.
+  jq '.plugins["other@compound-engineering-plugin"] = [{scope: "user"}]' "$installed" >"$SANDBOX/ip.json"; mv "$SANDBOX/ip.json" "$installed"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  echo "$out" | has "marketplace compound-engineering-plugin: kept (other@compound-engineering-plugin is still on this box)" || fail "a marketplace in use should stay: $out"
+  jq 'del(.plugins["other@compound-engineering-plugin"])' "$installed" >"$SANDBOX/ip.json"; mv "$SANDBOX/ip.json" "$installed"
+
+  # #5088: a user plugin that is only enabled in settings.json keeps it, and so does one that is only cached.
+  cp "$s" "$SANDBOX/s.bak"
+  jq '.enabledPlugins["mine@compound-engineering-plugin"] = true' "$SANDBOX/s.bak" >"$s"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  echo "$out" | has "marketplace compound-engineering-plugin: kept (mine@compound-engineering-plugin" || fail "an enabled-only plugin should keep the marketplace: $out"
+  cp "$SANDBOX/s.bak" "$s"
+  mkdir -p "$cache/compound-engineering-plugin/cached-only/1.0.0"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  echo "$out" | has "marketplace compound-engineering-plugin: kept (cached-only@compound-engineering-plugin" || fail "a cached-only plugin should keep the marketplace: $out"
+  rm -rf "$cache/compound-engineering-plugin/cached-only"
+  # installed_plugins.json's top-level .plugins is not read from settings.json, and .enabledPlugins not from installed.
+  jq 'del(.enabledPlugins) | .plugins = {"x@compound-engineering-plugin": true}' "$SANDBOX/s.bak" >"$s"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  ! echo "$out" | has "x@compound-engineering-plugin" || fail "settings.json .plugins must not count: $out"
+  cp "$SANDBOX/s.bak" "$s"
+
+  # The prune (the stub does not edit installed_plugins.json, so drop the entry the CLI would).
+  cat >"$bin/claude" <<SH
+#!/usr/bin/env bash
+echo "\$*" >>"$calls"
+case "\$*" in "plugins uninstall "*) echo '{"version":2,"plugins":{}}' >"$installed" ;; esac
+SH
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins)"
+  grep -qx "plugins marketplace remove compound-engineering-plugin" "$calls" || fail "marketplace not removed: $(cat "$calls")"
+  [ "$(grep -c 'marketplace remove' "$calls")" = "1" ] || fail "only the retired marketplace should be removed: $(cat "$calls")"
+  jq -e '.model == "opus" and (.extraKnownMarketplaces | keys) == ["claude-code-warp"]' "$s" >/dev/null \
+    || fail "after the prune extraKnownMarketplaces is: $(jq -c .extraKnownMarketplaces "$s")"
+
+  # Second prune: nothing left.
+  echo '{"claude-plugins-official":{},"claude-code-warp":{}}' >"$known"
+  rm -f "$calls"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins)"
+  ! echo "$out" | has "marketplace compound-engineering-plugin" || fail "second prune should not name the marketplace: $out"
+  ! grep -q "marketplace remove" "$calls" 2>/dev/null || fail "second prune removed a marketplace: $(cat "$calls")"
+  teardown_env
+  echo "PASS: test_claude_prune_removes_the_retired_marketplace"
+}
+
+# #5021: swift-lsp follows the same gate as xcodebuildmcp: installed with the ios pack on macOS only. On Linux with the
+# pack on it is neither installed nor counted as retired.
+test_claude_swift_lsp_is_macos_only() {
+  setup_env
+  local bin
+  bin="$(fake_uname Linux)"
+  [ "$(PATH="$bin:$PATH" AW_PACKS="core ios" claude_plugins_wanted)" = "playwright@claude-plugins-official" ] || fail "Linux + ios pack should install playwright only"
+  ! PATH="$bin:$PATH" AW_PACKS="core ios" claude_plugins_retired | has "swift-lsp" || fail "Linux + ios pack must not retire swift-lsp"
+  PATH="$bin:$PATH" AW_PACKS="core" claude_plugins_retired | has "swift-lsp" || fail "without the ios pack swift-lsp is retired"
+  bin="$(fake_uname Darwin)"
+  [ "$(PATH="$bin:$PATH" AW_PACKS="core ios" claude_plugins_wanted)" = "playwright@claude-plugins-official swift-lsp@claude-plugins-official" ] || fail "macOS + ios pack should install swift-lsp"
+  teardown_env
+  echo "PASS: test_claude_swift_lsp_is_macos_only"
 }
 
 # #4940: --prune-plugins removes the listed stock plugins from the Codex and Cursor caches, by exact name. Without the
@@ -638,28 +759,52 @@ test_codex_and_cursor_prune_only_listed_plugins() {
   setup_env
   local cx="$HOME/.codex/plugins/cache/openai-curated-remote" cu="$HOME/.cursor/plugins/cache" out n
   mkdir -p "$cx/work-pets/1" "$cx/sites" "$cx/visualize" "$cx/github" "$HOME/.codex/plugins/cache/codex-warp/warp" \
-    "$cu/finance" "$cu/public/pstack" "$cu/public/github" "$cu/public/my-plugin" "$cu/team/team-skills"
+    "$cu/finance/1" "$cu/public/finance" "$cu/public/pstack" "$cu/public/github" "$cu/public/my-plugin" "$cu/team/team-skills" \
+    "$cu/github/github" "$cu/github/other-plugin" "$cu/finance/github"
   printf '[plugins."sites@openai-curated-remote"]\nenabled = true\n' >"$HOME/.codex/config.toml"
   [ -z "$(codex_prune_plugins; cursor_prune_plugins)" ] || fail "without --prune-plugins nothing should print"
-  [ -d "$cx/work-pets" ] && [ -d "$cu/finance" ] || fail "without --prune-plugins nothing should be removed"
+  [ -d "$cx/work-pets" ] && [ -d "$cu/public/finance" ] || fail "without --prune-plugins nothing should be removed"
   out="$(AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 codex_prune_plugins; AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 cursor_prune_plugins)"
   for n in work-pets sites visualize finance pstack github; do
     echo "$out" | has "would remove plugin $n (" || fail "dry run should name $n: $out"
   done
   [ -d "$cx/work-pets/1" ] && [ -d "$cu/public/pstack" ] || fail "dry run removed a plugin"
+  ! echo "$out" | has "would remove plugin github ($cu/github)" || fail "cursor: dry run names a top-level directory: $out"
   out="$(AW_PRUNE_PLUGINS=1 codex_prune_plugins; AW_PRUNE_PLUGINS=1 cursor_prune_plugins)"
   [ ! -e "$cx/work-pets" ] && [ ! -e "$cx/sites" ] && [ ! -e "$cx/visualize" ] || fail "codex: a listed plugin is still there"
   [ -d "$cx/github" ] || fail "codex: github is not on the codex list and must stay"
   [ -d "$HOME/.codex/plugins/cache/codex-warp/warp" ] || fail "codex: warp was removed"
   echo "$out" | has 'config.toml still has a ' || fail "codex: config.toml still turning a pruned plugin on should be named: $out"
   grep -q 'sites@openai-curated-remote' "$HOME/.codex/config.toml" || fail "codex: config.toml must not be edited"
-  [ ! -e "$cu/finance" ] && [ ! -e "$cu/public/pstack" ] && [ ! -e "$cu/public/github" ] || fail "cursor: a listed plugin is still there"
+  [ ! -e "$cu/public/finance" ] && [ ! -e "$cu/public/pstack" ] && [ ! -e "$cu/public/github" ] || fail "cursor: a listed plugin is still there"
   [ -d "$cu/public/my-plugin" ] && [ -d "$cu/team/team-skills" ] || fail "cursor: an unlisted plugin was removed"
+  # #5021: a listed name directly under cache/ may be a marketplace directory: kept whole and named, its own plugin of
+  # that name removed.
+  [ -d "$cu/github/other-plugin" ] && [ -d "$cu/finance/1" ] || fail "cursor: a directory directly under cache/ was removed"
+  [ ! -e "$cu/github/github" ] || fail "cursor: github/github is a listed plugin one directory down and must go"
+  echo "$out" | has "note: $cu/github is kept" || fail "cursor: the kept top-level directory should be named: $out"
+  # #5088: a listed name used as a marketplace directory is not searched for another listed plugin.
+  [ -d "$cu/finance/github" ] || fail "cursor: finance/github was removed: finance is not the github plugin's marketplace"
   rm -f "$HOME/.codex/config.toml"
   out="$(AW_PRUNE_PLUGINS=1 codex_prune_plugins; AW_PRUNE_PLUGINS=1 cursor_prune_plugins)"
   ! echo "$out" | has "removed" || fail "second prune should remove nothing: $out"
+  ! echo "$out" | has "note:" || fail "second prune should print no kept note: $out"
   teardown_env
   echo "PASS: test_codex_and_cursor_prune_only_listed_plugins"
+}
+
+# Review of #5116: a marketplace symlinked into the cache (a local one under development) is never followed: the
+# prune must not reach outside the cache.
+test_cursor_prune_skips_a_symlinked_marketplace() {
+  setup_env
+  local cu="$HOME/.cursor/plugins/cache" outside="$HOME/outside"
+  mkdir -p "$cu" "$outside/github" "$outside/finance"
+  ln -s "$outside" "$cu/foo"
+  AW_PRUNE_PLUGINS=1 cursor_prune_plugins >/dev/null
+  [ -d "$outside/github" ] && [ -d "$outside/finance" ] || fail "cursor: the prune followed a symlinked marketplace out of the cache"
+  [ -L "$cu/foo" ] || fail "cursor: the symlinked marketplace itself was removed"
+  teardown_env
+  echo "PASS: test_cursor_prune_skips_a_symlinked_marketplace"
 }
 
 test_links_managed_and_bootstrap_then_is_idempotent
@@ -684,4 +829,8 @@ test_mcp_catalog_gates_xcodebuildmcp_on_the_ios_pack
 test_xcodebuildmcp_is_retired_from_every_provider_without_the_ios_pack
 test_external_pack_links_are_removed_from_every_provider_on_opt_out
 test_claude_plugins_default_list_and_prune
+test_claude_prune_keeps_a_plugin_whose_uninstall_fails
+test_claude_prune_removes_the_retired_marketplace
+test_claude_swift_lsp_is_macos_only
 test_codex_and_cursor_prune_only_listed_plugins
+test_cursor_prune_skips_a_symlinked_marketplace

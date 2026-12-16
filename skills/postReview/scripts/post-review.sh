@@ -19,7 +19,7 @@
 #
 #   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <N.post-comments.json> --threads <N.post-threads.json>
 #       Write posted_comment_id and thread_id into every issue of the plan's inline findings, set posted and posted_at, and
-#       print {matched, unmatched:[ids]}. <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
+#       print {matched, unmatched:[ids], no_thread:[ids]} (no_thread: matched to a comment with no review thread). <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
 #       arrays); <N.post-threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
 #       A comment is a finding's by its `aw-finding` marker, else by path and line, else (a finding with only
 #       diff_position) by path and position. A REST `reviews/{id}/comments` answer has no line or side key, so the
@@ -180,14 +180,15 @@ $ev"
       # The new-file line a comment sits on, at the sha it was posted on. original_line comes first: line is the line
       # in the current diff, which moves after a push. A REST reviews/{id}/comments answer has no line or side key,
       # so the line then comes from diff_hunk, which ends on the commented line: the hunk start plus the lines that
-      # are not removals. A hunk that ends on a removed line is a comment on the old file (side LEFT): null.
-      def at: .original_line // .line
+      # are not removals. A comment on the old file (side LEFT, or a hunk that ends on a removed line) has no new-file
+      # line: null. So does a hunk that is only its header.
+      def at: if .side == "LEFT" then null else .original_line // .line
         // ((.diff_hunk // "") | sub("\n$"; "") | split("\n") as $h
             | [$h[1:][] | select(startswith("\\") | not)] as $b
-            | if (($b | last) // "") | startswith("-") then null
+            | if ($b | length) == 0 or ((($b | last) // "") | startswith("-")) then null
               else (($h[0] // "") | capture("^@@ -[0-9]+(,[0-9]+)? \\+(?<s>[0-9]+)") | .s | tonumber)
                 + ([$b[] | select(startswith("-") | not)] | length) - 1 end)
-        // null;
+        // null end;
       ([$c[] | if type == "array" then .[] else . end]) as $cs
       | ([$t[] | .data.repository.pullRequest.reviewThreads.nodes[]?
           | {id, db: (.comments.nodes[0].databaseId // null)}]) as $ths

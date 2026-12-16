@@ -1,0 +1,6 @@
+{
+  "skill": "addressReview",
+  "artifacts": [],
+  "summary": "stopped on a question",
+  "waiting": "Should quantities like 1.5 be rounded or rejected?"
+}

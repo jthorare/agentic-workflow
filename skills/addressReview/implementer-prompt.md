@@ -11,6 +11,8 @@ Focus: **{focus}**
   select by `id`). Don't fetch comments with `gh api`: the body is already in the file.
 - House rules to read first: {rules}.
 - Example files to match: {exemplars}.
+- Files with an uncommitted edit already in the checkout: {dirty_files}. An earlier `readonly` run can leave a
+  fix there.
 - Result file to write: `{result_file}`.
 
 Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the new-file line, or null), `body`,
@@ -27,7 +29,8 @@ Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the ne
 
 ### 2. Do each item
 
-Skip items with `resolve_only: true`: they are already fixed. Report them as `fixed` with no change.
+Skip items with `resolve_only: true`: an earlier run addressed them. Change no code for them and write no entry for
+them, in `results` or in `unresolved`.
 
 **`action: fix`**
 - Fix the cause, not the symptom. Keep the change to what the item flagged.
@@ -38,6 +41,9 @@ Skip items with `resolve_only: true`: they are already fixed. Report them as `fi
   invariant, grep for the other instances, and pick the smallest mechanism. Fix the flagged instance first. Then
   either build the mechanism inside the files this PR already touches, or name the follow-up (the class, the
   instances found, the mechanism) in the `note`. The follow-up never replaces the flagged fix.
+
+When an item's fix is already in the checkout, keep it and report `fixed`. List its files in `changed_files`, also
+when you changed nothing in them. The orchestrator commits them.
 
 **`action: question`**: change no code. Write the answer in `reply`: why the code is this way, the tradeoff, or
 that the code should change after all (then change it and report `fixed`).
@@ -88,5 +94,5 @@ Write this JSON to `{result_file}`:
 GitHub reply: one or two sentences, concrete, no "Fixed in" prefix (the orchestrator adds the sha). Set
 `decision_needed` to a one-line question when an item needs the owner to choose; leave that item `unresolved`.
 
-Then answer in three lines: `verdict: pass` (every item has a result) or `fail`, `artifact: {result_file}`, and the
-counts per status.
+Then answer in three lines: `verdict: pass` (every item without `resolve_only` has a result) or `fail`,
+`artifact: {result_file}`, and the counts per status.

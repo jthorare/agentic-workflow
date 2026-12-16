@@ -28,6 +28,6 @@ done
 
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
-mkdir -p "$AW_DIR/reviews"
-gh pr diff "$PR" > "$AW_DIR/reviews/$PR.patch"   # the briefs name this path; the parent never reads it whole
+mkdir -p "$AW_DIR/dispatch"   # a folder no skill owns: reviews/{n}.patch is review's filtered diff (review-file.md)
+gh pr diff "$PR" > "$AW_DIR/dispatch/$PR.patch"   # the briefs name this path; the parent never reads it whole
 ```

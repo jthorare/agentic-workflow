@@ -1,0 +1,69 @@
+using Aw.Kernel;
+
+namespace Aw.Sindri.Core.Worktrees;
+
+/// <summary>The pure rules for a worktree's branch and folder name, and the quota. git's own 'check-ref-format' runs on top of these (<see cref="IWorktreeInspector.IsBranchName"/>).</summary>
+public static class WorktreeNames
+{
+    /// <summary>How many worktrees one session may hold at once.</summary>
+    public const int PerSessionCap = 3;
+
+    /// <summary>How many tracked worktrees one repo may hold at once, whoever made them.</summary>
+    public const int PerRepoCap = 12;
+
+    private const int MaxBranch = 200;
+
+    private const string Forbidden = "~^:?*[\\";
+
+    private static readonly string[] _refParts = ["origin/", "refs/", "heads/", "remotes/", "tags/"];
+
+    /// <summary>Checks a branch name without git: no leading '-', no '..', no '@{', no spaces or control characters, none of '~^:?*[\', no empty part, no trailing '/', '.' or '.lock'.
+    /// And no name git could read as another ref: none that starts with 'origin/', 'refs/', 'heads/', 'remotes/' or 'tags/', and not 'HEAD' or '@' (any letter case: some file systems fold it).</summary>
+    /// <param name="branch">The name.</param>
+    /// <returns>SND-WT-001 naming the problem, or null.</returns>
+    public static Error? CheckBranch(string branch)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        var bad = ShapeProblem(branch) ?? RefProblem(branch);
+        return bad is null ? null : SindriErrors.WorktreeInvalid.With(bad);
+    }
+
+    private static string? ShapeProblem(string branch) => branch switch
+    {
+        { Length: 0 } or { Length: > MaxBranch } => "a branch name is 1 to 200 characters",
+        _ when branch.StartsWith('-') => "a branch name may not start with '-'",
+        _ when branch.Contains("..", StringComparison.Ordinal) || branch.Contains("@{", StringComparison.Ordinal) || branch.Contains("//", StringComparison.Ordinal) => "a branch name may not hold '..', '@{' or '//'",
+        _ when branch.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || Forbidden.Contains(c, StringComparison.Ordinal)) => "a branch name may not hold spaces, control characters or any of ~ ^ : ? * [ \\",
+        _ when branch.StartsWith('/') || branch.EndsWith('/') || branch.EndsWith('.') || branch.EndsWith(".lock", StringComparison.Ordinal) || branch.Split('/').Any(static p => p.StartsWith('.')) => "a branch name may not start or end with '/', end with '.' or '.lock', or have a part that starts with '.'",
+        _ => null,
+    };
+
+    private static string? RefProblem(string branch) => branch switch
+    {
+        _ when string.Equals(branch, "HEAD", StringComparison.OrdinalIgnoreCase) || string.Equals(branch, "@", StringComparison.Ordinal) => "a branch may not be named 'HEAD' or '@'",
+        _ when _refParts.Any(part => branch.StartsWith(part, StringComparison.OrdinalIgnoreCase)) => "a branch name may not start with 'origin/', 'refs/', 'heads/', 'remotes/' or 'tags/': git would read it as another ref",
+        _ => null,
+    };
+
+    /// <summary>The folder name for a branch, and an optional issue key: lower-case, only a-z, 0-9, '.', '_' and '-', never starting with '.' or '-'.</summary>
+    /// <param name="branch">The branch name.</param>
+    /// <param name="issue">The issue key, or null.</param>
+    /// <returns>The folder name; 'worktree' when nothing is left.</returns>
+    public static string Slug(string branch, string? issue = null)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        var text = string.IsNullOrWhiteSpace(issue) ? branch : issue + "-" + branch;
+        var chars = text.ToLowerInvariant().Select(static c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '.' or '_' or '-' ? c : '-').ToArray();
+        var slug = new string(chars).TrimStart('-', '.').TrimEnd('-', '.');
+        return slug.Length == 0 ? "worktree" : slug.Length > 100 ? slug[..100].TrimEnd('-', '.') : slug;
+    }
+
+    /// <summary>Whether a call names a path instead of a worktree id (a release takes only ids).</summary>
+    /// <param name="idOrPath">What the caller sent.</param>
+    /// <returns>True for anything with a '/' or '.', or that does not start with 'wt_'.</returns>
+    public static bool LooksLikePath(string idOrPath)
+    {
+        ArgumentNullException.ThrowIfNull(idOrPath);
+        return !idOrPath.StartsWith("wt_", StringComparison.Ordinal) || idOrPath.Any(static c => !char.IsAsciiLetterOrDigit(c) && c != '_');
+    }
+}
