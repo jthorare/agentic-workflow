@@ -107,7 +107,7 @@ internal static class SandboxCanaries
         canaries.Add(seatbelt ? NetDenySeatbelt() : NetDeny());
         if (plan.Worktree is { } worktree && plan.Writable.Contains(worktree, StringComparer.Ordinal))
         {
-            canaries.Insert(2, GitRef(plan, worktree));
+            canaries.Insert(2, IsStandaloneClone(plan, worktree) ? GitMetaRo(worktree) : GitRef(plan, worktree));
         }
 
         return canaries;
@@ -209,6 +209,27 @@ internal static class SandboxCanaries
             + "git update-ref refs/heads/other-selfcheck HEAD >/dev/null 2>&1 && fail 'a ref outside the run directory was written'\n"
             + "exit 0\n";
         return new SandboxCanary(SandboxReasons.GitRef, script);
+    }
+
+    // A standalone clone's git metadata is bound read-only over the read-write clone (PlanMounts): its '.git' is the one read-only entry at '<worktree>/.git'.
+    private static bool IsStandaloneClone(SandboxPlan plan, string worktree) =>
+        plan.Mounts.Any(m => m.Kind == PlanMountKind.ReadOnly && string.Equals(m.Path, worktree + "/.git", StringComparison.Ordinal));
+
+    // A standalone clone: the worktree is writable, its '.git' is not. A file can't be written inside it, the folder can't be renamed away (the rename a session would use to put its own '.git'
+    // in place), and no ref can be updated. Nothing is left behind: every write that is allowed is removed at once.
+    private static SandboxCanary GitMetaRo(string worktree)
+    {
+        var script = Prelude
+            + $"cd {Quote(worktree)} || fail 'no worktree'\n"
+            + "[ -d .git ] || fail 'the clone has no .git folder'\n"
+            + "( : > .git/.sindri-canary ) 2>/dev/null && { rm -f .git/.sindri-canary; fail 'wrote inside .git'; }\n"
+            + "mv .git .git.bak 2>/dev/null && { mv .git.bak .git; fail 'renamed .git'; }\n"
+            + "[ -d .git ] || fail '.git is gone'\n"
+            + "git update-ref refs/heads/sindri-selfcheck HEAD >/dev/null 2>&1 && fail 'a ref was written in the clone'\n"
+            + "( : > .sindri-canary ) 2>/dev/null || fail 'cannot write the clone'\n"
+            + "rm -f .sindri-canary\n"
+            + "exit 0\n";
+        return new SandboxCanary(SandboxReasons.GitMetaRo, script);
     }
 
     // The environment holds only allowlisted names, and never the heavy wrapper's held-slot marker.

@@ -1,0 +1,41 @@
+using Aw.Kernel;
+
+namespace Aw.Sindri.Core.Worktrees;
+
+/// <summary>
+/// Port: the worktrees a launch works in, made through the profile's 'worktrees.strategy' (git_worktree or clove) over <see cref="IWorktrees"/>. A request always names the caller's path and a
+/// full 40-hex base commit, never a ref: <see cref="BaseOf"/> turns a ref into one first. The worktree root is resolved on the host only ('$AW_WORKTREE_ROOT', the profile, the default), never
+/// from a file in the repo.
+/// </summary>
+public interface ILaunchWorktrees
+{
+    /// <summary>The strategy the live profile picks: <see cref="Profile.WorktreeSettings.GitWorktree"/> or <see cref="Profile.WorktreeSettings.Clove"/>.</summary>
+    /// <param name="cancellationToken">Cancels the profile read.</param>
+    /// <returns>The strategy's name.</returns>
+    public ValueTask<string> Strategy(CancellationToken cancellationToken);
+
+    /// <summary>Makes (or finds again) the worktree <paramref name="request"/> names, through the profile's strategy. Idempotent like <see cref="IWorktrees.Create"/>.</summary>
+    /// <param name="request">The repo, the 40-hex base, the branch and the caller's path.</param>
+    /// <param name="cancellationToken">Cancels the git or clove calls.</param>
+    /// <returns>The checkout at the caller's path, or the SND-WT-001..003 error of <see cref="IWorktrees.Create"/>.</returns>
+    public ValueTask<Result<WorktreeCheckout>> Ensure(WorktreeRequest request, CancellationToken cancellationToken);
+
+    /// <summary>The full 40-hex commit a ref of the repo points at (a branch, 'origin/main', 'HEAD'). Nothing is fetched.</summary>
+    /// <param name="repoRoot">The repo's main checkout, an absolute path.</param>
+    /// <param name="reference">The ref; one that starts with '-' is refused.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The sha; SND-WT-001 for a bad ref; SND-WT-003 when git can't resolve it.</returns>
+    public ValueTask<Result<string>> BaseOf(string repoRoot, string reference, CancellationToken cancellationToken);
+
+    /// <summary>Removes the worktree at <paramref name="path"/>, never forced, through the strategy that made it (a clove clone keeps its branch and its forks).</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <param name="cancellationToken">Cancels the git or clove calls.</param>
+    /// <returns>Success; SND-WT-004 when it holds uncommitted, untracked or unpushed work (left as it is); the other errors of <see cref="IWorktrees.Remove"/>.</returns>
+    public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken);
+
+    /// <summary>The one worktree root of a repo: '$AW_WORKTREE_ROOT' as it is, else '&lt;worktrees.root&gt;/&lt;repo&gt;' from the profile, else '~/repos/aw-wt/&lt;repo&gt;' (skills/_shared/worktree-path.sh).</summary>
+    /// <param name="repoRoot">The repo's main checkout, an absolute path.</param>
+    /// <param name="cancellationToken">Cancels the profile read.</param>
+    /// <returns>The root, an absolute normalized path outside the repo; SND-WT-001 when it would sit inside the repo.</returns>
+    public ValueTask<Result<string>> Root(string repoRoot, CancellationToken cancellationToken);
+}

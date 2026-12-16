@@ -1,0 +1,161 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Worktrees;
+using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Workflow.Effects;
+
+namespace Aw.Sindri.Tests.Launch;
+
+/// <summary>
+/// The clove adapter against a stub clove (a script that logs its argv and makes a plain git worktree where it is told): the flags it passes, the clone it accepts, and the removes it refuses
+/// before clove is ever asked (SND-WT-004 for a dirty or unpushed clone).
+/// </summary>
+[Lane(TestLane.Integration)]
+[System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+public sealed class CloveWorktreesTests : IAsyncLifetime
+{
+    private readonly TempHome _temp = new();
+    private TempGitRepo _repo = null!;
+    private string _log = null!;
+    private string _stub = null!;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        _repo = await TempGitRepo.Create();
+        _ = Directory.CreateDirectory(_temp.Path);
+        _log = Path.Combine(_temp.Path, "clove.log");
+        _stub = Path.Combine(_temp.Path, "clove");
+        await File.WriteAllTextAsync(_stub, Stub(_log, moveTo: null), Token);
+        File.SetUnixFileMode(_stub, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _repo.Dispose();
+        _temp.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    // The stub: 'new' makes a git worktree at --path (or at moveTo, to fake clove choosing its own folder) on the branch after '--' at --base and prints {"path":...}; 'remove' only logs.
+    private static string Stub(string log, string? moveTo)
+    {
+        string[] lines =
+        [
+            "#!/usr/bin/env bash",
+            $"printf '%s\\n' \"$*\" >> '{log}'",
+            "dir=$2; shift 2",
+            "verb=$1; shift",
+            "if [ \"$verb\" = new ]; then",
+            "  path= base= branch=",
+            "  while [ $# -gt 0 ]; do case \"$1\" in --path) path=$2; shift 2;; --base) base=$2; shift 2;; --) branch=$2; shift 2;; *) shift;; esac; done",
+            "  target=" + (moveTo is null ? "$path" : "'" + moveTo + "'"),
+            "  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C \"$dir\" worktree add -q -b \"$branch\" \"$target\" \"$base\" >&2 || exit 1",
+            "  printf '{\"path\":\"%s\",\"branch\":\"%s\"}\\n' \"$target\" \"$branch\"",
+            "fi",
+            "exit 0",
+            string.Empty,
+        ];
+        return string.Join('\n', lines);
+    }
+
+    private CloveWorktrees Clove() => new(new GitWorktrees(), _stub);
+
+    private async Task<string> Head() => await _repo.Git("rev-parse", "HEAD");
+
+    [Fact]
+    public async Task Create_runs_clove_new_offline_without_setup_at_the_callers_path_and_branch()
+    {
+        var path = Path.Combine(_temp.Path, "web.clove", "feat-x");
+
+        var made = await Clove().Create(new WorktreeRequest(_repo.Path, await Head(), "feat/x", path), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(path, made.Value.Path);
+        var line = (await File.ReadAllLinesAsync(_log, Token)).Single();
+        Assert.StartsWith($"-C {_repo.Path} new --no-fetch --no-cd --no-setup --json --path {path} --base {await Head()} -- feat/x", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_clone_clove_put_elsewhere_is_SND_WT_002_and_left_as_it_is()
+    {
+        var elsewhere = Path.Combine(_temp.Path, "clove-root", "feat-x");
+        await File.WriteAllTextAsync(_stub, Stub(_log, elsewhere), Token);
+
+        var made = await Clove().Create(new WorktreeRequest(_repo.Path, await Head(), "feat/x", Path.Combine(_temp.Path, "asked", "feat-x")), Token);
+
+        Assert.Equal(SindriErrors.WorktreeConflict.Code, made.Error.Code);
+        Assert.True(Directory.Exists(elsewhere));
+    }
+
+    [Fact]
+    public async Task A_bad_request_never_reaches_clove()
+    {
+        var made = await Clove().Create(new WorktreeRequest(_repo.Path, "main", "feat/x", Path.Combine(_temp.Path, "x")), Token);
+
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
+        Assert.False(File.Exists(_log));
+    }
+
+    [Fact]
+    public async Task A_dirty_clone_is_SND_WT_004_and_clove_is_not_asked_to_remove_it()
+    {
+        var path = await Made("dirty");
+        await File.WriteAllTextAsync(Path.Combine(path, "new.txt"), "x", Token);
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+        Assert.DoesNotContain(await File.ReadAllLinesAsync(_log, Token), l => l.Contains(" remove ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_clone_with_unpushed_commits_is_SND_WT_004()
+    {
+        var path = await Made("ahead");
+        await TempGitRepo.GitIn(path, [.. IsolatedGit.NoHooks, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "local only"]);
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+        Assert.Contains("no remote branch holds", removed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_clean_pushed_clone_is_removed_keeping_its_branch_and_forks()
+    {
+        var path = await Made("clean");
+        _ = await _repo.Git("update-ref", "refs/remotes/origin/main", "HEAD");   // why: the base is on a remote, so nothing in the clone is unpushed
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.Contains($"-C {path} remove --keep-branch --keep-forks --json -- {path}", await File.ReadAllLinesAsync(_log, Token), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_clone_that_is_gone_is_removed()
+    {
+        var removed = await Clove().Remove(Path.Combine(_temp.Path, "never-made"), Token);
+
+        Assert.True(removed.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("""{"path":"/a/b","branch":"x"}""", "/a/b")]
+    [InlineData("""{"branch":"x"}""", null)]
+    [InlineData("not json", null)]
+    [InlineData("[]", null)]
+    public void The_clone_path_is_read_from_cloves_json(string json, string? expected) => Assert.Equal(expected, CloveWorktrees.ClonePath(json));
+
+    private async Task<string> Made(string name)
+    {
+        var path = Path.Combine(_temp.Path, "web.clove", name);
+        var made = await Clove().Create(new WorktreeRequest(_repo.Path, await Head(), "b-" + name, path), Token);
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        return path;
+    }
+}
