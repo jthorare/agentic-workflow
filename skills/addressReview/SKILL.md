@@ -154,8 +154,8 @@ Never drop every `[bot]` author. Review bots post real findings.
 
 ## Step 4: Build the work list
 
-1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An entry with `source: github` skips the severity filter and keeps `source: github`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. If the file doesn't exist, go on with GitHub alone.
-2. **Merge by id.** Match each GitHub thread against every entry of the file, also the ones Step 4.1 left out for severity. A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source` (Step 10's learnings read it) and `body`. For a `source: review` entry that body is the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
+1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An entry with `source: github` skips the severity filter and keeps `source: github`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. An entry with `addressed: false` can carry a saved `fix_commit`: an earlier run committed the fix and didn't push it. That entry is ordinary work, not a Step 4.3 put-back item, and Step 7 takes its commit. If the file doesn't exist, go on with GitHub alone.
+2. **Merge by id.** Match each GitHub thread against every entry of the file, also the ones Step 4.1 left out for severity. A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source` (Step 10's learnings read it), `fix_commit` and `body`. For a `source: review` entry that body is the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
 3. **Addressed, still open.** A GitHub thread whose matching entry has `addressed: true` is one of three cases. Take the first that fits:
    - The entry's `outcome` is `answered` or `rejected`. Mark the item `resolve_only: true`. Step 9 resolves the thread and posts no new reply.
    - The entry has a non-null `fix_commit`. Mark the item `resolve_only: true` and carry that `fix_commit`. Step 9 replies with that sha and resolves the thread.
@@ -227,11 +227,13 @@ When every implementer returns, check that every result file exists and isn't em
    ```
    Record each group's sha with `git rev-parse HEAD`. The file list is the result file's `changed_files`, plus the dirty files of a put-back group from Step 6. A group with no `fixed` item gets no commit: only `resolve_only` items, answers or rejections.
 
-   A group with a `fixed` item can have nothing to stage (`git diff --cached --quiet` exits 0). An earlier run or a person committed the fix already. Then skip `git commit`. The group's commit is the newest commit on the branch, not on the base, that touches the group's files:
+   Save the sha before Step 8 pushes, so a failed push can't lose it. Write it into the `fix_commit` of each of the group's `fixed` items in `$AW_DIR/reviews/{N}.json`, and keep `addressed: false`. An item with no entry gets one, as Step 10 adds it. In `readonly`, write no `fix_commit`.
+
+   A group with a `fixed` item can have nothing to stage (`git diff --cached --quiet` exits 0). Then skip `git commit`. Each `fixed` item's commit is its saved `fix_commit` from an earlier run, when that sha is on the branch:
    ```bash
-   git log -1 --format=%H origin/<baseRefName>..HEAD -- <the group's files>
+   git merge-base --is-ancestor <fix_commit> HEAD
    ```
-   Step 8's push sends that commit when the remote lacks it. When the log prints nothing, the group has no commit.
+   Step 8's push sends that commit when the remote lacks it. A `fixed` item with no saved `fix_commit`, or one that isn't on the branch, has no commit. It stays open.
 2. **Verify in a subagent.** **Spawn a subagent** (tier: default) to run the tests and, for user-facing fixes, the app check. Its brief:
    - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `aw-run -- <TEST_CMD>` (`capabilities.md` "Run a command with long output"). It reads failing lines with `aw-run show <run folder> --grep RE`, never the whole log.
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
@@ -256,7 +258,7 @@ For each item, by its result:
 | `rejected` | `Not changed: <the technical reason a reader can check>` | yes, after the reply |
 | `unresolved` | none | no: it stays open for the next run |
 
-Outside `readonly`, a `fixed` item gets the reply and the resolve only when its group has a commit and the Step 8 push succeeded. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
+Outside `readonly`, a `fixed` item gets the reply and the resolve only when it has a commit from Step 7 and the Step 8 push succeeded. That commit is the group's commit of this run or the item's saved `fix_commit`. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
 
 A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. Without one (its `outcome` is `answered` or `rejected`) it gets the resolve alone: the reply is from the earlier run.
 
@@ -279,7 +281,7 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
-1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run: `"the push failed: <git's error line>"` when the group has a commit, or `"no commit on the branch touches these files"` when it has none. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
+1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run: `"the push failed: <git's error line>"` when it has a commit, or `"no fix was committed for this item"` when it has none. A failed push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
 2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 
