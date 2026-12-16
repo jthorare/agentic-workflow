@@ -145,7 +145,7 @@ its row here in the same PR. `{n}` is the PR number.
 
 | File | Writer | Shape |
 |------|--------|-------|
-| `{n}.patch` | `review` | Unified diff this run reviews. Generated files, lockfiles and snapshots are left out |
+| `{n}.patch` | `review` | Unified diff this run reviews. Generated files, lockfiles and snapshots are left out, except in the raw `gh pr diff` fallback `review` writes when `git fetch` can't get the head commit |
 | `{n}-diffstat.txt` | `review` | `git diff --stat` text of the same diff |
 | `{n}-files.txt` | `review` | One changed path per line |
 | `{n}-diff-index.txt` | `review` | Per file: path, first line and last line of its section in `{n}.patch`, tab-separated |
