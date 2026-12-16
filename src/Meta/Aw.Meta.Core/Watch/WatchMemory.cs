@@ -13,8 +13,10 @@ public static class WatchMemory
     private const string MainPrefix = "main=";
     private const string PrPrefix = "pr|";
     private const string NoValue = "-";
+    private const int ReviewParts = 9;
+    private const int CommentParts = 12;
 
-    /// <summary>The kept form: "repo=", "main=" and one "pr|number|state|draft|head|mergeable" line per pull request, with "|decision|author|review state|review time" after it once a poll read the reviews.</summary>
+    /// <summary>The kept form: "repo=", "main=" and one "pr|number|state|draft|head|mergeable" line per pull request, with "|decision|author|review state|review time" after it once a poll read the reviews, and "|comment count|comment author|comment time" after those once a poll read the comments.</summary>
     /// <param name="repo">The repo the snapshot is of.</param>
     /// <param name="state">The state after a poll.</param>
     /// <returns>The text.</returns>
@@ -32,7 +34,7 @@ public static class WatchMemory
                 .Append(((int)pr.State).ToString(CultureInfo.InvariantCulture)).Append('|')
                 .Append(pr.IsDraft ? '1' : '0').Append('|')
                 .Append(pr.Head).Append('|')
-                .Append(pr.Mergeable ?? NoValue).Append(Reviews(pr.Review)).Append('\n');
+                .Append(pr.Mergeable ?? NoValue).Append(Reviews(pr.Review)).Append(Comments(pr)).Append('\n');
         }
 
         return text.ToString();
@@ -85,7 +87,7 @@ public static class WatchMemory
     private static (int Number, WatchedPr Pr)? ParsePr(string text)
     {
         var parts = text.Split('|');
-        if (parts.Length is not (5 or 9)
+        if (parts.Length is not (5 or ReviewParts or CommentParts)
             || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var state)
             || !Enum.IsDefined((PrState)state))
@@ -93,7 +95,11 @@ public static class WatchMemory
             return null;
         }
 
-        return (number, new WatchedPr((PrState)state, parts[2] == "1", parts[3], Value(parts[4]), Pending: null, PendingPolls: 0) { Review = parts.Length == 9 ? Review(parts) : null });
+        return (number, new WatchedPr((PrState)state, parts[2] == "1", parts[3], Value(parts[4]), Pending: null, PendingPolls: 0)
+        {
+            Review = parts.Length >= ReviewParts ? Review(parts) : null,
+            Comments = parts.Length == CommentParts ? Comments(parts) : null,
+        });
     }
 
     // The reviews' fields; nothing for a pull request whose reviews no poll read.
@@ -104,6 +110,18 @@ public static class WatchMemory
 
     private static PrReview Review(string[] parts) =>
         new(Value(parts[5]) ?? string.Empty, Value(parts[6]), Value(parts[7]), DateTimeOffset.TryParse(parts[8], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null);
+
+    // The comments' fields, after the reviews' ones: a line kept before the comments were read (#4953) has none and reads as "not read yet".
+    // One poll reads both, so comments without reviews are not kept.
+    private static string Comments(WatchedPr pr) =>
+        pr.Review is null || pr.Comments is not { } comments
+            ? string.Empty
+            : string.Join('|', string.Empty, comments.Count.ToString(CultureInfo.InvariantCulture), Kept(comments.Author), comments.At is { } at ? at.ToString("O", CultureInfo.InvariantCulture) : NoValue);
+
+    private static PrComments? Comments(string[] parts) =>
+        int.TryParse(parts[9], NumberStyles.None, CultureInfo.InvariantCulture, out var count)
+            ? new PrComments(count, Value(parts[10]), DateTimeOffset.TryParse(parts[11], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null)
+            : null;
 
     private static string Kept(string? value) => string.IsNullOrEmpty(value) ? NoValue : value.Replace('|', ' ').ReplaceLineEndings(" ");
 
