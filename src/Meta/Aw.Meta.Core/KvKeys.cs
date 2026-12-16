@@ -80,6 +80,12 @@ public static class KvKeys
     /// <summary>The usage-limit stops the watch has announced (so a re-armed watch does not repeat them).</summary>
     public const string UsageWatch = "usage.watch";
 
+    /// <summary>Each lane's idle clock as the watch keeps it (IdleMemory), so a re-armed watch neither repeats a LANE IDLE nor restarts the clock (#4913).</summary>
+    public const string IdleWatch = "idle.watch";
+
+    /// <summary>The nudges the watch opened for lanes it reported idle (IdleNudge, one line each); stop-check holds the meta until a send to the lane settles each (#4913).</summary>
+    public const string IdleNudges = "idle.nudges";
+
     /// <summary>The route suggestions the watch has announced (so a re-armed watch does not repeat them).</summary>
     public const string RouteWatch = "route.watch";
 
