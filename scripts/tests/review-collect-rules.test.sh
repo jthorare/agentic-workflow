@@ -3,7 +3,7 @@
 # the root file still reaches the bundle as its headed sections, the cut sections are listed by heading, a glob-matched
 # rule ranks above an always-apply rule, and every rule is still read from the base commit.
 # Also: a rule file over the pipe buffer never cuts the rule list (bash 3.2), an unreadable rule file is exit 1, and
-# the root file's unused hold goes back to the rules (#5034).
+# the root file's unused hold goes back to the rules, nested code fences and rule links with ../ (#5034).
 # Builds one throwaway git repo under a temp dir and removes it on exit. No network, no gh, HOME untouched.
 set -euo pipefail
 
@@ -41,6 +41,9 @@ mkdir -p .agents/rules scripts docs
 {
   printf '# AGENTS.md\n\nIntro line of the root file.\n\n'
   printf '## Tech Stack\n\nBash and git only.\n\n'
+  # A 4-backtick fence that holds a 3-backtick one, and a tilde fence that holds a backtick run (#5034).
+  printf '## Fences\n\n````md\n```bash\n# Inner fence comment\n```\n# Still in the outer fence\n````\n\n'
+  printf '~~~text\n```\n# In the tilde fence\n~~~\n\n'
   printf '## Commands\n\n```bash\n# Not a heading: a comment inside the fence\n'
   i=0
   while [ "$i" -lt 600 ]; do
@@ -90,6 +93,10 @@ has "cut sections are announced" "$B" "## Not included"
 if sed -n '/^## Not included/,$p' "$B" | grep -q 'AGENTS\.md.*## Commands'; then ok; else bad "the cut section is not listed by heading under Not included"; fi
 if sed -n '/^## Not included/,$p' "$B" | grep -q 'Not a heading'; then bad "a comment inside a code fence was read as a heading"; else ok; fi
 if sed -n '/^## Not included/,$p' "$B" | grep -q 'Merge Gate'; then bad "an included section is listed as cut"; else ok; fi
+# A fence closes only on a run of its own character at least as long as the one that opened it: the lines inside
+# the nested fences are no headings, so the root file has 6 sections (top, 4 small ones, Commands).
+has "nested fences do not split a section" "$B" "5 of its 6 sections"
+has "the outer fence's text stays in its section" "$B" "| # Still in the outer fence"
 size="$(wc -c < "$B" | tr -d ' ')"
 if [ "$size" -le 40960 ]; then ok; else bad "bundle is $size bytes, over the 40960 cap"; fi
 if [ "$(val "$out" overflow)" = 0 ]; then ok; else bad "no whole file should be left out: $out"; fi
@@ -147,6 +154,31 @@ bash "$SCRIPT" --base "$(git rev-parse HEAD)" --diffstat "$T/stat3" --out "$T/da
 if [ "$rc" = 1 ]; then ok; else bad "unreadable rule: exit $rc, want 1"; fi
 has "the unreadable rule is named" "$T/dangling.err" ".agents/rules/dangling.md"
 git rm -q .agents/rules/dangling.md && git commit -q -m "drop the dangling link"
+
+# A link whose target has ../ is read from the link's own folder (#5034): a nested CLAUDE.md that points one folder
+# up, and a rule that points out of .agents/rules. A link that climbs out of the repo is unreadable.
+mkdir -p sub/deep
+printf '# Sub\n\nSub folder rule text.\n' > sub/AGENTS.md
+ln -s ../AGENTS.md sub/deep/CLAUDE.md
+printf -- '---\ndescription: linked\nglobs:\n  - "sub/**"\nalwaysApply: false\n---\n\n# Linked\nLinked rule text.\n' > docs/linked.md
+ln -s ../.././docs/linked.md .agents/rules/linked.md
+printf 'x\n' > sub/deep/file.txt
+git add -A && git commit -q -m "links with ../"
+git checkout -q -b feat5 && printf 'y\n' > sub/deep/file.txt && git add -A && git commit -q -m feat5
+git diff --numstat main feat5 > "$T/stat5"
+L="$T/links.md"
+if bash "$SCRIPT" --base "$(git merge-base main feat5)" --diffstat "$T/stat5" --out "$L" > /dev/null 2> "$T/links.err"; then ok; else bad "../ links: exit $?: $(cat "$T/links.err")"; fi
+has "a nested CLAUDE.md link to ../AGENTS.md is followed" "$L" "## sub/deep/CLAUDE.md (covers 2 changed lines)"
+has "the nested link prints its target's text" "$L" "3| Sub folder rule text."
+has "a rule link out of .agents/rules is followed" "$L" "## .agents/rules/linked.md (covers 2 changed lines)"
+has "the rule link prints its target's text" "$L" "| Linked rule text."
+git checkout -q main
+ln -s ../../../outside.md .agents/rules/outside.md && git add -A && git commit -q -m "link out of the repo"
+rc=0
+bash "$SCRIPT" --base "$(git rev-parse HEAD)" --diffstat "$T/stat5" --out "$T/outside.md" > /dev/null 2> "$T/outside.err" || rc=$?
+if [ "$rc" = 1 ]; then ok; else bad "link out of the repo: exit $rc, want 1"; fi
+has "the link out of the repo is named" "$T/outside.err" ".agents/rules/outside.md"
+git rm -q .agents/rules/outside.md && git commit -q -m "drop the outside link"
 
 # The root file's unused hold goes back to the rules (#5034): a glob rule over half the cap waits for the root file,
 # whose sections that fit are small, and is then printed whole.

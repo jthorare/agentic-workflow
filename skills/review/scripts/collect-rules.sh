@@ -53,14 +53,25 @@ TAB="$(printf '\t')" C1="$(printf '\001')" C2="$(printf '\002')"
 exists_at_base() { git cat-file -e "$BASE:$1" 2>/dev/null; }
 bytes() { wc -c < "$1" | tr -d ' '; }
 
-# Print a blob at the base; a symlink (CLAUDE.md -> AGENTS.md) is followed once, relative to its directory.
+# Print a blob at the base; a symlink (CLAUDE.md -> AGENTS.md, .claude/CLAUDE.md -> ../AGENTS.md) is followed once,
+# from its own directory: "." and ".." in the target are resolved here, since `git show` takes only a plain path.
+# A target that is absolute or that climbs out of the repo is not read.
 show_at_base() {
   local p="$1" mode target dir
   mode="$(git ls-tree "$BASE" -- "$p" | awk '{print $1}')"
   if [ "$mode" = 120000 ]; then
     target="$(git show "$BASE:$p" 2>/dev/null)" || return 1
+    case "$target" in /*) return 1 ;; esac
     dir="$(dirname "$p")"; [ "$dir" = . ] && dir="" || dir="$dir/"
-    p="$(printf '%s%s' "$dir" "$target" | sed -E 's#(^|/)\./#\1#g')"
+    p="$(printf '%s%s\n' "$dir" "$target" | awk -F/ '{
+      n = 0
+      for (i = 1; i <= NF; i++) {
+        if ($i == "" || $i == ".") continue
+        if ($i == "..") { if (n == 0) exit 1; n--; continue }
+        seg[++n] = $i
+      }
+      for (i = 1; i <= n; i++) printf "%s%s", (i > 1 ? "/" : ""), seg[i]
+    }')" || return 1
   fi
   git show "$BASE:$p" 2>/dev/null
 }
@@ -201,11 +212,29 @@ if [ "$rule_files" -gt 0 ]; then
     cat "$TMP/root.all" > "$TMP/out.root"; included=$((included + 1)); left=$((left - root_size))
   elif [ -n "$root" ]; then
     # Split at ATX headings outside code fences: root.<k> holds section k with the file's own line numbers,
-    # root.idx one "k <first line> <last line> <heading>" row per section.
+    # root.idx one "k <first line> <last line> <heading>" row per section. A fence opens on a run of 3 or more
+    # backticks or tildes and closes only on a run of the same character at least as long, with nothing after it:
+    # a 4-backtick fence that holds a 3-backtick one stays one fence.
     awk -v dir="$TMP" '
+      # The run of backticks or tildes that starts a line: its length, with its character in fch and the text
+      # after it in rest. 0 when the line starts with neither.
+      function run(s,   n) {
+        sub(/^[ \t]*/, "", s)
+        fch = substr(s, 1, 1)
+        if (fch != "`" && fch != "~") return 0
+        n = 0
+        while (substr(s, n + 1, 1) == fch) n++
+        rest = substr(s, n + 1)
+        return n
+      }
       function row(last) { printf "%d\t%d\t%d\t%s\n", k, start, last, head > (dir "/root.idx") }
       BEGIN { k = 0; start = 1; head = "(top of the file)"; f = dir "/root.0" }
-      /^[ \t]*(```|~~~)/ { fence = !fence }
+      {
+        n = run($0)
+        if (!fence) {
+          if (n >= 3 && !(fch == "`" && index(rest, "`"))) { fence = 1; open_ch = fch; open_n = n }
+        } else if (fch == open_ch && n >= open_n && rest ~ /^[ \t]*$/) fence = 0
+      }
       !fence && /^#+[ \t]/ {
         if (NR > 1) { close(f); row(NR - 1); k++; start = NR; f = dir "/root." k }
         head = $0
