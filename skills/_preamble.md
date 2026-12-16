@@ -10,6 +10,6 @@ Output directory: `$AW_DIR`, default `${AW_STATE_DIR:-$HOME/.agentic-workflow}/<
 f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f"; echo "AW_DIR=${AW_DIR:-}"
 ```
 
-Worktrees: in a Sindri-profiled repo (`sindri repo status` exits 0), make one with `sindri worktree create <branch> --json` (MCP `worktree_create`). Never use `git worktree add`, `clove new`, `EnterWorktree` or `isolation: "worktree"` there. In another clove repo, run `clove new <branch> --json`. `AW_SINDRI_DISABLE=1` turns Sindri off, and the clove rule applies everywhere.
+Worktrees: in a Sindri-profiled repo (`sindri repo status` exits 0), make one with `sindri worktree create <branch> --json` (MCP `worktree_create`). Never use `git worktree add`, `clove new`, `EnterWorktree` or `isolation: "worktree"` there. One exception: a `git worktree add` that names its start commit (a baseline or PR-head tree) stays allowed. That lasts until `sindri worktree create` takes `--base`. In another clove repo, run `clove new <branch> --json`. `AW_SINDRI_DISABLE=1` turns Sindri off, and the clove rule applies everywhere.
 
 Extended part (skill index and codebase navigation): `_preamble-extended.md`. A skill reads it unless `${AW_PREAMBLE:-on}` is `off`.
