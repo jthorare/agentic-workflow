@@ -21,16 +21,14 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(facts);
         _ = await pages.Write(pull, page, cancellationToken).ConfigureAwait(false);
-        var summary = Summary(page, facts);
-        _ = await summaries.Write(pull, await KeepFirstSeen(pull, summary, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        var stored = await summaries.Read(pull, facts.Pr.HeadSha, cancellationToken).ConfigureAwait(false);
+        var before = stored.IsSuccess ? stored.Value : null;
+        _ = await summaries.Write(pull, KeepFirstSeen(before, Summary(page, facts, before?.RequiredOpen)), cancellationToken).ConfigureAwait(false);
     }
 
     // A head whose CI roll-up hasn't changed keeps the time it was first summarised, so a page read doesn't restart "red for 3 d" on the Projects page (#4333).
-    private async ValueTask<ReviewSummary> KeepFirstSeen(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken)
-    {
-        var stored = await summaries.Read(pull, summary.Sha, cancellationToken).ConfigureAwait(false);
-        return stored.IsSuccess && stored.Value is { } before && before.Ci == summary.Ci ? summary with { At = before.At, FailedAt = summary.FailedAt ?? before.FailedAt } : summary;
-    }
+    private static ReviewSummary KeepFirstSeen(ReviewSummary? before, ReviewSummary summary) =>
+        before is not null && before.Ci == summary.Ci ? summary with { At = before.At, FailedAt = summary.FailedAt ?? before.FailedAt } : summary;
 
     internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPullRef pull, string? refusedCode, CancellationToken cancellationToken)
     {
@@ -41,11 +39,20 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
             : SindriErrors.ReviewOfflineUncached.With("Offline, and this PR isn't cached yet" + refused);
     }
 
-    private ReviewSummary Summary(ReviewPageModel page, ReviewPageFacts facts)
+    private ReviewSummary Summary(ReviewPageModel page, ReviewPageFacts facts, int? keptOpen)
     {
-        var checks = page.Panels.FirstOrDefault(static p => string.Equals(p.Key, "requiredChecks", StringComparison.Ordinal)) is { Data: RequiredChecksData data } ? data.Checks : null;
+        var panel = page.Panels.FirstOrDefault(static p => string.Equals(p.Key, "requiredChecks", StringComparison.Ordinal));
+        var (known, open) = Known(panel);
         var ci = facts.Runs.Ok ? RequiredChecks.RollUp(facts.Runs.Value, facts.Pr.HeadSha) : ReviewCi.None;
         var failedAt = ci == ReviewCi.Fail && facts.Runs.Ok ? RequiredChecks.OldestFailure(facts.Runs.Value, facts.Pr.HeadSha) : null;   // #4506: when the failing check completed
-        return new ReviewSummary(facts.Pr.HeadSha, ci, checks?.Count(static c => c.Status is not ("pass" or "ticked")), clock.GetUtcNow(), failedAt);
+        return new ReviewSummary(facts.Pr.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, keptOpen), clock.GetUtcNow(), failedAt);
     }
+
+    // why: the builder attaches an empty row list to both the "empty" and the "error" panel, so only a "ready" panel's rows are a decided count (#5066)
+    private static (RequiredChecksKnown Known, int Open) Known(ReviewPagePanel? panel) => panel switch
+    {
+        { State: "ready", Data: RequiredChecksData data } => (RequiredChecksKnown.Decided, data.Checks.Count(static c => c.Status is not ("pass" or "ticked"))),
+        { State: "empty" } => (RequiredChecksKnown.NoneNamed, 0),
+        _ => (RequiredChecksKnown.Undecided, 0),
+    };
 }
