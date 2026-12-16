@@ -267,6 +267,88 @@ got="$(fid id .env.example env-secret-committed env-example-var-missing env-exam
 if [ "$got" = env-example-secret-committed ]; then ok; else bad "another problem, short file part: got '$got'"; fi
 got="$(fid id .gitignore gitignore-stale-entry)"
 if [ "$got" = gitignore-stale-entry ]; then ok; else bad "dotfile with no extension: got '$got'"; fi
+# Two files with one base name: the second one's id gets its folder in front, so the two findings stay two (#5020).
+a="$(fid id src/a/index.ts index-missing-null-check --line 4)"
+b="$(fid id src/b/index.ts index-missing-null-check --line 4 --other "$a")"
+if [ "$a" = index-missing-null-check ] && [ "$b" = b-index-missing-null-check ]; then ok; else bad "same base name, two folders: got '$a' and '$b'"; fi
+got="$(fid id src/b/index.ts missing-null-check --line 4 --other "$a" other-file-x)"
+if [ "$got" = b-index-missing-null-check ]; then ok; else bad "same base name, lens wrote no file part: got '$got'"; fi
+got="$(fid id src/b/index.ts index-unused-import --line 4 --other "$a")"
+if [ "$got" = index-unused-import ]; then ok; else bad "another path's other problem changes nothing: got '$got'"; fi
+# The same holds for a.sh and a.py, and for a file with no folder: that one has only the number left.
+got="$(fid id bin/a.py a-x --other a-x)"
+if [ "$got" = bin-a-x ]; then ok; else bad "a.sh and a.py: got '$got'"; fi
+got="$(fid id a.py a-x --other a-x)"
+if [ "$got" = a-x-2 ]; then ok; else bad "no folder to add: got '$got'"; fi
+got="$(fid id ../a.py a-x --other a-x a-x-2)"
+if [ "$got" = a-x-3 ]; then ok; else bad "a folder with an empty slug, -2 taken: got '$got'"; fi
+# Three deep: the folder's id is taken too, then the folder above it, then the number.
+c="$(fid id lib/b/index.ts index-missing-null-check --other "$a" "$b")"
+if [ "$c" = lib-b-index-missing-null-check ]; then ok; else bad "two folders up: got '$c'"; fi
+d="$(fid id pkg/lib/b/index.ts index-missing-null-check --other "$a" "$b" "$c")"
+if [ "$d" = index-missing-null-check-2 ]; then ok; else bad "both folders taken: got '$d'"; fi
+got="$(fid id web/lib/b/index.ts index-missing-null-check --other "$a" "$b" "$c" "$d")"
+if [ "$got" = index-missing-null-check-3 ]; then ok; else bad "both folders and -2 taken: got '$got'"; fi
+# A saved id of this path is kept as it is, whatever another path holds: with the folder in front, without it (a
+# state file from before this rule), and when the other path's finding is gone.
+got="$(fid id src/b/index.ts missing-null-check --line 9 "$b" --other "$a")"
+if [ "$got" = "$b" ]; then ok; else bad "saved id with the folder in front is kept: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check --line 9 "$b")"
+if [ "$got" = "$b" ]; then ok; else bad "saved id with the folder, other path gone: got '$got'"; fi
+got="$(fid id lib/b/index.ts index-ts-missing-null-check "$c" --other "$a" "$b")"
+if [ "$got" = "$c" ]; then ok; else bad "saved id with two folders in front is kept: got '$got'"; fi
+got="$(fid id lib/b/index.ts index-ts-missing-null-check "$c")"
+if [ "$got" = "$c" ]; then ok; else bad "saved id with two folders, other paths gone: got '$got'"; fi
+got="$(fid id src/b/index.ts missing-null-check --line 30 "$b" "src-$b" --seen "$b@4")"
+if [ "$got" = "src-$b" ]; then ok; else bad "second line's saved id, other path gone: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check index-missing-null-check --other index-missing-null-check)"
+if [ "$got" = index-missing-null-check ]; then ok; else bad "saved id another path also holds is never renamed: got '$got'"; fi
+got="$(fid id src/a/index.ts index-missing-null-check --other "$b")"
+if [ "$got" = index-missing-null-check ]; then ok; else bad "another path's folder id is not this path's: got '$got'"; fi
+# Two lenses, one finding on one line of the second file: the second lens gets the first one's id back.
+got="$(fid id src/b/index.ts index-ts-missing-null-check --line 4 --seen "$b@4" --other "$a")"
+if [ "$got" = "$b" ]; then ok; else bad "seen id with the folder in front, same line: got '$got'"; fi
+# Another line of the second file is another finding: the folder id is taken this run, so the next folder up.
+got="$(fid id src/b/index.ts index-missing-null-check --line 30 --seen "$b@4" --other "$a")"
+if [ "$got" = src-b-index-missing-null-check ]; then ok; else bad "second file, second line: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check --line 4 --other "$a" --seen "$b@4")"
+if [ "$got" = "$b" ]; then ok; else bad "--other before --seen: got '$got'"; fi
+# A saved id that ends in a number (rule 3's or rule 4c's) is read back when no saved id shares a reading: the other
+# path's finding is gone, or the file's first two findings of this problem took the folder ids. Not a new id, which
+# would post the finding a second time.
+got="$(fid id a.py a-x --line 7 a-x-2 --seen --other)"
+if [ "$got" = a-x-2 ]; then ok; else bad "saved numbered id, other path gone: got '$got'"; fi
+got="$(fid id src/b/index.ts index-x --line 50 b-index-x src-b-index-x index-x-2 --seen b-index-x@4 src-b-index-x@30 --other)"
+if [ "$got" = index-x-2 ]; then ok; else bad "third finding's saved numbered id: got '$got'"; fi
+got="$(fid id a.py a-py-x --line 7 a-x-2 --seen a-x-2@7)"
+if [ "$got" = a-x-2 ]; then ok; else bad "second lens on the line of a numbered id: got '$got'"; fi
+got="$(fid id a.py a-x --line 9 a-x-2 --seen a-x-2@7)"
+if [ "$got" = a-x ]; then ok; else bad "numbered id taken on another line: got '$got'"; fi
+got="$(fid id a.py a-x --line 7 a-x-2 a-x)"
+if [ "$got" = a-x ]; then ok; else bad "a saved id that shares a reading comes before a numbered one: got '$got'"; fi
+got="$(fid id a.py a-x --line 7 a-x-2b a-xy-2)"
+if [ "$got" = a-x ]; then ok; else bad "saved ids that only look numbered are not reused: got '$got'"; fi
+# A problem slug that ends in `-<digits>` is written without that dash in a new id, so a saved `a-missing-http2` is
+# never read as `missing-http` numbered. Run 1 found only `missing-http-2` on line 9; run 2 finds `missing-http` on
+# line 3 first, then `missing-http-2` again: each keeps its own id.
+got="$(fid id a.py missing-http-2 --line 9 --seen --other)"
+if [ "$got" = a-missing-http2 ]; then ok; else bad "problem ending in digits, new form: got '$got'"; fi
+got="$(fid id a.py x-v-10)"
+if [ "$got" = a-x-v10 ]; then ok; else bad "problem ending in two digits, new form: got '$got'"; fi
+got="$(fid id a.py missing-tls-1-2 --line 9 --seen --other)"
+if [ "$got" = a-missing-tls12 ]; then ok; else bad "problem ending in two number groups, new form: got '$got'"; fi
+got="$(fid id a.py a-missing-tls --line 3 a-missing-tls12 --seen --other)"
+if [ "$got" = a-missing-tls ]; then ok; else bad "a problem never takes a two-group saved id: got '$got'"; fi
+got="$(fid id a.py missing-tls-1-2 --line 9 a-missing-tls12 --seen a-missing-tls@3 --other)"
+if [ "$got" = a-missing-tls12 ]; then ok; else bad "two-group problem keeps its saved new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http --line 3 a-missing-http2 --seen --other)"
+if [ "$got" = a-missing-http ]; then ok; else bad "shorter problem does not take the new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http-2 --line 9 a-missing-http2 --seen a-missing-http@3 --other)"
+if [ "$got" = a-missing-http2 ]; then ok; else bad "problem ending in digits keeps its saved new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http --line 9 a-missing-http2 --seen a-missing-http2@9)"
+if [ "$got" = a-missing-http ]; then ok; else bad "two problems on one line stay apart: got '$got'"; fi
+got="$(fid id a.py missing-http-2 a-missing-http-2)"
+if [ "$got" = a-missing-http-2 ]; then ok; else bad "old-form saved id is kept as it is: got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?
