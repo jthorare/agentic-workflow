@@ -21,12 +21,12 @@ An unknown key anywhere in the document is refused.
 
 ## Token budget
 
-`budget.tokens` caps the tokens of one run. The run adds up the input and output tokens of each `prompt` node and the tokens of each `run_agent` session.
+`budget.tokens` caps the tokens of one run. The run adds up the input and output tokens of each `prompt` node and the tokens of each `run_agent` and `run_skill` session.
 
-1. Before a `prompt` or `run_agent` node starts, the run compares its total with the budget.
+1. Before a `prompt`, `run_agent` or `run_skill` node starts, the run compares its total with the budget.
 2. When the total has reached the budget, the node fails with `SND-GRAPH-135` and the model is not asked. The node's `onFailure` applies as for any failure.
 3. A node that starts under the budget may finish over it.
-4. Only `prompt` and `run_agent` nodes count tokens. Every other node (`http`, `call_tool`, `code` and the rest) adds 0 and is never refused by the budget. A node with no measured usage counts 0.
+4. Only `prompt`, `run_agent` and `run_skill` nodes count tokens. Every other node (`http`, `call_tool`, `code` and the rest) adds 0 and is never refused by the budget. A node with no measured usage counts 0.
 5. A re-run from a step starts with the tokens of the steps it copied from the first run. A re-run from `b` after a 600-token `a` starts at 600.
 
 Example: with `"budget": {"tokens": 100}`, a first prompt that uses 120 tokens runs, and the next prompt fails with `SND-GRAPH-135`.
