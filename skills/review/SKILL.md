@@ -100,7 +100,7 @@ bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {numb
   ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
 ```
 
-If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: review
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. A `No such file or directory` line for `require-scripts.sh` itself means the same thing: the toolkit is older. Stop: review
 nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 `prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes

@@ -63,15 +63,15 @@ GATE_DIR='echo "AW_DIR=${AW_DIR:-}"'
 OPENING='Every run ends with the [Result block](#result-block), whatever the outcome. Run its gate now, before the first step. Under `AW_RESULT=1` your final reply opens with the `aw-result` block.'
 
 # planted NAME BODY: a tree with one compliant skill whose steps are BODY; prints the tree's root
-planted() {
+# planted fences its body as a bash block; planted_raw writes it as given.
+planted() { planted_raw "$1" $'```bash\n'"$2"$'\n```'; }
+planted_raw() {
   local d="$TMPROOT/$1"
   mkdir -p "$d/skills/demo"
   printf -- '---\nname: demo\n---\n%s\n\n%s\n\n## Result block\n\n```bash\n%s\n%s\n```\n\nKeys: `skill`.\n' "$OPENING" "$2" "$GATE" "$GATE_DIR" > "$d/skills/demo/SKILL.md"
   printf '{}\n' > "$d/skills/demo/requires.yaml"
   printf '%s' "$d"
 }
-# Like planted, but $2 is written as given (fences and prose are the caller's).
-planted_prose() { planted "$1" "$2"; }
 check() { set +e; OUT="$(bash "$CHECK" --root "$1" --skip-bins 2>&1)"; RC=$?; set -e; }
 SET_S='S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/demo"'
 CALL='bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S"'
@@ -143,14 +143,14 @@ check "$T"; expect_rc "scripts of another skill or of _shared are not findings" 
 echo "a call is a real call, not prose (#5026)"
 PROSE='The helper `skills/_shared/require-scripts.sh` checks scripts/run.sh before it runs.'
 
-T="$(planted_prose prose-only "$SET_S"$'\n'"$PROSE"$'\n\n```bash\nbash "$S/scripts/run.sh" go\n```')"
+T="$(planted_raw prose-only "$SET_S"$'\n'"$PROSE"$'\n\n```bash\nbash "$S/scripts/run.sh" go\n```')"
 check "$T"; expect_rc "a sentence naming the helper and the script is not a call" 1
 expect_out "the finding names the script" 'call names scripts/run\.sh'
 
-T="$(planted_prose prose-outside-fence "$SET_S"$'\n'"$PROSE"$'\n\n```bash\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
+T="$(planted_raw prose-outside-fence "$SET_S"$'\n'"$PROSE"$'\n\n```bash\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
 check "$T"; expect_rc "a call inside a bash fence passes" 0
 
-T="$(planted_prose shared-dir-call 'SHARED_DIR="'"$TK"'/skills/_shared"'$'\n'"$SET_S"$'\n\n```bash\nbash "$SHARED_DIR/require-scripts.sh" "$S" scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
+T="$(planted_raw shared-dir-call 'SHARED_DIR="'"$TK"'/skills/_shared"'$'\n'"$SET_S"$'\n\n```bash\nbash "$SHARED_DIR/require-scripts.sh" "$S" scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
 check "$T"; expect_rc "a call through \$SHARED_DIR passes" 0
 
 echo "the real tree"
