@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Tests for `skills/postReview/scripts/post-review.sh evidence` (issue 4990): /postReview attaches only an evidence.md
+# that names the reviewed PR. The old pick was the newest proof/*/evidence.md of the whole state dir, any PR.
+# A file belongs to the PR by its front matter: `pr:` (number, #number or the PR link), else `branch:` (the PR's head
+# branch) or `head:` (7 or more hex characters that start the PR's head sha). No match prints nothing, and the built
+# review body then has no Evidence section. `build` leaves the front matter out of the body.
+# Bash 3.2 compatible (the macOS runner).
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT="$REPO/skills/postReview/scripts/post-review.sh"
+SKILL="$REPO/skills/postReview/SKILL.md"
+PASS=0
+FAIL=0
+TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/post-review-evidence-test.XXXXXX")"
+trap 'rm -rf "$TMPROOT"' EXIT
+
+ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }
+fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
+
+HEAD_SHA="aaaa1111bbbb2222cccc3333dddd4444eeee5555"
+PR="$TMPROOT/4987.pr.json"
+cat > "$PR" <<EOF
+{"number": 4987, "title": "Mine", "url": "https://github.com/acme/api/pull/4987", "headRefOid": "$HEAD_SHA",
+ "headRefName": "feat/mine", "baseRefName": "main", "author": {"login": "someone"}, "reviews": []}
+EOF
+
+case_no=0
+# new_proof: a fresh, empty proof dir in $P.
+new_proof() { case_no=$((case_no + 1)); P="$TMPROOT/case$case_no/proof"; mkdir -p "$P"; }
+# put <slug> <mtime as touch -t> <line>...: $P/<slug>/evidence.md holding those lines, with that mtime.
+put() {
+  local slug="$1" stamp="$2"; shift 2
+  mkdir -p "$P/$slug"
+  printf '%s\n' "$@" > "$P/$slug/evidence.md"
+  touch -t "$stamp" "$P/$slug/evidence.md"
+}
+# pick: "<exit> <stdout>" of the evidence subcommand on $P and the PR file.
+pick() { local out rc=0; out="$(bash "$SCRIPT" evidence --proof-dir "$P" --pr "$PR" 2>/dev/null)" || rc=$?; printf '%s %s' "$rc" "$out"; }
+expect() { local want="$1" name="$2" got; got="$(pick)"; [ "$got" = "$want" ] && ok "$name" || fail "$name: want '$want', got '$got'"; }
+
+OTHER=(--- "stage: M-3u S1 findings viewer" "pr: 4111" "branch: feat/other" "head: 9999000011112222333344445555666677778888" --- "# Other PR's proof")
+
+echo "the reported bug: another PR's evidence is newer"
+new_proof
+put mine 202611010900 --- "pr: 4987" --- "# Mine" "Verdict: PASS"
+put other "202612150900" "${OTHER[@]}"
+expect "0 $P/mine/evidence.md" "the older file of this PR wins over a newer file of another PR"
+
+new_proof
+put other 202612150900 "${OTHER[@]}"
+put legacy 202612160900 "# SB-7 evidence (head b4be598cd)" "Verdict: PASS"
+expect "0 " "no file of this PR prints nothing (another PR's file and a file with no front matter)"
+
+echo "what makes a file this PR's"
+new_proof
+put a 202611010900 --- "branch: feat/mine" --- "# By branch"
+put other 202612150900 "${OTHER[@]}"
+expect "0 $P/a/evidence.md" "branch: equals the PR's head branch"
+
+new_proof
+put a 202611010900 --- "head: aaaa1111bb (fixes found here), viewer built at 6fefd9642d" --- "# By head"
+put other 202612150900 "${OTHER[@]}"
+expect "0 $P/a/evidence.md" "head: starts the PR's head sha (text after the sha ignored)"
+
+new_proof
+put a 202611010900 --- "pr: https://github.com/acme/api/pull/4987" --- "# By link"
+expect "0 $P/a/evidence.md" "pr: as the PR link"
+
+new_proof
+put a 202611010900 --- "pr: '#4987'" --- "# By #number"
+expect "0 $P/a/evidence.md" "pr: as a quoted #number"
+
+new_proof
+put old 202611010900 --- "pr: 4987" --- "# Old run"
+put new 202611020900 --- "pr: 4987" --- "# New run"
+put other 202612150900 "${OTHER[@]}"
+expect "0 $P/new/evidence.md" "two files of this PR: the newer one"
+
+new_proof
+put "ph1 due soon" 202611010900 --- "pr: 4987" --- "# Spaces"
+expect "0 $P/ph1 due soon/evidence.md" "a stage folder with spaces in its name"
+
+echo "what does not"
+new_proof
+put a 202611010900 --- "pr: 49870" --- "# Longer number"
+put b 202611020900 --- "pr: 498" --- "# Shorter number"
+put c 202611030900 --- "pr: https://github.com/acme/api/pull/14987" --- "# Another link"
+expect "0 " "a pr: number that only contains this one"
+
+new_proof
+put a 202611010900 --- "pr: 4111" "branch: feat/mine" "head: $HEAD_SHA" --- "# pr: names another PR"
+expect "0 " "pr: naming another PR wins over a matching branch and head"
+
+new_proof
+put a 202611010900 --- "head: aaaa11" --- "# Short sha"
+put b 202611020900 --- "head: aaaa1111zz" --- "# Not hex"
+put c 202611030900 --- "branch: feat/mine-2" --- "# Longer branch"
+expect "0 " "a head: under 7 characters or not a sha, and a branch that only starts the same"
+
+new_proof
+put a 202611010900 "# Evidence" "pr: 4987" "branch: feat/mine" "head: $HEAD_SHA"
+put b 202611020900 --- "stage: x" --- "pr: 4987" "branch: feat/mine"
+put c 202611030900 --- "pr: 4987" "# front matter never closed"
+expect "0 " "the fields outside the front matter, and front matter with no closing line"
+
+new_proof
+printf '{"number": 4987, "headRefOid": "", "reviews": []}\n' > "$TMPROOT/nobranch.pr.json"
+put a 202611010900 --- "branch:" "head:" --- "# Empty fields"
+got="$(rc=0; out="$(bash "$SCRIPT" evidence --proof-dir "$P" --pr "$TMPROOT/nobranch.pr.json" 2>/dev/null)" || rc=$?; printf '%s %s' "$rc" "$out")"
+[ "$got" = "0 " ] && ok "empty fields never match a PR file with no branch and no head" || fail "empty fields: got '$got'"
+
+echo "inputs"
+P="$TMPROOT/no-such-dir/proof"
+expect "0 " "a proof dir that does not exist prints nothing"
+new_proof
+expect "0 " "an empty proof dir prints nothing"
+rc=0; bash "$SCRIPT" evidence --proof-dir "$P" --pr "$TMPROOT/no-such.pr.json" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 1 ] && ok "a missing PR file exits 1" || fail "missing PR file: rc=$rc"
+for args in "" "--proof-dir $P" "--pr $PR" "--proof-dir $P --pr $PR --bogus"; do
+  rc=0; bash "$SCRIPT" evidence $args >/dev/null 2>&1 || rc=$?
+  [ "$rc" = 2 ] && ok "usage 'evidence $args' exits 2" || fail "usage 'evidence $args': rc=$rc"
+done
+
+echo "the review body, built the way Step 3 builds it"
+STATE="$TMPROOT/4987.json"
+cat > "$STATE" <<EOF
+{"last_reviewed_sha": "$HEAD_SHA", "reviewers": [{"agent": "correctness", "issues": [
+  {"id": "orders-no-index", "type": "general", "severity": "issue", "summary": "No index", "body": "Add an index."}]}]}
+EOF
+# body_for: the review body /postReview would post with $P as the proof dir.
+body_for() {
+  local evidence
+  evidence="$(bash "$SCRIPT" evidence --proof-dir "$P" --pr "$PR" 2>/dev/null || true)"
+  bash "$SCRIPT" build --state "$STATE" --pr "$PR" --hunks none --viewer me \
+    ${evidence:+--evidence "$evidence"} --out "$TMPROOT/post.json" > /dev/null
+  jq -r .body "$TMPROOT/post.json"
+}
+
+new_proof
+put other 202612150900 "${OTHER[@]}"
+body="$(body_for)"
+case "$body" in *"### Evidence"*|*"Other PR's proof"*) fail "another PR's evidence is in the body" ;; *) ok "only another PR's evidence: no Evidence section" ;; esac
+
+put mine 202611010900 --- "pr: 4987" "head: $HEAD_SHA" --- "# Mine" "Verdict: PASS"
+body="$(body_for)"
+case "$body" in *"### Evidence"*"Verdict: PASS"*) ok "this PR's evidence is under ### Evidence" ;; *) fail "this PR's evidence is missing from the body" ;; esac
+case "$body" in *"Other PR's proof"*) fail "another PR's evidence is in the body beside this PR's" ;; *) ok "and the other PR's is not" ;; esac
+case "$body" in *"pr: 4987"*|*"head: $HEAD_SHA"*) fail "the front matter is in the body" ;; *) ok "the front matter stays out of the body" ;; esac
+
+echo "the skill text"
+if grep -qF 'ls -1t "$AW_DIR"/proof' "$SKILL"; then fail "SKILL.md still picks the newest proof/*/evidence.md"; else ok "SKILL.md no longer picks the newest proof/*/evidence.md"; fi
+if grep -qE 'post-review\.sh" evidence --proof-dir "\$AW_DIR/proof" --pr ' "$SKILL"; then ok "SKILL.md asks post-review.sh for the evidence"; else fail "SKILL.md does not call post-review.sh evidence"; fi
+if grep -qE 'gh pr view .*--json [a-zA-Z,]*headRefName' "$SKILL"; then ok "Step 2 saves the PR's head branch"; else fail "Step 2's gh pr view does not ask for headRefName"; fi
+
+echo
+echo "passed: $PASS, failed: $FAIL"
+[ "$FAIL" -eq 0 ]
