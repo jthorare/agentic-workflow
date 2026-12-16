@@ -1,32 +1,32 @@
 flowchart TB
   subgraph UI["Sindri Desktop, /app PWA & Native iOS (D10 · 9-Tab TopBar · WCAG AA)"]
     WB["Work -> Board | List | Wall (G B / G L)\n(260px Cols · 6-Pane Live Wall · Full Linear Edits)"]
-    ETP["EmbeddedTerminalPane + Rex Wall Sync\n(⌘1-⌘9 · ⌘⌥Arrows · ⌘⇧Z · F6 · aw-meta Rex)"]
-    MD["Centralized Mate Drawer (⌘⇧M)\n(Host Forwarder · RO MCP · NeedsYou + Meta Queue)"]
-    REM["Always-On Tailnet Remote + Aw.Sindri.Ui.iOS\n(sindri remote on/pair · QR Keychain · Loopback)"]
+    ETP["EmbeddedTerminalPane + Direct Rex Wall\n(⌘1-⌘9 · ⌘⇧[/] · ⌘⇧Enter · ⌘⇧L · F6)"]
+    MD["Centralized Mate Drawer (⌘⇧M)\n(Host.Auth Forwarder · RO MCP · Meta Queue)"]
+    REM["Always-On Tailnet Remote + Aw.Sindri.Ui.iOS\n(launchd · RemotePort:8443 · QR 0026 · iOS slnx)"]
   end
 
-  subgraph HAR["Native Harness Runtime & Symmetric Memory Sync (D8 + D11 · 4 Harnesses)"]
-    PRX["Loopback LLM Proxy + Claw-Machine Router\n(/sindri/proxy/* · @up/@wrong · Billing Governor)"]
-    GW_MCP["Tokenized MCP Gateway + Policy & Memory Sync\n(/sindri/gateway/mcp · 4-Harness IMemoryStore)"]
-    NORM["4-Provider Event Normalizer + REX_BLOCK\n(Claude · Codex · Cursor · Antigravity)"]
+  subgraph HAR["Native Harness Runtime & Trust-Scoped Memory Sync (D8 + D11 · 4 Harnesses)"]
+    PRX["Loopback LLM Proxy + Claw-Machine Router\n(/sindri/proxy/* · ::up/::wrong · 2-Phase Quota)"]
+    GW_MCP["Tokenized MCP Gateway + OwnerAuthored Memory\n(/sindri/gateway/mcp + stdio shim · PageId.Memory)"]
+    NORM["4-Provider Event Normalizer + Worktree Guard\n(REX_BLOCK · sindri worktree · block-worktree-add)"]
   end
 
-  subgraph CP["Sindri Control Plane (127.0.0.1 · OwnerCaller + Per-Card Lock)"]
-    API["HTTP API, CLI & McpRouteMetadata\n(sindri linear · Hands-off SND-BOARD-003)"]
-    PRJ["views.db 0018/0019 · context.db 0038 · telemetry.db\n(Boards · Triage · Meta meta.db · Paired Devices)"]
+  subgraph CP["Sindri Control Plane (127.0.0.1 · OwnerCaller + RemoteHuman)"]
+    API["HTTP API, CLI & McpRouteMetadata\n(sindri linear · MateForwarderPort · RemotePort)"]
+    PRJ["views 0018/0019 · context 0038 · ledger 0026 · telemetry.db\n(Boards · Worktrees · MetaDbReader · Paired Devices)"]
   end
 
   subgraph WF["Workflow Engine (Temporal · Valid DAGs + aw-meta D12)"]
     GW["DAG Templates (bug-to-pr · idea-to-pr · pr-babysitter-* · pr-auto-settle)"]
     RS["run_skill + linear_move_state + board_settle + meta_gate_run + triage_answer"]
-    CLV["CloveWorktrees / GitWorktrees\n(RW Worktree -> RO .git Overlay + Host git -c)"]
+    CLV["CloveWorktrees / GitWorktrees (D13)\n(RW Worktree -> RO .git Overlay + Host git_commit)"]
   end
 
   WB -->|"Board/Linear/Wall ops"| API
   WB -->|"Open in Rex / Peek"| ETP
-  MD -->|"Mate Forwarder Port"| API
-  REM -->|"Tailscale Serve -> 127.0.0.1"| API
+  MD -->|"MateForwarderPort"| API
+  REM -->|"Tailscale :8443 -> RemotePort"| API
   API --> PRJ
   API --> GW
   GW --> RS

@@ -1,6 +1,6 @@
 {
   "slug": "sindri-clawban-boards",
-  "title": "Sindri Clawban Boards, Harness Runtime, 4-Harness Memory Sync, Meta Integration & Always-On Remote",
+  "title": "Sindri Clawban Boards, Harness Runtime, 4-Harness Memory Sync, Worktree Anti-Sprawl, Open-PR Radar, Meta & Always-On Remote",
   "personas": {
     "product-design": {
       "page": "product-design.html"
@@ -36,13 +36,13 @@
     },
     {
       "id": "decisions",
-      "title": "Locked owner decisions (D1&ndash;D12) and open questions",
+      "title": "Locked owner decisions (D1&ndash;D14) and open questions",
       "anchor": "#decisions",
       "diagrams": []
     },
     {
       "id": "architecture",
-      "title": "Architecture, concurrency invariants, and data flow",
+      "title": "Architecture, TLC-verified concurrency invariants, and data flow",
       "anchor": "#architecture",
       "diagrams": [
         "architecture",
@@ -52,13 +52,13 @@
     },
     {
       "id": "schema",
-      "title": "Schema (views.db 0018\u20130019 \u00b7 context.db 0038 \u00b7 ledger.db 0025 \u00b7 telemetry.db)",
+      "title": "Schema (views.db 0018\u20130019 \u00b7 context.db 0038 \u00b7 ledger.db 0026\u20130027 \u00b7 telemetry.db)",
       "anchor": "#schema",
       "diagrams": []
     },
     {
       "id": "beautification",
-      "title": "UI beautification, 9-tab TopBar budget, Wall mode, Remote/iOS &amp; state contract",
+      "title": "UI beautification, 9-tab TopBar budget, Wall mode, Memory, Worktrees &amp; Remote/iOS state contract",
       "anchor": "#beautification",
       "diagrams": []
     },
@@ -100,6 +100,7 @@
     "prs/pr-10.md",
     "prs/pr-11.md",
     "prs/pr-12.md",
-    "prs/pr-13.md"
+    "prs/pr-13.md",
+    "prs/pr-14.md"
   ]
 }
