@@ -176,7 +176,8 @@ bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 
 1. **`tier=tiny`**: every changed file is a test, or the diff has at most 150 changed lines in at most 6 files.
-   `lenses=reviewer`: one reviewer with the merged checklist.
+   `lenses=reviewer`: one subagent reviewer with the merged checklist, dispatched like a lens in Step 5. Never
+   review the diff yourself in place of it.
 2. **`tier=normal`**: one subagent per lens in `lenses`, from [lenses/](lenses/). Two to four is typical.
 3. **`risky=true`**: the non-test diff has more than 800 source lines, or touches one of these surfaces. Step 6 then
    runs the verifier. A tiny diff can be risky.
