@@ -47,6 +47,7 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
         None,
         Claude,
         Codex,
+        Antigravity,
     }
 
     /// <summary>Gets the names the Claude Code session writes in its own config directory (the owner's copies are not bound).</summary>
@@ -63,6 +64,7 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
     {
         AgentKind.Claude => ProbeClaude(),
         AgentKind.Codex => ProbeCodex(),
+        AgentKind.Antigravity => AntigravityLogin.Probe(_options.Home, _clock),
         AgentKind.None => Status(LoginState.Missing),
         _ => Status(LoginState.Missing),
     };
@@ -86,6 +88,14 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
         var directory = $"{_launches}/{launch.Value}/login";
         try
         {
+            if (kind == AgentKind.Antigravity)
+            {
+                OwnerOnly.EnsureDirectory(Path.GetDirectoryName(directory)!);   // why: the launch always has a parent
+                OwnerOnly.EnsureDirectory(directory);
+                Stamp(directory);
+                return Task.FromResult(Results.Success(AntigravityLogin.Copy(_options.Home, directory)));
+            }
+
             return Task.FromResult(kind == AgentKind.Claude ? CopyClaude(directory) : CopyCodex(directory));
         }
         catch (IOException)
@@ -146,7 +156,13 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
     }
 
     private static AgentKind Kind(AgentId target) =>
-        string.Equals(target.Value, ClaudeTarget, StringComparison.Ordinal) ? AgentKind.Claude : string.Equals(target.Value, CodexTarget, StringComparison.Ordinal) ? AgentKind.Codex : AgentKind.None;
+        target.Value switch
+        {
+            ClaudeTarget => AgentKind.Claude,
+            CodexTarget => AgentKind.Codex,
+            "antigravity" => AgentKind.Antigravity,
+            _ => AgentKind.None,
+        };
 
     private static LoginStatus Status(LoginState state, string? detail = null) => new(state, ModelLoginSource.OwnerCopy, detail);
 

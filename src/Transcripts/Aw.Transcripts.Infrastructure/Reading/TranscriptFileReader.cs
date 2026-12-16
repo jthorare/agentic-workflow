@@ -66,6 +66,7 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
     {
         TranscriptProvider.ClaudeCode => new ClaudeLineReader(file.IsSubagentByPlace, file.ModifiedAt, Scrub),
         TranscriptProvider.Codex => new CodexLineReader(file.ModifiedAt, Scrub),
+        TranscriptProvider.Antigravity => throw new InvalidOperationException("Antigravity uses a database reader"),
         TranscriptProvider.Cursor => new CursorLineReader(file.IsSubagentByPlace, file.ModifiedAt, Scrub),
         _ => throw new ArgumentOutOfRangeException(nameof(file), file.Provider, "not a transcript provider"),
     };

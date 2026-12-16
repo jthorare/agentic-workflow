@@ -68,9 +68,9 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             problems.Add(("agent", $"is '{agent}'; use one of {string.Join(", ", Agents)}"));
         }
 
-        if (string.Equals(Text(config["agent"]), "codex", StringComparison.Ordinal) && Strings(config["readOnlyRepos"]).Count > 0)
+        if (UnsupportedPaths(config))
         {
-            problems.Add(("readOnlyRepos", "can't be used with agent 'codex': its policy form has no read-only paths (SND-LAUNCH-013 at launch); use claude-code or cursor, or drop readOnlyRepos"));
+            problems.Add(("readOnlyRepos", $"can't be used with agent '{Text(config["agent"])}': its policy form has no read-only paths (SND-LAUNCH-013 at launch); use claude-code or cursor, or drop readOnlyRepos"));
         }
 
         problems.AddRange((config["outputs"] as JsonObject ?? []).Select(o => OutputProblem(o.Key, Text(o.Value))).OfType<string>().Select(static p => ("outputs", p)));
@@ -84,13 +84,11 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             problems.Add(("resources", "'wall' " + wall));
         }
 
-        if (Text(config["agent"]) is "antigravity" or "agy" && Strings(config["readOnlyRepos"]).Count > 0)
-        {
-            problems.Add(("readOnlyRepos", "Antigravity cannot enforce additional read-only paths"));
-        }
-
         return problems;
     }
+
+    private static bool UnsupportedPaths(JsonObject config) =>
+        (Text(config["agent"]) == "codex" || Text(config["agent"]) == "antigravity" || Text(config["agent"]) == "agy") && Strings(config["readOnlyRepos"]).Count > 0;
 
     private static string? DurationProblem(JsonNode? node) =>
         Text(node) is { } text && !Reference(text) && !RecipeDuration.TryFrom(text, out _) ? $"is '{text}'; write a whole number and m, h or d, such as '45m'" : null;

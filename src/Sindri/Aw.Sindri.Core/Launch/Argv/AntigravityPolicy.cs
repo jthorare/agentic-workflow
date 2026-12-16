@@ -22,7 +22,7 @@ internal static class AntigravityPolicy
                 return SindriErrors.LaunchFormUnsupported.With("agy-print cannot express this tool permission");
             }
 
-            allow.Add(permission);
+            allow.Add((JsonNode)permission);
         }
 
         var settings = new JsonObject
