@@ -500,6 +500,54 @@ rc=0; bash "$HERE/finding-id.sh" id a.sh x e0=x@10 --run x@12 >/dev/null 2>&1 ||
 if [ "$rc" -eq 2 ]; then ok; else bad "no-line call, --run without x@: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" id a.sh x --line 3 e0=x@10 --run x@12 x@ >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "lined call, --run without x@3: exit $rc, want 2"; fi
+# --from and --to: each saved line moves through the real diff between the saved run's commit and this head, and
+# the findings pair with the moved lines at shift 0. Round 3 of #5134: a line-shift vote gave a finding another's id.
+# map_repo NAME LINES AWK: a repo whose a.sh holds LINES lines `l1`.. (commit A), then the AWK program's output
+# (commit B), a line per line of the old file. Prints "A B".
+map_repo() {
+  local d="$T/$1" a
+  mkdir -p "$d"
+  git -C "$d" init -q -b main . && git -C "$d" config commit.gpgsign false
+  seq 1 "$2" | sed 's/^/l/' >"$d/a.sh"
+  git -C "$d" add -A && git -C "$d" commit -q -m A
+  a="$(git -C "$d" rev-parse HEAD)"
+  awk "$3" "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh"
+  git -C "$d" add -A && git -C "$d" commit -q -m B
+  printf '%s %s\n' "$a" "$(git -C "$d" rev-parse HEAD)"
+}
+# fid_map REPO FROM TO "SAVED..." "LINE..." : every finding of lens x on a.sh, a call per line, as "LINE:ID ...".
+fid_map() {
+  local d="$T/$1" from="$2" to="$3" saved="$4" lines="$5" runs="" got="" l
+  for l in $lines; do runs="$runs x@$l"; done
+  for l in $lines; do
+    # shellcheck disable=SC2086 # saved and runs are lists of words
+    got="$got $l:$(fid id a.sh x --line "$l" $saved ${from:+--from "$from"} --to "$to" --repo "$d" --run $runs)"
+  done
+  printf '%s' "${got# }"
+}
+# Case 1: the fix edits line 32 alone and moves nothing. Saved 32 is in the changed range, so it maps to nothing:
+# 34 keeps s34, and a finding still on 32 gets a new id.
+read -r A B <<<"$(map_repo map1 40 'NR == 32 { print "l32 fixed"; next } { print }')"
+got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "34")"
+if [ "$got" = "34:s34" ]; then ok; else bad "diff map, fix on 32, run 34: got '$got', want '34:s34'"; fi
+got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
+if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+# Case 2a: 6 lines added after line 3 and 14 after line 15. Saved 10 moves to 16 and 20 to 40.
+read -r A B <<<"$(map_repo map2a 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i } NR == 15 { for (i = 1; i <= 14; i++) print "b" i }')"
+got="$(fid_map map2a "$A" "$B" "s10=x@10 s20=x@20" "16 40")"
+if [ "$got" = "16:s10 40:s20" ]; then ok; else bad "diff map, two inserts, run 16 40: got '$got', want '16:s10 40:s20'"; fi
+# The fallback: --from names a commit the repo doesn't have, so the answer is the vote's, as without --from.
+nofrom="$(fid_map map2a "" "$B" "s10=x@10 s20=x@20" "16 40")"
+got="$(fid_map map2a 0123456789abcdef0123456789abcdef01234567 "$B" "s10=x@10 s20=x@20" "16 40")"
+if [ "$got" = "$nofrom" ]; then ok; else bad "diff map, unknown --from: got '$got', want the vote's '$nofrom'"; fi
+# Case 2b: line 12 changed and 15 lines added after line 5. Saved 4 stays, 10 moves to 25 and 25 to 40.
+read -r A B <<<"$(map_repo map2b 30 'NR == 12 { print "l12 changed"; next } { print } NR == 5 { for (i = 1; i <= 15; i++) print "a" i }')"
+got="$(fid_map map2b "$A" "$B" "s4=x@4 s10=x@10 s25=x@25" "4 25 40")"
+if [ "$got" = "4:s4 25:s10 40:s25" ]; then ok; else bad "diff map, insert + change, run 4 25 40: got '$got', want '4:s4 25:s10 40:s25'"; fi
+# Case 3: the fix edits line 23, and 2 lines added after line 50 hold a new finding at 52. Saved 38 doesn't move.
+read -r A B <<<"$(map_repo map3 55 'NR == 23 { print "l23 fixed"; next } { print } NR == 50 { print "a1"; print "a2" }')"
+got="$(fid_map map3 "$A" "$B" "s23=x@23 s38=x@38" "38 52")"
+if [ "$got" = "38:s38 52:a-x" ]; then ok; else bad "diff map, fix 23 + new at 52, run 38 52: got '$got', want '38:s38 52:a-x'"; fi
 # No --run: the nearest saved line still picks the id.
 got="$(fid id x.sh x --line 16 x-x=x@10 x-x-2=x@20)"
 if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no --run takes the nearest line: got '$got'"; fi

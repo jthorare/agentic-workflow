@@ -277,16 +277,17 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
      | if .lens_id then "\(.id)=\(.lens_id)@\(.line // "")" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
    bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...> \
-     --run <lens id@line ...>
+     --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
    ```
 
    - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
      (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
    - The ids after the lens's id are the ones the state file already holds for that `path`. A finding saved with a
      `lens_id` goes in as `<id>=<lens_id>@<line>`. The script gives that id back to the finding with the same lens id,
-     and never reads the id's text. Findings of one lens id pair with its saved entries by the line shift most of them
-     share. So a fix commit that moves every line keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
+     and never reads the id's text. Findings of one lens id pair with its saved entries at the lines the diff since the
+     saved run moved them to. So a fix commit that moves lines keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
      both cases the script keeps the old id and never renames it, and Step 8 matches it.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.
@@ -295,6 +296,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      findings on one `path` that got the same id, by the rule of item 2.
    - After `--run`, pass each finding of this run on the same `path` as `<lens id>@<line>`, this finding included.
      A finding with no line goes in as `<lens id>@`. Pass the same list on every call for that `path`.
+   - When the saved file exists, pass `--from` with its `commit_sha` and `--to {head_sha}` on every call. The script
+     then moves each saved line through the diff between the two commits. So a fix on one finding's line never hands
+     that finding's id to the finding below it.
    - After `--other`, pass the ids that belong to another `path`: `$other` from the state file, then each id the
      script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
      `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front

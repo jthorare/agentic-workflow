@@ -6,7 +6,7 @@
 # for the same problem gets its folder in front: <folder-slug>-<file-slug>-<problem-slug> (rule 4 of `id`).
 #
 # Usage: finding-id.sh file-slug PATH
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -16,7 +16,7 @@
 #   4. Nothing left (a name of punctuation only): the slug is `file`.
 #   a.test.sh -> a-test, a.g.cs -> a-g, .env.example -> env-example, Foo_Bar.cs -> foo-bar, dir/x.y.z.md -> x-y-z
 #
-# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] prints the id to store for a lens finding on PATH.
+# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -36,6 +36,8 @@
 #   Each --run LENS@LINE is one finding this run has on PATH, as its lens id and its line: every finding of the run on
 #   PATH, this one included, in any order. A finding with no line is `LENS@`. LENS_ID@N must be one of them, or
 #   LENS_ID@ for a call with no --line. Rule 2a reads it.
+#   --from SHA is the commit the saved run reviewed (`commit_sha` of the review file), --to SHA this run's head
+#   (default HEAD), and --repo DIR the checkout that has both (default the current folder). Rule 2a reads them.
 #   A known id of PATH may have folder slugs in front, put there by rule 4 on an earlier call. It is read without
 #   them too: on src/b/index.ts, `b-index-x` and `src-b-index-x` are read as `index-x`.
 #   The answer is the first of rules 1 to 3 that applies, and rule 4 then checks it:
@@ -64,6 +66,13 @@
 #              smaller shift size, then to the negative shift.
 #         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
+#         With --from, no vote: `git diff -U0 FROM TO -- PATH` moves each entry's line. An entry moves by the lines
+#         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
+#         changed moves nowhere and pairs with no finding. Then a finding and an entry pair at shift 0: the two
+#         nearest each other first (at most 3 lines; a tie goes to the lower finding line, then the lower entry
+#         line), then the rest above that pair and the rest below it the same way, so no two pairs cross.
+#         So with entries at 23 and 38, a fix on line 23 and a new finding at 52, 38 keeps its id and 52 gets a
+#         new one. The vote gave 38 the id of 23. When FROM or TO is not a commit, or PATH is not in FROM, the vote.
 #         Every call reads the same --run, so the pairs don't depend on the call order. The run's findings with no
 #         line take the entries with an empty LINE, in the order given: with M such findings, the first M such
 #         entries. They never take an entry with a LINE, and with none free they get a new id. A finding with a line
@@ -118,7 +127,7 @@ file_slug() { # path -> the file slug
   printf '%s' "${s:-file}"
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...]"
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
@@ -126,13 +135,16 @@ case "$cmd" in
     file_slug "$1"; echo
     ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
-    line="" saved="" lensed="" seen="" other="" run="" mode=saved
+    line="" saved="" lensed="" seen="" other="" run="" from="" to=HEAD repo=. mode=saved
     while [ $# -gt 0 ]; do
       case "$1" in
         --line) [ $# -ge 2 ] || die "$usage"; line="$2"; shift ;;
+        --from) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; from="$2"; shift ;;
+        --to) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; to="$2"; shift ;;
+        --repo) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; repo="$2"; shift ;;
         --seen) mode=seen ;;
         --other) mode=other ;;
         --run) mode=run ;;
@@ -321,6 +333,33 @@ $1
         case "$at" in "" | *[!0-9]*) continue ;; esac
         if [ "$(slug "${rest%@*}")" = "$lens" ]; then printf '%s %s\n' "$at" "${entry%%=*}"; fi
       done | sort -n -k1,1)"
+      # With --from: each entry's line moved through the diff from the saved run's commit to this head. An entry on a
+      # line the diff removed or changed is dropped here. No diff (an unknown commit, or no PATH at --from): the vote.
+      hunks="" mapped=""
+      if [ -n "$from" ] && git -C "$repo" cat-file -e "$from^{commit}" 2>/dev/null &&
+        git -C "$repo" cat-file -e "$to^{commit}" 2>/dev/null && git -C "$repo" cat-file -e "$from:./$path" 2>/dev/null &&
+        hunks="$(git -C "$repo" diff --no-ext-diff --no-color -U0 "$from" "$to" -- "$path")"; then
+        mapped=1
+        ents="$(printf '%s\n' "$hunks" | awk -v ents="$ents" '
+          # @@ -a,b +c,d @@: old lines a..a+b-1 became d new lines. A missing count is 1; b=0 adds lines after line a.
+          /^@@ -/ {
+            split($2, o, ","); split($3, n, ",")
+            h++; ha[h] = substr(o[1], 2) + 0; hb[h] = (2 in o) ? o[2] + 0 : 1; hd[h] = (2 in n) ? n[2] + 0 : 1
+          }
+          END {
+            m = split(ents, e, "\n")
+            for (k = 1; k <= m; k++) {
+              if (e[k] == "") continue
+              split(e[k], f, " "); l = f[1] + 0; net = 0; gone = 0
+              for (x = 1; x <= h; x++) {
+                end = hb[x] == 0 ? ha[x] : ha[x] + hb[x] - 1
+                if (hb[x] > 0 && l >= ha[x] && l <= end) { gone = 1; break }
+                if (l > end) net += hd[x] - hb[x]
+              }
+              if (!gone) print (l + net) " " f[2]
+            }
+          }' | sort -n -k1,1)"
+      fi
       # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
       pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f2))
       np=${#pl[@]} ne=${#el[@]}
@@ -342,6 +381,7 @@ $1
         printf '%s %s' "$n" "$dist"
       }
       best="" best_n=-1 best_dist=0 i=0
+      [ -z "$mapped" ] || np=0 # the diff moved the lines: pair at shift 0 below, no vote
       while [ "$i" -lt "$np" ]; do
         j=0
         while [ "$j" -lt "$ne" ]; do
@@ -357,6 +397,29 @@ $1
       done
       pair=()
       if [ -n "$best" ]; then vote "$best" >/dev/null; fi
+      if [ -n "$mapped" ]; then
+        # Shift 0: the finding and moved entry nearest each other (at most 3 lines, the lower finding line, then the
+        # lower entry line on a tie) pair first. The findings and entries above that pair then pair among themselves,
+        # and so do those below it, so no two pairs cross.
+        np=${#pl[@]} segs=("0 $np 0 $ne") ns=1
+        while [ "$ns" -gt 0 ]; do
+          ns=$((ns - 1))
+          read -r i0 i1 j0 j1 <<<"${segs[ns]}"
+          bi=-1 bj=-1 bg=4 i=$i0
+          while [ "$i" -lt "$i1" ]; do
+            j=$j0
+            while [ "$j" -lt "$j1" ]; do
+              g=$((pl[i] - el[j])) && g=${g#-}
+              if [ "$g" -lt "$bg" ]; then bi=$i bj=$j bg=$g; fi
+              j=$((j + 1))
+            done
+            i=$((i + 1))
+          done
+          [ "$bi" -ge 0 ] || continue
+          pair[bi]=$bj
+          segs[ns]="$i0 $bi $j0 $bj" segs[ns + 1]="$((bi + 1)) $i1 $((bj + 1)) $j1" ns=$((ns + 2))
+        done
+      fi
       k=0
       while [ "$k" -lt "$np" ]; do
         if [ "${pl[k]}" = "$line" ] && [ -n "${pair[k]:-}" ] && free "${ei[${pair[k]}]}"; then
