@@ -26268,3 +26268,24 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Health.ISelfHealDrafts
+Aw.Sindri.Core.Health.ISelfHealDrafts.Save(string! name, string! body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Health.SelfHealDraftSaved!>!>
+Aw.Sindri.Core.Health.SelfHealDraft
+Aw.Sindri.Core.Health.SelfHealDraftSaved
+Aw.Sindri.Core.Health.SelfHealDraftSaved.<Clone>$() -> Aw.Sindri.Core.Health.SelfHealDraftSaved!
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Created.get -> bool
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Created.init -> void
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Deconstruct(out string! Path, out bool Created) -> void
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Equals(Aw.Sindri.Core.Health.SelfHealDraftSaved? other) -> bool
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Path.get -> string!
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Path.init -> void
+Aw.Sindri.Core.Health.SelfHealDraftSaved.SelfHealDraftSaved(string! Path, bool Created) -> void
+override Aw.Sindri.Core.Health.SelfHealDraftSaved.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Health.SelfHealDraftSaved.GetHashCode() -> int
+override Aw.Sindri.Core.Health.SelfHealDraftSaved.ToString() -> string!
+static Aw.Sindri.Core.Health.SelfHealDraft.Body(string! scrubbed) -> string!
+static Aw.Sindri.Core.Health.SelfHealDraft.ExpectedRefusal(string! failure) -> string?
+static Aw.Sindri.Core.Health.SelfHealDraft.ExpectedRefusals.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Health.SelfHealDraft.Name(string! scrubbed) -> string!
+static Aw.Sindri.Core.Health.SelfHealDraftSaved.operator !=(Aw.Sindri.Core.Health.SelfHealDraftSaved? left, Aw.Sindri.Core.Health.SelfHealDraftSaved? right) -> bool
+static Aw.Sindri.Core.Health.SelfHealDraftSaved.operator ==(Aw.Sindri.Core.Health.SelfHealDraftSaved? left, Aw.Sindri.Core.Health.SelfHealDraftSaved? right) -> bool
