@@ -7,29 +7,58 @@
 <!-- DOC-STYLE -->
 </head>
 <body>
+<!-- Layout: a sticky section nav beside the page (a jump bar on phones), then the reading flow.
+     Reading flow: plain words, paragraphs of 80 words or fewer, a worked example with real numbers, focused diagrams, tables
+     of 6 columns or fewer. Dense code-level spec goes in a PR card (prs/pr-NN.md) or a <details class="deep-ref"> below its
+     section, never inline. verify_page.mjs checks this. -->
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+  <a href="#how">How it works</a>
+  <a href="#questions">Questions</a>
+  <a href="#decisions">Decisions</a>
+</nav>
 <main class="wrap">
-  <header>
+  <header id="summary" class="exec">
     <span class="eyebrow">REPLACE project id · persona</span>
     <h1>REPLACE what this page decides</h1>
-    <p>REPLACE one-sentence ask of this reader.</p>
+    <p class="problem">REPLACE the problem in 2 sentences, with one real number.</p>
+    <p class="thesis">REPLACE the thesis: what we build and why it fixes the problem.</p>
+    <div class="stats" role="list">
+      <div class="stat" role="listitem"><b>REPLACE 1,240</b><span>REPLACE what the number counts</span></div>
+      <div class="stat" role="listitem"><b>REPLACE 38%</b><span>REPLACE what the number counts</span></div>
+      <div class="stat goal" role="listitem"><b>REPLACE &lt;400</b><span>REPLACE the target</span></div>
+    </div>
+    <figure class="shot diagram"><img src="diagrams/overview.svg" alt="REPLACE: the system overview in one picture"></figure>
+    <div class="open-decisions"><b>Open decisions</b>
+      <ul><li><a href="#questions">REPLACE question 1, in a few words</a></li></ul></div>
   </header>
 
-  <section>
-    <h2>Diagram</h2>
+  <!-- Revision mode only: what moved since the last review, 10 bullets at most. Remove on a first draft.
+  <details class="review-banner" open><summary>What changed since the last review</summary>
+    <ul><li>REPLACE one change, in words</li></ul></details> -->
+
+  <section id="how">
+    <h2>REPLACE a claim, not a topic</h2>
+    <p>REPLACE the idea in plain words.</p>
     <figure class="shot diagram"><img src="diagrams/model.svg" alt="REPLACE: what the diagram shows"><figcaption class="muted">REPLACE caption</figcaption></figure>
+    <details class="deep-ref"><summary>Code-level spec <span class="hint">REPLACE what is inside: path:line list, DDL, queries</span></summary>
+      <div class="body"><pre>REPLACE dense reference</pre></div></details>
   </section>
 
-  <section>
+  <section id="questions">
     <h2>Questions</h2>
     <div class="q"><span class="id">Question 1 · owner: REPLACE</span><b class="title">REPLACE the decision, as a question</b>
       <p>REPLACE background and the gap.</p><p class="ex">Example: REPLACE concrete case with real numbers.</p>
       <ol><li>REPLACE option in words</li><li>REPLACE option in words</li></ol></div>
   </section>
 
-  <section>
+  <section id="decisions">
     <h2>Decisions</h2>
     <div class="dd"><span class="id">D1</span>REPLACE the owner's words, verbatim.</div>
   </section>
 </main>
+</div>
 </body>
 </html>
