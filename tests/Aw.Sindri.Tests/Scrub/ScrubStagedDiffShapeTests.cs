@@ -16,7 +16,7 @@ public sealed class ScrubStagedDiffShapeTests
         _ = await repo.Git("checkout", "-q", "-b", "other");
         await CommitFile(repo, "f.txt", "a\n++ b/g.txt\n", "header-like line");
         _ = await repo.Git("checkout", "-q", "main");
-        _ = await repo.Git("merge", "--no-commit", "--no-ff", "other");
+        _ = await repo.Git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "merge", "--no-commit", "--no-ff", "other");
         await File.WriteAllTextAsync(Path.Combine(repo.Path, "f.txt"), $"a\n++ b/g.txt\nk = \"{ScrubFixtures.Secret}\"\n", Token);
         _ = await repo.Git("add", "f.txt");
 
