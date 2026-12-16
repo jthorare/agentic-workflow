@@ -76,6 +76,19 @@ public sealed class DiffCoversHashedKeysCheckTests
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
     }
 
+    [Fact]
+    public void Every_boards_prSync_key_shows_in_the_diff()
+    {
+        (string Key, SindriProfile Live)[] changed =
+        [
+            ("boards.prSync.filter", _approved with { Boards = new BoardSettings(new BoardPrSyncSettings(Filter: BoardPrFilter.All)) }),
+            ("boards.prSync.authors", _approved with { Boards = new BoardSettings(new BoardPrSyncSettings(Authors: ["octocat"])) }),
+            ("boards.prSync.staleHours", _approved with { Boards = new BoardSettings(new BoardPrSyncSettings(StaleHours: 48)) }),
+        ];
+
+        Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
+    }
+
     private static void AssertDiffSees(string key, SindriProfile live)
     {
         Assert.True(Hash(live) != Hash(_approved), $"{key}: the premise is that the hash changes");

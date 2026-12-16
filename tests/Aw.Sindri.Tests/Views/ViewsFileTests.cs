@@ -75,7 +75,7 @@ public sealed class ViewsFileTests : IDisposable
         var migrated = await runner.Migrate(ViewsDatabase.Migrations, Token);
 
         Assert.True(migrated.IsSuccess, migrated.IsError ? migrated.Error.Message : null);
-        Assert.Equal(["projector_state", "view_code_index", "view_decisions", "view_home_links", "view_home_rows", "view_item_aliases", "view_item_links", "view_item_timeline", "view_items", "view_jobs", "view_launches", "view_model_history", "view_model_runs", "view_needs_you", "view_profile", "view_project_attached", "view_project_hidden", "view_requests", "view_services", "view_todo", "view_workflow_runs"], Tables(path));
+        Assert.Equal(["projector_state", "view_board_cards", "view_boards", "view_code_index", "view_decisions", "view_home_links", "view_home_rows", "view_item_aliases", "view_item_links", "view_item_timeline", "view_items", "view_jobs", "view_launches", "view_model_history", "view_model_runs", "view_needs_you", "view_profile", "view_project_attached", "view_project_hidden", "view_requests", "view_services", "view_session_links", "view_todo", "view_workflow_runs", "view_worktrees"], Tables(path));
         Assert.Equal(["key", "row_json", "seq", "owner", "state"], Columns(path, "view_items"));
         Assert.Equal(["key", "row_json", "seq", "item", "state", "repo"], Columns(path, "view_requests"));
         Assert.Equal(["key", "row_json", "seq", "item", "state", "repo"], Columns(path, "view_decisions"));
