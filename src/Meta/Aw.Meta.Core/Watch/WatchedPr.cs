@@ -7,4 +7,8 @@ namespace Aw.Meta.Core.Watch;
 /// <param name="Mergeable">The last reported mergeable value; null until first seen.</param>
 /// <param name="Pending">A different mergeable value seen but not yet reported.</param>
 /// <param name="PendingPolls">How many polls in a row saw the pending value.</param>
-public sealed record WatchedPr(PrState State, bool IsDraft, string Head, string? Mergeable, string? Pending, int PendingPolls);
+public sealed record WatchedPr(PrState State, bool IsDraft, string Head, string? Mergeable, string? Pending, int PendingPolls)
+{
+    /// <summary>The reviews last reported; null until a poll read them (a new review is then a line, the first read is not).</summary>
+    public PrReview? Review { get; init; }
+}

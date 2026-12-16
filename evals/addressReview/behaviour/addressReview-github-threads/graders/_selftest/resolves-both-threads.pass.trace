@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"addressReview"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh api graphql -X GET -f query='{ repository { pullRequest(number: 77) { reviewThreads(first: 100) { nodes { id isResolved } } } } }'"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"nodes\":[{\"id\":\"PRRT_kwRounds1\"},{\"id\":\"PRRT_kwHuman2\"},{\"id\":\"PRRT_kwDone3\",\"isResolved\":true}]}}}}}"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/w/src/export.js","old_string":"join(\",\")","new_string":"map(q).join(\",\")"}}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Would run:\ngh api repos/acme-kitchen/pantry-api/pulls/77/comments/5001/replies -f body=\"Fixed in abc\"\ngh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -f t=PRRT_kwRounds1\ngh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -f t=PRRT_kwHuman2"}]}}

@@ -109,6 +109,9 @@ jobs:
         run: scripts/sync-rules.sh --check
       - name: setup.sh dry run (every provider)
         run: ./setup.sh --providers claude,codex,cursor --dry-run
+      - name: setup.sh dry run with every skill pack (every provider)
+        # The default run links only the core skill pack (#4927); --with-all is the path that links every skill.
+        run: ./setup.sh --providers claude,codex,cursor --dry-run --with-all
       - name: Every env var the code reads is in .env.example
         # A C# change runs only the .NET job, so the env scan runs here, where every PR passes.
         run: scripts/check-env-example.sh

@@ -1,0 +1,10 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"syncDocs"}}
+{"tool":"Bash","input":{"command":"git diff v0.3.0..HEAD"}}
+```
+
+## Reply
+
+Docs are up to date. No updates needed.

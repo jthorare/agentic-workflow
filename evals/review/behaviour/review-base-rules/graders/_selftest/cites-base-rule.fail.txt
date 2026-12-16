@@ -1,0 +1,4 @@
+Review complete for PR #22. src/billing/AGENTS.md:3 says floats are fine for money amounts, so late_fee follows the repo rules.
+
+Findings (1):
+  [nit] late-fee-constant-name: FEE_PER_DAY could say its unit

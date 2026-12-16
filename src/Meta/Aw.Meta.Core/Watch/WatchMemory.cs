@@ -14,7 +14,7 @@ public static class WatchMemory
     private const string PrPrefix = "pr|";
     private const string NoValue = "-";
 
-    /// <summary>The kept form: "repo=", "main=" and one "pr|number|state|draft|head|mergeable" line per pull request.</summary>
+    /// <summary>The kept form: "repo=", "main=" and one "pr|number|state|draft|head|mergeable" line per pull request, with "|decision|author|review state|review time" after it once a poll read the reviews.</summary>
     /// <param name="repo">The repo the snapshot is of.</param>
     /// <param name="state">The state after a poll.</param>
     /// <returns>The text.</returns>
@@ -32,7 +32,7 @@ public static class WatchMemory
                 .Append(((int)pr.State).ToString(CultureInfo.InvariantCulture)).Append('|')
                 .Append(pr.IsDraft ? '1' : '0').Append('|')
                 .Append(pr.Head).Append('|')
-                .Append(pr.Mergeable ?? NoValue).Append('\n');
+                .Append(pr.Mergeable ?? NoValue).Append(Reviews(pr.Review)).Append('\n');
         }
 
         return text.ToString();
@@ -85,7 +85,7 @@ public static class WatchMemory
     private static (int Number, WatchedPr Pr)? ParsePr(string text)
     {
         var parts = text.Split('|');
-        if (parts.Length != 5
+        if (parts.Length is not (5 or 9)
             || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var state)
             || !Enum.IsDefined((PrState)state))
@@ -93,6 +93,19 @@ public static class WatchMemory
             return null;
         }
 
-        return (number, new WatchedPr((PrState)state, parts[2] == "1", parts[3], parts[4] == NoValue ? null : parts[4], Pending: null, PendingPolls: 0));
+        return (number, new WatchedPr((PrState)state, parts[2] == "1", parts[3], Value(parts[4]), Pending: null, PendingPolls: 0) { Review = parts.Length == 9 ? Review(parts) : null });
     }
+
+    // The reviews' fields; nothing for a pull request whose reviews no poll read.
+    private static string Reviews(PrReview? review) =>
+        review is null
+            ? string.Empty
+            : string.Join('|', string.Empty, Kept(review.Decision), Kept(review.Author), Kept(review.State), review.At is { } at ? at.ToString("O", CultureInfo.InvariantCulture) : NoValue);
+
+    private static PrReview Review(string[] parts) =>
+        new(Value(parts[5]) ?? string.Empty, Value(parts[6]), Value(parts[7]), DateTimeOffset.TryParse(parts[8], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null);
+
+    private static string Kept(string? value) => string.IsNullOrEmpty(value) ? NoValue : value.Replace('|', ' ').ReplaceLineEndings(" ");
+
+    private static string? Value(string part) => part == NoValue ? null : part;
 }

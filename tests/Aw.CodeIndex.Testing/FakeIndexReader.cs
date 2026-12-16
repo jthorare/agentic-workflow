@@ -83,6 +83,19 @@ internal sealed class FakeIndexReader(FakeIndexData data) : IIndexReader
         return Ok(new CloneCandidates(exact, found.MinHash, banded));
     }
 
+    public ValueTask<Result<CloneCandidates>> ShapeMatches(ShapeProbe probe, CancellationToken cancellationToken)
+    {
+        var exact = probe.ShapeHash.Length == 0
+            ? []
+            : data.Symbols.Where(x => string.Equals(x.Symbol.ShapeHash, probe.ShapeHash, StringComparison.Ordinal) && x.Symbol.TokenCount >= probe.MinTokens)
+                .OrderBy(x => x.Symbol.Ref.Value, StringComparer.Ordinal).Select(x => FakeIndexData.ToHit(x.File, x.Symbol)).ToList();
+        var banded = probe.MinHash.IsEmpty
+            ? []
+            : data.Symbols.Where(x => !x.Symbol.MinHash.IsEmpty && x.Symbol.BandKeys.Intersect(probe.BandKeys, StringComparer.Ordinal).Any())
+                .OrderBy(x => x.Symbol.Ref.Value, StringComparer.Ordinal).Select(x => new MinHashCandidate(FakeIndexData.ToHit(x.File, x.Symbol), x.Symbol.MinHash)).ToList();
+        return Ok(new CloneCandidates(exact, probe.MinHash, banded));
+    }
+
     public ValueTask<Result<IReadOnlyList<Neighbor>>> Nearest(ReadOnlyMemory<float> vector, int k, CancellationToken cancellationToken)
         => Ok<IReadOnlyList<Neighbor>>([.. data.Embeddings.Values
             .Where(static e => e.Vector.Length > 0)

@@ -14,6 +14,12 @@
 #   ./setup.sh [--providers ...] --with-mods     # also install the Claude Code mods in mods/ (pr-line, my-prs) through `claude plugin` (opt-in)
 #   ./setup.sh [--providers ...] --with-tmux     # also install the toolkit's tmux config to ~/.tmux.conf (opt-in; old file backed up)
 #   ./setup.sh [--providers ...] --with-memory-sync  # also copy Claude's memories to codex, cursor and antigravity as an index + files (opt-in; they can hold work details)
+#   ./setup.sh [--providers ...] --with-design   # also link the design skill pack (web and desktop) and the external packs
+#   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios, verify-ios)
+#   ./setup.sh [--providers ...] --with-external # also link the external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
+#   ./setup.sh [--providers ...] --with-all      # link every skill pack (design, ios, external and the rarely used extra pack)
+#     Without these, only the core skill pack is linked. Each run links the packs it names and unlinks the toolkit's links of
+#     the others; $AW_STATE_DIR/installed-packs records them. Pack lists: providers/skill-packs.sh.
 #   ./setup.sh --profile <web-app|ios|personal> --target <dir> [--dry-run]
 #
 # --providers defaults to every provider whose CLI is installed
@@ -33,7 +39,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -151,6 +157,7 @@ WITH_CLOVE=1
 WITH_TMUX=0
 WITH_WARP_LAYOUT=0
 WITH_MEMORY_SYNC=0
+AW_PACKS="core"
 while [ $# -gt 0 ]; do
   case "$1" in
     --providers) PROVIDERS_ARG="${2:-}"; shift 2 || { echo "--providers needs a value"; exit 1; } ;;
@@ -167,6 +174,10 @@ while [ $# -gt 0 ]; do
     --with-tmux) WITH_TMUX=1; shift ;;
     --with-warp-layout) WITH_WARP_LAYOUT=1; shift ;;
     --with-memory-sync) WITH_MEMORY_SYNC=1; shift ;;
+    --with-design) AW_PACKS="$AW_PACKS design external"; shift ;;
+    --with-ios) AW_PACKS="$AW_PACKS ios"; shift ;;
+    --with-external) AW_PACKS="$AW_PACKS external"; shift ;;
+    --with-all) AW_PACKS="$AW_PACKS design ios extra external"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
   esac
@@ -225,17 +236,18 @@ if [ "$MODE" = "agents" ]; then
   exit 0
 fi
 
-# Canonical list of skills managed by this toolkit.
-# Note: skills/_shared/ is intentionally excluded from MANAGED_SKILLS. It is not
-# linked into any provider's skills dir — skills read it through the stable path
-# $HOME/.agentic-workflow/toolkit/skills/_shared (toolkit symlink created below).
-MANAGED_SKILLS=(review postReview addressReview enhancePrompt rootCause bugHunt bugReport shipRelease syncDocs weeklyRetro officeHours productReview archReview withInterview design-analyze design-analyze-web design-analyze-ios design-language design-evolve design-evolve-web design-evolve-ios design-mockup design-mockup-web design-mockup-ios design-implement design-implement-web design-implement-ios design-refine design-verify design-verify-web design-verify-ios design-verify-desktop verify-app verify-web verify-ios verify-desktop autoplan planDesignReview planDevexReview cso design-shotgun landAndDeploy canary specToProvenPR testAudit judge ui-evidence bugFixOrchestrator new-package new-slice new-toolkit meta system-design system-design-video clickable-prototype formal-verify ui-before-after)
-
-# Retire Prism skills, then stale standalone copies of impeccable skills from an older setup.sh that
-# copied (cp -r) individual skills. Canonical pbakaus/impeccable v3.1.1+ is a
-# single umbrella skill, fetched via the External Skill Packs section.
-# Removed from every provider skills dir on each run (idempotent).
-DEPRECATED_SKILLS=(prismStatus prism-startup reflect correct bolder critique audit polish animate distill colorize typeset arrange quieter harden onboard delight clarify normalize extract adapt optimize overdrive teach-impeccable)
+# Skill packs (#4927): the native skills to link come from the packs turned on above (core always). The lists, and
+# DEPRECATED_SKILLS, live in providers/skill-packs.sh so providers/install-skills.sh reads the same ones.
+# Note: skills/_shared/ is in no pack. It is not linked into any provider's skills dir; skills read it through the
+# stable path $HOME/.agentic-workflow/toolkit/skills/_shared (toolkit symlink created below).
+# shellcheck source=providers/skill-packs.sh
+source "$SCRIPT_DIR/providers/skill-packs.sh"
+# One copy of each pack, in AW_ALL_PACKS order.
+AW_PACKS="$(echo $(for _pk in $AW_ALL_PACKS; do case " $AW_PACKS " in *" $_pk "*) echo "$_pk" ;; esac; done))"
+aw_set_managed_skills
+aw_set_all_native_skills
+if aw_pack_on external; then AW_UNLINK_EXTERNAL=0; else AW_UNLINK_EXTERNAL=1; fi
+export AW_UNLINK_EXTERNAL
 
 echo "=== Agentic Workflow Setup ==="
 echo "  providers: $PROVIDERS"
@@ -464,39 +476,43 @@ fi
 echo ""
 echo "=== Fetching external skill packs ==="
 
-EXTERNAL_DIR="$AW_STATE_ROOT/external-skills"
-aw_run mkdir -p "$EXTERNAL_DIR"
 AW_EXTERNAL_SKILL_DIRS=""
+if aw_pack_on external; then
+  EXTERNAL_DIR="$AW_STATE_ROOT/external-skills"
+  aw_run mkdir -p "$EXTERNAL_DIR"
 
-source "$SCRIPT_DIR/scripts/lib/external-packs.sh"
+  source "$SCRIPT_DIR/scripts/lib/external-packs.sh"
 
-if [ -f "$SCRIPT_DIR/EXTERNAL_PINS.env" ]; then
-  # Safe parser: read only well-formed KEY=value lines and validate SHA format.
-  # Avoids `source`'ing the file as bash (which would evaluate arbitrary commands
-  # smuggled in by a malicious commit to EXTERNAL_PINS.env).
-  read_pin() {
-    local key="$1"
-    local value
-    # grep -m1 stops after first match (avoids concatenation on duplicate keys);
-    # cut -d= -f2- preserves everything after the first '=' so values containing '=' survive.
-    value=$(grep -m1 "^${key}=" "$SCRIPT_DIR/EXTERNAL_PINS.env" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]')
-    if [[ "$value" =~ ^[0-9a-f]{7,40}$ ]] || [[ "$value" == "HEAD" ]]; then
-      echo "$value"
-    else
-      echo "BAD:$key"   # a typo or a missing row must not unpin the pack: fetch_external_pack keeps the checkout
-    fi
-  }
-  fetch_external_pack "pbakaus/impeccable"   "$(read_pin IMPECCABLE_PIN)"
-  fetch_external_pack "emilkowalski/skill"   "$(read_pin EMIL_PIN)"
-  fetch_external_pack "Leonxlnx/taste-skill" "$(read_pin TASTE_PIN)"
-  fetch_external_pack "heyitsalec/tdd-artifact" "$(read_pin TDD_ARTIFACT_PIN)"
+  if [ -f "$SCRIPT_DIR/EXTERNAL_PINS.env" ]; then
+    # Safe parser: read only well-formed KEY=value lines and validate SHA format.
+    # Avoids `source`'ing the file as bash (which would evaluate arbitrary commands
+    # smuggled in by a malicious commit to EXTERNAL_PINS.env).
+    read_pin() {
+      local key="$1"
+      local value
+      # grep -m1 stops after first match (avoids concatenation on duplicate keys);
+      # cut -d= -f2- preserves everything after the first '=' so values containing '=' survive.
+      value=$(grep -m1 "^${key}=" "$SCRIPT_DIR/EXTERNAL_PINS.env" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]')
+      if [[ "$value" =~ ^[0-9a-f]{7,40}$ ]] || [[ "$value" == "HEAD" ]]; then
+        echo "$value"
+      else
+        echo "BAD:$key"   # a typo or a missing row must not unpin the pack: fetch_external_pack keeps the checkout
+      fi
+    }
+    fetch_external_pack "pbakaus/impeccable"   "$(read_pin IMPECCABLE_PIN)"
+    fetch_external_pack "emilkowalski/skill"   "$(read_pin EMIL_PIN)"
+    fetch_external_pack "Leonxlnx/taste-skill" "$(read_pin TASTE_PIN)"
+    fetch_external_pack "heyitsalec/tdd-artifact" "$(read_pin TDD_ARTIFACT_PIN)"
+  else
+    echo "  WARN: EXTERNAL_PINS.env missing at $SCRIPT_DIR; skipping external pack install"
+  fi
+  # vercel-labs/ui (ui-sdk): unpinned by the owner's decision (2026-11-13). It follows the upstream default branch on every run.
+  # The repo has no license file, so it is fetched at setup time only and nothing of it is committed here.
+  # Only packages/core/skills is linked: .agents/skills holds the repo's contributor skills.
+  fetch_external_pack "vercel-labs/ui" "HEAD" "packages/core/skills"
 else
-  echo "  WARN: EXTERNAL_PINS.env missing at $SCRIPT_DIR; skipping external pack install"
+  echo "  skipped (opt-in: --with-external, --with-design or --with-all); links into external-skills/ are removed"
 fi
-# vercel-labs/ui (ui-sdk): unpinned by the owner's decision (2026-11-13). It follows the upstream default branch on every run.
-# The repo has no license file, so it is fetched at setup time only and nothing of it is committed here.
-# Only packages/core/skills is linked: .agents/skills holds the repo's contributor skills.
-fetch_external_pack "vercel-labs/ui" "HEAD" "packages/core/skills"
 export AW_EXTERNAL_SKILL_DIRS
 
 # --- rtk ---
@@ -547,6 +563,17 @@ for _p in $PROVIDERS; do
   "${_p}_install"
   REGISTRY_ENTRIES+=("$_p $("${_p}_skills_dir")")
 done
+
+# --- Installed skill packs (read by providers/install-skills.sh and the check below) ---
+echo ""
+echo "Recording the installed skill packs ($AW_PACKS)..."
+if aw_dry; then
+  echo "  [dry-run] would write $AW_STATE_ROOT/installed-packs: $AW_PACKS"
+else
+  mkdir -p "$AW_STATE_ROOT"
+  printf '%s\n' $AW_PACKS > "$AW_STATE_ROOT/installed-packs"
+  echo "  $AW_STATE_ROOT/installed-packs: $AW_PACKS"
+fi
 
 # --- Permission mode (owner, 2026-10-14): every Claude session starts in bypassPermissions, so lanes never run in
 # different modes (cross-session messages are held across a mode mismatch). After the provider installs, so a fresh
@@ -693,7 +720,7 @@ aw_write_provider_registry "${REGISTRY_ENTRIES[@]}"
 
 # --- Skills linked? (moved here from the skill preamble: a skill never asks the user to run setup) ---
 echo ""
-echo "Checking that every managed skill is linked for each provider..."
+echo "Checking that every skill of the installed packs ($AW_PACKS) is linked for each provider..."
 if aw_dry; then
   echo "  [dry-run] would check $((${#MANAGED_SKILLS[@]} + 1)) skills in each provider's skills dir"
 else
@@ -710,22 +737,20 @@ fi
 echo ""
 echo "=== Setup Complete ==="
 echo ""
-echo "Skills installed ($((${#MANAGED_SKILLS[@]} + 1)) native = ${#MANAGED_SKILLS[@]} managed + bootstrap):"
-echo "  Review pipeline:  review, postReview, addressReview"
-echo "  Investigation:    rootCause"
-echo "  Bug fixing:       bugFixOrchestrator"
-echo "  QA:               bugHunt, bugReport, testAudit"
-echo "  Release:          shipRelease, landAndDeploy, canary, syncDocs"
-echo "  Retrospective:    weeklyRetro"
-echo "  Planning:         officeHours, productReview, archReview, withInterview,"
-echo "                    autoplan, planDesignReview, planDevexReview, specToProvenPR, system-design, system-design-video"
-echo "  Security:         cso"
-echo "  Design:           design-analyze [web|ios], design-language, design-evolve [web|ios],"
-echo "                    design-mockup [web|ios], design-shotgun, design-implement [web|ios],"
-echo "                    design-refine, design-verify [web|ios]"
-echo "  Verification:     verify-app, verify-web, verify-ios, verify-desktop, ui-evidence, ui-before-after, formal-verify"
-echo "  C# scaffolds:     new-package, new-slice, new-toolkit"
-echo "  Utilities:        enhancePrompt, judge, bootstrap"
+echo "Skills installed ($((${#MANAGED_SKILLS[@]} + 1)) native = ${#MANAGED_SKILLS[@]} from the packs + bootstrap):"
+for _pk in $AW_ALL_PACKS; do
+  if [ "$_pk" = external ]; then
+    _pk_list="impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk"
+  else
+    _pk_list="$(aw_pack_skills "$_pk" | paste -sd, - | sed 's/,/, /g')"
+  fi
+  [ "$_pk" = core ] && _pk_list="$_pk_list, bootstrap"
+  if aw_pack_on "$_pk"; then _pk_state="on"; else
+    case "$_pk" in extra) _pk_state="off (--with-all)" ;; *) _pk_state="off (--with-$_pk or --with-all)" ;; esac
+  fi
+  printf '  %-9s %s\n' "$_pk:" "$_pk_state"
+  printf '%s\n' "$_pk_list" | fold -s -w 100 | sed -e 's/ *$//' -e 's/^/            /'
+done
 echo ""
 echo "Providers:          $PROVIDERS"
 for _entry in "${REGISTRY_ENTRIES[@]}"; do

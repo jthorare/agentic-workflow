@@ -24,7 +24,7 @@ public static class GhJson
         }
     }
 
-    /// <summary>Reads `gh pr view --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName`: one pull request with the fields a listing row holds.</summary>
+    /// <summary>Reads `gh pr view --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews`: one pull request with the fields a listing row holds.</summary>
     /// <param name="json">The output.</param>
     /// <param name="number">The pull request number asked for (the output's own number is not read).</param>
     /// <returns>The pull request, or null when the output is not a JSON object.</returns>
@@ -42,7 +42,7 @@ public static class GhJson
         }
     }
 
-    /// <summary>Reads `gh pr list --json number,state,isDraft,headRefOid,mergeable`.</summary>
+    /// <summary>Reads `gh pr list --json number,state,isDraft,headRefOid,mergeable` (and reviewDecision,latestReviews when asked).</summary>
     /// <param name="json">The output.</param>
     /// <returns>The pull requests, or null when the output is not a JSON array.</returns>
     public static IReadOnlyList<PrView>? List(string json)
@@ -222,7 +222,31 @@ public static class GhJson
     {
         HeadBranch = Text(item, "headRefName"),
         BaseBranch = Text(item, "baseRefName"),
+        Review = Review(item),
     };
+
+    // reviewDecision and the newest submitted review of latestReviews; null when the output holds no latestReviews (the poll did not ask).
+    private static PrReview? Review(JsonElement item)
+    {
+        if (!item.TryGetProperty("latestReviews", out var reviews) || reviews.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        // A loop, not MaxBy: MaxBy over value tuples throws on an empty list, and a pull request can carry a decision with no submitted review.
+        (JsonElement Review, DateTimeOffset At)? newest = null;
+        foreach (var review in reviews.EnumerateArray().Where(static review => review.ValueKind == JsonValueKind.Object))
+        {
+            if (Time(review, "submittedAt") is { } at && (newest is not { } seen || at > seen.At))
+            {
+                newest = (review, at);
+            }
+        }
+
+        return newest is { } found
+            ? new PrReview(Text(item, "reviewDecision"), Child(found.Review, "author") is { } author ? Text(author, "login") : null, Text(found.Review, "state"), found.At)
+            : new PrReview(Text(item, "reviewDecision"), Author: null, State: null, At: null);
+    }
 
     private static PrDetails Details(JsonElement item) => new(Text(item, "headRefOid"), Text(item, "headRefName"), Flag(item, "isDraft"), Text(item, "title"), State(Text(item, "state")), Ended(item));
 

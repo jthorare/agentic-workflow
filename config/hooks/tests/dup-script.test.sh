@@ -154,7 +154,11 @@ has "11 ...a failopen line" "$(cat "$LOG" 2> /dev/null)" '"hook":"dup-script-gat
 # --- 12. the helper is not installed ------------------------------------------------------------------------------------
 reset
 mv "$BIN/aw-pr-watch" "$BIN/aw-pr-watch.away"
-OUT="$(printf '%s' "$(bash_p s12 "$HEREDOC")" | AW_POLICY_DUPLICATE_SCRIPT_1_MODE=block bash "$GATE" 2> "$WORK/err")"; RC=$?
+# The case's PATH drops every dir that still holds an aw-pr-watch (the owner's ~/.local/bin on a box with it installed, #4950).
+P12=""; IFS=: read -ra dirs <<< "$PATH"
+for d in "${dirs[@]}"; do [ -e "$d/aw-pr-watch" ] || P12="${P12:+$P12:}$d"; done
+check "12 ...the case's PATH has no aw-pr-watch" "$(PATH="$P12" command -v aw-pr-watch)" ""
+OUT="$(printf '%s' "$(bash_p s12 "$HEREDOC")" | PATH="$P12" AW_POLICY_DUPLICATE_SCRIPT_1_MODE=block bash "$GATE" 2> "$WORK/err")"; RC=$?
 check "12 helper not on PATH: never denied" "$RC" "0"
 has "12 ...advice names the install step" "$(ctx)" '`aw-pr-watch` is not on PATH'
 mv "$BIN/aw-pr-watch.away" "$BIN/aw-pr-watch"

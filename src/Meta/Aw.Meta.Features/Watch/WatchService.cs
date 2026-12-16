@@ -22,6 +22,9 @@ namespace Aw.Meta.Features.Watch;
 internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyValueStore values, IDelay delay, TimeProvider clock, LaneReport lanes, IBoardStore board)
     : IService<WatchRequest, WatchResponse>
 {
+    // When this watch last wrote the heartbeat.
+    private DateTimeOffset? _lastBeat;
+
     public async ValueTask<Result<WatchResponse>> Handle(WatchRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -32,7 +35,7 @@ internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyV
         }
 
         var end = clock.GetUtcNow() + request.Duration;
-        var loop = await NewLoop(team.Value, request.Emit, request.Owner.ToString(CultureInfo.InvariantCulture), request.AllPrs, cancellationToken).ConfigureAwait(false);
+        var loop = await NewLoop(team.Value, request, cancellationToken).ConfigureAwait(false);
         for (var polls = 1; ; polls++)
         {
             await loop.Tick(cancellationToken).ConfigureAwait(false);
@@ -91,20 +94,20 @@ internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyV
             async kept => _ = await values.Set(KvKeys.WatchStatus, kept.Format(), cancellationToken).ConfigureAwait(false));
     }
 
-    private async ValueTask<WatchLoop> NewLoop(TeamConfig team, Func<string, ValueTask> emit, string owner, bool allPrs, CancellationToken cancellationToken)
+    private async ValueTask<WatchLoop> NewLoop(TeamConfig team, WatchRequest request, CancellationToken cancellationToken)
     {
         var reported = await values.Get(KvKeys.WatchResources, cancellationToken).ConfigureAwait(false);
         var high = await values.Get(KvKeys.WatchContext, cancellationToken).ConfigureAwait(false);
         var snapshot = await values.Get(KvKeys.WatchSnapshot, cancellationToken).ConfigureAwait(false);
         var failing = await values.Get(KvKeys.WatchFailing, cancellationToken).ConfigureAwait(false);
         var kept = snapshot.IsSuccess ? snapshot.Value : null;
-        var ownership = new WatchOwnership(values, team.Repo, owner, kept, failing.IsSuccess ? failing.Value : null);
+        var ownership = new WatchOwnership(values, team.Repo, request.Owner.ToString(CultureInfo.InvariantCulture), kept, failing.IsSuccess ? failing.Value : null);
         await ownership.Claim(cancellationToken).ConfigureAwait(false);
         var resources = WatchResources.Parse(reported.IsSuccess ? reported.Value : null);
         return new WatchLoop(
             team,
             poller,
-            emit,
+            request.Emit,
             resources,
             // Advisory: if this can't be kept, a re-armed watch announces a standing LOW again.
             async resources => _ = await values.Set(KvKeys.WatchResources, resources.ToString(), cancellationToken).ConfigureAwait(false),
@@ -112,7 +115,7 @@ internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyV
             // Advisory: a pane or transcript that can't be read leaves usage out of the poll.
             async () => await lanes.Usage.Check(team, cancellationToken).ConfigureAwait(false))
         {
-            AllPrs = allPrs,
+            AllPrs = request.AllPrs,
             EventSink = lanes.Events,
             Clock = clock,
             Sessions = await lanes.Sessions(team, cancellationToken).ConfigureAwait(false),
@@ -120,8 +123,7 @@ internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyV
             // Advisory: a board write that fails is printed as a WATCH ERROR line; the watch keeps polling and the next move fixes the board.
             // The last poll's pull requests and main, so a change between two runs is reported by the next run's first poll. Keyed by repo: another repo's snapshot is not used.
             Baseline = WatchMemory.Parse(kept, team.Repo, resources),
-            // Advisory: if this can't be kept, the next run starts from a fresh baseline, as before.
-            // A compare-and-set against what this watch last read or wrote: a newer watch that wrote meanwhile ends this one (#2564).
+            // Advisory: if this can't be kept, the next run starts from a fresh baseline, as before. A compare-and-set against what this watch last read or wrote: a newer watch that wrote meanwhile ends this one (#2564).
             KeepSnapshot = state => ownership.KeepSnapshot(state, cancellationToken),
             NewerOwner = () => ownership.NewerOwner(cancellationToken),
             // Advisory: if this can't be kept, the next run reports its first error again.
@@ -129,6 +131,7 @@ internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyV
             // A compare-and-set like the snapshot's: a newer watch that wrote the flag meanwhile ends this one (#2564).
             KeepFailing = now => ownership.KeepFailing(now, cancellationToken),
             Backoff = delay.Wait,
+            Beat = async () => await BeatDuringPoll(request.Interval, cancellationToken).ConfigureAwait(false),
             MainMoved = async (sha, merged) => await board.RecordMain(sha, merged, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false),
             SeedMain = async sha => (await board.SeedMain(sha, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)).Map(static _ => Unit.Value),
         };
@@ -140,8 +143,21 @@ internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyV
             ContextWatch.Parse(high.IsSuccess ? high.Value : null),
             async lanes => _ = await values.Set(KvKeys.WatchContext, ContextWatch.Format(lanes), cancellationToken).ConfigureAwait(false));
 
+    // A poll's calls beat at most once per half interval: often enough that the stop gate (two intervals) never sees a stale beat, without a write per call.
+    // Advisory: a beat that can't be written mid-poll is written again after the poll, where a failure ends the watch.
+    private async ValueTask BeatDuringPoll(TimeSpan interval, CancellationToken cancellationToken)
+    {
+        if (_lastBeat is { } last && clock.GetUtcNow() - last < interval / 2)
+        {
+            return;
+        }
+
+        _ = await Beat(interval, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<Unit>> Beat(TimeSpan interval, CancellationToken cancellationToken)
     {
+        _lastBeat = clock.GetUtcNow();
         var beat = await values.Set(KvKeys.WatchHeartbeat, clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
         return beat.IsError
             ? beat
