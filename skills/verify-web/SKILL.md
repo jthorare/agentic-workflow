@@ -1,12 +1,12 @@
 ---
 name: verify-web
 description: "Use when a web UI change must be proven in a live browser session: walk the affected pages, try bad input, resize to phone and desktop widths, and get pass, warn or fail with a saved evidence pack. Not for diffing a page against a design mockup (design-verify-web) or for iOS and desktop apps."
-argument-hint: "[--journey <plan.md>] [--lenses <csv>] [--visual] [--baseline] [--yes] [--base-url <url>] [criteria or 'auto']"
-allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(ls *), Bash(mkdir *), Bash(date *), Read, Write, Glob, Grep, AskUserQuestion, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_click, mcp__plugin_playwright_playwright__browser_fill_form, mcp__plugin_playwright_playwright__browser_press_key, mcp__plugin_playwright_playwright__browser_resize, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests, mcp__plugin_playwright_playwright__browser_wait_for, mcp__plugin_playwright_playwright__browser_evaluate, mcp__plugin_playwright_playwright__browser_select_option, mcp__plugin_playwright_playwright__browser_close, mcp__design-comparison__compare_design, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+argument-hint: "[--journey <plan.md>] [--lenses <csv>] [--visual] [--baseline] [--yes] [--base-url <url>] [--no-ui-evidence] [criteria or 'auto']"
+allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(bash *), Agent, Read, Write, Glob, Grep, AskUserQuestion, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_click, mcp__plugin_playwright_playwright__browser_fill_form, mcp__plugin_playwright_playwright__browser_press_key, mcp__plugin_playwright_playwright__browser_resize, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests, mcp__plugin_playwright_playwright__browser_wait_for, mcp__plugin_playwright_playwright__browser_evaluate, mcp__plugin_playwright_playwright__browser_select_option, mcp__plugin_playwright_playwright__browser_close, mcp__design-comparison__compare_design
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 ---
 
@@ -36,6 +36,7 @@ If resolution or `ls` fails, stop and report through the [Done checklist](#done-
 - **`--baseline`** — the visual lens must diff against `screens.json` baselines; it FAILs if no baseline exists for a verified screen.
 - **`--yes`** — non-interactive: skip plan confirmation. Treated as set automatically when invoked by a parent skill (verify-app, specToProvenPR, shipRelease, landAndDeploy) — parent-invoked runs are auto-approved.
 - **`--base-url <url>`** — skip URL detection and use this URL.
+- **`--no-ui-evidence`** — the owner opts out: the run is SKIPPED with no browser (Step 1b).
 - **Explicit criteria** — any text after flags is verification criteria.
 - **`auto` / no arguments** — infer what to verify from recent git changes.
 
@@ -48,6 +49,27 @@ Defined in `_shared/verification-lenses.md`. A journey is a named, ordered list 
 ## Lenses
 
 Web-applicable lenses from the catalog in `_shared/verification-lenses.md`: `functional`, `visual`, `accessibility`, `error-state`, `responsive`. All run by default; `--lenses` narrows. Every lens result lands in `pack.json.lenses[]`; a skipped lens must carry `reason_if_skipped` — silent omission is not allowed.
+
+## Step 1b: UI-surface gate and the verifier subagent
+
+**Auto mode only** (`auto` or no arguments): run the UI-surface gate on the same files Step 4 infers from (`_shared/platform-detection.md`, "UI-surface gate"):
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+git diff --name-only HEAD~3..HEAD | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]
+```
+
+Exit 1 ends the run with no browser: no lock, no pack. The verdict is `SKIPPED` and line 1 is the reason. SKIPPED is not FAIL, so it blocks nothing. Don't ask first. A `--journey`, `--screens` or explicit criteria skip the gate: run what was asked. `--no-ui-evidence` skips in any mode.
+
+Browser driving stays out of the caller's context (`_shared/thin-orchestrator.md`, item 1). **Spawn a subagent** (tier: default), the verifier, for Steps 2 to 7. Give it the parsed arguments, the run directory and this file's path. It takes the snapshots and screenshots, writes the pack, releases the lock and answers in the `thin-orchestrator.md` shape with nothing else:
+
+```text
+verdict: PASS | WARN | FAIL
+artifact: <absolute path to verification/<run-id>/pack.json>
+failed: <lens or journey step>: <1-line cause>   (one line per failed check, none when all passed)
+```
+
+You read `pack.json`'s verdict line, never the screenshots or the DOM. When this skill already runs inside a subagent that a parent spawned for it, that subagent is the verifier: run the steps there, with no nested spawn.
 
 ## Step 2: Detect the App URL
 
@@ -174,8 +196,8 @@ evidence_path: <absolute path to verification/<run-id>/>
 
 Do every item before you send the reply; a run that skips one is not finished, even when the verdict is FAIL or the run stopped early:
 
-1. The pack exists: `pack.json` and `report.md` under `$AW_DIR/verification/<run-id>/` (Write tool). A run that stopped before the journey still writes a FAIL pack that says where it stopped and why.
-2. The browser lock is released (Step 7).
+1. The pack exists: `pack.json` and `report.md` under `$AW_DIR/verification/<run-id>/` (Write tool). A run that stopped before the journey still writes a FAIL pack that says where it stopped and why. A run the UI-surface gate skipped writes no pack: its reply says `verdict: SKIPPED` and the gate's line 1.
+2. The browser lock is released (Step 7), or was never taken (a SKIPPED run).
 3. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/verify-web-<timestamp>.json` (Result block, Write tool), with the pack's verdict.
 4. Under `AW_RESULT=1`, your final reply, sent after the last tool call (every Write done first), opens with the `aw-result` block, before the prose and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply.
 
@@ -192,6 +214,6 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/verify-web-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
 Keys: `skill` (`verify-web`), `artifacts` (absolute paths: the evidence pack directory `$AW_DIR/verification/<run-id>/` (`pack.json`, `report.md`)), `summary` (one line),
-plus `evidence_path` (absolute path of the pack directory); `pack` (absolute path of `pack.json`); `verdict` (`PASS | WARN | FAIL`, the pack's verdict).
+plus `evidence_path` (absolute path of the pack directory, `""` when skipped); `pack` (absolute path of `pack.json`, `""` when skipped); `verdict` (`PASS | WARN | FAIL`, the pack's verdict, or `SKIPPED` when the UI-surface gate skipped the run); `skip_reason` (the gate's line 1 when skipped, else `""`).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

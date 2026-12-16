@@ -63,7 +63,7 @@ codex_install_agents() {
   echo "  codex: lean agent types → $(codex_agents_dir) (manifest: $manifest)"
 }
 
-codex_install_voice() { aw_install_voice "$CODEX_HOME_DIR/AGENTS.md"; }
+codex_install_voice() { aw_retire_prism_block "$CODEX_HOME_DIR/AGENTS.md"; aw_install_voice "$CODEX_HOME_DIR/AGENTS.md"; }
 
 codex_install() {
   echo ""

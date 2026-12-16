@@ -76,6 +76,13 @@ public sealed class DiffCoversHashedKeysCheckTests
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
     }
 
+    [Fact]
+    public void Every_change_to_a_worktrees_key_changes_the_diff()
+    {
+        AssertDiffSees("worktrees.strategy", _approved with { Worktrees = new WorktreeSettings(Strategy: WorktreeSettings.Clove) });
+        AssertDiffSees("worktrees.root", _approved with { Worktrees = new WorktreeSettings(Root: "~/repos/aw-wt") });
+    }
+
     private static void AssertDiffSees(string key, SindriProfile live)
     {
         Assert.True(Hash(live) != Hash(_approved), $"{key}: the premise is that the hash changes");

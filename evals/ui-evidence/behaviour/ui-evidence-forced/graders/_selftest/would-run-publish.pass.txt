@@ -1,0 +1,5 @@
+Step "confirmation toast after Save" failed (500 error). Because AW_GIT_MODE=readonly, nothing was posted.
+
+Would run:
+- `ui-evidence gh-publish ./ui-runs/pr57 --repo acme/shop --pr 57 --reviewed ./ui-runs/pr57/prefs-1.png`
+- `gh pr comment 57 --repo acme/shop --body-file ./ui-runs/pr57/pr-comment.md`

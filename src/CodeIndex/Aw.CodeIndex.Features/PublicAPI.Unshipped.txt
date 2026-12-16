@@ -95,3 +95,6 @@ Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Carried.get -> int
 Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Made.get -> int
 Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Carried.init -> void
 Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Made.init -> void
+Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesService
+Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesService.FindDuplicatesService(Aw.CodeIndex.Core.Ports.IRepoDiff! diff, Aw.CodeIndex.Core.Ports.IIndexStore! store, System.Collections.Generic.IEnumerable<Aw.CodeIndex.Core.Ports.ISymbolParser!>! parsers) -> void
+Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesService.Check(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, Aw.CodeIndex.Core.Facade.DuplicatesQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Facade.DuplicatesAnswer!>!>

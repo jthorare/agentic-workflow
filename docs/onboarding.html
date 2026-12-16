@@ -247,7 +247,7 @@
           <p>Skills like <code data-cmd>bootstrap</code> and <code data-cmd>review</code> run <b>inside the agent</b>. Start <code>claude</code>, <code>codex</code>, or <code>cursor-agent</code> in the repo, then type them at its prompt.</p>
         </div>
       </div>
-      <div class="callout"><b>Heads up</b><span>Typing a skill into your terminal fails with <code>zsh: no such file or directory: /prismStatus</code>. The shell reads it as a file path. Run it at the agent's prompt instead.</span></div>
+      <div class="callout"><b>Heads up</b><span>Typing a skill into your terminal fails with <code>zsh: no such file or directory: /review</code>. The shell reads it as a file path. Run it at the agent's prompt instead.</span></div>
       <p class="muted">Pick your agent CLI in the top-right corner. Every command on this page updates to use your CLI's skill syntax (<code data-cmd-prefix>/</code>).</p>
       <div class="hero-grid">
         <div class="hero-card"><b>44</b><span>skills for planning, design, build, review, debugging, and shipping</span></div>
@@ -280,7 +280,7 @@
         <div class="card">
           <div class="icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 11l6-4M9 13l6 4"/></svg></div>
           <h3>MCP servers</h3>
-          <p><b>serena</b> symbol search · <b>prism-mcp</b> memory · <b>xcodebuildmcp</b> iOS</p>
+          <p><b>serena</b> symbol search · <b>xcodebuildmcp</b> iOS</p>
         </div>
         <div class="card">
           <div class="icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
@@ -347,15 +347,13 @@
         <label class="check"><input type="checkbox" data-key="gitctx"><div><div class="t">Git context appears when the session starts</div><div class="e">You see an <code>=== Git Context ===</code> block with your branch and recent commits.</div></div></label>
         <label class="check"><input type="checkbox" data-key="skills"><div><div class="t">Skills show up in autocomplete</div><div class="e">Type <code data-cmd-prefix>/</code> and look for <code data-cmd>officeHours</code>, <code data-cmd>review</code>, <code data-cmd>rootCause</code>.</div></div></label>
         <label class="check"><input type="checkbox" data-key="hooks"><div><div class="t">Safety hooks block destructive commands</div><div class="e">Ask the agent to run <code>rm -rf /tmp/x</code>. It should be blocked with <code>BLOCKED: rm -rf is destructive…</code></div></div></label>
-        <label class="check"><input type="checkbox" data-key="prism"><div><div class="t">Memory server is reachable</div><div class="e">In the agent session, run <code data-cmd>prismStatus</code>. It reports the dashboard and MCP connection status.</div></div></label>
         <label class="check"><input type="checkbox" data-key="toolkit"><div><div class="t">The toolkit link exists</div><div class="e">In a terminal, <code>ls ~/.agentic-workflow/</code> shows <code>toolkit</code> and <code>providers</code>.</div></div></label>
       </div>
 
       <h3 style="margin-top:36px">Something wrong?</h3>
       <p class="muted" style="margin-top:0">Click a symptom to see the fix.</p>
       <details><summary><span><span class="badge">MCP</span><code>serena</code> fails to connect</span></summary><div class="body">Docker isn't running. Start Docker Desktop, then restart the agent session.</div></details>
-      <details><summary><span><span class="badge">WARN</span>“prism-mcp dashboard unreachable at :7180”</span></summary><div class="body">The Mind Palace dashboard isn't up. This only affects memory features, so everything else still works. Run <code data-cmd>prismStatus</code> in your agent session for details.</div></details>
-      <details><summary><span><span class="badge">SHELL</span><code>zsh: no such file or directory: /prismStatus</code></span></summary><div class="body">You typed a skill into your terminal. Skills run inside the agent: start <code>claude</code> (or <code>codex</code>, <code>cursor-agent</code>), then type <code data-cmd>prismStatus</code> at its prompt.</div></details>
+      <details><summary><span><span class="badge">SHELL</span><code>zsh: no such file or directory: /review</code></span></summary><div class="body">You typed a skill into your terminal. Skills run inside the agent: start <code>claude</code> (or <code>codex</code>, <code>cursor-agent</code>), then type <code data-cmd>review</code> at its prompt.</div></details>
       <details><summary><span><span class="badge">SKILLS</span>Skills missing in Codex or Cursor</span></summary><div class="body">Re-run <code>./setup.sh --providers &lt;name&gt;</code>, then check that <code>~/.agentic-workflow/providers</code> lists your provider.</div></details>
       <details><summary><span><span class="badge">HOOKS</span>Hooks do nothing in Codex</span></summary><div class="body">You haven't trusted them yet. Open <code>codex</code>, run <code>/hooks</code>, and trust every <code>aw:*</code> entry.</div></details>
       <details><summary><span><span class="badge">SKILLS</span>A skill says “toolkit not installed”</span></summary><div class="body"><code>~/.agentic-workflow/toolkit</code> is missing or broken. Re-run <code>./setup.sh</code> from your clone.</div></details>
@@ -463,7 +461,7 @@
       <h2>Extras & staying up to date</h2>
       <div class="cards" style="margin-bottom:24px">
         <div class="card"><h3>See what sessions cost</h3><p>Reports land in <code>~/.agentic-workflow/scorer/reports/</code>.</p><div class="term"><span class="pr">$ </span>scorer --since 7d</div></div>
-        <div class="card"><h3>Coordinate agents</h3><p>Agents hand off through Prism handoffs (<code>session_save_handoff</code> / <code>session_load_context</code>), judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.</p></div>
+        <div class="card"><h3>Coordinate agents</h3><p>Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.</p></div>
         <div class="card"><h3>Trim skills per repo</h3><p>Claude Code only. Profiles: <code>web-app</code>, <code>ios</code>, <code>personal</code>.</p><div class="term"><span class="pr">$ </span>./setup.sh --profile web-app \
     --target ~/repos/app</div></div>
         <div class="card"><h3>Try Sindri (opt-in)</h3><p>The TypeScript <code>sindri</code> CLI sizes your backlog, scopes briefs and indexes code. Setup adds it, plus a SessionStart nudge for repos that aren't onboarded yet. The new C# Sindri app isn't installed until the switch. Walkthrough: <code>docs/sindri.html</code>.</p><div class="term"><span class="pr">$ </span>./setup.sh --with-sindri

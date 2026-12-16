@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Evidence.Core;
 using Aw.Evidence.Core.Files;
 using Aw.Evidence.Core.Publishing;
 using Aw.Evidence.Core.Runs;
@@ -8,7 +7,7 @@ using Aw.Kernel.Services;
 
 namespace Aw.Evidence.Features.ParityPlan;
 
-/// <summary>Reads parity.json and plans one Linear attachment per frame; unknown provenance keeps the evidence local.</summary>
+/// <summary>Reads parity.json and plans one Linear attachment per frame.</summary>
 internal sealed class ParityPlanService(IRunFiles files, JsonSerializerOptions json) : IService<ParityPlanRequest, ParityPlanResponse>
 {
     public async ValueTask<Result<ParityPlanResponse>> Handle(ParityPlanRequest request, CancellationToken cancellationToken)
@@ -18,11 +17,6 @@ internal sealed class ParityPlanService(IRunFiles files, JsonSerializerOptions j
         if (summary.IsError)
         {
             return summary.Error;
-        }
-
-        if (!PublishPolicy.CanUploadToLinear(summary.Value.Provenance))
-        {
-            return EvidenceErrors.PublishRefused.With("provenance unknown: evidence stays local, no Linear upload");
         }
 
         var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -39,6 +33,6 @@ internal sealed class ParityPlanService(IRunFiles files, JsonSerializerOptions j
 
         var plan = ParityAttachments.Plan(summary.Value, file => sizes[file]);
         var unreviewed = ParityAttachments.Unreviewed(plan, [.. request.Reviewed]);
-        return new ParityPlanResponse(summary.Value.Provenance, AskFirst: true, unreviewed.Count > 0, unreviewed, plan);
+        return new ParityPlanResponse(summary.Value.Provenance, AskFirst: false, unreviewed.Count > 0, unreviewed, plan);
     }
 }

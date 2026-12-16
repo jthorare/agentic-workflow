@@ -9,33 +9,44 @@ public static class OverrideLog
     public static IReadOnlyList<MapOverride> Ordered(IReadOnlyList<MapOverride> overrides)
     {
         ArgumentNullException.ThrowIfNull(overrides);
-        return [.. overrides.Select(o => (Override: o, Id: o.ToId().Value)).OrderBy(x => x.Override.At).ThenBy(x => x.Id, StringComparer.Ordinal).Select(x => x.Override)];
+        return [.. Indexed(overrides).Select(x => x.Row)];
     }
 
     /// <summary>The ids of the overrides an effective undo reverses. An undo that is itself undone reverses nothing, so the row it named counts again.</summary>
     /// <param name="overrides">Every override.</param>
     /// <returns>The reversed ids.</returns>
-    public static IReadOnlySet<string> Undone(IReadOnlyList<MapOverride> overrides)
-    {
-        var undone = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var undo in Ordered(overrides).Reverse().Where(o => o is { Action: OverrideAction.Undo, Undoes: not null }))
-        {
-            if (!undone.Contains(undo.ToId().Value))
-            {
-                _ = undone.Add(undo.Undoes!.Value.Value);   // why: the filter above keeps only rows with an Undoes id
-            }
-        }
-
-        return undone;
-    }
+    public static IReadOnlySet<string> Undone(IReadOnlyList<MapOverride> overrides) => ReversedIds(Indexed(overrides));
 
     /// <summary>The overrides that still act: not reversed, and not undo rows.</summary>
     /// <param name="overrides">Every override.</param>
     /// <returns>The rows, in application order.</returns>
     public static IReadOnlyList<MapOverride> Active(IReadOnlyList<MapOverride> overrides)
     {
-        var undone = Undone(overrides);
-        return [.. Ordered(overrides).Where(o => o.Action != OverrideAction.Undo && !undone.Contains(o.ToId().Value))];
+        var ordered = Indexed(overrides);
+        var undone = ReversedIds(ordered);
+        return [.. ordered.Where(x => x.Row.Action != OverrideAction.Undo && !undone.Contains(x.Id)).Select(x => x.Row)];
+    }
+
+    // Hash once per row. Reuse the same order and ids for the reverse undo pass and the forward application pass.
+    private static (MapOverride Row, string Id)[] Indexed(IReadOnlyList<MapOverride> overrides)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+        return [.. overrides.Select(o => (Row: o, Id: o.ToId().Value)).OrderBy(x => x.Row.At).ThenBy(x => x.Id, StringComparer.Ordinal)];
+    }
+
+    private static HashSet<string> ReversedIds((MapOverride Row, string Id)[] ordered)
+    {
+        var undone = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = ordered.Length - 1; i >= 0; i--)
+        {
+            var (row, id) = ordered[i];
+            if (row is { Action: OverrideAction.Undo, Undoes: { } target } && !undone.Contains(id))
+            {
+                _ = undone.Add(target.Value);
+            }
+        }
+
+        return undone;
     }
 
     /// <summary>Whether an override decides a proposal: an accept, a reject, a merge or a delete. A rename or a move doesn't.</summary>

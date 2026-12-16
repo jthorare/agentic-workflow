@@ -35,7 +35,7 @@ public sealed class CatalogMergeTests
         var config = LauncherText.Strict($$"""{ "schema": 1, "agents": { "codex": { "override": true, "label": "Codex CLI" }, {{Aider}} } }""");
 
         Assert.Equal(
-            [("claude-code", CatalogSource.Builtin), ("codex", CatalogSource.Override), ("cursor", CatalogSource.Builtin), ("aider", CatalogSource.Added)],
+            [("claude-code", CatalogSource.Builtin), ("codex", CatalogSource.Override), ("cursor", CatalogSource.Builtin), ("antigravity", CatalogSource.Builtin), ("aider", CatalogSource.Added)],
             config.Agents.Select(static a => (a.Id.Value, a.Source)));
     }
 
@@ -45,7 +45,7 @@ public sealed class CatalogMergeTests
         var config = LauncherText.Isolated($$"""{ "schema": 1, "agents": { "cursor": { "override": true, "label": "C" }, "broken": { "label": "x" }, {{Aider}} } }""");
 
         Assert.Equal(
-            [("claude-code", CatalogSource.Builtin), ("codex", CatalogSource.Builtin), ("cursor", CatalogSource.Override), ("aider", CatalogSource.Added)],
+            [("claude-code", CatalogSource.Builtin), ("codex", CatalogSource.Builtin), ("cursor", CatalogSource.Override), ("antigravity", CatalogSource.Builtin), ("aider", CatalogSource.Added)],
             config.Agents.Select(static a => (a.Id.Value, a.Source)));
     }
 
@@ -55,7 +55,7 @@ public sealed class CatalogMergeTests
         var config = LauncherText.Strict("""{ "schema": 1 }""");
 
         Assert.Equal(
-            [("claude-code", ModelForm.ClaudeFlag, PolicyForm.ClaudeSettingsFile), ("codex", ModelForm.CodexFlag, PolicyForm.CodexOverrides), ("cursor", ModelForm.CursorFlag, PolicyForm.CursorConfig)],
+            [("claude-code", ModelForm.ClaudeFlag, PolicyForm.ClaudeSettingsFile), ("codex", ModelForm.CodexFlag, PolicyForm.CodexOverrides), ("cursor", ModelForm.CursorFlag, PolicyForm.CursorConfig), ("antigravity", ModelForm.Antigravity, PolicyForm.Antigravity)],
             config.Agents.Select(static a => (a.Id.Value, a.ModelForm, a.PolicyForm)));
         Assert.All(config.Agents, static a => Assert.Matches("^sha256:[0-9a-f]{64}$", a.ArgvHash));
     }

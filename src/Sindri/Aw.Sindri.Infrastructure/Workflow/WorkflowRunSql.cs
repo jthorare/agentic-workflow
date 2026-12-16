@@ -30,6 +30,12 @@ internal static class WorkflowRunSql
     internal const string Running = SelectRun + " WHERE status = 'running' ORDER BY started_at, id";
     internal const string QueuedWorkflows = "SELECT DISTINCT workflow_id FROM workflow_run WHERE status = 'queued' ORDER BY workflow_id";
 
+    // why: the next test number reads test rows only, in the person-and-agent band, so a live run never moves it and a test never takes a live number (spec 2026-11-12 §3.2); one row always comes back
+    internal const string NextTest = "SELECT COALESCE(MAX(" + Occurrence + "), $first - 1) + 1 FROM workflow_run WHERE workflow_id = $workflow AND revision = $revision AND mode = 'test' AND " + Occurrence + " BETWEEN $first AND $last";
+
+    // why: "tested" reads the newest ended test of one revision (spec 2026-11-12 §3.2); a running test is skipped, so it neither passes nor clears; the filter is in the query, so live rows never take its one row
+    internal const string LatestEndedTest = SelectRun + " WHERE workflow_id = $workflow AND revision = $revision AND mode = 'test' AND status IN ('succeeded', 'failed', 'cancelled') ORDER BY started_at DESC, " + Occurrence + " DESC LIMIT 1";
+
     internal const string LatestOfKind = SelectRun + " WHERE workflow_id = $workflow AND json_extract(trigger, '$.kind') = $kind AND mode = 'live' ORDER BY CAST(substr(id, instr(id, ':') + 1) AS INTEGER) DESC LIMIT 1";
 
     internal const string InsertRun =

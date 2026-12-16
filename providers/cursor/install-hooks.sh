@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/config/hooks/adapters/install-lib.sh"
 aw_hooks_init cursor
 
-SAFETY_IDS="aw:block-destructive aw:block-push-main aw:detect-secrets"
+SAFETY_IDS="aw:block-destructive aw:block-push-main aw:block-worktree-add aw:detect-secrets"
 CONTEXT_IDS="aw:git-context aw:prism-context"
 
 if [ "${1:-}" = "--uninstall" ]; then
@@ -41,16 +41,17 @@ echo "  hooks: copied to $AW_HOOKS_INSTALL_DIR (adapter: adapters/cursor.sh)"
 
 aw_hook_set beforeShellExecution aw:block-destructive block-destructive.sh
 aw_hook_set beforeShellExecution aw:block-push-main block-push-main.sh
+aw_hook_set beforeShellExecution aw:block-worktree-add block-worktree-add.sh
 aw_hook_set beforeShellExecution aw:detect-secrets detect-secrets.sh
-echo "  beforeShellExecution: block-destructive, block-push-main, detect-secrets"
+echo "  beforeShellExecution: block-destructive, block-push-main, block-worktree-add, detect-secrets"
 
 # Rewrites need preToolUse (beforeShellExecution can only allow/deny/ask).
 aw_hook_set preToolUse aw:rtk-rewrite rtk-rewrite.sh Shell
 echo "  preToolUse(Shell): rtk-rewrite"
 
 aw_hook_set sessionStart aw:git-context git-context.sh
-aw_hook_set sessionStart aw:prism-context prism-context.sh
-echo "  sessionStart: git-context, prism-context"
+aw_retire_prism_hooks "$AW_HOOKS_CONFIG" "$AW_HOOKS_INSTALL_DIR"
+echo "  sessionStart: git-context (retired prism-context removed)"
 
 echo "  hooks by owner:"
 hook_owners "$AW_HOOKS_CONFIG" | awk -F'\t' '{printf "    %-22s %-22s %s\n", $1, $3, $2}'

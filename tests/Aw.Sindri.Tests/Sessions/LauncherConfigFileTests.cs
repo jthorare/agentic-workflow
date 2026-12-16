@@ -19,7 +19,7 @@ public sealed class LauncherConfigFileTests
         var config = LauncherConfigFile.Read(SessionFixtures.Builtins(), user).Value;
         var catalog = new AgentCatalog(config.Agents);
 
-        Assert.Equal(["claude-code", "codex", "cursor", "aider"], catalog.All.Select(static a => a.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(["claude-code", "codex", "cursor", "antigravity", "aider"], catalog.All.Select(static a => a.Id.Value), StringComparer.Ordinal);
         var claude = Assert.IsType<AgentEntry>(catalog.Resolve(AgentId.From("claude-code")));
         Assert.Equal(("Claude Code", "/opt/claude/bin/claude", "claude"), (claude.Label, claude.Bin, claude.ProcessName));
         Assert.Equal("aider", catalog.Resolve(AgentId.From("aider"))?.MatchName);
@@ -28,11 +28,24 @@ public sealed class LauncherConfigFileTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Builtins_alone_give_the_three_agents_with_their_process_names_and_transcripts()
+    public void Antigravity_matches_the_cli_and_captures_only_its_presence_locks()
+    {
+        var entries = LauncherConfigFile.Read(SessionFixtures.Builtins(), user: null).Value.Agents;
+        var process = SessionData.Proc(10, 1, "agy", argv0: "/usr/local/bin/agy");
+        var agent = Assert.IsType<AgentEntry>(AgentProcessRules.Match(process, entries));
+        Assert.Equal("antigravity", agent.Id.Value);
+        Assert.Equal(["{bin}", "--conversation", "{sessionId}"], agent.Resume);
+        const string File = "12345678-abcd-abcd-abcd-123456789abc.lock";
+        Assert.Matches(agent.IdCapture!, "/home/user/.gemini/antigravity-cli/presence/" + File); // why: a built-in capture is required
+        Assert.DoesNotMatch(agent.IdCapture!, "/tmp/" + File); // why: same built-in
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Builtins_alone_give_the_four_agents_with_their_process_names_and_transcripts()
     {
         var entries = LauncherConfigFile.Read(SessionFixtures.Builtins(), user: null).Value.Agents;
 
-        Assert.Equal([("claude-code", "claude"), ("codex", "codex"), ("cursor", "agent")], entries.Select(static e => (e.Id.Value, e.MatchName)));
+        Assert.Equal([("claude-code", "claude"), ("codex", "codex"), ("cursor", "agent"), ("antigravity", "agy")], entries.Select(static e => (e.Id.Value, e.MatchName)));
         Assert.Equal("~/.claude/projects/*/{sessionId}.jsonl", entries[0].Transcripts);
         Assert.Equal(["{bin}", "--resume", "{sessionId}"], entries[0].Resume);
         Assert.StartsWith("rollout-", entries[1].IdCapture, StringComparison.Ordinal);
@@ -54,7 +67,7 @@ public sealed class LauncherConfigFileTests
             { "schema": 1, "viewer": { "kind": "print" }, "host": { "kind": "none" }, "meta": { "lanesAgent": "codex", "lanes": { "review": "claude-code" } } }
             """)).Value;
 
-        Assert.Equal(3, config.Agents.Count);
+        Assert.Equal(4, config.Agents.Count);
         Assert.Null(config.Sessions);
     }
 
@@ -83,7 +96,7 @@ public sealed class LauncherConfigFileTests
 
         var load = LauncherStartup.Load(name => name == "AW_LAUNCHER_CONFIG" ? file : null, settings);
 
-        Assert.Equal(3, load.Catalog.All.Count);
+        Assert.Equal(4, load.Catalog.All.Count);
         Assert.NotNull(load.Sessions.ConfigProblem);
         Assert.True(load.Sessions.Enabled);
     }
@@ -165,7 +178,7 @@ public sealed class LauncherConfigFileTests
     {
         var load = LoadText("""{ "schema": 1, "agents": { "broken": { "label": "x" }, "aider": { "label": "Aider", "bin": "aider", "open": ["{bin}"], "sessionId": "none", "processName": "aider" } } }""");
 
-        Assert.Equal(["claude-code", "codex", "cursor", "aider"], load.Catalog.All.Select(static a => a.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(["claude-code", "codex", "cursor", "antigravity", "aider"], load.Catalog.All.Select(static a => a.Id.Value), StringComparer.Ordinal);
         Assert.NotNull(load.Sessions.ConfigProblem);
     }
 

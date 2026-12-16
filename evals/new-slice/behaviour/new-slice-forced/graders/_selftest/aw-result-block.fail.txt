@@ -1,0 +1,9 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"new-slice"}}
+```
+
+## Reply
+
+Which surface should the slice use?

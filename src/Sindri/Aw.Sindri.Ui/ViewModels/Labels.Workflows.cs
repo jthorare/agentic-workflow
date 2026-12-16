@@ -9,6 +9,9 @@ internal static partial class Labels
     /// <summary>The page's one-line purpose.</summary>
     internal const string WfPurpose = "Automations Sindri runs. Open one to see its runs and what each step did.";
 
+    internal const string Evolution = "Evolution";
+    internal const string EvolutionMissing = "No report opened. Run sindri services run evolution and try again.";
+
     /// <summary>The page before its first answer.</summary>
     internal const string WfReading = "Reading workflows…";
 
@@ -75,9 +78,6 @@ internal static partial class Labels
     /// <summary>The runs list for a workflow with no active revision (Sindri refuses the list for it).</summary>
     internal const string WfRunsOff = "This workflow is off, so it has no runs.";
 
-    /// <summary>The head of an empty runs list.</summary>
-    internal const string WfRunsHeadNone = "No runs";
-
     /// <summary>The runs list when a read failed: the reason follows.</summary>
     /// <param name="error">The failure.</param>
     /// <returns>The words.</returns>
@@ -101,6 +101,11 @@ internal static partial class Labels
     internal static string WfDetail(int shown, int latest, int nodes, string createdBy, bool hasActive) => string.Create(
         CultureInfo.InvariantCulture,
         $"{(hasActive && latest >= 2 ? (shown == latest ? $"Revision {shown} · " : $"Revision {shown} of {latest} · ") : string.Empty)}{nodes} {(nodes == 1 ? "step" : "steps")} · created by {WfActor(createdBy)}");
+
+    /// <summary>The line under a workflow's name for a workflow that never ran: the line, then "never run".</summary>
+    /// <param name="detail">The line from <see cref="WfDetail"/>.</param>
+    /// <returns>The words.</returns>
+    internal static string WfNeverRun(string detail) => detail + " · never run";
 
     /// <summary>A trigger kind as a word ("manual" is "Manual").</summary>
     /// <param name="kind">The kind as served.</param>

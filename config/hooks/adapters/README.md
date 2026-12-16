@@ -17,6 +17,7 @@ host's allow/deny protocol. `--raw` skips the input conversion (used by the prob
 |------|---------|
 | `codex.sh` | Codex (`~/.codex/hooks.json`) |
 | `cursor.sh` | Cursor (`~/.cursor/hooks.json`) |
+| `antigravity.sh` | Antigravity CLI, `agy` (`~/.gemini/config/hooks.json`) |
 | `common.sh` | Shared argument parsing and script runner |
 | `install-lib.sh` | Install helpers used by `providers/<name>/install-hooks.sh`, `scripts/install-*.sh --provider`, `scripts/probe.sh --provider` |
 
@@ -27,12 +28,18 @@ host's allow/deny protocol. `--raw` skips the input conversion (used by the prob
 | Claude Code | `~/.claude/settings.json` | `~/.claude/hooks/` (unchanged) | `providers/claude/install-hooks.sh` |
 | Codex | `~/.codex/hooks.json` | `~/.agentic-workflow/hooks/` (+ `adapters/`, `lib/locks.sh`) | `providers/codex/install-hooks.sh` |
 | Cursor | `~/.cursor/hooks.json` | `~/.agentic-workflow/hooks/` (+ `adapters/`, `lib/locks.sh`) | `providers/cursor/install-hooks.sh` |
+| Antigravity | `~/.gemini/config/hooks.json` (`ANTIGRAVITY_HOOKS_FILE`) | `~/.agentic-workflow/hooks/` (+ `adapters/`, `lib/locks.sh`) | `providers/antigravity/install-hooks.sh` |
 
 Every Codex and Cursor entry the toolkit writes ends in `# aw:<id>`. `config/lib/merge-hook.sh`
 (`merge_hook` for the nested Claude/Codex shape, `merge_hook_flat` for Cursor's flat shape) only
 ever replaces or removes entries carrying its own tag. Lever installers accept
 `--provider claude|codex|cursor` (default `claude`, behavior unchanged). A lever with no
 equivalent event prints `skipped for <provider>` and writes nothing.
+
+Antigravity's `hooks.json` is a map of named hooks, not one list per event. Each toolkit hook is its
+own name, `aw:<id>`, holding `{"<Event>": [...]}`: PreToolUse and PostToolUse entries are
+`{matcher, hooks: [...]}` groups, other events are bare `{type, command}` lists. Names the toolkit
+didn't write are never touched (`aw_hook_named_set` / `aw_hook_named_unset` in `install-lib.sh`).
 
 Codex only runs hooks you have trusted. After installing, open `codex`, run `/hooks`, and trust
 the `aw:*` entries.
@@ -43,10 +50,10 @@ the `aw:*` entries.
 |----------------|-------------|-------|--------|
 | `block-destructive.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `block-push-main.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
+| `block-worktree-add.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `detect-secrets.sh` | PreToolUse `Bash` | PreToolUse `^(Bash\|exec_command)$` | `beforeShellExecution` |
 | `rtk-rewrite.sh` | PreToolUse `Bash` (`updatedInput`) | PreToolUse (`updatedInput`; dropped when the shell input isn't `{command: string}`) | `preToolUse` `Shell` (`updated_input`, merged over the original input) |
 | `git-context.sh` | SessionStart | SessionStart (plain text becomes developer context) | `sessionStart` → `additional_context` |
-| `prism-context.sh` | SessionStart | SessionStart | `sessionStart` → `additional_context` |
 | `judge-health.sh` | SessionStart (`scripts/install-judge-hooks.sh`) | SessionStart (`install-judge-hooks.sh --provider codex`) | `sessionStart` (`install-judge-hooks.sh --provider cursor`) |
 | `sindri-nudge.sh` | SessionStart (`install-sindri-hooks.sh`) | SessionStart (`--provider codex`) | `sessionStart` → `additional_context` (`--provider cursor`) |
 | `sindri-tasks.sh` | UserPromptSubmit (`install-sindri-hooks.sh`, timeout 4) | UserPromptSubmit (`--provider codex`): the adapter forwards plain stdout as developer context | **unmapped**: `beforeSubmitPrompt` output is `{continue: true}` only, it cannot carry context |
@@ -71,6 +78,34 @@ the `aw:*` entries.
 | `record-teammate-name.sh` | PreToolUse `Agent` | **unmapped** (only consumed by wake gating) | **unmapped** |
 | `outbox-flush.sh` | TeammateIdle | **unmapped**: no TeammateIdle event | **unmapped**: no TeammateIdle event |
 | `probe-log.sh` | UserPromptSubmit, Stop, SubagentStop, TeammateIdle, SubagentStart, Pre/PostToolUse `Agent\|SendMessage` | same minus TeammateIdle; matcher `Agent\|spawn_agent\|send_message`; logs to `probe/codex/` | `beforeSubmitPrompt`, `stop`, `subagentStop`, `subagentStart`, pre/postToolUse `Task` via `--raw`; logs to `probe/cursor/` |
+
+### Antigravity
+
+Mapped: `block-destructive.sh`, `block-push-main.sh`, `block-worktree-add.sh`, `detect-secrets.sh` and `rtk-rewrite.sh` on
+PreToolUse `run_command`, `git-context.sh` on SessionStart, and these levers (each installer takes
+`--provider antigravity`; `providers/antigravity/install.sh` runs them):
+- `judge-health.sh` and `sindri-nudge.sh` on SessionStart.
+- `done-gate.sh` on Stop (timeout 25s). `done-gate-annotate.sh` has no equivalent.
+- `external-write-guard.sh` on PreToolUse (matcher `*`) and `turn-origin.sh` on PreInvocation. The guard
+  denies only when the turn began as an auto-continue, so an `allow` on a user turn is normal.
+
+Every other lever is **unmapped**: those `scripts/install-*.sh` refuse `--provider antigravity` (the
+parser opts in per script with `AW_PROVIDER_ANTIGRAVITY=1`), and setup prints which were skipped.
+`prompt-sort.sh` and `sindri-tasks.sh` need PreInvocation context injection, which is mapped in the
+adapter but not yet verified against a live `agy` run. The adapter already maps PreInvocation (first
+call of a turn → UserPromptSubmit), PostToolUse and Stop, so a lever is an installer change, not an
+adapter change.
+
+Protocol facts, seen with `agy` 1.5.27 on 2026-12-08:
+- Input is camelCase: `conversationId`, `cwd`, `workspacePaths`, `hookEventName`,
+  `toolCall {name, args, id}`. A shell call is `run_command` with `args.CommandLine`.
+- PreToolUse output is `{decision: allow|ask|deny|force_ask, reason?, overwrite?}`. A hook that
+  prints `{}` or nothing **denies** the tool, so the adapter always prints a decision, and prints
+  `allow` on its own errors. `allow` does not skip the user's permission prompt.
+- The rtk rewrite goes out as `overwrite: {CommandLine: …}` (not yet seen applied by a live run).
+- SessionStart and PreInvocation take `{injectSteps: [{systemMessage: {systemMessage: …}}]}`.
+- PreInvocation runs before every model call in a turn; the adapter runs the hook only when
+  `invocationNum` is 0.
 
 Canonical-script changes needed for the mapping (Claude Code behavior is unchanged in each case):
 - `done-gate.sh` falls back to `last_assistant_message` when there's no readable `transcript_path`.
@@ -133,14 +168,14 @@ Codex passes in `tool_input`. The adapters accept both spellings. Confirm with
 ## Fail-open logging
 
 When an adapter falls back to allow on its own error it logs a `HOOK-FAILOPEN` line (hook
-`codex-adapter` or `cursor-adapter`) through `aw_adapter_failopen` in `common.sh`: `empty-input` / `input-unparsable` (the host
+`codex-adapter`, `cursor-adapter` or `antigravity-adapter`) through `aw_adapter_failopen` in `common.sh`: `empty-input` / `input-unparsable` (the host
 payload, checked before it is normalized to `{}`), `args-invalid` (no hook script argument),
 `payload-unparsable`, `hook-script-missing`, `hook-exit-<N>` (the
-canonical hook exited with neither 0 nor 2), and `result-unparsable` (Cursor only). The log is
+canonical hook exited with neither 0 nor 2), and `result-unparsable` (Cursor and Antigravity). The log is
 `$AW_STATE_DIR/logs/failopen.log`, not the hooks install dir. The output to the host is unchanged. See "Fail-open logging" in `.agents/rules/hooks.md`.
 
 ## Tests
 
-`config/hooks/tests/codex-adapter.test.sh`, `config/hooks/tests/cursor-adapter.test.sh`
+`config/hooks/tests/codex-adapter.test.sh`, `config/hooks/tests/cursor-adapter.test.sh`, `config/hooks/tests/antigravity-adapter.test.sh`
 (fixtures in `config/hooks/tests/fixtures/`), `config/hooks/tests/provider-install-hooks.test.sh`, and `config/hooks/tests/failopen.test.sh`.
 All of them run under a temp `HOME`.

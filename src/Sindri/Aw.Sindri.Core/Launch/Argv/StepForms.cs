@@ -41,7 +41,7 @@ public static class StepForms
         {
             ModelForm.ClaudeFlag => Results.Success<IReadOnlyList<string>>(["--model", model]),
             ModelForm.CodexFlag => Results.Success<IReadOnlyList<string>>(["-m", model]),
-            ModelForm.CursorFlag => Results.Success<IReadOnlyList<string>>(["--model", model]),
+            ModelForm.Antigravity or ModelForm.CursorFlag => Results.Success<IReadOnlyList<string>>(["--model", model]),
             ModelForm.None => Unsupported(entry, "model", "its model form is none"),
             _ => Unsupported(entry, "model", "its model form is unknown"),
         };
@@ -65,6 +65,7 @@ public static class StepForms
             PolicyForm.CursorConfig => workDir is not null && Placeholders.IsAbsolute(workDir)
                 ? Results.Success<IReadOnlyList<string>>(CursorFlags(policy, workDir))
                 : SindriErrors.RequestInvalid.With("a cursor-config policy needs the Step worktree's absolute path"),
+            PolicyForm.Antigravity => AntigravityPolicy.Arguments(policy, workDir),
             PolicyForm.None => Unsupported(entry, "policy", "its policy form is none"),
             _ => Unsupported(entry, "policy", "its policy form is unknown"),
         };

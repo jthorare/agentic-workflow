@@ -21,4 +21,8 @@ public enum ModelForm
     /// <summary>'--model &lt;id&gt;' (documented by Cursor's CLI parameters page; not run against a CLI yet, issue #1428).</summary>
     [JsonStringEnumMemberName("cursor-flag")]
     CursorFlag,
+
+    /// <summary>Antigravity CLI (agy).</summary>
+    [JsonStringEnumMemberName("agy-flag")]
+    Antigravity,
 }

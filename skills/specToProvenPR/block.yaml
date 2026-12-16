@@ -1,0 +1,12 @@
+schema: 1
+blocks:
+  - id: spec-to-proven-pr
+    sentence: Ships the next stage of an approved spec as a PR proven in the running app, then stops for a human merge.
+    inputs:  { spec: { type: path, label: The approved spec or design doc, required: true } }
+    args: ["{spec}"]
+    outputs:
+      stages: { type: path, from: "artifacts[stages.md]" }
+      epic:   { type: text, from: epic }
+    outcomes: { success: done }
+    pushes: true
+    maxDuration: 1d

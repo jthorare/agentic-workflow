@@ -1,3 +1,2 @@
-bins: [gh, git]
-mcp: [prism-mcp]
+bins: [gh, git, jq]
 skills: [formal-verify]

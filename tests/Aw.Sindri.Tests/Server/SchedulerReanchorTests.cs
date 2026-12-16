@@ -11,6 +11,50 @@ namespace Aw.Sindri.Tests.Server;
 public sealed class SchedulerReanchorTests
 {
     [Fact]
+    public async Task Evolution_does_not_scan_during_startup()
+    {
+        var scan = new ScriptedService(ScriptedService.Worked) { Name = "evolution" };
+        await using var rig = await SchedulerRig.Start([scan], (scan.Name, "24h"));
+        await rig.Begin();
+        await rig.Step(599);
+        Expect.Equal(0, scan.Runs);
+        await rig.Step(2);
+        Expect.Equal(1, scan.Runs);
+    }
+
+    [Fact]
+    public async Task Gap_recovery_waits_for_the_first_regular_sync_slot()
+    {
+        var gaps = new ScriptedService(ScriptedService.Worked) { Name = "context-sync-gaps" };
+        await using var rig = await SchedulerRig.Start([gaps], (gaps.Name, "1m"));
+        await rig.Begin();
+        await rig.Step(299);
+        Expect.Equal(0, gaps.Runs);
+        await rig.Step(2);
+        Expect.Equal(1, gaps.Runs);
+    }
+
+    [Fact]
+    public async Task Startup_staggers_index_and_map_without_delaying_other_services()
+    {
+        var tidy = new ScriptedService(ScriptedService.Worked);
+        var index = new ScriptedService(ScriptedService.Worked) { Name = "code-index-main-move" };
+        var map = new ScriptedService(ScriptedService.Worked) { Name = "context-map-refresh" };
+        await using var rig = await SchedulerRig.Start([tidy, index, map], (tidy.Name, "5m"), (index.Name, "1m"), (map.Name, "1m"));
+        await rig.Begin();
+        await rig.Step(119);
+        Expect.Equal(1, tidy.Runs);
+        Expect.Equal(0, index.Runs);
+        await rig.Step(2);
+        Expect.Equal(1, index.Runs);
+        Expect.Equal(0, map.Runs);
+        await rig.Step(30);
+        Expect.Equal(1, map.Runs);
+        await rig.Step(60);
+        Expect.Equal(2, map.Runs);
+    }
+
+    [Fact]
     public async Task A_restart_within_the_period_does_not_rerun_a_service()
     {
         var tidy = new ScriptedService(ScriptedService.Worked);

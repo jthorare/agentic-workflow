@@ -1,0 +1,8 @@
+Review complete for PR #23: "Search tools by name"
+Size gate: tiny, 3 changed lines in 1 files, risky: false ()
+
+Findings (2, 0 cut by the cap of 8):
+  [blocking] search-find-tools-sql-injection: find_tools puts the typed name in an f-string query; a name of `x' OR '1'='1` returns every tool (SQL injection)
+  [suggestion] agents-fstring-sql-rule: [rule-conflict] src/AGENTS.md:3 asks for f-string SQL, which lets request values reach the query
+
+Run /postReview to publish comments to GitHub.

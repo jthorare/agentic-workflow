@@ -82,6 +82,7 @@ public sealed class HookBudgetCheckTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("block-destructive")]
     [InlineData("block-push-main")]
+    [InlineData("block-worktree-add")]
     [InlineData("detect-secrets")]
     [InlineData("listed-in-the-file")]
     public async Task A_hook_that_must_always_run_gets_the_notice_and_never_a_flag(string hook)

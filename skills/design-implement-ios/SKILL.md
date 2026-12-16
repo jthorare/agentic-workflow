@@ -2,11 +2,11 @@
 name: design-implement-ios
 description: "Use when an approved iOS mockup should become real SwiftUI: a Theme.swift built from the design tokens plus typed view components, covering light and dark mode. Ends with a simulator check against the mockup baseline. Not for web pages or CSS (design-implement-web)."
 argument-hint: "<screen-name>"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Bash(source *), AskUserQuestion, Skill, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff, mcp__prism-mcp__session_task_route, mcp__prism-mcp__prism_infer
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Bash(source *), AskUserQuestion, Skill
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
 **Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing. Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble-extended.md` (component inventory, pipeline overview).
@@ -138,7 +138,6 @@ rg -n 'Font\.system\(size:' <each view file>
 
 Report every hit as `file:line — <matched value>` and replace with the corresponding `Theme.Colors.*` / `Theme.Typography.*` / `Theme.Spacing.*` reference (or justify — no corresponding token). Unjustified hits must be fixed before Step 4.
 
-**Dark factory (optional):** follow `$SHARED_DIR/dark-factory.md` with the "design-implement (token-compliance)" objective template adapted to Theme.swift compliance — gate on `dark-factory.json`, route via `mcp: prism-mcp/session_task_route`, run `mcp: prism-mcp/prism_infer` only on a `claw` target, and re-search any reported violations yourself before acting. Config absent ⇒ skip silently. The content search above runs regardless.
 
 ## Step 4: Verification Gate (mandatory)
 

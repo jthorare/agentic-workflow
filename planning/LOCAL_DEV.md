@@ -5,7 +5,7 @@
 | Requirement | Minimum Version | Purpose |
 |-------------|----------------|---------|
 | .NET SDK | Pinned in `global.json` | Builds the C# binaries (`setup.sh` installs it when missing) |
-| Node.js | >= 22 (`.nvmrc`) | `dembrandt`, `prism-mcp`, `xcodebuildmcp` and the schema checkers only; no toolkit package is built with it |
+| Node.js | >= 22 (`.nvmrc`) | `dembrandt`, `xcodebuildmcp` and the schema checkers only; no toolkit package is built with it |
 | GitHub CLI (`gh`) | Latest | Required by review skills for PR interaction |
 | Claude Code, Codex, or Cursor CLI | Latest | At least one agent host for skills and MCP server registration |
 
@@ -37,7 +37,7 @@ The setup script performs the following (per-provider steps live in `providers/<
 
 ### 3. MCP Servers
 
-`setup.sh` registers `serena`, `prism-mcp` and, on macOS, `xcodebuildmcp` with every selected provider, and removes old `agentic-bridge` and `headroom` registrations on re-run. Agents hand off through Prism handoffs (`session_save_handoff` / `session_load_context`), judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+`setup.sh` registers `serena` and, on macOS, `xcodebuildmcp` with every selected provider, and removes old `agentic-bridge`, `headroom` and `prism-mcp` registrations on re-run. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ## Running Tests
 

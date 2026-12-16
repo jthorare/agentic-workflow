@@ -81,6 +81,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> SkillBlocks(ISkillCatalogPort catalog) => [new SkillCatalogBlock(catalog)];
 
+    /// <summary>The 'run_skill' block: a skill block (skills/&lt;skill&gt;/block.yaml) run as one agent session.</summary>
+    /// <param name="skills">The skill blocks this process loaded.</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> RunSkillBlocks(Skills.ISkillBlocks skills) => [new RunSkillBlock(skills)];
+
     /// <summary>Finds the block of a type.</summary>
     /// <param name="type">The type name, such as 'condition'.</param>
     /// <returns>The block, or null when this build has no such block.</returns>

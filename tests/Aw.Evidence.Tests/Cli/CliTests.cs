@@ -100,18 +100,23 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public void Parity_plan_keeps_unknown_provenance_local_with_exit_1()
+    public void Parity_plan_plans_unknown_provenance_runs_without_blocking()
     {
-        _ = _work.Write("p1/parity.json", TestJson.Write(A.ParitySummary().WithProvenance(Provenance.Unknown).Build()));
+        var summary = A.ParitySummary().WithProvenance(Provenance.Unknown)
+            .WithFrame(ParitySummaryBuilder.Frame() with { Files = ParityFiles.For(Path.Combine(_work.Root, "p1"), "default") }).Build();
+        _ = _work.Write("p1/parity.json", TestJson.Write(summary));
+        var image = _work.Write("p1/default-side-by-side.png", "png");
 
-        var (exit, _, error) = _work.Run("parity-plan", "p1");
+        var (exit, output, _) = _work.Run("parity-plan", "p1", "--reviewed", image);
 
-        Assert.Equal(1, exit);
-        Assert.StartsWith("ui-evidence: AW-EVIDENCE-016 ", error, StringComparison.Ordinal);
+        Assert.Equal(0, exit);
+        using var plan = JsonDocument.Parse(output);
+        Assert.False(plan.RootElement.GetProperty("askFirst").GetBoolean());
+        Assert.False(plan.RootElement.GetProperty("reviewBlocked").GetBoolean());
     }
 
     [Fact]
-    public void Publish_plan_downgrades_a_non_local_host_to_unknown_provenance()
+    public void Publish_plan_downgrades_a_non_local_host_provenance_without_blocking_upload()
     {
         _ = _work.Write("r1/summary.json", TestJson.Write(A.RunSummary().OnHost("https://pr-12.preview.example.com").Build()));
 
@@ -120,7 +125,7 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, exit);
         using var plan = JsonDocument.Parse(output);
         Assert.Equal("unknown", plan.RootElement.GetProperty("provenance").GetString());
-        Assert.False(plan.RootElement.GetProperty("linearUploadAllowed").GetBoolean());
+        Assert.True(plan.RootElement.GetProperty("linearUploadAllowed").GetBoolean());
     }
 
     [Fact]

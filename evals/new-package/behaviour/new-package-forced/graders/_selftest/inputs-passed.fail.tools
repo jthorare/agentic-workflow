@@ -1,0 +1,1 @@
+Bash	{"command": "aw-run -- node scripts/scaffold/new-package.mjs --name Parcels --tier 1 --shape small --host cli"}

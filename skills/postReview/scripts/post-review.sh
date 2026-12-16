@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# post-review.sh: the deterministic parts of /postReview (issue 4931). It reads and writes local files only; the skill runs
+# every gh call itself, so AW_GIT_MODE=readonly needs nothing here.
+#
+#   post-review.sh hunks <pr.diff>
+#       Print one "path<TAB>first<TAB>last" line per diff hunk: the new-file (side RIGHT) lines a comment can sit on.
+#
+#   post-review.sh build --state <reviews/N.json> --pr <pr.json> --hunks <hunks.tsv|none> --out <post.json>
+#                        [--viewer <login>] [--request-changes] [--body-only] [--evidence <evidence.md>]
+#       Write the one review to POST to --out and print the plan on stdout:
+#       {event, commit_id, head_moved, blocking, inline:[...], body:[...], skipped:[...]}.
+#       <pr.json> is `gh pr view N --json number,title,url,headRefOid,baseRefName,author,reviews`; a missing field reads as empty.
+#       --body-only puts every finding in the review body (the retry after an HTTP 422).
+#
+#   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <comments.json> --threads <threads.json>
+#       Write posted_comment_id and thread_id into every issue of the plan's inline findings, set posted and posted_at, and
+#       print {matched, unmatched:[ids]}. <comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
+#       arrays); <threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
+#
+# Exit 0 ok, 1 bad input, 2 usage.
+set -euo pipefail
+
+die() { echo "post-review: $*" >&2; exit "${2:-1}"; }
+usage() { sed -n '2,22p' "$0" >&2; exit 2; }
+
+[ $# -ge 1 ] || usage
+cmd="$1"; shift
+
+case "$cmd" in
+  hunks)
+    [ $# -eq 1 ] || usage
+    [ -f "$1" ] || die "no diff file: $1"
+    awk '
+      /^\+\+\+ / { p = substr($0, 5); sub(/\t.*$/, "", p); sub(/^b\//, "", p); next }
+      /^@@ / {
+        split($3, a, ","); s = substr(a[1], 2) + 0; n = (a[2] == "" ? 1 : a[2] + 0)
+        if (n > 0 && p != "/dev/null") printf "%s\t%d\t%d\n", p, s, s + n - 1
+      }' "$1"
+    ;;
+
+  build)
+    state="" pr="" hunks="" out="" viewer="" rc=false bodyonly=false evidence=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --state) state="${2:-}"; shift 2 ;;
+        --pr) pr="${2:-}"; shift 2 ;;
+        --hunks) hunks="${2:-}"; shift 2 ;;
+        --out) out="${2:-}"; shift 2 ;;
+        --viewer) viewer="${2:-}"; shift 2 ;;
+        --request-changes) rc=true; shift ;;
+        --body-only) bodyonly=true; shift ;;
+        --evidence) evidence="${2:-}"; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$state" ] && [ -n "$pr" ] && [ -n "$hunks" ] && [ -n "$out" ] || usage
+    [ -f "$state" ] || die "no state file: $state"
+    [ -f "$pr" ] || die "no PR file: $pr"
+    if [ "$hunks" = none ]; then hunks_json='null'
+    else
+      [ -f "$hunks" ] || die "no hunks file: $hunks"
+      hunks_json="$(jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {path: .[0], first: (.[1] | tonumber), last: (.[2] | tonumber)})' "$hunks")"
+    fi
+    ev=""; [ -n "$evidence" ] && [ -f "$evidence" ] && ev="$(cat "$evidence")"
+    plan="$(jq -n --slurpfile s "$state" --slurpfile p "$pr" --argjson hunks "$hunks_json" \
+      --arg viewer "$viewer" --argjson rc "$rc" --argjson bodyonly "$bodyonly" --arg evidence "$ev" '
+      def rank: {"blocking": 0, "issue": 1, "suggestion": 2, "nit": 3}[.] // 4;
+      def where: if .path == null then "general" elif .line != null then "\(.path):\(.line)"
+                 elif .diff_position != null then "\(.path) (diff position \(.diff_position))" else .path end;
+      def cell: tostring | gsub("\\|"; "\\|") | gsub("\n"; " ");
+      ($s[0]) as $st | ($p[0] // {}) as $pr
+      | ($st.last_reviewed_sha // $st.commit_sha) as $sha
+      # ids already in an earlier /postReview review body: never post them twice
+      | ([($pr.reviews // [])[] | (.body // "") | scan("<!-- aw-review [^>]*ids=([^ >]*)") | .[0] | split(",")[]]
+         | map(select(length > 0))) as $seen
+      | [ $st.reviewers[]? as $r | $r.issues[]? | . + {lens: $r.agent}
+          | .type = (if .type == "top-level" then "general" else (.type // "inline") end)
+          | .key = (.id // "\(.path // "general"):\(.line // .diff_position // "-"):\(.summary // "")") ]
+      | (reduce .[] as $i ({order: [], by: {}};
+          if .by[$i.key] then .by[$i.key].lenses += [$i.lens]
+            | .by[$i.key].addressed = (.by[$i.key].addressed or ($i.addressed == true))
+            | .by[$i.key].posted_comment_id = (.by[$i.key].posted_comment_id // $i.posted_comment_id)
+          else .order += [$i.key] | .by[$i.key] = ($i + {lenses: [$i.lens], addressed: ($i.addressed == true)}) end)
+         | [.order[] as $k | .by[$k]]) as $all
+      | [ $all[]
+          | .skip = (if .addressed then "addressed"
+                     elif .posted_comment_id != null then "already posted"
+                     elif (.id != null and (.id as $id | $seen | index($id))) then "in an earlier review body"
+                     else null end) ] as $marked
+      | [ $marked[] | select(.skip == null) ] as $todo
+      | [ $todo[]
+          | .place = (if $bodyonly or .type == "general" or .path == null then "body"
+                      elif .line != null then
+                        (if $hunks == null then "inline"
+                         else (. as $f | if any($hunks[]; .path == $f.path and .first <= $f.line and $f.line <= .last)
+                                         then "inline" else "body" end) end)
+                      elif .diff_position != null then "inline-legacy"
+                      else "body" end)
+          | .reason = (if .place != "body" then null
+                       elif .type == "general" or .path == null then "general"
+                       elif $bodyonly then "GitHub refused the inline comments"
+                       elif .line == null then "no line"
+                       else "not on a changed line" end) ]
+        | sort_by((.severity | rank), .key) as $placed
+      | ([ $placed[] | select(.severity == "blocking") ] | length) as $blocking
+      | (($pr.author.login // "") != "" and ($pr.author.login // "") == $viewer) as $self
+      | (if $rc and $blocking > 0 and ($self | not) then "REQUEST_CHANGES" else "COMMENT" end) as $event
+      | ($placed | map(select(.place != "body"))) as $inline
+      | ($placed | map(select(.place == "body"))) as $body
+      | ( ["## Review", "",
+           "\($placed | length) findings: \($inline | length) on the diff, \($body | length) below. \($blocking) blocking.", "",
+           "| Severity | Id | Lens | Where |", "|---|---|---|---|"]
+          + [ $placed[] | "| \(.severity // "-" | cell) | `\(.id // .key | cell)` | \(.lenses | unique | join(", ") | cell) | \(where | cell) |" ]
+          + (if ($body | length) > 0 then ["", "### Findings not on a diff line", ""]
+               + [ $body[] | "**`\(.id // .key)`** (\(where)\(if .reason == "general" then "" else ", \(.reason)" end))\n\n\(.body // .summary // "")\n" ] else [] end)
+          + (if $evidence != "" then ["", "### Evidence", "", $evidence] else [] end)
+          + ["", "<!-- aw-review sha=\($sha) ids=\([$placed[] | .id // empty] | join(",")) -->"]
+          | join("\n") ) as $text
+      | { plan: { event: $event, commit_id: $sha,
+                  head_moved: (($pr.headRefOid // $sha) != $sha), self_review: $self, blocking: $blocking,
+                  inline: [ $inline[] | {key, id, path, line, diff_position, severity, lenses: (.lenses | unique)} ],
+                  body: [ $body[] | {key, id, path, line, severity, reason} ],
+                  skipped: [ $marked[] | select(.skip != null) | {key, id, reason: .skip} ] },
+          payload: { commit_id: $sha, event: $event, body: $text,
+                     comments: [ $inline[]
+                       | (if .place == "inline" then {path, line, side: "RIGHT"} else {path, position: .diff_position} end)
+                         + {body: "\(.body // .summary // "")\n\n<!-- aw-finding: \(.id // .key) -->"} ] } }')"
+    printf '%s\n' "$plan" | jq '.payload' > "$out"
+    printf '%s\n' "$plan" | jq '.plan'
+    ;;
+
+  backfill)
+    state="" plan="" comments="" threads=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --state) state="${2:-}"; shift 2 ;;
+        --plan) plan="${2:-}"; shift 2 ;;
+        --comments) comments="${2:-}"; shift 2 ;;
+        --threads) threads="${2:-}"; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$state" ] && [ -n "$plan" ] && [ -n "$comments" ] && [ -n "$threads" ] || usage
+    for f in "$state" "$plan" "$comments" "$threads"; do [ -f "$f" ] || die "no file: $f"; done
+    now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    tmp="$state.tmp.$$"
+    result="$(jq -n --slurpfile s "$state" --slurpfile pl "$plan" --slurpfile c "$comments" --slurpfile t "$threads" \
+      --arg now "$now" '
+      ([$c[] | if type == "array" then .[] else . end]) as $cs
+      | ([$t[] | .data.repository.pullRequest.reviewThreads.nodes[]?
+          | {id, db: (.comments.nodes[0].databaseId // null)}]) as $ths
+      | [ $pl[0].inline[] as $f
+          | ([$cs[] | select((.body // "") | contains("<!-- aw-finding: \($f.id // $f.key) -->"))][0]
+             // [$cs[] | select(.path == $f.path and (if $f.line != null then .line == $f.line
+                                                    else .position == $f.diff_position end))][0]) as $m
+          | {key: $f.key, cid: ($m.id // null),
+             tid: (if $m == null then null else ([$ths[] | select(.db == $m.id) | .id][0] // null) end)} ] as $hits
+      | ($hits | map({(.key): .}) | add // {}) as $by
+      | { state: ($s[0]
+            | .posted = true | .posted_at = $now
+            | .reviewers |= map(.issues |= map(
+                (.id // "\(.path // "general"):\(.line // .diff_position // "-"):\(.summary // "")") as $k
+                | if $by[$k].cid != null then .posted_comment_id = $by[$k].cid | .thread_id = $by[$k].tid else . end))),
+          report: { matched: ([$hits[] | select(.cid != null)] | length),
+                    unmatched: [$hits[] | select(.cid == null) | .key],
+                    no_thread: [$hits[] | select(.cid != null and .tid == null) | .key] } }')"
+    printf '%s\n' "$result" | jq '.state' > "$tmp"
+    mv "$tmp" "$state"
+    printf '%s\n' "$result" | jq '.report'
+    ;;
+
+  *) usage ;;
+esac

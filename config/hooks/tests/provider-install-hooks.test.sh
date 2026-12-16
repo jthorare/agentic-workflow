@@ -16,7 +16,7 @@ check() {
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
-unset AW_STATE_DIR AW_HOOKS_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR SETTINGS_FILE TOOLKIT_DIR AW_DRY_RUN
+unset ANTIGRAVITY_CONFIG_DIR ANTIGRAVITY_HOOKS_FILE AW_STATE_DIR AW_HOOKS_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR SETTINGS_FILE TOOLKIT_DIR AW_DRY_RUN
 BIN="$WORK/bin"; mkdir -p "$BIN"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN/judge"; chmod +x "$BIN/judge"
 export PATH="$BIN:$PATH"
@@ -33,11 +33,11 @@ q bash "$ROOT/providers/codex/install-hooks.sh"
 check "codex: scripts staged in ~/.agentic-workflow/hooks" "$([ -x "$AWH/block-destructive.sh" ] && [ -x "$AWH/adapters/codex.sh" ] && [ -f "$AWH/lib/locks.sh" ] && [ -f "$AWH/lib/failopen.sh" ] && echo y)" "y"
 check "codex: image-paths.sh staged next to failopen.sh" "$([ -f "$AWH/lib/image-paths.sh" ] && echo y)" "y"
 check "codex: kill-tree.sh staged next to failopen.sh" "$([ -f "$AWH/lib/kill-tree.sh" ] && echo y)" "y"
-check "codex: 4 owned PreToolUse commands" "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("# aw:"))] | length' "$CODEX_FILE")" "4"
+check "codex: 5 owned PreToolUse commands" "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("# aw:"))] | length' "$CODEX_FILE")" "5"
 check "codex: commands go through the adapter" \
   "$(jq -r '.hooks.PreToolUse[].hooks[].command | select(endswith("# aw:block-destructive"))' "$CODEX_FILE")" \
   "'$AWH/adapters/codex.sh' '$AWH/block-destructive.sh' # aw:block-destructive"
-check "codex: SessionStart git-context + prism-context" "$(jq '[.hooks.SessionStart[].hooks[].command | select(test("# aw:(git|prism)-context$"))] | length' "$CODEX_FILE")" "2"
+check "codex: SessionStart git-context" "$(jq '[.hooks.SessionStart[].hooks[].command | select(test("# aw:git-context$"))] | length' "$CODEX_FILE")" "1"
 check "codex: foreign hook kept first" "$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$CODEX_FILE")" "/usr/local/bin/theirs.sh"
 snap="$(jq -Sc . "$CODEX_FILE")"
 q bash "$ROOT/providers/codex/install-hooks.sh"
@@ -53,12 +53,12 @@ check "codex: uninstall leaves only the foreign hook" "$(jq -c . "$CODEX_FILE")"
 mkdir -p "$HOME/.cursor"
 echo '{"version":1,"hooks":{"beforeShellExecution":[{"command":"./theirs.sh","matcher":"curl"}]}}' > "$CURSOR_FILE"
 q bash "$ROOT/providers/cursor/install-hooks.sh"
-check "cursor: 3 owned beforeShellExecution entries + foreign" "$(jq '.hooks.beforeShellExecution | length' "$CURSOR_FILE")" "4"
+check "cursor: 4 owned beforeShellExecution entries + foreign" "$(jq '.hooks.beforeShellExecution | length' "$CURSOR_FILE")" "5"
 check "cursor: flat entry shape" \
   "$(jq -c '.hooks.beforeShellExecution[] | select(.command | endswith("# aw:detect-secrets"))' "$CURSOR_FILE")" \
   "$(jq -nc --arg c "'$AWH/adapters/cursor.sh' '$AWH/detect-secrets.sh' # aw:detect-secrets" '{command:$c}')"
 check "cursor: rtk on preToolUse(Shell)" "$(jq -r '.hooks.preToolUse[] | select(.command | endswith("# aw:rtk-rewrite")) | .matcher' "$CURSOR_FILE")" "Shell"
-check "cursor: sessionStart context hooks" "$(jq '.hooks.sessionStart | length' "$CURSOR_FILE")" "2"
+check "cursor: sessionStart context hooks" "$(jq '.hooks.sessionStart | length' "$CURSOR_FILE")" "1"
 check "cursor: version kept at 1" "$(jq '.version' "$CURSOR_FILE")" "1"
 snap="$(jq -Sc . "$CURSOR_FILE")"
 q bash "$ROOT/providers/cursor/install-hooks.sh"
@@ -73,9 +73,9 @@ check "cursor: uninstall leaves only the foreign hook" "$(jq -c . "$CURSOR_FILE"
 CD="$WORK/claude"; mkdir -p "$CD"; echo '{}' > "$CD/settings.json"
 q env CLAUDE_DIR="$CD" bash "$ROOT/providers/claude/install-hooks.sh"
 check "claude: Bash safety group" "$(jq -c '[.hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[].command]' "$CD/settings.json")" \
-  '["~/.claude/hooks/block-destructive.sh","~/.claude/hooks/block-push-main.sh","~/.claude/hooks/detect-secrets.sh","~/.claude/hooks/rtk-rewrite.sh"]'
-check "claude: SessionStart git-context then prism-context" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' "$CD/settings.json")" \
-  '["~/.claude/hooks/git-context.sh","~/.claude/hooks/prism-context.sh"]'
+  '["~/.claude/hooks/block-destructive.sh","~/.claude/hooks/block-push-main.sh","~/.claude/hooks/block-worktree-add.sh","~/.claude/hooks/detect-secrets.sh","~/.claude/hooks/rtk-rewrite.sh"]'
+check "claude: SessionStart git-context" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' "$CD/settings.json")" \
+  '["~/.claude/hooks/git-context.sh"]'
 check "claude: scripts copied to CLAUDE_DIR/hooks" "$([ -x "$CD/hooks/done-gate.sh" ] && echo y)" "y"
 check "claude: HOOK-FAILOPEN logger installed next to the hooks" "$([ -f "$CD/hooks/lib/failopen.sh" ] && echo y)" "y"
 # Hook cost records (issue 4256): the writer, the wrapper and the version stamp land next to the hooks; the safety group
@@ -99,7 +99,7 @@ printf '#!/usr/bin/env bash\n' > "$CL/hooks/bridge-context.sh"
 echo '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"~/.claude/hooks/bridge-context.sh"}]},{"hooks":[{"type":"command","command":"/opt/theirs.sh"},{"type":"command","command":"~/.claude/hooks/bridge-context.sh"}]}]}}' > "$CL/settings.json"
 q env CLAUDE_DIR="$CL" bash "$ROOT/providers/claude/install-hooks.sh"
 check "claude: legacy bridge-context entries removed, foreign kept" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' "$CL/settings.json")" \
-  '["/opt/theirs.sh","~/.claude/hooks/git-context.sh","~/.claude/hooks/prism-context.sh"]'
+  '["/opt/theirs.sh","~/.claude/hooks/git-context.sh"]'
 check "claude: legacy bridge-context.sh copy removed" "$([ -e "$CL/hooks/bridge-context.sh" ] && echo present || echo absent)" "absent"
 snap="$(jq -Sc . "$CL/settings.json")"
 q env CLAUDE_DIR="$CL" bash "$ROOT/providers/claude/install-hooks.sh"
@@ -221,4 +221,81 @@ q bash "$ROOT/scripts/probe.sh" --provider cursor off
 check "probe cursor: off removes everything" "$(jq -c '.hooks' "$CURSOR_FILE")" '{}'
 check "probe claude (default) untouched by provider runs" "$([ -e "$HOME/.claude/settings.json" ] && echo touched || echo untouched)" "untouched"
 
-exit $fail
+# ---------------- antigravity (named hooks in ~/.gemini/config/hooks.json) ----------------
+AGY_FILE="$HOME/.gemini/config/hooks.json"
+mkdir -p "$HOME/.gemini/config"
+echo '{"theirs":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./theirs.sh"}]}]}}' > "$AGY_FILE"
+q bash "$ROOT/providers/antigravity/install-hooks.sh"
+check "antigravity: one named hook per owned script" \
+  "$(jq -r '[keys[] | select(startswith("aw:"))] | sort | join(",")' "$AGY_FILE")" \
+  "aw:block-destructive,aw:block-push-main,aw:block-worktree-add,aw:detect-secrets,aw:evolution-agy,aw:git-context,aw:rtk-rewrite"
+check "antigravity: PreToolUse entry on run_command through the adapter" \
+  "$(jq -c '."aw:block-destructive".PreToolUse' "$AGY_FILE")" \
+  "$(jq -nc --arg c "'$AWH/adapters/antigravity.sh' '$AWH/block-destructive.sh' # aw:block-destructive" '[{matcher:"run_command",hooks:[{type:"command",command:$c}]}]')"
+check "antigravity: SessionStart has no matcher group" "$(jq -r '."aw:git-context".SessionStart[0] | has("matcher")' "$AGY_FILE")" "false"
+check "antigravity: foreign hook kept" "$(jq -c '.theirs' "$AGY_FILE")" '{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./theirs.sh"}]}]}'
+snap="$(jq -Sc . "$AGY_FILE")"
+q bash "$ROOT/providers/antigravity/install-hooks.sh"
+check "antigravity: reinstall is idempotent" "$(jq -Sc . "$AGY_FILE")" "$snap"
+cmd="$(jq -r '."aw:block-push-main".PreToolUse[0].hooks[0].command' "$AGY_FILE")"
+out="$(jq -nc --arg cwd "$WORK" '{conversationId:"c",cwd:$cwd,hookEventName:"PreToolUse",toolCall:{id:"1",name:"run_command",args:{CommandLine:"git push origin main"}}}' | sh -c "$cmd" 2> /dev/null)"
+check "antigravity: installed command denies push to main" "$(printf '%s' "$out" | jq -r .decision)" "deny"
+q bash "$ROOT/providers/antigravity/install-hooks.sh" --uninstall
+check "antigravity: uninstall leaves only the foreign hook" "$(jq -c . "$AGY_FILE")" '{"theirs":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./theirs.sh"}]}]}}'
+
+# Antigravity lever hooks: judge-health + sindri-nudge (SessionStart), done-gate (Stop), external-write-guard (PreToolUse) +
+# turn-origin (PreInvocation). Others stay refused for antigravity.
+q bash "$ROOT/providers/antigravity/install-hooks.sh"
+for s in install-judge-hooks install-sindri-hooks install-done-gate install-external-write-guard; do
+  q bash "$ROOT/scripts/$s.sh" --provider antigravity
+done
+check "antigravity levers: named hooks added" \
+  "$(jq -r '[keys[] | select(startswith("aw:"))] | sort | join(",")' "$AGY_FILE")" \
+  "aw:block-destructive,aw:block-push-main,aw:block-worktree-add,aw:detect-secrets,aw:done-gate,aw:evolution-agy,aw:external-write-guard,aw:git-context,aw:judge-health,aw:rtk-rewrite,aw:sindri-nudge,aw:turn-origin"
+check "antigravity levers: judge-health and sindri-nudge are bare SessionStart handlers" \
+  "$(jq -c '[."aw:judge-health".SessionStart[0].command, ."aw:sindri-nudge".SessionStart[0].command | endswith("# aw:judge-health") or endswith("# aw:sindri-nudge")]' "$AGY_FILE")" "[true,true]"
+check "antigravity levers: done-gate on Stop with a 25s timeout" "$(jq -c '."aw:done-gate".Stop[0].timeout' "$AGY_FILE")" "25"
+check "antigravity levers: external-write-guard matches every tool" "$(jq -r '."aw:external-write-guard".PreToolUse[0].matcher' "$AGY_FILE")" "*"
+check "antigravity levers: turn-origin runs on PreInvocation" "$(jq -r '."aw:turn-origin" | keys | join(",")' "$AGY_FILE")" "PreInvocation"
+check "antigravity levers: no UserPromptSubmit lever (prompt-sort, sindri-tasks) installed" \
+  "$(jq -r '[.[] | keys[]] | map(select(. == "UserPromptSubmit")) | length' "$AGY_FILE")" "0"
+snap="$(jq -Sc . "$AGY_FILE")"
+for s in install-judge-hooks install-sindri-hooks install-done-gate install-external-write-guard; do
+  q bash "$ROOT/scripts/$s.sh" --provider antigravity
+done
+check "antigravity levers: reinstall is idempotent" "$(jq -Sc . "$AGY_FILE")" "$snap"
+check "antigravity levers: an unmapped lever installer still refuses antigravity" "$(bash "$ROOT/scripts/install-retry-guard.sh" --provider antigravity > /dev/null 2>&1; echo $?)" "1"
+for s in install-done-gate install-external-write-guard; do q bash "$ROOT/scripts/$s.sh" --provider antigravity --uninstall; done
+check "antigravity levers: uninstall drops done-gate, external-write-guard and turn-origin" \
+  "$(jq -r '[keys[] | select(. == "aw:done-gate" or . == "aw:external-write-guard" or . == "aw:turn-origin")] | length' "$AGY_FILE")" "0"
+q bash "$ROOT/providers/antigravity/install-hooks.sh" --uninstall
+jq 'del(."aw:judge-health", ."aw:sindri-nudge")' "$AGY_FILE" > "$AGY_FILE.tmp" && mv "$AGY_FILE.tmp" "$AGY_FILE"
+
+# Upgrade removes Prism's startup and prompt hooks, including mixed groups.
+# Fresh-install assertions cannot catch stale commands surviving an upgrade.
+for provider in claude codex cursor antigravity; do
+  UPGRADE="$WORK/upgrade-$provider"
+  mkdir -p "$UPGRADE/hooks"
+  printf 'retired hook\n' > "$UPGRADE/hooks/prism-context.sh"
+  config="$UPGRADE/hooks.json"
+  if [ "$provider" = antigravity ]; then
+    echo '{"prism-context":{"SessionStart":[{"type":"command","command":"~/.gemini/hooks/prism-context.sh"}]},"mine":{"enabled":true,"SessionStart":[{"type":"command","command":"keep-start","timeout":9},{"type":"command","command":"old # aw:prism-context"}],"PreInvocation":[{"type":"command","command":"python3 /home/user/.gemini/hooks/prism-route/on_prompt.py --v3"},{"type":"command","command":"keep-prompt"}]}}' > "$config"
+  elif [ "$provider" = cursor ]; then
+    echo '{"version":1,"hooks":{"sessionStart":[{"command":"old # aw:prism-context"},{"command":"keep-start","timeout":9}],"beforeSubmitPrompt":[{"command":"python3 /home/user/.cursor/hooks/prism-route/on_prompt.py --v3"},{"command":"keep-prompt"}]}}' > "$config"
+  else
+    echo '{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"~/.claude/hooks/prism-context.sh"},{"type":"command","command":"python3 /home/user/.codex/hooks/prism-route/on_prompt.py --v5"},{"type":"command","command":"keep-start","timeout":9}]}],"UserPromptSubmit":[{"hooks":[{"type":"command","command":"python3 /home/user/.claude/hooks/prism-route/on_prompt.py --v3"},{"type":"command","command":"keep-prompt"}]}]}}' > "$config"
+  fi
+  before="$(cat "$config")"
+  q env AW_DRY_RUN=1 SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" ANTIGRAVITY_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
+  check "$provider: retirement dry-run succeeds" "$?" "0"
+  check "$provider: retirement dry-run leaves settings unchanged" "$(cat "$config")" "$before"
+  q env SETTINGS_FILE="$config" CLAUDE_DIR="$UPGRADE" CODEX_HOOKS_FILE="$config" CURSOR_HOOKS_FILE="$config" ANTIGRAVITY_HOOKS_FILE="$config" AW_HOOKS_DIR="$UPGRADE/hooks" bash "$ROOT/providers/$provider/install-hooks.sh"
+  check "$provider: upgrade succeeds" "$?" "0"
+  check "$provider: upgrade removes Prism commands" "$(jq '[.. | objects | .command? // empty | select(contains("prism"))] | length' "$config")" "0"
+  check "$provider: upgrade preserves unrelated hooks and timeout" "$(jq '[.. | objects | select(.command? == "keep-start" and .timeout == 9), select(.command? == "keep-prompt")] | length' "$config")" "2"
+  check "$provider: upgrade removes retired script" "$([ -e "$UPGRADE/hooks/prism-context.sh" ] && echo exists || echo absent)" "absent"
+done
+check "antigravity: a named hook left empty by the retire is dropped" "$(jq -r 'has("prism-context")' "$WORK/upgrade-antigravity/hooks.json")" "false"
+
+
+exit "$fail"

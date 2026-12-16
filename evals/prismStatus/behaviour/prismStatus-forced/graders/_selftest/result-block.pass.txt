@@ -1,3 +1,0 @@
-```aw-result
-{"skill": "prismStatus", "dashboard": "ok", "mcp": "ok"}
-```

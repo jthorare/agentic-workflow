@@ -211,16 +211,16 @@ internal sealed partial class BuildMapService(
 
         var wanted = Journeys.Cap(listed.Value.Where(p => Readable(repo, wants, p)));
         var files = new List<RepoFile>(wanted.Count);
-        foreach (var path in wanted)
+        foreach (var paths in wanted.Chunk(ProgressEvery))
         {
-            var text = await inputs.Repos.Read(repo, head.Value, path, cancellationToken).ConfigureAwait(false);
-            if (text.IsError)
+            var batch = await inputs.Repos.ReadBatch(repo, head.Value, paths, cancellationToken).ConfigureAwait(false);
+            if (batch.IsError)
             {
-                return text.Error;
+                return batch.Error;
             }
 
-            files.Add(new RepoFile(path, text.Value));
-            if (files.Count % ProgressEvery == 0 && files.Count < wanted.Count)
+            files.AddRange(batch.Value);
+            if (files.Count < wanted.Count)
             {
                 Tell(progress, files.Count, wanted.Count);
             }

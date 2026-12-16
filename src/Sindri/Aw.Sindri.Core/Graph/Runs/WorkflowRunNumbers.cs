@@ -16,6 +16,12 @@ public static class WorkflowRunNumbers
     /// <summary>The trigger kind of a re-run from a step.</summary>
     public const string Rerun = "rerun";
 
+    /// <summary>The first occurrence of the test band: a test a person or an agent starts counts from here, above every nine-digit live occurrence (spec 2026-11-12 §3.2).</summary>
+    public const int TestFirst = 1_000_000_000;
+
+    /// <summary>The last occurrence of that band; 2,000,000,000 and up is for a test callee.</summary>
+    public const int TestLast = 1_999_999_999;
+
     /// <summary>One more than the highest occurrence of the workflow's live manual runs and re-runs, over every revision; 1 when it has none.</summary>
     /// <param name="runs">The runs.</param>
     /// <param name="workflow">The workflow.</param>

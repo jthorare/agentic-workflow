@@ -36,10 +36,10 @@ The first 3 rules hold in 80% of explanation sentences (the rest carry tone). Th
 - Active voice, simple tenses. Keep "the", "a", "this". No noun stack over 3 words.
 - One word per meaning: pick a term and keep it. No vague verbs ("handle", "manage"). Say the action.
 - Steps go in a numbered list.
-- A flow, architecture, state or before / after: draw it in tldraw (`skills/system-design/scripts/draw_diagrams.mjs`);
+- A flow, architecture, state or before / after: draw it in tldraw (toolkit's `skills/system-design/scripts/draw_diagrams.mjs`);
   Mermaid only when tldraw isn't running.
 
-## Examples (all 16 in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/voice/reply-examples.md`: read it before a long or complex reply)
+## Examples (all 15 in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/voice/reply-examples.md`: read it before a long or complex reply)
 ✗ The issue stems from a race condition in the idempotency layer under horizontal scaling.
 ✓ It's the retry, not the save. The browser resends after 10s, the "seen this request" cache is per pod and prod
 runs 8, so the resend hits a pod that never saw it and inserts again -> `orders_pkey` error. Fix: keep request

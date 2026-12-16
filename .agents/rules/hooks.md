@@ -11,7 +11,7 @@ alwaysApply: false
 
 # Hooks Rules
 
-Safety hooks run automatically via each provider's hook system (Claude Code, Codex, Cursor). Hook logic is written once in `config/hooks/*.sh` against the Claude Code protocol (JSON on stdin, exit 2 = deny). Claude Code runs those scripts directly; for Codex and Cursor an adapter translates the host's hook I/O to that protocol. The full event mapping (including unmapped levers) is in `config/hooks/adapters/README.md`.
+Safety hooks run automatically via each provider's hook system (Claude Code, Codex, Cursor, Antigravity). Hook logic is written once in `config/hooks/*.sh` against the Claude Code protocol (JSON on stdin, exit 2 = deny). Claude Code runs those scripts directly; for Codex, Cursor and Antigravity an adapter translates the host's hook I/O to that protocol. The full event mapping (including unmapped levers) is in `config/hooks/adapters/README.md`.
 
 ## Per-Provider Adapters
 
@@ -20,8 +20,9 @@ Safety hooks run automatically via each provider's hook system (Claude Code, Cod
 | Claude Code | `~/.claude/settings.json` `hooks` (`PreToolUse`, `SessionStart`, …) | none — canonical scripts run directly from `~/.claude/hooks/` | `providers/claude/install-hooks.sh` |
 | Codex | `~/.codex/hooks.json` | `config/hooks/adapters/codex.sh` | `providers/codex/install-hooks.sh` |
 | Cursor | `~/.cursor/hooks.json` (`beforeShellExecution`, `sessionStart`, `stop`, …) | `config/hooks/adapters/cursor.sh` | `providers/cursor/install-hooks.sh` |
+| Antigravity | `~/.gemini/config/hooks.json` (named hooks: `PreToolUse`, `SessionStart`, `PreInvocation`, `Stop`, …) | `config/hooks/adapters/antigravity.sh` | `providers/antigravity/install-hooks.sh` |
 
-An adapter reads the host's stdin, normalizes it to `{"tool_name": "...", "tool_input": {...}}`, `cd`s to the session's working directory, exports `AW_PROVIDER=codex|cursor`, runs the canonical hook, and maps its exit code/stdout back to the host's allow/deny response. `config/hooks/adapters/common.sh` holds shared parsing; `install-lib.sh` holds the install helpers (`aw_hooks_init`, `aw_hooks_stage`, `aw_hook_set`, `aw_hook_unset`).
+An adapter reads the host's stdin, normalizes it to `{"tool_name": "...", "tool_input": {...}}`, `cd`s to the session's working directory, exports `AW_PROVIDER=codex|cursor|antigravity`, runs the canonical hook, and maps its exit code/stdout back to the host's allow/deny response. `config/hooks/adapters/common.sh` holds shared parsing; `install-lib.sh` holds the install helpers (`aw_hooks_init`, `aw_hooks_stage`, `aw_hook_set`, `aw_hook_unset`).
 
 Put provider-specific parsing in the adapter, not the canonical hook. The one exception is data the adapter can't provide from stdin. For example, `context-guard.sh` falls back to Codex rollout `token_count` lines when the transcript has no Claude `assistant` line, and `done-gate.sh` falls back to `last_assistant_message`. Such fallbacks must leave Claude Code behavior unchanged. List every one of them in the adapters README.
 
@@ -30,7 +31,8 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 **Provider facts:**
 - **Codex** only runs hooks you have trusted. After installing, open `codex`, run `/hooks`, and trust the `aw:*` entries. Codex stores trust in `config.toml` as `[hooks.state."<hooks.json>:<event>:<group>:<handler>"] trusted_hash`, a key by position and a hash of the matcher, command text and timeout. So an installer must never move an entry or reword its command: `merge_hook` replaces an owned entry in place, and `aw_hook_set` quotes the adapter and script paths the same way for every installer. Change what a hook does by editing the script behind its path, not the command line; a changed command needs trust again (`providers/tests/codex-hooks-stable.test.sh`).
 - **Cursor** runs user hooks from `~/.cursor/`, so the adapter `cd`s to `cwd` → `workspace_roots[0]` → `$CURSOR_PROJECT_DIR`. Cursor blocks the action when a hook returns invalid or missing JSON, so the adapter always prints valid JSON and falls back to `allow` on its own errors.
-- Codex and Cursor copies of the scripts go to `~/.agentic-workflow/hooks/` (with `adapters/` and `lib/locks.sh`). Every entry ends in `# aw:<id>`, and `config/lib/merge-hook.sh` only touches entries carrying its own tag.
+- **Antigravity** (`agy`) denies a tool when a PreToolUse hook prints `{}` or nothing, so its adapter always prints `{"decision": …}` and falls back to `allow` on its own errors. Only the base hooks are installed; lever installers skip it.
+- Codex, Cursor and Antigravity copies of the scripts go to `~/.agentic-workflow/hooks/` (with `adapters/` and `lib/locks.sh`). Every entry ends in `# aw:<id>`, and `config/lib/merge-hook.sh` only touches entries carrying its own tag.
 
 ## PreToolUse Hooks (matcher: `Bash`; Cursor: `beforeShellExecution`)
 
@@ -38,17 +40,17 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 |------|--------|------------|
 | `block-destructive.sh` | `rm -rf`, `git reset --hard`, `git push --force` (not `--force-with-lease`), `git checkout .`, `git clean -f` | Use safer alternatives (trash, stash, etc.) |
 | `block-push-main.sh` | `git push` to main/master (explicit ref or implicit via current branch) | Create a feature branch and open a PR |
+| `block-worktree-add.sh` | `git worktree add` inside a clove-managed repo (when `clove` is on PATH) | Use `clove new <branch> --json` instead |
 | `detect-secrets.sh` | AWS keys (`AKIA...`), GitHub tokens (`ghp_/gho_/ghs_`), Bearer tokens in curl, secret env var assignments (>20 chars) | Use `.env` files, secrets manager, or `gh auth login` |
 | `rtk-rewrite.sh` | Rewrites eligible commands (`git`, `vitest`, `npm test`, `tsc`, `eslint`, `cargo`, `next build`) to `rtk <command>` for token compression | — |
 
-`rtk-rewrite.sh` runs 4th in the Bash chain — after all three safety hooks — so safety checks always see the original unmodified command.
+`rtk-rewrite.sh` runs last in the Bash chain — after the safety hooks — so safety checks always see the original unmodified command.
 
 ## SessionStart Hooks
 
 | Hook | Outputs |
 |------|---------|
 | `git-context.sh` | Current branch, last 5 commits, working tree status, and one `Commands: N in .agentic-workflow/commands.json; find one with: aw-commands search <words>` line when the repo has a command catalog (#4221; nothing without jq or for a file that isn't JSON) |
-| `prism-context.sh` | One-line warning if prism-mcp dashboard at `PRISM_DASHBOARD_PORT` (default 7180) is unreachable; silent on success |
 | `sindri-nudge.sh` | One line when the session's repo is not in the approved sindri profile; silent otherwise; bounded by `AW_SINDRI_NUDGE_BUDGET_MS` |
 
 `providers/claude/install-hooks.sh` also removes the SessionStart entry and `~/.claude/hooks/` copy of the retired `bridge-context.sh` hook left by older installs.
@@ -73,10 +75,10 @@ All hook scripts live in `config/hooks/`:
 |------|------|---------|
 | `block-destructive.sh` | PreToolUse | `Bash` |
 | `block-push-main.sh` | PreToolUse | `Bash` |
+| `block-worktree-add.sh` | PreToolUse | `Bash` |
 | `detect-secrets.sh` | PreToolUse | `Bash` |
 | `rtk-rewrite.sh` | PreToolUse | `Bash` |
 | `git-context.sh` | SessionStart | — |
-| `prism-context.sh` | SessionStart | — |
 | `sindri-nudge.sh` | SessionStart | — |
 | `sindri-tasks.sh` | UserPromptSubmit (Claude Code; Codex through the adapter; Cursor: none) | — |
 | `prompt-sort.sh` | UserPromptSubmit | — |
@@ -96,7 +98,7 @@ Each provider's `install-hooks.sh` installs them by copying, not symlinking, so 
 
 `providers/{claude,codex}/install-hooks.sh --target-dir DIR` installs into DIR as an agent config home (a separate-login home, SB-8): `DIR/settings.json` or `DIR/hooks.json`, scripts under `DIR/hooks/`, and command strings that name `DIR/hooks`. The owner's `~/.claude`, `~/.codex` and state dir are not touched; a missing DIR exits 2 with usage. Test: `providers/tests/install-hooks-target.test.sh`.
 
-Tests (all run under a temp `HOME`): `config/hooks/tests/{codex-adapter,cursor-adapter,failopen,provider-install-hooks,probe-log,judge-health,sindri-nudge,sindri-tasks,meta-hooks,fleet-state,hook-inventory}.test.sh`, plus `config/lib/tests/{prompt-sort,install-prompt-sort,trait-check,install-trait-check}.test.sh` (run through the `config/lib/tests/*.test.sh` glob).
+Tests (all run under a temp `HOME`): `config/hooks/tests/{codex-adapter,cursor-adapter,antigravity-adapter,failopen,provider-install-hooks,probe-log,judge-health,sindri-nudge,sindri-tasks,meta-hooks,fleet-state,hook-inventory}.test.sh`, plus `config/lib/tests/{prompt-sort,install-prompt-sort,trait-check,install-trait-check}.test.sh` (run through the `config/lib/tests/*.test.sh` glob).
 
 ## Hook cost records
 
@@ -218,7 +220,7 @@ is on exec. A hook test for a new input path adds a 200 KB row. Short text a hoo
 
 `probe-log.sh <Event>` appends raw hook stdin to `~/.agentic-workflow/probe/<Event>.jsonl`. It prints nothing and always exits 0. `scripts/probe.sh on|off|status` installs and removes it on `UserPromptSubmit`, `Stop`, `SubagentStop`, `TeammateIdle`, `SubagentStart`, `PermissionRequest`, `Notification`, `SessionStart`, `SessionEnd`, and `PreToolUse`/`PostToolUse` (matcher `Agent|SendMessage`). The last four are the aw:fleet hook's events (a payload change shows up in the probe log first); `tests/fixtures/fleet-input/` holds real scrubbed payloads of them. Every probe command ends in `# aw:probe`, and `config/lib/merge-hook.sh` only ever touches commands with its own tag. `scripts/probe.sh --provider codex|cursor on|off|status` installs the Codex/Cursor equivalents (no TeammateIdle; Cursor entries use the adapter's `--raw` mode) and logs to `probe/<provider>/`.
 
-`prompt-sort.sh` (`# aw:prompt-sort`) is the prompt sorter's UserPromptSubmit hook. It sorts the real prompt with `judge prompt-sort` (one Jev request), prints a scaffold note only when a scaffold switch is on and fires, never prints skill names (Prism's `prism-route` hook owns skill routing), always exits 0, and ends itself after `AW_PROMPT_SORT_BUDGET_MS` of wall-clock time (default 4000, counted from the hook's start): a watchdog kills the script and the judge under it and logs `timeout` to the fail-open log. Host timeout 10 s (Claude Code and Codex), a backstop the budget ends well before. A non-zero exit or crash of the judge is swallowed. Skips machine text, slash commands and `AW_JUDGE_CHILD`. Install opt-out: `AW_NO_PROMPT_SORT=1`.
+`prompt-sort.sh` (`# aw:prompt-sort`) is the prompt sorter's UserPromptSubmit hook. It sorts the real prompt with `judge prompt-sort` (one Jev request), prints a scaffold note only when a scaffold switch is on and fires, never prints skill names, always exits 0, and ends itself after `AW_PROMPT_SORT_BUDGET_MS` of wall-clock time (default 4000, counted from the hook's start): a watchdog kills the script and the judge under it and logs `timeout` to the fail-open log. Host timeout 10 s (Claude Code and Codex), a backstop the budget ends well before. A non-zero exit or crash of the judge is swallowed. Skips machine text, slash commands and `AW_JUDGE_CHILD`. Install opt-out: `AW_NO_PROMPT_SORT=1`.
 
 `sindri-nudge.sh` (`# aw:sindri-nudge`) is installed by `scripts/install-sindri-hooks.sh --provider X` (the providers run it, because the C# Sindri is always installed). It runs `sindri repo status --nudge`, which reads the approved profile read-only and never writes the ledger, prints at most one line, kills the CLI after `AW_SINDRI_NUDGE_BUDGET_MS` (default 4000, logging `timeout`), always exits 0, and is silent outside git, without sindri, before any approval, for an onboarded repo (a linked worktree counts), on any error, and for `AW_JUDGE_CHILD` / `AW_SINDRI_CHILD` sessions.
 

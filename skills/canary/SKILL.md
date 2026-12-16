@@ -2,21 +2,21 @@
 name: canary
 description: "Use when a deploy just went out and someone wants to know whether prod is okay: error rate climbing, latency creeping up, odd log lines, or a smoke probe failing after release. Watches those for a window against the pre-deploy numbers and returns HEALTHY, DEGRADED or UNHEALTHY. Not for shipping or deploying itself (shipRelease, landAndDeploy)."
 argument-hint: "[release-id] [--duration <sec>] [--setup]"
-allowed-tools: Bash, Read, Write, Skill, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash, Read, Write, Skill, Agent, AskUserQuestion
 ---
 
 # Canary — Post-Deploy Monitoring
 
-Watches prod error rate, latency, logs, and custom probes for a configurable window after deploy. Returns a verdict that drives the next-step chain.
+Watches prod error rate, latency, logs, and custom probes for a configurable window after deploy. Returns a verdict that drives the next-step chain. It never rolls a deploy back on its own: a rollback is the person's call.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
 ## Overview
 
-Reads `.agentic-workflow/canary.json` for monitoring URLs and probes. Runs minute-by-minute checks for `duration` seconds (default 900 = 15 min). Computes a verdict: HEALTHY, DEGRADED, or UNHEALTHY. Writes a timeline to `releases/<release-id>/canary.md`. On HEALTHY, auto-chains `/syncDocs`. On DEGRADED, warns and stops. On UNHEALTHY, alerts and suggests `/rootCause` — does NOT auto-chain (human decides next step).
+Reads `.agentic-workflow/canary.json` for monitoring URLs, MCP queries and probes. A background subagent runs the minute-by-minute checks for `duration` seconds (default 900 = 15 min). Computes a verdict: HEALTHY, DEGRADED, or UNHEALTHY. Writes a timeline to `releases/<release-id>/canary.md`. On HEALTHY, auto-chains `/syncDocs`. On DEGRADED, warns and stops. On UNHEALTHY, alerts and suggests `/rootCause` — does NOT auto-chain (human decides next step).
 
 ## Inputs
 
@@ -42,6 +42,16 @@ Reads `.agentic-workflow/canary.json` for monitoring URLs and probes. Runs minut
   "customProbes": [
     { "name": "checkout-flow", "command": "npm run smoke:checkout", "critical": true }
   ],
+  "mcpProbes": [
+    { "name": "api-5xx", "kind": "errorRate", "tool": "grafana/query_prometheus",
+      "args": { "datasourceUid": "prom-main", "queryType": "instant",
+                "expr": "100 * sum(rate(http_requests_total{job=\"api\",code=~\"5..\"}[1m])) / sum(rate(http_requests_total{job=\"api\"}[1m]))" } },
+    { "name": "api-p95", "kind": "p95", "tool": "grafana/query_prometheus",
+      "args": { "datasourceUid": "prom-main", "queryType": "instant",
+                "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"api\"}[1m])))" } },
+    { "name": "api-panics", "kind": "logs", "tool": "grafana/query_loki_logs",
+      "args": { "datasourceUid": "loki-main", "logql": "{app=\"api\"} |~ \"panic|FATAL\"", "limit": 50 } }
+  ],
   "thresholds": {
     "errorRateDegradedMultiplier": 2,
     "errorRateUnhealthyMultiplier": 5,
@@ -56,6 +66,13 @@ Reads `.agentic-workflow/canary.json` for monitoring URLs and probes. Runs minut
 - `logSource` — shell command that prints recent log lines (last 60s).
 - `logAnomalyPatterns` — substrings/regexes that mark a critical log anomaly.
 - `customProbes[]` — extra checks. `critical:true` failures bump verdict to UNHEALTHY.
+- `mcpProbes[]` — optional. Each entry calls one MCP tool per probe minute (`mcp: <server>/<tool>`, mapped per `_shared/capabilities.md`) with `args` as written. Without the key, canary behaves as before. Fields:
+  - `name` — the label in the timeline.
+  - `tool` — `grafana/query_prometheus` or `grafana/query_loki_logs` (the Grafana MCP server), or another MCP tool that returns a number or log lines.
+  - `kind` — what the answer feeds: `errorRate` (a percentage, read in place of `errorRateUrl`), `p95` (milliseconds, read in place of `latencyUrl`'s p95) or `logs` (every returned line counts as one log anomaly, read alongside `logSource`).
+  - `args` — the tool's arguments, passed unchanged.
+  - When both a URL and an `mcpProbes` entry give the same metric, the URL wins and the timeline notes the MCP value beside it.
+  - An MCP server that is not connected in this session marks its probes `unavailable` in every row and in Triggers. It never counts as a pass.
 - `thresholds` — multipliers vs pre-deploy baseline. Captured from first probe minute.
 
 ## --setup Wizard
@@ -68,6 +85,7 @@ When invoked with `--setup`, **Ask the user** (one question per call):
 4. Log source command (default `kubectl logs deploy/api --since=60s`; can be empty)
 5. Log anomaly patterns (comma-separated; common defaults: `FATAL,OOMKilled,panic:`)
 6. Custom probe name + command + critical? (loop until user says done)
+7. MCP probes (optional): for each, the name, the MCP tool, the kind (`errorRate`, `p95`, `logs`) and the query (loop until user says done)
 
 Write `.agentic-workflow/canary.json`. Exit without monitoring.
 
@@ -90,15 +108,25 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
 5. Determine duration (`--duration` arg > config `duration` > default 900).
 
 6. Resolve baseline values (**pre-deploy first**):
-   - Read `releases/<release-id>/baseline.json` (persisted by `/landAndDeploy` **before** it deployed) → `baseline.error_rate`, `baseline.p95`, `baseline.log_anomaly_count`.
+   - Read `releases/<release-id>/baseline.json` (persisted by `/landAndDeploy` **before** it deployed) → `baseline.error_rate`, `baseline.p95`, `baseline.log_anomaly_count`. When it has `"late": true` (a `ci-deploy` repo where the PR was already merged), print: "baseline was sampled after the merge; the new build may already be in it."
    - **Fallback:** if the file is missing (standalone deploy, older landAndDeploy), use the first probe minute's values and print a warning: "no pre-deploy baseline found — using post-deploy first-minute values; a regression introduced by this deploy may be masked."
 
-7. Probe loop — every 60 s for `ceil(duration / 60)` iterations (so the final tail is probed even when duration isn't a multiple of 60):
-   - Fetch `errorRateUrl` → current error rate
-   - Fetch `latencyUrl` → current p50/p95/p99
+7. Probe loop — every 60 s for `ceil(duration / 60)` iterations (so the final tail is probed even when duration isn't a multiple of 60). One iteration:
+   - Fetch `errorRateUrl` → current error rate (or the `errorRate` MCP probe when no URL is set)
+   - Fetch `latencyUrl` → current p50/p95/p99 (or the `p95` MCP probe when no URL is set)
    - If `logSource` set: run it; check stdout against `logAnomalyPatterns`. Record any matches.
+   - For each `mcpProbes[]` entry: call its tool with its `args`; record the value, the line count, or `unavailable`.
    - For each `customProbes[]`: run the command; record exit code + duration.
-   - Append a row to the timeline (in memory; written at the end).
+   - Append the row as one JSON line to `$AW_DIR/releases/<release-id>/canary-timeline.jsonl`.
+
+   **Who runs the loop.** A window over 120 s runs in a background subagent (the watcher), so the main session never fills with probe turns:
+   1. **Spawn a subagent** (tier: default) in the background with the config path, the baseline values, the duration, the timeline path, the Step 8 rules and the Step 9 template. What stays in the main session and what goes to the watcher follows `_shared/thin-orchestrator.md`. Per `_shared/parallel-dispatch.md` rule 5, it reports once, in its last message.
+   2. The watcher runs the iterations, computes the verdict (Step 8) and writes `canary.md` (Step 9).
+   3. It answers in the shape from `_shared/thin-orchestrator.md` "The subagent's answer", and nothing else: `verdict: HEALTHY | DEGRADED | UNHEALTHY`, `artifact:` the absolute `canary.md` path, and up to 5 tripped threshold or anomaly lines (none when HEALTHY).
+   4. The watcher only reads and probes. It never rolls back, re-deploys, edits the config or invokes another skill.
+   5. The main session reads that return, then goes to Step 10. It opens `canary.md` only to quote a trigger.
+
+   A window of 120 s or less, or a host with no subagent tool, runs the loop in the main session. There, use **Wait, then run again** from `_shared/capabilities.md` between iterations: one bounded shell call per iteration, never a tool call per probe.
 
 8. Compute verdict after the loop:
    - **UNHEALTHY** if ANY of:
@@ -110,6 +138,7 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
      - Error rate exceeded `baseline.error_rate * errorRateDegradedMultiplier`
      - p95 latency exceeded `baseline.p95 * latencyDegradedMultiplier`
      - Exactly one isolated log anomaly match occurred
+     - An MCP probe stayed `unavailable` for the whole window (the metric was never checked)
    - **HEALTHY** otherwise.
 
 9. Write `$AW_DIR/releases/<release-id>/canary.md`:
@@ -125,9 +154,9 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
    - Latency p95: <baseline> ms
 
    ## Timeline
-   | Minute | Error rate | p50 | p95 | p99 | Log anomalies | Probes |
-   |---|---|---|---|---|---|---|
-   | 1 | … | … | … | … | none | all pass |
+   | Minute | Error rate | p50 | p95 | p99 | Log anomalies | MCP probes | Probes |
+   |---|---|---|---|---|---|---|---|
+   | 1 | … | … | … | … | none | api-5xx 0.3, api-panics 0 | all pass |
    <…>
 
    ## Triggers
@@ -141,7 +170,7 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
 
 10. Branch on verdict:
     - **HEALTHY:** if `--skip-docs` was passed (directly or propagated from shipRelease/landAndDeploy), print "skipping /syncDocs auto-chain (--skip-docs)" and exit. Otherwise **Invoke skill `syncDocs`**, passing the release-id and `--since <merge-sha>` (from `deploy.md`) so docs-sync scopes to exactly this release.
-    - **DEGRADED:** print warning to stdout. Do NOT auto-chain.
+    - **DEGRADED:** print warning to stdout. Do NOT auto-chain and do NOT roll back; name the rollback path for the person to run.
     - **UNHEALTHY:** print alert and suggest `/rootCause`, passing **structured incident context** (rootCause's production-incident entry point) instead of a bare suggestion:
       ```json
       { "merge_sha": "<full-sha>", "release_id": "<release-id>",
@@ -153,6 +182,7 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
 ## Outputs
 
 - `$AW_DIR/releases/<release-id>/canary.md` — globbed by `/weeklyRetro` for release-health trends
+- `$AW_DIR/releases/<release-id>/canary-timeline.jsonl` — one JSON row per probe minute (the watcher's working file)
 - `.agentic-workflow/canary.json` (only on `--setup`)
 
 ## Git mode

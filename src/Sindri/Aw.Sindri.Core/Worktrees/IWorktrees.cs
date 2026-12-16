@@ -37,6 +37,6 @@ public interface IWorktrees
     /// </summary>
     /// <param name="path">The worktree's absolute path.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
-    /// <returns>Success; SND-WT-001 for a relative path; SND-WT-004 when the tree has uncommitted or untracked files (left as it is); SND-WT-003 when git fails.</returns>
+    /// <returns>Success; SND-WT-001 for a relative path; SND-WT-004 when the tree has uncommitted or untracked files, or (a clove clone) commits on no pushed branch (left as it is); SND-WT-003 when git or clove fails.</returns>
     public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken);
 }

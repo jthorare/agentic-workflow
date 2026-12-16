@@ -22,6 +22,9 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
     private readonly ConcurrentDictionary<LaunchId, (SandboxPlan Plan, AgentId Target)> _plans = new();
     private readonly ConcurrentDictionary<LaunchId, SessionId?> _sessions = new();
 
+    /// <summary>The repo's worktree root as the host resolves it ($AW_WORKTREE_ROOT, the profile's 'worktrees.root', the default), or null when there is none: the sandbox then trusts only the repo and '&lt;repo&gt;.clove'.</summary>
+    public Func<string, CancellationToken, ValueTask<string?>> WorktreeRoot { get; init; } = static (_, _) => ValueTask.FromResult<string?>(null);
+
     /// <inheritdoc/>
     public async ValueTask<Result<SandboxRequest>> Request(LaunchRequest request, SessionId? chosenSession, CancellationToken cancellationToken)
     {
@@ -48,7 +51,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var skill = await SkillEnvironment(request, run, cancellationToken).ConfigureAwait(false);
         var built = new SandboxRequest(
             request.Launch, request.Item, request.Agent, repo, request.Instance,
-            new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)),
+            new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)) { Facts = SandboxFactProbe.Probe(request.RepoPath, common, request.Worktree, await WorktreeRoot(request.RepoPath, cancellationToken).ConfigureAwait(false)) },
             RunNamespace(request),
             request.Step?.Policy, request.Attended,
             request.StepTimeout, LongMax: request.Skill is null ? LongMax(loaded) : null, SlotHeld: false,   // why: a skill launch skips the longMax cap, its state timeout is the only bound (RCP-SKILL-001); the heavy-slot fact is not on the launch request
@@ -94,6 +97,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return prepared.Error;
         }
 
+        if (ConfigureAntigravity(request, repo, prepared.Value) is { } error)
+        {
+            return error;
+        }
+
         if (SkillGate(request, prepared.Value) is { } refused)
         {
             return refused;
@@ -101,6 +109,36 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
 
         var minted = await MintAgentToken(request, settings, repo, cancellationToken).ConfigureAwait(false);
         return minted.IsError ? minted.Error : prepared.Value;
+    }
+
+    private Error? ConfigureAntigravity(LaunchRequest request, RepoName repo, PreparedLogin login)
+    {
+        if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
+        {
+            var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
+            if (!StageAntigravityConfig(login, target, request.Launch))
+            {
+                logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
+                return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity MCP settings");
+            }
+        }
+
+        return null;
+    }
+
+    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchId launch)
+    {
+        try
+        {
+            var config = login.Handle.Value + "/config";
+            OwnerOnly.EnsureDirectory(config);
+            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, launch));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     // A skill launch's two checks (requires.yaml, and the agent home's SKILL.md against the loaded one) read the agent home this launch uses: a separate login's own folder, else the owner's.

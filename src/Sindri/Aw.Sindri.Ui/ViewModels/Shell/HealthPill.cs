@@ -11,8 +11,9 @@ internal sealed class HealthPill : ObservableObject
     // The views' own problems (stalled, replaying): the shell's banner says them once, and the pill's word is the state.
     private static readonly HashSet<string> _viewsCodes = new(["SND-VIEW-001", "SND-API-010"], StringComparer.Ordinal);
 
-    // The control plane's own problems (the views, the running build): only these keep the Control plane card's word off Healthy (#4035).
-    private static readonly HashSet<string> _processCodes = new(["SND-VIEW-001", "SND-API-010", "SND-BUILD-001"], StringComparer.Ordinal);
+    // The control plane's own problems (the views, the running build, stuck workflow instances): only these keep the Control plane card's word off Healthy (#4035).
+    // SND-ENGINE-002 is here on purpose (#4138): a workflow instance waiting on a signal with no timer means the engine the control plane runs is stuck, so the card says so.
+    private static readonly HashSet<string> _processCodes = new(["SND-VIEW-001", "SND-API-010", "SND-BUILD-001", "SND-ENGINE-002"], StringComparer.Ordinal);
 
     /// <summary>The state's glyph (§11.3): ✓ running, ⌛ stale, ✕ not running or unreadable; none while connecting.</summary>
     public StateGlyph Glyph
@@ -141,6 +142,7 @@ internal sealed class HealthPill : ObservableObject
         return (healthy, health) switch
         {
             (true, _) when profile.Unreadable => (StateGlyph.Warning, Labels.PillNeedsLook, false),
+            // "Not set up" on purpose (#4138): a missing profile is a setup step still to do, not a degraded service, so it never reads Degraded.
             (true, _) when profile.Missing => (StateGlyph.None, Labels.NotSetUp, false),
             (_, not null) => (Glyphs(health.Word), Labels.HealthWord(health.Word), healthy),
             _ => (StateGlyph.Ok, Labels.Running, true),

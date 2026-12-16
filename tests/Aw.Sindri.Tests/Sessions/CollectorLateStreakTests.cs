@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
@@ -11,7 +12,8 @@ namespace Aw.Sindri.Tests.Sessions;
 
 /// <summary>
 /// A source that is late on every pass is broken, not slow (#4649): from the third late pass in a row its row is a health problem that says since when.
-/// One on-time read starts the count again. The tmux read blocks until released; an abandoned read keeps later passes late without a second read.
+/// One on-time read starts the count again; a pass that doesn't read the source leaves its count alone (#4735). The tmux read blocks until released; an
+/// abandoned read keeps later passes late without a second read.
 /// </summary>
 public sealed class CollectorLateStreakTests
 {
@@ -23,6 +25,7 @@ public sealed class CollectorLateStreakTests
     {
         var tmux = new SwitchTmux();
         var c = Harness(tmux);
+        var counted = c.Now + _budget;   // the first late pass is counted when it ends, at tmux's deadline
 
         await LatePass(c, tmux);
         await LatePass(c, tmux);
@@ -31,7 +34,44 @@ public sealed class CollectorLateStreakTests
 
         var health = Assert.Single(SessionHealth.Problems(c.Snapshot.Current!.Problems));
         Assert.Equal("SND-SESSION-001", health.Code);
-        Assert.Contains("The tmux source has been too slow since", health.Text, StringComparison.Ordinal);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"The tmux source has been too slow since {counted.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC"), health.Text);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pass_that_does_not_read_the_source_leaves_its_count_alone()
+    {
+        var tmux = new SwitchTmux();
+        var table = new FakeProcessTable();
+        var c = Harness(tmux, table);
+        await LatePass(c, tmux);
+        await LatePass(c, tmux);
+
+        table.Exit(410);   // no session in tmux: this pass never reads the tmux source
+        await OnTimePass(c, tmux);
+        Assert.Equal(2, tmux.Reads.Count);
+        _ = table.With(Agent(), SessionHostData.Env(("TMUX", Socket + ",400,0")), cwd: "/w/api");
+        await LatePass(c, tmux);
+
+        _ = Assert.Single(SessionHealth.Problems(c.Snapshot.Current!.Problems));   // two late passes before the gap and one after are three in a row
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_read_that_ignores_cancel_keeps_every_later_pass_late_without_a_second_read()
+    {
+        using var tmux = new DeafTmux();
+        var c = Harness(tmux);
+        var pass = c.Pass(_budget);
+        await tmux.Reads.Reached(1);
+        c.Base.Clock.Advance(_budget);
+        _ = await pass;
+
+        c.Base.Clock.Advance(TimeSpan.FromSeconds(2));
+        _ = await c.Pass(_budget);   // the first read is still running: late at once, through the abandoned read
+        c.Base.Clock.Advance(TimeSpan.FromSeconds(2));
+        _ = await c.Pass(_budget);
+
+        Assert.Equal(1, tmux.Reads.Count);
+        Assert.Contains("has been too slow since", Assert.Single(SessionHealth.Problems(c.Snapshot.Current!.Problems)).Text, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -65,15 +105,17 @@ public sealed class CollectorLateStreakTests
         Assert.Empty(c.Snapshot.Current!.Problems);
     }
 
-    private static CollectorHarness Harness(ITmuxServers tmux)
+    private static CollectorHarness Harness(ITmuxServers tmux, FakeProcessTable? processes = null)
     {
-        var table = new FakeProcessTable();
+        var table = processes ?? new FakeProcessTable();
         var hosts = new SessionHosts(table, new FakeUnixSockets(), tmux, new FakeTeamNames(), new FakeTerminalNames(), new FakeLaunchFiles());
         var c = new CollectorHarness(processes: table, hosts: hosts);
         _ = table.With(Proc(400, 1, "tmux: server", ticks: 90))
-            .With(Proc(410, 400, "claude", argv0: "claude"), SessionHostData.Env(("TMUX", Socket + ",400,0")), cwd: "/w/api");
+            .With(Agent(), SessionHostData.Env(("TMUX", Socket + ",400,0")), cwd: "/w/api");
         return c;
     }
+
+    private static ProcessEntry Agent() => Proc(410, 400, "claude", argv0: "claude");
 
     /// <summary>One pass in which the tmux read starts and runs past its share of the pass.</summary>
     private static async Task LatePass(CollectorHarness c, SwitchTmux tmux)
@@ -113,5 +155,22 @@ public sealed class CollectorLateStreakTests
 
             return SindriErrors.SessionSourceFailed.With("tmux");
         }
+    }
+
+    /// <summary>A tmux whose read ignores its token and blocks until the test ends (#4735): the abandoned read is never done while the passes run.</summary>
+    private sealed class DeafTmux : ITmuxServers, IDisposable
+    {
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ReadSignal Reads { get; } = new();
+
+        public Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken)
+        {
+            Reads.Increment();
+            _ = _released.Task.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+            return SindriErrors.SessionSourceFailed.With("tmux");
+        }
+
+        public void Dispose() => _released.TrySetResult();
     }
 }

@@ -13,6 +13,7 @@ All servers are registered globally with every installed provider by `setup.sh`:
 | Claude Code | `claude mcp add --scope user` |
 | Codex | `codex mcp add` (writes `~/.codex/config.toml`) |
 | Cursor | `mcpServers` in `~/.cursor/mcp.json` |
+| Antigravity | `mcpServers` in `~/.gemini/config/mcp_config.json` |
 
 Skill text refers to MCP tools as `mcp: <server>/<tool>`; map that to your host's calling convention via `skills/_shared/capabilities.md`.
 
@@ -24,7 +25,6 @@ Skill text refers to MCP tools as `mcp: <server>/<tool>`; map that to your host'
 | `github` | GitHub API — PRs, issues, releases, comments | `gh` CLI for read operations |
 | `design-comparison` | Visual diff between implementation and design reference | Manual screenshot comparison |
 | `xcodebuildmcp` | iOS Simulator control — build, launch, snapshot_ui, screenshot, tap, swipe | Manual iOS testing |
-| `prism-mcp` | Persistent memory, semantic search, conversation visualization (Mind Palace) | Manual context passing between sessions |
 
 ### headroom is a proxy, not an MCP server
 

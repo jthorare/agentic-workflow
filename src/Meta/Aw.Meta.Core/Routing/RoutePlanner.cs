@@ -18,8 +18,14 @@ public static class RoutePlanner
         ArgumentNullException.ThrowIfNull(lanes);
         var suggestions = new List<RouteSuggestion>();
         var skipped = new List<RouteSkip>();
+        var hints = new List<RouteModelHint>();
         foreach (var lane in lanes.Where(static l => !l.IsMeta))
         {
+            if (ModelHint(routing, lane) is { } hint)
+            {
+                hints.Add(hint);
+            }
+
             if (Why(routing, lane) is not { } reason)
             {
                 continue;
@@ -36,7 +42,19 @@ public static class RoutePlanner
             }
         }
 
-        return new RoutePlan(suggestions, skipped);
+        return new RoutePlan(suggestions, skipped, hints);
+    }
+
+    // A limit can stop one Claude model: a limited Claude lane that the config lists another Claude model for can go on it in place (aw-meta lane-model).
+    private static RouteModelHint? ModelHint(RoutingConfig routing, LaneStanding lane)
+    {
+        if (!lane.Limited || !routing.SwitchWhenLimited || lane.PendingRelaunch || !string.Equals(lane.RunningAgent, LaneAgent.ClaudeCode, StringComparison.Ordinal) || Why(routing, lane) is not { } reason)
+        {
+            return null;
+        }
+
+        var other = routing.Models.GetValueOrDefault(LaneAgent.ClaudeCode)?.FirstOrDefault(m => !string.Equals(m, lane.Model, StringComparison.Ordinal));
+        return other is null ? null : new RouteModelHint(lane.Lane, lane.Model, other, reason);
     }
 
     // Why the lane is running out; null when it has room.

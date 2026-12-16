@@ -16,6 +16,7 @@ public sealed class HookMandatoryListTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("block-destructive")]
     [InlineData("block-push-main")]
+    [InlineData("block-worktree-add")]
     [InlineData("detect-secrets")]
     [InlineData("done-gate")]
     [InlineData("scope-gate")]

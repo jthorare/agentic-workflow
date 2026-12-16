@@ -1,8 +1,8 @@
 ---
 name: archReview
 description: "Use BEFORE building from a plan or design doc, or whenever someone asks if a technical design will hold up: component boundaries, data flow, failure modes, load. Draws mermaid diagrams, fills an edge-case matrix and rates SOUND / NEEDS WORK / REDESIGN. One lens only; not for product scope, threat models or UI critique."
-argument-hint: "[--plan <path> | plan-file-or-directory-to-review] [--output <path>] [--slim]"
-allowed-tools: Bash(git *), Bash(ls *), Bash(date *), Bash(mkdir *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+argument-hint: "[--plan <path> | plan-file-or-directory-to-review] [--output <path>] [--slim] [--prior-findings <path>] [--diff <path>]"
+allowed-tools: Bash(git *), Bash(ls *), Bash(date *), Bash(mkdir *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Architecture Review — Engineering Lens
@@ -10,13 +10,15 @@ allowed-tools: Bash(git *), Bash(ls *), Bash(date *), Bash(mkdir *), Bash(SHARED
 Reviews plans or implementations for technical soundness. Produces mandatory mermaid diagrams, edge case analysis, and a scored verdict.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
 ## Step 1: Resolve the Target
 
-**Parse flags first:** `--plan <path>` (equivalent to the positional path), `--output <path>` (explicit output file — `/autoplan` passes `--output <feature-dir>/arch-review.md`), `--slim` (compact output: matrix, scores, and verdict only).
+**Parse flags first:** `--plan <path>` (equivalent to the positional path), `--output <path>` (explicit output file — `/autoplan` passes `--output <round-dir>/arch-review.md`), `--slim` (compact output: matrix, scores, and verdict only), `--prior-findings <path>` and `--diff <path>` (delta mode, below).
+
+**Summary header and delta mode** (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/plan-delta.md`): every review file opens with its summary header. With `--prior-findings` or `--diff`, read that file and write its delta review in place of Steps 3 to 6. Resolve the plan and the output path as usual. Delta mode draws a diagram only when the diff changes a component, a data flow or a sequence.
 
 **If a file path is given**, read that file as the plan/spec to review.
 
@@ -98,7 +100,6 @@ Otherwise write one line in the review: "Formal check: skipped (no state machine
 
 Verify your own evidence: for every `OK — <evidence>` cell in the matrix, confirm the cited code exists by searching and reading it (grep the named timeout, validator, handler, or config key). Downgrade any cell whose evidence does not hold to a finding.
 
-**Optional adversarial delegation:** per `_shared/dark-factory.md` (archReview review-gap objective template) — gate-checked there; skip silently when not enabled. Incorporate delegated findings into the matrix and Top Risks before writing the verdict.
 
 ## Step 6: Review Verdict
 
@@ -108,6 +109,8 @@ Produce the final assessment. The verdict is **rule-derived** from the matrix fi
 - otherwise ⇒ **SOUND**
 
 ```markdown
+{summary header per `_shared/plan-delta.md`, lens: archReview}
+
 # Architecture Review: {title}
 
 _Reviewed by `/archReview` on {ISO date}_

@@ -239,6 +239,47 @@
         "status": "verified",
         "at": "2026-11-23"
       }
+    },
+    {
+      "id": "bulk-read",
+      "purpose": "Prepare a research worker brief from selected source files",
+      "terms": [
+        "research",
+        "worker",
+        "brief",
+        "bulk reader"
+      ],
+      "run": {
+        "argv": [
+          "python3",
+          "scripts/bulk-read.py",
+          "prepare",
+          "--question",
+          "{question}",
+          "{path}"
+        ],
+        "cwd": "repo"
+      },
+      "params": [
+        {
+          "name": "question",
+          "required": true,
+          "description": "Question for the research worker"
+        },
+        {
+          "name": "path",
+          "required": true,
+          "description": "Repo-relative source file"
+        }
+      ],
+      "effects": "read-only",
+      "output": "Worker instructions, checkout, question and selected paths",
+      "stop": "Exits after printing the brief",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-13"
+      }
     }
   ]
 }

@@ -55,7 +55,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var (outcome, table) = pass.Run("processes", pid: null, processes.Read);
         if (outcome == SourceOutcome.TimedOut)
         {
-            return null;
+            return null;   // no Settle, no late streak: the collector's overrun row counts these passes and names the kept list's age from the third (#4244, #4735)
         }
 
         if (table is null)

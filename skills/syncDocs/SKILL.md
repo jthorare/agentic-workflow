@@ -2,7 +2,7 @@
 name: syncDocs
 description: Post-ship documentation updater — refreshes README, ARCHITECTURE.md, CHANGELOG, and AGENTS.md (the repo agent-instructions file) to reflect recent changes.
 argument-hint: "[release-id] [--scope readme,architecture,changelog,agents] [--since <ref>] [--commit]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(ls *), Bash(grep *), Bash(mkdir *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Edit, Glob, Grep, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(git *), Bash(gh *), Bash(ls *), Bash(grep *), Bash(mkdir *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Edit, Glob, Grep
 ---
 <!-- MEMORY: SKIP -->
 
@@ -11,7 +11,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(ls *), Bash(grep *), Bash(mkdir *),
 Refreshes project documentation to reflect recent changes. Updates only the sections that are stale — does **not** rewrite entire files.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 **Writing rules:** write every doc, spec and PR body this skill makes in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better.
 
@@ -37,34 +37,39 @@ If a target file does not exist in the repo, skip it and note it in the report.
 
 ## Step 2: Gather Changes
 
-Determine the range of recent changes:
+Determine the range of recent changes. The full diff goes to a file, never into the conversation: a release diff runs to thousands of lines, and only the doc updaters need slices of it.
 
 ```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"; source "$SHARED_DIR/repo-slug.sh"
 # --since <ref> wins; else last tag; else last 20 commits
 LAST_REF="{--since ref if provided}"
 [ -n "$LAST_REF" ] || LAST_REF=$(git describe --tags --abbrev=0 2>/dev/null || echo "HEAD~20")
-
-git log --oneline "$LAST_REF"..HEAD    # commit summaries
-git diff "$LAST_REF"..HEAD --stat      # file-level change stats
-git diff "$LAST_REF"..HEAD             # detailed diff for context
+mkdir -p "$AW_DIR/releases"
+PATCH="$AW_DIR/releases/sync-docs.patch"
+{ git log --format='commit %H%n%s%n%n%b' "$LAST_REF"..HEAD; git diff "$LAST_REF"..HEAD; } > "$PATCH"
+git log --oneline "$LAST_REF"..HEAD                        # commit summaries
+git diff --stat "$LAST_REF"..HEAD                          # file-level change stats
+git diff --name-status --diff-filter=AD "$LAST_REF"..HEAD  # added and deleted paths, for Step 3.5
+echo "patch: $PATCH ($(wc -l < "$PATCH") lines)"
 ```
 
-Store this change context — all agents in Step 3 will receive it.
+Keep the commit list, the stat, the added and deleted paths and the patch path. These four go to every update in Step 3. To see one file's change, run `git diff "$LAST_REF"..HEAD -- <path>` or read a slice of the patch file; never print the whole diff.
 
 ## Step 3: Spawn Update Agents
 
-For each document in scope, **Spawn a subagent** to update it. **Dispatch in parallel** — all applicable agents at once, per `_shared/parallel-dispatch.md`.
+**Spawn a subagent** (tier: fast) per target document that exists, and **Dispatch in parallel**, per `_shared/parallel-dispatch.md`. A doc update is a bounded edit with a clear source, so it needs no large model. A host with no subagent tool runs the same updates one after another in the main session.
 
-Each agent receives:
-- The full contents of the target document (read it first)
-- The commit log and diff stats from Step 2
+Each agent's brief holds:
+- The target document's path (the agent reads it itself)
+- The commit list, the diff stat and the added and deleted paths from Step 2
+- The patch path `$AW_DIR/releases/sync-docs.patch`, passed by path per `_shared/parallel-dispatch.md` rule 7, with this rule: read only the slices the document needs (grep the patch for a path, or `git diff "$LAST_REF"..HEAD -- <path>`); never read the whole patch
 - Specific instructions per document type (below)
 
-**Common rules (append to every agent prompt):** make targeted in-place edits — do NOT rewrite the entire file; if nothing needs updating, return `NO_CHANGES` (subject to the Step 3.5 post-check).
+**Common rules (append to every agent prompt):** make targeted in-place edits — do NOT rewrite the entire file; answer in the shape from `_shared/thin-orchestrator.md` "The subagent's answer", with the summary line `UPDATED <path>: <what changed>` or `NO_CHANGES` (subject to the Step 3.5 post-check).
 
 ### README Agent
 
-> You are updating `README.md` to reflect recent code changes. You have the current file contents and a list of recent commits with their diffs.
+> You are updating `README.md` to reflect recent code changes. You have the file path, the list of recent commits, the diff stat and the patch file path.
 >
 > Rules:
 > - Keep the existing document structure intact.
@@ -74,7 +79,7 @@ Each agent receives:
 
 ### ARCHITECTURE Agent
 
-> You are updating the resolved ARCHITECTURE.md (first match of `{,planning/,docs/}ARCHITECTURE.md`) to reflect recent code changes. You have the current file contents and a list of recent commits with their diffs.
+> You are updating the resolved ARCHITECTURE.md (first match of `{,planning/,docs/}ARCHITECTURE.md`) to reflect recent code changes. You have the file path, the list of recent commits, the diff stat and the patch file path.
 >
 > Rules:
 > - Update the directory tree if files/directories were added, removed, or moved.
@@ -83,7 +88,7 @@ Each agent receives:
 
 ### CHANGELOG Agent
 
-> You are updating `CHANGELOG.md` to reflect recent changes. You have the current file contents and a list of recent commits.
+> You are updating `CHANGELOG.md` to reflect recent changes. You have the file path and the list of recent commits; the patch file path is there when a commit message is unclear.
 >
 > Rules:
 > - Append a new entry at the top of the changelog (after the title/header).
@@ -96,7 +101,7 @@ Each agent receives:
 
 ### AGENTS.md Agent
 
-> You are updating `AGENTS.md` (or the resolved fallback from Step 1) to reflect recent code changes. You have the current file contents and a list of recent commits with their diffs.
+> You are updating `AGENTS.md` (or the resolved fallback from Step 1) to reflect recent code changes. You have the file path, the list of recent commits, the diff stat and the patch file path.
 >
 > Rules:
 > - Update the architecture tree if files/directories were added, removed, or moved.
@@ -106,7 +111,7 @@ Each agent receives:
 
 ## Step 3.5: NO_CHANGES Post-Check
 
-An agent may not return `NO_CHANGES` unconditionally — verify it. From the Step 2 diff stats, collect **new paths and new scripts** (added files/directories; new entries in `package.json` `scripts`, `Makefile` targets, etc.). For each doc whose agent returned `NO_CHANGES`, grep the target doc for those additions **where that doc type should mention them** (README: commands/features; ARCHITECTURE: directory tree; AGENTS.md: commands/structure; CHANGELOG: any non-chore commit). If a relevant addition is absent, the `NO_CHANGES` claim is a violation: **re-dispatch that agent once**, listing the specific missed paths/scripts. If it still returns `NO_CHANGES`, record the discrepancy in the report instead of silently accepting it.
+An agent may not return `NO_CHANGES` unconditionally — verify it. From the Step 2 added paths, collect **new paths and new scripts** (added files/directories; new entries in `package.json` `scripts`, `Makefile` targets, etc.). For each doc whose agent returned `NO_CHANGES`, grep the target doc for those additions **where that doc type should mention them** (README: commands/features; ARCHITECTURE: directory tree; AGENTS.md: commands/structure; CHANGELOG: any non-chore commit). If a relevant addition is absent, the `NO_CHANGES` claim is a violation: **re-dispatch that agent once**, listing the specific missed paths/scripts. If it still returns `NO_CHANGES`, record the discrepancy in the report instead of silently accepting it.
 
 ## Step 4: Commit
 
@@ -151,6 +156,7 @@ Write `$RELEASE_DIR/docs-sync.md`:
 - **Date:** {ISO timestamp}
 - **Release:** {release-id or "n/a (standalone)"}
 - **Ref range:** {LAST_REF}..HEAD
+- **Patch:** {$AW_DIR/releases/sync-docs.patch} ({N} lines)
 - **Commit:** {SHA / PR URL / "no commit needed"}
 - **NO_CHANGES post-check:** {clean / re-dispatched agents + outcome / recorded discrepancies}
 
@@ -195,7 +201,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/syncDocs-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
-Keys: `skill` (`syncDocs`), `artifacts` (absolute paths: the doc files it changed and `$AW_DIR/releases/<release-id>/docs-sync.md`), `summary` (one line),
+Keys: `skill` (`syncDocs`), `artifacts` (absolute paths: the doc files it changed, `$AW_DIR/releases/<release-id>/docs-sync.md` and `$AW_DIR/releases/sync-docs.patch`), `summary` (one line),
 plus `docs_changed` (list of doc paths changed).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

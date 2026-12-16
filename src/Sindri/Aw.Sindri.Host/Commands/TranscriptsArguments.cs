@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>Parses 'transcripts list' flags: --since &lt;YYYY-MM-DD | RFC 3339 | Nd&gt; (default 7d), --provider, --repo &lt;absolute path&gt;, --subagents, --json.</summary>
 internal static partial class TranscriptsArguments
 {
-    internal const string ListUsage = "usage: sindri transcripts list [--since <YYYY-MM-DD|RFC 3339|7d>] [--provider claude-code|codex|cursor] [--repo PATH] [--subagents] [--json]";
+    internal const string ListUsage = "usage: sindri transcripts list [--since <YYYY-MM-DD|RFC 3339|7d>] [--provider claude-code|codex|cursor|antigravity|agy] [--repo PATH] [--subagents] [--json]";
     internal const string ShowUsage = "usage: sindri transcripts show <ref> [--json]";
     private const int DefaultDays = 7;
 

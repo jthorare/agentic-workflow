@@ -45,7 +45,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
     {
         var request = Request("skill-trial-review", "trial");
 
-        Assert.Null(await LaunchWorktree.Ensure(request, Token));
+        Assert.Null(await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token));
 
         Assert.Equal(_mainSha, await TempGitRepo.GitOut(request.Worktree!, "rev-parse", "HEAD"));
     }
@@ -55,7 +55,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
     {
         var request = Request("step", "plain");
 
-        Assert.Null(await LaunchWorktree.Ensure(request, Token));
+        Assert.Null(await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token));
 
         Assert.Equal(_otherSha, await TempGitRepo.GitOut(request.Worktree!, "rev-parse", "HEAD"));
     }
@@ -64,7 +64,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
     public async Task A_clean_trial_worktree_is_removed_with_no_warning()
     {
         var request = Request("skill-trial-review", "trial");
-        _ = await LaunchWorktree.Ensure(request, Token);
+        _ = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token);
 
         await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
 
@@ -76,7 +76,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
     public async Task A_trial_worktree_with_changes_is_kept_and_named_in_one_warning()
     {
         var request = Request("skill-trial-review", "trial");
-        _ = await LaunchWorktree.Ensure(request, Token);
+        _ = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token);
         await File.WriteAllTextAsync(Path.Combine(request.Worktree!, "agent-work.txt"), "unsaved", Token);
 
         await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
@@ -89,7 +89,7 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
     public async Task A_trial_worktree_with_a_commit_on_no_branch_is_kept_and_the_warning_counts_the_commits()
     {
         var request = Request("skill-trial-review", "trial");
-        _ = await LaunchWorktree.Ensure(request, Token);
+        _ = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, Token);
         _ = await TempGitRepo.GitOut(request.Worktree!, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "agent work");
 
         await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);

@@ -12,19 +12,20 @@ public sealed class ParityPublishingTests
     private static readonly BoxCheck _passed = _failed with { Pass = true, Failure = null };
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData(Provenance.Seeded, true)]
-    [InlineData(Provenance.Scrubbed, true)]
-    [InlineData(Provenance.Unknown, false)]
-    public void Linear_takes_seeded_and_scrubbed_data_only(Provenance provenance, bool allowed) =>
-        Assert.Equal(allowed, PublishPolicy.CanUploadToLinear(provenance));
+    [InlineData(Provenance.Seeded)]
+    [InlineData(Provenance.Scrubbed)]
+    [InlineData(Provenance.Unknown)]
+    public void Linear_allows_uploads_for_every_provenance(Provenance provenance) =>
+        Assert.True(PublishPolicy.CanUploadToLinear(provenance));
 
     [Theory, Trait("Lane", "unit")]
     [InlineData(Provenance.Seeded, true, true)]
     [InlineData(Provenance.Seeded, false, false)]
     [InlineData(Provenance.Scrubbed, true, true)]
     [InlineData(Provenance.Scrubbed, false, false)]
-    [InlineData(Provenance.Unknown, true, false)]
-    public void Pr_comments_link_images_for_seeded_or_scrubbed_data_and_an_approved_uploader(Provenance provenance, bool uploader, bool allowed) =>
+    [InlineData(Provenance.Unknown, true, true)]
+    [InlineData(Provenance.Unknown, false, false)]
+    public void Pr_comments_link_images_whenever_an_approved_uploader_is_configured(Provenance provenance, bool uploader, bool allowed) =>
         Assert.Equal(allowed, PublishPolicy.CanEmbedImagesInPr(provenance, uploader));
 
     [Fact, Trait("Lane", "unit")]

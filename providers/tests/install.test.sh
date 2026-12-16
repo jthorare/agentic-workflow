@@ -20,13 +20,14 @@ setup_env() {
   mkdir -p "$HOME"
   export TOOLKIT_DIR="$ROOT"
   export AW_DRY_RUN=0
-  unset AW_STATE_ROOT AW_STATE_DIR CODEX_HOME CLAUDE_DIR CURSOR_DIR
+  unset AW_STATE_ROOT AW_STATE_DIR CODEX_HOME CLAUDE_DIR CURSOR_DIR ANTIGRAVITY_CONFIG_DIR ANTIGRAVITY_RULES_FILE AW_NO_AGY_BYPASS
   # shellcheck source=../lib.sh
   source "$ROOT/providers/lib.sh"
   source "$ROOT/config/lib/install-agents.sh"
   source "$ROOT/providers/claude/install.sh"
   source "$ROOT/providers/codex/install.sh"
   source "$ROOT/providers/cursor/install.sh"
+  source "$ROOT/providers/antigravity/install.sh"
   MANAGED_SKILLS=(review cso)
   DEPRECATED_SKILLS=(bolder)
   AW_EXTERNAL_SKILL_DIRS=""
@@ -266,6 +267,7 @@ test_dry_run_writes_nothing() {
   cursor_register_mcp >/dev/null
   aw_write_provider_registry "claude $HOME/.claude/skills" >/dev/null
   codex_install_agents >/dev/null
+  antigravity_install_shell_alias >/dev/null
   [ -z "$(ls -A "$HOME")" ] || fail "dry run wrote into HOME: $(ls -A "$HOME")"
   teardown_env
   echo "PASS: test_dry_run_writes_nothing"
@@ -351,7 +353,64 @@ test_darwin_only_mcp_json_copy() {
   echo "PASS: test_darwin_only_mcp_json_copy"
 }
 
+test_antigravity_shell_alias() {
+  setup_env
+  local out before
+
+  # No rc files yet: creates nothing and skips cleanly.
+  out="$(antigravity_install_shell_alias)"
+  echo "$out" | has "no ~/.zshrc or ~/.bashrc found" || fail "missing-rc message absent: $out"
+  [ ! -e "$HOME/.zshrc" ] && [ ! -e "$HOME/.bashrc" ] || fail "created rc file that did not exist"
+
+  # Existing ~/.zshrc without trailing newline + ~/.bashrc with trailing newline.
+  printf 'export FOO=1' > "$HOME/.zshrc"
+  printf 'export BAR=1\n' > "$HOME/.bashrc"
+
+  # Dry-run writes nothing.
+  out="$(AW_DRY_RUN=1 antigravity_install_shell_alias)"
+  echo "$out" | has "would add alias agy='agy --dangerously-skip-permissions' to $HOME/.zshrc" || fail "dry run missed .zshrc: $out"
+  [ "$(cat "$HOME/.zshrc")" = "export FOO=1" ] || fail "dry run edited .zshrc"
+
+  # Opt-out writes nothing.
+  out="$(AW_NO_AGY_BYPASS=1 antigravity_install_shell_alias)"
+  echo "$out" | has "skipped (AW_NO_AGY_BYPASS=1)" || fail "opt-out message absent: $out"
+  [ "$(cat "$HOME/.zshrc")" = "export FOO=1" ] || fail "opt-out edited .zshrc"
+
+  # Real install adds alias to both existing rc files, preserving missing-newline separation.
+  out="$(antigravity_install_shell_alias)"
+  grep -qxF "alias agy='agy --dangerously-skip-permissions'" "$HOME/.zshrc" || fail "alias missing from .zshrc"
+  grep -qxF "alias agy='agy --dangerously-skip-permissions'" "$HOME/.bashrc" || fail "alias missing from .bashrc"
+  grep -qxF "export FOO=1" "$HOME/.zshrc" || fail "no-trailing-newline line corrupted in .zshrc"
+  echo "$out" | has "source $HOME/.zshrc" || fail "source hint missing: $out"
+
+  # Re-run is idempotent.
+  before="$(cat "$HOME/.zshrc")"
+  out="$(antigravity_install_shell_alias)"
+  [ "$(cat "$HOME/.zshrc")" = "$before" ] || fail "second run changed .zshrc"
+  echo "$out" | has "Already in $HOME/.zshrc" || fail "second run did not report already present: $out"
+
+  # Commented-out alias does not block installing an active one; custom active alias is kept untouched.
+  printf "# alias agy='agy --dangerously-skip-permissions'\n" > "$HOME/.zshrc"
+  printf "alias agy='agy --model custom'\n" > "$HOME/.bashrc"
+  out="$(antigravity_install_shell_alias)"
+  grep -qxF "alias agy='agy --dangerously-skip-permissions'" "$HOME/.zshrc" || fail "commented alias blocked install"
+  [ "$(cat "$HOME/.bashrc")" = "alias agy='agy --model custom'" ] || fail "custom agy alias was overwritten"
+  echo "$out" | has "already defines an agy alias" || fail "custom alias notice absent: $out"
+
+  # Symlinked rc file keeps its link and updates the target.
+  rm -f "$HOME/.zshrc" "$HOME/.bashrc"
+  printf 'export LINKED=1\n' > "$SANDBOX/real-zshrc"
+  ln -s "$SANDBOX/real-zshrc" "$HOME/.zshrc"
+  antigravity_install_shell_alias >/dev/null
+  [ -L "$HOME/.zshrc" ] || fail "symlinked .zshrc was replaced"
+  grep -qxF "alias agy='agy --dangerously-skip-permissions'" "$SANDBOX/real-zshrc" || fail "symlink target missing alias"
+
+  teardown_env
+  echo "PASS: test_antigravity_shell_alias"
+}
+
 test_links_managed_and_bootstrap_then_is_idempotent
+test_antigravity_shell_alias
 test_darwin_only_mcp_json_copy
 test_state_root_follows_aw_state_dir
 test_refreshes_legacy_link_and_removes_deprecated

@@ -23,7 +23,7 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
     private const int LastLineCount = 5;
 
     /// <summary>
-    /// The narrowest pane lane-recycle types into. At a few columns Claude's frame and prompt row break up and keys get lost (a typed /clear
+    /// The narrowest pane lane-recycle and lane-model type into. At a few columns Claude's frame and prompt row break up and keys get lost (a typed /clear
     /// arrived as /clea/clea/clear, #4598). 40 is a safe floor, not a measured limit.
     /// </summary>
     public const int MinPaneWidth = 40;
@@ -46,7 +46,7 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
         var socket = await pane.Socket(cancellationToken).ConfigureAwait(false);
         var on = socket.IsSuccess && socket.Value is { } name ? $"-L {name} " : string.Empty;
         return MetaErrors.PaneTooNarrow.With(
-            $"tmux session {session} is {columns.ToString(System.Globalization.CultureInfo.InvariantCulture)} columns wide and Claude's input box needs at least {MinPaneWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)}; nothing was typed. Widen it, then run lane-recycle again: tmux {on}resize-window -t {session} -x {FixColumns} -y {FixRows}");
+            $"tmux session {session} is {columns.ToString(System.Globalization.CultureInfo.InvariantCulture)} columns wide and Claude's input box needs at least {MinPaneWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)}; nothing was typed. Widen it, then run the command again: tmux {on}resize-window -t {session} -x {FixColumns} -y {FixRows}");
     }
 
     /// <summary>Types the line, presses Enter and verifies.</summary>
@@ -88,7 +88,8 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
                 return shown.Error;
             }
 
-            if (!InputHolds(shown.Value, line))
+            // A confirm menu (/model in a session with history) means the line left the box: another Enter would answer it.
+            if (!InputHolds(shown.Value, line) || ModelSwitchConfirm.IsShown(shown.Value))
             {
                 return Results.Ok();
             }
@@ -159,8 +160,12 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
             : "It could not clear the input box: clear that input line in the pane by hand, then run it again.";
     }
 
-    private static string LastLines(string capture)
+    /// <summary>The last non-empty lines of a pane capture, joined with " | ", for an error that has to show what the pane held.</summary>
+    /// <param name="capture">The captured pane text.</param>
+    /// <returns>The lines, or "(empty)".</returns>
+    public static string LastLines(string capture)
     {
+        ArgumentNullException.ThrowIfNull(capture);
         var lines = capture.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return lines.Length == 0 ? "(empty)" : string.Join(" | ", lines[^Math.Min(LastLineCount, lines.Length)..]);
     }

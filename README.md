@@ -87,22 +87,22 @@ The officeHours MD files are **ephemeral**. Once the context is in GitHub issues
 
 ## Providers
 
-The toolkit treats Claude Code, Codex, and Cursor as equal hosts. `setup.sh` installs for every provider CLI it detects, or for the ones you name with `--providers`.
+The toolkit treats Claude Code, Codex, Cursor and the Antigravity CLI (`agy`) as equal hosts. `setup.sh` installs for every provider CLI it detects, or for the ones you name with `--providers`.
 
 ### Support matrix
 
-| Feature | Claude Code | Codex | Cursor |
-|---------|-------------|-------|--------|
-| Native skills + external packs | Yes | Yes | Yes |
-| Invocation | `/<name>` | `$<name>` | `/<name>` |
-| Skills installed to | `~/.claude/skills/` | `~/.codex/skills/` | `~/.cursor/skills/` |
-| Repo instructions | `CLAUDE.md` (symlink to `AGENTS.md`) + `.claude/rules` (symlink) | `AGENTS.md` (Rules Index) | `AGENTS.md` + `.cursor/rules/*.mdc` (symlinks) |
-| Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) |
-| MCP servers (serena, prism-mcp, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) |
-| Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` |
-| Scorer transcript source | Yes | Yes | Involvement only (no token/cost data) |
-| Statusline + shell integration | Yes | — | — |
-| Plugin marketplaces | Yes | — | — |
+| Feature | Claude Code | Codex | Cursor | Antigravity |
+|---------|-------------|-------|--------|-------------|
+| Native skills + external packs | Yes | Yes | Yes | Yes |
+| Invocation | `/<name>` | `$<name>` | `/<name>` | `/<name>` |
+| Skills installed to | `~/.claude/skills/` | `~/.codex/skills/` | `~/.cursor/skills/` | `~/.gemini/config/skills/` |
+| Repo instructions | `CLAUDE.md` (symlink to `AGENTS.md`) + `.claude/rules` (symlink) | `AGENTS.md` (Rules Index) | `AGENTS.md` + `.cursor/rules/*.mdc` (symlinks) | `GEMINI.md` / `AGENTS.md` |
+| Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) | Via adapter (`config/hooks/adapters/antigravity.sh`); base hooks only, no lever hooks yet |
+| MCP servers (serena, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) | merged into `~/.gemini/config/mcp_config.json` |
+| Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` | — |
+| Scorer transcript source | Yes | Yes | Involvement only (no token/cost data) | — |
+| Statusline + shell integration | Yes | — | — | — |
+| Plugin marketplaces | Yes | — | — | — |
 
 The per-provider paths, tool names, and hook event names are recorded in [`planning/PROVIDERS.md`](planning/PROVIDERS.md). The capability-to-tool map that skills rely on lives in [`skills/_shared/capabilities.md`](skills/_shared/capabilities.md).
 
@@ -121,7 +121,7 @@ The per-provider paths, tool names, and hook event names are recorded in [`plann
 ./setup.sh --providers claude               # Claude Code only
 ./setup.sh --providers codex                # Codex only
 ./setup.sh --providers cursor               # Cursor only
-./setup.sh --providers claude,codex,cursor  # explicit list
+./setup.sh --providers claude,codex,cursor,antigravity  # explicit list
 ```
 
 Setup is idempotent, so you can re-run it with a different `--providers` list to add a provider later. Add `--dry-run` to print every change without writing anything.
@@ -133,7 +133,7 @@ After setup, a couple of provider-specific steps remain:
 ## Prerequisites
 
 - At least one agent CLI: [Claude Code](https://claude.com/claude-code) (`claude`), [Codex](https://github.com/openai/codex) (`codex`), or [Cursor CLI](https://cursor.com/cli) (`cursor-agent`)
-- Node.js >= 22 (only for `dembrandt`, `prism-mcp`, `xcodebuildmcp` and the schema checkers; no toolkit package is built with it). The .NET SDK is pinned in `global.json` and installed by `setup.sh` when missing
+- Node.js >= 22 (only for `dembrandt`, `xcodebuildmcp` and the schema checkers; no toolkit package is built with it). The .NET SDK is pinned in `global.json` and installed by `setup.sh` when missing
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running (required for Serena LSP)
 - [GitHub CLI (`gh`)](https://cli.github.com/) installed and authenticated (required by review skills)
 - [`jq`](https://jqlang.github.io/jq/) installed (required by hooks and the statusline; `brew install jq` on macOS)
@@ -154,13 +154,52 @@ The setup script:
 - Installs the safety hooks (`block-destructive.sh`, `block-push-main.sh`, `detect-secrets.sh`, `rtk-rewrite.sh`) and session-context hooks for each provider. Claude Code uses them natively; Codex and Cursor go through their hook adapters.
 - Publishes the C# binaries (`sindri`, `sindri-ui`, `judge`, `aw-packets`, `bugfix-state`, `ui-evidence`, `aw-readiness`) with `scripts/install-cs.sh` into `$AW_STATE_DIR/bin/cs/` and links them into `~/.local/bin`; removes what an older TypeScript install left (`scripts/cutover-clean-ts.sh`)
 - Builds the Serena Docker images (base TS/Python image; opt-in C# and Swift extensions) and installs the `serena-docker` wrapper to `~/.local/bin/`
-- Registers the MCP servers (`serena`, `prism-mcp`, and `xcodebuildmcp` on macOS) with each selected provider, and removes old `agentic-bridge` and `headroom` registrations and the leftover `mcp-bridge/` build output (the MCP bridge was retired)
-- Configures `prism-mcp` (persistent memory, downloaded on first use) with its Mind Palace dashboard at `http://localhost:7180` (`PRISM_DASHBOARD_PORT`). The `prism-context.sh` session-start hook warns if the dashboard is unreachable; `/prismStatus` runs a full health check
+- Registers the MCP servers (`serena` and `xcodebuildmcp` on macOS) with each selected provider, and removes old `agentic-bridge` and `headroom` registrations and the leftover `mcp-bridge/` build output (the MCP bridge was retired)
+- Retires Prism MCP registrations, startup skills and prompt hooks on re-run. Existing `~/.prism-mcp` databases and installed Prism binaries stay on disk. Restart agent sessions after setup to drop their loaded Prism tools. It also removes the `prism connect` block from `~/.claude/CLAUDE.md`, `$CODEX_HOME/AGENTS.md` and `~/.gemini/GEMINI.md`. Running `prism connect` separately can register Prism again.
 - Installs rtk
 - Installs [tldraw offline](https://github.com/tldraw/tldraw-offline), a local whiteboard agents can drive to draw diagrams (`brew install --cask tldraw` on macOS, the pinned AppImage on Linux; skip with `--no-tldraw`). Its agent skills come from the app: open it and choose **Develop → Install Agent Skills** (setup prints this until a provider has the skill), and keep the app open while an agent draws
 - With `--with-warp-layout` (opt-in, macOS, needs Warp.app), installs the Warp window layout (`scripts/warp-screen-layout/install.sh`, adds a block to `~/.zshrc`): Control-Option-1 through 0 tiles that many open Warp windows. Run setup from a Warp or Cursor terminal so the mover inherits that app's Accessibility access
+- With `--with-memory-sync` (opt-in), copies Claude's memories to the other selected tools (`scripts/sync-memories.sh`): the memory files are mirrored to `~/.agentic-workflow/memory/`, and an index of one `file: description` line per memory goes into an `aw:memory` block of `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md`, and into `~/.cursor/rules/aw-memory.mdc`. One-way and rerunnable; set `AW_MEMORY_SRC_ROOTS` if Claude's config dir is not `~/.claude`. Opt-in because memories can hold work details
 - Opt-in (`./setup.sh --with-mods`, or `scripts/install-mods.sh [--dry-run]`): installs the Claude Code mods in `mods/` (`pr-line`, a PR status line under the prompt, and `my-prs`, a `/prs` pane) through `claude plugin`; their options (bot reviewers, check prefixes, home repo) are set with `claude plugin configure <mod>`
 - **Claude Code only:** copies `settings.json`, installs the statusline and shell integration, and adds plugin marketplaces and plugins
+- **Antigravity only:** adds `alias agy='agy --dangerously-skip-permissions'` to existing `~/.zshrc` and `~/.bashrc` so interactive sessions start without permission prompts (`AW_NO_AGY_BYPASS=1` opts out)
+
+## Bulk reader pilot
+
+Use the bulk reader for a focused question across several source files. It needs Python 3.9 or later and an agent host that supports delegation. Run these commands from the checkout you want to inspect.
+
+```bash
+bulk_reader="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/bulk-read.py"
+context_calls=src/Sindri/Aw.Sindri.Features/ContextCalls
+"$bulk_reader" find 'ContextScopes' "$context_calls"
+"$bulk_reader" prepare --question "How does map export resolve its scope?" -- \
+  "$context_calls/ExportContextMapService.cs" "$context_calls/ContextScopes.cs"
+```
+
+1. Run `find` to list candidate files locally. It defaults to `rg`. Choose `--engine bgrep` to use [Blood grep](https://blood-lang.org/bgrep) if it is on your PATH.
+2. Run `prepare` with the paths you picked. It checks up to 12 UTF-8 files and 80,000 bytes of source. The brief contains the checkout, question, and paths.
+3. Give the brief to one research worker through the current host. In T3 Code, call `orchestrator_capabilities` before the first delegation in the thread. Pass the brief as `task` to `delegate_task` with `role: "research"` and `isolation: "shared"`. Omit `target` to inherit the thread's provider, model, and options. If the user chose another model, select its configured provider instance from the capabilities. In other hosts, use their native subagent tool and session defaults.
+4. Read the worker's answer and open the cited lines before relying on them. For a pilot comparison, use the host's usage counters and measure total task time against local search and targeted reads.
+
+Set `AW_PROMPT_SORT_COMMANDS=1` in the agent host environment to suggest cataloged helpers on prompt submission. The prompt-sort hook searches the repo and toolkit catalogs with `aw-commands`. Judge sends up to ten matching ids and purposes with its existing Jev request. When Jev picks one, the model receives its catalog id, argument list, working directory, and declared effects. For entries over 1,200 characters it receives only the lookup command.
+
+### Bulk writer pilot
+
+Use the writer for one new file when you can specify its content and the check it must pass. For example, prepare a brief for a CLI fixture based on one already in Git.
+
+```bash
+fixture=tests/fixtures/launcher/viewer-print-copy.json
+"$bulk_reader" prepare-write --spec 'Copy the reference JSON without changing any fields.' \
+  --target "$fixture" \
+  --check "cmp tests/fixtures/launcher/viewer-print.json '$fixture'" \
+  -- tests/fixtures/launcher/viewer-print.json
+```
+
+1. Give the brief to one implementation worker in an isolated Git worktree. In T3 Code, use `delegate_task` with `role: "implementation"` and `isolation: "worktree"`. Omit `target` to inherit the thread's configured provider and model.
+2. Wait for the worker to report its worktree path and the check result. If the check passed, run `collect-write` from the parent checkout. Pass the worktree path with `--worktree` and the expected file with `--target`.
+3. Save stdout as a patch outside the checkout. Review it, then run `git apply --check` and `git apply` on the patch. Run the same check in the parent checkout.
+
+The reference files must match the parent commit. Collection checks that both worktrees have the same commit and that the worker's only Git-visible change is the new file.
 
 ## Contents
 
@@ -176,7 +215,7 @@ The setup script:
 | C# scaffolds | `new-package`, `new-slice`, `new-toolkit` |
 | Review | `review`, `postReview`, `addressReview`, `cso` |
 | Debug & QA | `rootCause`, `bugHunt`, `bugReport`, `bugFixOrchestrator`, `testAudit` |
-| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `prismStatus`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
+| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
 | Repo setup | `bootstrap` |
 
 Skills write their artifacts to `~/.agentic-workflow/<repo-slug>/<domain>/`, and downstream skills discover them from there.
@@ -193,7 +232,7 @@ Run `/bootstrap` (`$bootstrap` in Codex) in any repo to generate its documentati
 
 ### 3. Agent Handoffs
 
-Agents hand off through Prism handoffs (`session_save_handoff` / `session_load_context`), judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ### 4. Judge
 
@@ -262,5 +301,5 @@ agentic-workflow/
 ├── scripts/                 # sync-rules.sh, serena-docker, probe.sh, install-*.sh, refresh-external-pins.sh
 ├── planning/                # Project documentation (see planning/PROVIDERS.md)
 ├── Dockerfile.serena*       # Serena base image + opt-in C# / Swift extensions
-└── setup.sh                 # One-command setup: ./setup.sh [--providers claude,codex,cursor]
+└── setup.sh                 # One-command setup: ./setup.sh [--providers claude,codex,cursor,antigravity]
 ```

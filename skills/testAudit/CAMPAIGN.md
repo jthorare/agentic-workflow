@@ -35,8 +35,14 @@ one lane.
 
 ## 3. Read-only ledger per lane
 
-**Spawn a subagent** per lane — read-only, one lane each, dispatched in
-parallel. The agent reads every assigned test in full, including parameter
+**Spawn a subagent** (tier: default) per lane — read-only, one lane each,
+dispatched in parallel. The marks below need code judgment, so the lane
+workers run on the default tier, not the fast tier of an audit sweep. Each
+writes its ledger to
+`$AW_DIR/qa/test-audit/<YYYY-MM-DD>-<subsystem-slug>/<lane-slug>.md` and
+answers in the `thin-orchestrator.md` shape.
+
+The agent reads every assigned test in full, including parameter
 tables. It also reads the production owners and their entry points, callers,
 history, and CI routing. Each test declaration goes into a written **ledger**
 with one mark. A parameterized test (`it.each`, `@pytest.mark.parametrize`,
@@ -114,8 +120,8 @@ Campaigns outlive many default-branch commits. Merge the default branch rather
 than rebasing a long, many-commit campaign. When the default branch modified a
 file the campaign deleted, keep the deletion. Port the new contract into the
 keeper instead, and confirm every new regression the default branch added
-still has a home. Rerun the whole subsystem suite and repeat live proof on the
-merged head.
+still has a home. Rerun the whole subsystem suite through `aw-run -- <command>` and
+repeat live proof on the merged head.
 
 Expect review tooling to see a truncated file list on a diff this large.
 Record maintainer decisions for generic compatibility flags in the PR evidence

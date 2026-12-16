@@ -957,3 +957,5 @@ Aw.Judge.Features.AskQuestion.AskQuestionRequest.HookCall.get -> Aw.Judge.Core.I
 Aw.Judge.Features.AskQuestion.AskQuestionRequest.HookCall.init -> void
 Aw.Judge.Features.SortPrompt.SortPromptRequest.HookCall.get -> Aw.Judge.Core.Ids.HookCall?
 Aw.Judge.Features.SortPrompt.SortPromptRequest.HookCall.init -> void
+Aw.Judge.Features.SortPrompt.SortPromptRequest.Commands.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Judge.Features.SortPrompt.SortPromptRequest.Commands.init -> void

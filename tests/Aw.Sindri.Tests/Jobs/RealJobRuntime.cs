@@ -58,8 +58,7 @@ internal sealed class RealJobRuntime : IJobRuntimeSubject
             .AddSingleton<TimeProvider>(H.Clock)
             .AddSingleton<Kernel.Ids.IIdGenerator>(H.Ids)
             .AddSingleton<ILedgerStore>(H.Store)
-            .AddSingleton(H.Held)
-            .AddSingleton(H.Events)
+            .AddSingleton(H.Held).AddSingleton(H.Events)
             .AddSingleton(H.Callers)
             .AddSingleton(options)
             .AddSingleton<ICommandCatalog>(catalog)
@@ -75,7 +74,8 @@ internal sealed class RealJobRuntime : IJobRuntimeSubject
             .AddSingleton(static sp => new JobStartRecorder(sp.GetRequiredService<HeldLease>(), sp.GetRequiredService<ILedgerStore>(), sp.GetRequiredService<EventFactory>()))
             .AddSingleton(static sp => new JobEventWriter(sp.GetRequiredService<ILedgerStore>(), sp.GetRequiredService<HeldLease>(), sp.GetRequiredService<EventFactory>(),
                 sp.GetRequiredService<ITextScrubber>(), sp.GetRequiredService<ICallerContextAccessor>()))
-            .AddSingleton(static sp => new JobRunner(() => { var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope(); return new JobScope(scope.ServiceProvider.GetRequiredService, scope); }, sp.GetRequiredService<IJobContextAccessor>(),
+            .AddSingleton(static sp => new RebuildGate(sp.GetRequiredService<TimeProvider>(), static () => false))
+            .AddSingleton(static sp => new JobRunner(() => { var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope(); return new JobScope(scope.ServiceProvider.GetRequiredService, scope, sp.GetRequiredService<RebuildGate>()); }, sp.GetRequiredService<IJobContextAccessor>(),
                 sp.GetRequiredService<ICallerContextAccessor>(), sp.GetRequiredService<JobEventWriter>(), sp.GetRequiredService<JobRegistry>(), sp.GetRequiredService<IShutdown>(), sp.GetRequiredService<JobWaits>()))
             .AddSingleton<JobWaits>().AddSingleton<IJobSignals>(static sp => sp.GetRequiredService<JobWaits>())
             .AddSingleton<IJobRunner>(static sp => sp.GetRequiredService<JobRunner>()).AddSingleton<IJobCancellation>(static sp => sp.GetRequiredService<JobRunner>())

@@ -13,7 +13,8 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="ownUid">The uid that counts as ours.</param>
 internal sealed class ProcProcessTable(string root, int ownUid) : IProcessTable
 {
-    private const int FdLimit = 64;
+    // agy holds its conversation lock beyond the first 100 descriptors on busy terminals.
+    private const int FdLimit = 256;
 
     public Result<IReadOnlyList<ProcessEntry>> Read(CancellationToken cancellationToken)
     {

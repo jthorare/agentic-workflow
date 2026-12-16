@@ -6,7 +6,7 @@ allowed-tools: Bash(aw-meta *), Bash(*/aw-meta *), Bash(aw-meta-launch *), Bash(
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # Meta orchestrator
 
@@ -21,18 +21,21 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 
 ### Card: Claude Code
 - Reply to a Claude lane with **Message a running agent** (SendMessage), to the name the inbox shows. The Stop and outbox hooks record the send.
-- Watch for mail: run `aw-meta watch --until-event` with the Bash tool's `run_in_background`. It prints nothing and costs no turn until a real line (PR change, `INBOX`, `DISK LOW`, `CONTEXT HIGH`, an error) makes it print and exit. Act on each line, then start it again, except after `WATCH superseded by pid N`: a newer watch already runs, so don't start another. Don't use Monitor for it.
+- Watch for mail: run `aw-meta watch --until-event` with the Bash tool's `run_in_background`. It stays silent, costing no turn, until a real line (PR change, `INBOX`, `DISK LOW`, `CONTEXT HIGH`, an error), then exits. Act on each line, then start it again, except after `WATCH superseded by pid N`: a newer watch already runs, so don't start another. Don't use Monitor for it.
   - It shows only the team's PRs (`--all-prs`: all; which: the reference). Don't look up the others.
 - A non-Claude lane gets `aw-meta lane-send --lane <lane> --text "..."`, never the message tool.
 
 ### Card: Codex
 - You have no cross-session message tool. Reply to every lane with `aw-meta lane-send --lane <lane> --text "..."` (or `--file <f>`).
-- Watch for mail in the **foreground**: `aw-meta watch --until-mail --for 29m`. It exits when mail waits (`INBOX <n> open message(s)`). Run `aw-meta inbox`, answer it, run the watch again. Background output is only shown when polled, so a background watch does not work.
+- Watch for mail in the **foreground**: `aw-meta watch --until-mail --for 29m`. It exits when mail waits (`INBOX <n> open message(s)`). Run `aw-meta inbox`, answer it, run the watch again. A background watch fails: its output shows only when polled.
 - Trust the hooks with `/hooks` once.
 
 ### Card: Cursor
-- Same as Codex: reply with `aw-meta lane-send`, watch in the foreground with `aw-meta watch --until-mail --for 29m`, answer `aw-meta inbox`, run it again.
+- Same as Codex: `lane-send` replies, the foreground watch, `aw-meta inbox`.
 - The hooks inject mail on session start and after tool calls; an empty `aw-meta inbox` is the settled case.
+
+### Card: Antigravity
+- Same as Codex (`lane-send`, the foreground watch via `run_command`), but `install-meta.sh` installs no agy hooks. Nothing holds you while you owe a reply: run `aw-meta inbox` before each turn ends. A Claude lane refuses `lane-send`.
 
 ### Every harness
 - **Trust the CLI.** Act on its output and trust the `FAIL` lines it prints as they stand. Don't open gate logs or step logs unless the CLI says a log is the only evidence, and don't open `docs/csharp/meta.md` for a step this skill already gives.
@@ -63,7 +66,7 @@ Act on each line when it prints:
 - `DISK LOW`: tell every lane to stop starting new builders; run `aw-meta worktree-sweep`; if disk is still low, ask the owner before deleting anything else (`aw-meta owner-ask`). `MEMORY LOW`: tell every lane to pause builders and heavy jobs. `DISK OK` / `MEMORY OK`: tell the lanes to resume.
 - `CONTEXT HIGH <lane> <N>k`: ask the lane to write a digest at a safe point and reply `DIGEST READY <path>`, then `aw-meta lane-recycle <lane> --digest <path>`. For `META RECYCLE <N>k` (your own context) write a digest and run `aw-meta lane-recycle <meta lane> --digest <abs path> --detach`. The stop-check also opens `recycle-self` while your context is over the mark, until the detached waiter is recorded.
 - `USAGE LIMITED <lane|meta> ...`: don't retry in a loop; run `aw-meta usage-wait` in the background. `USAGE OK <lane>` needs nothing from you; on `USAGE OK meta` resume your subagents, restart the watch and run `aw-meta usage`.
-- `ROUTE SUGGEST ...`: run `aw-meta route` and follow the reference.
+- `ROUTE SUGGEST ...`: run `aw-meta route` and follow the reference. `LANE IDLE*`: any send settles it.
 - `builders: N per lane` changes: tell the lanes. Run gates only through `aw-meta gate-run`, one at a time, and before each one run `meta-gate-reserve A` with the argument `aw-meta status` prints.
 
 ## A lane says `ready #N`
@@ -71,14 +74,15 @@ Act on each line when it prints:
 A lane queues a pull request with exactly `ready #N <sha>` on the **first line** of its message (any case; a 7 to 40 hex sha, backticks allowed). A bare `ready #N`, a ready in the middle of a sentence, or a first line with "not ready" or "follows" in it is **ignored**: it is an ordinary request. Put this in every lane's kickoff prompt (`prompts/<lane>.md`). To drop a wrongly queued pull request: `aw-meta queue-drop N --reason "..."`.
 
 1. `aw-meta merge-check N`. Read every FAIL line. A merge-order FAIL means wait: tell the lane why. With `review.lane` set in the team config, `merge-check` is READY on the reviewer's `OK #N at <sha>` at the head (not taken back by a later `HOLD #N`; on a UI pull request the line after it says `qa passed <sha>` at the head) plus the lane's ready message with a passing `N passed, M skipped, 0 failed` line, with no gate run: then `queue-gate` is optional, skip to step 4, and gate main periodically instead.
-2. `aw-meta gate-run N` (never a hand-run gate). Scopes come from the diff and the team config; name them to override (`gate-run N repo`). Defer the lane's message while it runs. A docs-only delta on an already-gated head needs only the `always` scopes; the CLI picks that itself.
-3. For each red test the PR doesn't touch: `aw-meta gate-rerun N --step <step> --test <filter>`. It reruns the test alone and on plain main, and records `flake` or `real`. Only `real` reds go back to the lane. A gate failure that only waited for a heavy lock is infrastructure: re-run the gate.
+2. `aw-meta gate-run N` (never a hand-run gate). Scopes come from the diff and the team config; name them to override (`gate-run N repo`). Defer the lane's message while it runs. The CLI cuts a docs-only delta on a gated head to the `always` scopes.
+3. For each red test the PR doesn't touch: `aw-meta gate-rerun N --step <step> --test <filter>`. It reruns the test alone and on plain main, and records `flake` or `real`. Only `real` reds go back to the lane. A red that only waited on a heavy lock: re-run the gate.
 4. `aw-meta merge-check N` again (head and main must not have moved since the gate), then `aw-meta merge-run N`.
-5. Send nothing about main moving: `merge-run` recorded it on the board, and each lane's prompt hook shows it once. Re-gate every other queued pull request after a merge. The `WORKTREES ...` line `merge-run` printed says what was removed and what was kept; a kept worktree is not an error.
+5. Send nothing about main moving: `merge-run` put it on the board for the lanes' prompt hooks. Re-gate every other queued pull request after a merge. A kept worktree in `merge-run`'s `WORKTREES` line is not an error.
 
-**GitHub merge queue.** When the base branch has one, `merge-run` prints `QUEUED #N in GitHub's merge queue (position P)` instead of `MERGED`. Not merged yet: don't announce or re-gate the others. The watch prints `MERGED #N from GitHub's merge queue: main is now <sha>` when it lands; announce as usual then. A `QUEUE OUT #N: <reason>; send the lane NOT OK` line means GitHub dropped it (or it was closed): send the lane `NOT OK #N` with that reason.
+**GitHub merge queue.** When the base branch has one, `merge-run` prints `QUEUED #N in GitHub's merge queue (position P)` instead of `MERGED`. Not merged yet: don't announce or re-gate the others. The watch prints `MERGED #N from GitHub's merge queue: main is now <sha>` when it lands; announce as usual then. A `QUEUE OUT #N: <reason>` line means GitHub dropped or closed it: send the lane `NOT OK #N` with that reason.
 
-**CI gate (`gate.mode` is `ci` in the team config).** `gate-run N` runs nothing here: it records GitHub's required checks, review and merge state at the head sha (a pending check fails; run it again). Skip every `meta-gate-reserve` step and step 3, then `merge-check` and `merge-run` as before. `AW-META-024`: ask the owner, never merge. Detail: `docs/csharp/meta-skill-reference.md` "CI gate mode".
+**CI gate (`gate.mode` is `ci`).** `gate-run N` only records GitHub's required checks, review and merge state at the head. Re-run it only for a pending check. Skip `meta-gate-reserve` and step 3.
+- A red check, bot review thread or `QUEUE OUT` goes to the lane with `ACTION: run /prChampion <N>`. Only `review` red on an outside reviewer: the lane stacks ahead (cap 4), no owner question. `AW-META-024`: ask the owner, never merge. Detail: the reference, "CI gate mode".
 
 With several ready pull requests use `aw-meta queue-gate` (a train); the steps are in the reference.
 

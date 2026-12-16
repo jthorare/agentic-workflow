@@ -79,6 +79,7 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.ReplaceWorkflow.ReplaceWorkflowRequest",
         "Aw.Sindri.Features.RunWorkflow.RunWorkflowRequest",
         "Aw.Sindri.Features.RerunWorkflowRun.RerunWorkflowRunRequest",   // #3204: a session may re-run an ended run from a step exactly as it may start one (workflow_rerun)
+        "Aw.Sindri.Features.TestWorkflow.TestWorkflowRequest",   // #3198: a session may start the fenced test of a workflow (workflow_test); the service refuses its model and agents switches
         "Aw.Sindri.Features.ValidateWorkflow.ValidateWorkflowRequest",
     };
 

@@ -348,11 +348,11 @@ fi
 CDI="$WORK/claude-install"; mkdir -p "$CDI"; echo '{}' > "$CDI/settings.json"
 env CLAUDE_DIR="$CDI" bash "$ROOT/providers/claude/install-hooks.sh" > /dev/null 2>&1
 check "safety: Claude Bash group unchanged" "$(jq -c '[.hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[].command]' "$CDI/settings.json")" \
-  '["~/.claude/hooks/block-destructive.sh","~/.claude/hooks/block-push-main.sh","~/.claude/hooks/detect-secrets.sh","~/.claude/hooks/rtk-rewrite.sh"]'
+  '["~/.claude/hooks/block-destructive.sh","~/.claude/hooks/block-push-main.sh","~/.claude/hooks/block-worktree-add.sh","~/.claude/hooks/detect-secrets.sh","~/.claude/hooks/rtk-rewrite.sh"]'
 CXH="$WORK/codex-home"; CXS="$WORK/codex-hooks"; mkdir -p "$CXH"
 env CODEX_HOME="$CXH" AW_HOOKS_DIR="$CXS" bash "$ROOT/providers/codex/install-hooks.sh" > /dev/null 2>&1
-check "safety: Codex lines are adapter + script only" "$(jq -r '[.hooks.PreToolUse[].hooks[].command | select(test("# aw:(block-destructive|block-push-main|detect-secrets)$"))] | join("\n")' "$CXH/hooks.json")" \
-  "$(printf "'%s' '%s' # aw:%s\n" "$CXS/adapters/codex.sh" "$CXS/block-destructive.sh" block-destructive "$CXS/adapters/codex.sh" "$CXS/block-push-main.sh" block-push-main "$CXS/adapters/codex.sh" "$CXS/detect-secrets.sh" detect-secrets)"
+check "safety: Codex lines are adapter + script only" "$(jq -r '[.hooks.PreToolUse[].hooks[].command | select(test("# aw:(block-destructive|block-push-main|block-worktree-add|detect-secrets)$"))] | join("\n")' "$CXH/hooks.json")" \
+  "$(printf "'%s' '%s' # aw:%s\n" "$CXS/adapters/codex.sh" "$CXS/block-destructive.sh" block-destructive "$CXS/adapters/codex.sh" "$CXS/block-push-main.sh" block-push-main "$CXS/adapters/codex.sh" "$CXS/block-worktree-add.sh" block-worktree-add "$CXS/adapters/codex.sh" "$CXS/detect-secrets.sh" detect-secrets)"
 check "safety: no command names AW_HOOK_CALL or the wrapper" "$(cat "$CDI/settings.json" "$CXH/hooks.json" | grep -c 'AW_HOOK_CALL\|hook-run')" "0"
 
 # --- 15. A capture that can't be written (a full TMPDIR): the hook's output and exit code still pass (issue 4621) ---

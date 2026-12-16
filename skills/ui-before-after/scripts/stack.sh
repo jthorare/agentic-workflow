@@ -19,7 +19,8 @@
 set -u
 
 STATE_DIR="${UI_BEFORE_AFTER_STATE_DIR:-$HOME/.agentic-workflow/vitalizecare-web-app/ui-before-after/.stacks}"
-SSO_CHECK="${UI_BEFORE_AFTER_SSO_CHECK:-aws sts get-caller-identity --profile vitalize-health}"
+# No --profile: the AWS CLI picks the profile (AWS_PROFILE or default), the same way web-app's own scripts do.
+SSO_CHECK="${UI_BEFORE_AFTER_SSO_CHECK:-aws sts get-caller-identity}"
 INSTALL="${UI_BEFORE_AFTER_INSTALL:-bun install --frozen-lockfile}"
 READY_TIMEOUT_S=300
 START_WAIT_S="${UI_BEFORE_AFTER_START_WAIT_S:-600}"
@@ -98,7 +99,7 @@ wait_until_ready() {
 
 cmd_sso() {
   if ! eval "$SSO_CHECK" >/dev/null 2>&1; then
-    echo "AWS SSO session expired. Run: aws sso login --profile vitalize-health" >&2
+    echo "AWS SSO session expired. Run: aws sso login${AWS_PROFILE:+ --profile $AWS_PROFILE}" >&2
     exit 2
   fi
 }

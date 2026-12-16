@@ -22,7 +22,7 @@ internal static class LauncherServiceCollectionExtensions
     {
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
-        return AddTerminalPanes(services)
+        return AddTerminalPanes(AddWorktrees(services, environment))
             .AddSingleton(static _ => new TmuxSessionHost(new TmuxHostOptions()))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
@@ -61,6 +61,11 @@ internal static class LauncherServiceCollectionExtensions
             }));
     }
 
+    /// <summary>The launch's worktrees (the profile's strategy) and the host commit for a session whose clone's git metadata is read-only.</summary>
+    private static IServiceCollection AddWorktrees(IServiceCollection services, Func<string, string?> environment) => services
+        .AddSingleton<Core.Worktrees.ILaunchWorktrees>(sp => LaunchWorktreesFor(sp, environment))
+        .AddSingleton<Core.Worktrees.IHostGitCommit>(static _ => new Worktrees.HostGitCommit());
+
     /// <summary>The terminal WebSocket's pane locator and tmux pane source (A8, agents spec §15.7).</summary>
     private static IServiceCollection AddTerminalPanes(IServiceCollection services) => services
         .AddSingleton<ITerminalPaneLocator>(static sp => new SnapshotTerminalPaneLocator(sp.GetRequiredService<ISessionSnapshot>(), new TmuxHostOptions()))
@@ -95,6 +100,7 @@ internal static class LauncherServiceCollectionExtensions
             Config = () => catalog.Current,
             Models = sp.GetRequiredService<IModelCatalog>(),
             Trust = sp.GetRequiredService<IAgentTrust>(),
+            Worktrees = sp.GetRequiredService<Core.Worktrees.ILaunchWorktrees>(),
             Prepare = sp.GetService<IWorkspacePrepare>(),   // null when nothing registers the host-side prepare: a Step starts with whatever its worktree holds
             Sandbox = sp.GetService<ISandboxLaunch>(),   // null only in a test host; the product always registers a sandbox step (bubblewrap, Seatbelt or the refusing one)
             IsLive = LaunchIsLive(sp),
@@ -154,6 +160,17 @@ internal static class LauncherServiceCollectionExtensions
         var running = await sp.GetRequiredService<IEndpointFile>().Read(ct).ConfigureAwait(false);
         return new McpTarget(repo.Name, McpRegistration.Port(running.IsSuccess ? running.Value?.Url : null, latest.Value?.Profile.Api?.Port));
     };
+
+    /// <summary>The launch's worktrees: git, or clove when the live profile's 'worktrees.strategy' says so (read per call, so an edit applies on save).</summary>
+    private static LaunchWorktrees LaunchWorktreesFor(IServiceProvider sp, Func<string, string?> environment)
+    {
+        var git = sp.GetRequiredService<Core.Worktrees.IWorktrees>();
+        return new LaunchWorktrees(git, new CloveWorktrees(git), async ct =>
+        {
+            var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
+            return latest.IsError ? null : latest.Value?.Profile.Worktrees;
+        }, environment);
+    }
 
     private static Func<CancellationToken, ValueTask<AgentSettings?>> Approved(IServiceProvider sp) => async ct =>
     {

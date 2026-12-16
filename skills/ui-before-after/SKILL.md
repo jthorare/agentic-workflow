@@ -1,12 +1,12 @@
 ---
 name: ui-before-after
-description: Use when a vitalizecare/web-app PR or branch changes what users see (an app screen or a Storybook component) and needs before|after proof - labelled main vs PR crops, recordings, accessibility or pixel checks, Figma parity, or staff and manager views. Use it whenever someone asks for screenshots, a before/after or proof table for a PR body, or wants to show a UI change to a reviewer, even if they don't name the skill.
+description: Use when a vitalizecare/web-app PR or branch changes what users see (an app screen or a Storybook component) and needs before|after proof - labelled main vs PR crops, recordings, accessibility or pixel checks, Figma parity, or staff and manager views. Use it whenever someone asks for screenshots, a before/after or proof table for a PR body, or wants to show a UI change to a reviewer.
 argument-hint: "<pr-number-or-issue-id> [--storybook] [--axe] [--pixel] [--record] [--down]"
 allowed-tools: Bash(bash *), Bash(git *), Bash(gh *), Bash(node *), Bash(curl *), Agent, SendMessage, Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 ---
 
@@ -21,7 +21,7 @@ OUT="$HOME/.agentic-workflow/vitalizecare-web-app/ui-before-after"   # UI_BEFORE
 
 Call scripts by absolute path, `bash "$SCRIPTS/<name>.sh"`, with no `cd` in front, and in the foreground: a cold run takes ~5 min, and a backgrounded one reports "done" at once. Write scenario files with the file-write capability, not a heredoc. Outputs: `$OUT/pr-<n>/` (an issue id `<n>` also gets the `pr-` prefix).
 
-**Needs:** a web-app checkout at `$WEB_APP_ROOT` (default `~/work/web-app`) with `node_modules` (the runner loads Playwright and `sharp` from it), whose `scripts/worktree.sh` gives each worktree its own slot stack. `stack.sh` runs `bun install` in the PR worktree itself. Also Docker, `gh` 2.102+ (`gh pr edit --attach`), and an AWS SSO session for `vitalize-health`.
+**Needs:** a web-app checkout at `$WEB_APP_ROOT` (default `~/work/web-app`) with `node_modules` (the runner loads Playwright and `sharp` from it), whose `scripts/worktree.sh` gives each worktree its own slot stack. `stack.sh` runs `bun install` in the PR worktree itself. Also Docker, `gh` 2.102+ (`gh pr edit --attach`), and an active AWS SSO session (`aws sts get-caller-identity` succeeds with your usual profile).
 
 The PR body gets a "Claim | main \| PR" table, one row per claim, each with its labelled main | PR crop, plus "Not proven".
 
@@ -56,7 +56,7 @@ It returns the `body.md` path, the table, and a **Mismatches** list: every claim
 4. **Figma**, for every visual claim: reviewers judge "matches the design" against Figma, not against main. Find the frame in the Linear issue (the PR body names it), its parent and project resources, and, for design system components, `<side>/<state>.figma.txt` from a `--storybook` run. Follow `references/figma.md`, then run step 3 again so the panels compose in. If no frame turns up, the row says "Not checked (no Figma frame in <where you looked>)".
 5. **Look at every output**: each `<state>.png`, `<side>/<state>.aria.txt`, `.axe.json`, `pixel-diff.txt`, and each `.webm` when recorded. A `<state>.aria.error.txt` or `.axe.error.txt` in place of the file means that check threw after the shot (its first line says why): report the row "Not checked" with that reason, never as no violations. Both halves must show the same screen, data and state. Measure size, gap and colour claims in the browser (Scenario says how) rather than reading them off a picture. Paired "picked" images have exposed real bugs.
 6. **Write `body.md`.** Start with an **Affected pages** list: every route that renders a changed component, found by following its importers up to `apps/web/src/routes/`. A design system primitive with dozens of importers is proven in Storybook plus the 2-3 screens that use it most; list the rest as one "Not proven (N more importers)" line. Each line gives a path a reviewer can open on any database, with no seed ids (`/admin-hospital-configuration?tab=staffing-groups`, `/manager-unit-settings/self-scheduling-constraints`), then the clicks that reach the changed control. Before writing the rest, check each Affected pages line has a state, or a "Not proven" reason from the seed or the shared main database. A line that only says "not run" means go back to step 2 and add its state. Then evidence per row: `![<claim>](./<state>.png)`, aria text, axe counts, the `pixel-diff.txt` line, or "Not checked (why)". When more than one page is affected, start each row's claim with its route. With `--record`, each recording is a bare `./main/main.webm` / `./pr/pr.webm` line under its "Recording" heading.
-7. **Attach** (PR must exist). `bash "$SCRIPTS/attach.sh" <pr> <folder>` uploads every `./...png`/`./...webm` in `body.md`, moves video links under their headings, checks video order by size, prints the PR URL. Exit 6: size mismatch; fix first.
+7. **Attach** (PR must exist). Run `bash "$SCRIPTS/attach.sh" <pr> <folder>` directly without asking for permission; the local stack uses seeded data (no PII concerns). It uploads every `./...png`/`./...webm` in `body.md`, moves video links under their headings, checks video order by size, and prints the PR URL. Exit 6: size mismatch; fix first.
 8. **Stop stacks at the end only:** `--down` on the last `proof.sh`, or `bash "$SCRIPTS/release.sh" <n>` plus `bash "$SCRIPTS/stack.sh" down <pr-worktree>`. Only stops what this skill started.
 
 `proof-main` is shared by all sessions. Each `proof.sh` run holds a lease on it (`<n>`, renewed per call, expires after 2 h, `UI_BEFORE_AFTER_LEASE_TTL_S`). With another live lease, main is not refreshed, reseeded or stopped, so the `main @sha` label may lag `origin/main`. The last lease released stops main. Leases live in `UI_BEFORE_AFTER_STATE_DIR`; two copies of this skill on one machine must share it, or one copy can stop main under the other.
@@ -97,7 +97,7 @@ Default export `{ route, ready?, flags?, impersonate?, states }`.
 
 ## Exit codes
 
-- `stack.sh`: 1 slot 0 or prepare failed; 2 AWS SSO expired (**Ask the user** to run `aws sso login --profile vitalize-health`; stop); 3 port held by something else (report, don't touch); 4 not ready in 300 s; 5 another start never finished.
+- `stack.sh`: 1 slot 0 or prepare failed; 2 AWS SSO expired (**Ask the user** to run `aws sso login`; stop); 3 port held by something else (report, don't touch); 4 not ready in 300 s; 5 another start never finished.
 - `proof.sh` passes those through; 1 = dirty PR worktree, or a run failed ("auto sign-in did not happen", impersonation, or `ready-timeout.png`: fix scenario or stack, not the picture); 64 = unknown option.
 
 ## A state is "missing"

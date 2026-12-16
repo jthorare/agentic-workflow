@@ -74,6 +74,23 @@ public sealed class ReviewFramesTests : FrameHost
     });
 
     [Theory]
+    [InlineData("none", "couldn't read")]
+    [InlineData("signIn", "turned down")]
+    [InlineData("unreachable", "didn't answer")]
+    [InlineData("unsupportedHost", "GitHub host")]
+    public Task The_Reviews_login_prompt_for_each_reason(string reason, string line) => OnUi(async () =>
+    {
+        var body = GoldenFiles.Api("reviews", "no-login").Replace("\"reason\": \"none\"", "\"reason\": \"" + reason + "\"", StringComparison.Ordinal);
+        Server.ReviewsAnswer = new RouteAnswer(HttpStatusCode.OK, body);
+        var (window, shell) = await Connected(width: 1280, height: 900);
+        shell.GoTo(PageId.Reviews);
+        await Until(window, () => !shell.Reviews.IsLoading, "the Reviews page never read the list");
+
+        Assert.Contains(line, shell.Reviews.LoginReasonLine, StringComparison.Ordinal);
+        Frame(window, "reviews-login-" + reason + "-1280", Prefix);
+    });
+
+    [Theory]
     [InlineData("full", 1440)]
     [InlineData("full", 1000)]
     [InlineData("moving", 1440)]

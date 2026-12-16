@@ -88,7 +88,7 @@ Rules:
 A skill Sindri can chain has `skills/<name>/block.yaml` beside its `SKILL.md` (author guide: `docs/csharp/sindri-skills.md`; schema: `schemas/skill-block.schema.json`).
 
 - Its `## Result block` holds exactly one fenced `aw-result` block: a JSON example of the result. The manifest's outputs read its top-level keys (`from: verdict`) or an artifact by file name (`artifacts[resolution.md]`), so the example lists both.
-- Under `AW_RESULT_SKILL=<this skill>` the skill writes the result to `AW_RESULT_FILE` with the same keys as the block, and a question goes in `"waiting"` (a non-empty string), never AskUserQuestion; a failing prism-mcp call is a note, not a stop. `scripts/check-skill-requires.sh` checks that the Result block says so.
+- Under `AW_RESULT_SKILL=<this skill>` the skill writes the result to `AW_RESULT_FILE` with the same keys as the block, and a question goes in `"waiting"` (a non-empty string), never AskUserQuestion. `scripts/check-skill-requires.sh` checks that the Result block says so.
 - `node scripts/check-skill-blocks.mjs` checks every manifest against its SKILL.md (ids, args, outcomes, outputs, fact keys). Quote a flow-map label that has a comma.
 - Each block has two eval cases, `<skill>-sindri-done` and `<skill>-sindri-waiting`.
 
@@ -98,18 +98,16 @@ The shared preamble lives in one file, `skills/_preamble.md`. Every SKILL.md ref
 
 ```markdown
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (skill index, provider capability map, bootstrap check, session context). Run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (skill index, provider capability map and bootstrap check).
 ```
 
 Design skills add a second reference to `skills/_design-preamble.md` (`<!-- design-preamble -->`). Edit the shared file directly — there is nothing to propagate.
 
-The preamble points the agent at `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/capabilities.md` for the capability → tool map, then verifies:
-1. `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}` exists and the provider registry `$HOME/.agentic-workflow/providers` is non-empty
-2. All 58 native skills are present in every registered provider's skills dir (plus 14 skills from the 3 fetched external packs)
-3. Domain rules exist: `AGENTS.md` + `.agents/rules/` (or legacy `.claude/rules/`)
-4. The repo-slug output directory `$AW_DIR/` (set and created by `skills/_shared/repo-slug.sh`) is created
+The preamble points the agent at `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/capabilities.md` for the capability → tool map, then:
+1. Resolves the repo-slug output directory `$AW_DIR/` (set and created by `skills/_shared/repo-slug.sh`)
+2. Points at `_preamble-extended.md` for the skill index and the domain rules check (`AGENTS.md` + `.agents/rules/`, or legacy `.claude/rules/`)
 
-If the skill checks fail, **Ask the user** whether to run `setup.sh`. If only rules are missing, suggest `/bootstrap`.
+A skill never checks the install and never asks the user to run `setup.sh`. `setup.sh` checks it at the end of each run: every skill of the installed packs (see Skill Packs) is linked in every registered provider's skills dir. A pack the user left off is not checked, so a core-only install passes. If only rules are missing, suggest `/bootstrap`.
 
 ## Repo Slug Derivation
 
@@ -159,7 +157,6 @@ officeHours → autoplan ⟨productReview · archReview · planDesignReview · p
    → cso (pre-ship security check — recommended; manual or hook-gated, see skills/cso/SKILL.md § Pre-ship integration)
    → review → rootCause → bugHunt → shipRelease → landAndDeploy → canary → syncDocs → weeklyRetro
    verify-app (anytime — standalone verification of running app)
-   prismStatus (anytime — health check for prism-mcp)
 ```
 
 ## Meta-Orchestration
@@ -189,12 +186,31 @@ When writing the bootstrap AGENTS.md template, do not include Skills tables or K
 1. Create `skills/<name>/SKILL.md` with YAML frontmatter
 2. Add the preamble reference (see Preamble) immediately after the frontmatter `---`
 3. Write the skill's steps after the preamble, using capability phrases from `skills/_shared/capabilities.md` (not Claude tool names) and `$SHARED_DIR` for shared fragments
-4. Add the skill name to `setup.sh`'s `MANAGED_SKILLS` array
-5. Add the skill to the skills table **and** the skill-check `for s in ...` list in `_preamble.md`
+4. Add the skill name to exactly one pack in `providers/skill-packs.sh` (see Skill Packs); `providers/tests/skill-packs.test.sh` fails on a skill dir in no pack or in two
+5. Add the skill to the skills table in `_preamble-extended.md`
 6. Update the skill count in the `AGENTS.md` tagline (line 3)
-7. Re-run `./setup.sh` so the skill is linked into every installed provider's skills dir
+7. Re-run `./setup.sh` (with the pack's flag when it is not core) so the skill is linked into every installed provider's skills dir
 
 A skill that ships a helper binary adds it to `scripts/install-cs.sh` (the table of published binaries and its no-argument check), not to `setup.sh`; there is no per-skill Node build.
+
+## Skill Packs
+
+Every skill name and description a provider loads costs tokens in every session, so `setup.sh` links only the packs it is asked for (#4927). The lists live in `providers/skill-packs.sh`; `setup.sh` and `providers/install-skills.sh` both read them.
+
+| Pack | Flag | Skills |
+|------|------|--------|
+| `core` | always | Review, debugging, planning, verification, shipping, the C# scaffolds, `meta`, `judge`, plus `bootstrap` (35 + `bootstrap`) |
+| `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members (14) |
+| `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6) |
+| `extra` | `--with-all` | Rarely used skills: `bugReport`, `ui-before-after` (2) |
+| `external` | `--with-external`, `--with-design` | The fetched packs: impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk. Off means they are not fetched either |
+
+`--with-all` turns on every pack: use it for CI and for anything that needs every skill linked. Skill evals stage `skills/` directly and never depend on the packs.
+
+Each run decides the packs on its own. A run without `--with-design` unlinks the design skills a previous run linked:
+1. It removes a symlink only when it points into this toolkit (a native skill) or into `$AW_STATE_DIR/external-skills/` (an external pack that is off).
+2. It never removes a real directory or a symlink to anywhere else, even under a skill's name.
+3. It writes the packs it installed to `$AW_STATE_DIR/installed-packs`, one per line. `providers/install-skills.sh` links the same packs into a separate agent home (`core` when the file is missing).
 
 ## Symlink Installation
 

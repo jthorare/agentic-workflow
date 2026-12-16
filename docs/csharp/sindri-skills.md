@@ -76,8 +76,7 @@ uses the path form above.
 In the skill: when `AW_RESULT_SKILL` equals its own name it writes the result to `AW_RESULT_FILE` instead of
 `$AW_DIR/results/<skill>-<ts>.json`, and a question goes in `"waiting": "<one line>"` (a non-empty string; `null` and `""`
 mean no question), printed, turn ended, never AskUserQuestion. Unset, nothing changes
-(`skills/_shared/output-contract.md`, "Under Sindri"). Under `AW_RESULT_SKILL` a failing prism-mcp call is a one-line
-note, never a stop (the sandbox has no route to it).
+(`skills/_shared/output-contract.md`, "Under Sindri").
 
 Sindri reads the file at each turn end, inside the Step's own watch. `waiting` is checked before the outcome map, so a
 skill that also wrote an unmapped `status` is still a waiting row.
@@ -95,6 +94,10 @@ skill that also wrote an unmapped `status` is still a waiting row.
 | (before launch) `requires.yaml` names a bin, MCP server, skill or agent the agent home lacks | `step.failed` before any session starts, naming each | SND-SKILL-005 |
 | (at the start) a `pr` input that is not a PR number or a link to one | `step.failed` before launch | SND-SKILL-006 |
 | (before launch) the agent home's SKILL.md differs by sha from the loaded one's | `step.failed` before launch; fix: re-run `setup.sh`, or point `AW_SINDRI_SKILLS_DIR` at the folder the agent home links. A toolkit checkout that is behind fails every run until it is updated, on purpose | SND-SKILL-007 |
+
+## Skill blocks in workflow graphs
+
+A workflow graph runs a skill block with a [`run_skill`](../workflows/blocks/run_skill.md) node (#4915): the same seed, input files, turn markers and result read as a recipe's skill Step, with outcome edges. `sindri wf validate --skills <dir>` checks its nodes against a skills folder. See `docs/csharp/sindri-graph.md` "The `run_skill` block".
 
 ## Where the bug chain runs
 
@@ -116,7 +119,8 @@ skill that also wrote an unmapped `status` is still a waiting row.
 
 ## Known gaps
 
-- A skill that is `waiting` on you is still ended by the 120 s idle sweep like any idle Step; skipping waiting skills is F-2a.
+- A recipe skill Step that is `waiting` on you is still ended by the 120 s idle sweep like any idle Step; a `run_skill` node's session is not (it marks its launch `<id>.owner-waiting`, #4915).
+- A skill's `waiting` question is recorded as `launch.owner-waiting` but makes no Needs you row yet.
 - The PR fetch's local branch `sindri/<instance>/<run>/pr` is never deleted.
 - `providers/install-skills.sh` links only the toolkit's own skills into a separate login's home, not the external packs
   (impeccable, emil-design-eng, taste-skill, tdd-artifact), so a skill whose `requires.yaml` names one fails SND-SKILL-005 there.

@@ -73,12 +73,14 @@
       "claude-flag",
       "codex-flag",
       "cursor-flag",
+      "agy-flag",
       "none"
     ],
     "policyForms": [
       "claude-settings-file",
       "codex-overrides",
       "cursor-config",
+      "agy-print",
       "none"
     ],
     "meta": [
@@ -88,7 +90,8 @@
     "builtinAgents": [
       "claude-code",
       "codex",
-      "cursor"
+      "cursor",
+      "antigravity"
     ],
     "agentIdPattern": "^[a-z][a-z0-9-]{1,31}$",
     "placeholders": [
@@ -128,7 +131,7 @@
       "$ref": "#/$defs/host"
     },
     "agents": {
-      "description": "Entries merged over the built-in claude-code, codex and cursor entries. A built-in id needs \"override\": true; any other id adds an entry, which carries no \"override\": true and names label, bin, open and sessionId.",
+      "description": "Entries merged over the built-in claude-code, codex, cursor and antigravity entries. A built-in id needs \"override\": true; any other id adds an entry, which carries no \"override\": true and names label, bin, open and sessionId.",
       "type": "object",
       "propertyNames": {
         "$ref": "#/$defs/agentId"
@@ -173,6 +176,39 @@
           "description": "The built-in has no reportedId, so an override that sets sessionId: reported must bring one."
         },
         "codex": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/builtinOverride"
+            },
+            {
+              "if": {
+                "properties": {
+                  "reportedId": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "reportedId"
+                ]
+              },
+              "then": {
+                "required": [
+                  "sessionId"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "enum": [
+                      "pre-chosen-uuid",
+                      "none"
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "description": "The built-in is sessionId: reported with a reportedId, so an override that nulls reportedId must move sessionId off reported."
+        },
+        "antigravity": {
           "allOf": [
             {
               "$ref": "#/$defs/builtinOverride"
@@ -470,6 +506,7 @@
             "claude-flag",
             "codex-flag",
             "cursor-flag",
+            "agy-flag",
             "none"
           ],
           "description": "Decided (owner, 2026-10-16). The built-in form that passes a per-run model id (cursor-flag is reserved and parks with SND-LAUNCH-013 until verified) on an unattended Step launch only (scoping-station spec L-17). Absent means \"none\" (the argvHash default). The form name is an argvHash input; the model id is not. The bash reader accepts the key and never applies it."
@@ -479,6 +516,7 @@
             "claude-settings-file",
             "codex-overrides",
             "cursor-config",
+            "agy-print",
             "none"
           ],
           "description": "Decided (owner, 2026-10-16). The built-in form that passes a per-launch policy (a file for claude-settings-file; typed -c overrides, no file, for codex-overrides; cursor-config is reserved and parks with SND-LAUNCH-013 until verified) on an unattended Step launch only (scoping-station spec L-17). Absent means \"none\" (the argvHash default). The form name is an argvHash input; the policy path is not. The bash reader accepts the key and never applies it."

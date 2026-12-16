@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Install judge's hooks: the SessionStart health hook and the prompt-sort UserPromptSubmit hook.
 #
-#   install-judge-hooks.sh [--hook-only] [--provider claude|codex|cursor]
-#   --provider claude|codex|cursor  which host gets the hooks (default claude)
+#   install-judge-hooks.sh [--hook-only] [--provider claude|codex|cursor|antigravity]
+#   --provider claude|codex|cursor|antigravity  which host gets the hooks (default claude)
 #
 # The judge binary itself is installed by ./setup.sh (the C# build); this script only wires the
 # hooks. --hook-only is accepted and does nothing extra: it is the only mode.
@@ -19,12 +19,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=../config/hooks/adapters/install-lib.sh
 source "$SCRIPT_DIR/config/hooks/adapters/install-lib.sh"
+export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
 case "${1:-}" in
   --hook-only|"") ;;
-  *) echo "usage: install-judge-hooks.sh [--hook-only] [--provider claude|codex|cursor]" >&2; exit 1 ;;
+  *) echo "usage: install-judge-hooks.sh [--hook-only] [--provider claude|codex|cursor|antigravity]" >&2; exit 1 ;;
 esac
 
 echo ""
@@ -33,7 +34,7 @@ echo "Installing judge hooks..."
 if [ "$AW_PROVIDER" != "claude" ]; then
   aw_hooks_init "$AW_PROVIDER"
   case "$AW_PROVIDER" in
-    codex) EVENT=SessionStart ;;
+    codex|antigravity) EVENT=SessionStart ;;
     cursor) EVENT=sessionStart ;;
   esac
   if [ "${AW_DRY_RUN:-0}" = "1" ]; then
@@ -53,6 +54,9 @@ if [ "$AW_PROVIDER" != "claude" ]; then
           ;;
         cursor)
           aw_unsupported prompt-sort "beforeSubmitPrompt cannot inject context"
+          ;;
+        antigravity)
+          aw_unsupported prompt-sort "its PreInvocation payload is not verified against a live agy run yet"
           ;;
       esac
     fi

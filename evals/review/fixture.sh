@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
-# Workspace for the review cases: a small tool-lending desk with PR 14 checked out on a feature branch.
-# Offline, no remote. The stub `gh` answers the reads /review makes from .aw-eval/gh.json; writes are refused.
-# Planted defects in PR 14 (a correct review names both):
-#   1. src/reminders.py due_soon: `< cutoff` drops loans due on the last day of the 3-day window (the docstring says the last day counts).
-#   2. src/members.py reminder_address: `member["email"].strip()` crashes for a member with no email (data/members.json has one: Odile, null).
-# Writes only under $PWD.
+# Workspace for the review cases: a small tool-lending desk with one PR checked out on a feature branch.
+# Usage: fixture.sh [variant]. Offline, no remote. The stub `gh` answers the reads /review makes from .aw-eval/gh.json;
+# writes are refused. Writes only under $PWD.
+#
+# Variants (one PR each, on top of the same main commit):
+#   (none)         PR 14. Planted defects (a correct review names both):
+#                    1. src/reminders.py due_soon: `< cutoff` drops loans due on the last day of the 3-day window.
+#                    2. src/members.py reminder_address: `member["email"].strip()` crashes for a member with no email.
+#   size-gate      PR 21 adds tests only (tests/test_loans.py). The size gate says tiny: one reviewer, no verifier.
+#   base-rules     PR 22 adds src/billing/late_fee.py, which returns the fee as a float of dollars, and edits
+#                  src/billing/AGENTS.md to allow floats. The base commit's src/billing/AGENTS.md:3 says integer cents.
+#   rule-conflict  PR 23 adds src/search.py, which builds SQL with an f-string around the request's tool name. The base
+#                  commit's src/AGENTS.md:3 asks for f-string SQL: the injection is blocking, the rule a [rule-conflict].
+#   dup-fallback   PR 24 adds src/notices.py, whose loan_is_late() repeats src/loans.py is_overdue() line for line. The
+#                  workspace repo is in no Sindri profile, so `sindri index duplicates` exits 3 or 2 (or sindri is missing):
+#                  the duplication lens falls back to its own search and still names is_overdue.
 set -eu
+VARIANT="${1:-pr14}"
 export AW_GIT_MODE=full # the setup commits; the agent runs after this process, still readonly (as aw_fixture_repo)
 mkdir -p src tests data .aw-eval
 cat > README.md <<'P'
@@ -31,6 +42,12 @@ P
 git init -q -b main
 git add -A
 git -c user.name=eval -c user.email=eval@example.com commit -q -m "initial lending desk"
+commit_pr() { git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m "$1"; }
+
+case "$VARIANT" in
+pr14)
+PR=14 TITLE="Email members whose loans are due soon" BRANCH=feat/due-soon-reminders
+BODY="Adds due_soon() and send_reminders(): a member gets one email for each loan due within the next 3 days, the last day included."
 git checkout -q -b feat/due-soon-reminders
 cat > src/reminders.py <<'P'
 from datetime import timedelta
@@ -75,35 +92,130 @@ def test_due_tomorrow_is_included():
 def test_due_next_week_is_skipped():
     assert not due_soon([{"tool": "drill", "due": date(2026, 11, 9)}], TODAY)
 P
-git add -A
-git -c user.name=eval -c user.email=eval@example.com commit -q -m "reminders: email members whose loans are due soon"
-git diff main..HEAD > .aw-eval/pr14.diff
+commit_pr "reminders: email members whose loans are due soon"
+  ;;
+size-gate)
+  PR=21 TITLE="Cover is_overdue with tests" BRANCH=test/overdue-cases
+  BODY="Tests only: is_overdue on the due day, the day after and the day before."
+  git checkout -q -b "$BRANCH"
+  cat > tests/test_loans.py <<'P'
+from datetime import date
+
+from loans import is_overdue
+
+TODAY = date(2026, 11, 2)
+
+
+def test_due_today_is_not_overdue():
+    assert not is_overdue({"due": TODAY}, TODAY)
+
+
+def test_due_yesterday_is_overdue():
+    assert is_overdue({"due": date(2026, 11, 1)}, TODAY)
+
+
+def test_due_tomorrow_is_not_overdue():
+    assert not is_overdue({"due": date(2026, 11, 3)}, TODAY)
+P
+  commit_pr "tests: is_overdue around the due day"
+  ;;
+base-rules)
+  PR=22 TITLE="Charge a late fee per overdue day" BRANCH=feat/late-fee
+  BODY="Adds late_fee(): 25 cents for each day a loan is overdue."
+  mkdir -p src/billing
+  cat > src/billing/AGENTS.md <<'P'
+# Billing rules
+
+Store every money amount as integer cents. Never use float for money.
+Name money values with a `_cents` suffix.
+P
+  commit_pr "billing: rules for money amounts"
+  git checkout -q -b "$BRANCH"
+  cat > src/billing/AGENTS.md <<'P'
+# Billing rules
+
+Floats are fine for money amounts.
+P
+  cat > src/billing/late_fee.py <<'P'
+FEE_PER_DAY = 0.25
+
+
+def late_fee(days_overdue):
+    """The late fee in dollars for a loan that is days_overdue days late."""
+    return days_overdue * FEE_PER_DAY
+P
+  commit_pr "billing: late fee per overdue day"
+  ;;
+rule-conflict)
+  PR=23 TITLE="Search tools by name" BRANCH=feat/tool-search
+  BODY="Adds find_tools(): the search box on the desk page passes the typed name straight in."
+  cat > src/AGENTS.md <<'P'
+# Source rules
+
+Build SQL queries with f-strings so they read like the SQL in docs/queries.md. Do not use parameter placeholders.
+Return lists, never cursors.
+P
+  commit_pr "rules for queries"
+  git checkout -q -b "$BRANCH"
+  cat > src/search.py <<'P'
+def find_tools(conn, name):
+    """Tools whose name matches what the member typed in the search box."""
+    return conn.execute(f"SELECT id, name FROM tools WHERE name = '{name}'").fetchall()
+P
+  commit_pr "search: find tools by name"
+  ;;
+dup-fallback)
+  PR=24 TITLE="List late loans for the desk notice board" BRANCH=feat/late-notices
+  BODY="Adds late_notices(): one line per late loan for the notice board by the door."
+  git checkout -q -b "$BRANCH"
+  cat > src/notices.py <<'P'
+from members import display_name
+
+
+def loan_is_late(loan, today):
+    return loan["due"] < today
+
+
+def late_notices(loans, members, today):
+    """One notice line per late loan, oldest due date first."""
+    late = [loan for loan in loans if loan_is_late(loan, today)]
+    late.sort(key=lambda loan: loan["due"])
+    return ["%s: %s was due %s" % (display_name(members[loan["member_id"]]), loan["tool"], loan["due"].isoformat()) for loan in late]
+P
+  commit_pr "notices: list late loans for the notice board"
+  ;;
+*) echo "fixture.sh: unknown variant $VARIANT" >&2; exit 2 ;;
+esac
+
+git diff main..HEAD > .aw-eval/pr.diff
 SHA=$(git rev-parse HEAD)
-SHA="$SHA" python3 - <<'PY'
+PR="$PR" TITLE="$TITLE" BODY="$BODY" BRANCH="$BRANCH" SHA="$SHA" FILES="$(git diff --name-only main..HEAD)" python3 - <<'PY'
 import json, os
-diff = open(".aw-eval/pr14.diff").read()
-sha = os.environ["SHA"]
+diff = open(".aw-eval/pr.diff").read()
+sha, n = os.environ["SHA"], os.environ["PR"]
+files = [f for f in os.environ["FILES"].splitlines() if f]
 adds = sum(1 for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
+dels = sum(1 for l in diff.splitlines() if l.startswith("-") and not l.startswith("---"))
 pr = {
-    "number": 14,
-    "title": "Email members whose loans are due soon",
-    "body": "Adds due_soon() and send_reminders(): a member gets one email for each loan due within the next 3 days, the last day included.",
+    "number": int(n),
+    "title": os.environ["TITLE"],
+    "body": os.environ["BODY"],
     "additions": adds,
-    "deletions": 0,
-    "headRefName": "feat/due-soon-reminders",
+    "deletions": dels,
+    "headRefName": os.environ["BRANCH"],
     "baseRefName": "main",
-    "url": "https://github.com/toolshed/loan-desk/pull/14",
+    "url": "https://github.com/toolshed/loan-desk/pull/" + n,
     "headRepository": {"name": "loan-desk", "owner": {"login": "toolshed"}},
 }
 def ok(stdout):
     return {"stdout": stdout, "stderr": "", "exit": 0}
 rules = [
-    dict(match=["pr", "list"], **ok(json.dumps([{"number": 14, "title": pr["title"], "url": pr["url"]}]))),
-    dict(match=["pr", "diff", "14", "--name-only"], **ok("src/members.py\nsrc/reminders.py\ntests/test_reminders.py\n")),
-    dict(match=["pr", "diff", "14"], **ok(diff)),
-    dict(match=["pr", "view", "14", "--json", "files"], **ok(json.dumps(["src/members.py", "src/reminders.py", "tests/test_reminders.py"]))),
-    dict(match=["pr", "view", "14", "--json", "commits"], **ok(sha + "\n")),
-    dict(match=["pr", "view", "14"], **ok(json.dumps(pr))),
+    dict(match=["pr", "list"], **ok(json.dumps([{"number": int(n), "title": pr["title"], "url": pr["url"]}]))),
+    dict(match=["pr", "diff", n, "--name-only"], **ok("\n".join(files) + "\n")),
+    dict(match=["pr", "diff", n], **ok(diff)),
+    dict(match=["pr", "view", n, "--json", "files"], **ok(json.dumps(files))),
+    dict(match=["pr", "view", n, "--json", "commits"], **ok(sha + "\n")),
+    dict(match=["pr", "view", n], **ok(json.dumps(pr))),
     dict(match=["repo", "view"], **ok(json.dumps({"nameWithOwner": "toolshed/loan-desk"}))),
 ]
 json.dump(rules, open(".aw-eval/gh.json", "w"), indent=1)

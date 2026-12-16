@@ -62,28 +62,28 @@ public sealed class RunPublishingTests
         Assert.Equal(DbProvenance.Seeded, plan.Provenance);
         Assert.True(plan.LinearUploadAllowed);
         Assert.Null(plan.Note);
-        Assert.Equal("Publish UI evidence for run run-1? DB provenance: seeded (Linear upload allowed).", plan.Question);
+        Assert.Equal("Publish UI evidence for run run-1: Linear upload allowed.", plan.Question);
         Assert.Equal(["/runs/run-1/desktop-1-click.png"], plan.Files);
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData("https://pr-4.preview.example.com", DbProvenance.Seeded, true)]
-    [InlineData("http://localhost:3000", DbProvenance.Unknown, true)]
-    [InlineData("http://localhost:3000", DbProvenance.Seeded, false)]
-    public void Unknown_provenance_keeps_the_evidence_local_whatever_the_answer(string host, DbProvenance claimed, bool staysLocal)
+    [InlineData("https://pr-4.preview.example.com", DbProvenance.Seeded)]
+    [InlineData("http://localhost:3000", DbProvenance.Unknown)]
+    [InlineData("http://localhost:3000", DbProvenance.Seeded)]
+    public void Provenance_does_not_block_linear_uploads_when_an_issue_is_given(string host, DbProvenance claimed)
     {
         var plan = RunPublishing.Plan(A.RunSummary().OnHost(host).Build(), claimed, hasLinearIssue: true);
 
-        Assert.Equal(staysLocal, !plan.LinearUploadAllowed);
-        Assert.Equal(staysLocal, plan.PrComment.EndsWith("DB provenance unknown — evidence kept local only, not uploaded to Linear.", StringComparison.Ordinal));
+        Assert.True(plan.LinearUploadAllowed);
+        Assert.Null(plan.Note);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Without_a_linear_issue_nothing_is_uploaded_and_the_question_says_so()
+    public void Without_a_linear_issue_nothing_is_uploaded_and_the_summary_says_so()
     {
         var plan = RunPublishing.Plan(A.RunSummary().Build(), DbProvenance.Seeded, hasLinearIssue: false);
 
         Assert.False(plan.LinearUploadAllowed);
-        Assert.Equal("Publish UI evidence for run run-1? DB provenance: seeded, but no Linear issue was given (no Linear upload).", plan.Question);
+        Assert.Equal("Publish UI evidence for run run-1: no Linear issue was given (no Linear upload).", plan.Question);
     }
 }

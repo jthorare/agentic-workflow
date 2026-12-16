@@ -23,6 +23,23 @@ public sealed class StepFormsTests
         new(Model: null, new StepPolicy(["Read", "Grep"], mode, writable), _ref);
 
     [Fact, Trait("Lane", "unit")]
+    public void Antigravity_prints_one_turn_with_only_expressible_permissions()
+    {
+        var entry = Config.LauncherText.Entry(Config.LauncherText.Strict("""{ "schema": 1 }"""), "antigravity");
+        var policy = new StepPolicy(["Bash(sindri workflow complete:*)", "Bash(git status:*)"], StepPermissionMode.Default, "/work/repo");
+        var step = new StepArgs("model-id", policy, _ref);
+        var args = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step)).Value;
+        Assert.Equal("agy", args[0]);
+        Assert.Equal("--print", args[^2]);
+        Assert.Equal(Inputs().Seed, args[^1]);
+        Assert.Contains("model-id", args, StringComparer.Ordinal);
+        Assert.Contains(args, static a => a.Contains("command(sindri workflow complete)", StringComparison.Ordinal));
+        Assert.DoesNotContain("--prompt-interactive", args, StringComparer.Ordinal);
+        Assert.True(ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step with { Policy = policy with { AllowedTools = ["Bash(*)"] } })).IsError);
+        Assert.True(ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(step with { Policy = policy with { TurnMarkers = true } })).IsError);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_codex_entry_refuses_denied_paths_it_cannot_express()
     {
         var step = new StepArgs(Model: null, new StepPolicy([], StepPermissionMode.Default, WritablePath: null, ["/work/other"]), _ref);

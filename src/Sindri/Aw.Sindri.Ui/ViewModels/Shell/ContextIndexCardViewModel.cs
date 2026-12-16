@@ -177,12 +177,12 @@ internal sealed class ContextIndexCardViewModel(ISindriApi api, TimeProvider clo
     }
 
     // A pass the server does not flag reads as progress, not as a pull word: a re-read of stored records (#4084), else a first pass, phase recent or backfill
-    // (#4035); a failing pull keeps its words. Null for any other source. At the time cap (SND-CONTEXT-059) a pass still reads as its pass: the cap ends a
+    // with the backfill not yet complete (#4035, #4138: a finished source reads its state); a failing pull keeps its words. Null for any other source. At the time cap (SND-CONTEXT-059) a pass still reads as its pass: the cap ends a
     // tick, not the pass.
     private static string? Pass(IndexSourceView source) =>
         source.NeedsLook || !(Is(source.Pull, "running") || Is(source.Pull, "idle")) ? null
         : IsReReading(source) ? Labels.ContextSourceReReading
-        : Is(source.Phase, "recent") || Is(source.Phase, "backfill") ? Labels.ContextSourceFirstSync
+        : !source.Complete && (Is(source.Phase, "recent") || Is(source.Phase, "backfill")) ? Labels.ContextSourceFirstSync
         : null;
 
     private static bool IsReReading(IndexSourceView source) => source.ReReading is not null;

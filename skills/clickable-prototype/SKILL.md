@@ -2,11 +2,11 @@
 name: clickable-prototype
 description: "Use when a designer or PM wants to click through 2-3 options of a screen inside the real running app, built from its real components and seeded data, switchable from a small dev-only pill. Local only: the prototype branch is never pushed. Not for HTML drafts outside the app (design-mockup-web), proof that a real change works (verify-web, ui-evidence), or code that will merge."
 argument-hint: "<feature-slug> [--route <path>]"
-allowed-tools: Bash(git *), Bash(bash /*/prototypes/*/preflight.sh), Bash(bash /*/prototypes/*/teardown.sh *), Bash(node /*/prototypes/*/probe.mjs *), Bash(cd *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(echo *), Bash(printf *), Bash(chmod *), Bash(dirname *), Bash(basename *), Bash([ *), Bash(source *), Bash(SHARED_DIR=*), Bash(MAIN=*), Bash(SLUG=*), Bash(WT=*), Bash(BASE=*), Bash(HOOKS=*), Read, Write, Edit, Glob, Grep, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(git *), Bash(bash /*/prototypes/*/preflight.sh), Bash(bash /*/prototypes/*/teardown.sh *), Bash(node /*/prototypes/*/probe.mjs *), Bash(cd *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(echo *), Bash(printf *), Bash(chmod *), Bash(dirname *), Bash(basename *), Bash([ *), Bash(source *), Bash(SHARED_DIR=*), Bash(MAIN=*), Bash(SLUG=*), Bash(WT=*), Bash(BASE=*), Bash(HOOKS=*), Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 ---
 
@@ -118,6 +118,7 @@ Then, from the worktree, install dependencies only if the project needs them (it
 Rules for this phase:
 
 - Run installs, the stack and type-checks one at a time. Heavy jobs in parallel crash the machine.
+- Run each install, seed and lint through `aw-run -- <command>` (`capabilities.md` "Run a command with long output"). The full log stays in the run folder; you read the summary. Read more with `aw-run show <run folder> --grep RE`. Never start the stack through `aw-run`. It waits for the command to end, then stops whatever the command left running, so a dev server dies with it. Start the stack as the project documents, with its output redirected to `<proto-dir>/stack.log`, and read that file's last 50 lines. `aw-run` is not pre-allowed, so each of these asks permission like any other command.
 - If a port is already in use, a stack is already running (maybe another worktree's). Ask before stopping it.
 - Re-seeding can change every id and URL. Re-run the probe after every seed.
 - After the stack is up and again after the first page load, run `git -C <wt> status --short`. Dev servers sometimes rewrite a tracked generated file; `git checkout -- <file>` it before you diff.
@@ -134,7 +135,7 @@ Write the probe now, from `references/probe-template.md`: copy it to `<proto-dir
 4. Make the options feel alive: the one interaction in the brief must work (open, expand, dismiss, accept), with a short animation where something appears.
 5. Keep dev-only chrome out of the way: a small fixed pill at a corner, not over primary controls.
 6. Check scope: `git -C <wt> add -N . && git -C <wt> diff HEAD --stat` lists only the prototype files and the mount edits (`-N` makes new files show up). Anything in the API, shared packages or schema breaks hard rule 3; revert it. Do not commit or push.
-7. Lint and format only your changed files with the project's own tools. Do not run the whole-repo type-check: in a fresh worktree it is often unreliable (unbuilt project references) and heavy, and a prototype that is never merged does not need it. The dev server compiling plus the probe's zero page errors is the runtime check.
+7. Lint and format only your changed files with the project's own tools, through `aw-run`. Do not run the whole-repo type-check: in a fresh worktree it is often unreliable (unbuilt project references) and heavy, and a prototype that is never merged does not need it. The dev server compiling plus the probe's zero page errors is the runtime check.
 8. Check nothing is clipped: look at where your new element lands in the screenshot at the probe's viewport, not just that it exists.
 
 **Gate 3:** tell the user which options exist and where they mount. Proceed to proof unless they want changes.

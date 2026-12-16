@@ -2,7 +2,7 @@
 name: formal-verify
 description: "Use to prove a design or a piece of concurrent logic correct with TLA+ before or after it ships: locks, retries, queues, leases, state machines, failover, protocols. Writes a TLA+ or PlusCal model with its safety and liveness properties, model-checks it with TLC and turns any counterexample into the real steps that break. Not for reproducing a live bug or reviewing a plan in prose."
 argument-hint: "<file, design-doc section or described behavior> [--slug <name>] [--rerun <slug>]"
-allowed-tools: Bash(bash *), Bash(java *), Bash(SHARED_DIR=*), Bash(source *), Bash(f=*), Bash([ *), Bash(date *), Bash(diff *), Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
+allowed-tools: Bash(bash *), Bash(aw-run *), Bash(java *), Bash(SHARED_DIR=*), Bash(source *), Bash(f=*), Bash([ *), Bash(date *), Bash(diff *), Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Formal Verify — TLA+ model checking
@@ -10,7 +10,7 @@ allowed-tools: Bash(bash *), Bash(java *), Bash(SHARED_DIR=*), Bash(source *), B
 Write the behavior as a small TLA+ model, say in plain words what must always and eventually hold, and let TLC try every interleaving within small bounds. A pass means no behavior of the model, within those bounds, breaks a property. A failure comes with the exact sequence of steps that breaks it.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: pass, violation, a spec error, missing tools or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
@@ -63,10 +63,12 @@ report.md              verdict, bounds, the trace in real steps, fixes (template
    ```bash
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/formal-verify"
    f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; . "$f"
-   bash "$S/scripts/tlc.sh" check "$AW_DIR/formal-verify/<slug>/<Module>.tla"
+   aw-run -- bash "$S/scripts/tlc.sh" check "$AW_DIR/formal-verify/<slug>/<Module>.tla"
    ```
-   Its last line is the result: `tlc: PASS distinct=<n> depth=<n>`, `tlc: VIOLATION <invariant|property|deadlock|assumption> <name>` (exit 1) or `tlc: ERROR <line>` (exit 2). TLC checks for deadlock by default: a model that is meant to stop gets a terminal step that loops (`Done == \A p : pc[p] = "Done" /\ UNCHANGED vars`), never `--no-deadlock` unless you say why in the report. An `ERROR` is a mistake in the model, not a finding: fix the spec and run again. The one exception is an `ERROR` naming `OutOfMemoryError`, which means the state space outgrew the heap (`TLC_HEAP`, default `2g`): shrink the constants first, and raise `TLC_HEAP` only when the bounds you need are that big.
-6. **Check that a pass means something.** A model that never reaches the interesting states passes every safety property. For each safety property, write a witness invariant that says the state it protects is never reached (`NobodyInCS == \A p \in Procs : pc[p] # "cs"`), put them in `<Module>.witness.cfg` (one `INVARIANT` each) and run `tlc.sh check <Module>.tla --config <Module>.witness.cfg`, one witness at a time. Each must come back `VIOLATION`. A witness that passes means the model never gets there: fix the model before you trust any pass. Write the witness results in the report.
+   TLC prints thousands of lines on a big state space, so the run goes through `aw-run` (`capabilities.md` "Run a command with long output"). Its summary holds the last lines and the run folder. Read a counterexample trace with `aw-run show <run folder> --grep 'State [0-9]+'` or `--lines A:B`, never the whole log. A host without `aw-run` redirects the output to `$AW_DIR/formal-verify/<slug>/tlc.log` and reads its last 50 lines.
+
+   The last line of TLC's output is the result: `tlc: PASS distinct=<n> depth=<n>`, `tlc: VIOLATION <invariant|property|deadlock|assumption> <name>` (exit 1) or `tlc: ERROR <line>` (exit 2). TLC checks for deadlock by default: a model that is meant to stop gets a terminal step that loops (`Done == \A p : pc[p] = "Done" /\ UNCHANGED vars`), never `--no-deadlock` unless you say why in the report. An `ERROR` is a mistake in the model, not a finding: fix the spec and run again. The one exception is an `ERROR` naming `OutOfMemoryError`, which means the state space outgrew the heap (`TLC_HEAP`, default `2g`): shrink the constants first, and raise `TLC_HEAP` only when the bounds you need are that big.
+6. **Check that a pass means something.** A model that never reaches the interesting states passes every safety property. For each safety property, write a witness invariant that says the state it protects is never reached (`NobodyInCS == \A p \in Procs : pc[p] # "cs"`), put them in `<Module>.witness.cfg` (one `INVARIANT` each) and run `aw-run -- bash "$S/scripts/tlc.sh" check <Module>.tla --config <Module>.witness.cfg`, one witness at a time. Each must come back `VIOLATION`. A witness that passes means the model never gets there: fix the model before you trust any pass. Write the witness results in the report.
 7. **Read the result.**
    - `PASS`: the properties hold for every behavior within the bounds. Say the bounds and the distinct-state count.
    - `VIOLATION`: translate TLC's trace into the real system's steps, one row per state: the step, the actor, the `path:line` it models, and the values that matter. End with the state that breaks the property, in plain words ("both workers are now running job 7"). If the trace needs a step the real system can't take (an action that is atomic in reality, a crash where none can happen), the model is wrong: fix it and run again, and say so in the report.

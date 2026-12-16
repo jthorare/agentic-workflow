@@ -177,7 +177,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         {
             var run = lateRuns.TryGetValue(name, out var known) ? known : new LateRun(0, now);
             lateRuns[name] = run with { Passes = run.Passes + 1 };
-            var at = problems.FindIndex(p => p.IsOverrun && string.Equals(p.Source, name, StringComparison.Ordinal));
+            var at = problems.FindIndex(p => p.IsOverrun && string.Equals(p.Source, name, StringComparison.Ordinal));   // Note keeps one row per source, so the first match is the only one
             if (at >= 0 && run.Passes + 1 >= SessionProblems.LateAfter)
             {
                 problems[at] = SessionProblems.LateSince(name, run.Since);

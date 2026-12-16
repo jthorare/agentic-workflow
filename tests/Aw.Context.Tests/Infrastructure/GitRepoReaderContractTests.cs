@@ -120,6 +120,21 @@ public sealed class GitRepoReaderContractTests : RepoReaderContract, IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task Batch_reads_preserve_order_and_duplicates_and_refuse_partial_results()
+    {
+        var reader = CreateReader(out var repo, out var commit);
+        var ct = TestContext.Current.CancellationToken;
+        const string path = "src/commands/registry.ts";
+        var files = await reader.ReadBatch(repo, commit, [path, "README.md", path], ct);
+        Assert.Equal([new RepoFile(path, Files[path]), new RepoFile("README.md", Files["README.md"]), new RepoFile(path, Files[path])], files.Value);
+        foreach (var bad in new[] { ".env", "../README.md", "missing.ts" })
+        {
+            var failed = await reader.ReadBatch(repo, commit, [path, bad], ct);
+            Assert.Equal("SND-CONTEXT-048", failed.Error.Code);
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_build_reads_the_commit_never_the_working_tree()
     {
         using var temp = new TempGitRepo(Files);
@@ -130,6 +145,8 @@ public sealed class GitRepoReaderContractTests : RepoReaderContract, IDisposable
         var text = await reader.Read(temp.Repo, temp.Head, "src/commands/registry.ts", TestContext.Current.CancellationToken);
         var listed = await reader.ListFiles(temp.Repo, temp.Head, TestContext.Current.CancellationToken);
 
+        var batch = await reader.ReadBatch(temp.Repo, temp.Head, ["src/commands/registry.ts"], TestContext.Current.CancellationToken);
+        Assert.Equal(text.Value, Assert.Single(batch.Value).Text);
         Assert.Equal(Files["src/commands/registry.ts"], text.Value);
         Assert.DoesNotContain("untracked.ts", listed.Value, StringComparer.Ordinal);
     }

@@ -2,7 +2,7 @@
 name: rootCause
 description: Use BEFORE fixing any bug — a failing or flaky test, a bug report or customer complaint, an error, crash or stack trace, a regression, or anything described as broken, wrong or not working, even when the fix looks small. Finds and proves the root cause first with scope frozen to the module boundary. Not for new features, refactors, or explaining how code works.
 argument-hint: "[--depth N] [--investigate-only] [error-message-or-issue-description | canary incident JSON]"
-allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash *repo-config.sh*), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash *repo-config.sh*), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Root Cause Analysis
@@ -12,9 +12,17 @@ allowed-tools: Bash(git *), Bash(gh issue view *), Bash(gh pr view *), Bash(bash
 A passing test does not end the run. Every run, fixed or not, ends with the **Done checklist** at the end of Phase 6: the report, the handoff, the result file (under `AW_RESULT=1`) and the `aw-result` block.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: fixed, unfixed, diagnosed, a scope breach or a stop. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Your final reply always opens with the `aw-result` block (callers parse it, whatever `AW_RESULT` is); the result file never stands in for it.
+
+## Under Sindri (`AW_RESULT_SKILL=rootCause`)
+
+Only when the Result block's gate printed `AW_RESULT_SKILL=rootCause`. A person's run stays the same. The Sindri block passes `--investigate-only`, so:
+
+- **Diagnose only.** Skip Phase 4 and every sub-skill dispatch. The working tree ends exactly as it started. The next Step (for example `bugFixOrchestrator`) writes the fix.
+- **Questions become `waiting`**, never AskUserQuestion. Example: the report names no expected behavior.
+- **Result file.** Write it to `AW_RESULT_FILE` (Result block), not under `$AW_DIR/results/`.
 
 ## Phase 0: Parse Input
 
@@ -36,9 +44,17 @@ Reproduce the error and collect evidence.
 2. **If no runnable command** (production/UI symptom), search files for the error message in the codebase, and write down concrete **repro steps** (navigate/click/fill sequence) from the symptom — these become the verify-app journey used for verification in Phase 4.
 3. **Collect artifacts:** full error output / stack trace / logs excerpt; affected files (from the trace, logs, diff, or search); related test files or the repro-steps journey.
 
+**Wide investigations go to a subagent.** This skill follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md`. An investigation is wide when the trace or logs span more than 3 files or a log runs over 200 lines. It is also wide when the cause may sit in history (`git log -S`, `git blame`). Then:
+
+1. Write the raw output (failure log, stack trace, logs excerpt) to `$AW_DIR/investigations/<slug>-raw.log`. Source `$SHARED_DIR/repo-slug.sh` first.
+2. **Spawn a subagent** (tier: fast) of type `lean-researcher`. Its brief names the raw log path, the symptom and the question: trace from the error site back to the cause.
+3. It answers with the call chain (`file:line` per hop) and up to 8 candidate files. It adds the exact error excerpt (at most 15 lines) and any commit that blame points at.
+
+Keep that answer in this session and work from it in Phases 2 to 3.5. Hypothesis checks run here, not in the subagent. A narrow investigation (one file, a short trace) stays in this session. At `--depth` 2 or more the subagent still runs: it reads only and dispatches no skill.
+
 ## Phase 2: Analyze
 
-Read the relevant source and map the call chain.
+Read the relevant source and map the call chain. After a Phase 1 subagent, start from its call chain and candidate files.
 
 1. **Read every file** identified in Phase 1. Follow imports and function calls from the error site back to the root cause.
 2. **Map the call chain** — document the sequence of function calls from the entry point to the error site.
@@ -276,7 +292,7 @@ Handoff: $AW_DIR/investigations/{slug}/handoff.md
 
 1. The report exists at `$AW_DIR/investigations/<timestamp>-<slug>.md` (Phase 5, Write tool), or the run stopped before Phase 5 and `report_path` is `null`.
 2. The handoff exists at `$AW_DIR/investigations/<slug>/handoff.md` (Phase 5, Write tool), or the run stopped before Phase 5 and `handoff_path` is `null`.
-3. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/rootCause-<timestamp>.json` (Result block, Write tool). Print the gate (`echo "AW_RESULT=${AW_RESULT:-0}"`) to know.
+3. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/rootCause-<timestamp>.json`, or at `AW_RESULT_FILE` under Sindri (Result block, Write tool). Print the gate (`echo "AW_RESULT=${AW_RESULT:-0}"`) to know.
 4. Your final reply, sent after the last tool call (every Write above done first), opens with the `aw-result` block above, before the report text and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply. It is never optional: callers parse it, and it goes in even when the rest of the reply is short.
 
 If the Write tool itself refuses a path, say so in the reply and still print the block, with the paths you could not write left as `""`.
@@ -297,13 +313,28 @@ Do not invoke bugHunt if the fix was verified — rootCause's own report is suff
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
-f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
+f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"; echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"; echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
-The `aw-result` block in Phase 6 is always printed, as a block tagged `aw-result` (not `json`) that carries `skill`, `artifacts` and `summary` besides its four keys, whatever the gate printed. `AW_RESULT=0`: write no result file. `AW_RESULT=1`: also write `$AW_DIR/results/rootCause-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) with the same JSON, before you print the block; the block opens your final reply, after the last tool call, before the report text and `## Next steps`.
+The `aw-result` block in Phase 6 is always printed, as a block tagged `aw-result` (not `json`) that carries `skill`, `artifacts` and `summary` besides its four keys, whatever the gate printed. `AW_RESULT=0`: write no result file. `AW_RESULT=1`: also write `$AW_DIR/results/rootCause-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) with the same JSON, before you print the block; the block opens your final reply, after the last tool call, before the report text and `## Next steps`. When the gate printed `AW_RESULT_SKILL=rootCause`, the path is the `AW_RESULT_FILE` it printed instead, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`rootCause`), `artifacts` (absolute paths: the report `$AW_DIR/investigations/<timestamp>-<slug>.md` and the handoff), `summary` (one line),
 plus `status` (`fixed | unfixed | scope-breach | diagnosed`, as today); `report_path` (as today, or `null` when the run stopped before Phase 5); `handoff_path` (as today, or `null` when the run stopped before Phase 5); `boundary` (as today).
+
+```aw-result
+{
+  "skill": "rootCause",
+  "status": "diagnosed",
+  "report_path": "/home/u/.agentic-workflow/acme-api/investigations/20261215-101500-bulk-discount.md",
+  "handoff_path": "/home/u/.agentic-workflow/acme-api/investigations/bulk-discount/handoff.md",
+  "boundary": "app/pricing",
+  "artifacts": [
+    "/home/u/.agentic-workflow/acme-api/investigations/20261215-101500-bulk-discount.md",
+    "/home/u/.agentic-workflow/acme-api/investigations/bulk-discount/handoff.md"
+  ],
+  "summary": "line_discount uses > where the spec says 10 or more; diagnosed, not fixed."
+}
+```
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

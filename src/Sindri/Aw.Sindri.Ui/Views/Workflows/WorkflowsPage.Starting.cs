@@ -9,6 +9,14 @@ namespace Aw.Sindri.Ui.Views.Workflows;
 internal sealed partial class WorkflowsPage
 {
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnEvolution(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel page)
+        {
+            await page.OpenEvolution(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnRetryStart(object? sender, RoutedEventArgs e)
     {
         if (DataContext is WorkflowsPageViewModel page && sender is Control { DataContext: RunRowViewModel row })

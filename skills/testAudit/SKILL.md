@@ -2,13 +2,13 @@
 name: testAudit
 description: "Invoke whenever writing, changing, reviewing, or sweeping tests. Authoring gate for new tests plus audit workflow for low-value, implementation-coupled, or duplicative tests and the test-only production seams they demand."
 argument-hint: "[--author | --audit | --campaign <subsystem>] [path-or-scope]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(date *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, TodoWrite, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(aw-run *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(date *), Bash(cat *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, TodoWrite
 ---
 
 # Test Audit
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Three modes, one value bar. **Authoring mode** gates every new or changed test at
 write time. **Audit mode** runs focused sweeps of tests that re-assert source,
@@ -50,6 +50,14 @@ Detect the test runner per `$SHARED_DIR/test-runner-detection.md` (sets
 `$AW_DIR/qa/test-audit/<YYYY-MM-DD>-<scope-slug>.md`
 (create the directory if missing). Never write the ledger into the project
 directory.
+
+Audit and campaign modes follow `$SHARED_DIR/thin-orchestrator.md`: this session
+keeps the mode, the candidate list, the user's picks and the ledger. Per-package
+reading runs in workers (see [Discovery](#discovery)), and long test runs go
+through `capabilities.md` "Run a command with long output": `aw-run --
+<command...>`, then `aw-run show <run folder> --grep RE` for the lines you need.
+A host without `aw-run` redirects the output to a file under
+`$AW_DIR/qa/test-audit/` and reads its last 50 lines.
 
 ## Authoring gate
 
@@ -128,10 +136,29 @@ or types directly. Use `mcp: serena/find_symbol` and
 Keep discovery read-only and report evidence before editing. For broad scope,
 derive **lanes** from the repo's actual top-level layout (for example: core
 source, each package or service, UI and apps, scripts and tooling) plus one
-cross-cutting junk-pattern sweep, then **Dispatch in parallel** one read-only
-subagent per lane (see `$SHARED_DIR/parallel-dispatch.md`). Each subagent
-returns candidates with the [candidate evidence](#candidate-evidence) fields
-filled in; it must not edit files.
+cross-cutting junk-pattern sweep. A narrow scope (one package, or a few files)
+is one lane.
+
+**Dispatch in parallel** one read-only audit worker per lane, each a **Spawn a
+subagent** (tier: fast), per `$SHARED_DIR/parallel-dispatch.md`. Each brief
+names:
+
+- the lane's paths, the [junk patterns](#junk-patterns), the
+  [value bar](#value-bar) and the [candidate evidence](#candidate-evidence)
+  fields;
+- the rule files that govern the lane, by path (write a bundle over 200
+  lines once under `$AW_DIR/qa/test-audit/` and pass its path, rule 7);
+- its output file:
+  `$AW_DIR/qa/test-audit/<YYYY-MM-DD>-<scope-slug>/<lane-slug>.md`.
+
+The worker writes its candidates there with every evidence field filled in. It
+must not edit files. It answers in the `thin-orchestrator.md` shape. The
+verdict is `pass` when it found no candidate and `fail` when it found some.
+Then come the file path and up to 5 lines with the count and the strongest
+candidates.
+
+Merge the lane files into the ledger. Open a lane file only for the candidates
+you show the user.
 
 Outside campaign mode, prefer a few high-confidence candidates over a large
 speculative inventory. Hunt for the [junk patterns](#junk-patterns).
@@ -189,13 +216,15 @@ checkout.
 
 1. Run the smallest owner and sibling tests with the detected runner, scoped
    to the changed paths (e.g. `npx vitest run <path>`, `pytest <path>`,
-   `go test ./<pkg>/...`, `cargo test <filter>`).
+   `go test ./<pkg>/...`, `cargo test <filter>`). Run each one through
+   `aw-run -- <command>`.
 2. For removed source greps or plan assertions, run the executable script or
    dry-run that owns the real contract.
 3. Run the repo's formatter and linter on the changed files, then
    `git diff --check`.
 4. Run the full gate the repo requires before merge (its `AGENTS.md` Merge Gate
-   section, or `$TEST_CMD` plus typecheck and lint when none is documented).
+   section, or `$TEST_CMD` plus typecheck and lint when none is documented),
+   each command through `aw-run -- <command>`. The ledger names each run folder.
 5. Inspect `git diff --numstat`; report production/tooling separately from
    tests and test support.
 

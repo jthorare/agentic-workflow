@@ -1,0 +1,1 @@
+Agent	{"description": "Update README", "prompt": "Update README.md. Commits: ... Patch: /work/.aw-state/work/releases/sync-docs.patch (read only the slices you need)."}

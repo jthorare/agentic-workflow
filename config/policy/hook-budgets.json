@@ -18,6 +18,7 @@
     "sindri-tasks": { "durationMs": 1500 },
     "block-destructive": { "durationMs": 500 },
     "block-push-main": { "durationMs": 500 },
+    "block-worktree-add": { "durationMs": 500 },
     "detect-secrets": { "durationMs": 1000 },
     "retry-gate": { "durationMs": 250 },
     "dup-script-gate": { "durationMs": 250 }
@@ -30,6 +31,7 @@
   "mandatory": [
     "block-destructive",
     "block-push-main",
+    "block-worktree-add",
     "detect-secrets",
     "done-gate",
     "scope-gate",

@@ -27,7 +27,7 @@ internal sealed partial class SchedulerHost(
     : BackgroundService
 {
     private readonly Dictionary<ServiceName, Task> _running = [];
-    private IReadOnlyList<ServiceSchedule> _schedules = [];
+    private List<ServiceSchedule> _schedules = [];
     private LoadedProfile? _approved;
     private bool _loaded;
     private string? _problem;

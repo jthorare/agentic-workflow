@@ -44,3 +44,4 @@ TestResults/
 # Skill evals (scripts/skill-evals.sh): results stay on the box, never committed
 evals/results/
 evals/**/.aw-state/
+__pycache__/

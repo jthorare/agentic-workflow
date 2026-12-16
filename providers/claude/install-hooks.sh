@@ -58,7 +58,7 @@ if [ "$UNINSTALL" = 1 ]; then
   # reference the same copies.
   if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
     jq --arg re "$HOOKS_PATH_RE" '
-      def ours: test("/" + $re + "/(block-destructive|block-push-main|detect-secrets|rtk-rewrite|git-context|prism-context)\\.sh$");
+      def ours: test("/" + $re + "/(block-destructive|block-push-main|block-worktree-add|detect-secrets|rtk-rewrite|git-context|prism-context)\\.sh$");
       if .hooks then
         .hooks.PreToolUse = [ .hooks.PreToolUse[]? | select((.matcher == "Bash" and ([.hooks[]? | (.command // "") | ours] | all)) | not) ]
         | .hooks.SessionStart = [ .hooks.SessionStart[]? | .hooks = [ .hooks[]? | select((.command // "") | ours | not) ] | select(.hooks | length > 0) ]
@@ -69,6 +69,10 @@ if [ "$UNINSTALL" = 1 ]; then
   fi
   exit 0
 fi
+
+# shellcheck source=../../config/hooks/adapters/install-lib.sh
+source "$SCRIPT_DIR/config/hooks/adapters/install-lib.sh"
+aw_retire_prism_hooks "$SETTINGS_FILE" "$HOOKS_DIR"
 
 # --- Safety Hooks ---
 echo ""
@@ -101,7 +105,7 @@ printf '%s\n' "${hooks_version:-unknown}" > "$HOOKS_DIR/lib/VERSION"
 # Merge safety hooks into existing settings.json
 if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
   # Replace any existing Bash matcher entry with the canonical one (fully idempotent, handles version drift)
-  HOOK_BASH_ENTRY='{"matcher":"Bash","hooks":[{"type":"command","command":"'"$CMD_DIR"'/block-destructive.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-push-main.sh"},{"type":"command","command":"'"$CMD_DIR"'/detect-secrets.sh"},{"type":"command","command":"'"$CMD_DIR"'/rtk-rewrite.sh"}]}'
+  HOOK_BASH_ENTRY='{"matcher":"Bash","hooks":[{"type":"command","command":"'"$CMD_DIR"'/block-destructive.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-push-main.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-worktree-add.sh"},{"type":"command","command":"'"$CMD_DIR"'/detect-secrets.sh"},{"type":"command","command":"'"$CMD_DIR"'/rtk-rewrite.sh"}]}'
   jq --argjson entry "$HOOK_BASH_ENTRY" \
     '.hooks.PreToolUse = ([.hooks.PreToolUse[]? | select(.matcher != "Bash")] + [$entry])' \
     "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
@@ -121,21 +125,6 @@ if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
         && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
     fi
     echo "  hooks.SessionStart: git-context added"
-  fi
-
-  # Add prism-context SessionStart hook if not already present
-  if ! jq -e '.hooks.SessionStart[]? | select(.hooks[]?.command | test("prism-context"))' "$SETTINGS_FILE" &>/dev/null; then
-    HOOK_ENTRY='[{"hooks":[{"type":"command","command":"'"$CMD_DIR"'/prism-context.sh"}]}]'
-    if jq -e 'has("hooks") and (.hooks | has("SessionStart"))' "$SETTINGS_FILE" &>/dev/null; then
-      jq --argjson entry '{"hooks":[{"type":"command","command":"'"$CMD_DIR"'/prism-context.sh"}]}' '.hooks.SessionStart += [$entry]' \
-        "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
-        && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
-    else
-      jq --argjson entries "$HOOK_ENTRY" '.hooks.SessionStart = $entries' \
-        "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
-        && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
-    fi
-    echo "  hooks.SessionStart: prism-context added"
   fi
 
   # Remove the legacy bridge-context SessionStart hook left by older installs

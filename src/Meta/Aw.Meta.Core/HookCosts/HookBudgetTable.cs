@@ -13,7 +13,7 @@ namespace Aw.Meta.Core.HookCosts;
 internal sealed class HookBudgetTable
 {
     // The Bash safety group: these hooks deny, so a budget breach may tell the owner and must never switch one off.
-    private static readonly string[] _safety = ["block-destructive", "block-push-main", "detect-secrets"];
+    private static readonly string[] _safety = ["block-destructive", "block-push-main", "block-worktree-add", "detect-secrets"];
 
     private const string EnforceKey = "enforce";
     private const string Skip = "skip";

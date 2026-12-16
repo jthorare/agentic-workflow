@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Evolve;
+using Aw.Sindri.Host.Evolution;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Evolve;
 using Aw.Sindri.Infrastructure.Ledger;
@@ -30,6 +31,28 @@ public sealed class SqliteProposalStoreTests : IDisposable
     {
         _database.Dispose();
         _home.Dispose();
+    }
+
+    [Fact]
+    public async Task Evolution_updates_counts_once_and_respects_a_rejection()
+    {
+        const string Scan = """
+            {"status":"complete","findings":[{"target":"evolution/poll","file":"skills/postReview/SKILL.md","title":"PR polling","why":"two sessions","change":"use watcher","evidence":["transcript:abcdef123456#4"]}]}
+            """;
+        var service = new EvolutionService(_store, _ => null, (file, _) => new System.Diagnostics.ProcessStartInfo(file));
+        Assert.False((await service.Save(Scan, [], Token)).Value.Idle);
+        var current = (await _store.List(state: null, Token)).Value;
+        var first = Assert.Single(current);
+        Assert.Equal(ProposalTier.Approval, first.Tier);
+        Assert.Equal("transcript:abcdef123456", Assert.Single(first.Sessions));
+        Assert.True((await service.Save(Scan, current, Token)).Value.Idle);
+        var update = Scan.Replace("two sessions", "three sessions", StringComparison.Ordinal);
+        Assert.False((await service.Save(update, current, Token)).Value.Idle);
+        var updated = Assert.Single((await _store.List(state: null, Token)).Value);
+        Assert.Equal(first.Id, updated.Id);
+        Assert.Equal("three sessions", updated.Original.Rationale);
+        var rejected = (await _store.Reject(first.Id, Token)).Value;
+        Assert.True((await service.Save(Scan, [rejected], Token)).Value.Idle);
     }
 
     [Fact]

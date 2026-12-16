@@ -105,14 +105,15 @@ public sealed class GhPublishTests
     [Theory, Trait("Lane", "unit")]
     [InlineData(null)]
     [InlineData(DbProvenance.Unknown)]
-    public async Task A_script_run_without_seeded_provenance_pushes_nothing(DbProvenance? provenance)
+    public async Task A_script_run_without_seeded_provenance_still_pushes_its_images(DbProvenance? provenance)
     {
         Given();
 
         var result = await Handle(Request(provenance, FirstShot, SecondShot));
 
-        Assert.Equal(EvidenceErrors.PublishRefused.Code, result.Error.Code);
-        Assert.Empty(_gh.Calls);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([1, 1, 1], _gh.FilesAt(result.Value.Commit!)["pr-7/run-1/desktop-1-click.png"]);
+        Assert.Equal([2, 2, 2], _gh.FilesAt(result.Value.Commit!)["pr-7/run-1/desktop-2-click.png"]);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -131,7 +132,7 @@ public sealed class GhPublishTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_script_run_on_a_preview_host_said_unknown_pushes_nothing()
+    public async Task A_script_run_on_a_preview_host_said_unknown_still_pushes_its_images()
     {
         _ = _files
             .With($"{Run}/summary.json", AwJson.Serialize(A.RunSummary().OnHost("https://pr-9.preview.example.com").Build(), TestJson.Options))
@@ -139,8 +140,8 @@ public sealed class GhPublishTests
 
         var result = await Handle(Request(DbProvenance.Unknown, FirstShot));
 
-        Assert.Equal(EvidenceErrors.PublishRefused.Code, result.Error.Code);
-        Assert.Empty(_gh.Calls);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([1], _gh.FilesAt(result.Value.Commit!)["pr-7/run-1/desktop-1-click.png"]);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -157,15 +158,15 @@ public sealed class GhPublishTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task An_unknown_parity_run_keeps_its_images_off_github()
+    public async Task An_unknown_parity_run_still_pushes_its_images_to_github()
     {
         var parity = A.ParitySummary().WithProvenance(Provenance.Unknown).WithFrame(ParitySummaryBuilder.Frame("default")).Build();
         _ = _files.With("/runs/parity-1/parity.json", AwJson.Serialize(parity, TestJson.Options)).With(parity.Frames[0].Files.SideBySide, [7]);
 
         var result = await Handle(new GhPublishRequest("/runs/parity-1", "o/n", 7, Provenance: null, [parity.Frames[0].Files.SideBySide]));
 
-        Assert.Equal(EvidenceErrors.PublishRefused.Code, result.Error.Code);
-        Assert.Empty(_gh.Calls);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([7], _gh.FilesAt(result.Value.Commit!)["pr-7/parity-1/default-side-by-side.png"]);
     }
 
     [Theory, Trait("Lane", "unit")]

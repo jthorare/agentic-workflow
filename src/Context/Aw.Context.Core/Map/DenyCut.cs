@@ -46,9 +46,10 @@ internal sealed class DenyCut
     /// <returns>The cut.</returns>
     public static DenyCut Of(GraphSnapshot stored, IReadOnlyList<MapOverride> overrides, IReadOnlyList<ContextRepo> repos, IReadOnlyList<ContextRepo> mapped)
     {
-        var applied = overrides.Count == 0 ? stored : OverrideApplier.Apply(stored, overrides).Graph;
+        var active = OverrideLog.Active(overrides);
+        var applied = active.Count == 0 ? stored : OverrideApplier.ApplyActive(stored, active, copied: null).Graph;
         var deniedDecisions = stored.Decisions.Where(d => DeniesKey(d.Record.Value, repos)).Select(d => d.ToKey().Value).ToHashSet(StringComparer.Ordinal);
-        var origin = Origin(stored, overrides);
+        var origin = Origin(stored, active);
         var removed = origin.Where(p => IsCut(p.Value[0], deniedDecisions, repos, mapped)).Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
         removed.UnionWith(applied.Nodes.Where(n => IsDeniedKey(n.Key, repos, mapped)).Select(n => n.Key.Value));
         var edges = ReferenceEquals(applied, stored) ? stored.Edges : [.. stored.Edges, .. applied.Edges];
@@ -56,9 +57,12 @@ internal sealed class DenyCut
         var cutLinks = edges.Where(e => IsCut(e, removed, repos)).Select(e => LinkIds.For(e).Value).ToHashSet(StringComparer.Ordinal);
         var any = removed.Count > 0 || cutLinks.Count > 0 || deniedDecisions.Count > 0
             || origin.Values.Any(nodes => nodes.Exists(n => HasDenied(n.EvidenceOrEmpty, repos))) || stored.Edges.Any(e => HasDenied(e.EvidenceOrEmpty, repos));
-        var links = edges.Select(e => LinkIds.For(e).Value).ToHashSet(StringComparer.Ordinal);
+        // Only GoneByCut needs to look up an absent link when replaying a deny-cut undo.
+        var links = overrides.Any(o => o.IsCutUndo)
+            ? edges.Select(e => LinkIds.For(e).Value).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
         var aliases = stored.Aliases.ToDictionary(a => a.Alias.Value, a => a.Target.Value, StringComparer.Ordinal);
-        return new DenyCut(repos, mapped, (removed, cutLinks, links), (origin, stored.Nodes.Select(n => n.Key.Value).ToHashSet(StringComparer.Ordinal), OverrideLog.Active(overrides).Where(o => o.Action == OverrideAction.Add).Select(o => o.Target.Value).ToHashSet(StringComparer.Ordinal)), aliases, any);
+        return new DenyCut(repos, mapped, (removed, cutLinks, links), (origin, stored.Nodes.Select(n => n.Key.Value).ToHashSet(StringComparer.Ordinal), active.Where(o => o.Action == OverrideAction.Add).Select(o => o.Target.Value).ToHashSet(StringComparer.Ordinal)), aliases, any);
     }
 
     /// <summary>The evidence a deny glob leaves.</summary>
@@ -94,7 +98,7 @@ internal sealed class DenyCut
         var gone = GoneByCut(overrides);
         foreach (var o in overrides)
         {
-            if (gone.Contains(o.ToId().Value) || About(o))
+            if ((gone.Count != 0 && gone.Contains(o.ToId().Value)) || About(o))
             {
                 continue;
             }
@@ -166,10 +170,10 @@ internal sealed class DenyCut
     private bool Alive(NodeKey key) => Known(key) && Resolve(key.Value) is var k && !_removed.Contains(k) && !IsDeniedKey(NodeKey.From(k), _repos, _mapped);
 
     // Every form a node was first seen in: as stored, and as each active propose row would add it. A reject names its proposal by the evidence it had then.
-    private static Dictionary<string, List<GraphNode>> Origin(GraphSnapshot stored, IReadOnlyList<MapOverride> overrides)
+    private static Dictionary<string, List<GraphNode>> Origin(GraphSnapshot stored, IReadOnlyList<MapOverride> active)
     {
         var origin = new Dictionary<string, List<GraphNode>>(StringComparer.Ordinal);
-        foreach (var n in stored.Nodes.Concat(OverrideLog.Active(overrides).Where(o => o.Action == OverrideAction.Propose).Select(ProposalRows.NodeOf).OfType<GraphNode>()))
+        foreach (var n in stored.Nodes.Concat(active.Where(o => o.Action == OverrideAction.Propose).Select(ProposalRows.NodeOf).OfType<GraphNode>()))
         {
             if (origin.TryGetValue(n.Key.Value, out var forms))
             {

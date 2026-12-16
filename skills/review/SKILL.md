@@ -1,16 +1,21 @@
 ---
 name: review
 description: "Use when someone wants a pull request looked over before it merges: \"review my PR\", check this diff for bugs, security holes, weak tests or unhandled edge cases. Runs specialist reviewers in parallel and saves the findings locally without posting. Not for fixing saved comments (addressReview) or publishing them (postReview)."
-argument-hint: "[pr-number-or-url] [--lens <persona,...>]"
-allowed-tools: Bash(gh *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(SHARED_DIR=*), Agent, Read, Write, Skill, AskUserQuestion, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+argument-hint: "[pr-number-or-url] [--lens <name,...>]"
+allowed-tools: Bash(gh *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(tail *), Bash(jq *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Skill, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index, session context) and run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # PR Review Orchestrator
 
-Runs parallel domain-specific reviewers and saves findings locally. Does **not** post to GitHub — run `/postReview` when ready.
+Reviews a PR with narrow failure-mode lenses and saves the findings locally. It does **not** post to GitHub: run
+`/postReview` for that.
+
+The orchestrator stays thin (`_shared/thin-orchestrator.md`). Scripts write the diff, the stats and the rules to files
+under `$AW_DIR/reviews/`. Lenses read those files in subagents. The orchestrator reads key=value lines, verdict lines and
+the small lens JSON files, never the whole diff.
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
@@ -18,125 +23,285 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 
 `AW_GIT_MODE` is `${AW_GIT_MODE:-full}`.
 
-- `full`: do everything this skill describes. The skill reads the PR and writes findings locally; it never posts a review or comment (`/postReview` does that).
-- `readonly`: the same, since the skill changes no branch, worktree, commit, push, PR, PR comment or review and no remote ref. If a step would run one, print it under a `Would run:` heading instead.
+- `full`: do everything this skill describes. The skill reads the PR and writes findings locally. It never posts a
+  review or comment (`/postReview` does that).
+- `readonly`: the same. The skill changes no branch, worktree, commit, push, PR, PR comment, review or remote ref. If a
+  step would run one, print it under a `Would run:` heading instead. The `git fetch` in Step 2 only reads.
 
 ## Under Sindri (`AW_RESULT_SKILL=review`)
 
 Only when the Result block's gate printed `AW_RESULT_SKILL=review`. The Step has no GitHub network, so:
 
-- **Read the PR from the local ref.** `$AW_SINDRI_PR_REF` is a ref the host already fetched. Replace Step 1 and Step 2's `gh` calls: take `BASE` as the merge base of `$AW_SINDRI_PR_REF` and the default branch (`origin/HEAD` when set, else `main`, else `master`); the diff is `git diff $BASE $AW_SINDRI_PR_REF`, the changed files come from `git diff --name-only $BASE $AW_SINDRI_PR_REF`, the head commit is `git rev-parse $AW_SINDRI_PR_REF`, and the title and body come from the commit messages in `git log $BASE..$AW_SINDRI_PR_REF`. Make no `gh` call at all. The PR number is the `pr` input (a number, or the number at the end of a link).
+- **Read the PR from the local ref.** `$AW_SINDRI_PR_REF` is a ref the host already fetched. Replace Step 1 and Step 2's
+  `gh` calls. The PR head (`{head_sha}`) is `$AW_SINDRI_PR_REF`. The base ref (`{base_ref}`) is the default branch: `origin/HEAD` when set, else
+  `main`, else `master`. Take the title and body from the commit messages in `git log <base>..$AW_SINDRI_PR_REF`. Skip
+  the `git fetch`. Make no `gh` call at all. The PR number is the `pr` input (a number, or the number at the end of a
+  link).
 - **Never post.** No `gh pr review`, no comment; `/postReview` stays the owner's.
 - **Questions become `waiting`** (for example, several PRs match or the ref is missing), never AskUserQuestion.
 - Add `verdict` and `review_file` to the result.
 
+Steps 3 to 9 run the same in both modes: the scripts read git only.
+
 ## Step 1: Resolve the PR
 
-**If an argument was provided**, use it directly:
+**With an argument**, use it directly:
+
 ```bash
 gh pr view <argument> --json number,title,headRefName,baseRefName,url,headRepository
 ```
 
-**If no argument was provided**, auto-detect from the current branch:
+**With no argument**, find the PR for the current branch:
+
 ```bash
-gh pr list --head $(git branch --show-current) --json number,title,url
+gh pr list --head "$(git branch --show-current)" --json number,title,url
 ```
 
-If multiple PRs are returned, **Ask the user** to pick one before proceeding.
+If several PRs come back, **Ask the user** to pick one. If none come back, say: "No open PR found for the current branch.
+Use `/review <number>` to name one."
 
-If no PRs are found: "No open PR found for the current branch. Use `/review <number>` to specify one."
+## Step 2: Fetch the PR metadata
 
-## Step 2: Fetch PR Context
+Read the metadata only. The diff goes to a file in Step 3.
 
-Run in parallel:
 ```bash
-gh pr diff {number}
-gh pr view {number} --json number,title,body,additions,deletions,headRefName,baseRefName,headRepository
-gh pr view {number} --json files --jq '[.files[].path]'
+gh pr view {number} --json number,title,body,additions,deletions,headRefName,baseRefName,headRepository,url
 gh pr view {number} --json commits --jq '.commits[-1].oid'
 ```
 
-## Step 3: Ensure output directory exists and gather evidence
+Make sure the head commit and the base branch exist in this clone. The fetch reads; it moves no branch.
 
 ```bash
-SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-source "$SHARED_DIR/repo-slug.sh"
-mkdir -p "$AW_DIR/reviews"
+git cat-file -e "{head_sha}^{commit}" 2>/dev/null || git fetch -q origin "pull/{number}/head" "{baseRefName}"
+BASE_REF="origin/{baseRefName}"; git rev-parse -q --verify "$BASE_REF" >/dev/null || BASE_REF="{baseRefName}"; echo "$BASE_REF"
+```
+
+The last line prints `{base_ref}` for Step 3. Shell state does not carry over between blocks.
+
+If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch` and its file list
+to `{number}-diffstat.txt` by hand. Then skip the incremental check and the rules in Step 3, and say so in the report.
+
+## Step 3: Prepare the diff, the rules and the learnings
+
+Read the last run's `last_reviewed_sha` and `reviewed_diff_id` from the state file, when one exists. Then write the diff
+to disk. Run this as one block:
+
+```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+R="$AW_DIR/reviews"; mkdir -p "$R"
+PREV_SHA=""; PREV_ID=""
+if [ -f "$R/{number}.json" ]; then
+  PREV_SHA="$(jq -r '.last_reviewed_sha // empty' "$R/{number}.json")"
+  PREV_ID="$(jq -r '.reviewed_diff_id // empty' "$R/{number}.json")"
+fi
+bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {number} --out "$R" \
+  ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
+```
+
+`prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes
+`{number}.patch`, `{number}-diffstat.txt`, `{number}-files.txt` and `{number}-diff-index.txt` (each file's first and
+last line in the patch). It prints `mode`:
+
+| `mode` | Meaning | What this run does |
+|--------|---------|--------------------|
+| `full` | First run, or the replay of the last reviewed commit failed | Reviews the whole PR |
+| `unchanged` | Same patch-id as the last run: a pure rebase or restack | Spawns no reviewer. Go to Step 8 |
+| `incremental` | New commits since the last run, or a rebase with changes | Reviews only what changed since then |
+
+On `incremental`, `note` says which commits an earlier run reviewed. Keep it for the report and the lens briefs.
+
+Then collect the repo rules from the base commit, and the recent learnings:
+
+```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+R="$AW_DIR/reviews"
+bash "$S/collect-rules.sh" --base "{base_sha}" --diffstat "$R/{number}-diffstat.txt" --out "$R/{number}-rules.md"
+: > "$R/{number}-learnings.txt"
+[ -f "$R/learnings.md" ] && tail -n 30 "$R/learnings.md" > "$R/{number}-learnings.txt"
 ls -1dt "$AW_DIR/verification/"*/ 2>/dev/null | head -1   # newest pack.json dir
 ls -1dt "$AW_DIR/design/verify/"*/ 2>/dev/null | head -1  # newest comparison-report.json dir
 ```
 
-Read `pack.json` and `comparison-report.json` from those newest dirs (per `_shared/evidence-pack.md`). Their contents become `{evidence}` for reviewers — the literal `none` when neither exists. A diff that changes a desktop UI is only covered by a pack with `platform: "desktop"`; a web or iOS pack does not count for it.
+`{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
+`CLAUDE.md`) from each changed file's directory up to the root, and each `.agents/rules/*.md` whose globs match. It reads
+them with `git show <base>:<path>`, never from the working tree. A PR can't weaken the rules its own review reads, and
+it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
+at 40 KB. The bundle lists rule files the PR edits at the end, as data.
 
-## Step 4: Triage
+This run reads `learnings.md` and never writes it. Its line formats and its writer:
+`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
-**Spawn a subagent** (general-purpose) with the triage prompt from [triage-prompt.md](triage-prompt.md).
+The evidence paths become `{evidence}` for the lenses: the `pack.json` and `comparison-report.json` paths, or the
+literal `none`. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
 
-Inject:
-- `{title}`, `{body}` — PR metadata
-- `{file_list}` — JSON array of changed file paths
-- `{diff}` — full diff output
+## Step 4: Route by size and surface
+
+No model picks the lenses. Run the gate:
+
+```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+R="$AW_DIR/reviews"
+bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number}.patch" \
+  --files "$R/{number}-files.txt" --rules "$R/{number}-rules.md"
+```
+
+It prints `tier`, `lenses`, `risky` and `risky_reasons`:
+
+1. **`tier=tiny`**: every changed file is a test, or the diff has at most 150 changed lines in at most 6 files.
+   `lenses=reviewer`: one reviewer with the merged checklist.
+2. **`tier=normal`**: one subagent per lens in `lenses`, from [lenses/](lenses/). Two to four is typical.
+3. **`risky=true`**: the non-test diff has more than 800 source lines, or touches one of these surfaces. Step 6 then
+   runs the verifier. A tiny diff can be risky.
+   - migrations or SQL schema
+   - auth, permissions or secrets
+   - money math
+   - dates or time zones
+   - jobs, locks, retries or concurrency
+   - data deletion
+
+| Lens | Gate turns it on when |
+|------|-----------------------|
+| [logic-and-invariants](lenses/logic-and-invariants.md) | Any non-test source changes |
+| [`fault-handling`](lenses/fault-handling.md) | Backend, service, script or IO code changes, or added lines catch, await or open files |
+| [repo-standards](lenses/repo-standards.md) | The rules bundle is non-empty, or source changes |
+| [duplication-and-simplification](lenses/duplication-and-simplification.md) | 40 or more added source lines define new functions or classes |
+| [product-experience](lenses/product-experience.md) | UI files, routes, templates or views change |
+| [architecture](lenses/architecture.md) | A new package manifest or module, or a schema, RPC or migration file |
+
+**`--lens <name,...>`** appends lenses the user asked for, deduplicated. A name that matches a file in `lenses/` uses
+that file. Any other name becomes a reviewer whose focus is that name, with the logic checklist.
 
 **Formal check lens.** When the diff touches locks, leases, retries, queues or workers, or a state machine (locks, leases, retries with idempotency, queues and workers, multi-step writes across actors, failover or leader election, ordering between processes), also assign a reviewer with focus "concurrency: **Invoke skill `formal-verify`** on the changed mechanism; report a `violation` as a blocking finding with the trace in real steps and its `report.md` path; list a `pass` with its bounds; name `blocked` as not checked". The bad case: two workers both claim a job because the check and the set are separate statements. Otherwise no assignment, and the review summary says in one line: "Formal check: skipped (no state machine, protocol or concurrency in this diff)".
 
-Parse the returned JSON array of reviewer assignments. If the user passed `--lens <persona,...>`, append one assignment per named lens/persona (dedupe by agent name) — these run in addition to triage output.
+## Step 5: Run the lenses
 
-## Step 5: Spawn Parallel Reviewers
+**Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
+`duplication-and-simplification`. Run this once, before the dispatch:
 
-**Dispatch in parallel** — all reviewers at once, per `_shared/parallel-dispatch.md`. Each reviewer receives the prompt from [reviewer-prompt.md](reviewer-prompt.md) with these values injected:
-- `{agent}`, `{focus}`, `{number}`, `{title}`, `{diff}`, `{evidence}` (from Step 3)
+```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+bash "$S/dup-index.sh" --repo "$(git rev-parse --show-toplevel)" --base "{base_ref}" --head "{head_sha}" \
+  --out "$AW_DIR/reviews/{number}-duplicates.json"
+```
 
-Each reviewer returns a **JSON object** as its final output (not GitHub comments). Collect all responses.
+It runs `sindri index duplicates --json` once, when `sindri` is on PATH. It always writes the file and exits 0. It prints
+`state=ok` with the index's findings, or `state=unavailable` with a `reason`. The reasons: no `sindri`, a repo with no
+index (exit 3), a tool error (exit 2) or output that isn't a usable answer.
 
-### Sub-skill Dispatch
+Never retry it, and never stop the review on it. On `unavailable` the lens does its own search. Don't stop to tell the
+user; the report's `Duplicates:` line records which search ran.
 
-After collecting all reviewer JSON outputs:
-1. Check for any reviewer output with `investigation_needed: true`
-2. If found: rank candidates deterministically — severity first (`blocking` before `issue`), then longer error trace, then lowest issue `id` (lexicographic); take up to **3**
+**Dispatch in parallel** (tier: fast) one subagent per lens, per `_shared/parallel-dispatch.md`. The formal check
+reviewer, when assigned, runs in the same batch at the `default` tier. Each brief is
+[reviewer-prompt.md](reviewer-prompt.md) with these values filled in:
+
+| Placeholder | Value |
+|-------------|-------|
+| `{number}`, `{title}` | From Step 2 |
+| `{lens}`, `{focus}` | The lens name and its file's "Focus" line. For a `--lens` name with no file, that name twice |
+| `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md` and `repo-standards.md`, plus `product-experience.md` when UI files changed |
+| `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
+| `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
+| `{evidence}` | The evidence paths from Step 3, or `none` |
+| `{duplicates}` | For `duplication-and-simplification`: the absolute path of `{number}-duplicates.json`. Otherwise `none` |
+| `{output}` | `$AW_DIR/reviews/{number}-lens-<lens>.json` |
+| `{scope_note}` | On `incremental`: the `note` from Step 3, and "review only this diff; open the surrounding code for context". Otherwise empty |
+
+Never paste the diff or the rules into a brief. Each child reads the files itself.
+
+Each subagent answers with a verdict line, the output path and one count line. Check each output exists and is
+non-empty (`parallel-dispatch.md` rules 3 and 4). A missing output is a named failure in the report.
+
+## Step 6: Verify risky diffs
+
+Only when the gate printed `risky=true`. After every lens has returned, **Spawn a subagent** (tier: strong) with
+[verifier-prompt.md](verifier-prompt.md). Fill in `{lens_outputs}` with the lens JSON paths, `{risky_reasons}` from
+the gate, `{reviewer_prompt}` with the absolute path of `reviewer-prompt.md`, `{output}` as
+`$AW_DIR/reviews/{number}-verifier.json`, and the same file paths as Step 5.
+
+The duplication lens's findings from the code index go to the verifier like any other finding. A shape match that
+isn't a real repeat gets dropped there.
+
+The verifier drops each first-pass finding it can't back with a concrete breaking input or state. It also hunts for
+missed bugs in the risky files. When `risky=false`, skip this step and say so in the report: "Verifier: skipped (not
+risky)".
+
+## Step 7: Merge the findings
+
+Read the lens JSON files and, when present, the verifier's file. They are short: at most 5 findings per lens.
+
+1. Apply the verifier's `verdicts`: drop each finding with `keep: false`, and set the severity it gives. Add its
+   `issues`.
+2. Merge duplicates. Two findings on the same `path` about the same problem become one. Keep the higher severity, the
+   clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence. A finding with
+   `"from_index": true` came from the code index. When another lens reports the same `path:line`, keep the index
+   finding's `id`, location and existing-symbol pointer. Add the other lens's reasoning to it.
+3. Check each `id` is `<file-slug>-<problem-slug>` in kebab-case, with no line number and no sha. Fix any that isn't.
+   A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it.
+4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
+   report.
+5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
+
+### Sub-skill dispatch
+
+1. Find findings with `investigation_needed: true`.
+2. Rank them: severity first (`blocking` before `issue`), then the longer error trace, then the lowest `id`
+   (lexicographic). Take up to **3**.
 3. **Ask the user:**
    > "Found {N} blocking bug(s) with error traces. Run rootCause on the top {min(N,3)}? (yes/no)"
-4. If yes: **Dispatch in parallel** up to 3 rootCause runs — one **Invoke skill `rootCause`** (args: `"<investigation_error value>"`) per candidate, launched together
-   - Attach each investigation file path to its issue in the state file under `"investigation"`
-   - If a rootCause returns `scope-breach`, note it in the state file and continue — do not block the review
-5. If no, or no reviewer flagged `investigation_needed`: skip and proceed to writing the state file
+4. If yes: **Dispatch in parallel** up to 3 rootCause runs. Each is **Invoke skill `rootCause`** (args:
+   `"<investigation_error value>"`) for one finding.
+   - Attach each investigation file path to its finding in the state file under `"investigation"`.
+   - If a rootCause returns `scope-breach`, note it in the state file and go on. It does not block the review.
+5. If no, or no finding has `investigation_needed`, skip this and write the state file.
 
-## Step 6: Write State File
+## Step 8: Write the state file
 
-Combine all reviewer outputs into `$AW_DIR/reviews/{number}.json`:
+Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every field name below. Each field's meaning,
+writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
 ```json
 {
   "pr": {
-    "number": 123,
-    "title": "Add auth middleware",
-    "branch": "feature/auth",
-    "owner": "myorg",
-    "repo": "myrepo",
-    "url": "https://github.com/myorg/myrepo/pull/123"
+    "number": 14,
+    "title": "Email members whose loans are due soon",
+    "branch": "feat/due-soon-reminders",
+    "owner": "toolshed",
+    "repo": "loan-desk",
+    "url": "https://github.com/toolshed/loan-desk/pull/14"
   },
-  "commit_sha": "<latest commit oid>",
+  "commit_sha": "<head sha>",
+  "last_reviewed_sha": "<head sha>",
+  "reviewed_diff_id": "<diff_id from prepare-diff.sh>",
+  "risky": true,
   "review_run": 1,
   "previous_run_finding_count": null,
-  "lenses": ["security-sentinel", "kieran-typescript-reviewer"],
+  "lenses": ["reviewer", "verifier"],
   "reviewed_at": "<ISO timestamp>",
   "posted": false,
   "posted_at": null,
   "reviewers": [
     {
-      "agent": "security-sentinel",
-      "focus": "auth, input validation",
-      "summary": "Found 2 blocking issues...",
+      "agent": "reviewer",
+      "focus": "tiny diff: logic, fault handling, repo standards",
+      "summary": "Two findings in the reminder window and the email lookup.",
       "issues": [
         {
-          "id": "sec-0",
+          "id": "reminders-due-soon-drops-last-day",
           "severity": "blocking",
-          "path": "src/auth.ts",
-          "diff_position": 42,
-          "summary": "JWT not verified before use",
-          "body": "**[blocking] JWT not verified before use**\n\nFull comment text...",
+          "path": "src/reminders.py",
+          "line": 11,
+          "summary": "due_soon drops loans due on the last day of the window",
+          "body": "**[blocking] due_soon drops loans due on the last day of the window**\n\n...",
           "type": "inline",
+          "source": "review",
           "addressed": false,
-          "posted_comment_id": null
+          "posted_comment_id": null,
+          "thread_id": null
         }
       ]
     }
@@ -144,29 +309,50 @@ Combine all reviewer outputs into `$AW_DIR/reviews/{number}.json`:
 }
 ```
 
-Save this file (write it in full). `lenses` lists the agent names spawned in Step 5. On re-review (file already exists): set `review_run` to prior value + 1 and `previous_run_finding_count` to the prior run's total issue count before overwriting.
+- `lenses` lists every subagent that ran: lens names, `formal-check` and `verifier`.
+- Each `reviewers[]` entry is one lens. A merged finding sits under the lens whose `id` it kept.
+- An older file may carry `diff_position` in place of `line`; leave it there.
 
-## Step 7: Report to User
+**Re-runs.** When the file exists, set `review_run` to the old value + 1 and `previous_run_finding_count` to the old
+total finding count. Then carry old findings over:
+
+1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
+2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
+   keeps `addressed`, `posted_comment_id` and `thread_id`.
+3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id` or `thread_id`. Matching ids
+   merge as in 2.
+
+Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
+replaced them.
+
+## Step 9: Report to the user
 
 ```
 Review complete for PR #{number}: "{title}"
 Findings saved to $AW_DIR/reviews/{number}.json
-Run #{review_run} (previous run findings: {previous_run_finding_count})
+Run #{review_run} (previous run findings: {previous_run_finding_count}), diff: {mode} ({note})
+Size gate: {tier}, {changed_lines} changed lines in {files} files, risky: {risky} ({risky_reasons})
 Lenses: {lenses, comma-joined}
+Duplicates: code index, {findings} found | own search ({reason}) | not run (no duplication lens)
+Verifier: kept {K} of {N}, dropped {D}, {M} new | skipped (not risky)
+Formal check: <one line>
 
-Reviewers:
-  • security-sentinel (focus: auth, input validation) — 2 blocking, 1 issue
-  • kieran-typescript-reviewer (focus: type safety) — 0 issues
+Findings ({count}, {cut} cut by the cap of 8):
+  [blocking] reminders-due-soon-drops-last-day: due_soon drops loans due on the last day of the window
+  [issue] members-reminder-address-null-email: reminder_address crashes on a member with no email
 
 Run /postReview to publish comments to GitHub.
 Run /addressReview to start implementing fixes.
 ```
 
+On `unchanged`, the report says "Diff unchanged since run {n} (same patch-id): no reviewer ran." and lists the kept
+findings.
+
 ## Next steps
 
-- `/postReview` — publish the findings to GitHub as batched comments
-- `/addressReview` — start fixing the issues in parallel
-- `/rootCause` — investigate a specific blocking bug from the review
+- `/postReview`: publish the findings to GitHub as batched comments
+- `/addressReview`: fix the findings in parallel; it also records `CAUGHT` and `FALSE_POSITIVE` lines in `learnings.md`
+- `/rootCause`: investigate a specific blocking bug from the review
 
 ## Result block
 
@@ -179,7 +365,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/review-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=review`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`review`), `artifacts` (absolute paths: the review state file `$AW_DIR/reviews/<pr>.json`), `summary` (one line),
-plus `pr` (PR number); `findings` (count of findings kept after triage); `blocking` (count of blocking findings); `verdict` (`PASS` when `blocking` is 0, else `NEEDS_CHANGES`); `review_file` (absolute path of `$AW_DIR/reviews/<pr>.json`, the same file as in `artifacts`).
+plus `pr` (PR number); `findings` (count of findings in the state file after the merge and the cap); `blocking` (count of blocking findings); `verdict` (`PASS` when `blocking` is 0, else `NEEDS_CHANGES`); `review_file` (absolute path of `$AW_DIR/reviews/<pr>.json`, the same file as in `artifacts`).
 
 ```aw-result
 {

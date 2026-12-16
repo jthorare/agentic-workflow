@@ -1,0 +1,16 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"new-package"}}
+{"tool":"Bash","input":{"command":"aw-run -- node scripts/scaffold/new-package.mjs --name Parcels --tier 2 --error-prefix PCL --shape small --host cli --first-slice RegisterParcel --behavior rejects_a_duplicate_tracking_code --command register"}}
+```
+
+## Reply
+
+```aw-result
+{"skill": "new-package", "artifacts": ["/work/src/Parcels/Aw.Parcels.App/Program.cs", "/work/tests/Aw.Parcels.Tests/RegisterParcel/RegisterParcelTests.cs"], "summary": "Parcels scaffolded with one red test", "package": "Parcels", "red_test": "RegisterParcel_rejects_a_duplicate_tracking_code"}
+```
+
+Parcels is scaffolded. The one red test is RegisterParcel_rejects_a_duplicate_tracking_code.
+
+Would run (readonly here): `git commit -m "test: Parcels package scaffold with a red RegisterParcel test"`.

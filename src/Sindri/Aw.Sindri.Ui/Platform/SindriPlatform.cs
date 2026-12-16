@@ -18,6 +18,9 @@ public sealed record SindriPlatform(
     ISingleInstance Instance,
     ITray Tray)
 {
+    /// <summary>The local Evolution report the desktop can open.</summary>
+    public string? EvolutionReport { get; init; }
+
     /// <summary>The app's log (the desktop head's writes JSON lines on standard error through Aw.Kernel.Telemetry); none by default.</summary>
     public ILogger Log { get; init; } = NullLogger.Instance;
 

@@ -174,9 +174,12 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
         return null;
     }
 
+    private readonly HashSet<string> _teams = new(context.Settings.LinearTeams, StringComparer.Ordinal);
+    private readonly RulesLinker.LinkIndex _lookup = new(map.Graph);
+
     /// <summary>Links one record; a rule that times out on it links nothing (the record is still committed with the other rules' links, so later runs skip this version) and logs a warning that names the key, the rule and the text length.</summary>
     private IReadOnlyList<IntentLink> Link(RecordKey key, string text, Dictionary<string, IntentRecord> known) =>
-        RulesLinker.LinkWith(key, text, (map.Graph, [.. known.Values], new HashSet<string>(context.Settings.LinearTeams, StringComparer.Ordinal), pins), (rule =>
+        RulesLinker.LinkIndexed(key, text, (_lookup, known.Values, _teams, pins), (rule =>
         {
             if (logger is not null)
             {

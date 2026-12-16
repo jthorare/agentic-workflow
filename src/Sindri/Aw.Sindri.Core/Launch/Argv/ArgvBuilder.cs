@@ -51,7 +51,20 @@ public static class ArgvBuilder
     private static Result<IReadOnlyList<string>> WithForms(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, string? policyFilePath, string workDir)
     {
         var forms = StepForms.Arguments(entry, step, policyFilePath, workDir);
-        return forms.IsError ? forms.Error : Results.Success<IReadOnlyList<string>>([.. argv, .. forms.Value]);
+        if (forms.IsError)
+        {
+            return forms.Error;
+        }
+
+        if (entry.PolicyForm == PolicyForm.Antigravity)
+        {
+            // Never replace arbitrary user arguments. Only the exact interactive template has a print equivalent.
+            return step.Policy is not null && entry.Open is ["{bin}", "--prompt-interactive", "{seed}"] && argv.Count == 3
+                ? Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, "--print", argv[2]])
+                : SindriErrors.LaunchFormUnsupported.With("agy-print requires the built-in Antigravity open template");
+        }
+
+        return Results.Success<IReadOnlyList<string>>([.. argv, .. forms.Value]);
     }
 
     private static Error? Refusal(AgentEntry entry, LaunchMode mode, ArgvInputs inputs)

@@ -72,7 +72,7 @@ echo y >> "$G/log.txt"; commit_all "$G" second
 out="$(fetch_external_pack "acme/garbage" "BAD:GARBAGE_PIN" 2>&1)"
 check "a garbage pin leaves the clone at its old commit" "$(head_of "$EXTERNAL_DIR/garbage")" "$OLD"
 contains "a garbage pin prints the WARN" "$out" "WARN: GARBAGE_PIN in EXTERNAL_PINS.env is not a sha; keeping the current checkout"
-rp="$(sed -n '/^  read_pin() {/,/^  }/p' "$ROOT/setup.sh")"
+rp="$(sed -n '/^ *read_pin() {/,/^ *}$/p' "$ROOT/setup.sh")"
 contains "setup.sh read_pin returns BAD:<KEY> for a bad pin" "$rp" 'echo "BAD:$key"'
 
 # --- 4c. ui-sdk lands in every provider's skills dir, the contributor skill in none ---
@@ -95,7 +95,9 @@ done
 setup_sh="$ROOT/setup.sh"
 call_line="$(grep -n 'fetch_external_pack "vercel-labs/ui" "HEAD" "packages/core/skills"' "$setup_sh" | head -1 | cut -d: -f1)"
 if_line="$(grep -n 'if \[ -f "\$SCRIPT_DIR/EXTERNAL_PINS.env" \]' "$setup_sh" | head -1 | cut -d: -f1)"
-fi_line="$(awk -v s="${if_line:-0}" 'NR>s && /^fi$/ {print NR; exit}' "$setup_sh")"
+# The block's own fi: the first fi after it at the same indent (the section sits inside the external pack's if, #4927).
+if_indent="$(sed -n "${if_line:-0}p" "$setup_sh" | sed 's/[^ ].*//')"
+fi_line="$(awk -v s="${if_line:-0}" -v f="${if_indent}fi" 'NR>s && $0 == f {print NR; exit}' "$setup_sh")"
 if [ -n "$call_line" ] && [ -n "$if_line" ] && [ -n "$fi_line" ] && { [ "$call_line" -lt "$if_line" ] || [ "$call_line" -gt "$fi_line" ]; }; then
   echo "ok - setup.sh fetches vercel-labs/ui outside the EXTERNAL_PINS.env block"
 else

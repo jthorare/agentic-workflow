@@ -6,7 +6,7 @@ This project runs **locally only**. There is no cloud deployment, no containeriz
 
 ## Registering MCP Servers
 
-`./setup.sh` registers `serena`, `prism-mcp` and, on macOS, `xcodebuildmcp` with every selected provider (`claude mcp add --scope user`, `codex mcp add`, `mcpServers` in `~/.cursor/mcp.json`). On re-run it also removes old `agentic-bridge` and `headroom` registrations: the MCP bridge was retired on 2026-10-10, headroom (content compression, about 4.2 GB of RAM per Claude session) on 2026-10-18. Agents hand off through Prism handoffs (`session_save_handoff` / `session_load_context`), judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+`./setup.sh` registers `serena` and, on macOS, `xcodebuildmcp` with every selected provider (`claude mcp add --scope user`, `codex mcp add`, `mcpServers` in `~/.cursor/mcp.json`). On re-run it also removes old `agentic-bridge`, `headroom` and `prism-mcp` registrations: the MCP bridge was retired on 2026-10-10, headroom (content compression, about 4.2 GB of RAM per Claude session) on 2026-10-18. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ### MCP Config File
 
@@ -39,8 +39,8 @@ Because these are symlinks, any changes to skill files in the repo are immediate
 ### Adding a New Skill
 
 1. Create the skill directory under `skills/` (or at the repo root for standalone skills like `bootstrap`).
-2. Add the skill name to the `MANAGED_SKILLS` array in `setup.sh`.
-3. Run `./setup.sh` on each machine to create the symlinks for every installed provider.
+2. Add the skill name to one pack in `providers/skill-packs.sh` (`CORE_SKILLS`, `DESIGN_SKILLS`, `IOS_SKILLS` or `EXTRA_SKILLS`).
+3. Run `./setup.sh` on each machine to create the symlinks for every installed provider. Setup links a skill outside the core pack only with its flag (`--with-design`, `--with-ios`) or `--with-all`.
 
 ## New Machine Onboarding
 

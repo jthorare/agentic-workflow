@@ -17,6 +17,8 @@ public sealed class DefaultRootsTests
             new TranscriptRoot(TranscriptProvider.ClaudeCode, "/home/dev/.claude/projects"),
             new TranscriptRoot(TranscriptProvider.Codex, "/home/dev/.codex/sessions"),
             new TranscriptRoot(TranscriptProvider.Cursor, "/home/dev/.cursor/projects"),
+            new TranscriptRoot(TranscriptProvider.Antigravity, "/home/dev/.gemini/antigravity-cli/conversations"),
+            new TranscriptRoot(TranscriptProvider.Antigravity, "/home/dev/.gemini/antigravity/conversations"),
             new TranscriptRoot(TranscriptProvider.ClaudeCode, "/srv/sindri/agent-homes/claude-code/projects"),
             new TranscriptRoot(TranscriptProvider.Codex, "/srv/sindri/agent-homes/codex/sessions"),
         ], roots);

@@ -75,7 +75,10 @@ internal sealed partial class SqliteProposalStore
     private async ValueTask<Result<ProposalSaved>> Merge(SqliteUnitOfWork session, StoredProposal open, ProposalToSave proposal, CancellationToken cancellationToken)
     {
         var evidence = open.Original.Evidence.Concat(proposal.Original.Evidence).Distinct(StringComparer.Ordinal).ToList();
-        var body = open.Original with { Evidence = [.. evidence.Skip(Math.Max(0, evidence.Count - MaxEvidence))] };
+        // Evolution reports a rolling window. Replace its counts and refs together.
+        var body = open.Origin == "service:evolution" && proposal.Origin == open.Origin
+            ? proposal.Original
+            : open.Original with { Evidence = [.. evidence.Skip(Math.Max(0, evidence.Count - MaxEvidence))] };
         var draft = proposal.Draft ?? open.Draft;
         var update = new SqlStatement(
             "UPDATE proposal SET body = $body, draft_branch = $branch, draft_commit = $commit, updated_at = $at WHERE id = $id",

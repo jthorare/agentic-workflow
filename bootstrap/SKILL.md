@@ -2,11 +2,11 @@
 name: bootstrap
 description: "Use when a repo has little or no documentation and you want the planning docs (architecture, ERD, API contract, testing, CI/CD), an AGENTS.md with per-provider rules, or a Serena config written from the code, or just an audit of which docs are missing. Existing docs are kept. Not for refreshing README or changelog after a ship (syncDocs)."
 argument-hint: "[--force] [--product-docs <url-or-path>]..."
-allowed-tools: Bash(git *), Bash(ls *), Bash(find *), Bash(curl *), Bash(docker *), Bash(cat *), Bash(mkdir *), Bash(kill *), Bash(sleep *), Bash(REPO_PATH=*), Bash(REPO_NAME=*), Bash(RULES_OK=*), Bash(bash *), Bash(*/sync-rules.sh*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion, mcp__serena__check_onboarding_performed, mcp__prism-mcp__session_load_context, mcp__prism-mcp__session_save_ledger, mcp__prism-mcp__session_save_handoff
+allowed-tools: Bash(git *), Bash(ls *), Bash(find *), Bash(curl *), Bash(docker *), Bash(cat *), Bash(mkdir *), Bash(kill *), Bash(sleep *), Bash(REPO_PATH=*), Bash(REPO_NAME=*), Bash(RULES_OK=*), Bash(bash *), Bash(*/sync-rules.sh*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion, mcp__serena__check_onboarding_performed
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (skill index, provider capability map, bootstrap check, session context). Run its **Session Close** section when this skill finishes.
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (skill index, provider capability map, bootstrap check).
 
 **Writing rules:** write every doc, spec and PR body this skill makes in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better.
 

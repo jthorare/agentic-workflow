@@ -72,6 +72,7 @@ Aw.Transcripts.Core.TranscriptProvider
 Aw.Transcripts.Core.TranscriptProvider.ClaudeCode = 0 -> Aw.Transcripts.Core.TranscriptProvider
 Aw.Transcripts.Core.TranscriptProvider.Codex = 1 -> Aw.Transcripts.Core.TranscriptProvider
 Aw.Transcripts.Core.TranscriptProvider.Cursor = 2 -> Aw.Transcripts.Core.TranscriptProvider
+Aw.Transcripts.Core.TranscriptProvider.Antigravity = 3 -> Aw.Transcripts.Core.TranscriptProvider
 Aw.Transcripts.Core.TranscriptProviderNames
 Aw.Transcripts.Core.TranscriptRoot
 Aw.Transcripts.Core.TranscriptRoot.<Clone>$() -> Aw.Transcripts.Core.TranscriptRoot!

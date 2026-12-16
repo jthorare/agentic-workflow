@@ -20,6 +20,7 @@ internal static class CliCompositions
         ["request" or "requests" or "decisions" or "decide" or "needs-you" or "services" or "jobs", ..] => CliComposition.Client,
         ["agents" or "skills" or "code-index" or "library", ..] => CliComposition.Client,
         ["index", "connect", ..] => CliComposition.Full,   // IndexConnectVerbs reads the profile writers
+        ["index", "duplicates", ..] => CliComposition.Full,   // the duplicate check reads the code index and the profile in process
         ["index", ..] => CliComposition.Client,
         ["setup", .. var rest] when AppliesSetup(rest) => CliComposition.Client,
         ["repo", "add" or "onboard", ..] => CliComposition.Client,

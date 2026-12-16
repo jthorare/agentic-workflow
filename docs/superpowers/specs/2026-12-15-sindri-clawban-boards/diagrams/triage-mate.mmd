@@ -1,0 +1,17 @@
+flowchart LR
+  EV["Agent / PR / Skill Event"] --> MW["Minion Workflows\n(GraphWorkflow on Temporal)"]
+  MW -->|"Low-risk FYI or\nreversible pick"| AO_L["ask_owner\n(risk: low)"]
+  MW -->|"Merge · Prod · Money ·\nSkill waiting"| AO_H["ask_owner / waiting\n(risk: high)"]
+
+  AO_L --> IT["inbox-triage Workflow\n(memory_search standing instructions)"]
+  IT -->|"Covered by rule"| SET["Settled\n(workflow:inbox-triage)"]
+  IT -->|"Discuss with owner"| HLD["Held\n(Queued in Mate Tray)"]
+  IT -->|"Uncertain"| OPN["Open in Needs You\n(Owner notified)"]
+
+  AO_H -->|"Hard boundary:\nnever auto-settled"| OPN
+
+  OPN --> OWN["Owner"]
+  HLD --> MATE["Centralized Mate (⌥⌘M)\n(1 persistent snd-mate across boards)"]
+  OWN <-->|"Direct chat + direction"| MATE
+  OWN -->|"Direct TerminalView"| AGT["Card Agent tmux"]
+  MATE -.->|"Refused: SND-BOARD-003 /\nSND-TRIAGE-001"| AGT

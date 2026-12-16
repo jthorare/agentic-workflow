@@ -81,7 +81,9 @@ install_appimage() {
 app_ok=1
 case "$OS" in
   Darwin)
-    if [ -d "$APP" ] || { command -v brew >/dev/null 2>&1 && brew list --cask tldraw >/dev/null 2>&1; }; then
+    # The app was renamed "tldraw office" (seen 2026-12-08); a copy under either name, next to $APP, counts. Without this
+    # check brew refuses to install over the renamed app and setup prints a false WARN.
+    if [ -d "$APP" ] || [ -d "$(dirname "$APP")/tldraw office.app" ] || { command -v brew >/dev/null 2>&1 && brew list --cask tldraw >/dev/null 2>&1; }; then
       echo "  tldraw: app already installed"
     elif [ "$DRY" = "1" ]; then
       echo "  [dry-run] would run: brew install --cask tldraw"

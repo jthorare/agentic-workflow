@@ -143,7 +143,7 @@ ids_of() {
   esac
 }
 DENIERS="$(grep -lE '(^|[;&|[:space:]])exit 2([;[:space:]]|$)|permissionDecision\\?":\\?"deny|"decision"[^,}]*"block"' "$HOOKS"/*.sh | sed 's|.*/||; s|\.sh$||' | sort)"
-check "the scan finds the hook scripts that can deny" "$(printf '%s\n' $DENIERS | grep -c .)" "12"
+check "the scan finds the hook scripts that can deny" "$(printf '%s\n' $DENIERS | grep -c .)" "13"
 missing=""
 for s in $DENIERS; do
   for h in $(ids_of "$s"); do

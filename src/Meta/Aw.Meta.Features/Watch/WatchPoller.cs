@@ -21,11 +21,14 @@ internal sealed class WatchPoller(RepoCommands repo, IHostResources resources, I
     /// <summary>The longest one gh or git call of a poll may run.</summary>
     internal static readonly TimeSpan CallLimit = TimeSpan.FromMinutes(2);
 
-    internal async ValueTask<Result<Polled>> Poll(TeamConfig team, bool allPrs, CancellationToken cancellationToken)
+    /// <summary>Takes one snapshot, running <paramref name="beat"/> before each gh and git call, so the watch's heartbeat stays fresh however many calls the poll makes (#4903).</summary>
+    internal async ValueTask<Result<Polled>> Poll(TeamConfig team, bool allPrs, Func<ValueTask> beat, CancellationToken cancellationToken)
     {
         var repoDirectory = team.Repo;
         // Every call of the poll stops on the stop signal and gives up after CallLimit: a GitHub that never answers fails the poll (AW-META-012) instead of hanging the watch (#3603).
-        var github = repo.Cancelling(cancellationToken).Limited(CallLimit);
+        // After the first call that times out or meets a network error, the poll's other calls fail at once: one per pull request, each run to
+        // its limit, kept the poll (and the heartbeat) waiting for half an hour in a GitHub outage (#4903).
+        var github = repo.Cancelling(cancellationToken).Limited(CallLimit).Beating(beat).FailingFast();
         var follow = followUps.Using(github);
         var reserved = reservation.Using(github);
         var prs = await github.List(repoDirectory).ConfigureAwait(false);

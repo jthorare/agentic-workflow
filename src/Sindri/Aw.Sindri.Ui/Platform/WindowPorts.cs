@@ -13,6 +13,9 @@ internal sealed record WindowPorts(ILauncher Launcher, IFilePicker Files, IFolde
     /// <summary>Starts the installed 'sindri' when the app finds it down; none when the head has no way.</summary>
     internal ISindriStarter? Starter { get; init; }
 
+    /// <summary>The local Evolution report the desktop can open.</summary>
+    internal string? EvolutionReport { get; init; }
+
     /// <summary>The app's log (the start states write debug lines to it); none by default.</summary>
     internal Microsoft.Extensions.Logging.ILogger Log { get; init; } = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
