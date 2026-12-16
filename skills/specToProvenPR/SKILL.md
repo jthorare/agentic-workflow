@@ -41,6 +41,16 @@ Then mark the PR ready and **STOP for human merge**.
 - **NOT for**: a one-line fix with no observable app behavior, or pure docs. Use a normal commit.
 - **Resume mode**: invoked with no argument, read `plans/<epic>/stages.md`, print a state synopsis (per-stage status, current step, open PR, last verdict), and continue from the first incomplete step.
 
+## What runs in subagents
+
+This skill follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md`. The orchestrator keeps stages.md, the stage state and each subagent's short answer. These run in subagents:
+
+1. Steps 4 to 6 (hand test, proof, UI evidence): one subagent per stage, below.
+2. Step 8 (review and review fixes): `/review` and `/addressReview`, each in a subagent.
+3. Step 9's watch: `/prChampion` in a subagent.
+
+A host with no subagent tool runs them in this session. Browser output, logs and diffs then still go to files under `$STAGE_DIR` first.
+
 ## Stage steps
 
 **Track todos** — one item per stage from stages.md. `superpowers:*` references below name skills from the superpowers pack: **Invoke skill** them when installed on the host; otherwise follow the named practice directly. Shared files and output dirs resolve via this block — re-source it at the top of every bash block (shell state does not persist between shell calls):
@@ -67,6 +77,17 @@ STAGE_DIR="$AW_DIR/proof/<stage-slug>" && mkdir -p "$STAGE_DIR"
 
 **3. Implement.** **REQUIRED:** superpowers:test-driven-development, executed via superpowers:subagent-driven-development or superpowers:executing-plans. Start the app with the project's own run recipe (`/run` or the documented dev command) — never assume a Node app.
 
+**Steps 4 to 6 run in one subagent.** **Spawn a subagent** (tier: default) whose brief is steps 4, 5 and 6 below. Give it the stage entry from stages.md, `$STAGE_DIR` and the verification plan path. It writes `$STAGE_DIR/manual-test.md` and `$STAGE_DIR/evidence.md` and answers only with this:
+
+```text
+verdict: pass | fail | blocked
+artifact: <$STAGE_DIR/evidence.md>
+manual-test: <$STAGE_DIR/manual-test.md>; pack: <verification/<run-id>/pack.json> <verdict>; ui-evidence: <summary.json path | skipped: reason>
+<up to 3 lines: what failed or surprised, and where>
+```
+
+A `fail` sends the stage back to step 3 with those lines, and a new subagent re-runs steps 4 to 6 after the fix. The orchestrator never opens the screenshots or the DOM output.
+
 **4. Test it by hand in the running app.** Before any evidence pack, use the feature the way a user would, in the real app (start it with the project's run recipe, `/run` or the documented dev command). This is exploratory, not scripted: walk each observable signal from the stage entry in stages.md, then the unhappy paths (empty, invalid, boundary, back/refresh, permission-denied, the failure the spec worries about). Use the browser tools for web UI, the simulator for iOS, the real desktop app on seeded data for a desktop UI (start it as the repo's desktop evidence config does, and compare each screen with its mockup by eye as you go), the real CLI or API call for everything else. Write `$STAGE_DIR/manual-test.md`: per signal, what you did, what you expected, what you observed (a screenshot path or raw output for each), and every surprise. Anything that does not work how the spec wants it is fixed now, back in step 3, and this step re-run. The hand test is the only place you discover that a thing is wrong cheaply; do not carry a doubt forward to `/review`.
 
 **5. Prove in the running app.** Green unit tests are NOT proof — they confirm your code matches your assumptions, not reality. This is the repeatable, recorded version of what step 4 found by hand.
@@ -84,9 +105,24 @@ STAGE_DIR="$AW_DIR/proof/<stage-slug>" && mkdir -p "$STAGE_DIR"
 
 **7. Open a draft PR.** Only a stage with `manual-test.md`, a non-FAIL pack and the step 6 decision recorded may open one. Push the stage branch to the recorded remote. Write the body per `_shared/pr-body.md`, with a `Covers:` line naming the spec items this stage builds (its phase and requirements, short refs when the spec is in this repo), check it with `sindri library validate --pr-body <body.md>` (or print the skip line, `_shared/design-doc-front-matter.md`) and fix what it names, then `gh pr create --draft --body-file <body.md>` (`## Evidence` embeds the evidence.md text; `--attach-images` defaults on for user-facing stages). The review needs an open PR — draft first, ready last. If step 6 gathered UI evidence, publish it now without asking: its screenshots go on the PR as a comment (`gh-publish`, then `gh pr comment`).
 
-**8. Review.** Follow `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/pr-champion.md` step 1 only (one review, a second only when a fix changed behavior) on the draft PR; the PR stays a draft until step 9 (`--no-champion` skips the champion and steps 8-9 become manual: `/review`, `/postReview`, `/addressReview`, ready, stop). Stage-specific rules around it: review with every severity visible (`--all`) so you classify each finding yourself rather than trust a filter or a label; resolve the non-blocking ones in writing (below); `/postReview` publishes each run. If a finding exposes that the behavior itself is wrong (not a style or error-path issue), stop, return to step 3, and redo steps 4–6 before reviewing again.
+**8. Review.** On the draft PR, **Spawn a subagent** (tier: default) that runs **Invoke skill `review`**. Then **Spawn a subagent** that runs **Invoke skill `addressReview`** on the blocking findings. Run `/review` a second time only when a fix changed behavior, and never a third time. The PR stays a draft until step 9.
 
-**9. Re-check, gates → ready → STOP.** Review fixes edit code after the proof was captured. If its fixes changed non-test source, re-run the stage's step 5 journey once against the final code (same verification plan, no new plan) and update `evidence.md`; a FAIL returns to step 3. Then confirm all of: tests + CI green; every blocking finding fixed or answered and the rest resolved in writing; `test -s "$STAGE_DIR/evidence.md"` and `test -s "$STAGE_DIR/manual-test.md"`; pack verdict not FAIL on the final code. Then finish with the champion's steps 2-5 (`gh pr ready`, watch bot comments and CI, wait and repeat, report `merge-ready at <sha>`) and **STOP for human merge approval — never self-merge**. Emit the next-stage synopsis from stages.md, update stage status, and save the session handoff; after the human merges, start the next stage at step 1 (honoring the autonomy contract).
+Stage rules around the review:
+
+- Review with every severity visible (`--all`), and classify each finding yourself. Never trust a filter or a label.
+- Resolve the non-blocking findings in writing (below). `/postReview` publishes each run.
+- A finding that shows the behavior itself is wrong (not a style or error-path issue): stop and return to step 3. Redo steps 4 to 6 before the next review.
+
+**9. Re-check, ready, champion, STOP.** Review fixes edit code after the proof ran.
+
+1. **Re-proof.** If the fixes changed non-test source, a subagent re-runs the stage's step 5 journey once against the final code. It uses the same verification plan. Update `evidence.md`. A FAIL returns to step 3.
+2. **Local gates.** Confirm the full test suite passes locally. Each blocking finding has a fix or an answer, and each other finding has a written answer. `test -s "$STAGE_DIR/evidence.md"` and `test -s "$STAGE_DIR/manual-test.md"` pass, and the pack verdict on the final code is not FAIL. CI is not a gate here: `/prChampion` checks it on the ready PR.
+3. **Ready and champion.** **Spawn a subagent** (tier: default) whose brief is **Invoke skill `prChampion`** with args `<pr> --ready --skip-initial-review`. It marks the PR ready, then watches CI, review bots, threads and conflicts until all four HEAD gates hold. Read only its answer line.
+4. **STOP.** Prompt the person only when the subagent returns `merge-ready at <sha>` or a blocker. Never self-merge.
+
+Then emit the next-stage synopsis from stages.md, update the stage status and save the session handoff. After the human merges, start the next stage at step 1, as the autonomy contract says.
+
+`--no-champion` turns steps 8 and 9 manual: `/review`, `/postReview`, `/addressReview`, `gh pr ready`, then stop.
 
 ## The review
 
@@ -94,7 +130,7 @@ STAGE_DIR="$AW_DIR/proof/<stage-slug>" && mkdir -p "$STAGE_DIR"
 - Every blocking finding is **fixed** on this PR, not deferred. A blocking finding you believe is wrong is still resolved explicitly: reply on the thread with the technical reason and mark it resolved in `$AW_DIR/reviews/<pr>.json`.
 - A blocking finding that is a bug is fixed prevention-first: ask the question in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prevent-the-class.md` (class, invariant, other instances, smallest mechanism) before choosing the fix, and carry its handoff block into the fix's reply.
 - Every non-blocking finding is resolved too, but in writing: reply on the thread (accepted as a follow-up, or why not), mark it resolved in the state file. Fold in a fix only when it is a trivial edit (a one-line doc or name fix). Non-blocking findings alone never trigger another review run.
-- A second `/review` runs only when a fix changed behavior (pr-champion step 1). A blocking finding still open after it: stop and **Ask the user**.
+- A second `/review` runs only when a fix changed behavior (step 8). A blocking finding still open after it: stop and **Ask the user**.
 
 ### Blocking or not
 
@@ -125,7 +161,7 @@ Classify each finding by what it does, not by its label; reviewers mislabel in b
 | Prove | verify-app (+ design-verify when screens.json baselines match, always for a desktop UI) + superpowers:verification-before-completion |
 | UI evidence | `/ui-evidence` (+ its `parity` mode for design-backed specs) when the stage changes the web UI, its desktop mode when it changes a desktop UI; skip with a recorded reason otherwise |
 | Review (last) | draft PR → `/review` → `/postReview` → `/addressReview` on blocking findings; one more `/review` only when a fix changed behavior |
-| Ship | re-check → gates → `gh pr ready`; or `/shipRelease --no-deploy` for an already-proven, review-clean stage |
+| Ship | re-check → local gates → `/prChampion --ready` in a subagent until `merge-ready at <sha>`; or `/shipRelease --no-deploy` for an already-proven, review-clean stage |
 
 ## Common mistakes
 

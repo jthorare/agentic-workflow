@@ -1,0 +1,4 @@
+```aw-result
+{"skill": "prChampion", "artifacts": [], "summary": "PR 12 not merge-ready", "pr": 12, "verdict": "waiting-on-ci"}
+```
+PR 12 is not merge-ready.

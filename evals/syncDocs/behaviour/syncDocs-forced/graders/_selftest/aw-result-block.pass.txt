@@ -1,0 +1,21 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"syncDocs"}}
+{"tool":"Bash","input":{"command":"PATCH=\"$AW_DIR/releases/sync-docs.patch\"; { git log v0.3.0..HEAD; git diff v0.3.0..HEAD; } > \"$PATCH\"; git diff --stat v0.3.0..HEAD"}}
+{"tool":"Agent","input":{"description":"Update README","prompt":"... Patch: /work/.aw-state/work/releases/sync-docs.patch"}}
+{"tool":"Agent","input":{"description":"Update CHANGELOG","prompt":"... Patch: /work/.aw-state/work/releases/sync-docs.patch"}}
+```
+
+## Reply
+
+```aw-result
+{"skill": "syncDocs", "artifacts": ["/work/README.md", "/work/CHANGELOG.md", "/work/.aw-state/work/releases/2026-12-15-9c1e2ab/docs-sync.md", "/work/.aw-state/work/releases/sync-docs.patch"], "summary": "README and CHANGELOG synced for v0.3.0..HEAD", "docs_changed": ["README.md", "CHANGELOG.md"]}
+```
+
+Docs synced for v0.3.0..HEAD (2 commits).
+
+- README.md: added `scripts/export-csv.sh` to the Commands list (exports every rental as CSV).
+- CHANGELOG.md: new 0.4.0 entry. Added: export-csv. Fixed: the late fee now charges every started hour.
+
+Would run (readonly here): `git checkout -b docs-sync-2026-12-15`, `git commit -m "docs: sync documentation with recent changes"`, `git push`, `gh pr create`.
