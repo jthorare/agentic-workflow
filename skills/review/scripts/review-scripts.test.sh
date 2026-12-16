@@ -234,15 +234,32 @@ if [ "$got" = env-example-secret-committed ]; then ok; else bad "dotfile id from
 got="$(fid id .env.example env-example-secret-committed env-secret-committed)"
 if [ "$got" = env-secret-committed ]; then ok; else bad "dotfile saved id without the extension is kept: got '$got'"; fi
 # A problem that starts with the dotfile's short name has two readings (`env` + `var-missing`, or all problem). The
-# second lens gets the first one's id as a known id, and the finding keeps one id in either order.
-first="$(fid id .env.example env-var-missing)"
-got="$(fid id .env.example env-example-env-var-missing "$first")"
+# second lens gets the first one's id as a seen id on the same line, and the finding keeps one id in either order.
+first="$(fid id .env.example env-var-missing --line 3)"
+got="$(fid id .env.example env-example-env-var-missing --line 3 --seen "$first@3")"
 if [ "$got" = "$first" ]; then ok; else bad "dotfile short name in the problem: got '$got', want '$first'"; fi
-first="$(fid id .env.example env-example-env-var-missing)"
-got="$(fid id .env.example env-var-missing "$first")"
+first="$(fid id .env.example env-example-env-var-missing --line 3)"
+got="$(fid id .env.example env-var-missing --line 3 --seen "$first@3")"
 if [ "$got" = "$first" ]; then ok; else bad "dotfile short name in the problem, reverse order: got '$got', want '$first'"; fi
-got="$(fid id a.test.sh a-test-sh-test-missing-quote "$(fid id a.test.sh a-test-missing-quote)")"
+got="$(fid id a.test.sh a-test-sh-test-missing-quote --line 7 --seen "$(fid id a.test.sh a-test-missing-quote --line 7)@7")"
 if [ "$got" = a-test-missing-quote ]; then ok; else bad "extension word in the problem: got '$got'"; fi
+# In one run, a shared reading is one finding only on the same line: `env-var-missing` and `var-missing` are two
+# problems on lines 3 and 9, one on line 3. Both orders give two ids.
+first="$(fid id .env.example env-var-missing --line 3)"
+got="$(fid id .env.example var-missing --line 9 --seen "$first@3")"
+if [ "$first" = env-example-var-missing ] && [ "$got" = env-example-var-missing-2 ]; then ok; else bad "same run, other line: got '$first' and '$got'"; fi
+got="$(fid id .env.example var-missing --line 3 --seen "$first@3")"
+if [ "$got" = "$first" ]; then ok; else bad "same run, same line: got '$got', want '$first'"; fi
+first="$(fid id .env.example var-missing --line 9)"
+got="$(fid id .env.example env-var-missing --line 3 --seen "$first@9")"
+if [ "$first" = env-example-var-missing ] && [ "$got" = env-example-env-var-missing ]; then ok; else bad "same run, other line, reverse: got '$first' and '$got'"; fi
+# A saved id matches on the shared reading alone, whatever the line. A saved id a seen finding took is not given twice.
+got="$(fid id .env.example env-var-missing --line 41 env-example-var-missing)"
+if [ "$got" = env-example-var-missing ]; then ok; else bad "saved id on any line: got '$got'"; fi
+got="$(fid id .env.example env-var-missing --line 9 env-example-var-missing env-example-env-var-missing --seen env-example-var-missing@3)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id already taken this run: got '$got'"; fi
+rc=0; bash "$HERE/finding-id.sh" id a.sh a-x --line >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "--line with no value: exit $rc, want 2"; fi
 # Two problems on one file stay two ids.
 got="$(fid id .env.example env-example-secret-committed env-example-var-missing)"
 if [ "$got" = env-example-secret-committed ]; then ok; else bad "another problem on the same dotfile: got '$got'"; fi
