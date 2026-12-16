@@ -35,7 +35,8 @@ bash scripts/ci/bash-tests.sh   # each suite runs with its own fresh temp HOME a
 bash providers/tests/install.test.sh
 bash providers/tests/voice.test.sh       # the aw:voice block in ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md: created, appended, replaced in place, an unclosed block refused, dry run, reply.md <= 4000 bytes, {{user}} filled with the account's first name (fallback "human")
 bash providers/tests/install-hooks-target.test.sh   # --target-dir on providers/{claude,codex}/install-hooks.sh: files and hook command paths rooted at DIR, the real home untouched, usage exit 2, idempotent (SB-8)
-bash providers/tests/install-skills-target.test.sh  # providers/install-skills.sh --target-dir DIR: DIR/skills/<name> links into the toolkit (the managed set from setup.sh, plus bootstrap), the real home untouched, usage exit 2, idempotent, dry run links nothing (SB-8)
+bash providers/tests/install-skills-target.test.sh  # providers/install-skills.sh --target-dir DIR: DIR/skills/<name> links into the toolkit (the skills of the packs in $AW_STATE_DIR/installed-packs, core when it is missing, plus bootstrap), the real home untouched, usage exit 2, idempotent, dry run links nothing (SB-8)
+bash providers/tests/skill-packs.test.sh          # providers/skill-packs.sh (#4927): every skills/ dir in exactly one pack, core always on, installed-packs read back, a pack turned off unlinks only the toolkit's links (a user's link or real dir under that name stays), external links go only when the external pack is off, install-skills.sh follows installed-packs, the setup.sh flags
 bash scripts/tests/sync-rules.test.sh
 bash scripts/tests/test-grep.test.sh
 bash scripts/tests/bulk-write.test.sh   # Isolated fixture patch, unrelated changes, and references that differ from HEAD
