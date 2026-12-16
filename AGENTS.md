@@ -1,6 +1,6 @@
 # AGENTS.md — Agentic Workflow
 
-> Agentic Workflow — provider-agnostic agent workflow toolkit for Claude Code, Codex, Cursor and Antigravity (`agy`): 58 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), config archive, repo bootstrapper, and a token-efficiency tool (rtk).
+> Agentic Workflow — provider-agnostic agent workflow toolkit for Claude Code, Codex, Cursor and Antigravity (`agy`): 58 native skills in skill packs (core by default; design, ios, extra opt-in) + 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk; opt-in), config archive, repo bootstrapper, and a token-efficiency tool (rtk).
 
 Domain-specific rules live in `.agents/rules/` — one file per rule, the only copy. `.claude/rules` and `.cursor/rules/*.mdc` are symlinks to it (auto-loaded by Claude Code and Cursor), and `CLAUDE.md` is a symlink to this file. Codex reads the Rules Index at the bottom of this file. After adding or removing a rule, run `scripts/sync-rules.sh`.
 
@@ -44,7 +44,7 @@ Domain-specific rules live in `.agents/rules/` — one file per rule, the only c
 
 ```
 agentic-workflow/
-├── skills/        # 58 provider-neutral skills (linked into each provider's skills dir)
+├── skills/        # 58 provider-neutral skills (linked into each provider's skills dir by pack: providers/skill-packs.sh)
 ├── bootstrap/     # /bootstrap skill — repo documentation generator
 ├── config/        # Settings, MCP config, statusline, safety hooks, sindri-nudge SessionStart hook, sindri-tasks UserPromptSubmit hook, meta Stop/outbox hooks, non-Claude lane hooks (meta-lane-gate, session-id-report), the opt-in aw:fleet session-state hook (fleet-state, `--with-fleet`), the reply voice (`voice/`, inlined into each provider's global instructions) (+ hooks/adapters/ per provider)
 ├── providers/     # Per-provider installers (claude, codex, cursor, antigravity)
@@ -202,6 +202,7 @@ scripts/skill-evals.sh [--skills a,b | --changed | --all] [--family a,b] [--kind
 ./setup.sh [--providers ...]            # Default: detect installed CLIs. Links skills, installs
                                         # hooks + levers + MCP servers per provider (and removes retired ones), builds
                                         # the C# binaries (install-cs.sh), Serena image
+./setup.sh [--with-design] [--with-ios] [--with-external] [--with-all]   # Skill packs (#4927; .agents/rules/skills.md "Skill Packs"): only the core pack is linked by default; each flag adds its pack, --with-all adds every pack (CI and full installs). A run unlinks the toolkit's links of the packs it leaves off (never a user's dir or link) and writes $AW_STATE_DIR/installed-packs
 scripts/cutover-clean-ts.sh [--dry-run]  # Remove what a TS install left (wrappers, launchd jobs, TS state); setup.sh runs it before linking the C# binaries
 ```
 

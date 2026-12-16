@@ -25,6 +25,7 @@ public static class HookInventory
         new("bin-r1b", StatePathKind.ReadOnly, "the heavy wrapper"),
         new("meta", StatePathKind.Absent, "meta-outbox, meta-stop-gate and meta-lane-gate do nothing without it, by design"),
         new("bin/aw-meta", StatePathKind.Absent, "meta hooks exit at once when aw-meta is not executable"),
+        new("bin/cs/current/aw-evolution", StatePathKind.Absent, "evolution-agy exits at once when the aw-evolution worker is missing, by design: a Step records no Evolution samples"),
         new("hook-costs", StatePathKind.Absent, "hook-run (lib/hook-cost.sh) and lib/failopen.sh write nothing without it, by design: a Step keeps no hook cost records, so the watchdog marker hook-costs/wd/<call> that done-gate, prompt-sort, sindri-tasks and sindri-nudge leave on a timeout is skipped too"),
         new("sindri-app", StatePathKind.Absent, "sindri-tasks exits at once in a Step (AW_SINDRI_CHILD), and Sindri's home there is an empty tmpfs, so no fix-tasks are read"),
     ];
@@ -44,6 +45,7 @@ public static class HookInventory
         Keep("done-gate", "Stop", "blocks a stop (exit 2) until the brief's proof is shown; answers no permission"),
         Keep("done-gate-annotate", "PostToolUse Agent", "annotates the result; never blocks or answers"),
         Keep("dup-script-gate", "PreToolUse Bash|Write", "points at a catalog helper as context (advisory) or denies a duplicate script (exit 2, block mode): a guard that tightens; answers no permission"),
+        Keep("evolution-agy", "PostToolUse run_command (Antigravity)", "runs the python aw-evolution worker to record a sample; never blocks, prints nothing, answers nothing"),
         new("external-write-guard", Hook("external-write-guard"), "PreToolUse *", AnswersPermissions: true, RewritesInput: false, HookTreatment.Drop,
             "answers 'allow' to every tool call it doesn't match, so with it every tool would pass 'dontAsk'; its external writes stay refused by the deny rule 'gh:*' and by 'dontAsk' for tools outside the Step's list"),
         Keep("fleet-state", "SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Notification, Stop, SessionEnd", "writes this session's state file for Sindri's session collector; answers nothing"),

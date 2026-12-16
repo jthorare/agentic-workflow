@@ -15,6 +15,7 @@ public sealed class HookPermissionPolicyTests
     [InlineData("done-gate", HookTreatment.Keep)]
     [InlineData("done-gate-annotate", HookTreatment.Keep)]
     [InlineData("dup-script-gate", HookTreatment.Keep)]
+    [InlineData("evolution-agy", HookTreatment.Keep)]
     [InlineData("external-write-guard", HookTreatment.Drop)]
     [InlineData("fleet-state", HookTreatment.Keep)]
     [InlineData("git-context", HookTreatment.Keep)]

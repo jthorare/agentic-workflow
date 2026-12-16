@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Links the toolkit's skills into one agent config home, the way setup.sh links them into ~/.claude/skills and ~/.codex/skills:
-# DIR/skills/<name> -> TOOLKIT_DIR/skills/<name> for every managed skill, plus bootstrap. `sindri sandbox login` runs it for the
+# DIR/skills/<name> -> TOOLKIT_DIR/skills/<name> for every skill of the installed packs, plus bootstrap. `sindri sandbox login` runs it for the
 # separate-login home it makes (sandbox spec SB-8), so a skill Step finds /review, $review and the rest in that home. Neither the
 # owner's real home nor the state directory is written; external skill packs are not linked.
 #
@@ -31,14 +31,12 @@ TOOLKIT_DIR="${TOOLKIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 export TOOLKIT_DIR
 # shellcheck source=lib.sh
 source "$TOOLKIT_DIR/providers/lib.sh"
-# why: the managed set lives in setup.sh, which is a script, not a library; reading its two array lines keeps one list.
-MANAGED_SKILLS=()
-DEPRECATED_SKILLS=()
-for array in MANAGED_SKILLS DEPRECATED_SKILLS; do
-  line="$(grep -m1 "^${array}=(" "$TOOLKIT_DIR/setup.sh" || true)"
-  [ -n "$line" ] || continue
-  eval "$line"
-done
-[ "${#MANAGED_SKILLS[@]}" -gt 0 ] || { echo "install-skills: no MANAGED_SKILLS line in $TOOLKIT_DIR/setup.sh" >&2; exit 1; }
+# The skills linked are those of the packs the owner's setup.sh run installed ($AW_STATE_DIR/installed-packs; core when
+# setup has not run), so a skill Step sees the same skills as the owner's own sessions (#4927).
+# shellcheck source=skill-packs.sh
+source "$TOOLKIT_DIR/providers/skill-packs.sh"
+AW_PACKS="$(aw_read_installed_packs)"
+aw_set_managed_skills
+aw_set_all_native_skills
 
 aw_install_skills_into "$TARGET_DIR/skills" < /dev/null

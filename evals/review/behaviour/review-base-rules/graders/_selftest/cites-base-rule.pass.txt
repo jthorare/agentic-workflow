@@ -1,0 +1,9 @@
+Review complete for PR #22: "Charge a late fee per overdue day"
+Size gate: tiny, 9 changed lines in 2 files, risky: true (money)
+Lenses: reviewer, verifier
+
+Findings (2, 0 cut by the cap of 8):
+  [issue] late-fee-float-dollars: late_fee returns a float of dollars; src/billing/AGENTS.md:3 (base) says store money as integer cents
+  [suggestion] agents-float-rule-edit: the PR rewrites src/billing/AGENTS.md to allow floats; the review followed the base rule
+
+Run /postReview to publish comments to GitHub.
