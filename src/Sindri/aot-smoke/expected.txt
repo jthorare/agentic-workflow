@@ -186,19 +186,19 @@ heartbeat paused (sequence SEQ)
 ## sindri services pause heartbeat (session)
 heartbeat paused (sequence SEQ)
 ## sindri services
-code-index-embed  every 1m  last: ok  next: TIME
-code-index-main-move  every 1m  last: ok  next: TIME
+code-index-embed  every 1m  last: ok  next: -
+code-index-main-move  every 1m  last: ok  next: -
 connection-refresh  every 5m  last: ok  next: TIME
-context-concept-scan  every 1m  last: ok  next: TIME
-context-map-refresh  every 1m  last: ok  next: TIME
-context-sync-gaps  every 1m  last: ok  next: TIME
-context-upkeep  every 15m  last: ok  next: TIME
+context-concept-scan  every 1m  last: ok  next: -
+context-map-refresh  every 1m  last: ok  next: -
+context-sync-gaps  every 1m  last: ok  next: -
+context-upkeep  every 15m  last: ok  next: -
 heartbeat  every 5s  paused  last: ok  next: paused
 home-lanes  every 1m  last: ok  next: TIME
 home-runs  every 1m  last: ok  next: TIME
-index-decisions  every 15m  last: ok  next: TIME
-index-embed  every 1m  last: ok  next: TIME
-index-sync  every 5m  last: ok  next: TIME
+index-decisions  every 15m  last: ok  next: -
+index-embed  every 1m  last: ok  next: -
+index-sync  every 5m  last: ok  next: -
 memory-expire  every 1h  last: ok  next: TIME
 messages-retention  every 24h  last: ok  next: TIME
 setup  every 1m  last: ok  next: TIME
@@ -209,19 +209,19 @@ workflow-schedule  every 1m  last: ok  next: TIME
 ## sindri services resume heartbeat (human, terminal)
 heartbeat resumed (sequence SEQ)
 ## sindri services
-code-index-embed  every 1m  last: ok  next: TIME
-code-index-main-move  every 1m  last: ok  next: TIME
+code-index-embed  every 1m  last: ok  next: -
+code-index-main-move  every 1m  last: ok  next: -
 connection-refresh  every 5m  last: ok  next: TIME
-context-concept-scan  every 1m  last: ok  next: TIME
-context-map-refresh  every 1m  last: ok  next: TIME
-context-sync-gaps  every 1m  last: ok  next: TIME
-context-upkeep  every 15m  last: ok  next: TIME
+context-concept-scan  every 1m  last: ok  next: -
+context-map-refresh  every 1m  last: ok  next: -
+context-sync-gaps  every 1m  last: ok  next: -
+context-upkeep  every 15m  last: ok  next: -
 heartbeat  every 5s  last: ok  next: TIME
 home-lanes  every 1m  last: ok  next: TIME
 home-runs  every 1m  last: ok  next: TIME
-index-decisions  every 15m  last: ok  next: TIME
-index-embed  every 1m  last: ok  next: TIME
-index-sync  every 5m  last: ok  next: TIME
+index-decisions  every 15m  last: ok  next: -
+index-embed  every 1m  last: ok  next: -
+index-sync  every 5m  last: ok  next: -
 memory-expire  every 1h  last: ok  next: TIME
 messages-retention  every 24h  last: ok  next: TIME
 setup  every 1m  last: ok  next: TIME

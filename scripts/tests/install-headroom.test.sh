@@ -304,7 +304,8 @@ contains "no headroom, dry run: prints the install step" "$OUT" "[dry-run] would
 
 # --- headroom is never an MCP server in setup ---
 check "setup.sh registers no headroom MCP server" "$(grep -c 'name: "headroom"' "$ROOT/setup.sh")" "0"
-contains "setup.sh keeps headroom in AW_MCP_RETIRED" "$(grep '^AW_MCP_RETIRED=' "$ROOT/setup.sh")" "headroom"
+# The retired list is set by aw_set_mcp_catalog in providers/lib.sh, which setup.sh calls (#4940).
+contains "the MCP catalog keeps headroom in AW_MCP_RETIRED" "$(grep -E '^[[:space:]]*AW_MCP_RETIRED="' "$ROOT/providers/lib.sh")" "headroom"
 check "the scripts never call mcp add or serve" "$(cat "$WRAP" "$INSTALL" | grep -c -E 'mcp (add|serve)')" "0"
 
 exit "$fail"

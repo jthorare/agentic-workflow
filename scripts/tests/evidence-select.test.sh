@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # skills/_shared/scripts/evidence-select.sh (issue 5000): review, shipRelease and bugHunt took the newest verification
 # pack of the whole state dir, whatever PR it proved. The selector returns only a pack whose record names the PR at hand
-# (the match rule of `post-review.sh evidence`, issue 4990), or nothing. Also checked here: `stamp` prints the three
+# (the match rule /postReview used since issue 4990), or nothing. Also checked here: `stamp` prints the three
 # fields a producer copies into its record, the consumers call the selector, and the producers call `stamp`.
 # Runs on bash 3.2 (the macos-15 runner): no mapfile, no ${x,,}, no associative arrays.
 set -uo pipefail
