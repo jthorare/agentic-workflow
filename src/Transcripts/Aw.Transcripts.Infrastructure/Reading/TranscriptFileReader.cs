@@ -17,6 +17,11 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
 {
     public async ValueTask<Result<ParsedFile>> Read(TranscriptFile file, CancellationToken cancellationToken)
     {
+        if (file.Provider == TranscriptProvider.Antigravity)
+        {
+            return AntigravityReader.Read(file, Scrub, cancellationToken);
+        }
+
         var parsed = new ParsedFile();
         var reader = LineReader(file);
         try

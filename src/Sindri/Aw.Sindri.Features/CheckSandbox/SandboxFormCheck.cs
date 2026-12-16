@@ -40,7 +40,7 @@ internal sealed class SandboxFormCheck(ILaunchSetup setup, IAgentCatalog catalog
         {
             PolicyForm.None => SandboxReasons.FormNone,
             PolicyForm.CursorConfig => SandboxReasons.FormReserved,
-            PolicyForm.ClaudeSettingsFile or PolicyForm.CodexOverrides or null => null,
+            PolicyForm.ClaudeSettingsFile or PolicyForm.CodexOverrides or PolicyForm.Antigravity or null => null,
             _ => null,
         };
         return reason is null ? null : new SandboxBlocker(_unconfinable, reason, Source: null, new Dictionary<string, string>(StringComparer.Ordinal) { ["target"] = target.Value });

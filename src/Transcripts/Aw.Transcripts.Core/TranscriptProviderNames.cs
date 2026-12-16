@@ -10,6 +10,7 @@ public static class TranscriptProviderNames
     {
         TranscriptProvider.ClaudeCode => "claude-code",
         TranscriptProvider.Codex => "codex",
+        TranscriptProvider.Antigravity => "antigravity",
         TranscriptProvider.Cursor => "cursor",
         _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "not a transcript provider"),
     };
@@ -20,6 +21,7 @@ public static class TranscriptProviderNames
     /// <returns>Whether the name is a provider's.</returns>
     public static bool TryParse(string? name, out TranscriptProvider provider)
     {
+        name = name == "agy" ? "antigravity" : name;
         foreach (var candidate in Enum.GetValues<TranscriptProvider>())
         {
             if (string.Equals(Of(candidate), name, StringComparison.Ordinal))

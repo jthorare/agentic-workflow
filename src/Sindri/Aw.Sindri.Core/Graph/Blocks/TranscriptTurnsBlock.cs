@@ -17,7 +17,7 @@ public sealed class TranscriptTurnsBlock(IGraphTranscriptPort transcripts, TimeP
 
     private const string DefaultSince = "7d";
     private const int DefaultBatchSize = TranscriptBatchBlock.MaxTurns;
-    private static readonly string[] _providers = ["claude-code", "codex", "cursor"];
+    private static readonly string[] _providers = ["claude-code", "codex", "cursor", "antigravity", "agy"];
 
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {

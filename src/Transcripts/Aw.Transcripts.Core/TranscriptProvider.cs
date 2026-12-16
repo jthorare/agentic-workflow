@@ -11,4 +11,7 @@ public enum TranscriptProvider
 
     /// <summary>Cursor ('cursor'): ~/.cursor/projects.</summary>
     Cursor,
+
+    /// <summary>Antigravity CLI (agy).</summary>
+    Antigravity,
 }

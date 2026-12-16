@@ -33,5 +33,5 @@ internal static class AgentBinaryTree
         return prefix + (slash < 0 ? rest : rest[..slash]);
     }
 
-    private static string BinaryName(string target) => string.Equals(target, "claude-code", StringComparison.Ordinal) ? "claude" : target;
+    private static string BinaryName(string target) => string.Equals(target, "claude-code", StringComparison.Ordinal) ? "claude" : target == "antigravity" ? "agy" : target;
 }

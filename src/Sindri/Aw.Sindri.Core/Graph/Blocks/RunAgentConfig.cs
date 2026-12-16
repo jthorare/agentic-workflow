@@ -22,7 +22,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
     private static readonly string[] _types = ["string", "number", "boolean", "object", "array"];
 
     /// <summary>The agents a node may name.</summary>
-    public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "cursor"];
+    public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "cursor", "antigravity", "agy"];
 
     /// <summary>How long a node runs when its config gives no 'timeout'.</summary>
     public static TimeSpan DefaultTimeout { get; } = TimeSpan.FromHours(2);
@@ -53,7 +53,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
         var (wall, wallBad) = Duration((config["resources"] as JsonObject)?["wall"]);
         return timeoutBad || wallBad
             ? SindriErrors.GraphBlockFailed.With("run_agent's 'timeout' and 'resources.wall' are a whole number and m, h or d, such as '45m'")
-            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall);
+            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall);
     }
 
     /// <summary>Problems in a node's config that the field types can't express: a bad agent, a bad output name or type, a reserved name, a bad duration.</summary>
@@ -82,6 +82,11 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
         if (DurationProblem((config["resources"] as JsonObject)?["wall"]) is { } wall)
         {
             problems.Add(("resources", "'wall' " + wall));
+        }
+
+        if (Text(config["agent"]) is "antigravity" or "agy" && Strings(config["readOnlyRepos"]).Count > 0)
+        {
+            problems.Add(("readOnlyRepos", "Antigravity cannot enforce additional read-only paths"));
         }
 
         return problems;

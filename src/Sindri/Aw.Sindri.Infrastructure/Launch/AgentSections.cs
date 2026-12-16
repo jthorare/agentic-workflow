@@ -13,8 +13,8 @@ internal static partial class AgentSections
     private static readonly string[] _sessionIds = ["pre-chosen-uuid", "reported", "none"];
     private static readonly string[] _usages = ["claude-code", "codex", "cursor", "none"];
     private static readonly string[] _mcps = ["claude-config-file", "codex-overrides", "none"];
-    private static readonly string[] _models = ["claude-flag", "codex-flag", "cursor-flag", "none"];
-    private static readonly string[] _policies = ["claude-settings-file", "codex-overrides", "cursor-config", "none"];
+    private static readonly string[] _models = ["claude-flag", "codex-flag", "cursor-flag", "agy-flag", "none"];
+    private static readonly string[] _policies = ["claude-settings-file", "codex-overrides", "cursor-config", "agy-print", "none"];
 
     /// <summary>The built-in entry with <paramref name="over"/>'s named fields laid over it.</summary>
     internal static AgentSection Merge(AgentSection baseline, AgentSection over) => Elements(baseline, over) with
@@ -88,6 +88,7 @@ internal static partial class AgentSections
     {
         "claude-flag" => ModelForm.ClaudeFlag,
         "codex-flag" => ModelForm.CodexFlag,
+        "agy-flag" => ModelForm.Antigravity,
         "cursor-flag" => ModelForm.CursorFlag,
         _ => ModelForm.None,
     };
@@ -96,6 +97,7 @@ internal static partial class AgentSections
     {
         "claude-settings-file" => PolicyForm.ClaudeSettingsFile,
         "codex-overrides" => PolicyForm.CodexOverrides,
+        "agy-print" => PolicyForm.Antigravity,
         "cursor-config" => PolicyForm.CursorConfig,
         _ => PolicyForm.None,
     };

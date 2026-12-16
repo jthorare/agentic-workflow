@@ -21,7 +21,7 @@ internal static class SandboxLoginTarget
         }
 
         var shown = await setup.Show(only: null, cancellationToken).ConfigureAwait(false);
-        return Runnable(shown, agent) && catalog.Resolve(agent)?.PolicyForm is PolicyForm.ClaudeSettingsFile or PolicyForm.CodexOverrides ? (agent, loaded.Profile.Sandbox) : null;
+        return Runnable(shown, agent) && catalog.Resolve(agent)?.PolicyForm is PolicyForm.ClaudeSettingsFile or PolicyForm.CodexOverrides or PolicyForm.Antigravity ? (agent, loaded.Profile.Sandbox) : null;
     }
 
     private static bool Runnable(Result<LaunchShowReport> shown, AgentId agent) => shown.IsSuccess && shown.Value.Entries.Any(e => e.Id == agent && e.ResolvedBin is not null && e.StepOk);
