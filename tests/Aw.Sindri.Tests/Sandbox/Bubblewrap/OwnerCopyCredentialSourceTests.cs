@@ -16,6 +16,28 @@ public sealed class OwnerCopyCredentialSourceTests
     private static UnixFileMode Mode(string path) => OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(path);
 
     [Fact]
+    public async Task Antigravity_isolates_the_session_and_drops_refresh_credentials()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var source = home.Source();
+        var target = AgentId.From("antigravity");
+        Assert.Equal(LoginState.Missing, source.Probe(target).State);
+        var dir = Directory.CreateDirectory(home.Root + "/.gemini/antigravity-cli");
+        var login = dir.FullName + "/antigravity-oauth-token";
+        const string Original = """{"token":{"access_token":"fixture","refresh_token":"never-copy","expiry":"2099-01-01T00:00:00Z"}}""";
+        await File.WriteAllTextAsync(login, Original, TestContext.Current.CancellationToken);
+        var prepared = (await source.Prepare(target, _launch, TestContext.Current.CancellationToken)).Value;
+        var mount = Assert.Single(prepared.Mounts);
+        Assert.Equal(home.Root + "/.gemini", mount.SandboxPath);
+        var copy = await File.ReadAllTextAsync(mount.HostPath + "/antigravity-cli/antigravity-oauth-token", TestContext.Current.CancellationToken);
+        Assert.Contains("fixture", copy, StringComparison.Ordinal);
+        Assert.DoesNotContain("never-copy", copy, StringComparison.Ordinal);
+        source.Release(prepared.Handle);
+        Assert.False(Directory.Exists(mount.HostPath));
+        Assert.Equal(Original, await File.ReadAllTextAsync(login, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task The_copy_is_mode_0600_in_a_0700_directory_and_leaves_no_temp_file()
     {
         using var home = new FakeOwnerHome(LoginState.Ready);

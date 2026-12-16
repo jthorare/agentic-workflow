@@ -155,8 +155,9 @@ class EvolutionTests(unittest.TestCase):
                             ("workflow", ["{{trigger.payload}}"])]:
             with self.assertRaises(SystemExit):
                 ev.generate("handoff", kind, "repo", {"steps": steps})
-        files, _ = ev.generate("handoff", "workflow", "repo", {"steps": ["inspect", "verify"]})
+        files, _ = ev.generate("handoff", "workflow", "repo", {"steps": ["inspect", "verify"]}, agent="agy")
         nodes = json.loads(files["workflows/evolution/handoff.json"])["nodes"]
+        self.assertEqual([n["config"]["agent"] for n in nodes[1:-1]], ["antigravity"] * 2)
         self.assertIn("{{step1.summary}}", nodes[2]["config"]["prompt"])
         self.assertEqual(nodes[-1]["config"]["body"], "{{step2.summary}}")
         with mock.patch.object(ev.subprocess, "run", return_value=mock.Mock(stdout='{"passed":false}')):

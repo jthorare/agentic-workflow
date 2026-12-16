@@ -25,6 +25,7 @@ internal static class TranscriptFileFinder
             {
                 TranscriptProvider.ClaudeCode => Claude(root.Directory),
                 TranscriptProvider.Codex => Files(root.Directory, "rollout-*.jsonl", SearchOption.AllDirectories).Select(p => (p, (string?)null)),
+                TranscriptProvider.Antigravity => Files(root.Directory, "*.db").Where(static p => Guid.TryParseExact(Path.GetFileNameWithoutExtension(p), "D", out _)).Select(p => (p, (string?)null)),
                 TranscriptProvider.Cursor => Cursor(root.Directory),
                 _ => [],
             };
@@ -32,6 +33,11 @@ internal static class TranscriptFileFinder
             {
                 if (ModifiedAt(path) is { } at)
                 {
+                    if (root.Provider == TranscriptProvider.Antigravity && ModifiedAt(path + "-wal") is { } wal && wal > at)
+                    {
+                        at = wal;
+                    }
+
                     _ = files.TryAdd(path, new TranscriptFile(root.Provider, path, at, parent));
                 }
             }

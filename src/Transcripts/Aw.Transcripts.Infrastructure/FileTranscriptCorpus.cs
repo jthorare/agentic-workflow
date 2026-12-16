@@ -83,6 +83,12 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
             return all.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.Ordinal));
         }
 
+        if (file.Provider == TranscriptProvider.Antigravity && parsed.ParentThread is { Length: > 0 } parent)
+        {
+            return all.FirstOrDefault(f => f.Provider == file.Provider && string.Equals(f.Directory, file.Directory, StringComparison.Ordinal)
+                && string.Equals(Path.GetFileNameWithoutExtension(f.Path), parent, StringComparison.Ordinal));
+        }
+
         return parsed.ParentThread is { Length: > 0 } thread
             ? all.FirstOrDefault(f => f.Provider == TranscriptProvider.Codex && f.Path.EndsWith($"-{thread}.jsonl", StringComparison.Ordinal))
             : null;

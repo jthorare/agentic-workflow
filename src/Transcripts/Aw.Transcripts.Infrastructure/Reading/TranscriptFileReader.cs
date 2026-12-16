@@ -15,8 +15,13 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// <param name="redactor">The secret scrubber.</param>
 internal sealed class TranscriptFileReader(IRedactor redactor)
 {
-    public async ValueTask<Result<ParsedFile>> Read(TranscriptFile file, CancellationToken cancellationToken)
+    public async ValueTask<Result<ParsedFile>> Read(TranscriptFile file, CancellationToken cancellationToken, bool withTurns = true)
     {
+        if (file.Provider == TranscriptProvider.Antigravity)
+        {
+            return AntigravityReader.Read(file, Scrub, withTurns, cancellationToken);
+        }
+
         var parsed = new ParsedFile();
         var reader = LineReader(file);
         try
@@ -61,6 +66,7 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
     {
         TranscriptProvider.ClaudeCode => new ClaudeLineReader(file.IsSubagentByPlace, file.ModifiedAt, Scrub),
         TranscriptProvider.Codex => new CodexLineReader(file.ModifiedAt, Scrub),
+        TranscriptProvider.Antigravity => throw new InvalidOperationException("Antigravity uses a database reader"),
         TranscriptProvider.Cursor => new CursorLineReader(file.IsSubagentByPlace, file.ModifiedAt, Scrub),
         _ => throw new ArgumentOutOfRangeException(nameof(file), file.Provider, "not a transcript provider"),
     };

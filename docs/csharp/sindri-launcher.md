@@ -392,3 +392,11 @@ When `sindri serve` stops, it ends every session it launched on its own tmux soc
 ## Claude Code's trust prompt
 
 Claude Code stops at "Is this a project you created or one you trust?" in a directory it hasn't seen, and a launched Step has no one to answer. Before a `claude-code` Step starts, the launcher marks its worktree trusted: `projects[<absolute path>].hasTrustDialogAccepted = true` in `~/.claude.json` (`$CLAUDE_CONFIG_DIR/.claude.json` when that variable is set). `ClaudeCodeTrust` edits only that key: it takes the advisory lock `.claude.json.sindri.lock`, re-reads the file right before writing (a running Claude rewrites it too), writes a temp file in the same directory and renames it over the original keeping its mode, and writes nothing when the key is already true. A file that doesn't parse, or isn't an object at those keys, is left untouched and the launch fails with SND-LAUNCH-024 (fix: accept the prompt once by hand, or repair the file). When the worktree is removed, its entry is removed the same way. Human opens and other agents trust nothing.
+
+## Antigravity workflow steps
+
+Set `agent` to `antigravity` or `agy` in a `run_agent` node. Use the canonical ID `antigravity` for `workflow.agent.target`. The interactive form uses `--prompt-interactive`. The built-in Step form uses `--print` for one turn. It disables slash command expansion, passes the model when specified and scopes the command permissions to the requested report and Git operations. The MCP registration uses the local Sindri endpoint and launch headers. No permission bypass is requested.
+
+The default owner-copy sandbox puts a temporary `.gemini` in the launch. It copies the current access token without its refresh token and stages a repo-scoped MCP configuration. The original login, settings and hooks stay out of the launch directory. Use `agy login` when the token expires. The sandbox keeps the profile's host and resource restrictions. Login copies follow the standard release and stale-launch cleanup.
+
+This form supports default-mode workflow steps in their own worktree. It refuses unrecognized grants, denied paths, additional read-only repositories, skill turn markers and other permission modes. Separate sandbox login and T3 are not implemented for this target.

@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// Each copy directory also holds the session's hook file ('settings.json', Codex's 'hooks.json'): the owner's file without the hooks the plan drops (<see cref="SessionHookFiles"/>, #4650, #4712).
 /// A refresh may rotate the token and kill the owner's login, so a session never refreshes: a login that expires within the run's planned time is -017 'expired'.
 /// </summary>
-internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
+internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
 {
     private const string ClaudeTarget = "claude-code";
     private const string CodexTarget = "codex";
@@ -47,6 +47,7 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
         None,
         Claude,
         Codex,
+        Antigravity,
     }
 
     /// <summary>Gets the names the Claude Code session writes in its own config directory (the owner's copies are not bound).</summary>
@@ -63,6 +64,7 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
     {
         AgentKind.Claude => ProbeClaude(),
         AgentKind.Codex => ProbeCodex(),
+        AgentKind.Antigravity => AntigravityLogin.Probe(_options.Home, _clock),
         AgentKind.None => Status(LoginState.Missing),
         _ => Status(LoginState.Missing),
     };
@@ -86,6 +88,14 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
         var directory = $"{_launches}/{launch.Value}/login";
         try
         {
+            if (kind == AgentKind.Antigravity)
+            {
+                OwnerOnly.EnsureDirectory(Path.GetDirectoryName(directory)!);   // why: the launch always has a parent
+                OwnerOnly.EnsureDirectory(directory);
+                Stamp(directory);
+                return Task.FromResult(Results.Success(AntigravityLogin.Copy(_options.Home, directory)));
+            }
+
             return Task.FromResult(kind == AgentKind.Claude ? CopyClaude(directory) : CopyCodex(directory));
         }
         catch (IOException)
@@ -146,7 +156,13 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
     }
 
     private static AgentKind Kind(AgentId target) =>
-        string.Equals(target.Value, ClaudeTarget, StringComparison.Ordinal) ? AgentKind.Claude : string.Equals(target.Value, CodexTarget, StringComparison.Ordinal) ? AgentKind.Codex : AgentKind.None;
+        target.Value switch
+        {
+            ClaudeTarget => AgentKind.Claude,
+            CodexTarget => AgentKind.Codex,
+            "antigravity" => AgentKind.Antigravity,
+            _ => AgentKind.None,
+        };
 
     private static LoginStatus Status(LoginState state, string? detail = null) => new(state, ModelLoginSource.OwnerCopy, detail);
 
@@ -253,47 +269,5 @@ internal sealed class OwnerCopyCredentialSource : IModelCredentialSource
         {
             return Corrupt(what);
         }
-    }
-
-    private Result<PreparedLogin> CopyClaude(string directory)
-    {
-        OwnerOnly.EnsureDirectory(Path.GetDirectoryName(directory)!);   // why: the copy directory always has a parent
-        OwnerOnly.EnsureDirectory(directory);
-        Stamp(directory);   // first: a sweep that meets the copy mid-Prepare sees it as new
-        if (ClaudeLogin() is not { } login)
-        {
-            throw new IOException("no Claude Code login");   // why: Probe saw one a moment ago; Prepare turns this into the no-login refusal
-        }
-
-        OwnerOnly.WriteAtomically(directory + "/.credentials.json", login);
-        if (File.Exists(_options.Home + "/.claude.json") && LoginFiles.WithoutMcpSecrets(File.ReadAllBytes(_options.Home + "/.claude.json")) is { } settings)
-        {
-            OwnerOnly.WriteAtomically(directory + "/.claude.json", settings);   // the owner's MCP servers keep their names, not the tokens they were given
-        }
-
-        SessionHookFiles.Write(_claudeHome, directory, SessionHookFiles.ClaudeFile);   // #4650: a copy without the hooks the plan drops, never the owner's own file
-
-        var config = _options.Home + "/.claude-run";
-        List<LoginMount> mounts = [new(_claudeHome, _claudeHome, MountMode.ReadOnly), new(directory, config, MountMode.ReadWrite)];
-        mounts.AddRange(SessionHookFiles.Except(ReadOnlyEntries(_claudeHome, config, _claudeScratch), config, SessionHookFiles.ClaudeFile));
-        return Prepared(mounts, "CLAUDE_CONFIG_DIR", config, directory);
-    }
-
-    private Result<PreparedLogin> CopyCodex(string directory)
-    {
-        OwnerOnly.EnsureDirectory(Path.GetDirectoryName(directory)!);   // why: the copy directory always has a parent
-        OwnerOnly.EnsureDirectory(directory);
-        Stamp(directory);   // first: a sweep that meets the copy mid-Prepare sees it as new
-        CopyFile(_codexHome + "/auth.json", directory + "/auth.json");
-        SessionHookFiles.Write(_codexHome, directory, SessionHookFiles.CodexFile);   // #4712: Codex's user-level hooks, filtered like Claude Code's settings
-        var config = _options.Home + "/.codex-run";
-        List<LoginMount> mounts = [new(_codexHome, _codexHome, MountMode.ReadOnly), new(directory, config, MountMode.ReadWrite)];
-        mounts.AddRange(SessionHookFiles.Except(ReadOnlyEntries(_codexHome, config, _codexScratch), config, SessionHookFiles.CodexFile));
-        if (Directory.Exists(_codexHome + "/sessions"))
-        {
-            mounts.Add(new LoginMount(_codexHome + "/sessions", config + "/sessions", MountMode.ReadWrite));   // Sindri's readers find Codex transcripts in the owner's sessions
-        }
-
-        return Prepared(mounts, "CODEX_HOME", config, directory);
     }
 }

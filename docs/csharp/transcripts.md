@@ -1,6 +1,6 @@
 # Aw.Transcripts: the local transcript corpus
 
-`Aw.Transcripts` (`src/Transcripts`, tier 1) reads every local agent transcript of Claude Code, Codex and Cursor as one
+`Aw.Transcripts` (`src/Transcripts`, tier 1) reads every local agent transcript of Claude Code, Codex, Cursor and Antigravity as one
 provider-neutral corpus. It reads files only. It calls no model and writes nothing. Issue 3787 builds on it: a later
 PR adds `sindri transcripts list|show --json`, and a steering miner reads the human turns.
 
@@ -21,6 +21,7 @@ in `Aw.Transcripts.Testing`. Both pass `TranscriptCorpusContract`.
 |---|---|---|
 | `claude-code` | `~/.claude/projects` | `<project>/<session>.jsonl`; a subagent is `<project>/<session>/subagents/agent-<id>.jsonl` |
 | `codex` | `~/.codex/sessions` | `YYYY/MM/DD/rollout-<time>-<thread id>.jsonl` |
+| `antigravity` (alias `agy`) | `~/.gemini/{antigravity-cli,antigravity}/conversations` | `<uuid>.db` with an optional sibling WAL |
 | `cursor` | `~/.cursor/projects` | `<project>/agent-transcripts/<id>/<id>.jsonl`; a subagent is `<id>/subagents/<sub>.jsonl` |
 
 The default roots also hold Sindri's separate agent homes: `$AW_SINDRI_HOME/agent-homes/claude-code/projects` and
@@ -147,3 +148,11 @@ session no repo, and a line whose pattern match runs out of time (Cursor's promp
 - **Codex imports.** A Codex thread imported from Claude Code (`~/.codex/external_agent_session_imports.json`) repeats
   that session's prompts. They are not deduped against the Claude Code file.
 - **Codex `archived_sessions`.** Not a default root. Pass it as an extra root to read it.
+
+## Antigravity conversation files
+
+The reader opens SQLite in read-only mode. It uses the summary index beside the conversations folder for workspace URLs and parent IDs. The most recent write to the database or WAL determines the time filter. A list reads prompt steps only. Opening one ID does not decode other conversations.
+
+For agy 1.5.31, step types 14, 15 and 132 carry user text, visible assistant text and tool names. The reader decodes selected protobuf fields in format 0. It excludes tool arguments, output and reasoning. It passes text through the same scrubber as the other providers. Step references use the database index plus one. Malformed, oversized (over 1 MiB) or unsupported-format payloads count as skipped. Future changes to the private wire format may need a new mapping.
+
+Use `sindri transcripts list --provider agy --since 7d --subagents --json` to include child conversations. Both provider names work in the `transcript_turns` block.

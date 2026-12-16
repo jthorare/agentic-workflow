@@ -21,6 +21,8 @@ internal static class SettingsFromEnvironment
             new TranscriptRoot(TranscriptProvider.ClaudeCode, Path.Combine(home, ".claude", "projects")),
             new TranscriptRoot(TranscriptProvider.Codex, Path.Combine(home, ".codex", "sessions")),
             new TranscriptRoot(TranscriptProvider.Cursor, Path.Combine(home, ".cursor", "projects")),
+            new TranscriptRoot(TranscriptProvider.Antigravity, Path.Combine(home, ".gemini", "antigravity-cli", "conversations")),
+            new TranscriptRoot(TranscriptProvider.Antigravity, Path.Combine(home, ".gemini", "antigravity", "conversations")),
             new TranscriptRoot(TranscriptProvider.ClaudeCode, Path.Combine(agents, "claude-code", "projects")),
             new TranscriptRoot(TranscriptProvider.Codex, Path.Combine(agents, "codex", "sessions")),
         ]);

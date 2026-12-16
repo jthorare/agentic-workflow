@@ -70,8 +70,8 @@
       "transcripts": null,
       "usage": "none",
       "mcp": "none",
-      "model": "none",
-      "policy": "none"
+      "model": "agy-flag",
+      "policy": "agy-print"
     }
   }
 }

@@ -22,7 +22,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
     private static readonly string[] _types = ["string", "number", "boolean", "object", "array"];
 
     /// <summary>The agents a node may name.</summary>
-    public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "cursor"];
+    public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "cursor", "antigravity", "agy"];
 
     /// <summary>How long a node runs when its config gives no 'timeout'.</summary>
     public static TimeSpan DefaultTimeout { get; } = TimeSpan.FromHours(2);
@@ -53,7 +53,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
         var (wall, wallBad) = Duration((config["resources"] as JsonObject)?["wall"]);
         return timeoutBad || wallBad
             ? SindriErrors.GraphBlockFailed.With("run_agent's 'timeout' and 'resources.wall' are a whole number and m, h or d, such as '45m'")
-            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall);
+            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall);
     }
 
     /// <summary>Problems in a node's config that the field types can't express: a bad agent, a bad output name or type, a reserved name, a bad duration.</summary>
@@ -68,9 +68,9 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             problems.Add(("agent", $"is '{agent}'; use one of {string.Join(", ", Agents)}"));
         }
 
-        if (string.Equals(Text(config["agent"]), "codex", StringComparison.Ordinal) && Strings(config["readOnlyRepos"]).Count > 0)
+        if (UnsupportedPaths(config))
         {
-            problems.Add(("readOnlyRepos", "can't be used with agent 'codex': its policy form has no read-only paths (SND-LAUNCH-013 at launch); use claude-code or cursor, or drop readOnlyRepos"));
+            problems.Add(("readOnlyRepos", $"can't be used with agent '{Text(config["agent"])}': its policy form has no read-only paths (SND-LAUNCH-013 at launch); use claude-code or cursor, or drop readOnlyRepos"));
         }
 
         problems.AddRange((config["outputs"] as JsonObject ?? []).Select(o => OutputProblem(o.Key, Text(o.Value))).OfType<string>().Select(static p => ("outputs", p)));
@@ -86,6 +86,9 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
 
         return problems;
     }
+
+    private static bool UnsupportedPaths(JsonObject config) =>
+        (Text(config["agent"]) == "codex" || Text(config["agent"]) == "antigravity" || Text(config["agent"]) == "agy") && Strings(config["readOnlyRepos"]).Count > 0;
 
     private static string? DurationProblem(JsonNode? node) =>
         Text(node) is { } text && !Reference(text) && !RecipeDuration.TryFrom(text, out _) ? $"is '{text}'; write a whole number and m, h or d, such as '45m'" : null;

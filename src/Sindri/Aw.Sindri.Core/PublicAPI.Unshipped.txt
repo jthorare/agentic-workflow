@@ -5534,11 +5534,13 @@ Aw.Sindri.Core.Launch.ModelForm
 Aw.Sindri.Core.Launch.ModelForm.ClaudeFlag = 1 -> Aw.Sindri.Core.Launch.ModelForm
 Aw.Sindri.Core.Launch.ModelForm.CodexFlag = 2 -> Aw.Sindri.Core.Launch.ModelForm
 Aw.Sindri.Core.Launch.ModelForm.CursorFlag = 3 -> Aw.Sindri.Core.Launch.ModelForm
+Aw.Sindri.Core.Launch.ModelForm.Antigravity = 4 -> Aw.Sindri.Core.Launch.ModelForm
 Aw.Sindri.Core.Launch.ModelForm.None = 0 -> Aw.Sindri.Core.Launch.ModelForm
 Aw.Sindri.Core.Launch.PolicyForm
 Aw.Sindri.Core.Launch.PolicyForm.ClaudeSettingsFile = 1 -> Aw.Sindri.Core.Launch.PolicyForm
 Aw.Sindri.Core.Launch.PolicyForm.CodexOverrides = 2 -> Aw.Sindri.Core.Launch.PolicyForm
 Aw.Sindri.Core.Launch.PolicyForm.CursorConfig = 3 -> Aw.Sindri.Core.Launch.PolicyForm
+Aw.Sindri.Core.Launch.PolicyForm.Antigravity = 4 -> Aw.Sindri.Core.Launch.PolicyForm
 Aw.Sindri.Core.Launch.PolicyForm.None = 0 -> Aw.Sindri.Core.Launch.PolicyForm
 Aw.Sindri.Core.NeedsYou.ParkRowInput
 override Aw.Sindri.Core.NeedsYou.ParkRowInput.Equals(object? obj) -> bool

@@ -30,6 +30,17 @@ internal sealed class SessionDedupe(TranscriptFileReader reader, IReadOnlyList<T
         }
 
         var file = own.Value;
+        // An agy conversation has its own database. Never open every adjacent database to show one ID.
+        if (target.Provider == Core.TranscriptProvider.Antigravity)
+        {
+            return new DedupedFile(file.Parsed, file.Turns ?? [], file.Roles.Count(static role => role == TurnRole.Human));
+        }
+
+        return await Compare(target, file, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<DedupedFile>> Compare(TranscriptFile target, LoadedFile file, CancellationToken cancellationToken)
+    {
         List<IReadOnlyList<string>> earlier = [];
         foreach (var other in _beside[(target.Directory, target.Provider)])
         {
@@ -58,7 +69,7 @@ internal sealed class SessionDedupe(TranscriptFileReader reader, IReadOnlyList<T
             return known;
         }
 
-        var read = await reader.Read(file, cancellationToken).ConfigureAwait(false);
+        var read = await reader.Read(file, cancellationToken, keepTurns).ConfigureAwait(false);
         var loaded = read.Map(parsed =>
         {
             var turns = TurnAssembler.Assemble(file.SessionOf(), parsed.Entries);
