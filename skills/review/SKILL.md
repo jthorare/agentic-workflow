@@ -100,7 +100,7 @@ bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {numb
   ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
 ```
 
-If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: review
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. A `No such file or directory` line for `require-scripts.sh` itself means the same thing: the toolkit is older. Stop: review
 nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 `prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes
@@ -272,7 +272,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...>
+   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
    ```
 
    - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
@@ -282,7 +283,11 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      kept and never renamed, and Step 8 matches it.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
      the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
-     findings that got the same id, by the rule of item 2.
+     findings on one `path` that got the same id, by the rule of item 2.
+   - After `--other`, pass the ids that belong to another `path`: `$other` from the state file, then each id the
+     script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
+     `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front
+     (`b-index-missing-null-check`), so the review file keeps both findings and Step 8 never writes one over the other.
    - First drop a line number or a sha from the problem part of the lens's id.
    - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
    - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't

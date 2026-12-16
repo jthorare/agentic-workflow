@@ -18,7 +18,7 @@
 #   - a skill with a block.yaml (a Sindri block) has `AW_RESULT_FILE` and `waiting` in its Result block: under AW_RESULT_SKILL it
 #     writes the result there and hands a question back as `waiting`, never a picker (skill-flows spec §3.3)
 #   - every script the SKILL.md runs from its own toolkit directory is named on a line that calls
-#     skills/_shared/require-scripts.sh (one line, no `\` continuation), so a toolkit checkout older than the skill stops the
+#     skills/_shared/require-scripts.sh (one line in a fenced bash block, run as `bash <path>/require-scripts.sh`, no `\` continuation), so a toolkit checkout older than the skill stops the
 #     run with one message before the first script (#4993). A script counts when it ends in .sh|.py|.mjs|.js|.ts and is written
 #     `$S/<path>`, `$NAME/<path>` for any NAME the file sets to the skill's toolkit directory or a folder under it, or by its
 #     full path under ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/<name>/ (#5002). The call names the path as the
@@ -199,7 +199,9 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
     [ -n "$rel" ] || continue
     # A $VAR/<rel> run must name <rel> exactly; only the full-path spelling may name a trailing part of it (review of #5052).
     awk -v rel="$rel" -v how="$how" '
-      index($0, "require-scripts.sh") {
+      # Two flags: any fence closes on the next ```, and only a bash (or sh, or bare) fence holds a call (review of #5101).
+      /^[[:space:]]*```/ { if (infence) { infence = 0; inbash = 0 } else { infence = 1; inbash = ($0 ~ /```[[:space:]]*(bash|sh)?[[:space:]]*$/) }; next }
+      inbash && /(^|[[:space:];&|(`])bash[[:space:]]+"?[^[:space:]"]*require-scripts\.sh/ {
         n = split($0, w, /[[:space:]"\047`]+/)
         for (i = 1; i <= n; i++) {
           if (w[i] == rel) found = 1
