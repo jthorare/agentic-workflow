@@ -36,7 +36,7 @@
 ## Per-lens highlights
 
 ### Product
-- Top wins: `run_skill` + `CloveWorktrees` + `linear_move_state` + `hands_off` are high-leverage native primitives with clean per-PR rollbacks.
+- Top wins: `run_skill` + `CloveWorktrees` + `linear_move_state` + `hands_off` are high-value native primitives with clean per-PR rollbacks.
 - Top gaps: 7-step activation cliff, dead-on-arrival `local` boards, 10x bottlenecks (1-repo-per-board, unbounded `pr-babysitter`, unrecycled Mate), and M4 splitting `NeedsYou` / embedding 360 px-sidebar `TerminalView`.
 - File: `plans/sindri-clawban-boards-r1/product-review.md`
 
@@ -62,7 +62,7 @@
 
 ## Recommended next actions
 
-1. **Redesign PR 1–9 around the verified codebase seams (`R1-01` through `R1-15`)** — closes every CRITICAL/HIGH security, TLC concurrency, `GraphValidator`, `clove`/sandbox, and WCAG/keyboard defect — raised by Architecture, Security, DevEx, Design, and Product.
+1. **Redesign PR 1–9 around the verified codebase seams (`R1-01` through `R1-15`)**: closes every CRITICAL/HIGH security, TLC concurrency, `GraphValidator`, `clove`/sandbox, and WCAG/keyboard defect raised by Architecture, Security, DevEx, Design, and Product.
 2. **Integrate Owner Decisions D5, D6, and D7 cleanly** — keep dedicated `Projects`/`Work`/`Agents` tabs while adding the cohesive `Boards` hub, full Linear project/issue/comment editing, `REX_BLOCK` + `sindri session bind` agent attribution with 1-click `Open in Rex`, and PR 9's harness-agnostic Sindri scaffolding + 2-tier self-healing protocol.
 3. **Rebuild the `/system-design` packet + run `/autoplan` Round 2** — verify every fix holds across all 5 lenses with zero CRITICAL/HIGH blockers.
 
