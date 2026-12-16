@@ -106,11 +106,12 @@ own_scripts() {
     my $own = sub { my $p = shift; $p eq "$tkraw/$dir" || index($p, "$tkraw/$dir/") == 0 };
     # val: every value of every NAME set straight to a toolkit path; then one level of NAME="$OTHER/<path>". A NAME keeps
     # all its values: it counts when any of them is under DIR, so a second assignment elsewhere never hides a run.
+    # NAME="$NAME/<path>" adds to its values, as it does in bash.
     my (%val, %via);
     push @{$val{$1}}, $fold->($tkraw . ($2 // "")) while $all =~ m{(?<![A-Za-z0-9_])($id)="?$tk(/$path)?(?![A-Za-z0-9_./-])}g;
     while ($all =~ m{(?<![A-Za-z0-9_])($id)="?\$\{?($id)\}?"?(/$path)(?![A-Za-z0-9_./-])}g) {
       my ($n, $o, $tail) = ($1, $2, $3);
-      push @{$via{$n}}, map { $fold->("$_$tail") } @{$val{$o}} if exists $val{$o} && $n ne $o;
+      push @{$via{$n}}, map { $fold->("$_$tail") } @{$val{$o}} if exists $val{$o};
     }
     my %vals;
     for my $h (\%val, \%via) { push @{$vals{$_}}, @{$h->{$_}} for keys %$h; }
