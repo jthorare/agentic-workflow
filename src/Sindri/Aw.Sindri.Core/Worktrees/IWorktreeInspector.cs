@@ -1,0 +1,43 @@
+namespace Aw.Sindri.Core.Worktrees;
+
+/// <summary>Port: reads worktrees without changing one (git status, git branch, the process table, the folder). Every git call ends its options with '--' where it takes a name.</summary>
+public interface IWorktreeInspector
+{
+    /// <summary>Whether the repo accepts <paramref name="branch"/> as a branch name ('git check-ref-format --branch').</summary>
+    /// <param name="repoRoot">The repo's main checkout.</param>
+    /// <param name="branch">The name.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>True when git accepts it.</returns>
+    public ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken);
+
+    /// <summary>Whether <paramref name="path"/> sits strictly inside <paramref name="root"/> once symbolic links of the folders that exist are resolved.</summary>
+    /// <param name="root">The repo's worktree root.</param>
+    /// <param name="path">The path to check.</param>
+    /// <returns>True when it is inside.</returns>
+    public bool IsContained(string root, string path);
+
+    /// <summary>What the worktree is like now.</summary>
+    /// <param name="worktree">The tracked record.</param>
+    /// <param name="cancellationToken">Cancels the git calls.</param>
+    /// <returns>The state.</returns>
+    public ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken);
+
+    /// <summary>A process whose working folder is inside the worktree, for the release refusal.</summary>
+    /// <param name="path">The worktree.</param>
+    /// <param name="cancellationToken">Cancels the scan.</param>
+    /// <returns>A short description of the first one, or null when none is found (and always null where the process table can't be read).</returns>
+    public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken);
+
+    /// <summary>The worktrees git lists for the repo, and the folders under '.claude/worktrees', that are not in <paramref name="tracked"/>. The main checkout is left out.</summary>
+    /// <param name="repoRoot">The repo's main checkout.</param>
+    /// <param name="tracked">The absolute paths the registry tracks.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>Each orphan's path and branch (empty for a detached or plain folder).</returns>
+    public ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken);
+
+    /// <summary>The status lines of a dirty tree, for the SND-WT-004 message.</summary>
+    /// <param name="path">The worktree.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>At most 10 lines.</returns>
+    public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken);
+}

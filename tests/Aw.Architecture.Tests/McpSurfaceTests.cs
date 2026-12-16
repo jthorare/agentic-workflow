@@ -54,6 +54,9 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.ResumeToolkit.ResumeToolkitRequest",
         // why: agent parity (G8, agent-first PR 14): resources_purge reaches PurgeResources, Desk class with SessionOk; the service still refuses an active owner or a run in flight (SND-RES-003)
         "Aw.Sindri.Features.PurgeResources.PurgeResourcesRequest",   // internal to Features (no public API rows for one slice), so named by its full name
+        // why: D13 (clawban boards PR 2): worktree_create and worktree_release reach CreateWorktree and RemoveWorktree, Desk class with SessionOk; the services hold a session to its own repo, its own worktrees (tracked id only) and a quota of 3
+        "Aw.Sindri.Features.CreateWorktree.CreateWorktreeRequest",   // internal to Features, so named by its full name
+        "Aw.Sindri.Features.RemoveWorktree.RemoveWorktreeRequest",
         // why: agents spec 15.8 (A7): agents_start and agents_worktree_remove are listed so the surface is complete, and refused for every session caller (desk class, no SessionOk, SND-AUTH-002): the owner starts agents
         "Aw.Sindri.Features.StartSession.StartSessionRequest",   // internal to Features, so named by its full name
         "Aw.Sindri.Features.RemoveSessionWorktree.RemoveSessionWorktreeRequest",
