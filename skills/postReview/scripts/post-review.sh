@@ -12,10 +12,10 @@
 #       <pr.json> is `gh pr view N --json number,title,url,headRefOid,baseRefName,author,reviews`; a missing field reads as empty.
 #       --body-only puts every finding in the review body (the retry after an HTTP 422).
 #
-#   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <comments.json> --threads <threads.json>
+#   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <N.post-comments.json> --threads <N.post-threads.json>
 #       Write posted_comment_id and thread_id into every issue of the plan's inline findings, set posted and posted_at, and
-#       print {matched, unmatched:[ids]}. <comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
-#       arrays); <threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
+#       print {matched, unmatched:[ids]}. <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
+#       arrays); <N.post-threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
 #
 # Exit 0 ok, 1 bad input, 2 usage.
 set -euo pipefail

@@ -76,7 +76,7 @@ gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$
            author: (if $c.author.__typename == "Bot" then "\($c.author.login)[bot]" else $c.author.login end),
            path, line: (.line // .originalLine), outdated: .isOutdated, body: $c.body, created_at: $c.createdAt,
            posted_comment_id: $c.databaseId, thread_id: .id}' \
-  | jq -s . > "$AW_DIR/reviews/$N-threads.json"
+  | jq -s . > "$AW_DIR/reviews/$N.address-threads.json"
 ```
 
 Each thread carries both ids. Step 9 replies with `posted_comment_id` and resolves with `thread_id`.
@@ -89,7 +89,7 @@ gh api "repos/$O/$R/issues/$N/comments" --paginate \
   --jq '.[] | {id: "gh-comment-\(.id)", source: "github", type: "general", author: .user.login, path: null, line: null,
                body, created_at, posted_comment_id: .id, thread_id: null}' \
   | jq -s --arg since "${CURSOR:-1970-01-01T00:00:00Z}" '[.[] | select(.created_at > $since)]' \
-  > "$AW_DIR/reviews/$N-comments.json"
+  > "$AW_DIR/reviews/$N.address-comments.json"
 ```
 
 If a read fails (no network, no token, a refused call), say so in the report and go on with what you have. Never stop the run on it when the state file has work.
@@ -132,7 +132,7 @@ If the list is empty, stop: "Nothing open on PR #{N}. Run /postReview if the sav
 Group the items so one implementer owns each module: a package, a folder or a single file. Two groups never touch the same file. Each group gets the house rules its files live under.
 
 - **5 items or fewer:** triage inline. Read [address-triage-prompt.md](address-triage-prompt.md) and apply its rules yourself.
-- **More than 5:** **Spawn a subagent** (tier: fast) with the triage prompt. Write the diff first with `gh pr diff "$N" > "$AW_DIR/reviews/$N.patch"`. Pass the paths of the work list and the patch, the changed files (`gh pr diff "$N" --name-only`) and the output path `$AW_DIR/reviews/{N}-triage.json`. Read only its 5-line answer.
+- **More than 5:** **Spawn a subagent** (tier: fast) with the triage prompt. Write the diff first with `gh pr diff "$N" > "$AW_DIR/reviews/$N.address.patch"`. Never write to `{N}.patch`: that file is the filtered diff of `review`. Pass the paths of the work list and the patch, the changed files (`gh pr diff "$N" --name-only`) and the output path `$AW_DIR/reviews/{N}-triage.json`. Read only its 5-line answer.
 
 The triage output is a JSON array of groups: `module`, `files`, `focus`, `rules`, `exemplars` and `items`. `rules` lists the nearest `AGENTS.md` and each rule file that governs the files. `exemplars` lists files that show the house pattern. Each item carries its id, severity and `action: fix | question`.
 
