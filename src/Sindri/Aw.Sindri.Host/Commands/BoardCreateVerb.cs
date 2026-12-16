@@ -16,7 +16,7 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
-        if (Parse(args) is not { } command)
+        if (Parse(args) is not { Name: { } name } command)
         {
             return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + BoardVerbs.Usage)).ConfigureAwait(false);
         }
@@ -27,7 +27,7 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>("/sindri/boards", new CreateBoardRequest(command.Name, command.Repo), ct).ConfigureAwait(false);
+        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>("/sindri/boards", new CreateBoardRequest(name, command.Repo), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -42,32 +42,27 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
     // one name, and each flag at most once; --repo takes the next word
     private static Parsed? Parse(string[] args)
     {
-        string? name = null;
-        string? repo = null;
-        var (json, noStart) = (false, false);
-        for (var i = 0; i < args.Length; i++)
+        var parsed = new Parsed(Name: null, Repo: null, Json: false, NoStart: false);
+        for (var i = 0; i < args.Length && parsed is not null; i++)
         {
-            switch (args[i])
-            {
-                case "--json" when !json:
-                    json = true;
-                    break;
-                case "--no-start" when !noStart:
-                    noStart = true;
-                    break;
-                case "--repo" when repo is null && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
-                    repo = args[++i];
-                    break;
-                case var word when name is null && !word.StartsWith("--", StringComparison.Ordinal):
-                    name = word;
-                    break;
-                default:
-                    return null;
-            }
+            parsed = string.Equals(args[i], "--repo", StringComparison.Ordinal) ? WithRepo(parsed, args, ref i) : With(parsed, args[i]);
         }
 
-        return name is null ? null : new Parsed(name, repo, json, noStart);
+        return parsed?.Name is null ? null : parsed;
     }
 
-    private sealed record Parsed(string Name, string? Repo, bool Json, bool NoStart);
+    // a flag or the name; null when it repeats or isn't one
+    private static Parsed? With(Parsed parsed, string word) => word switch
+    {
+        "--json" when !parsed.Json => parsed with { Json = true },
+        "--no-start" when !parsed.NoStart => parsed with { NoStart = true },
+        _ when parsed.Name is null && !word.StartsWith("--", StringComparison.Ordinal) => parsed with { Name = word },
+        _ => null,
+    };
+
+    // '--repo R' once, with R not a flag
+    private static Parsed? WithRepo(Parsed parsed, string[] args, ref int i) =>
+        parsed.Repo is null && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? parsed with { Repo = args[++i] } : null;
+
+    private sealed record Parsed(string? Name, string? Repo, bool Json, bool NoStart);
 }
