@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
+             xmlns:shared="using:Aw.Sindri.Ui.Views.Shared"
+             x:Class="Aw.Sindri.Ui.Views.Shared.ThreadedCommentPanel"
+             x:DataType="lvm:ThreadedCommentPanelViewModel">
+  <!-- An issue's comments as threads (boards spec D5): each card is a first comment, its replies indented under it oldest first, and a Reply button that opens the thread's own
+       reply box (Post is ⌘Enter, Ctrl+Enter elsewhere; Cancel closes it). The text is Linear's and is drawn plain: web links open in the browser with their host shown, a picture is
+       a placeholder that is never fetched. Every named line is a Border the screen reader reads as one text (a TextBlock's peer ignores a Name). -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="CommentTemplate" x:DataType="lvm:LinearCommentViewModel">
+      <StackPanel Name="ThreadComment" Spacing="4">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Border AutomationProperties.Name="{Binding Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption subtle" Text="{Binding Heading}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.HairlineStrong}" CornerRadius="{StaticResource Radius.XS}" Padding="6,1" IsVisible="{Binding FromSindri}">
+            <TextBlock Classes="caption subtle" Text="Sindri" />
+          </Border>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="lvm:LinearTextLine"><shared:LinearLineView Line="{Binding}" /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel x:Name="CommentThreads" Spacing="8" IsVisible="{Binding HasThreads}">
+    <TextBlock x:Name="CommentThreadsHeading" Classes="eyebrow" Text="{Binding Heading}" AutomationProperties.AccessibilityView="Raw" />
+    <ItemsControl x:Name="CommentThreadList" ItemsSource="{Binding Threads}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="lvm:CommentThreadViewModel">
+          <Border Name="CommentThread" Classes="card" Margin="0,0,0,8" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+            <StackPanel Spacing="8">
+              <Border Name="CommentThreadEarlier" IsVisible="{Binding !HasHead}" AutomationProperties.Name="{Binding EarlierText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                <TextBlock Classes="caption subtle" Text="{Binding EarlierText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+              </Border>
+              <ContentControl Name="CommentThreadHead" Content="{Binding Head}" IsVisible="{Binding HasHead}" ContentTemplate="{StaticResource CommentTemplate}" />
+              <Border Name="CommentThreadReplies" IsVisible="{Binding HasReplies}" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Brush.HairlineStrong}" Margin="4,0,0,0" Padding="12,0,0,0">
+                <ItemsControl ItemsSource="{Binding Replies}" ItemTemplate="{StaticResource CommentTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </Border>
+
+              <Button Name="ThreadReplyButton" HorizontalAlignment="Left" Content="{Binding ReplyButtonText}" IsVisible="{Binding ShowsReplyButton}" Click="OnStartReply" AutomationProperties.Name="{Binding ReplyName}" />
+              <StackPanel Name="ThreadReply" Spacing="8" IsVisible="{Binding ShowsReplyBox}">
+                <TextBox Name="ThreadReplyBox" Text="{Binding ReplyText}" IsEnabled="{Binding CanType}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" PlaceholderText="{Binding ReplyPlaceholder}" AutomationProperties.Name="{Binding ReplyName}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Name="ThreadReplyPost" Content="{Binding PostText}" IsEnabled="{Binding CanPost}" Click="OnPostReply" AutomationProperties.Name="{Binding PostText}" />
+                  <Button Name="ThreadReplyRetry" Content="{Binding RetryText}" IsVisible="{Binding CanRetry}" Click="OnRetryReply" AutomationProperties.Name="{Binding RetryText}" />
+                  <Button Name="ThreadReplyCancel" Content="{Binding CancelText}" IsEnabled="{Binding CanCancel}" Click="OnCancelReply" AutomationProperties.Name="{Binding CancelText}" />
+                </StackPanel>
+                <Border Name="ThreadReplyError" Classes="card" IsVisible="{Binding HasReplyError}" AutomationProperties.Name="{Binding ReplyError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
+                  <TextBlock Classes="body" Foreground="{DynamicResource Brush.Attention}" Text="{Binding ReplyError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                </Border>
+                <TextBlock Name="ThreadReplyNote" Classes="caption" Text="{Binding ReplyNote}" IsVisible="{Binding HasReplyNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding ReplyNote}" />
+              </StackPanel>
+              <TextBlock Name="ThreadReplyStatus" Classes="caption" Text="{Binding ReplyStatus}" IsVisible="{Binding HasReplyStatus}" TextWrapping="Wrap" AutomationProperties.Name="{Binding ReplyStatus}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

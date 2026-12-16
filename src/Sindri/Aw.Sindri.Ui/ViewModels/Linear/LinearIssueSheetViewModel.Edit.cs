@@ -38,6 +38,7 @@ internal sealed partial class LinearIssueSheetViewModel
         private set
         {
             Set(ref field, value);
+            Threads.CanReply = value;
             OnChanged(nameof(ShowsNoDescription));
             OnChanged(nameof(CanSave));
             OnChanged(nameof(CanComment));
@@ -166,7 +167,7 @@ internal sealed partial class LinearIssueSheetViewModel
     public string DiscardHeading => Labels.LinearDiscardHeading(Key);
 
     /// <summary>"Your edits to State and Priority aren't saved yet."</summary>
-    public string DiscardBody => Labels.LinearDiscardBody(ChangedNames(), HasCommentText);
+    public string DiscardBody => Labels.LinearDiscardWithReply(Labels.LinearDiscardBody(ChangedNames(), HasCommentText), Threads.HasDraft);
 
     private bool IsUnknown { get; set; }
 

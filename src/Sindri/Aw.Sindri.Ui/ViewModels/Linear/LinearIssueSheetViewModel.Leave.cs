@@ -49,7 +49,7 @@ internal sealed partial class LinearIssueSheetViewModel
     /// <summary>Drops the edits and lets the leaving go ahead.</summary>
     internal void Discard()
     {
-        if (!IsConfirmingDiscard || IsSaving || IsPosting)
+        if (!IsConfirmingDiscard || IsSaving || IsPosting || Threads.IsPosting)
         {
             return;   // no question, or a save is out: its answer decides what is left to drop (an unknown outcome can still be dropped)
         }

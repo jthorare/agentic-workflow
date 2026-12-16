@@ -53,8 +53,8 @@ internal sealed partial class LinearIssueSheetViewModel
         (PrText, _pr) = issue.Pr is { } pr ? (Labels.LinearPrChip(pr.Number, pr.Review), GitHubPr(pr.Url)) : (string.Empty, null);
         CanOpenPr = _pr is not null;
         Description = string.IsNullOrWhiteSpace(issue.Description) ? [] : LinearText.Lines(issue.Description, Open);
-        var now = _clock.GetUtcNow();
-        Comments = [.. issue.Comments.Select(c => new LinearCommentViewModel(c.Author.Name, Labels.AgoWords(now - c.CreatedAt), LinearText.Lines(c.Body, Open), c.Sindri))];
+        _comments = issue.Comments;
+        DrawComments(issue.Team.Key);
         RemovedNote = issue.Removed ? Labels.LinearIssueRemoved(issue.Key) : string.Empty;
         (ProblemText, Note) = (string.Empty, string.Empty);
         DrawEdit(issue, keepEdits);
@@ -96,7 +96,8 @@ internal sealed partial class LinearIssueSheetViewModel
     private void Clear()
     {
         (Title, ProblemText, Note, RemovedNote, PrText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
-        (Fields, Description, Comments, _pr, CanOpenPr) = ([], [], [], null, false);
+        (Fields, Description, Comments, _comments, _pr, CanOpenPr) = ([], [], [], [], null, false);
+        Threads.Clear();
         _linearAddress = null;
         ClearEdit();
     }

@@ -105,7 +105,7 @@ internal sealed partial class LinearIssueSheetViewModel
 #pragma warning restore CA1822, MA0041
 
     /// <summary>True when anything would be lost by leaving: a changed field or typed comment text.</summary>
-    public bool HasUnsaved => HasChanges || HasCommentText;
+    public bool HasUnsaved => HasChanges || HasCommentText || Threads.HasDraft;
 
     private bool CommentUnknown { get; set; }
 
@@ -194,9 +194,8 @@ internal sealed partial class LinearIssueSheetViewModel
 
     private void CommentPosted(LinearCommentPosted posted)
     {
-        var c = posted.Comment;
-        var now = _clock.GetUtcNow();
-        Comments = [new LinearCommentViewModel(c.Author.Name, Labels.AgoWords(now - c.CreatedAt), LinearText.Lines(c.Body, Open), c.Sindri), .. Comments];
+        Add(posted.Comment);
+        DrawComments(_issue?.Team.Key ?? string.Empty);
         _clientId = null;
         CommentText = string.Empty;
         CommentStatus = posted.Slow ? Labels.LinearPostedSlow : Labels.LinearPosted;
@@ -230,7 +229,44 @@ internal sealed partial class LinearIssueSheetViewModel
         (IsPosting, PostText) = (false, Labels.LinearPost);
         (CommentStatus, CommentError) = (string.Empty, string.Empty);
         CommentText = string.Empty;
+        Threads.Discard();
         NotifyComment();
+    }
+
+    // The newest comment goes first; one already held under the same id (a re-read brought it meanwhile) is replaced.
+    private void Add(LinearComment comment) =>
+        _comments = [comment, .. _comments.Where(c => !string.Equals(c.Id, comment.Id, StringComparison.Ordinal))];
+
+    // The flat list, newest first, and the same comments as threads.
+    private void DrawComments(string team)
+    {
+        var now = _clock.GetUtcNow();
+        Comments = [.. _comments.Select(c => Comment(c, now))];
+        if (_url is { } url)
+        {
+            Threads.Load(url, Key, team, _comments, Open);
+        }
+    }
+
+    private LinearCommentViewModel Comment(LinearComment c, DateTimeOffset now) =>
+        new(UntrustedText.Line(c.Author.Name), Labels.AgoWords(now - c.CreatedAt), LinearText.Lines(c.Body, Open), c.Sindri);
+
+    private ThreadedCommentPanelViewModel NewThreads()
+    {
+        var threads = new ThreadedCommentPanelViewModel(Api, _clock) { CanReply = CanEdit };
+        threads.Posted += (_, e) =>
+        {
+            // The panel has drawn the reply in its thread already: only the flat list follows.
+            Add(e.Value);
+            var now = _clock.GetUtcNow();
+            Comments = [.. _comments.Select(c => Comment(c, now))];
+        };
+        threads.DraftsChanged += (_, _) =>
+        {
+            NotifyComment();
+            SettleQuestion();
+        };
+        return threads;
     }
 
     private void NotifyComment()
