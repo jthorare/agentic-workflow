@@ -273,6 +273,11 @@ function join_path(base, next_p) {
       npos = 0; endopts = 0
       for (a = idx + 2; a <= nt; a++) {
         tok = T[a]
+        # The split leaves an empty word before `&&`, `|` and `;`; a redirection (`>f`, `2>f`, `>>f`, `<f`; `&>` and
+        # `N>&M` were rewritten above) is no argument, and a bare one takes the next word as its file.
+        if (tok == "") continue
+        if (tok ~ /^[0-9]*(>>?|<)$/) { a++; continue }
+        if (tok ~ /^[0-9]*(>>?|<)/) continue
         if (!endopts && tok == "--") { endopts = 1; continue }
         if (!endopts && (tok == "-b" || tok == "-B" || tok == "--reason")) { a++; continue }
         if (!endopts && tok ~ /^-/) continue
