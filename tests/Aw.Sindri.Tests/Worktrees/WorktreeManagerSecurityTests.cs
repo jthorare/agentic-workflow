@@ -7,7 +7,7 @@ using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
-/// <summary>What the worktree manager refuses (D13): option and path branches, paths as ids, another session's trees, another repo, the fourth tree of a session, and a tree outside the root.</summary>
+/// <summary>What the worktree manager refuses (D13): option and path branches, paths as ids, another session's trees, another repo of the profile (to create in, list or release from), the fourth tree of a session, and a tree outside the root.</summary>
 [Lane(TestLane.Integration)]
 public sealed class WorktreeManagerSecurityTests
 {
@@ -80,12 +80,30 @@ public sealed class WorktreeManagerSecurityTests
     public async Task A_session_works_on_its_own_repo_only()
     {
         using var rig = await WorktreeRig.Create();
+        var session = WorktreeRig.Session(repo: "demo");
 
-        var made = await rig.Create(WorktreeRig.Session(repo: "other"), "feat/x");
-        var listed = await rig.List(WorktreeRig.Session(repo: "other"));
+        var made = await rig.Create(session, "feat/x", repo: "other");   // 'other' is a repo of the profile, so only the session's own repo refuses it
+        var listed = await rig.List(session, repo: "other");
+        var own = await rig.Create(session, "feat/x", repo: "demo");
 
-        Assert.Equal(SindriErrors.InvalidInput.Code, made.Error.Code);   // the profile has no repo 'other'
-        Assert.Equal(SindriErrors.InvalidInput.Code, listed.Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, made.Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, listed.Error.Code);
+        Assert.True(own.IsSuccess, own.IsError ? own.Error.Message : null);
+        Assert.Empty(await rig.Other.Git("branch", "--list", "feat/x"));
+    }
+
+    [Fact]
+    public async Task A_session_may_not_release_a_tree_of_another_repo_even_one_its_own_actor_made()
+    {
+        using var rig = await WorktreeRig.Create();
+        var inOther = (await rig.Create(WorktreeRig.Session(WorktreeRig.Launch1, repo: "other"), "feat/theirs")).Value;   // why: the same launch, so the owner matches and only the repo differs
+
+        var released = await rig.Remove(WorktreeRig.Session(WorktreeRig.Launch1, repo: "demo"), inOther.WorktreeId!.Value.Value);
+
+        Assert.Equal("other", inOther.Repo);
+        Assert.Equal(SindriErrors.AuthRefused.Code, released.Error.Code);
+        Assert.True(Directory.Exists(inOther.Path));
+        _ = Assert.Single((await rig.List(WorktreeRig.Human(), repo: "other")).Value.Worktrees, w => w.Tracked);
     }
 
     [Fact]
