@@ -32,7 +32,7 @@ bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/verification"
 | `branch` | Equals the PR's head branch |
 | `head` | 7 or more hex characters that start the PR's head sha |
 
-Without `pr`, a match on `branch` or on `head` is enough. A pack with none of the three fields belongs to no PR: that covers every pack written before the fields existed. `skills/postReview/scripts/post-review.sh evidence` applies the same rule to `proof/*/evidence.md`.
+Without `pr`, a match on `branch` or on `head` is enough. A pack with none of the three fields belongs to no PR: that covers every pack written before the fields existed. `pick --record evidence.md --root "$AW_DIR/proof"` applies the same rule to the front matter of `proof/*/evidence.md`, newest file first: /postReview asks it that way.
 
 No output means no evidence. The consumer says so in plain words ("no verification pack for this PR") and goes on without an evidence section.
 
