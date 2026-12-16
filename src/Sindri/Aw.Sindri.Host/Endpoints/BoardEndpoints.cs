@@ -12,13 +12,19 @@ internal static class BoardEndpoints
 {
     internal static RouteGroupBuilder MapBoardReads(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/boards", static async Task<IResult> (string? fence, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct)
-            => Answer(await service.Handle(new GetBoardsRequest(), ct).ConfigureAwait(false), callers, fence, fencing));
-        _ = group.MapGet("/boards/{board}", static async Task<IResult> (string board, string? fence, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct)
-            => Answer(await service.Handle(new GetBoardsRequest(board), ct).ConfigureAwait(false), callers, fence, fencing));
+        _ = group.MapGet("/boards", static async Task<IResult> (string? fence, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetBoardsRequest(), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
+        });
+        _ = group.MapGet("/boards/{board}", static async Task<IResult> (string board, string? fence, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetBoardsRequest(board), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
+        });
         return group;
     }
 
-    private static IResult Answer(Kernel.Result<GetBoardsResponse> read, ICallerContextAccessor callers, string? fence, IBoardFencing fencing) =>
-        read.IsError || !(callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence)) ? read.ToHttpResult() : fencing.Boards(read.Value);
+    // Called from the route lambdas, with ToHttpResult, so Endpoints never names the host namespace's HttpResults from a method of its own (ARCH-CYCLE-001).
+    private static bool Fenced(ICallerContextAccessor callers, string? fence) => callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence);
 }
