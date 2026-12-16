@@ -219,6 +219,7 @@ if [ "$rule_files" -gt 0 ]; then
       # The run of backticks or tildes that starts a line: its length, with its character in fch and the text
       # after it in rest. 0 when the line starts with neither.
       function run(s,   n) {
+        sub(/\r$/, "", s)   # a CRLF file: the CR is no text after a closing run
         sub(/^[ \t]*/, "", s)
         fch = substr(s, 1, 1)
         if (fch != "`" && fch != "~") return 0

@@ -93,10 +93,9 @@ has "cut sections are announced" "$B" "## Not included"
 if sed -n '/^## Not included/,$p' "$B" | grep -q 'AGENTS\.md.*## Commands'; then ok; else bad "the cut section is not listed by heading under Not included"; fi
 if sed -n '/^## Not included/,$p' "$B" | grep -q 'Not a heading'; then bad "a comment inside a code fence was read as a heading"; else ok; fi
 if sed -n '/^## Not included/,$p' "$B" | grep -q 'Merge Gate'; then bad "an included section is listed as cut"; else ok; fi
-# A fence closes only on a run of its own character at least as long as the one that opened it: the lines inside
-# the nested fences are no headings, so the root file has 6 sections (top, 4 small ones, Commands).
-has "nested fences do not split a section" "$B" "5 of its 6 sections"
-has "the outer fence's text stays in its section" "$B" "| # Still in the outer fence"
+# The root file has 6 sections (top, 4 small ones, Commands). The count alone does not prove the fence rule: the
+# nested-fence rows below do.
+has "the root file's section count" "$B" "5 of its 6 sections"
 size="$(wc -c < "$B" | tr -d ' ')"
 if [ "$size" -le 40960 ]; then ok; else bad "bundle is $size bytes, over the 40960 cap"; fi
 if [ "$(val "$out" overflow)" = 0 ]; then ok; else bad "no whole file should be left out: $out"; fi
@@ -173,7 +172,8 @@ has "the nested link prints its target's text" "$L" "3| Sub folder rule text."
 has "a rule link out of .agents/rules is followed" "$L" "## .agents/rules/linked.md (covers 2 changed lines)"
 has "the rule link prints its target's text" "$L" "| Linked rule text."
 git checkout -q main
-ln -s ../../../outside.md .agents/rules/outside.md && git add -A && git commit -q -m "link out of the repo"
+# The target names a file that exists at the root: a resolver that drops the extra ../ would read it and exit 0.
+ln -s ../../../AGENTS.md .agents/rules/outside.md && git add -A && git commit -q -m "link out of the repo"
 rc=0
 bash "$SCRIPT" --base "$(git rev-parse HEAD)" --diffstat "$T/stat5" --out "$T/outside.md" > /dev/null 2> "$T/outside.err" || rc=$?
 if [ "$rc" = 1 ]; then ok; else bad "link out of the repo: exit $rc, want 1"; fi
@@ -202,6 +202,65 @@ has "the root file's sections are still there" "$M" "| Run every bash suite befo
 if [ "$(val "$out4" overflow)" = 0 ]; then ok; else bad "hold release: $out4"; fi
 size4="$(wc -c < "$M" | tr -d ' ')"
 if [ "$size4" -le 40960 ]; then ok; else bad "hold release: bundle is $size4 bytes, over the 40960 cap"; fi
+
+# The two runs below take a hand-written diffstat: one changed file that only the root file and the always-apply rules
+# cover, so the root file's sections get the whole cap first.
+printf '1\t1\tother/file.txt\n' > "$T/stat6"
+cut_list() { sed -n '/^## Not included/,$p' "$1"; }
+filler() { # count, text
+  local i=0
+  while [ "$i" -lt "$1" ]; do printf '%s %03d pads this section past the cap of the run.\n' "$2" "$i"; i=$((i + 1)); done
+}
+
+# Nested fences (#5034): a fence closes only on a run of its own character at least as long as the one that opened
+# it. Each "# ..." line inside a fence is followed by filler over the cap, so a split there makes a section that is
+# cut and listed by that line.
+git checkout -q main
+{
+  printf '# Root\n\nIntro line.\n\n'
+  printf '## Backticks\n\n````md\n```bash\n# Inner fence comment\n'
+  filler 100 "inner fence line"
+  printf '```\n# Still in the outer fence\n'
+  filler 100 "outer fence line"
+  printf '````\n\n'
+  printf '## Tildes\n\n~~~text\n```\n# In the tilde fence\n'
+  filler 100 "tilde fence line"
+  printf '~~~\n\n'
+  printf '## End\n\nEnd section text.\n'
+} > AGENTS.md
+git add -A && git commit -q -m "nested fences"
+F="$T/fences.md"
+bash "$SCRIPT" --base "$(git rev-parse HEAD)" --diffstat "$T/stat6" --out "$F" --max-bytes 3000 > /dev/null
+cut_list "$F" > "$T/fences.cut"
+has "nested fences: 4 sections, the 2 fenced ones cut" "$F" "2 of its 4 sections"
+has "the backtick section is cut whole" "$T/fences.cut" "## Backticks"
+has "the tilde section is cut whole" "$T/fences.cut" "## Tildes"
+has_not "a 3-backtick fence inside a 4-backtick one is no section" "$T/fences.cut" "# Inner fence comment"
+has_not "a 3-backtick run does not close a 4-backtick fence" "$T/fences.cut" "# Still in the outer fence"
+has_not "a backtick run does not close a tilde fence" "$T/fences.cut" "# In the tilde fence"
+has "the section after the fences is included" "$F" "| End section text."
+
+# A root file with CRLF line ends: the closing fence line ends in CR and still closes the fence, so the sections
+# after it are split and the small ones are kept.
+{
+  printf '# Root\r\n\r\n'
+  printf '## A\r\n\r\n```bash\r\necho a\r\n```\r\n\r\n'
+  printf '## B\r\n\r\nSection B text.\r\n\r\n'
+  printf '## Big\r\n\r\n'
+  filler 700 "big section line" | sed "s/\$/$(printf '\r')/"
+  printf '\r\n## C\r\n\r\nSection C text.\r\n'
+} > AGENTS.md
+git add -A && git commit -q -m "CRLF root"
+git show HEAD:AGENTS.md > "$T/crlf.raw"   # to a file first: a reader that stops early gives git a SIGPIPE
+if head -1 "$T/crlf.raw" | grep -q "$(printf '\r')\$"; then ok; else bad "fixture: the root file was not committed with CRLF"; fi
+R="$T/crlf.md"
+bash "$SCRIPT" --base "$(git rev-parse HEAD)" --diffstat "$T/stat6" --out "$R" --max-bytes 8000 > /dev/null
+cut_list "$R" > "$T/crlf.cut"
+has "CRLF root: the fence closes, 5 sections" "$R" "4 of its 5 sections"
+has "CRLF root: the big section is cut" "$T/crlf.cut" "## Big"
+has_not "CRLF root: the fenced section is kept" "$T/crlf.cut" "## A"
+has "CRLF root: the section after the fence is included" "$R" "| Section B text."
+has "CRLF root: the last section is included" "$R" "| Section C text."
 
 echo "review-collect-rules: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
