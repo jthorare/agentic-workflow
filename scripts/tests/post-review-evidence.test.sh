@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests for `skills/postReview/scripts/post-review.sh evidence` (issue 4990): /postReview attaches only an evidence.md
-# that names the reviewed PR. The old pick was the newest proof/*/evidence.md of the whole state dir, any PR.
+# Tests for the evidence pick of /postReview (issue 4990): /postReview attaches only an evidence.md that names the
+# reviewed PR. Since issue 5001 the pick is the shared `evidence-select.sh pick --record evidence.md`, so review and
+# postReview hold one match rule. The old pick was the newest proof/*/evidence.md of the whole state dir, any PR.
 # A file belongs to the PR by its front matter: `pr:` (number, #number or the PR link), else `branch:` (the PR's head
 # branch) or `head:` (7 or more hex characters that start the PR's head sha). No match prints nothing, and the built
 # review body then has no Evidence section. `build` leaves the front matter out of the body.
@@ -11,6 +12,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 SCRIPT="$REPO/skills/postReview/scripts/post-review.sh"
+SEL="$REPO/skills/_shared/scripts/evidence-select.sh"
 SKILL="$REPO/skills/postReview/SKILL.md"
 PASS=0
 FAIL=0
@@ -37,8 +39,15 @@ put() {
   printf '%s\n' "$@" > "$P/$slug/evidence.md"
   touch -t "$stamp" "$P/$slug/evidence.md"
 }
-# pick: "<exit> <stdout>" of the evidence subcommand on $P and the PR file.
-pick() { local out rc=0; out="$(bash "$SCRIPT" evidence --proof-dir "$P" --pr "$PR" 2>/dev/null)" || rc=$?; printf '%s %s' "$rc" "$out"; }
+# evidence_for <pr.json>: the evidence.md Step 3 attaches, the way Step 3 asks for it.
+evidence_for() {
+  local dir
+  dir="$(bash "$SEL" pick --root "$P" --record evidence.md --pr "$(jq -r '.number // ""' "$1")" \
+    --branch "$(jq -r '.headRefName // ""' "$1")" --head "$(jq -r '.headRefOid // ""' "$1")")" || return
+  printf '%s' "${dir:+$dir/evidence.md}"
+}
+# pick: "<exit> <stdout>" of the evidence pick on $P and the PR file.
+pick() { local out rc=0; out="$(evidence_for "$PR" 2>/dev/null)" || rc=$?; printf '%s %s' "$rc" "$out"; }
 expect() { local want="$1" name="$2" got; got="$(pick)"; [ "$got" = "$want" ] && ok "$name" || fail "$name: want '$want', got '$got'"; }
 
 OTHER=(--- "stage: M-3u S1 findings viewer" "pr: 4111" "branch: feat/other" "head: 9999000011112222333344445555666677778888" --- "# Other PR's proof")
@@ -134,7 +143,7 @@ expect "0 " "the fields outside the front matter, and front matter with no closi
 new_proof
 printf '{"number": 4987, "headRefOid": "", "reviews": []}\n' > "$TMPROOT/nobranch.pr.json"
 put a 202611010900 --- "branch:" "head:" --- "# Empty fields"
-got="$(rc=0; out="$(bash "$SCRIPT" evidence --proof-dir "$P" --pr "$TMPROOT/nobranch.pr.json" 2>/dev/null)" || rc=$?; printf '%s %s' "$rc" "$out")"
+got="$(rc=0; out="$(evidence_for "$TMPROOT/nobranch.pr.json" 2>/dev/null)" || rc=$?; printf '%s %s' "$rc" "$out")"
 [ "$got" = "0 " ] && ok "empty fields never match a PR file with no branch and no head" || fail "empty fields: got '$got'"
 
 echo "inputs"
@@ -142,12 +151,13 @@ P="$TMPROOT/no-such-dir/proof"
 expect "0 " "a proof dir that does not exist prints nothing"
 new_proof
 expect "0 " "an empty proof dir prints nothing"
-rc=0; bash "$SCRIPT" evidence --proof-dir "$P" --pr "$TMPROOT/no-such.pr.json" >/dev/null 2>&1 || rc=$?
-[ "$rc" = 1 ] && ok "a missing PR file exits 1" || fail "missing PR file: rc=$rc"
-for args in "" "--proof-dir $P" "--pr $PR" "--proof-dir $P --pr $PR --bogus"; do
-  rc=0; bash "$SCRIPT" evidence $args >/dev/null 2>&1 || rc=$?
-  [ "$rc" = 2 ] && ok "usage 'evidence $args' exits 2" || fail "usage 'evidence $args': rc=$rc"
+for args in "--record pack.json" "--record" "--record evidence.md"; do
+  rc=0; bash "$SEL" pick --root "$P" --pr 4987 $args >/dev/null 2>&1 || rc=$?
+  want=2; [ "$args" = "--record evidence.md" ] && want=0
+  [ "$rc" = "$want" ] && ok "pick $args exits $want" || fail "pick $args: rc=$rc"
 done
+rc=0; bash "$SCRIPT" evidence --proof-dir "$P" --pr "$PR" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] && ok "post-review.sh has no evidence subcommand left (usage exit 2)" || fail "post-review.sh evidence: rc=$rc"
 
 echo "the review body, built the way Step 3 builds it"
 STATE="$TMPROOT/4987.json"
@@ -158,7 +168,7 @@ EOF
 # body_for: the review body /postReview would post with $P as the proof dir.
 body_for() {
   local evidence
-  evidence="$(bash "$SCRIPT" evidence --proof-dir "$P" --pr "$PR" 2>/dev/null || true)"
+  evidence="$(evidence_for "$PR" 2>/dev/null || true)"
   bash "$SCRIPT" build --state "$STATE" --pr "$PR" --hunks none --viewer me \
     ${evidence:+--evidence "$evidence"} --out "$TMPROOT/post.json" > /dev/null
   jq -r .body "$TMPROOT/post.json"
@@ -199,7 +209,8 @@ case "$body" in *"Proved at"*) fail "a file with no head: got the older-head lin
 
 echo "the skill text"
 if grep -qF 'ls -1t "$AW_DIR"/proof' "$SKILL"; then fail "SKILL.md still picks the newest proof/*/evidence.md"; else ok "SKILL.md no longer picks the newest proof/*/evidence.md"; fi
-if grep -qE 'post-review\.sh" evidence --proof-dir "\$AW_DIR/proof" --pr ' "$SKILL"; then ok "SKILL.md asks post-review.sh for the evidence"; else fail "SKILL.md does not call post-review.sh evidence"; fi
+if grep -qE 'evidence-select\.sh" pick --root "\$AW_DIR/proof" --record evidence\.md ' "$SKILL"; then ok "SKILL.md asks the shared selector for the evidence"; else fail "SKILL.md does not call evidence-select.sh pick --record evidence.md"; fi
+if grep -q 'post-review\.sh" evidence' "$SKILL"; then fail "SKILL.md still calls post-review.sh evidence"; else ok "SKILL.md no longer calls post-review.sh evidence"; fi
 if grep -qE 'gh pr view .*--json [a-zA-Z,]*headRefName' "$SKILL"; then ok "Step 2 saves the PR's head branch"; else fail "Step 2's gh pr view does not ask for headRefName"; fi
 
 echo

@@ -2,10 +2,11 @@
 # The verification pack that goes with a PR (issue 5000). Read-only: both commands write nothing.
 #
 #   evidence-select.sh pick --root <dir> [--pr <number>] [--branch <head branch>] [--head <head sha>] [--cwd <dir>]
+#                           [--record evidence.md]
 #       Print the newest run folder under <dir> whose record belongs to this PR, or nothing. <dir> is
 #       "$AW_DIR/verification" or "$AW_DIR/design/verify"; the record is the folder's pack.json, or its
 #       comparison-report.json when it has no pack.json. A record belongs to the PR by three top-level fields, the
-#       match rule of `post-review.sh evidence` (issue 4990):
+#       match rule /postReview used for evidence.md since issue 4990:
 #         "pr": <number | "#number" | PR link>   decides alone when present (not null): it must name this PR
 #         "branch": "<name>"                     equals --branch
 #         "head": "<sha>"                        7 or more hex characters that start --head
@@ -14,6 +15,11 @@
 #       and matches nothing. --cwd <dir> is for a caller that stands in the PR's checkout: it fills each of the three
 #       that is not given with what `stamp` prints there, so the caller asks with the fields a run of that checkout
 #       recorded. With --cwd and nothing known (no repository), pick prints nothing.
+#       --record evidence.md is for "$AW_DIR/proof" (/postReview, issue 5001): the record is the folder's evidence.md,
+#       its fields are the lines of its front matter (a first line "---" up to the next "---"), and the newest file
+#       wins, not the newest folder. A field name matches in any case and may be indented; quotes and backticks
+#       around a value are dropped; `head:` ends at the first space, comma, semicolon or "(". An empty `pr:` is null.
+#       A file with no front matter, or front matter that never closes, belongs to no PR.
 #
 #   evidence-select.sh stamp [--cwd <dir>]
 #       Print the three fields for a record written from this checkout, one JSON object on one line:
@@ -25,6 +31,7 @@ set -uo pipefail
 
 usage() {
   echo "usage: evidence-select.sh pick --root <dir> [--pr <number>] [--branch <name>] [--head <sha>] [--cwd <dir>]" >&2
+  echo "                                [--record evidence.md]" >&2
   echo "       evidence-select.sh stamp [--cwd <dir>]" >&2
   exit 2
 }
@@ -42,11 +49,34 @@ checkout() {
   fi
 }
 
+# front_matter FILE: print the pr, branch and head fields of FILE's front matter as one JSON object; fail when FILE has
+# no front matter or it never closes. A field that is not there stays out of the object.
+front_matter() {
+  awk '
+    function value(line) {
+      sub(/^[ \t]*[A-Za-z]+:[ \t]*/, "", line); sub(/[ \t\r]+$/, "", line)
+      gsub(/^["\047`]|["\047`]$/, "", line)
+      return line
+    }
+    NR == 1 { if ($0 !~ /^---[ \t\r]*$/) exit; next }
+    /^---[ \t\r]*$/ { closed = 1; exit }
+    { key = tolower($0); sub(/^[ \t]+/, "", key) }
+    key ~ /^pr:/ && !("pr" in f) { f["pr"] = value($0) }
+    key ~ /^branch:/ && !("branch" in f) { f["branch"] = value($0) }
+    key ~ /^head:/ && !("head" in f) { v = value($0); sub(/[ \t,;(].*$/, "", v); gsub(/["\047`]/, "", v); f["head"] = v }
+    END {
+      if (!closed) exit 1
+      for (k in f) printf "%s\t%s\n", k, f[k]
+    }' "$1" | jq -R -s '
+      split("\n") | map(select(. != "") | capture("^(?<k>[^\t]*)\t(?<v>.*)$"))
+      | map({(.k): (if .k == "pr" and .v == "" then null else .v end)}) | add // {}'
+}
+
 cmd="${1:-}"
 [ $# -eq 0 ] || shift
 case "$cmd" in
   pick)
-    root="" pr="" branch="" head="" cwd="" has_pr=0 has_branch=0 has_head=0
+    root="" pr="" branch="" head="" cwd="" record="" has_pr=0 has_branch=0 has_head=0
     while [ $# -gt 0 ]; do
       case "$1" in
         --root) root="${2:-}" ;;
@@ -54,6 +84,7 @@ case "$cmd" in
         --branch) branch="${2:-}"; has_branch=1 ;;
         --head) head="${2:-}"; has_head=1 ;;
         --cwd) cwd="${2:-}"; [ -d "$cwd" ] || usage ;;
+        --record) record="${2:-}"; [ "$record" = evidence.md ] || usage ;;
         *) usage ;;
       esac
       shift
@@ -72,14 +103,29 @@ case "$cmd" in
     [ -n "$pr$branch$head" ] || usage
     need_jq
     [ -d "$root" ] || exit 0
+    if [ -n "$record" ]; then
+      tmp="$(mktemp "${TMPDIR:-/tmp}/evidence-select.XXXXXX")" || exit 1
+      trap 'rm -f "$tmp"' EXIT
+    fi
     # Newest first. `ls` fails when the root holds no folder: that is "nothing to attach".
-    found="$(ls -1dt "$root"/*/ 2> /dev/null || true)"
+    if [ -n "$record" ]; then
+      found="$(ls -1t "$root"/*/"$record" 2> /dev/null || true)"
+    else
+      found="$(ls -1dt "$root"/*/ 2> /dev/null || true)"
+    fi
     while IFS= read -r d; do
       [ -n "$d" ] || continue
-      d="${d%/}"
-      f="$d/pack.json"
-      [ -f "$f" ] || f="$d/comparison-report.json"
-      [ -f "$f" ] || continue
+      if [ -n "$record" ]; then
+        [ -f "$d" ] || continue
+        f="$d"; d="${d%/*}"
+        front_matter "$f" > "$tmp" || continue
+        f="$tmp"
+      else
+        d="${d%/}"
+        f="$d/pack.json"
+        [ -f "$f" ] || f="$d/comparison-report.json"
+        [ -f "$f" ] || continue
+      fi
       if jq -e --arg num "$pr" --arg branch "$branch" --arg head "$head" '
           def text: if type == "string" then . elif type == "number" then tostring else "" end;
           def trimmed: text | gsub("^\\s+|\\s+$"; "");
