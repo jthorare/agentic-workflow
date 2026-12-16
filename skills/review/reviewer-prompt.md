@@ -69,6 +69,7 @@ rejects unless the code differs in the way that line names.
 - A desktop UI change (`*.axaml`, or the view, style and resource files of a desktop project, per
   `_shared/platform-detection.md`) needs a desktop pack (`platform: "desktop"`). With none, or with a FAIL screen, raise a
   `blocking` finding ("a changed desktop screen has no passing desktop pack").
+- Compare the record's `head` with the PR head (`gh pr view {number} --json headRefOid`). When they differ, the record is older than the PR: say so in the finding or the summary, and trust it only for screens no later commit changed.
 
 ## Investigation candidates
 
