@@ -793,6 +793,20 @@ test_codex_and_cursor_prune_only_listed_plugins() {
   echo "PASS: test_codex_and_cursor_prune_only_listed_plugins"
 }
 
+# Review of #5116: a marketplace symlinked into the cache (a local one under development) is never followed: the
+# prune must not reach outside the cache.
+test_cursor_prune_skips_a_symlinked_marketplace() {
+  setup_env
+  local cu="$HOME/.cursor/plugins/cache" outside="$HOME/outside"
+  mkdir -p "$cu" "$outside/github" "$outside/finance"
+  ln -s "$outside" "$cu/foo"
+  AW_PRUNE_PLUGINS=1 cursor_prune_plugins >/dev/null
+  [ -d "$outside/github" ] && [ -d "$outside/finance" ] || fail "cursor: the prune followed a symlinked marketplace out of the cache"
+  [ -L "$cu/foo" ] || fail "cursor: the symlinked marketplace itself was removed"
+  teardown_env
+  echo "PASS: test_cursor_prune_skips_a_symlinked_marketplace"
+}
+
 test_links_managed_and_bootstrap_then_is_idempotent
 test_antigravity_shell_alias
 test_darwin_only_mcp_json_copy
@@ -819,3 +833,4 @@ test_claude_prune_keeps_a_plugin_whose_uninstall_fails
 test_claude_prune_removes_the_retired_marketplace
 test_claude_swift_lsp_is_macos_only
 test_codex_and_cursor_prune_only_listed_plugins
+test_cursor_prune_skips_a_symlinked_marketplace
