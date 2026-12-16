@@ -20,7 +20,10 @@ The script `scripts/post-review.sh` does the parsing, the placement and the stat
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"; source "$SHARED_DIR/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/postReview"; R="$AW_DIR/reviews"
+bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/post-review.sh || exit 3
 ```
+
+If a block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: post nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 ## Step 1: Resolve the PR
 
