@@ -115,11 +115,12 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id` and `thread_id`. A new finding with an old `id` replaces the text, the severity and the `line`.
+`posted_comment_id`, `thread_id`, `fix_commit` and `outcome`. A new finding with an old `id` replaces the text, the severity and the `line`.
 
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.
-- A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id` or a `thread_id`.
+- A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id`, a `thread_id` or a
+  `fix_commit`.
 
 ## `$AW_DIR/reviews/learnings.md`
 

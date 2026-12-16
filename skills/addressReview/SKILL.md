@@ -229,11 +229,18 @@ When every implementer returns, check that every result file exists and isn't em
 
    Save the sha before Step 8 pushes, so a failed push can't lose it. Write it into the `fix_commit` of each of the group's `fixed` items in `$AW_DIR/reviews/{N}.json`, and keep `addressed: false`. An item with no entry gets one, as Step 10 adds it. In `readonly`, write no `fix_commit`.
 
-   A group with a `fixed` item can have nothing to stage (`git diff --cached --quiet` exits 0). Then skip `git commit`. Each `fixed` item's commit is its saved `fix_commit` from an earlier run, when that sha is on the branch:
-   ```bash
-   git merge-base --is-ancestor <fix_commit> HEAD
-   ```
-   Step 8's push sends that commit when the remote lacks it. A `fixed` item with no saved `fix_commit`, or one that isn't on the branch, has no commit. It stays open.
+   A group with a `fixed` item can have nothing to stage (`git diff --cached --quiet` exits 0). Then skip `git commit`. Find each `fixed` item's commit in this order:
+   1. Its saved `fix_commit` from an earlier run, when that sha is on the branch:
+      ```bash
+      git merge-base --is-ancestor <fix_commit> HEAD
+      ```
+   2. Otherwise, for an item with a GitHub comment, the newest commit on the branch that touches the group's files and is newer than that comment. Take `created_at` from Step 2's read: the first comment of the thread, or the top-level comment.
+      ```bash
+      git log -1 --format=%H --since=<created_at> HEAD -- <the group's files>
+      ```
+      This finds a fix the person committed by hand (Step 11 tells them to), and a fix whose saved sha a rebase or squash replaced. Write the sha it prints into the item's `fix_commit`, except in `readonly`. An item with no GitHub comment has no second check.
+
+   Step 8's push sends that commit when the remote lacks it. When both checks find nothing, the item has no commit and stays open. An implementer's `fixed` gets no reply without a commit from these checks.
 2. **Verify in a subagent.** **Spawn a subagent** (tier: default) to run the tests and, for user-facing fixes, the app check. Its brief:
    - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `aw-run -- <TEST_CMD>` (`capabilities.md` "Run a command with long output"). It reads failing lines with `aw-run show <run folder> --grep RE`, never the whole log.
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
@@ -258,7 +265,7 @@ For each item, by its result:
 | `rejected` | `Not changed: <the technical reason a reader can check>` | yes, after the reply |
 | `unresolved` | none | no: it stays open for the next run |
 
-Outside `readonly`, a `fixed` item gets the reply and the resolve only when it has a commit from Step 7 and the Step 8 push succeeded. That commit is the group's commit of this run or the item's saved `fix_commit`. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
+Outside `readonly`, a `fixed` item gets the reply and the resolve only when it has a commit from Step 7 and the Step 8 push succeeded. That commit is the group's commit of this run, or the one Step 7 found for an item with nothing to stage. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
 
 A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. Without one (its `outcome` is `answered` or `rejected`) it gets the resolve alone: the reply is from the earlier run.
 
@@ -281,7 +288,7 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
-1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run: `"the push failed: <git's error line>"` when it has a commit, or `"no fix was committed for this item"` when it has none. A failed push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
+1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false`, gets `unresolved_reason` and gets `fix_commit: null`, so a later run never cites an old sha for it. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run. It is `"verify failed: <the failing tests>"` when Step 7.2 failed for its group. It is `"the push failed: <git's error line>"` when it has a commit and the push failed, and `"no fix was committed for this item"` when it has no commit. A failed verify or push keeps the `fix_commit` that Step 7 saved, so the next run pushes it. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
 2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 
