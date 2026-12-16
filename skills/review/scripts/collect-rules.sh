@@ -17,15 +17,20 @@
 #   3. always-apply rules, smallest first: they cover every diff, so the lines covered say nothing about them
 # The root file always has a place (#4992): half of the cap is held for it, or its own size when that is less. When it
 # is over what is left, its headed sections are printed in file order, each one that still fits, and the cut ones are
-# listed by line range and heading. Any other file is printed whole or listed by path.
+# listed by line range and heading. Any other file is printed whole or listed by path. A rule that does not fit beside
+# the hold is tried again once the root file is placed: what the root file left of its hold is free then (#5034).
 # Each file is printed with numbered lines ("12| text"), so a reviewer cites a rule as path:line. Rule files the PR
 # itself edits are listed at the end as data, not as rules.
 # Prints key=value lines: rules_out, rule_files, included, overflow, root_sections_cut, pr_rule_edits.
-# Exit: 0 ok, 2 usage or a base that does not resolve.
+# Exit: 0 ok, 1 a rule file could not be read at the base (no bundle is better than one that silently misses a rule),
+# 2 usage or a base that does not resolve.
+# Every rule file is read into a temp file whole before anything parses it. No reader may stop early on a pipe fed by
+# `git show`: git then gets SIGPIPE on a file over the pipe buffer, and bash 3.2 dropped the rules after it with exit 0.
 # Runs on bash 3.2 (macOS): no associative arrays, no mapfile.
 set -euo pipefail
 
 die() { echo "collect-rules: $*" >&2; exit 2; }
+unreadable() { echo "collect-rules: can't read $1 at $BASE" >&2; exit 1; }
 
 BASE="" STAT="" OUTF="" MAX=40960
 while [ $# -gt 0 ]; do
@@ -53,7 +58,7 @@ show_at_base() {
   local p="$1" mode target dir
   mode="$(git ls-tree "$BASE" -- "$p" | awk '{print $1}')"
   if [ "$mode" = 120000 ]; then
-    target="$(git show "$BASE:$p")"
+    target="$(git show "$BASE:$p" 2>/dev/null)" || return 1
     dir="$(dirname "$p")"; [ "$dir" = . ] && dir="" || dir="$dir/"
     p="$(printf '%s%s' "$dir" "$target" | sed -E 's#(^|/)\./#\1#g')"
   fi
@@ -66,19 +71,24 @@ glob_to_re() {
 }
 
 # One line per rule and glob at the base: "A <file>" for an always-apply rule, "G <file> <regex>" per glob.
-git ls-tree -r --name-only "$BASE" -- .agents/rules 2>/dev/null | { grep -E '\.md$' || true; } | while IFS= read -r rf; do
-  body="$(show_at_base "$rf" | awk 'NR == 1 && /^---/ { fm = 1; next } fm && /^---/ { exit } fm { print }')"
-  if printf '%s\n' "$body" | grep -Eq '^alwaysApply:[[:space:]]*true'; then
-    printf 'A\t%s\t-\n' "$rf"
+# The loops read files, not pipes, so they run in this shell and a failed read stops the script.
+git ls-tree -r --name-only "$BASE" -- .agents/rules > "$TMP/tree" || die "can't list .agents/rules at $BASE"
+{ grep -E '\.md$' "$TMP/tree" || true; } > "$TMP/rule-files"
+: > "$TMP/rules"
+while IFS= read -r rf; do
+  show_at_base "$rf" > "$TMP/rule.raw" || unreadable "$rf"
+  awk 'NR == 1 && /^---/ { fm = 1; next } fm && /^---/ { fm = 0 } fm { print }' "$TMP/rule.raw" > "$TMP/rule.fm"
+  if grep -Eq '^alwaysApply:[[:space:]]*true' "$TMP/rule.fm"; then
+    printf 'A\t%s\t-\n' "$rf" >> "$TMP/rules"
   else
-    printf '%s\n' "$body" \
-      | awk '/^globs:/ { on = 1; next } on && /^[^ \t-]/ { on = 0 } on && /^[ \t]*-/ { sub(/^[ \t]*-[ \t]*/, ""); gsub(/["\047]/, ""); print }' \
-      | while IFS= read -r g; do
-          [ -n "$g" ] || continue
-          printf 'G\t%s\t%s\n' "$rf" "$(glob_to_re "$g")"
-        done
+    awk '/^globs:/ { on = 1; next } on && /^[^ \t-]/ { on = 0 } on && /^[ \t]*-/ { sub(/^[ \t]*-[ \t]*/, ""); gsub(/["\047]/, ""); print }' \
+      "$TMP/rule.fm" > "$TMP/rule.globs"
+    while IFS= read -r g; do
+      [ -n "$g" ] || continue
+      printf 'G\t%s\t%s\n' "$rf" "$(glob_to_re "$g")" >> "$TMP/rules"
+    done < "$TMP/rule.globs"
   fi
-done > "$TMP/rules"
+done < "$TMP/rule-files"
 
 # One line per (changed path, rule file that covers it): kind, changed lines, file. Kinds: R the root AGENTS.md or
 # CLAUDE.md, N a nested one, G a glob-matched rule, A an always-apply rule.
@@ -136,7 +146,8 @@ if [ "$rule_files" -gt 0 ]; then
     if [ "$kind" = R ]; then root="$rf" root_n="$n"; continue; fi
     i=$((i + 1))
     if [ "$kind" = A ]; then note="applies to every change"; else note="covers $n changed lines"; fi
-    { printf '\n## %s (%s)\n\n' "$rf" "$note"; show_at_base "$rf" | awk '{ printf "%d| %s\n", NR, $0 }'; } > "$TMP/s.$i"
+    show_at_base "$rf" > "$TMP/rule.raw" || unreadable "$rf"
+    { printf '\n## %s (%s)\n\n' "$rf" "$note"; awk '{ printf "%d| %s\n", NR, $0 }' "$TMP/rule.raw"; } > "$TMP/s.$i"
     if [ "$kind" = A ]; then
       printf '2\t%s\t%s\t%s\n' "$(bytes "$TMP/s.$i")" "$rf" "$i" >> "$TMP/rank"
     else
@@ -149,32 +160,39 @@ if [ "$rule_files" -gt 0 ]; then
   [ "$left" -lt 0 ] && left=0
   reserve=0 root_size=0
   if [ -n "$root" ]; then
-    show_at_base "$root" > "$TMP/root.raw"
+    show_at_base "$root" > "$TMP/root.raw" || unreadable "$root"
     { printf '\n## %s (covers %s changed lines)\n\n' "$root" "$root_n"; awk '{ printf "%d| %s\n", NR, $0 }' "$TMP/root.raw"; } > "$TMP/root.all"
     root_size="$(bytes "$TMP/root.all")"
     reserve=$((left / 2))
     [ "$root_size" -lt "$reserve" ] && reserve="$root_size"
   fi
 
-  # Print one rank group, in rank order: each file whole when it still fits, else listed by path.
+  # Print one rank group of a ranked list ($2), in rank order: each file whole when it still fits. A file that does
+  # not fit is listed by path, or, when $3 names a file, its row goes there for a second try.
   : > "$TMP/out.1"
   : > "$TMP/out.2"
   : > "$TMP/over.rest"
+  : > "$TMP/held"
   spend_group() {
-    local group _key rf i size
-    while IFS="$TAB" read -r group _key rf i; do
+    local group key rf i size
+    while IFS="$TAB" read -r group key rf i; do
       [ "$group" = "$1" ] || continue
       size="$(bytes "$TMP/s.$i")"
       if [ "$size" -gt "$left" ]; then
-        printf -- '- %s\n' "$rf" >> "$TMP/over.rest"; overflow=$((overflow + 1)); continue
+        if [ -n "${3:-}" ]; then
+          printf '%s\t%s\t%s\t%s\n' "$group" "$key" "$rf" "$i" >> "$3"
+        else
+          printf -- '- %s\n' "$rf" >> "$TMP/over.rest"; overflow=$((overflow + 1))
+        fi
+        continue
       fi
       cat "$TMP/s.$i" >> "$TMP/out.$group"
       left=$((left - size)); included=$((included + 1))
-    done < "$TMP/ranked"
+    done < "$2"
   }
   sort -t "$TAB" -k1,1n -k2,2n -k3,3 "$TMP/rank" > "$TMP/ranked"
   left=$((left - reserve))
-  spend_group 1
+  spend_group 1 "$TMP/ranked" "$TMP/held"
   left=$((left + reserve))
 
   # The root file: whole when it fits, else its headed sections in file order, each one that still fits.
@@ -223,7 +241,10 @@ if [ "$rule_files" -gt 0 ]; then
     fi
   fi
   [ "$left" -lt 0 ] && left=0
-  spend_group 2
+  # What the root file did not use of its hold goes back to the rules that waited on it (#5034), before the
+  # always-apply rules. They still print above the root file.
+  spend_group 1 "$TMP/held"
+  spend_group 2 "$TMP/ranked"
   cat "$TMP/over.rest" >> "$TMP/over"
 
   cat "$TMP/head" "$TMP/out.1" "$TMP/out.root" "$TMP/out.2" >> "$OUTF"
