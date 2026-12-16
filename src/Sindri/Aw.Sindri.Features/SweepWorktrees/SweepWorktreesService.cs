@@ -7,8 +7,8 @@ using Aw.Sindri.Core.Worktrees;
 namespace Aw.Sindri.Features.SweepWorktrees;
 
 /// <summary>
-/// Reclaims worktrees that are done: tracked, the folder is there, nothing is uncommitted or untracked, and the branch has commits that all sit in the repo's main branch. Never by age, never forced:
-/// without Apply it only lists them; with Apply each goes through the same checks as 'sindri worktree remove', so a tree that turned dirty meanwhile is kept (SND-WT-004) and reported in Skipped. Untracked
+/// Reclaims worktrees that are done: tracked, the folder is there, nothing is uncommitted or untracked, and the branch has commits of its own that came into the repo's main branch through a merge commit (a branch that only moved onto main has no work and is kept). Never by age, never forced:
+/// without Apply it only lists them; with Apply each goes through the same checks as 'sindri worktree remove', so a tree that turned dirty or holds unpushed commits is kept (SND-WT-004) and reported in Skipped. Untracked
 /// worktrees are listed by 'worktree list' and never swept. A person only. A tracked record whose folder is gone is dropped on Apply.
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
@@ -78,6 +78,11 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
         {
             return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}");
+        }
+
+        if (await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
+        {
+            return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
         }
 
         var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);

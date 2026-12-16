@@ -7,12 +7,12 @@ namespace Aw.Sindri.Features.RemoveWorktree;
 
 /// <summary>
 /// Removes one tracked worktree, never forced. It takes a worktree id only: a path is SND-WT-001 and an id nobody tracks SND-WT-006. A session may remove only a worktree it made in its own repo (SND-AUTH-002);
-/// a process that still works inside the tree is SND-WT-007; uncommitted, untracked or unpushed work is SND-WT-004 with the status lines, and the tree stays as it is. The record is dropped only after the tree is gone.
+/// a process that still works inside the tree is SND-WT-007; uncommitted or untracked files are SND-WT-004 with the status lines, unpushed commits SND-WT-004 with their count, and the tree stays as it is. The record is dropped only after the tree is gone.
 /// </summary>
 /// <param name="access">The caller checks.</param>
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
-/// <param name="inspector">The live-process scan and the status lines.</param>
+/// <param name="inspector">The live-process scan, the unpushed commits and the status lines.</param>
 internal sealed class RemoveWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector) : IService<RemoveWorktreeRequest, RemovedManagedWorktree>
 {
     public async ValueTask<Result<RemovedManagedWorktree>> Handle(RemoveWorktreeRequest request, CancellationToken cancellationToken)
@@ -40,9 +40,19 @@ internal sealed class RemoveWorktreeService(WorktreeAccess access, ILaunchWorktr
             return refused;
         }
 
+        return await Release(worktree, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<RemovedManagedWorktree>> Release(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
         {
             return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
+        }
+
+        if (await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
+        {
+            return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
         }
 
         var removed = await worktrees.Remove(worktree.Path, cancellationToken).ConfigureAwait(false);
