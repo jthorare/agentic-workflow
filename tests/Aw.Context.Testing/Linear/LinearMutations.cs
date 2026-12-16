@@ -215,7 +215,7 @@ internal sealed class LinearMutations(LinearStore store, FakeLinearSwitches swit
         }
 
         var now = store.Now();
-        var comment = new FakeLinearComment(clientId ?? store.NewId(), issue.Id, Required(input, "body"), store.Viewer.Name, now, now);
+        var comment = new FakeLinearComment(clientId ?? store.NewId(), issue.Id, Required(input, "body"), store.Viewer.Name, now, now, Str(input, "parentId"));
         store.Comments.Add(comment);
         store.Save(Bump(issue, field.Name));
         return Payload("comment", LinearRender.Comment(store, comment));

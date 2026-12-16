@@ -1,5 +1,5 @@
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Auth;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;

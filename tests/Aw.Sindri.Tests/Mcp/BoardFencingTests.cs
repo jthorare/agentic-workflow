@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Mcp;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Mcp;
 
@@ -25,7 +26,7 @@ public sealed class BoardFencingTests
         var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], composed, []);
 
         var result = new BoardFencing(SliceHarness.Json).Boards(answer);
-        var http = new DefaultHttpContext();
+        var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };
         http.Response.Body = new MemoryStream();
         await result.ExecuteAsync(http);
         http.Response.Body.Position = 0;

@@ -16,5 +16,5 @@ public interface ILinearProjectUpdateStore
     /// <param name="limit">The most to return.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The updates (none for a project with none); the store's error.</returns>
-    public ValueTask<Result<IReadOnlyList<LinearProjectUpdateRow>>> ForProject(Aw.Context.Core.Sources.ExternalId projectId, int limit, CancellationToken cancellationToken);
+    public ValueTask<Result<IReadOnlyList<LinearProjectUpdateRow>>> ForProject(Sources.ExternalId projectId, int limit, CancellationToken cancellationToken);
 }

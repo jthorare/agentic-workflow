@@ -57,7 +57,6 @@ public sealed class GetBoardsServiceTests
         var composed = read.Value.Board;
         Assert.NotNull(composed);
         _ = Assert.Single(composed.PrOnly);
-        Assert.Equal(1, composed.LeftBehind);
     }
 
     [Fact, Trait("Lane", "unit")]

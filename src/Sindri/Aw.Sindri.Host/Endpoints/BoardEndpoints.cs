@@ -19,6 +19,6 @@ internal static class BoardEndpoints
         return group;
     }
 
-    private static IResult Answer(Aw.Kernel.Result<GetBoardsResponse> read, ICallerContextAccessor callers, string? fence, IBoardFencing fencing) =>
+    private static IResult Answer(Kernel.Result<GetBoardsResponse> read, ICallerContextAccessor callers, string? fence, IBoardFencing fencing) =>
         read.IsError || !(callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence)) ? read.ToHttpResult() : fencing.Boards(read.Value);
 }
