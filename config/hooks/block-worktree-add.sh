@@ -18,10 +18,128 @@ failopen() {
 # Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under
 # Codex/Cursor/Antigravity the adapter counts it.
 
-# PreToolUse hook: Block `git worktree add` in repos managed by clove (https://clove.fast/).
-# Exit 2 = deny, Exit 0 = allow.
+# PreToolUse hook: keep worktrees in the one place each repo allows (D13). Exit 2 = deny, Exit 0 = allow.
+# - A Sindri-profiled repo (its root, or a folder inside it, is a top-level `repos[].path` of the live Sindri profile):
+#   deny `git worktree add`, a direct `clove new`, and (Claude Code only) the EnterWorktree tool and Agent calls with
+#   `isolation: "worktree"`. The reason points to `sindri worktree create <branch> --json` (MCP `worktree_create`).
+# - A clove repo that is not profiled (https://clove.fast/): deny `git worktree add`; `clove new` stays allowed.
+# - Any other repo: allow.
+# The profile is read in process (AW_SINDRI_PROFILE, else ${AW_SINDRI_HOME:-$AW_STATE_DIR/sindri-app}/profile/profile.yaml,
+# the same order as SettingsFromEnvironment.cs). The hook never runs `sindri` and never starts serve.
+# AW_SINDRI_DISABLE=1 skips the Sindri check (only the clove rule applies). AW_ALLOW_RAW_WORKTREE=1 (or the older
+# AW_ALLOW_GIT_WORKTREE_ADD=1) in the hook's own environment allows everything; a `VAR=1` prefix inside the command is
+# not the hook's environment and changes nothing.
+# Codex, Cursor and Antigravity have no EnterWorktree tool and no Agent isolation: they reach this hook through their
+# shell-command adapters only (config/hooks/adapters/), so only the Bash path applies to them.
 
 INPUT=$(cat)
+META=$(printf '%s\n' "$INPUT" | jq -r '[.tool_name // "", .cwd // "", .tool_input.isolation // "", .tool_input.path // ""] | map(tostring) | join("\u001f")' 2>/dev/null) || META=""
+# Fields split on the unit separator (0x1f): a tab is IFS whitespace, and read would merge two empty fields.
+IFS=$'\037' read -r TOOL PAYLOAD_CWD ISOLATION ENTER_PATH <<<"$META" || true
+
+# Escape hatch for tests or fallback scripts: the hook's environment only.
+if [ "${AW_ALLOW_RAW_WORKTREE:-0}" = "1" ] || [ "${AW_ALLOW_GIT_WORKTREE_ADD:-0}" = "1" ]; then
+  exit 0
+fi
+
+# Relative targets resolve against the payload's cwd when it names a folder, else the hook's own cwd.
+BASE_DIR="$PWD"
+if [ -n "$PAYLOAD_CWD" ] && [ -d "$PAYLOAD_CWD" ]; then BASE_DIR="$PAYLOAD_CWD"; fi
+
+SINDRI_ROOTS=""
+SINDRI_ROOTS_READ=0
+# Prints the profiled repo roots, one per line, each as written and (when it exists) with symlinks resolved.
+sindri_roots() {
+  local profile home root real
+  home="${AW_SINDRI_HOME:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/sindri-app}"
+  profile="${AW_SINDRI_PROFILE:-$home/profile/profile.yaml}"
+  [ -f "$profile" ] || return 0
+  # Top-level `repos:` only (sandbox.repos, launch.repos and projects[].repos are other keys): block list items, as
+  # `sindri repo add` writes them, or flow-mapping items (`- { name: x, path: /p }`).
+  awk '
+    function emit(v) {
+      sub(/[ \t]+#.*$/, "", v); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+      if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
+      if (v != "") print v
+    }
+    /^repos:[ \t]*(#.*)?$/ { inr = 1; next }
+    inr && /^[^ \t#-]/ { inr = 0 }
+    !inr { next }
+    {
+      line = $0
+      # Only dashes at the column of the repo list start an item; deeper ones are lists nested inside an item.
+      if (match(line, /^ *-/)) {
+        dashcol = RLENGTH
+        if (listcol == "") listcol = dashcol
+        if (dashcol != listcol) next
+      }
+      if (match(line, /^ *-[ \t]*\{/)) {
+        if (match(line, /[{,][ \t]*path:[ \t]*[^,}]+/)) { v = substr(line, RSTART, RLENGTH); sub(/^[{,][ \t]*path:/, "", v); emit(v) }
+        next
+      }
+      # An item: the key after "- " sets the column its sibling keys use; a deeper `path:` belongs to a nested map.
+      if (match(line, /^ *-[ \t]+/)) {
+        keycol = RLENGTH
+        rest = substr(line, RLENGTH + 1)
+        if (rest ~ /^path:/) { v = rest; sub(/^path:/, "", v); emit(v) }
+        next
+      }
+      if (keycol != "" && match(line, /^ *path:/) && RLENGTH - 5 == keycol) { v = substr(line, RLENGTH + 1); emit(v) }
+    }' "$profile" 2>/dev/null | while IFS= read -r root; do
+      case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#\~/}" ;; esac
+      root="${root%/}"; [ -n "$root" ] || root="/"
+      printf '%s\n' "$root"
+      if real="$(cd -- "$root" 2>/dev/null && pwd -P)" && [ "$real" != "$root" ]; then printf '%s\n' "$real"; fi
+    done || true
+}
+
+# Exit 0 when the folder (absolute, symlinks resolved) is a profiled repo root or inside one.
+profiled() {
+  local dir="$1" root
+  [ "${AW_SINDRI_DISABLE:-0}" = "1" ] && return 1
+  if [ "$SINDRI_ROOTS_READ" = 0 ]; then SINDRI_ROOTS="$(sindri_roots)"; SINDRI_ROOTS_READ=1; fi
+  [ -n "$SINDRI_ROOTS" ] || return 1
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    case "$dir" in "$root"|"$root"/*) return 0 ;; esac
+    [ "$root" = "/" ] && return 0
+  done <<<"$SINDRI_ROOTS"
+  return 1
+}
+
+# Prints the absolute, symlink-resolved folder for a target as the command wrote it; fails when it doesn't exist.
+resolve_dir() {
+  local t="$1"
+  case "$t" in
+    "~") t="$HOME" ;;
+    "~/"*) t="$HOME/${t#\~/}" ;;
+    /*) ;;
+    *) t="$BASE_DIR/$t" ;;
+  esac
+  [ -d "$t" ] || return 1
+  (cd -- "$t" 2>/dev/null && pwd -P)
+}
+
+sindri_deny() {
+  echo "BLOCKED: $1 in a Sindri-profiled repo ($2)." >&2
+  echo "Suggestion: Use \`sindri worktree create <branch> --json\` (or the MCP tool \`worktree_create\`) instead; it makes a tracked worktree in the repo's one worktree root." >&2
+  exit 2
+}
+
+# Claude Code's own worktree tools. Entering an existing worktree (EnterWorktree with `path`) makes none, so it stays allowed.
+case "$TOOL" in
+  EnterWorktree|Agent)
+    if [ "$TOOL" = Agent ] && [ "$ISOLATION" != worktree ]; then exit 0; fi
+    if [ "$TOOL" = EnterWorktree ] && [ -n "$ENTER_PATH" ]; then exit 0; fi
+    here="$(resolve_dir "$BASE_DIR")" || exit 0
+    if profiled "$here"; then
+      if [ "$TOOL" = EnterWorktree ]; then sindri_deny "do not use the EnterWorktree tool" "$here"; fi
+      sindri_deny "do not start an Agent with isolation: \"worktree\"" "$here"
+    fi
+    exit 0
+    ;;
+esac
+
 COMMAND=$(printf '%s\n' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || true
 # No command to check: log why when the payload itself was unreadable.
 if [ -z "$COMMAND" ]; then
@@ -29,13 +147,9 @@ if [ -z "$COMMAND" ]; then
   exit 0
 fi
 
-# Explicit escape hatch for tests or fallback scripts.
-if [ "${AW_ALLOW_GIT_WORKTREE_ADD:-0}" = "1" ]; then
-  exit 0
-fi
-
-# Judge only real `git ... worktree add` invocations (same heredoc/quote/wrapper sanitizer as block-push-main.sh).
-# Tracks `cd <dir>` across chained commands and `git -C <dir>` global options, emitting one effective target dir per match.
+# Judge only real `git ... worktree add` and `clove ... new` invocations (same heredoc/quote/wrapper sanitizer as
+# block-push-main.sh). Tracks `cd <dir>` across chained commands and `git -C <dir>` / `clove -C <dir>` global options,
+# emitting "<git|clove><TAB><effective target dir>" per match.
 FLAT=$(printf '%s\n' "$COMMAND" | awk '
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; acc = "" }
 {
@@ -119,6 +233,19 @@ function join_path(base, next_p) {
       if (d != "" && d != "-") cur_dir = join_path(cur_dir, d)
       continue
     }
+    if (T[1] == "clove") {
+      dir = cur_dir
+      idx = 2
+      while (idx <= nt) {
+        tok = T[idx]
+        if (tok == "-C" && idx + 1 <= nt) { dir = join_path(dir, T[idx + 1]); idx += 2; continue }
+        if (tok ~ /^-C.+/) { dir = join_path(dir, substr(tok, 3)); idx++; continue }
+        if (tok ~ /^-/) { idx++; continue }
+        break
+      }
+      if (idx <= nt && T[idx] == "new") print "clove\t" dir
+      continue
+    }
     if (T[1] != "git") continue
     dir = cur_dir
     idx = 2
@@ -141,24 +268,28 @@ function join_path(base, next_p) {
       break
     }
     if (idx + 1 <= nt && T[idx] == "worktree" && T[idx + 1] == "add") {
-      print dir
+      print "git\t" dir
     }
   }
 }')
 
 [ -n "$TARGETS" ] || exit 0
 
-# If clove is not installed, plain git worktree add is allowed.
-command -v clove >/dev/null 2>&1 || exit 0
+HAVE_CLOVE=0
+command -v clove >/dev/null 2>&1 && HAVE_CLOVE=1
 
-while IFS= read -r target; do
+while IFS=$'\t' read -r kind target; do
   [ -n "$target" ] || continue
-  case "$target" in
-    "~") target="$HOME" ;;
-    "~/"*) target="$HOME/${target#\~/}" ;;
-  esac
-  [ -d "$target" ] || continue
-  status_json="$(clove -C "$target" status --json 2>/dev/null)" || continue
+  dir="$(resolve_dir "$target")" || continue
+  if profiled "$dir"; then
+    if [ "$kind" = clove ]; then sindri_deny "do not run \`clove new\` directly" "$dir"; fi
+    sindri_deny "do not run \`git worktree add\`" "$dir"
+  fi
+  # A non-profiled clove repo: `clove new` is the right tool; only raw `git worktree add` is denied.
+  [ "$kind" = git ] || continue
+  [ "$HAVE_CLOVE" = 1 ] || continue
+  # $dir comes from `pwd -P`, so it is absolute and can't be read as an option (-C takes its value as the next word).
+  status_json="$(clove -C "$dir" status --json 2>/dev/null)" || continue
   if printf '%s\n' "$status_json" | jq -e '.golden != null' >/dev/null 2>&1; then
     echo "BLOCKED: This repository is managed by clove; do not run \`git worktree add\`." >&2
     echo "Suggestion: Use \`clove new <branch> --json\` instead (or \`clove new --detach -b <ref> --json\`; run \`clove guide\` for details)." >&2
