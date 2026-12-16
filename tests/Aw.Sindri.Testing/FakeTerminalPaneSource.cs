@@ -134,7 +134,7 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
 
         public bool ReadOnly => _owner.ReadOnly;
 
-        public void Attend(PaneAttention attention) => _owner.Sent.Add($"attention:{attention}");
+        public void Attend(PaneAttention attention) => _owner.Sent.Add("attention:" + attention.ToString());
 
         public async IAsyncEnumerable<TerminalFrame> Frames([EnumeratorCancellation] CancellationToken cancellationToken)
         {
