@@ -23,6 +23,8 @@ failopen() {
 
 INPUT=$(cat)
 COMMAND=$(printf '%s\n' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || true
+# A backslash-newline joins two lines into one command (review of #5084: `cd <main> \` then `&& git push`).
+COMMAND=${COMMAND//$'\\\n'/}
 # No command to check: log why when the payload itself was unreadable.
 if [ -z "$COMMAND" ]; then
   failopen input "$INPUT" '.tool_name == "Bash"'
@@ -147,9 +149,10 @@ function movecands(t,   C, m, j, o) {
   return o
 }
 # moveto: a cd or pushd to a target the hook can read. A missing dir fails and the shell stays, but the dir may be made
-# at run time: lose it. A relative move on a lost dir is not checked: it moves every candidate.
+# at run time: lose it. A relative move on a lost dir is not checked: it moves every candidate. Nor is a cd that only
+# `&&` chains to the next command: a missing dir stops the chain, so the push runs only once the dir exists.
 function moveto(t) {
-  if ((!pl || t == "" || absolute(t)) && !exists(t == "" ? "~" : join(cdir, t))) { named = named LSEP join(cdir, t); lose(); return 0 }
+  if (!chained && (!pl || t == "" || absolute(t)) && !exists(t == "" ? "~" : join(cdir, t))) { named = named LSEP join(cdir, t); lose(); return 0 }
   if (t == "") { cdir = "~"; pl = 0; cands = ""; return 1 }
   if (pl && !absolute(t)) cands = movecands(t)
   cdir = join(cdir, t); named = named LSEP cdir
@@ -258,7 +261,7 @@ BEGIN {
       # A dir op in a pipe or in the background runs in a subshell: the shell never moves (review of #5084).
       nx = (k < n && substr(P[k + 1], 1, 1) == OP) ? substr(P[k + 1], 2, 1) : ""
       if (lastsep == "|" || nx == "|" || nx == "&") continue
-      dirop(q)
+      chained = (nx == "A"); dirop(q)
       # After `||` it may not run at all; after `&&` it ran if the commands chained to it by `&&` run.
       if (lastsep == "O") lose()
       else if (lastsep == "A") condpend = 1
