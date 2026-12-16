@@ -113,6 +113,19 @@ g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch
 expect "tiny but risky stays tiny" "$g4" "tier=tiny"
 expect "dates are risky" "$g4" "risky_reasons=time"
 
+# Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
+printf 'src/auth/login.py\n' > "$G/fb.stat"
+{
+  echo 'diff --git a/src/auth/login.py b/src/auth/login.py'
+  echo '+++ b/src/auth/login.py'
+  for i in $(seq 1 900); do echo "+x$i = $i"; done
+} > "$G/fb.patch"
+g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/fb.stat" --patch "$G/fb.patch")"
+expect "path-only diffstat counts its file" "$g5" "files=1"
+expect "path-only diffstat counts patch lines" "$g5" "changed_lines=900"
+expect "path-only diffstat is normal" "$g5" "tier=normal"
+expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
+
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
 mkdir -p src/pay .agents/rules docs
