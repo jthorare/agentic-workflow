@@ -125,7 +125,10 @@ BEGIN { cdir = ""; depth = 0 }
     gsub(/[ \t]+[0-9]*>+[ \t]*[^ \t]+/, "", q)
     if (q ~ /^(cd|pushd)[ \t]+[^ \t]+[ \t]*$/) {
       sub(/^(cd|pushd)[ \t]+/, "", q); sub(/[ \t]+$/, "", q)
-      cdir = (q == "-") ? "" : join(cdir, q)
+      # A target the hook cannot expand (a variable other than $HOME, $(...), a backtick) is unknown: forget it, so the
+      # push is judged like a bare one, by the payload cwd or the hook dir (review of #4873: `cd "$X" && git push`).
+      unknown = (q ~ /[$`]/ && q !~ /^\$(HOME|\{HOME\})(\/[^$`]*)?$/)
+      cdir = (q == "-" || unknown) ? "" : join(cdir, q)
       continue
     }
     if (p !~ /^git[ \t]/) continue

@@ -146,6 +146,16 @@ blocked_in "relative -C after a cd, main tree" "$WT" "cd $TREES && git -C shared
 blocked_in "a cd inside a subshell holds for its push" "$WT" "(cd $MAIN_TREE && git push)"
 blocked_in "no payload cwd, hook on main" "$MAIN_TREE" "git push"
 
+# A cd target the hook cannot expand is unknown: the push is judged by the payload cwd or the hook dir, never let
+# through on a literal path that does not exist.
+blocked_in 'cd "$VAR" && push, hook on main' "$MAIN_TREE" 'cd "$CLAUDE_PROJECT_DIR" && git push'
+blocked_in 'cd $(...) && push, hook on main' "$MAIN_TREE" 'cd $(git rev-parse --show-toplevel) && git push'
+blocked_in 'R=dir; cd $R && push origin, hook on main' "$MAIN_TREE" "R=$MAIN_TREE; cd \$R && git push origin"
+blocked_in 'cd backtick && push, hook on main' "$MAIN_TREE" 'cd `pwd` && git push'
+blocked_in 'cd $VAR && push, payload cwd on main' "$WT" 'cd $X && git push' "$MAIN_TREE"
+allowed_in 'cd $VAR && push, payload cwd on the worktree' "$MAIN_TREE" 'cd $X && git push' "$WT"
+allowed_in 'cd $HOME expands (a non-git home), not judged by the payload cwd on main' "$MAIN_TREE" 'cd $HOME && git push' "$MAIN_TREE"
+
 # git's own options before `push` don't hide a push to main.
 blocked_in "-C worktree, explicit main" "$MAIN_TREE" "git -C $WT push origin main"
 blocked_in "-C worktree, HEAD:main" "$WT" "git -C $WT push origin HEAD:main"
