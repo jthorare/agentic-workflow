@@ -34,6 +34,12 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 - Same as Codex: reply with `aw-meta lane-send`, watch in the foreground with `aw-meta watch --until-mail --for 29m`, answer `aw-meta inbox`, run it again.
 - The hooks inject mail on session start and after tool calls; an empty `aw-meta inbox` is the settled case.
 
+### Card: Antigravity (`agy`)
+- `scripts/install-meta.sh` installs no meta hooks for Antigravity (it takes `claude`, `codex` or `cursor`). No Stop hook holds you while you owe a reply, and no outbox hook records a send.
+- Reply to every lane with `aw-meta lane-send --lane <lane> --text "..."` (or `--file <f>`): it records the send itself and closes the obligation. A Claude lane refuses it (`AW-META-017`); tell the owner, since agy can't reach that lane.
+- Watch for mail in the **foreground** through `run_command`: `aw-meta watch --until-mail --for 29m`. Run `aw-meta inbox`, answer it, run the watch again.
+- Before you end a turn, run `aw-meta inbox` yourself and settle every open line: no hook does it for you.
+
 ### Every harness
 - **Trust the CLI.** Act on its output and trust the `FAIL` lines it prints as they stand. Don't open gate logs or step logs unless the CLI says a log is the only evidence, and don't open `docs/csharp/meta.md` for a step this skill already gives.
 - Detail for a task that isn't a per-turn step (team setup, named teams, worktrees, health, resources, usage limits, routing, trains, the log) is in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/docs/csharp/meta-skill-reference.md`. Open it for that task only. The full CLI reference is `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/docs/csharp/meta.md`.
@@ -78,7 +84,14 @@ A lane queues a pull request with exactly `ready #N <sha>` on the **first line**
 
 **GitHub merge queue.** When the base branch has one, `merge-run` prints `QUEUED #N in GitHub's merge queue (position P)` instead of `MERGED`. Not merged yet: don't announce or re-gate the others. The watch prints `MERGED #N from GitHub's merge queue: main is now <sha>` when it lands; announce as usual then. A `QUEUE OUT #N: <reason>; send the lane NOT OK` line means GitHub dropped it (or it was closed): send the lane `NOT OK #N` with that reason.
 
-**CI gate (`gate.mode` is `ci` in the team config).** `gate-run N` runs nothing here: it records GitHub's required checks, review and merge state at the head sha (a pending check fails; run it again). Skip every `meta-gate-reserve` step and step 3, then `merge-check` and `merge-run` as before. `AW-META-024`: ask the owner, never merge. Detail: `docs/csharp/meta-skill-reference.md` "CI gate mode".
+**CI gate (`gate.mode` is `ci` in the team config).** `gate-run N` runs nothing here: it records GitHub's required checks, review and merge state at the head sha. Skip every `meta-gate-reserve` step and step 3, then `merge-check` and `merge-run` as before. `AW-META-024`: ask the owner, never merge. Detail: `docs/csharp/meta-skill-reference.md` "CI gate mode".
+- A pending check fails the gate: run `gate-run N` again once CI ends. Re-run it only for pending.
+- A red check (`FAILURE (fail)` on a check row), an unresolved review thread from a bot, or a `QUEUE OUT #N` line goes back to the owning lane. Don't run `gate-run` on the same head again. Send the lane the exact check name and reason as the CLI printed them, plus `ACTION: run /prChampion <N>`. The lane re-sends `ready #N <sha>` on the new head.
+
+**Stack ahead while an external review is pending.** Some pull requests are CI-green and wait only on a review the owner can't give (a requested team or codeowner from outside the team). In CI mode `gate-run` shows this as every check green and only `review` failing.
+- Don't ask the owner to approve it: the review request is all the owner can do. Don't let the lane idle until it merges.
+- Tell the lane: `ACTION: #N waits on an outside review. Branch off its head and build the next stage; open that PR on #N's branch.`
+- Cap a stack at 4 open pull requests. At the cap, tell the lane to pause new stages and land the bottom of the stack first. Ask the owner only when the stack should collapse into one merge.
 
 With several ready pull requests use `aw-meta queue-gate` (a train); the steps are in the reference.
 
