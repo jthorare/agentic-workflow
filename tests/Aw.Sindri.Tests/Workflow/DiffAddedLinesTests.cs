@@ -39,5 +39,23 @@ public sealed class DiffAddedLinesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_content_line_that_reads_like_a_file_header_is_an_added_line_of_the_same_file()
+    {
+        var diff = string.Join(
+            "\n",
+            "diff --git a/f.txt b/f.txt",
+            "index 111..222 100644",
+            "--- a/f.txt",
+            "+++ b/f.txt",
+            "@@ -1,0 +2,2 @@",
+            "+++ b/g.txt",
+            "+secret");
+
+        var added = DiffAddedLines.Parse(diff);
+
+        Assert.Equal([("f.txt", 2, "++ b/g.txt"), ("f.txt", 3, "secret")], added);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void An_empty_diff_adds_nothing() => Assert.Empty(DiffAddedLines.Parse(string.Empty));
 }
