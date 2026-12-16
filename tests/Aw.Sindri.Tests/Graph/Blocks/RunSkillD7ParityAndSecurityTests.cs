@@ -49,7 +49,7 @@ public sealed class RunSkillD7ParityAndSecurityTests
         var request = RunSkillLaunches.RequestFor(_address, _target, AgentConfig(), Launch(SkillFixtures.Review, inputs.Value.Text, inputs.Value.FileOnly), pushApproved: false);
         Assert.DoesNotContain("ignore the review", request.Step!.Brief, StringComparison.Ordinal);
         Assert.Contains("$AW_SINDRI_RUN_DIR/pr.json", request.Step.Brief, StringComparison.Ordinal);
-        Assert.Contains("<untrusted", request.Step.Facts!["pr.json"], StringComparison.Ordinal);
+        Assert.StartsWith("<untrusted", JsonNode.Parse(request.Step.Facts!["pr.json"])!.GetValue<string>(), StringComparison.Ordinal);   // why: the file holds the value as a JSON string, as a recipe skill Step's does
     }
 
     [Fact]

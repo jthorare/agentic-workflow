@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Graph.Expressions;
 using Aw.Sindri.Core.Graph.Schedule;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Infrastructure.WorkflowDocs;
+using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Graph.Blocks;
 using Aw.Sindri.Tests.Toolkits;
@@ -30,7 +31,8 @@ public sealed class WorkflowDocsTests
             new CallToolBlock(new FakeRunningToolkits([]), new NoConnections()),
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
-            .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([]))]);
+            .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([])),
+            .. GraphBlockRegistry.RunSkillBlocks(new SkillBlocksStub(SkillFixtures.Review))]);   // as the host composes it, with the page example's 'review' block loaded
 
     // why: the docs only need 'call_tool' registered; no example reaches a connection, so every call is refused
     private sealed class NoConnections : IConnectionToolPort

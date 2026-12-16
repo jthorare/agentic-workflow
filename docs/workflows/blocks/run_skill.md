@@ -33,7 +33,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 {
   "version": 1, "name": "Review PRs", "concurrency": "unlimited",
   "nodes": [
-    { "id": "start", "type": "manual" },
+    { "id": "start", "type": "manual", "config": {} },
     { "id": "review", "type": "run_skill", "config": { "skill": "review", "repo": "web", "inputs": { "pr": "{{trigger.number}}" }, "timeout": "2h" } },
     { "id": "tell", "type": "notify", "config": { "title": "Review says {{review.outcome}}" } }
   ],
