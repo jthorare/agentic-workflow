@@ -5,6 +5,8 @@
 #
 #   require-scripts.sh <skill-dir> <relpath>...     each <relpath> is a file under <skill-dir>
 #
+# It checks only that each file exists: an old script with the same name is not caught.
+#
 # Prints nothing when every file exists. Otherwise prints one `require-scripts: missing <path>` line per missing
 # file, then one line that names the toolkit checkout and the fix, all on stderr.
 # The toolkit named is ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}.
