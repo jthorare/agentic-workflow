@@ -476,8 +476,9 @@ if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id of anot
 got="$(fid id .env.example env-var-missing --line 3 env-example-var-missing=var-missing@9 --run env-var-missing@3 var-missing@9)"
 if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id of a lens id still in the run is not reused: got '$got'"; fi
 # A review file written before #5134 has bare ids: the text rule still matches them, also next to new entries.
-got="$(fid id .env.example env-var-missing --line 41 env-example-secret-committed=secret-committed@2 env-example-var-missing)"
-if [ "$got" = env-example-var-missing ]; then ok; else bad "bare saved id beside a lens id entry: got '$got'"; fi
+# Rule 3 alone would print env-example-var-missing, so only the text rule gives this saved id back.
+got="$(fid id .env.example env-var-missing --line 41 env-example-secret-committed=secret-committed@2 env-example-env-var-missing)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "bare saved id beside a lens id entry: got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" id x.sh x --line 5 x-x=x >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "saved entry with a lens id and no @: exit $rc, want 2"; fi
 # The nits of #5023 that main needs no matcher change for.
