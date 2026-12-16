@@ -278,4 +278,10 @@ blocked_in 'pushd $VAR && push, hook on main' "$MAIN_TREE" 'pushd $X && git push
 allowed_in 'pushd $VAR && push, hook on a feature branch' "$WT" 'pushd $X && git push'
 allowed_in 'git -C $VAR push fails open, hook on main' "$MAIN_TREE" 'git -C $X push'
 
+# A comment is not code (round 6 of #5084): an unquoted # at the start of a word ends the line; a # inside a word does not.
+blocked_in "a comment with an apostrophe, then a push on the next line" "$MAIN_TREE" "# don't forget the tests"$'\n''git push origin main'
+blocked_in "a comment ending in a backslash, then a bare push" "$MAIN_TREE" '# note \'$'\n''git push'
+blocked_in "a # inside a word is not a comment" "$WT" 'echo a#b; git push origin main'
+allowed_in "a comment naming main after a feature push" "$WT" 'git push origin feat # never to main'
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
