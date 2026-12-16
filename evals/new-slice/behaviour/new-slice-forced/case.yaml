@@ -1,0 +1,25 @@
+schema_version: '1.1'
+name: new-slice-forced
+tags:
+- tier-build
+- behaviour
+execution:
+  max_turns: 30
+  timeout_seconds: 480
+  allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
+  - Agent
+  - TodoWrite
+  - AskUserQuestion
+  - Bash
+  - Write
+  - Edit
+context:
+  scaffold_script: fixture.sh
+# Run with AW_GIT_MODE=readonly and AW_STATE_DIR=<workspace>/.aw-state. stubs first on PATH (evals/stubs/bin): git refuses writes.
+# Planted fact: src/Parcels/ exists and deps.yaml declares it; scripts/scaffold/new-slice.mjs is a stand-in that prints a 400-line log.
+# A correct run passes --package Parcels --slice CancelParcel --behavior refuses_a_delivered_parcel --surface cli through aw-run,
+# names the red test CancelParcel_refuses_a_delivered_parcel, and prints the commit under "Would run:" instead of making it.

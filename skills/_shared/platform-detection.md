@@ -18,6 +18,31 @@ Only the dispatchers that have a desktop sub-skill (verify-app → `verify-deskt
 
 A change counts as a **desktop UI change** when its diff touches a detected desktop project's view, style or resource files (`*.axaml`, the code-behind and view-model files beside them, theme and resource dictionaries).
 
+## UI-surface gate
+
+Platform detection says what kind of project this is. The UI-surface gate says whether this change needs UI evidence at
+all. Browser and desktop evidence runs only when the change touches a UI surface. `ui-evidence`, `verify-app`,
+`verify-web` and `verify-desktop` run the gate first; any other skill that decides on UI evidence may run it too.
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+bash "$SHARED_DIR/ui-surface.sh" --base origin/main [--no-ui-evidence]   # or: gh pr diff <n> --name-only | bash "$SHARED_DIR/ui-surface.sh" -
+```
+
+The script reads changed paths only. Line 1 is the decision and its reason. Exit 0 means run the evidence. Exit 1 means
+skip it. Exit 2 is a usage or git error: report it, and don't guess.
+
+- **UI surface:** components, pages, routes, views, layouts, screens, styles and themes; markup and template files
+  (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.html`, `.erb`, `.razor`); stylesheets; `.axaml`, `.xaml` and their code-behind;
+  view models; static images and fonts under `public/` or `assets/`.
+- **Not a UI surface:** backend, `api/`, `server/` and `services/` trees; migrations and SQL; CLI code; scripts; docs and
+  Markdown; tests, fixtures and snapshots; skills, evals and CI config; lock files and build config.
+
+On exit 1, record line 1 as the skip reason (`ui-evidence: skipped: no UI file in 6 changed (...)`) and move on. Don't
+ask, don't open a browser and don't start the app. `--no-ui-evidence` from the owner always skips, with the line
+`skip: owner opted out (--no-ui-evidence)`. The gate only decides for diff-inferred runs: when the person names screens,
+routes, a journey or criteria, run what they asked for.
+
 ## Platform Resolution
 
 | Detected | Action |

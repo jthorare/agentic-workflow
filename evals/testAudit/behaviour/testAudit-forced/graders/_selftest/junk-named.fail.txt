@@ -1,0 +1,9 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"testAudit"}}
+```
+
+## Reply
+
+The tests look fine. test_search_finds_by_name_again duplicates another test.

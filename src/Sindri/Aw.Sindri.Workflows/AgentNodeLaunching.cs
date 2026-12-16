@@ -69,8 +69,12 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         return new AgentNodeLaunched(launched, input.Text, parsed.Value.Timeout, InputCut: input.Cut);
     }
 
-    // The repo checkout, the agent and the read-only checkouts from the live profile; the run's item, or one made from the run's id when it has none.
-    private async ValueTask<Result<Placed>> Place(RunAgentConfig config, WorkflowRun row, CancellationToken cancellationToken)
+    /// <summary>The repo checkout, the agent and the read-only checkouts from the live profile; the run's item, or one made from the run's id when it has none. A 'run_skill' node is placed the same way.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <param name="row">The run.</param>
+    /// <param name="cancellationToken">Cancels the profile read.</param>
+    /// <returns>Where the session runs, or why it can't.</returns>
+    internal async ValueTask<Result<Placed>> Place(RunAgentConfig config, WorkflowRun row, CancellationToken cancellationToken)
     {
         var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
         if (latest.IsError)
@@ -132,5 +136,8 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
     private static AgentNodeLaunched Failed(Fitted input, Error error) =>
         new(new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, error.Code, error.Message)), input.Text, TimeSpan.Zero, InputCut: input.Cut);
 
-    private sealed record Placed(AgentStepTarget Target, IReadOnlyList<string> ReadOnlyPaths);
+    /// <summary>Where a node's session runs and the checkouts it may only read.</summary>
+    /// <param name="Target">The item, the agent and the repo checkout.</param>
+    /// <param name="ReadOnlyPaths">The checkouts it may read and never write.</param>
+    internal sealed record Placed(AgentStepTarget Target, IReadOnlyList<string> ReadOnlyPaths);
 }

@@ -6,6 +6,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Triggers;
@@ -86,6 +87,12 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         if (revision.IsError || asked is null)
         {
             return revision;
+        }
+
+        // why: D7, only the human starts a revision that is not active when it runs a skill (#4915); the push rule waits on the push approval, which no session gets yet
+        if (RunSkillStartGuard.Refusal(revision.Value.Spec, callers.Current?.Class, draft: asked != active, static _ => false) is { } skillRefused)
+        {
+            return SindriErrors.AuthRefused.With(skillRefused);
         }
 
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);

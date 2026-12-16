@@ -51,8 +51,8 @@ public static class SkillSeed
         var value = launch.Inputs.GetValueOrDefault(input.Key) ?? string.Empty;
         if (input.Type == SkillValueType.Text)
         {
-            // why: long or risky text can't sit in a one-line command: the run dir already holds it as '<key>.json' (spec §3.1)
-            return value.Length > MaxInlineText || value.Contains('\n', StringComparison.Ordinal) || value.StartsWith('/') || value.StartsWith('$')
+            // why: long or risky text can't sit in a one-line command: the run dir already holds it as '<key>.json' (spec §3.1); neither can text from outside (#4915)
+            return launch.FileOnly?.Contains(input.Key) == true || value.Length > MaxInlineText || value.Contains('\n', StringComparison.Ordinal) || value.StartsWith('/') || value.StartsWith('$')
                 ? $"(the text in {runDirectory.TrimEnd('/')}/{input.Key}.json)"
                 : value;
         }

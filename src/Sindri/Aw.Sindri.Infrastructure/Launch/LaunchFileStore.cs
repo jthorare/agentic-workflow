@@ -50,12 +50,19 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public bool TakenOver(LaunchId launch) => MarkAt(LaunchFiles.TakenOverName(launch)) is not null;
 
-    public void MarkTakenOver(LaunchId launch, bool taken)
+    public void MarkTakenOver(LaunchId launch, bool taken) => Mark(LaunchFiles.TakenOverName(launch), taken);
+
+    public bool OwnerWaiting(LaunchId launch) => MarkAt(LaunchFiles.OwnerWaitingName(launch)) is not null;
+
+    public void MarkOwnerWaiting(LaunchId launch, bool waiting) => Mark(LaunchFiles.OwnerWaitingName(launch), waiting);
+
+    // Writes or deletes an engine marker file.
+    private void Mark(string name, bool on)
     {
-        var path = Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch));
+        var path = Path.Combine(options.LaunchesDirectory, name);
         try
         {
-            if (taken)
+            if (on)
             {
                 OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
                 OwnerOnly.WriteAtomically(path, []);
@@ -67,7 +74,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // boundary: a marker that can't be written leaves the session as it was; the engine marks it again at the next takeover
+            // boundary: a marker that can't be written leaves the session as it was; the engine marks it again at the next takeover or turn end
         }
     }
 
@@ -254,6 +261,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerWaitingName(launch)));
     }
 
     /// <summary>Deletes <paramref name="file"/> when its <paramref name="directory"/> exists; whatever is gone is fine.</summary>

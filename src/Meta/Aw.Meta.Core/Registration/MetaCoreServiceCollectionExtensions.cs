@@ -1,5 +1,6 @@
 using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.HookCosts;
+using Aw.Meta.Core.Idle;
 using Aw.Meta.Core.Poll;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Core.Routing;
@@ -39,6 +40,8 @@ public static class MetaCoreServiceCollectionExtensions
         .AddScoped<LaneStandingReader>()
         .AddScoped<RouteWatcher>()
         .AddScoped<UsageMonitor>()
+        .AddScoped<IdleReader>()
+        .AddScoped<IdleMonitor>()
         .AddScoped<RepoCommands>()
         .AddScoped<GateTree>()
         .AddScoped<GateWorkspace>()

@@ -1,0 +1,1 @@
+Bash	{"command": "rg -n \"due\\\"\\] < today\" src"}

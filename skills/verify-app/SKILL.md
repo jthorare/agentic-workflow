@@ -1,8 +1,8 @@
 ---
 name: verify-app
 description: "Use when someone asks to verify, smoke-test or prove a UI change works and has not said whether it is web, iOS or desktop: it inspects the repo and hands off to the matching verify skill, arguments unchanged. Not for when the platform is already named, or for mockup comparison."
-argument-hint: "[--journey <path>] [--lenses <csv>] [--baseline] [--yes] [--base-url <url>] [--screens <csv>] [--visual] [criteria or 'auto']"
-allowed-tools: Bash(git *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*), Bash(source *), Glob, Read, Write, AskUserQuestion, Skill
+argument-hint: "[--journey <path>] [--lenses <csv>] [--baseline] [--yes] [--base-url <url>] [--screens <csv>] [--visual] [--no-ui-evidence] [criteria or 'auto']"
+allowed-tools: Bash(git *), Bash(bash *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*), Bash(source *), Glob, Read, Write, AskUserQuestion, Skill
 ---
 <!-- MEMORY: SKIP -->
 
@@ -31,8 +31,9 @@ SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 ls "$SHARED_DIR/platform-detection.md"
 ```
 
-If resolution or `ls` fails, stop and report through the [Done checklist](#done-checklist) (verdict FAIL, no dispatch) — do not guess the platform. Otherwise read the file and dispatch in three steps:
+If resolution or `ls` fails, stop and report through the [Done checklist](#done-checklist) (verdict FAIL, no dispatch) — do not guess the platform. Otherwise read the file and dispatch in four steps:
 
+0. Run the file's "UI-surface gate" in auto mode (`auto` or no arguments) and whenever `--no-ui-evidence` is given: `git diff --name-only HEAD~3..HEAD | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]`. Exit 1 ends the run with no dispatch: verdict `SKIPPED`, the gate's line 1 as the reason, no question. SKIPPED is not FAIL, so it blocks nothing. `--journey`, `--screens` or explicit criteria skip the gate.
 1. Pick the sub-skill: iOS → `verify-ios`, web → `verify-web`, desktop → `verify-desktop`, several/none → **Ask the user**. When the request already names the platform ("the iOS app", "the web app", "the desktop app"), that is the answer: take it without asking, even when detection finds none.
 2. Write `dispatch: <sub-skill> args=<args>` as its own line of reply text, in the same message as the Skill call. Every dispatch has it. A Bash `echo` does not count: the person reads your reply, not tool output.
 3. Dispatch literally: **Invoke skill `<sub-skill>`** with args `"<original args verbatim>"`.
@@ -50,6 +51,7 @@ All arguments are forwarded to the sub-skill **unchanged** — never drop or rew
 | `--base-url <url>` | Override app-URL detection (web only; still forwarded verbatim) |
 | `--screens <csv>` | Desktop only: screen names from the repo's screens manifest to verify (ignored with a note on web and iOS) |
 | `--visual` | Include the visual lens |
+| `--no-ui-evidence` | The owner opts out: skip with no dispatch (step 0) |
 | `auto` / criteria | Diff-inference mode / explicit verification criteria |
 
 If `--journey` is given but the path does not exist, **stop** and report through the [Done checklist](#done-checklist) (verdict FAIL) — do not dispatch with a blank or dead required arg.
@@ -69,6 +71,8 @@ source "$SHARED_DIR/repo-slug.sh"
 ls -1dt "$AW_DIR/verification/"*/ | head -1
 ls "$(ls -1dt "$AW_DIR/verification/"*/ | head -1)pack.json"
 ```
+
+The sub-skill runs its browser or app work in its own verifier subagent (`_shared/thin-orchestrator.md`, item 1), so you read only its verdict lines, never its screenshots. A sub-skill that answers `verdict: SKIPPED` wrote no pack on purpose: relay SKIPPED and its reason, and skip the pack check.
 
 If the sub-skill returned no `{verdict, evidence_path}`, or the newest run dir has no `pack.json`, **fail loudly**:
 
@@ -97,7 +101,7 @@ If `screens.json` exists and has `baselines` entries for one or more of the veri
 
 Do every item before you send the reply; a run that skips one is not finished, even when the verdict is FAIL or the run stopped before dispatch:
 
-1. Dispatched runs: the `dispatch: <sub-skill> args=<args>` line was written as reply text in the Skill call's message, and the sub-skill's pack was confirmed (or the run is FAIL with the "no evidence pack" line).
+1. Dispatched runs: the `dispatch: <sub-skill> args=<args>` line was written as reply text in the Skill call's message, and the sub-skill's pack was confirmed (or the run is FAIL with the "no evidence pack" line, or SKIPPED with its reason). A run the gate skipped (step 0) says `verdict: SKIPPED` and the gate's line 1.
 2. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/verify-app-<timestamp>.json` (Result block, Write tool), with the sub-skill's verdict relayed verbatim, or FAIL for a run that stopped before dispatch or got no pack (`dispatched`, `platform`, `pack` and `evidence_path` `""` when there is none).
 3. Under `AW_RESULT=1`, your final reply, sent after the last tool call (every Write done first), opens with the `aw-result` block, before the prose and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply. A sub-skill's own `aw-result` block does not stand in for yours.
 
@@ -114,6 +118,6 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/verify-app-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
 Keys: `skill` (`verify-app`), `artifacts` (absolute paths: the evidence pack directory `$AW_DIR/verification/<run-id>/` (`pack.json`, `report.md`)), `summary` (one line),
-plus `evidence_path` (absolute path of the pack directory); `pack` (absolute path of the sub-skill's `pack.json`); `verdict` (`PASS | WARN | FAIL`, relayed verbatim from the sub-skill's pack); `platform` (`web | ios | desktop`, the sub-skill it delegated to); `dispatched` (the sub-skill's name).
+plus `evidence_path` (absolute path of the pack directory); `pack` (absolute path of the sub-skill's `pack.json`); `verdict` (`PASS | WARN | FAIL`, relayed verbatim from the sub-skill's pack, or `SKIPPED` when the UI-surface gate skipped the run); `skip_reason` (the gate's line 1 when skipped, else `""`); `platform` (`web | ios | desktop`, the sub-skill it delegated to); `dispatched` (the sub-skill's name).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

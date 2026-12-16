@@ -33,11 +33,11 @@ internal sealed partial class GraphAgentLoop
         new(Outputs: null, string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s (time a person held it does not count)"));
 
     // The watch ends by its own cancel or by the session's end; either way its outcome was read already or is not wanted, so a cancelled or failed watch is not an error here.
-    private static async Task Observe(Task<AgentSessionState> watch)
+    private static async Task Observe(Task watch)
     {
         try
         {
-            _ = await watch.ConfigureAwait(true);
+            await watch.ConfigureAwait(true);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e) || e is ActivityFailureException)
         {
