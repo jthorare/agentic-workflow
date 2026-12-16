@@ -17,9 +17,12 @@
 #     skill that already has the opening, or that does not exist, is a finding, so the list only shrinks
 #   - a skill with a block.yaml (a Sindri block) has `AW_RESULT_FILE` and `waiting` in its Result block: under AW_RESULT_SKILL it
 #     writes the result there and hands a question back as `waiting`, never a picker (skill-flows spec §3.3)
-#   - every script the SKILL.md runs from its own toolkit directory, written `$S/<path>.sh|.py|.mjs|.js|.ts`, is named on a line
-#     that calls skills/_shared/require-scripts.sh (one line, no `\` continuation), so a toolkit checkout older than the skill
-#     stops the run with one message before the first script (#4993)
+#   - every script the SKILL.md runs from its own toolkit directory is named on a line that calls
+#     skills/_shared/require-scripts.sh (one line, no `\` continuation), so a toolkit checkout older than the skill stops the
+#     run with one message before the first script (#4993). A script counts when it ends in .sh|.py|.mjs|.js|.ts and is written
+#     `$S/<path>`, `$NAME/<path>` for any NAME the file sets to the skill's toolkit directory or a folder under it, or by its
+#     full path under ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/<name>/ (#5002). The call names the path as the
+#     skill writes it, or its last parts (`rounds.sh` or `scripts/rounds.sh` for a full path)
 # A skills/ directory without a SKILL.md (_shared, the preamble files) is not a skill.
 # Usage: scripts/check-skill-requires.sh [--root DIR] [--skip-bins]
 set -uo pipefail
@@ -71,6 +74,31 @@ requires_lines() {
 # has_opening FILE: exit 0 when a line before the first `## ` heading links the Result block and says "gate now" and "opens with".
 has_opening() {
   awk '/^## / { exit } index($0, "(#result-block)") && index($0, "gate now") && index($0, "opens with") { found = 1; exit } END { exit !found }' "$1"
+}
+
+# own_scripts DIR FILE: prints "how<TAB>rel" for every script FILE runs from its own toolkit directory DIR (skills/<name> or
+# bootstrap). Three spellings count (#4993, #5002):
+#   - `$S/<rel>`: S is the usual name, and counts with or without an assignment in the file
+#   - `$NAME/<rel>` or `${NAME}/<rel>`, for any NAME the file sets to ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/DIR or a
+#     folder under it (`SCRIPTS=".../skills/<name>/scripts"`): how is `$NAME`
+#   - the full path ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/DIR/<rel>: how is DIR, rel is the path under DIR
+# <rel> ends in .sh, .py, .mjs, .js or .ts.
+own_scripts() {
+  perl -e '
+    my ($dir, $file) = @ARGV;
+    open(my $fh, "<", $file) or exit 0;
+    my $text = do { local $/; <$fh> };
+    my $tk = quotemeta(q(${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}));
+    my $rel = qr{([A-Za-z0-9_./-]+\.(?:sh|py|mjs|js|ts))(?![A-Za-z0-9_-])};
+    my %vars = (S => 1);
+    $vars{$1} = 1 while $text =~ m{(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)="?$tk/\Q$dir\E(?:/[A-Za-z0-9_./-]+)?(?![A-Za-z0-9_./-])}g;
+    my %seen;
+    for my $name (sort keys %vars) {
+      $seen{"\$$name\t$1"} = 1 while $text =~ m{\$\{?$name\}?/$rel}g;
+    }
+    $seen{"$dir\t$1"} = 1 while $text =~ m{$tk/\Q$dir\E/$rel}g;
+    print "$_\n" for sort keys %seen;
+  ' "$1" "$2"
 }
 
 UNSWEPT=" "
@@ -131,11 +159,19 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       grep -qF -- "$word" <<<"$block_text" || finding "$skill_md" "has a block.yaml but its Result block never mentions $word (under AW_RESULT_SKILL it writes AW_RESULT_FILE and hands a question back as waiting)"
     done
   fi
-  while IFS= read -r rel; do
+  while IFS=$'\t' read -r how rel; do
     [ -n "$rel" ] || continue
-    awk -v rel="$rel" 'index($0, "require-scripts.sh") { n = split($0, w, /[[:space:]"\047`]+/); for (i = 1; i <= n; i++) if (w[i] == rel) found = 1 } END { exit !found }' "$skill_md" \
-      || finding "$skill_md" "runs \$S/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call after S is set; #4993)"
-  done < <(perl -ne 'print "$1\n" while m{\$S/([A-Za-z0-9_./-]+\.(?:sh|py|mjs|js|ts))(?![A-Za-z0-9_-])}g' "$skill_md" | sort -u)
+    awk -v rel="$rel" '
+      index($0, "require-scripts.sh") {
+        n = split($0, w, /[[:space:]"\047`]+/)
+        for (i = 1; i <= n; i++) {
+          if (w[i] == rel) found = 1
+          else if (w[i] != "" && length(rel) > length(w[i]) && substr(rel, length(rel) - length(w[i])) == "/" w[i]) found = 1
+        }
+      }
+      END { exit !found }' "$skill_md" \
+      || finding "$skill_md" "runs $how/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call after the variable is set; #4993)"
+  done < <(own_scripts "$dir" "$skill_md")
   case "$UNSWEPT" in
     *" $dir "*) ;;
     *) has_opening "$skill_md" || finding "$skill_md" "the opening (before the first ## heading) does not run the Result block's gate: add the opening line from skills/_shared/output-contract.md" ;;
