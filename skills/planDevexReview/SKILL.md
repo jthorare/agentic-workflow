@@ -1,7 +1,7 @@
 ---
 name: planDevexReview
 description: "Use when a plan adds or changes an API, CLI, SDK, config or setup flow and you need to know how painful it is for the developers who adopt or join it: install steps, error output, docs, migration path, ramp-up. Rates friction by severity. Not for end-user screens or security review."
-argument-hint: "[plan-path] [--output <path>] [--slim]"
+argument-hint: "[plan-path] [--output <path>] [--slim] [--prior-findings <path>] [--diff <path>]"
 allowed-tools: Bash(git *), Bash(ls *), Bash(mkdir *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 
@@ -27,11 +27,15 @@ Reads a plan directory's engineering-facing docs (auto-discovers latest if no ar
   PLAN_DIR=$(ls -1dt "$AW_DIR/plans/"*/ 2>/dev/null | head -1)
   ```
 - From the plan dir, per the `_shared/plan-layout.md` reader matrix: `plan.md` + **`engineering.md`** + **`TASKS.md`** — the DX lens must see the API surface and task breakdown it judges (legacy alias `design.md` → engineering.md only if the canonical file is absent)
-- `--output <path>` (optional) — explicit output file path. `/autoplan` passes `--output <feature-dir>/devex-review.md`.
+- `--output <path>` (optional) — explicit output file path. `/autoplan` passes `--output <round-dir>/devex-review.md`.
 - `--slim` (optional) — compact output: findings tables and verdict only
+- `--prior-findings <path>` (optional) — the findings still open for this lens from the last `/autoplan` round. Turns on delta mode.
+- `--diff <path>` (optional) — `plan.diff`, the plan's changes since that round. Turns on delta mode.
 - Repo conventions: `AGENTS.md` (or `CLAUDE.md` if that is all the repo has), every `.agents/rules/*.md` (fall back to `.claude/rules/*.md` or `.cursor/rules/*.mdc` in repos not yet migrated)
 
 ## Steps
+
+**Summary header and delta mode** (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/plan-delta.md`): every review file opens with its summary header. With `--prior-findings` or `--diff`, read that file and write its delta review in place of Steps 3 to 6. Resolve the plan and the output path as usual.
 
 1. Resolve the plan via the Inputs block. Resolve the output path: `--output` verbatim if provided; otherwise `$AW_DIR/plans/<feature>/devex-review.md`.
 2. Read `plan.md` + `engineering.md` + `TASKS.md` + `AGENTS.md` + each rule file under `.agents/rules/` (or the legacy fallbacks above). Note any missing plan doc in the Summary.
@@ -46,6 +50,8 @@ Reads a plan directory's engineering-facing docs (auto-discovers latest if no ar
 5. Derive the verdict per `_shared/severity.md`: any CRITICAL ⇒ BLOCKED; any HIGH ⇒ NEEDS_WORK; otherwise PASS.
 6. Write to the resolved output path. Ensure the parent dir exists with `mkdir -p`. Structure:
    ```markdown
+   <summary header per `_shared/plan-delta.md`, lens: planDevexReview>
+
    # Plan Devex Review — <feature>
    
    **Plan:** <relative path>
@@ -87,7 +93,7 @@ Reads a plan directory's engineering-facing docs (auto-discovers latest if no ar
 ## Outputs
 
 - Default: `$AW_DIR/plans/<feature>/devex-review.md`
-- When `--output <path>` is supplied: that exact path (used by `/autoplan` for canonical placement inside the feature dir)
+- When the caller passes `--output <path>`: that exact path (`/autoplan` passes a path in its round folder)
 
 ## Next steps
 

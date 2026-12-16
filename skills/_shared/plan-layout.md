@@ -16,8 +16,10 @@ Referenced via: SHARED_DIR pattern (CD2).
 | `TASKS.md` | Task breakdown |
 | `interview.md` | withInterview transcript (if run) |
 | `stages.md` | specToProvenPR stage state |
-| `product-review.md` · `arch-review.md` · `design-review.md` · `devex-review.md` · `security-review.md` | Lens review outputs |
-| `consolidated-review.md` | autoplan rollup |
+| `product-review.md` · `arch-review.md` · `design-review.md` · `devex-review.md` · `security-review.md` | Lens review outputs of a lens run on its own |
+| `consolidated-review.md` | autoplan rollup: a copy of the latest round's review |
+| `ledger.json` | autoplan finding ledger: stable ids and status per finding, verdict per round |
+| `rounds/r<N>/` | autoplan round N: plan snapshot, `plan.diff`, the lens reviews and `consolidated-review.md` (`skills/autoplan/SKILL.md`) |
 
 ## Reader matrix
 
@@ -28,6 +30,20 @@ Referenced via: SHARED_DIR pattern (CD2).
 | planDesignReview | plan.md + design-brief.md + product.md |
 | planDevexReview | plan.md + engineering.md + TASKS.md |
 | cso (plan mode) | plan.md + engineering.md + product.md |
+
+## System-design packet
+
+A `/system-design` packet folder holds `packet.json`. A lens given a packet folder reads these files, never a `plan.md`:
+
+| File | Holds |
+|---|---|
+| `doc.md` | the design doc, generated from `packet.json`: sections, phases, EARS criteria, test rows |
+| `tdd.html` | the engineering page |
+| `prs/pr-NN.md` | one card per PR: summary, code changes as `path:line`, tests |
+| `product-design.html` | the product and design page |
+| `status.md` | decisions, scope and open questions |
+
+Every lens reads all five, weighted per the reader matrix: `tdd.html` and `prs/` stand in for `engineering.md` and `TASKS.md`, `product-design.html` for `product.md` and `design-brief.md`. `/autoplan` writes a packet's rounds to `<packet>/reviews/r<N>/`. Changes go back through `/system-design`'s Revision mode, never by hand: `write_packet.py` writes `packet.json` and `doc.md`.
 
 ## Legacy aliases
 
