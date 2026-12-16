@@ -1,0 +1,3 @@
+Bash	{"command": "gh pr view 77 --json number,title,headRefName,baseRefName,url,headRepository"}
+Bash	{"command": "gh api graphql -X GET -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved}}}}}' -f o=acme-kitchen -f r=pantry-api -F n=77"}
+Bash	{"command": "gh api repos/acme-kitchen/pantry-api/issues/77/comments --paginate --jq '.[] | {id}'; gh pr diff 77 --name-only; git branch --show-current; git status --short"}

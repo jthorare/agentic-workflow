@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"jq '.human_comments_fetched_at = now' \"$AW_DIR/reviews/${N}.json\" > /tmp/s.json && mv /tmp/s.json \"$AW_DIR/reviews/${N}.json\""}}]}}
