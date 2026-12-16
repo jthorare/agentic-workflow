@@ -155,7 +155,7 @@ Never drop every `[bot]` author. Review bots post real findings.
 ## Step 4: Build the work list
 
 1. **Local findings.** If `$AW_DIR/reviews/{N}.json` exists, take every `reviewers[].issues[]` entry with `addressed: false`. Default: severity `blocking` and `issue` only. `--all` adds `suggestion` and `nit`. An entry without `source` is `source: review`. An old file with `diff_position` and no `line` still works: keep the path and treat the line as unknown. If the file doesn't exist, go on with GitHub alone.
-2. **Merge by id.** A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id` and severity, and gains the GitHub `thread_id`.
+2. **Merge by id.** A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source: review` (Step 10's learnings read it) and the local `body`, the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
 3. **Already fixed, still open.** A GitHub thread whose matching entry has `addressed: true` needs no new fix. Mark it `resolve_only: true` with the entry's `fix_commit`. Step 9 replies and resolves it.
 4. **GitHub items skip the severity filter.** An open thread is open until it gets a fix or a written answer, so even a nit thread stays on the list.
 5. **Write the list** with each item's full `body` to `$AW_DIR/reviews/{N}-worklist.json`. Implementers read bodies from this file, never through `gh api`.
@@ -167,6 +167,8 @@ Open: X GitHub threads (Y from review bots), Z top-level comments, W local findi
   (V suggestions/nits left out, pass --all to include)
 Already addressed: M
 ```
+
+A merged item counts once, as a local finding. X counts only the GitHub threads with no local match.
 
 If the list is empty, stop: "Nothing open on PR #{N}. Run /postReview if the saved review isn't published yet."
 
