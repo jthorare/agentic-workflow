@@ -2,7 +2,8 @@
 # size-gate.sh: pick the review lenses for one diff from its size and the paths it touches. No model, no network.
 #
 # Usage: size-gate.sh --diffstat FILE --patch FILE [--files FILE] [--rules FILE]
-#   --diffstat  `git diff --numstat` output (prepare-diff.sh writes N-diffstat.txt)
+#   --diffstat  `git diff --numstat` output (prepare-diff.sh writes N-diffstat.txt). A line with no tab is a bare path
+#               (the `gh pr diff` fallback writes those): its +/- counts come from that file's section of --patch
 #   --patch     the unified diff (N.patch); only its added lines are scanned
 #   --files     `git diff --name-status` output (N-files.txt); new manifests and schemas turn on the architecture lens
 #   --rules     the base-ref rules bundle (N-rules.md); a non-empty one turns on the repo-standards lens
@@ -39,8 +40,21 @@ MANIFEST_RE='(^|/)(package\.json|[^/]*\.csproj|go\.mod|Cargo\.toml|pyproject\.to
 declare -A RISK=()
 total=0 files=0 tests=0 source_lines=0 ui=0 backend=0 arch=0
 SOURCE_PATHS=()
+patch_counts() { # path -> "add del" counted in that file's section of the patch
+  awk -v want="$1" '
+    /^diff --git / { p = $NF; sub(/^b\//, "", p); on = (p == want); next }
+    /^(\+\+\+|---) / { next }
+    on && /^\+/ { a++ }
+    on && /^-/ { d++ }
+    END { print a + 0, d + 0 }
+  ' "$PATCH"
+}
 while IFS=$'\t' read -r add del path; do
-  [ -n "${path:-}" ] || continue
+  if [ -z "${path:-}" ]; then
+    [ -n "${add:-}" ] && [ -z "${del:-}" ] || continue
+    path="$add"
+    read -r add del < <(patch_counts "$path")
+  fi
   # A rename shows as "old => new" or "dir/{a => b}/x": keep the new side.
   path="$(printf '%s' "$path" | sed -E 's/\{[^{}]* => ([^{}]*)\}/\1/; s/.* => //; s#//#/#g')"
   [ "$add" = - ] && add=0

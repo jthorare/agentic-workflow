@@ -146,8 +146,8 @@ its row here in the same PR. `{n}` is the PR number.
 | File | Writer | Shape |
 |------|--------|-------|
 | `{n}.patch` | `review` | Unified diff this run reviews. Generated files, lockfiles and snapshots are left out, except in the raw `gh pr diff` fallback `review` writes when `git fetch` can't get the head commit |
-| `{n}-diffstat.txt` | `review` | `git diff --stat` text of the same diff |
-| `{n}-files.txt` | `review` | One changed path per line |
+| `{n}-diffstat.txt` | `review` | `git diff --numstat` of the same diff. In the `gh pr diff` fallback: one bare path per line, and `size-gate.sh` counts its lines from the patch |
+| `{n}-files.txt` | `review` | `git diff --name-status`: status letter, tab, path. The fallback writes `M` for every path |
 | `{n}-diff-index.txt` | `review` | Per file: path, first line and last line of its section in `{n}.patch`, tab-separated |
 | `{n}-rules.md` | `review` | The house rules for the changed files, read from the base ref, with numbered lines |
 | `{n}-learnings.txt` | `review` | The last 30 lines of `learnings.md`. Empty when there is no log |

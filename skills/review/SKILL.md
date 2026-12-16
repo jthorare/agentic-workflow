@@ -78,8 +78,10 @@ BASE_REF="origin/{baseRefName}"; git rev-parse -q --verify "$BASE_REF" >/dev/nul
 
 The last line prints `{base_ref}` for Step 3. Shell state does not carry over between blocks.
 
-If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch` and its file list
-to `{number}-diffstat.txt` by hand. Then skip the incremental check and the rules in Step 3, and say so in the report.
+If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch`. Write its paths
+(`gh pr diff {number} --name-only`) to `{number}-diffstat.txt`, one per line. Write the same paths with `M` and a tab
+in front to `{number}-files.txt`. `size-gate.sh` counts a path-only line's added and deleted lines from the patch. Then
+skip the incremental check and the rules in Step 3, and say so in the report.
 
 ## Step 3: Prepare the diff, the rules and the learnings
 
