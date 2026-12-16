@@ -2,7 +2,7 @@
 name: new-slice
 description: Add one use case (a slice) to an existing C# package, red first — the failing test that names the behavior, request and response records, a stub service, validator, registration, CLI command or endpoint, typed ids and ports with their fakes.
 argument-hint: "<Package> <Slice> <behavior> [surface] [command|route] [ids] [ports] [--slice-only]"
-allowed-tools: Bash(node *), Bash(git *), Bash(dotnet *), Read, Grep, Glob, AskUserQuestion
+allowed-tools: Bash(aw-run *), Bash(node *), Bash(git *), Bash(dotnet *), Read, Grep, Glob, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -36,7 +36,7 @@ Take what the arguments give, then **Ask the user** for every input still missin
 ## 2. Run the generator
 
 ```bash
-node scripts/scaffold/new-slice.mjs --package <Pkg> --slice <Slice> --behavior <behavior> --surface <cli|http|none> \
+aw-run -- node scripts/scaffold/new-slice.mjs --package <Pkg> --slice <Slice> --behavior <behavior> --surface <cli|http|none> \
   [--command <cmd> | --route "<METHOD> /path/{fooId}"] [--ids FooId:string] [--ports IFooStore] [--slice-only]
 ```
 
@@ -45,6 +45,8 @@ own files and only its lines in `A.cs`, `IdsJsonContext` and `PublicAPI.Unshippe
 table and JSON context lines to add by hand in the branch, and the endpoint or command file to write by hand. A shared
 edit or new shared file it would need is refused (`NS-SLICE-ONLY`), including a missing `A.cs`, or a missing `IdsJsonContext` when the slice adds an id:
 the phase's contract unit adds those.
+
+The generator's restore, build and test output runs to thousands of lines, so run it through `aw-run --` (`capabilities.md` "Run a command with long output"). The summary keeps the exit code, the last lines and the run folder. Find a refusal or rule id with `aw-run show <run folder> --grep 'NS-|error'` instead of reading the whole log. A host without `aw-run` redirects the output to a file and reads its last 50 lines.
 
 It takes a slot of the heavy-job lock itself, writes the files, records the public API lines (every `RS0016` symbol the
 build reports for `Core` and `Features`, Vogen's generated id members included), then runs `dotnet build -warnaserror` and the unit lane (exactly one
@@ -59,7 +61,7 @@ another slice's code, move it into `Core` first (second use → generalize), the
 Commit the listed files as `test: red <Slice> test (<behavior>)` (with `--slice-only`, also pass on the printed
 shared lines), then report the next steps the generator printed:
 write the assertion → add the ports to the constructor → implement the service (pure decisions on the domain type in
-`Core`) → add the integration test if the slice touches SQL → run the lane.
+`Core`) → add the integration test if the slice touches SQL → run the lane through `aw-run -- dotnet test ...`.
 
 ## Next steps
 
