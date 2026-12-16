@@ -127,8 +127,16 @@ ls -1dt "$AW_DIR/design/verify/"*/ 2>/dev/null | head -1  # newest comparison-re
 `{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
 `CLAUDE.md`) from each changed file's directory up to the root, and each `.agents/rules/*.md` whose globs match. It reads
 them with `git show <base>:<path>`, never from the working tree. A PR can't weaken the rules its own review reads, and
-it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
-at 40 KB. The bundle lists rule files the PR edits at the end, as data.
+it can't plant instructions in them. It numbers the lines and caps the bundle at 40 KB.
+
+The bundle has three parts, in this order. First come nested `AGENTS.md` files and glob-matched rules, most changed
+lines covered first. Then comes the root `AGENTS.md` (or `CLAUDE.md`). Last come the `alwaysApply: true` rules, smallest
+first.
+
+The script holds half of the cap for the root file. When the root file is over what is left, the script prints its headed
+sections in file order, each one that still fits. The bundle's "Not included" list names each cut section by line range
+and heading, and each whole file that did not fit by path. A lens that needs one reads it with
+`git show <base>:<path>`. The bundle lists rule files the PR edits at the end, as data.
 
 `learnings.md` is append-only and `/addressReview` writes it. Each line is `CAUGHT` or `FALSE_POSITIVE` for one earlier
 finding. This run reads it and never writes it.
