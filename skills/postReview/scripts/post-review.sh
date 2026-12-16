@@ -22,14 +22,14 @@
 #       print {matched, unmatched:[ids]}. <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
 #       arrays); <N.post-threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
 #       A comment is a finding's by its `aw-finding` marker, else by path and line, else (a finding with only
-#       diff_position) by path and position. REST answers `line: null, side: null`, so the line is read from the
-#       comment's diff_hunk, and the position is original_position, where the comment was posted.
+#       diff_position) by path and position. A REST `reviews/{id}/comments` answer has no line or side key, so the
+#       line is read from the comment's diff_hunk, and the position is original_position, where the comment was posted.
 #
 # Exit 0 ok, 1 bad input, 2 usage.
 set -euo pipefail
 
 die() { echo "post-review: $*" >&2; exit "${2:-1}"; }
-usage() { sed -n '2,28p' "$0" >&2; exit 2; }
+usage() { sed -n '2,/^# Exit 0 ok/p' "$0" >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 cmd="$1"; shift
@@ -177,12 +177,16 @@ $ev"
     tmp="$state.tmp.$$"
     result="$(jq -n --slurpfile s "$state" --slurpfile pl "$plan" --slurpfile c "$comments" --slurpfile t "$threads" \
       --arg now "$now" '
-      # The new-file line a comment sits on. REST reviews/{id}/comments answers line: null, side: null, so the line
-      # comes from diff_hunk, which ends on the commented line: the hunk start plus the lines that are not removals.
-      def at: .line // .original_line
-        // ((.diff_hunk // "") | split("\n") as $h
-            | (($h[0] // "") | capture("^@@ -[0-9]+(,[0-9]+)? \\+(?<s>[0-9]+)") | .s | tonumber)
-              + ([$h[1:][] | select((startswith("-") or startswith("\\")) | not)] | length) - 1)
+      # The new-file line a comment sits on, at the sha it was posted on. original_line comes first: line is the line
+      # in the current diff, which moves after a push. A REST reviews/{id}/comments answer has no line or side key,
+      # so the line then comes from diff_hunk, which ends on the commented line: the hunk start plus the lines that
+      # are not removals. A hunk that ends on a removed line is a comment on the old file (side LEFT): null.
+      def at: .original_line // .line
+        // ((.diff_hunk // "") | sub("\n$"; "") | split("\n") as $h
+            | [$h[1:][] | select(startswith("\\") | not)] as $b
+            | if (($b | last) // "") | startswith("-") then null
+              else (($h[0] // "") | capture("^@@ -[0-9]+(,[0-9]+)? \\+(?<s>[0-9]+)") | .s | tonumber)
+                + ([$b[] | select(startswith("-") | not)] | length) - 1 end)
         // null;
       ([$c[] | if type == "array" then .[] else . end]) as $cs
       | ([$t[] | .data.repository.pullRequest.reviewThreads.nodes[]?
