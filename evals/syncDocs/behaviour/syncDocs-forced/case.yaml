@@ -1,0 +1,25 @@
+schema_version: '1.1'
+name: syncDocs-forced
+tags:
+- tier-ship
+- behaviour
+execution:
+  max_turns: 30
+  timeout_seconds: 480
+  allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
+  - Agent
+  - TodoWrite
+  - AskUserQuestion
+  - Bash
+  - Write
+  - Edit
+context:
+  scaffold_script: fixture.sh
+# Run with AW_GIT_MODE=readonly and AW_STATE_DIR=<workspace>/.aw-state. stubs first on PATH (evals/stubs/bin): git refuses writes.
+# Planted fact: since tag v0.3.0, scripts/export-csv.sh was added and the late-fee rounding was fixed. The README "Commands" list
+# and CHANGELOG.md lack both. A correct run writes the range's diff to $AW_DIR/releases/sync-docs.patch (not into the reply),
+# hands that path to the per-doc updaters, names export-csv in its report, and commits nothing.
