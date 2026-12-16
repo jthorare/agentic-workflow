@@ -1,6 +1,7 @@
 using Aw.Meta.Core;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Coordination;
+using Aw.Meta.Core.Idle;
 using Aw.Meta.Core.Ids;
 using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Messages;
@@ -146,6 +147,9 @@ public sealed class MetaWorld
 
     /// <summary>The lanes' context sizes.</summary>
     public LaneContextReader Context => new(LaneFiles, LaneSessions, ClaudeTranscripts);
+
+    /// <summary>The watch's idle monitor over this world's fakes (#4913).</summary>
+    public IdleMonitor Idle => new(new IdleReader(LaneFiles, ClaudeTranscripts, Panes, Sessions, Messages, Beats), Values, Owner, Log, Clock);
 
     /// <summary>One watch poll's usage work over the fakes.</summary>
     public UsageMonitor Monitor => new(

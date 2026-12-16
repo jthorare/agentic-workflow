@@ -1,8 +1,8 @@
 ---
 name: verify-desktop
 description: "Use when a desktop app's views, styles or resources changed and you need a verdict on whether the real screens still match their design mockups before shipping. Runs the app on seeded data, pixel-compares each affected screen, and writes a PASS, WARN or FAIL evidence pack. Not for web or iOS apps (verify-app routes those) or for mismatches with fixes mid-design (design-verify-desktop)."
-argument-hint: "[--journey <plan.md>] [--lenses <csv>] [--visual] [--baseline] [--yes] [--screens <csv>] [criteria or 'auto']"
-allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(cat *), Bash(cp *), Bash(ui-evidence *), Bash(command *), Read, Write, Glob, Grep, AskUserQuestion, Skill
+argument-hint: "[--journey <plan.md>] [--lenses <csv>] [--visual] [--baseline] [--yes] [--screens <csv>] [--no-ui-evidence] [criteria or 'auto']"
+allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(cat *), Bash(cp *), Bash(ui-evidence *), Bash(command *), Bash(bash *), Agent, Read, Write, Glob, Grep, AskUserQuestion, Skill
 ---
 
 <!-- preamble -->
@@ -32,7 +32,29 @@ If resolution or `ls` fails, stop and report. Read all three before planning. `d
 - **`--lenses`, `--visual`, `--baseline`** — accepted and forwarded for parity with the other platforms. The desktop run always includes the visual lens against the mockups, so `--baseline` is satisfied by construction; the other lenses (accessibility, error-state) are recorded `SKIPPED — desktop evidence checks layout against mockups only` unless the plan's journeys cover them through manifest screens.
 - **`--yes`** — non-interactive; set automatically when a parent skill invokes this one.
 - **Criteria / `auto` / none** — infer from the diff.
+- **`--no-ui-evidence`** — the owner opts out: the run is SKIPPED without starting the app (Step 1b).
 - Web-only flags (e.g. `--base-url`) forwarded by a dispatcher are ignored with a one-line note.
+
+## Step 1b: UI-surface gate and the verifier subagent
+
+**Auto mode only** (`auto`, no arguments and no `--screens`): run the UI-surface gate on the Step 2 diff (`_shared/platform-detection.md`, "UI-surface gate"):
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+git diff --name-only HEAD~3..HEAD | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]
+```
+
+Exit 1 ends the run without starting the app: no pack. The verdict is `SKIPPED` and line 1 is the reason. SKIPPED is not FAIL, so it blocks nothing. Don't ask first. `--screens`, `--journey` or explicit criteria skip the gate. `--no-ui-evidence` skips in any mode.
+
+The app run and the image review stay out of the caller's context (`_shared/thin-orchestrator.md`, item 1). **Spawn a subagent** (tier: default), the verifier, for Steps 2 to 4. Give it the parsed arguments and this file's path. It opens the screen images, writes the pack and answers in the `thin-orchestrator.md` shape with nothing else:
+
+```text
+verdict: PASS | WARN | FAIL
+artifact: <absolute path to verification/<run-id>/pack.json>
+failed: <screen>: <1-line cause>   (one line per failed or mismatched screen, none when all passed)
+```
+
+You read `pack.json`'s verdict line, never the images. When this skill already runs inside a subagent that a parent spawned for it, that subagent is the verifier: run the steps there, with no nested spawn.
 
 ## Step 2: Resolve the Config and the Screens
 
@@ -99,7 +121,7 @@ Artifacts: $AW_DIR/verification/<run-id>/
 
 Do every item before you send the reply; a run that skips one is not finished, even when the verdict is FAIL:
 
-1. The pack exists: `pack.json` and `report.md` under `$AW_DIR/verification/<run-id>/` (Write tool).
+1. The pack exists: `pack.json` and `report.md` under `$AW_DIR/verification/<run-id>/` (Write tool). A run the UI-surface gate skipped writes no pack: its reply says `verdict: SKIPPED` and the gate's line 1.
 2. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/verify-desktop-<timestamp>.json` (Result block, Write tool), with the pack's verdict.
 3. Under `AW_RESULT=1`, your final reply, sent after the last tool call (every Write done first), opens with the `aw-result` block, before the prose and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply.
 
@@ -116,6 +138,6 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/verify-desktop-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
 Keys: `skill` (`verify-desktop`), `artifacts` (absolute paths: the evidence pack directory `$AW_DIR/verification/<run-id>/` (`pack.json`, `report.md`)), `summary` (one line),
-plus `evidence_path` (absolute path of the pack directory); `pack` (absolute path of `pack.json`); `verdict` (`PASS | WARN | FAIL`, the pack's verdict).
+plus `evidence_path` (absolute path of the pack directory, `""` when skipped); `pack` (absolute path of `pack.json`, `""` when skipped); `verdict` (`PASS | WARN | FAIL`, the pack's verdict, or `SKIPPED` when the UI-surface gate skipped the run); `skip_reason` (the gate's line 1 when skipped, else `""`).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

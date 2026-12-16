@@ -26078,3 +26078,56 @@ static Aw.Sindri.Core.Ids.WorktreeId.TryFrom(string? value, out Aw.Sindri.Core.I
 static Aw.Sindri.Core.Ids.WorktreeId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.WorktreeId result) -> bool
 static Aw.Sindri.Core.Ids.WorktreeId.operator !=(Aw.Sindri.Core.Ids.WorktreeId left, Aw.Sindri.Core.Ids.WorktreeId right) -> bool
 static Aw.Sindri.Core.Ids.WorktreeId.operator ==(Aw.Sindri.Core.Ids.WorktreeId left, Aw.Sindri.Core.Ids.WorktreeId right) -> bool
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Find(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Skills.LoadedSkillBlock?
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.RunSkillBlock(Aw.Sindri.Core.Skills.ISkillBlocks! skills) -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Summarize(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockSummary!
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.RunSkillConfig!
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Agent.get -> string?
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Agent.init -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Connections.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Connections.init -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Deconstruct(out string! Skill, out string! Repo, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Inputs, out string? Agent, out System.TimeSpan Timeout, out System.Collections.Generic.IReadOnlyList<string!>! Connections) -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Equals(Aw.Sindri.Core.Graph.Blocks.RunSkillConfig? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Inputs.init -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Repo.get -> string!
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Repo.init -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.RunSkillConfig(string! Skill, string! Repo, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Inputs, string? Agent, System.TimeSpan Timeout, System.Collections.Generic.IReadOnlyList<string!>! Connections) -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Skill.get -> string!
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Skill.init -> void
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Timeout.get -> System.TimeSpan
+Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Timeout.init -> void
+override Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.RunSkillBlocks(Aw.Sindri.Core.Skills.ISkillBlocks! skills) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Outcomes(Aw.Sindri.Core.Skills.SkillBlockManifest! block) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Standard.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Agents.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Kebab(string! name) -> string!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.MaxTimeout.get -> System.TimeSpan
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.Parse(System.Text.Json.Nodes.JsonObject! config) -> Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.RunSkillConfig!>!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.TimeoutProblem(System.Text.Json.Nodes.JsonNode? node) -> string?
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.operator !=(Aw.Sindri.Core.Graph.Blocks.RunSkillConfig? left, Aw.Sindri.Core.Graph.Blocks.RunSkillConfig? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.RunSkillConfig.operator ==(Aw.Sindri.Core.Graph.Blocks.RunSkillConfig? left, Aw.Sindri.Core.Graph.Blocks.RunSkillConfig? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches
+Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard
+Aw.Sindri.Core.Launches.ILaunchFiles.MarkOwnerWaiting(Aw.Sindri.Core.Launch.LaunchId launch, bool waiting) -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.OwnerWaiting(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Skills.SkillLaunch.FileOnly.get -> System.Collections.Generic.IReadOnlySet<string!>?
+Aw.Sindri.Core.Skills.SkillLaunch.FileOnly.init -> void
+const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" -> string!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
+static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
+static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!

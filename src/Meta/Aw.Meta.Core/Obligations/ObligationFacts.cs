@@ -40,6 +40,9 @@ public sealed record ObligationFacts
     /// <summary>The delegations `aw-meta delegate` recorded.</summary>
     public IReadOnlyList<Delegation> Delegations { get; init; } = [];
 
+    /// <summary>The nudges the watch opened for lanes it reported idle (#4913).</summary>
+    public IReadOnlyList<IdleNudge> Nudges { get; init; } = [];
+
     /// <summary>The current time.</summary>
     public required DateTimeOffset Now { get; init; }
 }

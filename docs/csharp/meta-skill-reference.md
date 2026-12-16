@@ -189,6 +189,15 @@ A Claude usage limit stops every lane and your own subagents at once ("You've hi
   (`USAGE RESUME FAILED`, or it was busy or had a draft in its box) needs a nudge: SendMessage it (`aw-meta lane-send` only for a non-Claude lane; it refuses a Claude lane, AW-META-017).
 - When the owner picks a different Claude model for lanes a model limit stopped ("You've hit your Fable limit"): run `aw-meta lane-model <lane> --model <m>` for each of them. It closes the limit menu, switches the lane in place with its context and records the model in `routing.lanes`. Ask the owner first: `/model` also sets the default model for new sessions in `~/.claude/settings.json`.
 
+## Idle lanes
+
+The watch checks each lane against its `idle` limit in the team config (full rules: `docs/csharp/meta.md`, "Idle lanes").
+
+- `LANE IDLE <lane> <N>m`: the lane sat past its limit. `stop-check` holds a `nudge` obligation until you send the lane something. Send the text the obligation prints: SendMessage, or `aw-meta lane-send --lane <lane> --text ...` for a lane on another CLI. Your own words work too: any send to the lane settles it. Never just ask "are you working?". Tell the lane to put an owner question in the owner queue, take its recommended default and keep going.
+- `LANE IDLE? <lane> <N>m ...`: a remote lane whose state can't be read. Check on it; nothing is owed.
+- `LANE IDLE ESCALATED <lane>: ...`: the lane stayed idle through repeated nudges, and the watch put it in the owner queue. Tell the owner.
+- `LANE BUSY <lane>`: the lane works again. Nothing to do.
+
 ## Usage across providers
 
 `aw-meta usage` also shows, per lane, the agent and model it is assigned and what its provider says is left (Codex: 5h and weekly percent used; Claude Code: only the limit stop; Cursor: nothing, shown as unknown). `aw-meta route` turns that into moves, using `routing.equivalents` in the team config (for example opus to gpt-5.5, haiku to gpt-5.4-mini).

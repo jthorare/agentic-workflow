@@ -116,7 +116,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
         {
             var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
-            if (!AntigravityLogin.Configure(login, target, request.Launch))
+            if (!StageAntigravityConfig(login, target, request.Launch))
             {
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
                 return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity MCP settings");
@@ -124,6 +124,21 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         }
 
         return null;
+    }
+
+    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchId launch)
+    {
+        try
+        {
+            var config = login.Handle.Value + "/config";
+            OwnerOnly.EnsureDirectory(config);
+            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, launch));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     // A skill launch's two checks (requires.yaml, and the agent home's SKILL.md against the loaded one) read the agent home this launch uses: a separate login's own folder, else the owner's.

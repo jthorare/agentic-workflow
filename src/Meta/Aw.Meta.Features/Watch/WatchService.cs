@@ -112,8 +112,8 @@ internal sealed class WatchService(IMetaConfig config, WatchPoller poller, IKeyV
             // Advisory: if this can't be kept, a re-armed watch announces a standing LOW again.
             async resources => _ = await values.Set(KvKeys.WatchResources, resources.ToString(), cancellationToken).ConfigureAwait(false),
             Reported(high, cancellationToken),
-            // Advisory: a pane or transcript that can't be read leaves usage out of the poll.
-            async () => await lanes.Usage.Check(team, cancellationToken).ConfigureAwait(false))
+            // Advisory: a pane or transcript that can't be read leaves usage out of the poll. Idle lanes ride on the same call (#4913).
+            async () => [.. await lanes.Usage.Check(team, cancellationToken).ConfigureAwait(false), .. lanes.Idle is null ? [] : await lanes.Idle.Check(team, cancellationToken).ConfigureAwait(false)])
         {
             AllPrs = request.AllPrs,
             EventSink = lanes.Events,

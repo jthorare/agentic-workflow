@@ -1,0 +1,1 @@
+Agent	{"description": "Audit lending", "prompt": "Lane: lending/. Return your candidates in the reply."}
