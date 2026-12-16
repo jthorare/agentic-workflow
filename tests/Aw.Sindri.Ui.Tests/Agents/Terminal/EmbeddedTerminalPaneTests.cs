@@ -18,6 +18,8 @@ namespace Aw.Sindri.Ui.Tests.Agents.Terminal;
 [Lane(TestLane.Integration)]
 public sealed class EmbeddedTerminalPaneTests
 {
+    private static readonly string[] _chrome = ["HeaderName", "Footer", "ListFrame"];
+
     private static void Settle(Window window)
     {
         Dispatcher.UIThread.RunJobs();
@@ -39,28 +41,22 @@ public sealed class EmbeddedTerminalPaneTests
             var before = pane.Attention;
             try
             {
-                window.Show();
-                Settle(window);
-                var shown = pane.Attention;
-                f.View.ClickPane();
-                Settle(window);
-                var typing = pane.Attention;
-                host.IsVisible = false;
-                Settle(window);
-                var hidden = pane.Attention;
-                host.IsVisible = true;
-                Settle(window);
-                var back = pane.Attention;
-                f.View.ClickList();
-                Settle(window);
+                TerminalAttention After(Action step)
+                {
+                    step();
+                    Settle(window);
+                    return pane.Attention;
+                }
 
-                Assert.Equal(TerminalAttention.Hidden, before);   // not in a window yet
+                var (shown, typing) = (After(window.Show), After(f.View.ClickPane));
+                var (hidden, back) = (After(() => host.IsVisible = false), After(() => host.IsVisible = true));
+                _ = After(f.View.ClickList);
+                // Hidden before it is in a window; then each state as the pane shows, takes the keys, hides and shows again; only a change is reported.
                 Assert.Equal(
-                    (TerminalAttention.Visible, TerminalAttention.Focused, TerminalAttention.Hidden, TerminalAttention.Focused),
-                    (shown, typing, hidden, back));
-                Assert.Equal(TerminalAttention.Visible, seen[^1]);
-                Assert.DoesNotContain(seen.Zip(seen.Skip(1)), static pair => pair.First == pair.Second);   // only a change is reported
-                Assert.Equal(TerminalAttention.Visible, pane.Attention);
+                    (TerminalAttention.Hidden, TerminalAttention.Visible, TerminalAttention.Focused, TerminalAttention.Hidden, TerminalAttention.Focused),
+                    (before, shown, typing, hidden, back));
+                Assert.Equal((TerminalAttention.Visible, TerminalAttention.Visible), (seen[^1], pane.Attention));
+                Assert.DoesNotContain(seen.Zip(seen.Skip(1)), static pair => pair.First == pair.Second);
             }
             finally
             {
@@ -145,7 +141,7 @@ public sealed class EmbeddedTerminalPaneTests
                 Assert.Same(pane.PaneDrawing, view.PaneDrawing);
                 Assert.Equal((true, "Can't attach"), (card.IsVisible, title.Text));
                 Assert.Equal((TerminalAttention.Visible, TerminalAttention.Visible), (pane.Attention, seen[^1]));
-                Assert.Empty(pane.GetVisualDescendants().OfType<Control>().Where(static c => c.Name is "HeaderName" or "Footer" or "ListFrame"));   // no chrome inside the pane
+                Assert.DoesNotContain(pane.GetVisualDescendants().OfType<Control>(), static c => c.Name is { } name && _chrome.Contains(name, StringComparer.Ordinal));   // no chrome inside the pane
             }
             finally
             {
