@@ -249,7 +249,7 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" $saved
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" $saved <ids this run already printed for the path>
    ```
 
    - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
@@ -257,6 +257,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    - The ids after the lens's id are the ones the state file already holds for that `path`. The script prints a saved
      id as it is when that id names the same problem, whatever file part it has. So an id saved by an older run is
      kept and never renamed, and Step 8 matches it.
+   - Add the ids the script printed earlier in this run for the same `path`. Two lenses that name one finding two
+     ways then get one id. Merge two findings that got the same id, by the rule of item 2.
    - First drop a line number or a sha from the problem part of the lens's id.
    - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
    - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't

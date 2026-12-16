@@ -233,6 +233,21 @@ got="$(fid id .env.example env-secret-committed)"
 if [ "$got" = env-example-secret-committed ]; then ok; else bad "dotfile id from 'env-secret-committed': got '$got'"; fi
 got="$(fid id .env.example env-example-secret-committed env-secret-committed)"
 if [ "$got" = env-secret-committed ]; then ok; else bad "dotfile saved id without the extension is kept: got '$got'"; fi
+# A problem that starts with the dotfile's short name has two readings (`env` + `var-missing`, or all problem). The
+# second lens gets the first one's id as a known id, and the finding keeps one id in either order.
+first="$(fid id .env.example env-var-missing)"
+got="$(fid id .env.example env-example-env-var-missing "$first")"
+if [ "$got" = "$first" ]; then ok; else bad "dotfile short name in the problem: got '$got', want '$first'"; fi
+first="$(fid id .env.example env-example-env-var-missing)"
+got="$(fid id .env.example env-var-missing "$first")"
+if [ "$got" = "$first" ]; then ok; else bad "dotfile short name in the problem, reverse order: got '$got', want '$first'"; fi
+got="$(fid id a.test.sh a-test-sh-test-missing-quote "$(fid id a.test.sh a-test-missing-quote)")"
+if [ "$got" = a-test-missing-quote ]; then ok; else bad "extension word in the problem: got '$got'"; fi
+# Two problems on one file stay two ids.
+got="$(fid id .env.example env-example-secret-committed env-example-var-missing)"
+if [ "$got" = env-example-secret-committed ]; then ok; else bad "another problem on the same dotfile: got '$got'"; fi
+got="$(fid id .env.example env-secret-committed env-example-var-missing env-example-env-var-missing)"
+if [ "$got" = env-example-secret-committed ]; then ok; else bad "another problem, short file part: got '$got'"; fi
 got="$(fid id .gitignore gitignore-stale-entry)"
 if [ "$got" = gitignore-stale-entry ]; then ok; else bad "dotfile with no extension: got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
