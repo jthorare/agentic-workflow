@@ -328,6 +328,21 @@ got="$(fid id a.py a-x --line 7 a-x-2 a-x)"
 if [ "$got" = a-x ]; then ok; else bad "a saved id that shares a reading comes before a numbered one: got '$got'"; fi
 got="$(fid id a.py a-x --line 7 a-x-2b a-xy-2)"
 if [ "$got" = a-x ]; then ok; else bad "saved ids that only look numbered are not reused: got '$got'"; fi
+# A problem slug that ends in `-<digits>` is written without that dash in a new id, so a saved `a-missing-http2` is
+# never read as `missing-http` numbered. Run 1 found only `missing-http-2` on line 9; run 2 finds `missing-http` on
+# line 3 first, then `missing-http-2` again: each keeps its own id.
+got="$(fid id a.py missing-http-2 --line 9 --seen --other)"
+if [ "$got" = a-missing-http2 ]; then ok; else bad "problem ending in digits, new form: got '$got'"; fi
+got="$(fid id a.py x-v-10)"
+if [ "$got" = a-x-v10 ]; then ok; else bad "problem ending in two digits, new form: got '$got'"; fi
+got="$(fid id a.py a-missing-http --line 3 a-missing-http2 --seen --other)"
+if [ "$got" = a-missing-http ]; then ok; else bad "shorter problem does not take the new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http-2 --line 9 a-missing-http2 --seen a-missing-http@3 --other)"
+if [ "$got" = a-missing-http2 ]; then ok; else bad "problem ending in digits keeps its saved new-form id: got '$got'"; fi
+got="$(fid id a.py a-missing-http --line 9 a-missing-http2 --seen a-missing-http2@9)"
+if [ "$got" = a-missing-http ]; then ok; else bad "two problems on one line stay apart: got '$got'"; fi
+got="$(fid id a.py missing-http-2 a-missing-http-2)"
+if [ "$got" = a-missing-http-2 ]; then ok; else bad "old-form saved id is kept as it is: got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?

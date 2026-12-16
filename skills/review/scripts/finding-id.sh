@@ -138,16 +138,28 @@ case "$cmd" in
         ;;
       *) stem="$(slug "${name%%.*}")" ;;
     esac
+    problem_form() { # problem [new] -> the problem as it is, or with `new`: a last `-<digits>` loses its dash
+      local p="$1" n
+      if [ "${2:-}" = new ]; then
+        case "$p" in
+          ?*-[0-9]*)
+            n="${p##*-}"
+            case "$n" in *[!0-9]*) ;; *) p="${p%-*}$n" ;; esac
+            ;;
+        esac
+      fi
+      printf '%s' "$p"
+    }
     # Longest first: `whole` starts with `fs`, `fs` with `noext` (a dotfile only) and `noext` with `stem`.
-    readings() { # lens id -> one id per reading, a line each: every file part it starts with cut, then nothing cut
+    readings() { # lens id [new] -> one id per reading, a line each: every file part it starts with cut, then nothing cut
       local part
       for part in "$whole" "$fs" "$noext" "$stem"; do
         [ -n "$part" ] || continue
         case "$1" in
-          "$part"-?*) printf '%s\n' "$fs-${1#"$part"-}" ;;
+          "$part"-?*) printf '%s\n' "$fs-$(problem_form "${1#"$part"-}" "${2:-}")" ;;
         esac
       done
-      printf '%s\n' "$fs-$1"
+      printf '%s\n' "$fs-$(problem_form "$1" "${2:-}")"
     }
     known_readings() { # finished id -> its own readings, and those of each lens id it could have come from
       local part from problem
@@ -175,7 +187,23 @@ case "$cmd" in
         esac
       done
     }
+    # `fresh` holds the readings in the new form, the only form rule 3 and rule 4 build. `mine` holds the readings as
+    # the lens wrote them, then the fresh ones that differ, so a saved id in either form still shares a reading.
+    fresh="$(readings "$lens" new)"
     mine="$(readings "$lens")"
+    while IFS= read -r r; do
+      case "
+$mine
+" in
+        *"
+$r
+"*) ;;
+        *) mine="$mine
+$r" ;;
+      esac
+    done <<EOF2
+$fresh
+EOF2
     shares() { # finished id -> 0 when one of its readings is one of this lens id's
       local r
       while IFS= read -r r; do
@@ -239,12 +267,12 @@ EOF2
     done <<EOF2
 $saved
 EOF2
-    first="${mine%%
+    first="${fresh%%
 *}" answer=""
     while IFS= read -r r; do
       if free "$r"; then answer="$r"; break; fi
     done <<EOF2
-$mine
+$fresh
 EOF2
     if [ -z "$answer" ]; then
       n=2
