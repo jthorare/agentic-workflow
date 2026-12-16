@@ -28,7 +28,7 @@ internal sealed class SkillsDoctorChecks(ISkillBlocks blocks) : IDoctorChecks
         var onDisk = blocks.LoadFolder(blocks.Folder).Loaded.ToDictionary(static b => b.Manifest.Name, static b => b.ManifestHash, StringComparer.Ordinal);
         rows.AddRange(loaded.Loaded
             .Where(b => !onDisk.TryGetValue(b.Manifest.Name, out var hash) || !string.Equals(hash, b.ManifestHash, StringComparison.Ordinal))
-            .Select(static b => new DoctorCheck(Block, CheckState.Warn, $"{b.Manifest.Name} changed on disk since sindri started", $"restart sindri to load it, then sindri recipe approve each recipe that uses it ({b.Path})")));
+            .Select(static b => new DoctorCheck(Block, CheckState.Warn, $"{b.Manifest.Name} changed on disk since sindri started", $"restart sindri to load it; a run_skill node reads the new manifest on its next run ({b.Path})")));
         if (rows.Count == 0)
         {
             rows.Add(new DoctorCheck(Folder, CheckState.Ok, loaded.Loaded.Count == 0 ? "no skill blocks in the folder" : $"{loaded.Loaded.Count} skill blocks loaded", Fix: null));
