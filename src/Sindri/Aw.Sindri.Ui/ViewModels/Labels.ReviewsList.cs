@@ -138,7 +138,11 @@ internal static partial class Labels
 
     /// <summary>The page when a read failed: the reason follows.</summary>
     internal static string ReviewsFailed(Error error) =>
-        "Couldn't read your PRs just now. " + (error.Code is "SND-UI-001" or "SND-UI-002" ? "Sindri isn't answering. Try again in a moment." : Capitalised(error.Message));
+        "Couldn't read your PRs just now. " + (SindriDown(error.Code) ? "Sindri isn't answering. Try again in a moment." : Capitalised(error.Message));
+
+    /// <summary>True for the codes that mean Sindri isn't running or doesn't answer (SND-UI-001, SND-UI-002); an answer the app can't read is not one.</summary>
+    private static bool SindriDown(string code) =>
+        string.Equals(code, "SND-UI-001", StringComparison.Ordinal) || string.Equals(code, "SND-UI-002", StringComparison.Ordinal);
 
     /// <summary>The Required column of a row whose project names no checks.</summary>
     internal const string ReviewsRequiredNone = "No required checks";

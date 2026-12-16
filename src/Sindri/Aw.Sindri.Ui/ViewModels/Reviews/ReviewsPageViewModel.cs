@@ -111,9 +111,6 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     /// <summary>The Waiting on you group's size: the tab's badge and Home's line.</summary>
     public int WaitingCount { get; private set => Set(ref field, value); }
 
-    /// <summary>The last read's failure line; empty when the last read worked.</summary>
-    public string Error { get; private set => Set(ref field, value); } = string.Empty;
-
     /// <summary>The login prompt's failure under the field (the server's detail); empty when there is none.</summary>
     public string LoginError { get; private set => Set(ref field, value); } = string.Empty;
 

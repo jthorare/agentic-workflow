@@ -8,6 +8,9 @@ internal sealed partial class ReviewsPageViewModel
 
     private void ShowStale(Api.Reviews.ReviewStaleView? stale) => (StaleText, StaleDetail) = (stale?.Text, stale?.Code);
 
+    /// <summary>The last read's failure line; empty when the last read worked.</summary>
+    public string Error { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>The failed read's code and the served detail, for the error line's tooltip; null when the last read worked.</summary>
     public string? ErrorDetail { get; private set => Set(ref field, value); }
 }
