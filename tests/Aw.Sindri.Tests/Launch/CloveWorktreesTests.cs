@@ -29,8 +29,7 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
         _ = Directory.CreateDirectory(_temp.Path);
         _log = Path.Combine(_temp.Path, "clove.log");
         _stub = Path.Combine(_temp.Path, "clove");
-        await File.WriteAllTextAsync(_stub, Stub(_log, moveTo: null), Token);
-        File.SetUnixFileMode(_stub, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _ = ExecutableScript.Write(_stub, Stub(_log, moveTo: null), "/usr/bin/env bash");
     }
 
     public ValueTask DisposeAsync()
@@ -40,12 +39,11 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    // The stub: 'new' makes a git worktree at --path (or at moveTo, to fake clove choosing its own folder) on the branch after '--' at --base and prints {"path":...}; 'remove' only logs.
+    // The stub's body (ExecutableScript.Write adds the bash shebang): 'new' makes a git worktree at --path (or at moveTo, to fake clove choosing its own folder) on the branch after '--' at --base and prints {"path":...}; 'remove' only logs.
     private static string Stub(string log, string? moveTo)
     {
         string[] lines =
         [
-            "#!/usr/bin/env bash",
             $"printf '%s\\n' \"$*\" >> '{log}'",
             "dir=$2; shift 2",
             "verb=$1; shift",
@@ -83,7 +81,7 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
     public async Task A_clone_clove_put_elsewhere_is_SND_WT_002_and_left_as_it_is()
     {
         var elsewhere = Path.Combine(_temp.Path, "clove-root", "feat-x");
-        await File.WriteAllTextAsync(_stub, Stub(_log, elsewhere), Token);
+        _ = ExecutableScript.Write(_stub, Stub(_log, elsewhere), "/usr/bin/env bash");
 
         var made = await Clove().Create(new WorktreeRequest(_repo.Path, await Head(), "feat/x", Path.Combine(_temp.Path, "asked", "feat-x")), Token);
 
