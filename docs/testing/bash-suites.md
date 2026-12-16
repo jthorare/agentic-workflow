@@ -119,6 +119,7 @@ bash scripts/tests/system-design-video.test.sh   # skills/system-design-video/sc
 bash scripts/tests/dotnet-verify-packages.test.sh
 bash scripts/tests/sindri-prove.test.sh
 bash scripts/tests/evidence-one-path.test.sh   # cutover §3.4: Playwright only in src/Evidence, SKILL.md runs checks only through ui-evidence verbs
+bash scripts/tests/evidence-select.test.sh   # skills/_shared/scripts/evidence-select.sh (issue 5000): `pick` on scratch verification roots returns only a run folder whose pack.json (or comparison-report.json) names the PR: pr decides alone (number, #N, PR link), else branch equals the head branch, else head is 7+ hex characters that start the head sha; a newer pack of another PR, a pack with none of the fields, a non-JSON record and an empty root give nothing; usage exit 2; `stamp` on a scratch repo with a stub gh (open PR, no PR, detached HEAD, no repository); review, shipRelease, bugHunt and evidence-pack.md call `pick`, no skill takes the newest run folder for a PR, and the six verify-* and design-verify-* producers call `stamp`
 bash scripts/tests/bugfix-worktree-sweep.test.sh   # #1992: skills/bugFixOrchestrator removes worktrees only outside a meta lane; a lane asks meta for aw-meta worktree-sweep
 bash scripts/tests/executable-script.test.sh   # tests that write a shell script and run it go through ExecutableScript.Write (ETXTBSY, #1251): a test .cs file with a `#!` line and a hand-set exec bit fails
 bash scripts/tests/sindri-ui-fixture.test.sh
