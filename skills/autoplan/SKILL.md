@@ -54,9 +54,12 @@ Where things go (`rounds.sh paths <plan>` prints them):
    ```bash
    SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
    source "$SHARED_DIR/repo-slug.sh"
-   ROUNDS="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh"
-   bash "$ROUNDS" start "<plan>"          # add --fresh or --round N when given
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan"
+   bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/rounds.sh || exit 3
+   bash "$S/scripts/rounds.sh" start "<plan>"          # add --fresh or --round N when given
    ```
+
+   If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: dispatch no lens, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
    It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. Exit 1 means round N already finished: start the next one.
 

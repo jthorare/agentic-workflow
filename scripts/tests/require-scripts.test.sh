@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for skills/_shared/require-scripts.sh, and for the check in scripts/check-skill-requires.sh that every script a
-# SKILL.md runs as `$S/<path>` is named in a require-scripts.sh call (issue #4993).
+# SKILL.md runs from its own toolkit directory (`$S/<path>`, another variable set to that directory, or the full path) is
+# named in a require-scripts.sh call (issues #4993, #5002).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/test-grep.sh"
 
@@ -80,6 +81,11 @@ expect_out "the finding names the file and the script" '^skills/demo/SKILL\.md: 
 T="$(planted with-call "$SET_S"$'\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go')"
 check "$T"; expect_rc "the call that names the script passes" 0
 
+# A $S/<path> run must name <path> whole: a call that names only its file name stops every run (exit 3), so it fails here.
+T="$(planted tail-name "$SET_S"$'\n'"$CALL"$' run.sh || exit 3\nbash "$S/scripts/run.sh" go')"
+check "$T"; expect_rc "a call that names only the file name of a \$S/<path> run fails" 1
+expect_out "the finding names the full path" 'call names scripts/run\.sh'
+
 T="$(planted other-name "$SET_S"$'\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\npython3 "$S/scripts/build.py" x\nRun `node "$S/scripts/draw.mjs"` last.')"
 check "$T"; expect_rc "a call that names one script of three fails" 1
 expect_out "the fenced script is named" 'call names scripts/build\.py'
@@ -94,6 +100,43 @@ check "$T"; expect_rc "S as the scripts directory: the bare file name is the pat
 
 T="$(planted not-scripts "$SET_S"$'\n''TOKENS="$S/assets/tokens.json"; cp "$S/templates/page.html" "$SD/tdd.html"; ls "$SD/build.sh"')"
 check "$T"; expect_rc "data files under \$S and scripts under another variable are not findings" 0
+
+echo "other variable names and full paths (#5002)"
+TK='${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}'
+SET_SCRIPTS="SCRIPTS=\"$TK/skills/demo/scripts\""
+SET_SKILL="SKILL=\"$TK/skills/demo\""
+
+T="$(planted var-no-call "$SET_SCRIPTS"$'\n''Run `bash "$SCRIPTS/proof.sh" <n>` first.')"
+check "$T"; expect_rc "a script under another variable set to the skill's scripts folder, without the call, fails" 1
+expect_out "the finding names the variable and the script" '^skills/demo/SKILL\.md: runs \$SCRIPTS/proof\.sh but no skills/_shared/require-scripts\.sh call names proof\.sh'
+
+T="$(planted var-with-call "$SET_SCRIPTS"$'\n''bash "'"$TK"'/skills/_shared/require-scripts.sh" "$SCRIPTS" proof.sh || exit 3'$'\n''bash "$SCRIPTS/proof.sh" 1')"
+check "$T"; expect_rc "the call that names it passes" 0
+
+T="$(planted var-unquoted "$SET_SKILL"$'\n''bun $SKILL/whiteboard/render.ts in out'$'\n''${SKILL}/scripts/doctor.sh')"
+check "$T"; expect_rc "unquoted and braced uses of a variable set to the skill folder fail" 1
+expect_out "the unquoted script is named" '^skills/demo/SKILL\.md: runs \$SKILL/whiteboard/render\.ts but .* call names whiteboard/render\.ts'
+expect_out "the braced script is named" '^skills/demo/SKILL\.md: runs \$SKILL/scripts/doctor\.sh but .* call names scripts/doctor\.sh'
+
+T="$(planted full-path-no-call 'bash "'"$TK"'/skills/demo/scripts/rounds.sh" check out.md')"
+check "$T"; expect_rc "a script run by its full toolkit path, without the call, fails" 1
+expect_out "the finding names the skill folder and the script" '^skills/demo/SKILL\.md: runs skills/demo/scripts/rounds\.sh but .* call names scripts/rounds\.sh'
+
+T="$(planted full-path-file-var 'ROUNDS="'"$TK"'/skills/demo/scripts/rounds.sh"'$'\n''bash "$ROUNDS" start plan')"
+check "$T"; expect_rc "a variable that holds the script's full path, without the call, fails" 1
+expect_out "the script is named" 'call names scripts/rounds\.sh'
+
+T="$(planted full-path-with-call "$SET_S"$'\n'"$CALL"$' scripts/rounds.sh || exit 3\nbash "$S/scripts/rounds.sh" start plan\nLater: `bash "'"$TK"'/skills/demo/scripts/rounds.sh" finish plan 1`.')"
+check "$T"; expect_rc "a full path whose script the call names passes" 0
+
+T="$(planted full-path-scripts-dir 'S="'"$TK"'/skills/demo/scripts"'$'\n'"$CALL"$' prepare.sh || exit 3\nbash "$S/prepare.sh"\nbash "'"$TK"'/skills/demo/scripts/prepare.sh" again')"
+check "$T"; expect_rc "a full path passes when the call names its last part (S is the scripts folder)" 0
+
+T="$(planted full-path-wrong-tail "$SET_S"$'\n'"$CALL"$' epare.sh other/prepare.sh || exit 3\nbash "'"$TK"'/skills/demo/scripts/prepare.sh"')"
+check "$T"; expect_rc "a name that is not a whole trailing path does not count" 1
+
+T="$(planted other-skill 'SD_SKILL="'"$TK"'/skills/other"'$'\n''SHARED_DIR="'"$TK"'/skills/_shared"'$'\n''DEMO2="'"$TK"'/skills/demo2/scripts"'$'\n''bash "$SD_SKILL/scripts/draw.mjs"; source "$SHARED_DIR/repo-slug.sh"; bash "$DEMO2/run.sh"; bash "'"$TK"'/skills/other/scripts/x.sh"')"
+check "$T"; expect_rc "scripts of another skill or of _shared are not findings" 0
 
 echo "the real tree"
 check "$REPO"; expect_rc "every real skill names the scripts it runs" 0
