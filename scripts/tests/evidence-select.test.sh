@@ -131,6 +131,17 @@ mkdir -p "$T/stale-proof/s1"
 printf -- '---\npr: 12\nhead: %s (old)\n---\ntext\n' "$HEAD_A" > "$T/stale-proof/s1/evidence.md"
 bash "$SEL" pick --root "$T/stale-proof" --record evidence.md --pr 12 --head "$HEAD_B" > /dev/null 2> "$T/stale.err"
 expect "the stale note for an evidence.md record" "$(cat "$T/stale.err")" "evidence-select: stale: $T/stale-proof/s1 was recorded at $HEAD_A, the caller asks at $HEAD_B"
+# Issue 5093: the same commit, written with a different length or case, is not stale.
+R="$T/same/verification"
+pack "$R" full 202612161000 "{\"pr\":12,\"head\":\"$HEAD_B\"}"
+bash "$SEL" pick --root "$R" --pr 12 --head "bbbbbbb2" > /dev/null 2> "$T/stale.err"
+expect "no stale note when the caller's short head starts the pack's" "$(cat "$T/stale.err")" ""
+bash "$SEL" pick --root "$R" --pr 12 --head "$(printf '%s' "$HEAD_B" | tr 'a-f' 'A-F')" > /dev/null 2> "$T/stale.err"
+expect "no stale note for an upper-case caller head" "$(cat "$T/stale.err")" ""
+R="$T/nothex/verification"
+pack "$R" unk 202612161000 '{"pr":12,"head":"unknown"}'
+bash "$SEL" pick --root "$R" --pr 12 --head "$HEAD_B" > /dev/null 2> "$T/stale.err"
+expect "no stale note when the pack's head is not hex" "$(cat "$T/stale.err")" ""
 
 # 5. What the caller knows. A pack with only a branch can't match a caller that knows only the number, and a pack that
 #    names a PR can't match a caller with no number.

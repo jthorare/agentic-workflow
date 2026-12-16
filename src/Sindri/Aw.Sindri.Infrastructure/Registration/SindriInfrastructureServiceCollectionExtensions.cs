@@ -143,6 +143,8 @@ public static class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton(CreateSecretPointers(environment))
             .AddSingleton<ITrackedFiles, GitTrackedFiles>()
             .AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
+            .AddSingleton<IWorktreeRegistry>(static sp => new FileWorktreeRegistry(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "worktrees", "registry.json")))   // D13: the worktrees 'sindri worktree' made, a file under <home>/worktrees
+            .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
             .AddSingleton<IWorkflowStore, SqliteWorkflowStore>()    // workflow graphs and their revisions (#2258, PR 5): workflow and workflow_revision in ledger.db
             .AddSingleton<IWorkflowRunStore, SqliteWorkflowRunStore>()    // workflow runs and node runs (#2258, PR 6): workflow_run and workflow_node_run in ledger.db
             .AddSingleton<IFrozenRunBudgets, SqliteFrozenRunBudgets>()    // the token budget a run started with (#4550): workflow_run.token_budget

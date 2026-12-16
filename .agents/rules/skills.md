@@ -201,7 +201,7 @@ Every skill name and description a provider loads costs tokens in every session,
 |------|------|--------|
 | `core` | always | Review, debugging, planning, verification, shipping, the C# scaffolds, `meta`, `judge`, plus `bootstrap` (35 + `bootstrap`) |
 | `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members (14) |
-| `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin: off means setup removes that MCP registration from every provider |
+| `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
 | `extra` | `--with-all` | Rarely used skills: `bugReport`, `ui-before-after` (2) |
 | `external` | `--with-external`, `--with-design` | The fetched packs: impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk. Off means they are not fetched either |
 

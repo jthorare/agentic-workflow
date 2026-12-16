@@ -26,6 +26,7 @@ public sealed class WriteAttributionTests
     // Write routes ("METHOD /route/template") this check skips, each with the reason; only a route that writes no ledger event belongs here.
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
+        ["POST /sindri/worktrees/sweep"] = "the person's only (D13): a launched session gets SND-AUTH-002 and appends nothing; SweepWorktreesTests covers the person's sweep",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
         ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
@@ -64,6 +65,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/memories"] = "the store row carries the caller (MemoryInfo.CreatedBy, CreateMemoryService.cs:30); proven by MemoryReadsAndCreateTests.A_launched_session_creating_a_memory_is_its_creator",
         ["POST /sindri/memories/{name}/facts"] = "the store row carries the caller (MemoryFact.WrittenBy, WriteMemoryFactService.cs); proven by WriteMemoryFactTests.A_launched_session_writing_a_fact_is_its_writer_whatever_the_request_says (#2460)",
         ["POST /sindri/resources/purge"] = AuditOnlyReason,
+        ["POST /sindri/worktrees"] = "the tracked record carries the caller (ManagedWorktree.Owner, CreateWorktreeService); proven by CreateWorktreeTests.A_launched_session_owns_what_it_creates",
+        ["DELETE /sindri/worktrees/{worktreeId}"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/start"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/stop"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/pause"] = AuditOnlyReason,
