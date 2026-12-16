@@ -1,0 +1,1 @@
+Bash	{"command": "SHARED_DIR=x; source \"$SHARED_DIR/repo-slug.sh\"; PATCH=\"$AW_DIR/releases/sync-docs.patch\"; { git log v0.3.0..HEAD; git diff v0.3.0..HEAD; } > \"$PATCH\"; git diff --stat v0.3.0..HEAD"}
