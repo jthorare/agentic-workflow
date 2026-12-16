@@ -1,7 +1,7 @@
 ---
 name: planDesignReview
 description: "Use when a plan or feature spec needs a UX check before any building: screens, flows, loading, empty and error states, accessibility, copy tone. Rates five design dimensions 1-5 and fills a surface-by-state coverage table from the plan text. Not for a running UI, and not for API or developer-experience review."
-argument-hint: "[plan-path] [--output <path>] [--slim]"
+argument-hint: "[plan-path] [--output <path>] [--slim] [--prior-findings <path>] [--diff <path>]"
 allowed-tools: Bash(git *), Bash(ls *), Bash(mkdir *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 
@@ -28,12 +28,16 @@ Reads a plan directory's design-relevant docs (auto-discovers latest if no arg) 
   ```
   (falls back to the newest legacy single-file plan — see the shared snippet)
 - From the plan dir, per the `_shared/plan-layout.md` reader matrix: `plan.md` + **`design-brief.md`** (the doc written for the design team — the primary source for this lens) + `product.md` (legacy alias `requirements.md` only if product.md is absent)
-- `--output <path>` (optional) — explicit output file path. `/autoplan` passes `--output <feature-dir>/design-review.md`.
+- `--output <path>` (optional) — explicit output file path. `/autoplan` passes `--output <round-dir>/design-review.md`.
 - `--slim` (optional) — compact output: Inputs available, Ratings, coverage tables, and verdict only
+- `--prior-findings <path>` (optional) — the findings still open for this lens from the last `/autoplan` round. Turns on delta mode.
+- `--diff <path>` (optional) — `plan.diff`, the plan's changes since that round. Turns on delta mode.
 - `.impeccable.md` from project root (if missing: Brand/voice dimension is N/A)
 - `design-tokens.json` from project root (if missing: note in report)
 
 ## Steps
+
+**Summary header and delta mode** (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/plan-delta.md`): every review file opens with its summary header. With `--prior-findings` or `--diff`, read that file and write its delta review in place of Steps 3 to 6. Resolve the plan and the output path as usual.
 
 1. Resolve the plan path via the Inputs block. Resolve the output path: `--output` verbatim if provided; otherwise `$AW_DIR/plans/<feature>/design-review.md` (where `<feature>` is the parent dir name of the resolved plan.md).
 2. Read `plan.md`, `design-brief.md`, `product.md`, `.impeccable.md` (if present), `design-tokens.json` (if present). Record presence/absence of each in the `## Inputs available` table — **an absent input makes its dependent dimension `N/A — missing <input>`, never a number.**
@@ -47,6 +51,8 @@ Reads a plan directory's design-relevant docs (auto-discovers latest if no arg) 
 5. Derive the verdict — rule-based per `_shared/severity.md`: any dimension ≤2 or any CRITICAL finding ⇒ BLOCKED; any dimension = 3 or any HIGH finding ⇒ NEEDS_WORK; otherwise PASS. N/A dimensions don't score but are listed.
 6. Write to the resolved output path. Ensure the parent dir exists with `mkdir -p`. Structure:
    ```markdown
+   <summary header per `_shared/plan-delta.md`, lens: planDesignReview>
+
    # Plan Design Review — <feature>
    
    **Plan:** <relative path>
@@ -100,7 +106,7 @@ Reads a plan directory's design-relevant docs (auto-discovers latest if no arg) 
 ## Outputs
 
 - Default: `$AW_DIR/plans/<feature>/design-review.md`
-- When `--output <path>` is supplied: that exact path (used by `/autoplan` for canonical placement inside the feature dir)
+- When the caller passes `--output <path>`: that exact path (`/autoplan` passes a path in its round folder)
 
 ## Next steps
 

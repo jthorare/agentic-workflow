@@ -1,1 +1,2 @@
-{}
+bins: [jq, diff]
+skills: [productReview, archReview, planDesignReview, planDevexReview, cso, system-design]
