@@ -35,6 +35,11 @@
 #   The answer is the first of rules 1 to 3 that applies, and rule 4 then checks it:
 #   A known id is numbered for LENS_ID when it is one of LENS_ID's readings with `-<n>` behind it (`a-x-2` for
 #   `a-x`). Rule 3 and rule 4c make such ids, and they share no reading with the lens id they came from.
+#   So no NEW id may end in `-<digits>` any other way: rules 3 and 4 build the problem part with the dash before each
+#   trailing number group dropped (`missing-http-2` -> `missing-http2`, `missing-tls-1-2` -> `missing-tls12`). The
+#   lens's own form is still a reading, so a saved id in the old form (`a-missing-http-2`) keeps matching its finding.
+#   The one gap: in a state file written before this rule, a saved old-form `a-x-2` can be read as numbered for a
+#   lens id `x` that comes first in the run. That can happen once per such finding: its next id is in the new form.
 #   1. A seen id on line N that shares a reading, or is numbered for LENS_ID. Two lenses named one finding two
 #      ways, and it keeps one id.
 #      On purpose: two real problems on the SAME line whose readings overlap merge into one id within a run. A
@@ -138,15 +143,18 @@ case "$cmd" in
         ;;
       *) stem="$(slug "${name%%.*}")" ;;
     esac
-    problem_form() { # problem [new] -> the problem as it is, or with `new`: a last `-<digits>` loses its dash
+    problem_form() { # problem [new] -> the problem as it is, or with `new`: each trailing `-<digits>` loses its dash
       local p="$1" n
       if [ "${2:-}" = new ]; then
-        case "$p" in
-          ?*-[0-9]*)
-            n="${p##*-}"
-            case "$n" in *[!0-9]*) ;; *) p="${p%-*}$n" ;; esac
-            ;;
-        esac
+        while :; do
+          case "$p" in
+            ?*-[0-9]*)
+              n="${p##*-}"
+              case "$n" in *[!0-9]*) break ;; *) p="${p%-*}$n" ;; esac
+              ;;
+            *) break ;;
+          esac
+        done
       fi
       printf '%s' "$p"
     }
