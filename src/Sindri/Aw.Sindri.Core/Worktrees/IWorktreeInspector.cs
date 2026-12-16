@@ -23,7 +23,7 @@ public interface IWorktreeInspector
     public ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Why a remove would drop commits nobody else holds: the commits of the tree's HEAD that its upstream branch lacks or, with no upstream, that are in none of origin/main, origin/master, main and master.
+    /// Why a remove would drop commits nobody else holds: the commits of the tree's HEAD that its upstream branch lacks or, with no upstream, that are in no remote branch and in none of main and master.
     /// A clove clone answers null: clove's own remove counts them.
     /// </summary>
     /// <param name="worktree">The tracked record.</param>

@@ -92,7 +92,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var upstream = await GitProcess.Run(worktree.Path, ["rev-parse", "--verify", "--quiet", "@{u}^{commit}"], cancellationToken).ConfigureAwait(false);
         string[] count = upstream.Exit == 0
             ? ["rev-list", "--count", "@{u}..HEAD"]
-            : ["rev-list", "--count", "--ignore-missing", "HEAD", "--not", .. _mains];
+            : ["rev-list", "--count", "--ignore-missing", "HEAD", "--not", .. _mains, "--remotes"];   // why: 'git push origin <branch>' without -u sets no upstream, and the remote branch holds the commits all the same
         var counted = await GitProcess.Run(worktree.Path, count, cancellationToken).ConfigureAwait(false);
         if (counted.Exit != 0 || !int.TryParse(counted.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var commits))
         {
@@ -104,7 +104,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             return null;
         }
 
-        var where = upstream.Exit == 0 ? "its upstream branch does not hold" : "no upstream branch and no main branch holds";
+        var where = upstream.Exit == 0 ? "its upstream branch does not hold" : "no remote branch and no main branch holds";
         return string.Create(CultureInfo.InvariantCulture, $"it has {commits} commit{(commits == 1 ? string.Empty : "s")} {where}; push them first");
     }
 
