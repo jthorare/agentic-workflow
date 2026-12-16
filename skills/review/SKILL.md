@@ -273,8 +273,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
-   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
-   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
    ```
 
