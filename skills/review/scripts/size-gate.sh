@@ -40,14 +40,41 @@ MANIFEST_RE='(^|/)(package\.json|[^/]*\.csproj|go\.mod|Cargo\.toml|pyproject\.to
 declare -A RISK=()
 total=0 files=0 tests=0 source_lines=0 ui=0 backend=0 arch=0
 SOURCE_PATHS=()
+# One pass over the unified diff. Prints `F<TAB>path` at each file, then `+<TAB>line` per added line and `-` per removed
+# line. Header lines count only outside a hunk: the `@@` counts say how many body lines follow, so a content line like
+# `++ x` (shown as `+++ x`) or `-- y` is never a header. Paths come from `+++ b/` (`--- a/` for a deleted file), minus
+# the trailing tab and any quotes, so a space or a quoted non-ASCII path survives.
+PATCH_AWK='
+function clean(x) { sub(/\t.*$/, "", x); gsub(/^"|"$/, "", x); if (x ~ /^[ab]\//) x = substr(x, 3); return x }
+function hunkn(x) { return (x == "") ? 1 : x + 0 }
+/^diff --git / && ro <= 0 && rn <= 0 { old = ""; next }
+ro <= 0 && rn <= 0 && /^--- / { old = clean(substr($0, 5)); next }
+ro <= 0 && rn <= 0 && /^\+\+\+ / { n = clean(substr($0, 5)); if ($0 ~ /^\+\+\+ \/dev\/null/) n = old; print "F\t" n; next }
+ro <= 0 && rn <= 0 && /^@@ / {
+  if (match($0, /-[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 1, RLENGTH - 1); split(t, o, ","); ro = hunkn(o[2]) }
+  if (match($0, /\+[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 1, RLENGTH - 1); split(t, w, ","); rn = hunkn(w[2]) }
+  next
+}
+ro > 0 || rn > 0 {
+  c = substr($0, 1, 1)
+  if (c == "+") { rn--; print "+\t" substr($0, 2) }
+  else if (c == "-") { ro--; print "-\t" substr($0, 2) }
+  else if (c == "\\") { }
+  else { ro--; rn-- }
+  next
+}
+# Outside any hunk (a hand-made patch with no @@ lines): a plain +/- line still counts.
+/^\+/ { print "+\t" substr($0, 2); next }
+/^-/ { print "-\t" substr($0, 2) }'
+
 patch_counts() { # path -> "add del" counted in that file's section of the patch
-  awk -v want="$1" '
-    /^diff --git / { p = $NF; sub(/^b\//, "", p); on = (p == want); next }
-    /^(\+\+\+|---) / { next }
-    on && /^\+/ { a++ }
-    on && /^-/ { d++ }
-    END { print a + 0, d + 0 }
-  ' "$PATCH"
+  local want="${1#\"}"; want="${want%\"}"
+  WANT="$want" awk "$PATCH_AWK" "$PATCH" | WANT="$want" awk -F'\t' '
+    BEGIN { want = ENVIRON["WANT"] }  # not -v: awk would turn \303 into a byte
+    $1 == "F" { on = ($2 == want); next }
+    on && $1 == "+" { a++ }
+    on && $1 == "-" { d++ }
+    END { print a + 0, d + 0 }'
 }
 while IFS=$'\t' read -r add del path; do
   if [ -z "${path:-}" ]; then
@@ -73,11 +100,10 @@ while IFS=$'\t' read -r add del path; do
 done < "$STAT"
 
 # Added lines of non-test, non-doc files only.
-ADDED="$(awk -v test_re="$TEST_RE" -v doc_re="$DOC_RE" '
-  /^diff --git / { p = $NF; sub(/^b\//, "", p); keep = !(p ~ test_re || p ~ doc_re); next }
-  /^\+\+\+ / { next }
-  keep && /^\+/ { print substr($0, 2) }
-' "$PATCH")"
+ADDED="$(awk "$PATCH_AWK" "$PATCH" | awk -F'\t' -v test_re="$TEST_RE" -v doc_re="$DOC_RE" '
+  $1 == "F" { keep = !($2 ~ test_re || $2 ~ doc_re); next }
+  keep && $1 == "+" { print substr($0, 3) }
+')"
 
 has() { printf '%s\n' "$ADDED" | grep -Eqi -- "$1"; }
 has '\b(create|alter|drop)\s+(table|index|column)|add_column|remove_column|migrationbuilder' && RISK[migration]=1
