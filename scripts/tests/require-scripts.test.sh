@@ -153,6 +153,13 @@ check "$T"; expect_rc "a call inside a bash fence passes" 0
 T="$(planted_raw shared-dir-call 'SHARED_DIR="'"$TK"'/skills/_shared"'$'\n'"$SET_S"$'\n\n```bash\nbash "$SHARED_DIR/require-scripts.sh" "$S" scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
 check "$T"; expect_rc "a call through \$SHARED_DIR passes" 0
 
+# A ```json fence is a fence but not a bash one: its closer must not read as a bash opener (review of #5101).
+T="$(planted_raw json-then-call "$SET_S"$'\n\n```json\n{}\n```\n\n```bash\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
+check "$T"; expect_rc "a json fence above a real call keeps the call a call" 0
+
+T="$(planted_raw json-then-prose "$SET_S"$'\n\n```json\n{}\n```\nRun `bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/run.sh` first.\n\n```bash\nbash "$S/scripts/run.sh" go\n```')"
+check "$T"; expect_rc "a prose call after a json fence is still prose" 1
+
 echo "the real tree"
 check "$REPO"; expect_rc "every real skill names the scripts it runs" 0
 
