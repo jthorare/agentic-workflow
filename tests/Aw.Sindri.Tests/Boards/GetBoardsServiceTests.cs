@@ -32,6 +32,7 @@ public sealed class GetBoardsServiceTests
         var profile = new SindriProfile(1, "thor", Review: new PrReviewSettings(Login: "thor"));
         _h.Slice.Profiles.Live = new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml");
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Work", ["Todo", "In Review", "Done"], Repo: null));
+        _h.Slice.Clock.Advance(TimeSpan.FromHours(30));   // the PR is idle past the default 24 h, so the radar counts it
         _ = _facts.With(new ReviewFactsSnapshot([BoardPulls.Open(7)], new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
     }
 
@@ -57,6 +58,7 @@ public sealed class GetBoardsServiceTests
         var composed = read.Value.Board;
         Assert.NotNull(composed);
         _ = Assert.Single(composed.PrOnly);
+        Assert.Equal(1, composed.LeftBehind);
     }
 
     [Fact, Trait("Lane", "unit")]
