@@ -1,0 +1,1 @@
+Bash	{"command": "gh api \"repos/$O/$R/issues/$N/comments\" -X POST -f body=\"Fixed\""}

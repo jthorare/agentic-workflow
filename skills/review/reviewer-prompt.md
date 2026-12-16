@@ -61,8 +61,8 @@ rejects unless the code differs in the way that line names.
 
 ## Evidence
 
-{evidence} is the newest verification `pack.json` and design `comparison-report.json` (`_shared/evidence-pack.md`), or
-`none`. It matters only for the `product-experience` lens and for a tiny-diff reviewer whose diff changes UI.
+{evidence} is the verification `pack.json` and design `comparison-report.json` recorded for this PR
+(`_shared/evidence-pack.md`), or `none`. It matters only for the `product-experience` lens and for a tiny-diff reviewer whose diff changes UI.
 
 - A changed user-facing route, component or flow with no evidence that covers it: raise a `blocking` finding
   ("a changed screen has no verification evidence").

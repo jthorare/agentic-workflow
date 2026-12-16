@@ -2,7 +2,7 @@
 name: shipRelease
 description: "Use when a branch is finished and the person wants it out the door: sync it with the base branch, run the tests, check coverage, then publish the branch and create the pull request, and hand off to landAndDeploy (skip with --no-deploy). Not for waiting on a merge or deploying a PR that is already open (landAndDeploy), or watching a live release (canary)."
 argument-hint: "[--base main] [--skip-docs] [--no-deploy] [--no-champion] [--min-coverage <pct>]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(ls *), Bash(cat *), Bash(mkdir *), Bash(test *), Bash(SHARED_DIR=*), Bash(source *), Read, Write, Glob, Grep, Skill, AskUserQuestion
+allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(ls *), Bash(cat *), Bash(mkdir *), Bash(test *), Bash(SHARED_DIR=*), Bash(source *), Bash(bash *), Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 <!-- MEMORY: SKIP -->
 
@@ -137,11 +137,12 @@ gh pr list --head {branch} --base {base} --json number,url
 Build the PR body from the template in `$SHARED_DIR/pr-body.md` (read it; re-source `SHARED_DIR` as in Step 3 — shell state does not persist between shell calls):
 
 - `## Summary` — commits since divergence: `git log origin/{base}..HEAD --format="- %s" --no-merges`, plus the "why".
-- `## Evidence` — pull the **newest verification pack**:
+- `## Evidence` — pull the **verification pack of this branch**:
   ```bash
   source "$SHARED_DIR/repo-slug.sh"
-  ls -1dt "$AW_DIR/verification/"*/ 2>/dev/null | head -1
+  bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/verification" --cwd .
   ```
+  It prints a pack only when the pack's record names this branch, its head commit or its open PR (`$SHARED_DIR/evidence-pack.md`, "The pack of a PR"). No output: no pack proves this branch. Then the section says `No verification pack for this branch.`, and the pack counts as missing for the draft-only rule below. Never embed the newest pack in its place: it can prove another branch.
   Embed the pack's `evidence` text per `$SHARED_DIR/evidence-pack.md`: the verdict line, journey table, mockup diff %, and cross-check raw output — plus artifact paths. Never just a pointer.
 - `## Tests` — runner + counts from Step 3. `## Coverage` — % from Step 4 (or "not available") + files below 80%.
 - `## Key decisions` / `## Review resolution` per the template (`None.` when empty).
@@ -170,7 +171,7 @@ mkdir -p "$AW_DIR/releases"
 cat > "$AW_DIR/releases/.pending-ship.json" <<EOF
 { "branch": "{branch}", "base": "{base}", "tip_sha": "{short-sha}",
   "pr": {number}, "pr_url": "{url}", "tests": "passed ({N} tests)",
-  "coverage": "{pct}% | not available", "evidence_pack": "{newest pack dir or null}",
+  "coverage": "{pct}% | not available", "evidence_pack": "{the pack dir Step 6 picked, or null}",
   "shipped_at": "{ISO timestamp}" }
 EOF
 ```

@@ -124,21 +124,38 @@ R="$AW_DIR/reviews"
 bash "$S/collect-rules.sh" --base "{base_sha}" --diffstat "$R/{number}-diffstat.txt" --out "$R/{number}-rules.md"
 : > "$R/{number}-learnings.txt"
 [ -f "$R/learnings.md" ] && tail -n 30 "$R/learnings.md" > "$R/{number}-learnings.txt"
-ls -1dt "$AW_DIR/verification/"*/ 2>/dev/null | head -1   # newest pack.json dir
-ls -1dt "$AW_DIR/design/verify/"*/ 2>/dev/null | head -1  # newest comparison-report.json dir
+E="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts"
+bash "$E/evidence-select.sh" pick --root "$AW_DIR/verification" --pr {number} --branch "{headRefName}" --head "{head_sha}"   # this PR's pack.json dir
+bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} --branch "{headRefName}" --head "{head_sha}"  # this PR's comparison-report.json dir
 ```
 
 `{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
 `CLAUDE.md`) from each changed file's directory up to the root, and each `.agents/rules/*.md` whose globs match. It reads
 them with `git show <base>:<path>`, never from the working tree. A PR can't weaken the rules its own review reads, and
-it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
-at 40 KB. The bundle lists rule files the PR edits at the end, as data.
+it can't plant instructions in them. It numbers the lines and caps the bundle at 40 KB.
+
+The bundle has three parts, in this order. First come nested `AGENTS.md` files and glob-matched rules, most changed
+lines covered first. Then comes the root `AGENTS.md` (or `CLAUDE.md`). Last come the `alwaysApply: true` rules, smallest
+first.
+
+The script holds half of the cap for the root file. When the root file is over what is left, the script prints its headed
+sections in file order, each one that still fits. The bundle's "Not included" list names each cut section by line range
+and heading, and each whole file that did not fit by path. A lens that needs one reads it with
+`git show <base>:<path>`. The bundle lists rule files the PR edits at the end, as data.
+
+When `collect-rules.sh` exits 1, it couldn't read a rule file at the base, such as a rule symlink with no target. Its
+stderr names the path. Stop the review and report that path. Don't review without the bundle: a missing rule is a
+silent gap in every lens.
 
 This run reads `learnings.md` and never writes it. Its line formats and its writer:
 `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
+`evidence-select.sh pick` prints a run folder only when its record names this PR, its head branch or its head commit
+(`_shared/evidence-pack.md`, "The pack of a PR"). An empty line means no run on record proves this PR. Never give the
+lenses the newest folder in its place: that folder can prove another PR.
+
 The evidence paths become `{evidence}` for the lenses: the `pack.json` and `comparison-report.json` paths, or the
-literal `none`. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
+literal `none` when both lines are empty. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
 
 ## Step 4: Route by size and surface
 

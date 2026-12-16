@@ -10,7 +10,8 @@ Referenced via: SHARED_DIR pattern (CD2). `$AW_DIR` comes from `repo-slug.sh`.
 Applies to: `review`, `postReview`, `addressReview`, `prChampion`.
 
 Keep every field name on this page. A skill that adds a field adds its row here in the same PR. Every other file under
-`$AW_DIR/reviews/` (the patch, the lens outputs, the work list) belongs to the skill that writes it and has no contract.
+`$AW_DIR/reviews/` (the patch, the lens outputs, the work list) belongs to the skill that writes it and has no field
+contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes its name.
 
 ## Who does what
 
@@ -136,3 +137,37 @@ One line per outcome, only for `source: review` findings:
 - A `rejected` finding writes `FALSE_POSITIVE`.
 - Never write a line for a skipped or ignored finding. An `unresolved` or `answered` item writes nothing either.
 - A `source: github` item never writes a line.
+
+## Scratch files in `$AW_DIR/reviews/`
+
+One writer per file name. No skill writes a file that another skill's row names. A skill that adds a scratch file adds
+its row here in the same PR. `{n}` is the PR number.
+
+| File | Writer | Shape |
+|------|--------|-------|
+| `{n}.patch` | `review` | Unified diff this run reviews. Generated files, lockfiles and snapshots are left out |
+| `{n}-diffstat.txt` | `review` | `git diff --stat` text of the same diff |
+| `{n}-files.txt` | `review` | One changed path per line |
+| `{n}-diff-index.txt` | `review` | Per file: path, first line and last line of its section in `{n}.patch`, tab-separated |
+| `{n}-rules.md` | `review` | The house rules for the changed files, read from the base ref, with numbered lines |
+| `{n}-learnings.txt` | `review` | The last 30 lines of `learnings.md`. Empty when there is no log |
+| `{n}-duplicates.json` | `review` | The code index's duplicate candidates, for the `duplication-and-simplification` lens |
+| `{n}-lens-<lens>.json` | a `review` lens | One lens's findings: a `reviewers[]` entry |
+| `{n}-verifier.json` | the `review` verifier | The verifier's verdict per finding |
+| `{n}.pr.json` | `postReview` | `gh pr view --json number,title,url,headRefOid,baseRefName,author,reviews` |
+| `{n}.diff` | `postReview` | Raw diff of the reviewed commit, unfiltered |
+| `{n}.hunks.tsv` | `postReview` | The diff's hunks per file, from `post-review.sh hunks` |
+| `{n}.post.json` | `postReview` | The body of the review POST |
+| `{n}.plan.json` | `postReview` | The plan from `post-review.sh build`: which finding goes inline and which goes in the body |
+| `{n}.response.json` | `postReview` | GitHub's answer to the POST. It holds the review `id` |
+| `{n}.post-comments.json` | `postReview` | REST review comments of the posted review: one or more arrays, as `--paginate` prints them |
+| `{n}.post-threads.json` | `postReview` | Raw GraphQL `reviewThreads` pages: one or more `{data: ...}` documents |
+| `{n}.address-threads.json` | `addressReview` | One flat array of work items, one per unresolved thread, with `gh-thread-<id>` ids |
+| `{n}.address-comments.json` | `addressReview` | One flat array of work items, one per top-level PR comment newer than the cursor, with `gh-comment-<id>` ids |
+| `{n}.address.patch` | `addressReview` | Raw `gh pr diff`, unfiltered. Written only when triage runs in a subagent |
+| `{n}-worklist.json` | `addressReview` | The merged work list with each item's full `body` |
+| `{n}-triage.json` | the `addressReview` triage subagent | An array of groups, one per module |
+| `{n}-result-<module-slug>.json` | an `addressReview` implementer | One group's result per item |
+| `{n}-verify.md` | the `addressReview` verify subagent | The full test and flow output |
+
+`prChampion` writes under `$AW_DIR/pr-champion/`, never here.

@@ -23,7 +23,7 @@ Once it's installed, every Claude Code, Codex, or Cursor session on your machine
 |-------|----------------------|
 | **Skills** (`/officeHours`, `/review`, `/rootCause`, …) | Packaged workflows for planning, design, building, reviewing, debugging, and shipping. They work the same way in every provider. |
 | **Safety hooks** | Block `rm -rf`, `git reset --hard`, force-push, pushes to `main`/`master`, and commands that contain secrets. They also add git context when a session starts. |
-| **MCP servers** | `serena` (symbol navigation), `xcodebuildmcp` (iOS simulator, macOS only) |
+| **MCP servers** | `serena` (symbol navigation), `xcodebuildmcp` (iOS simulator, macOS only, opt-in: `./setup.sh --with-ios`) |
 | **Token savers** | `rtk` rewrites noisy shell commands into compact ones. |
 | **Judge** | `judge` makes quick, low-cost decisions for the hooks. |
 
