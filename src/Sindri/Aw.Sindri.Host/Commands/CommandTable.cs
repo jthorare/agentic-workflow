@@ -103,7 +103,7 @@ internal static partial class CommandTable
             ["handoff", .. var rest] => await new HandoffVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
             ["open", .. var rest] => await new OpenCommand(client, output, start.EnsureRunning, services.GetRequiredService<TimeProvider>()).Run(rest, ct).ConfigureAwait(false),
             ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection" or "connections" or "memory" or "memories" or "resources" or "toolkit" or "toolkits" or "proposal" or "proposals", ..] => await ItemOrProject(args, (client, output, services), start, ct, interrupt.Again).ConfigureAwait(false),
-            ["linear" or "board", ..] or ["session", "links", ..] => await LinearOrBoard(args, client, output, start, ct).ConfigureAwait(false),
+            ["linear" or "board", ..] or ["session", "links" or "focus-rex", ..] => await LinearOrBoard(args, client, output, start, ct).ConfigureAwait(false),
             ["request" or "requests" or "decisions" or "decide" or "needs-you", ..] => await new RequestVerbs(client, output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct).ConfigureAwait(false),
             ["index", "connect", .. var rest] => await new IndexConnectVerbs(services, output, environment).Run(["connect", .. rest], ct).ConfigureAwait(false),
             ["services" or "jobs", ..] or ["index", "embed", ..] => await JobCommands.Run(args, (client, output), start.EnsureRunning, services.GetRequiredService<TimeProvider>(), (ct, interrupt.Again)).ConfigureAwait(false),
@@ -121,11 +121,12 @@ internal static partial class CommandTable
         };
     }
 
-    /// <summary>'sindri linear show|comment|edit' and 'sindri board list|show'.</summary>
+    /// <summary>'sindri linear show|comment|edit', 'sindri board list|show', 'sindri session links' and 'sindri session focus-rex'.</summary>
     private static async Task<int> LinearOrBoard(string[] args, ControlPlaneClient client, Output output, StartCommand start, CancellationToken ct) => args switch
     {
         ["linear", "show" or "comment" or "reply" or "edit", ..] => await new LinearVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         ["session", "links", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["board", "list" or "show", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };

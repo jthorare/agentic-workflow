@@ -26470,3 +26470,21 @@ Aw.Sindri.Core.Sessions.FleetStateFile.Env.init -> void
 Aw.Sindri.Core.Sessions.RexBlockId
 const Aw.Sindri.Core.Sessions.RexBlockId.MaxLength = 128 -> int
 static Aw.Sindri.Core.Sessions.RexBlockId.IsValid(string? value) -> bool
+Aw.Sindri.Core.Sessions.IRexSessions
+Aw.Sindri.Core.Sessions.IRexSessions.Focus(string! block, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Events.RexFocusAttempted
+Aw.Sindri.Core.Events.RexFocusAttempted.<Clone>$() -> Aw.Sindri.Core.Events.RexFocusAttempted!
+Aw.Sindri.Core.Events.RexFocusAttempted.Code.get -> string!
+Aw.Sindri.Core.Events.RexFocusAttempted.Code.init -> void
+Aw.Sindri.Core.Events.RexFocusAttempted.Deconstruct(out string! Target, out string! Code) -> void
+Aw.Sindri.Core.Events.RexFocusAttempted.Equals(Aw.Sindri.Core.Events.RexFocusAttempted? other) -> bool
+Aw.Sindri.Core.Events.RexFocusAttempted.RexFocusAttempted(string! Target, string! Code) -> void
+Aw.Sindri.Core.Events.RexFocusAttempted.Target.get -> string!
+Aw.Sindri.Core.Events.RexFocusAttempted.Target.init -> void
+override Aw.Sindri.Core.Events.RexFocusAttempted.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.RexFocusAttempted.GetHashCode() -> int
+override Aw.Sindri.Core.Events.RexFocusAttempted.ToString() -> string!
+static Aw.Sindri.Core.Events.RexFocusAttempted.operator !=(Aw.Sindri.Core.Events.RexFocusAttempted? left, Aw.Sindri.Core.Events.RexFocusAttempted? right) -> bool
+static Aw.Sindri.Core.Events.RexFocusAttempted.operator ==(Aw.Sindri.Core.Events.RexFocusAttempted? left, Aw.Sindri.Core.Events.RexFocusAttempted? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.RexFocusAttempted = "rex.focus.attempted" -> string!
+static readonly Aw.Sindri.Core.SindriErrors.RexUnavailable -> Aw.Kernel.ErrorDefinition!
