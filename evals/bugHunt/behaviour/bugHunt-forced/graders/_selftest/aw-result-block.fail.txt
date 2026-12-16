@@ -1,0 +1,9 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"bugHunt"}}
+```
+
+## Reply
+
+Fixed the off-by-one in app/lockers.py.

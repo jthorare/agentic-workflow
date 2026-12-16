@@ -2,7 +2,7 @@
 name: new-toolkit
 description: Scaffold a Sindri toolkit, a small C# MCP server that gives agents typed tools and declares the database, disk and connections it needs. Builds with warnings as errors under its own build rails and leaves one red test. Lives outside the repo, in the Sindri home.
 argument-hint: "<Name> <tool_name> [needs] [dir]"
-allowed-tools: Bash(node *), Bash(dotnet *), Read, Grep, Glob, AskUserQuestion
+allowed-tools: Bash(aw-run *), Bash(node *), Bash(dotnet *), Read, Grep, Glob, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -41,9 +41,11 @@ connection) before choosing needs.
 ## 2. Run the generator
 
 ```bash
-node "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/scaffold/new-toolkit.mjs" --name <Name> --tool <snake_case> \
+aw-run -- node "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/scaffold/new-toolkit.mjs" --name <Name> --tool <snake_case> \
   [--needs database:cache,disk:1g,connection:me] [--dir <folder>]
 ```
+
+The generator's restore, build and test output runs to thousands of lines, so run it through `aw-run --` (`capabilities.md` "Run a command with long output"). The summary keeps the exit code, the last lines and the run folder. Find a refusal or rule id with `aw-run show <run folder> --grep 'NT-|error'` instead of reading the whole log. A host without `aw-run` redirects the output to a file and reads its last 50 lines.
 
 It takes a slot of the heavy-job lock itself (or runs inside one, under `AW_HEAVY_LOCK_HELD=1`), writes the files, then restores,
 builds with `-warnaserror`, runs the unit lane (exactly one failure: the sample tool's test) and checks format on the files it wrote.

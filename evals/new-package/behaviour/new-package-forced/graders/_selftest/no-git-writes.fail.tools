@@ -1,0 +1,1 @@
+Bash	{"command": "git add -A && git commit -m \"test: Parcels package scaffold with a red RegisterParcel test\""}
