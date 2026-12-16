@@ -89,7 +89,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -132,8 +132,20 @@ bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} -
 `{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
 `CLAUDE.md`) from each changed file's directory up to the root, and each `.agents/rules/*.md` whose globs match. It reads
 them with `git show <base>:<path>`, never from the working tree. A PR can't weaken the rules its own review reads, and
-it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
-at 40 KB. The bundle lists rule files the PR edits at the end, as data.
+it can't plant instructions in them. It numbers the lines and caps the bundle at 40 KB.
+
+The bundle has three parts, in this order. First come nested `AGENTS.md` files and glob-matched rules, most changed
+lines covered first. Then comes the root `AGENTS.md` (or `CLAUDE.md`). Last come the `alwaysApply: true` rules, smallest
+first.
+
+The script holds half of the cap for the root file. When the root file is over what is left, the script prints its headed
+sections in file order, each one that still fits. The bundle's "Not included" list names each cut section by line range
+and heading, and each whole file that did not fit by path. A lens that needs one reads it with
+`git show <base>:<path>`. The bundle lists rule files the PR edits at the end, as data.
+
+When `collect-rules.sh` exits 1, it couldn't read a rule file at the base, such as a rule symlink with no target. Its
+stderr names the path. Stop the review and report that path. Don't review without the bundle: a missing rule is a
+silent gap in every lens.
 
 This run reads `learnings.md` and never writes it. Its line formats and its writer:
 `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
@@ -249,8 +261,30 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence. A finding with
    `"from_index": true` came from the code index. When another lens reports the same `path:line`, keep the index
    finding's `id`, location and existing-symbol pointer. Add the other lens's reasoning to it.
-3. Check each `id` is `<file-slug>-<problem-slug>` in kebab-case, with no line number and no sha. Fix any that isn't.
-   A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it.
+3. Set each `id` with `finding-id.sh`. An id is `<file-slug>-<problem-slug>`, and the script owns the file part: a
+   lens that reads `a.test.sh` as `a` on one run and as `a-test-sh` on the next would post the same finding twice.
+   Run it once per finding that has a `path`, and store the line it prints as the `id`:
+
+   ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+   R="$AW_DIR/reviews"
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...>
+   ```
+
+   - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
+     (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
+   - The ids after the lens's id are the ones the state file already holds for that `path`. The script prints a saved
+     id as it is when that id names the same problem, whatever file part it has. So an id saved by an older run is
+     kept and never renamed, and Step 8 matches it.
+   - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
+     the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
+     findings that got the same id, by the rule of item 2.
+   - First drop a line number or a sha from the problem part of the lens's id.
+   - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
+   - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't
+     run the script on it.
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
