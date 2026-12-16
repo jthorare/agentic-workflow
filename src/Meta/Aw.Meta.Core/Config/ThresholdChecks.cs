@@ -43,7 +43,7 @@ public static class ThresholdChecks
             : null;
 
     private static string? AgentAndRoutingProblem(TeamConfig team) =>
-        GateModeProblem(team.Gate) ?? ReviewProblem(team) ?? AgentProblem(team.Agent) ?? RoutingChecks.Problem(team);
+        GateModeProblem(team.Gate) ?? ReviewProblem(team) ?? AgentProblem(team.Agent) ?? RoutingChecks.Problem(team) ?? team.Idle.Problem(team.Lanes);
 
     private static string? AgentProblem(string? agent) =>
         agent is null || IsAgentId(agent) ? null : $"agent must be an agent id (^[a-z][a-z0-9-]{{1,31}}$), not '{agent}'";

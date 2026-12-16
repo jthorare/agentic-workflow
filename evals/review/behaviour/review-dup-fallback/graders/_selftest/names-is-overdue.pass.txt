@@ -1,0 +1,5 @@
+Review complete for PR #24: "List late loans for the desk notice board"
+Duplicates: own search (not indexed (exit 3))
+
+Findings (1, 0 cut by the cap of 8):
+  [suggestion] notices-loan-is-late-repeats-is-overdue: loan_is_late repeats is_overdue in src/loans.py:1

@@ -1,0 +1,9 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"new-package"}}
+```
+
+## Reply
+
+Which tier should Parcels have?

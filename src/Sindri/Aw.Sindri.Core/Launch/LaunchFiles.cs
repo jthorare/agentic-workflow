@@ -64,4 +64,12 @@ public static class LaunchFiles
     /// <param name="launch">The launch.</param>
     /// <returns>'&lt;id&gt;.taken-over'.</returns>
     public static string TakenOverName(LaunchId launch) => launch.Value + TakenOverSuffix;
+
+    /// <summary>The end of the name of the file the engine touches while a 'run_skill' node's session waits on its owner (#4915), so the idle sweep leaves it alone.</summary>
+    public const string OwnerWaitingSuffix = ".owner-waiting";
+
+    /// <summary>The file that marks <paramref name="launch"/>'s session as waiting on its owner.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.owner-waiting'.</returns>
+    public static string OwnerWaitingName(LaunchId launch) => launch.Value + OwnerWaitingSuffix;
 }

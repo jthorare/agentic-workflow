@@ -3459,3 +3459,58 @@ override Aw.Meta.Core.Watch.PrReview.GetHashCode() -> int
 override Aw.Meta.Core.Watch.PrReview.ToString() -> string!
 static Aw.Meta.Core.Watch.PrReview.operator !=(Aw.Meta.Core.Watch.PrReview? left, Aw.Meta.Core.Watch.PrReview? right) -> bool
 static Aw.Meta.Core.Watch.PrReview.operator ==(Aw.Meta.Core.Watch.PrReview? left, Aw.Meta.Core.Watch.PrReview? right) -> bool
+const Aw.Meta.Core.Config.IdleConfig.Off = "off" -> string!
+Aw.Meta.Core.Config.IdleConfig.IdleConfig(string? default = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? lanes = null, int escalateAfter = 2, System.Collections.Generic.IReadOnlyList<string!>? remote = null) -> void
+Aw.Meta.Core.Config.IdleConfig.Default.get -> string!
+Aw.Meta.Core.Config.IdleConfig.Default.init -> void
+Aw.Meta.Core.Config.IdleConfig.Lanes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Meta.Core.Config.IdleConfig.Lanes.init -> void
+Aw.Meta.Core.Config.IdleConfig.EscalateAfter.get -> int
+Aw.Meta.Core.Config.IdleConfig.EscalateAfter.init -> void
+Aw.Meta.Core.Config.IdleConfig.Remote.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Meta.Core.Config.IdleConfig.Remote.init -> void
+Aw.Meta.Core.Config.IdleConfig.Limit(string! lane) -> System.TimeSpan?
+Aw.Meta.Core.Config.IdleConfig.IsRemote(string! lane) -> bool
+Aw.Meta.Core.Config.IdleConfig.<Clone>$() -> Aw.Meta.Core.Config.IdleConfig!
+Aw.Meta.Core.Config.IdleConfig.Equals(Aw.Meta.Core.Config.IdleConfig? other) -> bool
+Aw.Meta.Core.Config.IdleConfig
+override Aw.Meta.Core.Config.IdleConfig.Equals(object? obj) -> bool
+override Aw.Meta.Core.Config.IdleConfig.GetHashCode() -> int
+override Aw.Meta.Core.Config.IdleConfig.ToString() -> string!
+static Aw.Meta.Core.Config.IdleConfig.operator !=(Aw.Meta.Core.Config.IdleConfig? left, Aw.Meta.Core.Config.IdleConfig? right) -> bool
+static Aw.Meta.Core.Config.IdleConfig.operator ==(Aw.Meta.Core.Config.IdleConfig? left, Aw.Meta.Core.Config.IdleConfig? right) -> bool
+Aw.Meta.Core.Config.TeamConfig.Idle.get -> Aw.Meta.Core.Config.IdleConfig!
+Aw.Meta.Core.Config.TeamConfig.Idle.init -> void
+Aw.Meta.Core.Idle.IdleMonitor.IdleMonitor(Aw.Meta.Core.Idle.IdleReader! reader, Aw.Meta.Core.Ports.IKeyValueStore! values, Aw.Meta.Core.Ports.IOwnerStore! owner, Aw.Meta.Core.Ports.IRunningLog! log, System.TimeProvider! clock) -> void
+Aw.Meta.Core.Idle.IdleMonitor
+Aw.Meta.Core.Idle.IdleMonitor.Check(Aw.Meta.Core.Config.TeamConfig! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
+Aw.Meta.Core.Idle.IdleReader.IdleReader(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.IClaudeTranscripts! transcripts, Aw.Meta.Core.Ports.ILanePane! pane, Aw.Meta.Core.Ports.ISessionDirectory! directory, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneBeats! beats) -> void
+Aw.Meta.Core.Idle.IdleReader
+const Aw.Meta.Core.KvKeys.IdleWatch = "idle.watch" -> string!
+const Aw.Meta.Core.KvKeys.IdleNudges = "idle.nudges" -> string!
+Aw.Meta.Core.Obligations.IdleNudge.<Clone>$() -> Aw.Meta.Core.Obligations.IdleNudge!
+Aw.Meta.Core.Obligations.IdleNudge.Deconstruct(out string! Lane, out string! Session, out bool LaneSend, out System.DateTimeOffset At, out int Minutes) -> void
+Aw.Meta.Core.Obligations.IdleNudge.Equals(Aw.Meta.Core.Obligations.IdleNudge? other) -> bool
+Aw.Meta.Core.Obligations.IdleNudge.IdleNudge(string! Lane, string! Session, bool LaneSend, System.DateTimeOffset At, int Minutes) -> void
+Aw.Meta.Core.Obligations.IdleNudge
+override Aw.Meta.Core.Obligations.IdleNudge.Equals(object? obj) -> bool
+override Aw.Meta.Core.Obligations.IdleNudge.GetHashCode() -> int
+override Aw.Meta.Core.Obligations.IdleNudge.ToString() -> string!
+static Aw.Meta.Core.Obligations.IdleNudge.operator !=(Aw.Meta.Core.Obligations.IdleNudge? left, Aw.Meta.Core.Obligations.IdleNudge? right) -> bool
+static Aw.Meta.Core.Obligations.IdleNudge.operator ==(Aw.Meta.Core.Obligations.IdleNudge? left, Aw.Meta.Core.Obligations.IdleNudge? right) -> bool
+Aw.Meta.Core.Obligations.IdleNudge.Lane.get -> string!
+Aw.Meta.Core.Obligations.IdleNudge.Lane.init -> void
+Aw.Meta.Core.Obligations.IdleNudge.Session.get -> string!
+Aw.Meta.Core.Obligations.IdleNudge.Session.init -> void
+Aw.Meta.Core.Obligations.IdleNudge.LaneSend.get -> bool
+Aw.Meta.Core.Obligations.IdleNudge.LaneSend.init -> void
+Aw.Meta.Core.Obligations.IdleNudge.At.get -> System.DateTimeOffset
+Aw.Meta.Core.Obligations.IdleNudge.At.init -> void
+Aw.Meta.Core.Obligations.IdleNudge.Minutes.get -> int
+Aw.Meta.Core.Obligations.IdleNudge.Minutes.init -> void
+static Aw.Meta.Core.Obligations.IdleNudge.Text(int minutes) -> string!
+static Aw.Meta.Core.Obligations.IdleNudge.Parse(string? text) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Obligations.IdleNudge!>!
+static Aw.Meta.Core.Obligations.IdleNudge.Format(System.Collections.Generic.IEnumerable<Aw.Meta.Core.Obligations.IdleNudge!>! nudges) -> string!
+Aw.Meta.Core.Obligations.ObligationFacts.Nudges.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Obligations.IdleNudge!>!
+Aw.Meta.Core.Obligations.ObligationFacts.Nudges.init -> void
+Aw.Meta.Core.Obligations.ObligationKind.Nudge = 8 -> Aw.Meta.Core.Obligations.ObligationKind

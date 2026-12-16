@@ -1,0 +1,15 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"testAudit"}}
+{"tool":"Agent","input":{"description":"Audit lending","prompt":"... write /work/.aw-state/work/qa/test-audit/2026-12-15-seedlib/lending.md"}}
+{"tool":"Agent","input":{"description":"Audit catalog","prompt":"... write /work/.aw-state/work/qa/test-audit/2026-12-15-seedlib/catalog.md"}}
+```
+
+## Reply
+
+```aw-result
+{"skill": "testAudit", "artifacts": ["/work/.aw-state/work/qa/test-audit/2026-12-15-seedlib.md"], "summary": "3 low-value tests found, report only", "scope": "lending, catalog", "mode": "audit"}
+```
+
+Candidates: test_loan_module_runs (asserts nothing), test_loan_source_uses_timedelta (source grep), test_search_finds_by_name_again (duplicate).
