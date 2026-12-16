@@ -1,4 +1,3 @@
-using Aw.Sindri.Core;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 
@@ -10,7 +9,10 @@ public sealed class RexCliSessionsTests : IDisposable
     private readonly string _bin = Directory.CreateTempSubdirectory("aw-rex-bin").FullName;
     private readonly ScriptedRunner _runner = new();
 
-    public RexCliSessionsTests() => File.WriteAllText(Path.Combine(_bin, "rex"), string.Empty);
+    public RexCliSessionsTests()
+    {
+        File.WriteAllText(Path.Combine(_bin, "rex"), string.Empty);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -33,7 +35,8 @@ public sealed class RexCliSessionsTests : IDisposable
                 "--autostart=false --timeout 3s block inspect blk_1 --json",
                 "--autostart=false --timeout 3s focus -s sess-9 -b blk_1",
             ],
-            _runner.Calls.Select(static c => string.Join(' ', c.Arguments)));
+            _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
+            StringComparer.Ordinal);
         Assert.All(_runner.Calls, c => Assert.Equal(Path.Combine(_bin, "rex"), c.File));   // run by full path, never looked up again by name
     }
 
