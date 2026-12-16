@@ -71,13 +71,13 @@ internal static class LinearSql
 
     /// <summary>An issue's newest @limit comments past a tombstone, newest first.</summary>
     internal const string IssueCommentsEvenIfRemoved =
-        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
+        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri, c.parent_id FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
         "WHERE c.issue_key = @key AND " + VisibleEvenIfRemoved + " ORDER BY c.created_at DESC, c.id ASC LIMIT @limit";
 
     internal const string GetIssue = "SELECT " + IssueColumns + " FROM linear_issue i JOIN source_record r ON r.key = i.key WHERE i.key = @key AND " + Visible;
 
     internal const string IssueComments =
-        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
+        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri, c.parent_id FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
         "WHERE c.issue_key = @key AND " + Visible + " ORDER BY c.created_at DESC, c.id ASC";
 
     /// <summary>Assignments to the viewer that a sync saw (the owner's own save is not news to them), and state moves a sync saw on issues assigned to them, after a marker.</summary>
