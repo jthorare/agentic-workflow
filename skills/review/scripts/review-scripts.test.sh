@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests for the review skill's deterministic helpers: prepare-diff.sh, size-gate.sh, collect-rules.sh and dup-index.sh.
+# Tests for the review skill's deterministic helpers: prepare-diff.sh, size-gate.sh, collect-rules.sh, dup-index.sh
+# and finding-id.sh.
 # Builds throwaway git repos under one temp dir and removes it on exit. No network, no gh.
 set -euo pipefail
 
@@ -202,6 +203,31 @@ expect "absent: reason" "$o" "reason=sindri is not on PATH"
 if [ "$(jq -r .state "$D/absent.json")" = unavailable ]; then ok; else bad "absent: file should say unavailable"; fi
 rc=0; bash "$HERE/dup-index.sh" --repo "$T/pd" --out "$D/x.json" 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "missing arguments: exit $rc, want 2"; fi
+
+# --- finding-id: the file part of a finding id comes from the path, one way only (#4994) --------------------------
+fid() { bash "$HERE/finding-id.sh" "$@" 2>/dev/null || echo "exit=$?"; }
+for c in "a.test.sh:a-test" "a.g.cs:a-g" ".env.example:env-example" "Foo_Bar.cs:foo-bar" "dir/x.y.z.md:x-y-z" \
+  "skills/review/scripts/skills-py39.test.sh:skills-py39-test" "Makefile:makefile" ".gitignore:gitignore" \
+  "src/My  File (1).TSX:my-file-1" "a/b/:b" "__init__.py:init"; do
+  p="${c%%:*}" want="${c#*:}"
+  got="$(fid file-slug "$p")"
+  if [ "$got" = "$want" ]; then ok; else bad "file-slug '$p': got '$got', want '$want'"; fi
+done
+# One id whatever reading of "file name without extension" the lens took, and the problem part kept as written.
+for lens in skills-py39-test-sh-mapfile-bash32 skills-py39-test-mapfile-bash32 skills-py39-mapfile-bash32 \
+  mapfile-bash32 Skills_Py39.Test-Mapfile--Bash32; do
+  got="$(fid id tests/skills-py39.test.sh "$lens")"
+  if [ "$got" = skills-py39-test-mapfile-bash32 ]; then ok; else bad "id from '$lens': got '$got'"; fi
+done
+# An id saved by an earlier run wins when it names the same file and the same problem, so old state files still match.
+got="$(fid id tests/skills-py39.test.sh skills-py39-test-mapfile-bash32 other-file-x skills-py39-test-sh-mapfile-bash32)"
+if [ "$got" = skills-py39-test-sh-mapfile-bash32 ]; then ok; else bad "saved id with the same problem is kept: got '$got'"; fi
+got="$(fid id tests/skills-py39.test.sh skills-py39-mapfile-bash32 skills-py39-test-sh-unquoted-var reminders-mapfile-bash32)"
+if [ "$got" = skills-py39-test-mapfile-bash32 ]; then ok; else bad "saved ids of another problem or file are not reused: got '$got'"; fi
+rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
+rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "unknown subcommand: exit $rc, want 2"; fi
 
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
