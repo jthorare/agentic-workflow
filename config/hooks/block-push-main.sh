@@ -45,8 +45,8 @@ fi
 # A relative directory is read against the next one in that order. `git --git-dir <dir>` (or `--git-dir=<dir>`) wins
 # over all of them: the branch is the one that git dir has checked out (#5016).
 # How a `cd` is read (#5016): its flags (`-L`, `-P`, `-e`, `-@`, `--`) are skipped, a bare `cd` goes to $HOME, `cd -`
-# forgets the directory. `pushd <dir>` remembers the directory before it and `popd` goes back to that one (to the
-# payload cwd or the hook dir when no `pushd` came first). A bare `pushd`, `pushd +N` and `pushd -N` forget the directory.
+# forgets the directory. `pushd <dir>` remembers the directory before it and `popd` goes back to that one. A `popd`
+# with no `pushd` before it, `popd -n` and `popd +N` keep the current directory. A bare `pushd`, `pushd +N` and `pushd -N` forget the directory.
 # `~`, `$HOME` and `${HOME}` are expanded, alone or with a path behind them. No other variable is:
 #   - `cd $VAR`, `cd $(...)`, `pushd $VAR` or `--git-dir $VAR`: the target is unknown, so the hook forgets it and judges
 #     the push by the next source in the order above (the payload cwd, then the hook dir). A session on main stays
@@ -138,8 +138,14 @@ BEGIN { cdir = ""; depth = 0; nd = 0; SEP = "\034" }
     if (q ~ /^(cd|pushd|popd)([ \t]|$)/) {
       sub(/[ \t]+$/, "", q)
       nw = split(q, A, /[ \t]+/); verb = A[1]; i = 2
-      # popd: back to the directory before the matching pushd; with none, to the payload cwd or the hook dir.
-      if (verb == "popd") { if (nd > 0) { cdir = dstack[nd]; nd-- } else cdir = ""; continue }
+      # popd: back to the directory before the matching pushd. With no pushd before it the shell stays where it is
+      # (popd fails), and `popd -n` / `popd +N` drop a stack entry without moving: keep the dir. After -n or +N the
+      # hook no longer knows the stack, so a later popd keeps the dir too.
+      if (verb == "popd") {
+        if (nw >= 2 && A[2] != "+0") { nd = 0; continue }
+        if (nd > 0) { cdir = dstack[nd]; nd-- }
+        continue
+      }
       if (verb == "cd") while (i <= nw && A[i] ~ /^-[LPe@]+$/) i++
       if (i <= nw && A[i] == "--") i++
       if (nw - i >= 1) continue
