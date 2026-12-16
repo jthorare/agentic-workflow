@@ -90,6 +90,8 @@ cursor_prune_plugins() {
     hit=0
     for market in "$root"/*/; do
       [ -d "$market" ] || continue
+      # A symlinked marketplace (a local one under development) points outside the cache: never prune through it.
+      [ -L "${market%/}" ] && continue
       name="$(basename "${market%/}")"
       # A directory named like a listed plugin is a marketplace of another name's plugin only when it is not that
       # plugin's own marketplace (github/github): never look for `github` inside `finance`.
