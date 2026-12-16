@@ -1,0 +1,126 @@
+using System.Globalization;
+using System.Text;
+using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
+
+namespace Aw.Sindri.Host.Commands;
+
+/// <summary>
+/// 'sindri board list|show &lt;board&gt;' (boards spec D14): clients of GET /sindri/boards. They start the control plane unless --no-start; inside an agent session they never do (API spec §7). 'show' prints each column's cards,
+/// then the open PRs no card holds (PR-only cards) and the 'PRs left behind' count. Exit 1 when the views stall or rebuild (the rows may be partial), as the other view reads do.
+/// </summary>
+/// <param name="client">The API client.</param>
+/// <param name="output">Where the verbs write.</param>
+/// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
+internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
+{
+    private const string Usage = "board list [--json] [--no-start] | board show <board> [--json] [--no-start]";
+
+    internal async Task<int> Run(string[] args, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var parsed = Parse(args);
+        if (parsed.IsError)
+        {
+            return await output.Error(parsed.Error).ConfigureAwait(false);
+        }
+
+        var (board, json, noStart) = parsed.Value;
+        var down = ensureRunning is null ? null : await ensureRunning(!noStart, ct).ConfigureAwait(false);
+        if (down is not null)
+        {
+            return await output.Error(down).ConfigureAwait(false);
+        }
+
+        var answer = await client.GetView<GetBoardsResponse>("/sindri/boards" + (board is null ? string.Empty : "/" + Uri.EscapeDataString(board)), ct).ConfigureAwait(false);
+        if (answer.IsError)
+        {
+            return await output.Error(answer.Error).ConfigureAwait(false);
+        }
+
+        var read = answer.Value.Value;
+        var code = Stale(read.AsOf) ? 1 : 0;
+        return json
+            ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
+            : await output.Text(read.Board is { } composed ? Show(composed) : List(read.Boards), code).ConfigureAwait(false);
+    }
+
+    private static bool Stale(AsOf asOf) => asOf.Stalled || asOf.Rebuilding;
+
+    private static Result<(string? Board, bool Json, bool NoStart)> Parse(string[] args)
+    {
+        string? board = null;
+        var json = false;
+        var noStart = false;
+        var verb = args.Length > 0 ? args[0] : string.Empty;
+        foreach (var arg in args.Skip(1))
+        {
+            switch (arg)
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--no-start":
+                    noStart = true;
+                    break;
+                default:
+                    if (arg.StartsWith('-') || verb != "show" || board is not null)
+                    {
+                        return Aw.Sindri.Core.SindriErrors.InvalidInput.With("usage: sindri " + Usage);
+                    }
+
+                    board = arg;
+                    break;
+            }
+        }
+
+        return verb switch
+        {
+            "list" => (null, json, noStart),
+            "show" when board is not null => (board, json, noStart),
+            _ => Aw.Sindri.Core.SindriErrors.InvalidInput.With("usage: sindri " + Usage),
+        };
+    }
+
+    private static string List(IReadOnlyList<BoardRow> boards)
+    {
+        if (boards.Count == 0)
+        {
+            return "no boards yet";
+        }
+
+        var text = new StringBuilder();
+        foreach (var board in boards)
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"{board.Id.Value}  {board.Name}  [{string.Join(" | ", board.Columns)}]").AppendLine(board.Repo is null ? string.Empty : "  " + board.Repo);
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    private static string Show(ComposedBoard composed)
+    {
+        var text = new StringBuilder();
+        _ = text.AppendLine(CultureInfo.InvariantCulture, $"{composed.Board.Name} ({composed.Board.Id.Value})");
+        foreach (var column in composed.Board.Columns)
+        {
+            _ = text.AppendLine(column);
+            foreach (var view in composed.Cards.Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)))
+            {
+                _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {view.Card.Title}{(view.Card.IssueKey is null ? string.Empty : " " + view.Card.IssueKey)}{(view.Pr is null ? string.Empty : "  " + Pr(view.Pr))}{(view.Card.HandsOff ? "  hands-off" : string.Empty)}");
+            }
+
+            foreach (var only in composed.PrOnly.Where(o => string.Equals(o.Column, column, StringComparison.Ordinal)))
+            {
+                _ = text.AppendLine(CultureInfo.InvariantCulture, $"  PR-only: {only.Pr.Title}  {Pr(only.Pr)}");
+            }
+        }
+
+        return text.Append(CultureInfo.InvariantCulture, $"PRs left behind ({composed.LeftBehind})").ToString();
+    }
+
+    private static string Pr(BoardPrStatus pr) =>
+        $"{pr.Pr} {pr.Review}{(pr.Draft ? " draft" : string.Empty)}{(pr.Conflict == true ? " conflict" : string.Empty)}{(pr.Radar is { } radar ? " radar:" + radar : string.Empty)}";
+}

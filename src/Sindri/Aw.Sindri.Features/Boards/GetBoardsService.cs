@@ -1,0 +1,56 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>
+/// The boards (boards spec D14): without an id the list from the 'boards' view, oldest first; with one the board composed at read time by <see cref="OpenPrBoardComposer"/> (its stored cards with the live state of their PRs, and the open PRs
+/// no card holds as PR-only cards). SND-BOARD-404 when no board has that id; SND-API-INVALID when the id isn't an id.
+/// </summary>
+/// <param name="views">The boards.</param>
+/// <param name="composer">Composes one board with the open PRs.</param>
+/// <param name="status">How fresh the views are.</param>
+/// <param name="callers">The caller; a read needs one.</param>
+internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer composer, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardsRequest, GetBoardsResponse>
+{
+    public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (callers.Current is null)
+        {
+            return SindriErrors.AuthRefused.With("the boards need a caller");
+        }
+
+        var rows = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
+        if (rows.IsError)
+        {
+            return rows.Error;
+        }
+
+        var boards = rows.Value.OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        if (request.Board is null)
+        {
+            return new GetBoardsResponse(status.Current.AsOf, boards, Board: null);
+        }
+
+        if (!BoardId.TryFrom(request.Board, out var id))
+        {
+            return SindriErrors.InvalidInput.With($"'{request.Board}' is not a board id");
+        }
+
+        var composed = await composer.Compose(id, cancellationToken).ConfigureAwait(false);
+        if (composed.IsError)
+        {
+            return composed.Error;
+        }
+
+        return composed.Value is null
+            ? SindriErrors.BoardNotFound.With($"No board {request.Board} (sindri board list shows them)")
+            : new GetBoardsResponse(status.Current.AsOf, boards, composed.Value);
+    }
+}

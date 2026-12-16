@@ -98,6 +98,9 @@ public static partial class SindriErrors
     /// <summary>SND-ITEM-404: no item has that id or alias, or a session caller may not see it (API spec §3.1).</summary>
     public static readonly ErrorDefinition ItemNotFound = new("SND-ITEM-404", ErrorKind.NotFound, "No such item");
 
+    /// <summary>SND-BOARD-404: no board has that id (boards spec).</summary>
+    public static readonly ErrorDefinition BoardNotFound = new("SND-BOARD-404", ErrorKind.NotFound, "No such board");
+
     /// <summary>SND-ITEM-409: the item changed since the caller looked, or it is already closed (API spec §2.1).</summary>
     public static readonly ErrorDefinition ItemConflict = new("SND-ITEM-409", ErrorKind.Conflict, "The item changed since you looked");
 

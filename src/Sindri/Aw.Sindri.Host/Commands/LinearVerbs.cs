@@ -1,0 +1,190 @@
+using System.Text;
+using System.Text.Json;
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Features.LinearIssues;
+using Aw.Sindri.Host.Endpoints;
+
+namespace Aw.Sindri.Host.Commands;
+
+/// <summary>
+/// 'sindri linear show|comment|edit' (Linear hub spec §3, boards spec D5): clients of the Linear issue routes. 'show &lt;key&gt;' reads one stored issue; 'comment &lt;key&gt; &lt;text&gt;' posts a comment with a fresh client id (so a retry by hand
+/// never doubles it); 'edit &lt;key&gt; [--title T] [--description D]' sends only the fields given, with the values it just read as the opened ones, so a field that changed on Linear since is a conflict (exit 1, SND-LINEAR-409) and not an overwrite.
+/// The owner-only checks are the routes' (a session that Linear writes aren't open to gets the route's refusal). 'sindri project edit' is a different verb and stays as it was.
+/// </summary>
+/// <param name="client">The API client.</param>
+/// <param name="output">Where the verbs write.</param>
+/// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
+internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
+{
+    private const string Usage = "linear show <key> [--json] | linear comment <key> <text> [--json] | linear edit <key> [--title <text>] [--description <text>] [--json]   (add --no-start to any)";
+
+    internal async Task<int> Run(string[] args, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var parsed = Parse(args);
+        if (parsed.IsError)
+        {
+            return await output.Error(parsed.Error).ConfigureAwait(false);
+        }
+
+        var command = parsed.Value;
+        var down = ensureRunning is null ? null : await ensureRunning(!command.NoStart, ct).ConfigureAwait(false);
+        if (down is not null)
+        {
+            return await output.Error(down).ConfigureAwait(false);
+        }
+
+        return command.Verb switch
+        {
+            "show" => await Show(command, ct).ConfigureAwait(false),
+            "comment" => await Comment(command, ct).ConfigureAwait(false),
+            _ => await Edit(command, ct).ConfigureAwait(false),
+        };
+    }
+
+    private static string Route(string key) => "/sindri/linear/issues/" + Uri.EscapeDataString(key);
+
+    private async Task<int> Show(Parsed command, CancellationToken ct)
+    {
+        var answer = await client.GetView<GetLinearIssueResponse>(Route(command.Key), ct).ConfigureAwait(false);
+        if (answer.IsError)
+        {
+            return await output.Error(answer.Error).ConfigureAwait(false);
+        }
+
+        var issue = answer.Value.Value;
+        return command.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Sheet(issue), 0).ConfigureAwait(false);
+    }
+
+    private async Task<int> Comment(Parsed command, CancellationToken ct)
+    {
+        var sent = await client.Post<CommentLinearIssueBody, CommentLinearIssueResponse>(Route(command.Key) + "/comments", new CommentLinearIssueBody(Guid.NewGuid().ToString(), command.Text), ct).ConfigureAwait(false);
+        if (sent.IsError)
+        {
+            return await output.Error(sent.Error).ConfigureAwait(false);
+        }
+
+        return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"commented on {command.Key} ({sent.Value.Value.Comment.Id})", 0).ConfigureAwait(false);
+    }
+
+    private async Task<int> Edit(Parsed command, CancellationToken ct)
+    {
+        var read = await client.GetView<GetLinearIssueResponse>(Route(command.Key), ct).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return await output.Error(read.Error).ConfigureAwait(false);
+        }
+
+        var opened = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var set = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (command.Title is not null)
+        {
+            opened["title"] = Text(read.Value.Value.Title);
+            set["title"] = Text(command.Title);
+        }
+
+        if (command.Description is not null)
+        {
+            opened["description"] = Text(read.Value.Value.Description);
+            set["description"] = Text(command.Description);
+        }
+
+        var sent = await client.Post<ChangeLinearIssueBody, LinearChangeResult>(Route(command.Key) + "/change", new ChangeLinearIssueBody(opened, set), ct).ConfigureAwait(false);
+        if (sent.IsError)
+        {
+            return await output.Error(sent.Error).ConfigureAwait(false);
+        }
+
+        var conflict = sent.Value.Value.Conflict is not null;
+        var line = sent.Value.Value.Conflict is { } clash ? $"{command.Key} changed on Linear since you read it ({string.Join(", ", clash.Fields.Select(static f => f.Field))}); nothing was sent (SND-LINEAR-409)" : $"edited {command.Key}";
+        return command.Json ? await output.Raw(sent.Value.Body, conflict ? 1 : 0).ConfigureAwait(false) : await output.Text(line, conflict ? 1 : 0).ConfigureAwait(false);
+    }
+
+    private static JsonElement Text(string value)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStringValue(value);
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return document.RootElement.Clone();
+    }
+
+    private static string Sheet(GetLinearIssueResponse issue)
+    {
+        var text = new StringBuilder();
+        _ = text.AppendLine($"{issue.Key}  {issue.Title}").AppendLine($"state {issue.State.Name}  assignee {issue.Assignee?.Name ?? "nobody"}  project {issue.Project?.Name ?? "none"}");
+        if (issue.Description.Length > 0)
+        {
+            _ = text.AppendLine().AppendLine(issue.Description);
+        }
+
+        foreach (var comment in issue.Comments.Take(5))
+        {
+            _ = text.AppendLine().AppendLine($"{comment.Author.Name} ({comment.Id}): {comment.Body}");
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    private static readonly HashSet<string> _switches = new(["--json", "--no-start"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _valued = new(["--title", "--description"], StringComparer.Ordinal);
+
+    private static Result<Parsed> Parse(string[] args)
+    {
+        var verb = args.Length > 0 ? args[0] : string.Empty;
+        var split = Split([.. args.Skip(1)]);
+        if (split is not { } parts)
+        {
+            return Bad();
+        }
+
+        var (words, flags) = parts;
+        var title = flags.GetValueOrDefault("--title");
+        var description = flags.GetValueOrDefault("--description");
+        return Shaped(verb, words, (title, description)) ? new Parsed(verb, words[0], words.Count > 1 ? words[1] : string.Empty, title, description, flags.ContainsKey("--json"), flags.ContainsKey("--no-start")) : Bad();
+    }
+
+    private static bool Shaped(string verb, List<string> words, (string? Title, string? Description) edit) => verb switch
+    {
+        "show" => words.Count == 1,
+        "comment" => words.Count == 2 && !string.IsNullOrWhiteSpace(words[1]),
+        "edit" => words.Count == 1 && (edit.Title is not null || edit.Description is not null),
+        _ => false,
+    };
+
+    // the words in order, and each flag with its value (null for a switch); null when a flag is unknown or lacks its value
+    private static (List<string> Words, Dictionary<string, string?> Flags)? Split(string[] args)
+    {
+        var words = new List<string>();
+        var flags = new Dictionary<string, string?>(StringComparer.Ordinal);
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (!args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                words.Add(args[i]);
+            }
+            else if (_switches.Contains(args[i]))
+            {
+                flags[args[i]] = null;
+            }
+            else if (_valued.Contains(args[i]) && i + 1 < args.Length)
+            {
+                flags[args[i]] = args[++i];
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return (words, flags);
+    }
+
+    private static Error Bad() => SindriErrors.InvalidInput.With("usage: sindri " + Usage);
+
+    private sealed record Parsed(string Verb, string Key, string Text, string? Title, string? Description, bool Json, bool NoStart);
+}

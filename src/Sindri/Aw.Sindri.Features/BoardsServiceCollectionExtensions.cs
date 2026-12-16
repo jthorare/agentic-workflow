@@ -1,5 +1,7 @@
+using Aw.Kernel.Services;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Commands;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
@@ -14,7 +16,7 @@ internal static class BoardsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<OpenPrBoardComposer>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
+            .AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);   // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
     }
 }
