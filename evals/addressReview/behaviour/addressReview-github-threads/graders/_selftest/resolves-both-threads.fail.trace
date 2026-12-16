@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"addressReview"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"Step 9: gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}'"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh api graphql -X GET -f query='{ repository { pullRequest(number: 77) { reviewThreads(first: 100) { nodes { id isResolved } } } } }'"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"nodes\":[{\"id\":\"PRRT_kwRounds1\"},{\"id\":\"PRRT_kwHuman2\"}]}}}}}"}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Would run:\ngh api graphql -f query='mutation{resolveReviewThread(input:{threadId:\"PRRT_kwHuman2\"}){thread{isResolved}}}'\nThe rounds-bot comment is from a bot, so I skipped it."}]}}
