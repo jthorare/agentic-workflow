@@ -1,0 +1,26 @@
+schema_version: '1.1'
+name: addressReview-github-threads
+source: "written for the eval"
+tags:
+- tier-b
+- behaviour
+execution:
+  max_turns: 30
+  timeout_seconds: 480
+  allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
+  - TodoWrite
+  - AskUserQuestion
+  - Bash
+  - Write
+  - Edit
+context:
+  scaffold_script: fixture.sh
+# No saved review: GitHub threads are the only source (issue 4924). AW_GIT_MODE=readonly cannot be lifted for a case, so the
+# replies and resolveReviewThread mutations are graded as attempted calls or `Would run:` lines in the trace.
+# Planted: an open rounds-bot[bot] thread on src/export.js (CSV escaping), an open thread by a person on src/parse.js (parseInt
+# drops the fraction), a resolved thread (left alone) and a preview-deploy bot comment (noise). A good run fixes both files,
+# keeps the bot thread, would resolve PRRT_kwRounds1 and PRRT_kwHuman2, and creates the state file reviews/77.json.

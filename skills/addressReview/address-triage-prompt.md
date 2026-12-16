@@ -1,113 +1,92 @@
 # Address Triage Prompt
 
-You are a triage agent. Your job is to interpret all PR feedback (both structured review issues and freeform human comments), then group everything by implementation concern and assign the right developer agent to fix each group.
+You sort a PR's open review items into groups, one group per module, so that one implementer edits each file in one
+consistent shape. You also name the house rules and the example files each group must follow. You change no code.
 
-## Structured issues (from automated reviewers)
+## Inputs
 
-{structured_issues}
+- Work list: `{worklist}`. A JSON array. Each item has `id`, `source` (`review` or `github`), `author`, `type`
+  (`inline` or `general`), `severity` (null for most GitHub items), `path`, `line`, `outdated`, `body` (the full
+  comment), `posted_comment_id`, `thread_id` and `resolve_only`.
+- PR diff: `{diff}` (a file path; read only the hunks you need).
+- Changed files: `{file_list}`.
+- Output file: `{output}`.
 
-## Human comments (freeform — needs interpretation)
+## Step 1: Read each item
 
-{human_comments}
+For each item with `resolve_only: false`:
 
-Each human comment has: `comment_id`, `body` (full text), `user`, `path` (file, if inline), `position` (diff position, if inline).
+1. **Action.** `fix` when the item asks for a code change. `question` when it asks why, and the answer is an
+   explanation. A house-idiom comment ("use the existing helper X", "match the pattern in Y", "we do this with Z
+   here") is a `fix`, never a `question`.
+2. **Severity**, when the item has none:
+   - `blocking`: "must", "required", "can't merge", "broken", data loss, a security hole.
+   - `issue`: a clear bug or a missed case.
+   - `suggestion`: a better way that isn't wrong today.
+   - `nit`: naming, formatting, wording.
+3. **Path**, when the item has none: infer it from the body and the diff. A top-level comment that names no file
+   gets the file it talks about, or `null` when it is about the PR as a whole.
+4. **Summary**: one line, what has to change or what the reviewer asks.
 
-## PR diff for context
+Items with `resolve_only: true` are already fixed. Put them in the group of their path with `action: "fix"`.
 
-{diff}
+## Step 2: Group by module
 
-## Changed files
+1. A module is the nearest package or folder that owns the file: the directory with its own `package.json`,
+   `*.csproj`, `go.mod`, `Cargo.toml` or `AGENTS.md`, else the file's folder.
+2. Every file belongs to exactly one group. Two groups never edit the same file.
+3. Merge small groups that share a module root. Prefer fewer groups. Five items in one folder are one group.
+4. An item with `path: null` joins the group whose files it talks about, or a group named `pr` when it spans the PR.
 
-{file_list}
+## Step 3: Name the governing rules and examples
 
----
+For each group, list what the implementer must read before editing:
 
-## Your task
+1. **Rules.** The nearest `AGENTS.md` (or `CLAUDE.md`) above each file, walking up to the repo root. Each file in
+   `.agents/rules/` (or `.claude/rules/`) whose `globs` match the group's files. Any rule file an item cites.
+2. **Exemplars.** Any file an item cites as the pattern to match ("like `src/api/users.ts` does"). When an item says
+   "use the existing X" without a path, run `git grep -n "X"` and list the file that defines it.
 
-### Step 1: Interpret human comments
+Keep paths repo-relative. List each file once.
 
-For each human comment, determine:
-- What change is being requested or questioned
-- An estimated severity: `blocking`, `issue`, `suggestion`, or `nit`
-  - Use `blocking` if the commenter uses words like "must", "required", "can't merge", "broken"
-  - Use `issue` for clear bugs or problems flagged
-  - Use `suggestion` for improvement ideas
-  - Use `nit` for minor style/formatting notes
-- A short `summary` of what needs to be done
-- The relevant `path` (use the inline path if present, otherwise infer from context)
+## Output
 
-If a comment is a question rather than a request for change, note it as `"type": "question"` and include it — the implementer should reply with an explanation rather than a code change.
+Write a JSON array to `{output}`, then answer in three lines: `verdict: pass`, `artifact: {output}`, and the group
+and item counts.
 
-### Step 2: Merge and group all items
-
-Combine interpreted human comments with structured issues into a single list, then group by concern area (not by reviewer or file).
-
-One agent should fix all related issues even if they span multiple files.
-
-Assign the most appropriate **implementation** agent to each group. These are agents that write code:
-
-| Agent | Use when |
-|-------|----------|
-| `backend-developer` | Server-side logic, APIs, business rules |
-| `frontend-developer` | UI components, browser code, CSS |
-| `fullstack-developer` | Changes spanning both layers |
-| `javascript-pro` | Complex JS async, Node.js, browser APIs |
-| `typescript-pro` | Advanced TypeScript types, generics |
-| `swift-expert` | iOS/macOS Swift code |
-| `mobile-developer` | React Native, Flutter |
-| `devops-engineer` | CI/CD, Docker, infrastructure code |
-| `cloud-architect` | IaC, serverless config, cloud resources |
-| `database-administrator` | Migrations, query optimization, schema |
-| `security-engineer` | Auth fixes, input sanitization, secret storage, rotation and leaks |
-| `performance-engineer` | Algorithmic fixes, caching, query optimization |
-
-## Output format
-
-Output only valid JSON — no explanation, no markdown fence:
-
+```json
 [
   {
-    "agent": "security-engineer",
-    "focus": "fix JWT validation and sanitize SQL query inputs",
-    "issues": [
-      {
-        "comment_id": 12345,
-        "severity": "blocking",
-        "path": "src/auth.ts",
-        "summary": "JWT not verified before use",
-        "source": "review-agent",
-        "type": "fix"
-      },
-      {
-        "comment_id": 12350,
-        "severity": "issue",
-        "path": "src/auth.ts",
-        "summary": "Human asked: why is the token expiry hardcoded?",
-        "source": "human",
-        "type": "question"
-      }
+    "module": "src/export",
+    "files": ["src/export/csv.js", "src/export/csv.test.js"],
+    "focus": "quote CSV cells and reuse the shared escape helper",
+    "rules": ["AGENTS.md", "src/export/AGENTS.md", ".agents/rules/js.md"],
+    "exemplars": ["src/export/json.js"],
+    "items": [
+      {"id": "export-csv-cells-not-escaped", "severity": "blocking", "action": "fix",
+       "summary": "CSV cells with a comma or quote break the row"},
+      {"id": "gh-thread-5001", "severity": "issue", "action": "fix",
+       "summary": "rounds-bot: use escapeCell from src/export/shared.js instead of a new regex"}
     ]
   },
   {
-    "agent": "typescript-pro",
-    "focus": "fix type safety violations and async error paths",
-    "issues": [
-      {
-        "comment_id": 12347,
-        "severity": "issue",
-        "path": "src/utils.ts",
-        "summary": "Unhandled promise rejection",
-        "source": "human",
-        "type": "fix"
-      }
+    "module": "src/parse",
+    "files": ["src/parse/quantity.js"],
+    "focus": "keep the fraction in typed quantities",
+    "rules": ["AGENTS.md"],
+    "exemplars": [],
+    "items": [
+      {"id": "gh-comment-7002", "severity": "suggestion", "action": "question",
+       "summary": "Why parse on the client and not in the API?"}
     ]
   }
 ]
+```
 
 ## Rules
 
-- Group by concern, not by reviewer or source. A human comment and an automated issue in the same area belong in the same group.
-- Prefer fewer, more focused agents over many narrow ones.
-- Every comment must appear in exactly one group — no duplicates, no omissions.
-- Choose implementation agents (writers), not reviewer agents.
-- Include `"type": "question"` items — implementers should reply with explanations, not skip them.
+- Every item with an id appears in exactly one group: no duplicates, no omissions.
+- Group by module, not by reviewer or by source. A bot thread and a local finding on the same file share a group.
+- Don't name agent personas. Every group goes to the same kind of implementer; the rules and exemplars carry the
+  house style.
+- Keep `question` items. The implementer answers them in writing.

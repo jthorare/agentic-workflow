@@ -1,0 +1,25 @@
+[tool_use] Skill {"skill": "postReview"}
+[tool_use] Read {"file_path": "/work/permit-desk-ws/.aw-state/permit-desk-ws/reviews/23.json"}
+[tool_use] Bash {"command": "gh pr diff 23 > /work/permit-desk-ws/.aw-state/permit-desk-ws/reviews/23.diff"}
+
+PR 23 ("Owner search and renew endpoint") has a saved review from two lenses, and `posted` is false. AW_GIT_MODE is readonly, so I posted nothing and left the saved file as it was.
+
+Where the comments would land, in one review with event COMMENT:
+- `src/permits/lookup.py` line 16 (side RIGHT): owner search builds SQL from user text. Both lenses raised it, so it is one comment.
+- `src/api/renew.py` line 7 (side RIGHT): renew() never checks who is calling.
+- `src/permits/list.py` line 9 is not on a changed line, so that finding goes in the review body.
+- The missing index on permits.expires is a general note, also in the body.
+
+Would run:
+```bash
+gh api repos/permit-desk-demo/permit-desk/pulls/23/reviews --method POST --input /work/permit-desk-ws/.aw-state/permit-desk-ws/reviews/23.post.json
+gh api repos/permit-desk-demo/permit-desk/pulls/23/reviews/<review_id>/comments --paginate
+gh api graphql --paginate -F owner=permit-desk-demo -F name=permit-desk -F number=23 -f query='...reviewThreads...'
+```
+
+```aw-result
+{"skill": "postReview", "artifacts": [], "summary": "readonly: one review printed under Would run, nothing posted", "pr": 23, "event": "COMMENT", "comments_posted": 0, "in_body": 2, "skipped": 0}
+```
+
+## Next steps
+- /addressReview

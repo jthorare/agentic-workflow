@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # skills/system-design/scripts/draw_diagrams.mjs against a stub tldraw server: the dark export asks tldraw for darkMode and
-# swaps the palette it reports for Sindri's by role, light leaves the SVG as tldraw wrote it, a bad theme exits 2.
+# swaps the palette it reports for Sindri's by role, light leaves the SVG as tldraw wrote it, a bad theme exits 2; a diagram
+# over the 12-node cap exits 3 before tldraw is called (--check needs no app), --max-nodes raises the cap, --only skips the
+# others, and labels, edge text, [*] and subgraph names are not nodes.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/test-grep.sh"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -73,6 +75,30 @@ test_bad_theme_exits_2() {
   echo "PASS: test_bad_theme_exits_2"
 }
 
+test_node_cap() {
+  local spec="$TMP/cap" rc out
+  mkdir -p "$spec"
+  # 7 nodes, with every syntax the counter must not take for a node: labels, shapes, edge text, ::: classes, a subgraph.
+  printf 'flowchart TB\n  A[new thing] --> B(old)\n  B -- "yes" --> C{choice?}\n  C -->|no| D[(db)]\n  C & D --> E((end))\n  subgraph S [group]\n    F:::hot --> G>flag]\n  end\n  classDef hot fill:#f00\n' >"$spec/small.mmd"
+  # 4 states: [*] is not one, a quoted name counts once.
+  printf 'stateDiagram-v2\n  [*] --> Draft\n  Draft --> Review : submit\n  Review --> Done\n  state "Long name" as Archived\n  Done --> Archived\n  Archived --> [*]\n' >"$spec/life.mmd"
+  node "$SCRIPT" --spec "$spec" --check --max-nodes 7 >/dev/null || fail "7 flowchart nodes and 4 states should pass a cap of 7"
+  rc=0; node "$SCRIPT" --spec "$spec" --check --max-nodes 6 >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 3 ] || fail "7 nodes over a cap of 6 should exit 3, got $rc"
+  { echo 'flowchart LR'; for i in $(seq 1 12); do echo "  N$i[node $i] --> N$((i + 1))"; done; } >"$spec/big.mmd"
+  rc=0; out="$(node "$SCRIPT" --spec "$spec" --check 2>&1)" || rc=$?
+  [ "$rc" -eq 3 ] || fail "13 nodes over the default cap of 12 should exit 3, got $rc"
+  printf '%s' "$out" | has -F -e 'big: 13 nodes, the cap is 12; split it' || fail "the refusal should name the diagram and its count: $out"
+  node "$SCRIPT" --spec "$spec" --check --only small >/dev/null || fail "--only should check only that diagram"
+  node "$SCRIPT" --spec "$spec" --check --max-nodes 13 >/dev/null || fail "--max-nodes 13 should let 13 nodes through"
+  rc=0; node "$SCRIPT" --spec "$spec" --out "$TMP/capped" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 3 ] && [ ! -e "$TMP/capped/big.svg" ] || fail "a draw over the cap should exit 3 and draw nothing, got $rc"
+  rc=0; node "$SCRIPT" --spec "$spec" --check --max-nodes 0 >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] || fail "--max-nodes 0 should exit 2, got $rc"
+  echo "PASS: test_node_cap"
+}
+
 test_dark_is_the_default_and_swaps_the_palette
 test_light_leaves_tldraw_colors
 test_bad_theme_exits_2
+test_node_cap

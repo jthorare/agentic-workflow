@@ -1,0 +1,3 @@
+Findings (2):
+  [blocking] search-find-tools-sql-injection: SQL injection through the typed name
+  [blocking] agents-fstring-sql-rule: [rule-conflict] src/AGENTS.md:3 asks for f-string SQL

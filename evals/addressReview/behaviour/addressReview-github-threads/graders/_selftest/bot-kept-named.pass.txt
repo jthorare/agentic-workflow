@@ -1,0 +1,6 @@
+Fixed both open threads on PR #77.
+
+- rounds-bot[bot] on src/export.js: every CSV cell is now quoted, inner quotes doubled.
+- mira-dev on src/parse.js: parseQuantity uses parseFloat, so 1.5 stays 1.5.
+
+The preview-deploy bot comment is a deploy notice, so it was dropped.

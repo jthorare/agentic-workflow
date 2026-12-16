@@ -7,6 +7,9 @@ raw. Every local <img> is inlined, so each page is one file. --style is the doc-
 --check validates the story and writes nothing.
 The story carries only the current design: history markers (superseded, addendum, strike-through, "updated on")
 are refused; the history lives in status.md.
+A design that touches a user-facing surface (story.user_facing true; left out, it is true when <packet>/mockups/ holds a
+file) needs a visual where the reader meets the change: a problem section with an image or html, or a walkthrough.
+A slices section shows the PR order as a picture: its `dag` image, or diagrams/pr-dag.svg when that file exists.
 Exit 0 on success; 1 with every problem listed on a bad story, a missing image or bad arguments."""
 import base64, html, json, mimetypes, os, re, sys
 
@@ -123,6 +126,21 @@ for ci, ch in enumerate(chapters):
             errors.append(f"{sp}: a text section needs paragraphs or a table")
 for i, a in enumerate(story.get("asks") or []):
     need(a, ["q"], f"story.asks[{i}]")
+# A user-facing design shows the screen: the problem's image or html, or a walkthrough (its steps all carry a visual).
+user_facing = story.get("user_facing")
+if user_facing is not None and not isinstance(user_facing, bool):
+    errors.append("story.user_facing: true or false")
+if user_facing is None:
+    mock_dir = os.path.join(root, "mockups")
+    user_facing = os.path.isdir(mock_dir) and any(not f.startswith(".") for f in os.listdir(mock_dir))
+all_sections = [x for ch in chapters if isinstance(ch, dict) for x in ch.get("sections") or [] if isinstance(x, dict)]
+if user_facing is True and not any(
+        (x.get("type") == "problem" and (x.get("image") or x.get("html"))) or x.get("type") == "walkthrough" for x in all_sections):
+    errors.append("story: a user-facing design needs a visual where the reader meets the change: give a problem section an "
+                  "image or html, or add a walkthrough (set user_facing to false for a design with no screen)")
+for x in all_sections:
+    if x.get("type") == "slices" and x.get("dag") is not None:
+        need(x["dag"], ["src", "alt"], "story.slices.dag")
 if story.get("fonts_href") and not str(story["fonts_href"]).startswith("https://"):
     errors.append("story.fonts_href: must be an https:// stylesheet URL")
 if errors:
@@ -267,6 +285,15 @@ def lanes_html(items, start=0):
         out.append(f'<div class="lane"><span class="n">{i}</span><div><h3>{fmt(x["title"])}</h3><p>{fmt(x.get("text", ""))}</p></div><div class="tags">{tags}</div></div>')
     return '<div class="lanes">' + "".join(out) + "</div>"
 
+def dag_html(s):
+    """The PR order as a picture: the section's dag image, or diagrams/pr-dag.svg when the packet has one."""
+    d = s.get("dag") or ({"src": "diagrams/pr-dag.svg", "alt": "PR dependency order"}
+                         if os.path.isfile(os.path.join(root, "diagrams", "pr-dag.svg")) else None)
+    if not d:
+        return ""
+    cap = f"<figcaption>{fmt(d['caption'])}</figcaption>" if d.get("caption") else ""
+    return f'<figure class="figure dag">{img(d["src"], d.get("alt"))}{cap}</figure>'
+
 def text_html(s):
     out = "".join(f"<p>{fmt(p)}</p>" for p in s.get("paragraphs") or [])
     t = s.get("table")
@@ -345,7 +372,7 @@ def page_section(s, sid, eyebrow):
     elif t == "decisions":
         body = decisions_html(s["items"])
     elif t == "slices":
-        body = lanes_html(s["items"])
+        body = dag_html(s) + lanes_html(s["items"])
         if s.get("done") or s.get("questions"):
             done = f'<div class="panel"><h3>Done means</h3>{ul(s["done"], "list ok")}</div>' if s.get("done") else ""
             qs = f'<div class="panel"><h3>Open questions</h3>{ul(s["questions"], "list q")}</div>' if s.get("questions") else ""
@@ -496,6 +523,8 @@ for ci, ch, cid, rows in plan:
             for part in chunks(s["items"], 6):
                 slide(sh(eb, s["title"]) + f'<div class="body">{decisions_html(part)}</div>', notes, "", lab)
         elif t == "slices":
+            if dag_html(s):
+                slide(sh(eb, s["title"]) + dag_html(s), notes, "", lab)
             for k, part in enumerate(chunks(s["items"], 5)):
                 slide(sh(eb, s["title"]) + f'<div class="body">{lanes_html(part, k * 5)}</div>', notes, "", lab)
             if s.get("done") or s.get("questions"):
@@ -606,7 +635,7 @@ def doc(page_title, styles, body_cls, inner, js):
     return (f'<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
             f'<title>{esc(page_title)}</title>\n{fonts}<style>\n{styles}</style>\n</head>\n<body class="{body_cls}">\n{inner}\n<script>{js}</script>\n</body>\n</html>\n')
 
-page = doc(f"{title} TDD", share_css + "\n/* tokens */\n" + tokens_css + "\n.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }\n", "",
+page = doc(f"{title} TDD", share_css + "\n/* tokens */\n" + tokens_css + "\n.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }\n", "share",
            f'<nav class="nav" aria-label="Sections"><div class="nav-in">{"".join(nav)}</div></nav>\n<main class="wrap">\n' + "\n".join(body) + "\n</main>", PAGE_JS)
 deck = doc(f"{title} deck", share_css + "\n/* tokens */\n" + tokens_css + "\n" + deck_css, "deck",
            f'<div class="stagebox">{deck_slides}</div><div class="notes-pane" aria-live="polite"></div><div class="hud"></div>'

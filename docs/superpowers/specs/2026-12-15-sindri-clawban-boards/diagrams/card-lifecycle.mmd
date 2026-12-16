@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> ToDo: Synced from Linear
+  ToDo --> InProgress: Start workflow
+  InProgress --> WaitingOnYou: Skill waits
+  WaitingOnYou --> InProgress: Terminal reply
+  InProgress --> InReview: PR opened
+  InReview --> InProgress: CI or review fix
+  InReview --> NeedsMerge: Review PASS
+  NeedsMerge --> Done: PR merged (auto-settle)
+  InProgress --> HandsOff: Hands-off on
+  InReview --> HandsOff: Hands-off on
+  HandsOff --> InProgress: Hands-off off

@@ -1,7 +1,7 @@
 ---
 name: productReview
 description: "Use when a plan or idea needs a founder's challenge: is it worth building, is the first version too big, who is it for. Applies an mvp, growth, scale or pivot lens, says what to cut and returns SHIP / ITERATE / RETHINK. Not for technical design, security or UI review."
-argument-hint: "[--mode mvp|growth|scale|pivot] [--plan <path> | plan-file-or-description] [--output <path>] [--slim]"
+argument-hint: "[--mode mvp|growth|scale|pivot] [--plan <path> | plan-file-or-description] [--output <path>] [--slim] [--prior-findings <path>] [--diff <path>]"
 allowed-tools: Bash(git *), Bash(ls *), Bash(date *), Bash(mkdir *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 
@@ -19,8 +19,12 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 **Parse flags:**
 - `--mode` followed by one of: `mvp`, `growth`, `scale`, `pivot` — default `mvp`
 - `--plan <path>` — plan file or directory (equivalent to the positional path)
-- `--output <path>` (optional) — explicit output file path. `/autoplan` passes `--output <feature-dir>/product-review.md`.
+- `--output <path>` (optional) — explicit output file path. `/autoplan` passes `--output <round-dir>/product-review.md`.
 - `--slim` (optional) — compact output: verdict, Lens checklist, and Concerns table only
+- `--prior-findings <path>` (optional) — the findings still open for this lens from the last `/autoplan` round. Turns on delta mode.
+- `--diff <path>` (optional) — `plan.diff`, the plan's changes since that round. Turns on delta mode.
+
+**Summary header and delta mode** (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/plan-delta.md`): every review file opens with its summary header. With `--prior-findings` or `--diff`, read that file and write its delta review in place of Steps 3 and 4. Resolve the plan and the output path as usual.
 
 **Resolve the plan to review:**
 1. If a file or directory path is given (positional or `--plan`), use it directly
@@ -106,6 +110,8 @@ The verdict is **rule-derived from the Concerns table**, never a vibe:
 - otherwise ⇒ **SHIP**
 
 ```markdown
+{summary header per `_shared/plan-delta.md`, lens: productReview}
+
 # Product Review: {plan title}
 
 _Reviewed by `/productReview` on {ISO date} | Mode: {mode}_
