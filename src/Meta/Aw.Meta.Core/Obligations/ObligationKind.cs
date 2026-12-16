@@ -23,4 +23,7 @@ public enum ObligationKind
 
     /// <summary>Sending a delegation's ACTION message to a lane: owed from `aw-meta delegate` until a send to that lane names the issue.</summary>
     Delegate = 7,
+
+    /// <summary>Nudging a lane the watch reported LANE IDLE for: owed until any send to that lane (#4913).</summary>
+    Nudge = 8,
 }

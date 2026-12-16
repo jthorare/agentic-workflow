@@ -12,7 +12,7 @@ namespace Aw.Meta.Core.Coordination;
 /// <param name="lanes">The lane map.</param>
 /// <param name="owner">The owner's answers.</param>
 /// <param name="gates">The latest merge.</param>
-/// <param name="values">The watch heartbeat and the delegations.</param>
+/// <param name="values">The watch heartbeat, the delegations and the idle-lane nudges.</param>
 public sealed class ObligationReader(IMessageStore messages, ILaneStore lanes, IOwnerStore owner, IGateStore gates, IKeyValueStore values)
 {
     private const int DefaultIntervalSeconds = 120;
@@ -34,7 +34,8 @@ public sealed class ObligationReader(IMessageStore messages, ILaneStore lanes, I
         var beat = await values.Get(KvKeys.WatchHeartbeat, cancellationToken).ConfigureAwait(false);
         var interval = await values.Get(KvKeys.WatchInterval, cancellationToken).ConfigureAwait(false);
         var delegated = await values.Get(KvKeys.Delegations, cancellationToken).ConfigureAwait(false);
-        var failed = new Error?[] { Failure(inbound), Failure(sent), Failure(map), Failure(answers), Failure(merge), Failure(beat), Failure(interval), Failure(delegated) }.FirstOrDefault(e => e is not null);
+        var nudges = await values.Get(KvKeys.IdleNudges, cancellationToken).ConfigureAwait(false);
+        var failed = new Error?[] { Failure(inbound), Failure(sent), Failure(map), Failure(answers), Failure(merge), Failure(beat), Failure(interval), Failure(delegated), Failure(nudges) }.FirstOrDefault(e => e is not null);
         if (failed is not null)
         {
             return failed;
@@ -53,6 +54,7 @@ public sealed class ObligationReader(IMessageStore messages, ILaneStore lanes, I
             MetaContext = metaContext,
             MetaWaiter = metaWaiter,
             Delegations = DelegationBook.Parse(delegated.Value),
+            Nudges = IdleNudge.Parse(nudges.Value),
             Now = now,
         }));
     }
