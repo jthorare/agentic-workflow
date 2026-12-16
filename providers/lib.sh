@@ -8,7 +8,10 @@
 #
 # Inputs (set by setup.sh before calling):
 #   TOOLKIT_DIR               repo root (absolute)
-#   MANAGED_SKILLS            bash array of native skill names (excl. bootstrap)
+#   MANAGED_SKILLS            bash array of native skill names to link (excl. bootstrap): the packs turned on
+#   ALL_NATIVE_SKILLS         bash array of every native skill of every pack (providers/skill-packs.sh); a link
+#                             for one that is not in MANAGED_SKILLS is removed when it points into this toolkit
+#   AW_UNLINK_EXTERNAL        1 = the external pack is off: remove links into $AW_STATE_ROOT/external-skills
 #   DEPRECATED_SKILLS         bash array of skill names to remove on sight
 #   AW_EXTERNAL_SKILL_DIRS    newline-separated list of external-pack skill dirs
 #   AW_DRY_RUN                1 = print what would change, touch nothing
@@ -162,6 +165,32 @@ aw_is_managed() {
   return 1
 }
 
+# Remove the links of skills whose pack is off (#4927). Only a symlink is removed, and only when it points into this
+# toolkit (a native skill) or into $AW_STATE_ROOT/external-skills (an external pack, when AW_UNLINK_EXTERNAL=1).
+# A real directory or a link into anywhere else is the user's and stays. No prompt: the packs the user turned off decide.
+aw_unlink_disabled_skills() {
+  local dir="$1" s link link_target ext="$AW_STATE_ROOT/external-skills/"
+  for s in ${ALL_NATIVE_SKILLS[@]+"${ALL_NATIVE_SKILLS[@]}"}; do
+    aw_is_managed "$s" && continue
+    link="$dir/$s"
+    [ -L "$link" ] || continue
+    link_target=$(readlink "$link" 2>/dev/null || echo "")
+    aw_is_ours "$link_target" || continue
+    aw_run rm -f "$link"
+    echo "  $s: unlinked (its pack is off)"
+  done
+  [ "${AW_UNLINK_EXTERNAL:-0}" = "1" ] || return 0
+  for link in "$dir"/*; do
+    [ -L "$link" ] || continue
+    link_target=$(readlink "$link" 2>/dev/null || echo "")
+    case "$link_target" in
+      "$ext"*)
+        aw_run rm -f "$link"
+        echo "  $(basename "$link"): unlinked (the external pack is off)" ;;
+    esac
+  done
+}
+
 # Offer to remove symlinks into this toolkit that are no longer managed.
 aw_cleanup_stale_skills() {
   local dir="$1" existing skill_name link_target
@@ -227,6 +256,7 @@ aw_install_skills_into() {
     aw_install_skill "$skill" "$dir/$skill" "$TOOLKIT_DIR/skills/$skill"
   done
   aw_install_skill "bootstrap" "$dir/bootstrap" "$TOOLKIT_DIR/bootstrap"
+  aw_unlink_disabled_skills "$dir"
   echo "Checking for stale skills in $dir..."
   aw_cleanup_stale_skills "$dir"
   echo "Linking external skill packs into $dir..."
