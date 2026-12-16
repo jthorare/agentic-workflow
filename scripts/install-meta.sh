@@ -89,10 +89,15 @@ META_LAUNCH_SET=(scripts/meta-launch.sh scripts/meta-lane.sh scripts/launcher-li
 . "$SCRIPT_DIR/scripts/meta-team-lib.sh"
 meta_amb=0
 meta_resolve "$STATE" "${AW_META_TEAM:-}" 2> /dev/null || meta_amb=1   # several teams and none selected: which team's repo to check is unknown
-# Several teams that all name the same repo are not ambiguous for this check (it only decides which tree to install from): use that repo.
+# Several teams are not ambiguous for this check (it only decides which tree to install from) when every team repo that holds the
+# launcher is the same one: use that repo. A team on an app repo (no scripts/meta-launch.sh) never names a toolkit tree, so it
+# doesn't count; with only such teams the worktree check below applies, as with no team repo.
 if [ "$meta_amb" = 1 ]; then
-  uniq_repos="$(jq -r '.repo // empty' "$STATE"/meta/teams/*/team.json 2> /dev/null | sort -u)"
-  if [ -n "$uniq_repos" ] && [ -f "$uniq_repos/scripts/meta-launch.sh" ] && [ "$(printf '%s\n' "$uniq_repos" | wc -l | tr -d ' ')" = 1 ]; then
+  uniq_repos="$(jq -r '.repo // empty' "$STATE"/meta/teams/*/team.json 2> /dev/null | sort -u \
+    | while IFS= read -r r; do [ -f "$r/scripts/meta-launch.sh" ] && printf '%s\n' "$r"; done || true)"
+  if [ -z "$uniq_repos" ]; then
+    set -- "$STATE"/meta/teams/*/team.json; META_DIR="$(dirname "$1")"; META_CONFIG="$1"; meta_amb=0; set --
+  elif [ "$(printf '%s\n' "$uniq_repos" | wc -l | tr -d ' ')" = 1 ]; then
     for f in "$STATE"/meta/teams/*/team.json; do
       if [ "$(jq -r '.repo // empty' "$f" 2> /dev/null)" = "$uniq_repos" ]; then META_DIR="$(dirname "$f")"; META_CONFIG="$f"; meta_amb=0; break; fi
     done
