@@ -276,6 +276,21 @@ JSON
     printf 'code-node: %s %s\n' "${status:-no status after 60 s}" "$(jq -r '[.error, ([.nodes[] | select(.node == "sum")][0].error)] | map(select(. != null)) | join("; ")' <<<"$shown" 2>/dev/null)"
   fi
 }
+map_wait_blockers() { # printed only when the map wait times out (#5036): every rebuild-gate job (the code index, the map, the
+  # concept scan, the embed) with its state, then each unfinished one's last 5 progress lines. "waiting for the index build of job X"
+  # means the refresh queued behind the first index build; "high memory load, deferring" means the memory loop held it.
+  local listed id
+  listed="$(bounded "$bin" jobs --json </dev/null 2>/dev/null || true)"
+  echo "## map wait: rebuild-gate jobs (kind state key started ended summary waitingLine)"
+  jq -r '.jobs[] | select(.kind | IN("BuildCodeIndex","EmbedCodeIndex","RefreshContextMap","BuildContextMap","ScanContextConcepts"))
+    | [.kind, .state, (.key // "-"), (.startedAt // "-"), (.endedAt // "-"), (.summary // "-"), (.waitingLine // "-")] | join("  ")' <<<"$listed" 2>/dev/null \
+    || printf '%s\n' "$listed"
+  for id in $(jq -r '.jobs[] | select(.kind | IN("BuildCodeIndex","EmbedCodeIndex","RefreshContextMap","BuildContextMap","ScanContextConcepts"))
+      | select(.state | IN("running","waiting")) | .id' <<<"$listed" 2>/dev/null); do
+    echo "## map wait: $id progress (last 5)"
+    bounded "$bin" jobs show "$id" --json </dev/null 2>/dev/null | jq -r '.kind + " " + .state, (.progress[-5:][] | "  " + .at + "  " + .line)' 2>/dev/null || true
+  done
+}
 session_tty() { # a CLI that can't read the token, at a terminal (the server decides)
   echo "## sindri $* (session, terminal)"
   local rc=0 t0=$EPOCHREALTIME call="$*"
@@ -341,7 +356,11 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   human_run_service context-map-refresh >/dev/null 2>&1 || true
   map_deadline=$((SECONDS + 120))
   until jq -e '[.jobs[] | select(.kind == "RefreshContextMap")] | length > 0' <<<"$(bounded "$bin" jobs --state succeeded --json </dev/null 2>/dev/null)" >/dev/null 2>&1; do
-    if ((SECONDS >= map_deadline)); then echo "## map wait: no RefreshContextMap job had succeeded after 120 s"; break; fi
+    if ((SECONDS >= map_deadline)); then
+      echo "## map wait: no RefreshContextMap job had succeeded after 120 s"
+      map_wait_blockers
+      break
+    fi
     sleep 1
   done
   # A new current map makes a later tick queue RelinkPinAliases, once that tick has nothing else to do (#3462). Run one more tick by hand and
