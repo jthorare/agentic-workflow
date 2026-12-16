@@ -18,9 +18,9 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 
 ## Under Sindri (`AW_RESULT_SKILL=officeHours`)
 
-Only when the Result block's gate printed `AW_RESULT_SKILL=officeHours`; a person's run is unchanged. The Step has no chat window, so:
+Only when the Result block's gate printed `AW_RESULT_SKILL=officeHours`. A person's run stays the same. The Step has no chat window, so:
 
-- **Questions become `waiting`.** Each pause for the person goes in `waiting`, one question per turn: the topic (Step 1), each discovery question (Step 3), the EARS menu (Step 4), each EARS sub-question (Step 5) and a self-check that still fails (Step 6.5). Write the result as it stands, print it and end the turn. The answer comes back as your next prompt. Never call AskUserQuestion.
+- **Questions become `waiting`.** Each pause for the person goes in `waiting`, one question per turn. The pauses are the topic (Step 1), each discovery question (Step 3), the EARS menu (Step 4), each EARS sub-question (Step 5) and a failed self-check (Step 6.5). Write the result as it stands, print it and end the turn. The answer comes back as your next prompt. Never call AskUserQuestion.
 - **No review offer.** Skip the Sub-skill Dispatch after Step 8. The workflow picks the next Step, for example an owner sign-off and then `specToProvenPR` on `plan.md`.
 
 ## Step 1: Get the Topic

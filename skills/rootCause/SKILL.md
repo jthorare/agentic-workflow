@@ -18,7 +18,7 @@ Every run ends with the [Result block](#result-block), whatever the outcome: fix
 
 ## Under Sindri (`AW_RESULT_SKILL=rootCause`)
 
-Only when the Result block's gate printed `AW_RESULT_SKILL=rootCause`; a person's run is unchanged. The Sindri block passes `--investigate-only`, so:
+Only when the Result block's gate printed `AW_RESULT_SKILL=rootCause`. A person's run stays the same. The Sindri block passes `--investigate-only`, so:
 
 - **Diagnose only.** Skip Phase 4 and every sub-skill dispatch. The working tree ends exactly as it started. The next Step (for example `bugFixOrchestrator`) writes the fix.
 - **Questions become `waiting`**, never AskUserQuestion. Example: the report names no expected behavior.

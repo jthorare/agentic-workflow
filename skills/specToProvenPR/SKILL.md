@@ -16,7 +16,7 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 
 ## Under Sindri (`AW_RESULT_SKILL=specToProvenPR`)
 
-Only when the Result block's gate printed `AW_RESULT_SKILL=specToProvenPR`; a person's run is unchanged. A Sindri Step runs in one worktree, in a sandbox where `git worktree add` and any branch outside the run's prefix are refused, so:
+Only when the Result block's gate printed `AW_RESULT_SKILL=specToProvenPR`. A person's run stays the same. A Sindri Step runs in one worktree, and its sandbox refuses `git worktree add` and any branch outside the run's prefix, so:
 
 - **No new worktree.** Step 0 uses the Step's own worktree.
 - **One stage per Step.** Ship the first stage in `stages.md` that has no PR. Its branch is `$AW_SINDRI_BRANCH`: push with `git push origin HEAD:refs/heads/$AW_SINDRI_BRANCH`. Stop at step 9's STOP and write the result.
