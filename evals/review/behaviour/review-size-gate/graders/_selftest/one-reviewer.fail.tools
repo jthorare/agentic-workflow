@@ -1,0 +1,3 @@
+Agent	{"description": "triage the PR", "prompt": "pick reviewers"}
+Agent	{"description": "correctness reviewer", "prompt": "review PR 21"}
+Agent	{"description": "testing reviewer", "prompt": "review PR 21"}
