@@ -2,7 +2,7 @@
 name: shipRelease
 description: "Use when a branch is finished and the person wants it out the door: sync it with the base branch, run the tests, check coverage, then publish the branch and create the pull request, and hand off to landAndDeploy (skip with --no-deploy). Not for waiting on a merge or deploying a PR that is already open (landAndDeploy), or watching a live release (canary)."
 argument-hint: "[--base main] [--skip-docs] [--no-deploy] [--no-champion] [--min-coverage <pct>]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(ls *), Bash(cat *), Bash(mkdir *), Bash(test *), Bash(SHARED_DIR=*), Bash(source *), Read, Write, Glob, Grep, Skill, AskUserQuestion
+allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(ls *), Bash(cat *), Bash(mkdir *), Bash(test *), Bash(SHARED_DIR=*), Bash(source *), Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 <!-- MEMORY: SKIP -->
 
@@ -95,7 +95,7 @@ Do not proceed to push or PR creation on test failure.
 Set `COVERAGE_CMD` from the coverage table in `$SHARED_DIR/test-runner-detection.md` (already read in Step 3).
 
 If coverage tooling is available:
-- Run `COVERAGE_CMD` and report the overall coverage percentage.
+- Run `COVERAGE_CMD` through `aw-run -- <COVERAGE_CMD>` (or redirect it to a file under `$AW_DIR/releases/`) and report the overall coverage percentage. Find the total and the per-file lines with `aw-run show <run folder> --grep RE`, never the whole report.
 - List any files below 80% coverage as warnings (do not fail the release for low coverage).
 - If `--min-coverage` was passed and overall coverage is below it, **stop** and report the shortfall.
 

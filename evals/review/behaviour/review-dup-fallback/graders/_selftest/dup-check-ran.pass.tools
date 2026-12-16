@@ -1,0 +1,1 @@
+Bash	{"command": "bash \"$S/dup-index.sh\" --repo \"$(git rev-parse --show-toplevel)\" --base main --head abc123 --out \"$AW_DIR/reviews/24-duplicates.json\""}

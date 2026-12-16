@@ -178,6 +178,23 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 ## Step 5: Run the lenses
 
+**Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
+`duplication-and-simplification`. Run this once, before the dispatch:
+
+```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+bash "$S/dup-index.sh" --repo "$(git rev-parse --show-toplevel)" --base "{base_ref}" --head "{head_sha}" \
+  --out "$AW_DIR/reviews/{number}-duplicates.json"
+```
+
+It runs `sindri index duplicates --json` once, when `sindri` is on PATH. It always writes the file and exits 0. It prints
+`state=ok` with the index's findings, or `state=unavailable` with a `reason`. The reasons: no `sindri`, a repo with no
+index (exit 3), a tool error (exit 2) or output that isn't a usable answer.
+
+Never retry it, and never stop the review on it. On `unavailable` the lens does its own search. Don't stop to tell the
+user; the report's `Duplicates:` line records which search ran.
+
 **Dispatch in parallel** (tier: fast) one subagent per lens, per `_shared/parallel-dispatch.md`. The formal check
 reviewer, when assigned, runs in the same batch at the `default` tier. Each brief is
 [reviewer-prompt.md](reviewer-prompt.md) with these values filled in:
@@ -190,6 +207,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
+| `{duplicates}` | For `duplication-and-simplification`: the absolute path of `{number}-duplicates.json`. Otherwise `none` |
 | `{output}` | `$AW_DIR/reviews/{number}-lens-<lens>.json` |
 | `{scope_note}` | On `incremental`: the `note` from Step 3, and "review only this diff; open the surrounding code for context". Otherwise empty |
 
@@ -205,6 +223,9 @@ Only when the gate printed `risky=true`. After every lens has returned, **Spawn 
 the gate, `{reviewer_prompt}` with the absolute path of `reviewer-prompt.md`, `{output}` as
 `$AW_DIR/reviews/{number}-verifier.json`, and the same file paths as Step 5.
 
+The duplication lens's findings from the code index go to the verifier like any other finding. A shape match that
+isn't a real repeat gets dropped there.
+
 The verifier drops each first-pass finding it can't back with a concrete breaking input or state. It also hunts for
 missed bugs in the risky files. When `risky=false`, skip this step and say so in the report: "Verifier: skipped (not
 risky)".
@@ -216,8 +237,11 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 1. Apply the verifier's `verdicts`: drop each finding with `keep: false`, and set the severity it gives. Add its
    `issues`.
 2. Merge duplicates. Two findings on the same `path` about the same problem become one. Keep the higher severity, the
-   clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence.
+   clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence. A finding with
+   `"from_index": true` came from the code index. When another lens reports the same `path:line`, keep the index
+   finding's `id`, location and existing-symbol pointer. Add the other lens's reasoning to it.
 3. Check each `id` is `<file-slug>-<problem-slug>` in kebab-case, with no line number and no sha. Fix any that isn't.
+   A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it.
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
@@ -308,6 +332,7 @@ Findings saved to $AW_DIR/reviews/{number}.json
 Run #{review_run} (previous run findings: {previous_run_finding_count}), diff: {mode} ({note})
 Size gate: {tier}, {changed_lines} changed lines in {files} files, risky: {risky} ({risky_reasons})
 Lenses: {lenses, comma-joined}
+Duplicates: code index, {findings} found | own search ({reason}) | not run (no duplication lens)
 Verifier: kept {K} of {N}, dropped {D}, {M} new | skipped (not risky)
 Formal check: <one line>
 

@@ -2,7 +2,7 @@
 name: addressReview
 description: "Use when a PR already has review findings or reviewer comments and you want the code changed to resolve them, blocking ones first, and again as more comments arrive. Reads the PR's open GitHub review threads (humans and review bots) plus any saved review file, fixes in parallel, replies and resolves each thread. Not for running a review (review) or publishing one (postReview)."
 argument-hint: "[pr-number-or-url] [--all]"
-allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(npm *), Bash(npx *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
+allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(npm *), Bash(npx *), Bash(aw-run *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -162,7 +162,7 @@ When every implementer returns, check that every result file exists and isn't em
    ```
    Record each group's sha with `git rev-parse HEAD`.
 2. **Verify in a subagent.** **Spawn a subagent** (tier: default) to run the tests and, for user-facing fixes, the app check. Its brief:
-   - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `TEST_CMD`.
+   - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `aw-run -- <TEST_CMD>` (`capabilities.md` "Run a command with long output"). It reads failing lines with `aw-run show <run folder> --grep RE`, never the whole log.
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
    - Write the full output to `$AW_DIR/reviews/{N}-verify.md` and answer in the `thin-orchestrator.md` shape: `verdict: pass | fail`, the artifact path, up to 5 lines naming the failing tests or flows.
 

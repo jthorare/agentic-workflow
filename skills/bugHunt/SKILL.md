@@ -2,12 +2,16 @@
 name: bugHunt
 description: Fix-and-verify loop with atomic commits and regression test generation. Three tiers — quick (lint+typecheck), standard (unit+integration), exhaustive (full suite + edge cases).
 argument-hint: "[--tier quick|standard|exhaustive] [--from-report <path> --item N] [--from-investigation <path>] [--depth N] [bug-description-or-test-command]"
-allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(SHARED_DIR=*), Bash(source *), Bash(cat *), Bash(echo *), Bash(mkdir *), Bash(ls *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
+allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(SHARED_DIR=*), Bash(source *), Bash(cat *), Bash(echo *), Bash(mkdir *), Bash(ls *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 # Bug Hunt
 
 Fix-and-verify loop with atomic commits, regression test generation, and tiered verification.
+
+**bugHunt or bugFixOrchestrator.** bugHunt is a local loop on the current branch: reproduce, fix, commit, verify, report. It opens no PR and runs no resolution check. Use `/bugFixOrchestrator` when a ticket (a Linear ID or a pasted report) has to end as a proven PR. That skill freezes the failing check, runs `/rootCause`, and has `judge` confirm the fix solves the reported problem.
+
+**Context.** This skill follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md`: the session keeps the loop state, the fix and the report. A wide code search, a full-suite run and the app check run in subagents or through `aw-run`. Each comes back as a file path and at most 5 lines. Long runs use `capabilities.md` "Run a command with long output": `aw-run -- <command...>`, then `aw-run show <run folder> --grep RE` for the lines you need. A host without `aw-run` redirects the output to a file under `$AW_DIR/qa/` and reads its last 50 lines.
 
 <!-- preamble -->
 **Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
@@ -37,7 +41,7 @@ Confirm the bug exists before attempting a fix.
 1. **Detect the runner** per `skills/_shared/test-runner-detection.md` (sets `TEST_CMD`). An undetected runner is "n/a" — fall back to the app path below; missing tooling is never itself the bug.
 2. **If argument contains a test command** (e.g., `npm test -- path/to/test`), run it directly.
 3. **If argument is a description**, search files to find related test files and **list every candidate test first** (file + why it matched) before running any. Then run the candidates, best match first.
-4. **Capture the failure output.** If no candidate fails, do NOT conclude non-reproduction yet:
+4. **Capture the failure output.** Run each candidate through `aw-run -- <test command>` and keep the run folder for the report. If no candidate fails, do NOT conclude non-reproduction yet:
    - Show the full candidate list you tried.
    - For user-facing symptoms, try the app path: **Invoke skill `verify-app`** with args `--yes --journey <repro steps from the description>` (for a desktop app it runs the real app on seeded data).
    - Only after both routes pass, **Ask the user** whether they can provide more detail / a failing command, or wants to stop.
@@ -46,9 +50,9 @@ Confirm the bug exists before attempting a fix.
 
 Find the bug in the source code.
 
-1. Search files for code related to the failure — error messages, function names from stack traces, relevant module paths.
-2. **Spawn a subagent** (explore) to search the codebase if the initial search is insufficient.
-3. Read all relevant source files. Trace the logic to identify the defect.
+1. **Spawn a subagent** (tier: fast) to search the codebase, read-only. Its brief: the failure lines from Step 2 (error messages, stack-trace function names, module paths), the run folder path, and the output file `$AW_DIR/qa/<slug>-locate.md`. It lists every candidate `file:line` with why it matches, writes them to that file, and answers in the `thin-orchestrator.md` shape. With `--from-investigation`, skip it: the handoff already names the defect.
+2. Read only the files its answer names, starting with the best match. Trace the logic to identify the defect.
+3. Search again yourself only when the candidates don't explain the failure.
 
 ## Step 3.6: Prevent the Class
 
@@ -90,6 +94,8 @@ Write a test that guards against this bug recurring.
 
 Detect `TEST_CMD` per `skills/_shared/test-runner-detection.md` (re-detect in each bash block — shell state does not persist). Undetected tooling reports "n/a", never a failure.
 
+Every tier runs its commands through `aw-run -- <command>`. Keep each run folder; the report names them.
+
 ### Tier: quick
 Lint + typecheck only, using the project's configured tools (JS example: `npm run lint || npx eslint .`, `npm run typecheck || npx tsc --noEmit`; use the detected stack's equivalents otherwise). Unconfigured ⇒ "n/a".
 
@@ -97,13 +103,17 @@ Lint + typecheck only, using the project's configured tools (JS example: `npm ru
 Run the originally failing test, plus related test files (same directory or importing the fixed module): `$TEST_CMD <test-file>` then `$TEST_CMD <related-test-files>`.
 
 ### Tier: exhaustive
-Run the full suite (`$TEST_CMD`), write and run any additional edge-case tests you identify, and **Step 6.5 is mandatory for user-facing fixes**.
+**Spawn a subagent** (tier: default) to run the full suite. Its brief: the fix commits, `TEST_CMD`, and the output file `$AW_DIR/qa/<slug>-exhaustive.md`. It runs `aw-run -- $TEST_CMD`, then writes and runs the edge-case tests it finds for the fixed code. It answers in the `thin-orchestrator.md` shape: `verdict: pass | fail`, the file path, and up to 5 lines naming failing tests and the edge cases added. A host with no subagent tool runs `aw-run -- $TEST_CMD` in this session and reads only the summary.
+
+**Step 6.5 is mandatory for user-facing fixes** at this tier.
 
 ### Step 6.5: Verify in the running app (user-facing fixes)
 
-If the fix touches user-facing code (routes, components, views, templates, styles):
+If the fix touches user-facing code (routes, components, views, templates, styles), **Spawn a subagent** (tier: default) whose brief is:
 
-> **Invoke skill `verify-app`** with args `--yes --journey <the repro steps from Step 2, as the journey>`
+> **Invoke skill `verify-app`** with args `--yes --journey <the repro steps from Step 2, as the journey>`, then answer in the `thin-orchestrator.md` shape with the evidence pack's `pack.json` path as the artifact.
+
+Browser driving, DOM snapshots and screenshots stay in that subagent (`thin-orchestrator.md`, "Runs in a subagent", item 1). A host with no subagent tool invokes `verify-app` here.
 
 - Recommended at `standard` tier; **mandated** at `exhaustive` tier — do not report `fixed` there without it.
 - For a desktop UI fix this is the desktop evidence pack (`verify-desktop`: the real app on seeded data, screens judged against their mockups).
@@ -202,7 +212,7 @@ Report format:
 ## Evidence
 
 - **Runner:** {TEST_CMD or "n/a — no runner detected"}
-- **Verification output:** {key lines from the tier run}
+- **Verification output:** {key lines from the tier run, and the `aw-run` folder or output file}
 - **Evidence pack:** {`$AW_DIR/verification/<run-id>/pack.json` from Step 6.5, or "n/a — not a user-facing fix"}
 - **Pack verdict:** {PASS | WARN | FAIL | n/a}
 ```

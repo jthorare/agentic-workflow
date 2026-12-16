@@ -2,7 +2,7 @@
 name: new-package
 description: Scaffold a new C# package (Core + App, or Core, Features, Infrastructure, Host) that passes every check on its first commit and leaves exactly one red test — the TDD start for a port or a new tier-1..3 package.
 argument-hint: "<Name> [tier] [errorPrefix] [shape] [host] [firstSlice] [behavior]"
-allowed-tools: Bash(node *), Bash(git *), Bash(dotnet *), Read, Grep, Glob, AskUserQuestion
+allowed-tools: Bash(aw-run *), Bash(node *), Bash(git *), Bash(dotnet *), Read, Grep, Glob, AskUserQuestion
 ---
 
 <!-- preamble -->
@@ -41,10 +41,12 @@ prefix: read the tier from `deps.yaml` when the package is declared there, and a
 ## 2. Run the generator
 
 ```bash
-node scripts/scaffold/new-package.mjs --name <Name> --tier <n> --error-prefix <PREFIX> --shape <small|full> \
+aw-run -- node scripts/scaffold/new-package.mjs --name <Name> --tier <n> --error-prefix <PREFIX> --shape <small|full> \
   --host <cli|http|none> --first-slice <Slice> --behavior <behavior> [--note "<one line>"] [--binary <exe>] \
   [--depends A,B] [--command <cmd> | --route "<METHOD> /path/{fooId}"] [--ids FooId:string] [--ports IFooStore]
 ```
+
+The generator's restore, build and test output runs to thousands of lines, so run it through `aw-run --` (`capabilities.md` "Run a command with long output"). The summary keeps the exit code, the last lines and the run folder. Find a refusal or rule id with `aw-run show <run folder> --grep 'NP-|NS-|error'` instead of reading the whole log. A host without `aw-run` redirects the output to a file and reads its last 50 lines.
 
 It takes a slot of the heavy-job lock itself (or runs inside one, under `AW_HEAVY_LOCK_HELD=1`), writes the files, then runs the
 spec's commands in order: restore of the new projects and the architecture tests, the locked whole-solution restore,

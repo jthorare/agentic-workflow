@@ -47,6 +47,18 @@ public interface ILaunchFiles
     {
     }
 
+    /// <summary>Whether a 'run_skill' node's session waits on its owner (#4915): its last turn ended on a question or with no finished result. The idle sweep leaves it alone; the node's timeout still runs.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while the marker exists.</returns>
+    public bool OwnerWaiting(LaunchId launch) => false;
+
+    /// <summary>Marks the launch's session as waiting on its owner, or no longer waiting (a launch with no files directory is left alone).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="waiting">True when a turn ended waiting on the owner, false when a later turn did not.</param>
+    public void MarkOwnerWaiting(LaunchId launch, bool waiting)
+    {
+    }
+
     /// <summary>When the idle sweep sent the launch's session its one re-prompt.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When it was sent, or null when it has not been.</returns>

@@ -19,6 +19,9 @@ public sealed record SkillLaunch(string Skill, SkillTarget Target, SkillBlockMan
     /// <summary>The SHA-256 of the SKILL.md the block was loaded with (<see cref="LoadedSkillBlock.SkillMdSha"/>); null when unknown.</summary>
     public string? SkillMdSha { get; init; }
 
+    /// <summary>The text inputs the seed never places inline, only as '(the text in &lt;run dir&gt;/&lt;key&gt;.json)': a 'run_skill' input that read a reference holds text a stranger can write, fenced as untrusted (#4915). Null for none.</summary>
+    public IReadOnlySet<string>? FileOnly { get; init; }
+
     /// <summary>True for 'sindri skill run': the launch is a trial, scrubbed whatever the block asked for, and 'launch.started' says so.</summary>
     public bool Trial { get; init; }
 }

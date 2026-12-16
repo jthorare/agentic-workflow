@@ -1,0 +1,43 @@
+using Aw.Sindri.Core.Commands;
+
+namespace Aw.Sindri.Core.Graph.Blocks;
+
+/// <summary>
+/// Who may start a run whose spec holds a 'run_skill' node (#4915, D7): only the human may start one on a revision that is not the active one (a draft nobody activated), or one whose skill block
+/// pushes. An agent session or a service may still run the active revision of a workflow whose skills never push.
+/// </summary>
+public static class RunSkillStartGuard
+{
+    /// <summary>Why <paramref name="caller"/> may not start the run, or null when it may.</summary>
+    /// <param name="spec">The revision's spec.</param>
+    /// <param name="caller">The caller's class; null for an in-process start with no caller (the engine's own trigger).</param>
+    /// <param name="draft">True when the revision is not the workflow's active one.</param>
+    /// <param name="pushes">Whether the loaded skill block with this id pushes; an unknown id is false.</param>
+    /// <returns>The reason, or null.</returns>
+    public static string? Refusal(GraphSpec spec, CallerClass? caller, bool draft, Func<string, bool> pushes)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(pushes);
+        if (caller is null or CallerClass.Human)
+        {
+            return null;
+        }
+
+        var skills = spec.Nodes.Where(static n => string.Equals(n.Type, "run_skill", StringComparison.Ordinal))
+            .Select(static n => n.Config["skill"] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var id) ? id : string.Empty)
+            .ToList();
+        if (skills.Count == 0)
+        {
+            return null;
+        }
+
+        if (draft)
+        {
+            return "a run_skill workflow's revision that is not active runs only when you start it; activate it, or run it yourself";
+        }
+
+        return skills.FirstOrDefault(pushes) is { } pushing
+            ? $"the skill block '{pushing}' pushes, so only you may start a run of this workflow"
+            : null;
+    }
+}

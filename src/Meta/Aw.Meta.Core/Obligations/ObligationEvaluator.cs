@@ -10,7 +10,7 @@ public static class ObligationEvaluator
 {
     /// <summary>Evaluates the open set.</summary>
     /// <param name="facts">The recorded facts.</param>
-    /// <returns>The open obligations: replies in arrival order, then owner relay, owed delegations, watch and the meta lane's own recycle.</returns>
+    /// <returns>The open obligations: replies in arrival order, then owner relay, owed delegations, idle-lane nudges, watch and the meta lane's own recycle.</returns>
     public static IReadOnlyList<Obligation> Evaluate(ObligationFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
@@ -18,6 +18,7 @@ public static class ObligationEvaluator
         open.AddRange(Replies(facts));
         open.AddRange(Relays(facts));
         open.AddRange(Delegations(facts));
+        open.AddRange(Nudges(facts));
         open.AddRange(Rearm(facts));
         open.AddRange(Recycle(facts));
         return open;
@@ -78,6 +79,22 @@ public static class ObligationEvaluator
                 d.Marker,
                 $"delegation {d.Marker} not sent to {d.Session}: {d.Title}",
                 DelegateSend(d)));
+
+    // A nudge stays owed until any send to the lane since the watch reported it idle: its session name, or the session id the lane map holds (#4913).
+    private static IEnumerable<Obligation> Nudges(ObligationFacts facts) =>
+        facts.Nudges
+            .Where(n => !facts.Outbound.Any(o => o.At >= n.At && IsTo(o, n.Session, facts.Lanes)))
+            .Select(static n => new Obligation(
+                ObligationKind.Nudge,
+                n.Lane,
+                string.Create(CultureInfo.InvariantCulture, $"lane {n.Lane} sat idle {n.Minutes}m: nudge it"),
+                n.LaneSend
+                    ? $"aw-meta lane-send --lane {n.Lane} --text {ShellQuote(IdleNudge.Text(n.Minutes))} (or your own text)"
+                    : $"SendMessage to {n.Session} with this text (or your own):\n{IdleNudge.Text(n.Minutes)}"));
+
+    private static bool IsTo(Outbound sent, string session, LaneMapState lanes) =>
+        Recipient.Matches(sent.To, session)
+        || lanes.Entries.Any(e => string.Equals(e.SessionName, session, StringComparison.OrdinalIgnoreCase) && Recipient.Matches(sent.To, e));
 
     private static string DelegateSend(Delegation delegation) =>
         delegation.Claude
