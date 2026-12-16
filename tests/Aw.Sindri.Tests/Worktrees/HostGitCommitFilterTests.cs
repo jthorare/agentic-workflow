@@ -93,7 +93,7 @@ public sealed class HostGitCommitFilterTests : IAsyncLifetime
         Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host");
     }
 
-    private async Task AssertRefused(Aw.Kernel.Result<string> made, string path)
+    private async Task AssertRefused(Kernel.Result<string> made, string path)
     {
         Assert.True(made.IsError, "the commit went through and stored the raw file");
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);

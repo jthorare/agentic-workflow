@@ -12,7 +12,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// The host's commit for a session (<see cref="IHostGitCommit"/>). It commits only in the worktree the launch record names, and only when that path is its own real path (no symlink along it)
 /// and git's top level. git runs with no system or global config (GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null), no hooks, no fsmonitor, no ssh, no signing, and every clean, smudge and
-/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
+/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. A file with a 'filter' attribute is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
 /// </summary>
 /// <param name="identity">The author and committer; null reads the owner's global 'user.name' and 'user.email' once (the commit itself runs with no global config), else 'Sindri &lt;sindri@localhost&gt;'.</param>
 internal sealed class HostGitCommit((string Name, string Email)? identity = null) : IHostGitCommit
@@ -58,6 +58,11 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         var (name, email) = await Identity(cancellationToken).ConfigureAwait(false);
         var filters = await Run(worktree, ["config", "--local", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
         string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. FilterGuard(filters.Exit == 0 ? filters.Output : string.Empty)];
+        if (await Filtered(worktree, request.Paths, guard, cancellationToken).ConfigureAwait(false) is { } filtered)
+        {
+            return filtered;
+        }
+
         var added = await Run(worktree, ["add", "--all", "--", .. request.Paths], input: null, guard, cancellationToken).ConfigureAwait(false);
         if (added.Exit != 0)
         {
@@ -124,6 +129,47 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Why the commit is refused: a file it would stage has a 'filter' attribute (Git LFS, git-crypt). The host runs no filter, so the commit would store the raw file where every other commit
+    /// of the repo holds the filtered form. Null when no such file is among the changed and new files under <paramref name="paths"/>; a deleted file stores nothing, so it passes.
+    /// </summary>
+    private static async Task<Error?> Filtered(string worktree, IReadOnlyList<string> paths, IReadOnlyList<string> guard, CancellationToken cancellationToken)
+    {
+        var files = await Run(worktree, ["ls-files", "-z", "--modified", "--others", "--exclude-standard", "--", .. paths], input: null, guard, cancellationToken).ConfigureAwait(false);
+        if (files.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git ls-files failed in {worktree}: {Reason(files)}");
+        }
+
+        if (files.Output.Length == 0)
+        {
+            return null;
+        }
+
+        var attributes = await Run(worktree, ["check-attr", "-z", "--stdin", "filter"], files.Output, guard, cancellationToken).ConfigureAwait(false);
+        if (attributes.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git check-attr failed in {worktree}: {Reason(attributes)}");
+        }
+
+        return FilteredPaths(attributes.Output).FirstOrDefault(f => File.Exists(Path.Combine(worktree, f.Path))) is { Path: not null } hit
+            ? SindriErrors.WorktreeInvalid.With($"'{hit.Path}' has the git attribute filter={hit.Filter}; the host commit runs no filter, so it would store the raw file. Commit it from the session, or leave it out")
+            : null;
+    }
+
+    /// <summary>The paths of 'git check-attr -z filter' output (path, attribute and value, each ended by NUL) whose filter attribute is set: any value but 'unspecified' and 'unset'.</summary>
+    internal static IEnumerable<(string Path, string Filter)> FilteredPaths(string attributes)
+    {
+        var fields = attributes.Split('\0');
+        for (var i = 0; i + 2 < fields.Length; i += 3)
+        {
+            if (fields[i + 2] is not ("unspecified" or "unset"))
+            {
+                yield return (fields[i], fields[i + 2]);
+            }
+        }
     }
 
     /// <summary>'-c filter.&lt;name&gt;.clean=' and the rest for every filter driver the repo's config names, so none of its commands runs (an empty command is no filter).</summary>
