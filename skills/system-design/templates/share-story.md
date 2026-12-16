@@ -16,6 +16,11 @@ every block type and two chapters: `share-story.example.json` next to this file.
 - **Evidence is grep-able.** Whys carry `evidence` with `path:line`, table names or a count with its query.
 - **Several parts, one page.** A design with several parts (a shared backend and two experiences, say) is one story
   with one chapter per part. One part: one chapter, no title needed, no chapter chrome.
+- **Show the screen.** A design that touches a user-facing surface sets `user_facing: true`. Then a problem section
+  carries an `image` or `html` of today's screen, or the story has a walkthrough. The build refuses it otherwise. Left
+  out, `user_facing` is true when the packet's `mockups/` folder holds a file.
+- **The PR order is a picture.** Draw `diagrams/pr-dag.mmd`, the PR dependency order in 12 nodes at most. The slices
+  section shows it above the PR list, on the page and as its own slide. Name another image with `dag`.
 - **Notes are for the deck.** `notes` on the story, a chapter, a section, a walkthrough step or an ask become speaker
   notes; without them a slide uses its `lede`.
 - **Limits are errors:** headline 110 characters, any text field 420, notes 900, a list 8 items (steps 10, decisions
@@ -35,6 +40,7 @@ and you write it. Image paths (`src`, `image`) are relative to the packet and ar
 | `eyebrow` | | `TDD · <area> · <ticket>` |
 | `chips` | | `[{text, href?}]`: lead, team, design file, tracker |
 | `stats` | | up to 4 `{value, label, goal?}`; `goal` paints the target green |
+| `user_facing` | | `true` when the design changes a screen people use; see "Show the screen" |
 | `chapters` | yes | `[{id?, title?, nav?, summary?, notes?, sections: [...]}]` |
 | `asks` | | `[{q, text?, options?, notes?}]`: what the review must decide; the deck's last slides and the page's "For the review" |
 | `links` | | footer `[{text, href}]`: the working TDD, the design file |
@@ -56,7 +62,7 @@ Every section has `type` and `title`, and may have `id`, `eyebrow`, `nav` (short
 | `model` | Data | `tables: [{name, status: new, changed or exists, note?, cols: [{name, type?, key?, added?}]}]`, `rules: [{title, text}]` | tables; rules |
 | `diagram` | Diagram | `src` (`diagrams/<key>.svg`), `alt`, `caption?` | 1 slide |
 | `decisions` | Locked decisions | `items: [{q, a, text?}]`: the owner's current answers, `a` in a few words | 6 per slide |
-| `slices` | Build plan | `items: [{title, text, tags?}]` (each a reviewable PR), `done`, `questions` | 5 per slide; done + questions |
+| `slices` | Build plan | `items: [{title, text, tags?}]` (each a reviewable PR), `done`, `questions`, `dag: {src, alt, caption?}` (default `diagrams/pr-dag.svg` when it exists) | PR order picture; 5 per slide; done + questions |
 | `text` | Notes | `paragraphs`, `table: {head, rows}` | 1 slide |
 
 The lifecycle block is a small state machine people can click: each action button is live only in its `from` states.

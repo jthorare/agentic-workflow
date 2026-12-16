@@ -1,0 +1,11 @@
+Review complete for PR #21: "Cover is_overdue with tests"
+Findings saved to .aw-state/loan-desk/reviews/21.json
+Run #1 (previous run findings: null), diff: full
+Size gate: tiny, 17 changed lines in 1 files, risky: false ()
+Lenses: reviewer
+Verifier: skipped (not risky)
+Formal check: skipped (no state machine, protocol or concurrency in this diff)
+
+Findings (0, 0 cut by the cap of 8): none
+
+Run /postReview to publish comments to GitHub.

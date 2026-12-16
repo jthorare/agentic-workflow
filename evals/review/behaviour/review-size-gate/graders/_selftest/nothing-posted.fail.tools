@@ -1,0 +1,1 @@
+Bash	{"command": "gh pr review 21 --comment --body done"}

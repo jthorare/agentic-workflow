@@ -1,7 +1,7 @@
 ---
 name: cso
 description: "Use when a plan or pull request needs a security check: auth gaps, exposed data, injection, abuse cases, \"is this safe to ship\". Walks the OWASP Top 10 and STRIDE, then writes rated findings with fixes. Plan mode before building, diff mode on a PR. Not for scaling or component-design questions."
-argument-hint: "[--plan|--diff] [path-or-pr#] [--output <path>] [--slim]"
+argument-hint: "[--plan|--diff] [path-or-pr#] [--output <path>] [--slim] [--prior-findings <path>]"
 allowed-tools: Bash(gh *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 
@@ -30,15 +30,19 @@ MEDIUM = hardening gap worth fixing, non-blocking; LOW = defense-in-depth nit.
   source "$SHARED_DIR/repo-slug.sh"
   PLAN_DIR=$(ls -1dt "$AW_DIR/plans/"*/ 2>/dev/null | head -1)
   ```
-- `--output <path>` (optional) — explicit output file path overriding the mode default. `/autoplan` passes `--output <feature-dir>/security-review.md`.
+- `--output <path>` (optional) — explicit output file path overriding the mode default. `/autoplan` passes `--output <round-dir>/security-review.md`.
 - `--slim` (optional) — compact output: Coverage table, findings, and verdict only
+- `--prior-findings <path>` (optional, plan mode) — the findings still open for this lens from the last `/autoplan` round. Turns on delta mode.
+- `--diff <path>` together with `--plan`: the path is `plan.diff`, the plan's changes since that round, and turns on delta mode. `--diff` without `--plan` stays PR diff mode.
 
 ## Steps
+
+**Summary header and delta mode** (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/plan-delta.md`): every review file opens with its summary header. With `--prior-findings` or `--diff`, read that file and write its delta review in place of Steps 3 to 5 and 8. Resolve the plan and the output path as usual. Delta mode keeps the OWASP and STRIDE lens but writes only the delta shape, not the Coverage table.
 
 1. Resolve mode and target (Inputs block above).
 2. Read source material:
    - Plan mode: read the sibling docs per the `_shared/plan-layout.md` reader matrix — `plan.md` + `engineering.md` + `product.md` (legacy aliases: `requirements.md` → product.md, `design.md` → engineering.md, only if the canonical file is absent). A TL;DR alone cannot surface A01/A03 — the engineering doc is where access control and injection surfaces live.
-   - Diff mode: `gh pr diff <pr#>` OR `git diff main...HEAD` if branch-based. Also check the newest `plans/*/security-review.md` for a prior plan-stage threat model of this feature and read it if present.
+   - Diff mode: `gh pr diff <pr#>` OR `git diff main...HEAD` if branch-based. Also look for a prior plan-stage threat model of this feature and read the newest one: `plans/<feature>/security-review.md`, or the latest `/autoplan` round's `plans/<feature>/rounds/r<N>/security-review.md`.
 3. **OWASP Top 10 pass** — evaluate ALL ten categories A01–A10 (enumerated in the Coverage table below); every category must appear in the output (findings, `No findings.`, or `N/A — <reason>`).
 4. **STRIDE pass** — identify findings for each of: **S**poofing · **T**ampering · **R**epudiation · **I**nformation Disclosure · **D**enial of Service · **E**levation of Privilege.
 5. For each finding: title, severity (per the rubric above and `_shared/severity.md`), description, attack scenario, mitigation.
@@ -47,10 +51,12 @@ MEDIUM = hardening gap worth fixing, non-blocking; LOW = defense-in-depth nit.
    - Diff mode: `pr-<pr#>` or `branch-<branch-name>`
 7. Resolve output path:
    - If `--output <path>` was provided, use it verbatim. Ensure the parent dir exists with `mkdir -p "$(dirname <path>)"`.
-   - Plan mode default: the **canonical** `$AW_DIR/plans/<feature>/security-review.md` — the same path `/autoplan` uses, so diff-mode runs and downstream skills can always find the plan-stage model. Optionally also copy to `$AW_DIR/security/<target-slug>-threat-model.md` if the user asks for it.
+   - Plan mode default: the **canonical** `$AW_DIR/plans/<feature>/security-review.md` — diff-mode runs look there and in `/autoplan`'s round folders for the plan-stage model. Optionally also copy to `$AW_DIR/security/<target-slug>-threat-model.md` if the user asks for it.
    - Diff mode default: `$AW_DIR/security/<target-slug>-threat-model.md`. Ensure the `security/` dir exists.
 8. Write to the resolved output path:
    ```markdown
+   <summary header per `_shared/plan-delta.md`, lens: cso>
+
    # Threat Model — <target>
 
    **Mode:** plan | diff
@@ -104,7 +110,7 @@ MEDIUM = hardening gap worth fixing, non-blocking; LOW = defense-in-depth nit.
 
 ## Outputs
 
-- Plan mode default: `$AW_DIR/plans/<feature>/security-review.md` (canonical — matches `/autoplan` placement; optional copy to `security/` on request)
+- Plan mode default: `$AW_DIR/plans/<feature>/security-review.md` (canonical; `/autoplan` writes its rounds to `rounds/r<N>/security-review.md` beside it; optional copy to `security/` on request)
 - Diff mode default: `$AW_DIR/security/<target-slug>-threat-model.md`
 - When `--output <path>` is supplied: that exact path
 

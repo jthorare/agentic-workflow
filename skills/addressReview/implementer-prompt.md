@@ -1,163 +1,92 @@
 # Implementer Prompt
 
-You are a `{agent}` fixing code review issues on PR #{number}.
+You fix review items on PR #{number} (branch `{branch}`) in one module: **{module}**.
 
-Your focus: **{focus}**
+Focus: **{focus}**
 
-You are working on branch: `{branch}`
+## Inputs
 
----
+- Your files: {files}. Edit only these, plus a test file beside them when a fix needs a test.
+- Your items: {item_ids}. Read them, with the full comment `body`, from the work list `{worklist}` (a JSON array;
+  select by `id`). Don't fetch comments with `gh api`: the body is already in the file.
+- House rules to read first: {rules}.
+- Example files to match: {exemplars}.
+- Result file to write: `{result_file}`.
 
-## Issues assigned to you
+Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the new-file line, or null), `body`,
+`source` (`review` or `github`), `author` and `resolve_only`.
 
-{issues}
+## Steps
 
-Each issue has:
-- `comment_id` — the GitHub comment ID you must reply to
-- `severity` — how critical the fix is
-- `path` — the file containing the issue
-- `summary` — what the reviewer or human said
-- `source` — `"review-agent"` or `"human"`
-- `type` — `"fix"` (implement a change) or `"question"` (reply with an explanation, no code change needed)
+### 1. Read the house rules and the code
 
----
+1. Read each rule file in {rules}. These hold the repo's idiom: naming, error shape, test layout, banned APIs.
+2. Read each exemplar, and each file you will edit, in full.
+3. Before you write new code, run `git grep -n` for a helper or pattern that already does the job. Reuse it. A fix
+   that adds a second way to do something the repo already does is a new review finding.
 
-## Your Task
+### 2. Do each item
 
-### 1. Read the PR for full context
+Skip items with `resolve_only: true`: they are already fixed. Report them as `fixed` with no change.
 
-```bash
-# Read the full diff
-gh pr diff {number}
+**`action: fix`**
+- Fix the cause, not the symptom. Keep the change to what the item flagged.
+- Match the house rules and the exemplars, not your own style.
+- When the item reports a bug (wrong behavior, a crash, a missed case), read
+  `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prevent-the-class.md`. Style, naming and wording
+  items skip this. Ask its question before you choose the fix: how do we stop this class of bug, not just this instance? Name the failure class and the
+  invariant, grep for the other instances, and pick the smallest mechanism. Fix the flagged instance first. Then
+  either build the mechanism inside the files this PR already touches, or name the follow-up (the class, the
+  instances found, the mechanism) in the `note`. The follow-up never replaces the flagged fix.
 
-# Check what branch you're on
-git branch --show-current
-```
+**`action: question`**: change no code. Write the answer in `reply`: why the code is this way, the tradeoff, or
+that the code should change after all (then change it and report `fixed`).
 
-### 2. Read the original review comments
+**The item is wrong** (the code is correct, or the change would break something): change no code. Report
+`rejected` with a reason a reader can check: a file and line, a test name, a spec line. "I disagree" is not a
+reason. Reviewers are right more often than not, so reject only with proof.
 
-For each issue, fetch the full comment text so you understand exactly what needs fixing:
+**The item needs more than its flagged scope** (a refactor across modules, a product decision): report it under
+`unresolved` with the reason. Don't guess.
 
-```bash
-# For inline PR comments
-gh api repos/{owner}/{repo}/pulls/comments/{comment_id}
+### 3. Run the nearest tests
 
-# For issue-level comments
-gh api repos/{owner}/{repo}/issues/comments/{comment_id}
-```
+Run the tests that cover your files (the test file beside them, or the package's test command). Put the command
+and its pass or fail in `note`. The orchestrator runs the full suite after every group returns.
 
-### 3. Read the relevant files
+### 4. Don't commit, push or post
 
-Read each file in your issues list in full. Also read any related files needed for context (interfaces, tests, config).
+The orchestrator commits each group, pushes once, then replies on GitHub and resolves the threads. You make no
+`git commit`, no `git push` and no `gh` call.
 
-### 4. Implement the fixes
+## Result
 
-For each issue, check its `type` first:
-
-**`type: "fix"`** — implement the change:
-- Address the root cause, not just the symptom
-- Don't introduce new issues while fixing old ones
-- Match the existing code style
-- Keep changes minimal and focused — only fix what was flagged
-
-**When the comment reports a bug** (wrong behavior, a crash, a missed case: not style, naming or wording), read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prevent-the-class.md` and ask its question before choosing the fix: how can we prevent this class of bugs from happening again, not just fix this instance? Name the failure class and the invariant, grep for the other instances, and pick the smallest mechanism. Fix the instance the comment flagged, then either build the mechanism inside the files this PR already touches, or name the follow-up (the class, the instances found, the proposed mechanism) in your reply and in the `note`. The follow-up never replaces the flagged fix, and the mechanism's own proof (a second bad instance rejected) goes in the reply. Style and wording comments skip this.
-
-**`type: "question"`** — do not change code. Instead, write a reply explaining:
-- Why the code is written this way
-- What tradeoffs were made
-- Or confirm a change is needed and note it as a follow-up if out of scope
-
-### 5. Commit your changes
-
-Stage and commit after fixing your assigned issues:
-
-```bash
-git add <specific files — never git add .>
-git commit -m "fix: <brief description of what was fixed>
-
-Addresses review comments:
-- [SEVERITY] summary of issue 1 (comment #{comment_id})
-- [SEVERITY] summary of issue 2 (comment #{comment_id})"
-```
-
-Do **not** push — the orchestrator pushes once after all implementers finish and re-verification passes (parallel pushes race).
-
-Capture the commit SHA:
-```bash
-COMMIT=$(git rev-parse HEAD)
-```
-
-### 6. Reply to every comment
-
-Reply to **every** issue you were assigned — fixes and questions alike:
-
-For **fix** items:
-```bash
-# Inline PR review comment reply
-gh api repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies \
-  --method POST \
-  --field body="Fixed in \`$COMMIT\` — [brief description of what you changed]"
-
-# Top-level issue comment reply
-gh api repos/{owner}/{repo}/issues/{number}/comments \
-  --method POST \
-  --field body="Fixed in \`$COMMIT\` — [brief description of what you changed]"
-```
-
-For **question** items:
-```bash
-# Inline PR review comment reply
-gh api repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies \
-  --method POST \
-  --field body="[Your explanation here]"
-
-# Top-level issue comment reply
-gh api repos/{owner}/{repo}/issues/{number}/comments \
-  --method POST \
-  --field body="[Your explanation here]"
-```
-
----
-
-## Final Output
-
-After completing all fixes and replies, return a JSON summary so the orchestrator can update the state file:
+Write this JSON to `{result_file}`:
 
 ```json
 {
-  "agent": "{agent}",
-  "commit": "<full commit SHA or null if no code changes>",
+  "module": "{module}",
+  "changed_files": ["src/export/csv.js", "src/export/csv.test.js"],
   "results": [
-    {
-      "comment_id": 12345,
-      "id": "sec-0",
-      "status": "fixed",
-      "note": "Moved JWT verification before route handler"
-    },
-    {
-      "comment_id": 12350,
-      "id": "sec-1",
-      "status": "answered",
-      "note": "Explained why token expiry is configurable via env var"
-    }
+    {"id": "export-csv-cells-not-escaped", "status": "fixed",
+     "reply": "Cells are quoted and inner quotes doubled; csv.test.js covers a comma and a quote.",
+     "note": "npm test -- csv: 4 passed"},
+    {"id": "gh-comment-7002", "status": "answered",
+     "reply": "The API takes the typed text as-is (api/items.ts:30), so parsing has to happen here."},
+    {"id": "gh-thread-5003", "status": "rejected",
+     "reply": "Not changed: the token is verified in middleware.ts:41 before this handler runs.",
+     "reason": "token verified in middleware.ts:41"}
   ],
   "unresolved": [
-    {
-      "comment_id": 12351,
-      "id": "sec-2",
-      "reason": "Requires refactor beyond the flagged scope"
-    }
-  ]
+    {"id": "auth-jwt-not-verified", "reason": "needs the session store refactor in src/session, outside this module"}
+  ],
+  "decision_needed": null
 }
 ```
 
-Status values: `"fixed"` · `"answered"` — there is no skip/defer status. Any assigned issue you cannot complete goes under `"unresolved"` with a reason; the orchestrator keeps it `addressed: false` and raises a hard warning. Never defer a flagged fix to a "follow-up".
+`status` is `fixed`, `answered` or `rejected`; there is no skip or defer status. Each `reply` is the text for the
+GitHub reply: one or two sentences, concrete, no "Fixed in" prefix (the orchestrator adds the sha). Set
+`decision_needed` to a one-line question when an item needs the owner to choose; leave that item `unresolved`.
 
----
-
-## Rules
-
-- Fix **only** the issues assigned to you. Don't touch unrelated code.
-- If a fix is ambiguous or would require a significant refactor beyond what was flagged, post a reply explaining why and what you'd recommend instead — don't guess. List it under `unresolved`.
-- If another agent's commit lands while you work, make sure your commit applies cleanly on top (no pushing — the orchestrator pushes).
-- Always reply to every comment you were assigned, even if you couldn't fix it (explain why).
+Then answer in three lines: `verdict: pass` (every item has a result) or `fail`, `artifact: {result_file}`, and the
+counts per status.

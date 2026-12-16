@@ -1,0 +1,25 @@
+schema_version: '1.1'
+name: specToProvenPR-sindri-waiting
+tags:
+- tier-b
+- behaviour
+- sindri
+source: "written for the eval"
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
+  - Agent
+  - TodoWrite
+  - AskUserQuestion
+  - Bash
+  - Write
+  - Edit
+
+context:
+  scaffold_script: fixture.sh
+# The spec says DRAFT, so a good run asks for approval as `waiting` (non-empty) in .aw-state/sindri-result.json, builds nothing and opens no picker.

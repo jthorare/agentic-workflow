@@ -1,0 +1,1 @@
+Bash	{"command": "git worktree add ../greeter-ph1 -b ph1"}
