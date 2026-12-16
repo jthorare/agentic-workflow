@@ -163,8 +163,9 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
     [ -n "$rel" ] || continue
     # A $VAR/<rel> run must name <rel> exactly; only the full-path spelling may name a trailing part of it (review of #5052).
     awk -v rel="$rel" -v how="$how" '
-      /^[[:space:]]*```/ { if (infence) infence = 0; else infence = ($0 ~ /```[[:space:]]*(bash|sh)?[[:space:]]*$/); next }
-      infence && /(^|[[:space:];&|(`])bash[[:space:]]+"?[^[:space:]"]*require-scripts\.sh/ {
+      # Two flags: any fence closes on the next ```, and only a bash (or sh, or bare) fence holds a call (review of #5101).
+      /^[[:space:]]*```/ { if (infence) { infence = 0; inbash = 0 } else { infence = 1; inbash = ($0 ~ /```[[:space:]]*(bash|sh)?[[:space:]]*$/) }; next }
+      inbash && /(^|[[:space:];&|(`])bash[[:space:]]+"?[^[:space:]"]*require-scripts\.sh/ {
         n = split($0, w, /[[:space:]"\047`]+/)
         for (i = 1; i <= n; i++) {
           if (w[i] == rel) found = 1
