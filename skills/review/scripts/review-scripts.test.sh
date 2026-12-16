@@ -381,6 +381,16 @@ expect_in_file "SKILL.md saved ids skip a missing id" "$HERE/../SKILL.md" "selec
 printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.ts","id":"a-x"},{"path":"a.ts"},{"path":"a.ts","id":null},{"path":"b.ts","id":"b-y"}]}]}' >"$T/state.json"
 got="$(jq -r --arg p a.ts '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$T/state.json")"
 if [ "$got" = a-x ]; then ok; else bad "saved ids with a missing id: got '$got'"; fi
+# A second finding whose lens id is the file part alone gets -2, not the file slug twice.
+got="$(fid id x.sh x --line 5 --seen x@1)"
+if [ "$got" = x-2 ]; then ok; else bad "second finding with the file part only: got '$got'"; fi
+# An id saved before the file-part-only rule is never renamed: run 1 printed index-index and index-index-2.
+first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
+got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
+if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
+# A number group with a word behind it keeps its dashes, and the trailing-number loop ends (#5090).
+rc=0; got="$(timeout 5 bash "$HERE/finding-id.sh" id a.py retry-3-times)" || rc=$?
+if [ "$rc" -eq 0 ] && [ "$got" = a-retry-3-times ]; then ok; else bad "retry-3-times: exit $rc, got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?

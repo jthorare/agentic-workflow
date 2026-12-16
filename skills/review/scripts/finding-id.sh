@@ -57,7 +57,7 @@
 #      is gone. Without this the finding gets a new id and is posted a second time.
 #   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, the next reading that is
 #      free, and after the last reading the first one with `-2`, `-3` and so on. The reading with nothing cut is
-#      not used here when LENS_ID starts with the file slug: on a.ts, a second `a-x` is `a-x-2`, never `a-a-x`.
+#      not used here when LENS_ID is or starts with the file slug: on a.ts, a second `a-x` is `a-x-2`, never `a-a-x`.
 #   4. Only an answer of rule 3 is checked, and only when an --other id is the same text. Without this rule the two
 #      files' findings have one id: the review file keeps one of them and the other is lost (#5020). The first of
 #      these that no --other id and no seen id took is printed:
@@ -295,7 +295,7 @@ EOF2
 *}" answer=""
     while IFS= read -r r; do
       case "$lens" in
-        "$fs"-?*) [ "$r" != "$fs-$(problem_form "$lens" new)" ] || continue ;; # never a new id with the file slug twice
+        "$fs" | "$fs"-?*) [ "$r" != "$fs-$(problem_form "$lens" new)" ] || continue ;; # never a new id with the file slug twice
       esac
       if free "$r"; then answer="$r"; break; fi
     done <<EOF2
