@@ -6,7 +6,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 |---|---|---|
 | `skill` | text | The block id, kebab-case (`office-hours`, not `officeHours`). `sindri skills` lists the loaded ones. A reference is refused: the outcome edges are checked against this block. |
 | `repo` | text | The repo name in the profile. The session works in its own worktree of it. |
-| `inputs` | object, optional | One text per block input, keyed by input name. A required input must be set; an input with fixed values takes one of them. A value may read upstream outputs (`{{trigger.number}}`). |
+| `inputs` | object, optional | One text per block input, keyed by input name. A required input must be set; an input with fixed values takes one of them. A value may read upstream outputs (`{{trigger.payload.number}}`). |
 | `timeout` | text | Required. How long the session may run before the node fails: `30m`, `2h`, `1d`, at most `48h`. A literal: a reference is refused. |
 | `agent` | text, optional | `claude-code` or `codex`. Default: the profile's `workflow.agent.target`. |
 | `connections` | list, optional | The connections the session may use, as for `run_agent`. |
@@ -34,7 +34,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
   "version": 1, "name": "Review PRs", "concurrency": "unlimited",
   "nodes": [
     { "id": "start", "type": "manual", "config": {} },
-    { "id": "review", "type": "run_skill", "config": { "skill": "review", "repo": "web", "inputs": { "pr": "{{trigger.number}}" }, "timeout": "2h" } },
+    { "id": "review", "type": "run_skill", "config": { "skill": "review", "repo": "web", "inputs": { "pr": "{{trigger.payload.number}}" }, "timeout": "2h" } },
     { "id": "tell", "type": "notify", "config": { "title": "Review says {{review.outcome}}" } }
   ],
   "edges": [ { "from": "start", "to": "review" }, { "from": "review", "to": "tell", "output": "needsChanges" } ]

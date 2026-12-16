@@ -1296,7 +1296,8 @@
             "nodes": [
               {
                 "id": "start",
-                "type": "manual"
+                "type": "manual",
+                "config": {}
               },
               {
                 "id": "review",
@@ -1305,7 +1306,7 @@
                   "skill": "review",
                   "repo": "web",
                   "inputs": {
-                    "pr": "{{trigger.number}}"
+                    "pr": "{{trigger.payload.number}}"
                   },
                   "timeout": "2h"
                 }
