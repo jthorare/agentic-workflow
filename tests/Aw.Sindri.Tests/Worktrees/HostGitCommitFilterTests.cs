@@ -127,7 +127,7 @@ public sealed class HostGitCommitFilterTests : IAsyncLifetime
         _ = Directory.CreateDirectory(Path.Combine(_repo.Path, "many"));
         for (var i = 0; i < 3000; i++)
         {
-            await File.WriteAllTextAsync(Path.Combine(_repo.Path, "many", $"file-{i:D4}-with-a-name-long-enough-to-fill-the-pipe.md"), "x\n", Token);
+            await File.WriteAllTextAsync(Path.Combine(_repo.Path, "many", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"file-{i:D4}-with-a-name-long-enough-to-fill-the-pipe.md")), "x\n", Token);
         }
 
         var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "docs: many", ["many"]), Token);

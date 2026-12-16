@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
@@ -133,7 +134,8 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
 
     /// <summary>
     /// Why the commit is refused: a file it would stage has a 'filter' attribute (Git LFS, git-crypt). The host runs no filter, so the commit would store the raw file where every other commit
-    /// of the repo holds the filtered form. Null when no such file is among the changed and new files under <paramref name="paths"/>; a deleted file stores nothing, so it passes.
+    /// of the repo holds the filtered form. Null when no such file is among the changed and new files under <paramref name="paths"/>; a file git lists as deleted stores nothing, so it
+    /// passes. The names travel as bytes (<see cref="Run"/> with '-z'), so one with a leading space or one that is not UTF-8 reaches 'git check-attr' as git wrote it.
     /// </summary>
     private static async Task<Error?> Filtered(string worktree, IReadOnlyList<string> paths, IReadOnlyList<string> guard, CancellationToken cancellationToken)
     {
@@ -148,14 +150,21 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
             return null;
         }
 
+        var deleted = await Run(worktree, ["ls-files", "-z", "--deleted", "--", .. paths], input: null, guard, cancellationToken).ConfigureAwait(false);
+        if (deleted.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git ls-files failed in {worktree}: {Reason(deleted)}");
+        }
+
         var attributes = await Run(worktree, ["check-attr", "-z", "--stdin", "filter"], files.Output, guard, cancellationToken).ConfigureAwait(false);
         if (attributes.Exit != 0)
         {
             return SindriErrors.WorktreeGitFailed.With($"git check-attr failed in {worktree}: {Reason(attributes)}");
         }
 
-        return FilteredPaths(attributes.Output).FirstOrDefault(f => File.Exists(Path.Combine(worktree, f.Path))) is { Path: not null } hit
-            ? SindriErrors.WorktreeInvalid.With($"'{hit.Path}' has the git attribute filter={hit.Filter}; the host commit runs no filter, so it would store the raw file. Commit it from the session, or leave it out")
+        var gone = deleted.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        return FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path)) is { Path: not null } hit
+            ? SindriErrors.WorktreeInvalid.With($"'{Text(hit.Path)}' has the git attribute filter={Text(hit.Filter)}; the host commit runs no filter, so it would store the raw file. Commit it from the session, or leave it out")
             : null;
     }
 
@@ -189,12 +198,23 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         }
     }
 
+    // A name read with 'raw' holds one char per byte; this is the text to show for it.
+    private static string Text(string raw) => Encoding.UTF8.GetString(Encoding.Latin1.GetBytes(raw));
+
+    /// <summary>Runs git. A call with '-z' is raw: its input and output are bytes (Latin-1, one char each) and the output is not trimmed, since NUL-separated file names need not be UTF-8.</summary>
     private static async Task<GitRun> Run(string worktree, string[] args, string? input, IReadOnlyList<string> guard, CancellationToken cancellationToken)
     {
+        var raw = args.Contains("-z", StringComparer.Ordinal);
         var start = ChildEnvironment.Start("git", ["-C", worktree, .. guard, .. args], _environment);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         start.RedirectStandardInput = true;
+        if (raw)
+        {
+            start.StandardOutputEncoding = Encoding.Latin1;
+            start.StandardInputEncoding = Encoding.Latin1;
+        }
+
         Process? git;
         try
         {
@@ -207,26 +227,35 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
 
         using (git)
         {
-            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, input, cancellationToken).ConfigureAwait(false);
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, input, raw, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task<GitRun> Answer(Process git, string? input, CancellationToken cancellationToken)
+    private static async Task<GitRun> Answer(Process git, string? input, bool raw, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(_budget);
         try
         {
-            if (input is not null)
-            {
-                await git.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
-            }
-
-            git.StandardInput.Close();
+            // The reads start first: git answers while it still reads (check-attr echoes each name), and a full output pipe would stop both sides.
             var output = git.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = git.StandardError.ReadToEndAsync(deadline.Token);
+            try
+            {
+                if (input is not null)
+                {
+                    await git.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
+                }
+
+                git.StandardInput.Close();
+            }
+            catch (IOException) // boundary: git ended before it read all of its input; its exit code and stderr say why
+            {
+            }
+
             await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            return new GitRun(git.ExitCode, (await output.ConfigureAwait(false)).Trim(), await error.ConfigureAwait(false));
+            var text = await output.ConfigureAwait(false);
+            return new GitRun(git.ExitCode, raw ? text : text.Trim(), await error.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
