@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sindri Boards, Harness Runtime, Memory Sync, Meta &amp; Remote — Product &amp; Design</title>
+<!-- DOC-STYLE -->
+<style>/* mobile-wrap */ pre{overflow-x:auto;max-width:100%;} code{overflow-wrap:anywhere;}</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <span class="eyebrow">Product &amp; Design · sindri-clawban-boards (Post-3x Autoplan · D1–D12)</span>
+    <h1>Boards Hub + 6-Column Live Wall + 4-Harness Memory Sync + Meta Bridge + Always-On Remote &amp; iOS</h1>
+    <p>Keep Sindri's 9-tab TopBar and dedicated Projects, Work, and Agents views intact while adding Clawban-polished Boards, a keyboard-first 6-column Live Wall, native <code>aw-meta</code> team integration, symmetric 4-harness memory &amp; rule sync, full in-Sindri Linear editing, 1-click Open in Rex, a host-forwarded Centralized Mate, a fail-closed subscription-first adaptive router, and stand-it-up-once Tailnet remote access with a native Sindri iOS app.</p>
+  </header>
+
+  <section>
+    <h2>Target design: Work &rarr; Board (with 9-tab TopBar, Live Rex/Meta Sidebar, Quota Pill &amp; Centralized Mate)</h2>
+    <figure class="shot">
+      <img src="shots/board-mockup.png" alt="Sindri Work Board mockup preserving all 9 TopBar tabs, short Search field, and HealthPill, with collapsible Projects/Boards and Live Rex Agents sidebar, horizontal-scroll Kanban columns, Open in Rex and Peek buttons, Board/List/Wall switch, Quota headroom pill, and right-docked Centralized Mate drawer">
+      <figcaption class="muted">Preserves Sindri's 9-tab <code>TopBar</code> (<code>Search… ⌘K</code> + <code>HealthPill</code>) at <code>1000 px / 1.3x</code>, hosts <code>Board | List | Wall</code> inside <code>Work</code> (<code>G B</code> / <code>G L</code>), and adds Clawban's WCAG 2.2 AA polish, <code>Open in Rex</code>, Quota pill, and host-forwarded Centralized Mate (<code>⌘⇧M</code>).</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Daily modes: Board triage, 6-stream ultrawide Wall &amp; always-on Remote/iOS</h2>
+    <ol>
+      <li><strong>Board mode (<code>G B</code>):</strong> Scan columns by Linear state, <code>aw-meta</code> lane status, or local status; edit Linear projects &amp; reply to comments inline; start DAG workflows; check the PR popover; or click <code>Open in Rex</code> on any card.</li>
+      <li><strong>Live Wall mode (<code>G L</code> or <code>sindri board wall</code>):</strong> View 2–6+ full-height dual-source tmux/Rex panes side-by-side on your ultrawide (or tiled into one Rex window via <code>aw-meta-launch --viewer rex</code>). Jump stable pinned slots with <code>⌘1</code>–<code>⌘9</code>, step with <code>⌘⌥←</code>/<code>⌘⌥→</code>, zoom with <code>⌘⇧Z</code>, and escape to headers with <code>F6</code>.</li>
+      <li><strong>Intelligent routing, 4-harness memory &amp; billing protection (D8, D11):</strong> Prompts route through Sindri's loopback LLM proxy &amp; <code>claw-machine</code> T0–T3 ladder (correctable via <code>@up</code>/<code>@wrong</code> or Wall popover, mutating-only risk floor to T3) with fail-closed subscription-first / extra-usage-last governance, while papercut memories &amp; rules sync symmetrically across Claude, Codex, Cursor, and Antigravity.</li>
+      <li><strong>Always-on Remote + Native iOS (D10):</strong> Run <code>sindri remote on</code> + <code>sindri remote pair</code> (QR) once on your host Mac — then open <code>Aw.Sindri.Ui.iOS</code> on iPhone/iPad, <code>/app</code> PWA in any Tailnet browser, paired desktop <code>sindri-ui</code>, or Rex anywhere with zero manual tunnel commands.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>System diagrams</h2>
+    <figure class="shot diagram">
+      <img src="diagrams/architecture.svg" alt="Full 7-milestone Sindri Boards, Harness Runtime, Memory Sync, Meta Integration, Live Wall, and Remote/iOS architecture">
+      <figcaption class="muted">Architecture spanning 9-tab Desktop + iOS/PWA, Loopback LLM Proxy, Tokenized MCP Gateway, 4-Harness Memory Sync, aw-meta Bridge, and Host-Forwarded Mate.</figcaption>
+    </figure>
+    <figure class="shot diagram">
+      <img src="diagrams/card-lifecycle.svg" alt="Card lifecycle state machine">
+      <figcaption class="muted">Per-card Hands-off lock cancels automated moves and babysitter launches cleanly.</figcaption>
+    </figure>
+    <figure class="shot diagram">
+      <img src="diagrams/triage-mate.svg" alt="Inbox triage and Centralized Mate flow">
+      <figcaption class="muted">Host-forwarded Mate + McpRouteMetadata + AnswerQuestionService SND-TRIAGE-001 keep human decisions strictly human.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Locked decisions (D1&ndash;D12)</h2>
+    <div class="dd"><span class="id">D1</span>All 4 core phases ship under one epic (<code>run_skill</code> + <code>clove</code>, Boards + polish, Minion DAGs + auto-move, Triage + Mate).</div>
+    <div class="dd"><span class="id">D2</span>Direct terminal/Rex access per card + ONE host-forwarded Centralized Mate (<code>⌘⇧M</code>).</div>
+    <div class="dd"><span class="id">D3</span>Clawban visual polish at WCAG 2.2 AA (preserving 9-tab <code>TopBar</code> &amp; <code>0.9x–1.3x</code> <code>TextScale</code>).</div>
+    <div class="dd"><span class="id">D4</span>Complete <code>/system-design</code> packet vetted with 3x <code>/autoplan</code>, pushed to repo, and linked across GitHub issues.</div>
+    <div class="dd"><span class="id">D5</span>Dedicated <code>Projects</code>, <code>Work</code>, and <code>Agents</code> views kept intact + full in-Sindri Linear project, status-update, issue, and threaded comment editing via wired <code>sindri linear</code>.</div>
+    <div class="dd"><span class="id">D6</span>Default-on 4-harness <code>REX_BLOCK</code> capture + self-only <code>agent_bind</code> + hardened 1-click <code>Open in Rex</code> (<code>&gt;_ Peek</code> fallback).</div>
+    <div class="dd"><span class="id">D7</span>4-harness Sindri scaffolding + strictly allowlisted 3-command Tier-1 self-heal and redacted local Tier-2 drafts.</div>
+    <div class="dd"><span class="id">D8</span>Loopback LLM Proxy, tokenized MCP Gateway, Event Normalizer, Policy Compiler, <code>claw-machine</code> T0–T3 Router (<code>@up</code>/<code>@wrong</code>), and fail-closed subscription-first / extra-usage-last Billing Governor.</div>
+    <div class="dd"><span class="id">D9</span>Decoupled keyboard-first 2–6+ column Multi-Pane Live Wall (<code>G L</code>, pinned <code>⌘1</code>–<code>⌘9</code>, <code>⌘⌥←/→</code>, <code>⌘⇧Z</code>, <code>F6</code>) + Rex Wall sync.</div>
+    <div class="dd"><span class="id">D10</span>Always-on Tailnet Remote (<code>sindri remote on</code> + QR <code>pair</code>, loopback preserved) + <code>/app</code> PWA + native Sindri iOS app (<code>Aw.Sindri.Ui.iOS</code>).</div>
+    <div class="dd"><span class="id">D11</span>Symmetric 4-harness centralized memory &amp; papercut rule compiler (Claude, Codex, Cursor, Antigravity &harr; <code>IMemoryStore</code>, loop-free managed markers).</div>
+    <div class="dd"><span class="id">D12</span>Native <code>aw-meta</code> integration (<code>meta.db</code> projection, <code>aw-meta-launch --viewer rex</code> Wall tiling, <code>meta_gate_run</code> bridge).</div>
+  </section>
+</main>
+</body>
+</html>

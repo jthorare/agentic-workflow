@@ -1,0 +1,105 @@
+{
+  "slug": "sindri-clawban-boards",
+  "title": "Sindri Clawban Boards, Harness Runtime, 4-Harness Memory Sync, Meta Integration & Always-On Remote",
+  "personas": {
+    "product-design": {
+      "page": "product-design.html"
+    },
+    "engineering": {
+      "page": "tdd.html"
+    }
+  },
+  "status": "status.md",
+  "share": "tdd-share.html",
+  "deck": "deck.html",
+  "story": "share/story.json",
+  "diagrams": {
+    "architecture": {
+      "mmd": "diagrams/architecture.mmd",
+      "svg": "diagrams/architecture.svg"
+    },
+    "card-lifecycle": {
+      "mmd": "diagrams/card-lifecycle.mmd",
+      "svg": "diagrams/card-lifecycle.svg"
+    },
+    "triage-mate": {
+      "mmd": "diagrams/triage-mate.mmd",
+      "svg": "diagrams/triage-mate.svg"
+    }
+  },
+  "sections": [
+    {
+      "id": "roi",
+      "title": "ROI and data-analysis plan",
+      "anchor": "#roi",
+      "diagrams": []
+    },
+    {
+      "id": "decisions",
+      "title": "Locked owner decisions (D1&ndash;D12) and open questions",
+      "anchor": "#decisions",
+      "diagrams": []
+    },
+    {
+      "id": "architecture",
+      "title": "Architecture, concurrency invariants, and data flow",
+      "anchor": "#architecture",
+      "diagrams": [
+        "architecture",
+        "card-lifecycle",
+        "triage-mate"
+      ]
+    },
+    {
+      "id": "schema",
+      "title": "Schema (views.db 0018\u20130019 \u00b7 context.db 0038 \u00b7 ledger.db 0025 \u00b7 telemetry.db)",
+      "anchor": "#schema",
+      "diagrams": []
+    },
+    {
+      "id": "beautification",
+      "title": "UI beautification, 9-tab TopBar budget, Wall mode, Remote/iOS &amp; state contract",
+      "anchor": "#beautification",
+      "diagrams": []
+    },
+    {
+      "id": "errors-and-rails",
+      "title": "Error contract and contributor rails",
+      "anchor": "#errors-and-rails",
+      "diagrams": []
+    },
+    {
+      "id": "scope",
+      "title": "Acceptance criteria (EARS)",
+      "anchor": "#scope",
+      "diagrams": []
+    },
+    {
+      "id": "pr-order",
+      "title": "PR order and closing sweeps",
+      "anchor": "#pr-order",
+      "diagrams": []
+    },
+    {
+      "id": "risks",
+      "title": "Failure modes, security, and rollout",
+      "anchor": "#risks",
+      "diagrams": []
+    }
+  ],
+  "prs": [
+    "prs/pr-01.md",
+    "prs/pr-02.md",
+    "prs/pr-03.md",
+    "prs/pr-04.md",
+    "prs/pr-05.md",
+    "prs/pr-06.md",
+    "prs/pr-07.md",
+    "prs/pr-08.md",
+    "prs/pr-09.md",
+    "prs/pr-10.md",
+    "prs/pr-11.md",
+    "prs/pr-12.md",
+    "prs/pr-13.md"
+  ]
+}

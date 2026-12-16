@@ -1,0 +1,237 @@
+{
+  "title": "Sindri Boards, Wall & Remote",
+  "eyebrow": "TDD · Sindri · Boards, Harness Runtime, Memory Sync, Meta & Always-On Remote",
+  "headline": "Clawban polish, Claw-Machine routing,",
+  "headline_em": "a 6-pane Wall, and iOS anywhere on Sindri.",
+  "lede": "Keep Sindri's 9-tab TopBar while adding Clawban Boards, full Linear editing, aw-meta & Rex attribution, a loopback LLM proxy + tokenized MCP gateway + 4-harness memory sync, a 6-column keyboard Wall, and always-on Tailnet/iOS access.",
+  "notes": "Covers all 12 locked decisions (D1-D12), 7 milestones, and 13 reviewable PRs vetted across 3 rounds of 5-lens /autoplan plus TLC formal verification.",
+  "chips": [
+    { "text": "Repo: jthorare/agentic-workflow" },
+    { "text": "7 Milestones · 13 PRs" },
+    { "text": "Temporal · Avalonia/iOS · Rex · Meta" }
+  ],
+  "stats": [
+    { "value": "4 harnesses", "label": "symmetric memory, MCP & REX_BLOCK sync", "goal": true },
+    { "value": "0$", "label": "unapproved extra-usage spend (fail-closed proxy)", "goal": true },
+    { "value": "6 panes", "label": "keyboard Live Wall (G L · ⌘1-⌘9 · ⌘⌥Arrows)", "goal": true },
+    { "value": "0 cmds", "label": "to reach Sindri remotely (Tailnet + native iOS)", "goal": true }
+  ],
+  "chapters": [
+    {
+      "id": "engine",
+      "title": "Workflows, Harness Runtime, Memory Sync & Meta",
+      "summary": "Bridge skills, aw-meta teams, 4-harness papercut memories, and fail-closed billing governance onto native Sindri primitives.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Agents, memories, meta lanes, and remote access are fragmented",
+          "lede": "Running 6 parallel agents across 4 harnesses forces terminal hunts, Claude-only papercut memories, subscription guesswork, and desktop-only access.",
+          "pains": [
+            { "title": "Lost Rex & meta panes", "text": "`fleet-state.sh` drops `REX_BLOCK` and skips Antigravity/Codex/Cursor, while `aw-meta` lanes live outside Sindri Boards." },
+            { "title": "Claude-trapped memories & no quota guard", "text": "Papercuts sit inside `~/.claude/` instead of all 4 harnesses, and prompts hit T3 with no pre-request extra-usage block." },
+            { "title": "Desktop-bound control plane", "text": "Checking boards, triage, or extra-usage gates away from your Mac needs manual commands instead of always-on Tailnet + iOS." }
+          ]
+        },
+        {
+          "type": "whys",
+          "title": "Why daily work leaks out of Sindri",
+          "rows": [
+            { "text": "Operators hunt for live Rex panes and switch to Linear for edits.", "evidence": "`fleet-state.sh` writes `env: {}`; `CommandTable.cs` lacks wired `linear`" },
+            { "text": "Each harness keeps separate MCP, policy, and papercut memory files.", "evidence": "No loopback LLM proxy, tokenized MCP gateway, or 4-harness memory compiler" },
+            { "text": "**Unify Boards, aw-meta, 4-harness memory/routing, 6-pane Wall, and always-on Tailnet/iOS on Sindri.**" }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "Seven native milestones, zero T3 lock-in",
+          "thesis": "Build Clawban Boards, ==fail-closed Claw-Machine routing + 4-harness memory sync==, ==6-pane Live Wall==, and ==always-on Tailnet/iOS== natively on Sindri.",
+          "pieces": [
+            { "label": "M1-M3", "title": "`run_skill` + Clove + Boards + `aw-meta`", "text": "RO `.git` clove overlay + host `git -c`, `meta.db` projection, wired `sindri linear`, DAG templates + `meta_gate_run`.", "where": "`GraphBlockRegistry` · `Work -> Board`" },
+            { "label": "M4-M5", "title": "Triage + Forwarded Mate + Self-Heal", "text": "Owner-activated `triage_answer`, host-forwarded `snd-mate` (`⌘⇧M`), 3-cmd Tier-1 heal + local scrubbed drafts.", "where": "`MateForwarder` · `providers/lib.sh`" },
+            { "label": "M6-M7", "title": "Proxy/Gateway/Memory + Wall + iOS Remote", "text": "Loopback LLM proxy, tokenized MCP, 4-harness memory sync, `G L` 6-pane Wall, persistent Tailnet + `Aw.Sindri.Ui.iOS`.", "where": "`Core/Harness` · `LiveWallView` · `Ui.iOS`" }
+          ],
+          "not_building": [
+            "T3 Code lock-in, a 10th TopBar tab, or manual per-session tunnels",
+            "Weakening LoopbackBinding (0.0.0.0) or auto-posting logs to GitHub",
+            "Silent extra-usage billing before included allotments exhaust"
+          ],
+          "building": [
+            "Projector-safe `views.db` + `context.db 0038` + `ledger.db 0025` + `telemetry.db`",
+            "Host-forwarded Mate, tokenized MCP gateway & symmetric 4-harness memory sync",
+            "Fail-closed T0-T3 billing proxy, `G L` 6-pane Wall & always-on Tailnet/iOS"
+          ],
+          "building_note": "Merges, extra-usage grants, `hands_off` cards, and skill waiting prompts stay human."
+        },
+        {
+          "type": "diagram",
+          "title": "System architecture across all 7 milestones",
+          "src": "diagrams/architecture.svg",
+          "alt": "Sindri Boards, Harness Runtime, Memory Sync, Meta Integration, Live Wall, Sandboxed Mate, and Always-On Remote architecture",
+          "caption": "9-tab Desktop + iOS/PWA over loopback Tailscale Serve, Loopback LLM Proxy, Tokenized MCP Gateway, 4-Harness Memory Sync, and aw-meta Bridge."
+        },
+        {
+          "type": "model",
+          "title": "views.db 0018-0019 · context.db 0038 · ledger.db 0025 · telemetry.db",
+          "tables": [
+            {
+              "name": "view_boards · view_board_cards · view_session_links",
+              "status": "new",
+              "cols": [
+                { "name": "key (board / card / session)", "type": "pk", "key": true },
+                { "name": "handsoff · metateam · metalane · issuekey", "type": "indexed" }
+              ]
+            },
+            {
+              "name": "view_inbox_triage (0019) · paired_devices (ledger 0025)",
+              "status": "new",
+              "cols": [
+                { "name": "triagestate · risk", "type": "indexed" },
+                { "name": "device_id · token_hash · tailscale_user", "type": "auth" }
+              ]
+            },
+            {
+              "name": "telemetry.db (30d rotating sidecar)",
+              "status": "new",
+              "cols": [
+                { "name": "at_epoch · tier · prompt_hash", "type": "redacted" },
+                { "name": "cache_write_tokens · extra_usage", "type": "metrics" }
+              ]
+            },
+            {
+              "name": "context.db (0038)",
+              "status": "changed",
+              "cols": [
+                { "name": "linear_comment.parent_id", "type": "nullable", "added": true },
+                { "name": "linear_project_update", "type": "new table", "added": true }
+              ]
+            }
+          ],
+          "rules": [
+            { "title": "Zero SQL CHECK on view_* + rotating telemetry.db", "text": "Keeps `PageRows.Finish()` savepoints and `views rebuild` fast." },
+            { "title": "Fail-closed quota & TLC-verified locks", "text": "Atomic `ReserveQuotaSlot`, per-card `ICardAutomationGate`, and `Held`-only `Reopen`." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "experience",
+      "title": "Board, 6-Pane Keyboard Wall, Memory Sync & iOS Remote",
+      "summary": "Preserve the 9-tab TopBar while giving you Board triage, 6-pane ultrawide streaming, 4-harness memory sync, and always-on iOS access.",
+      "sections": [
+        {
+          "type": "walkthrough",
+          "title": "From Board triage to 6-column Wall & iOS anywhere",
+          "steps": [
+            {
+              "who": "Owner",
+              "title": "Work -> Board preserves 9-tab TopBar + aw-meta + Quota pill",
+              "note": "Dedicated Projects, Work, and Agents tabs stay intact. `G B` opens Board with `aw-meta` lane badges, full Linear editing, `Open in Rex`, and `⌘⇧M` Mate.",
+              "image": "shots/board-mockup.png"
+            },
+            {
+              "who": "Owner",
+              "title": "Jump to 6-column Live Wall (`G L`) or `aw-meta` Rex Wall",
+              "note": "View 2-6+ dual-source tmux/Rex panes with pinned `⌘1`-`⌘9`, `⌘⌥←/→`, `⌘⇧Z` zoom, `F6` escape, or tile into one Rex window via `aw-meta-launch --viewer rex`.",
+              "html": "<div class=\"panel\"><b>Work -> Wall (G L · 6 panes · Pinned Slots)</b><p>⌘1 AW-412 (T2 · meta-api) | ⌘2 AW-415 (Wait) | ⌘3 AW-409 (PR #4914) | ⌘4..6</p></div>"
+            },
+            {
+              "who": "Owner (Anywhere)",
+              "title": "Stand up once (`sindri remote on` + QR), open on iOS/Web",
+              "note": "Persistent Tailnet HTTPS forwards to `127.0.0.1` (`Tailscale-User-Login` + Keychain device token). Open `Aw.Sindri.Ui.iOS` or `/app` PWA with zero manual commands.",
+              "html": "<div class=\"panel\"><b>Billing Cascade &amp; Remote</b><p>1. Primary included -> 2. Secondary included -> 3. Extra-usage LAST (iOS/Desktop approval)</p></div>"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "Card status moves behind a per-card Hands-off lock",
+          "lede": "Click transitions to trace the TLC-verified lifecycle.",
+          "states": [
+            { "name": "To Do", "desc": "synced/local", "tone": "mute" },
+            { "name": "In Progress", "desc": "run_skill", "tone": "good" },
+            { "name": "Waiting", "desc": "human only", "tone": "warn" },
+            { "name": "In Review", "desc": "PR + meta gate", "tone": "good" },
+            { "name": "Hands-off", "desc": "lock + cancel", "tone": "bad" },
+            { "name": "Done", "desc": "settled", "tone": "mute" }
+          ],
+          "start": "To Do",
+          "actions": [
+            { "actor": "Owner", "label": "Start DAG", "from": ["To Do"], "to": "In Progress" },
+            { "actor": "Skill", "label": "Wait", "from": ["In Progress"], "to": "Waiting" },
+            { "actor": "Owner", "label": "Reply", "from": ["Waiting"], "to": "In Progress" },
+            { "actor": "Skill", "label": "Open PR", "from": ["In Progress"], "to": "In Review" },
+            { "actor": "Owner", "label": "Hands-off", "from": ["In Progress", "In Review"], "to": "Hands-off" },
+            { "actor": "Owner", "label": "Merge", "from": ["In Review", "Hands-off"], "to": "Done" }
+          ],
+          "rule": "auto_move = board.auto_move && !card.hands_off && locked(card_key)"
+        },
+        {
+          "type": "compare",
+          "title": "Sindri today vs. Sindri M1-M7",
+          "before_label": "Today",
+          "after_label": "With M1-M7",
+          "before": [
+            { "name": "Hunt Rex tabs & separate aw-meta", "sub": "no REX_BLOCK capture or meta.db board view" },
+            { "name": "Claude-only papercuts & T3-only spend", "sub": "no 4-harness memory sync or billing proxy" },
+            { "name": "Desktop-only loopback access", "sub": "no persistent Tailnet remote or iOS head" }
+          ],
+          "after": [
+            { "name": "4-harness REX_BLOCK + aw-meta + 6-pane Wall", "sub": "G L Wall · pinned ⌘1-⌘9 · aw-meta Rex sync", "hi": true },
+            { "name": "Proxy Router + 4-Harness Memory Sync", "sub": "included first, extra-usage last, loop-free sync", "hi": true },
+            { "name": "Always-On Tailnet + Native Sindri iOS", "sub": "stand up once (QR pair), zero commands", "hi": true }
+          ],
+          "side": [
+            { "title": "Hardened isolation", "sub": "Mate forwarder · tokenized MCP · RO .git" },
+            { "title": "Collision-free keys", "sub": "G B / G L / ⌘⇧M / ⌘1-⌘9 / ⌘⌥←→ / ⌘⇧Z / F6" }
+          ]
+        },
+        {
+          "type": "decisions",
+          "title": "Locked owner decisions (D1-D12)",
+          "items": [
+            { "q": "Boards, Views & Linear", "a": "All 4 + 9-tab + Linear (D1, D3, D5)", "text": "9-tab TopBar intact; WCAG AA polish; wired sindri linear writes." },
+            { "q": "Rex, Meta & Mate", "a": "Rex + aw-meta + 1 Mate (D2, D6, D12)", "text": "4-harness REX_BLOCK, meta.db bridge, host-forwarded Mate (⌘⇧M)." },
+            { "q": "Self-Heal, Proxy & Memory", "a": "Safe Heal + D8 + D11 (D7, D8, D11)", "text": "3-cmd Tier-1 heal, fail-closed billing proxy, 4-harness memory sync." },
+            { "q": "Live Wall & Always-On iOS", "a": "6-Pane Wall + Tailnet/iOS (D9, D10)", "text": "Decoupled G L Wall + persistent Tailscale Serve + Aw.Sindri.Ui.iOS." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Thirteen PRs across 7 milestones + 2 closing sweeps",
+          "items": [
+            { "title": "M1 (PR 1-2) · run_skill + RO-git Clove", "text": "D7 push approval, 6 manifests, RW->RO .git overlay + host git -c.", "tags": ["M1"] },
+            { "title": "M2 (PR 3-4) · Boards, Meta, Linear & UI", "text": "views 0018, context 0038, meta.db, wired sindri linear, WCAG AA UI.", "tags": ["M2"] },
+            { "title": "M3 (PR 5-6) · Blocks, Meta Gates & DAGs", "text": "linear_move_state, owner-activated board_settle, meta_gate_run, 7 DAGs.", "tags": ["M3"] },
+            { "title": "M4-M5 (PR 7-9) · Triage, Mate & Self-Heal", "text": "triage_answer, host-forwarded Mate (⌘⇧M), 3-cmd Tier-1 + local drafts.", "tags": ["M4", "M5"] },
+            { "title": "M6 (PR 10-12) · Proxy, Memory Sync & Wall", "text": "Billing proxy, tokenized MCP, 4-harness memory sync, decoupled G L Wall.", "tags": ["M6"] },
+            { "title": "M7 (PR 13) · Always-On Remote & Native iOS", "text": "sindri remote on/pair, persistent Tailnet HTTPS, /app PWA, Aw.Sindri.Ui.iOS.", "tags": ["M7"] }
+          ],
+          "done": [
+            "Performance sweep passes budgets (50-card Board <= 1s, 6-pane Wall <= 100ms, clove <= 1.5s, iOS <= 2s).",
+            "Bug sweep walks all desktop, Wall, 4-harness sync & iOS surfaces with 0 open findings."
+          ],
+          "questions": [
+            "Confirm 80% included-allotment soft cap before cross-provider fallback (agent default)?",
+            "Confirm decoupled PR 12 Live Wall ships right after PR 4 before PR 10/11?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Confirm 80% soft cap for primary included subscription allotment before cross-provider fallback?",
+      "options": ["80% soft cap (Recommended)", "90% soft cap"],
+      "notes": "Leaves 20% interactive headroom on your primary subscription while unattended workflows shift to remaining included allotments."
+    },
+    {
+      "q": "Confirm shipping Live Wall (PR 12) immediately after PR 4 (decoupled from PR 10/11)?",
+      "options": ["Ship right after PR 4 (Recommended)", "Wait for PR 10/11"],
+      "notes": "Gets the 6-column keyboard Wall and aw-meta Rex tiling into daily use immediately; QuotaBadge and T0-T3 chips light up progressively when PR 10 lands."
+    }
+  ],
+  "links": [
+    { "text": "Working TDD", "href": "tdd.html" },
+    { "text": "Product & Design", "href": "product-design.html" }
+  ]
+}

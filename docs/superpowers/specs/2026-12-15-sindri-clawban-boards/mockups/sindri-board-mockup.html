@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sindri Work Board (9-Tab TopBar + Quota + Rex + Centralized Mate)</title>
+<style>
+  :root {
+    --canvas: #08090a;
+    --surface-1: #141517;
+    --surface-2: #1c1d20;
+    --surface-3: #222326;
+    --hairline: rgba(255,255,255,0.08);
+    --hairline-strong: #34343a;
+    --ink: #f7f8f8;
+    --ink-muted: #d0d6e0;
+    --ink-subtle: #8a8f98;
+    --primary: #5e6ad2;
+    --primary-hover: #828fff;
+    --area1: #7aa2f7;
+    --amber: #f2994a;
+    --purple: #b49bff;
+    --green: #3dd68c;
+    --red-fg: #ff8080;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--canvas); color: var(--ink); font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.4; overflow: hidden; }
+  .app { display: flex; flex-direction: column; width: 1440px; height: 860px; background: var(--canvas); border: 1px solid var(--hairline-strong); }
+  .topbar { height: 44px; padding: 0 12px; background: #0d0e10; border-bottom: 1px solid var(--hairline); display: flex; align-items: center; gap: 8px; }
+  .brand { font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--primary); }
+  .nav { display: flex; gap: 1px; background: var(--surface-1); padding: 3px; border-radius: 7px; border: 1px solid var(--hairline); }
+  .nav span { padding: 4px 7px; border-radius: 5px; color: var(--ink-subtle); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .nav span.active { background: #202442; color: var(--primary-hover); }
+  .spacer { flex: 1; }
+  .search-box { width: 170px; height: 28px; padding: 0 8px; border-radius: 6px; background: var(--surface-1); border: 1px solid var(--hairline-strong); display: flex; align-items: center; justify-content: space-between; color: var(--ink-subtle); font-size: 12px; }
+  .kbd { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--hairline-strong); font-size: 11px; color: var(--ink-muted); font-family: "JetBrains Mono", monospace; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; background: var(--surface-1); border: 1px solid var(--hairline-strong); color: var(--ink-muted); }
+  .pill.mate-on { background: rgba(94,106,210,0.20); border-color: rgba(130,143,255,0.55); color: var(--primary-hover); }
+  .pill.health { border-color: rgba(61,214,140,0.35); color: var(--green); }
+  .body-row { display: flex; flex: 1; min-height: 0; }
+  .sidebar { width: 210px; background: #0c0d0f; border-right: 1px solid var(--hairline); padding: 11px 9px; display: flex; flex-direction: column; gap: 13px; }
+  .side-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink-subtle); padding: 0 6px; font-weight: 600; }
+  .side-list { display: flex; flex-direction: column; gap: 3px; }
+  .side-item { padding: 6px 8px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-muted); }
+  .side-item.active { background: var(--surface-2); color: var(--ink); border: 1px solid var(--hairline-strong); }
+  .side-agent { padding: 6px 8px; border-radius: 6px; background: var(--surface-1); border: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
+  .board-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .stats-strip { height: 36px; padding: 0 10px; border-bottom: 1px solid var(--hairline); background: #0b0c0e; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .stat-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 500; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-muted); }
+  .chip.green { background: rgba(46,183,91,0.14); border-color: rgba(46,183,91,0.35); color: var(--green); }
+  .chip.amber { background: rgba(242,153,74,0.14); border-color: rgba(242,153,74,0.40); color: var(--amber); }
+  .chip.blue { background: rgba(94,106,210,0.16); border-color: rgba(122,162,247,0.45); color: var(--area1); }
+  .chip.red { background: rgba(235,87,87,0.14); border-color: rgba(235,87,87,0.40); color: var(--red-fg); }
+  .chip.purple { background: rgba(167,139,250,0.14); border-color: rgba(180,155,255,0.40); color: var(--purple); }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; }
+  .columns { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(260px, 1fr)); gap: 10px; padding: 11px; overflow: hidden; }
+  .col { background: #101113; border: 1px solid var(--hairline); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+  .col-accent { height: 2px; width: 100%; }
+  .col-head { padding: 9px 10px 7px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+  .col-count { color: var(--ink-subtle); font-weight: 500; }
+  .col-cards { padding: 0 8px 9px; display: flex; flex-direction: column; gap: 8px; }
+  .card { background: var(--surface-1); border: 1px solid rgba(255,255,255,0.09); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .card.running { border-color: rgba(122,162,247,0.75); box-shadow: 0 0 0 1px rgba(122,162,247,0.22), 0 6px 16px rgba(122,162,247,0.08); }
+  .card.waiting { border-color: rgba(242,153,74,0.85); box-shadow: 0 0 0 1px rgba(242,153,74,0.25), 0 6px 16px rgba(242,153,74,0.08); }
+  .card.failed { border-color: rgba(235,87,87,0.75); }
+  .card-top { display: flex; align-items: baseline; gap: 6px; }
+  .card-id { color: var(--ink-subtle); font-family: "JetBrains Mono", monospace; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+  .card-title { font-weight: 600; font-size: 12.5px; color: var(--ink); }
+  .card-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rail { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 11px; color: var(--ink-subtle); }
+  .rail .step { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .rail .done { color: var(--green); }
+  .rail .now { color: var(--area1); font-weight: 600; }
+  .rail .warn { color: var(--amber); font-weight: 600; }
+  .rail .bad { color: var(--red-fg); font-weight: 600; }
+  .card-status { font-size: 11.5px; }
+  .card-actions { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 2px; }
+  .btn { padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 500; white-space: nowrap; border: 1px solid var(--hairline-strong); background: var(--surface-2); color: var(--ink-muted); display: inline-flex; align-items: center; gap: 4px; }
+  .btn.primary { background: var(--primary); border-color: var(--primary-hover); color: #fff; }
+  .btn.amber { background: rgba(242,153,74,0.16); border-color: rgba(242,153,74,0.55); color: var(--amber); }
+  .btn.rex { background: #171a24; border-color: rgba(130,143,255,0.45); color: #c7d2fe; }
+  .mate-drawer { width: 340px; background: #0f1012; border-left: 1px solid var(--hairline-strong); display: flex; flex-direction: column; }
+  .mate-head { padding: 10px 12px; border-bottom: 1px solid var(--hairline); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .inbox-tray { margin: 9px 10px; padding: 9px 10px; border-radius: 8px; background: var(--surface-1); border: 1px solid rgba(242,153,74,0.40); display: flex; flex-direction: column; gap: 7px; }
+  .tray-tabs { display: flex; gap: 6px; font-size: 11.5px; font-weight: 600; }
+  .tray-tabs span { padding: 2px 6px; border-radius: 4px; color: var(--ink-subtle); }
+  .tray-tabs span.on { background: rgba(242,153,74,0.16); color: var(--amber); }
+  .tray-item { background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 6px; padding: 7px 8px; display: flex; flex-direction: column; gap: 5px; }
+  .mate-term { flex: 1; margin: 0 10px 9px; padding: 10px; border-radius: 8px; background: #070809; border: 1px solid var(--hairline-strong); font-family: "JetBrains Mono", monospace; font-size: 11px; color: #cbd5e1; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+  .term-line.dim { color: #8a8f98; }
+  .term-line.ok { color: var(--green); }
+  .term-line.acc { color: var(--area1); }
+  .term-line.warn { color: var(--amber); }
+  .mate-input { margin: 0 10px 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-1); border: 1px solid var(--hairline-strong); display: flex; justify-content: space-between; align-items: center; color: var(--ink-subtle); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="brand-dot"></span>Sindri</div>
+    <div class="nav">
+      <span>Home 2</span>
+      <span>Projects</span>
+      <span>Workflows</span>
+      <span class="active">Work</span>
+      <span>Context</span>
+      <span>Agents 3</span>
+      <span>System</span>
+      <span>Reviews 4</span>
+      <span>Connections</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="search-box"><span>Search…</span><span class="kbd">⌘K</span></div>
+    <span class="pill mate-on">Mate ⌘⇧M</span>
+    <span class="pill health">● Healthy</span>
+  </div>
+
+  <div class="body-row">
+    <aside class="sidebar">
+      <div>
+        <div class="side-label">Projects / Boards</div>
+        <div class="side-list" style="margin-top:6px;">
+          <div class="side-item active"><span>Sindri Boards</span><span class="chip amber">1</span></div>
+          <div class="side-item"><span>Web App Q4</span><span class="col-count">12</span></div>
+          <div class="side-item"><span>Local · Chores</span><span class="col-count">4</span></div>
+        </div>
+        <div style="padding:6px 6px 0; font-size:11.5px; color:var(--primary-hover);">+ Create / Edit project</div>
+      </div>
+
+      <div>
+        <div class="side-label">Live Agents (Rex)</div>
+        <div class="side-list" style="margin-top:6px; gap:6px;">
+          <div class="side-agent">
+            <div style="display:flex; justify-content:space-between;"><b style="color:var(--area1)">AW-412</b><span class="mono" style="color:var(--ink-subtle)">rex:run-skill</span></div>
+            <div style="color:var(--ink-muted)">T2 · Sonnet · 2m</div>
+          </div>
+          <div class="side-agent" style="border-color:rgba(242,153,74,0.5)">
+            <div style="display:flex; justify-content:space-between;"><b style="color:var(--amber)">AW-415</b><span class="mono" style="color:var(--ink-subtle)">rex:linear-mv</span></div>
+            <div style="color:var(--amber)">Waiting · Open Rex</div>
+          </div>
+          <div class="side-agent">
+            <div style="display:flex; justify-content:space-between;"><b style="color:var(--green)">AW-409</b><span class="mono" style="color:var(--ink-subtle)">rex:pr-4914</span></div>
+            <div style="color:var(--ink-muted)">PR #4914 · 112k ctx</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="board-main">
+      <div class="stats-strip">
+        <span><span class="stat-dot" style="background:var(--area1)"></span>Running <b>2</b></span>
+        <span style="color:var(--amber)"><span class="stat-dot" style="background:var(--amber)"></span>Needs you <b>1</b></span>
+        <span class="chip green">PRs 4 · 1 fail</span>
+        <span class="chip blue">Included 62% · $0 extra</span>
+        <span class="spacer"></span>
+        <span class="chip mono">clove</span>
+        <span class="chip green">auto-move</span>
+        <span class="chip">Board | List | Wall (V)</span>
+      </div>
+
+      <div class="columns">
+        <div class="col">
+          <div class="col-accent" style="background:var(--area1)"></div>
+          <div class="col-head"><span><span class="stat-dot" style="background:var(--area1)"></span>To Do <span class="col-count">2</span></span><span class="col-count">+</span></div>
+          <div class="col-cards">
+            <div class="card">
+              <div class="card-top"><span class="card-id">AW-418</span><span class="card-title">Clove RO .git + git-meta-ro canary</span></div>
+              <div class="card-chips"><span class="chip amber">high</span><span class="chip">engine</span></div>
+              <div class="rail"><span class="step done">● Todo</span> · <span>○ Skill</span> · <span>○ PR</span> · <span>○ Merged</span></div>
+              <div class="card-actions"><span class="btn primary">▶ Start: bug-to-pr ▾</span></div>
+            </div>
+            <div class="card">
+              <div class="card-top"><span class="card-id">AW-421</span><span class="card-title">Ship DAG idea-to-pr template</span></div>
+              <div class="card-chips"><span class="chip">medium</span><span class="chip">workflow</span></div>
+              <div class="rail"><span class="step done">● Todo</span> · <span>○ Skill</span> · <span>○ PR</span> · <span>○ Merged</span></div>
+              <div class="card-actions"><span class="btn">▶ Start: idea-to-pr ▾</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col-accent" style="background:var(--amber)"></div>
+          <div class="col-head"><span><span class="stat-dot" style="background:var(--amber)"></span>In Progress <span class="col-count">2</span></span><span class="col-count">+</span></div>
+          <div class="col-cards">
+            <div class="card running">
+              <div class="card-top"><span class="card-id">AW-412</span><span class="card-title">Bridge block.yaml into run_skill</span></div>
+              <div class="card-chips"><span class="chip blue">T2 · Sonnet</span><span class="chip mono">48k tok</span></div>
+              <div class="rail"><span class="step done">● Todo</span> · <span class="step now">◌ bugFix</span> · <span>○ review</span> · <span>○ PR</span></div>
+              <div class="card-status" style="color:var(--area1)">Running · Rex tab: run-skill</div>
+              <div class="card-actions"><span class="btn rex">Open in Rex</span><span class="btn">&gt;_ Peek</span></div>
+            </div>
+            <div class="card waiting">
+              <div class="card-top"><span class="card-id">AW-415</span><span class="card-title">Host-composed linear_move_state</span></div>
+              <div class="card-chips"><span class="chip amber">waiting</span><span class="chip">T3 · risk floor</span></div>
+              <div class="rail"><span class="step done">● Todo</span> · <span class="step warn">● specToPR</span> · <span>○ review</span></div>
+              <div class="card-status" style="color:var(--amber)">Waiting: "Map canceled or skip?"</div>
+              <div class="card-actions"><span class="btn amber">Open in Rex</span><span class="btn">&gt;_ Peek</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col-accent" style="background:var(--purple)"></div>
+          <div class="col-head"><span><span class="stat-dot" style="background:var(--purple)"></span>In Review <span class="col-count">2</span></span><span class="col-count">+</span></div>
+          <div class="col-cards">
+            <div class="card">
+              <div class="card-top"><span class="card-id">AW-409</span><span class="card-title">Keyboard BoardPrPopover</span></div>
+              <div class="card-chips"><span class="chip green">review PASS</span><span class="chip mono">PR #4914</span></div>
+              <div class="rail"><span class="step done">● Todo</span> · <span class="step done">● Skill</span> · <span class="step done">● PR #4914</span> · <span>○ Merged</span></div>
+              <div class="card-status" style="color:var(--green)">Checks green · +318 -42 · 2 replies</div>
+              <div class="card-actions"><span class="btn primary">Review 1</span><span class="btn rex">Open in Rex</span></div>
+            </div>
+            <div class="card failed">
+              <div class="card-top"><span class="card-id">AW-410</span><span class="card-title">Per-card Hands-off lock</span></div>
+              <div class="card-chips"><span class="chip red">CI failing</span><span class="chip purple">Hands-off</span></div>
+              <div class="rail"><span class="step done">● Todo</span> · <span class="step done">● Skill</span> · <span class="step bad">✕ PR #4915</span> · <span>○ Merged</span></div>
+              <div class="card-status" style="color:var(--red-fg)">Babysitter skipped (Hands-off)</div>
+              <div class="card-actions"><span class="btn primary">Review 1</span><span class="btn rex">Open in Rex</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="mate-drawer">
+      <div class="mate-head">
+        <div>
+          <div style="font-weight:600; font-size:13px;">Centralized Mate</div>
+          <div style="font-size:11px; color:var(--ink-subtle);">Server-enforced RO MCP · 64k/180k</div>
+        </div>
+        <span class="chip green">snd-mate</span>
+      </div>
+
+      <div class="inbox-tray">
+        <div class="tray-tabs">
+          <span class="on">Open 1</span>
+          <span>Held 1</span>
+          <span>Settled 3</span>
+        </div>
+        <div class="tray-item">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="chip amber">HIGH · merge</span>
+            <span class="mono" style="color:var(--ink-subtle)">AW-409 · #4914</span>
+          </div>
+          <div style="font-size:12px;">Review passed &amp; CI green. Merge PR #4914?</div>
+          <div style="display:flex; gap:6px;">
+            <span class="btn primary">Open Review</span>
+            <span class="btn">Hold</span>
+          </div>
+        </div>
+        <div style="font-size:11px; color:var(--ink-subtle);">
+          Low-risk answers offer "Save as standing instruction".
+        </div>
+      </div>
+
+      <div class="mate-term">
+        <div class="term-line dim">$ EmbeddedTerminalPane (snd-mate · forwarder -> /sindri/mate/mcp)</div>
+        <div class="term-line acc">mate&gt; Context: Sindri Boards + aw-meta (2 running, 1 waiting).</div>
+        <div class="term-line">you&gt; Where is the agent for PR #4914?</div>
+        <div class="term-line ok">mate&gt; Bound to AW-409 in Rex tab `rex:pr-4914` (112k ctx). Click Open in Rex or press G L for Wall.</div>
+        <div class="term-line warn">mate&gt; AW-415 is waiting on you — I cannot answer skill prompts (SND-TRIAGE-001).</div>
+        <div class="term-line acc">mate&gt; Router saved 34% tokens today; Claude included allotment at 62% ($0 extra usage).</div>
+      </div>
+
+      <div class="mate-input">
+        <span>Message Centralized Mate…</span>
+        <span class="mono">⏎</span>
+      </div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>
