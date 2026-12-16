@@ -48,7 +48,8 @@ internal sealed class FocusRexSessionService(ICallerContextAccessor callers, IRe
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var entry = events.Entry(EventTypes.RexFocusAttempted, new RexFocusAttempted(block, code), $"{EventTypes.RexFocusAttempted}:{callers.Current?.CommandId.Value ?? "none"}");
+        var command = callers.Current is { } caller ? $"{caller.CommandId.Value}" : "none";
+        var entry = events.Entry(EventTypes.RexFocusAttempted, new RexFocusAttempted(block, code), $"{EventTypes.RexFocusAttempted}:{command}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
