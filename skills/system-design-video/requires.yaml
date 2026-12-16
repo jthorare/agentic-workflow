@@ -1,2 +1,3 @@
 bins: [bun, ffmpeg, ffprobe, git, node]
-mcp: [sindri]
+# Optional, used when registered (a per-repo server the owner registers, never setup; without it SKILL.md says to
+# read the code directly): mcp sindri
