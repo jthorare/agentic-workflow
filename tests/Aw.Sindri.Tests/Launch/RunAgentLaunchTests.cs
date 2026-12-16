@@ -40,6 +40,24 @@ public sealed class RunAgentLaunchTests
     }
 
     [Fact]
+    public void Agy_nodes_use_the_print_form_and_the_worktrees_report_permissions()
+    {
+        var config = RunAgentConfig.Parse(new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["prompt"] = "check", ["agent"] = "agy" }).Value;
+        var request = RunAgentLaunches.RequestFor(_address, _target, config, "brief", []);
+        Assert.Equal("antigravity", request.Agent.Value);
+        var entry = ConfigEntry();
+        var args = Core.Launch.Argv.ArgvBuilder.Build(entry, LaunchMode.Open,
+            new Core.Launch.Argv.ArgvInputs(request.Item, request.Worktree!, "test", "brief", Step: request.Step)).Value;
+        Assert.Equal("agy", args[0]);
+        Assert.Equal("--print", args[^2]);
+        Assert.Equal("brief", args[^1]);
+        Assert.Contains(args, static a => a.Contains("command(sindri workflow complete)", StringComparison.Ordinal));
+    }
+
+    private static AgentEntry ConfigEntry() =>
+        Launch.Config.LauncherText.Entry(Launch.Config.LauncherText.Strict("""{ "schema": 1 }"""), "antigravity");
+
+    [Fact]
     public void The_launch_id_is_the_same_on_a_replay_and_differs_per_node_and_item()
     {
         var again = NodeRunAddress.Of(WorkflowRunId.From("walk@1:12"), NodeId.From("check"));

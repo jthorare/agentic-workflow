@@ -59,7 +59,7 @@ public static class ArgvBuilder
         if (entry.PolicyForm == PolicyForm.Antigravity)
         {
             // Never replace arbitrary user arguments. Only the exact interactive template has a print equivalent.
-            return entry.Open is ["{bin}", "--prompt-interactive", "{seed}"] && argv.Count == 3
+            return step.Policy is not null && entry.Open is ["{bin}", "--prompt-interactive", "{seed}"] && argv.Count == 3
                 ? Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, "--print", argv[2]])
                 : SindriErrors.LaunchFormUnsupported.With("agy-print requires the built-in Antigravity open template");
         }

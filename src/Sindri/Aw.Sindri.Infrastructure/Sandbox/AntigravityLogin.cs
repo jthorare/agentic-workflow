@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
+using Aw.Sindri.Infrastructure.Launch;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
@@ -46,6 +48,21 @@ internal static class AntigravityLogin
         var config = home + "/.gemini";
         return new PreparedLogin(ModelLoginSource.OwnerCopy, [new LoginMount(directory, config, MountMode.ReadWrite)],
             new Dictionary<string, string>(StringComparer.Ordinal), [config], new LoginHandle(directory));
+    }
+
+    internal static bool Configure(PreparedLogin login, McpTarget target, LaunchId launch)
+    {
+        try
+        {
+            var config = login.Handle.Value + "/config";
+            OwnerOnly.EnsureDirectory(config);
+            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, launch));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static JsonObject Read(string home)

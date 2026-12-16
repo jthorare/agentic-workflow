@@ -69,7 +69,7 @@ internal sealed class SessionDedupe(TranscriptFileReader reader, IReadOnlyList<T
             return known;
         }
 
-        var read = await reader.Read(file, cancellationToken).ConfigureAwait(false);
+        var read = await reader.Read(file, cancellationToken, keepTurns).ConfigureAwait(false);
         var loaded = read.Map(parsed =>
         {
             var turns = TurnAssembler.Assemble(file.SessionOf(), parsed.Entries);

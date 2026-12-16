@@ -15,11 +15,11 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// <param name="redactor">The secret scrubber.</param>
 internal sealed class TranscriptFileReader(IRedactor redactor)
 {
-    public async ValueTask<Result<ParsedFile>> Read(TranscriptFile file, CancellationToken cancellationToken)
+    public async ValueTask<Result<ParsedFile>> Read(TranscriptFile file, CancellationToken cancellationToken, bool withTurns = true)
     {
         if (file.Provider == TranscriptProvider.Antigravity)
         {
-            return AntigravityReader.Read(file, Scrub, cancellationToken);
+            return AntigravityReader.Read(file, Scrub, withTurns, cancellationToken);
         }
 
         var parsed = new ParsedFile();

@@ -9,7 +9,7 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// <summary>Read spoken steps and tool names from a local Antigravity conversation.</summary>
 internal static class AntigravityReader
 {
-    internal static Result<ParsedFile> Read(TranscriptFile file, Func<string, string> scrub, CancellationToken cancellationToken)
+    internal static Result<ParsedFile> Read(TranscriptFile file, Func<string, string> scrub, bool withTurns, CancellationToken cancellationToken)
     {
         var parsed = new ParsedFile();
         try
@@ -17,7 +17,8 @@ internal static class AntigravityReader
             Summary(file.Path, parsed);
             using var db = Open(file.Path);
             using var command = db.CreateCommand();
-            command.CommandText = "SELECT idx, CASE WHEN length(step_payload)<=1048576 AND step_format=0 THEN step_payload END FROM steps WHERE step_type IN (14,15,132) ORDER BY idx";
+            command.CommandText = "SELECT idx, CASE WHEN length(step_payload)<=1048576 AND step_format=0 THEN step_payload END FROM steps WHERE step_type=14 OR ($full AND step_type IN (15,132)) ORDER BY idx";
+            _ = command.Parameters.AddWithValue("$full", withTurns);
             using var rows = command.ExecuteReader();
             while (rows.Read())
             {

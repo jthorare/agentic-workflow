@@ -94,6 +94,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return prepared.Error;
         }
 
+        if (ConfigureAntigravity(request, repo, prepared.Value) is { } error)
+        {
+            return error;
+        }
+
         if (SkillGate(request, prepared.Value) is { } refused)
         {
             return refused;
@@ -101,6 +106,21 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
 
         var minted = await MintAgentToken(request, settings, repo, cancellationToken).ConfigureAwait(false);
         return minted.IsError ? minted.Error : prepared.Value;
+    }
+
+    private Error? ConfigureAntigravity(LaunchRequest request, RepoName repo, PreparedLogin login)
+    {
+        if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
+        {
+            var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
+            if (!AntigravityLogin.Configure(login, target, request.Launch))
+            {
+                logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
+                return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity MCP settings");
+            }
+        }
+
+        return null;
     }
 
     // A skill launch's two checks (requires.yaml, and the agent home's SKILL.md against the loaded one) read the agent home this launch uses: a separate login's own folder, else the owner's.

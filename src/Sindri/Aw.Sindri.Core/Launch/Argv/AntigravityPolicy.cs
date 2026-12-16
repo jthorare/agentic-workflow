@@ -38,7 +38,7 @@ internal static class AntigravityPolicy
     {
         "Bash(sindri workflow complete:*)" or "Bash(sindri workflow status:*)" or "Bash(sindri workflow events:*)"
             or "Bash(git add:*)" or "Bash(git commit:*)" or "Bash(git status:*)" or "Bash(git diff:*)" => $"command({tool[5..^3]})",
-        "mcp__sindri" => "mcp(sindri)",
+        "mcp__sindri" => "mcp(sindri/*)",
         _ => null,
     };
 }
