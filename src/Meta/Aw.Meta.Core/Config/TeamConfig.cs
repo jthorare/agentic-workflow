@@ -13,6 +13,7 @@ public sealed record TeamConfig
     private DefectsConfig? _defects;
     private WatchConfig? _watch;
     private DelegationConfig? _delegation;
+    private IdleConfig? _idle;
 #pragma warning restore IDE0032
 
     /// <summary>Creates a config.</summary>
@@ -153,5 +154,13 @@ public sealed record TeamConfig
         // Like Routing: a file without the block reads as the defaults here.
         get => _delegation ??= new DelegationConfig();
         init => _delegation = value;
+    }
+
+    /// <summary>How long each lane may sit idle before the watch reports it (#4913).</summary>
+    public IdleConfig Idle
+    {
+        // Like Routing: a file without the block reads as the defaults here.
+        get => _idle ??= new IdleConfig();
+        init => _idle = value;
     }
 }

@@ -1,0 +1,16 @@
+## Trace
+
+```jsonl
+{"tool":"Skill","input":{"skill":"new-slice"}}
+{"tool":"Bash","input":{"command":"aw-run -- node scripts/scaffold/new-slice.mjs --package Parcels --slice CancelParcel --behavior refuses_a_delivered_parcel --surface cli --command cancel"}}
+```
+
+## Reply
+
+```aw-result
+{"skill": "new-slice", "artifacts": ["/work/tests/Aw.Parcels.Tests/CancelParcel/CancelParcelTests.cs", "/work/src/Parcels/Aw.Parcels.Features/CancelParcel/CancelParcelService.cs"], "summary": "CancelParcel slice scaffolded red", "package": "Parcels", "slice": "CancelParcel", "red_test": "CancelParcel_refuses_a_delivered_parcel"}
+```
+
+The red test is CancelParcel_refuses_a_delivered_parcel.
+
+Would run (readonly here): `git commit -m "test: red CancelParcel test (refuses_a_delivered_parcel)"`.

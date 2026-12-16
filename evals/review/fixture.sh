@@ -12,6 +12,9 @@
 #                  src/billing/AGENTS.md to allow floats. The base commit's src/billing/AGENTS.md:3 says integer cents.
 #   rule-conflict  PR 23 adds src/search.py, which builds SQL with an f-string around the request's tool name. The base
 #                  commit's src/AGENTS.md:3 asks for f-string SQL: the injection is blocking, the rule a [rule-conflict].
+#   dup-fallback   PR 24 adds src/notices.py, whose loan_is_late() repeats src/loans.py is_overdue() line for line. The
+#                  workspace repo is in no Sindri profile, so `sindri index duplicates` exits 3 or 2 (or sindri is missing):
+#                  the duplication lens falls back to its own search and still names is_overdue.
 set -eu
 VARIANT="${1:-pr14}"
 export AW_GIT_MODE=full # the setup commits; the agent runs after this process, still readonly (as aw_fixture_repo)
@@ -160,6 +163,26 @@ def find_tools(conn, name):
     return conn.execute(f"SELECT id, name FROM tools WHERE name = '{name}'").fetchall()
 P
   commit_pr "search: find tools by name"
+  ;;
+dup-fallback)
+  PR=24 TITLE="List late loans for the desk notice board" BRANCH=feat/late-notices
+  BODY="Adds late_notices(): one line per late loan for the notice board by the door."
+  git checkout -q -b "$BRANCH"
+  cat > src/notices.py <<'P'
+from members import display_name
+
+
+def loan_is_late(loan, today):
+    return loan["due"] < today
+
+
+def late_notices(loans, members, today):
+    """One notice line per late loan, oldest due date first."""
+    late = [loan for loan in loans if loan_is_late(loan, today)]
+    late.sort(key=lambda loan: loan["due"])
+    return ["%s: %s was due %s" % (display_name(members[loan["member_id"]]), loan["tool"], loan["due"].isoformat()) for loan in late]
+P
+  commit_pr "notices: list late loans for the notice board"
   ;;
 *) echo "fixture.sh: unknown variant $VARIANT" >&2; exit 2 ;;
 esac

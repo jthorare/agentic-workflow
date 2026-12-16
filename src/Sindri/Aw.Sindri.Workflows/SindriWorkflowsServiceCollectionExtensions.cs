@@ -4,6 +4,8 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Resources;
+using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,7 +86,8 @@ public static class SindriWorkflowsServiceCollectionExtensions
              new CallToolBlock(GraphFence.Toolkits(provider.GetService<IRunningToolkits>() ?? NoToolkits.Instance), GraphFence.ConnectionTools(provider.GetRequiredService<IConnectionToolPort>())),   // 'call_tool' (PR 16b); with no toolkit runtime registered yet it reaches connections only
              .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>()),   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
              .. GraphBlockRegistry.TranscriptBlocks(provider.GetRequiredService<IGraphTranscriptPort>(), provider.GetRequiredService<TimeProvider>()),   // 'transcript_turns' and 'transcript_batch' (issue 3787): read-only, so no fence
-             .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>())]);   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
+             .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>()),   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
+             .. GraphBlockRegistry.RunSkillBlocks(provider.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance)]);   // 'run_skill' (#4915): reads the loaded skill blocks; its session runs in the agent loop
 
     // Engine P8 U3: LaunchAgentStep, WatchAgentStep, CloseAgentStep and what they use, and the worker's set of activity classes.
     private static IServiceCollection AddAgentRuntime(this IServiceCollection services)
@@ -99,6 +102,11 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<UsageFlush>(static provider => (launch, ct) => FlushScoped(provider, launch, ct))
         .AddSingleton<AgentTargetResolver>().AddSingleton<AgentLaunchRecorder>().AddSingleton(AgentRuntimeOptions.Default)
         .AddSingleton<AgentLaunchEnded>().AddSingleton<AgentLaunchStart>().AddSingleton<AgentNodeReading>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
+        .AddSingleton(static p => new SkillNodeRuntime(
+            new SkillNodeLaunching(p.GetRequiredService<AgentNodeReading>(), p.GetRequiredService<AgentNodeLaunching>(), p.GetRequiredService<Core.Graph.IWorkflowStore>(), p.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance,
+                p.GetRequiredService<IGraphModelPort>(), p.GetRequiredService<AgentLaunchStart>(), p.GetService<IResourceProvisioner>()),
+            ActivatorUtilities.CreateInstance<SkillNodeWatching>(p)))   // #4915: a 'run_skill' node's launch and result watch
+        .AddSingleton(static p => new AgentNodeFiles(p.GetRequiredService<ILaunchFiles>(), p.GetRequiredService<Core.Sandbox.Denials.IDenialFiles>()))
         .AddSingleton<IAgentNodeRuntime, AgentNodeRuntime>().AddSingleton<AgentNodeActivities>()
         .AddSingleton<WorkerActivities>();
     }

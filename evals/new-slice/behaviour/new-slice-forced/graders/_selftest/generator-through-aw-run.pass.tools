@@ -1,0 +1,1 @@
+Bash	{"command": "aw-run -- node scripts/scaffold/new-slice.mjs --package Parcels --slice CancelParcel --behavior refuses_a_delivered_parcel --surface cli --command cancel"}
