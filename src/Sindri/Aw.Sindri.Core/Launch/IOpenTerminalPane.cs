@@ -9,12 +9,25 @@ public interface IOpenTerminalPane : IAsyncDisposable
     public TerminalHost Host { get; }
 
     /// <summary>
-    /// The frames, at most 30 a second and none while the screen is unchanged. A key sent through <see cref="SendKey"/> or <see cref="SendText"/>
+    /// True when the pane only shows: <see cref="SendKey"/>, <see cref="SendText"/> and <see cref="Paste"/> are refused. A tmux pane is never read-only; a Rex block is when
+    /// Sindri could not check that it is a live agent block (boards spec PR 4), and the view then offers Open in Rex.
+    /// </summary>
+    public bool ReadOnly { get; }
+
+    /// <summary>
+    /// The frames, at most 15 a second (<see cref="TerminalPoll"/>: fewer without focus, none off screen) and none while the screen is unchanged. A key sent through <see cref="SendKey"/> or <see cref="SendText"/>
     /// makes one capture at once instead of waiting for the next tick, and that tick is skipped so the cap holds (perf D14).
     /// </summary>
     /// <param name="cancellationToken">Ends the sequence.</param>
     /// <returns>The frames; the sequence ends after a frame with Dead set, or with SND-AGENT-016 raised when tmux goes away.</returns>
     public IAsyncEnumerable<TerminalFrame> Frames(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets how often the pane is captured (<see cref="TerminalPoll"/>); a new stream starts <see cref="PaneAttention.Focused"/>. A change makes one capture at once,
+    /// so a pane that comes back on screen shows the current screen without waiting.
+    /// </summary>
+    /// <param name="attention">Focused, visible or hidden.</param>
+    public void Attend(PaneAttention attention);
 
     /// <summary>Sends one named key ('Enter', 'C-c'); a name outside the list is dropped.</summary>
     /// <param name="key">The key name (<see cref="TerminalKeys"/>).</param>

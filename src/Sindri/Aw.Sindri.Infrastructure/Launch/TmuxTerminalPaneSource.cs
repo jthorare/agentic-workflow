@@ -9,15 +9,14 @@ using Aw.Sindri.Core.Sessions;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// The tmux <see cref="ITerminalPaneSource"/> (agents spec §15.7, way C): polls 'capture-pane -e -p' on one pane id, up to 30 times a second and only
-/// while the stream is open, and types with 'send-keys' and 'paste-buffer -p'. Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
+/// The tmux <see cref="ITerminalPaneSource"/> (agents spec §15.7, way C): polls 'capture-pane -e -p' on one pane id only while the stream is open, at the rate
+/// <see cref="TerminalPoll"/> gives for the pane's attention (15 a second with focus, 5 on screen, none off screen), and types with 'send-keys' and 'paste-buffer -p' through the
+/// pane's own buffer (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
 /// its environment. It never attaches, never enters copy-mode and never resizes a foreign window. It logs no frame or key.
 /// </summary>
 internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator) : ITerminalPaneSource
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
-    private const string PasteBuffer = "sindri-paste";
-    private static readonly TimeSpan _tick = TimeSpan.FromMilliseconds(33);   // 30 a second
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
 
     /// <inheritdoc/>
@@ -62,6 +61,18 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private int _seenBack;   // the offset of the last capture's rows: a view still there was not scrolled since
         private List<string>? _seen;   // the last capture's rows, which a full history finds again by content (the pump only)
         private long _seq;   // per stream, not per enumeration: a reader that comes back gets the next number, so frames always count up
+        private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
+        private readonly string _pasteBuffer = TmuxPasteBuffer.Name(target);
+
+        public bool ReadOnly => false;
+
+        public void Attend(PaneAttention attention)
+        {
+            if (Interlocked.Exchange(ref _attention, (int)attention) != (int)attention)
+            {
+                _ = _kick.Release();   // the new rate starts now: a pane that came back on screen is captured at once
+            }
+        }
 
         public TerminalHost Host { get; } = new(target.SocketIsPath ? "path" : target.Socket, target.Session, target.Pane);
 
@@ -83,7 +94,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
                 var (rows, back, hist) = shown;
                 var signature = string.Join('\n', rows) + facts.Signature + "|" + back.ToString(CultureInfo.InvariantCulture) + "," + hist.ToString(CultureInfo.InvariantCulture);
-                if (!string.Equals(signature, last, StringComparison.Ordinal))
+                var step = TerminalPoll.Next((PaneAttention)Volatile.Read(ref _attention), changed: !string.Equals(signature, last, StringComparison.Ordinal));
+                if (step.Emit)
                 {
                     last = signature;
                     yield return new TerminalFrame(Interlocked.Increment(ref _seq), rows, facts.CursorX, facts.CursorY, facts.Width, facts.Height, facts.Alt, facts.InMode, facts.Dead) { Back = back, Hist = hist };
@@ -94,7 +106,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 }
 
                 // The next capture is a tick away, or at once after a key (perf D14); the tick after a kicked capture is still a full tick, so the cap holds.
-                _ = await _kick.WaitAsync(_tick, cancellationToken).ConfigureAwait(false);
+                // Off screen there is no tick: only a key, a scroll or a new attention wakes the capture.
+                _ = await _kick.WaitAsync(step.Wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -161,10 +174,10 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 return SindriErrors.InvalidInput.With("A paste is over 256 KiB");
             }
 
-            var loaded = await Typed(["load-buffer", "-b", PasteBuffer, "-"], text, cancellationToken).ConfigureAwait(false);
+            var loaded = await Typed(["load-buffer", "-b", _pasteBuffer, "-"], text, cancellationToken).ConfigureAwait(false);
             return loaded.IsError
                 ? loaded
-                : Live(await Typed(["paste-buffer", "-p", "-d", "-b", PasteBuffer, "-t", target.Pane], stdin: null, cancellationToken).ConfigureAwait(false));
+                : Live(await Typed(["paste-buffer", "-p", "-d", "-b", _pasteBuffer, "-t", target.Pane], stdin: null, cancellationToken).ConfigureAwait(false));
         }
 
         public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)
