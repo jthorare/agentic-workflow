@@ -242,8 +242,12 @@ fi
 # stable path $HOME/.agentic-workflow/toolkit/skills/_shared (toolkit symlink created below).
 # shellcheck source=providers/skill-packs.sh
 source "$SCRIPT_DIR/providers/skill-packs.sh"
-# One copy of each pack, in AW_ALL_PACKS order.
-AW_PACKS="$(echo $(for _pk in $AW_ALL_PACKS; do case " $AW_PACKS " in *" $_pk "*) echo "$_pk" ;; esac; done))"
+# One copy of each pack, in AW_ALL_PACKS order (no case inside $(...): bash 3.2 ends $( at a bare pattern's ')').
+_aw_packs=""
+for _pk in $AW_ALL_PACKS; do
+  if aw_pack_on "$_pk"; then _aw_packs="$_aw_packs $_pk"; fi
+done
+AW_PACKS="${_aw_packs# }"
 aw_set_managed_skills
 aw_set_all_native_skills
 if aw_pack_on external; then AW_UNLINK_EXTERNAL=0; else AW_UNLINK_EXTERNAL=1; fi

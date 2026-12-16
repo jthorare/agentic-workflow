@@ -39,7 +39,7 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 | Hook | Blocks | Suggestion |
 |------|--------|------------|
 | `block-destructive.sh` | `rm -rf`, `git reset --hard`, `git push --force` (not `--force-with-lease`), `git checkout .`, `git clean -f` | Use safer alternatives (trash, stash, etc.) |
-| `block-push-main.sh` | `git push` to main/master (explicit ref or implicit via current branch) | Create a feature branch and open a PR |
+| `block-push-main.sh` | `git push` to main/master (explicit ref, or implicit via the branch of the repo the push runs in: `git -C <dir>`, a `cd <dir>` before it, the payload's `.cwd`, then the hook's directory) | Create a feature branch and open a PR |
 | `block-worktree-add.sh` | `git worktree add` inside a clove-managed repo (when `clove` is on PATH) | Use `clove new <branch> --json` instead |
 | `detect-secrets.sh` | AWS keys (`AKIA...`), GitHub tokens (`ghp_/gho_/ghs_`), Bearer tokens in curl, secret env var assignments (>20 chars) | Use `.env` files, secrets manager, or `gh auth login` |
 | `rtk-rewrite.sh` | Rewrites eligible commands (`git`, `vitest`, `npm test`, `tsc`, `eslint`, `cargo`, `next build`) to `rtk <command>` for token compression | — |
