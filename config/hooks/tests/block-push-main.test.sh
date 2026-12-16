@@ -204,6 +204,19 @@ blocked_in "a popd after popd -n is unknown, main tree named" "$WT" "pushd $MAIN
 blocked_in "an unknown dir with the payload cwd on main" "$WT" "cd $WT; cd -; git push" "$MAIN_TREE"
 allowed_in "an absolute cd after an unknown dir places it again" "$MAIN_TREE" "cd $MAIN_TREE; cd -; cd $WT; git push"
 allowed_in "an unknown dir that named only the worktree" "$WT" "cd $WT; cd -; git push"
+# Review round 3 of #5084: a relative cd on a lost dir is read against every candidate. A cd is trusted only when it
+# surely runs in this shell on a dir that exists: a missing dir, a cd in a pipe or in the background, and a cd after
+# `&&` or `||` that a later command may run without lose the dir.
+blocked_in "a relative cd on a lost dir is read against every candidate" "$WT" "cd $TREES; cd /tmp; cd -; cd shared; git push"
+blocked_in "a cd to a missing dir leaves the shell on main" "$MAIN_TREE" "cd $TREES/none; git push"
+blocked_in "a cd in a pipe does not move the shell" "$MAIN_TREE" "cd $WT | cat; git push"
+blocked_in "a cd in the background does not move the shell" "$MAIN_TREE" "cd $WT & git push"
+blocked_in "a cd after && may not run" "$MAIN_TREE" "false && cd $WT; git push"
+blocked_in "a cd after || may not run" "$MAIN_TREE" "true || cd $WT; git push"
+allowed_in "a chain of && cds that ends in the push, hook on main" "$MAIN_TREE" "cd $MAIN_TREE && cd $WT && git push"
+allowed_in "a cd after a piped cd still places the dir, hook on main" "$MAIN_TREE" "cd $WT | cat; cd $WT; git push"
+blocked_in "a bare pushd on a lost stack loses the dir" "$MAIN_TREE" "pushd $WT; pushd /tmp; popd -n; pushd; git push"
+blocked_in "a lost dir is also judged in the payload cwd" "$WT" "pushd /tmp; pushd $WT; pushd +2; git push" "$MAIN_TREE"
 
 # cd's flags are skipped and the directory after them is read; a bare cd goes to $HOME.
 blocked_in "cd -- main tree" "$WT" "cd -- $MAIN_TREE && git push"
