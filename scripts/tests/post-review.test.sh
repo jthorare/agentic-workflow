@@ -216,6 +216,7 @@ eq "1 0" "$(hits '{"diff_hunk": "@@ -5,2 +5,2 @@\n a\n-b\n+c\n\\ No newline at e
 eq "0" "$(hits '{"side": "LEFT", "original_line": 10}' 10)" "a side LEFT comment has no new-file line, even with original_line (#5079)"
 eq "1" "$(hits '{"side": "RIGHT", "original_line": 10}' 10)" "a side RIGHT comment keeps its original_line"
 eq "0" "$(hits '{"diff_hunk": "@@ -0,0 +1,3 @@"}' 0)" "a diff_hunk that is only its header has no line, not line 0 (#5079)"
+eq "0" "$(hits '{"diff_hunk": "@@ -5,0 +5,3 @@"}' 4)" "a header-only diff_hunk at +5 has no line, not the real line 4 (hunk start minus 1)"
 eq "0" "$(hits '{"diff_hunk": "@@ -5,2 +5,1 @@\n a\n-b\n\\ No newline at end of file"}' 5)" \
   "a removed line followed by \"\\ No newline at end of file\" is still a removed line"
 

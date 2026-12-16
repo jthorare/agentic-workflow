@@ -19,7 +19,7 @@
 #
 #   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <N.post-comments.json> --threads <N.post-threads.json>
 #       Write posted_comment_id and thread_id into every issue of the plan's inline findings, set posted and posted_at, and
-#       print {matched, unmatched:[ids]}. <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
+#       print {matched, unmatched:[ids], no_thread:[ids]} (no_thread: matched to a comment with no review thread). <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
 #       arrays); <N.post-threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
 #       A comment is a finding's by its `aw-finding` marker, else by path and line, else (a finding with only
 #       diff_position) by path and position. A REST `reviews/{id}/comments` answer has no line or side key, so the

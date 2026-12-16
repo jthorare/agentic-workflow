@@ -161,6 +161,11 @@ check "$T"; expect_rc "a json fence above a real call keeps the call a call" 0
 T="$(planted_raw json-then-prose "$SET_S"$'\n\n```json\n{}\n```\nRun `bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/run.sh` first.\n\n```bash\nbash "$S/scripts/run.sh" go\n```')"
 check "$T"; expect_rc "a prose call after a json fence is still prose" 1
 
+# A trailing comment is not part of the call: its words must not count as named scripts (review of #5072).
+T="$(planted comment-name "$SET_S"$'\n'"$CALL"$' scripts/a.sh || exit 3 # also runs scripts/b.sh later\nbash "$S/scripts/a.sh"\nbash "$S/scripts/b.sh"')"
+check "$T"; expect_rc "a script named only in the call's trailing comment fails" 1
+expect_out "the commented script is named" 'call names scripts/b\.sh'
+
 echo "quote closed before the slash, one variable through another, reference files (#5053)"
 T="$(planted quote-closed "$SET_S"$'\n''bash "$S"/scripts/run.sh go')"
 check "$T"; expect_rc "a run with the quote closed before the slash, without the call, fails" 1
@@ -178,6 +183,9 @@ T="$(planted via-var-full-path "$SET_TK"$'\n''bash "$TK/skills/demo/scripts/run.
 check "$T"; expect_rc "a full path through a variable, without the call, fails" 1
 expect_out "the script is named by its path under the skill" '^skills/demo/SKILL\.md: runs skills/demo/scripts/run\.sh but .* call names scripts/run\.sh'
 expect_no_out "a toolkit script outside the skill is not a finding" 'locks\.sh'
+
+T="$(planted via-var-full-path-quote "$SET_TK"$'\n''bash "$TK"/skills/demo/scripts/run.sh go')"
+check "$T"; expect_rc "a full path through a variable with the quote closed before the slash, without the call, fails" 1
 
 T="$(planted via-dotdot 'SHARED_DIR="'"$TK"'/skills/_shared"'$'\n''X="$SHARED_DIR/../demo"'$'\n''bash "$X/scripts/run.sh"; source "$SHARED_DIR/repo-slug.sh"')"
 check "$T"; expect_rc "a variable set as \$SHARED_DIR/../<name>, without the call, fails" 1

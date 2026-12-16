@@ -157,7 +157,7 @@ case "$cmd" in
       if [ -n "$record" ]; then
         [ -f "$d" ] || continue
         f="$d"; d="${d%/*}"
-        # On a pipe, so pick writes no file. A file with no front matter gives no fields, which belongs to no PR.
+        # Read through a variable, so pick writes no file. A file with no front matter gives no fields, which belongs to no PR.
         rec="$(front_matter "$f")"
       else
         d="${d%/}"
@@ -169,7 +169,8 @@ case "$cmd" in
       belongs "$pr" "$branch" "$head" "$defaults" <<< "$rec" || continue
       rec_head="$(record_head <<< "$rec")"
       lc_head="$(printf '%s' "$head" | tr 'A-F' 'a-f')"
-      if [ -n "$rec_head" ] && [ -n "$head" ] && [ "${lc_head#"$rec_head"}" = "$lc_head" ]; then
+      # Stale only when neither head starts the other: a short sha of the same commit is not stale.
+      if [ -n "$rec_head" ] && [ -n "$head" ] && [ "${lc_head#"$rec_head"}" = "$lc_head" ] && [ "${rec_head#"$lc_head"}" = "$rec_head" ]; then
         echo "evidence-select: stale: $d was recorded at $rec_head, the caller asks at $lc_head" >&2
       fi
       printf '%s\n' "$d"

@@ -154,7 +154,7 @@ every lens.
 This run reads `learnings.md` and never writes it. Its line formats and its writer:
 `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
-`evidence-select.sh pick` prints a run folder only when its record names this PR, its head branch or its head commit
+`evidence-select.sh pick` prints a run folder only when its record names this PR, its head commit, or its head branch (a default branch matches by head commit only)
 (`_shared/evidence-pack.md`, "The pack of a PR"). An empty line means no run on record proves this PR. Never give the
 lenses the newest folder in its place: that folder can prove another PR.
 
@@ -370,9 +370,9 @@ total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id` and `thread_id`.
-3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id` or `thread_id`. Matching ids
-   merge as in 2.
+   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit` and `outcome`.
+3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
+   Matching ids merge as in 2.
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.

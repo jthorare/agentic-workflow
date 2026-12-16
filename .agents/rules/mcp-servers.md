@@ -31,7 +31,7 @@ Skill text refers to MCP tools as `mcp: <server>/<tool>`; map that to your host'
 ### How each server is installed
 
 Check a box with `./setup.sh --providers claude,codex,cursor,antigravity --dry-run`. It writes nothing and prints
-`MCP registered: serena` on a default run.
+a line that starts `MCP registered:` and names only `serena` on a default run.
 
 | Server | Installed by | Where that is decided |
 |--------|--------------|-----------------------|
@@ -41,14 +41,14 @@ Check a box with `./setup.sh --providers claude,codex,cursor,antigravity --dry-r
 | `context7` | By hand, on every provider | Nothing in `setup.sh` or `providers/` names it |
 | `design-comparison` | By hand, on every provider | Nothing in `setup.sh` or `providers/` names it |
 
-`github` is not registered by setup on any provider; its row in the table above says where it comes from.
+`github` is not registered by setup on any provider. Install it by hand if you want it.
 
 A skill names the servers it can't run without in the `mcp:` list of its `requires.yaml`. A server the skill uses only
 when it is there goes in a comment of that file, not in the list.
 
 ### headroom is a proxy, not an MCP server
 
-`headroom` is not registered anywhere (it stays in `AW_MCP_RETIRED` in `setup.sh`, so a leftover `headroom mcp serve` entry is
+`headroom` is not registered anywhere (it stays in `AW_MCP_RETIRED` in `aw_set_mcp_catalog`, `providers/lib.sh`, so a leftover `headroom mcp serve` entry is
 removed). It comes back only as the `aw-headroom claude|codex` launcher (`scripts/install-headroom.sh`), a loopback proxy chained in
 front of the tool's own upstream.
 
