@@ -35,6 +35,7 @@ internal static partial class CommandTable
                 await new SetupApplyVerb(client, output, host.Start.EnsureRunning, host.Services.GetRequiredService<TimeProvider>()).Run(rest, ct).ConfigureAwait(false),   // may start serve (first-run spec decision 10)
             ["setup", .. var rest] => await new SetupVerbs(client, output, host.Services.GetRequiredService<Kernel.Services.IService<Features.GetSetup.GetSetupOfflineRequest, Features.GetSetup.GetSetupResponse>>()).Run(rest, ct).ConfigureAwait(false),
             ["code-index", .. var rest] => await new CodeIndexVerbs(client, output).Run(rest, ct).ConfigureAwait(false),
+            ["index", "duplicates", .. var rest] => await DuplicatesCommand.Run(rest, host.Services, output, ct).ConfigureAwait(false),   // in process: reads the code index file and git, never starts or contacts serve (issue 4928)
             ["index", .. var rest] => await Index(client, output, host).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["library", .. var rest] => await new LibraryVerbs(Index(client, output, host), client, output).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["transcripts", .. var rest] => await TranscriptsCommand.Run(rest, host.Services, output, fence: TranscriptsCommand.Fenced(session), ct).ConfigureAwait(false),   // in process: reads the transcript files, never starts or contacts serve; fenced unless a person is on a terminal
