@@ -4,6 +4,8 @@
 # A file belongs to the PR by its front matter: `pr:` (number, #number or the PR link), else `branch:` (the PR's head
 # branch) or `head:` (7 or more hex characters that start the PR's head sha). No match prints nothing, and the built
 # review body then has no Evidence section. `build` leaves the front matter out of the body.
+# Issue 5019: a field name matches in any case and may be indented, backticks around a value are dropped, and a file
+# that belongs by `pr:` or `branch:` with an older `head:` still attaches, under a "Proved at <sha>" line.
 # Bash 3.2 compatible (the macOS runner).
 set -euo pipefail
 
@@ -81,7 +83,32 @@ new_proof
 put "ph1 due soon" 202611010900 --- "pr: 4987" --- "# Spaces"
 expect "0 $P/ph1 due soon/evidence.md" "a stage folder with spaces in its name"
 
+new_proof
+put a 202611010900 --- "branch: \`feat/mine\`" --- "# Backticked branch"
+expect "0 $P/a/evidence.md" "branch: in backticks"
+
+new_proof
+put a 202611010900 --- "Branch: feat/mine" --- "# Capital field name"
+expect "0 $P/a/evidence.md" "a field name in another case"
+
+STALE="9999000011112222333344445555666677778888"
+new_proof
+put a 202611010900 --- "pr: 4987" "head: $STALE" --- "# Stale head, by pr"
+expect "0 $P/a/evidence.md" "pr: matches and head: is an older sha: still this PR's"
+
+new_proof
+put a 202611010900 --- "branch: feat/mine" "head: $STALE" --- "# Stale head, by branch"
+expect "0 $P/a/evidence.md" "branch: matches and head: is an older sha: still this PR's"
+
 echo "what does not"
+new_proof
+put a 202611010900 --- "PR: 4111" "branch: feat/mine" --- "# PR: names another PR"
+expect "0 " "an uppercase PR: naming another PR wins over a matching branch"
+
+new_proof
+put a 202611010900 --- "  pr: 4111" "branch: feat/mine" --- "# indented pr: names another PR"
+expect "0 " "an indented pr: naming another PR wins over a matching branch"
+
 new_proof
 put a 202611010900 --- "pr: 49870" --- "# Longer number"
 put b 202611020900 --- "pr: 498" --- "# Shorter number"
@@ -147,6 +174,28 @@ body="$(body_for)"
 case "$body" in *"### Evidence"*"Verdict: PASS"*) ok "this PR's evidence is under ### Evidence" ;; *) fail "this PR's evidence is missing from the body" ;; esac
 case "$body" in *"Other PR's proof"*) fail "another PR's evidence is in the body beside this PR's" ;; *) ok "and the other PR's is not" ;; esac
 case "$body" in *"pr: 4987"*|*"head: $HEAD_SHA"*) fail "the front matter is in the body" ;; *) ok "the front matter stays out of the body" ;; esac
+
+case "$body" in *"Proved at"*) fail "a head: that is the PR head got the older-head line" ;; *) ok "no older-head line when head: is the PR head" ;; esac
+
+NOTE="### Evidence
+
+Proved at 9999000; the PR head is now aaaa111.
+
+# Stale"
+new_proof
+put a 202611010900 --- "pr: 4987" "head: $STALE" --- "# Stale" "Verdict: PASS"
+body="$(body_for)"
+case "$body" in *"$NOTE"*"Verdict: PASS"*) ok "pr: matches, older head: the older-head line is first under ### Evidence" ;; *) fail "pr: matches, older head: no older-head line first under ### Evidence" ;; esac
+
+new_proof
+put a 202611010900 --- "branch: feat/mine" "  Head: \`${STALE:0:10}\` (before the rebase)" --- "# Stale" "Verdict: PASS"
+body="$(body_for)"
+case "$body" in *"$NOTE"*"Verdict: PASS"*) ok "branch: matches, older head: the same line" ;; *) fail "branch: matches, older head: no older-head line first under ### Evidence" ;; esac
+
+new_proof
+put a 202611010900 --- "pr: 4987" --- "# No head" "Verdict: PASS"
+body="$(body_for)"
+case "$body" in *"Proved at"*) fail "a file with no head: got the older-head line" ;; *"Verdict: PASS"*) ok "no head: field: no older-head line" ;; *) fail "no head: field: evidence missing" ;; esac
 
 echo "the skill text"
 if grep -qF 'ls -1t "$AW_DIR"/proof' "$SKILL"; then fail "SKILL.md still picks the newest proof/*/evidence.md"; else ok "SKILL.md no longer picks the newest proof/*/evidence.md"; fi
