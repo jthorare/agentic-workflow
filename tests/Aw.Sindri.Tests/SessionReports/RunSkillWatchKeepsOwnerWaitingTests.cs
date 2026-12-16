@@ -16,7 +16,7 @@ using Aw.Sindri.Testing.Workflow;
 namespace Aw.Sindri.Tests.SessionReports;
 
 /// <summary>
-/// The 'run_skill' watch over a session that asked its owner a question (#5028): a later turn end with the same question file (a background subagent's notification, or an answer that didn't rewrite the file)
+/// The 'run_skill' watch over a session that asked its owner a question (#5028): a later turn end with the same question file (a background subagent's notification, or the owner's prompt answered without rewriting the file)
 /// leaves the owner-waiting marker set, so the idle sweep still leaves the session alone. A real result file in a temp directory, so the integration lane.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -87,6 +87,38 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         _ = await watched;
 
         Assert.True(_s.Files.OwnerWaiting(Launch), "a second turn end over the same question file keeps the owner-waiting marker");
+        Assert.Equal(1, OwnerWaitingRows());
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(600));
+        _s.Liveness.Beat(Launch, _s.Now);
+        Assert.Equal(0, await Sweeper().Sweep(Token));
+    }
+
+    [Fact]
+    public async Task A_turn_the_owner_prompted_that_ends_without_rewriting_the_question_file_keeps_the_marker_and_the_idle_sweep_leaves_the_session_alone()
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        _s.Liveness.Beat(Launch, _s.Now);
+        Question();
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
+        using var limit = new CancellationTokenSource(_limit, TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
+        var settled = _s.Now - SkillStepWatching.Settle;
+
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-3));   // the turn that asked
+        var watched = Watching().Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        await TwoMorePolls(stop.Token);
+        Assert.True(_s.Files.OwnerWaiting(Launch), "the turn that asked sets the marker");
+        Assert.Equal(1, OwnerWaitingRows());
+
+        // the owner types a clarifying line (the prompt hook clears the turn files and touches the prompt file); the agent answers without rewriting the question file
+        _s.Files.StartTurn(Launch);
+        _s.Files.Prompt(Launch, settled.AddSeconds(-2));
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-1));
+        await TwoMorePolls(stop.Token);
+        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+        _ = await watched;
+
+        Assert.True(_s.Files.OwnerWaiting(Launch), "a prompted turn that ends over the old question file keeps the owner-waiting marker");
         Assert.Equal(1, OwnerWaitingRows());
         _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(600));
         _s.Liveness.Beat(Launch, _s.Now);
