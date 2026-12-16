@@ -22,7 +22,7 @@ Skill text refers to MCP tools as `mcp: <server>/<tool>`; map that to your host'
 | `serena` | LSP symbol navigation — find definitions, usages, call hierarchy | File search + read for code structure questions |
 | `context7` | Up-to-date library/framework documentation | Guessing API shapes from training data |
 | `playwright` | Browser automation — click, fill, screenshot, DOM inspection | Manual browser testing |
-| `github` | GitHub API — PRs, issues, releases, comments | `gh` CLI for read operations |
+| `github` | GitHub API — PRs, issues, releases, comments. Opt-in: `setup.sh` does not register it with any provider. On Claude Code it came from the `github` plugin, which setup no longer installs (`./setup.sh --prune-plugins` removes it). No skill needs it: skills call the `gh` CLI | `gh` CLI for read operations, where you registered it yourself |
 | `design-comparison` | Visual diff between implementation and design reference | Manual screenshot comparison |
 | `xcodebuildmcp` | iOS Simulator control — build, launch, snapshot_ui, screenshot, tap, swipe. Opt-in: `./setup.sh --with-ios` registers it on macOS, and a run without the flag removes it | Manual iOS testing |
 
