@@ -1,2 +1,3 @@
 mcp: [playwright]
-skills: [compound-engineering:frontend-design]
+# Optional, used when installed (setup no longer installs the compound-engineering plugin; SKILL.md falls back to
+# aesthetics.md): compound-engineering:frontend-design

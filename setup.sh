@@ -15,15 +15,16 @@
 #   ./setup.sh [--providers ...] --with-tmux     # also install the toolkit's tmux config to ~/.tmux.conf (opt-in; old file backed up)
 #   ./setup.sh [--providers ...] --with-memory-sync  # also copy Claude's memories to codex, cursor and antigravity as an index + files (opt-in; they can hold work details)
 #   ./setup.sh [--providers ...] --with-design   # also link the design skill pack (web and desktop) and the external packs
-#   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios, verify-ios), register the xcodebuildmcp MCP server (macOS) and install Claude's swift-lsp plugin
+#   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios, verify-ios), and, on macOS only, register the xcodebuildmcp MCP server and install Claude's swift-lsp plugin (both need Xcode)
 #   ./setup.sh [--providers ...] --with-external # also link the external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
 #   ./setup.sh [--providers ...] --with-all      # link every skill pack (design, ios, external and the rarely used extra pack)
 #     Without these, only the core skill pack is linked. Each run links the packs it names and unlinks the toolkit's links of
 #     the others; $AW_STATE_DIR/installed-packs records them. Pack lists: providers/skill-packs.sh.
 #     Without the ios pack, a run also removes the xcodebuildmcp MCP server an older setup registered (every other server stays).
 #   ./setup.sh [--providers ...] --prune-plugins # also remove the plugins an older setup installed and this one no longer does
-#     (Claude: github, superpowers, compound-engineering, and swift-lsp without the ios pack) and the unused stock plugins in the
-#     Codex and Cursor plugin caches (lists: providers/<name>/install.sh). Every other plugin stays. Add --dry-run to see the list first.
+#     (Claude: github, superpowers, compound-engineering with its compound-engineering-plugin marketplace, and swift-lsp without
+#     the ios pack) and the unused stock plugins in the Codex and Cursor plugin caches (lists: providers/<name>/install.sh).
+#     Every other plugin stays. Add --dry-run to see the list first.
 #   ./setup.sh --profile <web-app|ios|personal> --target <dir> [--dry-run]
 #
 # --providers defaults to every provider whose CLI is installed
