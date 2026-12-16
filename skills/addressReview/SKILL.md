@@ -17,6 +17,8 @@ Two sources feed one work list:
 1. **GitHub is the source of truth** for comments on the PR. That means every unresolved review thread, outdated ones too, and the top-level PR comments. Humans and review bots both count.
 2. **The saved review file** `$AW_DIR/reviews/{number}.json` is optional. When it exists, its unaddressed `/review` findings join the list. Most of them were never posted, so they have no GitHub comment.
 
+Each field of the review file and of `learnings.md`, with its writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
+
 The orchestrator keeps only state, routing and the report in its own context (`skills/_shared/thin-orchestrator.md`). Bodies, diffs and test logs go to files under `$AW_DIR/reviews/` and to subagents by path.
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
@@ -77,7 +79,7 @@ gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$
   | jq -s . > "$AW_DIR/reviews/$N-threads.json"
 ```
 
-Each thread carries both ids: `posted_comment_id` (the REST id of its first comment, for the reply) and `thread_id` (the GraphQL node id, for `resolveReviewThread`).
+Each thread carries both ids. Step 9 replies with `posted_comment_id` and resolves with `thread_id`.
 
 **Top-level PR comments** (REST), newer than the `human_comments_fetched_at` cursor in the state file (none on the first run):
 
@@ -208,7 +210,7 @@ Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr
 2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 
-Then append one line per outcome to `$AW_DIR/reviews/learnings.md`, only for `source: review` items. `/review` reads this file to learn what its lenses get right and wrong:
+Then append one line per outcome to `$AW_DIR/reviews/learnings.md`, only for `source: review` items. The line formats are part of the shared contract (`review-file.md`):
 
 ```
 - 2026-12-15 CAUGHT <finding-id> <path> — <one line: what the bug was>

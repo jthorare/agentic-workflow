@@ -68,6 +68,13 @@ internal sealed class RoutedApi : HttpMessageHandler
         return this;
     }
 
+    /// <summary>Answers a POST to <paramref name="path"/> with <paramref name="body"/> as it is (a route's recorded answer), where the same path answers a GET differently.</summary>
+    public RoutedApi OnPostRaw(string path, HttpStatusCode status, string body)
+    {
+        _posts[path] = (status, body);
+        return this;
+    }
+
     /// <summary>Every header that goes out on the wire: the request's and its content's.</summary>
     private static Dictionary<string, string> Sent(HttpRequestMessage request) =>
         request.Headers.Concat(request.Content?.Headers ?? Enumerable.Empty<KeyValuePair<string, IEnumerable<string>>>())

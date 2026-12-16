@@ -334,7 +334,7 @@ launcher_drop_alias_switches() {
   groups="$(printf '%s\n' "$LAUNCHER_ONCE_SWITCHES" | awk -v n="$name" '$1 == n { $1 = ""; print substr($0, 2) }')"
   [ -n "$groups" ] || return 1
   expansion="$("$sh_bin" -ic alias < /dev/null 2> /dev/null | while IFS= read -r line; do
-    case "$line" in "alias $name="*|"$name="*|"alias $name "*) printf '%s\n' "$line" ;; esac
+    case "$line" in ("alias $name="*|"$name="*|"alias $name "*) printf '%s\n' "$line" ;; esac
   done)"
   [ -n "$expansion" ] || return 1
   expansion=" $(printf '%s' "$expansion" | tr "'\"=\n\t" '     ') "

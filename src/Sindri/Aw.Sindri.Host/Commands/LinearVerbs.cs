@@ -8,16 +8,22 @@ using Aw.Sindri.Host.Endpoints;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri linear show|comment|edit' (Linear hub spec §3, boards spec D5): clients of the Linear issue routes. 'show &lt;key&gt;' reads one stored issue; 'comment &lt;key&gt; &lt;text&gt;' posts a comment with a fresh client id (so a retry by hand
-/// never doubles it); 'edit &lt;key&gt; [--title T] [--description D]' sends only the fields given, with the values it just read as the opened ones, so a field that changed on Linear since is a conflict (exit 1, SND-LINEAR-409) and not an overwrite.
+/// 'sindri linear show|comment|edit' (Linear hub spec §3, boards spec D5): clients of the Linear issue routes. 'show &lt;key&gt;' reads one stored issue, its Linear text fenced (fence=1) whenever stdout isn't a terminal unless --no-fence
+/// says the pipe is the owner's own; 'comment &lt;key&gt; &lt;text&gt;' posts a comment with a fresh client id (so a retry by hand
+/// never doubles it); 'edit &lt;key&gt; [--title T] [--description D]' sends only the fields given, with the values it just read as the opened ones, so a field that changed on Linear since is a conflict and not an overwrite: the route's
+/// 409 SND-LINEAR-409, which ends the verb with exit 1 and the code on stderr (nothing on stdout, also under --json).
 /// The owner-only checks are the routes' (a session that Linear writes aren't open to gets the route's refusal). 'sindri project edit' is a different verb and stays as it was.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
-internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. When it is not, 'show' is fenced unless --no-fence.</param>
+internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
-    private const string Usage = "linear show <key> [--json] | linear comment <key> <text> [--json] | linear reply <key> <comment-id> <text> [--json] | linear edit <key> [--title <text>] [--description <text>] [--json]   (add --no-start to any)";
+    /// <summary>The code of the change route's 409: a field changed on Linear since it was read.</summary>
+    internal const string ConflictCode = "SND-LINEAR-409";
+
+    private const string Usage = "linear show <key> [--json] [--fence | --no-fence] | linear comment <key> <text> [--json] | linear reply <key> <comment-id> <text> [--json] | linear edit <key> [--title <text>] [--description <text>] [--json]   (add --no-start to any)";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -47,14 +53,15 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
 
     private async Task<int> Show(Parsed command, CancellationToken ct)
     {
-        var answer = await client.GetView<GetLinearIssueResponse>(Route(command.Key), ct).ConfigureAwait(false);
+        var fenced = command.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
+        var answer = await client.GetView<GetLinearIssueResponse>(Route(command.Key) + (fenced ? "?fence=1" : string.Empty), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
         }
 
         var issue = answer.Value.Value;
-        return command.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Sheet(issue), 0).ConfigureAwait(false);
+        return command.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Sheet(issue) + "\n", 0).ConfigureAwait(false);
     }
 
     private async Task<int> Comment(Parsed command, CancellationToken ct)
@@ -65,7 +72,7 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
             return await output.Error(sent.Error).ConfigureAwait(false);
         }
 
-        return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"{(command.Parent is null ? "commented on" : "replied on")} {command.Key} ({sent.Value.Value.Comment.Id})", 0).ConfigureAwait(false);
+        return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"{(command.Parent is null ? "commented on" : "replied on")} {command.Key} ({sent.Value.Value.Comment.Id})\n", 0).ConfigureAwait(false);
     }
 
     private async Task<int> Edit(Parsed command, CancellationToken ct)
@@ -90,15 +97,27 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
             set["description"] = Text(command.Description);
         }
 
-        var sent = await client.Post<ChangeLinearIssueBody, LinearChangeResult>(Route(command.Key) + "/change", new ChangeLinearIssueBody(opened, set), ct).ConfigureAwait(false);
+        // The route answers 200 with the applied change (LinearChangeApplied, never the service's LinearChangeResult) and a conflict as the problem 409 SND-LINEAR-409.
+        var sent = await client.Post<ChangeLinearIssueBody, LinearChangeApplied>(Route(command.Key) + "/change", new ChangeLinearIssueBody(opened, set), ct).ConfigureAwait(false);
         if (sent.IsError)
         {
-            return await output.Error(sent.Error).ConfigureAwait(false);
+            return await Refused(sent.Error).ConfigureAwait(false);
         }
 
-        var conflict = sent.Value.Value.Conflict is not null;
-        var line = sent.Value.Value.Conflict is { } clash ? $"{command.Key} changed on Linear since you read it ({string.Join(", ", clash.Fields.Select(static f => f.Field))}); nothing was sent (SND-LINEAR-409)" : $"edited {command.Key}";
-        return command.Json ? await output.Raw(sent.Value.Body, conflict ? 1 : 0).ConfigureAwait(false) : await output.Text(line, conflict ? 1 : 0).ConfigureAwait(false);
+        return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"edited {command.Key}\n", 0).ConfigureAwait(false);
+    }
+
+    // A conflict is attention (exit 1): nothing was sent and the edit can be made again. Its fix names the app's sheet, so only the sentence before it is printed. Every other refusal keeps exit 2.
+    private async Task<int> Refused(Error error)
+    {
+        if (!string.Equals(error.Code, ConflictCode, StringComparison.Ordinal))
+        {
+            return await output.Error(error).ConfigureAwait(false);
+        }
+
+        var fix = error.Message.IndexOf(" (fix:", StringComparison.Ordinal);
+        _ = await output.Error(error with { Message = fix < 0 ? error.Message : error.Message[..fix] }).ConfigureAwait(false);
+        return 1;
     }
 
     private static JsonElement Text(string value)
@@ -130,7 +149,7 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         return text.ToString().TrimEnd();
     }
 
-    private static readonly HashSet<string> _switches = new(["--json", "--no-start"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _switches = new(["--json", "--no-start", "--fence", "--no-fence"], StringComparer.Ordinal);
     private static readonly HashSet<string> _valued = new(["--title", "--description"], StringComparer.Ordinal);
 
     private static Result<Parsed> Parse(string[] args)
@@ -145,7 +164,28 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         var (words, flags) = parts;
         var title = flags.GetValueOrDefault("--title");
         var description = flags.GetValueOrDefault("--description");
-        return Shaped(verb, words, (title, description)) ? new Parsed(verb, words[0], words.Count > 2 ? words[2] : words.Count > 1 ? words[1] : string.Empty, verb == "reply" ? words[1] : null, title, description, flags.ContainsKey("--json"), flags.ContainsKey("--no-start")) : Bad();
+        return Shaped(verb, words, (title, description)) && FenceFits(verb, flags)
+            ? new Parsed(verb, words[0], words.Count > 2 ? words[2] : words.Count > 1 ? words[1] : string.Empty, verb == "reply" ? words[1] : null, title, description, flags.ContainsKey("--json"), flags.ContainsKey("--no-start"), Fence(flags))
+            : Bad();
+    }
+
+    // --fence and --no-fence are 'show's only (the writes print no Linear text), and never both
+    private static bool FenceFits(string verb, Dictionary<string, string?> flags)
+    {
+        var asked = flags.ContainsKey("--fence");
+        var refused = flags.ContainsKey("--no-fence");
+        return !(asked && refused) && (verb == "show" || !(asked || refused));
+    }
+
+    // what the flags say about the fence; null leaves it to whether stdout is a terminal
+    private static bool? Fence(Dictionary<string, string?> flags)
+    {
+        if (flags.ContainsKey("--fence"))
+        {
+            return true;
+        }
+
+        return flags.ContainsKey("--no-fence") ? false : null;
     }
 
     private static bool Shaped(string verb, List<string> words, (string? Title, string? Description) edit) => verb switch
@@ -187,5 +227,5 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
 
     private static Error Bad() => SindriErrors.InvalidInput.With("usage: sindri " + Usage);
 
-    private sealed record Parsed(string Verb, string Key, string Text, string? Parent, string? Title, string? Description, bool Json, bool NoStart);
+    private sealed record Parsed(string Verb, string Key, string Text, string? Parent, string? Title, string? Description, bool Json, bool NoStart, bool? Fence);
 }
