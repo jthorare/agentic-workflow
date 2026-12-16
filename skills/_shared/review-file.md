@@ -117,7 +117,8 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id`, `thread_id`, `fix_commit` and `outcome`. A new finding with an old `id` replaces the text, the severity and the `line`.
+`posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
+last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity and the `line`.
 
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.
