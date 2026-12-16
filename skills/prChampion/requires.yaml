@@ -1,0 +1,3 @@
+bins: [gh, git, jq]
+agents: [lean-coder]
+skills: [review, addressReview]
