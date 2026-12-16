@@ -84,15 +84,13 @@ A person reads `tdd.html` top to bottom; an agent builds from the code spec. Kee
 
 ## Delegation
 
-The main session keeps the owner decisions, the narrative and the final packet check. Send the bulky reading to subagents (**Agent**), each with a narrow brief and one result file under `$SD/`:
+This skill is a thin orchestrator: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md` says what stays in the main session and what a subagent returns. The main session keeps the owner decisions, the narrative and the final packet check. Three steps go to subagents, each writing one result file under `$SD/`:
 
-| Step | Subagent | Tier | Writes | The main session then |
-|---|---|---|---|---|
-| 1-2 surfaces and counts | one mapper per area (data, services, screens) | default | `$SD/map-<area>.md`: readers, writers, screens, Sindri hits, query text and counts | reconciles the maps into `status.md` |
-| 5 PR cards | one writer per PR, in parallel | default | `prs/pr-NN.md` from `templates/pr-cards.md` | reads each card's summary and rollback box, runs `build_prs.py` |
-| 11 verify | one reviewer for all pages | fast | `$SD/shots/review.md`: each page's `verify_page.mjs` lines and what each screenshot shows | fixes the pages, reruns the reviewer until clean |
+1. **Surfaces and counts (steps 1-2).** **Dispatch in parallel** (tier: fast) one mapper per area: data, services, screens. Each writes `$SD/map-<area>.md` with readers, writers, screens, Sindri hits, query text and counts. The main session reconciles the maps into `status.md`.
+2. **PR cards (step 5).** **Dispatch in parallel** (tier: default) one writer per PR. Each writes `prs/pr-NN.md` from `templates/pr-cards.md`. The main session reads each card's summary and rollback box, then runs `build_prs.py`.
+3. **Render and screenshot review (step 11).** **Spawn a subagent** (tier: default) that runs `verify_page.mjs` on every page and reads every screenshot. It writes `$SD/shots/review.md`. The main session fixes the pages and reruns the reviewer until it is clean.
 
-Give each brief the packet path, the files to read and the result file to write. The subagent returns the path and a 5-line summary, never file dumps. Until the shared model tiers land, this page names each tier in words: fast for checks that only read and report, default for drafting.
+Each answer has the thin-orchestrator shape: a verdict, the result file's absolute path and at most 5 lines.
 
 ## Process
 
@@ -113,7 +111,7 @@ The map opens and closes the same way on every run:
 8. **Mockups.** Build only from the project's real components and tokens (**Invoke skill** `design-mockup-web` for the HTML). Render each beside a real screenshot of the same screen and compare before showing anyone. Reuse filters and creation flows that already exist; never re-mock them.
 9. **Diagrams.** Next section.
 10. **Style pass.** **Invoke skill** `design-refine` on each hand-written page (skip it when the repo has no tokens file or `.impeccable.md`; the Sindri default needs no refine pass), then re-apply the style and build the shareable TDD and deck (below). Their look lives in `templates/share-base.css` and `deck-base.css`; never hand-edit the generated files, they are rewritten on every build.
-11. **Verify.** Render every page, `tdd.html` and the deck included. Each needs 0 broken images, no horizontal scroll at 390px and clean legibility checks. No deck slide may overflow its 16:9 frame. A subagent on the fast tier runs `verify_page.mjs` and reads every screenshot ([Delegation](#delegation)); read its review and open slides of each kind yourself. Fix a legibility finding in the page: split the paragraph, move the spec into a deep-ref or a PR card, add a diagram. Pass `--warn-only` only for a page with no screen and no flow to draw, such as a text appendix, and say so in `status.md`. The script gives metrics; the metrics are not the review.
+11. **Verify.** Render every page, `tdd.html` and the deck included. Each needs 0 broken images, no horizontal scroll at 390px and clean legibility checks. No deck slide may overflow its 16:9 frame. A subagent runs `verify_page.mjs` and reads every screenshot ([Delegation](#delegation)); read its review and open slides of each kind yourself. Fix a legibility finding in the page: split the paragraph, move the spec into a deep-ref or a PR card, add a diagram. Pass `--warn-only` only for a page with no screen and no flow to draw, such as a text appendix, and say so in `status.md`. The script gives metrics; the metrics are not the review.
 12. **Packet.** `python3 -I "$S/scripts/write_packet.py" "$SD" --slug <slug> --title "<title>" [--repo "$(gh repo view --json nameWithOwner -q .nameWithOwner)"]` after the last page and diagram change (omit `--repo` when that `gh` call fails); open `packet.json` and check every path exists. It also writes `doc.md`, the design-doc convention (`docs/conventions/design-docs.md`): generated from `packet.json`, so hand edits are lost on the next run and show as `SND-LIB-017`. EARS criteria are read from `tdd.html` (a list item or table cell that starts with When, While, Where, If or The and holds "shall"), test rows from each card's `## Tests` list or table. Its id is `<slug>-tdd`. Its phases end with the performance sweep and the bug sweep. A warning that the first section is not `<section id="roi">` means the ROI plan is missing or out of place: fix the TDD and rerun. Then run "The check" from `_shared/design-doc-front-matter.md` with `OUT="$SD/doc.md"`; an error there is fixed in the packet (or the card), then rerun this step.
 13. **Tracker last.** Create issues only after the owner approves scope and pages, in whatever state the project's tracker uses for "not started".
 
