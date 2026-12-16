@@ -214,6 +214,7 @@ check "$T"; expect_rc "a name set again later in SKILL.md still counts the earli
 # Any value counts, not the first one: the other skill is set first, the skill's own folder second (#5082).
 T="$(planted other-value-first 'X="'"$TK"'/skills/other/scripts"'$'\n''X="'"$TK"'/skills/demo/scripts"'$'\n''bash "$X/run.sh" go')"
 check "$T"; expect_rc "a name whose second value is the skill's folder still counts the run" 1
+expect_out "the run is named through the variable, not by its full path" '^skills/demo/SKILL\.md: runs \$X/run\.sh but .* call names run\.sh'
 
 T="$(planted other-value-first-full-path "$SET_TK"$'\n''X="$TK/skills/other"'$'\n''X="$TK/skills"'$'\n''bash "$X/demo/scripts/run.sh" go')"
 check "$T"; expect_rc "a folder above the skill as the second value still counts the full-path run" 1
@@ -221,6 +222,10 @@ check "$T"; expect_rc "a folder above the skill as the second value still counts
 # A name with a direct toolkit value still keeps its values set through another variable (#5082).
 T="$(planted direct-then-via "$SET_TK"$'\n''X="'"$TK"'/skills/other/scripts"'$'\n''X="$TK/skills/demo/scripts"'$'\n''bash "$X/run.sh" go')"
 check "$T"; expect_rc "a value set through another variable counts after a direct one" 1
+
+# A name set through itself: X="$X/<path>" adds to X's values, as bash does (#5082).
+T="$(planted self-extend 'X="'"$TK"'/skills"'$'\n''X="$X/demo/scripts"'$'\n''bash "$X/run.sh" go')"
+check "$T"; expect_rc "a name extended through itself to the skill's folder counts the run" 1
 
 # The call lives in SKILL.md; a reference file runs a script through the variable SKILL.md set.
 T="$(planted ref-no-call "$SET_SCRIPTS"$'\n''bash "'"$TK"'/skills/_shared/require-scripts.sh" "$SCRIPTS" proof.sh || exit 3'$'\n''bash "$SCRIPTS/proof.sh" 1')"
