@@ -41,6 +41,16 @@ public interface ILinearWrites
     /// <returns>The comment's issue as Linear answered after the write.</returns>
     public ValueTask<Result<LinearIssueView>> CreateComment(LinearSettings settings, ExternalId issueId, string body, LinearClientId clientId, CancellationToken cancellationToken);
 
+    /// <summary>commentCreate with a parentId: a reply in the thread of <paramref name="parentId"/>, with <paramref name="clientId"/> as the comment's id.</summary>
+    /// <param name="settings">The checked settings.</param>
+    /// <param name="issueId">The issue's Linear id.</param>
+    /// <param name="parentId">The Linear id of the comment this one answers.</param>
+    /// <param name="body">The reply as markdown.</param>
+    /// <param name="clientId">The id the comment is created with.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The comment's issue as Linear answered after the write.</returns>
+    public ValueTask<Result<LinearIssueView>> ReplyComment(LinearSettings settings, ExternalId issueId, ExternalId parentId, string body, LinearClientId clientId, CancellationToken cancellationToken);
+
     /// <summary>commentUpdate: replaces a comment's text.</summary>
     /// <param name="settings">The checked settings.</param>
     /// <param name="commentId">The comment's Linear id.</param>

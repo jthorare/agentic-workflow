@@ -187,6 +187,22 @@ public sealed class FakeContextLinearWrites : IContextLinearWrites
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, ExternalId parentId, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(clientId);
+        lock (_gate)
+        {
+            if (Refuse(scope) is null && LinearWriteLimits.Text("comment", body, required: true) is null && _comments.TryGetValue(parentId, out var on) && on != key)
+            {
+                return ValueTask.FromResult<Result<LinearWriteOutcome>>(LinearHubErrors.IssueNotFound.With($"No comment {parentId.Value} on {key}, so nothing was sent."));
+            }
+        }
+
+        return Write(scope, LinearWriteLimits.Text("comment", body, required: true), new FakeLinearWriteCall("Reply", key, clientId, Body: body, CommentId: parentId), () => ViewOf(key));
+    }
+
+    /// <inheritdoc />
     public ValueTask<Result<LinearWriteOutcome>> EditComment(LinearIssueKey key, ExternalId commentId, string body, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);

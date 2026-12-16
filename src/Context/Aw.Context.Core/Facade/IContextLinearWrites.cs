@@ -51,6 +51,16 @@ public interface IContextLinearWrites
     /// <returns>How it ended; SND-LINEAR-005, 015, 004, 010, 012; SND-CONTEXT-020 for a session.</returns>
     public ValueTask<Result<LinearWriteOutcome>> Comment(LinearIssueKey key, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Replies in a comment's thread. The parent has to be a comment on <paramref name="key"/> (SND-LINEAR-005 and nothing sent otherwise). A retry with the same client id is found by the one re-read, as with <see cref="Comment"/>.</summary>
+    /// <param name="key">The issue's key.</param>
+    /// <param name="parentId">The Linear id of the comment answered.</param>
+    /// <param name="body">The reply as markdown, 1 to 65,536 characters.</param>
+    /// <param name="clientId">The id the reply is created with; a retry sends the same one.</param>
+    /// <param name="scope">The profile's settings and repos, and the caller.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>How it ended; SND-LINEAR-005, 015, 004, 010, 012; SND-CONTEXT-020 for a session.</returns>
+    public ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, ExternalId parentId, string body, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken);
+
     /// <summary>Replaces a comment's text. Takes no client id: when Linear gives no answer, the one re-read compares the comment's text.</summary>
     /// <param name="key">The issue's key.</param>
     /// <param name="commentId">The comment's Linear id.</param>

@@ -25,7 +25,7 @@ internal static class LinearSchema
             new("assigneeId", "String"), new("priority", "Int"), new("estimate", "Int"), new("cycleId", "String"),
             new("projectId", "String"), new("parentId", "String"), new("labelIds", "String", List: true),
         ],
-        ["CommentCreateInput"] = [new("id", "String"), new("body", "String", Required: true), new("issueId", "String", Required: true)],
+        ["CommentCreateInput"] = [new("id", "String"), new("body", "String", Required: true), new("issueId", "String", Required: true), new("parentId", "String")],
         ["CommentUpdateInput"] = [new("body", "String", Required: true)],
         ["IssueLabelCreateInput"] = [new("id", "String"), new("name", "String", Required: true), new("teamId", "String"), new("color", "String")],
     };
