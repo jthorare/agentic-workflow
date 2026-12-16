@@ -168,7 +168,7 @@ Open: X GitHub threads (Y from review bots), Z top-level comments, W local findi
 Already addressed: M
 ```
 
-A merged item counts once, as a local finding. X counts only the GitHub threads with no local match.
+A merged item counts once, as a local finding. It counts in W also when its severity is below the default filter and the run has no `--all`. It never counts in V. X counts only the GitHub threads with no local match. A Step 4.3 `resolve_only` item counts in M only, never in X or W.
 
 If the list is empty, stop: "Nothing open on PR #{N}. Run /postReview if the saved review isn't published yet."
 
