@@ -251,6 +251,7 @@ packages:
     projectPrefix: Aw.Meta
     bins: [aw-meta]
     src: src/Meta
+    db: [meta/meta.db]
     scan: [scripts/meta-launch.sh, scripts/meta-lane.sh, scripts/launcher-lib.sh]
     note: "aw-meta CLI for the /meta skill: the meta orchestrator's obligations (inbox/outbox), lane map, gate and merge runner, owner queue, health and running log; state under $AW_STATE_DIR/meta; a thin harness Sindri absorbs later"
 
@@ -528,7 +529,12 @@ edges:
     to: Meta
     kind: cli
     status: planned
-    note: "the home-lanes collector (home spec §3.3, E1) runs `aw-meta lanes-context|status|usage|team-list --json`, read-only, through the IMetaTeamReader port and its CLI adapter (AW_SINDRI_AW_META, else aw-meta on the PATH); it never runs merge-run, gate-run or lane-recycle"
+    note: "the home-lanes collector (home spec §3.3, E1) runs `aw-meta lanes-context|status|usage|team-list --json`, read-only, through the IMetaTeamReader port and its CLI adapter (AW_SINDRI_AW_META, else aw-meta on the PATH); it never runs merge-run, gate-run or lane-recycle; Boards' reads (`owner`, `status --json --team <team>`) are the fallback of the db edge below"
+  - from: Sindri
+    to: Meta
+    kind: db
+    status: current
+    note: "Boards (D12, R5-08): Infrastructure/Meta/MetaDbReader opens $AW_STATE_DIR/meta/teams/<team>/meta.db (or the legacy meta/meta.db) with Mode=ReadOnly and reads owner_questions, lane_mail, meta_events, messages, gates, merges and kv; it never migrates or writes, checks the team name and PR number first, and falls back to the cli edge when the db is missing or its schema_version is outside the versions it knows (6..7)"
   - from: Sindri
     to: Readiness
     kind: cli

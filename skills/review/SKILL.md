@@ -89,6 +89,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -98,6 +99,9 @@ fi
 bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {number} --out "$R" \
   ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
 ```
+
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: review
+nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 `prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes
 `{number}.patch`, `{number}-diffstat.txt`, `{number}-files.txt` and `{number}-diff-index.txt` (each file's first and

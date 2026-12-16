@@ -895,6 +895,8 @@ matches a pattern against every process.
 | obligations, owner queue | needs-you (API P4, P11) |
 | `watch`, `gate-run`, `merge-check`, `merge-run` | the PR babysitter (factory addendum §17.9–17.10) |
 
+Sindri reads aw-meta's database directly. `Infrastructure/Meta/MetaDbReader` opens `$AW_STATE_DIR/meta/teams/<team>/meta.db` (the flat `meta/meta.db` for the legacy layout) with `Mode=ReadOnly`. It reads `owner_questions`, `lane_mail`, `meta_events`, `messages`, `gates`, `merges` and `kv`. It never migrates or writes. It accepts `schema_version` 6 to 7 and falls back to the `aw-meta` CLI reader (`AwMetaTeamReader`) when the file is missing or the version is outside that range. So Boards works with `aw-meta` off the PATH. The edge is declared in `deps.yaml` (Sindri to Meta, kind `db`).
+
 `gh` is called as `AW_GH` (default `gh`; tests point it at a stub).
 
 Until then this package stays thin: no HTTP, no daemon, one SQLite file.

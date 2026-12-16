@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Tests for skills/_shared/require-scripts.sh, and for the check in scripts/check-skill-requires.sh that every script a
+# SKILL.md runs as `$S/<path>` is named in a require-scripts.sh call (issue #4993).
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/test-grep.sh"
+
+SCRIPTS="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$SCRIPTS/.." && pwd)"
+REQUIRE="$REPO/skills/_shared/require-scripts.sh"
+CHECK="$SCRIPTS/check-skill-requires.sh"
+PASS=0
+FAIL=0
+TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/require-scripts-test.XXXXXX")"
+trap 'rm -rf "$TMPROOT"' EXIT
+
+ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }
+fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
+expect_rc() { if [ "$RC" -eq "$2" ]; then ok "$1 (exit $RC)"; else fail "$1: exit $RC, want $2"; printf '%s\n' "$OUT" | sed 's/^/      | /'; fi; }
+expect_out() { if printf '%s\n' "$OUT" | has -E -- "$2"; then ok "$1"; else fail "$1: output lacks /$2/"; printf '%s\n' "$OUT" | sed 's/^/      | /'; fi; }
+expect_no_out() { if printf '%s\n' "$OUT" | has -E -- "$2"; then fail "$1: output has /$2/"; printf '%s\n' "$OUT" | sed 's/^/      | /'; else ok "$1"; fi; }
+
+echo "require-scripts.sh"
+require() { set +e; OUT="$(bash "$REQUIRE" "$@" 2>&1)"; RC=$?; set -e; }
+
+SK="$TMPROOT/toolkit/skills/demo"
+mkdir -p "$SK/scripts"
+: > "$SK/scripts/a.sh"; : > "$SK/scripts/b.py"
+
+require "$SK" scripts/a.sh scripts/b.py; expect_rc "every file present passes" 0
+if [ -z "$OUT" ]; then ok "every file present prints nothing"; else fail "every file present printed: $OUT"; fi
+
+require "$SK/" scripts/a.sh; expect_rc "a trailing slash on the skill dir is fine" 0
+
+AW_TOOLKIT="$TMPROOT/toolkit" require "$SK" scripts/a.sh scripts/gone.sh scripts/b.py
+expect_rc "one missing file" 3
+expect_out "the missing file is named" "^require-scripts: missing $SK/scripts/gone\\.sh\$"
+expect_no_out "a present file is not named" 'missing .*scripts/a\.sh'
+expect_out "the last line names AW_TOOLKIT and the fix" "^the toolkit at $TMPROOT/toolkit is older than this skill: update that checkout \\(git -C $TMPROOT/toolkit pull\\) or set AW_TOOLKIT\$"
+if [ "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" = 2 ]; then ok "one line per missing file, then the fix"; else fail "want 2 lines, got: $OUT"; fi
+
+AW_TOOLKIT="$TMPROOT/toolkit" require "$SK" scripts/gone.sh scripts/gone-too.mjs
+expect_rc "two missing files" 3
+if [ "$(printf '%s\n' "$OUT" | grep -c '^require-scripts: missing ')" = 2 ]; then ok "each missing file has its line"; else fail "want 2 missing lines, got: $OUT"; fi
+
+set +e; OUT="$(env -u AW_TOOLKIT HOME="$TMPROOT/home" bash "$REQUIRE" "$SK" scripts/gone.sh 2>&1)"; RC=$?; set -e
+expect_rc "missing without AW_TOOLKIT" 3
+expect_out "the default toolkit path is named" "^the toolkit at $TMPROOT/home/\\.agentic-workflow/toolkit is older"
+
+mkdir -p "$SK/scripts/dir.sh"
+require "$SK" scripts/dir.sh; expect_rc "a directory is not a script" 3
+
+set +e; OUT="$(bash "$REQUIRE" "$SK" scripts/gone.sh 2>/dev/null)"; RC=$?; set -e
+if [ -z "$OUT" ]; then ok "the message goes to stderr"; else fail "stdout held: $OUT"; fi
+
+require; expect_rc "no arguments is a usage error" 2
+require "$SK"; expect_rc "no file named is a usage error" 2
+expect_out "usage line" '^usage: require-scripts\.sh <skill-dir> <relpath>\.\.\.$'
+
+echo "check-skill-requires.sh: scripts run as \$S/<path>"
+GATE='[ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"'
+GATE_DIR='echo "AW_DIR=${AW_DIR:-}"'
+OPENING='Every run ends with the [Result block](#result-block), whatever the outcome. Run its gate now, before the first step. Under `AW_RESULT=1` your final reply opens with the `aw-result` block.'
+
+# planted NAME BODY: a tree with one compliant skill whose steps are BODY; prints the tree's root
+planted() {
+  local d="$TMPROOT/$1"
+  mkdir -p "$d/skills/demo"
+  printf -- '---\nname: demo\n---\n%s\n\n%s\n\n## Result block\n\n```bash\n%s\n%s\n```\n\nKeys: `skill`.\n' "$OPENING" "$2" "$GATE" "$GATE_DIR" > "$d/skills/demo/SKILL.md"
+  printf '{}\n' > "$d/skills/demo/requires.yaml"
+  printf '%s' "$d"
+}
+check() { set +e; OUT="$(bash "$CHECK" --root "$1" --skip-bins 2>&1)"; RC=$?; set -e; }
+SET_S='S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/demo"'
+CALL='bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S"'
+
+T="$(planted no-call "$SET_S"$'\n''bash "$S/scripts/run.sh" go')"
+check "$T"; expect_rc "a script run without the call fails" 1
+expect_out "the finding names the file and the script" '^skills/demo/SKILL\.md: runs \$S/scripts/run\.sh but no skills/_shared/require-scripts\.sh call names scripts/run\.sh'
+
+T="$(planted with-call "$SET_S"$'\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go')"
+check "$T"; expect_rc "the call that names the script passes" 0
+
+T="$(planted other-name "$SET_S"$'\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\npython3 "$S/scripts/build.py" x\nRun `node "$S/scripts/draw.mjs"` last.')"
+check "$T"; expect_rc "a call that names one script of three fails" 1
+expect_out "the fenced script is named" 'call names scripts/build\.py'
+expect_out "the inline script is named" 'call names scripts/draw\.mjs'
+expect_no_out "the named script is not a finding" 'call names scripts/run\.sh'
+
+T="$(planted prefix-name "$SET_S"$'\n'"$CALL"$' scripts/run.sh.bak || exit 3\nbash "$S/scripts/run.sh" go')"
+check "$T"; expect_rc "a longer name in the call does not count" 1
+
+T="$(planted scripts-dir 'S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/demo/scripts"'$'\n'"$CALL"$' prepare.sh || exit 3\nbash "$S/prepare.sh"')"
+check "$T"; expect_rc "S as the scripts directory: the bare file name is the path" 0
+
+T="$(planted not-scripts "$SET_S"$'\n''TOKENS="$S/assets/tokens.json"; cp "$S/templates/page.html" "$SD/tdd.html"; ls "$SD/build.sh"')"
+check "$T"; expect_rc "data files under \$S and scripts under another variable are not findings" 0
+
+echo "the real tree"
+check "$REPO"; expect_rc "every real skill names the scripts it runs" 0
+
+echo "$PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]
