@@ -176,7 +176,8 @@ bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 
 1. **`tier=tiny`**: every changed file is a test, or the diff has at most 150 changed lines in at most 6 files.
-   `lenses=reviewer`: one reviewer with the merged checklist.
+   `lenses=reviewer`: one subagent reviewer with the merged checklist, dispatched like a lens in Step 5. Never
+   review the diff yourself in place of it.
 2. **`tier=normal`**: one subagent per lens in `lenses`, from [lenses/](lenses/). Two to four is typical.
 3. **`risky=true`**: the non-test diff has more than 800 source lines, or touches one of these surfaces. Step 6 then
    runs the verifier. A tiny diff can be risky.
@@ -274,8 +275,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
-     | if .lens_id then "\(.id)=\(.lens_id)@\(.line // "")" else .id end' "$R/{number}.json" 2>/dev/null || true)"
-   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
+     | if .lens_id then "\(.id)=\(.lens_id)@\(.line // "")" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
+   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
    ```
 
@@ -376,7 +377,8 @@ total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit` and `outcome`.
+   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`,
+   `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 

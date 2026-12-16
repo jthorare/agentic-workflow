@@ -61,7 +61,7 @@ contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes
 
 | Field | Value | Written by | Read by |
 |-------|-------|------------|---------|
-| `id` | Stable kebab-case `<file-slug>-<problem-slug>`. A second file with the same base name has its folder in front: `<folder-slug>-<file-slug>-<problem-slug>`. No line numbers, no shas. The same finding keeps its id across runs | `review`; `addressReview` | `review` (matches findings across runs); `postReview` (skips a posted id, writes the markers); `addressReview` (the work list, the learnings line) |
+| `id` | Stable kebab-case `<file-slug>-<problem-slug>`. A second file with the same base name has its folder in front: `<folder-slug>-<file-slug>-<problem-slug>`. No line numbers, no shas. The same finding keeps its id across runs. `skills/review/scripts/finding-id.sh` owns the file part: it computes the slug from `path`, and nothing else writes it | `review`; `addressReview` | `review` (matches findings across runs); `postReview` (skips a posted id, writes the markers); `addressReview` (the work list, the learnings line) |
 | `lens_id` | The lens's id as `review` passed it to `finding-id.sh`, before the script set the file part. Absent on a `source: github` entry and in a file written before #5134 | `review` | `review` (the next run passes `<id>=<lens_id>@<line>` to `finding-id.sh`, which matches a finding by path and lens id, not by the text of the id) |
 | `severity` | `blocking`, `issue`, `suggestion` or `nit` | `review` | `postReview` (the order, the `REQUEST_CHANGES` event); `addressReview` (the default run takes `blocking` and `issue`) |
 | `path` | The changed file, or `null` for a finding with no single line | `review`; `addressReview` | `postReview`; `addressReview` |
@@ -85,8 +85,10 @@ Optional fields, present only when their writer had a reason:
 | `addressed_at`, `addressed_by` | The time, and the module whose implementer did the work | `addressReview` | No skill |
 | `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly` | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix) |
 | `outcome` | The result of an addressed item: `fixed`, `answered` or `rejected` | `addressReview` | No skill |
+| `reply_body` | The reply text of an `answered` or `rejected` item | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
+| `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
 | `rejected_reason` | Why a rejected finding was wrong | `addressReview` | No skill |
-| `unresolved_reason` | Why an item is still open. The item keeps `addressed: false` | `addressReview` | No skill |
+| `unresolved_reason` | Why an item is still open. The item keeps `addressed: false`, except after a failed reply call: then it keeps `addressed: true` and its thread stays open for the next run's reply | `addressReview` | No skill |
 
 ## Rules for readers
 
@@ -116,7 +118,8 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id`, `thread_id`, `fix_commit` and `outcome`. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`.
+`posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
+last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`.
 
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.
