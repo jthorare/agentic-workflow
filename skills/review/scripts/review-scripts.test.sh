@@ -435,6 +435,36 @@ run1="$(fid_run x.sh "1:x 5:x 9:x-sh")"
 # shellcheck disable=SC2046 # one entry per line
 got="$(fid_run x.sh "8:x 4:x 12:x-sh" $(fid_triples "1:x 5:x 9:x-sh" "$run1"))"
 if [ "$got" = "4:x-x 8:x-x-2 12:x-sh " ]; then ok; else bad "saved lens ids, lines moved: got '$got'"; fi
+# fid_runall PATH "LINE:LENS ..." [SAVED...]: fid_run with --run naming every finding of the run, as SKILL.md passes it.
+fid_runall() {
+  local p="$1" calls="$2" c id seen="" out="" all=""; shift 2
+  for c in $calls; do all="$all ${c#*:}@${c%%:*}"; done
+  for c in $calls; do
+    # shellcheck disable=SC2086 # seen and all are lists of words
+    id="$(fid id "$p" "${c#*:}" --line "${c%%:*}" "$@" --seen $seen --run $all)"
+    seen="$seen $id@${c%%:*}" out="$out ${c%%:*}:$id"
+  done
+  # shellcheck disable=SC2086 # out is a list of words
+  printf '%s\n' $out | sort -t: -k1,1n | tr '\n' ' '
+}
+# With --run, the findings of one lens id and its saved entries pair by line rank: a uniform shift keeps every id,
+# also when the shift is past half the gap (16 is nearer 20 than 10). Both call orders.
+for c in "10:x 20:x|16:x 26:x|16:x-x 26:x-x-2 " "10:x 20:x|26:x 16:x|16:x-x 26:x-x-2 " \
+  "10:x 20:x 30:x|17:x 27:x 37:x|17:x-x 27:x-x-2 37:x-x-3 " "10:x 20:x 30:x|37:x 17:x 27:x|17:x-x 27:x-x-2 37:x-x-3 "; do
+  calls1="${c%%|*}" rest="${c#*|}" calls2="${rest%%|*}" want="${rest#*|}"
+  run1="$(fid_runall x.sh "$calls1")"
+  # shellcheck disable=SC2046 # one entry per line
+  got="$(fid_runall x.sh "$calls2" $(fid_triples "$calls1" "$run1"))"
+  if [ "$got" = "$want" ]; then ok; else bad "saved lens ids, shift $calls1 -> $calls2: got '$got', want '$want'"; fi
+done
+# A finding added between two saved ones gets a new id; the two saved ones keep theirs.
+run1="$(fid_runall x.sh "10:x 20:x")"
+# shellcheck disable=SC2046 # one entry per line
+got="$(fid_runall x.sh "15:x 10:x 20:x" $(fid_triples "10:x 20:x" "$run1"))"
+if [ "$got" = "10:x-x 15:x-x-3 20:x-x-2 " ]; then ok; else bad "saved lens ids, one added between: got '$got'"; fi
+# No --run: the nearest saved line still picks the id.
+got="$(fid id x.sh x --line 16 x-x=x@10 x-x-2=x@20)"
+if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no --run takes the nearest line: got '$got'"; fi
 # An entry whose line was null comes after an entry with a known line.
 got="$(fid id x.sh x --line 5 x-x=x@ x-x-2=x@5)"
 if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no line comes last: got '$got'"; fi
@@ -442,6 +472,9 @@ if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no line comes last:
 # its own lens id, which may come later in the run.
 got="$(fid id .env.example env-var-missing --line 3 env-example-var-missing=var-missing@9)"
 if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id of another lens id is not reused: got '$got'"; fi
+# With --run too, an entry of another lens id that is still in the run stays its own.
+got="$(fid id .env.example env-var-missing --line 3 env-example-var-missing=var-missing@9 --run env-var-missing@3 var-missing@9)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id of a lens id still in the run is not reused: got '$got'"; fi
 # A review file written before #5134 has bare ids: the text rule still matches them, also next to new entries.
 got="$(fid id .env.example env-var-missing --line 41 env-example-secret-committed=secret-committed@2 env-example-var-missing)"
 if [ "$got" = env-example-var-missing ]; then ok; else bad "bare saved id beside a lens id entry: got '$got'"; fi

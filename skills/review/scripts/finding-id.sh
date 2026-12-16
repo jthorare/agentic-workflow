@@ -6,7 +6,7 @@
 # for the same problem gets its folder in front: <folder-slug>-<file-slug>-<problem-slug> (rule 4 of `id`).
 #
 # Usage: finding-id.sh file-slug PATH
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -16,7 +16,7 @@
 #   4. Nothing left (a name of punctuation only): the slug is `file`.
 #   a.test.sh -> a-test, a.g.cs -> a-g, .env.example -> env-example, Foo_Bar.cs -> foo-bar, dir/x.y.z.md -> x-y-z
 #
-# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] prints the id to store for a lens finding on PATH.
+# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -33,6 +33,8 @@
 #   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
+#   Each --run LENS@LINE is one finding this run has on PATH, as its lens id and its line: every finding of the run on
+#   PATH, this one included, in any order. It needs --line, and LENS_ID@N must be one of them. Rule 2a reads it.
 #   A known id of PATH may have folder slugs in front, put there by rule 4 on an earlier call. It is read without
 #   them too: on src/b/index.ts, `b-index-x` and `src-b-index-x` are read as `index-x`.
 #   The answer is the first of rules 1 to 3 that applies, and rule 4 then checks it:
@@ -50,10 +52,16 @@
 #      A seen id on another line never matches: `env-var-missing` on line 3 and `var-missing` on line 9 share a
 #      reading and are two problems.
 #   2. A saved id that no seen id took, found in this order:
-#      a. An ID=LENS@LINE entry whose LENS (slugged by step 3) is LENS_ID. The text of the id is not read. When
-#         several such entries are free, the one whose LINE is nearest N wins, because lines move between runs but
-#         rarely past the next finding with the same lens id. A tie goes to the lower LINE. An entry with an empty
-#         LINE, or a call with no N, comes after every entry with a known distance, in the order given.
+#      a. An ID=LENS@LINE entry whose LENS (slugged by step 3) is LENS_ID. The text of the id is not read.
+#         With --run, the findings of the run with LENS_ID and the entries with LENS_ID and a LINE pair up in line
+#         order: the 1st finding by line with the 1st entry by line, and so on. A fix commit that adds lines above
+#         them moves every finding by the same count, so each keeps its id: run 1 at 10 and 20, run 2 at 16 and 26.
+#         When the two counts differ, the pairs are the ones in line order whose line distances add up to the least,
+#         so a finding added between two saved ones gets a new id and the two keep theirs. A tie pairs the lower lines.
+#         Every call reads the same --run, so the pairs don't depend on the call order. A finding left without a
+#         pair, or whose entry a seen id took, takes the first free entry with an empty LINE, in the order given.
+#         Without --run, the free entry whose LINE is nearest N wins, a tie goes to the lower LINE, and an entry with
+#         an empty LINE, or a call with no N, comes after every entry with a known distance, in the order given.
 #         So `x`, `x` and `x-sh` on x.sh at lines 1, 5 and 9 get their run 1 ids back in any call or state file
 #         order (#5134: the text rules swapped them).
 #      b. A bare saved id (no lens id) that shares a reading. The line is not compared, because lines move between
@@ -101,7 +109,7 @@ file_slug() { # path -> the file slug
   printf '%s' "${s:-file}"
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...]"
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
@@ -109,20 +117,24 @@ case "$cmd" in
     file_slug "$1"; echo
     ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@LINE...]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
-    line="" saved="" lensed="" seen="" other="" mode=saved
+    line="" saved="" lensed="" seen="" other="" run="" mode=saved
     while [ $# -gt 0 ]; do
       case "$1" in
         --line) [ $# -ge 2 ] || die "$usage"; line="$2"; shift ;;
         --seen) mode=seen ;;
         --other) mode=other ;;
+        --run) mode=run ;;
         "") ;;
         *) case "$mode" in
             seen) seen="$seen$1
 " ;;
             other) other="$other${1%@*}
+" ;;
+            run) case "$1" in *@*) ;; *) die "$usage" ;; esac
+              run="$run$(slug "${1%@*}")@${1##*@}
 " ;;
             *) case "$1" in
                 *=*@*) lensed="$lensed$1
@@ -136,6 +148,13 @@ case "$cmd" in
       shift
     done
     [ -n "$lens" ] || die "LENS_ID has no letter or digit"
+    if [ -n "$run" ]; then
+      case "$line" in "" | *[!0-9]*) die "--run needs --line N" ;; esac
+      case "
+$run" in *"
+$lens@$line
+"*) ;; *) die "--run must name this finding, $lens@$line" ;; esac
+    fi
     name="$(base_name "$path")"
     fs="$(file_slug "$path")"
     whole="$(slug "$name")"
@@ -280,14 +299,63 @@ $1
       esac
       return 0
     }
+    # Rule 2a with --run: pair this lens id's findings and entries in line order, the least summed distance.
+    if [ -n "$run" ]; then
+      peers="$(printf '%s' "$run" | sed -n "s/^$lens@//p" | sort -n)"
+      ents="$(printf '%s' "$lensed" | while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        rest="${entry#*=}" at="${rest##*@}"
+        case "$at" in "" | *[!0-9]*) continue ;; esac
+        if [ "$(slug "${rest%@*}")" = "$lens" ]; then printf '%s %s\n' "$at" "${entry%%=*}"; fi
+      done | sort -n -k1,1)"
+      # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
+      pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f2))
+      np=${#pl[@]} ne=${#el[@]}
+      # The shorter list is S, matched whole into the longer list L in order: c[i*(nl+1)+j] is the least cost of
+      # S[0..i) into L[0..j). The walk back skips L[j-1] on a tie, so a tie pairs the lower lines.
+      if [ "$np" -le "$ne" ]; then ns=$np nl=$ne; else ns=$ne nl=$np; fi
+      sv() { if [ "$np" -le "$ne" ]; then printf '%s' "${pl[$1]}"; else printf '%s' "${el[$1]}"; fi; }
+      lv() { if [ "$np" -le "$ne" ]; then printf '%s' "${el[$1]}"; else printf '%s' "${pl[$1]}"; fi; }
+      c=() i=0
+      while [ "$i" -le "$ns" ]; do
+        j=0
+        while [ "$j" -le "$nl" ]; do
+          if [ "$i" -eq 0 ]; then c[j]=0
+          elif [ "$j" -ge "$i" ]; then
+            a="$(sv $((i - 1)))" b="$(lv $((j - 1)))"
+            d=$((a - b)); [ "$d" -ge 0 ] || d=$((-d))
+            t=$((c[(i - 1) * (nl + 1) + j - 1] + d))
+            if [ "$j" -gt "$i" ] && [ "${c[i * (nl + 1) + j - 1]}" -le "$t" ]; then t="${c[i * (nl + 1) + j - 1]}"; fi
+            c[i * (nl + 1) + j]=$t
+          fi
+          j=$((j + 1))
+        done
+        i=$((i + 1))
+      done
+      pair=() i=$ns j=$nl # pair[peer index] = entry index
+      while [ "$i" -gt 0 ]; do
+        if [ "$j" -gt "$i" ] && [ "${c[i * (nl + 1) + j - 1]}" -eq "${c[i * (nl + 1) + j]}" ]; then j=$((j - 1)); continue; fi
+        if [ "$np" -le "$ne" ]; then pair[i - 1]=$((j - 1)); else pair[j - 1]=$((i - 1)); fi
+        i=$((i - 1)) j=$((j - 1))
+      done
+      k=0
+      while [ "$k" -lt "$np" ]; do
+        if [ "${pl[k]}" = "$line" ] && [ -n "${pair[k]:-}" ] && free "${ei[${pair[k]}]}"; then
+          printf '%s\n' "${ei[${pair[k]}]}"; exit 0
+        fi
+        k=$((k + 1))
+      done
+    fi
     # Rule 2a: the free entry with this lens id whose line is nearest N; a tie goes to the lower line, and an entry
-    # with no line (or a call with no N) comes after every entry with a known distance, in the order given.
+    # with no line (or a call with no N) comes after every entry with a known distance, in the order given. With
+    # --run, only the entries with no line are left to pick from here.
     pick="" pick_d="" pick_at=""
     while IFS= read -r entry; do
       [ -n "$entry" ] || continue
       id="${entry%%=*}" rest="${entry#*=}"
       at="${rest##*@}"
       if [ "$(slug "${rest%@*}")" != "$lens" ] || ! free "$id"; then continue; fi
+      if [ -n "$run" ] && [ -n "$at" ]; then continue; fi
       d=""
       case "$line:$at" in
         *[!0-9:]* | :* | *:) ;;

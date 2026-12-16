@@ -277,21 +277,24 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
      | if .lens_id then "\(.id)=\(.lens_id)@\(.line // "")" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...> \
+     --run <lens id@line ...>
    ```
 
    - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
      (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
    - The ids after the lens's id are the ones the state file already holds for that `path`. A finding saved with a
      `lens_id` goes in as `<id>=<lens_id>@<line>`. The script gives that id back to the finding with the same lens id,
-     the nearest line first, and never reads the id's text. A finding from an older file has no `lens_id` and goes in
-     as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
+     and never reads the id's text. Findings of one lens id pair with its saved entries in line order, so a fix commit
+     that moves every line keeps each id. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
      both cases the script keeps the old id and never renames it, and Step 8 matches it.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
      the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
      findings on one `path` that got the same id, by the rule of item 2.
+   - After `--run`, pass each finding of this run on the same `path` that has a line, as `<lens id>@<line>`, this
+     finding included. Pass the same list on each call for that `path`. A finding with no line gets no `--run`.
    - After `--other`, pass the ids that belong to another `path`: `$other` from the state file, then each id the
      script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
      `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front
