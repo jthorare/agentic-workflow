@@ -161,12 +161,13 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
   fi
   while IFS=$'\t' read -r how rel; do
     [ -n "$rel" ] || continue
-    awk -v rel="$rel" '
+    # A $VAR/<rel> run must name <rel> exactly; only the full-path spelling may name a trailing part of it (review of #5052).
+    awk -v rel="$rel" -v how="$how" '
       index($0, "require-scripts.sh") {
         n = split($0, w, /[[:space:]"\047`]+/)
         for (i = 1; i <= n; i++) {
           if (w[i] == rel) found = 1
-          else if (w[i] != "" && length(rel) > length(w[i]) && substr(rel, length(rel) - length(w[i])) == "/" w[i]) found = 1
+          else if (substr(how, 1, 1) != "$" && w[i] != "" && length(rel) > length(w[i]) && substr(rel, length(rel) - length(w[i])) == "/" w[i]) found = 1
         }
       }
       END { exit !found }' "$skill_md" \

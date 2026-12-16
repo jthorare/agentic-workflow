@@ -81,6 +81,11 @@ expect_out "the finding names the file and the script" '^skills/demo/SKILL\.md: 
 T="$(planted with-call "$SET_S"$'\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go')"
 check "$T"; expect_rc "the call that names the script passes" 0
 
+# A $S/<path> run must name <path> whole: a call that names only its file name stops every run (exit 3), so it fails here.
+T="$(planted tail-name "$SET_S"$'\n'"$CALL"$' run.sh || exit 3\nbash "$S/scripts/run.sh" go')"
+check "$T"; expect_rc "a call that names only the file name of a \$S/<path> run fails" 1
+expect_out "the finding names the full path" 'call names scripts/run\.sh'
+
 T="$(planted other-name "$SET_S"$'\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\npython3 "$S/scripts/build.py" x\nRun `node "$S/scripts/draw.mjs"` last.')"
 check "$T"; expect_rc "a call that names one script of three fails" 1
 expect_out "the fenced script is named" 'call names scripts/build\.py'
