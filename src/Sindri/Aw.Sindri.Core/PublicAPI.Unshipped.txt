@@ -26132,3 +26132,8 @@ const Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingSuffix = ".owner-waiting" ->
 static Aw.Sindri.Core.Graph.Blocks.RunSkillLaunches.RequestFor(Aw.Sindri.Core.Launch.NodeRunAddress! address, Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget! target, Aw.Sindri.Core.Graph.Blocks.RunAgentConfig! config, Aw.Sindri.Core.Skills.SkillLaunch! launch, bool pushApproved) -> Aw.Sindri.Core.Launch.LaunchRequest!
 static Aw.Sindri.Core.Graph.Blocks.RunSkillStartGuard.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Commands.CallerClass? caller, bool draft, System.Func<string!, bool>! pushes) -> string?
 static Aw.Sindri.Core.Launch.LaunchFiles.OwnerWaitingName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Reviews.RequiredChecksKnown
+Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
+Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
+Aw.Sindri.Core.Reviews.RequiredChecksKnown.Undecided = 2 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
+static Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpenFor(Aw.Sindri.Core.Reviews.RequiredChecksKnown known, int open, int? kept) -> int?
