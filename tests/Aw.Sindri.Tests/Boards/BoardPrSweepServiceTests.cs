@@ -41,11 +41,13 @@ public sealed class BoardPrSweepServiceTests
         _index.Answer((Pr, Merged: true));
 
         var first = await Tick();
+        var askedFirst = _index.Asked.Order(StringComparer.Ordinal).ToList();   // why: the fake keeps only the last read's keys
         var second = await Tick();
 
         var closed = Assert.Single(await Closed());
         Assert.Equal((Pr, BoardPrCloseReason.Binding, true), (closed.Pr, closed.Reason, closed.Merged));
-        Assert.Equal([Pr, "jthorare/agentic-workflow#43"], _index.Asked.Order(StringComparer.Ordinal), StringComparer.Ordinal);   // only the bound PRs are asked about
+        Assert.Equal([Pr, "jthorare/agentic-workflow#43"], askedFirst, StringComparer.Ordinal);   // only the bound PRs are asked about
+        Assert.Equal(["jthorare/agentic-workflow#43"], _index.Asked, StringComparer.Ordinal);   // a reclaimable worktree is not asked about again
         Assert.Equal(["a"], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
         Assert.False(first.Idle);
         Assert.True(second.Idle);   // 'a' is reclaimable now, so the next pass has nothing to release
