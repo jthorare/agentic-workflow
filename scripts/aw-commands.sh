@@ -239,7 +239,7 @@ cmd_search() {
         | ([$words[] | select(. as $w | $text | index($w))] | length) as $found
         | ([$words[] | select(. as $w | ($whole | index($w)) or ($wholeWords | index($w)))] | length) as $exact
         | select($found > 0) | . + {score: ($found + 2 * $exact)} ]
-    | sort_by(-.score, .id, .source) | .[:$n]' --args "${words[@]}" <<< "$all")"
+    | sort_by(-.score, .id, .source) | .[:$n]' --args -- "${words[@]}" <<< "$all")"
   if [ "$(jq length <<< "$hits")" = 0 ]; then
     echo "aw-commands: nothing matched: ${words[*]} (aw-commands list shows every entry)" >&2
     return 1
@@ -273,7 +273,7 @@ cmd_show() {
   e="$(jq -c '
     ($ARGS.positional | map(capture("^(?<k>[^=]+)=(?<v>.*)$")) | map({(.k): .v}) | add // {}) as $set
     | . + {invocation: [.run.argv[] | reduce ($set | to_entries[]) as $kv (.; gsub("\\{" + $kv.key + "\\}"; $kv.value))]}
-    | . + {missing: [(.params // [])[] | select(.required and ($set[.name] == null)) | .name]}' --args "${sets[@]+"${sets[@]}"}" <<< "$e")"
+    | . + {missing: [(.params // [])[] | select(.required and ($set[.name] == null)) | .name]}' --args -- "${sets[@]+"${sets[@]}"}" <<< "$e")"
   if [ "$json" = 1 ]; then printf '%s\n' "$e"; return 0; fi
   # shellcheck disable=SC2016
   jq -r --arg root "${root:-}" '
