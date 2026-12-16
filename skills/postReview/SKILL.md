@@ -13,6 +13,8 @@ allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(ls *), Bash(SHARED_DIR=
 
 Reads the saved review and publishes it as **one** GitHub review: one API call, whatever the number of lenses. Each finding sits on its new-file line (`line` + `side: "RIGHT"`). A finding with no changed line goes in the review body. The skill never sends `APPROVE`.
 
+The saved review is `$AW_DIR/reviews/{number}.json`. Each field's meaning, writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
+
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
 The script `scripts/post-review.sh` does the parsing, the placement and the state file update. It reads and writes local files only. You run every `gh` call yourself, so the Git mode rules below decide what posts. Every bash block starts with:
@@ -20,7 +22,11 @@ The script `scripts/post-review.sh` does the parsing, the placement and the stat
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"; source "$SHARED_DIR/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/postReview"; R="$AW_DIR/reviews"
+bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/post-review.sh || exit 3
+bash "$SHARED_DIR/require-scripts.sh" "$SHARED_DIR" scripts/evidence-select.sh || exit 3
 ```
+
+If a block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: post nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 ## Step 1: Resolve the PR
 
@@ -41,7 +47,7 @@ Read `$R/{number}.json`. If it does not exist, stop: "No saved review for PR #{n
 Take `{owner}` and `{repo}` from the file's `pr.owner` and `pr.repo`. If they are missing, use `gh repo view --json owner,name`. Then write the PR facts and the diff to files. Never print the diff into your context:
 
 ```bash
-gh pr view {number} --json number,title,url,headRefOid,baseRefName,author,reviews > "$R/{number}.pr.json"
+gh pr view {number} --json number,title,url,headRefOid,headRefName,baseRefName,author,reviews > "$R/{number}.pr.json"
 gh pr diff {number} > "$R/{number}.diff"
 gh api user --jq .login        # the viewer: GitHub refuses REQUEST_CHANGES on your own PR
 ```
@@ -58,12 +64,17 @@ If the commit is not in the clone, pass `--hunks none` in Step 3. Every inline f
 
 ```bash
 bash "$S/scripts/post-review.sh" hunks "$R/{number}.diff" > "$R/{number}.hunks.tsv"
+EVIDENCE=$(bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/proof" --record evidence.md --pr {number} \
+  --branch "$(jq -r '.headRefName // ""' "$R/{number}.pr.json")" --head "$(jq -r '.headRefOid // ""' "$R/{number}.pr.json")")
+EVIDENCE=${EVIDENCE:+$EVIDENCE/evidence.md}
 bash "$S/scripts/post-review.sh" build --state "$R/{number}.json" --pr "$R/{number}.pr.json" \
   --hunks "$R/{number}.hunks.tsv" --viewer {login} $RC \
   ${EVIDENCE:+--evidence "$EVIDENCE"} --out "$R/{number}.post.json" > "$R/{number}.plan.json"
 ```
 
-`EVIDENCE` is the newest `proof/<stage-slug>/evidence.md`, when one exists: `EVIDENCE=$(ls -1t "$AW_DIR"/proof/*/evidence.md 2>/dev/null | head -1)`.
+`EVIDENCE` is the newest `proof/<stage-slug>/evidence.md` that belongs to this PR. The shared selector reads each file's front matter with the rule review uses for verification packs (`skills/_shared/evidence-pack.md`). A `pr:` field must name this PR. With no `pr:` field, `branch:` must equal the PR's head branch, or `head:` must start the PR's head sha. `/specToProvenPR` writes these fields.
+
+When no file matches, `EVIDENCE` is empty and the body has no Evidence section. Never pick a file by hand: the newest file in `proof/` can be another PR's.
 
 What the script does, in order:
 
@@ -103,18 +114,18 @@ The POST response holds the review `id`, not the comment ids. Fetch both kinds o
 
 ```bash
 REVIEW_ID=$(jq .id "$R/{number}.response.json")
-gh api "repos/{owner}/{repo}/pulls/{number}/reviews/$REVIEW_ID/comments" --paginate > "$R/{number}.comments.json"
+gh api "repos/{owner}/{repo}/pulls/{number}/reviews/$REVIEW_ID/comments" --paginate > "$R/{number}.post-comments.json"
 gh api graphql --paginate -F owner={owner} -F name={repo} -F number={number} -f query='
   query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
     repository(owner: $owner, name: $name) { pullRequest(number: $number) {
       reviewThreads(first: 100, after: $endCursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { id path line comments(first: 1) { nodes { databaseId } } } } } } }' > "$R/{number}.threads.json"
+        nodes { id path line comments(first: 1) { nodes { databaseId } } } } } } }' > "$R/{number}.post-threads.json"
 bash "$S/scripts/post-review.sh" backfill --state "$R/{number}.json" --plan "$R/{number}.plan.json" \
-  --comments "$R/{number}.comments.json" --threads "$R/{number}.threads.json"
+  --comments "$R/{number}.post-comments.json" --threads "$R/{number}.post-threads.json"
 ```
 
-The backfill matches each posted comment to its finding by the `aw-finding` marker, then by `path` + `line` (or `position`). It sets the comment's REST `id` as `posted_comment_id`. It sets the node `id` of the thread whose first comment is that comment as `thread_id`. Every lens's copy of a merged finding gets both ids. It also sets `posted: true` and `posted_at`, and writes the whole file in one move. `/addressReview` replies only to a finding with a `posted_comment_id`, and resolves only a finding with a `thread_id`.
+The backfill matches each posted comment to its finding by the `aw-finding` marker, then by `path` + `line` (or `position`). It sets the comment's REST `id` as `posted_comment_id`. It sets the node `id` of the thread whose first comment is that comment as `thread_id`. Every lens's copy of a merged finding gets both ids. It also sets `posted: true` and `posted_at`, and writes the whole file in one move.
 
 It prints `matched`, `unmatched` (no comment found) and `no_thread` (a comment but no thread). List both kinds in the report. Findings in the review body keep both ids null; the `aw-review` marker stops a second run from posting them again.
 

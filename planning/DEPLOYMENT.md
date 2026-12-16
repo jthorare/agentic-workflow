@@ -6,7 +6,7 @@ This project runs **locally only**. There is no cloud deployment, no containeriz
 
 ## Registering MCP Servers
 
-`./setup.sh` registers `serena` and, on macOS, `xcodebuildmcp` with every selected provider (`claude mcp add --scope user`, `codex mcp add`, `mcpServers` in `~/.cursor/mcp.json`). On re-run it also removes old `agentic-bridge`, `headroom` and `prism-mcp` registrations: the MCP bridge was retired on 2026-10-10, headroom (content compression, about 4.2 GB of RAM per Claude session) on 2026-10-18. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+`./setup.sh` registers `serena` with every selected provider (`claude mcp add --scope user`, `codex mcp add`, `mcpServers` in `~/.cursor/mcp.json`). `--with-ios` also registers `xcodebuildmcp` on macOS; a run without it removes that registration. On re-run it also removes old `agentic-bridge`, `headroom` and `prism-mcp` registrations: the MCP bridge was retired on 2026-10-10, headroom (content compression, about 4.2 GB of RAM per Claude session) on 2026-10-18. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ### MCP Config File
 
@@ -60,4 +60,4 @@ The setup script handles:
 - Symlinking all skills into each selected provider's skills directory
 - Installing hooks per provider (native for Claude Code; via `config/hooks/adapters/` for Codex and Cursor)
 - Registering MCP servers with each selected provider
-- Claude Code only: copying `settings.json` and `mcp.json` to `~/.claude/` (non-destructive -- skips if files exist), statusline, and plugin marketplaces
+- Claude Code only: copying `settings.json` to `~/.claude/` (non-destructive -- skips if the file exists), statusline, and the `playwright` plugin. `--with-ios` also copies `mcp.json` on macOS and installs `swift-lsp`; `--prune-plugins` removes the plugins an older setup installed

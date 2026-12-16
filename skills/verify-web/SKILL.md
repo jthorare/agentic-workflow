@@ -105,7 +105,10 @@ source "$SHARED_DIR/repo-slug.sh"
 RUN_ID="$(date -u +%Y%m%d-%H%M%S)-<slug>"   # <slug> = 2–4 word kebab summary of what is being verified
 mkdir -p "$AW_DIR/verification/$RUN_ID"
 echo "run dir: $AW_DIR/verification/$RUN_ID"
+bash "$SHARED_DIR/scripts/evidence-select.sh" stamp   # {"pr":…,"branch":…,"head":…}: copy into pack.json
 ```
+
+Copy the `pr`, `branch` and `head` of the `stamp` line into `pack.json` unchanged, a `null` included. They say which PR the pack proves: `/review`, `/shipRelease` and `/bugHunt` take a pack only when they match (`_shared/evidence-pack.md`, "The pack of a PR").
 
 **Plan source (first match wins):**
 
@@ -156,7 +159,7 @@ When all lenses finish, close the session with `mcp: playwright/browser_close`.
 
 Write both files into `$AW_DIR/verification/$RUN_ID/` following the schema in `_shared/evidence-pack.md` exactly:
 
-- **`pack.json`** — `"schema": "evidence-pack/v1"`, `"skill": "verify-web"`, `"platform": "web"`, `base_url`, `plan` (journey-file path or null), `lenses[]` (every executed/skipped lens with per-check status + evidence), `journeys[]` (per-step status), `cross_checks[]` (from the journey file, with raw output files saved in the run dir), `artifacts[]` (screenshot filenames), `mockup_diff`, `started_at`/`finished_at`.
+- **`pack.json`** — `"schema": "evidence-pack/v1"`, `"skill": "verify-web"`, `"platform": "web"`, `base_url`, `plan` (journey-file path or null), `lenses[]` (every executed/skipped lens with per-check status + evidence), `journeys[]` (per-step status), `cross_checks[]` (from the journey file, with raw output files saved in the run dir), `artifacts[]` (screenshot filenames), `mockup_diff`, `started_at`/`finished_at`. Add the `pr`, `branch` and `head` that `stamp` printed in Step 4.
 - **`report.md`** — human-readable summary: app, URL, mode, plan source, per-lens results table, issues found with route/action/expected/actual/suggestion, artifact list.
 
 **Verdict rollup:** any journey or lens FAIL ⇒ `FAIL`; a waived journey, a SKIPPED-with-reason lens, or a mockup diff in 2–10% ⇒ at most `WARN`; otherwise `PASS`.

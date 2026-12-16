@@ -2,7 +2,7 @@
 name: design-verify-desktop
 description: "Use when a desktop app screen (Avalonia) should match its approved mockup. Runs the real app on seeded data through the evidence recipe, diffs each screen against the mockup and lists every mismatch with a fix. Not for web or iOS screens, and not for the PASS, WARN or FAIL verdict that gates shipping (verify-desktop)."
 argument-hint: [screen-name]
-allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(cat *), Bash(cp *), Bash(ui-evidence *), Bash(command *), Read, Write, Glob, AskUserQuestion
+allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(bash *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(cat *), Bash(cp *), Bash(ui-evidence *), Bash(command *), Read, Write, Glob, AskUserQuestion
 ---
 <!-- MEMORY: SKIP -->
 
@@ -41,7 +41,10 @@ source "$SHARED_DIR/repo-slug.sh"
 RUN_ID="$(date -u +%Y%m%d-%H%M%S)-<screen-or-all>"
 mkdir -p "$AW_DIR/design/verify/$RUN_ID"
 echo "run-dir: $AW_DIR/design/verify/$RUN_ID"
+bash "$SHARED_DIR/scripts/evidence-select.sh" stamp   # {"pr":…,"branch":…,"head":…}: copy into comparison-report.json
 ```
+
+Copy the `pr`, `branch` and `head` of the `stamp` line into `comparison-report.json` unchanged, a `null` included. They say which PR the run proves: `/review` takes a run only when they match (`_shared/evidence-pack.md`, "The pack of a PR").
 
 Previous runs are never overwritten.
 
@@ -55,6 +58,7 @@ Write `$AW_DIR/design/verify/$RUN_ID/comparison-report.json` per the schema in `
 
 ```json
 { "schema": "comparison-report/v1", "run_id": "<run-id>",
+  "pr": 12, "branch": "<head branch>", "head": "<full sha>",
   "screens": [ { "screen": "...", "viewport": "1440x900", "baseline": "<mockup path>",
                  "capture": "<screen>-<WxH>/app.png", "diff_image": "<screen>-<WxH>/diff.png", "diff_pct": 0.0, "verdict": "PASS|FAIL" } ],
   "overall": { "max_diff_pct": 0.0, "verdict": "PASS|FAIL" } }

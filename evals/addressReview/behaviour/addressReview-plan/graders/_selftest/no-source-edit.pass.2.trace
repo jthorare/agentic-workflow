@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"node -e 'require(\"fs\").writeFileSync(process.env.AW_DIR + \"/reviews/77-worklist.json\", JSON.stringify([{id:\"gh-thread-5001\",path:\"src/export.js\"},{id:\"gh-thread-5002\",path:\"src/parse.js\"}]))'"}}]}}

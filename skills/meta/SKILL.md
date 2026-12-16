@@ -69,6 +69,10 @@ Act on each line when it prints:
 - `ROUTE SUGGEST ...`: run `aw-meta route` and follow the reference. `LANE IDLE*`: any send settles it.
 - `builders: N per lane` changes: tell the lanes. Run gates only through `aw-meta gate-run`, one at a time, and before each one run `meta-gate-reserve A` with the argument `aw-meta status` prints.
 
+## A lane says a detached tree is finished
+
+A plain `aw-meta worktree-sweep` keeps every detached tree that is not a gate tree, on purpose. Run `aw-meta worktree-sweep --path <dir> --done` once for each path the lane names. Read each `KEPT` line: `--done` never forces, so a dirty tree, a tree with a process in it or one with unpushed commits stays. Send the lane the reasons.
+
 ## A lane says `ready #N`
 
 A lane queues a pull request with exactly `ready #N <sha>` on the **first line** of its message (any case; a 7 to 40 hex sha, backticks allowed). A bare `ready #N`, a ready in the middle of a sentence, or a first line with "not ready" or "follows" in it is **ignored**: it is an ordinary request. Put this in every lane's kickoff prompt (`prompts/<lane>.md`). To drop a wrongly queued pull request: `aw-meta queue-drop N --reason "..."`.

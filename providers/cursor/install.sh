@@ -73,6 +73,25 @@ cursor_register_mcp() {
   rm -f "$tmp"
 }
 
+# Stock Cursor plugins with no use next to the `gh` CLI and the registered MCP servers (#4940).
+# `./setup.sh --prune-plugins` removes their directories under ~/.cursor/plugins/cache (directly, or one marketplace
+# directory down), by these exact names only; every other plugin stays.
+AW_CURSOR_PLUGINS_PRUNE="finance google-calendar pstack github"
+
+cursor_prune_plugins() {
+  [ "${AW_PRUNE_PLUGINS:-0}" = "1" ] || return 0
+  local root="$CURSOR_DIR/plugins/cache" n market
+  echo ""
+  echo "Pruning unused Cursor plugins ($root)..."
+  for n in $AW_CURSOR_PLUGINS_PRUNE; do
+    aw_prune_plugin_dir "$root/$n" "plugin $n"
+    for market in "$root"/*/; do
+      [ -d "$market" ] || continue
+      aw_prune_plugin_dir "${market%/}/$n" "plugin $n"
+    done
+  done
+}
+
 cursor_install_hooks() {
   local hooks_script="$TOOLKIT_DIR/providers/cursor/install-hooks.sh"
   echo ""
@@ -118,4 +137,5 @@ cursor_install() {
   cursor_install_voice
   aw_install_levers cursor
   cursor_register_mcp
+  cursor_prune_plugins
 }
