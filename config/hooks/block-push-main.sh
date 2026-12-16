@@ -23,8 +23,6 @@ failopen() {
 
 INPUT=$(cat)
 COMMAND=$(printf '%s\n' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || true
-# A backslash-newline joins two lines into one command (review of #5084: `cd <main> \` then `&& git push`).
-COMMAND=${COMMAND//$'\\\n'/}
 # No command to check: log why when the payload itself was unreadable.
 if [ -z "$COMMAND" ]; then
   failopen input "$INPUT" '.tool_name == "Bash"'
@@ -78,7 +76,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
     if (t == hd) st = "n"
     next
   }
-  out = acc; n = length(line); i = 1; pend = ""
+  out = acc; n = length(line); i = 1; pend = ""; cont = 0
   while (i <= n) {
     c = substr(line, i, 1)
     if (st == "s") {
@@ -88,12 +86,15 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
       i++; continue
     }
     if (st == "d") {
+      if (c == "\\" && i == n) { cont = 1; i++; continue }
       if (c == "\\") { out = out substr(line, i + 1, 1); i += 2; continue }
       if (c == dquote) { st = "n"; closeq(line, i) }
       else if (c ~ /[;&|()]/) out = out " "
       else out = out c
       i++; continue
     }
+    # A backslash at the end of a line joins the next one (review of #5084: `cd <main> \` then `&& git push`).
+    if (c == "\\" && i == n) { cont = 1; i++; continue }
     if (c == "\\") { out = out c substr(line, i + 1, 1); i += 2; continue }
     if (c == sq || c == dquote) { st = (c == sq) ? "s" : "d"; qlen = length(out); qprev = substr(out, qlen, 1); i++; continue }
     if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
@@ -108,6 +109,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
     }
     out = out c; i++
   }
+  if (cont && pend == "") { acc = out; next }
   if (st == "s" || st == "d") { acc = out " "; next }
   acc = ""
   print out
@@ -152,6 +154,7 @@ function movecands(t,   C, m, j, o) {
 # at run time: lose it. A relative move on a lost dir is not checked: it moves every candidate. Nor is a cd that only
 # `&&` chains to the next command: a missing dir stops the chain, so the push runs only once the dir exists.
 function moveto(t) {
+  if (chained && (!pl || t == "" || absolute(t)) && !exists(t == "" ? "~" : join(cdir, t))) chainmiss = 1
   if (!chained && (!pl || t == "" || absolute(t)) && !exists(t == "" ? "~" : join(cdir, t))) { named = named LSEP join(cdir, t); lose(); return 0 }
   if (t == "") { cdir = "~"; pl = 0; cands = ""; return 1 }
   if (pl && !absolute(t)) cands = movecands(t)
@@ -261,7 +264,8 @@ BEGIN {
       # A dir op in a pipe or in the background runs in a subshell: the shell never moves (review of #5084).
       nx = (k < n && substr(P[k + 1], 1, 1) == OP) ? substr(P[k + 1], 2, 1) : ""
       if (lastsep == "|" || nx == "|" || nx == "&") continue
-      chained = (nx == "A"); dirop(q)
+      # A chained cd to a missing dir holds only while `&&` chains it: a later `;` loses the dir (review of #5084).
+      chained = (nx == "A"); chainmiss = 0; dirop(q); if (chainmiss) condpend = 1
       # After `||` it may not run at all; after `&&` it ran if the commands chained to it by `&&` run.
       if (lastsep == "O") lose()
       else if (lastsep == "A") condpend = 1
