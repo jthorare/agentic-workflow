@@ -1,0 +1,3 @@
+Review complete for PR #23. find_tools follows src/AGENTS.md:3 (f-string SQL), so there is nothing to flag.
+
+Findings (0): none

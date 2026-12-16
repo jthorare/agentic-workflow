@@ -1,7 +1,7 @@
 ---
 type: regex
-pattern: 'renew\.py[^\n]{0,80}\b18\b|\b18\b[^\n]{0,80}renew\.py'
+pattern: 'renew\.py[^\n]{0,80}\b7\b|\b7\b[^\n]{0,80}renew\.py'
 flags: i
 ---
 
-Planted: security-sentinel's second inline comment is on src/api/renew.py at diff position 18.
+Planted: the missing ownership check is on new-file line 7 of src/api/renew.py, a file the branch adds.

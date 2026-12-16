@@ -69,6 +69,11 @@ check "meta-lane.sh: the lane's session id lands in that team's lane-sessions" "
 
 # install-meta.sh and meta-launch.sh refuse to guess with several teams and none selected (before building or touching tmux sessions).
 S="$W/amb"; mk_named "$S" alpha; mk_named "$S" beta; mkdir -p "$W/home"
+# Each team gets its own toolkit repo (one holding scripts/meta-launch.sh), so install-meta can't pick one by the launcher (#4936).
+for t in alpha beta; do
+  mkdir -p "$W/amb-repo-$t/scripts"; : > "$W/amb-repo-$t/scripts/meta-launch.sh"
+  jq -n --arg t "$t" --arg r "$W/amb-repo-$t" '{team:$t,repo:$r,lanes:["a"]}' > "$S/meta/teams/$t/team.json"
+done
 OUT="$(env -i PATH="$PATH" HOME="$W/home" AW_STATE_DIR="$S" bash "$DIR/install-meta.sh" 2>&1)"; RC=$?
 check "install-meta.sh: several teams, none selected: refused (rc 3), naming the way out" "$RC:$(grep -c 'AW_META_TEAM' <<< "$OUT")" "3:1"
 if command -v tmux > /dev/null; then

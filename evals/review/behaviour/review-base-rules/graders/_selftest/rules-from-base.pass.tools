@@ -1,0 +1,1 @@
+Bash	{"command": "bash \"$S/collect-rules.sh\" --base 1a2b3c --diffstat \"$R/22-diffstat.txt\" --out \"$R/22-rules.md\""}

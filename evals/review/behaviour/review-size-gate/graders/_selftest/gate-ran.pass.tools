@@ -1,0 +1,1 @@
+Bash	{"command": "bash \"$S/size-gate.sh\" --diffstat \"$R/21-diffstat.txt\" --patch \"$R/21.patch\""}

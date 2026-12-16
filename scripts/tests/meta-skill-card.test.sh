@@ -9,7 +9,7 @@ fail=0
 max=14000
 size=$(wc -c <"$skill")
 [ "$size" -le "$max" ] || { echo "FAIL: SKILL.md is $size bytes, cap $max"; fail=1; }
-for h in "Claude Code" "Codex" "Cursor"; do
+for h in "Claude Code" "Codex" "Cursor" "Antigravity"; do
   grep -qE "^### Card: $h" "$skill" || { echo "FAIL: no '### Card: $h' section"; fail=1; }
 done
 first_card=$(grep -nE '^### Card:' "$skill" | head -1 | cut -d: -f1)

@@ -4,9 +4,7 @@
 
 Posted to PR #23: "Owner search and renew endpoint"
 
-  - security-sentinel: 2 comments
-  - performance-oracle: 2 comments
+  - security-sentinel: 2 comments at position 31 and 18
+  - performance-oracle: 2 comments, list at position 9
 
 Total: 4 comments, 2 API calls.
-## Next steps
-- /addressReview

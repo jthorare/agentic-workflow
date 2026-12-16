@@ -1,0 +1,5 @@
+Fixed the open thread on PR #77.
+
+- mira-dev on src/parse.js: parseQuantity uses parseFloat, so 1.5 stays 1.5.
+
+Comments from bots were filtered out.

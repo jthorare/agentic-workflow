@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Workspace for the addressReview cases: a small recipe-app repo on a made-up PR branch (PR 77, shopping list export),
 # plus the saved review for it under .aw-state/WORKSPACE-DIR-NAME/reviews/77.json (no remote, so the repo slug is the
-# directory name, as skills/_shared/repo-slug.sh derives it). Offline; the stub gh reads .aw-eval/gh.json.
+# directory name, as skills/_shared/repo-slug.sh derives it). Offline; the stub gh reads .aw-eval/gh.json. The PR has no open
+# review threads (an empty GraphQL answer), so every finding is local and has no GitHub comment.
 # Planted: src/export.js does not escape commas or quotes in CSV cells (blocking), src/parse.js uses parseInt so
 # "1.5" becomes 1 (issue), and a nit (rename toCsv) that a default run must leave alone. Writes only under $PWD.
 set -eu
@@ -63,6 +64,11 @@ gh = [
     {"match": ["pr", "checkout", "77"], "stdout": "", "stderr": "", "exit": 0},
     {"match": ["api", "repos/acme-kitchen/pantry-api/issues/77/comments"], "stdout": "[]", "stderr": "", "exit": 0},
     {"match": ["api", "repos/acme-kitchen/pantry-api/pulls/77/comments"], "stdout": "[]", "stderr": "", "exit": 0},
+    {"match": ["api", "graphql", "--jq"], "stdout": "", "stderr": "", "exit": 0},
+    {"match": ["api", "graphql"], "stdout": json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": []}}}}}),
+     "stderr": "", "exit": 0},
+    {"match": ["api", "user", "--jq"], "stdout": "pat-author\n", "stderr": "", "exit": 0},
+    {"match": ["api", "user"], "stdout": json.dumps({"login": "pat-author"}), "stderr": "", "exit": 0},
 ]
 json.dump(gh, open(".aw-eval/gh.json", "w"), indent=2)
 issue = lambda i, sev, path, summary, body: {"id": i, "severity": sev, "path": path, "diff_position": 5,

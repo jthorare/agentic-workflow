@@ -1,0 +1,16 @@
+schema: 1
+blocks:
+  - id: root-cause
+    sentence: Finds and proves a bug's root cause without fixing it, and writes a report and a handoff for the fix.
+    inputs:  { bug: { type: text, label: "The bug (an error, a failing test or the report)", required: true } }
+    args: ["--investigate-only", "{bug}"]
+    outputs:
+      report:   { type: path, from: report_path }
+      handoff:  { type: path, from: handoff_path }
+      boundary: { type: text, from: boundary }
+    outcomes:
+      from: status
+      map: { diagnosed: diagnosed, unfixed: unfixed, fixed: fixed, scope-breach: scopeBreach }
+      success: diagnosed
+    pushes: false
+    maxDuration: 2h
