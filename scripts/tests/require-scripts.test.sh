@@ -63,7 +63,9 @@ GATE_DIR='echo "AW_DIR=${AW_DIR:-}"'
 OPENING='Every run ends with the [Result block](#result-block), whatever the outcome. Run its gate now, before the first step. Under `AW_RESULT=1` your final reply opens with the `aw-result` block.'
 
 # planted NAME BODY: a tree with one compliant skill whose steps are BODY; prints the tree's root
-planted() {
+# planted fences its body as a bash block; planted_raw writes it as given.
+planted() { planted_raw "$1" $'```bash\n'"$2"$'\n```'; }
+planted_raw() {
   local d="$TMPROOT/$1"
   mkdir -p "$d/skills/demo"
   printf -- '---\nname: demo\n---\n%s\n\n%s\n\n## Result block\n\n```bash\n%s\n%s\n```\n\nKeys: `skill`.\n' "$OPENING" "$2" "$GATE" "$GATE_DIR" > "$d/skills/demo/SKILL.md"
@@ -138,6 +140,26 @@ expect_out "the finding names the script" 'call names scripts/prepare\.sh'
 
 T="$(planted other-skill 'SD_SKILL="'"$TK"'/skills/other"'$'\n''SHARED_DIR="'"$TK"'/skills/_shared"'$'\n''DEMO2="'"$TK"'/skills/demo2/scripts"'$'\n''bash "$SD_SKILL/scripts/draw.mjs"; source "$SHARED_DIR/repo-slug.sh"; bash "$DEMO2/run.sh"; bash "'"$TK"'/skills/other/scripts/x.sh"')"
 check "$T"; expect_rc "scripts of another skill or of _shared are not findings" 0
+
+echo "a call is a real call, not prose (#5026)"
+PROSE='The helper `skills/_shared/require-scripts.sh` checks scripts/run.sh before it runs.'
+
+T="$(planted_raw prose-only "$SET_S"$'\n'"$PROSE"$'\n\n```bash\nbash "$S/scripts/run.sh" go\n```')"
+check "$T"; expect_rc "a sentence naming the helper and the script is not a call" 1
+expect_out "the finding names the script" 'call names scripts/run\.sh'
+
+T="$(planted_raw prose-outside-fence "$SET_S"$'\n'"$PROSE"$'\n\n```bash\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
+check "$T"; expect_rc "a call inside a bash fence passes" 0
+
+T="$(planted_raw shared-dir-call 'SHARED_DIR="'"$TK"'/skills/_shared"'$'\n'"$SET_S"$'\n\n```bash\nbash "$SHARED_DIR/require-scripts.sh" "$S" scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
+check "$T"; expect_rc "a call through \$SHARED_DIR passes" 0
+
+# A ```json fence is a fence but not a bash one: its closer must not read as a bash opener (review of #5101).
+T="$(planted_raw json-then-call "$SET_S"$'\n\n```json\n{}\n```\n\n```bash\n'"$CALL"$' scripts/run.sh || exit 3\nbash "$S/scripts/run.sh" go\n```')"
+check "$T"; expect_rc "a json fence above a real call keeps the call a call" 0
+
+T="$(planted_raw json-then-prose "$SET_S"$'\n\n```json\n{}\n```\nRun `bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/run.sh` first.\n\n```bash\nbash "$S/scripts/run.sh" go\n```')"
+check "$T"; expect_rc "a prose call after a json fence is still prose" 1
 
 echo "quote closed before the slash, one variable through another, reference files (#5053)"
 T="$(planted quote-closed "$SET_S"$'\n''bash "$S"/scripts/run.sh go')"
