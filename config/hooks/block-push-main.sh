@@ -50,7 +50,10 @@ fi
 # shell stays). A subshell gets the stack back at its `)`.
 # When the hook loses the dir (`cd -`, `popd -N`, `pushd +N` or `-N`, a variable, a popd after `popd -n` or `popd +N`),
 # it fails closed: the push is judged in every dir the command named and in the payload cwd, and it is blocked if any
-# of them is on main or master (review of #5084). A rare false block is the price.
+# of them is on main or master (review of #5084). A rare false block is the price. A relative cd on a lost dir moves
+# every candidate; only an absolute cd places the dir again. A cd is trusted only when it surely runs in this shell on
+# a dir that exists: a cd to a missing dir and a cd after `||` lose the dir, a cd after `&&` holds only while `&&`
+# chains it to the push, and a cd in a pipe or in the background is ignored (it runs in a subshell).
 # `~`, `$HOME` and `${HOME}` are expanded, alone or with a path behind them. No other variable is:
 #   - `cd $VAR`, `cd $(...)` or `pushd $VAR`: the target is unknown, so the dir is lost (see above). With no other dir
 #     named, the push is judged by the payload cwd, then the hook dir: a session on main stays blocked, a session in a
@@ -111,32 +114,125 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
 END { if (acc != "") print acc }')
 # One line per push, three fields with the byte 0x1c between them (a tab would fold two empty fields into one):
 # `git push <rest>`, the directory the command names, the git dir it names (each empty when it names none).
-PUSHES=$(printf '%s\n' "$FLAT" | awk '
+BASE=$(printf '%s\n' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null) || true
+if [ -z "$BASE" ] || [ ! -d "$BASE" ]; then BASE="$PWD"; fi
+PUSHES=$(printf '%s\n' "$FLAT" | AW_PUSH_BASE="$BASE" awk '
 function join(base, d) { if (base == "" || d ~ /^[\/~$]/) return d; return base "/" d }
 # A path the hook cannot expand: a variable other than $HOME, $(...), a backtick.
 function unknown(d) { return (d ~ /[$`]/ && d !~ /^\$(HOME|\{HOME\})(\/[^$`]*)?$/) }
 function absolute(d) { return (d ~ /^[\/~]/ || d ~ /^\$(HOME|\{HOME\})(\/|$)/) }
+# resolve: the real path of a dir as the hook writes it; "" is the payload cwd.
+function resolve(d) {
+  if (d == "" || d == ".") return base
+  if (d == "~" || d == "$HOME" || d == "${HOME}") return home
+  if (substr(d, 1, 2) == "~/") return home substr(d, 2)
+  if (substr(d, 1, 6) == "$HOME/") return home substr(d, 6)
+  if (substr(d, 1, 8) == "${HOME}/") return home substr(d, 8)
+  if (substr(d, 1, 1) == "/") return d
+  return base "/" d
+}
+function shq(x,   parts, m, o, j) { m = split(x, parts, sq); o = parts[1]; for (j = 2; j <= m; j++) o = o sq "\\" sq sq parts[j]; return sq o sq }
+function exists(d) { return system("test -d " shq(resolve(d))) == 0 }
+# lose: the hook no longer knows the dir. The candidates are the payload cwd (written "."), every dir named so far and
+# the current one; a push is then blocked if any of them is on main or master (review of #5084).
+function lose() {
+  if (!pl) cands = LSEP "." named
+  if (cdir != "") cands = cands LSEP cdir
+  pl = 1
+}
+# A relative move on a lost dir moves every candidate.
+function movecands(t,   C, m, j, o) {
+  m = split(substr(cands, 2), C, LSEP); o = ""
+  for (j = 1; j <= m; j++) o = o LSEP join(C[j] == "." ? "" : C[j], t)
+  return o
+}
+# moveto: a cd or pushd to a target the hook can read. A missing dir fails and the shell stays, but the dir may be made
+# at run time: lose it. A relative move on a lost dir is not checked: it moves every candidate.
+function moveto(t) {
+  if ((!pl || t == "" || absolute(t)) && !exists(t == "" ? "~" : join(cdir, t))) { named = named LSEP join(cdir, t); lose(); return 0 }
+  if (t == "") { cdir = "~"; pl = 0; cands = ""; return 1 }
+  if (pl && !absolute(t)) cands = movecands(t)
+  cdir = join(cdir, t); named = named LSEP cdir
+  if (absolute(t)) { pl = 0; cands = "" }
+  return 1
+}
+# dirop: one cd, pushd, popd or dirs that surely runs in this shell.
+function dirop(q,   A, nw, verb, i, t, tmp, tl, nl) {
+  if (q ~ /^dirs([ \t]|$)/) { if (q ~ /[ \t]-[a-z]*c/) { nd = 0; sl = 0 } return }
+  nw = split(q, A, /[ \t]+/); verb = A[1]; i = 2
+  # popd: back to the dir under the top of the stack. On an empty stack it fails and the shell stays. `popd -n` and
+  # `popd +N` drop an entry without moving: the stack is lost. Any other popd form loses the dir too.
+  if (verb == "popd") {
+    if (nw == 1 || (nw == 2 && A[2] == "+0")) {
+      if (nd > 0) { cdir = dstack[nd]; tl = dlost[nd]; nd--; if (tl) lose(); else { pl = 0; cands = "" } }
+      else if (sl) lose()
+    } else if (nw == 2 && (A[2] == "-n" || A[2] ~ /^\+[0-9]+$/)) { nd = 0; sl = 1 }
+    else { nd = 0; sl = 1; lose() }
+    return
+  }
+  if (verb == "pushd") {
+    # A bare pushd swaps the top two (and fails on an empty stack). `pushd -n <dir>` adds <dir> under the top.
+    if (nw == 1) {
+      if (nd > 0) { tmp = cdir; tl = pl; nl = dlost[nd]; cdir = dstack[nd]; dstack[nd] = tmp; dlost[nd] = tl; if (nl) lose(); else { pl = 0; cands = "" } }
+      else if (sl) lose()
+      return
+    }
+    if (nw == 3 && A[2] == "-n") {
+      t = A[3]; nd++
+      if (unknown(t) || t == EMPTY) { dstack[nd] = ""; dlost[nd] = 1 }
+      else { dstack[nd] = join(cdir, t); dlost[nd] = pl && !absolute(t); named = named LSEP dstack[nd] }
+      return
+    }
+    # pushd +N and -N rotate the stack: the hook loses both.
+    if (A[2] ~ /^[+-]/ && A[2] != "--") { nd = 0; sl = 1; lose(); return }
+  }
+  if (verb == "cd") while (i <= nw && A[i] ~ /^-[LPe@]+$/) i++
+  if (i <= nw && A[i] == "--") i++
+  if (nw - i >= 1) return
+  t = (i <= nw) ? A[i] : ""
+  if (t == EMPTY) return
+  # `cd -` and a target the hook cannot expand lose the dir (review of #4873: `cd "$X" && git push`).
+  if (t == "-" || unknown(t)) { if (verb == "pushd") { nd++; dstack[nd] = cdir; dlost[nd] = pl } lose(); cdir = ""; return }
+  if (verb == "pushd") { tmp = cdir; tl = pl }
+  if (moveto(t) && verb == "pushd") { nd++; dstack[nd] = tmp; dlost[nd] = tl }
+}
 # pl: the hook does not know the current dir. sl: it does not know the stack. named: every dir the command named so far.
-BEGIN { cdir = ""; depth = 0; nd = 0; pl = 0; sl = 0; named = ""; SEP = "\034"; LSEP = "\036"; EMPTY = "\035" }
+# condpend: a dir op ran after `&&`; it holds while only `&&` follows, and a later `;` or `||` loses the dir.
+BEGIN {
+  cdir = ""; depth = 0; nd = 0; pl = 0; sl = 0; named = ""; cands = ""; condpend = 0
+  SEP = "\034"; LSEP = "\036"; EMPTY = "\035"; OP = "\037"; sq = sprintf("%c", 39)
+  base = ENVIRON["AW_PUSH_BASE"]; home = ENVIRON["HOME"]
+}
 {
+  if (condpend) { lose(); condpend = 0 }
+  lastsep = ";"
   s = $0
   gsub(/[0-9]*>&[0-9-]*/, " ", s)
   gsub(/&>/, ">", s)
   gsub(/\(/, "\n(\n", s)
   gsub(/\)/, "\n)\n", s)
-  gsub(/&&|\|\||;|\||&/, "\n", s)
+  # Each separator becomes its own piece, the byte 0x1f and the separator, so a dir op knows what is around it.
+  gsub(/&&/, "\n" OP "A\n", s); gsub(/\|\|/, "\n" OP "O\n", s); gsub(/;/, "\n" OP ";\n", s)
+  gsub(/\|/, "\n" OP "|\n", s); gsub(/&/, "\n" OP "&\n", s)
   n = split(s, P, "\n")
   for (k = 1; k <= n; k++) {
     p = P[k]; wrap = 0
+    if (substr(p, 1, 1) == OP) {
+      lastsep = substr(p, 2, 1)
+      if ((lastsep == ";" || lastsep == "O") && condpend) { lose(); condpend = 0 }
+      continue
+    }
     # A subshell ends with its `)`: the dir, the whole stack and both lost flags come back (review of #5084).
     if (p == "(") {
       depth++; stack[depth] = cdir; ndstack[depth] = nd; plstack[depth] = pl; slstack[depth] = sl
+      cstack[depth] = cands; cpstack[depth] = condpend
       for (j = 1; j <= nd; j++) { dsave[depth, j] = dstack[j]; lsave[depth, j] = dlost[j] }
       continue
     }
     if (p == ")") {
       if (depth > 0) {
         cdir = stack[depth]; nd = ndstack[depth]; pl = plstack[depth]; sl = slstack[depth]
+        cands = cstack[depth]; condpend = cpstack[depth]
         for (j = 1; j <= nd; j++) { dstack[j] = dsave[depth, j]; dlost[j] = lsave[depth, j] }
         depth--
       }
@@ -157,51 +253,19 @@ BEGIN { cdir = ""; depth = 0; nd = 0; pl = 0; sl = 0; named = ""; SEP = "\034"; 
     }
     q = p
     gsub(/[ \t]+[0-9]*>+[ \t]*[^ \t]+/, "", q)
-    if (q ~ /^dirs([ \t]|$)/) { if (q ~ /[ \t]-[a-z]*c/) { nd = 0; sl = 0 } continue }
-    if (q ~ /^(cd|pushd|popd)([ \t]|$)/) {
+    if (q ~ /^(cd|pushd|popd|dirs)([ \t]|$)/) {
       sub(/[ \t]+$/, "", q)
-      nw = split(q, A, /[ \t]+/); verb = A[1]; i = 2
-      # popd: back to the dir under the top of the stack. On an empty stack it fails and the shell stays. `popd -n` and
-      # `popd +N` drop an entry without moving: the stack is lost. Any other popd form loses the dir too.
-      if (verb == "popd") {
-        if (nw == 1 || (nw == 2 && A[2] == "+0")) {
-          if (nd > 0) { cdir = dstack[nd]; pl = dlost[nd]; nd-- }
-          else if (sl) pl = 1
-        } else if (nw == 2 && (A[2] == "-n" || A[2] ~ /^\+[0-9]+$/)) { nd = 0; sl = 1 }
-        else { nd = 0; sl = 1; pl = 1 }
-        continue
-      }
-      if (verb == "pushd") {
-        # A bare pushd swaps the top two (and fails on an empty stack). `pushd -n <dir>` adds <dir> under the top.
-        if (nw == 1) {
-          if (nd > 0) { tmp = cdir; tl = pl; cdir = dstack[nd]; pl = dlost[nd]; dstack[nd] = tmp; dlost[nd] = tl }
-          else if (sl) pl = 1
-          continue
-        }
-        if (nw == 3 && A[2] == "-n") {
-          t = A[3]; nd++
-          if (unknown(t) || t == EMPTY) { dstack[nd] = ""; dlost[nd] = 1 }
-          else { dstack[nd] = join(cdir, t); dlost[nd] = pl && !absolute(t); named = named LSEP dstack[nd] }
-          continue
-        }
-        # pushd +N and -N rotate the stack: the hook loses both.
-        if (A[2] ~ /^[+-]/ && A[2] != "--") { nd = 0; sl = 1; pl = 1; continue }
-      }
-      if (verb == "cd") while (i <= nw && A[i] ~ /^-[LPe@]+$/) i++
-      if (i <= nw && A[i] == "--") i++
-      if (nw - i >= 1) continue
-      t = (i <= nw) ? A[i] : ""
-      if (t == EMPTY) continue
-      if (verb == "pushd") { nd++; dstack[nd] = cdir; dlost[nd] = pl }
-      # A bare cd goes to $HOME. `cd -` and a target the hook cannot expand lose the dir (review of #4873:
-      # `cd "$X" && git push`).
-      if (t == "") { cdir = "~"; pl = 0 }
-      else if (t == "-" || unknown(t)) { cdir = ""; pl = 1 }
-      else { cdir = join(cdir, t); if (absolute(t)) pl = 0; named = named LSEP cdir }
+      # A dir op in a pipe or in the background runs in a subshell: the shell never moves (review of #5084).
+      nx = (k < n && substr(P[k + 1], 1, 1) == OP) ? substr(P[k + 1], 2, 1) : ""
+      if (lastsep == "|" || nx == "|" || nx == "&") continue
+      dirop(q)
+      # After `||` it may not run at all; after `&&` it ran if the commands chained to it by `&&` run.
+      if (lastsep == "O") lose()
+      else if (lastsep == "A") condpend = 1
       continue
     }
     if (p !~ /^git[ \t]/) continue
-    r = substr(p, 4); dir = cdir; gd = ""; lost = pl
+    r = substr(p, 4); dir = cdir; gd = ""; lost = pl; pc = cands
     for (;;) {
       sub(/^[ \t]+/, "", r)
       if (!match(r, /^[^ \t]+/)) break
@@ -211,14 +275,14 @@ BEGIN { cdir = ""; depth = 0; nd = 0; pl = 0; sl = 0; named = ""; SEP = "\034"; 
       if (w == "-C" || w == "-c" || w ~ /^--(git-dir|work-tree|namespace|config-env|super-prefix|attr-source)$/) {
         sub(/^[ \t]+/, "", r); a = ""
         if (match(r, /^[^ \t]+/)) { a = substr(r, 1, RLENGTH); r = substr(r, RLENGTH + 1) }
-        if (w == "-C") { dir = join(dir, a); if (absolute(a)) lost = 0 }
+        if (w == "-C") { if (lost && !absolute(a)) { save = cands; cands = pc; pc = movecands(a); cands = save } dir = join(dir, a); if (absolute(a)) lost = 0 }
         if (w == "--git-dir") gd = unknown(a) ? "" : a
       } else if (w ~ /^--git-dir=/) {
         a = substr(w, 11); gd = unknown(a) ? "" : a
       }
     }
     # A lost dir carries every dir the command named, so the push is judged against each of them (fail closed).
-    if (r ~ /^push([ \t]|$)/) { gsub(/\t/, " ", r); gsub(EMPTY, "", r); print "git " r SEP dir SEP gd SEP (lost ? "lost" named : "") }
+    if (r ~ /^push([ \t]|$)/) { gsub(/\t/, " ", r); gsub(EMPTY, "", r); print "git " r SEP dir SEP gd SEP (lost ? "lost" substr(pc, 2) : "") }
   }
 }')
 [ -n "$PUSHES" ] || exit 0
@@ -239,8 +303,6 @@ fi
 # Handles: git push, git push origin, git push --tags, git push -u origin (each as its own command, so
 # `git push && echo done` counts)
 # The branch is the one of the directory the push runs in (see the order above), never just the hook's own.
-BASE=$(printf '%s\n' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null) || true
-if [ -z "$BASE" ] || [ ! -d "$BASE" ]; then BASE="$PWD"; fi
 # resolve_dir <dir> <base>: sets RESOLVED. Empty is <base>; `~`, `$HOME` and `${HOME}` are expanded, alone or with a path;
 # a relative directory is read against <base>.
 resolve_dir() {
@@ -276,7 +338,7 @@ while IFS=$'\034' read -r cmd dir gitdir named; do
     if [ "$CURRENT_BRANCH" != "main" ] && [ "$CURRENT_BRANCH" != "master" ] && [ -n "$named" ] && [ -z "$gitdir" ]; then
       # Field 4 is `lost`, then each named dir after the byte 0x1e; an empty candidate is the payload cwd.
       IFS=$'\036' read -r -a CANDIDATES <<<"${named#lost}"
-      for cand in "${CANDIDATES[@]}" ""; do
+      for cand in "${CANDIDATES[@]}"; do
         resolve_dir "$cand" "$BASE"; branch_of "$RESOLVED" ""
         if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then break; fi
       done
