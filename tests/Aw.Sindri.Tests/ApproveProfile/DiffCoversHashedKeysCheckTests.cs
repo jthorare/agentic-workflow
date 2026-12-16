@@ -61,6 +61,8 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("review.projects", _approved with { Review = new PrReviewSettings(Projects: [new PrReviewProject("prj_1", Repos: ["acme/api"])]) }),
             ("todo.obsidian.vault", _approved with { Todo = new TodoSettings(new TodoObsidianSettings(Vault: "notes")) }),
             ("todo.obsidian.note", _approved with { Todo = new TodoSettings(new TodoObsidianSettings(Note: "Todo.md")) }),
+            ("worktrees.strategy", _approved with { Worktrees = new WorktreeSettings(Strategy: WorktreeSettings.Clove) }),
+            ("worktrees.root", _approved with { Worktrees = new WorktreeSettings(Root: "~/repos/aw-wt") }),
             ("workflow.scoping.historyWindow", _approved with { Workflow = new WorkflowSettings(Scoping: new ScopingSettings(new HistoryWindowSettings(Since: "2026-01-01"))) }),
             ("workflow.poll.intervalSeconds", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(IntervalSeconds: 60)) }),
             ("workflow.poll.catchUpPages", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(CatchUpPages: 5)) }),

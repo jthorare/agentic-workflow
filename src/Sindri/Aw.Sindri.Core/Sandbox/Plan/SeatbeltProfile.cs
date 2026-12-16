@@ -104,6 +104,11 @@ public static class SeatbeltProfile
         var denied = done.Exists(d => d.Mount.Kind is PlanMountKind.Deny or PlanMountKind.Tmpfs && Under(path, d.Path));
         var writable = done.Exists(d => d.Mount.Kind is PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir or PlanMountKind.State && Under(path, d.Path));
         var rules = Rules(mount.Kind, target, denied, writable);
+        if (writable && mount.Kind == PlanMountKind.ReadOnly && path.EndsWith("/.git", StringComparison.Ordinal))
+        {
+            rules.Add($"(deny file-write-unlink (literal \"{Escape(path)}\"))");   // why: a standalone clone's git metadata can't be renamed away from under its read-only rule ('mv .git .git.bak')
+        }
+
         if (rules.Count == 0)
         {
             return;
