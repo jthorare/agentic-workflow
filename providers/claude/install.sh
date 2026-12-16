@@ -395,10 +395,8 @@ claude_retire_marketplaces() {
       [ -n "$p" ] || continue
       case "$skip" in *" $p "*) ;; *) used="$p" ;; esac
     done < <(
-      for f in "$settings" "$installed"; do
-        [ -f "$f" ] || continue
-        jq -r --arg s "@$m" '((.enabledPlugins // .plugins // {}) | keys[] | select(endswith($s)))' "$f" 2>/dev/null
-      done
+      [ -f "$settings" ] && jq -r --arg s "@$m" '((.enabledPlugins // {}) | keys[] | select(endswith($s)))' "$settings" 2>/dev/null
+      [ -f "$installed" ] && jq -r --arg s "@$m" '((.plugins // {}) | keys[] | select(endswith($s)))' "$installed" 2>/dev/null
       for d in "$CLAUDE_DIR/plugins/cache/$m"/*/; do
         [ -d "$d" ] || continue
         d="${d%/}"; printf '%s@%s\n' "${d##*/}" "$m"
@@ -417,6 +415,9 @@ claude_retire_marketplaces() {
         echo "  WARN: marketplace $m: claude plugins marketplace remove failed; its extraKnownMarketplaces entry is kept (non-fatal)"
         continue
       fi
+    fi
+    if [ "$in_cli" = "1" ] && ! aw_has claude; then
+      echo "  note: marketplace $m: no claude on PATH, so its known_marketplaces.json entry stays; only the extraKnownMarketplaces entry goes"
     fi
     # The CLI may have removed the entry already; read it again.
     if [ -f "$settings" ] && jq -e --arg m "$m" '(.extraKnownMarketplaces // {}) | has($m)' "$settings" &>/dev/null; then
