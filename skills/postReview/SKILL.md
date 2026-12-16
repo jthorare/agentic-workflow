@@ -65,7 +65,7 @@ If the commit is not in the clone, pass `--hunks none` in Step 3. Every inline f
 ```bash
 bash "$S/scripts/post-review.sh" hunks "$R/{number}.diff" > "$R/{number}.hunks.tsv"
 EVIDENCE=$(bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/proof" --record evidence.md --pr {number} \
-  --branch "$(jq -r .headRefName "$R/{number}.pr.json")" --head "$(jq -r .headRefOid "$R/{number}.pr.json")")
+  --branch "$(jq -r '.headRefName // ""' "$R/{number}.pr.json")" --head "$(jq -r '.headRefOid // ""' "$R/{number}.pr.json")")
 EVIDENCE=${EVIDENCE:+$EVIDENCE/evidence.md}
 bash "$S/scripts/post-review.sh" build --state "$R/{number}.json" --pr "$R/{number}.pr.json" \
   --hunks "$R/{number}.hunks.tsv" --viewer {login} $RC \

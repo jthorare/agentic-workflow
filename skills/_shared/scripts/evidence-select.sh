@@ -19,7 +19,8 @@
 #       its fields are the lines of its front matter (a first line "---" up to the next "---"), and the newest file
 #       wins, not the newest folder. A field name matches in any case and may be indented; quotes and backticks
 #       around a value are dropped; `head:` ends at the first space, comma, semicolon or "(". An empty `pr:` is null.
-#       A file with no front matter, or front matter that never closes, belongs to no PR.
+#       The first line of a repeated field wins. A file with no front matter, or front matter that never closes,
+#       belongs to no PR.
 #
 #   evidence-select.sh stamp [--cwd <dir>]
 #       Print the three fields for a record written from this checkout, one JSON object on one line:
@@ -72,6 +73,24 @@ front_matter() {
       | map({(.k): (if .k == "pr" and .v == "" then null else .v end)}) | add // {}'
 }
 
+# belongs PR BRANCH HEAD: read one record (a JSON document) on stdin; succeed when it belongs to the PR.
+belongs() {
+  jq -e --arg num "$1" --arg branch "$2" --arg head "$3" '
+    def text: if type == "string" then . elif type == "number" then tostring else "" end;
+    def trimmed: text | gsub("^\\s+|\\s+$"; "");
+    if type != "object" then false
+    elif has("pr") and .pr != null then
+      (.pr | trimmed | sub("/+$"; "")
+        | if test("/pull/[0-9]+$") then sub("^.*/pull/"; "") else sub("^#"; "") end) as $n
+      | $num != "" and $n == $num
+    else
+      (.branch | trimmed) as $b
+      | (.head | trimmed | ascii_downcase) as $h
+      | ($branch != "" and $b == $branch)
+        or (($h | test("^[0-9a-f]{7,}$")) and ($head | ascii_downcase | startswith($h)))
+    end' > /dev/null 2>&1
+}
+
 cmd="${1:-}"
 [ $# -eq 0 ] || shift
 case "$cmd" in
@@ -103,10 +122,6 @@ case "$cmd" in
     [ -n "$pr$branch$head" ] || usage
     need_jq
     [ -d "$root" ] || exit 0
-    if [ -n "$record" ]; then
-      tmp="$(mktemp "${TMPDIR:-/tmp}/evidence-select.XXXXXX")" || exit 1
-      trap 'rm -f "$tmp"' EXIT
-    fi
     # Newest first. `ls` fails when the root holds no folder: that is "nothing to attach".
     if [ -n "$record" ]; then
       found="$(ls -1t "$root"/*/"$record" 2> /dev/null || true)"
@@ -118,31 +133,17 @@ case "$cmd" in
       if [ -n "$record" ]; then
         [ -f "$d" ] || continue
         f="$d"; d="${d%/*}"
-        front_matter "$f" > "$tmp" || continue
-        f="$tmp"
+        # On a pipe, so pick writes no file. A file with no front matter gives no fields, which belongs to no PR.
+        front_matter "$f" | belongs "$pr" "$branch" "$head" || continue
       else
         d="${d%/}"
         f="$d/pack.json"
         [ -f "$f" ] || f="$d/comparison-report.json"
         [ -f "$f" ] || continue
+        belongs "$pr" "$branch" "$head" < "$f" || continue
       fi
-      if jq -e --arg num "$pr" --arg branch "$branch" --arg head "$head" '
-          def text: if type == "string" then . elif type == "number" then tostring else "" end;
-          def trimmed: text | gsub("^\\s+|\\s+$"; "");
-          if type != "object" then false
-          elif has("pr") and .pr != null then
-            (.pr | trimmed | sub("/+$"; "")
-              | if test("/pull/[0-9]+$") then sub("^.*/pull/"; "") else sub("^#"; "") end) as $n
-            | $num != "" and $n == $num
-          else
-            (.branch | trimmed) as $b
-            | (.head | trimmed | ascii_downcase) as $h
-            | ($branch != "" and $b == $branch)
-              or (($h | test("^[0-9a-f]{7,}$")) and ($head | ascii_downcase | startswith($h)))
-          end' "$f" > /dev/null 2>&1; then
-        printf '%s\n' "$d"
-        exit 0
-      fi
+      printf '%s\n' "$d"
+      exit 0
     done <<< "$found"
     ;;
 

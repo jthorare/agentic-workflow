@@ -39,7 +39,8 @@ put() {
   printf '%s\n' "$@" > "$P/$slug/evidence.md"
   touch -t "$stamp" "$P/$slug/evidence.md"
 }
-# evidence_for <pr.json>: the evidence.md Step 3 attaches, the way Step 3 asks for it.
+# evidence_for <pr.json>: the evidence.md Step 3 attaches, the way Step 3 asks for it: the same jq filters for the
+# branch and the head (a row under "the skill text" holds SKILL.md to them).
 evidence_for() {
   local dir
   dir="$(bash "$SEL" pick --root "$P" --record evidence.md --pr "$(jq -r '.number // ""' "$1")" \
@@ -88,6 +89,14 @@ put new 202611020900 --- "pr: 4987" --- "# New run"
 put other 202612150900 "${OTHER[@]}"
 expect "0 $P/new/evidence.md" "two files of this PR: the newer one"
 
+# The folder mtimes are the other way round: a pick by the newest folder would print a.
+new_proof
+put a 202611010900 --- "pr: 4987" --- "# Older file, newer folder"
+put b 202611020900 --- "pr: 4987" --- "# Newer file, older folder"
+touch -t 202612010900 "$P/b"
+touch -t 202612150900 "$P/a"
+expect "0 $P/b/evidence.md" "two files of this PR: the newest file wins, not the newest folder"
+
 new_proof
 put "ph1 due soon" 202611010900 --- "pr: 4987" --- "# Spaces"
 expect "0 $P/ph1 due soon/evidence.md" "a stage folder with spaces in its name"
@@ -117,6 +126,10 @@ expect "0 " "an uppercase PR: naming another PR wins over a matching branch"
 new_proof
 put a 202611010900 --- "  pr: 4111" "branch: feat/mine" --- "# indented pr: names another PR"
 expect "0 " "an indented pr: naming another PR wins over a matching branch"
+
+new_proof
+put a 202611010900 --- "branch: other" "branch: feat/mine" --- "# branch: twice"
+expect "0 " "a repeated branch: the first line wins, so a matching second line is no match"
 
 new_proof
 put a 202611010900 --- "pr: 49870" --- "# Longer number"
@@ -156,6 +169,12 @@ for args in "--record pack.json" "--record" "--record evidence.md"; do
   want=2; [ "$args" = "--record evidence.md" ] && want=0
   [ "$rc" = "$want" ] && ok "pick $args exits $want" || fail "pick $args: rc=$rc"
 done
+put a 202611010900 --- "pr: 4987" --- "# Mine"
+rc=0; bash "$SEL" pick --root "$P" --record evidence.md --pr "" --branch "" --head "" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] && ok "pick --record evidence.md with --pr, --branch and --head all empty is usage exit 2" || fail "pick --record evidence.md, nothing known: rc=$rc"
+printf '{"reviews": []}\n' > "$TMPROOT/empty.pr.json"
+got="$(rc=0; out="$(evidence_for "$TMPROOT/empty.pr.json" 2>/dev/null)" || rc=$?; printf '%s %s' "$rc" "$out")"
+[ "$got" = "2 " ] && ok "a PR file with no number, branch or head is usage exit 2, never the text null" || fail "a PR file with no fields: got '$got'"
 rc=0; bash "$SCRIPT" evidence --proof-dir "$P" --pr "$PR" >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] && ok "post-review.sh has no evidence subcommand left (usage exit 2)" || fail "post-review.sh evidence: rc=$rc"
 
@@ -210,6 +229,7 @@ case "$body" in *"Proved at"*) fail "a file with no head: got the older-head lin
 echo "the skill text"
 if grep -qF 'ls -1t "$AW_DIR"/proof' "$SKILL"; then fail "SKILL.md still picks the newest proof/*/evidence.md"; else ok "SKILL.md no longer picks the newest proof/*/evidence.md"; fi
 if grep -qE 'evidence-select\.sh" pick --root "\$AW_DIR/proof" --record evidence\.md ' "$SKILL"; then ok "SKILL.md asks the shared selector for the evidence"; else fail "SKILL.md does not call evidence-select.sh pick --record evidence.md"; fi
+if grep -qF -- "--branch \"\$(jq -r '.headRefName // \"\"' " "$SKILL" && grep -qF -- "--head \"\$(jq -r '.headRefOid // \"\"' " "$SKILL"; then ok "Step 3 reads the branch and the head with // \"\", like evidence_for"; else fail "Step 3 does not read headRefName and headRefOid with // \"\""; fi
 if grep -q 'post-review\.sh" evidence' "$SKILL"; then fail "SKILL.md still calls post-review.sh evidence"; else ok "SKILL.md no longer calls post-review.sh evidence"; fi
 if grep -qE 'gh pr view .*--json [a-zA-Z,]*headRefName' "$SKILL"; then ok "Step 2 saves the PR's head branch"; else fail "Step 2's gh pr view does not ask for headRefName"; fi
 
