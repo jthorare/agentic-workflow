@@ -101,14 +101,18 @@ own_scripts() {
     my $id = qr{[A-Za-z_][A-Za-z0-9_]*};
     my $fold = sub { my $p = shift; 1 while $p =~ s{/[^/.][^/]*/\.\.(?=/|$)}{}; $p };
     my $own = sub { my $p = shift; $p eq "$tkraw/$dir" || index($p, "$tkraw/$dir/") == 0 };
-    # val: every NAME set straight to a toolkit path; then one level of NAME="$OTHER/<path>".
+    # val: every value of every NAME set straight to a toolkit path; then one level of NAME="$OTHER/<path>". A NAME keeps
+    # all its values: it counts when any of them is under DIR, so a second assignment elsewhere never hides a run.
     my (%val, %via);
-    $val{$1} = $fold->($tkraw . ($2 // "")) while $all =~ m{(?<![A-Za-z0-9_])($id)="?$tk(/$path)?(?![A-Za-z0-9_./-])}g;
+    push @{$val{$1}}, $fold->($tkraw . ($2 // "")) while $all =~ m{(?<![A-Za-z0-9_])($id)="?$tk(/$path)?(?![A-Za-z0-9_./-])}g;
     while ($all =~ m{(?<![A-Za-z0-9_])($id)="?\$\{?($id)\}?"?(/$path)(?![A-Za-z0-9_./-])}g) {
-      $via{$1} = $fold->("$val{$2}$3") if exists $val{$2} && !exists $val{$1};
+      my ($n, $o, $tail) = ($1, $2, $3);
+      push @{$via{$n}}, map { $fold->("$_$tail") } @{$val{$o}} if exists $val{$o} && !exists $val{$n};
     }
+    my %vals;
+    for my $h (\%val, \%via) { push @{$vals{$_}}, @{$h->{$_}} for keys %$h; }
     my %vars = (S => 1);
-    for my $h (\%val, \%via) { $own->($h->{$_}) and $vars{$_} = 1 for keys %$h; }
+    for my $n (keys %vals) { $vars{$n} = 1 if grep { $own->($_) } @{$vals{$n}}; }
     my (%seen, @order);
     my $add = sub { my ($f, $k) = @_; return if $seen{$k}; $seen{$k} = $f; push @order, $k; };
     for my $f (@files) {
@@ -118,10 +122,13 @@ own_scripts() {
       }
       $add->($f, "$dir\t$1") while $text =~ m{$tk/\Q$dir\E/$rel}g;
       # the full path through a variable that holds a folder above DIR
-      for my $name (sort grep { !$vars{$_} } keys %val) {
+      for my $name (sort grep { !$vars{$_} } keys %vals) {
         while ($text =~ m{\$\{?$name\}?"?/$rel}g) {
-          my $p = $fold->("$val{$name}/$1");
-          $add->($f, "$dir\t" . substr($p, length("$tkraw/$dir/"))) if index($p, "$tkraw/$dir/") == 0;
+          my $r = $1;
+          for my $v (@{$vals{$name}}) {
+            my $p = $fold->("$v/$r");
+            $add->($f, "$dir\t" . substr($p, length("$tkraw/$dir/"))) if index($p, "$tkraw/$dir/") == 0;
+          }
         }
       }
     }

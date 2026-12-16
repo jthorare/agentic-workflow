@@ -166,6 +166,21 @@ expect_no_out "the _shared script is not a finding" 'repo-slug\.sh'
 T="$(planted via-two-levels "$SET_TK"$'\n''X="$TK/skills"'$'\n''Y="$X/demo"'$'\n''bash "$Y/scripts/run.sh"')"
 check "$T"; expect_rc "two levels of variables are not followed" 0
 
+# A variable through one other variable that holds a folder above the skill: the full-path spelling (review of #5072).
+T="$(planted via-folder-above "$SET_TK"$'\n''X="$TK/skills"'$'\n''bash "$X/demo/scripts/run.sh" go')"
+check "$T"; expect_rc "a variable through another one that holds a folder above the skill, without the call, fails" 1
+expect_out "the script is named by its path under the skill" '^skills/demo/SKILL\.md: runs skills/demo/scripts/run\.sh but .* call names scripts/run\.sh'
+
+# A name set twice keeps both values: a second assignment to another skill never hides a run (review of #5072).
+T="$(planted two-values 'SKILL="'"$TK"'/skills/demo"'$'\n''bash "$SKILL/scripts/run.sh" go')"
+mkdir -p "$T/skills/demo/references"
+printf 'SKILL="%s/skills/other"\n' "$TK" > "$T/skills/demo/references/other.md"
+check "$T"; expect_rc "a name set again in a reference file still counts its run in SKILL.md" 1
+expect_out "the run is named" '^skills/demo/SKILL\.md: runs \$SKILL/scripts/run\.sh but .* call names scripts/run\.sh'
+
+T="$(planted two-values-one-file 'X="'"$TK"'/skills/demo/scripts"'$'\n''bash "$X/run.sh" go'$'\n''X="'"$TK"'/skills/other/scripts"')"
+check "$T"; expect_rc "a name set again later in SKILL.md still counts the earlier run" 1
+
 # The call lives in SKILL.md; a reference file runs a script through the variable SKILL.md set.
 T="$(planted ref-no-call "$SET_SCRIPTS"$'\n''bash "'"$TK"'/skills/_shared/require-scripts.sh" "$SCRIPTS" proof.sh || exit 3'$'\n''bash "$SCRIPTS/proof.sh" 1')"
 mkdir -p "$T/skills/demo/references"
