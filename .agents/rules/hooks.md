@@ -75,7 +75,7 @@ All hook scripts live in `config/hooks/`:
 |------|------|---------|
 | `block-destructive.sh` | PreToolUse | `Bash` |
 | `block-push-main.sh` | PreToolUse | `Bash` |
-| `block-worktree-add.sh` | PreToolUse | `Bash` |
+| `block-worktree-add.sh` | PreToolUse | `Bash`; Claude Code also `EnterWorktree\|Agent` (denies EnterWorktree without `path` and Agent with `isolation: "worktree"` in a Sindri-profiled repo; Codex, Cursor and Antigravity have no such tools) |
 | `detect-secrets.sh` | PreToolUse | `Bash` |
 | `rtk-rewrite.sh` | PreToolUse | `Bash` |
 | `git-context.sh` | SessionStart | — |

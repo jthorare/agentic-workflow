@@ -1,0 +1,1 @@
+{"skill":"addressReview","pr":77,"fixed":1,"remaining":1,"waiting":"parseInt(\"1.5\",10) returns 1: round it or reject it?","artifacts":[],"summary":"corr-1 waits on a product call"}

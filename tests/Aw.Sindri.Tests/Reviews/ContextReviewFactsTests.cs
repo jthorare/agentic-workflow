@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json;
+using Aw.Connectors.Core;
 using Aw.Connectors.Core.GitHub;
 using Aw.Connectors.Features;
 using Aw.Connectors.Infrastructure.GitHub;
@@ -21,6 +23,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.ReviewListFacts;
 using Aw.Sindri.Host.IndexSources;
 using Aw.Sindri.Tests.Workflow.Blocks.Input;
@@ -106,9 +109,36 @@ public sealed class ContextReviewFactsTests
         Assert.Equal(("feat/x", false), (pull.HeadRef, pull.Mergeable));
     }
 
+    /// <summary>
+    /// #5068: GitHub's status travels GitHubClient -> the connector -> ConnectorFeed.Pull -> the tick's code (RecordFeedSync.Note, read back as SourceProgress.LastCode by IndexSync.Progress,
+    /// IndexSyncLastTickStoreTests) -> the review list's github source, unchanged: a 401 is AW-CONNECTORS-002 (sign-in), a 502 is AW-CONNECTORS-006 (not answering).
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, true)]
+    [InlineData(HttpStatusCode.BadGateway, false)]
+    public async Task GitHubs_status_reaches_the_review_list_as_the_connectors_code(HttpStatusCode status, bool signIn)
+    {
+        await Approve();
+        using var caller = _h.Callers.EnterService("reviews-test");
+        var server = new FakeGitHubServer().ScriptStatus(status);
+        var reader = new GitHubClient(new HttpClient(server), new GitHubClientSettings(), new PublicHost(), TimeProvider.System);
+        var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton<IGitHubReader>(reader).AddConnectorsFeatures().BuildServiceProvider();
+        var settings = GitHubSettings.Create(["acme/api"], token: null, host: null, allowPrivateHost: false, commentCap: null).Value;
+        var connector = provider.GetRequiredService<IGitHubConnectorFactory>().Create(settings, reader, TimeSpan.FromDays(30));
+        var feed = new ConnectorFeed(SourceId.From("github"), connector, new ProfileRepoMap(["acme/api"], [ContextRepoName.From("api")]).Place);
+
+        var pulled = await feed.Pull(new RecordPull(After: null, Limit: 50, NotBefore: null), Ct);
+        Assert.True(pulled.IsError);
+        _context.Progress = [Source("github", usable: false, pulled.Error.Code)];
+        var github = (await Facts().Read(Ct)).Value.Github!;
+
+        Assert.Equal(signIn ? ConnectorsErrors.Unauthorized.Code : ConnectorsErrors.BadReply.Code, github.LastCode);
+        Assert.Equal(signIn, ReviewConnectRules.IsSignInCode(github.LastCode));
+    }
+
     private sealed class PublicHost : IHostResolver
     {
-        public ValueTask<IReadOnlyList<System.Net.IPAddress>> Resolve(string host, CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<System.Net.IPAddress>>([System.Net.IPAddress.Parse("140.82.112.5")]);
+        public ValueTask<IReadOnlyList<IPAddress>> Resolve(string host, CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<IPAddress>>([IPAddress.Parse("140.82.112.5")]);
     }
 
     private sealed class FakeNow(DateTimeOffset now) : TimeProvider

@@ -298,6 +298,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
+6. Keep a rule conflict as its own finding. A `suggestion` whose `summary` starts with `[rule-conflict]` keeps that tag
+   and the rule's `path:line` through every merge (`reviewer-prompt.md` "Precedence when rules and practice disagree").
+   Merge it with no other finding, and never fold it into the body of the finding it explains.
 
 ### Sub-skill dispatch
 
@@ -371,7 +374,8 @@ total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit` and `outcome`.
+   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`,
+   `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 
@@ -397,6 +401,10 @@ Findings ({count}, {cut} cut by the cap of 8):
 Run /postReview to publish comments to GitHub.
 Run /addressReview to start implementing fixes.
 ```
+
+Print each finding as one line, exactly `[<severity>] <id>: <summary>`, in the sorted order. Never reword it into
+prose, a heading or a bold label such as `**Finding (1, blocking):**`. A `[rule-conflict]` finding prints as
+`[suggestion] <id>: [rule-conflict] <path:line> ...`, the tag and the rule's `path:line` kept.
 
 On `unchanged`, the report says "Diff unchanged since run {n} (same patch-id): no reviewer ran." and lists the kept
 findings.

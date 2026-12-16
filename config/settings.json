@@ -58,6 +58,15 @@
         ]
       },
       {
+        "matcher": "EnterWorktree|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/block-worktree-add.sh"
+          }
+        ]
+      },
+      {
         "matcher": ".*",
         "hooks": [
           {
