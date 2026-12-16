@@ -700,6 +700,22 @@ test_claude_prune_removes_the_retired_marketplace() {
   echo "$out" | has "marketplace compound-engineering-plugin: kept (other@compound-engineering-plugin is still on this box)" || fail "a marketplace in use should stay: $out"
   jq 'del(.plugins["other@compound-engineering-plugin"])' "$installed" >"$SANDBOX/ip.json"; mv "$SANDBOX/ip.json" "$installed"
 
+  # #5088: a user plugin that is only enabled in settings.json keeps it, and so does one that is only cached.
+  cp "$s" "$SANDBOX/s.bak"
+  jq '.enabledPlugins["mine@compound-engineering-plugin"] = true' "$SANDBOX/s.bak" >"$s"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  echo "$out" | has "marketplace compound-engineering-plugin: kept (mine@compound-engineering-plugin" || fail "an enabled-only plugin should keep the marketplace: $out"
+  cp "$SANDBOX/s.bak" "$s"
+  mkdir -p "$cache/compound-engineering-plugin/cached-only/1.0.0"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  echo "$out" | has "marketplace compound-engineering-plugin: kept (cached-only@compound-engineering-plugin" || fail "a cached-only plugin should keep the marketplace: $out"
+  rm -rf "$cache/compound-engineering-plugin/cached-only"
+  # installed_plugins.json's top-level .plugins is not read from settings.json, and .enabledPlugins not from installed.
+  jq 'del(.enabledPlugins) | .plugins = {"x@compound-engineering-plugin": true}' "$SANDBOX/s.bak" >"$s"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  ! echo "$out" | has "x@compound-engineering-plugin" || fail "settings.json .plugins must not count: $out"
+  cp "$SANDBOX/s.bak" "$s"
+
   # The prune (the stub does not edit installed_plugins.json, so drop the entry the CLI would).
   cat >"$bin/claude" <<SH
 #!/usr/bin/env bash
@@ -744,7 +760,7 @@ test_codex_and_cursor_prune_only_listed_plugins() {
   local cx="$HOME/.codex/plugins/cache/openai-curated-remote" cu="$HOME/.cursor/plugins/cache" out n
   mkdir -p "$cx/work-pets/1" "$cx/sites" "$cx/visualize" "$cx/github" "$HOME/.codex/plugins/cache/codex-warp/warp" \
     "$cu/finance/1" "$cu/public/finance" "$cu/public/pstack" "$cu/public/github" "$cu/public/my-plugin" "$cu/team/team-skills" \
-    "$cu/github/github" "$cu/github/other-plugin"
+    "$cu/github/github" "$cu/github/other-plugin" "$cu/finance/github"
   printf '[plugins."sites@openai-curated-remote"]\nenabled = true\n' >"$HOME/.codex/config.toml"
   [ -z "$(codex_prune_plugins; cursor_prune_plugins)" ] || fail "without --prune-plugins nothing should print"
   [ -d "$cx/work-pets" ] && [ -d "$cu/public/finance" ] || fail "without --prune-plugins nothing should be removed"
@@ -767,11 +783,28 @@ test_codex_and_cursor_prune_only_listed_plugins() {
   [ -d "$cu/github/other-plugin" ] && [ -d "$cu/finance/1" ] || fail "cursor: a directory directly under cache/ was removed"
   [ ! -e "$cu/github/github" ] || fail "cursor: github/github is a listed plugin one directory down and must go"
   echo "$out" | has "note: $cu/github is kept" || fail "cursor: the kept top-level directory should be named: $out"
+  # #5088: a listed name used as a marketplace directory is not searched for another listed plugin.
+  [ -d "$cu/finance/github" ] || fail "cursor: finance/github was removed: finance is not the github plugin's marketplace"
   rm -f "$HOME/.codex/config.toml"
   out="$(AW_PRUNE_PLUGINS=1 codex_prune_plugins; AW_PRUNE_PLUGINS=1 cursor_prune_plugins)"
   ! echo "$out" | has "removed" || fail "second prune should remove nothing: $out"
+  ! echo "$out" | has "note:" || fail "second prune should print no kept note: $out"
   teardown_env
   echo "PASS: test_codex_and_cursor_prune_only_listed_plugins"
+}
+
+# Review of #5116: a marketplace symlinked into the cache (a local one under development) is never followed: the
+# prune must not reach outside the cache.
+test_cursor_prune_skips_a_symlinked_marketplace() {
+  setup_env
+  local cu="$HOME/.cursor/plugins/cache" outside="$HOME/outside"
+  mkdir -p "$cu" "$outside/github" "$outside/finance"
+  ln -s "$outside" "$cu/foo"
+  AW_PRUNE_PLUGINS=1 cursor_prune_plugins >/dev/null
+  [ -d "$outside/github" ] && [ -d "$outside/finance" ] || fail "cursor: the prune followed a symlinked marketplace out of the cache"
+  [ -L "$cu/foo" ] || fail "cursor: the symlinked marketplace itself was removed"
+  teardown_env
+  echo "PASS: test_cursor_prune_skips_a_symlinked_marketplace"
 }
 
 test_links_managed_and_bootstrap_then_is_idempotent
@@ -800,3 +833,4 @@ test_claude_prune_keeps_a_plugin_whose_uninstall_fails
 test_claude_prune_removes_the_retired_marketplace
 test_claude_swift_lsp_is_macos_only
 test_codex_and_cursor_prune_only_listed_plugins
+test_cursor_prune_skips_a_symlinked_marketplace

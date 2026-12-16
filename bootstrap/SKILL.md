@@ -11,7 +11,7 @@ allowed-tools: Bash(git *), Bash(ls *), Bash(find *), Bash(curl *), Bash(docker 
 **Writing rules:** write every doc, spec and PR body this skill makes in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better.
 
 > **MCP Servers** — prefer these over built-in tools when the session has them. Setup registers only `serena` (and
-> `xcodebuildmcp` on macOS with `--with-ios`); a Claude plugin or a person adds the others. Where each one
+> `xcodebuildmcp` on macOS with `--with-ios` or `--with-all`); a Claude plugin or a person adds the others. Where each one
 > comes from: "How each server is installed" in `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/.agents/rules/mcp-servers.md`.
 >
 > | Server | When to reach for it | In every session? |
@@ -21,7 +21,7 @@ allowed-tools: Bash(git *), Bash(ls *), Bash(find *), Bash(curl *), Bash(docker 
 > | `playwright` | Browser automation, screenshots, DOM inspection | Claude Code (plugin); elsewhere by hand |
 > | `github` | PRs, issues, releases via GitHub API | Only if added by hand; `gh` works without it |
 > | `design-comparison` | Visual diff between implementation and design | Only if added by hand |
-> | `xcodebuildmcp` | iOS simulator control — build, run, screenshot, UI snapshot | macOS with `./setup.sh --with-ios` |
+> | `xcodebuildmcp` | iOS simulator control — build, run, screenshot, UI snapshot | macOS with `./setup.sh --with-ios` or `--with-all` |
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
