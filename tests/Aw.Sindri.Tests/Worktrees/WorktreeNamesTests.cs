@@ -26,9 +26,27 @@ public sealed class WorktreeNamesTests
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, WorktreeNames.CheckBranch(branch)?.Code);
 
     [Theory]
+    [InlineData("origin/main")]
+    [InlineData("origin/feat/x")]
+    [InlineData("Origin/main")]
+    [InlineData("refs/heads/x")]
+    [InlineData("heads/main")]
+    [InlineData("remotes/origin/main")]
+    [InlineData("tags/v1")]
+    [InlineData("HEAD")]
+    [InlineData("head")]
+    [InlineData("@")]
+    public void A_branch_that_git_could_read_as_another_ref_is_refused(string branch) =>
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, WorktreeNames.CheckBranch(branch)?.Code);
+
+    [Theory]
     [InlineData("feat/login")]
     [InlineData("fix-12_a.b")]
     [InlineData("boards/worktree")]
+    [InlineData("original/x")]
+    [InlineData("feat/origin/main")]
+    [InlineData("headless")]
+    [InlineData("a@b")]
     public void A_plain_branch_passes(string branch) => Assert.Null(WorktreeNames.CheckBranch(branch));
 
     [Theory]

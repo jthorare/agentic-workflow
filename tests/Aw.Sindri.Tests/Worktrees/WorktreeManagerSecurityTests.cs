@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -17,6 +18,9 @@ public sealed class WorktreeManagerSecurityTests
     [InlineData("../escape")]
     [InlineData("a..b")]
     [InlineData("a b")]
+    [InlineData("origin/main")]
+    [InlineData("refs/heads/x")]
+    [InlineData("HEAD")]
     public async Task A_branch_that_looks_like_an_option_or_a_path_is_refused_and_nothing_is_made(string branch)
     {
         using var rig = await WorktreeRig.Create();
@@ -26,6 +30,21 @@ public sealed class WorktreeManagerSecurityTests
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
         Assert.False(Directory.Exists(rig.Root));
         Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
+    }
+
+    [Fact]
+    public async Task The_base_is_the_remote_main_even_when_a_local_branch_is_named_origin_main()
+    {
+        using var rig = await WorktreeRig.Create();
+        var remote = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.Repo.Git("update-ref", "refs/remotes/origin/main", remote);
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "not on the remote");
+        _ = await rig.Repo.Git("branch", "origin/main", "HEAD");   // why: made by hand (or before the name was refused); the short name 'origin/main' now means this branch to git
+
+        var made = await rig.Create(WorktreeRig.Human(), "feat/next");
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(remote, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
     }
 
     [Fact]

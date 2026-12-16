@@ -111,6 +111,23 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
+    public async Task Sweep_apply_keeps_a_tree_whose_branch_was_reset_behind_its_base()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "second");
+        var made = (await rig.Create(human, "fix/x")).Value;
+        await TempGitRepo.GitIn(made.Path, "reset", "-q", "--hard", "HEAD~1");   // the tip is now an older commit of main: no commit of its own
+
+        var view = Assert.Single((await rig.List(human)).Value.Worktrees, w => w.Tracked);
+        var sweep = await rig.Sweep(human, apply: true);
+
+        Assert.False(view.Merged || view.Reclaimable);
+        Assert.Empty(sweep.Value.Reclaimed);
+        Assert.True(Directory.Exists(made.Path));
+    }
+
+    [Fact]
     public async Task Sweep_apply_keeps_a_fresh_tree_whose_branch_was_fast_forwarded_to_main()
     {
         using var rig = await WorktreeRig.Create();
