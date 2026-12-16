@@ -223,6 +223,10 @@ git -C "$MAIN_TREE" branch -q feature-new
 allowed_in "the first push from a new worktree, hook on main" "$MAIN_TREE" "git worktree add $TREES/new feature-new && cd $TREES/new && git push -u origin"
 allowed_in "mkdir, then cd into it, then push, hook on main" "$MAIN_TREE" "mkdir -p $WT/made && cd $WT/made && git push"
 blocked_in "a backslash-newline joins the cd to its push" "$WT" "cd $MAIN_TREE \\"$'\n'"&& git push"
+# Review round 5 of #5084: a chained cd to a missing dir holds only while `&&` chains it, and a backslash-newline in a
+# quoted heredoc body is not a join.
+blocked_in "a chained cd to a missing dir, then a push after ;" "$MAIN_TREE" "cd $TREES/none && git status; git push"
+blocked_in "a backslash at the end of a heredoc line does not join" "$WT" "cat <<'EOF'"$'\n''line\'$'\n''EOF'$'\n''git push origin main'
 
 # cd's flags are skipped and the directory after them is read; a bare cd goes to $HOME.
 blocked_in "cd -- main tree" "$WT" "cd -- $MAIN_TREE && git push"
