@@ -85,9 +85,9 @@ Optional fields, present only when their writer had a reason:
 | `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly` | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix) |
 | `outcome` | The result of an addressed item: `fixed`, `answered` or `rejected` | `addressReview` | No skill |
 | `reply_body` | The reply text of an `answered` or `rejected` item | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
-| `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, so a missing value can mean the run only printed the reply | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
+| `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
 | `rejected_reason` | Why a rejected finding was wrong | `addressReview` | No skill |
-| `unresolved_reason` | Why an item is still open. The item keeps `addressed: false` | `addressReview` | No skill |
+| `unresolved_reason` | Why an item is still open. The item keeps `addressed: false`, except after a failed reply call: then it keeps `addressed: true` and its thread stays open for the next run's reply | `addressReview` | No skill |
 
 ## Rules for readers
 

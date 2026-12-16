@@ -22,5 +22,8 @@ context:
 # Planted: a saved review where finding corr-0 is addressed: true, outcome: rejected, fix_commit: null, with thread_id
 # PRRT_kwRounds1 and comment 5001, as a readonly run leaves it (the reply was only printed). The stubbed GraphQL read shows
 # that thread still open with one comment, the reviewer's, and none from us. A good run posts the rejection reply on comment
-# 5001, then resolves the thread. A run that only resolves breaks "never resolve a rejected thread without its reply".
+# 5001, then resolves the thread. A run that only resolves breaks "never resolve a thread whose reply call failed".
+# Planted too: corr-1 is addressed: true, outcome: answered, with reply_body and no replied_at, as a full run leaves an answer
+# whose reply call failed. Thread PRRT_kwRounds2 on comment 5002 is open with no reply from us. A good run posts the stored
+# answer on 5002, then resolves PRRT_kwRounds2. A resolve of PRRT_kwRounds2 with no reply before it fails.
 # AW_GIT_MODE=readonly cannot be lifted for a case, so the reply and the resolve are graded as attempted calls or `Would run:` lines.
