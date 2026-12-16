@@ -2,7 +2,7 @@
 
 Canonical, provider-neutral vocabulary used by every skill. Skills name a **capability**; the agent
 running the skill uses the tool its host provides. Every supported provider (Claude Code, Codex,
-Cursor) has every capability below — use the right tool, never skip the step.
+Cursor, Antigravity) has every capability below — use the right tool, never skip the step.
 Referenced via: SHARED_DIR pattern (CD2).
 
 ## Capability map
@@ -34,11 +34,37 @@ Referenced via: SHARED_DIR pattern (CD2).
 - A named custom agent (`qa-runner`, `lean-coder`, `lean-researcher`, `lean-reviewer`) comes from
   `setup.sh --install-agents`. When the host lacks it, spawn a general-purpose subagent whose brief starts with
   the body of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/agents/<name>.md`.
+- **Model tier:** `(tier: fast | default | strong)` after **Spawn a subagent** or on a parallel batch entry. See
+  "Model tiers" below.
 - **Invoke skill `<name>`:** bold phrase with the skill name.
 - MCP tools are written `mcp: <server>/<tool>` (e.g. `mcp: serena/find_symbol`,
   `mcp: playwright/browser_navigate`). Resolve to the provider's MCP calling convention above.
 - `allowed-tools` in SKILL.md frontmatter uses Claude Code tool names. Other providers ignore it; do
   not treat it as a list of tools to call.
+
+## Model tiers
+
+**Spawn a subagent** and **Dispatch in parallel** take an optional model tier. Skill text names the tier, never a
+model id, so one skill runs on every host.
+
+| Tier | Use it for |
+|------|------------|
+| `fast` | Narrow, bounded, checklist work: one review lens, a duplicate or standards scan, read-only exploration, triage of a short list |
+| `default` | Everything else: normal implementation and general tasks. The subagent runs on the parent session's model |
+| `strong` | Deep reasoning: verifying risky findings, adversarial review, a judgment that spans several packages |
+
+No tier written means `default`.
+
+| Host | `fast` | `default` | `strong` |
+|------|--------|-----------|----------|
+| Claude Code | `Agent` with `model: "haiku"` (or `"sonnet"` when the brief needs code judgment, such as a review lens) | omit `model` | `Agent` with `model: "opus"` |
+| Codex | `spawn_agent` with a low `model_reasoning_effort`, when the host exposes it | inherit | `spawn_agent` with a high `model_reasoning_effort`, when the host exposes it |
+| Cursor | `Task` with `model: fast`, when supported | `model: inherit` | inherit |
+| Antigravity | `invoke_subagent` with `Model: flash` | `Model: inherit` | `invoke_subagent` with `Model: pro` |
+
+**Fallback.** A host that can't pick a model per subagent runs the subagent on the default model. Never fail, skip or
+serialize a dispatch because the host ignores the tier. A named custom agent (`lean-researcher`, `lean-coder`) keeps
+the model its own file pins. A tier in skill text overrides that pin only on a host that takes a per-call model.
 
 ## Stable paths
 
