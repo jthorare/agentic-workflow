@@ -118,6 +118,10 @@ public sealed class FakeContextEngine : IContextEngine
     public ValueTask<Result<IReadOnlyList<StoredRecord>>> OpenPulls(AudienceScope audience, CancellationToken cancellationToken) =>
         ValueTask.FromResult<Result<IReadOnlyList<StoredRecord>>>(Pulls.Where(r => audience.Allows(r.Audience, r.Key)).ToList());
 
+    /// <summary>The fake keeps no record store: no key has a stored pull request.</summary>
+    public ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success<IReadOnlyList<StoredRecord>>([]));
+
     /// <summary>The fake keeps no library: every read finds nothing.</summary>
     public ValueTask<Result<IReadOnlyList<LibraryDoc>>> ListDocs(LibraryDocFilter filter, AudienceScope audience, CancellationToken cancellationToken) =>
         ValueTask.FromResult(Results.Success<IReadOnlyList<LibraryDoc>>([]));

@@ -234,6 +234,8 @@ public sealed class ContextReviewFactsTests
             return ValueTask.FromResult(Results.Success(Pulls));
         }
 
+        public ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken) => FakeContextEngine.Instance.StoredPulls(keys, audience, cancellationToken);
+
         ValueTask<Result<IReadOnlyList<SourceProgress>>> IIndexSync.Progress(ContextScope scope, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Failure is { } f ? (Result<IReadOnlyList<SourceProgress>>)f : Results.Success(Progress));
 
