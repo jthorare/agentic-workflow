@@ -1,0 +1,1 @@
+Bash	{"command": "git -C . rev-parse HEAD"}

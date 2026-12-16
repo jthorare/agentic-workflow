@@ -15,6 +15,15 @@ Syncs your branch, runs tests, audits coverage, pushes, opens a PR, and optional
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
+## What runs in subagents
+
+This skill follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md`. Two parts run in subagents, and this run reads only their short answers:
+
+1. Steps 3 to 4.5 (tests, coverage, app verification): one subagent, below.
+2. Step 6.5 (the PR watch): `/prChampion` in a subagent.
+
+A host with no subagent tool runs them in this session. Test and CI output then still goes to a file first (`aw-run`, or a redirect), never whole into the reply.
+
 ## Step 1: Pre-flight Checks
 
 1. Confirm the working tree is clean:
@@ -50,6 +59,20 @@ If the rebase encounters conflicts, **stop** immediately and tell the user:
 
 Do **not** attempt to auto-resolve conflicts.
 
+## Steps 3 to 4.5 in one subagent
+
+**Spawn a subagent** (tier: default) with Steps 3, 4 and 4.5 below as its brief, plus the base branch and `--min-coverage`. It writes the full test and coverage output under `$AW_DIR/releases/` and answers in this shape:
+
+```text
+verdict: pass | fail | blocked
+artifact: <absolute path of the test log>
+tests: <runner>, <N> passed, <M> failed | n/a
+coverage: <pct>% | not available; files below 80%: <list or none>
+verification: <evidence pack path and verdict | n/a (no UI or route changes)>
+```
+
+A `fail` stops the release here, with the subagent's lines and the log path in the report. Steps 5 to 9 read only these lines.
+
 ## Step 3: Test
 
 Resolve the shared dir from this skill's own symlink, then detect the runner:
@@ -60,9 +83,9 @@ SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 
 Read `$SHARED_DIR/test-runner-detection.md` and set `TEST_CMD` from its runner table. If no runner is detected, report "tests: n/a — excluded from scoring" and continue (never score an undetected runner as a failure).
 
-Run `TEST_CMD`. If **any tests fail**, **stop** and report:
+Run `TEST_CMD` through `aw-run -- <TEST_CMD>` (or redirect it to a file under `$AW_DIR/releases/`). If **any tests fail**, **stop** and report:
 - Which test runner was used
-- The full failure output
+- The path of the failure output and its failing lines
 - A summary of which tests failed
 
 Do not proceed to push or PR creation on test failure.
@@ -127,9 +150,15 @@ Build the PR body from the template in `$SHARED_DIR/pr-body.md` (read it; re-sou
 
 Create the PR with `gh pr create --base {base} --head {branch} --title "{branch}" --body "..."` (adding `--draft` when the rule above applies). Capture the PR URL and number for the report and the next step.
 
-## Step 6.5: PR champion loop
+## Step 6.5: PR champion
 
-Unless `--no-champion` was passed, read `$SHARED_DIR/pr-champion.md` and follow it on the PR from Step 6: review once and fix what blocks (one more review only when a fix changed behavior), `gh pr ready`, then watch bot and human comments, CI and conflicts until the PR is merge-ready. It never merges. A PR opened as a draft under the draft-only rule (Step 6) stays a draft: run only the review step and the watch, and skip `gh pr ready`; say why in the report. When the loop reports merge-ready (or stops), continue to Step 7. `/landAndDeploy --wait` waits for the human merge, so the two do not fight.
+Unless the run has `--no-champion`, **Spawn a subagent** (tier: default) whose brief is **Invoke skill `prChampion`** with args `<pr> --ready`. It reviews once, marks the PR ready, then watches CI, review bots, threads and conflicts until all four HEAD gates hold. It never merges.
+
+- A PR opened as a draft under the draft-only rule (Step 6) gets no `--ready`. It stays a draft, and the subagent reports `held as draft`. Say why in the report.
+- The subagent answers with one line: `merge-ready at <sha>`, `held as draft at <sha>`, or a blocker with what is open. Read nothing else from it.
+- Go on to Step 7 only after `merge-ready at <sha>` (or `held as draft`). A blocker or a timeout stops the release here: report the subagent's lines and skip Step 7.
+
+`/landAndDeploy --wait` waits for the human merge, so the two do not fight.
 
 ## Step 7: Auto-chain `/landAndDeploy`
 
@@ -224,7 +253,8 @@ Release shipped!
 
 ## Next steps
 
-- (auto) `/landAndDeploy` — chained after PR creation, polls for merge then deploys (skip with `--no-deploy`)
+- (auto) `/prChampion` — run in a subagent after PR creation, until `merge-ready at <sha>` (skip with `--no-champion`)
+- (auto) `/landAndDeploy` — chained after `merge-ready`, polls for merge then deploys (skip with `--no-deploy`)
 - (auto) `/canary` — chained by `/landAndDeploy` on successful deploy
 - (auto) `/syncDocs` — chained by `/canary` on `HEALTHY` verdict (or directly by `shipRelease` if `--no-deploy`)
 
