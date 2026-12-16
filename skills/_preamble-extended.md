@@ -2,7 +2,7 @@
 
 Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 
-> **Agentic Workflow** — 58 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
+> **Agentic Workflow** — 59 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
 >
 > | Skill | Purpose |
 > |-------|---------|
@@ -53,6 +53,7 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 > | `/landAndDeploy` | Merge → deploy → smoke → chain canary |
 > | `/canary` | Post-deploy monitoring with custom probes |
 > | `/specToProvenPR` | Approved spec → proven, review-clean PRs, one shippable stage at a time |
+> | `/prChampion` | Open PR → green CI (GitHub Actions or Buildkite), no conflicts, bots and threads done on the head commit → `merge-ready at <sha>`; never merges |
 > | `/judge` | Tune, inspect, and undo `judge` decisions in-session |
 > | `/ui-evidence` | Playwright UI evidence for a web app PR, posted with images |
 > | `/bugFixOrchestrator` | Bug ticket → rootCause → implementers → proven, judge-checked resolution |

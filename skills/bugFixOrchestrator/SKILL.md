@@ -65,6 +65,8 @@ an interrupted evaluation: check `git -C "$REPO" status -sb`, and detach at the 
 `locked <command…>` — never two at once. `locked` holds the QA-stack lock (one holder) and a slot of the
 box-wide heavy-job lock (at most two heavy jobs on the box, `AW_HEAVY_SLOTS`).
 
+**Keep logs out of this session.** This skill follows `$SHARED_DIR/thin-orchestrator.md`. From a test run or a `ui-evidence` run, read only the printed `evidence` path and the pass or fail line. Never paste the full output into the reply or into a brief. When a question needs more, read only the lines it needs (`rg -n`, `sed -n`). Phase 2's investigation and Phase 6's ship run in subagents (below).
+
 **Refusals to expect:** a dirty tree or untracked files on `run-test`, `run-ui`, `record-candidate` and
 `record-run`; a check command that is not a plain test runner or that changes the frozen environment
 (`AW_BUGFIX_CHECK_ENV`, which is frozen at the baseline run: set it before that run, since a name added later is not compared); a busy state lock (retry after a moment; `AW_BUGFIX_LOCK_WAIT_SECONDS`); and
@@ -92,8 +94,8 @@ contain explicit `Goal:`, `Acceptance criteria:` and `Proof command:` lines.
 
 ## Phase 2 — Investigate
 
-1. **Invoke skill `rootCause`** with args `--investigate-only --depth 1 "<symptom from the brief>"`.
-2. Take `handoff_path` from rootCause's `aw-result` block, then
+1. **Spawn a subagent** (tier: default) whose brief is **Invoke skill `rootCause`** with args `--investigate-only --depth 1 "<symptom from the brief>"`. The brief asks for this answer only: rootCause's `handoff_path`, its `status`, and a summary of at most 3 lines. Stack traces, logs and `git blame` output stay in the subagent. A host with no subagent tool runs rootCause in this session.
+2. Take `handoff_path` from the subagent's answer, then
    `bugfix-state advance investigate --state "$STATE" --evidence <handoff_path>`.
    `handoff_path` is `null` (rootCause stopped before it wrote a handoff) → stop as unresolved with
    rootCause's `summary`; never guess a path.
@@ -298,7 +300,11 @@ Outcome:
    not use it. Then `git -C "$REPO" checkout bugfix/<ticket-slug>`. In a meta lane (`AW_META_TEAM` and
    `AW_META_LANE` set) don't remove it: ship from that worktree, where the branch is checked out; the tree
    goes away through meta's merge and close triggers or a sweep meta runs.
-5. **Ship (default).** A resolved fix ships unless the person said not to (an explicit "do not open a PR" or "stop at the branch" wins over everything here). The chain is `/shipRelease` for the winning branch (outside a meta lane; in one, from the worktree that holds the branch). It opens the PR and runs the PR champion (`$SHARED_DIR/pr-champion.md`: one review, then the watch until merge-ready); `--no-champion` passes on to it. Merging stays the person's call.
+5. **Ship (default).** A resolved fix ships unless the person said not to. An explicit "do not open a PR" or "stop at the branch" wins over everything here.
+   - **Spawn a subagent** (tier: default) whose brief is **Invoke skill `shipRelease`** with args `--no-deploy --skip-docs` for the winning branch. Outside a meta lane it runs in the main checkout; in one, in the worktree that holds the branch.
+   - `shipRelease` opens the PR and runs `/prChampion` on it (one review, then the watch until all four HEAD gates hold). `--no-champion` passes on to it.
+   - The subagent answers with the PR link and one line: `merge-ready at <sha>`, `held as draft at <sha>`, or a blocker. Prompt the person once, at that line, with the before and after proof from `resolution.md` and the check counts.
+   - Merging stays the person's call. After the merge, offer `/landAndDeploy`.
 6. **After the merge and deploy** (when the person comes back with "deployed", or `/landAndDeploy` finished): re-check the reported URL or entity with the same check or a fresh look and say what you saw. Then, with the person's OK (**Ask the user**), close the tracker issue and file each follow-up row of the sweep to `tickets.followUpTeam` in state `tickets.followUpState` (`bash "$SHARED_DIR/repo-config.sh" get repo tickets --json`; no config: file them where the ticket lives and say where).
 
 Report to the user:
