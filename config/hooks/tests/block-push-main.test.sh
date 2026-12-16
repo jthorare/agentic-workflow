@@ -217,6 +217,12 @@ allowed_in "a chain of && cds that ends in the push, hook on main" "$MAIN_TREE" 
 allowed_in "a cd after a piped cd still places the dir, hook on main" "$MAIN_TREE" "cd $WT | cat; cd $WT; git push"
 blocked_in "a bare pushd on a lost stack loses the dir" "$MAIN_TREE" "pushd $WT; pushd /tmp; popd -n; pushd; git push"
 blocked_in "a lost dir is also judged in the payload cwd" "$WT" "pushd /tmp; pushd $WT; pushd +2; git push" "$MAIN_TREE"
+# Review round 4 of #5084: a cd that only `&&` chains to the push needs no existence check (the dir may be made by the
+# command itself), and a backslash-newline joins two lines into one command.
+git -C "$MAIN_TREE" branch -q feature-new
+allowed_in "the first push from a new worktree, hook on main" "$MAIN_TREE" "git worktree add $TREES/new feature-new && cd $TREES/new && git push -u origin"
+allowed_in "mkdir, then cd into it, then push, hook on main" "$MAIN_TREE" "mkdir -p $WT/made && cd $WT/made && git push"
+blocked_in "a backslash-newline joins the cd to its push" "$WT" "cd $MAIN_TREE \\"$'\n'"&& git push"
 
 # cd's flags are skipped and the directory after them is read; a bare cd goes to $HOME.
 blocked_in "cd -- main tree" "$WT" "cd -- $MAIN_TREE && git push"
