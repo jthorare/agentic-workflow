@@ -32,7 +32,7 @@ public sealed class LinearProjectUpdatesFakeServerTests : IAsyncDisposable
     {
         var rows = await Fetch("SPL");
 
-        Assert.Equal([Id("000000000031"), Id("000000000032")], rows.Select(static r => r.Id).Order());
+        Assert.Equal([Id("000000000031").Value, Id("000000000032").Value], rows.Select(static r => r.Id.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
