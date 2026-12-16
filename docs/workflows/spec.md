@@ -12,7 +12,7 @@ You never send positions. Sindri lays the graph out itself.
 | `description` | no | What the workflow is for. |
 | `concurrency` | no | How runs overlap: `one-per-workflow` (the default), `queue` or `unlimited`. See the concurrency page. |
 | `resources` | no | A named `database`, and a default `sandbox` size (`memory`, `wall`) for agent blocks. |
-| `budget` | no | `{ "tokens": N }`: the most tokens one run's `prompt` and `run_agent` nodes may use. See "Token budget" below. |
+| `budget` | no | `{ "tokens": N }`: the most tokens one run's `prompt`, `run_agent` and `run_skill` nodes may use. See "Token budget" below. |
 | `result` | no | The id of the node whose output is the run's result, what `run_workflow` and `workflow_result` read. With no `result`, the result holds every node no edge leaves. See "The run's result". |
 | `nodes` | yes | The blocks the workflow uses. |
 | `edges` | no | The wires between nodes. |
