@@ -110,8 +110,8 @@ public sealed class WatchCommentTests
             StringComparer.Ordinal);
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData("pr|190|0|0|aaa1111|MERGEABLE")]
-    [InlineData("pr|190|0|0|aaa1111|MERGEABLE|-|-|-|-")]
+    [InlineData("pr|190|1|0|aaa1111|MERGEABLE")]
+    [InlineData("pr|190|1|0|aaa1111|MERGEABLE|-|-|-|-")]
     public void Memory_kept_before_the_comments_were_read_makes_the_first_read_the_baseline(string kept)
     {
         var state = WatchMemory.Parse("repo=" + Repo + "\nmain=m1\n" + kept + "\n", Repo, WatchResources.None);
