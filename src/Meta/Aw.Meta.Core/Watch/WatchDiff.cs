@@ -59,7 +59,7 @@ public static class WatchDiff
             lines.Add(Line(pr.Number, Reported(pr.State)));
         }
 
-        return new WatchedPr(pr.State, pr.IsDraft, pr.Head, pr.Mergeable == Unknown ? null : pr.Mergeable, Pending: null, PendingPolls: 0);
+        return new WatchedPr(pr.State, pr.IsDraft, pr.Head, pr.Mergeable == Unknown ? null : pr.Mergeable, Pending: null, PendingPolls: 0) { Review = pr.Review };
     }
 
     private static WatchedPr Advance(WatchedPr known, PrView pr, List<string> lines)
@@ -78,7 +78,12 @@ public static class WatchDiff
             lines.Add(Line(pr.Number, "head " + Short(pr.Head)));
         }
 
-        var moved = known with { State = pr.State, IsDraft = pr.IsDraft, Head = pr.Head };
+        if (known.Review is { } before && pr.Review is { } now && Reviewed(before, now) is { } said)
+        {
+            lines.Add(Line(pr.Number, said));
+        }
+
+        var moved = known with { State = pr.State, IsDraft = pr.IsDraft, Head = pr.Head, Review = pr.Review ?? known.Review };
         return pr.State == PrState.Open ? Settle(moved, pr, lines) : moved;
     }
 
@@ -105,6 +110,29 @@ public static class WatchDiff
         lines.Add(Line(pr.Number, "mergeable " + value));
         return known with { Mergeable = value, Pending = null, PendingPolls = 0 };
     }
+
+    // A new review decision is a line (#4904); otherwise a newer review (a comment, an inline thread reply) is one. A poll that did not read
+    // the reviews, or the first one that did, says nothing.
+    private static string? Reviewed(PrReview before, PrReview now)
+    {
+        var by = now.Author is { Length: > 0 } author ? " by " + author : string.Empty;
+        if (!string.Equals(before.Decision, now.Decision, StringComparison.Ordinal) && Decided(now.Decision) is { } decided)
+        {
+            return decided + by;
+        }
+
+        return now.At is { } at && (before.At is not { } seen || at > seen)
+            ? "new review (" + (now.State is { Length: > 0 } state ? state : "COMMENTED") + ")" + by
+            : null;
+    }
+
+    private static string? Decided(string decision) => decision switch
+    {
+        "CHANGES_REQUESTED" => "changes requested",
+        "APPROVED" => "approved",
+        "REVIEW_REQUIRED" => "review required",
+        _ => null,
+    };
 
     private static string Reported(PrState state) => state switch
     {

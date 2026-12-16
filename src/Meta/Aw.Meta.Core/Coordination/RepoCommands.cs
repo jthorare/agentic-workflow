@@ -10,7 +10,7 @@ namespace Aw.Meta.Core.Coordination;
 /// <summary>The git and gh calls the gate, merge and watch make against the team's repo. Every call goes through ICommandRunner; a non-zero exit is AW-META-012.</summary>
 /// <param name="runner">Runs the programs.</param>
 /// <param name="paths">Names the gh program.</param>
-public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
+public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
 {
     // `stack{number}` is non-null for a pull request in a stack (gh stack); it is the only stack fact the merge needs.
     private const string QueueQuery = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isMergeQueueEnabled isInMergeQueue mergeQueueEntry{position state} stack{number} timelineItems(last:1,itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{... on RemovedFromMergeQueueEvent{reason}}}}}}";
@@ -24,12 +24,12 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <summary>The same calls, each stopped (its process tree killed, the cancellation thrown) when the token fires.</summary>
     /// <param name="cancellationToken">The token.</param>
     /// <returns>A copy bound to the token.</returns>
-    public RepoCommands Cancelling(CancellationToken cancellationToken) => new(runner, paths) { _cancellation = cancellationToken, _limit = _limit };
+    public RepoCommands Cancelling(CancellationToken cancellationToken) => new(runner, paths) { _cancellation = cancellationToken, _limit = _limit, _beat = _beat, _outage = _outage };
 
     /// <summary>The same calls, each given at most <paramref name="limit"/> (the default is 15 minutes, which suits a gate step and not a poll of GitHub). A call that runs past it is killed and fails with AW-META-012 "timed out".</summary>
     /// <param name="limit">The longest one call may run.</param>
     /// <returns>A copy with the limit.</returns>
-    public RepoCommands Limited(TimeSpan limit) => new(runner, paths) { _cancellation = _cancellation, _limit = limit };
+    public RepoCommands Limited(TimeSpan limit) => new(runner, paths) { _cancellation = _cancellation, _limit = limit, _beat = _beat, _outage = _outage };
 
     /// <summary>Runs git in a directory.</summary>
     /// <param name="cwd">The working directory.</param>
@@ -62,13 +62,13 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
         return json.IsError ? json.Error : GhJson.View(json.Value) is { } view ? view : Unexpected("gh pr view");
     }
 
-    /// <summary>Reads one pull request with the fields a `gh pr list` row holds, by running `gh pr view &lt;n&gt; --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName` (#4554).</summary>
+    /// <summary>Reads one pull request with the fields a `gh pr list` row holds, by running `gh pr view &lt;n&gt; --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews` (#4554, #4904).</summary>
     /// <param name="repo">The repo directory.</param>
     /// <param name="pr">The pull request number.</param>
     /// <returns>The pull request, or an error.</returns>
     public async ValueTask<Result<PrView>> Summary(string repo, int pr)
     {
-        var json = await Gh(repo, "pr", "view", Number(pr), "--json", "state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName").ConfigureAwait(false);
+        var json = await Gh(repo, "pr", "view", Number(pr), "--json", "state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews").ConfigureAwait(false);
         return json.IsError ? json.Error : GhJson.Pull(json.Value, pr) is { } view ? view : Unexpected("gh pr view");
     }
 
@@ -116,7 +116,7 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
     private async ValueTask<Result<(string Out, string Text)>> Checks(string repo, int pr, params string[] extra)
     {
         string[] argv = [paths.Gh, "pr", "checks", Number(pr), "--required", .. extra];
-        var ran = await runner.Run(new CommandRequest(argv, _limit) { Cwd = repo }, _cancellation).ConfigureAwait(false);
+        var ran = await Call(new CommandRequest(argv, _limit) { Cwd = repo }).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;
@@ -138,7 +138,7 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <returns>The pull requests, or an error.</returns>
     public async ValueTask<Result<IReadOnlyList<PrView>>> List(string repo)
     {
-        var json = await Gh(repo, "pr", "list", "--state", "all", "--limit", "50", "--json", "number,state,isDraft,headRefOid,mergeable,title,updatedAt,headRefName,baseRefName").ConfigureAwait(false);
+        var json = await Gh(repo, "pr", "list", "--state", "all", "--limit", "50", "--json", "number,state,isDraft,headRefOid,mergeable,title,updatedAt,headRefName,baseRefName,reviewDecision,latestReviews").ConfigureAwait(false);
         return json.IsError ? json.Error : GhJson.List(json.Value) is { } list ? Results.Success(list) : Unexpected("gh pr list");
     }
 
@@ -192,7 +192,7 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <returns>True when it conflicts, false when it merges cleanly, an error when git could not tell.</returns>
     public async ValueTask<Result<bool>> Conflicts(string repo, string main, string head)
     {
-        var ran = await runner.Run(new CommandRequest(["git", "merge-tree", "--write-tree", main, head], _limit) { Cwd = repo }, _cancellation).ConfigureAwait(false);
+        var ran = await Call(new CommandRequest(["git", "merge-tree", "--write-tree", main, head], _limit) { Cwd = repo }).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;
@@ -235,7 +235,7 @@ public sealed class RepoCommands(ICommandRunner runner, MetaPaths paths)
 
     private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv, int tailCharacters = CommandRequest.DefaultTailCharacters)
     {
-        var ran = await runner.Run(new CommandRequest(argv, _limit) { Cwd = cwd, TailCharacters = tailCharacters }, _cancellation).ConfigureAwait(false);
+        var ran = await Call(new CommandRequest(argv, _limit) { Cwd = cwd, TailCharacters = tailCharacters }).ConfigureAwait(false);
         if (ran.IsError)
         {
             return ran.Error;

@@ -54,6 +54,15 @@ public static class CodeIndexRules
     /// <summary>The estimated Jaccard similarity at or above which two symbols are near clones.</summary>
     public const double NearCloneThreshold = 0.8;
 
+    /// <summary>A new symbol with fewer tokens is never checked for duplicates, and an indexed one with fewer is never named as one (issue 4928).</summary>
+    public const int MinDuplicateTokens = 25;
+
+    /// <summary>Most clone candidates the duplicate check reads again at the head for one new symbol, best first.</summary>
+    public const int MaxDuplicateCandidates = 20;
+
+    /// <summary>A file over this many bytes at the diff's head is not read for the duplicate check.</summary>
+    public const int MaxDiffFileBytes = 2 * 1024 * 1024;
+
     /// <summary>Most blobs the parse quarantine keeps per repo; the oldest go first (spec §9 CI12).</summary>
     public const int MaxQuarantined = 100;
 

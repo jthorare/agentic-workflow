@@ -1,16 +1,16 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Values;
 
-namespace Aw.CodeIndex.Features.BuildCodeIndex;
+namespace Aw.CodeIndex.Core.Model;
 
 /// <summary>
 /// Names a file's symbols (spec §3): 'repo:path#qualified[/arity][@h]', where '@h' (the first four hex digits of the hash of the
-/// parameter-type text) separates same-name overloads in one file and equal hashes take '-2', '-3' by order.
+/// parameter-type text) separates same-name overloads in one file and equal hashes take '-2', '-3' by order. The build names stored symbols with it, and the
+/// duplicate check names a branch's symbols with it, so a symbol keeps its ref on both sides.
 /// </summary>
-internal static class SymbolRefs
+public static class SymbolRefs
 {
     private const int QualifiedLimit = 400;
 

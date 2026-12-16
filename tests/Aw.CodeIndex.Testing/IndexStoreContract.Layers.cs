@@ -1,4 +1,5 @@
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Ports;
 using Xunit;
 
 namespace Aw.CodeIndex.Testing;
@@ -33,6 +34,29 @@ public abstract partial class IndexStoreContract
             var none = Ok(await reader.CloneCandidates(tiny.Ref, _none), "clone candidates of a tiny symbol");
             Expect.That(none.Exact.Count == 0 && none.Banded.Count == 0 && none.SubjectMinHash.IsEmpty, "a symbol under the token floor has no clone rows");
             Fails(await reader.CloneCandidates(SymbolOf("src/Z.cs", "Z.Nope").Ref, _none), "SND-CODEIDX-011", "clone candidates of an unknown ref");
+        }
+    }
+
+    /// <summary>A shape probe (a symbol not in the index) finds the same shape at or over its token floor, and every symbol sharing one of its bands; an empty MinHash finds no banded ones.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_shape_probe_finds_the_same_shape_over_the_floor_and_the_shared_bands()
+    {
+        var store = Create();
+        var sameShape = Cloned("src/B.cs", "B.Same", "s1", "k3");
+        var banded = Cloned("src/C.cs", "C.Banded", "s9", "k2");
+        var tiny = SymbolOf("src/D.cs", "D.Tiny") with { ShapeHash = "s1" };
+        _ = await Publish(store, [FileOf("src/B.cs", sameShape), FileOf("src/C.cs", banded), FileOf("src/D.cs", tiny)]);
+
+        var reader = await Reader(store);
+        await using (reader)
+        {
+            var found = Ok(await reader.ShapeMatches(new ShapeProbe("s1", _minHash, ["k1", "k2"], MinTokens: 25), _none), "shape matches");
+            Expect.That(Refs(found.Exact).SequenceEqual([sameShape.Ref.Value]), "the same shape at or over the floor; the 10-token one is under it");
+            Expect.That(found.Banded.Count == 1 && found.Banded[0].Symbol.Ref == banded.Ref && found.Banded[0].MinHash.Span.SequenceEqual(_minHash), "the symbol sharing a band, with its MinHash");
+
+            var floorless = Ok(await reader.ShapeMatches(new ShapeProbe("s1", ReadOnlyMemory<byte>.Empty, [], MinTokens: 1), _none), "shape matches with no MinHash");
+            Expect.That(Refs(floorless.Exact).SequenceEqual([sameShape.Ref.Value, tiny.Ref.Value]) && floorless.Banded.Count == 0, "a lower floor keeps the small one; no MinHash, no bands");
         }
     }
 

@@ -73,17 +73,20 @@ internal sealed partial class WatchLoop(TeamConfig team, WatchPoller poller, Fun
     /// <summary>How many lines were emitted.</summary>
     internal int Lines { get; private set; }
 
+    /// <summary>Writes the heartbeat while a poll runs, before each of its gh and git calls (#4903).</summary>
+    internal Func<ValueTask> Beat { get; init; } = static () => ValueTask.CompletedTask;
+
     /// <summary>Waits between the retries of a poll that failed on a transient network error.</summary>
     internal Func<TimeSpan, CancellationToken, ValueTask> Backoff { get; init; } = static (_, _) => ValueTask.CompletedTask;
 
     // A transient network error (#3735) is retried after a short backoff, up to TransientGhError.Retries times; any other error, or the last one, is the poll's result.
     private async ValueTask<Result<Polled>> Poll(CancellationToken cancellationToken)
     {
-        var polled = await poller.Poll(team, AllPrs, cancellationToken).ConfigureAwait(false);
+        var polled = await poller.Poll(team, AllPrs, Beat, cancellationToken).ConfigureAwait(false);
         for (var retry = 1; retry <= TransientGhError.Retries && polled.IsError && TransientGhError.IsTransient(polled.Error.Message); retry++)
         {
             await Backoff(TransientGhError.Backoff(retry), cancellationToken).ConfigureAwait(false);
-            polled = await poller.Poll(team, AllPrs, cancellationToken).ConfigureAwait(false);
+            polled = await poller.Poll(team, AllPrs, Beat, cancellationToken).ConfigureAwait(false);
         }
 
         return polled;
