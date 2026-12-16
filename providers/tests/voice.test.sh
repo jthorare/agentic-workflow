@@ -157,6 +157,39 @@ test_providers_install_the_voice() {
   echo "PASS: test_providers_install_the_voice"
 }
 
+# The one worktree rule (#4919): every instruction surface an agent reads says the same thing. The aw:worktree block
+# goes into CLAUDE.md, AGENTS.md and GEMINI.md; Cursor has no rules file, so it gets the paste note; skills read
+# the preamble; the clove block (Antigravity's copy) defers to Sindri in a profiled repo.
+test_every_surface_states_the_worktree_rule() {
+  setup_env
+  unset ANTIGRAVITY_RULES_FILE ANTIGRAVITY_CONFIG_DIR
+  source "$ROOT/providers/claude/install.sh"
+  source "$ROOT/providers/codex/install.sh"
+  source "$ROOT/providers/cursor/install.sh"
+  source "$ROOT/providers/antigravity/install.sh"
+  export AW_USER_NAME=Ann
+  claude_install_voice >/dev/null
+  codex_install_voice >/dev/null
+  antigravity_install_voice >/dev/null
+  local f
+  for f in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md"; do
+    [ "$(count '<!-- aw:worktree:start -->' "$f")" = 1 ] || fail "worktree rule: no aw:worktree block in $f"
+    has -F 'sindri worktree create <branch> --json' < "$f" || fail "worktree rule: $f doesn't name sindri worktree create"
+    has -F 'clove new <branch> --json' < "$f" || fail "worktree rule: $f doesn't keep clove new for repos that aren't profiled"
+    has -F 'AW_SINDRI_DISABLE=1' < "$f" || fail "worktree rule: $f doesn't name AW_SINDRI_DISABLE=1"
+    has -F 'EnterWorktree' < "$f" || fail "worktree rule: $f doesn't rule out EnterWorktree"
+  done
+  claude_install_voice >/dev/null
+  [ "$(count '<!-- aw:worktree:start -->' "$HOME/.claude/CLAUDE.md")" = 1 ] || fail "worktree rule: a rerun duplicated the block"
+  cursor_install_voice | has -F "config/worktree-rule.md" || fail "worktree rule: cursor should print the paste note"
+  for f in "$ROOT/skills/_preamble.md" "$ROOT/.agents/rules/hooks.md"; do
+    has -F 'sindri worktree create <branch> --json' < "$f" || fail "worktree rule: $f doesn't name sindri worktree create"
+    has -F 'AW_SINDRI_DISABLE=1' < "$f" || fail "worktree rule: $f doesn't name AW_SINDRI_DISABLE=1"
+  done
+  teardown_env
+  echo "PASS: test_every_surface_states_the_worktree_rule"
+}
+
 test_source_names_no_one() {
   ! has -w "Joi" "$ROOT/config/voice/reply.md" "$ROOT/config/voice/reply-examples.md" "$ROOT/skills/_preamble.md" ||
     fail "the voice should name the user through {{user}}, not a fixed name"
@@ -356,4 +389,5 @@ test_render_replaces_every_placeholder_literally
 test_skills_and_agents_read_the_voice
 test_existing_voice_name_is_kept
 test_prism_block_is_retired
+test_every_surface_states_the_worktree_rule
 echo "ALL PASS"
