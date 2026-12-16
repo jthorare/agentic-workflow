@@ -130,8 +130,8 @@ them with `git show <base>:<path>`, never from the working tree. A PR can't weak
 it can't plant instructions in them. It numbers the lines, ranks the files by changed lines covered and caps the bundle
 at 40 KB. The bundle lists rule files the PR edits at the end, as data.
 
-`learnings.md` is append-only and `/addressReview` writes it. Each line is `CAUGHT` or `FALSE_POSITIVE` for one earlier
-finding. This run reads it and never writes it.
+This run reads `learnings.md` and never writes it. Its line formats and its writer:
+`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
 The evidence paths become `{evidence}` for the lenses: the `pack.json` and `comparison-report.json` paths, or the
 literal `none`. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
@@ -261,7 +261,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 
 ## Step 8: Write the state file
 
-Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every field name below.
+Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every field name below. Each field's meaning,
+writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
 ```json
 {
@@ -310,7 +311,7 @@ Write `$AW_DIR/reviews/{number}.json` in full. Other skills read it: keep every 
 
 - `lenses` lists every subagent that ran: lens names, `formal-check` and `verifier`.
 - Each `reviewers[]` entry is one lens. A merged finding sits under the lens whose `id` it kept.
-- `line` is the line in the new version of the file. An older file may carry `diff_position` instead; leave it there.
+- An older file may carry `diff_position` in place of `line`; leave it there.
 
 **Re-runs.** When the file exists, set `review_run` to the old value + 1 and `previous_run_finding_count` to the old
 total finding count. Then carry old findings over:
