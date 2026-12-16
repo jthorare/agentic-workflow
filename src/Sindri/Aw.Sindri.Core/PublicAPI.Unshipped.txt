@@ -26234,8 +26234,6 @@ Aw.Sindri.Core.Profile.BoardSettings.PrSync.get -> Aw.Sindri.Core.Profile.BoardP
 Aw.Sindri.Core.Profile.BoardSettings.PrSync.init -> void
 Aw.Sindri.Core.Profile.SindriProfile.Boards.get -> Aw.Sindri.Core.Profile.BoardSettings?
 Aw.Sindri.Core.Profile.SindriProfile.Boards.init -> void
-Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.BoardSettings? Boards) -> void
-Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null) -> void
 Aw.Sindri.Core.Views.ViewColumn.Board = 6 -> Aw.Sindri.Core.Views.ViewColumn
 Aw.Sindri.Core.Views.ViewColumn.HandsOff = 7 -> Aw.Sindri.Core.Views.ViewColumn
 Aw.Sindri.Core.Views.ViewColumn.IssueKey = 9 -> Aw.Sindri.Core.Views.ViewColumn
@@ -26411,6 +26409,72 @@ static Aw.Sindri.Core.Profile.BoardPrSyncSettings.operator !=(Aw.Sindri.Core.Pro
 static Aw.Sindri.Core.Profile.BoardPrSyncSettings.operator ==(Aw.Sindri.Core.Profile.BoardPrSyncSettings? left, Aw.Sindri.Core.Profile.BoardPrSyncSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardSettings.operator !=(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardSettings.operator ==(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
+Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards) -> void
+Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null) -> void
+Aw.Sindri.Core.Profile.SindriProfile.Worktrees.get -> Aw.Sindri.Core.Profile.WorktreeSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Worktrees.init -> void
+Aw.Sindri.Core.Profile.WorktreeSettings
+Aw.Sindri.Core.Profile.WorktreeSettings.<Clone>$() -> Aw.Sindri.Core.Profile.WorktreeSettings!
+Aw.Sindri.Core.Profile.WorktreeSettings.Deconstruct(out string? Strategy, out string? Root) -> void
+Aw.Sindri.Core.Profile.WorktreeSettings.Equals(Aw.Sindri.Core.Profile.WorktreeSettings? other) -> bool
+Aw.Sindri.Core.Profile.WorktreeSettings.Root.get -> string?
+Aw.Sindri.Core.Profile.WorktreeSettings.Root.init -> void
+Aw.Sindri.Core.Profile.WorktreeSettings.Strategy.get -> string?
+Aw.Sindri.Core.Profile.WorktreeSettings.Strategy.init -> void
+Aw.Sindri.Core.Profile.WorktreeSettings.WorktreeSettings(string? Strategy = null, string? Root = null) -> void
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.<Clone>$() -> Aw.Sindri.Core.Worktrees.HostGitCommitRequest!
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Deconstruct(out string! Worktree, out string! Message, out System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Equals(Aw.Sindri.Core.Worktrees.HostGitCommitRequest? other) -> bool
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.HostGitCommitRequest(string! Worktree, string! Message, System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Message.get -> string!
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Message.init -> void
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Paths.init -> void
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Validate() -> Aw.Kernel.Error?
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Worktree.get -> string!
+Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Worktree.init -> void
+Aw.Sindri.Core.Worktrees.IHostGitCommit
+Aw.Sindri.Core.Worktrees.IHostGitCommit.Commit(Aw.Sindri.Core.Worktrees.HostGitCommitRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.BaseOf(string! repoRoot, string! reference, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Ensure(Aw.Sindri.Core.Worktrees.WorktreeRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Worktrees.WorktreeCheckout!>!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Remove(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Root(string! repoRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.Strategy(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+const Aw.Sindri.Core.Profile.WorktreeSettings.Clove = "clove" -> string!
+const Aw.Sindri.Core.Profile.WorktreeSettings.GitWorktree = "git_worktree" -> string!
+override Aw.Sindri.Core.Profile.WorktreeSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.WorktreeSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.WorktreeSettings.ToString() -> string!
+override Aw.Sindri.Core.Worktrees.HostGitCommitRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Worktrees.HostGitCommitRequest.GetHashCode() -> int
+override Aw.Sindri.Core.Worktrees.HostGitCommitRequest.ToString() -> string!
+static Aw.Sindri.Core.Profile.WorktreeSettings.UsesClove(Aw.Sindri.Core.Profile.WorktreeSettings? settings) -> bool
+static Aw.Sindri.Core.Profile.WorktreeSettings.operator !=(Aw.Sindri.Core.Profile.WorktreeSettings? left, Aw.Sindri.Core.Profile.WorktreeSettings? right) -> bool
+static Aw.Sindri.Core.Profile.WorktreeSettings.operator ==(Aw.Sindri.Core.Profile.WorktreeSettings? left, Aw.Sindri.Core.Profile.WorktreeSettings? right) -> bool
+static Aw.Sindri.Core.Worktrees.HostGitCommitRequest.operator !=(Aw.Sindri.Core.Worktrees.HostGitCommitRequest? left, Aw.Sindri.Core.Worktrees.HostGitCommitRequest? right) -> bool
+static Aw.Sindri.Core.Worktrees.HostGitCommitRequest.operator ==(Aw.Sindri.Core.Worktrees.HostGitCommitRequest? left, Aw.Sindri.Core.Worktrees.HostGitCommitRequest? right) -> bool
+Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Facts.get -> Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts!
+Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Facts.init -> void
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.<Clone>$() -> Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts!
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.Deconstruct(out bool IsStandaloneClone, out string? VerifiedExternalRoot, out string? GitdirName) -> void
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.Equals(Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? other) -> bool
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.GitdirName.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.GitdirName.init -> void
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.IsStandaloneClone.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.IsStandaloneClone.init -> void
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.VerifiedExternalRoot.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.VerifiedExternalRoot.init -> void
+Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.WorktreeFacts(bool IsStandaloneClone = false, string? VerifiedExternalRoot = null, string? GitdirName = null) -> void
+const Aw.Sindri.Core.Sandbox.SandboxReasons.GitMetaRo = "git-meta-ro" -> string!
+override Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.GetHashCode() -> int
+override Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.ToString() -> string!
+static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.None.get -> Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts!
+static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.operator !=(Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? left, Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? right) -> bool
+static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.operator ==(Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? left, Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? right) -> bool
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!

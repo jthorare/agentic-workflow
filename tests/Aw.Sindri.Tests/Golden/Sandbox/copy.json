@@ -130,6 +130,12 @@
     },
     {
       "code": "SND-LAUNCH-016",
+      "reason": "git-meta-ro",
+      "text": "The sandbox could not keep the Step's clone's git data read-only.",
+      "attendedText": "The sandbox could not keep this session's clone's git data read-only."
+    },
+    {
+      "code": "SND-LAUNCH-016",
       "reason": "env",
       "text": "The sandbox found a secret in the Step's environment.",
       "attendedText": "The sandbox found a secret in this session's environment."

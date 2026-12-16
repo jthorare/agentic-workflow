@@ -52,7 +52,7 @@ public static partial class ProfileDiff
             values[key] = value;
         }
 
-        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(BoardsDiff.Keys(p.Boards)))
+        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(WorktreeDiff.Keys(p.Worktrees)).Concat(BoardsDiff.Keys(p.Boards)))
         {
             values[key] = value;
         }

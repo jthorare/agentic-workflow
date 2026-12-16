@@ -10,8 +10,8 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// Worktrees through git ('git worktree add' and 'remove'). It never fetches, forces or resets: a branch that exists at the
 /// base is reused, one at another commit is a conflict; a dirty tree is refused, not discarded. Create is idempotent through
-/// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call is
-/// bounded to 30 s.
+/// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
+/// the 'worktree add' itself is bounded to 30 s.
 /// </summary>
 internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
 {
@@ -49,7 +49,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         string[] add = plan.BranchExists
             ? ["worktree", "add", request.Path, request.Branch]
             : ["worktree", "add", "-b", request.Branch, request.Path, request.BaseCommit];
-        var made = await GitProcess.Run(request.RepoRoot, add, cancellationToken).ConfigureAwait(false);
+        var made = await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
         if (made.Exit == 0)
         {
             _repos[Normal(request.Path)] = request.RepoRoot;

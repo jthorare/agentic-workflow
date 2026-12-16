@@ -13,6 +13,6 @@ public static partial class SindriErrors
     /// <summary>SND-WT-003: git failed: the command failed, the repo is missing, or the commit is unknown.</summary>
     public static readonly ErrorDefinition WorktreeGitFailed = new("SND-WT-003", ErrorKind.Unavailable, "git could not create or remove the worktree");
 
-    /// <summary>SND-WT-004: the worktree has uncommitted or untracked files; it is left as it is, never discarded.</summary>
+    /// <summary>SND-WT-004: the worktree has uncommitted or untracked files, or commits that are not pushed; it is left as it is, never discarded.</summary>
     public static readonly ErrorDefinition WorktreeDirty = new("SND-WT-004", ErrorKind.Conflict, "The worktree has uncommitted changes");
 }
