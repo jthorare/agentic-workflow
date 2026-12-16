@@ -4,7 +4,11 @@ namespace Aw.Sindri.Core;
 
 public static partial class SindriErrors
 {
-    /// <summary>SND-WT-001: a worktree request is not valid: the base is not a full 40-hex sha, the repo or path is not absolute, the branch is not usable, or the path is inside another worktree.</summary>
+    /// <summary>
+    /// SND-WT-001: a worktree request is not valid: the base is not a full 40-hex sha, the repo or path is not absolute, the branch is not usable, or the path is inside another worktree. The
+    /// host commit refuses with it too: a bad message (empty, too long, control characters, a 'Signed-off-by' or 'Sindri-*' trailer), a bad path (absolute, '..', a leading '-' or ':', inside
+    /// .git, or through a symlink), a worktree reached through a symlink or not git's top level, or a file with a 'filter' attribute that names a driver (Git LFS, git-crypt).
+    /// </summary>
     public static readonly ErrorDefinition WorktreeInvalid = new("SND-WT-001", ErrorKind.Invalid, "The worktree request is not valid");
 
     /// <summary>SND-WT-002: the worktree path (or its branch) already exists at a different base or branch; nothing is reset, so the engine parks.</summary>

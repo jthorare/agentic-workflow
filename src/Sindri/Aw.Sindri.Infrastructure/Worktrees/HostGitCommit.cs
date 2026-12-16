@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// The host's commit for a session (<see cref="IHostGitCommit"/>). It commits only in the worktree the launch record names, and only when that path is its own real path (no symlink along it)
 /// and git's top level. git runs with no system or global config (GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null), no hooks, no fsmonitor, no ssh, no signing, and every clean, smudge and
-/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. A file with a 'filter' attribute is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
+/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. A file with a 'filter' attribute that names a driver is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
 /// </summary>
 /// <param name="identity">The author and committer; null reads the owner's global 'user.name' and 'user.email' once (the commit itself runs with no global config), else 'Sindri &lt;sindri@localhost&gt;'.</param>
 internal sealed class HostGitCommit((string Name, string Email)? identity = null) : IHostGitCommit
@@ -133,9 +133,10 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
     }
 
     /// <summary>
-    /// Why the commit is refused: a file it would stage has a 'filter' attribute (Git LFS, git-crypt). The host runs no filter, so the commit would store the raw file where every other commit
-    /// of the repo holds the filtered form. Null when no such file is among the changed and new files under <paramref name="paths"/>; a file git lists as deleted stores nothing, so it
-    /// passes. The names travel as bytes (<see cref="Run"/> with '-z'), so one with a leading space or one that is not UTF-8 reaches 'git check-attr' as git wrote it.
+    /// Why the commit is refused: a file it would commit has a 'filter' attribute that names a driver (Git LFS, git-crypt). The host runs no filter, so the commit would store the raw file where
+    /// every other commit of the repo holds the filtered form. The files are the changed and new ones under <paramref name="paths"/> and the ones already staged there, since 'git commit -- paths'
+    /// takes a staged blob as it is. Null when none has such a filter; a file git lists as deleted stores nothing and a symlink is never filtered, so both pass. The names travel as bytes
+    /// (<see cref="Run"/> with '-z'), so one with a leading space or one that is not UTF-8 reaches 'git check-attr' as git wrote it.
     /// </summary>
     private static async Task<Error?> Filtered(string worktree, IReadOnlyList<string> paths, IReadOnlyList<string> guard, CancellationToken cancellationToken)
     {
@@ -145,7 +146,15 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
             return SindriErrors.WorktreeGitFailed.With($"git ls-files failed in {worktree}: {Reason(files)}");
         }
 
-        if (files.Output.Length == 0)
+        // The index against HEAD: a file staged raw and unchanged since is not '--modified', yet the commit takes it. A staged removal stores nothing ('d' leaves it out).
+        var staged = await Run(worktree, ["diff", "--cached", "--name-only", "--no-renames", "--no-ext-diff", "--diff-filter=d", "-z", "--", .. paths], input: null, guard, cancellationToken).ConfigureAwait(false);
+        if (staged.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git diff --cached failed in {worktree}: {Reason(staged)}");
+        }
+
+        var names = files.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).Concat(staged.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.Ordinal).ToList();
+        if (names.Count == 0)
         {
             return null;
         }
@@ -156,25 +165,35 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
             return SindriErrors.WorktreeGitFailed.With($"git ls-files failed in {worktree}: {Reason(deleted)}");
         }
 
-        var attributes = await Run(worktree, ["check-attr", "-z", "--stdin", "filter"], files.Output, guard, cancellationToken).ConfigureAwait(false);
+        var attributes = await Run(worktree, ["check-attr", "-z", "--stdin", "filter"], string.Concat(names.Select(static n => n + "\0")), guard, cancellationToken).ConfigureAwait(false);
         if (attributes.Exit != 0)
         {
             return SindriErrors.WorktreeGitFailed.With($"git check-attr failed in {worktree}: {Reason(attributes)}");
         }
 
         var gone = deleted.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-        return FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path)) is { Path: not null } hit
-            ? SindriErrors.WorktreeInvalid.With($"'{Text(hit.Path)}' has the git attribute filter={Text(hit.Filter)}; the host commit runs no filter, so it would store the raw file. Commit it from the session, or leave it out")
+        return FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path) && !IsLink(worktree, f.Path)) is { Path: not null } hit
+            ? SindriErrors.WorktreeInvalid.With($"'{Text(hit.Path)}' has the git attribute filter={Text(hit.Filter)}; the host commit runs no filter, so it would store the raw file. Leave it out, or commit it with a git that runs the '{Text(hit.Filter)}' filter")
             : null;
     }
 
-    /// <summary>The paths of 'git check-attr -z filter' output (path, attribute and value, each ended by NUL) whose filter attribute is set: any value but 'unspecified' and 'unset'.</summary>
+    // git stores a symlink's target and never filters it. A name that is not UTF-8 can't be looked up here, so it counts as a file and stays refused.
+    private static bool IsLink(string worktree, string raw)
+    {
+        var text = Text(raw);
+        return !text.Contains('\uFFFD', StringComparison.Ordinal) && new FileInfo(worktree + "/" + text).LinkTarget is not null;
+    }
+
+    /// <summary>
+    /// The paths of 'git check-attr -z filter' output (path, attribute and value, each ended by NUL) whose filter attribute names a driver. 'unspecified', 'unset', 'set' (a bare 'filter') and
+    /// '' ('filter=') name none, and git runs no filter for them.
+    /// </summary>
     internal static IEnumerable<(string Path, string Filter)> FilteredPaths(string attributes)
     {
         var fields = attributes.Split('\0');
         for (var i = 0; i + 2 < fields.Length; i += 3)
         {
-            if (fields[i + 2] is not ("unspecified" or "unset"))
+            if (fields[i + 2] is not ("unspecified" or "unset" or "set" or ""))
             {
                 yield return (fields[i], fields[i + 2]);
             }

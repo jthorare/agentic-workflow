@@ -152,6 +152,72 @@ public sealed class HostGitCommitFilterTests : IAsyncLifetime
         Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host");
     }
 
+    [Fact]
+    public async Task A_changed_tracked_file_with_a_filter_attribute_is_refused()
+    {
+        await CommitQuietly("model.bin", "POINTER\n");
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "model.bin"), "RAWDATA AT LAST\n", Token);
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: model v2", ["model.bin"]), Token);
+
+        await AssertRefused(made, "model.bin");
+    }
+
+    [Fact]
+    public async Task A_file_already_staged_raw_with_a_filter_attribute_is_refused()
+    {
+        // Someone else staged the raw blob ('git add' with no 'lfs' driver in reach); the file has not changed since, so only the index against HEAD shows it.
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "staged.bin"), "RAW\n", Token);
+        _ = await _repo.Git("-c", "filter.lfs.clean=", "-c", "filter.lfs.required=false", "add", "staged.bin");
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: staged", ["staged.bin"]), Token);
+
+        Assert.True(made.IsError, "the commit went through and stored the raw file");
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
+        Assert.Contains("'staged.bin' has the git attribute filter=lfs", made.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(_head, await _repo.Git("rev-parse", "HEAD"));
+        Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host");
+    }
+
+    [Fact]
+    public async Task A_gitattributes_in_a_subfolder_is_read()
+    {
+        _ = Directory.CreateDirectory(Path.Combine(_repo.Path, "data"));
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "data", ".gitattributes"), "*.dat filter=lfs\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "data", "set.dat"), "RAWDATA\n", Token);
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: data", ["data"]), Token);
+
+        await AssertRefused(made, "data/set.dat");
+    }
+
+    [Fact]
+    public async Task An_empty_or_bare_filter_and_a_symlink_under_a_filter_still_commit()
+    {
+        // 'filter=' and a bare 'filter' name no driver, and git never filters a symlink: git would store each of them as it is, so nothing raw lands.
+        _ = Directory.CreateDirectory(Path.Combine(_repo.Path, "odd"));
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "odd", ".gitattributes"), "empty.dat filter=\nbare.dat filter\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "odd", "empty.dat"), "as is\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "odd", "bare.dat"), "as is\n", Token);
+        _ = File.CreateSymbolicLink(Path.Combine(_repo.Path, "odd", "link.bin"), "empty.dat");
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "chore: odd", ["odd"]), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal("odd/.gitattributes\nodd/bare.dat\nodd/empty.dat\nodd/link.bin", await _repo.Git("show", "--name-only", "--format=", "HEAD"));
+        Assert.Equal("empty.dat", await _repo.Git("show", "HEAD:odd/link.bin"));
+        Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host");
+    }
+
+    private async Task CommitQuietly(string name, string text)
+    {
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, name), text, Token);
+        string[] quiet = ["-c", "filter.lfs.clean=", "-c", "filter.lfs.required=false", "-c", "user.email=test@example.invalid", "-c", "user.name=test"];
+        _ = await _repo.Git([.. quiet, "add", name]);
+        _ = await _repo.Git([.. quiet, "commit", "-q", "-m", name]);
+        _head = await _repo.Git("rev-parse", "HEAD");
+    }
+
     private async Task AssertRefused(Kernel.Result<string> made, string? path)
     {
         Assert.True(made.IsError, "the commit went through and stored the raw file");
