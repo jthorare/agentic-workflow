@@ -174,13 +174,36 @@ blocked_in "pushd worktree, push, popd, push, hook on main" "$MAIN_TREE" "pushd 
 allowed_in "pushd main tree, popd, push, hook on a feature branch" "$WT" "pushd $MAIN_TREE && popd && git push"
 allowed_in "cd worktree, pushd main tree, popd, push" "$MAIN_TREE" "cd $WT && pushd $MAIN_TREE && popd && git push"
 blocked_in "cd main tree, pushd worktree, popd, push" "$WT" "cd $MAIN_TREE; pushd $WT; popd; git push"
-blocked_in "a pushd inside a subshell ends with it, popd after" "$MAIN_TREE" "(pushd $WT && ls); popd; git push"
+# Review round 2 of #5084: a subshell's pushd must not change the outer stack. This row turns allowed when the
+# restore at `)` is dropped.
+mkdir -p "$MAIN_TREE/sub" "$WT/sub"
+blocked_in "a pushd inside a subshell leaves the outer stack, popd after" "$WT" "cd $MAIN_TREE; pushd sub; (pushd $WT); popd; git push"
+blocked_in "a subshell's popd and pushd leave the outer stack" "$WT" "cd $MAIN_TREE && pushd sub && (popd && cd $WT && pushd sub); popd; git push"
 allowed_in "popd with no pushd keeps the dir (the shell stays), hook on main" "$MAIN_TREE" "cd $WT; popd; git push"
 # Review of #5084: a popd that does not go back keeps the current dir, so a push from the main tree is still judged there.
 blocked_in "cd main tree, popd with no pushd, push, hook on a feature branch" "$WT" "cd $MAIN_TREE; popd; git push"
 blocked_in "pushd main tree, popd -n keeps the dir, push" "$WT" "pushd $MAIN_TREE; popd -n; git push"
 blocked_in "pushd x, pushd main tree, popd +1 keeps the dir, push" "$WT" "pushd $WT; pushd $MAIN_TREE; popd +1; git push"
 blocked_in "a bare pushd forgets the directory, hook on main" "$MAIN_TREE" "pushd $WT && pushd && git push"
+# Review round 2 of #5084: the stack ops the shell runs exactly. `dirs -c` empties the stack, `cd ''` does not move,
+# a bare pushd swaps the top two (and fails on an empty stack), `pushd -n` adds a dir under the top.
+blocked_in "dirs -c empties the stack, so popd stays in the main tree" "$WT" "pushd $MAIN_TREE; dirs -c; popd; git push"
+blocked_in "cd '' does not move" "$WT" "cd $MAIN_TREE; cd ''; git push"
+blocked_in 'cd "" does not move' "$WT" "cd $MAIN_TREE; cd \"\"; git push"
+blocked_in "a bare pushd on an empty stack stays" "$WT" "cd $MAIN_TREE; pushd; git push"
+blocked_in "a bare pushd swaps back to the main tree" "$WT" "cd $MAIN_TREE; pushd /tmp; pushd; git push"
+blocked_in "pushd -n puts the main tree under the top, popd goes there" "$WT" "pushd -n $MAIN_TREE; popd; git push"
+allowed_in "pushd -n does not move, hook on main" "$MAIN_TREE" "cd $WT; pushd -n $MAIN_TREE; git push"
+allowed_in "dirs -c keeps the dir, hook on main" "$MAIN_TREE" "pushd $WT; dirs -c; git push"
+# When the hook can't place the dir (popd -N, pushd +N or -N, cd -, a popd after a stack it lost), it blocks if any
+# dir the command named, or the payload cwd, is on main. Fail closed: a rare false block is fine.
+blocked_in "popd -1 goes back to the main tree" "$MAIN_TREE" "pushd $WT; popd -1; git push"
+blocked_in "pushd +1 rotates onto the main tree" "$WT" "pushd $MAIN_TREE; pushd $WT; pushd +1; git push"
+blocked_in "cd - goes back to the main tree" "$WT" "cd $MAIN_TREE; cd $WT; cd -; git push"
+blocked_in "a popd after popd -n is unknown, main tree named" "$WT" "pushd $MAIN_TREE; pushd $WT; popd -n; popd; git push"
+blocked_in "an unknown dir with the payload cwd on main" "$WT" "cd $WT; cd -; git push" "$MAIN_TREE"
+allowed_in "an absolute cd after an unknown dir places it again" "$MAIN_TREE" "cd $MAIN_TREE; cd -; cd $WT; git push"
+allowed_in "an unknown dir that named only the worktree" "$WT" "cd $WT; cd -; git push"
 
 # cd's flags are skipped and the directory after them is read; a bare cd goes to $HOME.
 blocked_in "cd -- main tree" "$WT" "cd -- $MAIN_TREE && git push"
