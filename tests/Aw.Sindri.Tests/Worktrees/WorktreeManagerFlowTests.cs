@@ -97,6 +97,20 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
+    public async Task Remove_of_a_tree_whose_branch_was_pushed_without_an_upstream_removes_it()
+    {
+        using var rig = await WorktreeRig.Create();
+        var made = (await rig.Create(WorktreeRig.Human(), "feat/no-upstream")).Value;
+        await WorktreeRig.Commit(made.Path);
+        _ = await rig.Repo.Git("update-ref", "refs/remotes/origin/feat/no-upstream", "refs/heads/feat/no-upstream");   // why: what 'git push origin feat/no-upstream' (no -u) leaves: the remote branch, and no upstream
+
+        var removed = await rig.Remove(WorktreeRig.Human(), made.WorktreeId!.Value.Value);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.False(Directory.Exists(made.Path));
+    }
+
+    [Fact]
     public async Task Sweep_apply_keeps_a_fresh_tree_whose_branch_was_fast_forwarded_to_main()
     {
         using var rig = await WorktreeRig.Create();
