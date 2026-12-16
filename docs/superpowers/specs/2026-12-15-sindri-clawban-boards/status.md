@@ -3,7 +3,9 @@
 - **Slug:** `sindri-clawban-boards`
 - **Repo:** `jthorare/agentic-workflow`
 - **Umbrella issue:** `#4912` (`https://github.com/jthorare/agentic-workflow/issues/4912`)
-- **Stage:** Post-Round-3 `/autoplan` complete (3 full 5-lens rounds + TLC formal check); ready to push spec/packet to repo and link child milestone issues.
+- **Design PR:** `#4914` (`https://github.com/jthorare/agentic-workflow/pull/4914`, branch `joithor:docs/sindri-clawban-boards-design`)
+- **Child milestone issues:** M1 `#4915` · M2 `#4916` · M3 `#4917` · M4 `#4918` · M5 `#4919` · M6 `#4920` · M7 `#4921`
+- **Stage:** Post-Round-3 `/autoplan` complete (3 full 5-lens rounds + TLC formal check); pushed to PR `#4914` and bidirectionally linked across `#4912` and `#4915`–`#4921`.
 - **Verified repo counts:** 57 native skills on disk (`25` existing `block.yaml` manifests); `context.db` has 37 migrations (next free: `0038`); `ledger.db` has 24 migrations (next free: `0025`); `views.db` has 17 migrations (next free: `0018`); `TopBar` has 9 tabs (`Home`, `Projects`, `Work`, `Workflows`, `Context`, `Agents`, `System`, `Reviews`, `Connections`); `aw-meta` ships `aw-meta-launch --viewer rex` and `meta.db` (`docs/csharp/meta.md`).
 
 ## Owner Decisions (Locked — D1 through D12)
