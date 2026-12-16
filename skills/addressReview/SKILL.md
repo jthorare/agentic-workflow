@@ -1,7 +1,7 @@
 ---
 name: addressReview
 description: "Use when a PR already has review findings or reviewer comments and you want the code changed to resolve them, blocking ones first, and again as more comments arrive. Reads the PR's open GitHub review threads (humans and review bots) plus any saved review file, fixes in parallel, replies and resolves each thread. Not for running a review (review) or publishing one (postReview)."
-argument-hint: "[pr-number-or-url] [--all] [--plan: print the work list and triage, change nothing]"
+argument-hint: "[pr-number-or-url] [--all] [--plan: print the work list and triage, change nothing in the repo, on the PR or in the state file]"
 allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(npm *), Bash(npx *), Bash(aw-run *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
 ---
 
@@ -44,7 +44,7 @@ Reads stay on in `readonly`: `gh pr view`, `gh pr diff`, the REST comment list a
 
 ## Plan mode (`--plan`)
 
-With `--plan` the run stops after triage. It shows what a full run would do and changes nothing.
+With `--plan` the run stops after triage. It shows what a full run would do and changes nothing in the repo, on the PR or in the state file.
 
 1. Run Steps 1 to 5 as written. `--all` still widens the list.
 2. Write the work list `$AW_DIR/reviews/{N}-worklist.json` as Step 4 says.
@@ -83,12 +83,14 @@ The columns are action, severity, source, item id, place and the triage summary.
 
 ## Step 1: Resolve the PR
 
-**If an argument was provided**, use it directly:
+An argument that starts with `--` (`--all`, `--plan`) is a flag, never the PR. The PR argument is the one that is left, a number or a URL. `/addressReview --plan` has no PR argument.
+
+**If a PR argument was provided**, use it directly:
 ```bash
 gh pr view <argument> --json number,title,headRefName,baseRefName,url,headRepository
 ```
 
-**If no argument**, find the PR for the current branch:
+**If no PR argument**, find the PR for the current branch:
 ```bash
 gh pr list --head "$(git branch --show-current)" --json number,title,url
 ```
