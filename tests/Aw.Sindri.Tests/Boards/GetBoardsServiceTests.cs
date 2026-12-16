@@ -24,7 +24,8 @@ public sealed class GetBoardsServiceTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private GetBoardsService Service(bool caller = true) => new(
-        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock), _h.Progress,
+        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock),
+        new DefaultBoards(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Store, _h.Slice.Held, _h.Slice.Events, _h.Progress, _h.Slice.Clock, new DefaultBoardsSeen()), _h.Progress,
         new FixedCallerContextAccessor(caller ? A.Caller().Human().Build() : null));
 
     private async Task Board()
