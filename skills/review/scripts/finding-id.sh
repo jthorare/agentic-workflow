@@ -53,11 +53,16 @@
 #      reading and are two problems.
 #   2. A saved id that no seen id took, found in this order:
 #      a. An ID=LENS@LINE entry whose LENS (slugged by step 3) is LENS_ID. The text of the id is not read.
-#         With --run, the findings of the run with LENS_ID and the entries with LENS_ID and a LINE pair up in line
-#         order: the 1st finding by line with the 1st entry by line, and so on. A fix commit that adds lines above
-#         them moves every finding by the same count, so each keeps its id: run 1 at 10 and 20, run 2 at 16 and 26.
-#         When the two counts differ, the pairs are the ones in line order whose line distances add up to the least,
-#         so a finding added between two saved ones gets a new id and the two keep theirs. A tie pairs the lower lines.
+#         With --run, the findings of the run with LENS_ID and the entries with LENS_ID and a LINE pair up by the
+#         line shift most of them share. A fix commit that adds lines above them moves every finding by the same
+#         count, so each keeps its id: run 1 at 10 and 20, run 2 at 16 and 26. The steps:
+#           1. Each finding line minus each entry line is a candidate shift.
+#           2. For one shift, walk both lists in line order. A finding and an entry pair when the finding is at most
+#              3 lines from the entry's line plus the shift. Each is used once, and no two pairs cross.
+#           3. The shift with the most pairs wins. A tie goes to the least summed distance of its pairs, then to the
+#              smaller shift size, then to the negative shift.
+#         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
+#         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
 #         Every call reads the same --run, so the pairs don't depend on the call order. A finding left without a
 #         pair, or whose entry a seen id took, takes the first free entry with an empty LINE, in the order given.
 #         Without --run, the free entry whose LINE is nearest N wins, a tie goes to the lower LINE, and an entry with
@@ -299,7 +304,7 @@ $1
       esac
       return 0
     }
-    # Rule 2a with --run: pair this lens id's findings and entries in line order, the least summed distance.
+    # Rule 2a with --run: pair this lens id's findings and entries by the line shift most of them share.
     if [ -n "$run" ]; then
       peers="$(printf '%s' "$run" | sed -n "s/^$lens@//p" | sort -n)"
       ents="$(printf '%s' "$lensed" | while IFS= read -r entry; do
@@ -311,33 +316,39 @@ $1
       # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
       pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f2))
       np=${#pl[@]} ne=${#el[@]}
-      # The shorter list is S, matched whole into the longer list L in order: c[i*(nl+1)+j] is the least cost of
-      # S[0..i) into L[0..j). The walk back skips L[j-1] on a tie, so a tie pairs the lower lines.
-      if [ "$np" -le "$ne" ]; then ns=$np nl=$ne; else ns=$ne nl=$np; fi
-      sv() { if [ "$np" -le "$ne" ]; then printf '%s' "${pl[$1]}"; else printf '%s' "${el[$1]}"; fi; }
-      lv() { if [ "$np" -le "$ne" ]; then printf '%s' "${el[$1]}"; else printf '%s' "${pl[$1]}"; fi; }
-      c=() i=0
-      while [ "$i" -le "$ns" ]; do
+      # The offset vote. Each finding line minus each entry line is a candidate shift d. For one d, walk both lists in
+      # line order: a finding and an entry pair when the finding is at most 3 lines from the entry's line plus d, and
+      # otherwise the lower of the two is skipped. Each is used once and no two pairs cross. The d with the most pairs
+      # wins; a tie goes to the least summed distance, then the smaller |d|, then the smaller d.
+      vote() { # d -> "count distance", and pair[finding index] = entry index for that d
+        local d=$1 i=0 j=0 n=0 dist=0 g
+        pair=()
+        while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
+          g=$((pl[i] - el[j] - d))
+          if [ "$g" -ge -3 ] && [ "$g" -le 3 ]; then
+            pair[i]=$j n=$((n + 1)) dist=$((dist + (g < 0 ? -g : g))) i=$((i + 1)) j=$((j + 1))
+          elif [ "$g" -lt 0 ]; then i=$((i + 1))
+          else j=$((j + 1))
+          fi
+        done
+        printf '%s %s' "$n" "$dist"
+      }
+      best="" best_n=-1 best_dist=0 i=0
+      while [ "$i" -lt "$np" ]; do
         j=0
-        while [ "$j" -le "$nl" ]; do
-          if [ "$i" -eq 0 ]; then c[j]=0
-          elif [ "$j" -ge "$i" ]; then
-            a="$(sv $((i - 1)))" b="$(lv $((j - 1)))"
-            d=$((a - b)); [ "$d" -ge 0 ] || d=$((-d))
-            t=$((c[(i - 1) * (nl + 1) + j - 1] + d))
-            if [ "$j" -gt "$i" ] && [ "${c[i * (nl + 1) + j - 1]}" -le "$t" ]; then t="${c[i * (nl + 1) + j - 1]}"; fi
-            c[i * (nl + 1) + j]=$t
+        while [ "$j" -lt "$ne" ]; do
+          d=$((pl[i] - el[j])) r="$(vote "$d")"
+          n="${r% *}" dist="${r#* }" ad=$((d < 0 ? -d : d)) bd=$((best < 0 ? -best : best))
+          if [ "$n" -gt "$best_n" ] || { [ "$n" -eq "$best_n" ] && { [ "$dist" -lt "$best_dist" ] ||
+            { [ "$dist" -eq "$best_dist" ] && { [ "$ad" -lt "$bd" ] || { [ "$ad" -eq "$bd" ] && [ "$d" -lt "$best" ]; }; }; }; }; }; then
+            best=$d best_n=$n best_dist=$dist
           fi
           j=$((j + 1))
         done
         i=$((i + 1))
       done
-      pair=() i=$ns j=$nl # pair[peer index] = entry index
-      while [ "$i" -gt 0 ]; do
-        if [ "$j" -gt "$i" ] && [ "${c[i * (nl + 1) + j - 1]}" -eq "${c[i * (nl + 1) + j]}" ]; then j=$((j - 1)); continue; fi
-        if [ "$np" -le "$ne" ]; then pair[i - 1]=$((j - 1)); else pair[j - 1]=$((i - 1)); fi
-        i=$((i - 1)) j=$((j - 1))
-      done
+      pair=()
+      if [ -n "$best" ]; then vote "$best" >/dev/null; fi
       k=0
       while [ "$k" -lt "$np" ]; do
         if [ "${pl[k]}" = "$line" ] && [ -n "${pair[k]:-}" ] && free "${ei[${pair[k]}]}"; then

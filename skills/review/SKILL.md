@@ -285,8 +285,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
    - The ids after the lens's id are the ones the state file already holds for that `path`. A finding saved with a
      `lens_id` goes in as `<id>=<lens_id>@<line>`. The script gives that id back to the finding with the same lens id,
-     and never reads the id's text. Findings of one lens id pair with its saved entries in line order, so a fix commit
-     that moves every line keeps each id. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
+     and never reads the id's text. Findings of one lens id pair with its saved entries by the line shift most of them
+     share. So a fix commit that moves every line keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
      both cases the script keeps the old id and never renames it, and Step 8 matches it.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.

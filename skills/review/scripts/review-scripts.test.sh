@@ -462,6 +462,22 @@ run1="$(fid_runall x.sh "10:x 20:x")"
 # shellcheck disable=SC2046 # one entry per line
 got="$(fid_runall x.sh "15:x 10:x 20:x" $(fid_triples "10:x 20:x" "$run1"))"
 if [ "$got" = "10:x-x 15:x-x-3 20:x-x-2 " ]; then ok; else bad "saved lens ids, one added between: got '$got'"; fi
+# A shift with one new finding at either edge: the shift most findings share wins, the edge one gets a new id.
+# Saved at 10 and 20, 6 lines added above them. Least summed distance would give 5 the id of 10 (#5134).
+for c in "5 16 26|5:a-x 16:s10 26:s20" "16 26 40|16:s10 26:s20 40:a-x"; do
+  lines="${c%%|*}" want="${c#*|}" runs="" got=""
+  for l in $lines; do runs="$runs x@$l"; done
+  for l in $lines; do
+    # shellcheck disable=SC2086 # runs is a list of words
+    got="$got $l:$(fid id a.sh x --line "$l" s10=x@10 s20=x@20 --run $runs)"
+  done
+  if [ "$got" = " $want" ]; then ok; else bad "saved lens ids, shift + new at the edge, run $lines: got '$got', want ' $want'"; fi
+done
+# A tie on the count goes to the smaller shift, then to the negative one: 14 is 4 past 10, 15 is 5 from both.
+got="$(fid id a.sh x --line 14 s10=x@10 s20=x@20 --run x@14)"
+if [ "$got" = s10 ]; then ok; else bad "saved lens ids, tie goes to the smaller shift: got '$got', want s10"; fi
+got="$(fid id a.sh x --line 15 s10=x@10 s20=x@20 --run x@15)"
+if [ "$got" = s20 ]; then ok; else bad "saved lens ids, tie on the shift size goes to the negative one: got '$got', want s20"; fi
 # No --run: the nearest saved line still picks the id.
 got="$(fid id x.sh x --line 16 x-x=x@10 x-x-2=x@20)"
 if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no --run takes the nearest line: got '$got'"; fi
