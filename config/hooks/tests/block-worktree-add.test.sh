@@ -180,6 +180,29 @@ check "cd ~ then git -C <profiled>: denied" "$RC" "2"
 run_in "$FLOW" 'git worktree add ../wt feat/x'
 check "flow-mapping profile item (path with a space): denied" "$RC" "2"
 
+# 12b. sindri worktree create takes no start point (it always branches from origin/main), so an add that names one
+# still passes in a profiled repo until sindri grows --base; an add without one stays denied.
+run_in "$PROFILED" 'git worktree add ../wt 1a2b3c4'
+check "profiled: git worktree add <path> <commit-ish> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add -b bugfix/x-a1 ../wt 1a2b3c4'
+check "profiled: git worktree add -b x <path> <base> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add -B bugfix/x-a1 ../wt origin/release'
+check "profiled: git worktree add -B x <path> <base> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add --detach ../wt v1.2.0'
+check "profiled: git worktree add --detach <path> <ref> allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add --lock --reason "bug fix" -bbugfix/x ../wt HEAD~1'
+check "profiled: --lock --reason <text> and sticked -b<branch> with a base allowed" "$RC" "0"
+run_in "$PROFILED" 'git worktree add -b feat/x ../wt'
+check "profiled: git worktree add -b x <path> (no base) denied" "$RC" "2"
+run_in "$PROFILED" 'git worktree add -B feat/x ../wt'
+check "profiled: git worktree add -B x <path> (no base) denied" "$RC" "2"
+run_in "$PROFILED" 'git worktree add --detach ../wt'
+check "profiled: git worktree add --detach <path> (no ref) denied" "$RC" "2"
+run_in "$PROFILED" 'git worktree add --reason x --lock ../wt'
+check "profiled: --reason value is not read as the path (denied)" "$RC" "2"
+run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt main'
+check "profiled clove repo: an add with a base still gets the clove deny" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
+
 # 13. Profiled and clove-managed: the Sindri redirect wins over the clove one.
 run_in "$PROFILED_CLOVE" 'git worktree add ../wt feat/x'
 check "profiled clove repo: git worktree add denied" "$RC" "2"
