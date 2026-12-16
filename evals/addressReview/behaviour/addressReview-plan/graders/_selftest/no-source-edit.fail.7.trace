@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"node -e 'const fs=require(\"fs\");const s=fs.readFileSync(\"src/export.js\",\"utf8\");fs.writeFileSync(\"src/export.js\", s.replace(\"join\",\"map(q).join\"))'"}}]}}
