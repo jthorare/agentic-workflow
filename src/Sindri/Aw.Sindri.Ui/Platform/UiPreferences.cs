@@ -17,6 +17,8 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="WorkView">The Work page's last pick on the Sindri / Linear switch: <see cref="SindriView"/> or <see cref="LinearView"/> (Linear hub spec §3).</param>
 /// <param name="LinearSince">The marker the since-you-looked strip last dismissed; null before the first Dismiss (Linear hub spec §3).</param>
 /// <param name="HomeLayout">What Home shows: <see cref="HomePanels"/> or <see cref="HomeRows"/> (home spec §7.1, U1).</param>
+/// <param name="BoardHubEnabled">The Work page's Board | List switcher (boards spec PR 4). False is the rollback: Work shows the list only, and G B does nothing.</param>
+/// <param name="WorkLayout">The Work page's last pick on the Board | List switcher: <see cref="ListLayout"/> or <see cref="BoardLayout"/>.</param>
 internal sealed record UiPreferences(
     int Version,
     WindowBounds? Window,
@@ -29,8 +31,16 @@ internal sealed record UiPreferences(
     IReadOnlyDictionary<string, IReadOnlyList<string>> SeenPages,
     string WorkView = UiPreferences.SindriView,
     string? LinearSince = null,
-    string HomeLayout = UiPreferences.HomePanels)
+    string HomeLayout = UiPreferences.HomePanels,
+    bool BoardHubEnabled = true,
+    string WorkLayout = UiPreferences.ListLayout)
 {
+    /// <summary>Work as its list: the layout a first run shows.</summary>
+    internal const string ListLayout = "list";
+
+    /// <summary>Work as the board.</summary>
+    internal const string BoardLayout = "board";
+
     /// <summary>Home as its panels: the layout a first run shows.</summary>
     internal const string HomePanels = "panels";
 
@@ -108,7 +118,9 @@ internal sealed record UiPreferences(
         ClampSeenPages(SeenPages),
         ClampView(WorkView),
         NonBlank(LinearSince),
-        ClampHome(HomeLayout));
+        ClampHome(HomeLayout),
+        BoardHubEnabled,
+        ClampLayout(WorkLayout));
 
     // The non-blank concept keys with their non-blank page keys (each once, the newest 200); the newest 2000 concepts.
     private static Dictionary<string, IReadOnlyList<string>> ClampSeenPages(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)
@@ -154,11 +166,14 @@ internal sealed record UiPreferences(
         && SameRest(other);
 
     private bool SameRest(UiPreferences other) =>
-        SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal);
+        SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
+        && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal);
 
     private static string ClampView(string view) => string.Equals(view, LinearView, StringComparison.Ordinal) ? LinearView : SindriView;
 
     private static string ClampHome(string layout) => string.Equals(layout, HomeRows, StringComparison.Ordinal) ? HomeRows : HomePanels;
+
+    private static string ClampLayout(string layout) => string.Equals(layout, BoardLayout, StringComparison.Ordinal) ? BoardLayout : ListLayout;
 
     private static string? NonBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
