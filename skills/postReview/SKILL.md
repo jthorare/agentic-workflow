@@ -108,15 +108,15 @@ The POST response holds the review `id`, not the comment ids. Fetch both kinds o
 
 ```bash
 REVIEW_ID=$(jq .id "$R/{number}.response.json")
-gh api "repos/{owner}/{repo}/pulls/{number}/reviews/$REVIEW_ID/comments" --paginate > "$R/{number}.comments.json"
+gh api "repos/{owner}/{repo}/pulls/{number}/reviews/$REVIEW_ID/comments" --paginate > "$R/{number}.post-comments.json"
 gh api graphql --paginate -F owner={owner} -F name={repo} -F number={number} -f query='
   query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
     repository(owner: $owner, name: $name) { pullRequest(number: $number) {
       reviewThreads(first: 100, after: $endCursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { id path line comments(first: 1) { nodes { databaseId } } } } } } }' > "$R/{number}.threads.json"
+        nodes { id path line comments(first: 1) { nodes { databaseId } } } } } } }' > "$R/{number}.post-threads.json"
 bash "$S/scripts/post-review.sh" backfill --state "$R/{number}.json" --plan "$R/{number}.plan.json" \
-  --comments "$R/{number}.comments.json" --threads "$R/{number}.threads.json"
+  --comments "$R/{number}.post-comments.json" --threads "$R/{number}.post-threads.json"
 ```
 
 The backfill matches each posted comment to its finding by the `aw-finding` marker, then by `path` + `line` (or `position`). It sets the comment's REST `id` as `posted_comment_id`. It sets the node `id` of the thread whose first comment is that comment as `thread_id`. Every lens's copy of a merged finding gets both ids. It also sets `posted: true` and `posted_at`, and writes the whole file in one move.
