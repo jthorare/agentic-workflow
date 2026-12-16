@@ -1,0 +1,12 @@
+schema: 1
+blocks:
+  - id: office-hours
+    sentence: Turns a feature idea into a spec with EARS requirements and product, engineering, design and task docs.
+    inputs:  { idea: { type: text, label: The feature or problem, required: true } }
+    args: ["{idea}"]
+    outputs:
+      plan:    { type: path, from: "artifacts[plan.md]" }
+      planDir: { type: path, from: plan_dir }
+    outcomes: { success: done }
+    pushes: false
+    maxDuration: 3h

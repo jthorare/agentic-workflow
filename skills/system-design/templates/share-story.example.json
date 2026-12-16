@@ -4,6 +4,7 @@
   "headline": "Empty docks fill themselves,",
   "headline_em": "before riders notice.",
   "lede": "A planner proposes van moves each morning. Dispatchers accept them one at a time, and riders see a reward for ending a trip at a dock that needs bikes.",
+  "user_facing": true,
   "notes": "Two parts: the shared planner, then the two places people act on it. Ask for the three decisions at the end.",
   "chips": [{ "text": "Lead: Sam Rivera" }, { "text": "Fleet team" }, { "text": "Design file", "href": "https://example.com/design" }],
   "stats": [
@@ -24,7 +25,8 @@
           "pains": [
             { "title": "Slow", "text": "A move takes 6 minutes to decide and 40 to run, so it lands after the rush." },
             { "title": "Not auditable", "text": "Nobody can say which moves helped; the board is wiped at noon." }
-          ]
+          ],
+          "html": "<div class=\"panel\"><b>Whiteboard · 07:40</b><p>Dock 12 → Dock 3 · 6 bikes · Van 2 (radioed)</p><p>Dock 8 → Dock 5 · 4 bikes · ?</p></div>"
         },
         {
           "type": "whys",
