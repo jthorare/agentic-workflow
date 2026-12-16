@@ -28,7 +28,7 @@ For each item with `resolve_only: false`:
    gets the file it talks about, or `null` when it is about the PR as a whole.
 4. **Summary**: one line, what has to change or what the reviewer asks.
 
-Items with `resolve_only: true` are already fixed. Put them in the group of their path with `action: "fix"`.
+Items with `resolve_only: true` are already addressed. Put them in the group of their path with `action: "fix"`.
 
 ## Step 2: Group by module
 

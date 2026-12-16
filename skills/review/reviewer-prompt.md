@@ -61,14 +61,15 @@ rejects unless the code differs in the way that line names.
 
 ## Evidence
 
-{evidence} is the newest verification `pack.json` and design `comparison-report.json` (`_shared/evidence-pack.md`), or
-`none`. It matters only for the `product-experience` lens and for a tiny-diff reviewer whose diff changes UI.
+{evidence} is the verification `pack.json` and design `comparison-report.json` recorded for this PR
+(`_shared/evidence-pack.md`), or `none`. It matters only for the `product-experience` lens and for a tiny-diff reviewer whose diff changes UI.
 
 - A changed user-facing route, component or flow with no evidence that covers it: raise a `blocking` finding
   ("a changed screen has no verification evidence").
 - A desktop UI change (`*.axaml`, or the view, style and resource files of a desktop project, per
   `_shared/platform-detection.md`) needs a desktop pack (`platform: "desktop"`). With none, or with a FAIL screen, raise a
   `blocking` finding ("a changed desktop screen has no passing desktop pack").
+- Compare the record's `head` with the PR head (`gh pr view {number} --json headRefOid`). When they differ, the record is older than the PR: say so in the finding or the summary, and trust it only for screens no later commit changed.
 
 ## Investigation candidates
 
@@ -106,7 +107,7 @@ Write one JSON object to `{output}` with the Write tool:
 
 | Field | Rule |
 |-------|------|
-| `id` | Stable kebab-case `<file-slug>-<problem-slug>`: the file name without extension, then the problem. No line numbers, no shas. The same problem gets the same id on every run |
+| `id` | Stable kebab-case `<file-slug>-<problem-slug>`. The problem part is yours: two to five words that name the problem, with no line numbers and no shas, the same words for the same problem on every run. The file part is the orchestrator's: put the file's name there in any form, and a script replaces it with the slug it computes from `path` |
 | `severity` | `blocking` (must fix before merge), `issue` (real problem, should fix), `suggestion`, or `nit` |
 | `path` | The changed file, or `null` for a finding with no single line |
 | `line` | The line number in the new version of the file (GitHub's right side). `null` when `path` is `null` |

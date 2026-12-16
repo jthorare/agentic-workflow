@@ -10,7 +10,8 @@ Referenced via: SHARED_DIR pattern (CD2). `$AW_DIR` comes from `repo-slug.sh`.
 Applies to: `review`, `postReview`, `addressReview`, `prChampion`.
 
 Keep every field name on this page. A skill that adds a field adds its row here in the same PR. Every other file under
-`$AW_DIR/reviews/` (the patch, the lens outputs, the work list) belongs to the skill that writes it and has no contract.
+`$AW_DIR/reviews/` (the patch, the lens outputs, the work list) belongs to the skill that writes it and has no field
+contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes its name.
 
 ## Who does what
 
@@ -60,14 +61,14 @@ Keep every field name on this page. A skill that adds a field adds its row here 
 
 | Field | Value | Written by | Read by |
 |-------|-------|------------|---------|
-| `id` | Stable kebab-case `<file-slug>-<problem-slug>`. No line numbers, no shas. The same finding keeps its id across runs | `review`; `addressReview` | `review` (matches findings across runs); `postReview` (skips a posted id, writes the markers); `addressReview` (the work list, the learnings line) |
+| `id` | Stable kebab-case `<file-slug>-<problem-slug>`. A second file with the same base name has its folder in front: `<folder-slug>-<file-slug>-<problem-slug>`. No line numbers, no shas. The same finding keeps its id across runs | `review`; `addressReview` | `review` (matches findings across runs); `postReview` (skips a posted id, writes the markers); `addressReview` (the work list, the learnings line) |
 | `severity` | `blocking`, `issue`, `suggestion` or `nit` | `review` | `postReview` (the order, the `REQUEST_CHANGES` event); `addressReview` (the default run takes `blocking` and `issue`) |
 | `path` | The changed file, or `null` for a finding with no single line | `review`; `addressReview` | `postReview`; `addressReview` |
 | `line` | The line number in the new version of the file (GitHub `side: RIGHT`). `null` when `path` is `null` | `review`; `addressReview` | `postReview` (places the comment); `addressReview` |
 | `summary` | One line | `review` | `postReview`; `addressReview` |
 | `body` | The full markdown comment. `postReview` posts it as written | `review`; `addressReview` | `postReview`; `addressReview` |
 | `type` | `inline` (a path and a line) or `general` | `review`; `addressReview` | `postReview` |
-| `addressed` | `false` until the finding has a verified fix, an answer or a rejection | `review` writes `false`; `addressReview` writes `true` | `postReview` (never posts an addressed finding); `addressReview` (takes `false` only); `review` (a full re-run keeps an addressed finding) |
+| `addressed` | `false` until the finding has a verified fix, an answer or a rejection | `review` writes `false`; `addressReview` writes `true` | `postReview` (never posts an addressed finding); `addressReview` (takes `false`; `true` with an open thread goes by its Step 4.3); `review` (a full re-run keeps an addressed finding) |
 | `posted_comment_id` | The REST id of the finding's GitHub comment, or `null` | `review` writes `null`; `postReview` after it posts; `addressReview` for a `github` entry | `postReview` (never posts it twice); `addressReview` (the reply); `review` (a full re-run keeps a posted finding) |
 | `thread_id` | The GraphQL node id of the review thread, or `null` | `review` writes `null`; `postReview` after it posts; `addressReview` for every GitHub thread it reads | `addressReview` (the resolve); `review` (as for `posted_comment_id`) |
 | `source` | `review` (a local `review` finding) or `github` (a thread or comment read from the PR) | `review`; `addressReview` | `addressReview` (only `review` findings get a learnings line) |
@@ -114,11 +115,12 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id` and `thread_id`. A new finding with an old `id` replaces the text, the severity and the `line`.
+`posted_comment_id`, `thread_id`, `fix_commit` and `outcome`. A new finding with an old `id` replaces the text, the severity and the `line`.
 
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.
-- A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id` or a `thread_id`.
+- A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id`, a `thread_id` or a
+  `fix_commit`.
 
 ## `$AW_DIR/reviews/learnings.md`
 
@@ -136,3 +138,38 @@ One line per outcome, only for `source: review` findings:
 - A `rejected` finding writes `FALSE_POSITIVE`.
 - Never write a line for a skipped or ignored finding. An `unresolved` or `answered` item writes nothing either.
 - A `source: github` item never writes a line.
+- An item that was `addressed: true` when the run began never writes a second line.
+
+## Scratch files in `$AW_DIR/reviews/`
+
+One writer per file name. No skill writes a file that another skill's row names. A skill that adds a scratch file adds
+its row here in the same PR. `{n}` is the PR number.
+
+| File | Writer | Shape |
+|------|--------|-------|
+| `{n}.patch` | `review` | Unified diff this run reviews. Generated files, lockfiles and snapshots are left out, except in the raw `gh pr diff` fallback `review` writes when `git fetch` can't get the head commit |
+| `{n}-diffstat.txt` | `review` | `git diff --numstat` of the same diff: added lines, deleted lines and path, tab-separated. The raw `gh pr diff` fallback writes a hand-made file list here instead |
+| `{n}-files.txt` | `review` | `git diff --name-status` of the same diff: one line per file, a status letter, a tab and the path. Not written in the raw `gh pr diff` fallback |
+| `{n}-diff-index.txt` | `review` | Per file: path, first line and last line of its section in `{n}.patch`, tab-separated. Not written in the raw `gh pr diff` fallback |
+| `{n}-rules.md` | `review` | The house rules for the changed files, read from the base ref, with numbered lines |
+| `{n}-learnings.txt` | `review` | The last 30 lines of `learnings.md`. Empty when there is no log |
+| `{n}-duplicates.json` | `review` | The code index's duplicate candidates, for the `duplication-and-simplification` lens |
+| `{n}-lens-<lens>.json` | a `review` lens | One lens's findings: a `reviewers[]` entry |
+| `{n}-verifier.json` | the `review` verifier | The verifier's verdict per finding |
+| `{n}.pr.json` | `postReview` | `gh pr view --json number,title,url,headRefOid,baseRefName,author,reviews` |
+| `{n}.diff` | `postReview` | Raw diff of the reviewed commit, unfiltered |
+| `{n}.hunks.tsv` | `postReview` | The diff's hunks per file, from `post-review.sh hunks` |
+| `{n}.post.json` | `postReview` | The body of the review POST |
+| `{n}.plan.json` | `postReview` | The plan from `post-review.sh build`: which finding goes inline and which goes in the body |
+| `{n}.response.json` | `postReview` | GitHub's answer to the POST. It holds the review `id` |
+| `{n}.post-comments.json` | `postReview` | REST review comments of the posted review: one or more arrays, as `--paginate` prints them |
+| `{n}.post-threads.json` | `postReview` | Raw GraphQL `reviewThreads` pages: one or more `{data: ...}` documents |
+| `{n}.address-threads.json` | `addressReview` | One flat array of work items, one per unresolved thread, with `gh-thread-<id>` ids |
+| `{n}.address-comments.json` | `addressReview` | One flat array of work items, one per top-level PR comment newer than the cursor, with `gh-comment-<id>` ids |
+| `{n}.address.patch` | `addressReview` | Raw `gh pr diff`, unfiltered. Written only when triage runs in a subagent |
+| `{n}-worklist.json` | `addressReview` | The merged work list with each item's full `body` |
+| `{n}-triage.json` | the `addressReview` triage subagent | An array of groups, one per module |
+| `{n}-result-<module-slug>.json` | an `addressReview` implementer | One group's result per item |
+| `{n}-verify.md` | the `addressReview` verify subagent | The full test and flow output |
+
+`prChampion` writes under `$AW_DIR/pr-champion/`, never here.
