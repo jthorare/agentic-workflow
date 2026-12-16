@@ -169,13 +169,17 @@ allowed_in "-c option, bare push on a feature branch" "$WT" "git -c push.default
 allowed_in "-C then a command that is not push" "$MAIN_TREE" "git -C $MAIN_TREE status"
 
 # --- #5016: review nits of #5005 ---
-# popd goes back to the directory before its pushd; with no pushd before it, to the payload cwd or the hook dir.
+# popd goes back to the directory before its pushd. popd with no pushd, `popd -n` and `popd +N` keep the current dir.
 blocked_in "pushd worktree, push, popd, push, hook on main" "$MAIN_TREE" "pushd $WT && git push && popd && git push"
 allowed_in "pushd main tree, popd, push, hook on a feature branch" "$WT" "pushd $MAIN_TREE && popd && git push"
 allowed_in "cd worktree, pushd main tree, popd, push" "$MAIN_TREE" "cd $WT && pushd $MAIN_TREE && popd && git push"
 blocked_in "cd main tree, pushd worktree, popd, push" "$WT" "cd $MAIN_TREE; pushd $WT; popd; git push"
 blocked_in "a pushd inside a subshell ends with it, popd after" "$MAIN_TREE" "(pushd $WT && ls); popd; git push"
-blocked_in "popd with no pushd forgets the cd, hook on main" "$MAIN_TREE" "cd $WT && popd && git push"
+allowed_in "popd with no pushd keeps the dir (the shell stays), hook on main" "$MAIN_TREE" "cd $WT; popd; git push"
+# Review of #5084: a popd that does not go back keeps the current dir, so a push from the main tree is still judged there.
+blocked_in "cd main tree, popd with no pushd, push, hook on a feature branch" "$WT" "cd $MAIN_TREE; popd; git push"
+blocked_in "pushd main tree, popd -n keeps the dir, push" "$WT" "pushd $MAIN_TREE; popd -n; git push"
+blocked_in "pushd x, pushd main tree, popd +1 keeps the dir, push" "$WT" "pushd $WT; pushd $MAIN_TREE; popd +1; git push"
 blocked_in "a bare pushd forgets the directory, hook on main" "$MAIN_TREE" "pushd $WT && pushd && git push"
 
 # cd's flags are skipped and the directory after them is read; a bare cd goes to $HOME.
