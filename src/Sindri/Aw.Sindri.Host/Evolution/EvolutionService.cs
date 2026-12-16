@@ -11,7 +11,8 @@ using Aw.Sindri.Core.Scheduling;
 namespace Aw.Sindri.Host.Evolution;
 
 /// <summary>The installed, read-only transcript scanner runs out of process. Only counts and opaque refs cross into the ledger.</summary>
-internal sealed class EvolutionService(IProposalStore store, Func<string, string?> environment) : IScheduledService
+internal sealed class EvolutionService(IProposalStore store, Func<string, string?> environment,
+    Func<string, IEnumerable<string>?, ProcessStartInfo> startChild) : IScheduledService
 {
     internal static string Worker => Path.Combine(AppContext.BaseDirectory, "aw-evolution");
 
@@ -48,7 +49,7 @@ internal sealed class EvolutionService(IProposalStore store, Func<string, string
 
     private async Task<string> Scan(string dismissed, CancellationToken ct)
     {
-        var info = Composition.StartChild("python3", ["-I", Worker, "scan", "--service"]);
+        var info = startChild("python3", ["-I", Worker, "scan", "--service"]);
         info.UseShellExecute = false;
         info.RedirectStandardOutput = true;
         info.Environment["AW_EVOLUTION_DISMISSED"] = dismissed;
