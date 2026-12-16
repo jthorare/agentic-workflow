@@ -16,6 +16,14 @@ A passing test does not end the run. Every run, fixed or not, ends with the **Do
 
 Every run ends with the [Result block](#result-block), whatever the outcome: fixed, unfixed, diagnosed, a scope breach or a stop. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Your final reply always opens with the `aw-result` block (callers parse it, whatever `AW_RESULT` is); the result file never stands in for it.
 
+## Under Sindri (`AW_RESULT_SKILL=rootCause`)
+
+Only when the Result block's gate printed `AW_RESULT_SKILL=rootCause`; a person's run is unchanged. The Sindri block passes `--investigate-only`, so:
+
+- **Diagnose only.** Skip Phase 4 and every sub-skill dispatch. The working tree ends exactly as it started. The next Step (for example `bugFixOrchestrator`) writes the fix.
+- **Questions become `waiting`**, never AskUserQuestion. Example: the report names no expected behavior.
+- **Result file.** Write it to `AW_RESULT_FILE` (Result block), not under `$AW_DIR/results/`.
+
 ## Phase 0: Parse Input
 
 Extract the starting point for the investigation from the argument:
@@ -276,7 +284,7 @@ Handoff: $AW_DIR/investigations/{slug}/handoff.md
 
 1. The report exists at `$AW_DIR/investigations/<timestamp>-<slug>.md` (Phase 5, Write tool), or the run stopped before Phase 5 and `report_path` is `null`.
 2. The handoff exists at `$AW_DIR/investigations/<slug>/handoff.md` (Phase 5, Write tool), or the run stopped before Phase 5 and `handoff_path` is `null`.
-3. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/rootCause-<timestamp>.json` (Result block, Write tool). Print the gate (`echo "AW_RESULT=${AW_RESULT:-0}"`) to know.
+3. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/rootCause-<timestamp>.json`, or at `AW_RESULT_FILE` under Sindri (Result block, Write tool). Print the gate (`echo "AW_RESULT=${AW_RESULT:-0}"`) to know.
 4. Your final reply, sent after the last tool call (every Write above done first), opens with the `aw-result` block above, before the report text and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply. It is never optional: callers parse it, and it goes in even when the rest of the reply is short.
 
 If the Write tool itself refuses a path, say so in the reply and still print the block, with the paths you could not write left as `""`.
@@ -297,13 +305,28 @@ Do not invoke bugHunt if the fix was verified — rootCause's own report is suff
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
-f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
+f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"; echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"; echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
-The `aw-result` block in Phase 6 is always printed, as a block tagged `aw-result` (not `json`) that carries `skill`, `artifacts` and `summary` besides its four keys, whatever the gate printed. `AW_RESULT=0`: write no result file. `AW_RESULT=1`: also write `$AW_DIR/results/rootCause-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) with the same JSON, before you print the block; the block opens your final reply, after the last tool call, before the report text and `## Next steps`.
+The `aw-result` block in Phase 6 is always printed, as a block tagged `aw-result` (not `json`) that carries `skill`, `artifacts` and `summary` besides its four keys, whatever the gate printed. `AW_RESULT=0`: write no result file. `AW_RESULT=1`: also write `$AW_DIR/results/rootCause-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) with the same JSON, before you print the block; the block opens your final reply, after the last tool call, before the report text and `## Next steps`. When the gate printed `AW_RESULT_SKILL=rootCause`, the path is the `AW_RESULT_FILE` it printed instead, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`rootCause`), `artifacts` (absolute paths: the report `$AW_DIR/investigations/<timestamp>-<slug>.md` and the handoff), `summary` (one line),
 plus `status` (`fixed | unfixed | scope-breach | diagnosed`, as today); `report_path` (as today, or `null` when the run stopped before Phase 5); `handoff_path` (as today, or `null` when the run stopped before Phase 5); `boundary` (as today).
+
+```aw-result
+{
+  "skill": "rootCause",
+  "status": "diagnosed",
+  "report_path": "/home/u/.agentic-workflow/acme-api/investigations/20261215-101500-bulk-discount.md",
+  "handoff_path": "/home/u/.agentic-workflow/acme-api/investigations/bulk-discount/handoff.md",
+  "boundary": "app/pricing",
+  "artifacts": [
+    "/home/u/.agentic-workflow/acme-api/investigations/20261215-101500-bulk-discount.md",
+    "/home/u/.agentic-workflow/acme-api/investigations/bulk-discount/handoff.md"
+  ],
+  "summary": "line_discount uses > where the spec says 10 or more; diagnosed, not fixed."
+}
+```
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

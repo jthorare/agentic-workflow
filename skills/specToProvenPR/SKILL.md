@@ -14,6 +14,15 @@ Take an approved spec to production-ready PRs that are **definitively proven to 
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
+## Under Sindri (`AW_RESULT_SKILL=specToProvenPR`)
+
+Only when the Result block's gate printed `AW_RESULT_SKILL=specToProvenPR`; a person's run is unchanged. A Sindri Step runs in one worktree, in a sandbox where `git worktree add` and any branch outside the run's prefix are refused, so:
+
+- **No new worktree.** Step 0 uses the Step's own worktree.
+- **One stage per Step.** Ship the first stage in `stages.md` that has no PR. Its branch is `$AW_SINDRI_BRANCH`: push with `git push origin HEAD:refs/heads/$AW_SINDRI_BRANCH`. Stop at step 9's STOP and write the result.
+- **Autonomy contract.** Do not ask: record "pause after each stage".
+- **Questions become `waiting`**, never AskUserQuestion. Examples: the spec is not approved, or a blocking finding is still open after the second review.
+
 ## Core principle
 
 **Order of operations: function first, review last.** Within a stage the sequence is implement → test it by hand in the running app → prove it with an evidence pack → gather `/ui-evidence` when the spec calls for it → *then* open the draft PR and run `/review`. The review is the last quality pass over behavior that is already known to work; it is never how you find out whether it works. A stage that goes to `/review` without hand-tested, evidenced behavior goes back to step 4.
@@ -143,13 +152,27 @@ Classify each finding by what it does, not by its label; reviewers mislabel in b
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
-f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
+f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"; echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"; echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
-`AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/specToProvenPR-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
+`AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/specToProvenPR-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=specToProvenPR`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`specToProvenPR`), `artifacts` (absolute paths: `$AW_DIR/plans/<epic>/stages.md` and each stage's evidence files; PR links go in `prs`, not here), `summary` (one line),
 plus `epic` (epic slug); `stages_done` (count of stages with a PR); `prs` (list of PR URLs).
+
+```aw-result
+{
+  "skill": "specToProvenPR",
+  "epic": "loan-reminders",
+  "stages_done": 1,
+  "prs": ["https://github.com/acme/api/pull/412"],
+  "artifacts": [
+    "/home/u/.agentic-workflow/acme-api/plans/loan-reminders/stages.md",
+    "/home/u/.agentic-workflow/acme-api/proof/ph1-due-soon/evidence.md"
+  ],
+  "summary": "Ph1 proven in the running app; PR 412 is ready and waits for a human merge."
+}
+```
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.
