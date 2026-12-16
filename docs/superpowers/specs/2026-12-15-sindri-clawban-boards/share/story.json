@@ -1,0 +1,236 @@
+{
+  "title": "Sindri Boards, Wall & Remote",
+  "eyebrow": "TDD · Sindri · Boards, Harness Runtime, Memory Sync, Worktrees & Remote",
+  "headline": "Clawban polish, fail-closed routing,",
+  "headline_em": "6-pane Wall, zero worktree sprawl, and iOS.",
+  "lede": "Keep Sindri's 9-tab TopBar while adding Clawban Boards, centralized worktrees, aw-meta & Rex attribution, a fail-closed LLM proxy + tokenized MCP + trust-scoped 4-harness memory sync, a 6-pane Wall, and always-on Tailnet/iOS.",
+  "notes": "Covers all 14 locked decisions (D1-D14), 7 milestones, and 14 reviewable PRs vetted across 6 rounds of /autoplan plus default-TLC formal proofs.",
+  "chips": [
+    { "text": "Repo: jthorare/agentic-workflow" },
+    { "text": "7 Milestones · 14 PRs" },
+    { "text": "Temporal · Avalonia/iOS · Rex · Meta" }
+  ],
+  "stats": [
+    { "value": "4 harnesses", "label": "trust-scoped memory, MCP & worktree guard", "goal": true },
+    { "value": "0$", "label": "unapproved extra-usage spend (2-phase proxy)", "goal": true },
+    { "value": "6 panes", "label": "keyboard Wall (G L · ⌘1-⌘9 · ⌘⇧[/])", "goal": true },
+    { "value": "0 cmds", "label": "to reach Sindri remotely (launchd + iOS)", "goal": true }
+  ],
+  "chapters": [
+    {
+      "id": "engine",
+      "title": "Workflows, Worktree Anti-Sprawl, Harness Runtime & Memory",
+      "summary": "Bridge skills, aw-meta teams, centralized worktrees, trust-scoped 4-harness memories, and 2-phase billing governance onto Sindri.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Worktrees, Rex panes, memories, and remote access are fragmented",
+          "lede": "Running 6 parallel agents across 4 harnesses causes worktree sprawl, terminal hunts, Claude-only papercuts, subscription guesswork, and desktop-only access.",
+          "pains": [
+            { "title": "Worktree sprawl & lost Rex panes", "text": "Sessions scatter ad-hoc worktrees and drop `REX_BLOCK`, while `aw-meta` lanes live outside Sindri Boards." },
+            { "title": "Claude-trapped memories & no quota lock", "text": "Papercuts sit inside `~/.claude/` instead of all 4 harnesses, and prompts hit T3 without pre-request extra-usage protection." },
+            { "title": "Desktop-bound control plane", "text": "Checking boards, triage, or extra-usage gates away from your Mac needs manual commands instead of always-on Tailnet + iOS." }
+          ]
+        },
+        {
+          "type": "whys",
+          "title": "Why daily work leaks out of Sindri",
+          "rows": [
+            { "text": "Ad-hoc `git worktree add` & `clove new` scatter worktrees and drop `REX_BLOCK`.", "evidence": "`block-worktree-add.sh` only checks clove repos; `fleet-state.sh` writes `env: {}`" },
+            { "text": "Each harness keeps separate MCP, policy, and papercut memory files.", "evidence": "No loopback proxy, tokenized MCP + stdio shim, or 4-harness `IMemoryStore` sync" },
+            { "text": "**Unify Boards, worktrees, aw-meta, 4-harness memory/routing, 6-pane Wall, and always-on Tailnet/iOS on Sindri.**" }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "Seven native milestones, zero T3 lock-in",
+          "thesis": "Build Clawban Boards, ==centralized worktrees + trust-scoped 4-harness memory==, ==2-phase billing proxy==, ==6-pane Wall==, and ==always-on Tailnet/iOS== on Sindri.",
+          "pieces": [
+            { "label": "M1-M3", "title": "`run_skill` + Worktrees + Boards + `aw-meta`", "text": "RO `.git` clove + host `git_commit`, `sindri worktree`, `MetaDbReader`, wired `sindri linear`, DAGs + `meta_gate_run`.", "where": "`IWorktrees` · `Work -> Board`" },
+            { "label": "M4-M5", "title": "Triage + Forwarded Mate + Guards", "text": "Owner-activated `triage_answer`, `MateForwarderPort` (`⌘⇧M`), generalized `block-worktree-add.sh`, 3-cmd Tier-1 heal.", "where": "`Host.Auth` · `providers/lib.sh`" },
+            { "label": "M6-M7", "title": "Proxy/Memory + Wall + Launchd/iOS", "text": "Loopback proxy (`::up`/`::wrong`), `OwnerAuthored` memory in `PageId.Memory`, `G L` Wall, `RemotePort` PWA + isolated `Ui.iOS`.", "where": "`Core/Harness` · `LiveWallView` · `Ui.iOS`" }
+          ],
+          "not_building": [
+            "T3 Code lock-in, a 10th TopBar tab, or manual per-session tunnels",
+            "Auto-projecting untrusted repo memories or dirtying git-tracked symlinks",
+            "Silent extra-usage billing or breaking Linux CI with iOS workloads"
+          ],
+          "building": [
+            "`views 0018-0019` + `context 0038` + `ledger 0026` + `telemetry.db`",
+            "Host-forwarded Mate, tokenized MCP + stdio shim & `OwnerAuthored` memory",
+            "2-phase billing proxy, `G L` 6-pane Wall & `RemotePort` Tailnet + iOS"
+          ],
+          "building_note": "Merges, extra-usage grants, `hands_off` cards, memory promotions, and skill waiting stay human."
+        },
+        {
+          "type": "diagram",
+          "title": "System architecture across all 7 milestones",
+          "src": "diagrams/architecture.svg",
+          "alt": "Sindri Boards, Harness Runtime, Memory Sync, Worktree Anti-Sprawl, Meta Integration, Live Wall, Sandboxed Mate, and Always-On Remote architecture",
+          "caption": "9-tab Desktop + /app PWA + isolated iOS over sandbox-closed RemotePort, Loopback Proxy, Tokenized MCP, Trust-Scoped Memory & Worktree Guard."
+        },
+        {
+          "type": "model",
+          "title": "views 0018-0019 · context 0038 · ledger 0026-0027 · telemetry.db",
+          "tables": [
+            {
+              "name": "view_boards · view_board_cards · view_worktrees",
+              "status": "new",
+              "cols": [
+                { "name": "key (board / card / worktree)", "type": "pk", "key": true },
+                { "name": "handsoff · metateam · reclaimable", "type": "indexed" }
+              ]
+            },
+            {
+              "name": "view_inbox_triage (0019) · ledger 0026-0027",
+              "status": "new",
+              "cols": [
+                { "name": "memory_facts (0026 scope+hash)", "type": "dedupe" },
+                { "name": "paired_devices (0027 token_hash)", "type": "auth" }
+              ]
+            },
+            {
+              "name": "telemetry.db (30d rotating sidecar)",
+              "status": "new",
+              "cols": [
+                { "name": "at_epoch · tier · prompt_hash", "type": "redacted" },
+                { "name": "cache_write_tokens · extra_usage", "type": "metrics" }
+              ]
+            },
+            {
+              "name": "context.db (Store/Migrations/0038)",
+              "status": "changed",
+              "cols": [
+                { "name": "linear_comment.parent_id", "type": "nullable", "added": true },
+                { "name": "linear_project_update", "type": "new table", "added": true }
+              ]
+            }
+          ],
+          "rules": [
+            { "title": "Zero SQL CHECK on view_* + rotating telemetry.db", "text": "Keeps `PageRows.Finish()` savepoints and `views rebuild` fast." },
+            { "title": "TLC-verified locks, 2-phase quota & atomic pairing", "text": "`BoardConcurrencyFixed.tla` + `QuotaAndPairing.tla` prove zero cap race and immediate revoke." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "experience",
+      "title": "Board, 6-Pane Live Wall, Memory Sync & Always-On iOS",
+      "summary": "Preserve the 9-tab TopBar while giving you Board triage, 6-pane streaming, trust-scoped 4-harness memory, and always-on iOS access.",
+      "sections": [
+        {
+          "type": "walkthrough",
+          "title": "From Board triage to 6-column Wall & iOS anywhere",
+          "steps": [
+            {
+              "who": "Owner",
+              "title": "Work -> Board preserves 9-tab TopBar + aw-meta + Quota pill",
+              "note": "Dedicated Projects, Work, Agents & Memory (`G M`) tabs stay intact. `G B` opens Board with `aw-meta` badges, Linear edits, `Open in Rex`, and `⌘⇧M` Mate.",
+              "image": "shots/board-mockup.png"
+            },
+            {
+              "who": "Owner",
+              "title": "Jump to 6-column Live Wall (`G L`) or horizontal Rex Wall",
+              "note": "View 2-6+ dual-source tmux/Rex panes with pinned `⌘1`-`⌘9`, `⌘⇧[`/`⌘⇧]`, `⌘⇧Enter` zoom, `⌘⇧L`/`F6` escape (preserving `⌘⌥←/→` RegionStep), or direct horizontal Rex split.",
+              "html": "<div class=\"panel\"><b>Work -> Wall (G L · 6 panes · Pinned Slots)</b><p>⌘1 AW-412 (T2 · meta-api) | ⌘2 AW-415 (Wait) | ⌘3 AW-409 (PR #4914) | ⌘4..6</p></div>"
+            },
+            {
+              "who": "Owner (Anywhere)",
+              "title": "Stand up once (`launchd` + `sindri remote on` + QR), open on iOS/PWA",
+              "note": "Sandbox-closed `RemotePort` behind Tailscale `:8443` (`Tailscale-User-Login` + `CallerClass.RemoteHuman` + Keychain/HttpOnly cookie). Open `Aw.Sindri.Ui.iOS` or `/app` PWA.",
+              "html": "<div class=\"panel\"><b>Billing Cascade &amp; Remote</b><p>1. Primary included -> 2. Secondary included -> 3. Extra-usage LAST (safe-first modal)</p></div>"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "Card status moves behind a per-card Hands-off lock",
+          "lede": "Click transitions to trace the TLC-verified lifecycle.",
+          "states": [
+            { "name": "To Do", "desc": "synced/local", "tone": "mute" },
+            { "name": "In Progress", "desc": "run_skill", "tone": "good" },
+            { "name": "Waiting", "desc": "human only", "tone": "warn" },
+            { "name": "In Review", "desc": "PR + meta gate", "tone": "good" },
+            { "name": "Hands-off", "desc": "lock + cancel", "tone": "bad" },
+            { "name": "Done", "desc": "settled", "tone": "mute" }
+          ],
+          "start": "To Do",
+          "actions": [
+            { "actor": "Owner", "label": "Start DAG", "from": ["To Do"], "to": "In Progress" },
+            { "actor": "Skill", "label": "Wait", "from": ["In Progress"], "to": "Waiting" },
+            { "actor": "Owner", "label": "Reply", "from": ["Waiting"], "to": "In Progress" },
+            { "actor": "Skill", "label": "Open PR", "from": ["In Progress"], "to": "In Review" },
+            { "actor": "Owner", "label": "Hands-off", "from": ["In Progress", "In Review"], "to": "Hands-off" },
+            { "actor": "Owner", "label": "Merge", "from": ["In Review", "Hands-off"], "to": "Done" }
+          ],
+          "rule": "auto_move = board.auto_move && !card.hands_off && locked(card_key)"
+        },
+        {
+          "type": "compare",
+          "title": "Sindri today vs. Sindri M1-M7",
+          "before_label": "Today",
+          "after_label": "With M1-M7",
+          "before": [
+            { "name": "Worktree sprawl & lost Rex panes", "sub": "ad-hoc worktrees, no REX_BLOCK or meta.db" },
+            { "name": "Claude-only papercuts & T3-only spend", "sub": "no 4-harness memory sync or billing proxy" },
+            { "name": "Desktop-only loopback access", "sub": "no launchd daemon, Tailnet PWA, or iOS head" }
+          ],
+          "after": [
+            { "name": "sindri worktree + aw-meta + G L Wall", "sub": "4-harness hook · pinned ⌘1-⌘9 · Rex split", "hi": true },
+            { "name": "2-Phase Proxy + OwnerAuthored Memory", "sub": "extra-usage last · zero dirty git · PageId.Memory", "hi": true },
+            { "name": "launchd + RemotePort PWA + Native iOS", "sub": "stand up once (QR pair) · isolated iOS slnx", "hi": true }
+          ],
+          "side": [
+            { "title": "Hardened isolation", "sub": "MateForwarderPort · RemotePort · OwnerAuthored" },
+            { "title": "Collision-free keys", "sub": "G B / G L / G M / ⌘⇧M / ⌘⇧[/] / ⌘⇧Enter" }
+          ]
+        },
+        {
+          "type": "decisions",
+          "title": "Locked owner decisions (D1-D14)",
+          "items": [
+            { "q": "Boards, PR Radar & Worktrees", "a": "All 4 + PR Radar + Anti-Sprawl (D1, D5, D13, D14)", "text": "9-tab TopBar; auto-synced PR-only cards; centralized sindri worktree." },
+            { "q": "Rex, Meta & Mate", "a": "Rex + aw-meta + 1 Mate (D2, D6, D12)", "text": "4-harness REX_BLOCK, MetaDbReader, MateForwarderPort (⌘⇧M)." },
+            { "q": "Self-Heal, Proxy & Memory", "a": "Safe Heal + D8 + D11 (D7, D8, D11)", "text": "3-cmd Tier-1, 2-phase billing proxy, OwnerAuthored 4-harness memory." },
+            { "q": "Live Wall & Always-On iOS", "a": "6-Pane Wall + Tailnet/iOS (D9, D10)", "text": "Decoupled G L Wall + launchd/RemotePort PWA + isolated Ui.iOS." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Fourteen PRs across 7 milestones + 2 closing sweeps",
+          "items": [
+            { "title": "M1 (PR 1-2) · run_skill + Clove + Worktrees", "text": "D7 approval, Core-pure Clove RO .git + host git_commit, sindri worktree.", "tags": ["M1"] },
+            { "title": "M2 (PR 3-4) · Boards, Meta, Linear & UI", "text": "views 0018, context 0038, MetaDbReader, wired sindri linear, WCAG AA UI.", "tags": ["M2"] },
+            { "title": "M3-M5 (PR 5-9) · DAGs, Mate & Anti-Sprawl", "text": "meta_gate_run, MateForwarderPort (⌘⇧M), generalized block-worktree-add.", "tags": ["M3-M5"] },
+            { "title": "M6 (PR 10-12) · Proxy, Memory & G L Wall", "text": "::up/::wrong 2-phase proxy, OwnerAuthored memory, decoupled G L Wall.", "tags": ["M6"] },
+            { "title": "M7 (PR 13-14) · Launchd/PWA & Native iOS", "text": "RemotePort :8443 + ledger 0026 + /app PWA; isolated ios/ slnx Ui.iOS.", "tags": ["M7"] }
+          ],
+          "done": [
+            "Performance sweep passes budgets (50-card Board <= 1s, 6-pane Wall <= 100ms, clove <= 1.5s, iOS <= 2s).",
+            "Bug sweep walks desktop, Wall, 4-harness memory/worktree hooks, PWA & iOS with 0 open findings."
+          ],
+          "questions": [
+            "Confirm 80% included-allotment soft cap before cross-provider fallback (agent default)?",
+            "Confirm per-repo active worktree cap of 12 before sweep warning (agent default)?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Confirm 80% soft cap for primary included subscription allotment before cross-provider fallback?",
+      "options": ["80% soft cap (Recommended)", "90% soft cap"],
+      "notes": "Leaves 20% interactive headroom on your primary subscription while unattended workflows shift to remaining included allotments."
+    },
+    {
+      "q": "Confirm active worktree cap of 12 per repo before warning with reclaimable merged worktrees?",
+      "options": ["Cap at 12 per repo (Recommended)", "Cap at 20 per repo"],
+      "notes": "Dirty or unpushed worktrees are never force-removed (SND-WT-004); only clean merged/closed ones sweep."
+    }
+  ],
+  "links": [
+    { "text": "Working TDD", "href": "tdd.html" },
+    { "text": "Product & Design", "href": "product-design.html" }
+  ]
+}

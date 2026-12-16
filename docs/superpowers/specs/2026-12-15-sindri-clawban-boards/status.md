@@ -1,0 +1,38 @@
+# Status — Sindri Clawban Boards, Native Harness Runtime, Memory Sync, Worktree Anti-Sprawl, Open-PR Radar, Meta & Always-On Remote
+
+- **Slug:** `sindri-clawban-boards`
+- **Repo:** `jthorare/agentic-workflow`
+- **Umbrella issue:** `#4912` (`https://github.com/jthorare/agentic-workflow/issues/4912`)
+- **Design PR:** `#4914` (`https://github.com/jthorare/agentic-workflow/pull/4914`, branch `joithor:docs/sindri-clawban-boards-design`)
+- **Child milestone issues:** M1 `#4915` · M2 `#4916` · M3 `#4917` · M4 `#4918` · M5 `#4919` · M6 `#4920` · M7 `#4921`
+- **Stage:** 6 rounds of 5-lens `/autoplan` + 2 default-TLC formal proofs complete (Round 6: **4/5 lenses `PASS`/`SHIP`**, Design **5/5**, 0 CRITICAL across all 5 lenses; all M1–M7 `SOUND`, final D14 + `memory_fact` polish applied); pushed to PR `#4914` and linked across `#4912` and `#4915`–`#4921`.
+- **Verified repo counts & rails:** 57 native skills (`25` existing `block.yaml`); `context.db` `Store/Migrations/0038`; `ledger.db` `0026_memory_provenance.sql` (PR 11) + `0027_paired_devices.sql` (PR 13); `views.db` `0018`–`0019`; `TopBar` 9 tabs; `PageId.Memory` (`G M`) & `PageId.Worktrees` (`WorktreesLink` in `ShellWindow.axaml:244-264`); `skills/_shared/worktree-path.sh` (`$AW_WORKTREE_ROOT`).
+
+## Owner Decisions (Locked — D1 through D14)
+
+| ID | Date | Decision |
+|----|------|----------|
+| **D1** | 2026-12-15 | **All 4 original phases in scope:** `run_skill` + `clove`, Board UI + Clawban visual polish, Minion-as-Workflows + Linear auto-move, Inbox triage + Centralized Mate. |
+| **D2** | 2026-12-15 | **Direct terminal + Centralized Mate:** 1-click access per card (`Open in Rex` + `>_ Peek`) PLUS ONE persistent host-forwarded Centralized Mate (`snd-mate`, `⌘⇧M`). |
+| **D3** | 2026-12-15 | **Clawban UI beautification at WCAG 2.2 AA:** Column accent bars, glow borders, stage rail, semantic chips, metrics strip, non-thrashing drawer inset, keyboard PR popover, `0.9x–1.3x` zoom. |
+| **D4** | 2026-12-15 | **Packet + 6-round `/autoplan` + TLC proofs + Repo push & linked issues:** Push final spec/packet to PR `#4914` and link `#4912` + `#4915`–`#4921`. |
+| **D5** | 2026-12-15 | **Keep dedicated views + full in-Sindri Linear editing:** Preserve all 9 `TopBar` tabs, host `Board \| List \| Wall` in `Work` (`G B` / `G L`), wire `sindri linear` (`context.db Store/Migrations/0038`). |
+| **D6** | 2026-12-15 | **4-harness Rex & issue attribution:** Default-on `fleet-state.sh` captures `REX_BLOCK` across Claude, Codex, Cursor, Antigravity + self-only `agent_bind` + strict regex `Open in Rex` (`>_ Peek` fallback). |
+| **D7** | 2026-12-15 | **4-harness Sindri scaffolding + safe 2-tier self-healing:** `skills/_preamble.md` + `providers/lib.sh` (`AW_SINDRI_DISABLE=1`); 3-command Tier-1 ops heal + redacted local Tier-2 drafts excluding policy refusals. |
+| **D8** | 2026-12-15 | **Native Harness Runtime + `claw-machine` Router + 2-Phase Fail-Closed Billing Governor:** Opt-in loopback LLM Proxy (full on Claude Code + API-key modes with fail-open wrapper & `aw-headroom.sh` coordination; honest advisory on Cursor/Antigravity/OAuth Codex), per-session tokenized MCP Gateway + `stdio` shim, dry-run-first Policy Compiler, human-only `::up`/`::wrong`/`::tier` router + tool-time `PreToolUse` risk-floor escalation, rotating `telemetry.db` (256-bit HMAC prompt hash), and TLC-verified 2-phase 60 s-heartbeat Billing Governor where **extra-usage billing is strictly LAST** (safe-first `ExtraUsageDecisionSheet`). |
+| **D9** | 2026-12-15 | **Decoupled Keyboard Multi-Pane Live Wall (`G L`) & Direct Horizontal Rex Wall Sync:** 2–6+ dual-source tmux (`capture-pane -e -p`) / Rex (`rex capture`/`rex send`) columns (max 6 live WS, per-pane paste buffers), pinned `⌘1`–`⌘9` + `BringIntoView()`, `⌘⇧[`/`⌘⇧]` (macOS) / `Ctrl+Alt+PageUp/Down` (Linux/Win), `⌘⇧Enter` zoom, `⌘⇧L` + `F6`/`⇧F6` escape, and direct horizontal `rex split --split=right --ratio <round(100*remaining/(remaining+1))>`. |
+| **D10** | 2026-12-15 | **Stand-it-up-once Always-On Remote & Native Sindri iOS App:** Real macOS `launchd` daemon + sandbox-closed `<RemotePort>` behind Tailscale Serve `--https=8443` (Funnel off, `ledger.db 0027`, `CallerClass.RemoteHuman`, TLC-verified atomic CSPRNG QR pair + register-before-recheck immediate `device_id` WS teardown), zero-Node `/app` PWA (`HttpOnly` cookie), paired remote `sindri-ui`, and native `Aw.Sindri.Ui.iOS` isolated in `ios/AgenticWorkflow.iOS.slnx`. |
+| **D11** | 2026-12-15 | **Trust-Scoped Symmetric 4-Harness Memory & Papercut Rule Compiler:** Symmetric ingest across Claude, Codex, Cursor, Antigravity (`ledger.db 0026_memory_provenance.sql`, deterministic offline `(Scope, ContentHash)` dedupe). Project **ONLY `OwnerAuthored`** / promoted facts to global + `.git/info/exclude`-local files (zero dirty git repos); keep imported/agent facts fenced in `memory_search`; host UI inside existing `PageId.Memory` (`G M`). |
+| **D12** | 2026-12-15 | **Native `aw-meta` (`/meta`) Integration:** Declared `deps.yaml` (`Meta` `db: [meta/meta.db]`); `Infrastructure/Meta/MetaDbReader.cs` reads real `meta_events`/`kv`/`messages`/`lane_mail`/`owner_questions` into Boards, `NeedsYou`, Quota Governor, and fenced Mate; `meta_gate_run` delegates local PR gates. |
+| **D13** | 2026-12-15 | **Centralized Worktree Lifecycle & Anti-Sprawl Manager:** Single entry point (`sindri worktree create|list|remove|sweep`, MCP `worktree_create`/`worktree_release` with tracked-only IDs & session ownership, reusing existing `$AW_WORKTREE_ROOT` `skills/_shared/worktree-path.sh` + `SandboxFactProbe` verification for `PlanChecks.cs:47-50`), generalized 4-harness `block-worktree-add.sh` + Claude `EnterWorktree` guard + `.claude/worktrees/` orphan scan, `PageId.Worktrees` (`WorktreesLink`), non-forced post-merge sweep (`SND-WT-004`). |
+| **D14** | 2026-12-15 | **Automatic Open-PR Sync & Lost-Work Radar:** Build directly on existing `GitHubFeed` (`source_record` `kind='pr'`, zero duplicate poller) to surface ALL open & draft PRs across profiled repos onto Boards (attaching live CI/review/conflict/age pills to Linear cards and auto-materializing unlinked/ad-hoc open PRs as `PR-only` cards cross-linked to `view_worktrees` + `view_session_links`), flagging neglected PRs (`Ready to merge`, `Review waiting`, `CI failing (no agent)`, `Conflicts (no agent)`, `Stale > 24h`) in Board strip, Mate, and iOS/PWA, and triggering clean worktree sweep on merge/close. |
+
+## `/autoplan` Review Audit Trail
+
+| Round | Consolidated File | Verdicts | Normalized Findings | Outcome |
+|-------|-------------------|----------|---------------------|---------|
+| **Round 1** | `plans/sindri-clawban-boards-r1/consolidated-review.md` | 5x BLOCKED + TLC `BoardConcurrencyFixed.tla` PASS | `R1-01`–`R1-15` | All 15 fixed; D5–D7 added. |
+| **Round 2** | `plans/sindri-clawban-boards-r2/consolidated-review.md` | Arch/Design `NEEDS_WORK` | `R2-01`–`R2-11` | All 11 fixed; M1–M5 ship-ready; D8–D9 added. |
+| **Round 3** | `plans/sindri-clawban-boards-r3/consolidated-review.md` | M1–M5 ship-ready; M6 `BLOCKED` | `R3-01`–`R3-14` | All 14 fixed; D10–D12 added. |
+| **Round 4** | `plans/sindri-clawban-boards-r4/consolidated-review.md` | M1–M5 ship-ready; M6/M7 `BLOCKED` | `R4-01`–`R4-13` | All 13 fixed; D13 added; PR 13/14 split. |
+| **Round 5** | `plans/sindri-clawban-boards-r5/consolidated-review.md` | **0 CRIT · 3/5 `PASS`** (Prod `SHIP`, Design `PASS 4/5`, DevEx `PASS`; Arch/Sec `NEEDS_WORK`, 5 HIGH total) | `R5-01`–`R5-09` + TLC `QuotaAndPairing.tla` **default PASS** (1,792 states, depth 11) | All 9 fixed + D14 added; ready for Round 6. |
