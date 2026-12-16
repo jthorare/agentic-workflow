@@ -3,7 +3,7 @@ using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Skills;
 
-/// <summary>'--skills &lt;dir&gt;' on 'recipe validate|eval' (skill flows spec §3.2): the flag leaves the arguments and the folder reaches the composition as AW_SINDRI_SKILLS_DIR.</summary>
+/// <summary>'--skills &lt;dir&gt;' on 'recipe validate|eval' (skill flows spec §3.2) and 'wf validate' (#4915): the flag leaves the arguments and the folder reaches the composition as AW_SINDRI_SKILLS_DIR.</summary>
 [Lane(TestLane.Unit)]
 public sealed class SkillsFlagTests
 {
@@ -28,7 +28,17 @@ public sealed class SkillsFlagTests
         Assert.Equal("/opt/skills", applied.Environment("AW_SINDRI_SKILLS_DIR"));
     }
 
+    [Fact]
+    public void Wf_validate_takes_it_too_so_a_run_skill_node_is_checked_against_that_folder()
+    {
+        var applied = SkillsFlag.Apply(["wf", "validate", "flow.json", "--skills", "skills"], Nothing, "/work/repo").Value;
+
+        Assert.Equal(["wf", "validate", "flow.json"], applied.Args);
+        Assert.Equal("/work/repo/skills", applied.Environment("AW_SINDRI_SKILLS_DIR"));
+    }
+
     [Theory]
+    [InlineData("wf", "test", "flow", "--skills", "x")]
     [InlineData("recipe", "list", "--skills", "x")]
     [InlineData("skill", "run", "review", "--skills", "x")]
     [InlineData("recipe", "validate", "r.yaml")]

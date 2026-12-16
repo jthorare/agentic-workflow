@@ -32,7 +32,7 @@ internal static partial class CommandTable
             return early;
         }
 
-        var skills = SkillsFlag.Apply(args, environment, Directory.GetCurrentDirectory());   // 'recipe validate|eval --skills <dir>': the folder the in-process verbs read their blocks from
+        var skills = SkillsFlag.Apply(args, environment, Directory.GetCurrentDirectory());   // 'recipe validate|eval --skills <dir>' and 'wf validate --skills <dir>': the folder the in-process verbs read their blocks from
         if (skills.IsError)
         {
             await Console.Error.WriteLineAsync($"{skills.Error.Code} {skills.Error.Message}").ConfigureAwait(false);

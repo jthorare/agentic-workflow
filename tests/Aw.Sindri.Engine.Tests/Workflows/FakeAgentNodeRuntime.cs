@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Testing.Skills;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -18,6 +21,8 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     private readonly ConcurrentQueue<bool> _holds = new();
     private readonly TaskCompletionSource _launching = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<string> _order = new();
+    private readonly TaskCompletionSource<SkillNodeEnded> _skillEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ConcurrentQueue<SkillWatch> _skillWatches = new();
     private int _asked;
     private volatile NodeSessionAsk? _ask;
 
@@ -72,6 +77,16 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     /// <summary>The marks the idle sweep was told: true for a takeover, false for a handback.</summary>
     public IReadOnlyList<bool> Holds => [.. _holds];
+
+    /// <summary>A 'run_skill' test run's stand-in output and its branches, answered instead of a launch (#4915); null launches a session.</summary>
+    public (string Output, IReadOnlyList<string> Taken)? SkillStandIn { get; init; }
+
+    /// <summary>The skill watches the workflow started (#4915).</summary>
+    public IReadOnlyList<SkillWatch> SkillWatches => [.. _skillWatches];
+
+    /// <summary>Ends a 'run_skill' session's watch as the result read reports it (#4915).</summary>
+    /// <param name="ended">The outcome, outputs or failure.</param>
+    public void EndSkill(SkillNodeEnded ended) => _skillEnded.TrySetResult(ended);
 
     /// <summary>Ends the session as the watch reports it.</summary>
     /// <param name="state">How it ended.</param>
@@ -147,5 +162,34 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     {
         _holds.Enqueue(held.Held);
         return Task.CompletedTask;
+    }
+
+    public async Task<SkillNodeLaunched> LaunchSkill(AgentNodeRef node, CancellationToken cancellationToken)
+    {
+        if (SkillStandIn is { } stand)
+        {
+            _launches.Enqueue(node);
+            return new SkillNodeLaunched(new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input, Timeout), Watch: null, stand.Output, stand.Taken);
+        }
+
+        var started = await Launch(node, cancellationToken).ConfigureAwait(false);
+        var watch = started.Launched.Failure is null && !started.Launched.Waiting
+            ? new SkillWatch(NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).Launch().Value, ItemId.From("ITM-" + new string('c', 32)), "review", SkillFixtures.Review, "/home/nodes/run", DateTimeOffset.UnixEpoch)
+            : null;
+        return new SkillNodeLaunched(started, watch);
+    }
+
+    public async Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken)
+    {
+        _skillWatches.Enqueue(watch);
+        _ = _watching.TrySetResult();
+        while (!_skillEnded.Task.IsCompleted)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            heartbeat();
+            _ = await Task.WhenAny(_skillEnded.Task, Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken)).ConfigureAwait(false);
+        }
+
+        return await _skillEnded.Task.ConfigureAwait(false);
     }
 }

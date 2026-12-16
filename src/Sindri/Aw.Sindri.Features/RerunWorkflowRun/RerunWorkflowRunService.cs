@@ -3,11 +3,14 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Loops;
 using Aw.Sindri.Core.Graph.Rerun;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Skills;
 
 namespace Aw.Sindri.Features.RerunWorkflowRun;
 
@@ -20,7 +23,9 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The source run and its node runs; the next occurrence comes from them.</param>
 /// <param name="starter">Starts or queues the new run and stores the restored node runs before its walk.</param>
-internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
+/// <param name="callers">Who asks; a session may not re-run a draft or a pushing 'run_skill' workflow (#4915). Null in a test with no caller.</param>
+/// <param name="skills">The loaded skill blocks, to tell which push; null for none.</param>
+internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
 {
     private const string TriggerKind = WorkflowRunNumbers.Rerun;
     private const int Attempts = 50;
@@ -76,7 +81,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         var restored = RerunPlan.Restored(spec, from, rows.Value);
-        var refused = LoopRefusal(spec, from) ?? UpstreamRefusal(spec, from, restored) ?? BranchRefusal(spec, from, rows.Value);
+        var refused = SkillRefusal(spec, record.ActiveRevision != source.Revision) ?? Refusal(spec, from, restored, rows.Value);
         return refused is { } error ? error : Split(record, spec, from, restored, rows.Value);
     }
 
@@ -268,4 +273,13 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
     };
 
     private sealed record Plan(WorkflowRecord Record, GraphSpec Spec, IReadOnlyList<NodeId> Restored, IReadOnlyList<NodeId> Again, IReadOnlyList<NodeRun> Rows);
+
+    private static Error? Refusal(GraphSpec spec, NodeId from, IReadOnlyList<NodeId> restored, IReadOnlyList<NodeRun> rows) =>
+        LoopRefusal(spec, from) ?? UpstreamRefusal(spec, from, restored) ?? BranchRefusal(spec, from, rows);
+
+    // why: D7 holds on every start path (#4915): a session may not re-run a draft or a pushing run_skill workflow
+    private Error? SkillRefusal(GraphSpec spec, bool draft) =>
+        RunSkillStartGuard.Refusal(spec, callers?.Current?.Class, draft, Pushes) is { } reason ? SindriErrors.AuthRefused.With(reason) : null;
+
+    private bool Pushes(string id) => skills?.Loaded.Any(b => string.Equals(b.Manifest.Name, id, StringComparison.Ordinal) && b.Manifest.Pushes) == true;
 }
