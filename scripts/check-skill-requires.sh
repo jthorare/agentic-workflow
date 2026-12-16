@@ -205,7 +205,9 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       # Two flags: any fence closes on the next ```, and only a bash (or sh, or bare) fence holds a call (review of #5101).
       /^[[:space:]]*```/ { if (infence) { infence = 0; inbash = 0 } else { infence = 1; inbash = ($0 ~ /```[[:space:]]*(bash|sh)?[[:space:]]*$/) }; next }
       inbash && /(^|[[:space:];&|(`])bash[[:space:]]+"?[^[:space:]"]*require-scripts\.sh/ {
-        n = split($0, w, /[[:space:]"\047`]+/)
+        # A trailing comment is not part of the call: cut the line at " #" before the split (review of #5072).
+        line = $0; sub(/[[:space:]]#.*$/, "", line)
+        n = split(line, w, /[[:space:]"\047`]+/)
         for (i = 1; i <= n; i++) {
           if (w[i] == rel) found = 1
           else if (substr(how, 1, 1) != "$" && w[i] != "" && length(rel) > length(w[i]) && substr(rel, length(rel) - length(w[i])) == "/" w[i]) found = 1
