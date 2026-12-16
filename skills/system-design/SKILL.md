@@ -1,7 +1,7 @@
 ---
 name: system-design
 description: "Use when asked to write a system design for a project or ticket: an engineering page (schema, PR order, risks), a shareable TDD and eng-review deck, a product and design page, diagrams, mockups and one running record of the owner's decisions. Writes a packet folder. Not for reviewing an existing design (archReview), one spec doc (officeHours) or a bug (rootCause)."
-argument-hint: "[ticket-or-project] [--personas engineering,product-design,...]"
+argument-hint: "[ticket-or-project] [--personas engineering,product-design,...] | --revise <packet-dir> [--findings <file>]"
 allowed-tools: Bash(git *), Bash(mkdir *), Bash(SHARED_DIR=*), Bash(source *), Bash(python3 *), Bash(node *), Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Agent
 ---
 
@@ -66,10 +66,33 @@ One page per persona, each answering that persona's question. Default two; add m
 
 | Persona | Page | Question it answers | Shape |
 |---|---|---|---|
-| Engineering | `tdd.html` | Is this buildable and safe to ship in order? | ROI and data-analysis plan first (`<section id="roi">`); open questions; product decisions; design needed; formula or rules; schema with example rows; services (repo / facade, read -> plan -> publish where the project uses that split); architecture; blast radius; PR order, closing with the performance sweep and the bug sweep; gotchas; scope; failure modes; rollout; risks. One card per PR opens a `deep dive` (code changes as `path:line`, Sindri graph context, screenshots of the pages it touches). Diagrams as linked figures. |
+| Engineering | `tdd.html` | Is this buildable and safe to ship in order? | An executive summary on the first screen, then the ROI and data-analysis plan (`<section id="roi">`); open questions; product decisions; design needed; formula or rules; schema with example rows; services (repo / facade, read -> plan -> publish where the project uses that split); architecture; blast radius; PR order, closing with the performance sweep and the bug sweep; gotchas; scope; failure modes; rollout; risks. One card per PR opens a `deep dive` (code changes as `path:line`, Sindri graph context, screenshots of the pages it touches). Diagrams as linked figures. |
 | Engineering, shared | `tdd-share.html` + `deck.html` | What is this design, and what do you need from my review? | Built from `share/story.json` (shape: `templates/share-story.md`). A cold reader's story: hero with stats, the problem today, five whys with `path:line` evidence, the fix (thesis, 2-4 pieces, not building / building instead), a step-through walkthrough, a clickable lifecycle, before/after, the data model (new tables beside the ones they join), diagrams, locked decisions, build slices with done-means and open questions, then the asks. Several parts become chapters of one page. **Current answer only**: no addenda, no superseded items, no change notes. The deck is the same story, ending on the asks. Required on every run. |
 | Product + design | `product-design.html` | What are we deciding, and what will it look like? | Designs first (mockups), how the functions work with one numeric example, surfaces-to-design table + gallery of today's screens, product questions with options, decisions list. Self-contained: images inlined. |
 | (add: ops, support, ...) | own page | that persona's question | start from `$S/templates/page-skeleton.html` |
+
+## Two layers: the narrative and the code spec
+
+A person reads `tdd.html` top to bottom; an agent builds from the code spec. Keep the two apart.
+
+- **The narrative** is the reading flow of `tdd.html`. It holds plain words and paragraphs of 80 words or fewer. Each idea gets one worked example with real numbers. Diagrams stay focused; tables have 6 columns or fewer.
+- **The code spec** is the dense reference: `path:line` lists, full SQL DDL, raw ROI queries, TLC invariant tables, review closure tables. It goes in the PR card (`prs/pr-NN.md`, opened from the PR section) or in a `<details class="deep-ref">` under the section it backs. Never put it inline in the reading flow.
+- **The first screen** is the executive summary (`<header class="exec">` in `templates/page-skeleton.html`): the problem in 2 sentences, the thesis, 3-4 stat cards, one overview diagram and the open decisions.
+- **The section nav** (`<nav class="toc">`) lists every section; it sits beside the page on a desktop and on top on a phone.
+
+`verify_page.mjs` checks the narrative. It flags a paragraph over 80 words and a table over 6 columns. It flags a paragraph of 12+ words with more than 25% of its words in `<code>`. It flags a page with fewer than 1 visual per 2 sections. Text inside `<details>` or a `<dialog>` is exempt. `tdd.html` carries the current design only, the same as the story: a later round rewrites the page, and `status.md` keeps the history.
+
+## Delegation
+
+The main session keeps the owner decisions, the narrative and the final packet check. Send the bulky reading to subagents (**Agent**), each with a narrow brief and one result file under `$SD/`:
+
+| Step | Subagent | Tier | Writes | The main session then |
+|---|---|---|---|---|
+| 1-2 surfaces and counts | one mapper per area (data, services, screens) | default | `$SD/map-<area>.md`: readers, writers, screens, Sindri hits, query text and counts | reconciles the maps into `status.md` |
+| 5 PR cards | one writer per PR, in parallel | default | `prs/pr-NN.md` from `templates/pr-cards.md` | reads each card's summary and rollback box, runs `build_prs.py` |
+| 11 verify | one reviewer for all pages | fast | `$SD/shots/review.md`: each page's `verify_page.mjs` lines and what each screenshot shows | fixes the pages, reruns the reviewer until clean |
+
+Give each brief the packet path, the files to read and the result file to write. The subagent returns the path and a 5-line summary, never file dumps. Until the shared model tiers land, this page names each tier in words: fast for checks that only read and report, default for drafting.
 
 ## Process
 
@@ -80,30 +103,46 @@ The map opens and closes the same way on every run:
 - **First section: the ROI and data-analysis plan.** Write it from `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/roi-analysis.md` as the TDD's first section, `<section id="roi">`. It is a plan only: nothing runs against production data, and measured values stay under `$AW_DIR/roi/<slug>/`.
 - **Last two phases: the performance sweep, then the bug sweep.** `write_packet.py` adds both to `doc.md` after the last PR phase, each with its exit check (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/closing-sweeps.md`). The project is not done until both exit checks pass.
 
-1. **Surfaces.** Sindri output plus the hand map, reconciled. Record which found what.
+1. **Surfaces.** Sindri output plus the hand map, reconciled. Record which found what. The mappers run as subagents ([Delegation](#delegation)).
 2. **Counts.** Read-only queries that size every claim (rows, tenants, cells). Keep the query text next to the doc.
 3. **Decisions with the owner.** **Ask the user** one decision at a time: background, the gap, a concrete example with real numbers, options in words. Record the answer in their words under the next D-number (re-read the file for the max first; sessions add concurrently). Stop asking if they reject the question.
 4. **Scope.** Acceptance criteria in EARS form. Mark "waiting on approval" until approved.
-5. **TDD.** Engineering page from the approved scope, opening with the ROI plan; PR cards last. Write one `prs/pr-NN.md` per PR (summary, `path:line | change` table, Sindri graph context, tests; `templates/pr-cards.md`), put `<!-- PR-CARDS -->` in the PR-order section and run `python3 -I "$S/scripts/build_prs.py" "$SD/tdd.html" "$SD/prs" [--shots shots.json]`. It writes milestone-grouped cards (number, title, one-line change, rollback box, `"Open the deep dive"`) and one shared dialog; click a card in the rendered page to confirm it opens. Under the cards, name the two closing sweeps, their exit checks and the budgets the performance sweep reads. Never write a sweep as a `prs/pr-NN.md` card.
+5. **TDD.** Engineering page from the approved scope, started from `templates/page-skeleton.html`: the executive summary, then the ROI plan; PR cards last. Follow [the two layers](#two-layers-the-narrative-and-the-code-spec). Draft one `prs/pr-NN.md` per PR in parallel subagents (summary, `path:line | change` table, Sindri graph context, tests; `templates/pr-cards.md`), put `<!-- PR-CARDS -->` in the PR-order section and run `python3 -I "$S/scripts/build_prs.py" "$SD/tdd.html" "$SD/prs" [--shots shots.json]`. It writes milestone-grouped cards (number, title, one-line change, rollback box, `"Open the deep dive"`) and one shared dialog; click a card in the rendered page to confirm it opens. Under the cards, name the two closing sweeps, their exit checks and the budgets the performance sweep reads. Never write a sweep as a `prs/pr-NN.md` card.
 6. **Shareable TDD and deck.** Once the TDD is approved, write `$SD/share/story.json` from `templates/share-story.md` (example: `templates/share-story.example.json`) and run `python3 -I "$S/scripts/build_share.py" "$SD"`. Distil, don't copy: the reader is an engineer outside the work, reading cold before an eng review. Fold every later round (review fixes, re-scopes, owner feedback) into the current answer; the story never says what changed or when, `status.md` does. A design with several parts is one story with a chapter per part. Put what the review must decide in `asks`, with your recommendation in its `notes`. `--check` validates it now; the pages are built in the style pass, once the diagrams and `doc-style.css` exist. Rebuild after any change to the TDD or the decisions, so the pages never lag the design.
 7. **Product + design page.** Mockups first.
 8. **Mockups.** Build only from the project's real components and tokens (**Invoke skill** `design-mockup-web` for the HTML). Render each beside a real screenshot of the same screen and compare before showing anyone. Reuse filters and creation flows that already exist; never re-mock them.
 9. **Diagrams.** Next section.
 10. **Style pass.** **Invoke skill** `design-refine` on each hand-written page (skip it when the repo has no tokens file or `.impeccable.md`; the Sindri default needs no refine pass), then re-apply the style and build the shareable TDD and deck (below). Their look lives in `templates/share-base.css` and `deck-base.css`; never hand-edit the generated files, they are rewritten on every build.
-11. **Verify.** Every page rendered (the deck included: `verify_page.mjs` also fails a slide whose content overflows its 16:9 frame; open slides of each kind and read them), 0 broken images, no horizontal scroll at 390px, every screenshot opened and read by you. The script gives metrics; the metrics are not the review.
+11. **Verify.** Render every page, `tdd.html` and the deck included. Each needs 0 broken images, no horizontal scroll at 390px and clean legibility checks. No deck slide may overflow its 16:9 frame. A subagent on the fast tier runs `verify_page.mjs` and reads every screenshot ([Delegation](#delegation)); read its review and open slides of each kind yourself. Fix a legibility finding in the page: split the paragraph, move the spec into a deep-ref or a PR card, add a diagram. Pass `--warn-only` only for a page with no screen and no flow to draw, such as a text appendix, and say so in `status.md`. The script gives metrics; the metrics are not the review.
 12. **Packet.** `python3 -I "$S/scripts/write_packet.py" "$SD" --slug <slug> --title "<title>" [--repo "$(gh repo view --json nameWithOwner -q .nameWithOwner)"]` after the last page and diagram change (omit `--repo` when that `gh` call fails); open `packet.json` and check every path exists. It also writes `doc.md`, the design-doc convention (`docs/conventions/design-docs.md`): generated from `packet.json`, so hand edits are lost on the next run and show as `SND-LIB-017`. EARS criteria are read from `tdd.html` (a list item or table cell that starts with When, While, Where, If or The and holds "shall"), test rows from each card's `## Tests` list or table. Its id is `<slug>-tdd`. Its phases end with the performance sweep and the bug sweep. A warning that the first section is not `<section id="roi">` means the ROI plan is missing or out of place: fix the TDD and rerun. Then run "The check" from `_shared/design-doc-front-matter.md` with `OUT="$SD/doc.md"`; an error there is fixed in the packet (or the card), then rerun this step.
 13. **Tracker last.** Create issues only after the owner approves scope and pages, in whatever state the project's tracker uses for "not started".
+
+## Revision mode
+
+Run it when a later round changes an existing packet: `/autoplan` findings, review comments, or new owner decisions. Enter it with `/system-design --revise <packet-dir> [--findings <file>]`; `/autoplan` calls it this way with its accepted fixes in the findings file. A revision changes the packet in place and never starts a second one.
+
+1. **Read the round.** Read the findings file (or the new decisions in `status.md`) and the current `tdd.html`, `share/story.json` and `prs/`.
+2. **Route each finding to its layer.**
+   - A code-level fix (a `path:line`, a query, a test) goes in its `prs/pr-NN.md` card or a deep-ref.
+   - An architecture, schema or UI change rewrites the narrative section and redraws the diagrams and mockups it touches (`draw_diagrams.mjs --only <key>`).
+   - A new owner answer gets the next D-number in `status.md`, then goes into the pages.
+3. **Rewrite, don't append.** Rewrite each changed section of `tdd.html` and the story as the current answer. Delete what the round made wrong. No patch blocks, no "updated" notes, no addenda; the build refuses history markers in the story.
+4. **Prune the visuals.** Remove a diagram, mockup or screenshot that shows the old design; redraw it or delete its file and its embed.
+5. **Write "What changed since the last review"** at the top of `status.md`: 10 bullets at most, each one change in plain words. Copy the same bullets into the `<details class="review-banner">` at the top of `tdd.html`, below the summary. A reviewer of round N reads it in 60 seconds instead of the whole page.
+6. **Rebuild everything derived:** `build_prs.py`, the style pass and `build_share.py`, `write_packet.py`, then `verify_page.mjs` on every page (step 11).
 
 ## Diagrams
 
 Uses the tldraw offline app (`./setup.sh` installs it; the app's Develop -> Install Agent Skills step adds the `tldraw-offline` skill). The app must be running, so its `server.json` exists. `draw_diagrams.mjs` looks for it at `~/Library/Application Support/tldraw/server.json` on macOS and `${XDG_CONFIG_HOME:-~/.config}/tldraw/server.json` elsewhere; set `TLDRAW_SERVER_JSON` if yours is somewhere else.
 
-1. One mermaid file per diagram in `$SD/diagrams/` (`flowchart TB|LR`, `stateDiagram-v2`). Prefer top-to-bottom when a graph is wide. Optional `colors.json`: `{ "<diagram>": [["node text substring", "blue"], ...] }`, first match wins, default grey. Roles: blue = new or primary, violet = flagged or secondary, green = outcome, red = alert, grey = existing context.
+1. One mermaid file per diagram in `$SD/diagrams/` (`flowchart TB|LR`, `stateDiagram-v2`), 12 nodes at most. Split a bigger picture into focused diagrams: a system overview, a worked data flow, a state lifecycle and the PR order. The PR order is `pr-dag.mmd`; the share story's build plan shows its `pr-dag.svg`. Prefer top-to-bottom when a graph is wide. Optional `colors.json`: `{ "<diagram>": [["node text substring", "blue"], ...] }`, first match wins, default grey. Roles: blue = new or primary, violet = flagged or secondary, green = outcome, red = alert, grey = existing context.
 2. Draw:
 
 ```bash
 node "$S/scripts/draw_diagrams.mjs" --spec "$SD/diagrams" --out "$SD/diagrams" --name "<slug>-diagrams" [--only key] [--theme dark|light]
 ```
+
+A diagram over 12 nodes stops the run with exit 3 before anything is drawn; `--check` runs only that count, without tldraw. Split the diagram. Raise the cap with `--max-nodes N` only for a diagram that must show every node, and say why in `status.md`.
 
 Diagrams are exported dark by default (`--theme light` for the old look): the SVG comes from tldraw's `darkMode` export option, and the colors tldraw reports for each role are swapped for Sindri's, so they sit on the dark pages. It creates your own tldraw doc (`POST /api/docs/create`; never edit another session's doc), one page per diagram, clears and redraws on rerun, forces sans font, solid strokes, semi fill and a transparent background, runs the canvas lints, saves, and writes `<key>.svg`. Fix reported lints (overlapping text) by shortening labels or splitting the diagram, then rerun.
 3. Embed as `<figure class="shot diagram"><img src="diagrams/<key>.svg" alt="..."></figure>`: linked in the TDD, inlined in the shareable page.
@@ -117,6 +156,7 @@ python3 -I "$S/scripts/tokens_to_css.py" "$TOKENS" "$SD/doc-style.css"   # print
 python3 -I "$S/scripts/apply_doc_style.py" "$SD/tdd.html" "$SD/doc-style.css"          # rerunnable
 python3 -I "$S/scripts/build_page.py" "$SD/product-design.src.html" "$SD/product-design.html" "$SD/doc-style.css"
 python3 -I "$S/scripts/build_share.py" "$SD"                    # tdd-share.html + deck.html from share/story.json; --check validates only
+node "$S/scripts/verify_page.mjs" "$SD/tdd.html" "$SD/shots" --playwright-root <dir whose node_modules has playwright>
 node "$S/scripts/verify_page.mjs" "$SD/tdd-share.html" "$SD/shots" --playwright-root <dir whose node_modules has playwright>
 node "$S/scripts/verify_page.mjs" "$SD/deck.html" "$SD/shots" --playwright-root <dir whose node_modules has playwright>
 node "$S/scripts/verify_page.mjs" "$SD/product-design.html" "$SD/shots" --playwright-root <dir whose node_modules has playwright>
@@ -124,9 +164,11 @@ node "$S/scripts/verify_page.mjs" "$SD/product-design.html" "$SD/shots" --playwr
 
 - The default look is Sindri's: near-black canvas, Inter and JetBrains Mono, a 12px panel radius, violet for flagged, green for outcome, orange for needs-attention, red for alert. `assets/sindri-tokens.json` holds the values, copied from the Sindri app's theme; the base CSS carries the same values as its fallbacks, so a page looks right even with no tokens step. Pass `$S/assets/sindri-tokens.json` as the tokens file when the repo has none. A repo's own tokens replace Sindri's value by value, so a repo that defines only an accent keeps Sindri's dark canvas.
 - `tokens_to_css.py` maps `color.*`, `font.*`, `radius.*` tokens onto the semantic variables in `templates/doc-base.css`. For any it lists as unmapped, the page keeps Sindri's value; ask the user only if that value would clash with their brand. Do not invent brand colors.
-- Exit codes: the Python scripts exit 0 on success and 1 with a message on bad arguments, a missing image, a missing style marker or unmatched markers; `draw_diagrams.mjs` exits 0 when every diagram is drawn, 2 on bad arguments, 1 on an API error; `verify_page.mjs` exits 0 clean, 1 on a broken image or horizontal scroll, 2 on bad arguments.
-- `build_share.py` exits 0 when both pages are written and 1 with every problem listed: a missing field, a list or text over its limit, a history marker, a missing image. It layers the project tokens from `$SD/doc-style.css` (or `--style`) on `templates/share-base.css` (+ `deck-base.css` for the deck), so run `tokens_to_css.py` first. The deck: arrow keys or space to move, `N` speaker notes, `P` presenter window (current, next, notes, timer), `F` full screen, `#N` deep-links a slide, print gives one slide per page.
-- `build_page.py` inlines every `<img>` as a data URI and fails on a missing image. `verify_page.mjs` exits 1 on a broken image or horizontal scroll at 1280 or 390px.
+- Exit codes: the Python scripts exit 0 on success and 1 with a message on bad arguments, a missing image, a missing style marker or unmatched markers; `draw_diagrams.mjs` exits 0 when every diagram is drawn, 2 on bad arguments, 1 on an API error, 3 on a diagram over the node cap; `verify_page.mjs` exits 0 clean, 1 on a finding (a legibility finding, a broken image, horizontal scroll, an overflowing slide), 2 on bad arguments.
+- `build_share.py` exits 0 when both pages are written and 1 with every problem listed: a missing field, a list or text over its limit, a history marker, a missing image, a user-facing story with no screen in it. It layers the project tokens from `$SD/doc-style.css` (or `--style`) on `templates/share-base.css` (+ `deck-base.css` for the deck), so run `tokens_to_css.py` first. The deck: arrow keys or space to move, `N` speaker notes, `P` presenter window (current, next, notes, timer), `F` full screen, `#N` deep-links a slide, print gives one slide per page.
+- A story sets `user_facing: true` when the design changes a screen; then a problem section needs an image or html, or the story needs a walkthrough (`templates/share-story.md`).
+- `build_page.py` inlines every `<img>` as a data URI and fails on a missing image.
+- `verify_page.mjs` checks legibility first (`scripts/legibility.mjs`), then renders at 1280 and 390px. The visual floor on `tdd.html` and persona pages is 1 visual per 2 sections. On `tdd-share.html` it is 1 per 4 sections. In the deck, 1 slide in 4 holds a visual. `--checks-only` runs the legibility checks without a browser.
 - Start new pages from `templates/page-skeleton.html`. A generic sketch of a full run is in `references/example-run.md`.
 
 ## Rules
@@ -138,13 +180,13 @@ node "$S/scripts/verify_page.mjs" "$SD/product-design.html" "$SD/shots" --playwr
 - Source tags: every number, limit and rule in the TDD ends with `owner decision (D2)` or `agent default`. An untagged agent default goes to the open-questions list, not the body. Bad: "history is capped at 50 rows" when nobody gave 50.
 - Reuse existing filters, creation flows and screens; showing a design is not new UI.
 - Deliverables live in `$SD`; one status doc; no `-handoff-N` copies.
-- The shareable TDD and deck carry the current design only. A later round rewrites the story; it never appends an addendum to it.
+- `tdd.html`, the shareable TDD and the deck carry the current design only. A later round rewrites them ([Revision mode](#revision-mode)); it never appends an addendum.
 - No deadline or estimate questions; size stages by dependency only.
 - Don't design recovery for states the work itself makes impossible.
 
 ## Next steps
 
-- `/autoplan` on the approved scope, for the product / architecture / design / devex / security lenses in parallel.
+- `/autoplan` on the approved scope, for the product / architecture / design / devex / security lenses in parallel; fold its accepted fixes back with `/system-design --revise <packet-dir> --findings <file>`.
 - `/system-design-video <packet dir>` for the whiteboard film of this packet: its boards are laid out from `diagrams/*.mmd`, its beats cite `packet.json` sections.
 - `/specToProvenPR` to turn the approved TDD's PR order into proven PRs.
 - `/design-verify` once a mockup has become a real screen.
