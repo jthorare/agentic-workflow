@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The /system-design shareable TDD and deck: build_share.py renders tdd-share.html and deck.html from share/story.json
 # (the shipped example, two chapters, every block type), layers the project tokens tokens_to_css.py writes, inlines
-# images, refuses history markers, over-limit text and bad blocks, and write_packet.py records both pages.
+# images, refuses history markers, over-limit text and bad blocks, refuses a user-facing story with no screen in it, shows
+# the PR order picture in the build plan, and write_packet.py records both pages.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/test-grep.sh"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -145,7 +146,42 @@ PY
   echo "PASS: test_packet_records_share_and_deck"
 }
 
+test_user_facing_needs_a_visual() {
+  local p
+  # Chapter 1 alone: its problem carries an html mock, so it builds; without the mock and no walkthrough it is refused.
+  p="$(packet uf1)"; edit_story "$p" 's["chapters"] = [{"sections": s["chapters"][0]["sections"]}]; del s["chapters"][0]["sections"][0]["html"]'
+  expect_refusal "$p" 'a user-facing design needs a visual' "user-facing with no visual"
+  p="$(packet uf2)"; edit_story "$p" 's["chapters"] = [{"sections": s["chapters"][0]["sections"]}]; del s["chapters"][0]["sections"][0]["html"]; s["user_facing"] = False'
+  build "$p" >/dev/null || fail "user_facing false should build without a screen"
+  # Left out, user_facing follows mockups/: a file there makes it true.
+  p="$(packet uf3)"; edit_story "$p" 's["chapters"] = [{"sections": s["chapters"][0]["sections"]}]; del s["chapters"][0]["sections"][0]["html"]; del s["user_facing"]'
+  build "$p" >/dev/null || fail "no user_facing and no mockups/ should build"
+  rm "$p/tdd-share.html" "$p/deck.html"; mkdir -p "$p/mockups"; echo x >"$p/mockups/rail.png"
+  expect_refusal "$p" 'a user-facing design needs a visual' "mockups/ makes it user-facing"
+  p="$(packet uf4)"; edit_story "$p" 's["user_facing"] = "yes"'
+  expect_refusal "$p" 'story.user_facing: true or false' "a non-boolean user_facing"
+  echo "PASS: test_user_facing_needs_a_visual"
+}
+
+test_slices_show_the_pr_order() {
+  local p
+  p="$(packet dag1)"; cp "$p/diagrams/plan.svg" "$p/diagrams/pr-dag.svg"
+  build "$p" >/dev/null || fail "build with diagrams/pr-dag.svg failed"
+  has -F -e 'class="figure dag"' "$p/tdd-share.html" || fail "the build plan should show diagrams/pr-dag.svg"
+  [ "$(grep -o 'class="slide' "$p/deck.html" | wc -l | tr -d ' ')" = 21 ] || fail "the PR order should get its own slide (21)"
+  p="$(packet dag2)"; edit_story "$p" 's["chapters"][1]["sections"][-1]["dag"] = {"src": "diagrams/plan.svg", "alt": "PR order", "caption": "Storage first"}'
+  build "$p" >/dev/null || fail "build with a named dag failed"
+  has -F -e '<figcaption>Storage first</figcaption>' "$p/tdd-share.html" || fail "a named dag should carry its caption"
+  p="$(packet dag3)"; edit_story "$p" 's["chapters"][1]["sections"][-1]["dag"] = {"src": "diagrams/plan.svg"}'
+  expect_refusal "$p" 'story.slices.dag: missing alt' "a dag without alt"
+  p="$(packet dag4)"
+  build "$p" >/dev/null && ! has -F -e 'figure dag' "$p/tdd-share.html" || fail "no pr-dag.svg and no dag: no picture"
+  echo "PASS: test_slices_show_the_pr_order"
+}
+
 test_builds_both_pages_from_the_example
+test_user_facing_needs_a_visual
+test_slices_show_the_pr_order
 test_single_chapter_has_no_chapter_chrome
 test_project_tokens_win
 test_text_is_escaped
