@@ -3435,6 +3435,8 @@ static Aw.Meta.Core.Routing.RouteModelHint.operator ==(Aw.Meta.Core.Routing.Rout
 Aw.Meta.Core.Coordination.ModelSwitchConfirm
 static Aw.Meta.Core.Coordination.ModelSwitchConfirm.IsShown(string! capture) -> bool
 static Aw.Meta.Core.Coordination.ModelSwitchConfirm.YesSelected(string! capture) -> bool
+Aw.Meta.Core.Coordination.RepoCommands.Beating(System.Func<System.Threading.Tasks.ValueTask>! beat) -> Aw.Meta.Core.Coordination.RepoCommands!
+Aw.Meta.Core.Coordination.RepoCommands.FailingFast() -> Aw.Meta.Core.Coordination.RepoCommands!
 Aw.Meta.Core.Watch.PrReview
 Aw.Meta.Core.Watch.PrReview.At.get -> System.DateTimeOffset?
 Aw.Meta.Core.Watch.PrReview.At.init -> void
