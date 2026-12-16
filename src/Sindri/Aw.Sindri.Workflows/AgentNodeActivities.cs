@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Temporalio.Activities;
 
@@ -54,5 +55,21 @@ internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime)
     {
         var context = ActivityExecutionContext.Current;
         return runtime.WatchAsking(watch, () => context.Heartbeat(), context.CancellationToken);
+    }
+
+    /// <summary>Starts a 'run_skill' node run's session, or answers a test run's stand-in (#4915).</summary>
+    /// <param name="node">The node run.</param>
+    /// <returns>Where it runs and what its result watch needs, or why it did not start.</returns>
+    [Activity("LaunchSkillNode")]
+    public Task<SkillNodeLaunched> LaunchSkillAsync(AgentNodeRef node) => runtime.LaunchSkill(node, ActivityExecutionContext.Current.CancellationToken);
+
+    /// <summary>Waits for a 'run_skill' session's finished result or its end, heartbeating. Idempotent: a retry watches the same session and reads the same file.</summary>
+    /// <param name="watch">The skill launch.</param>
+    /// <returns>How it ended.</returns>
+    [Activity("WatchSkillNode")]
+    public Task<SkillNodeEnded> WatchSkillAsync(SkillWatch watch)
+    {
+        var context = ActivityExecutionContext.Current;
+        return runtime.WatchSkill(watch, () => context.Heartbeat(), context.CancellationToken);
     }
 }

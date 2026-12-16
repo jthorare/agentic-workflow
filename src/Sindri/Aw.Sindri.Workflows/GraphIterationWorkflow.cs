@@ -169,13 +169,8 @@ internal sealed partial class GraphIterationWorkflow
     {
         try
         {
-            // why: a session outlives a plain activity and a person may take it over, so a run_agent runs the agent loop in the workflow, one agent per item (#2470)
-            if (string.Equals(node.Type, LoopBody.RunAgentType, StringComparison.Ordinal))
-            {
-                return await Agents.Run(node, item).ConfigureAwait(true);
-            }
-
-            return await Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block).ConfigureAwait(true);
+            // why: a session outlives a plain activity and a person may take it over, so a run_agent or run_skill node runs the agent loop in the workflow, one session per item (#2470, #4915)
+            return await Agents.RunSession(node, item, () => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block)).ConfigureAwait(true);
         }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {

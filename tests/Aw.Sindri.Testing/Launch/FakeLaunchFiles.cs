@@ -17,6 +17,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
     private readonly HashSet<LaunchId> _tools = [];
     private readonly HashSet<LaunchId> _held = [];
+    private readonly HashSet<LaunchId> _waiting = [];
     private readonly List<LaunchId> _forgotten = [];
     private readonly List<LaunchId> _swept = [];
     private readonly HashSet<LaunchId> _homes = [];
@@ -79,6 +80,12 @@ public sealed class FakeLaunchFiles : ILaunchFiles
 
     /// <inheritdoc/>
     public void MarkTakenOver(LaunchId launch, bool taken) => _ = taken ? _held.Add(launch) : _held.Remove(launch);
+
+    /// <inheritdoc/>
+    public bool OwnerWaiting(LaunchId launch) => _waiting.Contains(launch);
+
+    /// <inheritdoc/>
+    public void MarkOwnerWaiting(LaunchId launch, bool waiting) => _ = waiting ? _waiting.Add(launch) : _waiting.Remove(launch);
 
     /// <inheritdoc/>
     public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) =>

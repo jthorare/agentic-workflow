@@ -161,7 +161,7 @@ public sealed class WorkflowGoldenContractTests
         var manual = read.Groups[0].Blocks.Single(b => b.Type == "manual");
         Assert.Equal(("When called", true), (manual.Title, manual.IsTrigger));
         Assert.Equal("start", manual.ExampleSpec!.Value.GetProperty("nodes")[0].GetProperty("id").GetString());
-        Assert.Equal(["prompt", "run_agent"], read.Groups[2].Blocks.Select(b => b.Type), StringComparer.Ordinal);
+        Assert.Equal(["prompt", "run_agent", "run_skill"], read.Groups[2].Blocks.Select(b => b.Type), StringComparer.Ordinal);
         var prompt = read.Groups[2].Blocks[0];
         Assert.Equal(("prompt", "text", true), (prompt.Config[0].Name, prompt.Config[0].Type, prompt.Config[0].Required));
         Assert.False(string.IsNullOrEmpty(prompt.Config[0].Caption), "a field is served with its caption");

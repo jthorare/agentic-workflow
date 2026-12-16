@@ -83,7 +83,7 @@ public sealed partial class GraphValidator
 
     private void Names(GraphNode node, List<GraphFinding> found)
     {
-        if (string.Equals(node.Type, "run_agent", StringComparison.Ordinal))
+        if (string.Equals(node.Type, "run_agent", StringComparison.Ordinal) || string.Equals(node.Type, "run_skill", StringComparison.Ordinal))
         {
             Lookup(node, new NameCheck("repo", context.World.Repo, "GRAPH-REPO", "repo"), found);
             Lookup(node, new NameCheck("readOnlyRepos", context.World.Repo, "GRAPH-REPO", "repo"), found);

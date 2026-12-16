@@ -12,12 +12,13 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri wf validate &lt;file&gt; [--json]': reads a workflow graph file and runs the validator in this process, never
-/// starting or contacting serve. Exit 0 when nothing refuses, 1 on findings, 2 on a usage or tool error.
+/// 'sindri wf validate &lt;file&gt; [--skills &lt;dir&gt;] [--json]': reads a workflow graph file and runs the validator in this process, never
+/// starting or contacting serve. '--skills' was taken out by <see cref="SkillsFlag"/> before this runs: a 'run_skill' node's block is then checked against that folder.
+/// Exit 0 when nothing refuses, 1 on findings, 2 on a usage or tool error.
 /// </summary>
 internal static class WfValidateCommand
 {
-    private const string Usage = "usage: sindri wf validate <file> [--json]";
+    private const string Usage = "usage: sindri wf validate <file> [--skills <dir>] [--json]";
 
     /// <summary>Runs the verb.</summary>
     /// <param name="args">The arguments after 'wf validate'.</param>

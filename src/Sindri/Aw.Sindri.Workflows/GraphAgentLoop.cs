@@ -247,7 +247,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     }
 
     // One round of the wait: until a report, the session's end a change of the permission prompt or of who holds the node; with the clock running (nobody holds it) also until the time left is up. False when the time ran out.
-    private static async Task<bool> Round(AgentWait wait, Task<AgentSessionState> watch, bool held, TimeSpan remaining, AgentAskPoll? poll)
+    private static async Task<bool> Round(AgentWait wait, Task watch, bool held, TimeSpan remaining, AgentAskPoll? poll)
     {
         bool Ready() => wait.Report is not null || watch.IsCompleted || wait.TakenOver != held || poll?.Done == true;
         if (held)

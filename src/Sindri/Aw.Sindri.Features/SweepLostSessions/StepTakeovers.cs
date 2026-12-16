@@ -21,6 +21,11 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
             return true;   // a graph node's session a person holds: the takeover paused the node's timeout, and the idle sweep leaves the session alone too
         }
 
+        if (files?.OwnerWaiting(launch) == true)
+        {
+            return true;   // a 'run_skill' session that asked its owner sits idle at its prompt by design; its node's bounded timeout ends it, not the idle sweep (#4915)
+        }
+
         var row = await views.Get(launch, cancellationToken).ConfigureAwait(false);
         if (row.IsError)
         {

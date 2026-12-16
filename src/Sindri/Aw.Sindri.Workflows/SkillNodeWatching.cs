@@ -1,0 +1,120 @@
+using System.Text.Json.Nodes;
+using Aw.Redaction;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Skills;
+using Aw.Sindri.Core.Workflow.Engine.Runtime;
+
+namespace Aw.Sindri.Infrastructure.Workflows;
+
+/// <summary>
+/// What 'WatchSkillNode' does (#4915): the watch of a 'run_skill' node's session, with its result file read at each settled turn end, as a recipe's skill Step was watched (<see cref="SkillStepWatching"/>).
+/// A finished result or a block-author bug ends the watch with the outputs or the failure; a question, no result or an unreadable file is recorded once per turn end as 'launch.owner-waiting' (its text redacted)
+/// and the watch goes on; the session's end reads the file one last time.
+/// </summary>
+/// <param name="sessions">The session's state.</param>
+/// <param name="files">The hook markers.</param>
+/// <param name="recorder">Records 'launch.owner-waiting'.</param>
+/// <param name="options">The poll interval.</param>
+/// <param name="clock">The time now.</param>
+internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles files, AgentLaunchRecorder recorder, AgentRuntimeOptions options, TimeProvider clock)
+{
+    /// <summary>Waits for a finished result, a block-author bug or the session's end.</summary>
+    /// <param name="watch">The skill launch.</param>
+    /// <param name="heartbeat">Tells Temporal the watch is alive.</param>
+    /// <param name="cancellationToken">Cancels the watch.</param>
+    /// <returns>How it ended.</returns>
+    public async Task<SkillNodeEnded> Watch(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(watch);
+        ArgumentNullException.ThrowIfNull(heartbeat);
+        var id = LaunchId.From(watch.Launch);
+        var resultFile = SkillLaunchEnv.ResultFileOf(watch.RunDirectory, id);
+        DateTimeOffset? handled = null;
+        var first = true;
+        using var timer = new PeriodicTimer(options.PollInterval);
+        while (true)
+        {
+            heartbeat();
+            var state = await sessions.Watch(id, cancellationToken).ConfigureAwait(false);
+            if (state.IsError)
+            {
+                throw new InvalidOperationException($"{state.Error.Code}: {state.Error.Message}");   // retried: the facts could not be read this time
+            }
+
+            if (!state.Value.IsLive)
+            {
+                var ended = first ? state.Value with { FoundEnded = true } : state.Value;
+                return Ended(ended, SkillResultReader.Decide(Input(watch, SkillResultFiles.Read(resultFile), lastHandled: null, lastPrompt: null)), watch.Block);
+            }
+
+            first = false;
+            if (files.TurnEndedAt(id) is { } turn && turn != handled && !files.ToolRunning(id) && clock.GetUtcNow() - turn >= SkillStepWatching.Settle)
+            {
+                if (await TurnEnded(watch, resultFile, turn, handled, cancellationToken).ConfigureAwait(false) is { } decision)
+                {
+                    return Ended(state.Value, decision, watch.Block);
+                }
+
+                handled = turn;
+            }
+
+            _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
+    private async Task<SkillResultDecision?> TurnEnded(SkillWatch watch, string resultFile, DateTimeOffset turn, DateTimeOffset? handled, CancellationToken cancellationToken)
+    {
+        var id = LaunchId.From(watch.Launch);
+        // why: with no turn end handled yet, the seed's own prompt is no news; only a prompt after a handled turn end says the file may be stale
+        var prompt = handled is null ? null : files.PromptedAt(id);
+        var decision = SkillResultReader.Decide(Input(watch, SkillResultFiles.Read(resultFile), handled, prompt));
+        if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
+        {
+            files.MarkOwnerWaiting(id, waiting: false);
+            return decision;
+        }
+
+        // why: a session that asked sits at its prompt by design; the marker keeps the idle sweep off it, and the node's bounded timeout still ends it
+        files.MarkOwnerWaiting(id, decision.Kind == SkillResultKind.OwnerWaiting);
+        if (decision.Kind == SkillResultKind.OwnerWaiting && decision.Reason is { } reason)
+        {
+            var text = decision.Text is { } question ? Redactor.Default.Scrub(question).Text : null;
+            var detail = decision.Detail is { } d ? Redactor.Default.Scrub(d).Text : null;
+            await recorder.OwnerWaiting(watch, new OwnerWaitingRow(reason, text, resultFile, detail, turn), cancellationToken).ConfigureAwait(false);
+        }
+
+        return null;
+    }
+
+    /// <summary>The watch's answer: a finished result's outcome and outputs by key, a block-author bug's failure, or the session's end alone.</summary>
+    /// <param name="session">How the session stands.</param>
+    /// <param name="decision">What the result file said.</param>
+    /// <param name="block">The block, whose outputs the result's facts are named after.</param>
+    /// <returns>The answer.</returns>
+    internal static SkillNodeEnded Ended(AgentSessionState session, SkillResultDecision decision, SkillBlockManifest block)
+    {
+        if (decision.Kind == SkillResultKind.StepFailed)
+        {
+            return new SkillNodeEnded(session, Outcome: null, Outputs: null, $"{decision.Error?.Code}: {decision.Detail}");
+        }
+
+        if (decision is not { Kind: SkillResultKind.Complete, Outcome: { } outcome })
+        {
+            return new SkillNodeEnded(session, Outcome: null, Outputs: null, Failure: null);
+        }
+
+        var outputs = new JsonObject();
+        foreach (var output in block.Outputs)
+        {
+            var key = SkillDescriptors.FactKeyOf(block.Name, output.Key);
+            outputs[output.Key] = key.IsSuccess && decision.Facts.TryGetValue(key.Value, out var value) ? Redactor.Default.Scrub(value).Text : null;
+        }
+
+        return new SkillNodeEnded(session, outcome, outputs.ToJsonString(), Failure: null);
+    }
+
+    private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
+        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt };
+}
