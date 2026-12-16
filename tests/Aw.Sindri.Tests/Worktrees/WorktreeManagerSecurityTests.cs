@@ -1,6 +1,9 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Worktrees;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -123,7 +126,7 @@ public sealed class WorktreeManagerSecurityTests
     {
         using var rig = await WorktreeRig.Create();
 
-        var made = await rig.Create(new Aw.Sindri.Testing.CallerContextBuilder().Service("host").Build(), "feat/x");
+        var made = await rig.Create(new CallerContextBuilder().Service("host").Build(), "feat/x");
 
         Assert.Equal(SindriErrors.AuthRefused.Code, made.Error.Code);
     }
@@ -131,12 +134,12 @@ public sealed class WorktreeManagerSecurityTests
     [Fact]
     public void The_inspector_refuses_a_path_outside_the_root_and_one_that_is_not_a_direct_child()
     {
-        using var home = new Aw.Sindri.Tests.Ledger.TempHome();
+        using var home = new TempHome();
         var root = Path.Combine(home.Path, "root");
         _ = Directory.CreateDirectory(root);
         var elsewhere = Directory.CreateDirectory(Path.Combine(home.Path, "elsewhere"));
         _ = Directory.CreateSymbolicLink(Path.Combine(root, "link"), elsewhere.FullName);
-        var inspector = new Aw.Sindri.Infrastructure.Worktrees.GitWorktreeInspector();
+        var inspector = new GitWorktreeInspector();
 
         Assert.True(inspector.IsContained(root, Path.Combine(root, "ok")));
         Assert.False(inspector.IsContained(root, Path.Combine(root, "link")));

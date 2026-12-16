@@ -61,7 +61,7 @@ internal sealed class WorktreeRig : IDisposable
 
     /// <summary>Commits an empty commit in a worktree.</summary>
     internal static Task Commit(string worktree) =>
-        TempGitRepo.GitIn(worktree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "work");
+        TempGitRepo.GitIn(worktree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "work in " + Path.GetFileName(worktree));   // why: an empty commit with the same parent, message and second has the same sha, so two branches would share a tip
 
     public void Dispose()
     {

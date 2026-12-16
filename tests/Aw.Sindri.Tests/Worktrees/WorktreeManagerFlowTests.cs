@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -23,7 +24,7 @@ public sealed class WorktreeManagerFlowTests
         Assert.Matches("^wt_[0-9a-f]{12}$", made.Value.WorktreeId!.Value.Value);
         var view = Assert.Single(listed.Value.Worktrees, w => w.Tracked);
         Assert.Equal(made.Value.WorktreeId, view.WorktreeId);
-        Assert.Equal(("demo", "feat/login", WorktreeSettings()), (view.Repo, view.Branch, view.Strategy));
+        Assert.Equal(("demo", "feat/login", WorktreeSettings.GitWorktree), (view.Repo, view.Branch, view.Strategy));
         Assert.False(view.Reclaimable);
         Assert.Contains(Path.GetFileName(made.Value.Path), await rig.Repo.Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);
     }
@@ -141,8 +142,6 @@ public sealed class WorktreeManagerFlowTests
         Assert.Equal(all.Count(w => !w.Tracked), stale.Count);
         Assert.DoesNotContain(stale, w => w.WorktreeId == tracked.WorktreeId);
     }
-
-    private static string WorktreeSettings() => Aw.Sindri.Core.Profile.WorktreeSettings.GitWorktree;
 
     private static async Task MergeIntoMain(WorktreeRig rig, params string[] branches)
     {
