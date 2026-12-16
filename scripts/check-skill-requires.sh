@@ -22,7 +22,8 @@
 #     run with one message before the first script (#4993). A script counts when it ends in .sh|.py|.mjs|.js|.ts and is written
 #     `$S/<path>`, `$NAME/<path>` for any NAME the file sets to the skill's toolkit directory or a folder under it, or by its
 #     full path under ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/<name>/ (#5002). The call names the path as the
-#     skill writes it, or its last parts (`rounds.sh` or `scripts/rounds.sh` for a full path)
+#     skill writes it, or its last parts (`rounds.sh` or `scripts/rounds.sh` for a full path). The skill's references/*.md
+#     files are read too, and a variable set through one other variable is followed (#5053)
 # A skills/ directory without a SKILL.md (_shared, the preamble files) is not a skill.
 # Usage: scripts/check-skill-requires.sh [--root DIR] [--skip-bins]
 set -uo pipefail
@@ -76,29 +77,56 @@ has_opening() {
   awk '/^## / { exit } index($0, "(#result-block)") && index($0, "gate now") && index($0, "opens with") { found = 1; exit } END { exit !found }' "$1"
 }
 
-# own_scripts DIR FILE: prints "how<TAB>rel" for every script FILE runs from its own toolkit directory DIR (skills/<name> or
-# bootstrap). Three spellings count (#4993, #5002):
-#   - `$S/<rel>`: S is the usual name, and counts with or without an assignment in the file
-#   - `$NAME/<rel>` or `${NAME}/<rel>`, for any NAME the file sets to ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/DIR or a
+# own_scripts DIR FILE...: prints "file<TAB>how<TAB>rel" for every script the FILEs (the SKILL.md, then its references/*.md)
+# run from the skill's own toolkit directory DIR (skills/<name> or bootstrap); file is the first FILE that runs it. Variables
+# are read from all FILEs together: a reference file uses what the SKILL.md set. Three spellings count (#4993, #5002):
+#   - `$S/<rel>`: S is the usual name, and counts with or without an assignment in the files
+#   - `$NAME/<rel>` or `${NAME}/<rel>`, for any NAME the files set to ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/DIR or a
 #     folder under it (`SCRIPTS=".../skills/<name>/scripts"`): how is `$NAME`
 #   - the full path ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/DIR/<rel>: how is DIR, rel is the path under DIR
-# <rel> ends in .sh, .py, .mjs, .js or .ts.
+# A variable set through ONE other variable is followed (#5053): with `TK="${AW_TOOLKIT:-...}"`, `X="$TK/DIR/scripts"` makes X
+# a NAME, and `$TK/DIR/<rel>` is a full path. `/<part>/..` is folded first, so `"$SHARED_DIR/../<name>"` works too. Limit: one
+# level only. A variable set through a variable that is itself set through a variable is not seen.
+# The quote may close before the slash: `"$S"/<rel>`. <rel> ends in .sh, .py, .mjs, .js or .ts.
 own_scripts() {
   perl -e '
-    my ($dir, $file) = @ARGV;
-    open(my $fh, "<", $file) or exit 0;
-    my $text = do { local $/; <$fh> };
-    my $tk = quotemeta(q(${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}));
+    my ($dir, @files) = @ARGV;
+    my %text;
+    for my $f (@files) { open(my $fh, "<", $f) or next; local $/; $text{$f} = <$fh>; }
+    my $all = join("\n", map { $text{$_} // "" } @files);
+    my $tkraw = q(${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit});
+    my $tk = quotemeta($tkraw);
+    my $path = qr{[A-Za-z0-9_./-]+};
     my $rel = qr{([A-Za-z0-9_./-]+\.(?:sh|py|mjs|js|ts))(?![A-Za-z0-9_-])};
-    my %vars = (S => 1);
-    $vars{$1} = 1 while $text =~ m{(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)="?$tk/\Q$dir\E(?:/[A-Za-z0-9_./-]+)?(?![A-Za-z0-9_./-])}g;
-    my %seen;
-    for my $name (sort keys %vars) {
-      $seen{"\$$name\t$1"} = 1 while $text =~ m{\$\{?$name\}?/$rel}g;
+    my $id = qr{[A-Za-z_][A-Za-z0-9_]*};
+    my $fold = sub { my $p = shift; 1 while $p =~ s{/[^/.][^/]*/\.\.(?=/|$)}{}; $p };
+    my $own = sub { my $p = shift; $p eq "$tkraw/$dir" || index($p, "$tkraw/$dir/") == 0 };
+    # val: every NAME set straight to a toolkit path; then one level of NAME="$OTHER/<path>".
+    my (%val, %via);
+    $val{$1} = $fold->($tkraw . ($2 // "")) while $all =~ m{(?<![A-Za-z0-9_])($id)="?$tk(/$path)?(?![A-Za-z0-9_./-])}g;
+    while ($all =~ m{(?<![A-Za-z0-9_])($id)="?\$\{?($id)\}?"?(/$path)(?![A-Za-z0-9_./-])}g) {
+      $via{$1} = $fold->("$val{$2}$3") if exists $val{$2} && !exists $val{$1};
     }
-    $seen{"$dir\t$1"} = 1 while $text =~ m{$tk/\Q$dir\E/$rel}g;
-    print "$_\n" for sort keys %seen;
-  ' "$1" "$2"
+    my %vars = (S => 1);
+    for my $h (\%val, \%via) { $own->($h->{$_}) and $vars{$_} = 1 for keys %$h; }
+    my (%seen, @order);
+    my $add = sub { my ($f, $k) = @_; return if $seen{$k}; $seen{$k} = $f; push @order, $k; };
+    for my $f (@files) {
+      my $text = $text{$f} // next;
+      for my $name (sort keys %vars) {
+        $add->($f, "\$$name\t$1") while $text =~ m{\$\{?$name\}?"?/$rel}g;
+      }
+      $add->($f, "$dir\t$1") while $text =~ m{$tk/\Q$dir\E/$rel}g;
+      # the full path through a variable that holds a folder above DIR
+      for my $name (sort grep { !$vars{$_} } keys %val) {
+        while ($text =~ m{\$\{?$name\}?"?/$rel}g) {
+          my $p = $fold->("$val{$name}/$1");
+          $add->($f, "$dir\t" . substr($p, length("$tkraw/$dir/"))) if index($p, "$tkraw/$dir/") == 0;
+        }
+      }
+    }
+    print "$seen{$_}\t$_\n" for sort @order;
+  ' "$@"
 }
 
 UNSWEPT=" "
@@ -159,7 +187,8 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       grep -qF -- "$word" <<<"$block_text" || finding "$skill_md" "has a block.yaml but its Result block never mentions $word (under AW_RESULT_SKILL it writes AW_RESULT_FILE and hands a question back as waiting)"
     done
   fi
-  while IFS=$'\t' read -r how rel; do
+  # The call is always in the SKILL.md; the runs it covers are in the SKILL.md and in references/*.md (#5053).
+  while IFS=$'\t' read -r file how rel; do
     [ -n "$rel" ] || continue
     # A $VAR/<rel> run must name <rel> exactly; only the full-path spelling may name a trailing part of it (review of #5052).
     awk -v rel="$rel" -v how="$how" '
@@ -171,8 +200,8 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
         }
       }
       END { exit !found }' "$skill_md" \
-      || finding "$skill_md" "runs $how/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call after the variable is set; #4993)"
-  done < <(own_scripts "$dir" "$skill_md")
+      || finding "$file" "runs $how/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call in SKILL.md, after the variable is set; #4993)"
+  done < <(refs=(); for r in "$dir"/references/*.md; do [ -f "$r" ] && refs+=("$r"); done; own_scripts "$dir" "$skill_md" ${refs[@]+"${refs[@]}"})
   case "$UNSWEPT" in
     *" $dir "*) ;;
     *) has_opening "$skill_md" || finding "$skill_md" "the opening (before the first ## heading) does not run the Result block's gate: add the opening line from skills/_shared/output-contract.md" ;;

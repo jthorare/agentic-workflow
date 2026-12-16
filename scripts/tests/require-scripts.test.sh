@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for skills/_shared/require-scripts.sh, and for the check in scripts/check-skill-requires.sh that every script a
-# SKILL.md runs from its own toolkit directory (`$S/<path>`, another variable set to that directory, or the full path) is
-# named in a require-scripts.sh call (issues #4993, #5002).
+# SKILL.md or its references/*.md run from its own toolkit directory (`$S/<path>`, another variable set to that directory, or
+# the full path) is named in a require-scripts.sh call (issues #4993, #5002, #5053).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/test-grep.sh"
 
@@ -134,9 +134,50 @@ check "$T"; expect_rc "a full path passes when the call names its last part (S i
 
 T="$(planted full-path-wrong-tail "$SET_S"$'\n'"$CALL"$' epare.sh other/prepare.sh || exit 3\nbash "'"$TK"'/skills/demo/scripts/prepare.sh"')"
 check "$T"; expect_rc "a name that is not a whole trailing path does not count" 1
+expect_out "the finding names the script" 'call names scripts/prepare\.sh'
 
 T="$(planted other-skill 'SD_SKILL="'"$TK"'/skills/other"'$'\n''SHARED_DIR="'"$TK"'/skills/_shared"'$'\n''DEMO2="'"$TK"'/skills/demo2/scripts"'$'\n''bash "$SD_SKILL/scripts/draw.mjs"; source "$SHARED_DIR/repo-slug.sh"; bash "$DEMO2/run.sh"; bash "'"$TK"'/skills/other/scripts/x.sh"')"
 check "$T"; expect_rc "scripts of another skill or of _shared are not findings" 0
+
+echo "quote closed before the slash, one variable through another, reference files (#5053)"
+T="$(planted quote-closed "$SET_S"$'\n''bash "$S"/scripts/run.sh go')"
+check "$T"; expect_rc "a run with the quote closed before the slash, without the call, fails" 1
+expect_out "the script is named" '^skills/demo/SKILL\.md: runs \$S/scripts/run\.sh but .* call names scripts/run\.sh'
+
+SET_TK="TK=\"$TK\""
+T="$(planted via-var-no-call "$SET_TK"$'\n''X="$TK/skills/demo/scripts"'$'\n''bash "$X/run.sh" go')"
+check "$T"; expect_rc "a variable set through another variable, without the call, fails" 1
+expect_out "the finding names the second variable" '^skills/demo/SKILL\.md: runs \$X/run\.sh but .* call names run\.sh'
+
+T="$(planted via-var-with-call "$SET_TK"$'\n''X="$TK/skills/demo/scripts"'$'\n''bash "$TK/skills/_shared/require-scripts.sh" "$X" run.sh || exit 3'$'\n''bash "$X/run.sh" go')"
+check "$T"; expect_rc "the call that names it passes" 0
+
+T="$(planted via-var-full-path "$SET_TK"$'\n''bash "$TK/skills/demo/scripts/run.sh" go; bash "$TK/config/lib/locks.sh"')"
+check "$T"; expect_rc "a full path through a variable, without the call, fails" 1
+expect_out "the script is named by its path under the skill" '^skills/demo/SKILL\.md: runs skills/demo/scripts/run\.sh but .* call names scripts/run\.sh'
+expect_no_out "a toolkit script outside the skill is not a finding" 'locks\.sh'
+
+T="$(planted via-dotdot 'SHARED_DIR="'"$TK"'/skills/_shared"'$'\n''X="$SHARED_DIR/../demo"'$'\n''bash "$X/scripts/run.sh"; source "$SHARED_DIR/repo-slug.sh"')"
+check "$T"; expect_rc "a variable set as \$SHARED_DIR/../<name>, without the call, fails" 1
+expect_out "the script is named" 'runs \$X/scripts/run\.sh but .* call names scripts/run\.sh'
+expect_no_out "the _shared script is not a finding" 'repo-slug\.sh'
+
+# One level only: Y is set through X, which is set through TK. The checker does not see it (the limit in own_scripts).
+T="$(planted via-two-levels "$SET_TK"$'\n''X="$TK/skills"'$'\n''Y="$X/demo"'$'\n''bash "$Y/scripts/run.sh"')"
+check "$T"; expect_rc "two levels of variables are not followed" 0
+
+# The call lives in SKILL.md; a reference file runs a script through the variable SKILL.md set.
+T="$(planted ref-no-call "$SET_SCRIPTS"$'\n''bash "'"$TK"'/skills/_shared/require-scripts.sh" "$SCRIPTS" proof.sh || exit 3'$'\n''bash "$SCRIPTS/proof.sh" 1')"
+mkdir -p "$T/skills/demo/references"
+printf -- '- **No MCP:** `bash "$SCRIPTS/figma-frame.sh" <url> <path>`.\n' > "$T/skills/demo/references/figma.md"
+printf 'bash "$SCRIPTS/notes.sh"\n' > "$T/skills/demo/references/notes.txt"
+check "$T"; expect_rc "a script only a reference file runs, not in the call, fails" 1
+expect_out "the finding names the reference file" '^skills/demo/references/figma\.md: runs \$SCRIPTS/figma-frame\.sh but .* call names figma-frame\.sh'
+expect_no_out "the script SKILL.md names is not a finding" 'call names proof\.sh'
+expect_no_out "only references/*.md is read" 'notes\.sh'
+
+sed -i.bak 's/ proof\.sh || exit 3/ proof.sh figma-frame.sh || exit 3/' "$T/skills/demo/SKILL.md"
+check "$T"; expect_rc "the SKILL.md call that names the reference file's script passes" 0
 
 echo "the real tree"
 check "$REPO"; expect_rc "every real skill names the scripts it runs" 0
