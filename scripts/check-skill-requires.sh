@@ -86,7 +86,10 @@ has_opening() {
 #   - the full path ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/DIR/<rel>: how is DIR, rel is the path under DIR
 # A variable set through ONE other variable is followed (#5053): with `TK="${AW_TOOLKIT:-...}"`, `X="$TK/DIR/scripts"` makes X
 # a NAME, and `$TK/DIR/<rel>` is a full path. `/<part>/..` is folded first, so `"$SHARED_DIR/../<name>"` works too. Limit: one
-# level only. A variable set through a variable that is itself set through a variable is not seen.
+# level only. A variable set through a variable that is itself set through a variable is not seen. A name keeps every
+# value it is ever set to, so a later `OUT="$AW_DIR/out"` does not clear an earlier `OUT="$S/tmp"` (no real skill does
+# this). A variable that holds a folder under the skill (`W="$S/whiteboard"`) is a NAME like any other, so the call
+# must name the script under W (`require-scripts.sh "$W" render.ts`), not `whiteboard/render.ts`.
 # The quote may close before the slash: `"$S"/<rel>`. <rel> ends in .sh, .py, .mjs, .js or .ts.
 own_scripts() {
   perl -e '
@@ -202,7 +205,9 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       # Two flags: any fence closes on the next ```, and only a bash (or sh, or bare) fence holds a call (review of #5101).
       /^[[:space:]]*```/ { if (infence) { infence = 0; inbash = 0 } else { infence = 1; inbash = ($0 ~ /```[[:space:]]*(bash|sh)?[[:space:]]*$/) }; next }
       inbash && /(^|[[:space:];&|(`])bash[[:space:]]+"?[^[:space:]"]*require-scripts\.sh/ {
-        n = split($0, w, /[[:space:]"\047`]+/)
+        # A trailing comment is not part of the call: cut the line at " #" before the split (review of #5072).
+        line = $0; sub(/[[:space:]]#.*$/, "", line)
+        n = split(line, w, /[[:space:]"\047`]+/)
         for (i = 1; i <= n; i++) {
           if (w[i] == rel) found = 1
           else if (substr(how, 1, 1) != "$" && w[i] != "" && length(rel) > length(w[i]) && substr(rel, length(rel) - length(w[i])) == "/" w[i]) found = 1
