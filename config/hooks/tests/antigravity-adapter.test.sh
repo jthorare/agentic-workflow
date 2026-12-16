@@ -33,8 +33,9 @@ export PATH="$BIN:$PATH"
 
 REPO="$WORK/repo"; mkdir -p "$REPO"; git -C "$REPO" init -q; git -C "$REPO" commit -q --allow-empty -m init
 
-pre() { # pre <command-line> — a PreToolUse run_command payload
-  jq -nc --arg c "$1" --arg cwd "$REPO" '{conversationId: "c-1", cwd: $cwd, workspacePaths: [$cwd],
+pre() { # pre <command-line> — a PreToolUse run_command payload; the command goes through a file, since Linux caps one argv string at 128 KB
+  printf '%s' "$1" > "$WORK/pre-cmd"
+  jq -nc --rawfile c "$WORK/pre-cmd" --arg cwd "$REPO" '{conversationId: "c-1", cwd: $cwd, workspacePaths: [$cwd],
     hookEventName: "PreToolUse", stepIdx: 2, toolCall: {id: "call_1", name: "run_command",
     args: {CommandLine: $c, WaitMsBeforeAsync: 5000, toolSummary: "x"}}}'
 }

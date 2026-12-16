@@ -228,7 +228,7 @@ echo '{"theirs":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"comman
 q bash "$ROOT/providers/antigravity/install-hooks.sh"
 check "antigravity: one named hook per owned script" \
   "$(jq -r '[keys[] | select(startswith("aw:"))] | sort | join(",")' "$AGY_FILE")" \
-  "aw:block-destructive,aw:block-push-main,aw:block-worktree-add,aw:detect-secrets,aw:git-context,aw:rtk-rewrite"
+  "aw:block-destructive,aw:block-push-main,aw:block-worktree-add,aw:detect-secrets,aw:evolution-agy,aw:git-context,aw:rtk-rewrite"
 check "antigravity: PreToolUse entry on run_command through the adapter" \
   "$(jq -c '."aw:block-destructive".PreToolUse' "$AGY_FILE")" \
   "$(jq -nc --arg c "'$AWH/adapters/antigravity.sh' '$AWH/block-destructive.sh' # aw:block-destructive" '[{matcher:"run_command",hooks:[{type:"command",command:$c}]}]')"
@@ -251,7 +251,7 @@ for s in install-judge-hooks install-sindri-hooks install-done-gate install-exte
 done
 check "antigravity levers: named hooks added" \
   "$(jq -r '[keys[] | select(startswith("aw:"))] | sort | join(",")' "$AGY_FILE")" \
-  "aw:block-destructive,aw:block-push-main,aw:block-worktree-add,aw:detect-secrets,aw:done-gate,aw:external-write-guard,aw:git-context,aw:judge-health,aw:rtk-rewrite,aw:sindri-nudge,aw:turn-origin"
+  "aw:block-destructive,aw:block-push-main,aw:block-worktree-add,aw:detect-secrets,aw:done-gate,aw:evolution-agy,aw:external-write-guard,aw:git-context,aw:judge-health,aw:rtk-rewrite,aw:sindri-nudge,aw:turn-origin"
 check "antigravity levers: judge-health and sindri-nudge are bare SessionStart handlers" \
   "$(jq -c '[."aw:judge-health".SessionStart[0].command, ."aw:sindri-nudge".SessionStart[0].command | endswith("# aw:judge-health") or endswith("# aw:sindri-nudge")]' "$AGY_FILE")" "[true,true]"
 check "antigravity levers: done-gate on Stop with a 25s timeout" "$(jq -c '."aw:done-gate".Stop[0].timeout' "$AGY_FILE")" "25"
