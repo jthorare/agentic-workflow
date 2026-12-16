@@ -206,6 +206,7 @@ internal sealed partial class TerminalViewViewModel
         Side = TerminalSide.List;
         Rows = [];
         IsDimmed = false;
+        IsReadOnly = false;
         _refused = false;
         _queued.Clear();
         (_agentReported, _lostAt, _retryAt, _attempt, _endedAt, _otherClients) = (false, null, null, 0, null, 0);

@@ -1,0 +1,123 @@
+#pragma warning disable MA0182 // the terminal view hosts the pane; a drawer and the wall follow (boards spec PR 8, PR 12)
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Aw.Sindri.Ui.Terminal;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
+
+namespace Aw.Sindri.Ui.Views.Terminal;
+
+/// <summary>
+/// The live pane with no chrome (boards spec PR 4, F5): the framed <see cref="Controls.TerminalPaneControl"/>, the card states, the ended banner and the read-only strip of
+/// a <see cref="TerminalViewViewModel"/>. It owns no socket and routes no key: the host draws frames into <see cref="PaneDrawing"/>, sends keys, and keeps the focus escape
+/// (the view model's Route: F6, Shift+F6 and the second chord). It reports <see cref="AttentionChanged"/>, which sets how often Serve captures the pane.
+/// </summary>
+internal sealed partial class EmbeddedTerminalPane : UserControl
+{
+    private TerminalViewViewModel? _followed;
+    private bool _attached;
+    private bool _inViewport = true;
+
+    public EmbeddedTerminalPane()
+    {
+        InitializeComponent();
+        Pane.FitChanged += (_, e) => FitChanged?.Invoke(this, e);
+        PaneFrame.AddHandler(PointerPressedEvent, OnPanePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        DataContextChanged += (_, _) => Follow();
+        EffectiveViewportChanged += OnViewportChanged;
+        LayoutUpdated += (_, _) => Attend();   // an ancestor that hides or shows the pane makes a layout pass: that is when IsEffectivelyVisible is read again
+        OpenInRexButton.Content = Labels.TerminalOpenInRex;
+    }
+
+    /// <summary>Raised when the drawing area changes the columns and rows it fits.</summary>
+    internal event EventHandler<TerminalSizeEventArgs>? FitChanged;
+
+    /// <summary>Raised when the pane gets or loses the keys, shows, hides or scrolls off screen: the host sends it to the socket as an `attention` message.</summary>
+    internal event EventHandler<TerminalAttentionEventArgs>? AttentionChanged;
+
+    /// <summary>The pane the socket's frames are drawn into.</summary>
+    internal ITerminalPane PaneDrawing => Pane;
+
+    /// <summary>The attention the pane has now; <see cref="TerminalAttention.Hidden"/> until it is on screen.</summary>
+    internal TerminalAttention Attention { get; private set; } = TerminalAttention.Hidden;
+
+    /// <summary>
+    /// The attention for one state of the pane. Hidden wins: a pane that is not shown, or scrolled out of its viewport, is never captured, even when its view model still
+    /// says it has the keys.
+    /// </summary>
+    /// <param name="shown">True when the pane is in a window and no ancestor hides it.</param>
+    /// <param name="inViewport">True when some of the pane is inside the viewport of the scrollers around it.</param>
+    /// <param name="hasKeys">True when the pane has the keys.</param>
+    /// <returns>The attention.</returns>
+    internal static TerminalAttention AttentionOf(bool shown, bool inViewport, bool hasKeys) =>
+        !shown || !inViewport ? TerminalAttention.Hidden : hasKeys ? TerminalAttention.Focused : TerminalAttention.Visible;
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _attached = true;
+        Attend();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _attached = false;
+        Attend();
+    }
+
+    // A press in the pane (or on its card) gives it the keys; the host then moves keyboard focus here.
+    private void OnPanePressed(object? sender, PointerPressedEventArgs e) => (DataContext as TerminalViewViewModel)?.ClickPane();
+
+    private void OnCardButton(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TerminalCardButtonItem item } && DataContext is TerminalViewViewModel vm)
+        {
+            vm.Press(item.Button);
+        }
+    }
+
+    private void OnOpenInRex(object? sender, RoutedEventArgs e) => (DataContext as TerminalViewViewModel)?.OpenInRex();
+
+    // An empty viewport means every scroller around the pane has moved it out of sight (a wall column scrolled away).
+    private void OnViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
+    {
+        _inViewport = e.EffectiveViewport is { Width: > 0, Height: > 0 };
+        Attend();
+    }
+
+    private void Follow()
+    {
+        _followed?.PropertyChanged -= OnViewModelChanged;
+        _followed = DataContext as TerminalViewViewModel;
+        _followed?.PropertyChanged += OnViewModelChanged;
+        Attend();
+    }
+
+    // The view model raises every property on each refresh (each frame), so only a real change of attention is reported.
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(TerminalViewViewModel.IsPaneAccented), StringComparison.Ordinal))
+        {
+            Attend();
+        }
+    }
+
+    private void Attend()
+    {
+        var now = AttentionOf(_attached && IsEffectivelyVisible, _inViewport, _followed?.IsPaneAccented == true);
+        if (now == Attention)
+        {
+            return;
+        }
+
+        Attention = now;
+        AttentionChanged?.Invoke(this, new TerminalAttentionEventArgs(now));
+    }
+}

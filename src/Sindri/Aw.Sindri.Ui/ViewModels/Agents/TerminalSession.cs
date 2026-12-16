@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 
 /// <summary>Joins an open socket to the terminal view's state and the pane's drawing: frames in, keys out (agents spec §15.3, #3382).</summary>
 // Continuations return to the caller's context (the UI thread), because each one changes the view model and draws.
-internal sealed class TerminalSession(ITerminalConnector connector, TerminalViewViewModel view, Action<TerminalGrid> draw)
+internal sealed partial class TerminalSession(ITerminalConnector connector, TerminalViewViewModel view, Action<TerminalGrid> draw)
 {
     private ITerminalLink? _link;
     private int _height;
@@ -38,7 +38,7 @@ internal sealed class TerminalSession(ITerminalConnector connector, TerminalView
     {
         view.SocketOpening();
         (_height, _hist) = (0, 0);
-        (_ready, _sent) = (false, null);   // the hello's size is not a resize (Serve resizes only on `size`), so the first fit goes out once after ready; a fit made before Run is kept in _wanted
+        (_ready, _sent, _attentionSent) = (false, null, null);   // the hello's size is not a resize (Serve resizes only on `size`), so the first fit goes out once after ready; a fit made before Run is kept in _wanted
         SetBack(0);
         if (await Open(open, cancellationToken).ConfigureAwait(true) is not { } link)
         {
@@ -254,8 +254,10 @@ internal sealed class TerminalSession(ITerminalConnector connector, TerminalView
                         _ = await link.Send(queued, cancellationToken).ConfigureAwait(true);
                     }
 
+                    view.ReadOnlyPreview(message.ReadOnly);
                     _ready = true;
                     _ = await SendWanted(link, cancellationToken).ConfigureAwait(true);
+                    _ = await SendAttention(link, cancellationToken).ConfigureAwait(true);
                     break;
                 case TerminalServerKind.Frame:
                     (_height, _hist) = (message.Status.Height ?? message.Rows.Count, message.Status.Hist);
