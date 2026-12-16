@@ -41,7 +41,7 @@ Read `$R/{number}.json`. If it does not exist, stop: "No saved review for PR #{n
 Take `{owner}` and `{repo}` from the file's `pr.owner` and `pr.repo`. If they are missing, use `gh repo view --json owner,name`. Then write the PR facts and the diff to files. Never print the diff into your context:
 
 ```bash
-gh pr view {number} --json number,title,url,headRefOid,baseRefName,author,reviews > "$R/{number}.pr.json"
+gh pr view {number} --json number,title,url,headRefOid,headRefName,baseRefName,author,reviews > "$R/{number}.pr.json"
 gh pr diff {number} > "$R/{number}.diff"
 gh api user --jq .login        # the viewer: GitHub refuses REQUEST_CHANGES on your own PR
 ```
@@ -58,12 +58,15 @@ If the commit is not in the clone, pass `--hunks none` in Step 3. Every inline f
 
 ```bash
 bash "$S/scripts/post-review.sh" hunks "$R/{number}.diff" > "$R/{number}.hunks.tsv"
+EVIDENCE=$(bash "$S/scripts/post-review.sh" evidence --proof-dir "$AW_DIR/proof" --pr "$R/{number}.pr.json")
 bash "$S/scripts/post-review.sh" build --state "$R/{number}.json" --pr "$R/{number}.pr.json" \
   --hunks "$R/{number}.hunks.tsv" --viewer {login} $RC \
   ${EVIDENCE:+--evidence "$EVIDENCE"} --out "$R/{number}.post.json" > "$R/{number}.plan.json"
 ```
 
-`EVIDENCE` is the newest `proof/<stage-slug>/evidence.md`, when one exists: `EVIDENCE=$(ls -1t "$AW_DIR"/proof/*/evidence.md 2>/dev/null | head -1)`.
+`EVIDENCE` is the newest `proof/<stage-slug>/evidence.md` that belongs to this PR. The script reads each file's front matter. A `pr:` field must name this PR. With no `pr:` field, `branch:` must equal the PR's head branch, or `head:` must start the PR's head sha. `/specToProvenPR` writes these fields.
+
+When no file matches, `EVIDENCE` is empty and the body has no Evidence section. Never pick a file by hand: the newest file in `proof/` can be another PR's.
 
 What the script does, in order:
 
