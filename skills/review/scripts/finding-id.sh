@@ -2,9 +2,11 @@
 # finding-id.sh: the file part of a review finding id, computed from the path so that every run gives the same id.
 #
 # A finding id is <file-slug>-<problem-slug>. The lens writes the problem part; this script owns the file part.
+# Two files with one base name (src/a/index.ts, src/b/index.ts) have one file slug. The second of them to get an id
+# for the same problem gets its folder in front: <folder-slug>-<file-slug>-<problem-slug> (rule 4 of `id`).
 #
 # Usage: finding-id.sh file-slug PATH
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -14,7 +16,7 @@
 #   4. Nothing left (a name of punctuation only): the slug is `file`.
 #   a.test.sh -> a-test, a.g.cs -> a-g, .env.example -> env-example, Foo_Bar.cs -> foo-bar, dir/x.y.z.md -> x-y-z
 #
-# id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] prints the id to store for a lens finding on PATH.
+# id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -26,8 +28,11 @@
 #   id, so its readings are its own, and those of each lens id that it could have come from (its problem alone, or
 #   behind any file part).
 #   N is the finding's line. SAVED_ID are the ids the state file already holds for PATH, from earlier runs. Each
-#   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. The answer is the first
-#   of these that applies:
+#   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
+#   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
+#   A known id of PATH may have folder slugs in front, put there by rule 4 on an earlier call. It is read without
+#   them too: on src/b/index.ts, `b-index-x` and `src-b-index-x` are read as `index-x`.
+#   The answer is the first of rules 1 to 3 that applies, and rule 4 then checks it:
 #   1. A seen id on line N that shares a reading. Two lenses named one finding two ways, and it keeps one id.
 #      On purpose: two real problems on the SAME line whose readings overlap merge into one id within a run. A
 #      shared reading on one line is almost always one finding that two lenses saw.
@@ -37,6 +42,15 @@
 #      between runs. So an id saved before this rule is never renamed.
 #   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, the next reading that is
 #      free, and after the last reading the first one with `-2`, `-3` and so on.
+#   4. Only an answer of rule 3 is checked, and only when an --other id is the same text. Without this rule the two
+#      files' findings have one id: the review file keeps one of them and the other is lost (#5020). The first of
+#      these that no --other id and no seen id took is printed:
+#        a. the parent folder's slug in front: src/b/index.ts gives `b-index-x`;
+#        b. the folder above it too: `src-b-index-x`;
+#        c. the first reading with `-2`, `-3` and so on: `index-x-2`.
+#      A folder slug is the folder's name by step 3 of file-slug. A path with no folder, or a folder whose slug is
+#      empty (`..`), has no a and b. An answer of rule 1 or 2 is printed as it is, whatever --other holds: a saved
+#      id is never renamed, and a seen id passed this rule when it was printed.
 #
 # Exit: 0 printed, 2 usage.
 set -euo pipefail
@@ -64,7 +78,7 @@ file_slug() { # path -> the file slug
   printf '%s' "${s:-file}"
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...]"
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
@@ -72,18 +86,24 @@ case "$cmd" in
     file_slug "$1"; echo
     ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
-    line="" saved="" seen="" mode=saved
+    line="" saved="" seen="" other="" mode=saved
     while [ $# -gt 0 ]; do
       case "$1" in
         --line) [ $# -ge 2 ] || die "$usage"; line="$2"; shift ;;
         --seen) mode=seen ;;
+        --other) mode=other ;;
         "") ;;
-        *) if [ "$mode" = seen ]; then seen="$seen$1
-"; else saved="$saved$1
-"; fi ;;
+        *) case "$mode" in
+            seen) seen="$seen$1
+" ;;
+            other) other="$other${1%@*}
+" ;;
+            *) saved="$saved$1
+" ;;
+          esac ;;
       esac
       shift
     done
@@ -92,6 +112,18 @@ case "$cmd" in
     fs="$(file_slug "$path")"
     whole="$(slug "$name")"
     noext=""
+    # The slugs of the two folders above the file, nearest first. Empty when the path has no such folder.
+    dir="$path" up1="" up2=""
+    while [ "${dir%/}" != "$dir" ]; do dir="${dir%/}"; done
+    case "$dir" in
+      */*)
+        dir="${dir%/*}"
+        up1="$(slug "$(base_name "$dir")")"
+        case "$dir" in
+          */*) [ -n "$up1" ] && up2="$(slug "$(base_name "${dir%/*}")")" ;;
+        esac
+        ;;
+    esac
     case "$name" in
       .*) # A dotfile: the leading dot is not an extension cut. `.a.b.c` gives a-b-c, a-b and a.
         bare="${name#.}"
@@ -127,6 +159,16 @@ case "$cmd" in
         done
       done
     }
+    known_all() { # finished id of this path -> known_readings of it, and of it without the folder slugs of rule 4
+      local pre
+      known_readings "$1"
+      for pre in "$up1" "${up2:+$up2-$up1}"; do
+        [ -n "$pre" ] || continue
+        case "$1" in
+          "$pre-$fs"-?*) known_readings "${1#"$pre"-}" ;;
+        esac
+      done
+    }
     mine="$(readings "$lens")"
     shares() { # finished id -> 0 when one of its readings is one of this lens id's
       local r
@@ -139,7 +181,7 @@ $r
 "*) return 0 ;;
         esac
       done <<EOF2
-$(known_readings "$1")
+$(known_all "$1")
 EOF2
       return 1
     }
@@ -171,15 +213,37 @@ $1
     done <<EOF2
 $saved
 EOF2
+    first="${mine%%
+*}" answer=""
     while IFS= read -r r; do
-      if free "$r"; then printf '%s\n' "$r"; exit 0; fi
+      if free "$r"; then answer="$r"; break; fi
     done <<EOF2
 $mine
 EOF2
-    first="${mine%%
-*}" n=2
-    while ! free "$first-$n"; do n=$((n + 1)); done
-    printf '%s\n' "$first-$n"
+    if [ -z "$answer" ]; then
+      n=2
+      while ! free "$first-$n"; do n=$((n + 1)); done
+      answer="$first-$n"
+    fi
+    open() { # id -> 0 when no seen id and no id of another path took it
+      case "
+$other" in
+        *"
+$1
+"*) return 1 ;;
+      esac
+      free "$1"
+    }
+    if ! open "$answer"; then # rule 4: `answer` is free of seen ids, so another path holds it
+      for pre in "$up1" "${up2:+$up2-$up1}"; do
+        [ -n "$pre" ] || continue
+        if open "$pre-$answer"; then printf '%s\n' "$pre-$answer"; exit 0; fi
+      done
+      n=2
+      while ! open "$first-$n"; do n=$((n + 1)); done
+      answer="$first-$n"
+    fi
+    printf '%s\n' "$answer"
     ;;
   *) die "unknown subcommand: $cmd" ;;
 esac

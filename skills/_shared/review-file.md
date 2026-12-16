@@ -61,7 +61,7 @@ contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes
 
 | Field | Value | Written by | Read by |
 |-------|-------|------------|---------|
-| `id` | Stable kebab-case `<file-slug>-<problem-slug>`. No line numbers, no shas. The same finding keeps its id across runs | `review`; `addressReview` | `review` (matches findings across runs); `postReview` (skips a posted id, writes the markers); `addressReview` (the work list, the learnings line) |
+| `id` | Stable kebab-case `<file-slug>-<problem-slug>`. A second file with the same base name has its folder in front: `<folder-slug>-<file-slug>-<problem-slug>`. No line numbers, no shas. The same finding keeps its id across runs | `review`; `addressReview` | `review` (matches findings across runs); `postReview` (skips a posted id, writes the markers); `addressReview` (the work list, the learnings line) |
 | `severity` | `blocking`, `issue`, `suggestion` or `nit` | `review` | `postReview` (the order, the `REQUEST_CHANGES` event); `addressReview` (the default run takes `blocking` and `issue`) |
 | `path` | The changed file, or `null` for a finding with no single line | `review`; `addressReview` | `postReview`; `addressReview` |
 | `line` | The line number in the new version of the file (GitHub `side: RIGHT`). `null` when `path` is `null` | `review`; `addressReview` | `postReview` (places the comment); `addressReview` |

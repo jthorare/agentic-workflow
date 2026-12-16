@@ -267,6 +267,48 @@ got="$(fid id .env.example env-secret-committed env-example-var-missing env-exam
 if [ "$got" = env-example-secret-committed ]; then ok; else bad "another problem, short file part: got '$got'"; fi
 got="$(fid id .gitignore gitignore-stale-entry)"
 if [ "$got" = gitignore-stale-entry ]; then ok; else bad "dotfile with no extension: got '$got'"; fi
+# Two files with one base name: the second one's id gets its folder in front, so the two findings stay two (#5020).
+a="$(fid id src/a/index.ts index-missing-null-check --line 4)"
+b="$(fid id src/b/index.ts index-missing-null-check --line 4 --other "$a")"
+if [ "$a" = index-missing-null-check ] && [ "$b" = b-index-missing-null-check ]; then ok; else bad "same base name, two folders: got '$a' and '$b'"; fi
+got="$(fid id src/b/index.ts missing-null-check --line 4 --other "$a" other-file-x)"
+if [ "$got" = b-index-missing-null-check ]; then ok; else bad "same base name, lens wrote no file part: got '$got'"; fi
+got="$(fid id src/b/index.ts index-unused-import --line 4 --other "$a")"
+if [ "$got" = index-unused-import ]; then ok; else bad "another path's other problem changes nothing: got '$got'"; fi
+# The same holds for a.sh and a.py, and for a file with no folder: that one has only the number left.
+got="$(fid id bin/a.py a-x --other a-x)"
+if [ "$got" = bin-a-x ]; then ok; else bad "a.sh and a.py: got '$got'"; fi
+got="$(fid id a.py a-x --other a-x)"
+if [ "$got" = a-x-2 ]; then ok; else bad "no folder to add: got '$got'"; fi
+got="$(fid id ../a.py a-x --other a-x a-x-2)"
+if [ "$got" = a-x-3 ]; then ok; else bad "a folder with an empty slug, -2 taken: got '$got'"; fi
+# Three deep: the folder's id is taken too, then the folder above it, then the number.
+c="$(fid id lib/b/index.ts index-missing-null-check --other "$a" "$b")"
+if [ "$c" = lib-b-index-missing-null-check ]; then ok; else bad "two folders up: got '$c'"; fi
+d="$(fid id pkg/lib/b/index.ts index-missing-null-check --other "$a" "$b" "$c")"
+if [ "$d" = index-missing-null-check-2 ]; then ok; else bad "both folders taken: got '$d'"; fi
+got="$(fid id web/lib/b/index.ts index-missing-null-check --other "$a" "$b" "$c" "$d")"
+if [ "$got" = index-missing-null-check-3 ]; then ok; else bad "both folders and -2 taken: got '$got'"; fi
+# A saved id of this path is kept as it is, whatever another path holds: with the folder in front, without it (a
+# state file from before this rule), and when the other path's finding is gone.
+got="$(fid id src/b/index.ts missing-null-check --line 9 "$b" --other "$a")"
+if [ "$got" = "$b" ]; then ok; else bad "saved id with the folder in front is kept: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check --line 9 "$b")"
+if [ "$got" = "$b" ]; then ok; else bad "saved id with the folder, other path gone: got '$got'"; fi
+got="$(fid id lib/b/index.ts index-ts-missing-null-check "$c" --other "$a" "$b")"
+if [ "$got" = "$c" ]; then ok; else bad "saved id with two folders in front is kept: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check index-missing-null-check --other index-missing-null-check)"
+if [ "$got" = index-missing-null-check ]; then ok; else bad "saved id another path also holds is never renamed: got '$got'"; fi
+got="$(fid id src/a/index.ts index-missing-null-check --other "$b")"
+if [ "$got" = index-missing-null-check ]; then ok; else bad "another path's folder id is not this path's: got '$got'"; fi
+# Two lenses, one finding on one line of the second file: the second lens gets the first one's id back.
+got="$(fid id src/b/index.ts index-ts-missing-null-check --line 4 --seen "$b@4" --other "$a")"
+if [ "$got" = "$b" ]; then ok; else bad "seen id with the folder in front, same line: got '$got'"; fi
+# Another line of the second file is another finding: the folder id is taken this run, so the next folder up.
+got="$(fid id src/b/index.ts index-missing-null-check --line 30 --seen "$b@4" --other "$a")"
+if [ "$got" = src-b-index-missing-null-check ]; then ok; else bad "second file, second line: got '$got'"; fi
+got="$(fid id src/b/index.ts index-missing-null-check --line 4 --other "$a" --seen "$b@4")"
+if [ "$got" = "$b" ]; then ok; else bad "--other before --seen: got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?
