@@ -24,7 +24,7 @@ public static class CodeIndexFeaturesServiceCollectionExtensions
             .AddSingleton<BuildLayers>()
             .AddSingleton<IService<BuildCodeIndexRequest, BuildReport>, BuildCodeIndexService>()
             .AddSingleton<IService<EmbedCodeIndexRequest, EmbedCodeIndexResponse>, EmbedCodeIndexService>()
-            .AddSingleton<IService<FindDuplicatesRequest, DuplicatesAnswer>, FindDuplicatesService>()   // the duplicate check (issue 4928): in process, read-only, no model
+            .AddSingleton<IDuplicateCheck, FindDuplicatesService>()   // the duplicate check (issue 4928): in process, read-only, no model
             .AddSingleton<ICodeIndex, CodeIndexFacade>();
     }
 }

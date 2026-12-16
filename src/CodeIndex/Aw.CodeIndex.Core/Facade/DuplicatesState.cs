@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.CodeIndex.Features.FindDuplicates;
+namespace Aw.CodeIndex.Core.Facade;
 
 /// <summary>Whether the duplicate check could read an index.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DuplicatesState>))]

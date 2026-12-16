@@ -1,11 +1,10 @@
 using System.Globalization;
 using Aw.CodeIndex.Core;
+using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
-using Aw.CodeIndex.Core.Similarity;
 using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
-using Aw.Kernel.Services;
 
 namespace Aw.CodeIndex.Features.FindDuplicates;
 
@@ -14,26 +13,27 @@ namespace Aw.CodeIndex.Features.FindDuplicates;
 /// symbols the diff adds or mostly rewrites (at least <see cref="CodeIndexRules.MinDuplicateTokens"/> tokens), and asks the
 /// index for symbols of the same normalized shape (identifiers and literals blanked) or a shared MinHash band. Each match is read
 /// again at the head, so a symbol the branch moved or deleted is never named, and kept only when the two call the same names
-/// (<see cref="DuplicateJudge"/>). Deterministic, no model, read-only.
+/// (<see cref="Core.Similarity.DuplicateJudge"/>). Deterministic, no model, read-only.
 /// </summary>
 /// <param name="diff">The branch as a diff, and files at its head.</param>
 /// <param name="store">The index files.</param>
 /// <param name="parsers">The index's parsers.</param>
-public sealed partial class FindDuplicatesService(IRepoDiff diff, IIndexStore store, IEnumerable<ISymbolParser> parsers) : IService<FindDuplicatesRequest, DuplicatesAnswer>
+public sealed partial class FindDuplicatesService(IRepoDiff diff, IIndexStore store, IEnumerable<ISymbolParser> parsers) : IDuplicateCheck
 {
     private readonly ISymbolParser[] _parsers = [.. parsers];
 
     /// <inheritdoc />
-    public async ValueTask<Result<DuplicatesAnswer>> Handle(FindDuplicatesRequest request, CancellationToken cancellationToken)
+    public async ValueTask<Result<DuplicatesAnswer>> Check(CodeIndexScope scope, DuplicatesQuery query, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        var checkout = await diff.MainCheckout(request.Path, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(query);
+        var checkout = await diff.MainCheckout(query.Path, cancellationToken).ConfigureAwait(false);
         if (checkout.IsError)
         {
             return checkout.Error;
         }
 
-        var repo = request.Scope.Repos.FirstOrDefault(r => SamePath(r.Path, checkout.Value));
+        var repo = scope.Repos.FirstOrDefault(r => SamePath(r.Path, checkout.Value));
         if (repo is null)
         {
             return DuplicatesAnswer.NotIndexed(repo: null, $"the repo at {checkout.Value} is not in Sindri's profile (fix: sindri repo add {checkout.Value})");
@@ -49,19 +49,19 @@ public sealed partial class FindDuplicatesService(IRepoDiff diff, IIndexStore st
 
         await using (opened.Value.ConfigureAwait(false))
         {
-            return await Check(opened.Value, repo.Name, request, cancellationToken).ConfigureAwait(false);
+            return await Check(opened.Value, repo.Name, query, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async ValueTask<Result<DuplicatesAnswer>> Check(IIndexReader reader, RepoName repo, FindDuplicatesRequest request, CancellationToken cancellationToken)
+    private async ValueTask<Result<DuplicatesAnswer>> Check(IIndexReader reader, RepoName repo, DuplicatesQuery query, CancellationToken cancellationToken)
     {
-        var changes = await diff.Changes(request.Path, request.Base, request.Head, cancellationToken).ConfigureAwait(false);
+        var changes = await diff.Changes(query.Path, query.Base, query.Head, cancellationToken).ConfigureAwait(false);
         if (changes.IsError)
         {
             return changes.Error;
         }
 
-        var heads = new HeadFiles(diff, _parsers, request.Path, (repo, changes.Value.Head));
+        var heads = new HeadFiles(diff, _parsers, query.Path, (repo, changes.Value.Head));
         var fresh = await Fresh(heads, changes.Value.Files, cancellationToken).ConfigureAwait(false);
         if (fresh.IsError)
         {

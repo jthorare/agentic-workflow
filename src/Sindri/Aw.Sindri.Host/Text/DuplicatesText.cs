@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Aw.CodeIndex.Core.Similarity;
-using Aw.CodeIndex.Features.FindDuplicates;
+using Aw.CodeIndex.Core.Facade;
 
 namespace Aw.Sindri.Host.Text;
 

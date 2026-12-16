@@ -1,5 +1,4 @@
-using Aw.CodeIndex.Core.Similarity;
-using Aw.CodeIndex.Features.FindDuplicates;
+using Aw.CodeIndex.Core.Facade;
 
 namespace Aw.CodeIndex.Tests.Similarity;
 
@@ -200,7 +199,7 @@ public sealed class FindDuplicatesTests
     {
         var harness = await new DuplicatesHarness().Branch(Base(), Base());
 
-        var result = await harness.Service.Handle(new FindDuplicatesRequest(DuplicatesHarness.Scope, "/elsewhere"), TestContext.Current.CancellationToken);
+        var result = await harness.Service.Check(DuplicatesHarness.Scope, new DuplicatesQuery("/elsewhere"), TestContext.Current.CancellationToken);
 
         Assert.Equal("SND-CODEIDX-002", Assert.IsType<Kernel.Error>(result.Error).Code);
     }

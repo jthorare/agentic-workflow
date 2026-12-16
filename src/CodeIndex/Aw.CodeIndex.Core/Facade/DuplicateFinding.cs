@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.CodeIndex.Core.Similarity;
+namespace Aw.CodeIndex.Core.Facade;
 
 /// <summary>One new symbol of a diff that repeats an indexed one (issue 4928). The JSON names are /review's finding schema.</summary>
 /// <param name="Slug">The stable kebab-case finding key: 'dup-&lt;new&gt;-matches-&lt;existing&gt;'.</param>

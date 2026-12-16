@@ -52,5 +52,5 @@ internal sealed class DuplicatesHarness
     }
 
     public async Task<Result<DuplicatesAnswer>> Check(CodeIndexScope? scope = null)
-        => await Service.Handle(new FindDuplicatesRequest(scope ?? Scope, Checkout), TestContext.Current.CancellationToken);
+        => await Service.Check(scope ?? Scope, new DuplicatesQuery(Checkout), TestContext.Current.CancellationToken);
 }

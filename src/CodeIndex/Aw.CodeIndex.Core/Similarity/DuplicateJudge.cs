@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Aw.CodeIndex.Core.Facade;
 
 namespace Aw.CodeIndex.Core.Similarity;
 

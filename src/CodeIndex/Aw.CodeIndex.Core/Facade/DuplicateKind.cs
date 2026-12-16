@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.CodeIndex.Core.Similarity;
+namespace Aw.CodeIndex.Core.Facade;
 
 /// <summary>What a duplicate repeats: product code or a test (issue 4928).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DuplicateKind>))]

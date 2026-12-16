@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.CodeIndex.Core.Similarity;
+namespace Aw.CodeIndex.Core.Facade;
 
 /// <summary>How much a duplicate matters, in /review's words (issue 4928).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DuplicateSeverity>))]

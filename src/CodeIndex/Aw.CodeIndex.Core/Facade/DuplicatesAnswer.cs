@@ -1,8 +1,7 @@
 using System.Text.Json.Serialization;
-using Aw.CodeIndex.Core.Similarity;
 using Aw.CodeIndex.Core.Values;
 
-namespace Aw.CodeIndex.Features.FindDuplicates;
+namespace Aw.CodeIndex.Core.Facade;
 
 /// <summary>The duplicate check's answer (issue 4928); the JSON names are the ones /review reads.</summary>
 /// <param name="State">Ok, or not-indexed with nothing checked.</param>

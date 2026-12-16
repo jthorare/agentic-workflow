@@ -1,6 +1,4 @@
 using Aw.CodeIndex.Core.Facade;
-using Aw.CodeIndex.Features.FindDuplicates;
-using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Host.Text;
@@ -42,8 +40,8 @@ internal static class DuplicatesCommand
             return await output.Error(scope.Error).ConfigureAwait(false);
         }
 
-        var request = new FindDuplicatesRequest(scope.IsError ? new CodeIndexScope([], new CodeIndexCaller(CallerKind.Service, Repo: null)) : scope.Value, Path.GetFullPath(line.Repo), line.Base, line.Head);
-        var answer = await services.GetRequiredService<IService<FindDuplicatesRequest, DuplicatesAnswer>>().Handle(request, ct).ConfigureAwait(false);
+        var within = scope.IsError ? new CodeIndexScope([], new CodeIndexCaller(CallerKind.Service, Repo: null)) : scope.Value;
+        var answer = await services.GetRequiredService<IDuplicateCheck>().Check(within, new DuplicatesQuery(Path.GetFullPath(line.Repo), line.Base, line.Head), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

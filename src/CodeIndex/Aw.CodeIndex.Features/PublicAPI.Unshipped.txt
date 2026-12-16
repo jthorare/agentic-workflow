@@ -95,54 +95,6 @@ Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Carried.get -> int
 Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Made.get -> int
 Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Carried.init -> void
 Aw.CodeIndex.Features.EmbedCodeIndex.EmbedCodeIndexResponse.Made.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.<Clone>$() -> Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer!
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Base.get -> Aw.CodeIndex.Core.Values.CommitSha?
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Base.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Checked.get -> int
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Checked.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Deconstruct(out Aw.CodeIndex.Features.FindDuplicates.DuplicatesState State, out Aw.CodeIndex.Core.Values.RepoName? Repo, out Aw.CodeIndex.Core.Values.CommitSha? IndexCommit, out Aw.CodeIndex.Core.Values.CommitSha? Base, out Aw.CodeIndex.Core.Values.CommitSha? Head, out int Checked, out System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Similarity.DuplicateFinding!>! Findings, out string! Note) -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.DuplicatesAnswer(Aw.CodeIndex.Features.FindDuplicates.DuplicatesState State, Aw.CodeIndex.Core.Values.RepoName? Repo, Aw.CodeIndex.Core.Values.CommitSha? IndexCommit, Aw.CodeIndex.Core.Values.CommitSha? Base, Aw.CodeIndex.Core.Values.CommitSha? Head, int Checked, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Similarity.DuplicateFinding!>! Findings, string! Note) -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Equals(Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer? other) -> bool
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Findings.get -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Similarity.DuplicateFinding!>!
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Findings.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Head.get -> Aw.CodeIndex.Core.Values.CommitSha?
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Head.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.IndexCommit.get -> Aw.CodeIndex.Core.Values.CommitSha?
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.IndexCommit.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Note.get -> string!
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Note.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Repo.get -> Aw.CodeIndex.Core.Values.RepoName?
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Repo.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.State.get -> Aw.CodeIndex.Features.FindDuplicates.DuplicatesState
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.State.init -> void
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesState
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesState.NotIndexed = 1 -> Aw.CodeIndex.Features.FindDuplicates.DuplicatesState
-Aw.CodeIndex.Features.FindDuplicates.DuplicatesState.Ok = 0 -> Aw.CodeIndex.Features.FindDuplicates.DuplicatesState
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.<Clone>$() -> Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest!
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Base.get -> string?
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Base.init -> void
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Deconstruct(out Aw.CodeIndex.Core.Facade.CodeIndexScope! Scope, out string! Path, out string? Base, out string? Head) -> void
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Equals(Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest? other) -> bool
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.FindDuplicatesRequest(Aw.CodeIndex.Core.Facade.CodeIndexScope! Scope, string! Path, string? Base = null, string? Head = null) -> void
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Head.get -> string?
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Head.init -> void
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Path.get -> string!
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Path.init -> void
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Scope.get -> Aw.CodeIndex.Core.Facade.CodeIndexScope!
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Scope.init -> void
 Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesService
 Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesService.FindDuplicatesService(Aw.CodeIndex.Core.Ports.IRepoDiff! diff, Aw.CodeIndex.Core.Ports.IIndexStore! store, System.Collections.Generic.IEnumerable<Aw.CodeIndex.Core.Ports.ISymbolParser!>! parsers) -> void
-Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesService.Handle(Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer!>!>
-override Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.Equals(object? obj) -> bool
-override Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.GetHashCode() -> int
-override Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.ToString() -> string!
-override Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.Equals(object? obj) -> bool
-override Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.GetHashCode() -> int
-override Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.ToString() -> string!
-static Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.NotIndexed(Aw.CodeIndex.Core.Values.RepoName? repo, string! note) -> Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer!
-static Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.operator !=(Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer? left, Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer? right) -> bool
-static Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer.operator ==(Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer? left, Aw.CodeIndex.Features.FindDuplicates.DuplicatesAnswer? right) -> bool
-static Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.operator !=(Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest? left, Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest? right) -> bool
-static Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest.operator ==(Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest? left, Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesRequest? right) -> bool
+Aw.CodeIndex.Features.FindDuplicates.FindDuplicatesService.Check(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, Aw.CodeIndex.Core.Facade.DuplicatesQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Facade.DuplicatesAnswer!>!>

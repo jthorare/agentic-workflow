@@ -1,3 +1,4 @@
+using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Similarity;
 
 namespace Aw.CodeIndex.Tests.Similarity;

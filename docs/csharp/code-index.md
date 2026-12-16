@@ -66,7 +66,7 @@ Exit codes: 0 ok; 1 attention (a repo not ok, the control plane down, SND-CODEID
 
 ## Duplicate check (issue 4928)
 
-`sindri index duplicates --repo <path> [--base <ref>] [--head <ref>] [--json]` finds the logic and tests a branch repeats from code the repo already has. It runs in process: it reads the repo's index file and git, never starts or calls the control plane, and calls no model. The slice is `FindDuplicates` in `Aw.CodeIndex.Features` (`IService<FindDuplicatesRequest, DuplicatesAnswer>`); the decisions are `DuplicateJudge` and `DuplicateRules` in `Aw.CodeIndex.Core.Similarity`.
+`sindri index duplicates --repo <path> [--base <ref>] [--head <ref>] [--json]` finds the logic and tests a branch repeats from code the repo already has. It runs in process: it reads the repo's index file and git, never starts or calls the control plane, and calls no model. Surfaces call the Core facade `IDuplicateCheck.Check(scope, DuplicatesQuery, ct)`, implemented by `FindDuplicatesService` in `Aw.CodeIndex.Features/FindDuplicates` (the Sindri Host reaches it through Core only, ARCH-COMPOSE-001); the decisions are `DuplicateJudge` and `DuplicateRules` in `Aw.CodeIndex.Core.Similarity`.
 
 What it does, in order:
 
