@@ -3,7 +3,6 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Commands;
@@ -14,10 +13,11 @@ namespace Aw.Sindri.Host.Commands;
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. When it is not, the text is fenced unless --no-fence.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
-internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
+internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
-    private const string Usage = "board list [--json] [--no-start] | session links [--json] [--no-start] | board show <board> [--json] [--no-start]";
+    private const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--no-start] | board show <board> [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -28,63 +28,49 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
             return await output.Error(parsed.Error).ConfigureAwait(false);
         }
 
-        var (board, json, noStart) = parsed.Value;
-        var sessions = args[0] == "links";
-        var down = ensureRunning is null ? null : await ensureRunning(!noStart, ct).ConfigureAwait(false);
+        var command = parsed.Value;
+        var down = ensureRunning is null ? null : await ensureRunning(!command.NoStart, ct).ConfigureAwait(false);
         if (down is not null)
         {
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var answer = await client.GetView<GetBoardsResponse>("/sindri/boards" + (board is null ? string.Empty : "/" + Uri.EscapeDataString(board)), ct).ConfigureAwait(false);
+        var answer = await client.GetView<GetBoardsResponse>(Route(command), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
         }
 
         var read = answer.Value.Value;
-        var code = Stale(read.AsOf) ? 1 : 0;
-        return json
+        var code = read.AsOf.Stalled || read.AsOf.Rebuilding ? 1 : 0;
+        return command.Json
             ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
-            : await output.Text(sessions ? Links(read.Sessions) : read.Board is { } composed ? Show(composed) : List(read.Boards), code).ConfigureAwait(false);
+            : await output.Text(Text(command, read), code).ConfigureAwait(false);
     }
 
-    private static bool Stale(AsOf asOf) => asOf.Stalled || asOf.Rebuilding;
-
-    private static Result<(string? Board, bool Json, bool NoStart)> Parse(string[] args)
+    private string Route(Parsed command)
     {
-        string? board = null;
-        var json = false;
-        var noStart = false;
-        var verb = args.Length > 0 ? args[0] : string.Empty;
-        foreach (var arg in args.Skip(1))
-        {
-            switch (arg)
-            {
-                case "--json":
-                    json = true;
-                    break;
-                case "--no-start":
-                    noStart = true;
-                    break;
-                default:
-                    if (arg.StartsWith('-') || verb != "show" || board is not null)
-                    {
-                        return SindriErrors.InvalidInput.With("usage: sindri " + Usage);
-                    }
-
-                    board = arg;
-                    break;
-            }
-        }
-
-        return verb switch
-        {
-            "list" or "links" => (null, json, noStart),
-            "show" when board is not null => (board, json, noStart),
-            _ => SindriErrors.InvalidInput.With("usage: sindri " + Usage),
-        };
+        var fenced = command.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
+        return "/sindri/boards" + (command.Board is null ? string.Empty : "/" + Uri.EscapeDataString(command.Board)) + (fenced ? "?fence=1" : string.Empty);
     }
+
+    private static string Text(Parsed command, GetBoardsResponse read) =>
+        string.Equals(command.Verb, "links", StringComparison.Ordinal) ? Links(read.Sessions) : read.Board is { } composed ? Show(composed) : List(read.Boards);
+
+    private static Result<Parsed> Parse(string[] args)
+    {
+        var verb = args.Length > 0 ? args[0] : string.Empty;
+        var words = args.Skip(1).Where(static a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
+        var flags = args.Skip(1).Where(static a => a.StartsWith("--", StringComparison.Ordinal)).ToList();
+        var shaped = flags.TrueForAll(static f => _flags.Contains(f)) && (verb == "show" ? words.Count == 1 : (string.Equals(verb, "list", StringComparison.Ordinal) || string.Equals(verb, "links", StringComparison.Ordinal)) && words.Count == 0);
+        return shaped
+            ? new Parsed(verb, verb == "show" ? words[0] : null, flags.Contains("--json"), flags.Contains("--no-start"), flags.Contains("--fence") ? true : flags.Contains("--no-fence") ? false : null)
+            : SindriErrors.InvalidInput.With("usage: sindri " + Usage);
+    }
+
+    private static readonly HashSet<string> _flags = new(["--json", "--no-start", "--fence", "--no-fence"], StringComparer.Ordinal);
+
+    private sealed record Parsed(string Verb, string? Board, bool Json, bool NoStart, bool? Fence);
 
     private static string Links(IReadOnlyList<SessionLinkRow> sessions) => sessions.Count == 0
         ? "no session links yet"
