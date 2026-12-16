@@ -6,6 +6,7 @@
 # for the same problem gets its folder in front: <folder-slug>-<file-slug>-<problem-slug> (rule 4 of `id`).
 #
 # Usage: finding-id.sh file-slug PATH
+#        finding-id.sh map PATH LINE [--from SHA] [--to SHA] [--repo DIR]
 #        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]
 #
 # file-slug PATH prints the file slug. The one rule:
@@ -15,6 +16,13 @@
 #   3. Lowercase it. Each run of characters outside a-z and 0-9 becomes one `-`. Drop a `-` at either end.
 #   4. Nothing left (a name of punctuation only): the slug is `file`.
 #   a.test.sh -> a-test, a.g.cs -> a-g, .env.example -> env-example, Foo_Bar.cs -> foo-bar, dir/x.y.z.md -> x-y-z
+#
+# map PATH LINE --from SHA --to SHA prints LINE of PATH at FROM moved to TO, by the same diff rule 2a reads. A line
+#   below a hunk moves by its added minus removed lines. A line the diff removed or changed prints an empty line: its
+#   code is gone, and any line given to it could be a live neighbor finding's line. No FROM, FROM or TO not a commit,
+#   or PATH not in FROM: LINE as it is. Step 8 of SKILL.md moves each carried finding's line this way and saves an
+#   empty answer as `line: null`, so a saved line is always a line at the saved `commit_sha`. --to defaults to HEAD
+#   and --repo to the current folder.
 #
 # id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
@@ -66,7 +74,7 @@
 #              smaller shift size, then to the negative shift.
 #         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
-#         With --from, no vote: `git diff -U0 FROM TO -- PATH` moves each entry's line. An entry moves by the lines
+#         With --from, no vote: `git diff -U0 FROM TO -- :(literal)PATH` moves each entry's line. An entry moves by the lines
 #         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
 #         changed moves nowhere and pairs with no finding. Then a finding and an entry pair at shift 0: the two
 #         nearest each other first (at most 3 lines; a tie goes to the lower finding line, then the lower entry
@@ -127,12 +135,66 @@ file_slug() { # path -> the file slug
   printf '%s' "${s:-file}"
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
+# The -U0 diff of PATH from FROM to TO. Fails when either is not a commit or PATH is not in FROM.
+# PATH is read literally, never as a glob: `app/[id]/page.tsx` is not `app/i/page.tsx`.
+diff_hunks() {
+  git -C "$repo" cat-file -e "$from^{commit}" 2>/dev/null && git -C "$repo" cat-file -e "$to^{commit}" 2>/dev/null &&
+    git -C "$repo" cat-file -e "$from:./$path" 2>/dev/null &&
+    git -C "$repo" diff --no-ext-diff --no-color -U0 "$from" "$to" -- ":(literal)$path"
+}
+
+map_lines() { # hunks, "LINE TAG" lines -> each LINE moved through the hunks, as "LINE TAG"
+  # A line the diff removed or changed is left out: its code is gone, and any line given to it could be a live
+  # neighbor finding's line, which would then hand that finding this one's id.
+  printf '%s\n' "$1" | awk -v ents="$2" '
+    # @@ -a,b +c,d @@: old lines a..a+b-1 became d new lines. A missing count is 1; b=0 adds lines after line a.
+    /^@@ -/ {
+      split($2, o, ","); split($3, n, ",")
+      h++; ha[h] = substr(o[1], 2) + 0; hb[h] = (2 in o) ? o[2] + 0 : 1
+      hd[h] = (2 in n) ? n[2] + 0 : 1
+    }
+    END {
+      m = split(ents, e, "\n")
+      for (k = 1; k <= m; k++) {
+        if (e[k] == "") continue
+        split(e[k], f, " "); l = f[1] + 0; net = 0; gone = 0
+        for (x = 1; x <= h; x++) {
+          end = hb[x] == 0 ? ha[x] : ha[x] + hb[x] - 1
+          if (hb[x] > 0 && l >= ha[x] && l <= end) { gone = 1; break }
+          if (l > end) net += hd[x] - hb[x]
+        }
+        if (!gone) print (l + net) " " f[2]
+      }
+    }'
+}
+
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | map PATH LINE [--from SHA] [--to SHA] [--repo DIR] | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
     [ $# -eq 1 ] && [ -n "$1" ] || die "usage: finding-id.sh file-slug PATH"
     file_slug "$1"; echo
+    ;;
+  map)
+    usage="usage: finding-id.sh map PATH LINE [--from SHA] [--to SHA] [--repo DIR]"
+    [ $# -ge 2 ] && [ -n "$1" ] || die "$usage"
+    path="$1" line="$2" from="" to=HEAD repo=.; shift 2
+    case "$line" in "" | *[!0-9]*) die "$usage" ;; esac
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --from) [ $# -ge 2 ] || die "$usage"; from="$2"; shift ;;
+        --to) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; to="$2"; shift ;;
+        --repo) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; repo="$2"; shift ;;
+        *) die "$usage" ;;
+      esac
+      shift
+    done
+    if [ -n "$from" ] && hunks="$(diff_hunks)"; then
+      moved="$(map_lines "$hunks" "$line x")"
+      printf '%s\n' "${moved%% *}"
+    else
+      printf '%s\n' "$line"
+    fi
     ;;
   id)
     usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
@@ -336,29 +398,9 @@ $1
       # With --from: each entry's line moved through the diff from the saved run's commit to this head. An entry on a
       # line the diff removed or changed is dropped here. No diff (an unknown commit, or no PATH at --from): the vote.
       hunks="" mapped=""
-      if [ -n "$from" ] && git -C "$repo" cat-file -e "$from^{commit}" 2>/dev/null &&
-        git -C "$repo" cat-file -e "$to^{commit}" 2>/dev/null && git -C "$repo" cat-file -e "$from:./$path" 2>/dev/null &&
-        hunks="$(git -C "$repo" diff --no-ext-diff --no-color -U0 "$from" "$to" -- "$path")"; then
+      if [ -n "$from" ] && hunks="$(diff_hunks)"; then
         mapped=1
-        ents="$(printf '%s\n' "$hunks" | awk -v ents="$ents" '
-          # @@ -a,b +c,d @@: old lines a..a+b-1 became d new lines. A missing count is 1; b=0 adds lines after line a.
-          /^@@ -/ {
-            split($2, o, ","); split($3, n, ",")
-            h++; ha[h] = substr(o[1], 2) + 0; hb[h] = (2 in o) ? o[2] + 0 : 1; hd[h] = (2 in n) ? n[2] + 0 : 1
-          }
-          END {
-            m = split(ents, e, "\n")
-            for (k = 1; k <= m; k++) {
-              if (e[k] == "") continue
-              split(e[k], f, " "); l = f[1] + 0; net = 0; gone = 0
-              for (x = 1; x <= h; x++) {
-                end = hb[x] == 0 ? ha[x] : ha[x] + hb[x] - 1
-                if (hb[x] > 0 && l >= ha[x] && l <= end) { gone = 1; break }
-                if (l > end) net += hd[x] - hb[x]
-              }
-              if (!gone) print (l + net) " " f[2]
-            }
-          }' | sort -n -k1,1)"
+        ents="$(map_lines "$hunks" "$ents" | sort -n -k1,1)"
       fi
       # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
       pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f2))

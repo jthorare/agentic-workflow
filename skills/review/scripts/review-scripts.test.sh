@@ -548,6 +548,50 @@ if [ "$got" = "4:s4 25:s10 40:s25" ]; then ok; else bad "diff map, insert + chan
 read -r A B <<<"$(map_repo map3 55 'NR == 23 { print "l23 fixed"; next } { print } NR == 50 { print "a1"; print "a2" }')"
 got="$(fid_map map3 "$A" "$B" "s23=x@23 s38=x@38" "38 52")"
 if [ "$got" = "38:s38 52:a-x" ]; then ok; else bad "diff map, fix 23 + new at 52, run 38 52: got '$got', want '38:s38 52:a-x'"; fi
+# map (round 4 of #5134): a saved line moved to a later head by the same diff rule. 8 lines deleted (5..12), line 20
+# changed. 30 is below both: 22. 20 (changed) and 8 (deleted) print an empty line: their code is gone. 3 is above
+# both. An unknown --from, or none, prints the line as it is.
+read -r A B <<<"$(map_repo mapcmd 40 'NR >= 5 && NR <= 12 { next } NR == 20 { print "l20 changed"; next } { print }')"
+got="$(for l in 30 20 8 3; do fid map a.sh "$l" --from "$A" --to "$B" --repo "$T/mapcmd"; done | tr '\n' ' ')"
+if [ "$got" = "22   3 " ]; then ok; else bad "map 30 20 8 3 through delete + change: got '$got', want '22   3 '"; fi
+got="$(fid map a.sh 30 --from 0123456789abcdef0123456789abcdef01234567 --to "$B" --repo "$T/mapcmd") $(fid map a.sh 30 --repo "$T/mapcmd")"
+if [ "$got" = "30 30" ]; then ok; else bad "map with an unknown or no --from: got '$got', want '30 30'"; fi
+# A carried line stays at the saved head. Run 1 at A saves s30 at 30. Commit B deletes lines 5..12 and run 2 at B
+# doesn't report it: Step 8 carries it and maps it to 22. Commit C deletes line 2 and run 3 reports it at 21.
+d="$T/carry"
+read -r A B <<<"$(map_repo carry 40 'NR >= 5 && NR <= 12 { next } { print }')"
+awk 'NR != 2' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+carried="$(fid map a.sh 30 --from "$A" --to "$B" --repo "$d")"
+got="$(fid id a.sh x --line 21 "s30=x@$carried" --run x@21 --from "$B" --to "$C" --repo "$d")"
+if [ "$carried" = 22 ] && [ "$got" = s30 ]; then ok; else bad "carried line over 3 commits: map '$carried', id '$got', want 22 and s30"; fi
+# A carried line the fix deleted is saved with no line, so it can't land on a live neighbor's line. Run 1 at A saves
+# s20 at 20 and a-x at 21. B deletes line 21 (the fix for a-x), and run 2 reports s20 at 20. a-x is carried: map
+# prints nothing, so it is saved with no line. C adds 2 lines at the top, and run 3's s20 finding at 22 keeps s20.
+# Had a-x been saved at the line above the delete, 20, the two entries tie on 22 and a-x wins on text.
+d="$T/gone"
+read -r A B <<<"$(map_repo gone 40 'NR != 21')"
+awk 'NR == 1 { print "t1"; print "t2" } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+gone="$(fid map a.sh 21 --from "$A" --to "$B" --repo "$d")"
+got="$(fid id a.sh x --line 22 s20=x@20 "a-x=x@$gone" --run x@22 --from "$B" --to "$C" --repo "$d")"
+if [ -z "$gone" ] && [ "$got" = s20 ]; then ok; else bad "carried deleted line: map '$gone', id '$got', want '' and s20"; fi
+# The path is read literally: an edit to app/i/page.tsx is not an edit to app/[id]/page.tsx, which git reads as a glob.
+d="$T/literal"
+mkdir -p "$d/app/[id]" "$d/app/i"
+git -C "$d" init -q -b main . && git -C "$d" config commit.gpgsign false
+seq 1 30 | sed 's/^/l/' >"$d/app/[id]/page.tsx" && cp "$d/app/[id]/page.tsx" "$d/app/i/page.tsx"
+git -C "$d" add -A && git -C "$d" commit -q -m A && A="$(git -C "$d" rev-parse HEAD)"
+awk 'NR == 3 { for (i = 1; i <= 6; i++) print "a" i } { print }' "$d/app/i/page.tsx" >"$d/x" && mv "$d/x" "$d/app/i/page.tsx"
+git -C "$d" commit -q -a -m B && B="$(git -C "$d" rev-parse HEAD)"
+got="$(fid id 'app/[id]/page.tsx' x --line 20 s20=x@20 --run x@20 --from "$A" --to "$B" --repo "$d") $(fid map 'app/[id]/page.tsx' 20 --from "$A" --to "$B" --repo "$d")"
+if [ "$got" = "s20 20" ]; then ok; else bad "app/[id]/page.tsx beside an edited app/i/page.tsx: got '$got', want 's20 20'"; fi
+# A finding with no line passes no --line: SKILL.md's template writes it only when set, and the call works.
+# shellcheck disable=SC2016 # the literal template text
+expect_in_file "SKILL.md template skips --line with no line" "$HERE/../SKILL.md" '${line:+--line "$line"}'
+line=""
+got="$(fid id a.sh x ${line:+--line "$line"} s0=x@ --run x@)"
+if [ "$got" = s0 ]; then ok; else bad "no-line call with no --line: got '$got', want s0"; fi
 # No --run: the nearest saved line still picks the id.
 got="$(fid id x.sh x --line 16 x-x=x@10 x-x-2=x@20)"
 if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no --run takes the nearest line: got '$got'"; fi

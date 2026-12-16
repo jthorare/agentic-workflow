@@ -278,7 +278,7 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      | if .lens_id then "\(.id)=\(.lens_id)@\(.line // "")" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...> \
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other <id ...> \
      --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
    ```
 
@@ -294,6 +294,7 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
      the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
      findings on one `path` that got the same id, by the rule of item 2.
+   - Set `line` to the finding's line. A finding with no line passes no `--line`.
    - After `--run`, pass each finding of this run on the same `path` as `<lens id>@<line>`, this finding included.
      A finding with no line goes in as `<lens id>@`. Pass the same list on every call for that `path`.
    - When the saved file exists, pass `--from` with its `commit_sha` and `--to {head_sha}` on every call. The script
@@ -391,6 +392,15 @@ total finding count. Then carry old findings over:
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.
+
+Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
+modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
+`line: null`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
+
+```bash
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+line="$(bash "$S/finding-id.sh" map "<path>" "<line>" --from "<old commit_sha>" --to "{head_sha}")"
+```
 
 ## Step 9: Report to the user
 
