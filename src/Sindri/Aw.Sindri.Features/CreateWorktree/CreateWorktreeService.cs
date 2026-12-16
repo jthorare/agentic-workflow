@@ -20,7 +20,7 @@ namespace Aw.Sindri.Features.CreateWorktree;
 internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock)
     : IService<CreateWorktreeRequest, WorktreeView>
 {
-    private static readonly string[] _bases = ["origin/main", "origin/master", "main", "master", "HEAD"];
+    private static readonly string[] _bases = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master", "HEAD"];   // why: full refs, so a local branch named 'origin/main' never stands in for the remote one
 
     private sealed record Spot(string Repo, string RepoRoot, string Path, string Ref);
 

@@ -15,7 +15,10 @@ public static class WorktreeNames
 
     private const string Forbidden = "~^:?*[\\";
 
-    /// <summary>Checks a branch name without git: no leading '-', no '..', no '@{', no spaces or control characters, none of '~^:?*[\', no empty part, no trailing '/', '.' or '.lock'.</summary>
+    private static readonly string[] _refParts = ["origin/", "refs/", "heads/", "remotes/", "tags/"];
+
+    /// <summary>Checks a branch name without git: no leading '-', no '..', no '@{', no spaces or control characters, none of '~^:?*[\', no empty part, no trailing '/', '.' or '.lock'.
+    /// And no name git could read as another ref: none that starts with 'origin/', 'refs/', 'heads/', 'remotes/' or 'tags/', and not 'HEAD' or '@' (any letter case: some file systems fold it).</summary>
     /// <param name="branch">The name.</param>
     /// <returns>SND-WT-001 naming the problem, or null.</returns>
     public static Error? CheckBranch(string branch)
@@ -28,6 +31,8 @@ public static class WorktreeNames
             _ when branch.Contains("..", StringComparison.Ordinal) || branch.Contains("@{", StringComparison.Ordinal) || branch.Contains("//", StringComparison.Ordinal) => "a branch name may not hold '..', '@{' or '//'",
             _ when branch.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || Forbidden.Contains(c, StringComparison.Ordinal)) => "a branch name may not hold spaces, control characters or any of ~ ^ : ? * [ \\",
             _ when branch.StartsWith('/') || branch.EndsWith('/') || branch.EndsWith('.') || branch.EndsWith(".lock", StringComparison.Ordinal) || branch.Split('/').Any(static p => p.StartsWith('.')) => "a branch name may not start or end with '/', end with '.' or '.lock', or have a part that starts with '.'",
+            _ when string.Equals(branch, "HEAD", StringComparison.OrdinalIgnoreCase) || string.Equals(branch, "@", StringComparison.Ordinal) => "a branch may not be named 'HEAD' or '@'",
+            _ when _refParts.Any(part => branch.StartsWith(part, StringComparison.OrdinalIgnoreCase)) => "a branch name may not start with 'origin/', 'refs/', 'heads/', 'remotes/' or 'tags/': git would read it as another ref",
             _ => null,
         };
         return bad is null ? null : SindriErrors.WorktreeInvalid.With(bad);

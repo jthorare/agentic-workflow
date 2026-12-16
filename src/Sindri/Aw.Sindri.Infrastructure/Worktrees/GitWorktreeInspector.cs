@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// Reads worktrees through git and the folder, and never changes one. A status that can't be read counts as dirty, a branch that can't be read as not merged and commits that can't be counted as unpushed, so a
 /// doubt keeps a tree. 'Merged' means the branch has commits of its own and its tip came into origin/main, origin/master, main or master through a merge commit: the tip is in that branch and is not on its
-/// first-parent chain. A branch still at its base, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), has no work of its own and is not merged, whatever main did since.
+/// first-parent chain. A branch still at its base, reset behind it, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), has no work of its own and is not merged, whatever main did since.
 /// </summary>
 internal sealed class GitWorktreeInspector : IWorktreeInspector
 {
@@ -55,6 +55,13 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var tip = await GitProcess.Run(worktree.RepoRoot, ["rev-parse", "--verify", "--quiet", "refs/heads/" + worktree.Branch + "^{commit}"], cancellationToken).ConfigureAwait(false);
         var sha = tip.Output.Trim();
         if (tip.Exit != 0 || sha.Length != 40 || string.Equals(sha, worktree.BaseCommit, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // A tip the base is not in (the branch was reset behind its base, or moved to another line) is not work on top of the base, however old a commit of main it is.
+        var grew = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", worktree.BaseCommit, sha], cancellationToken).ConfigureAwait(false);
+        if (grew.Exit != 0)
         {
             return false;
         }
