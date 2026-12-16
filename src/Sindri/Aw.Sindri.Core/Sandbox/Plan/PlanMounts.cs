@@ -242,10 +242,17 @@ internal static class PlanMounts
         }
 
         m.Add(new PlanMount(worktree, PlanMountKind.ReadWrite, Reason: "the run's worktree"));
+        if (paths.Facts.IsStandaloneClone)
+        {
+            // why: a standalone clone keeps its git metadata inside the worktree; bound read-only over the read-write tree (after it, so it wins), it can't be written, renamed or swapped, and the host commits for the session
+            m.Add(new PlanMount(worktree + "/.git", PlanMountKind.ReadOnly, Reason: "the clone's own git metadata, read-only: the host commits for the session"));
+            return;
+        }
+
         var git = paths.GitCommonDir;
         var ns = c.Request.RunNamespace;
         m.Add(new PlanMount(git + "/objects", PlanMountKind.ReadWrite, Reason: "a commit writes objects"));
-        m.Add(new PlanMount($"{git}/worktrees/{worktree[(worktree.LastIndexOf('/') + 1)..]}", PlanMountKind.ReadWrite, Reason: "the worktree's own git state"));
+        m.Add(new PlanMount($"{git}/worktrees/{paths.Facts.GitdirName ?? worktree[(worktree.LastIndexOf('/') + 1)..]}", PlanMountKind.ReadWrite, Reason: "the worktree's own git state"));   // why: git names the folder at 'worktree add' time; a renamed or clashing folder gets another name, which the '.git' file's gitdir line holds
         m.Add(new PlanMount($"{git}/refs/heads/{ns}", PlanMountKind.ReadWrite, Reason: "the run's ref directory: the branch lives one level inside it"));
         m.Add(new PlanMount($"{git}/logs/refs/heads/{ns}", PlanMountKind.ReadWrite, Reason: "the run's reflog directory"));
     }

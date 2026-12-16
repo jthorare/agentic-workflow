@@ -17,7 +17,7 @@ internal static partial class PlanChecks
 
     private static readonly string[] _renameWritten = [".credentials.json", ".claude.json", "auth.json"];
 
-    internal static Error? Validate(PlanContext c) => Mode(c) ?? Paths(c) ?? Namespace(c) ?? Worktree(c) ?? TranscriptKey(c) ?? Socket(c) ?? HomeEntries(c) ?? Login(c) ?? AgentBinary(c);
+    internal static Error? Validate(PlanContext c) => Mode(c) ?? Paths(c) ?? Namespace(c) ?? Worktree(c) ?? Gitdir(c) ?? TranscriptKey(c) ?? Socket(c) ?? HomeEntries(c) ?? Login(c) ?? AgentBinary(c);
 
     private static Error? Mode(PlanContext c) =>
         c.Request.Policy is { Mode: not StepPermissionMode.Default, WritablePath: not null }
@@ -44,9 +44,9 @@ internal static partial class PlanChecks
             return Unconfinable("the git directory is not the repo's .git or inside it");
         }
 
-        if (p.Worktree is { } worktree && !Inside(worktree, p.Repo))
+        if (p.Worktree is { } worktree && !Inside(worktree, p.Repo) && !InsideVerifiedRoot(worktree, p.Facts.VerifiedExternalRoot))
         {
-            return Unconfinable("the worktree is not inside the repo");
+            return Unconfinable("the worktree is not inside the repo, '<repo>.clove' or the repo's worktree root");
         }
 
         if (Stamp(r.Host) is { } stamp)
@@ -79,6 +79,11 @@ internal static partial class PlanChecks
             ? Unconfinable("the writable path is not the run's worktree")
             : null;
     }
+
+    private static Error? Gitdir(PlanContext c) =>
+        c.Request.Paths.Facts.GitdirName is { } name && !IsPlainName(name)
+            ? Unconfinable("the worktree's gitdir name is not one plain folder name")
+            : null;
 
     // Claude Code shortens a project key past 200 characters and appends a hash this build cannot compute: the transcript would land in the throw-away config directory and be lost with it.
     private static Error? TranscriptKey(PlanContext c) =>
@@ -184,7 +189,13 @@ internal static partial class PlanChecks
     // Spec SB5: the common git directory is <repo>/.git, or under it (a submodule's modules/<name>).
     private static bool IsGitDirectory(string git, string repo) => string.Equals(git, repo + "/.git", StringComparison.Ordinal) || Inside(git, repo + "/.git");
 
+    private static bool IsPlainName(string name) =>
+        name.Length is > 0 and <= 255 && !name.Contains('/', StringComparison.Ordinal) && !string.Equals(name, ".", StringComparison.Ordinal) && !string.Equals(name, "..", StringComparison.Ordinal) && !name.Any(char.IsControl);
+
     private static bool Inside(string path, string root) => path.StartsWith(root + "/", StringComparison.Ordinal);
+
+    // The host probed the root by real path (SandboxFactProbe); it must still be a clean path that is not the filesystem root, and the worktree a folder below it.
+    private static bool InsideVerifiedRoot(string worktree, string? root) => root is { Length: > 1 } && IsClean(root) && Inside(worktree, root);
 
     private static Error Unconfinable(string detail) => SandboxRefusal.For(SindriErrors.LaunchUnconfinable, SandboxReasons.WorktreeOutsideRepo, detail);
 

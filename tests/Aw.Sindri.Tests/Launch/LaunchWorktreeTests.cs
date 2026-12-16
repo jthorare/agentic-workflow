@@ -26,7 +26,7 @@ public sealed class LaunchWorktreeTests : IDisposable
         var repo = await Repo();
         var worktree = Path.Combine(repo.Path, ".claude", "worktrees", "step-1");
 
-        var error = await LaunchWorktree.Ensure(A.LaunchRequest().Build() with { RepoPath = repo.Path, Worktree = worktree }, TestContext.Current.CancellationToken);
+        var error = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), A.LaunchRequest().Build() with { RepoPath = repo.Path, Worktree = worktree }, TestContext.Current.CancellationToken);
 
         Assert.Null(error);
         Assert.Contains(worktree, await repo.Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);
@@ -40,7 +40,7 @@ public sealed class LaunchWorktreeTests : IDisposable
         await File.WriteAllTextAsync(blocker, "x", TestContext.Current.CancellationToken);
         var worktree = Path.Combine(blocker, "step-1");
 
-        var error = await LaunchWorktree.Ensure(A.LaunchRequest().Build() with { RepoPath = repo.Path, Worktree = worktree }, TestContext.Current.CancellationToken);
+        var error = await LaunchWorktree.Ensure(LaunchWorktrees.Git(), A.LaunchRequest().Build() with { RepoPath = repo.Path, Worktree = worktree }, TestContext.Current.CancellationToken);
 
         Assert.Equal(SindriErrors.LaunchRepoMissing.Code, error?.Code);
         Assert.DoesNotContain("step-1", await repo.Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);

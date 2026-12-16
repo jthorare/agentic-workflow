@@ -13,7 +13,7 @@ public sealed class ProfileDiffDriftGuardTests
 {
     private static readonly (Type Type, string[] Properties)[] _pinned =
     [
-        (typeof(SindriProfile), ["SchemaVersion", "User", "Tenant", "Repos", "Services", "Api", "Workflow", "Context", "Index", "Launch", "Agents", "Setup", "Sandbox", "Review", "Todo"]),
+        (typeof(SindriProfile), ["SchemaVersion", "User", "Tenant", "Repos", "Services", "Api", "Workflow", "Context", "Index", "Launch", "Agents", "Setup", "Sandbox", "Review", "Todo", "Worktrees"]),
         (typeof(RepoEntry), ["Name", "Path", "Index", "Workflow"]),
         (typeof(RepoWorkflowSettings), ["Judge"]),
         (typeof(IndexSettings), ["DenyPaths", "UtilityGlobs", "MaxFileKB", "MaxTotalMB", "Embeddings", "Graph", "Roles", "Concepts", "Ignore", "Demote", "Pages"]),
@@ -41,6 +41,7 @@ public sealed class ProfileDiffDriftGuardTests
         (typeof(PrReviewSettingsEntry), ["Extends", "Panels", "Groups", "Collapse", "Risky", "Checks"]),
         (typeof(TodoSettings), ["Obsidian"]),
         (typeof(TodoObsidianSettings), ["Vault", "Note"]),
+        (typeof(WorktreeSettings), ["Strategy", "Root"]),
         (typeof(PrReviewProject), ["Project", "Repos", "Settings"]),
         (typeof(PrReviewGroup), ["Name", "Globs"]),
         (typeof(PrReviewRisky), ["Globs", "Why"]),
