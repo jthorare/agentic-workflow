@@ -582,6 +582,24 @@
       "confirm": null
     },
     {
+      "action": "CreateWorktree",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/worktrees",
+      "cli": "sindri worktree create <branch> [--repo <r>] [--issue <key>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "Decide",
       "class": "decision",
       "allowedCallers": [
@@ -1597,6 +1615,24 @@
       "confirm": null
     },
     {
+      "action": "RemoveWorktree",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/sindri/worktrees/{worktreeId}",
+      "cli": "sindri worktree remove <worktreeId>",
+      "ui": "ready",
+      "destructive": true,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RenameConnection",
       "class": "desk",
       "allowedCallers": [
@@ -2312,6 +2348,24 @@
       "cli": "sindri toolkit stop <name>",
       "ui": "ready",
       "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SweepWorktrees",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/worktrees/sweep",
+      "cli": "sindri worktree sweep [--repo <r>] [--apply]",
+      "ui": "ready",
+      "destructive": true,
       "readsViews": false,
       "shortcut": null,
       "confirm": null
