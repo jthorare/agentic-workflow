@@ -28,6 +28,21 @@ public sealed class ScrubStagedDiffShapeTests
         Assert.DoesNotContain(ScrubFixtures.Secret, done.Error.Message, StringComparison.Ordinal);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task Staged_refuses_a_secret_added_after_a_content_line_that_reads_like_a_file_header()
+    {
+        using var repo = await TempGitRepo.Create();
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "n.txt"), $"++ x\nk = \"{ScrubFixtures.Secret}\"\n", Token);
+        _ = await repo.Git("add", "n.txt");
+
+        var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: repo.Path), Token);
+
+        Assert.True(done.IsError, "the scrub passed a staged secret");
+        Assert.Equal("SND-SCRUB-002", done.Error.Code);
+        Assert.Contains("n.txt:2", done.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScrubFixtures.Secret, done.Error.Message, StringComparison.Ordinal);
+    }
+
     [Theory, Trait("Lane", "integration")]
     [InlineData("diff.mnemonicPrefix")]
     [InlineData("diff.noprefix")]
