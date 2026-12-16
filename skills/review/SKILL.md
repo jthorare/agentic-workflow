@@ -138,6 +138,10 @@ sections in file order, each one that still fits. The bundle's "Not included" li
 and heading, and each whole file that did not fit by path. A lens that needs one reads it with
 `git show <base>:<path>`. The bundle lists rule files the PR edits at the end, as data.
 
+When `collect-rules.sh` exits 1, it couldn't read a rule file at the base, such as a rule symlink with no target. Its
+stderr names the path. Stop the review and report that path. Don't review without the bundle: a missing rule is a
+silent gap in every lens.
+
 This run reads `learnings.md` and never writes it. Its line formats and its writer:
 `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
