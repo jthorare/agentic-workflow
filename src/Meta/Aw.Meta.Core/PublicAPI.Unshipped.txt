@@ -3481,6 +3481,11 @@ static Aw.Meta.Core.Config.IdleConfig.operator !=(Aw.Meta.Core.Config.IdleConfig
 static Aw.Meta.Core.Config.IdleConfig.operator ==(Aw.Meta.Core.Config.IdleConfig? left, Aw.Meta.Core.Config.IdleConfig? right) -> bool
 Aw.Meta.Core.Config.TeamConfig.Idle.get -> Aw.Meta.Core.Config.IdleConfig!
 Aw.Meta.Core.Config.TeamConfig.Idle.init -> void
+Aw.Meta.Core.Idle.IdleMonitor.IdleMonitor(Aw.Meta.Core.Idle.IdleReader! reader, Aw.Meta.Core.Ports.IKeyValueStore! values, Aw.Meta.Core.Ports.IOwnerStore! owner, Aw.Meta.Core.Ports.IRunningLog! log, System.TimeProvider! clock) -> void
+Aw.Meta.Core.Idle.IdleMonitor
+Aw.Meta.Core.Idle.IdleMonitor.Check(Aw.Meta.Core.Config.TeamConfig! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
+Aw.Meta.Core.Idle.IdleReader.IdleReader(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.IClaudeTranscripts! transcripts, Aw.Meta.Core.Ports.ILanePane! pane, Aw.Meta.Core.Ports.ISessionDirectory! directory, Aw.Meta.Core.Ports.IMessageStore! messages, Aw.Meta.Core.Coordination.LaneBeats! beats) -> void
+Aw.Meta.Core.Idle.IdleReader
 const Aw.Meta.Core.KvKeys.IdleWatch = "idle.watch" -> string!
 const Aw.Meta.Core.KvKeys.IdleNudges = "idle.nudges" -> string!
 Aw.Meta.Core.Obligations.IdleNudge.<Clone>$() -> Aw.Meta.Core.Obligations.IdleNudge!
