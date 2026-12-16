@@ -11,6 +11,8 @@ Focus: **{focus}**
   select by `id`). Don't fetch comments with `gh api`: the body is already in the file.
 - House rules to read first: {rules}.
 - Example files to match: {exemplars}.
+- Files with an uncommitted edit already in the checkout: {dirty_files}. An earlier `readonly` run can leave a
+  fix there.
 - Result file to write: `{result_file}`.
 
 Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the new-file line, or null), `body`,
@@ -39,6 +41,9 @@ them, in `results` or in `unresolved`.
   invariant, grep for the other instances, and pick the smallest mechanism. Fix the flagged instance first. Then
   either build the mechanism inside the files this PR already touches, or name the follow-up (the class, the
   instances found, the mechanism) in the `note`. The follow-up never replaces the flagged fix.
+
+When an item's fix is already in the checkout, keep it and report `fixed`. List its files in `changed_files`, also
+when you changed nothing in them. The orchestrator commits them.
 
 **`action: question`**: change no code. Write the answer in `reply`: why the code is this way, the tradeoff, or
 that the code should change after all (then change it and report `fixed`).
