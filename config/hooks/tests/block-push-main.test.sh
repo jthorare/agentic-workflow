@@ -4,6 +4,8 @@
 # 2. A block exits 2 with the reason on stderr (Claude Code shows only stderr on a deny) and nothing on stdout.
 # 3. A push is judged by the branch of the repo it runs in (#4873): `git -C <dir> push`, a `cd <dir>` earlier in the
 #    command, the payload's `.cwd`, then the hook's own directory. git's options before `push` don't hide the push.
+# 4. Review nits of #5005 (#5016): `popd`, `cd`'s flags and a bare `cd`, `$HOME` with no path, `--git-dir`,
+#    `--attr-source`, and what a variable the hook can't resolve does.
 # Runs in a temp git repo; never touches $HOME.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -165,5 +167,65 @@ blocked_in "--git-dir with a value, explicit main" "$WT" "git --git-dir $MAIN_TR
 blocked_in "-c option, bare push on main" "$MAIN_TREE" "git -c push.default=current push"
 allowed_in "-c option, bare push on a feature branch" "$WT" "git -c push.default=current push"
 allowed_in "-C then a command that is not push" "$MAIN_TREE" "git -C $MAIN_TREE status"
+
+# --- #5016: review nits of #5005 ---
+# popd goes back to the directory before its pushd; with no pushd before it, to the payload cwd or the hook dir.
+blocked_in "pushd worktree, push, popd, push, hook on main" "$MAIN_TREE" "pushd $WT && git push && popd && git push"
+allowed_in "pushd main tree, popd, push, hook on a feature branch" "$WT" "pushd $MAIN_TREE && popd && git push"
+allowed_in "cd worktree, pushd main tree, popd, push" "$MAIN_TREE" "cd $WT && pushd $MAIN_TREE && popd && git push"
+blocked_in "cd main tree, pushd worktree, popd, push" "$WT" "cd $MAIN_TREE; pushd $WT; popd; git push"
+blocked_in "a pushd inside a subshell ends with it, popd after" "$MAIN_TREE" "(pushd $WT && ls); popd; git push"
+blocked_in "popd with no pushd forgets the cd, hook on main" "$MAIN_TREE" "cd $WT && popd && git push"
+blocked_in "a bare pushd forgets the directory, hook on main" "$MAIN_TREE" "pushd $WT && pushd && git push"
+
+# cd's flags are skipped and the directory after them is read; a bare cd goes to $HOME.
+blocked_in "cd -- main tree" "$WT" "cd -- $MAIN_TREE && git push"
+blocked_in "cd -P main tree" "$WT" "cd -P $MAIN_TREE && git push"
+blocked_in "cd -L main tree" "$WT" "cd -L $MAIN_TREE && git push"
+blocked_in "cd -P -- main tree" "$WT" "cd -P -- $MAIN_TREE && git push origin"
+allowed_in "cd -- worktree, hook on main" "$MAIN_TREE" "cd -- $WT && git push"
+allowed_in "cd -P worktree, hook on main" "$MAIN_TREE" "cd -P $WT && git push"
+allowed_in "cd -L worktree, hook on main" "$MAIN_TREE" "cd -L $WT && git push"
+allowed_in "bare cd goes to a non-git home, hook on main" "$MAIN_TREE" "cd && git push"
+HOME="$MAIN_TREE" blocked_in "bare cd goes to a home on main" "$WT" "cd && git push"
+HOME="$MAIN_TREE" blocked_in "bare cd after a cd to the worktree" "$WT" "cd $WT && cd && git push"
+
+# $HOME, ${HOME} and ~ with no path behind them are expanded like the ones with a path.
+HOME="$MAIN_TREE" blocked_in 'cd $HOME, a home on main' "$WT" 'cd $HOME && git push'
+HOME="$MAIN_TREE" blocked_in 'cd ${HOME}, a home on main' "$WT" 'cd ${HOME} && git push'
+HOME="$MAIN_TREE" blocked_in 'cd "$HOME", a home on main' "$WT" 'cd "$HOME" && git push origin'
+HOME="$MAIN_TREE" blocked_in 'cd ~, a home on main' "$WT" 'cd ~ && git push'
+HOME="$MAIN_TREE" blocked_in 'git -C $HOME push, a home on main' "$WT" 'git -C $HOME push'
+HOME="$TREES" blocked_in 'cd $HOME/<main tree>' "$WT" 'cd $HOME/shared && git push'
+HOME="$WT" allowed_in 'cd $HOME, a home on a feature branch, hook on main' "$MAIN_TREE" 'cd $HOME && git push'
+
+# --git-dir: the branch is the one of that git dir, not of the directory the command runs in.
+blocked_in "--git-dir of the main tree, bare push" "$WT" "git --git-dir $MAIN_TREE/.git push"
+blocked_in "--git-dir= of the main tree, bare push" "$WT" "git --git-dir=$MAIN_TREE/.git push -u origin"
+blocked_in "relative --git-dir after -C" "$WT" "git -C $MAIN_TREE --git-dir .git push"
+blocked_in "relative --git-dir after a cd" "$WT" "cd $MAIN_TREE && git --git-dir=.git push"
+allowed_in "--git-dir of the worktree, hook on main" "$MAIN_TREE" "git --git-dir $WT/.git push"
+allowed_in "--git-dir= of the worktree's own git dir, hook on main" "$MAIN_TREE" "git --git-dir=$MAIN_TREE/.git/worktrees/wt push"
+allowed_in "--git-dir that does not exist" "$MAIN_TREE" "git --git-dir $TREES/none/.git push"
+blocked_in '--git-dir $VAR is unknown, hook on main' "$MAIN_TREE" 'git --git-dir $X/.git push'
+allowed_in '--git-dir $VAR is unknown, hook on a feature branch' "$WT" 'git --git-dir=$X/.git push'
+
+# --attr-source takes a value: the word after it is not the subcommand.
+blocked_in "--attr-source, bare push on main" "$MAIN_TREE" "git --attr-source $WT push"
+blocked_in "--attr-source, explicit main" "$WT" "git --attr-source HEAD push origin main"
+allowed_in "--attr-source, bare push on a feature branch" "$WT" "git --attr-source HEAD push"
+
+# A variable the hook can't resolve (anything but $HOME). The rule, pinned in both directions:
+#   cd / pushd $VAR: the target is forgotten and the push is judged by the payload cwd, then the hook dir.
+#   git -C $VAR:     the text is not a directory, so there is no branch and the bare push is allowed (fail open).
+blocked_in 'cd $VAR && push, hook on main, no payload cwd' "$MAIN_TREE" 'cd $X && git push'
+allowed_in 'cd $VAR && push, hook on a feature branch, no payload cwd' "$WT" 'cd $X && git push'
+blocked_in 'cd ${VAR}/sub && push, hook on main' "$MAIN_TREE" 'cd ${X}/sub && git push'
+blocked_in 'cd $HOME/$VAR && push, hook on main' "$MAIN_TREE" 'cd $HOME/$X && git push'
+blocked_in 'cd -- $VAR && push, hook on main' "$MAIN_TREE" 'cd -- $X && git push'
+blocked_in 'cd worktree, then cd $VAR: the worktree is forgotten' "$MAIN_TREE" "cd $WT && cd \$X && git push"
+blocked_in 'pushd $VAR && push, hook on main' "$MAIN_TREE" 'pushd $X && git push'
+allowed_in 'pushd $VAR && push, hook on a feature branch' "$WT" 'pushd $X && git push'
+allowed_in 'git -C $VAR push fails open, hook on main' "$MAIN_TREE" 'git -C $X push'
 
 [ "$fail" = 0 ] && echo "all passed" || exit 1
