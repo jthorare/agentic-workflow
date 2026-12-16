@@ -179,10 +179,12 @@ jq -s '[.[][] | if .id == 9001 then . + {line: 12, side: "RIGHT"} | del(.diff_hu
 backfill_with "$TMPROOT/with-line.json"
 eq "9001 9002" "$(printf '%s %s' "$(issue orders-missing-file '\(.posted_comment_id)' | head -1)" "$(issue report-count '\(.posted_comment_id)')")" \
   "a comment that has line matches by path and line"
-# An outdated comment: position is null, original_position holds where it was posted.
-jq -s '[.[][] | if .id == 9003 then .position = null else . end]' "$FIX/post-comments.rest.json" > "$TMPROOT/outdated.json"
-backfill_with "$TMPROOT/outdated.json"
-eq "9003" "$(issue doc-title '\(.posted_comment_id)')" "a diff_position finding matches an outdated comment by original_position"
+# A comment whose position moved or went null after a push: original_position holds where it was posted.
+for pos in null 2; do
+  jq -s --argjson pos "$pos" '[.[][] | if .id == 9003 then .position = $pos else . end]' "$FIX/post-comments.rest.json" > "$TMPROOT/outdated.json"
+  backfill_with "$TMPROOT/outdated.json"
+  eq "9003" "$(issue doc-title '\(.posted_comment_id)')" "a diff_position finding matches by original_position when position is $pos"
+done
 # Nothing to go by: no marker, no line, no diff_hunk.
 jq -s '[.[][] | del(.diff_hunk)]' "$FIX/post-comments.rest.json" > "$TMPROOT/bare.json"
 backfill_with "$TMPROOT/bare.json"
