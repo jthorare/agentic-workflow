@@ -13,6 +13,8 @@ allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(ls *), Bash(SHARED_DIR=
 
 Reads the saved review and publishes it as **one** GitHub review: one API call, whatever the number of lenses. Each finding sits on its new-file line (`line` + `side: "RIGHT"`). A finding with no changed line goes in the review body. The skill never sends `APPROVE`.
 
+The saved review is `$AW_DIR/reviews/{number}.json`. Each field's meaning, writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
+
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
 The script `scripts/post-review.sh` does the parsing, the placement and the state file update. It reads and writes local files only. You run every `gh` call yourself, so the Git mode rules below decide what posts. Every bash block starts with:
@@ -117,7 +119,7 @@ bash "$S/scripts/post-review.sh" backfill --state "$R/{number}.json" --plan "$R/
   --comments "$R/{number}.comments.json" --threads "$R/{number}.threads.json"
 ```
 
-The backfill matches each posted comment to its finding by the `aw-finding` marker, then by `path` + `line` (or `position`). It sets the comment's REST `id` as `posted_comment_id`. It sets the node `id` of the thread whose first comment is that comment as `thread_id`. Every lens's copy of a merged finding gets both ids. It also sets `posted: true` and `posted_at`, and writes the whole file in one move. `/addressReview` replies only to a finding with a `posted_comment_id`, and resolves only a finding with a `thread_id`.
+The backfill matches each posted comment to its finding by the `aw-finding` marker, then by `path` + `line` (or `position`). It sets the comment's REST `id` as `posted_comment_id`. It sets the node `id` of the thread whose first comment is that comment as `thread_id`. Every lens's copy of a merged finding gets both ids. It also sets `posted: true` and `posted_at`, and writes the whole file in one move.
 
 It prints `matched`, `unmatched` (no comment found) and `no_thread` (a comment but no thread). List both kinds in the report. Findings in the review body keep both ids null; the `aw-review` marker stops a second run from posting them again.
 
