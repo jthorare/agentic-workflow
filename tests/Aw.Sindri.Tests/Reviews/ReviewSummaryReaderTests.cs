@@ -286,4 +286,69 @@ public sealed class ReviewSummaryReaderTests : IDisposable
         Assert.Empty(read);
         Assert.InRange(_forge.Calls.Count(static c => c == "Get"), 1, ReviewSummaryReader.MaxHeadsAtOnce);
     }
+
+    private static PrReviewSettings Only(params PrReviewCheck[] checks) => new(
+        Settings: new Dictionary<string, PrReviewSettingsEntry>(StringComparer.Ordinal) { ["s"] = new(Checks: checks) },
+        Projects: [new PrReviewProject("prj_1", ["acme/api"], Settings: "s")]);
+
+    // why: the stored summary has only RequiredOpen, so the row's state word is where "can't decide" and "names no checks" part (#5067)
+    private async Task<(int? Stored, ReviewRow Row)> ReadSrcOnlyPr(PrReviewSettings settings)
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        pull.Files = [new PullFile("src/A.cs", PreviousPath: null, PullFileStatus.Modified, 1, 0, Patch: null)];
+        var record = Pull(number: 1, url: pull.Link);
+
+        var read = await _reader.Read([record], settings, Token);
+
+        var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
+        Assert.NotNull(stored.Value);
+        var parts = ReviewListBuilder.Build(record.Author, [record], p => read.TryGetValue((p.Repo, p.Number), out var s) ? s : null, static _ => null);
+        var row = Assert.Single(parts.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows));
+        return (stored.Value.RequiredOpen, row);
+    }
+
+    public static TheoryData<string> PageOnlyChecks => ["manual", "body"];
+
+    [Theory]
+    [MemberData(nameof(PageOnlyChecks))]
+    public async Task A_page_only_check_alone_leaves_the_list_undecided_not_no_required_checks(string kind)   // the page counts the unticked manual check, or the unmatched body check, as 1 open (#5067)
+    {
+        var check = kind == "manual" ? new PrReviewCheck("qa", "QA pass", Need: new PrReviewNeed(Manual: true)) : new PrReviewCheck("tested", "Says how it was tested", Need: new PrReviewNeed(Body: "tested"));
+
+        var (stored, row) = await ReadSrcOnlyPr(Only(check));
+
+        Assert.Equal((null, null), (stored, row.RequiredOpen));
+        Assert.NotEqual(ReviewRequiredState.NoneNamed, row.RequiredState, StringComparer.Ordinal);
+        Assert.NotEqual(ReviewRequiredState.Counted, row.RequiredState, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_open_manual_check_beside_a_check_its_when_globs_drop_is_neither_no_required_checks_nor_none_open()   // the #5131 review's row: main stored 0, #5131 null + noneNamed, the page "1 open"
+    {
+        var settings = Only(new PrReviewCheck("qa", "QA pass", Need: new PrReviewNeed(Manual: true)), new PrReviewCheck("docs", "Docs built", When: ["docs/**"], Need: new PrReviewNeed(Ci: "docs-build")));
+
+        var (stored, row) = await ReadSrcOnlyPr(settings);
+
+        Assert.NotEqual(0, stored);
+        Assert.NotEqual(ReviewRequiredState.NoneNamed, row.RequiredState, StringComparer.Ordinal);
+        Assert.NotEqual("none open", row.RequiredText, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_CI_check_its_when_globs_drop_with_no_page_only_check_is_no_required_checks()   // control: green before and after the #5067 fix
+    {
+        var (stored, row) = await ReadSrcOnlyPr(Only(new PrReviewCheck("docs", "Docs built", When: ["docs/**"], Need: new PrReviewNeed(Ci: "docs-build"))));
+
+        Assert.Null(stored);
+        Assert.Equal(ReviewRequiredState.NoneNamed, row.RequiredState);
+    }
+
+    [Fact]
+    public async Task A_manual_check_its_when_globs_drop_does_not_count_as_undecided()   // control: the page drops it by the same globs and says "No required checks"
+    {
+        var (stored, row) = await ReadSrcOnlyPr(Only(new PrReviewCheck("qa", "QA pass", When: ["docs/**"], Need: new PrReviewNeed(Manual: true))));
+
+        Assert.Null(stored);
+        Assert.Equal(ReviewRequiredState.NoneNamed, row.RequiredState);
+    }
 }
