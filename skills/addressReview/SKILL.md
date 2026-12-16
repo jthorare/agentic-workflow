@@ -201,7 +201,9 @@ Before dispatch, list each group's files that already have an uncommitted edit:
 ```bash
 git status --porcelain -- <group files> | cut -c4-
 ```
-These are the group's dirty files. A `readonly` run can leave a fix there that no commit holds. They count as this run's change.
+These are the group's dirty files. Take them only for a group that holds a put-back item: a Step 4.3 entry with `addressed: true` and `fix_commit: null`. A `readonly` run can leave that item's fix there with no commit, so they count as this run's change.
+
+In any other group, a dirty file is the person's own work. Outside `readonly`, stop before dispatch and **Ask the user** to commit or move the edit first, naming each file (under Sindri, `waiting`). Never commit it. In `readonly`, go on: the run commits nothing, and its `Would run:` list leaves these files out of `git add`.
 
 Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-dispatch.md`). Each is a **Spawn a subagent** of type `lean-coder` (tier: default). A host without `lean-coder` uses a general-purpose subagent that can edit files. Each brief is [implementer-prompt.md](implementer-prompt.md) with:
 
@@ -209,7 +211,7 @@ Then **Dispatch in parallel** one implementer per group (per `_shared/parallel-d
 - `{worklist}`: the absolute path of `$AW_DIR/reviews/{N}-worklist.json`.
 - `{result_file}`: `$AW_DIR/reviews/{N}-result-<module-slug>.json`.
 - `{number}` and `{branch}`.
-- `{dirty_files}`: the group's dirty files, or `none`.
+- `{dirty_files}`: the dirty files of a put-back group, or `none`.
 
 Implementers edit files only. They don't commit, push or call `gh`. With no subagent capability, do each group's work yourself in order, following the implementer prompt.
 
@@ -223,7 +225,13 @@ When every implementer returns, check that every result file exists and isn't em
    git commit -m "fix: <group focus>" -m "Addresses review on #<N>:
    - [<severity>] <summary> (<item id>)"
    ```
-   Record each group's sha with `git rev-parse HEAD`. The file list is the result file's `changed_files` plus the group's dirty files from Step 6. A group with an empty list (only `resolve_only` items, answers or rejections) gets no commit.
+   Record each group's sha with `git rev-parse HEAD`. The file list is the result file's `changed_files`, plus the dirty files of a put-back group from Step 6. A group with no `fixed` item gets no commit: only `resolve_only` items, answers or rejections.
+
+   A group with a `fixed` item can have nothing to stage (`git diff --cached --quiet` exits 0). An earlier run or a person committed the fix already. Then skip `git commit`. The group's commit is the newest commit on the branch, not on the base, that touches the group's files:
+   ```bash
+   git log -1 --format=%H origin/<baseRefName>..HEAD -- <the group's files>
+   ```
+   Step 8's push sends that commit when the remote lacks it. When the log prints nothing, the group has no commit.
 2. **Verify in a subagent.** **Spawn a subagent** (tier: default) to run the tests and, for user-facing fixes, the app check. Its brief:
    - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `aw-run -- <TEST_CMD>` (`capabilities.md` "Run a command with long output"). It reads failing lines with `aw-run show <run folder> --grep RE`, never the whole log.
    - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
@@ -248,7 +256,7 @@ For each item, by its result:
 | `rejected` | `Not changed: <the technical reason a reader can check>` | yes, after the reply |
 | `unresolved` | none | no: it stays open for the next run |
 
-Outside `readonly`, a `fixed` item gets the reply and the resolve only when its group has a commit that the Step 8 push sent. A `fixed` item without that commit gets no reply and no resolve. Step 10 keeps it `addressed: false`.
+Outside `readonly`, a `fixed` item gets the reply and the resolve only when its group has a commit and the Step 8 push succeeded. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
 
 A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. Without one (its `outcome` is `answered` or `rejected`) it gets the resolve alone: the reply is from the earlier run.
 
@@ -271,7 +279,7 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
-1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`. Outside `readonly`, a `fixed` item whose group has no pushed commit also keeps `addressed: false`, with `unresolved_reason: "fixed in the checkout, no commit reached the remote"`. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
+1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`. Outside `readonly`, a `fixed` item that Step 9 left open also keeps `addressed: false`. Its `unresolved_reason` names what happened on this run: `"the push failed: <git's error line>"` when the group has a commit, or `"no commit on the branch touches these files"` when it has none. A `resolve_only` item has no result: it keeps its `fix_commit`, `addressed_at`, `addressed_by` and `outcome`.
 2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 
