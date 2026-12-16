@@ -1,0 +1,215 @@
+using System.Collections.ObjectModel;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Platform;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>
+/// The Work page's board (boards spec PR 4, D14): the Board | List switcher and its remembered pick, the first board's columns and cards as GET /sindri/boards/{board}
+/// composes them, and the metrics strip with the "PRs left behind (N)" pill that filters the board to the open-PR radar. The count is the served one; the buckets beside it
+/// are counted from the cards shown. The board is read only while Work shows it. <see cref="UiPreferences.BoardHubEnabled"/> off is the rollback: no switcher, the list only.
+/// </summary>
+internal sealed partial class BoardHubViewModel : ObservableObject
+{
+    private static readonly string[] _layoutProperties = [nameof(IsBoard), nameof(IsList), nameof(IsEnabled)];
+
+    private readonly ISindriApi _api;
+    private readonly Preferences _preferences;
+    private readonly BoardCardPorts _ports;
+    private Uri? _url;
+    private string? _board;
+    private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
+    private bool _picked;
+
+    /// <summary>The board over its ports.</summary>
+    /// <param name="api">The API.</param>
+    /// <param name="preferences">The app's local preferences: the rollback flag and the switcher's pick.</param>
+    /// <param name="launcher">Opens a PR's link; none opens nothing.</param>
+    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null)
+    {
+        (_api, _preferences) = (api, preferences);
+        _ports = new BoardCardPorts(FocusRex, (link, ct) => launcher is null ? Task.FromResult(false) : launcher.OpenUri(link, ct));
+    }
+
+    /// <summary>The control that opens the Connections page was pressed.</summary>
+    internal event EventHandler? ConnectRequested;
+
+    /// <summary>True while the switcher exists (the rollback flag is on).</summary>
+    public bool IsEnabled { get; private set; } = true;
+
+    /// <summary>True when Work shows the board.</summary>
+    public bool IsBoard => IsEnabled && _picked;
+
+    /// <summary>True when Work shows its list.</summary>
+    public bool IsList => !IsBoard;
+
+    /// <summary>The columns, left to right: the board's own, then any column a card names that the board doesn't list.</summary>
+    public ObservableCollection<BoardColumnViewModel> Columns { get; } = [];
+
+    /// <summary>The radar buckets that hold a PR, with their counts.</summary>
+    public ObservableCollection<BoardChip> Buckets { get; } = [];
+
+    /// <summary>The board's name; empty before the first board is read.</summary>
+    public string BoardName { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>True until the first answer.</summary>
+    public bool IsReading { get; private set => Set(ref field, value); } = true;
+
+    /// <summary>True when Sindri has no board.</summary>
+    public bool IsEmpty { get; private set => Set(ref field, value); }
+
+    /// <summary>True when a board's columns are drawn.</summary>
+    public bool HasBoard { get; private set => Set(ref field, value); }
+
+    /// <summary>True when the read failed and there is no board to show.</summary>
+    public bool IsFailed { get; private set => Set(ref field, value); }
+
+    /// <summary>Why the last read failed; empty otherwise. Under a drawn board it is the stale note.</summary>
+    public string FailedText
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(IsStale));
+        }
+    } = string.Empty;
+
+    /// <summary>True when the last read failed and the board drawn is the last good one.</summary>
+    public bool IsStale => HasBoard && FailedText.Length > 0;
+
+    /// <summary>"7 cards".</summary>
+    public string CardsText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>"3 PR only".</summary>
+    public string PrOnlyText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>How many PRs are left behind, as served.</summary>
+    public int LeftBehind { get; private set; }
+
+    /// <summary>The radar pill: "PRs left behind (3)".</summary>
+    public string LeftBehindText => Labels.BoardLeftBehind(LeftBehind);
+
+    /// <summary>The radar pill's accessible name, with whether the filter is on.</summary>
+    public string LeftBehindName => Labels.BoardLeftBehindName(LeftBehind, IsRadarOn);
+
+    /// <summary>True when no PR is left behind: the pill is drawn quiet.</summary>
+    public bool IsRadarMuted => LeftBehind == 0;
+
+    /// <summary>True while the board shows only the PRs left behind.</summary>
+    public bool IsRadarOn { get; private set; }
+
+    /// <summary>True when the filter is on and no card passes it.</summary>
+    public bool ShowsRadarEmpty => HasBoard && IsRadarOn && VisibleCards == 0;
+
+    /// <summary>How many cards the columns show under the filter.</summary>
+    public int VisibleCards => Columns.Sum(static c => c.Cards.Count);
+
+    /// <summary>True when the radar has no GitHub source it can use: the pill gives way to the call to action.</summary>
+    public bool ShowsConnect { get; private set => Set(ref field, value); }
+
+    /// <summary>The line beside the call to action when a GitHub source exists but isn't syncing; empty otherwise.</summary>
+    public string SourceText
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasSourceText));
+        }
+    } = string.Empty;
+
+    /// <summary>True when there is a source line.</summary>
+    public bool HasSourceText => SourceText.Length > 0;
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
+    /// <summary>The switcher's Board side.</summary>
+    public string BoardTabText => Labels.BoardLayout;
+
+    /// <summary>The switcher's List side.</summary>
+    public string ListTabText => Labels.ListLayout;
+
+    /// <summary>The switcher's accessible name.</summary>
+    public string SwitchName => Labels.WorkLayoutSwitch;
+
+    /// <summary>"Reading the board…".</summary>
+    public string ReadingText => Labels.BoardReading;
+
+    /// <summary>The sentence for no board.</summary>
+    public string EmptyText => Labels.BoardNone;
+
+    /// <summary>The sentence for a filter nothing passes.</summary>
+    public string RadarEmptyText => Labels.BoardRadarEmpty;
+
+    /// <summary>The call to action's words.</summary>
+    public string ConnectText => Labels.BoardConnectGithub;
+
+    /// <summary>The Try again button's words.</summary>
+    public string RetryText => Labels.TryAgain;
+#pragma warning restore CA1822, MA0041
+
+    /// <summary>True while Work shows the board.</summary>
+    internal bool IsActive { get; private set; }
+
+    /// <summary>The read made when the board was shown.</summary>
+    internal Task CatchUp { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The radar pill: shows only the PRs left behind, or every card again.</summary>
+    internal void ToggleRadar() => SetRadar(!IsRadarOn);
+
+    /// <summary>Turns the radar filter on or off.</summary>
+    /// <param name="on">True to show only the PRs left behind.</param>
+    internal void SetRadar(bool on)
+    {
+        if (IsRadarOn == on)
+        {
+            return;
+        }
+
+        IsRadarOn = on;
+        foreach (var column in Columns)
+        {
+            column.Filter(on);
+        }
+
+        Changed(nameof(IsRadarOn), nameof(LeftBehindName), nameof(VisibleCards), nameof(ShowsRadarEmpty));
+    }
+
+    /// <summary>The call to action was pressed.</summary>
+    internal void RequestConnect() => ConnectRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>The control plane connected or an event came: remembers where the API is, and reads only while the board is shown.</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the board is shown.</returns>
+    internal Task Connected(Uri url, CancellationToken cancellationToken)
+    {
+        _url = url;
+        return IsActive ? Refresh(url, cancellationToken) : Task.CompletedTask;
+    }
+
+    /// <summary>The board was shown or hidden. Becoming shown reads at once.</summary>
+    /// <param name="shown">True while Work shows the board.</param>
+    internal void SetShown(bool shown)
+    {
+        var was = IsActive;
+        IsActive = shown;
+        if (shown && !was && _url is { } url)
+        {
+            CatchUp = Refresh(url, CancellationToken.None);
+        }
+    }
+
+    /// <summary>Reads again after a failed read.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the board is shown.</returns>
+    internal Task Retry(CancellationToken cancellationToken) => _url is { } url ? Refresh(url, cancellationToken) : Task.CompletedTask;
+
+    private void Changed(params string[] names)
+    {
+        foreach (var name in names)
+        {
+            OnChanged(name);
+        }
+    }
+}

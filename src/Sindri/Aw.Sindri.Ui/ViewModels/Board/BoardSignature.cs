@@ -1,0 +1,45 @@
+using System.Globalization;
+using System.Text;
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>
+/// Everything of a board's answer that the board draws, as one string in the answer's order: two answers with the same signature draw the same board, so an event
+/// that changed nothing on it redraws nothing, and an open popover and the focus stay.
+/// </summary>
+internal static class BoardSignature
+{
+    /// <summary>The signature of a board.</summary>
+    /// <param name="board">The board as served.</param>
+    /// <returns>The signature.</returns>
+    internal static string Of(ComposedBoardView board)
+    {
+        var text = new StringBuilder();
+        _ = text.Append(CultureInfo.InvariantCulture, $"{board.Board.Id}\n{board.Board.Name}\n{Joined(board.Board.Columns)}\n{board.LeftBehind}\n");
+        Source(text, board.Github);
+        foreach (var card in board.Cards ?? [])
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{Count(card.Sessions)}\t{Count(card.Worktrees)}\t");
+            Pr(text, card.Pr);
+        }
+
+        foreach (var card in board.PrOnly ?? [])
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Count(card.Sessions)}\t{Count(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
+            Pr(text, card.Pr);
+        }
+
+        return text.ToString();
+    }
+
+    private static void Source(StringBuilder text, BoardSourceView? source) =>
+        _ = source is null ? text.Append("-\n") : text.Append(CultureInfo.InvariantCulture, $"{source.Usable}\t{source.LastCode}\n");
+
+    private static void Pr(StringBuilder text, BoardPrStatusView? pr) =>
+        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\n");
+
+    private static int Count(IReadOnlyList<string>? list) => list?.Count ?? 0;
+
+    private static string Joined(IReadOnlyList<string>? list) => list is null ? string.Empty : string.Join('\t', list);
+}

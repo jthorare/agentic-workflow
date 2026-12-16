@@ -1,0 +1,41 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>What the board does to text and links it did not write (boards spec D14): no terminal escapes, control characters or direction overrides in a title, and only https links open.</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardTextTests
+{
+    [Theory]
+    [InlineData("Fix the login timeout", "Fix the login timeout")]
+    [InlineData("\u001b[31mRed\u001b[0m alert", "Red alert")]                         // CSI colour
+    [InlineData("\u001b[2J\u001b[HWiped", "Wiped")]                                    // clear screen, cursor home
+    [InlineData("\u001b]0;evil title\u0007Real", "Real")]                              // OSC ended by BEL
+    [InlineData("\u001b]8;;https://evil.example\u001b\\link\u001b]8;;\u001b\\", "link")]   // OSC 8 hyperlink ended by ST
+    [InlineData("\u009b31mC1", "C1")]                                                  // the one-character CSI
+    [InlineData("Cut \u001b[31", "Cut")]                                               // a sequence the text ends inside
+    [InlineData("a\u0000b\u0007c\u007fd", "abcd")]                                     // other control characters
+    [InlineData("safe‮gnp.exe", "safegnp.exe")]                                   // right-to-left override
+    [InlineData("⁦iso⁩ ‎mark‏ ؜alm", "iso mark alm")]         // isolates, marks, Arabic letter mark
+    [InlineData("  two\n\tlines \r\n here  ", "two lines here")]                        // white space runs become one space
+    [InlineData("", "")]
+    public void A_title_is_drawn_without_escapes_controls_or_direction_overrides(string served, string drawn) =>
+        Assert.Equal(drawn, BoardText.Clean(served));
+
+    [Fact]
+    public void A_missing_title_is_empty() => Assert.Equal(string.Empty, BoardText.Clean(text: null));
+
+    [Theory]
+    [InlineData("https://github.com/acme/app/pull/42", true)]
+    [InlineData("http://github.com/acme/app/pull/42", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("file:///etc/passwd", false)]
+    [InlineData("rex://focus/blk_1", false)]
+    [InlineData("/acme/app/pull/42", false)]
+    [InlineData("github.com/acme/app/pull/42", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Only_an_absolute_https_link_opens(string? served, bool opens) =>
+        Assert.Equal(opens, BoardText.HttpsLink(served) is not null);
+}

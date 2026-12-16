@@ -1,0 +1,130 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>The board's reads (<see cref="BoardHubViewModel"/>, continued): the list of boards, then the first one with its cards and radar, drawn only when it changed.</summary>
+internal sealed partial class BoardHubViewModel
+{
+    /// <summary>Reads the boards, then the first one (or the one already shown, while it exists) with its cards and radar.</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the board is shown.</returns>
+    internal async Task Refresh(Uri url, CancellationToken cancellationToken)
+    {
+        _url = url;
+        var listed = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
+        if (listed.IsError)
+        {
+            Failed(listed.Error);
+            return;
+        }
+
+        var boards = listed.Value.Boards ?? [];
+        var board = boards.FirstOrDefault(b => string.Equals(b.Id, _board, StringComparison.Ordinal)) ?? (boards.Count > 0 ? boards[0] : null);
+        if (board is null)
+        {
+            ShowNone();
+            return;
+        }
+
+        var read = await _api.GetBoard(url, board.Id, cancellationToken).ConfigureAwait(true);
+        if (read.IsError)
+        {
+            Failed(read.Error);
+            return;
+        }
+
+        if (read.Value.Board is not { } composed)
+        {
+            ShowNone();   // the board went between the two reads
+            return;
+        }
+
+        _board = board.Id;
+        Show(composed);
+    }
+
+    // The last good board stays under the failed text; with none drawn, the failure is the page.
+    private void Failed(Error error)
+    {
+        IsReading = false;
+        (IsFailed, IsEmpty, FailedText) = (!HasBoard, false, Labels.BoardFailed(error));
+    }
+
+    private void ShowNone()
+    {
+        (_board, _shown) = (null, null);
+        Columns.Clear();
+        Buckets.Clear();
+        LeftBehind = 0;
+        (IsReading, IsFailed, FailedText, HasBoard, IsEmpty, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, false, string.Empty, false, true, string.Empty, string.Empty, string.Empty, false, string.Empty);
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+    }
+
+    private void Show(ComposedBoardView composed)
+    {
+        (IsReading, IsFailed, IsEmpty, FailedText) = (false, false, false, string.Empty);
+        var signature = BoardSignature.Of(composed);
+        if (HasBoard && string.Equals(signature, _shown, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _shown = signature;
+        var prOnly = (composed.PrOnly ?? []).Select(c => new BoardCardViewModel(c, _ports)).ToList();
+        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(c => new BoardCardViewModel(c, _ports)), .. prOnly];
+        ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowBuckets(cards);
+        ShowSource(composed.Github);
+        LeftBehind = composed.LeftBehind;
+        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
+        HasBoard = true;
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+    }
+
+    // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one).
+    private void ShowColumns(IReadOnlyList<string> named, List<BoardCardViewModel> cards)
+    {
+        Columns.Clear();
+        foreach (var name in named.Concat(cards.Select(static c => c.Column)).Distinct(StringComparer.Ordinal))
+        {
+            var column = new BoardColumnViewModel(name);
+            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), IsRadarOn);
+            Columns.Add(column);
+        }
+    }
+
+    // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.
+    private void ShowBuckets(List<BoardCardViewModel> cards)
+    {
+        var left = cards.Where(static c => c.IsLeftBehind).Select(static c => c.Bucket).OfType<BoardBucket>().ToList();
+        Buckets.Clear();
+        foreach (var bucket in BoardBucket.All.Concat(left).DistinctBy(static b => b.Key, StringComparer.Ordinal))
+        {
+            var count = left.Count(b => string.Equals(b.Key, bucket.Key, StringComparison.Ordinal));
+            if (count > 0)
+            {
+                Buckets.Add(new BoardChip(Labels.BoardBucketCount(bucket.Label, count), bucket.Tone, bucket.Glyph));
+            }
+        }
+    }
+
+    // No GitHub source, or one that can't be used: the call to action, with why when there is a source.
+    private void ShowSource(BoardSourceView? github)
+    {
+        ShowsConnect = github is not { Usable: true };
+        SourceText = github is { Usable: false } ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
+    }
+
+    private async Task<Error?> FocusRex(string block, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return null;
+        }
+
+        var focused = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
+        return focused.IsError ? focused.Error : null;
+    }
+}

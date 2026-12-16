@@ -1,0 +1,187 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>A board card (boards spec D14): a PR-only card is pinned, its title is cleaned, its link opens only when https, and its actions are Open in Rex and the Open PR popover.</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardViewModelTests
+{
+    private readonly FakeLauncher _launcher = new();
+    private readonly List<string> _focused = [];
+    private Error? _rexError;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private BoardCardPorts Ports => new(
+        (block, _) =>
+        {
+            _focused.Add(block);
+            return Task.FromResult(_rexError);
+        },
+        _launcher.OpenUri);
+
+    [Fact]
+    public void A_PR_only_card_is_not_draggable_and_says_so()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
+
+        Assert.Equal((true, false, "acme/app#42", "In Review"), (card.IsPrOnly, card.IsDraggable, card.Id, card.Column));
+        Assert.Equal(Labels.BoardPrOnly, card.Chips[0].Text);
+        Assert.Equal("GitHub's PR state pins this card to its column. It can't be moved.", card.PinnedTip);
+    }
+
+    [Fact]
+    public void A_stored_card_is_draggable_and_keeps_its_own_id()
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", BoardSamples.Pr(40)), Ports);
+
+        Assert.Equal((false, true, "crd_1"), (card.IsPrOnly, card.IsDraggable, card.Id));
+        Assert.DoesNotContain(card.Chips, c => string.Equals(c.Text, Labels.BoardPrOnly, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_title_and_author_are_cleaned_before_they_are_drawn()
+    {
+        var pr = BoardSamples.Pr(42, "\u001b[31mUrgent\u001b[0m ‮gnp.exe") with { Author = "sam‮\u0007" };
+
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(pr), Ports);
+
+        Assert.Equal(("Urgent gnp.exe", "acme/app#42 · sam"), (card.Title, card.PrText));
+        Assert.DoesNotContain('‮', card.Name);
+        Assert.DoesNotContain('\u001b', card.Name);
+    }
+
+    [Fact]
+    public void A_title_that_is_only_control_characters_falls_back_to_the_PR_name() =>
+        Assert.Equal("acme/app#42", new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42, "\u001b[0m‮")), Ports).Title);
+
+    [Fact]
+    public async Task The_popover_opens_an_https_link_in_the_browser()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
+
+        var opened = await card.OpenLink(Token);
+
+        Assert.Equal((true, true, "https://github.com/acme/app/pull/42"), (card.CanOpenLink, opened, card.LinkText));
+        Assert.Equal(["https://github.com/acme/app/pull/42"], _launcher.Opened);
+    }
+
+    [Theory]
+    [InlineData("http://github.com/acme/app/pull/42")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("file:///etc/passwd")]
+    [InlineData(null)]
+    public async Task A_link_that_is_not_https_is_never_opened(string? url)
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42, url: url)), Ports);
+
+        var opened = await card.OpenLink(Token);
+
+        Assert.Equal((false, false, Labels.BoardNoLink), (card.CanOpenLink, opened, card.LinkText));
+        Assert.Empty(_launcher.Opened);
+    }
+
+    [Fact]
+    public async Task A_link_the_system_refuses_leaves_a_note()
+    {
+        _launcher.Refuse = true;
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
+
+        _ = await card.OpenLink(Token);
+
+        Assert.Equal((true, Labels.BoardLinkRefused), (card.HasNote, card.NoteText));
+    }
+
+    [Fact]
+    public async Task Open_in_Rex_focuses_the_cards_Rex_block()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42), "blk_42"), Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.Equal((true, null, "Open in Rex"), (card.CanOpenInRex, card.RexTip, card.OpenInRexText));
+        Assert.Equal(["blk_42"], _focused);
+        Assert.False(card.HasNote);
+    }
+
+    [Fact]
+    public async Task Open_in_Rex_is_off_with_its_reason_when_no_Rex_block_is_known()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.Equal((false, Labels.BoardRexOff), (card.CanOpenInRex, card.RexTip));
+        Assert.Empty(_focused);
+    }
+
+    [Fact]
+    public async Task A_refused_Open_in_Rex_shows_the_reason_on_the_card()
+    {
+        _rexError = new Error("SND-BOARD-005", ErrorKind.Unavailable, "Rex did not answer");
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42), "blk_42"), Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.StartsWith("Couldn't open it in Rex. ", card.NoteText, StringComparison.Ordinal);
+        Assert.Contains("SND-BOARD-005", card.NoteText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Start_babysitter_and_Hands_off_are_off_until_Sindri_has_a_route_for_them()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
+
+        Assert.Equal((false, false, "Not available yet."), (card.CanStartBabysitter, card.CanHandsOff, card.NotYetTip));
+    }
+
+    [Theory]
+    [InlineData("fail", false, "none", 0, true, false, false)]      // a failing check
+    [InlineData("pass", true, "none", 0, true, false, false)]       // a conflict
+    [InlineData("pass", false, "waiting", 1, false, true, false)]   // a review asked for, even with a session
+    [InlineData("pass", false, "changes_requested", 0, false, true, false)]
+    [InlineData("running", false, "none", 1, false, false, true)]   // a session at work
+    [InlineData("pass", false, "approved", 0, false, false, false)] // nothing to say
+    public void The_border_follows_the_cards_state(string ci, bool conflict, string review, int sessions, bool failed, bool waiting, bool active)
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Work", BoardSamples.Pr(40, ci: ci, conflict: conflict, review: review), sessions: sessions), Ports);
+
+        Assert.Equal((failed, waiting, active), (card.IsFailed, card.IsWaiting, card.IsActive));
+    }
+
+    [Theory]
+    [InlineData("ready_merge", "Ready to merge", "Ok")]
+    [InlineData("review_waiting", "Review waiting", "Stale")]
+    [InlineData("ci_failing_idle", "CI failing", "Down")]
+    [InlineData("conflicts_idle", "Conflicts", "Warning")]
+    [InlineData("stale_idle", "Stale > 24h", "Stale")]
+    [InlineData("a_new_bucket", "a_new_bucket", "Warning")]   // a word this build doesn't know shows as itself
+    public void Each_radar_bucket_has_its_words_and_an_icon(string radar, string label, string glyph)
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42, radar: radar)), Ports);
+
+        var chip = Assert.Single(card.Chips, c => c.HasGlyph);
+        Assert.Equal((label, glyph, true), (chip.Text, chip.Glyph.ToString(), card.IsLeftBehind));
+    }
+
+    [Fact]
+    public void A_hands_off_card_is_not_left_behind_whatever_its_PR_says()
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_2", "Backlog", "Old spike", BoardSamples.Pr(41, radar: "ci_failing_idle", ci: "fail"), handsOff: true), Ports);
+
+        Assert.Equal((true, false), (card.IsHandsOff, card.IsLeftBehind));
+        Assert.Contains(card.Chips, c => string.Equals(c.Text, Labels.BoardHandsOffTag, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_cards_name_reads_its_title_PR_and_states_in_words()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42, radar: "ready_merge", review: "approved"), "blk_42"), Ports);
+
+        Assert.Equal("Fix the login timeout, acme/app#42 · sam, PR only, Ready to merge, Approved, CI passing, 1 session", card.Name);
+    }
+}

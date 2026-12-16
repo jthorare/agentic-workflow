@@ -116,6 +116,23 @@ internal sealed partial class QueuePage : UserControl
         }
     }
 
+    private void OnBoardLayout(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Board.Choose(board: true);
+
+    private void OnListLayout(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Board.Choose(board: false);
+
+    // Left and Right move between Board and List, Home and End to the first and the last; focus follows the pick.
+    private void OnLayoutKey(object? sender, KeyEventArgs e)
+    {
+        var name = TabKeyName(e.Key);
+        if (name is null || e.KeyModifiers != KeyModifiers.None || DataContext is not ShellViewModel shell || !shell.Board.MoveTab(name))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _ = this.FindControl<Button>(shell.Board.IsBoard ? "WorkLayoutBoard" : "WorkLayoutList")?.Focus(NavigationMethod.Directional);
+    }
+
     // Left and Right move between the two tabs, Home and End to the first and the last; focus follows the pick.
     private void OnSwitchKey(object? sender, KeyEventArgs e)
     {

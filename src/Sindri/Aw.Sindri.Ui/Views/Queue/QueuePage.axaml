@@ -6,15 +6,27 @@
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:linear="using:Aw.Sindri.Ui.Views.Linear"
+             xmlns:board="using:Aw.Sindri.Ui.Views.Board"
              x:Class="Aw.Sindri.Ui.Views.Queue.QueuePage"
              x:DataType="shell:ShellViewModel">
   <!-- The Queue page (UI spec §4.5, queue.html): the API's groups in its order, each a collapsible section with its
        count; empty groups hidden (a filtered one shows its own sentence, E-18); the view's own sentence when every group
        is empty; skeleton rows on the first load only (§4.1). Create item (C) sits at the right of the title. Under the title the Sindri / Linear switch
-       (Linear hub spec §3; the Add project sheet's underline tabs) picks this queue or the Linear view; the Create button names the active view's C. -->
-  <StackPanel Spacing="{StaticResource Size.PanelGap}">
+       (Linear hub spec §3; the Add project sheet's underline tabs) picks this queue or the Linear view; the Create button names the active view's C.
+       Beside the title the Board | List switcher (boards spec PR 4; G B, V) picks the board or everything above, the list. The page is a two-row grid so the board gets
+       the height left under the title while the pages' scroller stands still (ShellWindow fixed-page); the list sizes to its rows as before. With the board hub's flag
+       off (UiPreferences.BoardHubEnabled) the switcher is hidden and the page is the list. -->
+  <Grid x:Name="WorkRoot" RowDefinitions="Auto,*" RowSpacing="{StaticResource Size.PanelGap}">
     <Grid ColumnDefinitions="Auto,*,Auto">
       <TextBlock Classes="page-title" Text="{Binding Text.Work}" AutomationProperties.Name="{Binding Text.Work}" VerticalAlignment="Center" />
+      <StackPanel x:Name="WorkLayoutSwitch" Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="16,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                  IsVisible="{Binding Board.IsEnabled}" KeyDown="OnLayoutKey" AutomationProperties.Name="{Binding Board.SwitchName}"
+                  AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Tab">
+        <Button x:Name="WorkLayoutBoard" Classes="segment" Classes.selected="{Binding Board.IsBoard}" Content="{Binding Board.BoardTabText}" Click="OnBoardLayout"
+                AutomationProperties.Name="{Binding Board.BoardTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
+        <Button x:Name="WorkLayoutList" Classes="segment" Classes.selected="{Binding Board.IsList}" Content="{Binding Board.ListTabText}" Click="OnListLayout"
+                AutomationProperties.Name="{Binding Board.ListTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
+      </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <Button x:Name="CreateButton" Classes="command-control" Click="OnCreate" IsEnabled="{Binding Linear.CanCreate}" ToolTip.Tip="{Binding Linear.CreateTip}" AutomationProperties.Name="{Binding Linear.CreateText}">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -25,6 +37,9 @@
       </StackPanel>
     </Grid>
 
+    <board:BoardView x:Name="WorkBoard" Grid.Row="1" DataContext="{Binding Board}" IsVisible="{Binding IsBoard}" />
+
+    <StackPanel x:Name="WorkList" Grid.Row="1" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding Board.IsList}">
     <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}">
       <StackPanel x:Name="WorkSwitch" Orientation="Horizontal" Spacing="16" KeyDown="OnSwitchKey" AutomationProperties.Name="{Binding Linear.SwitchName}"
                   AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Tab">
@@ -147,5 +162,6 @@
     </Border>
     <TextBlock x:Name="QueueFooter" Classes="caption subtle" IsVisible="{Binding Queue.HasFooter}" Text="{Binding Queue.FooterText}" AutomationProperties.Name="{Binding Queue.FooterText}" />
     </StackPanel>
-  </StackPanel>
+    </StackPanel>
+  </Grid>
 </UserControl>

@@ -1,0 +1,63 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Work's board (boards spec PR 4): the looks of the metrics strip, a column and a card. Tokens only (Theme/Tokens.axaml "Work's board").
+       A column is a Surface1 panel under its 3 px accent bar; a card is a Surface2 tile whose 1 px border turns blue, amber or red with its state,
+       which its chips also say in words. A PR-only card says so with its "PR only" chip; it can't be moved. -->
+  <Style Selector="Border.board-strip">
+    <Setter Property="Padding" Value="16,8" />
+  </Style>
+  <Style Selector="Border.board-column">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Size.Board.AccentBar}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="MinWidth" Value="{StaticResource Size.Board.Column}" />
+    <Setter Property="MaxWidth" Value="{StaticResource Size.Board.ColumnMax}" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.board-column.review">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Review}" />
+  </Style>
+  <Style Selector="Border.board-column.drafts">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Drafts}" />
+  </Style>
+  <Style Selector="Border.board-column.done">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Accent.Done}" />
+  </Style>
+  <Style Selector="Border.board-column-head">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <Style Selector="Border.board-card">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="Margin" Value="8,8,8,0" />
+  </Style>
+  <Style Selector="Border.board-card.active">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Active}" />
+  </Style>
+  <Style Selector="Border.board-card.waiting">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Waiting}" />
+  </Style>
+  <Style Selector="Border.board-card.failed">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
+  </Style>
+  <Style Selector="Border.board-card Button">
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Margin" Value="0,0,6,6" />
+  </Style>
+  <Style Selector="StackPanel.board-chip">
+    <Setter Property="Margin" Value="0,0,6,4" />
+  </Style>
+  <!-- The radar pill with no PR left behind: quiet, still a toggle. -->
+  <Style Selector="ToggleButton.toggle-chip.board-radar.muted TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+</Styles>
