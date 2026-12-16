@@ -93,6 +93,9 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
       else out = out c
       i++; continue
     }
+    # An unquoted # at the start of a word starts a comment: the rest of the line is dropped, so its quotes and a
+    # backslash at its end mean nothing (round 6 of #5084). A # inside a word (`a#b`) is text.
+    if (c == "#") { pc = substr(out, length(out), 1); if (pc == "" || pc ~ /[ \t;&|()]/) break }
     # A backslash at the end of a line joins the next one (review of #5084: `cd <main> \` then `&& git push`).
     if (c == "\\" && i == n) { cont = 1; i++; continue }
     if (c == "\\") { out = out c substr(line, i + 1, 1); i += 2; continue }
