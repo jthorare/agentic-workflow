@@ -203,6 +203,18 @@ check "profiled: --reason value is not read as the path (denied)" "$RC" "2"
 run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt main'
 check "profiled clove repo: an add with a base still gets the clove deny" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
 
+# 12c. Empty words and redirections after the path are not a start point: these name none and stay denied.
+for cmd in 'git worktree add ../wt && cd ../wt' 'git worktree add ../wt 2>&1 | tail -1' 'git worktree add ../wt >/dev/null' \
+  'git worktree add ../wt > /dev/null' 'git worktree add ../wt 2>err.log' 'git worktree add ../wt 2> err.log' \
+  'git worktree add ../wt >>out.log' 'git worktree add ../wt >> out.log' 'git worktree add ../wt </dev/null' \
+  'git worktree add ../wt < /dev/null' 'git worktree add ../wt &>/dev/null' 'git worktree add -b x ../wt ; echo done' \
+  'git worktree add -b x ../wt || true'; do
+  run_in "$PROFILED" "$cmd"
+  check "profiled, no start point: $cmd denied" "$RC" "2"
+done
+run_in "$PROFILED" 'git worktree add ../wt HEAD >/dev/null 2>&1 && cd ../wt'
+check "profiled: start point then redirections and && allowed" "$RC" "0"
+
 # 13. Profiled and clove-managed: the Sindri redirect wins over the clove one.
 run_in "$PROFILED_CLOVE" 'git worktree add -b feat/x ../wt'
 check "profiled clove repo: git worktree add denied" "$RC" "2"
