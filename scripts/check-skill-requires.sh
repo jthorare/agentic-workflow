@@ -110,7 +110,7 @@ own_scripts() {
     push @{$val{$1}}, $fold->($tkraw . ($2 // "")) while $all =~ m{(?<![A-Za-z0-9_])($id)="?$tk(/$path)?(?![A-Za-z0-9_./-])}g;
     while ($all =~ m{(?<![A-Za-z0-9_])($id)="?\$\{?($id)\}?"?(/$path)(?![A-Za-z0-9_./-])}g) {
       my ($n, $o, $tail) = ($1, $2, $3);
-      push @{$via{$n}}, map { $fold->("$_$tail") } @{$val{$o}} if exists $val{$o} && !exists $val{$n};
+      push @{$via{$n}}, map { $fold->("$_$tail") } @{$val{$o}} if exists $val{$o} && $n ne $o;
     }
     my %vals;
     for my $h (\%val, \%via) { push @{$vals{$_}}, @{$h->{$_}} for keys %$h; }
