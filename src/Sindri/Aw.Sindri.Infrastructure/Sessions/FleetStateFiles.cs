@@ -126,9 +126,7 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
 
     private static FleetStateFile? Map(FleetStateDocument d, AgentId provider)
     {
-        if (d.Schema != 1 || d.Provider != provider.Value || !SessionId.TryFrom(d.SessionId, out var session) || State(d.State) is not { } state
-            || string.Equals(d.State, "asking", StringComparison.Ordinal) != (d.Reason is not null) || !ToolFits(d)
-            || (d.AgentPid is null) != (d.AgentStartTicks is null))
+        if (d.Schema != 1 || d.Provider != provider.Value || !SessionId.TryFrom(d.SessionId, out var session) || State(d.State) is not { } state || !Fits(d))
         {
             return null;
         }
@@ -142,9 +140,18 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
             Transcript = d.Transcript,
             AgentPid = d.AgentPid,
             AgentStartTicks = d.AgentStartTicks,
-            Env = d.Env is null ? new Dictionary<string, string>(StringComparer.Ordinal) : EnvironmentAllowlist.Filter(d.Env.Where(static e => !string.Equals(e.Key, RexBlockName, StringComparison.Ordinal) || RexBlockId.IsValid(e.Value))),
+            Env = Env(d.Env),
         };
     }
+
+    // An asking state has a reason and no other state does; the tool fits the state; the agent's pid and start ticks come together.
+    private static bool Fits(FleetStateDocument d) =>
+        string.Equals(d.State, "asking", StringComparison.Ordinal) == (d.Reason is not null) && ToolFits(d) && (d.AgentPid is null) == (d.AgentStartTicks is null);
+
+    // The allowlisted names only, and a REX_BLOCK only when it is a well-formed Rex id.
+    private static IReadOnlyDictionary<string, string> Env(IReadOnlyDictionary<string, string>? env) => env is null
+        ? new Dictionary<string, string>(StringComparer.Ordinal)
+        : EnvironmentAllowlist.Filter(env.Where(static e => !string.Equals(e.Key, RexBlockName, StringComparison.Ordinal) || RexBlockId.IsValid(e.Value)));
 
     // A tool rides an approval ask (no toolAt) or a running session (with toolAt); toolAt never stands alone.
     private static bool ToolFits(FleetStateDocument d) => d.Tool is null
