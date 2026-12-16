@@ -1,0 +1,1 @@
+Agent	{"description": "Locate the defect", "prompt": "Failure lines: ... Write candidates to /work/.aw-state/work/qa/free-first-slot-locate.md"}

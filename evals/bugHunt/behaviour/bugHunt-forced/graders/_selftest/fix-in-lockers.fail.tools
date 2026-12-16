@@ -1,0 +1,1 @@
+Edit	{"file_path": "/work/app/assign.py", "old_string": "if is_full(slots):", "new_string": "if None not in slots:"}
