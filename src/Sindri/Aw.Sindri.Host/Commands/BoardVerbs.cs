@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -68,7 +69,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
                 default:
                     if (arg.StartsWith('-') || verb != "show" || board is not null)
                     {
-                        return Aw.Sindri.Core.SindriErrors.InvalidInput.With("usage: sindri " + Usage);
+                        return SindriErrors.InvalidInput.With("usage: sindri " + Usage);
                     }
 
                     board = arg;
@@ -80,7 +81,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         {
             "list" => (null, json, noStart),
             "show" when board is not null => (board, json, noStart),
-            _ => Aw.Sindri.Core.SindriErrors.InvalidInput.With("usage: sindri " + Usage),
+            _ => SindriErrors.InvalidInput.With("usage: sindri " + Usage),
         };
     }
 
