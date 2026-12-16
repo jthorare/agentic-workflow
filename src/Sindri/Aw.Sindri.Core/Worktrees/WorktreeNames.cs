@@ -24,19 +24,26 @@ public static class WorktreeNames
     public static Error? CheckBranch(string branch)
     {
         ArgumentNullException.ThrowIfNull(branch);
-        var bad = branch switch
-        {
-            { Length: 0 } or { Length: > MaxBranch } => "a branch name is 1 to 200 characters",
-            _ when branch.StartsWith('-') => "a branch name may not start with '-'",
-            _ when branch.Contains("..", StringComparison.Ordinal) || branch.Contains("@{", StringComparison.Ordinal) || branch.Contains("//", StringComparison.Ordinal) => "a branch name may not hold '..', '@{' or '//'",
-            _ when branch.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || Forbidden.Contains(c, StringComparison.Ordinal)) => "a branch name may not hold spaces, control characters or any of ~ ^ : ? * [ \\",
-            _ when branch.StartsWith('/') || branch.EndsWith('/') || branch.EndsWith('.') || branch.EndsWith(".lock", StringComparison.Ordinal) || branch.Split('/').Any(static p => p.StartsWith('.')) => "a branch name may not start or end with '/', end with '.' or '.lock', or have a part that starts with '.'",
-            _ when string.Equals(branch, "HEAD", StringComparison.OrdinalIgnoreCase) || string.Equals(branch, "@", StringComparison.Ordinal) => "a branch may not be named 'HEAD' or '@'",
-            _ when _refParts.Any(part => branch.StartsWith(part, StringComparison.OrdinalIgnoreCase)) => "a branch name may not start with 'origin/', 'refs/', 'heads/', 'remotes/' or 'tags/': git would read it as another ref",
-            _ => null,
-        };
+        var bad = ShapeProblem(branch) ?? RefProblem(branch);
         return bad is null ? null : SindriErrors.WorktreeInvalid.With(bad);
     }
+
+    private static string? ShapeProblem(string branch) => branch switch
+    {
+        { Length: 0 } or { Length: > MaxBranch } => "a branch name is 1 to 200 characters",
+        _ when branch.StartsWith('-') => "a branch name may not start with '-'",
+        _ when branch.Contains("..", StringComparison.Ordinal) || branch.Contains("@{", StringComparison.Ordinal) || branch.Contains("//", StringComparison.Ordinal) => "a branch name may not hold '..', '@{' or '//'",
+        _ when branch.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || Forbidden.Contains(c, StringComparison.Ordinal)) => "a branch name may not hold spaces, control characters or any of ~ ^ : ? * [ \\",
+        _ when branch.StartsWith('/') || branch.EndsWith('/') || branch.EndsWith('.') || branch.EndsWith(".lock", StringComparison.Ordinal) || branch.Split('/').Any(static p => p.StartsWith('.')) => "a branch name may not start or end with '/', end with '.' or '.lock', or have a part that starts with '.'",
+        _ => null,
+    };
+
+    private static string? RefProblem(string branch) => branch switch
+    {
+        _ when string.Equals(branch, "HEAD", StringComparison.OrdinalIgnoreCase) || string.Equals(branch, "@", StringComparison.Ordinal) => "a branch may not be named 'HEAD' or '@'",
+        _ when _refParts.Any(part => branch.StartsWith(part, StringComparison.OrdinalIgnoreCase)) => "a branch name may not start with 'origin/', 'refs/', 'heads/', 'remotes/' or 'tags/': git would read it as another ref",
+        _ => null,
+    };
 
     /// <summary>The folder name for a branch, and an optional issue key: lower-case, only a-z, 0-9, '.', '_' and '-', never starting with '.' or '-'.</summary>
     /// <param name="branch">The branch name.</param>
