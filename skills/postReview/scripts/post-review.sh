@@ -180,14 +180,15 @@ $ev"
       # The new-file line a comment sits on, at the sha it was posted on. original_line comes first: line is the line
       # in the current diff, which moves after a push. A REST reviews/{id}/comments answer has no line or side key,
       # so the line then comes from diff_hunk, which ends on the commented line: the hunk start plus the lines that
-      # are not removals. A hunk that ends on a removed line is a comment on the old file (side LEFT): null.
-      def at: .original_line // .line
+      # are not removals. A comment on the old file (side LEFT, or a hunk that ends on a removed line) has no new-file
+      # line: null. So does a hunk that is only its header.
+      def at: if .side == "LEFT" then null else .original_line // .line
         // ((.diff_hunk // "") | sub("\n$"; "") | split("\n") as $h
             | [$h[1:][] | select(startswith("\\") | not)] as $b
-            | if (($b | last) // "") | startswith("-") then null
+            | if ($b | length) == 0 or ((($b | last) // "") | startswith("-")) then null
               else (($h[0] // "") | capture("^@@ -[0-9]+(,[0-9]+)? \\+(?<s>[0-9]+)") | .s | tonumber)
                 + ([$b[] | select(startswith("-") | not)] | length) - 1 end)
-        // null;
+        // null end;
       ([$c[] | if type == "array" then .[] else . end]) as $cs
       | ([$t[] | .data.repository.pullRequest.reviewThreads.nodes[]?
           | {id, db: (.comments.nodes[0].databaseId // null)}]) as $ths

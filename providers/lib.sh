@@ -15,7 +15,7 @@
 #   DEPRECATED_SKILLS         bash array of skill names to remove on sight
 #   AW_EXTERNAL_SKILL_DIRS    newline-separated list of external-pack skill dirs
 #   AW_PACKS                  space-separated packs turned on (providers/skill-packs.sh); the ios pack also carries the
-#                             xcodebuildmcp MCP server and Claude's swift-lsp plugin
+#                             xcodebuildmcp MCP server and Claude's swift-lsp plugin (both on macOS only)
 #   AW_PRUNE_PLUGINS          1 = ./setup.sh --prune-plugins: remove the plugins each provider's installer lists as retired
 #   AW_DRY_RUN                1 = print what would change, touch nothing
 #
