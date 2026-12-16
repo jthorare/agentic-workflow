@@ -125,10 +125,8 @@ case "$cmd" in
             other) other="$other${1%@*}
 " ;;
             *) case "$1" in
-                # ID=LENS@LINE (#5134). The stub reads the id only, as a bare saved id; rule 2a is not built yet.
                 *=*@*) lensed="$lensed$1
-" saved="$saved${1%%=*}
-" ;;
+" ;; # ID=LENS@LINE (#5134): rule 2a reads it, the text rules never do
                 *=*) die "$usage" ;;
                 *) saved="$saved$1
 " ;;
@@ -282,6 +280,35 @@ $1
       esac
       return 0
     }
+    # Rule 2a: the free entry with this lens id whose line is nearest N; a tie goes to the lower line, and an entry
+    # with no line (or a call with no N) comes after every entry with a known distance, in the order given.
+    pick="" pick_d="" pick_at=""
+    while IFS= read -r entry; do
+      [ -n "$entry" ] || continue
+      id="${entry%%=*}" rest="${entry#*=}"
+      at="${rest##*@}"
+      if [ "$(slug "${rest%@*}")" != "$lens" ] || ! free "$id"; then continue; fi
+      d=""
+      case "$line:$at" in
+        *[!0-9:]* | :* | *:) ;;
+        *) if [ "$at" -ge "$line" ]; then d=$((at - line)); else d=$((line - at)); fi ;;
+      esac
+      if [ -z "$pick" ]; then pick="$id" pick_d="$d" pick_at="$at"; continue; fi
+      [ -n "$d" ] || continue
+      if [ -z "$pick_d" ] || [ "$d" -lt "$pick_d" ] || { [ "$d" -eq "$pick_d" ] && [ "$at" -lt "$pick_at" ]; }; then
+        pick="$id" pick_d="$d" pick_at="$at"
+      fi
+    done <<EOF2
+$lensed
+EOF2
+    if [ -n "$pick" ]; then printf '%s\n' "$pick"; exit 0; fi
+    # An entry with a lens id belongs to the finding of that lens id: no later rule gives its id to this finding.
+    while IFS= read -r entry; do
+      [ -n "$entry" ] && taken="$taken${entry%%=*}
+"
+    done <<EOF2
+$lensed
+EOF2
     while IFS= read -r known; do
       [ -n "$known" ] || continue
       if free "$known" && shares "$known"; then printf '%s\n' "$known"; exit 0; fi
