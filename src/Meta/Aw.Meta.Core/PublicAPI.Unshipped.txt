@@ -3514,3 +3514,23 @@ static Aw.Meta.Core.Obligations.IdleNudge.Format(System.Collections.Generic.IEnu
 Aw.Meta.Core.Obligations.ObligationFacts.Nudges.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Obligations.IdleNudge!>!
 Aw.Meta.Core.Obligations.ObligationFacts.Nudges.init -> void
 Aw.Meta.Core.Obligations.ObligationKind.Nudge = 8 -> Aw.Meta.Core.Obligations.ObligationKind
+Aw.Meta.Core.Watch.PrComments
+Aw.Meta.Core.Watch.PrComments.At.get -> System.DateTimeOffset?
+Aw.Meta.Core.Watch.PrComments.At.init -> void
+Aw.Meta.Core.Watch.PrComments.Author.get -> string?
+Aw.Meta.Core.Watch.PrComments.Author.init -> void
+Aw.Meta.Core.Watch.PrComments.<Clone>$() -> Aw.Meta.Core.Watch.PrComments!
+Aw.Meta.Core.Watch.PrComments.Count.get -> int
+Aw.Meta.Core.Watch.PrComments.Count.init -> void
+Aw.Meta.Core.Watch.PrComments.Deconstruct(out int Count, out string? Author, out System.DateTimeOffset? At) -> void
+Aw.Meta.Core.Watch.PrComments.Equals(Aw.Meta.Core.Watch.PrComments? other) -> bool
+Aw.Meta.Core.Watch.PrComments.PrComments(int Count, string? Author, System.DateTimeOffset? At) -> void
+Aw.Meta.Core.Watch.PrView.Comments.get -> Aw.Meta.Core.Watch.PrComments?
+Aw.Meta.Core.Watch.PrView.Comments.init -> void
+Aw.Meta.Core.Watch.WatchedPr.Comments.get -> Aw.Meta.Core.Watch.PrComments?
+Aw.Meta.Core.Watch.WatchedPr.Comments.init -> void
+override Aw.Meta.Core.Watch.PrComments.Equals(object? obj) -> bool
+override Aw.Meta.Core.Watch.PrComments.GetHashCode() -> int
+override Aw.Meta.Core.Watch.PrComments.ToString() -> string!
+static Aw.Meta.Core.Watch.PrComments.operator !=(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
+static Aw.Meta.Core.Watch.PrComments.operator ==(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool

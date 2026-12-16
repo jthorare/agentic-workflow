@@ -62,13 +62,13 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
         return json.IsError ? json.Error : GhJson.View(json.Value) is { } view ? view : Unexpected("gh pr view");
     }
 
-    /// <summary>Reads one pull request with the fields a `gh pr list` row holds, by running `gh pr view &lt;n&gt; --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews` (#4554, #4904).</summary>
+    /// <summary>Reads one pull request with the fields a `gh pr list` row holds, by running `gh pr view &lt;n&gt; --json state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews,comments` (#4554, #4904, #4953).</summary>
     /// <param name="repo">The repo directory.</param>
     /// <param name="pr">The pull request number.</param>
     /// <returns>The pull request, or an error.</returns>
     public async ValueTask<Result<PrView>> Summary(string repo, int pr)
     {
-        var json = await Gh(repo, "pr", "view", Number(pr), "--json", "state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews").ConfigureAwait(false);
+        var json = await Gh(repo, "pr", "view", Number(pr), "--json", "state,number,isDraft,headRefOid,mergeable,title,headRefName,baseRefName,reviewDecision,latestReviews,comments").ConfigureAwait(false);
         return json.IsError ? json.Error : GhJson.Pull(json.Value, pr) is { } view ? view : Unexpected("gh pr view");
     }
 
@@ -138,7 +138,7 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
     /// <returns>The pull requests, or an error.</returns>
     public async ValueTask<Result<IReadOnlyList<PrView>>> List(string repo)
     {
-        var json = await Gh(repo, "pr", "list", "--state", "all", "--limit", "50", "--json", "number,state,isDraft,headRefOid,mergeable,title,updatedAt,headRefName,baseRefName,reviewDecision,latestReviews").ConfigureAwait(false);
+        var json = await Gh(repo, "pr", "list", "--state", "all", "--limit", "50", "--json", "number,state,isDraft,headRefOid,mergeable,title,updatedAt,headRefName,baseRefName,reviewDecision,latestReviews,comments").ConfigureAwait(false);
         return json.IsError ? json.Error : GhJson.List(json.Value) is { } list ? Results.Success(list) : Unexpected("gh pr list");
     }
 
