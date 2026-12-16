@@ -1660,6 +1660,76 @@
     }
   },
   {
+    "name": "worktree_create",
+    "description": "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new. A session holds at most 3. Answers the worktreeId and path.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "type": "string",
+          "description": "The branch to check out, a valid git branch name that does not start with '-'"
+        },
+        "issue": {
+          "type": "string",
+          "description": "An issue key that prefixes the folder name"
+        }
+      },
+      "required": [
+        "branch"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "worktree_list",
+    "description": "List this repo's tracked worktrees (worktreeId, path, branch, reclaimable) and the ones nobody tracks. Give stale to keep only the reclaimable, missing and untracked ones.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stale": {
+          "type": "boolean",
+          "description": "Only reclaimable, missing and untracked worktrees"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "worktree_release",
+    "description": "Remove a worktree this session made, by its worktreeId (never a path), without --force. SND-WT-004 when it has uncommitted, untracked or unpushed work; SND-WT-007 while a process works in it; SND-AUTH-002 for another session's.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "worktreeId": {
+          "type": "string",
+          "description": "The id worktree_create or worktree_list answered, 'wt_' and hex"
+        }
+      },
+      "required": [
+        "worktreeId"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "agents_start",
     "description": "Start a one-off agent in a tmux session on Sindri's own tmux server. For the person only: an agent session is refused (SND-AUTH-002). Answers the row id, the act id, the state 'starting' and the tmux socket, session and pane.",
     "inputSchema": {
