@@ -297,6 +297,10 @@ got="$(fid id src/b/index.ts index-missing-null-check --line 9 "$b")"
 if [ "$got" = "$b" ]; then ok; else bad "saved id with the folder, other path gone: got '$got'"; fi
 got="$(fid id lib/b/index.ts index-ts-missing-null-check "$c" --other "$a" "$b")"
 if [ "$got" = "$c" ]; then ok; else bad "saved id with two folders in front is kept: got '$got'"; fi
+got="$(fid id lib/b/index.ts index-ts-missing-null-check "$c")"
+if [ "$got" = "$c" ]; then ok; else bad "saved id with two folders, other paths gone: got '$got'"; fi
+got="$(fid id src/b/index.ts missing-null-check --line 30 "$b" "src-$b" --seen "$b@4")"
+if [ "$got" = "src-$b" ]; then ok; else bad "second line's saved id, other path gone: got '$got'"; fi
 got="$(fid id src/b/index.ts index-missing-null-check index-missing-null-check --other index-missing-null-check)"
 if [ "$got" = index-missing-null-check ]; then ok; else bad "saved id another path also holds is never renamed: got '$got'"; fi
 got="$(fid id src/a/index.ts index-missing-null-check --other "$b")"
@@ -309,6 +313,21 @@ got="$(fid id src/b/index.ts index-missing-null-check --line 30 --seen "$b@4" --
 if [ "$got" = src-b-index-missing-null-check ]; then ok; else bad "second file, second line: got '$got'"; fi
 got="$(fid id src/b/index.ts index-missing-null-check --line 4 --other "$a" --seen "$b@4")"
 if [ "$got" = "$b" ]; then ok; else bad "--other before --seen: got '$got'"; fi
+# A saved id that ends in a number (rule 3's or rule 4c's) is read back when no saved id shares a reading: the other
+# path's finding is gone, or the file's first two findings of this problem took the folder ids. Not a new id, which
+# would post the finding a second time.
+got="$(fid id a.py a-x --line 7 a-x-2 --seen --other)"
+if [ "$got" = a-x-2 ]; then ok; else bad "saved numbered id, other path gone: got '$got'"; fi
+got="$(fid id src/b/index.ts index-x --line 50 b-index-x src-b-index-x index-x-2 --seen b-index-x@4 src-b-index-x@30 --other)"
+if [ "$got" = index-x-2 ]; then ok; else bad "third finding's saved numbered id: got '$got'"; fi
+got="$(fid id a.py a-py-x --line 7 a-x-2 --seen a-x-2@7)"
+if [ "$got" = a-x-2 ]; then ok; else bad "second lens on the line of a numbered id: got '$got'"; fi
+got="$(fid id a.py a-x --line 9 a-x-2 --seen a-x-2@7)"
+if [ "$got" = a-x ]; then ok; else bad "numbered id taken on another line: got '$got'"; fi
+got="$(fid id a.py a-x --line 7 a-x-2 a-x)"
+if [ "$got" = a-x ]; then ok; else bad "a saved id that shares a reading comes before a numbered one: got '$got'"; fi
+got="$(fid id a.py a-x --line 7 a-x-2b a-xy-2)"
+if [ "$got" = a-x ]; then ok; else bad "saved ids that only look numbered are not reused: got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?

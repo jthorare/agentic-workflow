@@ -33,13 +33,19 @@
 #   A known id of PATH may have folder slugs in front, put there by rule 4 on an earlier call. It is read without
 #   them too: on src/b/index.ts, `b-index-x` and `src-b-index-x` are read as `index-x`.
 #   The answer is the first of rules 1 to 3 that applies, and rule 4 then checks it:
-#   1. A seen id on line N that shares a reading. Two lenses named one finding two ways, and it keeps one id.
+#   A known id is numbered for LENS_ID when it is one of LENS_ID's readings with `-<n>` behind it (`a-x-2` for
+#   `a-x`). Rule 3 and rule 4c make such ids, and they share no reading with the lens id they came from.
+#   1. A seen id on line N that shares a reading, or is numbered for LENS_ID. Two lenses named one finding two
+#      ways, and it keeps one id.
 #      On purpose: two real problems on the SAME line whose readings overlap merge into one id within a run. A
 #      shared reading on one line is almost always one finding that two lenses saw.
 #      A seen id on another line never matches: `env-var-missing` on line 3 and `var-missing` on line 9 share a
 #      reading and are two problems.
 #   2. A saved id that shares a reading and that no seen id took. The line is not compared, because lines move
 #      between runs. So an id saved before this rule is never renamed.
+#      When no such saved id shares a reading: a saved id that is numbered for LENS_ID and that no seen id took. So
+#      an id that rule 3 or rule 4c printed on an earlier run is read back, also when the id that forced the number
+#      is gone. Without this the finding gets a new id and is posted a second time.
 #   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, the next reading that is
 #      free, and after the last reading the first one with `-2`, `-3` and so on.
 #   4. Only an answer of rule 3 is checked, and only when an --other id is the same text. Without this rule the two
@@ -185,6 +191,20 @@ $(known_all "$1")
 EOF2
       return 1
     }
+    numbered() { # finished id -> 0 when it is one of this lens id's readings with `-<n>` behind it
+      local r n
+      while IFS= read -r r; do
+        case "$1" in
+          "$r"-[0-9]*)
+            n="${1#"$r"-}"
+            case "$n" in *[!0-9]*) ;; *) return 0 ;; esac
+            ;;
+        esac
+      done <<EOF2
+$mine
+EOF2
+      return 1
+    }
     taken=""
     while IFS= read -r entry; do
       [ -n "$entry" ] || continue
@@ -192,7 +212,7 @@ EOF2
         *@*) id="${entry%@*}" at="${entry##*@}" ;;
         *) id="$entry" at="" ;;
       esac
-      if [ -n "$line" ] && [ "$at" = "$line" ] && shares "$id"; then printf '%s\n' "$id"; exit 0; fi
+      if [ -n "$line" ] && [ "$at" = "$line" ] && { shares "$id" || numbered "$id"; }; then printf '%s\n' "$id"; exit 0; fi
       taken="$taken$id
 "
     done <<EOF2
@@ -210,6 +230,12 @@ $1
     while IFS= read -r known; do
       [ -n "$known" ] || continue
       if free "$known" && shares "$known"; then printf '%s\n' "$known"; exit 0; fi
+    done <<EOF2
+$saved
+EOF2
+    while IFS= read -r known; do
+      [ -n "$known" ] || continue
+      if free "$known" && numbered "$known"; then printf '%s\n' "$known"; exit 0; fi
     done <<EOF2
 $saved
 EOF2
