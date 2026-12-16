@@ -23,8 +23,7 @@
 #   `.eslintrc.json` is eslintrc-json or eslintrc and `.env.example` is env-example or env.
 #   The text alone can't say which reading is right: on `.env.example`, `env-var-missing` is the problem
 #   `env-var-missing` or the file part `env` and the problem `var-missing`. So a LENS_ID has a set of readings: one
-#   id <file-slug>-<problem> per file part it starts with, and one with nothing cut. A LENS_ID that is a file part
-#   and nothing more names no problem: its first reading is the file slug alone (`x` on x.sh, never `x-x`).
+#   id <file-slug>-<problem> per file part it starts with, and one with nothing cut.
 #   A known id shares a reading with LENS_ID when one of its readings is one of LENS_ID's. A known id is a finished
 #   id, so its readings are its own, and those of each lens id that it could have come from (its problem alone, or
 #   behind any file part).
@@ -43,21 +42,17 @@
 #   lens id `x` that comes first in the run. That can happen once per such finding: its next id is in the new form.
 #   1. A seen id on line N that shares a reading, or is numbered for LENS_ID. Two lenses named one finding two
 #      ways, and it keeps one id.
-#      A missing line matches every line: a call with no --line, or a --seen entry with no @LINE.
 #      On purpose: two real problems on the SAME line whose readings overlap merge into one id within a run. A
 #      shared reading on one line is almost always one finding that two lenses saw.
 #      A seen id on another line never matches: `env-var-missing` on line 3 and `var-missing` on line 9 share a
 #      reading and are two problems.
-#   2. A saved id that no seen id took: first a reading of LENS_ID that is a saved id, the longest file part cut
-#      first, so two saved ids that share a reading go to the same two findings whatever order the state file has.
-#      Then a saved id that shares a reading. The line is not compared, because lines move
+#   2. A saved id that shares a reading and that no seen id took. The line is not compared, because lines move
 #      between runs. So an id saved before this rule is never renamed.
 #      When no such saved id shares a reading: a saved id that is numbered for LENS_ID and that no seen id took. So
 #      an id that rule 3 or rule 4c printed on an earlier run is read back, also when the id that forced the number
 #      is gone. Without this the finding gets a new id and is posted a second time.
 #   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, the next reading that is
-#      free, and after the last reading the first one with `-2`, `-3` and so on. The reading with nothing cut is
-#      not used here when LENS_ID is or starts with the file slug: on a.ts, a second `a-x` is `a-x-2`, never `a-a-x`.
+#      free, and after the last reading the first one with `-2`, `-3` and so on.
 #   4. Only an answer of rule 3 is checked, and only when an --other id is the same text. Without this rule the two
 #      files' findings have one id: the review file keeps one of them and the other is lost (#5020). The first of
 #      these that no --other id and no seen id took is printed:
@@ -169,7 +164,6 @@ case "$cmd" in
       for part in "$whole" "$fs" "$noext" "$stem"; do
         [ -n "$part" ] || continue
         case "$1" in
-          "$part") printf '%s\n' "$fs" ;; # the file part and no problem
           "$part"-?*) printf '%s\n' "$fs-$(problem_form "${1#"$part"-}" "${2:-}")" ;;
         esac
       done
@@ -254,7 +248,7 @@ EOF2
         *@*) id="${entry%@*}" at="${entry##*@}" ;;
         *) id="$entry" at="" ;;
       esac
-      if { [ -z "$line" ] || [ -z "$at" ] || [ "$at" = "$line" ]; } && { shares "$id" || numbered "$id"; }; then printf '%s\n' "$id"; exit 0; fi
+      if [ -n "$line" ] && [ "$at" = "$line" ] && { shares "$id" || numbered "$id"; }; then printf '%s\n' "$id"; exit 0; fi
       taken="$taken$id
 "
     done <<EOF2
@@ -269,16 +263,6 @@ $1
       esac
       return 0
     }
-    while IFS= read -r r; do # a reading of mine that is a saved id, before any saved id that only shares one
-      case "
-$saved" in
-        *"
-$r
-"*) if free "$r"; then printf '%s\n' "$r"; exit 0; fi ;;
-      esac
-    done <<EOF2
-$mine
-EOF2
     while IFS= read -r known; do
       [ -n "$known" ] || continue
       if free "$known" && shares "$known"; then printf '%s\n' "$known"; exit 0; fi
@@ -294,9 +278,6 @@ EOF2
     first="${fresh%%
 *}" answer=""
     while IFS= read -r r; do
-      case "$lens" in
-        "$fs" | "$fs"-?*) [ "$r" != "$fs-$(problem_form "$lens" new)" ] || continue ;; # never a new id with the file slug twice
-      esac
       if free "$r"; then answer="$r"; break; fi
     done <<EOF2
 $fresh

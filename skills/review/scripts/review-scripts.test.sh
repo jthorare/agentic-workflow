@@ -349,42 +349,17 @@ got="$(fid id a.py a-missing-http --line 9 a-missing-http2 --seen a-missing-http
 if [ "$got" = a-missing-http ]; then ok; else bad "two problems on one line stay apart: got '$got'"; fi
 got="$(fid id a.py missing-http-2 a-missing-http-2)"
 if [ "$got" = a-missing-http-2 ]; then ok; else bad "old-form saved id is kept as it is: got '$got'"; fi
-# The nits of #5023.
-# A lens id that is only the file part names no problem: the file slug alone, not a doubled one.
-for c in "x.sh:x:x" "a.test.sh:a-test:a-test" "a.test.sh:a-test-sh:a-test" ".env.example:env:env-example"; do
-  p="${c%%:*}" rest="${c#*:}"
-  got="$(fid id "$p" "${rest%%:*}")"
-  if [ "$got" = "${rest#*:}" ]; then ok; else bad "lens id '${rest%%:*}' on '$p' is the file part only: got '$got'"; fi
-done
+# The nits of #5023 that main needs no matcher change for.
 got="$(fid id x.sh x x-x)"
 if [ "$got" = x-x ]; then ok; else bad "a doubled id saved by an older run is kept: got '$got'"; fi
-# A second finding whose lens id carries the file part gets -2, not the file part twice.
-got="$(fid id a.ts a-missing-null-check --line 50 --seen a-missing-null-check@10)"
-if [ "$got" = a-missing-null-check-2 ]; then ok; else bad "second finding with the file part: got '$got'"; fi
-# Two saved ids that share a reading go to the same two findings in either state file order.
-for saved in "a-a-missing-null-check a-missing-null-check" "a-missing-null-check a-a-missing-null-check"; do
-  # shellcheck disable=SC2086
-  first="$(fid id a.ts a-missing-null-check --line 10 $saved)"
-  # shellcheck disable=SC2086
-  got="$(fid id a.ts a-missing-null-check --line 50 $saved --seen "$first@10")"
-  if [ "$first" = a-missing-null-check ] && [ "$got" = a-a-missing-null-check ]; then ok; else bad "saved order '$saved': got '$first' and '$got'"; fi
-done
-# A missing line matches every line: no --line, or a --seen entry with no @line.
-got="$(fid id a.ts x --seen a-x@3)"
-if [ "$got" = a-x ]; then ok; else bad "--seen with no --line: got '$got'"; fi
-got="$(fid id a.ts x --line 3 --seen a-x)"
-if [ "$got" = a-x ]; then ok; else bad "--seen entry with no @line: got '$got'"; fi
 got="$(fid id a.ts x --line 4 --seen a-x@3)"
-if [ "$got" = a-x-2 ]; then ok; else bad "--seen on another line still gives -2: got '$got'"; fi
+if [ "$got" = a-x-2 ]; then ok; else bad "--seen on another line gives -2: got '$got'"; fi
 # SKILL.md's saved-id query drops a finding with no id, so the word `null` is never a saved id.
 expect_in_file "SKILL.md saved ids skip a missing id" "$HERE/../SKILL.md" "select(.path == \$p) | .id // empty'"
 printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.ts","id":"a-x"},{"path":"a.ts"},{"path":"a.ts","id":null},{"path":"b.ts","id":"b-y"}]}]}' >"$T/state.json"
 got="$(jq -r --arg p a.ts '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$T/state.json")"
 if [ "$got" = a-x ]; then ok; else bad "saved ids with a missing id: got '$got'"; fi
-# A second finding whose lens id is the file part alone gets -2, not the file slug twice.
-got="$(fid id x.sh x --line 5 --seen x@1)"
-if [ "$got" = x-2 ]; then ok; else bad "second finding with the file part only: got '$got'"; fi
-# An id saved before the file-part-only rule is never renamed: run 1 printed index-index and index-index-2.
+# Saved ids are kept on run 2: run 1 printed index-index and index-index-2.
 first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
 got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
 if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
