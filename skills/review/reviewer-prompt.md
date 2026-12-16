@@ -17,6 +17,7 @@ Read these files yourself. The orchestrator does not paste them.
 | Repo rules from the base commit (may be empty) | `{rules}` |
 | Recent review outcomes (may be empty) | `{learnings}` |
 | Captured evidence | {evidence} |
+| The code index's duplicate check (`none` outside the duplication lens) | {duplicates} |
 | Write your output here | `{output}` |
 
 {scope_note}
@@ -114,6 +115,7 @@ Write one JSON object to `{output}` with the Write tool:
 | `type` | `inline` with a path and line, `general` without |
 
 Add `investigation_needed` and `investigation_error` only for a candidate (above).
+Add `"from_index": true` only to a finding the duplication lens took from the code index; it keeps the index's `id`.
 
 ## Answer
 
