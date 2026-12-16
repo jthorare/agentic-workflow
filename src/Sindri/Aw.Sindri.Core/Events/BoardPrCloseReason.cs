@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>Why a closed PR may release worktrees (D14, CSO-M1): a fork's PR never does unless a worktree was bound to it by hand.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<BoardPrCloseReason>))]

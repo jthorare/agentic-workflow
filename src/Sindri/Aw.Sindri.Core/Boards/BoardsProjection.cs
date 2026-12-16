@@ -1,10 +1,10 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
 
-namespace Aw.Sindri.Core.Views;
+namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
 /// Folds the board, session-link and worktree events into the views.db 0018 views (boards spec, D13, D14): a pure fold a 'views rebuild' reproduces. An event for a card or

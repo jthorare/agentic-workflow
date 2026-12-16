@@ -25913,9 +25913,9 @@ Aw.Sindri.Core.Boards.BoardCardView.Sessions.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Worktrees.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.BoardCardView.Worktrees.init -> void
 Aw.Sindri.Core.Boards.BoardPr
-Aw.Sindri.Core.Boards.BoardPrCloseReason
-Aw.Sindri.Core.Boards.BoardPrCloseReason.Binding = 0 -> Aw.Sindri.Core.Boards.BoardPrCloseReason
-Aw.Sindri.Core.Boards.BoardPrCloseReason.SameRepo = 1 -> Aw.Sindri.Core.Boards.BoardPrCloseReason
+Aw.Sindri.Core.Events.BoardPrCloseReason
+Aw.Sindri.Core.Events.BoardPrCloseReason.Binding = 0 -> Aw.Sindri.Core.Events.BoardPrCloseReason
+Aw.Sindri.Core.Events.BoardPrCloseReason.SameRepo = 1 -> Aw.Sindri.Core.Events.BoardPrCloseReason
 Aw.Sindri.Core.Boards.BoardPrCloseRules
 Aw.Sindri.Core.Boards.BoardPrOnlyCard
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.<Clone>$() -> Aw.Sindri.Core.Boards.BoardPrOnlyCard!
@@ -26118,14 +26118,14 @@ Aw.Sindri.Core.Events.BoardEventPublic.Deconstruct(out string? Board, out string
 Aw.Sindri.Core.Events.BoardEventPublic.Equals(Aw.Sindri.Core.Events.BoardEventPublic? other) -> bool
 Aw.Sindri.Core.Events.BoardPrClosed
 Aw.Sindri.Core.Events.BoardPrClosed.<Clone>$() -> Aw.Sindri.Core.Events.BoardPrClosed!
-Aw.Sindri.Core.Events.BoardPrClosed.BoardPrClosed(string! Pr, bool? Merged, Aw.Sindri.Core.Boards.BoardPrCloseReason Reason, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.WorktreeId>! Worktrees) -> void
-Aw.Sindri.Core.Events.BoardPrClosed.Deconstruct(out string! Pr, out bool? Merged, out Aw.Sindri.Core.Boards.BoardPrCloseReason Reason, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.WorktreeId>! Worktrees) -> void
+Aw.Sindri.Core.Events.BoardPrClosed.BoardPrClosed(string! Pr, bool? Merged, Aw.Sindri.Core.Events.BoardPrCloseReason Reason, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.WorktreeId>! Worktrees) -> void
+Aw.Sindri.Core.Events.BoardPrClosed.Deconstruct(out string! Pr, out bool? Merged, out Aw.Sindri.Core.Events.BoardPrCloseReason Reason, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.WorktreeId>! Worktrees) -> void
 Aw.Sindri.Core.Events.BoardPrClosed.Equals(Aw.Sindri.Core.Events.BoardPrClosed? other) -> bool
 Aw.Sindri.Core.Events.BoardPrClosed.Merged.get -> bool?
 Aw.Sindri.Core.Events.BoardPrClosed.Merged.init -> void
 Aw.Sindri.Core.Events.BoardPrClosed.Pr.get -> string!
 Aw.Sindri.Core.Events.BoardPrClosed.Pr.init -> void
-Aw.Sindri.Core.Events.BoardPrClosed.Reason.get -> Aw.Sindri.Core.Boards.BoardPrCloseReason
+Aw.Sindri.Core.Events.BoardPrClosed.Reason.get -> Aw.Sindri.Core.Events.BoardPrCloseReason
 Aw.Sindri.Core.Events.BoardPrClosed.Reason.init -> void
 Aw.Sindri.Core.Events.BoardPrClosed.Worktrees.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.WorktreeId>!
 Aw.Sindri.Core.Events.BoardPrClosed.Worktrees.init -> void
