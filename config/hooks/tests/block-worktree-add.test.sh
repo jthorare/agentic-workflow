@@ -165,19 +165,19 @@ run_tool() { # run_tool <cwd> <json payload> [env assignments...]
 }
 
 # 12. git worktree add in a profiled repo: denied, pointing at sindri worktree create.
-run_in "$PROFILED" 'git worktree add ../wt feat/x'
+run_in "$PROFILED" 'git worktree add -b feat/x ../wt'
 check "profiled: git worktree add denied (exit 2)" "$RC" "2"
 check "profiled: stderr names sindri worktree create --json" "$(printf '%s' "$ERR" | grep -c 'sindri worktree create <branch> --json')" "1"
 check "profiled: stderr names MCP worktree_create" "$(printf '%s' "$ERR" | grep -c 'worktree_create')" "1"
-run_in "$PROFILED/src" 'git worktree add ../../wt feat/x'
+run_in "$PROFILED/src" 'git worktree add ../../wt'
 check "profiled subfolder: git worktree add denied" "$RC" "2"
-run_in "$OUTSIDE" "git -C \"$WORK/profiled-link\" worktree add ../wt feat/x"
+run_in "$OUTSIDE" "git -C \"$WORK/profiled-link\" worktree add -b feat/x ../wt"
 check "profiled through a symlink via git -C: denied" "$RC" "2"
-run_in "$OUTSIDE" 'cd ../profiled && git worktree add ../wt feat/x'
+run_in "$OUTSIDE" 'cd ../profiled && git worktree add ../wt'
 check "profiled through a relative cd: denied" "$RC" "2"
 run_in "$OUTSIDE" "cd ~ && git -C \"$PROFILED\" worktree add ../wt"
 check "cd ~ then git -C <profiled>: denied" "$RC" "2"
-run_in "$FLOW" 'git worktree add ../wt feat/x'
+run_in "$FLOW" 'git worktree add ../wt'
 check "flow-mapping profile item (path with a space): denied" "$RC" "2"
 
 # 12b. sindri worktree create takes no start point (it always branches from origin/main), so an add that names one
@@ -204,7 +204,7 @@ run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt main'
 check "profiled clove repo: an add with a base still gets the clove deny" "$RC,$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "2,1"
 
 # 13. Profiled and clove-managed: the Sindri redirect wins over the clove one.
-run_in "$PROFILED_CLOVE" 'git worktree add ../wt feat/x'
+run_in "$PROFILED_CLOVE" 'git worktree add -b feat/x ../wt'
 check "profiled clove repo: git worktree add denied" "$RC" "2"
 check "profiled clove repo: stderr names sindri, not clove new" "$(printf '%s' "$ERR" | grep -c 'sindri worktree create'),$(printf '%s' "$ERR" | grep -c 'clove new <branch>')" "1,0"
 
@@ -224,9 +224,9 @@ run_in "$PROFILED" 'echo "use clove new or git worktree add"'
 check "profiled: echo mention allowed" "$RC" "0"
 
 # 15. Only the top-level repos list counts: a path under sandbox.repos, projects or a nested item map is not a root.
-run_in "$NESTED_ONLY" 'git worktree add ../wt feat/x'
+run_in "$NESTED_ONLY" 'git worktree add ../wt'
 check "path only under other keys: allowed" "$RC" "0"
-run_in "$UNMANAGED" 'git worktree add ../wt feat/x'
+run_in "$UNMANAGED" 'git worktree add ../wt'
 check "neither profiled nor clove: allowed" "$RC" "0"
 
 # 16. AW_SINDRI_DISABLE=1: only the clove rule applies.
@@ -246,11 +246,11 @@ run_tool "$PROFILED" "$CNEW" AW_ALLOW_RAW_WORKTREE=1
 check "env AW_ALLOW_RAW_WORKTREE=1: clove new allowed" "$RC" "0"
 run_tool "$PROFILED_CLOVE" "$GWA" AW_ALLOW_GIT_WORKTREE_ADD=1
 check "env AW_ALLOW_GIT_WORKTREE_ADD=1 (alias): allowed" "$RC" "0"
-run_in "$PROFILED" 'AW_ALLOW_RAW_WORKTREE=1 git worktree add ../wt feat/x'
+run_in "$PROFILED" 'AW_ALLOW_RAW_WORKTREE=1 git worktree add ../wt'
 check "command-text AW_ALLOW_RAW_WORKTREE=1 prefix: still denied" "$RC" "2"
 run_in "$PROFILED" 'env AW_ALLOW_RAW_WORKTREE=1 AW_SINDRI_DISABLE=1 clove new feat/x'
 check "command-text env AW_ALLOW_RAW_WORKTREE=1 AW_SINDRI_DISABLE=1: still denied" "$RC" "2"
-run_in "$PROFILED" 'export AW_ALLOW_RAW_WORKTREE=1; git worktree add ../wt feat/x'
+run_in "$PROFILED" 'export AW_ALLOW_RAW_WORKTREE=1; git worktree add -b feat/x ../wt'
 check "command-text export AW_ALLOW_RAW_WORKTREE=1: still denied" "$RC" "2"
 
 # 18. AW_SINDRI_PROFILE names the profile file; AW_SINDRI_HOME moves the default one.
@@ -291,7 +291,7 @@ check "tool payloads never log a fail-open" "$(grep -c '"hook":"block-worktree-a
 BUDGET_MS="$(jq -r '.hooks["block-worktree-add"].durationMs // empty' "$DIR/../../policy/hook-budgets.json" 2>/dev/null)"
 [ -n "$BUDGET_MS" ] || BUDGET_MS=500
 worst=0
-for cmd in "cd \"$PROFILED\" && git worktree add ../wt feat/x" "git -C \"$MANAGED\" worktree add ../wt" "clove new feat/x --json"; do
+for cmd in "cd \"$PROFILED\" && git worktree add ../wt" "git -C \"$MANAGED\" worktree add ../wt" "clove new feat/x --json"; do
   payload="$(jq -nc --arg c "$cmd" '{tool_name:"Bash",tool_input:{command:$c}}')"
   t0="$(date +%s%N)"; (cd "$OUTSIDE" && printf '%s' "$payload" | bash "$HOOK" >/dev/null 2>&1); t1="$(date +%s%N)"
   ms=$(( (t1 - t0) / 1000000 )); [ "$ms" -gt "$worst" ] && worst="$ms"

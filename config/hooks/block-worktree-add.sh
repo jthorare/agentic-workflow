@@ -149,7 +149,7 @@ fi
 
 # Judge only real `git ... worktree add` and `clove ... new` invocations (same heredoc/quote/wrapper sanitizer as
 # block-push-main.sh). Tracks `cd <dir>` across chained commands and `git -C <dir>` / `clove -C <dir>` global options,
-# emitting "<git|clove><TAB><effective target dir>" per match.
+# emitting "<git|clove><TAB><effective target dir>[<TAB>base]" per match ("base": the add names a start point).
 FLAT=$(printf '%s\n' "$COMMAND" | awk '
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; acc = "" }
 {
@@ -268,7 +268,17 @@ function join_path(base, next_p) {
       break
     }
     if (idx + 1 <= nt && T[idx] == "worktree" && T[idx + 1] == "add") {
-      print "git\t" dir
+      # Count the positional words after `add`: <path> [<commit-ish>]. -b, -B and --reason take the next word as
+      # their value unless it is stuck on (-bname, --reason=x); everything after `--` is positional.
+      npos = 0; endopts = 0
+      for (a = idx + 2; a <= nt; a++) {
+        tok = T[a]
+        if (!endopts && tok == "--") { endopts = 1; continue }
+        if (!endopts && (tok == "-b" || tok == "-B" || tok == "--reason")) { a++; continue }
+        if (!endopts && tok ~ /^-/) continue
+        npos++
+      }
+      print "git\t" dir "\t" (npos >= 2 ? "base" : "")
     }
   }
 }')
@@ -278,10 +288,14 @@ function join_path(base, next_p) {
 HAVE_CLOVE=0
 command -v clove >/dev/null 2>&1 && HAVE_CLOVE=1
 
-while IFS=$'\t' read -r kind target; do
+# Known limit: `sindri worktree create` takes no start point and always branches from origin/main, so a profiled
+# `git worktree add <path> <commit-ish>` (with or without -b/-B/--detach) is let through: bugFixOrchestrator's attempt
+# trees need their baseline commit. Only an add sindri can replace (no start point) is denied. A `--base <ref>` on
+# `sindri worktree create` lifts this; then deny these too.
+while IFS=$'\t' read -r kind target base; do
   [ -n "$target" ] || continue
   dir="$(resolve_dir "$target")" || continue
-  if profiled "$dir"; then
+  if [ "$base" != base ] && profiled "$dir"; then
     if [ "$kind" = clove ]; then sindri_deny "do not run \`clove new\` directly" "$dir"; fi
     sindri_deny "do not run \`git worktree add\`" "$dir"
   fi
