@@ -16,10 +16,12 @@
 #
 # id PATH LENS_ID [SAVED_ID...] prints the id to store for a lens finding on PATH.
 #   The problem part is LENS_ID, slugged by step 3, minus the file part the lens put in front of it. A lens may have
-#   read "file name" three ways, so the longest match of these is cut: the whole name slugged (a-test-sh), the file
-#   slug (a-test), the name up to its first `.` (a). No match: the whole LENS_ID is the problem part.
+#   read "file name" several ways, so the longest match of these is cut: the whole name slugged (a-test-sh), the file
+#   slug (a-test), the name up to its first `.` (a). A dotfile is read without its leading dot, and one more way:
+#   without its last extension. `.eslintrc.json` is cut as eslintrc-json or eslintrc, `.env.example` as env-example
+#   or env. No match: the whole LENS_ID is the problem part.
 #   The answer is <file-slug>-<problem>. SAVED_ID are the ids the state file already holds for PATH. One of them that
-#   is the same problem behind any of the three file parts is printed as it is, so an id saved before this rule is
+#   is the same problem behind any of these file parts is printed as it is, so an id saved before this rule is
 #   never renamed and the re-run still matches it.
 #
 # Exit: 0 printed, 2 usage.
@@ -62,17 +64,25 @@ case "$cmd" in
     name="$(base_name "$path")"
     fs="$(file_slug "$path")"
     whole="$(slug "$name")"
-    stem="$(slug "${name%%.*}")"
-    # Longest first: `whole` starts with `fs`, and `fs` starts with `stem`.
+    noext=""
+    case "$name" in
+      .*) # A dotfile: the leading dot is not an extension cut. `.a.b.c` gives a-b-c, a-b and a.
+        bare="${name#.}"
+        noext="$(slug "${bare%.*}")"
+        stem="$(slug "${bare%%.*}")"
+        ;;
+      *) stem="$(slug "${name%%.*}")" ;;
+    esac
+    # Longest first: `whole` starts with `fs`, `fs` with `noext` (a dotfile only) and `noext` with `stem`.
     problem="$lens"
-    for part in "$whole" "$fs" "$stem"; do
+    for part in "$whole" "$fs" "$noext" "$stem"; do
       [ -n "$part" ] || continue
       case "$lens" in
         "$part"-?*) problem="${lens#"$part"-}"; break ;;
       esac
     done
     for saved in "$@"; do
-      for part in "$whole" "$fs" "$stem"; do
+      for part in "$whole" "$fs" "$noext" "$stem"; do
         if [ -n "$part" ] && [ "$saved" = "$part-$problem" ]; then echo "$saved"; exit 0; fi
       done
     done

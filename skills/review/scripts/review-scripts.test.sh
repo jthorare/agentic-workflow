@@ -224,6 +224,17 @@ got="$(fid id tests/skills-py39.test.sh skills-py39-test-mapfile-bash32 other-fi
 if [ "$got" = skills-py39-test-sh-mapfile-bash32 ]; then ok; else bad "saved id with the same problem is kept: got '$got'"; fi
 got="$(fid id tests/skills-py39.test.sh skills-py39-mapfile-bash32 skills-py39-test-sh-unquoted-var reminders-mapfile-bash32)"
 if [ "$got" = skills-py39-test-mapfile-bash32 ]; then ok; else bad "saved ids of another problem or file are not reused: got '$got'"; fi
+# A dotfile with an extension: the lens may also name it without that extension (eslintrc, env). Still one id.
+for lens in eslintrc-unknown-rule eslintrc-json-unknown-rule unknown-rule; do
+  got="$(fid id .eslintrc.json "$lens")"
+  if [ "$got" = eslintrc-json-unknown-rule ]; then ok; else bad "dotfile id from '$lens': got '$got'"; fi
+done
+got="$(fid id .env.example env-secret-committed)"
+if [ "$got" = env-example-secret-committed ]; then ok; else bad "dotfile id from 'env-secret-committed': got '$got'"; fi
+got="$(fid id .env.example env-example-secret-committed env-secret-committed)"
+if [ "$got" = env-secret-committed ]; then ok; else bad "dotfile saved id without the extension is kept: got '$got'"; fi
+got="$(fid id .gitignore gitignore-stale-entry)"
+if [ "$got" = gitignore-stale-entry ]; then ok; else bad "dotfile with no extension: got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?
