@@ -88,7 +88,8 @@ test_planted_constructs_are_caught() {
 
 test_skill_scripts_parse_as_39() {
   local files=()
-  mapfile -t files < <(git -C "$ROOT" ls-files 'skills/*.py' 'bootstrap/*.py')
+  local f
+  while IFS= read -r f; do files+=("$f"); done < <(git -C "$ROOT" ls-files 'skills/*.py' 'bootstrap/*.py')
   [ "${#files[@]}" -gt 0 ] || fail "no .py files found under skills/ or bootstrap/"
   local out
   out="$(cd "$ROOT" && check "${files[@]}" 2>&1)" || fail "3.10+ syntax in skill scripts:
