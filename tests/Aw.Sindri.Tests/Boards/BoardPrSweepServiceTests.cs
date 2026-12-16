@@ -12,8 +12,9 @@ using Aw.Sindri.Tests.Views;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// The 'board-pr-sweep' service (D14): a tracked worktree bound to a PR that left the open records turns reclaimable through one 'board.pr.closed'; a PR still open, a repo the
-/// GitHub source doesn't read, or a source that can't be trusted yet closes nothing; a replayed pass writes nothing twice.
+/// The 'board-pr-sweep' service (D14) over a set answer of the index: a tracked worktree bound to a PR the index says closed turns reclaimable through one 'board.pr.closed'; a PR
+/// the index doesn't name, or an index that can't answer, closes nothing; a replayed pass writes nothing twice. What the index itself answers over Context's stored records (no
+/// record, a failing source) is <see cref="ContextOpenPrIndexTests"/>.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class BoardPrSweepServiceTests
@@ -32,18 +33,19 @@ public sealed class BoardPrSweepServiceTests
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(WorktreeId.From(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
 
     [Fact]
-    public async Task A_bound_pr_that_left_the_open_records_makes_its_worktree_reclaimable_once()
+    public async Task A_bound_pr_the_index_says_merged_makes_its_worktree_reclaimable_once()
     {
         await Track("a", Pr);
         await Track("b", "jthorare/agentic-workflow#43");
         await Track("c", pr: null);
-        _index.Answer(open: ["jthorare/agentic-workflow#43"]);
+        _index.Answer((Pr, Merged: true));
 
         var first = await Tick();
         var second = await Tick();
 
         var closed = Assert.Single(await Closed());
-        Assert.Equal((Pr, BoardPrCloseReason.Binding, null), (closed.Pr, closed.Reason, closed.Merged));
+        Assert.Equal((Pr, BoardPrCloseReason.Binding, true), (closed.Pr, closed.Reason, closed.Merged));
+        Assert.Equal([Pr, "jthorare/agentic-workflow#43"], _index.Asked.Order(StringComparer.Ordinal), StringComparer.Ordinal);   // only the bound PRs are asked about
         Assert.Equal(["a"], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
         Assert.False(first.Idle);
         Assert.True(second.Idle);   // 'a' is reclaimable now, so the next pass has nothing to release
@@ -52,10 +54,11 @@ public sealed class BoardPrSweepServiceTests
     }
 
     [Fact]
-    public async Task A_repo_the_github_source_does_not_read_closes_nothing()
+    public async Task A_bound_pr_the_index_does_not_name_closes_nothing()
     {
         await Track("a", "someone/else#1", repo: "someone/else");
-        _index.Answer(open: []);
+        await Track("b", Pr);
+        _index.Answer();
 
         _ = await Tick();
 
@@ -63,7 +66,7 @@ public sealed class BoardPrSweepServiceTests
     }
 
     [Fact]
-    public async Task A_source_that_is_down_or_not_fully_read_closes_nothing_and_no_bound_worktree_skips_the_read()
+    public async Task An_index_that_cannot_answer_closes_nothing_and_no_bound_worktree_skips_the_read()
     {
         await Track("c", pr: null);
         _ = await Tick();
@@ -111,20 +114,23 @@ public sealed class BoardPrSweepServiceTests
 
     private sealed class Index : IOpenPrIndex
     {
-        private Result<OpenPrSnapshot?> _answer = Results.Success<OpenPrSnapshot?>(value: null);
+        private Result<IReadOnlyDictionary<string, bool>?> _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
 
         public int Reads { get; private set; }
 
-        public void Answer(IReadOnlyList<string> open) =>
-            _answer = new OpenPrSnapshot(open.ToHashSet(StringComparer.Ordinal), new HashSet<string>([BoardPulls.Repo], StringComparer.Ordinal));
+        public IReadOnlyList<string> Asked { get; private set; } = [];
 
-        public void Untrusted() => _answer = Results.Success<OpenPrSnapshot?>(value: null);
+        public void Answer(params (string Pr, bool Merged)[] closed) =>
+            _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(closed.ToDictionary(static c => c.Pr, static c => c.Merged, StringComparer.Ordinal));
+
+        public void Untrusted() => _answer = Results.Success<IReadOnlyDictionary<string, bool>?>(value: null);
 
         public void Fail(Error error) => _answer = error;
 
-        public ValueTask<Result<OpenPrSnapshot?>> Read(CancellationToken cancellationToken)
+        public ValueTask<Result<IReadOnlyDictionary<string, bool>?>> Closed(IReadOnlyList<string> prs, CancellationToken cancellationToken)
         {
             Reads++;
+            Asked = prs;
             return ValueTask.FromResult(_answer);
         }
     }
