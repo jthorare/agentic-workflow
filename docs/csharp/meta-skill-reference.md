@@ -207,7 +207,24 @@ Merges, owner decisions, lane maps and kills are logged by the CLI. For anything
 
 When `gate.mode` is `ci` in the team config, step 2 changes: `aw-meta gate-run N` runs nothing on this box. It reads the pull request's required checks, review decision and merge state from GitHub and records the answer against the head sha. It passes only when every required check is green, the review is `APPROVED` and the merge state is `CLEAN`; a pending check is a fail (`pending`), so run it again once CI finishes. **Skip every `meta-gate-reserve` step**: no gate tree is built and no heavy slot is taken. Skip step 3 (there are no local test reds to rerun; a red required check goes back to the lane). Then `aw-meta merge-check N` and `aw-meta merge-run N` as before: `merge-check` needs a passing CI record at the head the pull request has now, so a push after `gate-run` means run it again. If `gate-run` refuses with `AW-META-024` (`no required checks on <base>`), the base has no branch protection: ask the owner, never merge on it. `queue-gate` (the train) is a local gate and does not apply.
 
-A red required check, an unresolved bot review thread or a `QUEUE OUT #N` line goes back to the lane. Send it the check name and reason as printed, plus `ACTION: run /prChampion <N>`. Then wait for a new `ready #N <sha>`: `gate-run` on the same head gives the same red. With every check green and only `review` failing, the pull request waits on an outside reviewer. The lane stacks the next stage on its branch (at most 4 open in a stack), and the owner gets no approve question. The skill's "Stack ahead" rule has the messages.
+### A red check goes to the lane's `/prChampion`
+
+Run `gate-run N` again only for a pending check. Each of these goes back to the owning lane instead:
+
+- a red required check (`FAILURE (fail)` on its row)
+- an unresolved review thread from a bot
+- a `QUEUE OUT #N` line from the watch or `merge-run`
+
+Send the lane the check name and reason exactly as the CLI printed them, plus `ACTION: run /prChampion <N>`. Don't run `gate-run` on the same head again: it gives the same red. The lane fixes the PR and sends a new `ready #N <sha>`; gate that head.
+
+### Stack ahead while an outside review is pending
+
+Some pull requests are CI-green and wait only on a review the owner can't give: a requested team or codeowner from outside the team. `gate-run` shows this as every check green and only `review` failing.
+
+- Don't ask the owner to approve it. The review request is all the owner can do.
+- Don't let the lane idle until it merges. Send it `ACTION: #N waits on an outside review. Branch off its head and build the next stage; open that PR on #N's branch.`
+- Cap a stack at 4 open pull requests. At the cap, tell the lane to pause new stages and land the bottom of the stack first.
+- Ask the owner only when the stack should collapse into one merge.
 
 ## Gating several ready pull requests as a train
 
