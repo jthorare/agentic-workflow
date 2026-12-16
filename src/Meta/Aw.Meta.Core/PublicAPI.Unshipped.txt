@@ -3459,3 +3459,25 @@ override Aw.Meta.Core.Watch.PrReview.GetHashCode() -> int
 override Aw.Meta.Core.Watch.PrReview.ToString() -> string!
 static Aw.Meta.Core.Watch.PrReview.operator !=(Aw.Meta.Core.Watch.PrReview? left, Aw.Meta.Core.Watch.PrReview? right) -> bool
 static Aw.Meta.Core.Watch.PrReview.operator ==(Aw.Meta.Core.Watch.PrReview? left, Aw.Meta.Core.Watch.PrReview? right) -> bool
+const Aw.Meta.Core.Config.IdleConfig.Off = "off" -> string!
+Aw.Meta.Core.Config.IdleConfig.IdleConfig(string? default = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? lanes = null, int escalateAfter = 2, System.Collections.Generic.IReadOnlyList<string!>? remote = null) -> void
+Aw.Meta.Core.Config.IdleConfig.Default.get -> string!
+Aw.Meta.Core.Config.IdleConfig.Default.init -> void
+Aw.Meta.Core.Config.IdleConfig.Lanes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Meta.Core.Config.IdleConfig.Lanes.init -> void
+Aw.Meta.Core.Config.IdleConfig.EscalateAfter.get -> int
+Aw.Meta.Core.Config.IdleConfig.EscalateAfter.init -> void
+Aw.Meta.Core.Config.IdleConfig.Remote.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Meta.Core.Config.IdleConfig.Remote.init -> void
+Aw.Meta.Core.Config.IdleConfig.Limit(string! lane) -> System.TimeSpan?
+Aw.Meta.Core.Config.IdleConfig.IsRemote(string! lane) -> bool
+Aw.Meta.Core.Config.IdleConfig.<Clone>$() -> Aw.Meta.Core.Config.IdleConfig!
+Aw.Meta.Core.Config.IdleConfig.Equals(Aw.Meta.Core.Config.IdleConfig? other) -> bool
+Aw.Meta.Core.Config.IdleConfig
+override Aw.Meta.Core.Config.IdleConfig.Equals(object? obj) -> bool
+override Aw.Meta.Core.Config.IdleConfig.GetHashCode() -> int
+override Aw.Meta.Core.Config.IdleConfig.ToString() -> string!
+static Aw.Meta.Core.Config.IdleConfig.operator !=(Aw.Meta.Core.Config.IdleConfig? left, Aw.Meta.Core.Config.IdleConfig? right) -> bool
+static Aw.Meta.Core.Config.IdleConfig.operator ==(Aw.Meta.Core.Config.IdleConfig? left, Aw.Meta.Core.Config.IdleConfig? right) -> bool
+Aw.Meta.Core.Config.TeamConfig.Idle.get -> Aw.Meta.Core.Config.IdleConfig!
+Aw.Meta.Core.Config.TeamConfig.Idle.init -> void
