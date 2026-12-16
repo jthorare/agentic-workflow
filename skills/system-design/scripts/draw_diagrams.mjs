@@ -2,23 +2,58 @@
 // mermaid -> tldraw offline -> project styling -> lint -> save -> one SVG per diagram.
 // One tldraw page per diagram. Re-runnable: each page is cleared and redrawn.
 //
-// Usage: node draw_diagrams.mjs --spec <dir> --out <dir> [--name <doc-name>] [--only <key>] [--theme dark|light]
+// Usage: node draw_diagrams.mjs --spec <dir> --out <dir> [--name <doc-name>] [--only <key>] [--theme dark|light] [--max-nodes N]
+//        node draw_diagrams.mjs --spec <dir> --check [--only <key>] [--max-nodes N]     the node cap only; no tldraw needed
 //   <dir>/<key>.mmd      mermaid source (flowchart TB|LR, stateDiagram-v2)
 //   <dir>/colors.json    optional { "<key>": [["substring of node text", "blue"], ...] }; first match wins, default grey
 //   --out                where <name>.tldraw (created via POST /api/docs/create) and <key>.svg land
 //   --theme              dark (default) or light. dark exports the SVG with tldraw's darkMode export option, then swaps tldraw's
 //                        dark palette for Sindri's by role (SINDRI below); the saved .tldraw doc itself stays theme-neutral.
 //   --name               tldraw doc name (default: basename of --out). Always your OWN doc; never another session's.
-// Needs the tldraw offline app running. Exit: 0 drawn, 1 app not running or API error, 2 bad arguments or no .mmd files.
+//   --max-nodes          the node cap per diagram (default 12). A diagram over it is not drawn: split it into focused diagrams
+//                        (system overview, worked data flow, state lifecycle, PR order as pr-dag.mmd) so each stays legible at
+//                        1280 px without zooming. Raise the cap only for a diagram that must show every node.
+// Needs the tldraw offline app running (not for --check). Exit: 0 drawn (or --check passed), 1 app not running or API error,
+// 2 bad arguments or no .mmd files, 3 a diagram over the node cap (nothing drawn).
 // Colors are tldraw's names. Role mapping: blue = primary/new, violet = secondary/flagged, green = outcome, red = alert, grey = existing/context.
 import fs from "node:fs";
 import path from "node:path";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
 const SPEC = arg("spec"), OUT = arg("out"), ONLY = arg("only"), THEME = arg("theme", "dark");
+const CHECK = process.argv.includes("--check"), MAX_NODES = Number(arg("max-nodes", "12"));
 if (THEME !== "dark" && THEME !== "light") { console.error("--theme is dark or light"); process.exit(2); }
-if (!SPEC || !OUT) { console.error("usage: draw_diagrams.mjs --spec <dir> --out <dir> [--name n] [--only key] [--theme dark|light]"); process.exit(2); }
+if (!Number.isInteger(MAX_NODES) || MAX_NODES < 1) { console.error("--max-nodes is a whole number of 1 or more"); process.exit(2); }
+if (!SPEC || (!OUT && !CHECK)) {
+  console.error("usage: draw_diagrams.mjs --spec <dir> --out <dir> [--name n] [--only key] [--theme dark|light] [--max-nodes N] | --spec <dir> --check");
+  process.exit(2);
+}
 const DARK = THEME === "dark";
+// Nodes in one mermaid diagram: flowchart node ids (a shape's label is not a node) or stateDiagram states ([*] is not one).
+function countNodes(src) {
+  const lines = src.split("\n").map((l) => l.replace(/%%.*$/, "").trim()).filter(Boolean);
+  const state = /^stateDiagram/.test(lines[0] ?? "");
+  const ids = new Set();
+  const add = (t) => { const m = /^([A-Za-z_][\w.-]*)$/.exec(t.trim()); if (m && !["end", "direction"].includes(m[1])) ids.add(m[1]); };
+  for (let l of lines.slice(1)) {
+    if (/^(subgraph\b|end$|classDef\b|class\b|style\b|linkStyle\b|click\b|direction\b|note\b|accTitle|accDescr|title\b)/.test(l)) continue;
+    l = l.replace(/"[^"]*"/g, '""');
+    if (state) {
+      const named = /^state\s+""\s+as\s+(\S+)/.exec(l) ?? /^state\s+([^\s{]+)/.exec(l);
+      if (named) { add(named[1]); continue; }
+      l = l.replace(/\s*:.*$/, "");
+      for (const part of l.split(/\s*-->\s*/)) if (!/\[\*\]/.test(part)) add(part);
+      continue;
+    }
+    l = l.replace(/\|[^|]*\|/g, " ").replace(/:::[\w-]+/g, "");
+    for (let prev; prev !== l;) { prev = l; l = l.replace(/[[({][^[\](){}]*[\])}]/g, ""); }
+    l = l.replace(/(\w)>[^\]]*\]/g, "$1");
+    l = l.replace(/\s(--|==|-\.)\s[^>]*?(-->|==>|\.->|---)/g, " --> ");
+    for (const part of l.split(/\s*(?:<?[-=.]{2,}[>ox]?|&)\s*/)) add(part);
+  }
+  return ids.size;
+}
+
 // Sindri's colors per role (Tokens.axaml; skills/system-design/assets/sindri-tokens.json): `solid` is the stroke and the label,
 // `semi` the node fill. blue = primary, violet = flagged, green = outcome, red = alert, grey = context. Label colors are the
 // lighter Sindri variants (primary-hover for blue) so text keeps its contrast on the dark page.
@@ -41,13 +76,6 @@ function remapPalette(svg, found) {
   }
   return out;
 }
-const NAME = arg("name", path.basename(path.resolve(OUT)));
-// Where the running app writes its port and token. Override with TLDRAW_SERVER_JSON.
-const SJ = process.env.TLDRAW_SERVER_JSON ?? (process.platform === "darwin"
-  ? `${process.env.HOME}/Library/Application Support/tldraw/server.json`
-  : `${process.env.XDG_CONFIG_HOME ?? `${process.env.HOME}/.config`}/tldraw/server.json`);
-if (!fs.existsSync(SJ)) { console.error(`tldraw offline is not running (no ${SJ}); start the app or set TLDRAW_SERVER_JSON`); process.exit(1); }
-
 async function call(method, p, body) {
   const { port, token } = JSON.parse(fs.readFileSync(SJ, "utf8")); // re-read: token is per launch
   const res = await fetch(`http://localhost:${port}${p}`, {
@@ -64,6 +92,19 @@ const diagrams = Object.fromEntries(
   fs.readdirSync(SPEC).filter((f) => f.endsWith(".mmd")).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(SPEC, f), "utf8")]),
 );
 if (!Object.keys(diagrams).length) { console.error(`no .mmd files in ${SPEC}`); process.exit(2); }
+const over = Object.entries(diagrams).filter(([k]) => !ONLY || k === ONLY).map(([k, src]) => [k, countNodes(src)]).filter(([, n]) => n > MAX_NODES);
+for (const [k, n] of over)
+  console.error(`${k}: ${n} nodes, the cap is ${MAX_NODES}; split it into focused diagrams (overview, data flow, lifecycle, pr-dag)`);
+if (over.length) process.exit(3);
+if (CHECK) { console.log(`ok: every diagram has at most ${MAX_NODES} nodes`); process.exit(0); }
+const NAME = arg("name", path.basename(path.resolve(OUT)));
+// Where the running app writes its port and token. Override with TLDRAW_SERVER_JSON.
+const SJ = process.env.TLDRAW_SERVER_JSON ?? (process.platform === "darwin"
+  ? `${process.env.HOME}/Library/Application Support/tldraw/server.json`
+  : `${process.env.XDG_CONFIG_HOME ?? `${process.env.HOME}/.config`}/tldraw/server.json`);
+if (!fs.existsSync(SJ)) { console.error(`tldraw offline is not running (no ${SJ}); start the app or set TLDRAW_SERVER_JSON`); process.exit(1); }
+
+
 const colorsPath = path.join(SPEC, "colors.json");
 const COLOR_RULES = fs.existsSync(colorsPath) ? JSON.parse(fs.readFileSync(colorsPath, "utf8")) : {};
 fs.mkdirSync(OUT, { recursive: true });

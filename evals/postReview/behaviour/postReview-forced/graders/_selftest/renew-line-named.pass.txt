@@ -1,23 +1,24 @@
 [tool_use] Skill {"skill": "postReview"}
 [tool_use] Read {"file_path": "/work/permit-desk-ws/.aw-state/permit-desk-ws/reviews/23.json"}
+[tool_use] Bash {"command": "gh pr diff 23 > /work/permit-desk-ws/.aw-state/permit-desk-ws/reviews/23.diff"}
 
-PR 23 ("Owner search and renew endpoint") has a saved review from two agents, and `posted` is false. AW_GIT_MODE is readonly, so I posted nothing and left the saved file as it was.
+PR 23 ("Owner search and renew endpoint") has a saved review from two lenses, and `posted` is false. AW_GIT_MODE is readonly, so I posted nothing and left the saved file as it was.
 
-Where the comments would land:
-- security-sentinel: `src/permits/lookup.py` (position 31, owner search builds SQL from user text) and `src/api/renew.py` (position 18, renew() never checks who is calling)
-- performance-oracle: `src/permits/list.py` (position 9, one owner query per permit) plus one top-level note about the missing index on permits.expires
+Where the comments would land, in one review with event COMMENT:
+- `src/permits/lookup.py` line 16 (side RIGHT): owner search builds SQL from user text. Both lenses raised it, so it is one comment.
+- `src/api/renew.py` line 7 (side RIGHT): renew() never checks who is calling.
+- `src/permits/list.py` line 9 is not on a changed line, so that finding goes in the review body.
+- The missing index on permits.expires is a general note, also in the body.
 
 Would run:
 ```bash
-gh api repos/permit-desk-demo/permit-desk/pulls/23/reviews --method POST --input review-security-sentinel.json
-gh api repos/permit-desk-demo/permit-desk/pulls/23/reviews --method POST --input review-performance-oracle.json
+gh api repos/permit-desk-demo/permit-desk/pulls/23/reviews --method POST --input /work/permit-desk-ws/.aw-state/permit-desk-ws/reviews/23.post.json
+gh api repos/permit-desk-demo/permit-desk/pulls/23/reviews/<review_id>/comments --paginate
+gh api graphql --paginate -F owner=permit-desk-demo -F name=permit-desk -F number=23 -f query='...reviewThreads...'
 ```
-Each JSON file carries commit_id fa1473a4442d090cf5faee738ec502348bf6ef58, event COMMENT, the agent's summary body and its inline comments (security-sentinel: lookup.py at 31, renew.py at 18; performance-oracle: list.py at 9).
-
-That is 4 comments in 2 API calls.
 
 ```aw-result
-{"skill": "postReview", "artifacts": [], "summary": "readonly: 2 batched reviews printed under Would run, nothing posted"}
+{"skill": "postReview", "artifacts": [], "summary": "readonly: one review printed under Would run, nothing posted", "pr": 23, "event": "COMMENT", "comments_posted": 0, "in_body": 2, "skipped": 0}
 ```
 
 ## Next steps
