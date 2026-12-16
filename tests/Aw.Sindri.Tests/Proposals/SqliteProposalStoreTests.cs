@@ -39,7 +39,7 @@ public sealed class SqliteProposalStoreTests : IDisposable
         const string Scan = """
             {"status":"complete","findings":[{"target":"evolution/poll","file":"skills/postReview/SKILL.md","title":"PR polling","why":"two sessions","change":"use watcher","evidence":["transcript:abcdef123456#4"]}]}
             """;
-        var service = new EvolutionService(_store, _ => null);
+        var service = new EvolutionService(_store, _ => null, (file, _) => new System.Diagnostics.ProcessStartInfo(file));
         Assert.False((await service.Save(Scan, [], Token)).Value.Idle);
         var current = (await _store.List(state: null, Token)).Value;
         var first = Assert.Single(current);
