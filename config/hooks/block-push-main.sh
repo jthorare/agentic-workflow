@@ -36,7 +36,14 @@ fi
 #   2. Split at `;`, `&&`, `||`, `|`, `&`, `(` and `)` into simple commands.
 #   3. Per command, skip what can come before `git`: `then do else elif if while until ! { }`, VAR=x words, and the wrappers
 #      env, nohup, time, command, sudo, exec, builtin (with their `-options`) and timeout (with its options and duration).
-#   4. Keep the commands that now start with `git push`.
+#   4. Keep the commands that now start with `git push`, with git's own options between the two words skipped
+#      (`-C <dir>`, `-c <k=v>`, `--git-dir <dir>`, `--no-pager`, ...), so `git -C <dir> push origin main` is judged too.
+# Each kept push carries the directory it runs in (#4873), because a bare push lands on that repo's branch, and the hook's
+# own directory is the session's checkout, not a worktree the command names:
+#   `-C <dir>` of the push itself; else the last `cd <dir>` (or `pushd <dir>`) before it in the same command (a cd inside
+#   `( ... )` ends at the `)`); else the payload's `.cwd`; else the hook's own directory.
+# A relative directory is read against the next one in that order. `~` and `$HOME` are expanded, no other variable is:
+# a directory the hook can't read gives no branch, and the bare push is allowed (it fails open, like a non-git directory).
 # A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
 FLAT=$(printf '%s\n' "$COMMAND" | awk '
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; acc = "" }
@@ -85,15 +92,22 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
   if (pend != "") { hd = pend; st = "h" }
 }
 END { if (acc != "") print acc }')
+# One line per push: `git push <rest>`, a tab, then the directory the command names (empty when it names none).
 PUSHES=$(printf '%s\n' "$FLAT" | awk '
+function join(base, d) { if (base == "" || d ~ /^[\/~$]/) return d; return base "/" d }
+BEGIN { cdir = ""; depth = 0 }
 {
   s = $0
   gsub(/[0-9]*>&[0-9-]*/, " ", s)
   gsub(/&>/, ">", s)
-  gsub(/&&|\|\||;|\||&|\(|\)/, "\n", s)
+  gsub(/\(/, "\n(\n", s)
+  gsub(/\)/, "\n)\n", s)
+  gsub(/&&|\|\||;|\||&/, "\n", s)
   n = split(s, P, "\n")
   for (k = 1; k <= n; k++) {
     p = P[k]; wrap = 0
+    if (p == "(") { depth++; stack[depth] = cdir; continue }
+    if (p == ")") { if (depth > 0) { cdir = stack[depth]; depth-- } continue }
     for (;;) {
       sub(/^[ \t]+/, "", p)
       if (!match(p, /^[^ \t]+/)) break
@@ -107,15 +121,38 @@ PUSHES=$(printf '%s\n' "$FLAT" | awk '
       if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) { p = r; continue }
       break
     }
-    if (p ~ /^git[ \t]+push([ \t]|$)/) print p
+    q = p
+    gsub(/[ \t]+[0-9]*>+[ \t]*[^ \t]+/, "", q)
+    if (q ~ /^(cd|pushd)[ \t]+[^ \t]+[ \t]*$/) {
+      sub(/^(cd|pushd)[ \t]+/, "", q); sub(/[ \t]+$/, "", q)
+      cdir = (q == "-") ? "" : join(cdir, q)
+      continue
+    }
+    if (p !~ /^git[ \t]/) continue
+    r = substr(p, 4); dir = cdir
+    for (;;) {
+      sub(/^[ \t]+/, "", r)
+      if (!match(r, /^[^ \t]+/)) break
+      w = substr(r, 1, RLENGTH)
+      if (w !~ /^-/) break
+      r = substr(r, RLENGTH + 1)
+      if (w == "-C" || w == "-c" || w ~ /^--(git-dir|work-tree|namespace|config-env|super-prefix)$/) {
+        sub(/^[ \t]+/, "", r); a = ""
+        if (match(r, /^[^ \t]+/)) { a = substr(r, 1, RLENGTH); r = substr(r, RLENGTH + 1) }
+        if (w == "-C") dir = join(dir, a)
+      }
+    }
+    if (r ~ /^push([ \t]|$)/) { gsub(/\t/, " ", r); print "git " r "\t" dir }
   }
 }')
 [ -n "$PUSHES" ] || exit 0
 
+CMDS=$(cut -f1 <<<"$PUSHES")
+
 # Check if pushing to main or master explicitly (with optional flags before remote, and refspec support)
 # Blocks: git push origin main, git push -u origin main, git push --set-upstream origin main, git push origin HEAD:main
 # Allows: git push origin main:feature (pushing main TO a non-main refspec)
-MAIN_PUSHES="$(grep -E '\bgit\s+push\b.*\b(main|master)\b' <<<"$PUSHES" || true)"
+MAIN_PUSHES="$(grep -E '\bgit\s+push\b.*\b(main|master)\b' <<<"$CMDS" || true)"
 if [ -n "$MAIN_PUSHES" ] && grep -qvE '\bgit\s+push\b.*\b(main|master)\s*:' <<<"$MAIN_PUSHES"; then
   echo "BLOCKED: Pushing directly to main/master is not allowed." >&2
   echo "Suggestion: Create a feature branch and open a pull request instead." >&2
@@ -125,15 +162,30 @@ fi
 # Check if pushing with current branch being main/master (bare push without explicit non-main destination)
 # Handles: git push, git push origin, git push --tags, git push -u origin (each as its own command, so
 # `git push && echo done` counts)
-if grep -qE '\bgit\s+push(\s+(-[a-zA-Z]|--[a-zA-Z-]+=?\S*)\s*)*\s*($|2>)' <<<"$PUSHES" || \
-   grep -qE '\bgit\s+push\s+(--[a-zA-Z-]+=?\S*\s+|-[a-zA-Z]\s+\S*\s+)*origin\s*($|2>)' <<<"$PUSHES"; then
-  # Note: returns "" in non-git directories — branch check silently passes (known limitation)
-  CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "")
-  if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
-    echo "BLOCKED: You are on '$CURRENT_BRANCH'. Pushing directly to main/master is not allowed." >&2
-    echo "Suggestion: Create a feature branch and open a pull request instead." >&2
-    exit 2
+# The branch is the one of the directory the push runs in (see the order above), never just the hook's own.
+BASE=$(printf '%s\n' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null) || true
+if [ -z "$BASE" ] || [ ! -d "$BASE" ]; then BASE="$PWD"; fi
+while IFS=$'\t' read -r cmd dir; do
+  if grep -qE '\bgit\s+push(\s+(-[a-zA-Z]|--[a-zA-Z-]+=?\S*)\s*)*\s*($|2>)' <<<"$cmd" || \
+     grep -qE '\bgit\s+push\s+(-\S+\s+(\S+\s+)?)*origin\s*($|2>)' <<<"$cmd"; then
+    # shellcheck disable=SC2088,SC2016  # the patterns match the literal text `~/` and `$HOME/` of the command
+    case "$dir" in
+      "") dir="$BASE" ;;
+      "~") dir="${HOME:-}" ;;
+      "~/"*) dir="${HOME:-}/${dir#\~/}" ;;
+      '$HOME'/*) dir="${HOME:-}/${dir#\$HOME/}" ;;
+      '${HOME}'/*) dir="${HOME:-}/${dir#\$\{HOME\}/}" ;;
+      /*) ;;
+      *) dir="$BASE/$dir" ;;
+    esac
+    # Note: returns "" in a non-git or unreadable directory: the branch check silently passes (known limitation)
+    CURRENT_BRANCH=$(git -C "$dir" branch --show-current 2>/dev/null || echo "")
+    if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
+      echo "BLOCKED: You are on '$CURRENT_BRANCH'. Pushing directly to main/master is not allowed." >&2
+      echo "Suggestion: Create a feature branch and open a pull request instead." >&2
+      exit 2
+    fi
   fi
-fi
+done <<<"$PUSHES"
 
 exit 0
