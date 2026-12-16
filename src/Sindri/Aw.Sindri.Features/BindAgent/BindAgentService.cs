@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
@@ -56,13 +55,17 @@ internal sealed class BindAgentService(ICallerContextAccessor callers, ILaunchVi
 
         var session = own.Value;
         var before = links.Value.FirstOrDefault(l => l.Session == session);
-        var linked = new SessionLinked(session, before?.ProjectId, request.Issue ?? before?.IssueKey, request.Pr ?? before?.PrimaryPr, request.Card is { } card ? BoardCardId.From(card) : before?.Card);
+        var linked = Linked(request, session, before);
         var entry = events.Entry(EventTypes.SessionLinked, linked, $"{EventTypes.SessionLinked}:{session.Value}:{caller.CommandId.Value}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError
             ? appended.Error
             : new BindAgentResponse(new CommandAccepted(caller.CommandId, appended.Value.Sequence), session.Value, linked.IssueKey, linked.PrimaryPr, linked.Card?.Value);
     }
+
+    /// <summary>The link after the bind: what the request names, else what the session already had.</summary>
+    private static SessionLinked Linked(BindAgentRequest request, SessionId session, SessionLinkRow? before) =>
+        new(session, before?.ProjectId, request.Issue ?? before?.IssueKey, request.Pr ?? before?.PrimaryPr, request.Card is { } card ? BoardCardId.From(card) : before?.Card);
 
     /// <summary>The caller's own session: its launch's, else the one whose state file holds the request's REX_BLOCK.</summary>
     private async ValueTask<Result<SessionId>> OwnSession(BindAgentRequest request, CallerContext caller, CancellationToken cancellationToken)
@@ -78,20 +81,30 @@ internal sealed class BindAgentService(ICallerContextAccessor callers, ILaunchVi
             return row.Value?.ResumableId is { } known ? known : Refused("the launch you run in has no session id yet (fix: retry in a moment)");
         }
 
-        if (request.RexBlock is not { } block)
-        {
-            return Refused("a session Sindri did not start names itself with the REX_BLOCK of its own environment (fix: sindri session bind --rex-block \"$REX_BLOCK\" ...)");
-        }
+        return request.RexBlock is { } block
+            ? ByRexBlock(block, cancellationToken)
+            : Refused("a session Sindri did not start names itself with the REX_BLOCK of its own environment (fix: sindri session bind --rex-block \"$REX_BLOCK\" ...)");
+    }
 
+    /// <summary>The one live session whose state file records <paramref name="block"/> as its REX_BLOCK.</summary>
+    private Result<SessionId> ByRexBlock(string block, CancellationToken cancellationToken)
+    {
         var states = fleet.Read(cancellationToken);
         if (states.IsError)
         {
             return states.Error;
         }
 
-        var mine = states.Value.Where(f => f.State != HookState.Ended && f.Env.TryGetValue("REX_BLOCK", out var recorded) && string.Equals(recorded, block, StringComparison.Ordinal)).Select(static f => f.Session).Distinct().ToList();
-        return mine.Count == 1 ? mine[0] : Refused(mine.Count == 0 ? "no live session records that REX_BLOCK (fix: run this inside the Rex block your agent runs in)" : "more than one live session records that REX_BLOCK, so none is yours alone");
+        var mine = states.Value.Where(f => f.State != HookState.Ended && RecordsBlock(f, block)).Select(static f => f.Session).Distinct().ToList();
+        return mine.Count switch
+        {
+            1 => mine[0],
+            0 => Refused("no live session records that REX_BLOCK (fix: run this inside the Rex block your agent runs in)"),
+            _ => Refused("more than one live session records that REX_BLOCK, so none is yours alone"),
+        };
     }
+
+    private static bool RecordsBlock(FleetStateFile file, string block) => file.Env.TryGetValue("REX_BLOCK", out var recorded) && string.Equals(recorded, block, StringComparison.Ordinal);
 
     private static Error Refused(string why) => SindriErrors.AuthRefused.With("agent_bind binds the calling session only: " + why);
 }
