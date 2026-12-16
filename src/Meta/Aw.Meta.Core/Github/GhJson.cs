@@ -233,13 +233,18 @@ public static class GhJson
             return null;
         }
 
-        var newest = reviews.EnumerateArray()
-            .Where(static review => review.ValueKind == JsonValueKind.Object)
-            .Select(static review => (Review: review, At: Time(review, "submittedAt")))
-            .Where(static review => review.At is not null)
-            .MaxBy(static review => review.At);
-        return newest.At is { } at
-            ? new PrReview(Text(item, "reviewDecision"), Child(newest.Review, "author") is { } author ? Text(author, "login") : null, Text(newest.Review, "state"), at)
+        // A loop, not MaxBy: MaxBy over value tuples throws on an empty list, and a pull request can carry a decision with no submitted review.
+        (JsonElement Review, DateTimeOffset At)? newest = null;
+        foreach (var review in reviews.EnumerateArray().Where(static review => review.ValueKind == JsonValueKind.Object))
+        {
+            if (Time(review, "submittedAt") is { } at && (newest is not { } seen || at > seen.At))
+            {
+                newest = (review, at);
+            }
+        }
+
+        return newest is { } found
+            ? new PrReview(Text(item, "reviewDecision"), Child(found.Review, "author") is { } author ? Text(author, "login") : null, Text(found.Review, "state"), found.At)
             : new PrReview(Text(item, "reviewDecision"), Author: null, State: null, At: null);
     }
 
