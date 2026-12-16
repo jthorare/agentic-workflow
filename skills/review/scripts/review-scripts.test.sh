@@ -393,6 +393,60 @@ got="$(fid id a.py a-missing-http --line 9 a-missing-http2 --seen a-missing-http
 if [ "$got" = a-missing-http ]; then ok; else bad "two problems on one line stay apart: got '$got'"; fi
 got="$(fid id a.py missing-http-2 a-missing-http-2)"
 if [ "$got" = a-missing-http-2 ]; then ok; else bad "old-form saved id is kept as it is: got '$got'"; fi
+# #5134: match on saved (path, line, lens id)
+# fid_run PATH "LINE:LENS ..." [SAVED...]: one review run, the findings called in the order given, each with the ids
+# printed before it as --seen. Prints "LINE:ID ..." sorted by line, so two runs compare whatever their call order.
+fid_run() {
+  local p="$1" calls="$2" c id seen="" out=""; shift 2
+  for c in $calls; do
+    # shellcheck disable=SC2086 # seen is a list of words
+    id="$(fid id "$p" "${c#*:}" --line "${c%%:*}" "$@" --seen $seen)"
+    seen="$seen $id@${c%%:*}" out="$out ${c%%:*}:$id"
+  done
+  printf '%s\n' $out | sort -t: -k1,1n | tr '\n' ' '
+}
+# fid_triples "LINE:LENS ..." "LINE:ID ...": the ID=LENS@LINE entries the review file saves after run 1.
+fid_triples() {
+  local c l
+  for c in $1; do
+    for l in $2; do [ "${l%%:*}" = "${c%%:*}" ] && printf '%s=%s@%s\n' "${l#*:}" "${c#*:}" "${c%%:*}"; done
+  done
+}
+# Run 2 gives each finding its run 1 id in every call order and either state file order. The text rules swapped
+# the two `x` findings on run 2 of #5074: both lens ids read the same, so the call order picked which got which id.
+for c in "x.sh|1:x 5:x 9:x-sh" "src/index.ts|1:index 5:index 9:index-ts" ".env.example|1:example 5:example 9:env" \
+  "a.ts|10:a-missing-null-check 50:a-missing-null-check"; do
+  p="${c%%|*}" calls="${c#*|}"
+  run1="$(fid_run "$p" "$calls")"
+  fwd="$(fid_triples "$calls" "$run1")" rev="$(fid_triples "$calls" "$run1" | sed -n '1!G;h;$p')" wrong=""
+    # The calls as given, last to first, and the first one moved to the end.
+  for order in "$calls" "$(printf '%s\n' $calls | sed -n '1!G;h;$p' | tr '\n' ' ')" \
+    "$(printf '%s\n' $calls | sed -n '1h;2,$p;${x;p;}' | tr '\n' ' ')"; do
+    for s in "$fwd" "$rev"; do
+      # shellcheck disable=SC2086 # s is a list of words
+      got="$(fid_run "$p" "$order" $s)"
+      [ "$got" = "$run1" ] || wrong="$wrong [calls $order, saved $(echo $s)]: $got;"
+    done
+  done
+  if [ -z "$wrong" ]; then ok; else bad "saved lens ids on $p: run 1 gave '$run1', run 2 gave$wrong"; fi
+done
+# The lines moved by 3 between the runs: the nearest saved line still picks the id.
+run1="$(fid_run x.sh "1:x 5:x 9:x-sh")"
+# shellcheck disable=SC2046 # one entry per line
+got="$(fid_run x.sh "8:x 4:x 12:x-sh" $(fid_triples "1:x 5:x 9:x-sh" "$run1"))"
+if [ "$got" = "4:x-x 8:x-x-2 12:x-sh " ]; then ok; else bad "saved lens ids, lines moved: got '$got'"; fi
+# An entry whose line was null comes after an entry with a known line.
+got="$(fid id x.sh x --line 5 x-x=x@ x-x-2=x@5)"
+if [ "$got" = x-x-2 ]; then ok; else bad "saved lens id with no line comes last: got '$got'"; fi
+# An entry with another lens id is never matched by text, and a new id never takes it: it belongs to the finding of
+# its own lens id, which may come later in the run.
+got="$(fid id .env.example env-var-missing --line 3 env-example-var-missing=var-missing@9)"
+if [ "$got" = env-example-env-var-missing ]; then ok; else bad "saved id of another lens id is not reused: got '$got'"; fi
+# A review file written before #5134 has bare ids: the text rule still matches them, also next to new entries.
+got="$(fid id .env.example env-var-missing --line 41 env-example-secret-committed=secret-committed@2 env-example-var-missing)"
+if [ "$got" = env-example-var-missing ]; then ok; else bad "bare saved id beside a lens id entry: got '$got'"; fi
+rc=0; bash "$HERE/finding-id.sh" id x.sh x --line 5 x-x=x >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "saved entry with a lens id and no @: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?

@@ -273,16 +273,21 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
-   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
+     | if .lens_id then "\(.id)=\(.lens_id)@\(.line // "")" else .id end' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
    bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
    ```
 
    - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
      (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
-   - The ids after the lens's id are the ones the state file already holds for that `path`. The script prints a saved
-     id as it is when that id names the same problem, whatever file part it has. So an id saved by an older run is
-     kept and never renamed, and Step 8 matches it.
+   - The ids after the lens's id are the ones the state file already holds for that `path`. A finding saved with a
+     `lens_id` goes in as `<id>=<lens_id>@<line>`. The script gives that id back to the finding with the same lens id,
+     the nearest line first, and never reads the id's text. A finding from an older file has no `lens_id` and goes in
+     as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
+     both cases the script keeps the old id and never renames it, and Step 8 matches it.
+   - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
+     the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
      the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
      findings on one `path` that got the same id, by the rule of item 2.
@@ -344,6 +349,7 @@ writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shar
       "issues": [
         {
           "id": "reminders-due-soon-drops-last-day",
+          "lens_id": "due-soon-drops-last-day",
           "severity": "blocking",
           "path": "src/reminders.py",
           "line": 11,

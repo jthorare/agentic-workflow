@@ -6,7 +6,7 @@
 # for the same problem gets its folder in front: <folder-slug>-<file-slug>-<problem-slug> (rule 4 of `id`).
 #
 # Usage: finding-id.sh file-slug PATH
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -16,7 +16,7 @@
 #   4. Nothing left (a name of punctuation only): the slug is `file`.
 #   a.test.sh -> a-test, a.g.cs -> a-g, .env.example -> env-example, Foo_Bar.cs -> foo-bar, dir/x.y.z.md -> x-y-z
 #
-# id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...] prints the id to store for a lens finding on PATH.
+# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -27,7 +27,10 @@
 #   A known id shares a reading with LENS_ID when one of its readings is one of LENS_ID's. A known id is a finished
 #   id, so its readings are its own, and those of each lens id that it could have come from (its problem alone, or
 #   behind any file part).
-#   N is the finding's line. SAVED_ID are the ids the state file already holds for PATH, from earlier runs. Each
+#   N is the finding's line. SAVED_ID are the ids the state file already holds for PATH, from earlier runs. A
+#   SAVED_ID is either a bare id (a review file written before #5134) or ID=LENS@LINE: the id, the `lens_id` the
+#   review file saved beside it and the `line` of its finding. LINE may be empty (`ID=LENS@`) when the line was null.
+#   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
 #   A known id of PATH may have folder slugs in front, put there by rule 4 on an earlier call. It is read without
@@ -46,13 +49,22 @@
 #      shared reading on one line is almost always one finding that two lenses saw.
 #      A seen id on another line never matches: `env-var-missing` on line 3 and `var-missing` on line 9 share a
 #      reading and are two problems.
-#   2. A saved id that shares a reading and that no seen id took. The line is not compared, because lines move
-#      between runs. So an id saved before this rule is never renamed.
-#      When no such saved id shares a reading: a saved id that is numbered for LENS_ID and that no seen id took. So
-#      an id that rule 3 or rule 4c printed on an earlier run is read back, also when the id that forced the number
-#      is gone. Without this the finding gets a new id and is posted a second time.
-#   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, the next reading that is
-#      free, and after the last reading the first one with `-2`, `-3` and so on.
+#   2. A saved id that no seen id took, found in this order:
+#      a. An ID=LENS@LINE entry whose LENS (slugged by step 3) is LENS_ID. The text of the id is not read. When
+#         several such entries are free, the one whose LINE is nearest N wins, because lines move between runs but
+#         rarely past the next finding with the same lens id. A tie goes to the lower LINE. An entry with an empty
+#         LINE, or a call with no N, comes after every entry with a known distance, in the order given.
+#         So `x`, `x` and `x-sh` on x.sh at lines 1, 5 and 9 get their run 1 ids back in any call or state file
+#         order (#5134: the text rules swapped them).
+#      b. A bare saved id (no lens id) that shares a reading. The line is not compared, because lines move between
+#         runs. So an id saved before this rule is never renamed.
+#      c. When no bare saved id shares a reading: a bare saved id that is numbered for LENS_ID. So an id that rule 3
+#         or rule 4c printed on an earlier run is read back, also when the id that forced the number is gone.
+#         Without this the finding gets a new id and is posted a second time.
+#      An ID=LENS@LINE entry with another lens id is never matched by text: it belongs to the finding of its own
+#      lens id, which may come later in the run.
+#   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, or an ID=LENS@LINE entry
+#      holds it, the next reading that is free, and after the last reading the first one with `-2`, `-3` and so on.
 #   4. Only an answer of rule 3 is checked, and only when an --other id is the same text. Without this rule the two
 #      files' findings have one id: the review file keeps one of them and the other is lost (#5020). The first of
 #      these that no --other id and no seen id took is printed:
@@ -89,7 +101,7 @@ file_slug() { # path -> the file slug
   printf '%s' "${s:-file}"
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]"
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
@@ -97,10 +109,10 @@ case "$cmd" in
     file_slug "$1"; echo
     ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
-    line="" saved="" seen="" other="" mode=saved
+    line="" saved="" lensed="" seen="" other="" mode=saved
     while [ $# -gt 0 ]; do
       case "$1" in
         --line) [ $# -ge 2 ] || die "$usage"; line="$2"; shift ;;
@@ -112,8 +124,15 @@ case "$cmd" in
 " ;;
             other) other="$other${1%@*}
 " ;;
-            *) saved="$saved$1
+            *) case "$1" in
+                # ID=LENS@LINE (#5134). The stub reads the id only, as a bare saved id; rule 2a is not built yet.
+                *=*@*) lensed="$lensed$1
+" saved="$saved${1%%=*}
 " ;;
+                *=*) die "$usage" ;;
+                *) saved="$saved$1
+" ;;
+              esac ;;
           esac ;;
       esac
       shift
