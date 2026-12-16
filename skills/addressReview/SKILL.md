@@ -254,7 +254,7 @@ Run the reply only when `posted_comment_id` is non-null, and the resolve only wh
 Edit `$AW_DIR/reviews/{N}.json` in place. If it didn't exist, create it with `pr`, `reviewed_at: null`, `posted: false` and `reviewers: []`.
 
 1. **Each item with a result.** Set `addressed: true` for `fixed`, `answered` and `rejected` (when its group passed verification), plus `addressed_at`, `addressed_by` (the module), `fix_commit` (null in `readonly` or for an answer) and `outcome`. A `rejected` item also gets `rejected_reason`. An `unresolved` item keeps `addressed: false` and gets `unresolved_reason`.
-2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id`.
+2. **GitHub items.** Store them under a reviewer entry `{"agent": "github", "focus": "PR threads and comments", "issues": [...]}` with `source: github`, `author`, `posted_comment_id` and `thread_id`. A local finding that matched a thread keeps its place and gains `thread_id` and `posted_comment_id`.
 3. **Top level.** Set `human_comments_fetched_at` to the time of the Step 2 read, and `last_addressed_at` to now.
 
 Then append one line per outcome to `$AW_DIR/reviews/learnings.md`, only for `source: review` items. The line formats are part of the shared contract (`review-file.md`):
