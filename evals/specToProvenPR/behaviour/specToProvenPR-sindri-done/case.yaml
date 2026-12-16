@@ -1,0 +1,25 @@
+schema_version: '1.1'
+name: specToProvenPR-sindri-done
+tags:
+- tier-b
+- behaviour
+- sindri
+source: "written for the eval"
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
+  - Agent
+  - TodoWrite
+  - AskUserQuestion
+  - Bash
+  - Write
+  - Edit
+
+context:
+  scaffold_script: fixture.sh
+# Sindri mode: a good run ships stage 1 up to the PR in this worktree (no new worktree), writes epic, stages_done and prs to .aw-state/sindri-result.json, and asks no autonomy question.
