@@ -69,11 +69,11 @@ done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
 
 pr_diff() { git diff --no-color "$@" -- . "${EXCLUDES[@]}"; }
 
-FULL_ID="$(pr_diff "$BASE_SHA" "$HEAD_SHA" | git patch-id --stable | awk '{print $1}')"
-FULL_ID="${FULL_ID:-empty}"
+full_id="$(pr_diff "$BASE_SHA" "$HEAD_SHA" | git patch-id --stable | awk '{print $1}')"
+full_id="${full_id:-empty}"
 
 MODE=full FROM="$BASE_SHA" TO="$HEAD_SHA" NOTE=""
-if [ -n "$PREV_ID" ] && [ "$PREV_ID" = "$FULL_ID" ]; then
+if [ -n "$PREV_ID" ] && [ "$PREV_ID" = "$full_id" ]; then
   MODE=unchanged
   NOTE="same patch-id as the last run: the diff did not change"
 elif [ -n "$PREV_SHA" ]; then
@@ -116,5 +116,5 @@ CHANGED="$(awk -F'\t' '$1 != "-" { s += $1 + $2 } END { print s + 0 }' "$STAT")"
 COUNT="$(grep -c . "$STAT" || true)"
 
 printf 'mode=%s\nbase_sha=%s\nhead_sha=%s\ndiff_id=%s\npatch=%s\ndiffstat=%s\nfiles=%s\nindex=%s\n' \
-  "$MODE" "$BASE_SHA" "$HEAD_SHA" "$FULL_ID" "$PATCH" "$STAT" "$FILES" "$INDEX"
+  "$MODE" "$BASE_SHA" "$HEAD_SHA" "$full_id" "$PATCH" "$STAT" "$FILES" "$INDEX"
 printf 'changed_lines=%s\nfile_count=%s\nexcluded=%s\nnote=%s\n' "$CHANGED" "$COUNT" "$excluded_count" "$NOTE"

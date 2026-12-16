@@ -106,11 +106,11 @@ else
 fi
 
 risky=false
-REASONS=""
+reasons=""
 for r in migration auth money time concurrency deletion size; do
   [ -n "${RISK[$r]:-}" ] || continue
-  risky=true; REASONS="${REASONS:+$REASONS,}$r"
+  risky=true; reasons="${reasons:+$reasons,}$r"
 done
 
-printf 'tier=%s\nlenses=%s\nrisky=%s\nrisky_reasons=%s\n' "$tier" "$(IFS=,; echo "${LENSES[*]}")" "$risky" "$REASONS"
+printf 'tier=%s\nlenses=%s\nrisky=%s\nrisky_reasons=%s\n' "$tier" "$(IFS=,; echo "${LENSES[*]}")" "$risky" "$reasons"
 printf 'changed_lines=%s\nfiles=%s\nsource_lines=%s\ntest_only=%s\n' "$total" "$files" "$source_lines" "$test_only"
