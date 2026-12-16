@@ -93,11 +93,74 @@ public sealed class HostGitCommitFilterTests : IAsyncLifetime
         Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host");
     }
 
-    private async Task AssertRefused(Kernel.Result<string> made, string path)
+    [Fact]
+    public async Task A_name_with_a_leading_space_and_a_filter_attribute_is_refused()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, " lead.bin"), "RAWDATA\n", Token);
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: lead", [" lead.bin"]), Token);
+
+        await AssertRefused(made, " lead.bin");
+    }
+
+    [Fact]
+    public async Task A_name_that_is_not_UTF8_and_has_a_filter_attribute_is_refused()
+    {
+        // .NET writes names as UTF-8, so a shell makes the Latin-1 name 'caf\xe9.bin'. A file system that takes only UTF-8 names (APFS) refuses it: nothing to test there.
+        var make = ExecutableScript.Write(Path.Combine(_temp.Path, "make-name"), "mkdir -p \"$1/assets\" && printf 'RAWDATA\\n' > \"$1/assets/$(printf 'caf\\351.bin')\"\n");
+        using (var made = ExecutableScript.StartWhenNotBusy(new System.Diagnostics.ProcessStartInfo(make, [_repo.Path])))
+        {
+            await made.WaitForExitAsync(Token);
+        }
+
+        Assert.SkipUnless(Directory.Exists(Path.Combine(_repo.Path, "assets")) && Directory.EnumerateFileSystemEntries(Path.Combine(_repo.Path, "assets")).Any(), "this file system takes no name that is not UTF-8");
+
+        var commit = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: assets", ["assets"]), Token);
+
+        await AssertRefused(commit, path: null);
+    }
+
+    [Fact]
+    public async Task Three_thousand_new_files_commit_within_the_budget()
+    {
+        // The names (about 180 KB) are more than a pipe holds: git check-attr echoes each one, so its output must be read while its input is still being written.
+        _ = Directory.CreateDirectory(Path.Combine(_repo.Path, "many"));
+        for (var i = 0; i < 3000; i++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(_repo.Path, "many", $"file-{i:D4}-with-a-name-long-enough-to-fill-the-pipe.md"), "x\n", Token);
+        }
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "docs: many", ["many"]), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(3000, (await _repo.Git("show", "--name-only", "--format=", "HEAD")).Split('\n').Length);
+    }
+
+    [Fact]
+    public async Task A_deleted_file_with_a_filter_attribute_still_commits_its_removal()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "old.bin"), "POINTER\n", Token);
+        string[] quiet = ["-c", "filter.lfs.clean=", "-c", "filter.lfs.required=false", "-c", "user.email=test@example.invalid", "-c", "user.name=test"];
+        _ = await _repo.Git([.. quiet, "add", "old.bin"]);
+        _ = await _repo.Git([.. quiet, "commit", "-q", "-m", "old"]);
+        File.Delete(Path.Combine(_repo.Path, "old.bin"));
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "chore: drop old", ["old.bin"]), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal("D\told.bin", await _repo.Git("show", "--name-status", "--format=", "HEAD"));
+        Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host");
+    }
+
+    private async Task AssertRefused(Kernel.Result<string> made, string? path)
     {
         Assert.True(made.IsError, "the commit went through and stored the raw file");
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
-        Assert.Contains($"'{path}'", made.Error.Message, StringComparison.Ordinal);
+        if (path is not null)
+        {
+            Assert.Contains($"'{path}'", made.Error.Message, StringComparison.Ordinal);
+        }
+
         Assert.Contains("filter", made.Error.Message, StringComparison.Ordinal);
         Assert.Equal(_head, await _repo.Git("rev-parse", "HEAD"));
         Assert.Equal(string.Empty, await _repo.Git("diff", "--cached", "--name-only"));
