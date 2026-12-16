@@ -13,7 +13,7 @@
 #
 # Sourced by setup.sh, providers/install-skills.sh and the tests. Bash 3.2 compatible: no associative arrays.
 
-CORE_SKILLS=(review postReview addressReview enhancePrompt rootCause bugHunt shipRelease syncDocs weeklyRetro officeHours productReview archReview withInterview verify-app verify-web verify-desktop autoplan planDesignReview planDevexReview cso landAndDeploy canary specToProvenPR testAudit judge ui-evidence bugFixOrchestrator new-package new-slice new-toolkit meta system-design system-design-video clickable-prototype formal-verify)
+CORE_SKILLS=(review postReview addressReview prChampion enhancePrompt rootCause bugHunt shipRelease syncDocs weeklyRetro officeHours productReview archReview withInterview verify-app verify-web verify-desktop autoplan planDesignReview planDevexReview cso landAndDeploy canary specToProvenPR testAudit judge ui-evidence bugFixOrchestrator new-package new-slice new-toolkit meta system-design system-design-video clickable-prototype formal-verify)
 DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify design-verify-web design-verify-desktop)
 IOS_SKILLS=(design-analyze-ios design-evolve-ios design-mockup-ios design-implement-ios design-verify-ios verify-ios)
 EXTRA_SKILLS=(bugReport ui-before-after)

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
@@ -114,56 +113,8 @@ internal sealed class GitRepoHeads : IRepoHeads
         };
     }
 
-    private static async ValueTask<Result<(int Exit, string Stdout)>> Run(string repo, CancellationToken cancellationToken, params string[] args)
-    {
-        if (!Directory.Exists(repo))
-        {
-            return CodeIndexErrors.RepoNotFound.With("the repo path does not exist");
-        }
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_timeout);
-        Process? git = null;
-        try
-        {
-            git = Process.Start(CleanGit.Prepare(repo, redirectInput: false, args));
-            if (git is null)
-            {
-                return CodeIndexErrors.RepoNotFound.With("git did not start");
-            }
-
-            var stdout = git.StandardOutput.ReadToEndAsync(timeout.Token);
-            var stderr = git.StandardError.BaseStream.CopyToAsync(Stream.Null, timeout.Token);
-            await git.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            var text = await stdout.ConfigureAwait(false);
-            await stderr.ConfigureAwait(false);
-            return (git.ExitCode, text);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            Stop(git);
-            return CodeIndexErrors.RepoNotFound.With($"git {args[0]} did not finish in time");
-        }
-        finally
-        {
-            git?.Dispose();
-        }
-    }
-
-    private static void Stop(Process? git)
-    {
-        try
-        {
-            if (git is { HasExited: false })
-            {
-                git.Kill(entireProcessTree: true);
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // it exited between the check and the kill
-        }
-    }
+    private static ValueTask<Result<(int Exit, string Stdout)>> Run(string repo, CancellationToken cancellationToken, params string[] args)
+        => GitProcess.Run(repo, _timeout, cancellationToken, args);
 
     private static Error Failed(string verb, int exit) =>
         CodeIndexErrors.RepoNotFound.With(string.Create(CultureInfo.InvariantCulture, $"git {verb} exited {exit}"));

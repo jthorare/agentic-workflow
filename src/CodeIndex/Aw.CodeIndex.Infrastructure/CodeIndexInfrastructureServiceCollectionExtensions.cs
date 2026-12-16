@@ -26,6 +26,7 @@ public static class CodeIndexInfrastructureServiceCollectionExtensions
             .AddSingleton(settings)
             .AddSingleton<IRepoSnapshot, GitRepoSnapshot>()
             .AddSingleton<IRepoHeads, GitRepoHeads>()
+            .AddSingleton<IRepoDiff, GitRepoDiff>()   // the duplicate check's branch diff (issue 4928)
             .AddSingleton<ISymbolParser, CSharpParser>()
             .AddSingleton<IBodyScrubber, RedactingBodyScrubber>()
             .AddSingleton<IEmbedder, OllamaEmbedder>()

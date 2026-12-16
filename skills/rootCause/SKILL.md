@@ -44,9 +44,17 @@ Reproduce the error and collect evidence.
 2. **If no runnable command** (production/UI symptom), search files for the error message in the codebase, and write down concrete **repro steps** (navigate/click/fill sequence) from the symptom — these become the verify-app journey used for verification in Phase 4.
 3. **Collect artifacts:** full error output / stack trace / logs excerpt; affected files (from the trace, logs, diff, or search); related test files or the repro-steps journey.
 
+**Wide investigations go to a subagent.** This skill follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md`. An investigation is wide when the trace or logs span more than 3 files or a log runs over 200 lines. It is also wide when the cause may sit in history (`git log -S`, `git blame`). Then:
+
+1. Write the raw output (failure log, stack trace, logs excerpt) to `$AW_DIR/investigations/<slug>-raw.log`. Source `$SHARED_DIR/repo-slug.sh` first.
+2. **Spawn a subagent** (tier: fast) of type `lean-researcher`. Its brief names the raw log path, the symptom and the question: trace from the error site back to the cause.
+3. It answers with the call chain (`file:line` per hop) and up to 8 candidate files. It adds the exact error excerpt (at most 15 lines) and any commit that blame points at.
+
+Keep that answer in this session and work from it in Phases 2 to 3.5. Hypothesis checks run here, not in the subagent. A narrow investigation (one file, a short trace) stays in this session. At `--depth` 2 or more the subagent still runs: it reads only and dispatches no skill.
+
 ## Phase 2: Analyze
 
-Read the relevant source and map the call chain.
+Read the relevant source and map the call chain. After a Phase 1 subagent, start from its call chain and candidate files.
 
 1. **Read every file** identified in Phase 1. Follow imports and function calls from the error site back to the root cause.
 2. **Map the call chain** — document the sequence of function calls from the entry point to the error site.

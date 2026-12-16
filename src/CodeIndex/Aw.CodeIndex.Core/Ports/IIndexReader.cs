@@ -41,6 +41,12 @@ public interface IIndexReader : IAsyncDisposable
     /// <returns>The candidates; SND-CODEIDX-011 when the ref names no symbol.</returns>
     public ValueTask<Result<CloneCandidates>> CloneCandidates(SymbolRef symbol, CancellationToken cancellationToken);
 
+    /// <summary>Finds the clone candidates of a symbol that is not in the index (the duplicate check, issue 4928): the symbols of the same shape hash with at least the probe's token floor, and the symbols sharing one of its bands.</summary>
+    /// <param name="probe">The shape, MinHash and band keys of the symbol.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The candidates, each list in ref order; the subject MinHash is the probe's.</returns>
+    public ValueTask<Result<CloneCandidates>> ShapeMatches(ShapeProbe probe, CancellationToken cancellationToken);
+
     /// <summary>The nearest stored vectors to a vector.</summary>
     /// <param name="vector">The query vector.</param>
     /// <param name="k">How many.</param>

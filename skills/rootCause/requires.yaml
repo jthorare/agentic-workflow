@@ -1,2 +1,3 @@
 bins: [git, gh]
+agents: [lean-researcher]
 skills: [formal-verify]
