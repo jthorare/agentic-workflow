@@ -113,6 +113,50 @@ g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch
 expect "tiny but risky stays tiny" "$g4" "tier=tiny"
 expect "dates are risky" "$g4" "risky_reasons=time"
 
+# Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
+printf 'src/auth/login.py\n' > "$G/fb.stat"
+{
+  echo 'diff --git a/src/auth/login.py b/src/auth/login.py'
+  echo '+++ b/src/auth/login.py'
+  for i in $(seq 1 900); do echo "+x$i = $i"; done
+} > "$G/fb.patch"
+g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/fb.stat" --patch "$G/fb.patch")"
+expect "path-only diffstat counts its file" "$g5" "files=1"
+expect "path-only diffstat counts patch lines" "$g5" "changed_lines=900"
+expect "path-only diffstat is normal" "$g5" "tier=normal"
+expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
+
+# Patch parsing (#5128): paths with spaces, quoted paths, content lines that look like headers, per-file counts.
+hunk() { # path add_count [del_count]: one file section with a real @@ header
+  printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,%s +1,%s @@\n' "$1" "$1" "$1" "$1" "${3:-0}" "$2"
+  for i in $(seq 1 "${3:-0}"); do echo "-old$i"; done
+  for i in $(seq 1 "$2"); do echo "+new$i"; done
+}
+printf 'My App/auth/a.py\nMy App/auth/b.py\nMy App/auth/c.py\n' > "$G/sp.stat"
+{ hunk "My App/auth/a.py" 300; hunk "My App/auth/b.py" 300; hunk "My App/auth/c.py" 300; } > "$G/sp.patch"
+g6="$(bash "$HERE/size-gate.sh" --diffstat "$G/sp.stat" --patch "$G/sp.patch")"
+expect "spaced paths count their lines" "$g6" "changed_lines=900"
+expect "spaced paths are normal" "$g6" "tier=normal"
+
+printf 'src/auth/a.py\nsrc/auth/b.py\n' > "$G/pp.stat"
+# a.py's body holds a content line "++ x" shown as "+++ x"
+{
+  printf 'diff --git a/src/auth/a.py b/src/auth/a.py\n--- a/src/auth/a.py\n+++ b/src/auth/a.py\n@@ -1,2 +1,4 @@\n-gone\n-- sql comment\n+new1\n+++ x\n+new3\n+new4\n'
+  hunk src/auth/b.py 5 2
+} > "$G/pp.patch"
+g7="$(bash "$HERE/size-gate.sh" --diffstat "$G/pp.stat" --patch "$G/pp.patch")"
+expect "two files: each file's own counts add up (a: 4+2, b: 5+2)" "$g7" "changed_lines=13"
+expect "two files: not the whole patch for each" "$g7" "source_lines=13"
+
+printf 'src/auth/a.py\n' > "$G/ha.stat"
+bash "$HERE/size-gate.sh" --diffstat "$G/ha.stat" --patch "$G/pp.patch" > "$G/ha.out"
+expect_in_file "content line ++ x does not start a file; -- line counts" "$G/ha.out" "changed_lines=6"
+
+printf '"src/auth/caf\\303\\251.py"\n' > "$G/q.stat"
+{ printf 'diff --git "a/src/auth/caf\\303\\251.py" "b/src/auth/caf\\303\\251.py"\n--- "a/src/auth/caf\\303\\251.py"\n+++ "b/src/auth/caf\\303\\251.py"\n@@ -0,0 +1,900 @@\n'; for i in $(seq 1 900); do echo "+l$i"; done; } > "$G/q.patch"
+g8="$(bash "$HERE/size-gate.sh" --diffstat "$G/q.stat" --patch "$G/q.patch")"
+expect "quoted path counts its lines" "$g8" "changed_lines=900"
+
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
 mkdir -p src/pay .agents/rules docs
@@ -349,6 +393,23 @@ got="$(fid id a.py a-missing-http --line 9 a-missing-http2 --seen a-missing-http
 if [ "$got" = a-missing-http ]; then ok; else bad "two problems on one line stay apart: got '$got'"; fi
 got="$(fid id a.py missing-http-2 a-missing-http-2)"
 if [ "$got" = a-missing-http-2 ]; then ok; else bad "old-form saved id is kept as it is: got '$got'"; fi
+# The nits of #5023 that main needs no matcher change for.
+got="$(fid id x.sh x x-x)"
+if [ "$got" = x-x ]; then ok; else bad "a doubled id saved by an older run is kept: got '$got'"; fi
+got="$(fid id a.ts x --line 4 --seen a-x@3)"
+if [ "$got" = a-x-2 ]; then ok; else bad "--seen on another line gives -2: got '$got'"; fi
+# SKILL.md's saved-id query drops a finding with no id, so the word `null` is never a saved id.
+expect_in_file "SKILL.md saved ids skip a missing id" "$HERE/../SKILL.md" "select(.path == \$p) | .id // empty'"
+printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.ts","id":"a-x"},{"path":"a.ts"},{"path":"a.ts","id":null},{"path":"b.ts","id":"b-y"}]}]}' >"$T/state.json"
+got="$(jq -r --arg p a.ts '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$T/state.json")"
+if [ "$got" = a-x ]; then ok; else bad "saved ids with a missing id: got '$got'"; fi
+# Saved ids are kept on run 2: run 1 printed index-index and index-index-2.
+first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
+got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
+if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
+# A number group with a word behind it keeps its dashes, and the trailing-number loop ends (#5090).
+rc=0; got="$(timeout 5 bash "$HERE/finding-id.sh" id a.py retry-3-times)" || rc=$?
+if [ "$rc" -eq 0 ] && [ "$got" = a-retry-3-times ]; then ok; else bad "retry-3-times: exit $rc, got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?

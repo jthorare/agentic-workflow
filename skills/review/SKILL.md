@@ -78,8 +78,10 @@ BASE_REF="origin/{baseRefName}"; git rev-parse -q --verify "$BASE_REF" >/dev/nul
 
 The last line prints `{base_ref}` for Step 3. Shell state does not carry over between blocks.
 
-If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch` and its file list
-to `{number}-diffstat.txt` by hand. Then skip the incremental check and the rules in Step 3, and say so in the report.
+If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch`. Write its paths
+(`gh pr diff {number} --name-only`) to `{number}-diffstat.txt`, one per line. Write the same paths with `M` and a tab
+in front to `{number}-files.txt`. `size-gate.sh` counts a path-only line's added and deleted lines from the patch. Then
+skip the incremental check and the rules in Step 3, and say so in the report.
 
 ## Step 3: Prepare the diff, the rules and the learnings
 
@@ -174,7 +176,8 @@ bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 
 1. **`tier=tiny`**: every changed file is a test, or the diff has at most 150 changed lines in at most 6 files.
-   `lenses=reviewer`: one reviewer with the merged checklist.
+   `lenses=reviewer`: one subagent reviewer with the merged checklist, dispatched like a lens in Step 5. Never
+   review the diff yourself in place of it.
 2. **`tier=normal`**: one subagent per lens in `lenses`, from [lenses/](lenses/). Two to four is typical.
 3. **`risky=true`**: the non-test diff has more than 800 source lines, or touches one of these surfaces. Step 6 then
    runs the verifier. A tiny diff can be risky.
@@ -271,8 +274,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
-   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
-   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
    ```
 
@@ -295,6 +298,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
+6. Keep a rule conflict as its own finding. A `suggestion` whose `summary` starts with `[rule-conflict]` keeps that tag
+   and the rule's `path:line` through every merge (`reviewer-prompt.md` "Precedence when rules and practice disagree").
+   Merge it with no other finding, and never fold it into the body of the finding it explains.
 
 ### Sub-skill dispatch
 
@@ -368,7 +374,8 @@ total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit` and `outcome`.
+   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`,
+   `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 
@@ -394,6 +401,10 @@ Findings ({count}, {cut} cut by the cap of 8):
 Run /postReview to publish comments to GitHub.
 Run /addressReview to start implementing fixes.
 ```
+
+Print each finding as one line, exactly `[<severity>] <id>: <summary>`, in the sorted order. Never reword it into
+prose, a heading or a bold label such as `**Finding (1, blocking):**`. A `[rule-conflict]` finding prints as
+`[suggestion] <id>: [rule-conflict] <path:line> ...`, the tag and the rule's `path:line` kept.
 
 On `unchanged`, the report says "Diff unchanged since run {n} (same patch-id): no reviewer ran." and lists the kept
 findings.
