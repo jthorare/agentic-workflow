@@ -120,8 +120,9 @@ R="$AW_DIR/reviews"
 bash "$S/collect-rules.sh" --base "{base_sha}" --diffstat "$R/{number}-diffstat.txt" --out "$R/{number}-rules.md"
 : > "$R/{number}-learnings.txt"
 [ -f "$R/learnings.md" ] && tail -n 30 "$R/learnings.md" > "$R/{number}-learnings.txt"
-ls -1dt "$AW_DIR/verification/"*/ 2>/dev/null | head -1   # newest pack.json dir
-ls -1dt "$AW_DIR/design/verify/"*/ 2>/dev/null | head -1  # newest comparison-report.json dir
+E="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/scripts"
+bash "$E/evidence-select.sh" pick --root "$AW_DIR/verification" --pr {number} --branch "{headRefName}" --head "{head_sha}"   # this PR's pack.json dir
+bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} --branch "{headRefName}" --head "{head_sha}"  # this PR's comparison-report.json dir
 ```
 
 `{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
@@ -133,8 +134,12 @@ at 40 KB. The bundle lists rule files the PR edits at the end, as data.
 `learnings.md` is append-only and `/addressReview` writes it. Each line is `CAUGHT` or `FALSE_POSITIVE` for one earlier
 finding. This run reads it and never writes it.
 
+`evidence-select.sh pick` prints a run folder only when its record names this PR, its head branch or its head commit
+(`_shared/evidence-pack.md`, "The pack of a PR"). An empty line means no run on record proves this PR. Never give the
+lenses the newest folder in its place: that folder can prove another PR.
+
 The evidence paths become `{evidence}` for the lenses: the `pack.json` and `comparison-report.json` paths, or the
-literal `none`. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
+literal `none` when both lines are empty. A desktop UI diff counts as covered only by a pack with `platform: "desktop"`.
 
 ## Step 4: Route by size and surface
 
