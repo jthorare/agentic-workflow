@@ -21,6 +21,7 @@ setup_env() {
   export TOOLKIT_DIR="$ROOT"
   export AW_DRY_RUN=0
   unset AW_STATE_ROOT AW_STATE_DIR CODEX_HOME CLAUDE_DIR CURSOR_DIR ANTIGRAVITY_CONFIG_DIR ANTIGRAVITY_RULES_FILE AW_NO_AGY_BYPASS
+  unset AW_PACKS AW_PRUNE_PLUGINS AW_UNLINK_EXTERNAL AW_MCP_SERVERS AW_MCP_RETIRED
   # shellcheck source=../lib.sh
   source "$ROOT/providers/lib.sh"
   source "$ROOT/config/lib/install-agents.sh"
@@ -29,6 +30,7 @@ setup_env() {
   source "$ROOT/providers/cursor/install.sh"
   source "$ROOT/providers/antigravity/install.sh"
   MANAGED_SKILLS=(review cso)
+  ALL_NATIVE_SKILLS=()
   DEPRECATED_SKILLS=(bolder)
   AW_EXTERNAL_SKILL_DIRS=""
 }
@@ -338,11 +340,17 @@ test_state_root_follows_aw_state_dir() {
   echo "PASS: test_state_root_follows_aw_state_dir"
 }
 
-# config/mcp.json holds only xcodebuildmcp (Darwin-only): the legacy copy runs on macOS and is skipped elsewhere.
+# config/mcp.json holds only xcodebuildmcp (Darwin-only, ios pack): the legacy copy runs on macOS with the pack on and is
+# skipped elsewhere and without the pack.
 test_darwin_only_mcp_json_copy() {
   setup_env
   mkdir -p "$HOME/.claude" "$SANDBOX/fakebin"
   CLAUDE_DIR="$HOME/.claude"
+  printf '#!/usr/bin/env bash\necho Darwin\n' > "$SANDBOX/fakebin/uname"; chmod +x "$SANDBOX/fakebin/uname"
+  AW_PACKS="core"
+  PATH="$SANDBOX/fakebin:$PATH" claude_install_legacy_mcp_json >/dev/null
+  [ ! -e "$HOME/.claude/mcp.json" ] || fail "mcp.json (xcodebuildmcp) copied without the ios pack"
+  AW_PACKS="core ios"
   printf '#!/usr/bin/env bash\necho Linux\n' > "$SANDBOX/fakebin/uname"; chmod +x "$SANDBOX/fakebin/uname"
   PATH="$SANDBOX/fakebin:$PATH" claude_install_legacy_mcp_json >/dev/null
   [ ! -e "$HOME/.claude/mcp.json" ] || fail "mcp.json (xcodebuildmcp) copied on Linux"
@@ -409,6 +417,251 @@ test_antigravity_shell_alias() {
   echo "PASS: test_antigravity_shell_alias"
 }
 
+# Fake uname for the tests below. Usage: fake_uname <Darwin|Linux> (prints the bin dir to put first on PATH)
+fake_uname() {
+  mkdir -p "$SANDBOX/fakebin"
+  printf '#!/usr/bin/env bash\necho %s\n' "$1" > "$SANDBOX/fakebin/uname"; chmod +x "$SANDBOX/fakebin/uname"
+  printf '%s\n' "$SANDBOX/fakebin"
+}
+
+# #4940: xcodebuildmcp belongs to the ios pack. Off: not in the catalog, in the retire list. On, macOS: in the catalog,
+# not retired. On, Linux: in neither (it needs Xcode, and a --with-ios run must not remove it).
+test_mcp_catalog_gates_xcodebuildmcp_on_the_ios_pack() {
+  setup_env
+  local bin
+  bin="$(fake_uname Darwin)"
+  AW_PACKS="core design external"
+  PATH="$bin:$PATH" aw_set_mcp_catalog 2.3.0
+  [ "$(printf '%s' "$AW_MCP_SERVERS" | jq -r 'map(.name) | join(" ")')" = "serena" ] || fail "default catalog should be serena only: $AW_MCP_SERVERS"
+  [ "$AW_MCP_RETIRED" = "agentic-bridge headroom prism-mcp xcodebuildmcp" ] || fail "ios off should retire xcodebuildmcp: $AW_MCP_RETIRED"
+  AW_PACKS="core ios"
+  PATH="$bin:$PATH" aw_set_mcp_catalog 2.3.0
+  printf '%s' "$AW_MCP_SERVERS" | jq -e 'map(select(.name == "xcodebuildmcp")) | length == 1 and .[0].args == ["-y", "xcodebuildmcp@2.3.0", "mcp"]' >/dev/null \
+    || fail "ios on, macOS: xcodebuildmcp missing from the catalog: $AW_MCP_SERVERS"
+  [ "$AW_MCP_RETIRED" = "agentic-bridge headroom prism-mcp" ] || fail "ios on must not retire xcodebuildmcp: $AW_MCP_RETIRED"
+  bin="$(fake_uname Linux)"
+  PATH="$bin:$PATH" aw_set_mcp_catalog 2.3.0
+  [ "$(printf '%s' "$AW_MCP_SERVERS" | jq -r 'map(.name) | join(" ")')" = "serena" ] || fail "ios on, Linux: xcodebuildmcp needs macOS: $AW_MCP_SERVERS"
+  [ "$AW_MCP_RETIRED" = "agentic-bridge headroom prism-mcp" ] || fail "ios on, Linux: must not retire xcodebuildmcp: $AW_MCP_RETIRED"
+  teardown_env
+  echo "PASS: test_mcp_catalog_gates_xcodebuildmcp_on_the_ios_pack"
+}
+
+# #4940: a default run (ios pack off) removes xcodebuildmcp from all four providers and from ~/.claude/mcp.json. Every
+# other server stays, a dry run changes nothing, a second run removes nothing, and --with-ios puts it back.
+test_xcodebuildmcp_is_retired_from_every_provider_without_the_ios_pack() {
+  setup_env
+  local bin calls="$SANDBOX/calls" out f before
+  bin="$(fake_uname Darwin)"
+  printf '#!/usr/bin/env bash\necho "claude $*" >>"%s"\n' "$calls" >"$bin/claude"
+  # codex: `mcp get NAME` succeeds while NAME is a line of the registered file; `mcp remove NAME` deletes that line.
+  printf 'xcodebuildmcp\nserena\nmine\n' >"$SANDBOX/codex-registered"
+  cat >"$bin/codex" <<STUB
+#!/usr/bin/env bash
+reg="$SANDBOX/codex-registered"
+echo "codex \$*" >>"$calls"
+case "\$1 \$2" in
+  "mcp get") grep -qx "\$3" "\$reg" ;;
+  "mcp remove") grep -vx "\$3" "\$reg" >"\$reg.next"; mv "\$reg.next" "\$reg" ;;
+esac
+STUB
+  chmod +x "$bin/claude" "$bin/codex"
+  local theirs
+  theirs="$(jq -nc '{mine: {url: "https://x"}, playwright: {command: "npx"},
+    xcodebuildmcp: {command: "npx", args: ["-y", "xcodebuildmcp@2.3.0", "mcp"]}}')"
+  mkdir -p "$HOME/.cursor" "$HOME/.gemini/config" "$HOME/.claude"
+  CLAUDE_DIR="$HOME/.claude"
+  jq -n --argjson s "$theirs" '{mcpServers: $s, other: 1}' >"$HOME/.cursor/mcp.json"
+  jq -n --argjson s "$theirs" '{mcpServers: $s}' >"$HOME/.gemini/config/mcp_config.json"
+  jq -n --argjson s "$theirs" '{mcpServers: $s}' >"$HOME/.claude/mcp.json"
+  jq -n --argjson s "$theirs" '{mcpServers: $s}' >"$HOME/.claude.json"
+  AW_PACKS="core"
+  PATH="$bin:$PATH" aw_set_mcp_catalog 2.3.0
+
+  AW_DRY_RUN=1
+  before="$(cat "$HOME/.cursor/mcp.json" "$HOME/.gemini/config/mcp_config.json" "$HOME/.claude/mcp.json" "$SANDBOX/codex-registered")"
+  out="$(PATH="$bin:$PATH"; cursor_register_mcp; antigravity_register_mcp; claude_install_legacy_mcp_json; claude_retire_mcp; codex_register_mcp)"
+  [ "$(echo "$out" | grep -c 'would remove xcodebuildmcp')" = "5" ] || fail "dry run should name xcodebuildmcp five times (cursor, antigravity, mcp.json, claude, codex): $out"
+  [ "$before" = "$(cat "$HOME/.cursor/mcp.json" "$HOME/.gemini/config/mcp_config.json" "$HOME/.claude/mcp.json" "$SANDBOX/codex-registered")" ] || fail "dry run changed a file"
+  ! grep -q "remove" "$calls" 2>/dev/null || fail "dry run ran a remove: $(cat "$calls")"
+  AW_DRY_RUN=0
+
+  ( PATH="$bin:$PATH"; cursor_register_mcp; antigravity_register_mcp; claude_install_legacy_mcp_json; claude_retire_mcp; codex_register_mcp ) >/dev/null
+  for f in "$HOME/.cursor/mcp.json" "$HOME/.gemini/config/mcp_config.json" "$HOME/.claude/mcp.json"; do
+    jq -e '.mcpServers | has("xcodebuildmcp") | not' "$f" >/dev/null || fail "xcodebuildmcp still in $f"
+    jq -e '.mcpServers.mine.url == "https://x" and (.mcpServers | has("playwright"))' "$f" >/dev/null || fail "another server was removed from $f"
+  done
+  jq -e '.other == 1' "$HOME/.cursor/mcp.json" >/dev/null || fail "cursor: a key outside mcpServers was dropped"
+  grep -qx "claude mcp remove --scope user xcodebuildmcp" "$calls" || fail "claude: xcodebuildmcp not removed: $(cat "$calls")"
+  ! grep -qE "^claude mcp remove .*(mine|playwright)" "$calls" || fail "claude removed another server: $(cat "$calls")"
+  [ "$(cat "$SANDBOX/codex-registered")" = "$(printf 'serena\nmine')" ] || fail "codex: expected only xcodebuildmcp removed, got: $(cat "$SANDBOX/codex-registered")"
+
+  # Second run: nothing left to remove (the claude stub does not edit ~/.claude.json, so drop its entry by hand).
+  jq 'del(.mcpServers.xcodebuildmcp)' "$HOME/.claude.json" >"$HOME/.claude.json.next"; mv "$HOME/.claude.json.next" "$HOME/.claude.json"
+  rm -f "$calls"
+  out="$(PATH="$bin:$PATH"; cursor_register_mcp; antigravity_register_mcp; claude_install_legacy_mcp_json; claude_retire_mcp; codex_register_mcp)"
+  ! echo "$out" | has "xcodebuildmcp" || fail "second run should not mention xcodebuildmcp: $out"
+  ! grep -q "remove" "$calls" 2>/dev/null || fail "second run ran a remove: $(cat "$calls")"
+
+  # --with-ios on macOS: back in the files, next to the user's servers.
+  AW_PACKS="core ios"
+  PATH="$bin:$PATH" aw_set_mcp_catalog 2.3.0
+  ( PATH="$bin:$PATH"; cursor_register_mcp; antigravity_register_mcp; claude_install_legacy_mcp_json ) >/dev/null
+  for f in "$HOME/.cursor/mcp.json" "$HOME/.gemini/config/mcp_config.json" "$HOME/.claude/mcp.json"; do
+    jq -e '.mcpServers.xcodebuildmcp.args == ["-y", "xcodebuildmcp@2.3.0", "mcp"] and .mcpServers.mine.url == "https://x"' "$f" >/dev/null \
+      || fail "--with-ios did not put xcodebuildmcp back in $f"
+  done
+  teardown_env
+  echo "PASS: test_xcodebuildmcp_is_retired_from_every_provider_without_the_ios_pack"
+}
+
+# #4940: with the external pack off, every provider's skills dir loses its links into $AW_STATE_DIR/external-skills.
+# A user's own link, a real directory and the native links stay; with the pack on, the external link stays.
+test_external_pack_links_are_removed_from_every_provider_on_opt_out() {
+  setup_env
+  local ext="$AW_STATE_ROOT/external-skills/taste-skill/skills" p d
+  mkdir -p "$ext/taste-skill" "$SANDBOX/mine/their-skill"
+  echo "---" >"$ext/taste-skill/SKILL.md"
+  for p in claude codex cursor antigravity; do
+    d="$("${p}_skills_dir")"
+    mkdir -p "$d/own-dir"
+    ln -s "$ext/taste-skill" "$d/taste-skill"
+    ln -s "$SANDBOX/mine/their-skill" "$d/their-skill"
+    AW_UNLINK_EXTERNAL=0 aw_install_skills_into "$d" </dev/null >/dev/null
+    [ -L "$d/taste-skill" ] || fail "$p: external link removed while the pack is on"
+    [ "$(AW_DRY_RUN=1 AW_UNLINK_EXTERNAL=1 aw_install_skills_into "$d" </dev/null | grep -c 'taste-skill: unlinked (the external pack is off)')" = "1" ] \
+      || fail "$p: dry run should name the unlink"
+    [ -L "$d/taste-skill" ] || fail "$p: dry run removed the external link"
+    AW_UNLINK_EXTERNAL=1 aw_install_skills_into "$d" </dev/null >/dev/null
+    [ ! -e "$d/taste-skill" ] && [ ! -L "$d/taste-skill" ] || fail "$p: external link not removed on opt-out"
+    [ "$(readlink "$d/their-skill")" = "$SANDBOX/mine/their-skill" ] || fail "$p: a user's link was removed"
+    [ -d "$d/own-dir" ] || fail "$p: a user's directory was removed"
+    [ "$(readlink "$d/review")" = "$ROOT/skills/review" ] || fail "$p: native link missing"
+    ! AW_UNLINK_EXTERNAL=1 aw_install_skills_into "$d" </dev/null | has "unlinked" || fail "$p: second run should unlink nothing"
+  done
+  [ -f "$ext/taste-skill/SKILL.md" ] || fail "the fetched pack itself must stay on disk"
+  teardown_env
+  echo "PASS: test_external_pack_links_are_removed_from_every_provider_on_opt_out"
+}
+
+# #4940: setup installs playwright only (swift-lsp with the ios pack). The plugins an older setup installed are named
+# on a plain run and removed only under --prune-plugins (AW_PRUNE_PLUGINS=1): settings key, CLI install and cache
+# directory. warp, slack, playwright and anything else stay.
+test_claude_plugins_default_list_and_prune() {
+  setup_env
+  local bin="$SANDBOX/bin" calls="$SANDBOX/calls" out before p
+  local s="$HOME/.claude/settings.json" cache="$HOME/.claude/plugins/cache"
+  mkdir -p "$bin" "$HOME/.claude/plugins"
+  CLAUDE_DIR="$HOME/.claude"
+  printf '#!/usr/bin/env bash\necho "$*" >>"%s"\n' "$calls" >"$bin/claude"; chmod +x "$bin/claude"
+  cat >"$s" <<'JSON'
+{"model":"opus","enabledPlugins":{
+ "github@claude-plugins-official":true,"superpowers@claude-plugins-official":true,
+ "compound-engineering@compound-engineering-plugin":false,"swift-lsp@claude-plugins-official":true,
+ "playwright@claude-plugins-official":true,"slack@claude-plugins-official":true,"warp@claude-code-warp":true,
+ "github@someone-else":true},"hooks":{"Stop":[]}}
+JSON
+  jq '{version: 2, plugins: (.enabledPlugins | with_entries(.value = [{scope: "user"}]))}' "$s" >"$HOME/.claude/plugins/installed_plugins.json"
+  for p in claude-plugins-official/github claude-plugins-official/superpowers claude-plugins-official/swift-lsp \
+    claude-plugins-official/playwright claude-plugins-official/slack compound-engineering-plugin/compound-engineering \
+    claude-code-warp/warp someone-else/github; do
+    mkdir -p "$cache/$p/1.0.0"; echo x >"$cache/$p/1.0.0/plugin.json"
+  done
+  AW_PACKS="core"
+  [ "$(claude_plugins_wanted)" = "playwright@claude-plugins-official" ] || fail "default install list: $(claude_plugins_wanted)"
+  [ "$(AW_PACKS="core ios" claude_plugins_wanted)" = "playwright@claude-plugins-official swift-lsp@claude-plugins-official" ] || fail "ios install list"
+  jq -e '.enabledPlugins == {"playwright@claude-plugins-official": true} and (has("extraKnownMarketplaces") | not)' "$ROOT/config/settings.json" >/dev/null \
+    || fail "config/settings.json should enable playwright only"
+
+  # Plain run: the retired plugins are named, nothing is removed, and only playwright is installed.
+  before="$(cat "$s")"
+  out="$(PATH="$bin:$PATH" claude_install_plugins)"
+  echo "$out" | has "still on this box: github superpowers compound-engineering swift-lsp" || fail "plain run should name the retired plugins: $out"
+  echo "$out" | has "./setup.sh --prune-plugins" || fail "plain run should name the flag: $out"
+  [ "$before" = "$(cat "$s")" ] || fail "plain run changed settings.json"
+  [ -d "$cache/claude-plugins-official/superpowers" ] || fail "plain run removed a cache dir"
+  grep -qx "plugins install playwright@claude-plugins-official" "$calls" || fail "playwright not installed: $(cat "$calls")"
+  [ "$(grep -c '^plugins install ' "$calls")" = "1" ] || fail "only playwright should be installed: $(cat "$calls")"
+  ! grep -q "uninstall" "$calls" || fail "plain run uninstalled a plugin: $(cat "$calls")"
+  [ "$(grep -c 'marketplace add' "$calls")" = "1" ] && grep -q "marketplace add github:anthropics/claude-plugins-official" "$calls" \
+    || fail "only the official marketplace should be added: $(cat "$calls")"
+  rm -f "$calls"
+
+  # Dry run of a prune: every removal is printed, nothing changes.
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 claude_install_plugins)"
+  for p in github@claude-plugins-official superpowers@claude-plugins-official compound-engineering@compound-engineering-plugin swift-lsp@claude-plugins-official; do
+    echo "$out" | has "would run: claude plugins uninstall $p" || fail "dry run should name the uninstall of $p: $out"
+    echo "$out" | has "would remove $p from enabledPlugins" || fail "dry run should name the settings key of $p: $out"
+    echo "$out" | has "would remove plugin $p cache" || fail "dry run should name the cache dir of $p: $out"
+  done
+  ! echo "$out" | grep -E "would (run|remove)" | grep -qE "playwright|slack|warp|someone-else" || fail "dry run names a plugin it must keep: $out"
+  [ "$before" = "$(cat "$s")" ] && [ ! -s "$calls" ] && [ -d "$cache/claude-plugins-official/github" ] || fail "dry run changed something"
+
+  # The prune.
+  PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins >/dev/null
+  jq -e '.enabledPlugins == {"playwright@claude-plugins-official": true, "slack@claude-plugins-official": true, "warp@claude-code-warp": true, "github@someone-else": true}' "$s" >/dev/null \
+    || fail "after the prune enabledPlugins is: $(jq -c .enabledPlugins "$s")"
+  jq -e '.model == "opus" and .hooks.Stop == []' "$s" >/dev/null || fail "the prune changed another settings key"
+  for p in github@claude-plugins-official superpowers@claude-plugins-official compound-engineering@compound-engineering-plugin swift-lsp@claude-plugins-official; do
+    grep -qx "plugins uninstall $p" "$calls" || fail "$p not uninstalled: $(cat "$calls")"
+    [ ! -e "$cache/${p#*@}/${p%@*}" ] || fail "cache dir of $p not removed"
+  done
+  [ "$(grep -c '^plugins uninstall ' "$calls")" = "4" ] || fail "exactly four plugins should be uninstalled: $(cat "$calls")"
+  for p in claude-plugins-official/playwright claude-plugins-official/slack claude-code-warp/warp someone-else/github; do
+    [ -f "$cache/$p/1.0.0/plugin.json" ] || fail "cache dir of a kept plugin ($p) was removed"
+  done
+
+  # Second prune: nothing left (the stub does not edit installed_plugins.json, so drop the entries the CLI would).
+  jq '.plugins |= with_entries(select(.key | test("^(playwright|slack|warp)@|@someone-else$")))' "$HOME/.claude/plugins/installed_plugins.json" >"$SANDBOX/ip.json"
+  mv "$SANDBOX/ip.json" "$HOME/.claude/plugins/installed_plugins.json"
+  rm -f "$calls"; before="$(cat "$s")"
+  out="$(PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins)"
+  ! echo "$out" | grep -qE "uninstalled|removed|still on this box" || fail "second prune should remove nothing: $out"
+  ! grep -q "uninstall" "$calls" 2>/dev/null || fail "second prune ran an uninstall: $(cat "$calls")"
+  [ "$before" = "$(cat "$s")" ] || fail "second prune changed settings.json"
+
+  # With the ios pack, swift-lsp is installed and never pruned.
+  jq '.enabledPlugins["swift-lsp@claude-plugins-official"] = true | .enabledPlugins["github@claude-plugins-official"] = true' "$s" >"$SANDBOX/s.json"; mv "$SANDBOX/s.json" "$s"
+  rm -f "$calls"
+  AW_PACKS="core ios"
+  PATH="$bin:$PATH" AW_PRUNE_PLUGINS=1 claude_install_plugins >/dev/null
+  jq -e '.enabledPlugins | has("swift-lsp@claude-plugins-official") and (has("github@claude-plugins-official") | not)' "$s" >/dev/null \
+    || fail "ios pack: swift-lsp must stay and github must go: $(jq -c .enabledPlugins "$s")"
+  grep -qx "plugins install swift-lsp@claude-plugins-official" "$calls" || fail "ios pack: swift-lsp not installed: $(cat "$calls")"
+  teardown_env
+  echo "PASS: test_claude_plugins_default_list_and_prune"
+}
+
+# #4940: --prune-plugins removes the listed stock plugins from the Codex and Cursor caches, by exact name. Without the
+# flag nothing is read; warp and any other plugin stay; a dry run prints and removes nothing.
+test_codex_and_cursor_prune_only_listed_plugins() {
+  setup_env
+  local cx="$HOME/.codex/plugins/cache/openai-curated-remote" cu="$HOME/.cursor/plugins/cache" out n
+  mkdir -p "$cx/work-pets/1" "$cx/sites" "$cx/visualize" "$cx/github" "$HOME/.codex/plugins/cache/codex-warp/warp" \
+    "$cu/finance" "$cu/public/pstack" "$cu/public/github" "$cu/public/my-plugin" "$cu/team/team-skills"
+  printf '[plugins."sites@openai-curated-remote"]\nenabled = true\n' >"$HOME/.codex/config.toml"
+  [ -z "$(codex_prune_plugins; cursor_prune_plugins)" ] || fail "without --prune-plugins nothing should print"
+  [ -d "$cx/work-pets" ] && [ -d "$cu/finance" ] || fail "without --prune-plugins nothing should be removed"
+  out="$(AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 codex_prune_plugins; AW_PRUNE_PLUGINS=1 AW_DRY_RUN=1 cursor_prune_plugins)"
+  for n in work-pets sites visualize finance pstack github; do
+    echo "$out" | has "would remove plugin $n (" || fail "dry run should name $n: $out"
+  done
+  [ -d "$cx/work-pets/1" ] && [ -d "$cu/public/pstack" ] || fail "dry run removed a plugin"
+  out="$(AW_PRUNE_PLUGINS=1 codex_prune_plugins; AW_PRUNE_PLUGINS=1 cursor_prune_plugins)"
+  [ ! -e "$cx/work-pets" ] && [ ! -e "$cx/sites" ] && [ ! -e "$cx/visualize" ] || fail "codex: a listed plugin is still there"
+  [ -d "$cx/github" ] || fail "codex: github is not on the codex list and must stay"
+  [ -d "$HOME/.codex/plugins/cache/codex-warp/warp" ] || fail "codex: warp was removed"
+  echo "$out" | has 'config.toml still has a ' || fail "codex: config.toml still turning a pruned plugin on should be named: $out"
+  grep -q 'sites@openai-curated-remote' "$HOME/.codex/config.toml" || fail "codex: config.toml must not be edited"
+  [ ! -e "$cu/finance" ] && [ ! -e "$cu/public/pstack" ] && [ ! -e "$cu/public/github" ] || fail "cursor: a listed plugin is still there"
+  [ -d "$cu/public/my-plugin" ] && [ -d "$cu/team/team-skills" ] || fail "cursor: an unlisted plugin was removed"
+  rm -f "$HOME/.codex/config.toml"
+  out="$(AW_PRUNE_PLUGINS=1 codex_prune_plugins; AW_PRUNE_PLUGINS=1 cursor_prune_plugins)"
+  ! echo "$out" | has "removed" || fail "second prune should remove nothing: $out"
+  teardown_env
+  echo "PASS: test_codex_and_cursor_prune_only_listed_plugins"
+}
+
 test_links_managed_and_bootstrap_then_is_idempotent
 test_antigravity_shell_alias
 test_darwin_only_mcp_json_copy
@@ -427,3 +680,8 @@ test_remove_retired_dir_only_when_untracked
 test_dry_run_writes_nothing
 test_agents_render_per_provider
 test_resize_hooks_migrate_to_tagged_per_tty_entries
+test_mcp_catalog_gates_xcodebuildmcp_on_the_ios_pack
+test_xcodebuildmcp_is_retired_from_every_provider_without_the_ios_pack
+test_external_pack_links_are_removed_from_every_provider_on_opt_out
+test_claude_plugins_default_list_and_prune
+test_codex_and_cursor_prune_only_listed_plugins
