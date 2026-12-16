@@ -47,6 +47,41 @@ public abstract class MetaTeamReaderContract
         Expect.Equal(Team.RepoDirectory, read.RepoDirectory);
     }
 
+    /// <summary>A team name that could leave the meta folder or pass as an option, and a pull request number of 0 or less, are refused (D12, R5-07).</summary>
+    /// <param name="team">The bad team name.</param>
+    /// <returns>The test.</returns>
+    [Theory]
+    [InlineData("../x")]
+    [InlineData("--all")]
+    [InlineData("Team")]
+    [InlineData("a/b")]
+    [InlineData("")]
+    public async Task A_bad_team_name_is_refused(string team)
+    {
+        var reader = Create(Team);
+
+        var board = await reader.ReadBoard(team, Token);
+        var gate = await reader.ReadPrGate(team, 1, Token);
+
+        Expect.Equal(MetaReadOutcome.Refused, board.Outcome);
+        Expect.Equal(MetaReadOutcome.Refused, gate.Outcome);
+        Expect.True(!string.IsNullOrWhiteSpace(board.Problem));
+    }
+
+    /// <summary>A pull request number of 0 or less is refused.</summary>
+    /// <param name="pr">The bad number.</param>
+    /// <returns>The test.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-4)]
+    public async Task A_pull_request_number_below_1_is_refused(int pr)
+    {
+        var gate = await Create(Team).ReadPrGate("sindri-v3", pr, Token);
+
+        Expect.Equal(MetaReadOutcome.Refused, gate.Outcome);
+        Expect.Equal(pr, gate.Pr);
+    }
+
     /// <summary>No team: unavailable, with a reason and nothing else.</summary>
     /// <returns>The test.</returns>
     [Fact]
