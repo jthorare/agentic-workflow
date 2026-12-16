@@ -107,7 +107,7 @@ public sealed class RebuildGateTests
     }
 
     [Fact]
-    public async Task A_map_job_behind_other_work_waits_and_a_released_lease_frees_the_turn_once()
+    public async Task Map_jobs_behind_other_work_wait_and_share_the_turn_when_it_leaves()
     {
         var ct = TestContext.Current.CancellationToken;
         var gate = new RebuildGate(new FakeTimeProvider(), () => false);
@@ -117,10 +117,61 @@ public sealed class RebuildGateTests
         var build = gate.Enter(JobKind.From("BuildContextMap"), Job(3), automatic: false, lines.Add, ct).AsTask();
         Assert.False(refresh.IsCompleted || build.IsCompleted);
         index!.Dispose();
-        index.Dispose();
         using var first = await refresh.WaitAsync(ct);
         using var second = await build.WaitAsync(ct);
         Assert.Equal(2, lines.Count(l => l == $"waiting for the index build of job {Job(1).Value}"));
+    }
+
+    // #5039: a lease frees its own turn and nothing else, however often it is disposed. The second turn is the same job's on purpose:
+    // a release counted per call, or one that removes the holder by job id, would let the third job in.
+    [Fact]
+    public async Task A_lease_disposed_again_does_not_free_the_turn_of_the_next_holder()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new RebuildGate(new FakeTimeProvider(), () => false);
+        var lines = new List<string>();
+        var first = await gate.Enter(JobKind.From("BuildCodeIndex"), Job(1), automatic: false, lines.Add, ct);
+        first!.Dispose();
+        first.Dispose();
+        var second = await gate.Enter(JobKind.From("BuildCodeIndex"), Job(1), automatic: false, lines.Add, ct);
+        first.Dispose();
+        var third = gate.Enter(JobKind.From("ScanContextConcepts"), Job(2), automatic: false, lines.Add, ct).AsTask();
+        Assert.False(third.IsCompleted);
+        Assert.Equal([$"waiting for the index build of job {Job(1).Value}"], lines);
+        second!.Dispose();
+        using var lease = await third.WaitAsync(ct);
+        Assert.NotNull(lease);
+    }
+
+    // #5039: a job cancelled while it waits for the turn never holds it.
+    [Fact]
+    public async Task A_job_cancelled_while_it_waits_never_holds_the_turn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new RebuildGate(new FakeTimeProvider(), () => false);
+        var cancelled = new List<string>();
+        var lines = new List<string>();
+        var index = await gate.Enter(JobKind.From("BuildCodeIndex"), Job(1), automatic: false, _ => { }, ct);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var map = gate.Enter(JobKind.From("RefreshContextMap"), Job(2), automatic: false, cancelled.Add, stop.Token).AsTask();
+        Assert.False(map.IsCompleted);
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => map);
+        Assert.Equal([$"waiting for the index build of job {Job(1).Value}"], cancelled);
+        var scan = gate.Enter(JobKind.From("ScanContextConcepts"), Job(3), automatic: false, lines.Add, ct).AsTask();
+        Assert.False(scan.IsCompleted);
+        index!.Dispose();
+        using var lease = await scan.WaitAsync(ct);
+        Assert.NotNull(lease);
+        Assert.Equal([$"waiting for the index build of job {Job(1).Value}"], lines);
+
+        // The turn is the scan's alone: the cancelled map job left no holder behind for another map job to share.
+        var later = gate.Enter(JobKind.From("BuildContextMap"), Job(4), automatic: false, lines.Add, ct).AsTask();
+        Assert.False(later.IsCompleted);
+        Assert.Equal($"waiting for the concept scan of job {Job(3).Value}", lines[^1]);
+        lease!.Dispose();
+        using var last = await later.WaitAsync(ct);
+        Assert.NotNull(last);
     }
 
     private static JobId Job(int n) => JobId.From("JOB-" + n.ToString("x32", System.Globalization.CultureInfo.InvariantCulture));
