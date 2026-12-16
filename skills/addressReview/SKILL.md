@@ -1,7 +1,7 @@
 ---
 name: addressReview
 description: "Use when a PR already has review findings or reviewer comments and you want the code changed to resolve them, blocking ones first, and again as more comments arrive. Reads the PR's open GitHub review threads (humans and review bots) plus any saved review file, fixes in parallel, replies and resolves each thread. Not for running a review (review) or publishing one (postReview)."
-argument-hint: "[pr-number-or-url] [--all]"
+argument-hint: "[pr-number-or-url] [--all] [--plan: print the work list and triage, change nothing]"
 allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(npm *), Bash(npx *), Bash(aw-run *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
 ---
 
@@ -37,6 +37,47 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=addressReview`. The S
 - `readonly`: work in the current directory. Make no branch, worktree, commit, push, PR, PR comment, thread reply or review, and change no remote ref. Run no `resolveReviewThread` mutation. Do the file edits, the local checks and the state file update. Print each git or gh write you would have run under a `Would run:` heading: every reply and every `resolveReviewThread` gets its own line.
 
 Reads stay on in `readonly`: `gh pr view`, `gh pr diff`, the REST comment list and the GraphQL thread query.
+
+`readonly` still edits local files. The mode that changes nothing is [`--plan`](#plan-mode---plan), and it works under both git modes.
+
+## Plan mode (`--plan`)
+
+With `--plan` the run stops after triage. It shows what a full run would do and changes nothing.
+
+1. Run Steps 1 to 5 as written. `--all` still widens the list.
+2. Write the work list `$AW_DIR/reviews/{N}-worklist.json` as Step 4 says.
+3. Write the triage to `$AW_DIR/reviews/{N}-triage.json`, also when you triaged inline.
+4. Print the plan below.
+5. End with the [Result block](#result-block): `fixed` is 0, `remaining` is the number of items on the list.
+
+A `--plan` run never does any of these:
+
+- Check out a branch or commit, or edit, stage, commit or push a file of the repo.
+- Reply to a comment, post a PR comment or run `resolveReviewThread`.
+- Dispatch an implementer or run the tests.
+- Create or edit the state file `$AW_DIR/reviews/{N}.json`. No item gets `addressed`, and `human_comments_fetched_at` stays as it was.
+- Write `$AW_DIR/reviews/learnings.md`.
+- Print a `Would run:` list. The plan replaces it.
+
+The plan, one block per triage group and one line per item:
+
+```
+Plan for PR #{N}: "{title}" (--plan: nothing changed)
+
+src/export (2 items)
+  fix       blocking  review           corr-0          src/export.js:3  CSV cells are not escaped
+  fix       issue     rounds-bot[bot]  gh-thread-5001  src/export.js:3  Quote every cell -> resolves PRRT_kwRounds1
+src/parse (1 item)
+  question  issue     mira-dev         gh-thread-5002  src/parse.js:3   Why parseInt here? -> resolves PRRT_kwHuman2
+
+Threads a full run would reply to and resolve: PRRT_kwRounds1, PRRT_kwHuman2
+Local only (no GitHub call): corr-0
+Left out: 1 suggestion/nit (pass --all to include)
+Files: <path of the work list>, <path of the triage file>
+Run /addressReview {N} without --plan to do the work.
+```
+
+The columns are action, severity, source, item id, place and the triage summary. The source is `review` for a saved finding and the author's login for a GitHub item. A `resolve_only` item shows the action `resolve`. Name a thread by its `thread_id`; an item without one goes on the `Local only` line.
 
 ## Step 1: Resolve the PR
 
@@ -135,6 +176,8 @@ Group the items so one implementer owns each module: a package, a folder or a si
 The triage output is a JSON array of groups: `module`, `files`, `focus`, `rules`, `exemplars` and `items`. `rules` lists the nearest `AGENTS.md` and each rule file that governs the files. `exemplars` lists files that show the house pattern. Each item carries its id, severity and `action: fix | question`.
 
 ## Step 6: Check out and dispatch implementers
+
+**Under `--plan`, stop here.** Print the plan from [Plan mode](#plan-mode---plan) and go to the [Result block](#result-block). Run nothing from Steps 6 to 11.
 
 Check out the PR branch:
 ```bash
@@ -249,7 +292,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/addressReview-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=addressReview`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
-Keys: `skill` (`addressReview`), `artifacts` (absolute paths: the review state file `$AW_DIR/reviews/<pr>.json` and any files the fixes changed), `summary` (one line),
+Keys: `skill` (`addressReview`), `artifacts` (absolute paths: the review state file `$AW_DIR/reviews/<pr>.json` and any files the fixes changed; under `--plan` the work list and the triage file), `summary` (one line),
 plus `pr` (PR number); `fixed` (count of items fixed); `remaining` (count of items still open).
 
 ```aw-result
