@@ -27,7 +27,8 @@ Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the ne
 
 ### 2. Do each item
 
-Skip items with `resolve_only: true`: they are already fixed. Report them as `fixed` with no change.
+Skip items with `resolve_only: true`: an earlier run addressed them. Change no code for them and write no entry for
+them, in `results` or in `unresolved`.
 
 **`action: fix`**
 - Fix the cause, not the symptom. Keep the change to what the item flagged.
@@ -88,5 +89,5 @@ Write this JSON to `{result_file}`:
 GitHub reply: one or two sentences, concrete, no "Fixed in" prefix (the orchestrator adds the sha). Set
 `decision_needed` to a one-line question when an item needs the owner to choose; leave that item `unresolved`.
 
-Then answer in three lines: `verdict: pass` (every item has a result) or `fail`, `artifact: {result_file}`, and the
-counts per status.
+Then answer in three lines: `verdict: pass` (every item without `resolve_only` has a result) or `fail`,
+`artifact: {result_file}`, and the counts per status.
