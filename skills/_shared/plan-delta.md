@@ -23,6 +23,8 @@ prior: <delta mode only: <n> checked (fixed <n>, open <n>)>
 - The counts use the shared severity scale (`severity.md`), after the lens maps its own words (P0, SHIP, REDESIGN) onto it.
 - Nothing follows the trailing `verdict:` line, not even a blank note. Prose after it fails the check.
 
+The header holds the same facts as the lens agent's answer to `/autoplan`, the shape in `thin-orchestrator.md` "The subagent's answer". The answer's `verdict:` carries the plan verdict above, `artifact:` is the review file, and the up to 5 lines repeat `findings:` and `top:`. `/autoplan` reads only that answer; it opens the header only when an answer is missing.
+
 ## Delta mode (`--prior-findings <path>`, `--diff <path>`)
 
 `/autoplan` passes both flags from round 2 on, together with `--slim`.

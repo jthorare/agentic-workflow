@@ -24,6 +24,8 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 
 `scripts/rounds.sh` does every deterministic part: the round folder, the plan snapshot and its diff, which lenses run, the ledger, the verdict checks and the round cap. Its tests: `scripts/rounds.test.sh`. Never redo one of those parts by hand.
 
+Autoplan is a thin orchestrator (`_shared/thin-orchestrator.md`): it keeps the round state, the `rounds.sh` output and each subagent's short answer, and nothing else.
+
 ## Inputs
 
 - The plan, one of:
@@ -58,18 +60,20 @@ Where things go (`rounds.sh paths <plan>` prints them):
 
    It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. Exit 1 means round N already finished: start the next one.
 
-2. **Dispatch in parallel** one subagent per `run` lens, per `_shared/parallel-dispatch.md` (one batch, never one after another). A `carry` lens gets no subagent. Each agent gets the plan path and the `output=` path from its line, and writes nowhere else.
+2. **Dispatch in parallel** one subagent per `run` lens, per `_shared/parallel-dispatch.md` (one batch, never one after another; each entry names its tier, rule 6). A `carry` lens gets no subagent. Each agent gets the plan path and the `output=` path from its line, and writes nowhere else.
 
-   | Lens | Model tier | Prompt: "Invoke the `<skill>` skill with ..." |
+   | Lens | Tier | Prompt: "Invoke the `<skill>` skill with ..." |
    |---|---|---|
-   | `productReview` | default tier in round 1, fast tier in round 2 and later | `--plan <plan> --output <output>`, plus `--mode <mode>` when given |
-   | `archReview` | strong tier | `--plan <plan> --output <output>` |
-   | `planDesignReview` | fast tier | `--plan <plan> --output <output>` |
-   | `planDevexReview` | fast tier | `--plan <plan> --output <output>` |
-   | `cso` | strong tier | `--plan <plan> --output <output>` |
+   | `productReview` | `(tier: default)` in round 1, `(tier: fast)` in round 2 and later | `--plan <plan> --output <output>`, plus `--mode <mode>` when given |
+   | `archReview` | `(tier: strong)` | `--plan <plan> --output <output>` |
+   | `planDesignReview` | `(tier: fast)` | `--plan <plan> --output <output>` |
+   | `planDevexReview` | `(tier: fast)` | `--plan <plan> --output <output>` |
+   | `cso` | `(tier: strong)` | `--plan <plan> --output <output>` |
 
    - Add `--slim` to every prompt when given.
    - A line with `prior=` (round 2 and later): add `--prior-findings <prior> --diff <diff> --slim`. The lens then runs its delta mode (`_shared/plan-delta.md`).
+   - Pass `plan.diff`, `prior-<lens>.md` and `ledger.json` by absolute path only (`_shared/parallel-dispatch.md` rule 7). `rounds.sh` already wrote them under the root. Never read `plan.diff` into your own context or paste it into a prompt; the lens reads the file itself.
+   - End every prompt with: "Answer only in the shape of `_shared/thin-orchestrator.md` 'The subagent's answer': `verdict: <PASS|NEEDS_WORK|BLOCKED>`, `artifact: <output>`, then up to 5 lines with the counts and the top ids."
    - Packet: add "This is a /system-design packet: read doc.md, tdd.html, prs/pr-*.md, product-design.html and status.md."
    - Add to the `archReview` prompt: "Schema check: every new table must say why a column (usually a foreign key) on an existing table can't hold it. A new table without that reason is a finding. Source check: every number, limit and rule in the plan must carry `owner decision (<where>)` or `agent default`; list each untagged one as a finding, to move to open questions." In delta mode both checks cover only the changed lines. When the plan has a state machine, protocol or concurrency, the archReview agent runs the formal check itself; autoplan does not run it again.
 
@@ -83,7 +87,7 @@ Where things go (`rounds.sh paths <plan>` prints them):
    - Exit 1 names what is wrong: no summary header, no trailing `verdict:` line, or the two disagree. Send that lens agent back once with the message: "Fix only the summary header and the last line, per `_shared/plan-delta.md`." A second failure stays: the round records that lens as `INVALID`.
    - A missing or empty file is a named failure (`MISSING`). Never fill in findings from memory for a lens whose file is missing.
 
-4. **Consolidate in a subagent.** Spawn a subagent on the default tier to write `<round_dir>/consolidated-review.md`. Give it the round folder, `<root>/ledger.json` (when it exists) and the template below. You read only each lens file's summary header (its first 8 lines) and the consolidated file; the full lens prose stays in the subagent.
+4. **Consolidate in a subagent.** **Spawn a subagent** (tier: default) to write `<round_dir>/consolidated-review.md`. Give it the absolute paths of the round folder and `<root>/ledger.json` (when it exists), and the template below. It answers in the `_shared/thin-orchestrator.md` shape with the consolidated file as the artifact. You keep only the lens answers, the consolidator's answer and the `finish` output (`_shared/thin-orchestrator.md`); the full lens prose stays in the subagent.
 
    Rules for the consolidator:
    - **Ids.** A finding already in the ledger keeps its id. A new finding gets `R<N>-<nn>` (`R2-01`, `R2-02`). Lens-local ids (`A-3`, `P1`) go in the finding text, never in the id column.
@@ -175,7 +179,7 @@ Where things go (`rounds.sh paths <plan>` prints them):
       - The answer drops the finding: run `rounds.sh mark "<plan>" <id> wontfix "<answer>"`.
       - The answer changes the plan: add it to the fix list.
    6. Apply the fix list.
-      - A plan folder or file: **Spawn a subagent** on the default tier as the reviser. Brief: apply each fix in place; rewrite, don't append. Replace the superseded text and delete text the fix makes dead. Add no "changes in round N" section or changelog to the plan. Touch only the sections the findings name.
+      - A plan folder or file: **Spawn a subagent** (tier: default) as the reviser. Brief: apply each fix in place; rewrite, don't append. Replace the superseded text and delete text the fix makes dead. Add no "changes in round N" section or changelog to the plan. Touch only the sections the findings name.
       - A packet: **Invoke skill `system-design`** in its Revision mode with the packet folder and the fix list (ids, fixes, owner answers). Never edit `packet.json` or `doc.md` by hand; `write_packet.py` writes them.
    7. Go back to Step 1 without `--fresh`. When `start` prints `warn: the plan grew`, send the reviser back to cut the plan before Step 2.
 
