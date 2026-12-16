@@ -1,7 +1,7 @@
 ---
 name: ui-evidence
 description: "Use when a web PR needs proof reviewers can look at (screenshots, before/after, API or database checks) from the app running locally. Drives the local stack through the ui-evidence binary with no model in the loop, reports failed steps, and posts the evidence comment with images to the PR. Not for a quick self-check of a running app (verify-web) or for any hosted site."
-allowed-tools: Bash(ui-evidence:*), Bash(git *), Bash(gh *), Bash(curl *), Bash(command -v *), Agent, Read, Write, Glob, Grep, AskUserQuestion
+allowed-tools: Bash(ui-evidence:*), Bash(git *), Bash(gh *), Bash(curl *), Bash(command -v *), Bash(bash *), Agent, Read, Write, Glob, Grep, AskUserQuestion
 ---
 
 # UI evidence
@@ -18,21 +18,50 @@ If `deployment.md` sits next to this file, read it first: it holds this deployme
 
 Every run directory is `$AW_STATE_DIR/ui-evidence/runs/<id>` (pick a fresh `<id>`, for example the PR number and a timestamp). The verbs take the stack lock and the heavy-job lock themselves (`--lock-timeout <seconds>`, default 120), so never wrap one in a lock of your own.
 
+## UI-surface gate and the verifier subagent
+
+Run the UI-surface gate before the doctor, on the PR's changed files (`skills/_shared/platform-detection.md`, "UI-surface gate"):
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+gh pr diff <n> --repo <owner/name> --name-only | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]
+```
+
+Exit 1 skips the browser and desktop runs. Write line 1 as the reason, set `outcome` to `skipped`, and finish with the [Done checklist](#done-checklist). Don't ask first and don't start the stack. A backend change can still get `api-run` or `db-run` evidence when the caller asked for it ([API and database evidence](#api-and-database-evidence)). When the person named the routes or screens to capture, skip the gate and run what they asked for.
+
+Browser runs and PNG review stay out of the orchestrator's context (`skills/_shared/thin-orchestrator.md`, item 1). Steps 1 and 2 below stay here: the doctor prints one short document, and `qa-runner` returns the script's path. Then **Spawn a subagent** (tier: default), the verifier, for steps 3 to 5 and the publish. Give it the script's path, the PR number, the repo and the run directory. It reads the screenshots, `summary.json` and the DOM, never you. When this skill already runs inside a subagent that a parent spawned for it, that subagent is the verifier: do the steps there, with no nested spawn.
+
+The verifier answers in the `thin-orchestrator.md` shape, with this verdict set and these lines, and nothing else:
+
+```text
+verdict: PASS | WARN | FAIL
+artifact: <run-dir>/summary.json (or parity.json)
+comment_url: <the URL gh pr comment printed> | none: <why>
+failed: <step name as summary.json prints it>: <1-line cause>   (one line per failed or broken step, none when all passed)
+visual: <the visual line below>
+```
+
+PASS is exit 0 with a visual verdict other than `looks-off` or `sloppy`. WARN is exit 0 with an `unchecked`, `looks-off` or `sloppy` visual. FAIL is any other exit.
+
 Exit codes, the same for every verb: 0 every check passed, 1 bad usage, invalid input or a guard refused, 2 a check failed (the document is still written and printed), 3 blocked on review, 4 the run itself errored, 75 a lock stayed busy, 130 interrupted. Every verb prints one JSON document on stdout and one-line `ui-evidence: ` messages on stderr.
 
 1. Doctor the stack: `ui-evidence doctor`. Refuse to proceed if unhealthy or foreign (RF-1). In a git worktree that has its own stack slot, use that slot's stack, not `:3000` ([Worktree stacks](#worktree-stacks)). If the browser is missing, run `ui-evidence install-browser` once.
 2. **Spawn a subagent**, the `qa-runner` custom agent (missing on the host: the fallback in `_shared/capabilities.md`), with the PR diff and the app's route map (if the repo documents one) to write a script (the shape in [Step actions and login](#step-actions-and-login-for-the-plain-runner), [Step targets](#step-targets) and [Step checks](#step-checks-and-selector-repair)). For an API or database change it writes an `api-run` or `db-run` script instead ([API and database evidence](#api-and-database-evidence)).
 3. `ui-evidence run <script.json> <run-dir> [--baseline main.png] [--app-build <sha>] [--fixtures <id>] [--cache <verdict-cache.json>]` (exit 0 all steps passed, 2 a step failed or broke, 1 bad usage or an invalid script; the summary JSON is printed and written to `<run-dir>/summary.json`, including `appBuild` — pass `--app-build $(git rev-parse HEAD)` so the run is tied to a commit; reuse one `--cache` file across runs of the same build so unchanged verdicts hit the cache).
-4. Visual verdict, cheapest first (inside `run`): (a) deterministic pixel compare of the last passed screenshot against the approved main baseline: identical pixels and all steps passed ⇒ `unchanged`, **no model call**; (b) verdict cache keyed on the after+baseline image hashes plus prompt/model version, app build, script, fixtures, viewport and browser version; a hit reuses the prior critique and is recorded as a cache hit; (c) otherwise one `judge visual-critique` call on the cropped changed region (image-capable CLI only; Jev is text-only and never sees images). `summary.json`'s `visual` is an object (the verdict and how it was reached). Any failure, timeout, or out-of-enum result leaves the verdict `unchecked` — never a default `looks-right`. A run with a failed/broken step always gets a critique. The browser run and every step check always execute; a cached or `unchanged` visual never stands in for a behavior check.
+4. Visual verdict, cheapest first (inside `run`): (a) deterministic pixel compare of the last passed screenshot against the approved main baseline: identical pixels and all steps passed ⇒ `unchanged`, **no model call**; (b) verdict cache keyed on the after+baseline image hashes plus prompt/model version, app build, script, fixtures, viewport and browser version; a hit reuses the prior critique and is recorded as a cache hit; (c) otherwise one `judge visual-critique` call on the cropped changed region (image-capable CLI only; Jev is text-only and never sees images). `summary.json`'s `visual` is an object (`verdict`, `reasons`, `diffScore`, `diffImage`). Any failure, timeout, or out-of-enum result leaves the verdict `unchecked` — never a default `looks-right`. A run with a failed/broken step always gets a critique. The browser run and every step check always execute; a cached or `unchanged` visual never stands in for a behavior check.
+   Print the visual result as one line, with the pixel-diff status next to it: `visual: <verdict>; pixel diff: <diffScore as a percent> (<diffImage>)`. When the verdict is `unchecked` and a reason names the judge (a timeout, no answer, not wired), write `visual: unchecked: judge timeout — run judge health; pixel diff: 3.1% (<diffImage>)`. Another `unchecked` reason (a baseline that doesn't decode) is printed as written. Never drop the line, and never turn `unchecked` into a pass.
 5. Put the evidence on the PR ([Publishing to the PR](#publishing-to-the-pr)): review the screenshots, push them with `gh-publish`, and post the PR comment directly. Do not ask for permission first and do not hold images back as local-only; local and preview runs use seeded or scrubbed data (no PII concerns).
 
 ## Publishing to the PR
 
 Every run that produced evidence for a PR ends with a comment on that PR with its images embedded. Use the `gh` CLI (`mcp: github/*` works too if `gh` is unavailable); always pass `--repo <owner/name>` explicitly, never rely on the cwd or `GH_REPO`.
 
-1. **Review first:** open every screenshot and the diff overlay (the Read tool shows PNGs) and reject bad captures (mid-animation, focus rings, error pages, see-through popovers) before pushing.
+1. **Review first (in the verifier):** open every screenshot and the diff overlay (the Read tool shows PNGs) and reject bad captures (mid-animation, focus rings, error pages, see-through popovers) before pushing.
 2. **Push the images directly** (no approval prompt, no provenance block): `ui-evidence gh-publish <run-dir> --repo <owner/name> --pr <n> --reviewed <file>,<file>` (`<run-dir>/parity.json` for a parity run, else `summary.json`; `--provenance` is optional). It commits the PNGs through `gh api` (the git data API: no checkout, your working tree is untouched) to the PR's evidence branch `ui-evidence/pr-<n>`, under `pr-<n>/<run-id>/`, on top of earlier runs and never force-pushed, and writes `<run-dir>/pr-comment.md` with each image embedded by a commit-pinned `https://github.com/<repo>/blob/<sha>/…?raw=true` URL, which renders for anyone who can read the repo. Exit 0 pushed (stdout: `provenance`, `branch`, `commit`, `urls`, `commentFile`, `post`), 1 bad usage or input (nothing pushed), 3 an image isn't in `--reviewed` (nothing pushed; stdout lists `unreviewed`), 4 `gh` failed.
 3. **Post it directly:** run the `post` argv it printed, `gh pr comment <n> --repo <owner/name> --body-file <run-dir>/pr-comment.md`. Do not pause to ask permission and do not drop images for a text-only comment unless the run produced no images or the user explicitly asked not to post.
+4. **Keep the link:** `gh pr comment` prints the new comment's URL (`https://github.com/<owner/name>/pull/<n>#issuecomment-<id>`) on stdout. Save it as `comment_url`. In parity mode, also keep the URL each `mcp: linear/create_attachment_from_upload` and `mcp: linear/save_comment` returns, as `linear_urls`.
+
+The final reply's first line is the link: `comment: <comment_url>`. Under `AW_RESULT=1` the `aw-result` block comes first and holds `comment_url`, and the `comment:` line is the first line after it. A run that posted nothing says why on that line (`comment: none: skipped: no UI file in 6 changed (...)`).
 
 The evidence branch is never merged and holds only evidence; delete it once the PR closes (`gh api -X DELETE repos/<owner/name>/git/refs/heads/ui-evidence/pr-<n>`).
 
@@ -178,9 +207,11 @@ The files are `NAME=value` lines (`#` comments, optional `export ` and quotes); 
 
 Do every item before you send the reply; a run that skips one is not finished, even when a step failed or the run errored:
 
-1. Every failed or broken step is named in the reply by the `name` the summary prints, quoted as written (a reviewer greps for it), with its `detail`. Your own paraphrase can go next to it, never instead of it.
-2. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/ui-evidence-<timestamp>.json` (Result block, Write tool), with the `outcome` the exit code gives.
-3. Under `AW_RESULT=1`, your final reply, sent after the last tool call (every Write done first), opens with the `aw-result` block, before the prose and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply.
+1. The reply's first line (after the `aw-result` block under `AW_RESULT=1`) is `comment: <comment_url>`, or `comment: none: <why>`.
+2. The `visual:` line is in the reply, with the pixel-diff status and, for a judge failure, `judge timeout — run judge health`.
+3. Every failed or broken step is named in the reply by the `name` the summary prints, quoted as written (a reviewer greps for it), with its `detail`. Your own paraphrase can go next to it, never instead of it.
+4. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/ui-evidence-<timestamp>.json` (Result block, Write tool), with the `outcome` the exit code gives.
+5. Under `AW_RESULT=1`, your final reply, sent after the last tool call (every Write done first), opens with the `aw-result` block, before the prose and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply.
 
 If the Write tool itself refuses a path, say so in the reply and still print the block, with the paths you could not write left as `""`.
 
@@ -196,6 +227,6 @@ echo "AW_DIR=$AW_DIR"
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/ui-evidence-<timestamp>.json` with the Write tool, at the absolute path under the `AW_DIR` printed above (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
 Keys: `skill` (`ui-evidence`), `artifacts` (absolute paths: the run's evidence directory (screenshots, `summary.json`) and the PR comment or Linear update when published), `summary` (one line),
-plus `run_dir` (absolute path of the run directory); `outcome` (`passed` | `failed` | `refused` | `errored` | `blocked`, for exit 0, 2, 1, 4, 3); `provenance` (`seeded` | `unknown` | `n/a`); `passed` (true when every check passed); `published` (`true` when the comment or images were posted or uploaded, else `false`).
+plus `run_dir` (absolute path of the run directory); `outcome` (`passed` | `failed` | `refused` | `errored` | `blocked`, for exit 0, 2, 1, 4, 3, or `skipped` when the UI-surface gate skipped the run); `provenance` (`seeded` | `unknown` | `n/a`); `passed` (true when every check passed); `published` (`true` when the comment or images were posted or uploaded, else `false`); `comment_url` (the posted PR comment's URL, `""` when nothing was posted); `linear_urls` (the Linear attachment and comment URLs in parity mode, else `[]`); `skip_reason` (line 1 of the UI-surface gate when it skipped, else `""`); `visual` (the `visual:` line).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.
