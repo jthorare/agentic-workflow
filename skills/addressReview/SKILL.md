@@ -154,9 +154,9 @@ Never drop every `[bot]` author. Review bots post real findings.
 3. **Own replies.** Drop top-level comments by the login that runs this skill. They are this skill's replies from an earlier run. Step 4.3 reads the same login:
    ```bash
    ME="$(gh api user --jq .login 2>/dev/null)" \
-     || ME="$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login + "[bot]"')"
+     || ME="$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login | sub("\\[bot\\]$"; "") + "[bot]"')"
    ```
-   A GitHub App installation token gets a 403 from `gh api user`. GraphQL's `viewer` is then the App's bot, without the `[bot]` suffix, so the second line adds it.
+   A GitHub App installation token gets a 403 from `gh api user`. GraphQL's `viewer` is then the App's bot. Some hosts return its login with the `[bot]` suffix and some without it, so the second line strips a trailing `[bot]` and adds it once: never `name[bot][bot]`.
 
 ## Step 4: Build the work list
 
