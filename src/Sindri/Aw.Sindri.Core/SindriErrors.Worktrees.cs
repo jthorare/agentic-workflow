@@ -15,4 +15,13 @@ public static partial class SindriErrors
 
     /// <summary>SND-WT-004: the worktree has uncommitted or untracked files, or commits that are not pushed; it is left as it is, never discarded.</summary>
     public static readonly ErrorDefinition WorktreeDirty = new("SND-WT-004", ErrorKind.Conflict, "The worktree has uncommitted changes");
+
+    /// <summary>SND-WT-005: a session already holds 3 tracked worktrees, or the repo holds 12; remove one first.</summary>
+    public static readonly ErrorDefinition WorktreeQuota = new("SND-WT-005", ErrorKind.Conflict, "The worktree quota is used up");
+
+    /// <summary>SND-WT-006: no tracked worktree has that id (a path is never an id).</summary>
+    public static readonly ErrorDefinition WorktreeUnknown = new("SND-WT-006", ErrorKind.NotFound, "No tracked worktree has that id");
+
+    /// <summary>SND-WT-007: a process still works in the worktree, so it is not removed.</summary>
+    public static readonly ErrorDefinition WorktreeInUse = new("SND-WT-007", ErrorKind.Conflict, "A process still works in the worktree");
 }
