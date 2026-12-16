@@ -89,7 +89,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -261,8 +261,30 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    clearer body and the first lens's `id`. Add the other lens's reasoning in one sentence. A finding with
    `"from_index": true` came from the code index. When another lens reports the same `path:line`, keep the index
    finding's `id`, location and existing-symbol pointer. Add the other lens's reasoning to it.
-3. Check each `id` is `<file-slug>-<problem-slug>` in kebab-case, with no line number and no sha. Fix any that isn't.
-   A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it.
+3. Set each `id` with `finding-id.sh`. An id is `<file-slug>-<problem-slug>`, and the script owns the file part: a
+   lens that reads `a.test.sh` as `a` on one run and as `a-test-sh` on the next would post the same finding twice.
+   Run it once per finding that has a `path`, and store the line it prints as the `id`:
+
+   ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+   R="$AW_DIR/reviews"
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...>
+   ```
+
+   - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
+     (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
+   - The ids after the lens's id are the ones the state file already holds for that `path`. The script prints a saved
+     id as it is when that id names the same problem, whatever file part it has. So an id saved by an older run is
+     kept and never renamed, and Step 8 matches it.
+   - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
+     the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
+     findings that got the same id, by the rule of item 2.
+   - First drop a line number or a sha from the problem part of the lens's id.
+   - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
+   - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't
+     run the script on it.
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
