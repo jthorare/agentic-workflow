@@ -111,9 +111,6 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     /// <summary>The Waiting on you group's size: the tab's badge and Home's line.</summary>
     public int WaitingCount { get; private set => Set(ref field, value); }
 
-    /// <summary>The last read's failure line; empty when the last read worked.</summary>
-    public string Error { get; private set => Set(ref field, value); } = string.Empty;
-
     /// <summary>The login prompt's failure under the field (the server's detail); empty when there is none.</summary>
     public string LoginError { get; private set => Set(ref field, value); } = string.Empty;
 
@@ -248,16 +245,17 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     private void Fail(Error error)
     {
         IsLoading = false;   // the last good rows stay under the line
-        Error = Labels.ReviewsFailed(error);
+        (Error, ErrorDetail) = (Labels.ReviewsFailed(error), $"{error.Code}: {error.Message}");
     }
 
     private void Show(ReviewList list)
     {
-        (IsLoading, Error) = (false, string.Empty);
+        (IsLoading, Error, ErrorDetail) = (false, string.Empty, null);
         var now = _clock.GetUtcNow();
         var shown = ShowGroups(list, now);
         ShowHeader(list, shown.Count);
-        (Notice, StaleText, LibraryText, WaitingCount) = (list.Notice, list.Stale?.Text, list.Library.Text, list.WaitingCount);
+        (Notice, LibraryText, WaitingCount) = (list.Notice, list.Library.Text, list.WaitingCount);
+        ShowStale(list.Stale);
         _libraryState = list.Library.State;
         OnChanged(nameof(ShowLibrary));
         LibraryWarns = list.Library.WithErrors > 0 || list.Library.UnreadableRoots > 0;

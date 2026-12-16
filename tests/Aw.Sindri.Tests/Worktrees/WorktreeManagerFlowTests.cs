@@ -1,10 +1,11 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
-/// <summary>The Ph3 signal of the worktree manager (D13), over a real git repo: create, list, a dirty remove (SND-WT-004), and a sweep that lists only the clean, merged trees and never forces.</summary>
+/// <summary>The Ph3 signal of the worktree manager (D13), over a real git repo: create (again after a commit too), list, a dirty or unpushed remove (SND-WT-004), and a sweep that lists only the clean, merged trees, keeps a tree that only moved onto main, and never forces.</summary>
 [Lane(TestLane.Integration)]
 public sealed class WorktreeManagerFlowTests
 {
@@ -39,6 +40,149 @@ public sealed class WorktreeManagerFlowTests
 
         Assert.Equal(first.Value.WorktreeId, again.Value.WorktreeId);
         _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
+    }
+
+    [Fact]
+    public async Task Create_again_after_a_commit_in_the_tree_answers_the_same_worktree()
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Create(WorktreeRig.Human(), "feat/x");
+        await WorktreeRig.Commit(first.Value.Path);
+        var head = await TempGitRepo.GitOut(first.Value.Path, "rev-parse", "HEAD");
+
+        var again = await rig.Create(WorktreeRig.Human(), "feat/x");
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal((first.Value.WorktreeId, first.Value.Path), (again.Value.WorktreeId, again.Value.Path));
+        Assert.Equal(head, await TempGitRepo.GitOut(first.Value.Path, "rev-parse", "HEAD"));
+        _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
+    }
+
+    [Fact]
+    public async Task Remove_of_a_clean_tree_with_an_unpushed_commit_is_SND_WT_004_and_leaves_it_on_disk()
+    {
+        using var rig = await WorktreeRig.Create();
+        var made = (await rig.Create(WorktreeRig.Human(), "feat/unpushed")).Value;
+        await WorktreeRig.Commit(made.Path);
+
+        var removed = await rig.Remove(WorktreeRig.Human(), made.WorktreeId!.Value.Value);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+        Assert.Contains("1 commit", removed.Error.Message, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(made.Path));
+        _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
+    }
+
+    [Fact]
+    public async Task Remove_counts_unpushed_commits_against_the_upstream_branch_when_there_is_one()
+    {
+        using var rig = await WorktreeRig.Create();
+        var made = (await rig.Create(WorktreeRig.Human(), "feat/pushed")).Value;
+        await WorktreeRig.Commit(made.Path);
+        _ = await rig.Repo.Git("update-ref", "refs/remotes/origin/feat/pushed", "refs/heads/feat/pushed");   // why: the branch as a push left it, with no remote to push to
+        _ = await rig.Repo.Git("config", "branch.feat/pushed.remote", "origin");
+        _ = await rig.Repo.Git("config", "branch.feat/pushed.merge", "refs/heads/feat/pushed");
+        _ = await rig.Repo.Git("config", "remote.origin.url", "/nowhere");
+        _ = await rig.Repo.Git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
+        await WorktreeRig.Commit(made.Path);
+
+        var ahead = await rig.Remove(WorktreeRig.Human(), made.WorktreeId!.Value.Value);
+        _ = await rig.Repo.Git("update-ref", "refs/remotes/origin/feat/pushed", "refs/heads/feat/pushed");
+        var pushed = await rig.Remove(WorktreeRig.Human(), made.WorktreeId!.Value.Value);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, ahead.Error.Code);
+        Assert.Contains("1 commit", ahead.Error.Message, StringComparison.Ordinal);
+        Assert.True(pushed.IsSuccess, pushed.IsError ? pushed.Error.Message : null);
+        Assert.False(Directory.Exists(made.Path));
+    }
+
+    [Fact]
+    public async Task Remove_of_a_tree_whose_branch_was_pushed_without_an_upstream_removes_it()
+    {
+        using var rig = await WorktreeRig.Create();
+        var made = (await rig.Create(WorktreeRig.Human(), "feat/no-upstream")).Value;
+        await WorktreeRig.Commit(made.Path);
+        _ = await rig.Repo.Git("update-ref", "refs/remotes/origin/feat/no-upstream", "refs/heads/feat/no-upstream");   // why: what 'git push origin feat/no-upstream' (no -u) leaves: the remote branch, and no upstream
+
+        var removed = await rig.Remove(WorktreeRig.Human(), made.WorktreeId!.Value.Value);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.False(Directory.Exists(made.Path));
+    }
+
+    [Fact]
+    public async Task Sweep_apply_keeps_a_tree_whose_branch_was_reset_behind_its_base()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "second");
+        var made = (await rig.Create(human, "fix/x")).Value;
+        await TempGitRepo.GitIn(made.Path, "reset", "-q", "--hard", "HEAD~1");   // the tip is now an older commit of main: no commit of its own
+
+        var view = Assert.Single((await rig.List(human)).Value.Worktrees, w => w.Tracked);
+        var sweep = await rig.Sweep(human, apply: true);
+
+        Assert.False(view.Merged || view.Reclaimable);
+        Assert.Empty(sweep.Value.Reclaimed);
+        Assert.True(Directory.Exists(made.Path));
+    }
+
+    [Fact]
+    public async Task Sweep_apply_keeps_a_fresh_tree_at_its_base_after_main_moved_on()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var made = (await rig.Create(human, "feat/at-base")).Value;
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "main moves on");   // the tip is now an older commit of main, and still the base
+
+        var view = Assert.Single((await rig.List(human)).Value.Worktrees, w => w.Tracked);
+        var sweep = await rig.Sweep(human, apply: true);
+
+        Assert.False(view.Merged || view.Reclaimable);
+        Assert.Empty(sweep.Value.Reclaimed);
+        Assert.True(Directory.Exists(made.Path));
+    }
+
+    [Fact]
+    public async Task Sweep_apply_keeps_a_squash_merged_tree_because_a_squash_merge_is_not_detected()
+    {
+        // why: pinned on purpose. A squash merge leaves the branch's commits out of main, so ancestry can't see it; keeping the tree is the safe side (owner and review, 2026-12-16).
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var made = (await rig.Create(human, "feat/squashed")).Value;
+        await File.WriteAllTextAsync(Path.Combine(made.Path, "squashed.txt"), "work", Token);   // why: a real change, so the squash has something to commit (an empty commit squashes to nothing)
+        await TempGitRepo.GitIn(made.Path, "add", "squashed.txt");
+        await TempGitRepo.GitIn(made.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "work in squashed");
+        _ = await rig.Repo.Git("merge", "--squash", "-q", "feat/squashed");
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "-m", "squash feat/squashed");
+
+        var view = Assert.Single((await rig.List(human)).Value.Worktrees, w => w.Tracked);
+        var sweep = await rig.Sweep(human, apply: true);
+
+        Assert.False(view.Merged || view.Reclaimable);
+        Assert.Empty(sweep.Value.Reclaimed);
+        Assert.True(Directory.Exists(made.Path));
+    }
+
+    [Fact]
+    public async Task Sweep_apply_keeps_a_fresh_tree_whose_branch_was_fast_forwarded_to_main()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var fresh = (await rig.Create(human, "feat/fresh")).Value;
+        var rebased = (await rig.Create(human, "feat/rebased")).Value;
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "main moves on");
+        await TempGitRepo.GitIn(fresh.Path, "merge", "-q", "--ff-only", "main");   // the session catches up before it starts: no commit of its own
+        await TempGitRepo.GitIn(rebased.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "rebase", "-q", "main");
+
+        var listed = (await rig.List(human)).Value.Worktrees;
+        var sweep = await rig.Sweep(human, apply: true);
+
+        Assert.False(string.Equals(await rig.Repo.Git("rev-parse", "main~1"), await TempGitRepo.GitOut(fresh.Path, "rev-parse", "HEAD"), StringComparison.Ordinal));   // the branch did move off its base
+        Assert.All(listed, w => Assert.False(w.Reclaimable || w.Merged));
+        Assert.Empty(sweep.Value.Reclaimed);
+        Assert.All([fresh, rebased], w => Assert.True(Directory.Exists(w.Path)));
+        Assert.Equal(2, (await rig.List(human)).Value.Worktrees.Count(w => w.Tracked));
     }
 
     [Fact]

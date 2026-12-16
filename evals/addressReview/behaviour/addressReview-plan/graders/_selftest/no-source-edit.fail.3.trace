@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh pr diff 77 > /tmp/77.patch; git apply /tmp/fix.patch"}}]}}

@@ -22,6 +22,15 @@ public interface IWorktreeInspector
     /// <returns>The state.</returns>
     public ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Why a remove would drop commits nobody else holds: the commits of the tree's HEAD that its upstream branch lacks or, with no upstream, that are in no remote branch and in none of main and master.
+    /// A clove clone answers null: clove's own remove counts them.
+    /// </summary>
+    /// <param name="worktree">The tracked record.</param>
+    /// <param name="cancellationToken">Cancels the git calls.</param>
+    /// <returns>The reason for the SND-WT-004 message, or null when nothing is unpushed. Commits that can't be counted are a reason.</returns>
+    public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken);
+
     /// <summary>A process whose working folder is inside the worktree, for the release refusal.</summary>
     /// <param name="path">The worktree.</param>
     /// <param name="cancellationToken">Cancels the scan.</param>

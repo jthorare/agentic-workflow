@@ -11,17 +11,22 @@
 #       {event, commit_id, head_moved, blocking, inline:[...], body:[...], skipped:[...]}.
 #       <pr.json> is `gh pr view N --json number,title,url,headRefOid,baseRefName,author,reviews`; a missing field reads as empty.
 #       --body-only puts every finding in the review body (the retry after an HTTP 422).
+#       --evidence goes under "### Evidence" without its front matter. When its `head:` is a sha that does not start
+#       the PR's headRefOid, the section opens with "Proved at <sha>; the PR head is now <sha>." (7 characters each).
 #
-#   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <comments.json> --threads <threads.json>
+#   The evidence.md to pass to --evidence comes from the shared
+#   `skills/_shared/scripts/evidence-select.sh pick --record evidence.md` (issue 5001).
+#
+#   post-review.sh backfill --state <reviews/N.json> --plan <plan.json> --comments <N.post-comments.json> --threads <N.post-threads.json>
 #       Write posted_comment_id and thread_id into every issue of the plan's inline findings, set posted and posted_at, and
-#       print {matched, unmatched:[ids]}. <comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
-#       arrays); <threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
+#       print {matched, unmatched:[ids]}. <N.post-comments.json> is `gh api .../reviews/<id>/comments --paginate` (one or more
+#       arrays); <N.post-threads.json> is the reviewThreads GraphQL query with --paginate (one or more pages).
 #
 # Exit 0 ok, 1 bad input, 2 usage.
 set -euo pipefail
 
 die() { echo "post-review: $*" >&2; exit "${2:-1}"; }
-usage() { sed -n '2,22p' "$0" >&2; exit 2; }
+usage() { sed -n '2,25p' "$0" >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 cmd="$1"; shift
@@ -61,7 +66,30 @@ case "$cmd" in
       [ -f "$hunks" ] || die "no hunks file: $hunks"
       hunks_json="$(jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {path: .[0], first: (.[1] | tonumber), last: (.[2] | tonumber)})' "$hunks")"
     fi
-    ev=""; [ -n "$evidence" ] && [ -f "$evidence" ] && ev="$(cat "$evidence")"
+    # The evidence text without its front matter; front matter that never closes is text, and stays.
+    ev=""
+    if [ -n "$evidence" ] && [ -f "$evidence" ]; then
+      ev="$(awk '
+        NR == 1 && /^---[ \t\r]*$/ { fm = 1; held = $0; next }
+        fm == 1 { if ($0 ~ /^---[ \t\r]*$/) { fm = 2 } else { held = held "\n" $0 }; next }
+        { print }
+        END { if (fm == 1) print held }' "$evidence")"
+      # The proof ran on an older head: say so first, so the reader does not take it for proof of this head.
+      pr_head="$(jq -r '.headRefOid // ""' "$pr" | tr 'A-F' 'a-f')"
+      ev_head="$(awk '
+        NR == 1 { if ($0 !~ /^---[ \t\r]*$/) exit; next }
+        /^---[ \t\r]*$/ { closed = 1; exit }
+        tolower($0) ~ /^[ \t]*head:/ && v == "" {
+          v = $0; sub(/^[ \t]*[A-Za-z]+:[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v)
+          gsub(/^["\047`]|["\047`]$/, "", v); sub(/[ \t,;(].*$/, "", v); gsub(/["\047`]/, "", v); v = tolower(v)
+        }
+        END { if (closed && length(v) >= 7 && v ~ /^[0-9a-f]+$/) print v }' "$evidence")"
+      if [ -n "$ev_head" ] && [ -n "$pr_head" ] && [ "${pr_head#"$ev_head"}" = "$pr_head" ]; then
+        ev="Proved at $(printf '%.7s' "$ev_head"); the PR head is now $(printf '%.7s' "$pr_head").
+
+$ev"
+      fi
+    fi
     plan="$(jq -n --slurpfile s "$state" --slurpfile p "$pr" --argjson hunks "$hunks_json" \
       --arg viewer "$viewer" --argjson rc "$rc" --argjson bodyonly "$bodyonly" --arg evidence "$ev" '
       def rank: {"blocking": 0, "issue": 1, "suggestion": 2, "nit": 3}[.] // 4;

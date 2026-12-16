@@ -1,11 +1,14 @@
+using System.Globalization;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// Reads worktrees through git and the folder, and never changes one. A status that can't be read counts as dirty and a branch that can't be read as not merged, so a doubt keeps a tree. 'Merged' means the
-/// branch moved off its base and its tip is in origin/main, origin/master, main or master (so every commit is pushed); a branch still at its base is not merged, whatever main did since.
+/// Reads worktrees through git and the folder, and never changes one. A status that can't be read counts as dirty, a branch that can't be read as not merged and commits that can't be counted as unpushed, so a
+/// doubt keeps a tree. 'Merged' means the branch has commits of its own and its tip came into origin/main, origin/master, main or master through a merge commit: the tip is in that branch and is not on its
+/// first-parent chain. A branch still at its base, reset behind it, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), has no work of its own and is not merged, whatever main did since.
 /// </summary>
 internal sealed class GitWorktreeInspector : IWorktreeInspector
 {
@@ -56,16 +59,60 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             return false;
         }
 
+        // A tip the base is not in (the branch was reset behind its base, or moved to another line) is not work on top of the base, however old a commit of main it is.
+        var grew = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", worktree.BaseCommit, sha], cancellationToken).ConfigureAwait(false);
+        if (grew.Exit != 0)
+        {
+            return false;
+        }
+
         foreach (var main in _mains)
         {
             var inside = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", sha, main], cancellationToken).ConfigureAwait(false);
-            if (inside.Exit == 0)
+            if (inside.Exit == 0 && !await OnFirstParentChain(worktree, sha, main, cancellationToken).ConfigureAwait(false))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="sha"/> is one of <paramref name="main"/>'s own commits since the worktree's base: a tip there is main itself (the branch was fast-forwarded or rebased onto it), not work
+    /// that was merged. A list that can't be read counts as on the chain, so the tree is kept.
+    /// </summary>
+    private static async ValueTask<bool> OnFirstParentChain(ManagedWorktree worktree, string sha, string main, CancellationToken cancellationToken)
+    {
+        var chain = await GitProcess.Run(worktree.RepoRoot, ["rev-list", "--first-parent", main, "--not", worktree.BaseCommit], cancellationToken).ConfigureAwait(false);
+        return chain.Exit != 0 || chain.Output.Split('\n').Any(line => string.Equals(line.Trim(), sha, StringComparison.Ordinal));
+    }
+
+    public async ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        if (string.Equals(worktree.Strategy, WorktreeSettings.Clove, StringComparison.Ordinal) || !Directory.Exists(worktree.Path))
+        {
+            return null;   // why: clove's own remove counts a clone's unpushed commits (CloveWorktrees.Unsafe), and a folder that is gone holds none
+        }
+
+        var upstream = await GitProcess.Run(worktree.Path, ["rev-parse", "--verify", "--quiet", "@{u}^{commit}"], cancellationToken).ConfigureAwait(false);
+        string[] count = upstream.Exit == 0
+            ? ["rev-list", "--count", "@{u}..HEAD"]
+            : ["rev-list", "--count", "--ignore-missing", "HEAD", "--not", .. _mains, "--remotes"];   // why: 'git push origin <branch>' without -u sets no upstream, and the remote branch holds the commits all the same
+        var counted = await GitProcess.Run(worktree.Path, count, cancellationToken).ConfigureAwait(false);
+        if (counted.Exit != 0 || !int.TryParse(counted.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var commits))
+        {
+            return "its unpushed commits can't be counted";
+        }
+
+        if (commits == 0)
+        {
+            return null;
+        }
+
+        var where = upstream.Exit == 0 ? "its upstream branch does not hold" : "no remote branch and no main branch holds";
+        return string.Create(CultureInfo.InvariantCulture, $"it has {commits} commit{(commits == 1 ? string.Empty : "s")} {where}; push them first");
     }
 
     public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken)

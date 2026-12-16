@@ -136,8 +136,19 @@ internal static partial class Labels
         : age.TotalDays < 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalHours} h")
         : string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays} d");
 
-    /// <summary>The page when a read failed: the reason follows (never the code).</summary>
-    internal static string ReviewsFailed(Error error) => "Couldn't read your PRs just now. " + Capitalised(error.Message);
+    /// <summary>The page when a read failed: the reason follows.</summary>
+    internal static string ReviewsFailed(Error error) =>
+        "Couldn't read your PRs just now. " + (SindriDown(error.Code) ? "Sindri isn't answering. Try again in a moment." : Capitalised(error.Message));
+
+    /// <summary>True for the codes that mean Sindri isn't running or doesn't answer (SND-UI-001, SND-UI-002); an answer the app can't read is not one.</summary>
+    private static bool SindriDown(string code) =>
+        string.Equals(code, "SND-UI-001", StringComparison.Ordinal) || string.Equals(code, "SND-UI-002", StringComparison.Ordinal);
+
+    /// <summary>The Required column of a row whose project names no checks.</summary>
+    internal const string ReviewsRequiredNone = "No required checks";
+
+    /// <summary>The Required column of a row whose checks aren't read yet.</summary>
+    internal const string ReviewsRequiredUnread = "—";
 
     /// <summary>What the Reviews page is for, over a login prompt.</summary>
     internal const string ReviewsLoginPageLine = "Your open PRs and the ones waiting on your review.";

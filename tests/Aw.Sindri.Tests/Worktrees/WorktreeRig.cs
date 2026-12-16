@@ -15,7 +15,10 @@ using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
-/// <summary>The worktree manager over the real adapters: a throwaway git repo named 'demo', a worktree root outside it, a registry file in a throwaway home. The caller is set per service.</summary>
+/// <summary>
+/// The worktree manager over the real adapters: two throwaway git repos the profile names 'demo' and 'other', a worktree root outside them, a registry file in a throwaway home. The caller is set per
+/// service; a call names no repo (so it is the caller's own) unless the test gives one.
+/// </summary>
 internal sealed class WorktreeRig : IDisposable
 {
     internal const string Launch1 = "LCH-00000000000000000000000000000001";
@@ -25,9 +28,10 @@ internal sealed class WorktreeRig : IDisposable
     private readonly FileWorktreeRegistry _registry;
     private readonly LaunchWorktrees _worktrees;
 
-    private WorktreeRig(TempGitRepo repo)
+    private WorktreeRig(TempGitRepo repo, TempGitRepo other)
     {
         Repo = repo;
+        Other = other;
         Root = Path.Combine(_home.Path, "aw-wt", "demo");
         _registry = new FileWorktreeRegistry(Path.Combine(_home.Path, "worktrees", "registry.json"));
         var git = new GitWorktrees();
@@ -36,22 +40,25 @@ internal sealed class WorktreeRig : IDisposable
 
     internal TempGitRepo Repo { get; }
 
+    /// <summary>The profile's second repo, 'other'.</summary>
+    internal TempGitRepo Other { get; }
+
     /// <summary>The repo's worktree root.</summary>
     internal string Root { get; }
 
     internal GitWorktreeInspector Inspector { get; } = new();
 
-    internal static async Task<WorktreeRig> Create() => new(await TempGitRepo.Create());
+    internal static async Task<WorktreeRig> Create() => new(await TempGitRepo.Create(), await TempGitRepo.Create());
 
     internal static CallerContext Human() => new CallerContextBuilder().Human().InRepo("demo").Build();
 
     internal static CallerContext Session(string launch = Launch1, string repo = "demo") => new CallerContextBuilder().Launched(launch).InRepo(repo).Build();
 
-    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null) =>
-        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, TimeProvider.System).Handle(new CreateWorktreeRequest(branch, Repo: null, issue), TestContext.Current.CancellationToken);
+    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null) =>
+        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, TimeProvider.System).Handle(new CreateWorktreeRequest(branch, repo, issue), TestContext.Current.CancellationToken);
 
-    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false) =>
-        new ListWorktreesService(Access(caller), _registry, Inspector).Handle(new ListWorktreesRequest(Repo: null, stale), TestContext.Current.CancellationToken);
+    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
+        new ListWorktreesService(Access(caller), _registry, Inspector).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _worktrees, _registry, Inspector).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
@@ -68,10 +75,11 @@ internal sealed class WorktreeRig : IDisposable
         _registry.Dispose();
         _home.Dispose();
         Repo.Dispose();
+        Other.Dispose();
     }
 
     private WorktreeAccess Access(CallerContext caller) => new(new FixedCallerContextAccessor(caller), new Approved(new LoadedProfile(
-        new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", Repo.Path)]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml")));
+        new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", Repo.Path), new RepoEntry("other", Other.Path)]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml")));
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile
     {

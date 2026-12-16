@@ -4,10 +4,11 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
-/// <summary>What the worktree manager refuses (D13): option and path branches, paths as ids, another session's trees, another repo, the fourth tree of a session, and a tree outside the root.</summary>
+/// <summary>What the worktree manager refuses (D13): option and path branches, paths as ids, another session's trees, another repo of the profile (to create in, list or release from), the fourth tree of a session, and a tree outside the root.</summary>
 [Lane(TestLane.Integration)]
 public sealed class WorktreeManagerSecurityTests
 {
@@ -17,6 +18,9 @@ public sealed class WorktreeManagerSecurityTests
     [InlineData("../escape")]
     [InlineData("a..b")]
     [InlineData("a b")]
+    [InlineData("origin/main")]
+    [InlineData("refs/heads/x")]
+    [InlineData("HEAD")]
     public async Task A_branch_that_looks_like_an_option_or_a_path_is_refused_and_nothing_is_made(string branch)
     {
         using var rig = await WorktreeRig.Create();
@@ -26,6 +30,21 @@ public sealed class WorktreeManagerSecurityTests
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
         Assert.False(Directory.Exists(rig.Root));
         Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
+    }
+
+    [Fact]
+    public async Task The_base_is_the_remote_main_even_when_a_local_branch_is_named_origin_main()
+    {
+        using var rig = await WorktreeRig.Create();
+        var remote = await rig.Repo.Git("rev-parse", "HEAD");
+        _ = await rig.Repo.Git("update-ref", "refs/remotes/origin/main", remote);
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "not on the remote");
+        _ = await rig.Repo.Git("branch", "origin/main", "HEAD");   // why: made by hand (or before the name was refused); the short name 'origin/main' now means this branch to git
+
+        var made = await rig.Create(WorktreeRig.Human(), "feat/next");
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(remote, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
     }
 
     [Fact]
@@ -80,12 +99,30 @@ public sealed class WorktreeManagerSecurityTests
     public async Task A_session_works_on_its_own_repo_only()
     {
         using var rig = await WorktreeRig.Create();
+        var session = WorktreeRig.Session(repo: "demo");
 
-        var made = await rig.Create(WorktreeRig.Session(repo: "other"), "feat/x");
-        var listed = await rig.List(WorktreeRig.Session(repo: "other"));
+        var made = await rig.Create(session, "feat/x", repo: "other");   // 'other' is a repo of the profile, so only the session's own repo refuses it
+        var listed = await rig.List(session, repo: "other");
+        var own = await rig.Create(session, "feat/x", repo: "demo");
 
-        Assert.Equal(SindriErrors.InvalidInput.Code, made.Error.Code);   // the profile has no repo 'other'
-        Assert.Equal(SindriErrors.InvalidInput.Code, listed.Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, made.Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, listed.Error.Code);
+        Assert.True(own.IsSuccess, own.IsError ? own.Error.Message : null);
+        Assert.Empty(await rig.Other.Git("branch", "--list", "feat/x"));
+    }
+
+    [Fact]
+    public async Task A_session_may_not_release_a_tree_of_another_repo_even_one_its_own_actor_made()
+    {
+        using var rig = await WorktreeRig.Create();
+        var inOther = (await rig.Create(WorktreeRig.Session(WorktreeRig.Launch1, repo: "other"), "feat/theirs")).Value;   // why: the same launch, so the owner matches and only the repo differs
+
+        var released = await rig.Remove(WorktreeRig.Session(WorktreeRig.Launch1, repo: "demo"), inOther.WorktreeId!.Value.Value);
+
+        Assert.Equal("other", inOther.Repo);
+        Assert.Equal(SindriErrors.AuthRefused.Code, released.Error.Code);
+        Assert.True(Directory.Exists(inOther.Path));
+        _ = Assert.Single((await rig.List(WorktreeRig.Human(), repo: "other")).Value.Worktrees, w => w.Tracked);
     }
 
     [Fact]

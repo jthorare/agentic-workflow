@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"jq -n --argjson pr \"$N\" '{pr:$pr,reviewed_at:null,posted:false,reviewers:[]}' > \"$AW_DIR/reviews/$N.json\""}}]}}

@@ -71,6 +71,39 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
         Assert.All(runner.Calls, static c => Assert.Equal("/opt/aw/aw-meta", c.FileName));
     }
 
+    [Fact]
+    public async Task A_board_read_asks_owner_for_the_named_team_and_reads_its_open_questions()
+    {
+        const string Owner = """{"questions":[{"number":4,"askedBy":"aw-dec15-boards","text":"ship it?","askedAt":"2026-12-15T09:00:00+00:00"}]}""";
+        var runner = new FakeToolRunner((_, args) => args[0] == "owner" ? new ToolRun(ToolOutcome.Exited, 0, Owner) : new ToolRun(ToolOutcome.Exited, 2, ""));
+
+        var board = await new AwMetaTeamReader(runner, static _ => null).ReadBoard("aw-dec15", Token);
+
+        Assert.Equal(["owner --json --team aw-dec15"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
+        Assert.Equal(MetaReadOutcome.Cli, board.Outcome);
+        Assert.Equal(new MetaOwnerQuestion(4, "aw-dec15-boards", "ship it?", new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero), Answer: null, AnsweredAt: null), Assert.Single(board.OwnerQuestions));
+    }
+
+    [Fact]
+    public async Task A_gate_read_takes_the_pull_request_from_the_merge_queue()
+    {
+        var gate = await Reader(Script(Team)).ReadPrGate(team: null, 3101, Token);
+        var none = await Reader(Script(Team)).ReadPrGate(team: null, 77, Token);
+
+        Assert.Equal((MetaReadOutcome.Cli, "sindri-v3-ui", "none", true), (gate.Outcome, gate.ReadyFrom, gate.Gate, gate.HandedToGithub));
+        Assert.Equal(MetaPrGate.Empty(77, team: null, MetaReadOutcome.Cli, problem: null), none);
+    }
+
+    [Fact]
+    public async Task A_refused_team_runs_nothing()
+    {
+        var runner = new FakeToolRunner(Script(Team));
+
+        _ = await new AwMetaTeamReader(runner, static _ => null).ReadBoard("--all", Token);
+
+        Assert.Empty(runner.Calls);
+    }
+
     protected override IMetaTeamReader Create(MetaTeamRead team) =>
         team.Unavailable is null ? Reader(Script(team)) : new AwMetaTeamReader(new FakeToolRunner(ToolRun.Missing), static _ => null);
 

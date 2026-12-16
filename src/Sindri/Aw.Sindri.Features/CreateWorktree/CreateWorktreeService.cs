@@ -10,17 +10,17 @@ namespace Aw.Sindri.Features.CreateWorktree;
 
 /// <summary>
 /// Makes a tracked worktree in the repo's one worktree root (D13). The branch passes the pure rules and git's own ref check; the folder is the sanitized branch under the root and must stay inside it once
-/// links are resolved; the base is the repo's main branch as it is now (nothing is fetched). A session is held to 3 worktrees, any repo to 12; asking again for a worktree the caller already made returns it.
+/// links are resolved; the base is the repo's main branch as it is now (nothing is fetched). A session is held to 3 worktrees, any repo to 12; asking again for a worktree the caller already made returns it, whatever was committed in it since.
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="worktrees">Makes the worktree through the profile's strategy.</param>
 /// <param name="registry">Tracks it.</param>
-/// <param name="inspector">The git ref check and the containment check.</param>
+/// <param name="inspector">The git ref check, the containment check and the state of a tree asked for again.</param>
 /// <param name="clock">The time of the record.</param>
 internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock)
     : IService<CreateWorktreeRequest, WorktreeView>
 {
-    private static readonly string[] _bases = ["origin/main", "origin/master", "main", "master", "HEAD"];
+    private static readonly string[] _bases = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master", "HEAD"];   // why: full refs, so a local branch named 'origin/main' never stands in for the remote one
 
     private sealed record Spot(string Repo, string RepoRoot, string Path, string Ref);
 
@@ -53,7 +53,30 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             return refused;
         }
 
-        return await Make(request, spot.Value, (caller.Value, held), cancellationToken).ConfigureAwait(false);
+        return await Again(request, spot.Value, held, cancellationToken).ConfigureAwait(false)
+            ?? await Make(request, spot.Value, (caller.Value, held), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The tree the caller already holds for this repo, branch and path, as it is now: commits made in it since do not change that it is the same tree, so the strategy (which compares the checkout's
+    /// head with a base) is not asked. Null when nothing is held, the record is of another branch or repo, or the folder is gone: then the strategy makes it or says why not.
+    /// </summary>
+    private async ValueTask<Result<WorktreeView>?> Again(CreateWorktreeRequest request, Spot spot, ManagedWorktree? held, CancellationToken cancellationToken)
+    {
+        if (held is null || !string.Equals(held.Repo, spot.Repo, StringComparison.Ordinal) || !string.Equals(held.Branch, request.Branch, StringComparison.Ordinal)
+            || !string.Equals(held.Path, spot.Path, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var state = await inspector.Inspect(held, cancellationToken).ConfigureAwait(false);
+        if (!state.Exists)
+        {
+            return null;
+        }
+
+        Result<WorktreeView> same = WorktreeAccess.View(held, state);
+        return same;
     }
 
     private async ValueTask<Result<Spot>> Place(CreateWorktreeRequest request, (string Name, string Root) repo, CancellationToken cancellationToken)

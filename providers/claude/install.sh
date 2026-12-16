@@ -156,16 +156,44 @@ SHELL_EOF
   fi
 }
 
+# config/mcp.json holds only xcodebuildmcp, which needs Xcode and belongs to the ios pack (#4940): copied on macOS when
+# the pack is on (the catalog, aw_set_mcp_catalog, gates it the same way). With the pack off, the xcodebuildmcp entry an
+# older setup wrote is removed from ~/.claude/mcp.json; every other server in the file stays.
 claude_install_legacy_mcp_json() {
-  # config/mcp.json holds only xcodebuildmcp, which needs Xcode: macOS only (the catalog in setup.sh gates it the same way)
+  local mcp_file="$CLAUDE_DIR/mcp.json" tmp
+  if ! aw_has_pack ios; then
+    [ -f "$mcp_file" ] && jq -e '(.mcpServers // {}) | has("xcodebuildmcp")' "$mcp_file" &>/dev/null || return 0
+    echo ""
+    if aw_dry; then
+      echo "  [dry-run] would remove xcodebuildmcp from $mcp_file (the ios pack is off)"
+      return 0
+    fi
+    tmp="$(mktemp)"
+    jq 'del(.mcpServers.xcodebuildmcp)' "$mcp_file" > "$tmp" && cat "$tmp" > "$mcp_file"
+    rm -f "$tmp"
+    echo "  xcodebuildmcp: removed from $mcp_file (the ios pack is off; ./setup.sh --with-ios adds it back)"
+    return 0
+  fi
   [ "$(uname)" = "Darwin" ] || return 0
   echo ""
   echo "Installing MCP config..."
-  local mcp_file="$CLAUDE_DIR/mcp.json"
-  if [ -f "$mcp_file" ]; then
+  if [ -f "$mcp_file" ] && jq -e '(.mcpServers // {}) | has("xcodebuildmcp")' "$mcp_file" &>/dev/null; then
     echo "  mcp.json already exists."
     echo "  Current file will NOT be overwritten."
     echo "  Compare manually: diff $mcp_file $TOOLKIT_DIR/config/mcp.json"
+  elif [ -f "$mcp_file" ] && jq -e 'type == "object"' "$mcp_file" &>/dev/null; then
+    # The file is there without the entry (a run without the ios pack removed it): add it back, keep the rest.
+    if aw_dry; then
+      echo "  [dry-run] would add xcodebuildmcp to $mcp_file"
+    else
+      tmp="$(mktemp)"
+      jq --slurpfile ours "$TOOLKIT_DIR/config/mcp.json" '.mcpServers = ((.mcpServers // {}) + $ours[0].mcpServers)' "$mcp_file" > "$tmp" \
+        && cat "$tmp" > "$mcp_file"
+      rm -f "$tmp"
+      echo "  mcp.json: xcodebuildmcp added"
+    fi
+  elif [ -f "$mcp_file" ]; then
+    echo "  WARN: $mcp_file is not valid JSON — leaving it alone"
   else
     aw_run cp "$TOOLKIT_DIR/config/mcp.json" "$mcp_file"
     echo "  mcp.json: copied"
@@ -274,25 +302,87 @@ claude_register_mcp() {
   claude_retire_mcp
 }
 
+# The plugins setup installs (#4940): playwright always, swift-lsp with the ios pack.
+AW_CLAUDE_PLUGINS="playwright@claude-plugins-official"
+AW_CLAUDE_PLUGINS_IOS="swift-lsp@claude-plugins-official"
+# The plugins an older setup installed and this one no longer does: almost never used, and each one adds its skill
+# catalog or tools to every session. `./setup.sh --prune-plugins` removes them, by these exact names only.
+AW_CLAUDE_PLUGINS_RETIRED="github@claude-plugins-official superpowers@claude-plugins-official compound-engineering@compound-engineering-plugin"
+
+# Print the plugins this run installs, on one line.
+claude_plugins_wanted() {
+  if aw_has_pack ios; then echo "$AW_CLAUDE_PLUGINS $AW_CLAUDE_PLUGINS_IOS"; else echo "$AW_CLAUDE_PLUGINS"; fi
+}
+
+# Print the plugins this run counts as retired, on one line (swift-lsp joins them when the ios pack is off).
+claude_plugins_retired() {
+  if aw_has_pack ios; then echo "$AW_CLAUDE_PLUGINS_RETIRED"; else echo "$AW_CLAUDE_PLUGINS_RETIRED $AW_CLAUDE_PLUGINS_IOS"; fi
+}
+
+# The retired plugins still on this box. A plain run names each one and changes nothing: the user may have come to
+# rely on one. With AW_PRUNE_PLUGINS=1 (./setup.sh --prune-plugins) each one is removed in three places: its
+# `enabledPlugins` key in ~/.claude/settings.json, its install (`claude plugins uninstall`, when the CLI lists it) and
+# its directory under ~/.claude/plugins/cache/<marketplace>/. A plugin that is not in claude_plugins_retired is never
+# read or changed (warp, slack, playwright and anything else the user installed). Running sessions keep what they
+# loaded; restart them after a prune.
+claude_retire_plugins() {
+  local settings="$CLAUDE_DIR/settings.json" installed="$CLAUDE_DIR/plugins/installed_plugins.json"
+  local p cache in_settings in_cli tmp left=""
+  for p in $(claude_plugins_retired); do
+    cache="$CLAUDE_DIR/plugins/cache/${p#*@}/${p%@*}"
+    in_settings=0; in_cli=0
+    if [ -f "$settings" ] && jq -e --arg p "$p" '(.enabledPlugins // {}) | has($p)' "$settings" &>/dev/null; then in_settings=1; fi
+    if [ -f "$installed" ] && jq -e --arg p "$p" '(.plugins // {}) | has($p)' "$installed" &>/dev/null; then in_cli=1; fi
+    [ "$in_settings" = "1" ] || [ "$in_cli" = "1" ] || [ -e "$cache" ] || [ -L "$cache" ] || continue
+    if [ "${AW_PRUNE_PLUGINS:-0}" != "1" ]; then
+      left="$left ${p%@*}"
+      continue
+    fi
+    if [ "$in_cli" = "1" ] && aw_has claude; then
+      if aw_dry; then
+        echo "  [dry-run] would run: claude plugins uninstall $p"
+      elif claude plugins uninstall "$p" </dev/null >/dev/null 2>&1; then
+        echo "  plugin $p: uninstalled"
+      else
+        echo "  WARN: plugin $p: claude plugins uninstall failed (non-fatal)"
+      fi
+    fi
+    # The CLI may have removed the key already; read it again.
+    if [ -f "$settings" ] && jq -e --arg p "$p" '(.enabledPlugins // {}) | has($p)' "$settings" &>/dev/null; then
+      if aw_dry; then
+        echo "  [dry-run] would remove $p from enabledPlugins in $settings"
+      else
+        tmp="$(mktemp)"
+        jq --arg p "$p" 'del(.enabledPlugins[$p])' "$settings" > "$tmp" && cat "$tmp" > "$settings"
+        rm -f "$tmp"
+        echo "  plugin $p: removed from enabledPlugins in $settings"
+      fi
+    fi
+    aw_prune_plugin_dir "$cache" "plugin $p cache"
+  done
+  if [ -n "$left" ]; then
+    echo "  no longer installed by setup, still on this box:$left"
+    echo "  remove them with ./setup.sh --prune-plugins (add --dry-run to see the list first)"
+  fi
+}
+
 claude_install_plugins() {
   echo ""
   echo "Installing Claude Code plugins..."
+  claude_retire_plugins
   if aw_dry; then
-    echo "  [dry-run] would add marketplaces and install plugins: github, superpowers, compound-engineering, playwright"
+    echo "  [dry-run] would add the claude-plugins-official marketplace and install plugins: $(claude_plugins_wanted | sed 's/@[^ ]*//g; s/ /, /g')"
     return 0
   fi
-  local repo name plugin
-  for repo in "anthropics/claude-plugins-official" "VoltAgent/awesome-claude-code-subagents" "EveryInc/compound-engineering-plugin"; do
-    name=$(basename "$repo")
-    if claude plugins marketplace list 2>&1 | grep -q "$name"; then
-      echo "  marketplace $name: already added"
-    else
-      claude plugins marketplace add "github:$repo" 2>&1 && \
-        echo "  marketplace $name: added" || \
-        echo "  marketplace $name: failed to add (non-fatal)"
-    fi
-  done
-  for plugin in "github@claude-plugins-official" "superpowers@claude-plugins-official" "compound-engineering@compound-engineering-plugin" "playwright@claude-plugins-official"; do
+  local plugin
+  if claude plugins marketplace list 2>&1 | grep -q "claude-plugins-official"; then
+    echo "  marketplace claude-plugins-official: already added"
+  else
+    claude plugins marketplace add "github:anthropics/claude-plugins-official" 2>&1 && \
+      echo "  marketplace claude-plugins-official: added" || \
+      echo "  marketplace claude-plugins-official: failed to add (non-fatal)"
+  fi
+  for plugin in $(claude_plugins_wanted); do
     if claude plugins list 2>&1 | grep -q "$plugin"; then
       echo "  plugin $plugin: already installed"
     else
