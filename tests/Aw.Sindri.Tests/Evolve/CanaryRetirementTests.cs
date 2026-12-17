@@ -123,6 +123,16 @@ public sealed class CanaryRetirementTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void A_canary_with_no_owner_on_record_never_moves(string? owner)
+    {
+        var manifest = Canary() with { ApprovedBy = owner };
+
+        Assert.Same(manifest, Rollout.Next(manifest, new CanaryWindow(EligibleRuns: 30, Corrections: 0, BaselineRuns: 30, BaselineCorrections: 3, SafetyViolation: false), _t0.AddDays(5)));
+    }
+
+    [Theory]
     [InlineData(nameof(RolloutStage.Proposed))]
     [InlineData(nameof(RolloutStage.Adopted))]
     [InlineData(nameof(RolloutStage.Paused))]

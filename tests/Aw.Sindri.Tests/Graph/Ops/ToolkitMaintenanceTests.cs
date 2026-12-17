@@ -123,6 +123,21 @@ public sealed class ToolkitMaintenanceTests : IClassFixture<RoslynWarmup>
     }
 
     [Fact]
+    public void A_candidate_without_a_readable_path_is_held_as_path_missing_and_named_by_its_place()
+    {
+        var noPath = Dead("x");
+        _ = noPath.Remove("path");
+        var numberPath = Dead("x");
+        numberPath["path"] = 7;
+
+        var inventory = Inventory(noPath, numberPath);
+
+        Assert.Equal(string.Empty, inventory["path"]!.GetValue<string>());
+        Assert.Contains("path missing", Reasons(inventory, "candidate 1"), StringComparer.Ordinal);
+        Assert.Contains("path missing", Reasons(inventory, "candidate 2"), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void Only_one_deletion_is_proposed_at_a_time_and_the_rest_wait()
     {
         var inventory = Inventory(Dead("a.md"), Dead("b.md"), Dead("c.md"));
