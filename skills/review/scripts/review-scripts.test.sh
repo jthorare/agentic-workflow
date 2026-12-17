@@ -6,7 +6,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/aw-review-scripts.XXXXXX")"
-trap 'rm -r -f -- "$T"' EXIT
+# set -e can end the suite at a script that dies inside $(...). Then no row says so, and this line does.
+trap 'rc=$?; [ -n "${done_:-}" ] || echo "FAIL: the suite ended early, exit $rc"; rm -r -f -- "$T"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
 fails=0 passes=0
@@ -952,5 +953,6 @@ GATES_DOC="$HERE/../../_shared/review-proof-gates.md"
 missing="$(gs list | cut -f2 | while read -r s; do grep -qF -- "\`$s\`" "$GATES_DOC" || echo "$s"; done)"
 if [ -z "$missing" ]; then ok; else bad "slugs missing from review-proof-gates.md: $(printf '%s' "$missing" | tr '\n' ' ')"; fi
 
+done_=1
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]

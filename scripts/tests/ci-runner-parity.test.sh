@@ -65,6 +65,7 @@ function mask(s, carry,    out, i, c, n, sp, top, prev, nx, st, dep) {
       out = out c; prev = "x"; continue
     }
     if (c == "#" && (prev == " " || prev == "\t")) break
+    if (c == "$" && nx == "$") { out = out "$$"; i++; prev = "x"; continue } # the PID: a quote after it starts a plain string
     if (c == "$" && nx == "\047") { st[++sp] = "asq"; out = out c nx; i++; prev = "x"; continue }
     if (c == "\047") st[++sp] = "sq"
     else if (c == "\"") st[++sp] = "dq"
@@ -647,6 +648,7 @@ sample "the 5f scans pass declare -a, my-declare -A, readonly -a, \${v%,} and \$
 #     or `||`, and with other commands between the two (`date -v ... || gdate -d ... || date -d ...`). Inside touch -t "$(...)" a fallback is a hit too: busybox date (the bash:3.2 image) refuses both forms, so
 #     touch gets '' and the file silently keeps today's time. Write touch_ago (scripts/lib/test-portable.sh) or
 #     touch -t 202001010000 there. `date -d "@N"` is not relative. Not seen: a relative date held in a variable.
+#     A fallback ends at the first `)` after a `||`, so a `$(...)` in a command between the two dates makes it a false hit.
 #     A file name that is a date word is a false hit: `date -d "$(cat last)"`.
 #     A date -d in one branch of an if/else is a hit even when the other branch uses date -v: join the two with || instead.
 SQ="'"
@@ -660,7 +662,7 @@ TOUCH_REL="${DATE_B}touch[^;|&()]*[[:space:]]-[A-Za-z]*t[[:space:]]*\"?(\\\$\\(|
 date_hits() {
   [ "$#" -gt 0 ] || return 0
   mask_files -v quoted=1 -v fill='~' -v join=1 -- "$@" | sed -nE -e "/^MASK-FAILED/{p;d;}" -e "/$TOUCH_REL/{p;d;}" -e h \
-    -e "s/$DATE_B$DATE_REL[^;|]*(\|\|[^;|]*)+$DATE_B$DATE_BSD/ /g" -e "s/$DATE_B$DATE_BSD[^;|]*(\|\|[^;|]*)+$DATE_B$DATE_REL/ /g" \
+    -e "s/$DATE_B$DATE_REL[^;|]*(\|\|[^;|)]*)+$DATE_B$DATE_BSD/ /g" -e "s/$DATE_B$DATE_BSD[^;|]*(\|\|[^;|)]*)+$DATE_B$DATE_REL/ /g" \
     -e "/$DATE_B$DATE_REL/{g;p;}"
 }
 cat > "$SAMPLES/date-bad.sh" <<'SAMPLE'
