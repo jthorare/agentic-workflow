@@ -12,6 +12,9 @@ internal static partial class BoardPipeline
         "    throw new InvalidOperationException(\"A human must decide the plan\");\n" +
         "return JsonValue.Create(true);";
 
+    private const string Expired =
+        "throw new InvalidOperationException(\"No answer for card \" + input![\"cardId\"] + \" v\" + input[\"version\"] + \" in one day. Nothing was built. Start a new plan run.\");";
+
     private const string Verify =
         "var pair = JsonNode.Parse(input!.GetValue<string>())!;\n" +
         "if (pair[\"after\"]?[\"handsOff\"]?.GetValue<bool>() != false ||\n" +

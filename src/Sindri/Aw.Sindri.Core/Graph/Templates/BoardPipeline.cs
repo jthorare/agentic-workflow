@@ -142,15 +142,15 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "replan", ["to"] = "revised" });
     }
 
-    // why: without this edge the run ended in silence a day later and the owner never learned the plan had lapsed.
+    // why: a notify step can't end this branch. Its note goes when the run ends, and this is the last step. A failed run keeps its Needs-you row until the owner opens it.
     private static void AddTimeout(JsonArray nodes, JsonArray edges)
     {
         nodes.Add((JsonNode)new JsonObject
         {
             ["id"] = "expired",
-            ["type"] = "notify",
-            ["title"] = "Report the unanswered plan",
-            ["config"] = new JsonObject { ["title"] = "No answer for card {{card.cardId}} v{{card.version}} in one day. Nothing was built. Start a new plan run.", ["body"] = "{{work.summary}}" },
+            ["type"] = "code",
+            ["title"] = "End the unanswered plan as failed",
+            ["config"] = Code(Expired, "{{card.snapshot}}"),
         });
         edges.Add((JsonNode)new JsonObject { ["from"] = "decision", ["output"] = "timeout", ["to"] = "expired" });
     }

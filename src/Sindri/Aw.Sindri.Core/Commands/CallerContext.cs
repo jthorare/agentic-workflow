@@ -19,7 +19,7 @@ namespace Aw.Sindri.Core.Commands;
 /// <param name="Launch">The launch of the session Sindri itself started (X-Sindri-Launch), or null for an owner-started session, a human or a service.</param>
 public sealed record CallerContext(CallerClass Class, bool Terminal, string Actor, CommandId CommandId, CorrelationId CorrelationId, RepoName? Repo, LaunchId? Launch = null)
 {
-    /// <summary>What every human actor starts with ('human:cli', 'human:ui'). The one copy: code that tells a person from a session reads it here.</summary>
+    /// <summary>What every human actor starts with ('human:cli', 'human:ui').</summary>
     internal const string HumanPrefix = "human:";
 
     /// <summary>A caller over HTTP: the actor from the class and the label; the terminal flag is honoured only for a human, and a human never carries a launch.</summary>
