@@ -218,17 +218,60 @@ hand() {
     def e($id; $l): {id: $id, lens_id: "x", path: $p, line: $l, summary: "sum \($id)", body: "body\tof \($id)\nline 2", addressed: false};
     {commit_sha: $sha, reviewers: [{issues: ([e("s20"; 22), e("s23"; 25) + $f, e("s40"; 42)] + ($more | map(e(.id; .line) + .)))}]}' >"$1"
 }
-# step7 FILE HEAD "LINE..." [ID...]: the calls of Step 7 for every finding of lens x, as "LINE:ID ...". ID... are the ids
-# the orchestrator adds to --addressed after it read a near pair.
+# one FILE HEAD LINE: one call of Step 7 for the finding of lens x on LINE. It reads the caller's lists saved, addressed,
+# seen and runs, and --from is the file's commit_sha.
+one() {
+  # shellcheck disable=SC2086,SC2154 # lists of words, set by the caller
+  fid id "$p" x --line "$3" $saved --addressed $addressed --seen $seen --run $runs --from "$(jq -r .commit_sha "$1")" --to "$2" --repo "$k"
+}
+# step7 FILE HEAD "LINE..." [ID...]: the first pass of Step 7, every finding of lens x, as "LINE:ID ...".
+# ID... are saved ids whose problem is gone. With them, the near pairs follow: near-pairs.sh prints the pairs, and a pair
+# of an ID... is a different problem. The line of SKILL.md that takes such ids out of `saved` is read out of it. A
+# SKILL.md without that line runs the whole path again with the ids in --addressed, as before round 1 of #5420.
+# shellcheck disable=SC2016 # the literal SKILL.md text
+out_line="$(grep -F 'saved="$(for e in $saved; do' "$HERE/../SKILL.md" | sed 's/^ *//' || true)"
 step7() {
-  local f="$1" head="$2" lines="$3" saved addressed runs="" seen="" got="" l id
+  local f="$1" head="$2" lines="$3" different saved addressed runs="" seen="" got="" l id fixed kept w again
   shift 3
+  different=" $* "
   saved="$(jq -r --arg p "$p" "$sq" "$f")" addressed="$(jq -r --arg p "$p" "$q" "$f")"
   for l in $lines; do runs="$runs x@$l"; done
+  for l in $lines; do id="$(one "$f" "$head" "$l")" seen="$seen $id@$l" got="$got $l:$id"; done
+  if [ "$different" = "  " ]; then printf '%s' "${got# }"; return 0; fi
+  # shellcheck disable=SC2086 # seen is a list of words
+  fixed=" $(off "$f" "$head" "$different" $seen) "
+  if [ -z "$out_line" ]; then
+    addressed="$addressed $fixed" seen="" got=""
+    for l in $lines; do id="$(one "$f" "$head" "$l")" seen="$seen $id@$l" got="$got $l:$id"; done
+    printf '%s' "${got# }"; return 0
+  fi
+  # The ids that stay, then one call per finding that lost its id, until its answer is no different problem either.
+  kept=""
+  for w in $seen; do case "$fixed" in *" ${w%@*} "*) ;; *) kept="$kept $w" ;; esac; done
+  got="" seen="$kept"
   for l in $lines; do
-    # shellcheck disable=SC2086 # saved, addressed, seen and runs are lists of words
-    id="$(fid id "$p" x --line "$l" $saved --addressed $addressed "$@" --seen $seen --run $runs --from "$K2" --to "$head" --repo "$k")"
-    seen="$seen $id@$l" got="$got $l:$id"
+    id=""
+    for w in $kept; do if [ "${w##*@}" = "$l" ]; then id="${w%@*}"; fi; done
+    if [ -z "$id" ]; then
+      while :; do
+        eval "$out_line"
+        id="$(one "$f" "$head" "$l")" again="$(off "$f" "$head" "$different" "$id@$l")"
+        [ -n "$again" ] || break
+        case "$fixed" in *" $again "*) id="loop:$id"; break ;; esac # a saved id came back after it was taken out
+        fixed="$fixed$again "
+      done
+      seen="$seen $id@$l"
+    fi
+    got="$got $l:$id"
+  done
+  printf '%s' "${got# }"
+}
+# off FILE HEAD " DIFFERENT " ID@LINE...: the ids near-pairs.sh prints that are in DIFFERENT.
+off() {
+  local f="$1" head="$2" different="$3" id got=""
+  shift 3
+  for id in $(cd "$k" && bash "$HERE/near-pairs.sh" "$f" "$head" "$p" "$@" | jq -r .id); do
+    case "$different" in *" $id "*) got="$got $id" ;; esac
   done
   printf '%s' "${got# }"
 }
@@ -255,8 +298,8 @@ want "stale s23 moved to 26, new finding at 27" "$(step7 "$T/stale.json" "$K3" "
 # went to a finding off its moved line, with the saved text. The orchestrator reads both texts.
 want "no flag, new finding at 26 gets s23" "$(step7 "$T/open.json" "$K2" "22 26 42")" "22:s20 26:s23 42:s40"
 want "near pairs, s23 went to 26" "$(near "$T/open.json" "$K2" s20@22 s23@26 s40@42)" "s23 25>26"
-want "a different problem: s23 added to --addressed" "$(step7 "$T/open.json" "$K2" "22 26 42" s23)" "22:s20 26:a-b-x 42:s40"
-# The finding at 24 is s20's problem, 2 lines down, and 26 is a new one. Only s23 is added, so s20 keeps its id.
+want "a different problem: s23 is taken out" "$(step7 "$T/open.json" "$K2" "22 26 42" s23)" "22:s20 26:a-b-x 42:s40"
+# The finding at 24 is s20's problem, 2 lines down, and 26 is a new one. Only s23 is taken out, so s20 keeps its id.
 want "two near pairs" "$(step7 "$T/open.json" "$K2" "24 26") $(near "$T/open.json" "$K2" s20@24 s23@26)" "24:s20 26:s23 s20 22>24 s23 25>26"
 want "the same problem keeps s20, the different one loses s23" "$(step7 "$T/open.json" "$K2" "24 26" s23)" "24:s20 26:a-b-x"
 want "near pairs print the saved text, one JSON line" \
@@ -285,6 +328,33 @@ want "near pairs, an entry and a finding with no line" "$(near "$T/noline.json" 
 # A saved commit this clone lost: the saved line as it is.
 jq '.commit_sha = "0123456789abcdef0123456789abcdef01234567"' "$T/open.json" >"$T/lost.json"
 want "near pairs, a lost commit" "$(near "$T/lost.json" "$K3" s20@22 s23@26)" "s23 25>26"
+# The second call is for the different finding only, and every other id stays (round 1 of #5420). The clone lost the saved
+# commit, so finding-id.sh votes for the line shift, and an entry out of the vote can change the shift for the whole path.
+lost() { # FILE "ID LINE" ...: a state file of open entries at a commit this clone doesn't have
+  local f="$1"
+  shift
+  printf '%s\n' "$@" | jq -R --arg p "$p" 'split(" ") | {id: .[0], lens_id: "x", path: $p, line: (.[1] | tonumber), summary: .[0], body: "b", addressed: false}' |
+    jq -s '{commit_sha: "0123456789abcdef0123456789abcdef01234567", reviewers: [{issues: .}]}' >"$f"
+}
+# 10 lines were added on top. s10 was fixed by hand, s18 is live at 28, and the finding at 18 is new. The whole path again
+# gave 18 the posted id of s18.
+lost "$T/lost18.json" "s10 10" "s18 18"
+want "lost commit, first pass, findings at 18 and 28" "$(step7 "$T/lost18.json" "$K2" "18 28")" "18:s10 28:s18"
+for order in "18 28" "28 18"; do
+  want "lost commit, s10 is gone: live s18 keeps its id, call order $order" \
+    "$(step7 "$T/lost18.json" "$K2" "$order" s10 | tr ' ' '\n' | sort | tr '\n' ' ')" "18:a-b-x 28:s18 "
+done
+# s10 is live at 20, s20 was fixed by hand, and the finding at 30 is new. With s20 in --addressed the answer never changed.
+lost "$T/lost20.json" "s10 10" "s20 20"
+want "lost commit, s20 is gone: the finding at 30 loses s20" "$(step7 "$T/lost20.json" "$K2" "20 30" s20)" "20:s10 30:a-b-x"
+# Two different findings on one path in one run: two new ids, with the saved commit and without it.
+want "two different findings, two new ids" "$(step7 "$T/open.json" "$K2" "21 26 42" s20 s23)" "21:a-b-x 26:a-b-x-2 42:s40"
+lost "$T/lost3.json" "s10 10" "s20 20" "s35 35"
+want "lost commit, two different findings, two new ids" "$(step7 "$T/lost3.json" "$K2" "20 30 45" s10 s20)" "20:a-b-x 30:a-b-x-2 45:s35"
+# The next free saved id can be a different problem too: 24 gets s23, then s20, 2 lines away. near-pairs.sh prints that one
+# as well, and the third call gives a new id. When 24 is s20's problem, the second answer is right.
+want "the second answer is a different problem too" "$(step7 "$T/open.json" "$K2" "24 42" s20 s23)" "24:a-b-x 42:s40"
+want "the second answer is the same problem" "$(step7 "$T/open.json" "$K2" "24 42" s23)" "24:s20 42:s40"
 for args in "$T/none.json $K2 a s23@26" "$T/open.json $K2 a" "$T/open.json $K2 a s23" "$T/open.json $K2 a s23@x"; do
   rc=0
   # shellcheck disable=SC2086 # args is a list of words

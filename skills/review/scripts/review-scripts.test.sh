@@ -837,6 +837,11 @@ done
 # shellcheck disable=SC2016 # the literal SKILL.md text, up to the end of the loop
 expect_in_file "SKILL.md Step 7 passes stale ids in --addressed" "$HERE/../SKILL.md" 'select(.path == $p and (.addressed == true or .stale == true)) | .id // empty'
 expect_in_file "SKILL.md Step 7 runs near-pairs.sh" "$HERE/../SKILL.md" 'bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>'
+# A different problem: one more call for that finding only. The whole path never runs again (round 1 of #5420).
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
+  expect_in_file "a different problem: one more call for that finding only" "$f" 'once more for that finding only'
+done
+if grep -qF -- 'until each pair' "$HERE/../SKILL.md"; then bad "SKILL.md Step 7 still runs the whole path until each pair fits"; else ok; fi
 expect_in_file "SKILL.md Step 3 requires near-pairs.sh" "$HERE/../SKILL.md" 'gate-reopen.sh near-pairs.sh || exit 3'
 expect_in_file "SKILL.md Step 8 sets stale" "$HERE/../SKILL.md" 'gets `stale: true`'
 expect_in_file "review-file.md has a stale row" "$HERE/../../_shared/review-file.md" '| `stale` | `true`'
