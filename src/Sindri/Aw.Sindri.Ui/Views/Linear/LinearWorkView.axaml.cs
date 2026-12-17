@@ -19,6 +19,26 @@ internal sealed partial class LinearWorkView : UserControl
     {
         InitializeComponent();
         LinearStripGroups.AddHandler(RequestBringIntoViewEvent, OnUpdateInView, handledEventsToo: true);
+        LinearStripGroups.ContainerPrepared += (_, e) => SizeGroup(e.Container, e.Index);
+        LinearStripGroups.ContainerIndexChanged += (_, e) => SizeGroup(e.Container, e.NewIndex);
+        LinearStripHeader.SizeChanged += (_, _) => SizeGroup(LinearStripGroups.ContainerFromIndex(0), 0);
+        LinearScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.ViewportProperty)
+            {
+                SizeGroup(LinearStripGroups.ContainerFromIndex(0), 0);
+            }
+        };
+    }
+
+    // Only the first group sits directly below Mark all seen. DesiredSize includes the header margins.
+    private void SizeGroup(Control? container, int index)
+    {
+        if (container is not null)
+        {
+            var header = LinearStrip.BorderThickness.Top + LinearStrip.Padding.Top + LinearStripHeader.DesiredSize.Height;
+            container.MaxHeight = index == 0 ? Math.Max(0, LinearScroll.Viewport.Height - header) : double.PositiveInfinity;
+        }
     }
 
     private LinearWorkViewModel? Work => DataContext as LinearWorkViewModel;

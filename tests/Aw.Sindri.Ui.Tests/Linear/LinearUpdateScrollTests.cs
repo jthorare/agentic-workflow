@@ -57,6 +57,9 @@ public sealed class LinearUpdateScrollTests : FrameHost
         var (window, _) = await Expanded(width: 1000, height: 600, count: 20);
         var page = Named<ScrollViewer>(window, "LinearScroll");
         var group = Named<Border>(window, "LinearSinceGroupHeader");
+        var heading = Named<TextBlock>(window, "LinearStripHeading");
+        var scope = Named<TextBlock>(window, "LinearStripScope");
+        var mark = Named<Button>(window, "LinearStripMarkAllSeen");
         var rows = page.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "LinearSinceRowOpen").ToList();
         var scroll = rows[0].FindAncestorOfType<ScrollViewer>() ?? throw new InvalidOperationException("No updates viewport");
         Assert.Equal(20, rows.Count);
@@ -64,6 +67,9 @@ public sealed class LinearUpdateScrollTests : FrameHost
         {
             Assert.True(row.Focus(NavigationMethod.Tab));
             Settle(window);
+            AssertVisible(heading, page);
+            AssertVisible(scope, page);
+            AssertVisible(mark, page);
             AssertVisible(group, page);
             AssertVisible(row, scroll);
             AssertVisible(row, page);
