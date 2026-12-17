@@ -12,6 +12,13 @@ SCRIPT="$(cd "$(dirname "$0")" && pwd)/rounds.sh"
 FAILURES=0
 fail() { echo "FAIL: $1"; FAILURES=$((FAILURES + 1)); }
 
+# AW_TEST_BUSYBOX_DIFF=1: put a diff first on PATH that drops the "diff -ruN" header line, the way busybox diff prints (#5203).
+if [ "${AW_TEST_BUSYBOX_DIFF:-}" = 1 ]; then
+  __shim="$(mktemp -d)"; __real_diff="$(command -v diff)"
+  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\n[ -z "$out" ] || printf "%%s\\n" "$out" | grep -v "^diff -ruN "\nexit $rc\n' "$__real_diff" >"$__shim/diff"
+  chmod +x "$__shim/diff"; export PATH="$__shim:$PATH"
+fi
+
 rounds() { AW_DIR="$AWD" bash "$SCRIPT" "$@"; }
 
 # setup: a fresh AW_DIR and a plan folder named "feat" with plan.md, product.md, engineering.md, design-brief.md.
@@ -74,6 +81,7 @@ test_paths_for_a_plan_folder_a_single_file_and_a_packet() {
   out="$(AW_DIR='' bash "$SCRIPT" paths "$T/pkt")" || fail "paths: a packet needs no AW_DIR"
   # rounds.sh prints the physical path (pwd -P): on macOS /var/folders/... comes back as /private/var/folders/... (#5193).
   echo "$out" | grep -qx "rounds_dir=$(cd "$T/pkt" && pwd -P)/reviews" || fail "paths: packet rounds dir, got: $out"
+  echo "$out" | grep -qx "source=$(cd "$T/pkt" && pwd -P)" || fail "paths: packet source, got: $out"
   echo "$out" | grep -qx "kind=packet" || fail "paths: packet kind"
 }
 
@@ -288,5 +296,9 @@ done
 if [ "$FAILURES" -gt 0 ]; then
   echo "$FAILURES failure(s)"
   exit 1
+fi
+# The same rows again with a busybox-style diff (#5203); the inner run prints its own verdict.
+if [ "${AW_TEST_BUSYBOX_DIFF:-}" != 1 ]; then
+  AW_TEST_BUSYBOX_DIFF=1 bash "$0" >/dev/null || { echo "FAIL: the suite fails with a busybox-style diff (header line missing)"; exit 1; }
 fi
 echo "rounds.test.sh: all passed"

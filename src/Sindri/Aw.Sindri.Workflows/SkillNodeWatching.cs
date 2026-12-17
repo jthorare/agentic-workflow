@@ -76,9 +76,15 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             return decision;
         }
 
+        // why: StillWaiting and Working leave the marker as it is: no finished result yet, and a session that asked still waits on its owner (#5028)
+        if (decision.Kind != SkillResultKind.OwnerWaiting)
+        {
+            return null;
+        }
+
         // why: a session that asked sits at its prompt by design; the marker keeps the idle sweep off it, and the node's bounded timeout still ends it
-        files.MarkOwnerWaiting(id, decision.Kind == SkillResultKind.OwnerWaiting);
-        if (decision.Kind == SkillResultKind.OwnerWaiting && decision.Reason is { } reason)
+        files.MarkOwnerWaiting(id, waiting: true);
+        if (decision.Reason is { } reason)
         {
             var text = decision.Text is { } question ? Redactor.Default.Scrub(question).Text : null;
             var detail = decision.Detail is { } d ? Redactor.Default.Scrub(d).Text : null;

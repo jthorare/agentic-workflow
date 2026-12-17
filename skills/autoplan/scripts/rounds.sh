@@ -102,16 +102,35 @@ bytes_of() { find "$1" -type f -exec cat {} + 2>/dev/null | wc -c | tr -d ' '; }
 surfaces_of() {
   awk '
     function add(s) { hit[s] = 1 }
-    /^diff -ruN / { n = split($NF, a, "/plan-snapshot/"); file = a[n]; skip = 2; byfile(file); next }
-    skip > 0 { skip--; next }
-    /^[+-]/ {
-      l = tolower(substr($0, 2))
+    # The file name comes from the "+++ " line (every diff prints it; busybox prints no "diff -ruN" line). A file
+    # header is a "--- " line then a "+++ " line outside a hunk; the @@ counts say when a hunk ends.
+    inhunk > 0 && /^\\/ { next }
+    inhunk > 0 {
+      c = substr($0, 1, 1)
+      if (c == " " || c == "") { ol--; nl-- } else if (c == "-") ol--; else if (c == "+") nl--
+      if (ol <= 0 && nl <= 0) inhunk = 0
+      if (c == "+" || c == "-") kw(substr($0, 2))
+      next
+    }
+    inhunk == 0 && /^--- / { old = name(substr($0, 5)); next }
+    inhunk == 0 && /^\+\+\+ / { nw = name(substr($0, 5)); file = (nw == "/dev/null") ? old : nw; byfile(file); next }
+    inhunk == 0 && /^@@ / {
+      ol = 1; nl = 1
+      if (match($0, / -[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); ol = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+      if (match($0, / \+[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); nl = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+      inhunk = (ol > 0 || nl > 0) ? 1 : 0
+      next
+    }
+    function kw(line) {
+      l = tolower(line)
       if (l ~ /scope|persona|user story|mvp|goal|metric|requirement|non-goal|pricing|customer|audience|cut |out of scope/) add("product")
       if (l ~ /schema|table|column|migration|queue|lock|retry|index|service|database|cache|concurren|transaction|state machine|component|data flow|failover|timeout/) add("arch")
       if (l ~ /screen|page|ui |ux|button|empty state|loading|error state|copy|modal|layout|a11y|accessib|mockup|keyboard|focus|toast|dialog/) add("design")
       if (l ~ /cli|command|flag|--[a-z]|api|endpoint|sdk|config|setup|install|exit code|error message|docs|readme|onboard|migration guide/) add("devex")
       if (l ~ /auth|token|secret|permission|credential|encrypt|pii|injection|csrf|xss|session|role|tenant|sandbox|password|privacy|personal data|rate limit/) add("security")
     }
+    # name: a header path with any tab-and-timestamp suffix and the snapshot folder prefix cut off.
+    function name(p,   n, a) { sub(/\t.*$/, "", p); n = split(p, a, "/plan-snapshot/"); return (n > 1) ? a[n] : p }
     function byfile(f) {
       if (f ~ /^(product|requirements)\.md$/) add("product")
       else if (f ~ /^(engineering|design|TASKS)\.md$/ || f == "tdd.html" || f ~ /^prs\//) add("arch")
