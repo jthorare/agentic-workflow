@@ -18,12 +18,7 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
     private const string Lag = "orchard: code index is behind main; code-index-main-move rebuilds it on its next tick";
     private const string Code = "SND-CODEIDX-014";
 
-    [Theory]
-    [InlineData(1000, true)]
-    [InlineData(1728, true)]
-    [InlineData(1000, false)]
-    [InlineData(1728, false)]
-    public Task Synthetic_repo_and_session_names_remain_readable_across_index_recovery(int width, bool dated) => OnUi(async () =>
+    private void SeedRepoAndSessions(bool dated)
     {
         var publication = dated ? "\"2026-12-16T16:15:00Z\"" : "null";
         Server.MapPublishAnswer = new RouteAnswer(HttpStatusCode.OK,
@@ -37,6 +32,16 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         };
         Server.IndexStatusAnswer = CleanIndex(typical: true);
         Server.CodeIndexStatusAnswer = Index(stale: true);
+    }
+
+    [Theory]
+    [InlineData(1000, true)]
+    [InlineData(1728, true)]
+    [InlineData(1000, false)]
+    [InlineData(1728, false)]
+    public Task Synthetic_repo_and_session_names_remain_readable_across_index_recovery(int width, bool dated) => OnUi(async () =>
+    {
+        SeedRepoAndSessions(dated);
         var (window, shell) = await Connected(s => s.Health.ContextMap.IsVisible, width, 1000);
         window.RequestedThemeVariant = ThemeVariant.Dark;
         shell.GoTo(PageId.System);
