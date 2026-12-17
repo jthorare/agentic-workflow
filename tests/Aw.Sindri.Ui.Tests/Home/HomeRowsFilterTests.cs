@@ -155,6 +155,38 @@ public sealed class HomeRowsFilterTests
     }
 
     [Fact]
+    public void A_source_that_is_not_set_up_is_not_behind_and_an_empty_list_says_nothing_needs_you()
+    {
+        var home = Shown(HomePages.Of() with { Sources = [HomePages.Read("home-runs"), new("aw-meta-owner", "not-set-up", LastGoodRead: null, "no aw-meta"), new("home-lanes", "not-set-up", HomePages.Now.AddDays(-2))] });
+
+        Assert.Equal(("Nothing needs you.", null), (home.EmptyLine, home.SourceLine));
+    }
+
+    [Fact]
+    public void A_source_state_this_app_does_not_know_counts_as_behind()
+    {
+        var home = Shown(HomePages.Of() with { Sources = [new("home-runs", "paused", HomePages.Now.AddMinutes(-10)), new("home-lanes", "not-set-up", LastGoodRead: null)] });
+
+        Assert.Equal(("Nothing waiting in what Sindri could read", "Not up to date: failed runs (last read 09:00)"), (home.EmptyLine, home.SourceLine));
+    }
+
+    [Fact]
+    public void The_served_urgency_wins_over_the_apps_own_rule()
+    {
+        var home = Shown(HomePages.Of(
+            HomePages.Row("gh:a", blocks: 2) with { Urgency = "later" },
+            HomePages.Decision("need:b", urgency: "blocking") with { Urgency = "waiting" },
+            HomePages.Row("gh:c", blocks: 1)));   // an older Sindri sends none: something waits behind it, so it is blocking
+
+        Filter(home, "urgency").Pick("later");
+        Assert.Equal(["gh:a"], Keys(home), StringComparer.Ordinal);
+        Filter(home, "urgency").Pick("waiting");
+        Assert.Equal(["need:b"], Keys(home), StringComparer.Ordinal);
+        Filter(home, "urgency").Pick("blocking");
+        Assert.Equal(["gh:c"], Keys(home), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void A_decision_row_says_what_is_next_its_project_its_repo_and_how_many_places_ask()
     {
         var row = Shown(HomePages.Of(HomePages.Decision("need:a", repo: "api", project: "Billing", places: 3))).Groups[0].Rows[0];
@@ -182,6 +214,7 @@ public sealed class HomeRowsFilterTests
         foreach (var row in served["needsYou"]!.AsArray())
         {
             _ = row!.AsObject().Remove("decision");
+            _ = row.AsObject().Remove("urgency");
         }
 
         var home = Shown(AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(served.ToJsonString()), SindriApiClient.Json).Value);
@@ -197,6 +230,7 @@ public sealed class HomeRowsFilterTests
     {
         var served = GoldenFiles.Node("home", "fixture").AsObject();
         served["sources"] = JsonNode.Parse("""[{"name":"home-runs","state":"ok","lastGoodRead":"2026-12-17T09:09:00.0000000Z"},{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"no aw-meta"}]""");
+        served["needsYou"]![0]!["urgency"] = "blocking";
         served["needsYou"]![0]!["decision"] = JsonNode.Parse("""{"key":"meta:default/q3","digest":"00","facts":{"version":"1","head":null,"options":null},"surfaces":[{"source":"aw-meta-owner","ref":"q3"},{"source":"boards","ref":"c1"}],"seen":["version:1"],"urgency":"blocking","nextAction":"Answer the lane's question","card":"card:c1"}""");
 
         var page = AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(served.ToJsonString()), SindriApiClient.Json).Value;
@@ -205,5 +239,6 @@ public sealed class HomeRowsFilterTests
         Assert.Equal((2, "blocking", "Answer the lane's question", null, "card:c1"), (decision.Surfaces.Count, decision.Urgency, decision.NextAction, decision.Project, decision.Card));
         Assert.Equal([("home-runs", "ok"), ("home-lanes", "unavailable")], page.Sources!.Select(s => (s.Name, s.State)));
         Assert.Null(page.NeedsYou[1].Decision);
+        Assert.Equal("blocking", page.NeedsYou[0].Urgency);
     }
 }
