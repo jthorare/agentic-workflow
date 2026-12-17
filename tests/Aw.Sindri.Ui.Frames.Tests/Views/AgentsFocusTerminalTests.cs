@@ -26,7 +26,7 @@ public sealed class AgentsFocusTerminalTests : FrameHost
         const string reference = "codex/bbbbbbbb-0000-4000-8000-000000000002";
         var answer = RouteAnswer.Api("sessions-id", "codex-hook");
         var body = JsonNode.Parse(answer.Body)!; // why: the fixture contains the session
-        body["session"]!["focus"] = new JsonObject { ["possible"] = supported, ["method"] = supported ? "fake" : "none" }; // why: guaranteed by the fixture
+        body["session"]!["focus"] = new JsonObject { ["possible"] = supported, ["method"] = supported ? "fake" : "none", ["why"] = supported ? null : "not-built" }; // why: guaranteed by the fixture
         Server.SessionOneBody = (_, _) => answer with { Body = body.ToJsonString() };
         if (ready)
         {
@@ -41,10 +41,12 @@ public sealed class AgentsFocusTerminalTests : FrameHost
             return Task.FromResult<Result<CommandAcceptedView>>(new CommandAcceptedView("focus", 1));
         });
         shell.GoTo(PageId.Agents);
+        Settle(window);
         shell.Agents.RequestOpen(new SessionOpenRequestedEventArgs(new DeepLink(DeepLinkKind.Session, reference)));
-        await Until(window, () => shell.IsSheetShown && shell.AgentSheet.Phase == FramePhase.Shown);
+        await Until(window, () => shell.IsSheetShown && !shell.AgentSheet.IsLoading);
         Settle(window);
 
+        Assert.Equal(FramePhase.Shown, shell.AgentSheet.Phase);
         var button = Named<Button>(window, "SessionFocus");
         Assert.Equal("Focus terminal", button.Content);
         Assert.Equal(supported && ready, button.IsEffectivelyVisible);
