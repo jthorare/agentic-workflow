@@ -1,0 +1,152 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wt="using:Aw.Sindri.Ui.ViewModels.Worktrees"
+             x:Class="Aw.Sindri.Ui.Views.Worktrees.WorktreesPage"
+             x:DataType="wt:WorktreesPageViewModel">
+  <!-- The Worktrees page (boards PR 4, D13): every tracked worktree and the ones nobody tracks, the cap, a Sweep that shows its dry run and asks first, and a Remove per row that asks first.
+       Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). Each row is a focusable ListItem whose name is its summary, so focus has a place to land after a remove. -->
+  <UserControl.Styles>
+    <!-- Live only once there is a result to say, so its resting words are never read (docs/csharp/sindri-ui.md "LiveSetting on macOS"). -->
+    <Style Selector="TextBlock.live-region.live">
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    </Style>
+    <Style Selector="Border.worktree-row">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Padding" Value="16,8" />
+      <Setter Property="Margin" Value="8,2" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="Border.worktree-row:focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    </Style>
+    <Style Selector="Border.worktree-banner">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Padding" Value="16,10" />
+    </Style>
+    <Style Selector="Border.worktree-banner.bad">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Error}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel x:Name="WorktreesRoot" Spacing="{StaticResource Size.PanelGap}">
+    <!-- The polite live region: the result of the last sweep or remove. Zero-width and in the tree from the start; its Text is never "". -->
+    <TextBlock x:Name="WorktreesLive" Classes="caption live-region" Classes.live="{Binding IsAnnouncing}" Width="0" Height="0" Opacity="0" IsHitTestVisible="False"
+               HorizontalAlignment="Left" Text="{Binding Announcement}" />
+    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+      <TextBlock Classes="page-title" Text="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
+      <TextBlock x:Name="WorktreesHead" Classes="caption subtle" Text="{Binding Head}" VerticalAlignment="Center" />
+      <TextBlock x:Name="WorktreesDisk" Classes="caption subtle" Text="{Binding DiskText}" IsVisible="{Binding HasDisk}" VerticalAlignment="Center" />
+    </StackPanel>
+    <Border AutomationProperties.Name="{Binding Purpose}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="body muted" Text="{Binding Purpose}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
+    <!-- The cap: each repo's tracked worktrees against it, e.g. 12/12. Shown only when the API serves a cap. -->
+    <Border x:Name="WorktreesCap" Classes="worktree-banner" Classes.bad="{Binding IsAtCap}" IsVisible="{Binding HasCap}" AutomationProperties.Name="{Binding CapText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock x:Name="WorktreesCapText" Classes="body" Text="{Binding CapText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
+    <!-- A remove or a sweep that was refused or failed: SND-WT-004 and SND-AUTH-002 have their own words. -->
+    <Border x:Name="WorktreesError" Classes="worktree-banner bad" IsVisible="{Binding HasError}" AutomationProperties.Name="{Binding ErrorText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock x:Name="WorktreesErrorText" Classes="body" Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
+    <!-- Sweep: the dry run first, then Confirm or Keep (Esc keeps). While a call is on its way the button says so and a second press does nothing. -->
+    <StackPanel x:Name="WorktreesSweepArea" Spacing="8">
+      <Button x:Name="WorktreesSweep" Content="{Binding SweepText}" Click="OnSweep" HorizontalAlignment="Left" AutomationProperties.Name="{Binding SweepName}" />
+      <Border x:Name="WorktreesSweepAsk" Classes="worktree-banner" IsVisible="{Binding IsSweepAsking}" AutomationProperties.Name="{Binding SweepAskText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+        <StackPanel Spacing="8">
+          <Border AutomationProperties.Name="{Binding SweepAskText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock x:Name="WorktreesSweepAskText" Classes="body-strong" Text="{Binding SweepAskText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <ItemsControl x:Name="WorktreesSweepCandidates" ItemsSource="{Binding SweepCandidates}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                  <TextBlock Classes="caption subtle" Text="{Binding}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="WorktreesSweepConfirm" Content="{Binding SweepConfirmText}" Click="OnSweepConfirm" AutomationProperties.Name="{Binding SweepConfirmName}" />
+            <Button x:Name="WorktreesSweepKeep" Content="{Binding SweepKeepText}" Click="OnSweepKeep" AutomationProperties.Name="{Binding SweepKeepName}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <Border x:Name="WorktreesNoteName" IsVisible="{Binding HasNote}" AutomationProperties.Name="{Binding NoteText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock x:Name="WorktreesNote" Classes="caption" Text="{Binding NoteText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
+    <Border Classes="panel" AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+      <StackPanel Spacing="4">
+        <Border x:Name="WorktreesReadingName" Margin="16,8" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption quiet" Text="{Binding ReadingText}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <StackPanel x:Name="WorktreesFailed" Margin="16,8" Spacing="8" IsVisible="{Binding ShowRetry}">
+          <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock x:Name="WorktreesFailedText" Classes="caption quiet" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="WorktreesRetry" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
+        </StackPanel>
+        <Border x:Name="WorktreesEmptyName" Margin="16,8" IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+
+        <ItemsControl x:Name="WorktreeRows" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="wt:WorktreeRowViewModel">
+              <Border x:Name="WorktreeFrame" Classes="worktree-row" Focusable="True" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                <StackPanel Spacing="8">
+                  <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ShowActions}">
+                      <Button x:Name="WorktreeOpenInRex" Content="{Binding OpenInRexText}" IsEnabled="{Binding CanOpenInRex}" Click="OnOpenInRex" ToolTip.Tip="{Binding OpenInRexTip}" ToolTip.ShowOnDisabled="True"
+                              AutomationProperties.HelpText="{Binding OpenInRexTip}" AutomationProperties.Name="{Binding OpenInRexName}" />
+                      <Button x:Name="WorktreeRemove" Content="{Binding RemoveText}" IsVisible="{Binding CanRemove}" Click="OnRemove" AutomationProperties.Name="{Binding RemoveName}" />
+                    </StackPanel>
+                    <TextBlock x:Name="WorktreeSize" DockPanel.Dock="Right" Classes="caption subtle" Text="{Binding SizeText}" IsVisible="{Binding HasSize}" Margin="8,0" VerticalAlignment="Center" />
+                    <StackPanel Spacing="4">
+                      <WrapPanel ItemSpacing="8" LineSpacing="4">
+                        <TextBlock x:Name="WorktreeTitle" Classes="body-strong" Text="{Binding TitleText}" VerticalAlignment="Center" />
+                        <Border x:Name="WorktreeDirtyBadge" Classes="badge" IsVisible="{Binding IsDirty}" VerticalAlignment="Center">
+                          <TextBlock Classes="caption" Text="{Binding DirtyText}" />
+                        </Border>
+                        <Border x:Name="WorktreeMissingBadge" Classes="badge" IsVisible="{Binding IsMissing}" VerticalAlignment="Center">
+                          <TextBlock Classes="caption" Text="{Binding MissingText}" />
+                        </Border>
+                        <Border x:Name="WorktreeReclaimableBadge" Classes="badge" IsVisible="{Binding IsReclaimable}" VerticalAlignment="Center">
+                          <TextBlock Classes="caption" Text="{Binding ReclaimableText}" />
+                        </Border>
+                        <Border x:Name="WorktreePrBadge" Classes="badge" IsVisible="{Binding HasPr}" VerticalAlignment="Center">
+                          <TextBlock x:Name="WorktreePr" Classes="caption" Text="{Binding PrText}" />
+                        </Border>
+                      </WrapPanel>
+                      <WrapPanel ItemSpacing="8" LineSpacing="2">
+                        <TextBlock x:Name="WorktreeRepo" Classes="caption subtle" Text="{Binding RepoText}" />
+                        <TextBlock x:Name="WorktreeKind" Classes="caption subtle" Text="{Binding KindText}" />
+                        <TextBlock x:Name="WorktreePath" Classes="caption subtle" Text="{Binding PathText}" TextWrapping="Wrap" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </DockPanel>
+                  <WrapPanel x:Name="WorktreeConfirm" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsConfirming}">
+                    <Border AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" VerticalAlignment="Center">
+                      <TextBlock x:Name="WorktreeConfirmText" Classes="body" Text="{Binding ConfirmText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                    </Border>
+                    <Button x:Name="WorktreeRemoveConfirm" Content="{Binding ConfirmButtonText}" Click="OnConfirm" AutomationProperties.Name="{Binding ConfirmName}" />
+                    <Button x:Name="WorktreeRemoveKeep" Content="{Binding KeepText}" Click="OnKeep" AutomationProperties.Name="{Binding KeepName}" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
