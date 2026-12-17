@@ -122,6 +122,31 @@ jq '.reviewers[].issues[] |= . + {posted_comment_id: 1}' "$FIX/state.json" > "$T
 build_with "$TMPROOT/all-posted.json" "$FIX/pr.json"
 eq "0 0 7" "$(plan '"\(.inline | length) \(.body | length) \(.skipped | length)"')" "a re-run with every id posted posts nothing"
 
+echo "build: a reopened finding goes up again (#5341)"
+# Both were posted on Dec 10: one inline (it has a comment id), one in the review body. /review reopened them on Dec 12.
+reviews() { # <submittedAt>...: the PR file with one review per time, each listing the same ids
+  jq --arg b "<!-- aw-review sha=$SHA ids=orders-missing-file,no-tests,pr-title -->" '.reviews = [$ARGS.positional[] | {body: $b, submittedAt: .}]' \
+    "$FIX/pr.json" --args "$@" > "$TMPROOT/reopened.pr.json"
+}
+jq '(.reviewers[].issues[] | select(.id == "orders-missing-file")) |= . + {posted_comment_id: 9001, thread_id: "OLD"}
+    | (.reviewers[0].issues[] | select(.id == "orders-missing-file" or .id == "no-tests")) |= . + {reopened_at: "2026-12-12T08:00:00Z"}' \
+  "$FIX/state.json" > "$TMPROOT/reopened.json"
+reviews 2026-12-10T08:00:00Z
+build_with "$TMPROOT/reopened.json" "$TMPROOT/reopened.pr.json"
+eq "true" "$(plan 'any(.inline[]; .id == "orders-missing-file")')" "a reopened finding with an old comment is posted again"
+eq "true" "$(plan 'any(.body[]; .id == "no-tests")')" "and so is one an earlier review body lists"
+eq "in an earlier review body" "$(plan '.skipped[] | select(.id == "pr-title") | .reason')" "one that did not reopen is still skipped"
+cp "$TMPROOT/reopened.json" "$TMPROOT/reopened.after.json"
+bash "$SCRIPT" backfill --state "$TMPROOT/reopened.after.json" --plan "$PLAN" --comments "$FIX/post-comments.rest.json" --threads "$FIX/post-threads.json" > /dev/null
+eq "0" "$(jq '[.reviewers[].issues[] | select(.posted_comment_id == 9001 or .thread_id == "OLD")] | length' "$TMPROOT/reopened.after.json")" "the new comment and thread replace the old ones"
+reviews 2026-12-10T08:00:00Z 2026-12-12T09:00:00Z
+build_with "$TMPROOT/reopened.json" "$TMPROOT/reopened.pr.json"
+eq "already posted|in an earlier review body" "$(plan '[.skipped[] | select(.id == "orders-missing-file" or .id == "no-tests") | .reason] | join("|")')" "posted once after the reopen, it is skipped again"
+jq '.reviewers[].issues[] |= . + {addressed: true}' "$TMPROOT/reopened.json" > "$TMPROOT/reclosed.json"
+reviews 2026-12-10T08:00:00Z
+build_with "$TMPROOT/reclosed.json" "$TMPROOT/reopened.pr.json"
+eq "7" "$(plan '[.skipped[] | select(.reason == "addressed")] | length')" "closed again, it is not posted"
+
 echo "build: inputs"
 eq 1 "$(rc_of bash "$SCRIPT" build --state "$TMPROOT/no-such.json" --pr "$FIX/pr.json" --hunks none --out "$POST")" "a missing state file exits 1"
 eq 1 "$(rc_of bash "$SCRIPT" build --state "$FIX/state.json" --pr "$TMPROOT/no-such.json" --hunks none --out "$POST")" "a missing PR file exits 1"
