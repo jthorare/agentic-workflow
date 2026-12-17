@@ -68,6 +68,12 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
             return MetaErrors.RecycleTimedOut.With($"lane {plan.Lane}'s Claude did not exit within {WaitSeconds} s of {ExitLine}; nothing was launched. Look at the pane, then run {string.Join(' ', Launch(plan))} once it is at its shell");
         }
 
+        return await StartRouted(plan, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The Claude is gone: the launcher restarts the pane on the routed agent, and the log says so.
+    private async ValueTask<Result<LaneRecycleResponse>> StartRouted(RecyclePlan plan, CancellationToken cancellationToken)
+    {
         var launch = Launch(plan);
         var started = await commands.Run(new CommandRequest(launch, _launchTimeout) { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_META_TEAM"] = plan.Team } }, cancellationToken).ConfigureAwait(false);
         if (started.IsError)

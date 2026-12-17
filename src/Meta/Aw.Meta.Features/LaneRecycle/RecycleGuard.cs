@@ -35,33 +35,45 @@ internal sealed class RecycleGuard(ILaneFiles files, ILaneSessions sessions, IDi
             return record.Error;
         }
 
-        if (record.Value is { IsNonClaude: true } other)
+        var live = await LiveSession(team, name, record.Value, cancellationToken).ConfigureAwait(false);
+        if (live.IsError)
+        {
+            return live.Error;
+        }
+
+        var path = Path.GetFullPath(request.Digest);
+        var digest = await CheckDigest(path, record.Value?.RecordedAt, cancellationToken).ConfigureAwait(false);
+        return digest.IsError
+            ? digest.Error
+            : await Plan(team, name, record.Value, live.Value, (path, digest.Value), cancellationToken).ConfigureAwait(false);
+    }
+
+    // The session the lane's Claude runs now; refused for a lane that isn't Claude Code or has none.
+    private async ValueTask<Result<SessionId>> LiveSession(TeamConfig team, string name, LaneRecord? record, CancellationToken cancellationToken)
+    {
+        if (record is { IsNonClaude: true } other)
         {
             return MetaErrors.RecycleRefused.With($"lane {name} runs {other.Agent?.Agent}: only Claude Code lanes are recycled");
         }
 
         // Only the live id counts: the id lane-sessions holds goes stale at every /clear, and taking it as the old id would let the poll accept the pre-clear session as the new one.
         var live = await sessions.Current(team.Team + "-" + name, cancellationToken).ConfigureAwait(false);
-        if (live.IsError || live.Value is not { } session)
-        {
-            return MetaErrors.RecycleRefused.With($"lane {name}: no live Claude session found under tmux session {team.Team}-{name} (is the lane up?); nothing was sent");
-        }
+        return live.IsError || live.Value is not { } session
+            ? MetaErrors.RecycleRefused.With($"lane {name}: no live Claude session found under tmux session {team.Team}-{name} (is the lane up?); nothing was sent")
+            : session;
+    }
 
-        var since = record.Value?.RecordedAt;
-        var digest = await CheckDigest(Path.GetFullPath(request.Digest), since, cancellationToken).ConfigureAwait(false);
-        if (digest.IsError)
-        {
-            return digest.Error;
-        }
-
+    // What the recycle will act on, once nothing refuses it.
+    private async ValueTask<RecyclePlan> Plan(TeamConfig team, string name, LaneRecord? record, SessionId live, (string Path, DateTimeOffset WrittenAt) digest, CancellationToken cancellationToken)
+    {
         var before = await context.ReadLane(team.Team, name, team.Context.RecycleAt, cancellationToken).ConfigureAwait(false);
-        var (to, model) = Routed(team, name, record.Value);
+        var (to, model) = Routed(team, name, record);
         var tokens = before.IsSuccess ? before.Value.Tokens : null;
-        var dead = tokens is null ? Replaced(record.Value, session) : null;
-        return new RecyclePlan(team.Team, name, dead ?? session, tokens, Path.GetFullPath(request.Digest), to, model)
+        var dead = tokens is null ? Replaced(record, live) : null;
+        return new RecyclePlan(team.Team, name, dead ?? live, tokens, digest.Path, to, model)
         {
-            DigestWrittenAt = digest.Value,
-            SessionSince = since,
+            DigestWrittenAt = digest.WrittenAt,
+            SessionSince = record?.RecordedAt,
             AlreadyCleared = dead is not null,
             IsMeta = string.Equals(name, team.MetaLane, StringComparison.OrdinalIgnoreCase),
         };

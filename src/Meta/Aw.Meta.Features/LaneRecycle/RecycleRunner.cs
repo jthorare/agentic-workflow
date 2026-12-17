@@ -34,7 +34,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
     [
         $"check tmux session {plan.Session} is at least {PaneSubmitter.MinPaneWidth} columns wide",
         TurnStep,
-        .. plan.AlreadyCleared ? (string[])[$"no {ClearLine}: the lane is already cleared (lane-sessions/{plan.Lane} holds the old id {plan.OldSession.Value})"] : ClearSteps(plan),
+        .. plan.AlreadyCleared ? [$"no {ClearLine}: the lane is already cleared (lane-sessions/{plan.Lane} holds the old id {plan.OldSession.Value})"] : ClearSteps(plan),
         $"record the new id in lane-sessions/{plan.Lane}",
         $"type \"{plan.ContinueLine}\" + Enter (and check it was submitted)",
         "log a note to the running log",
