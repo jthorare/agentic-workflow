@@ -13,16 +13,15 @@ public static class WorktreeTrackingRules
     public static bool NeedsTracking(DateTimeOffset madeAt, WorktreeRow? row) => row is null || row.CreatedAt < madeAt;
 
     /// <summary>
-    /// The rows whose worktree the registry no longer has. An empty registry names none: a registry file that can't be read reads as empty, and that must not drop every row.
+    /// The rows whose worktree the registry no longer has. A registry that can't be read names none: that must not drop every row. One that holds nothing names them all.
     /// </summary>
     /// <param name="rows">The views' rows.</param>
-    /// <param name="registered">The ids the registry has.</param>
+    /// <param name="registered">The ids the registry has, or null when it can't be read.</param>
     /// <returns>The rows to release.</returns>
-    public static IReadOnlyList<WorktreeRow> Gone(IReadOnlyList<WorktreeRow> rows, IReadOnlySet<string> registered)
+    public static IReadOnlyList<WorktreeRow> Gone(IReadOnlyList<WorktreeRow> rows, IReadOnlySet<string>? registered)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        ArgumentNullException.ThrowIfNull(registered);
-        return registered.Count == 0 ? [] : [.. rows.Where(r => !registered.Contains(r.Id.Value))];
+        return registered is null ? [] : [.. rows.Where(r => !registered.Contains(r.Id.Value))];
     }
 
     /// <summary>

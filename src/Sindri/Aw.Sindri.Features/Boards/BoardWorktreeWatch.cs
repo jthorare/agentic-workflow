@@ -40,14 +40,14 @@ internal sealed class BoardWorktreeWatch(IViewReader views, IProjectorStatus sta
         }
 
         var rows = read.Value.ToDictionary(static r => r.Id.Value, StringComparer.Ordinal);
-        var registered = await registry.List(cancellationToken).ConfigureAwait(false);
-        var released = await Release(rows, registered, run, cancellationToken).ConfigureAwait(false);
+        var registered = await registry.Known(cancellationToken).ConfigureAwait(false);
+        var released = await Release(rows, registered?.Select(static w => w.Ref).ToHashSet(StringComparer.Ordinal), run, cancellationToken).ConfigureAwait(false);
         if (released.IsError)
         {
             return released.Error;
         }
 
-        var tracked = await Track(rows, registered, run, cancellationToken).ConfigureAwait(false);
+        var tracked = await Track(rows, registered ?? [], run, cancellationToken).ConfigureAwait(false);
         if (tracked.IsError)
         {
             return tracked.Error;
@@ -57,10 +57,10 @@ internal sealed class BoardWorktreeWatch(IViewReader views, IProjectorStatus sta
         return bound.IsError ? bound.Error : new WorktreeChanges(tracked.Value, bound.Value, released.Value);
     }
 
-    private async ValueTask<Result<int>> Release(Dictionary<string, WorktreeRow> rows, IReadOnlyList<ManagedWorktree> registered, ScheduledRun run, CancellationToken cancellationToken)
+    private async ValueTask<Result<int>> Release(Dictionary<string, WorktreeRow> rows, HashSet<string>? registered, ScheduledRun run, CancellationToken cancellationToken)
     {
         var released = 0;
-        foreach (var gone in WorktreeTrackingRules.Gone([.. rows.Values], registered.Select(static w => w.Ref).ToHashSet(StringComparer.Ordinal)))
+        foreach (var gone in WorktreeTrackingRules.Gone([.. rows.Values], registered))
         {
             var recorded = await events.Released(gone, run.Grant, cancellationToken).ConfigureAwait(false);
             if (recorded.IsError)

@@ -131,19 +131,24 @@ public sealed class BoardWorktreeWatchTests
     }
 
     [Fact]
-    public async Task A_worktree_gone_from_the_registry_loses_its_row_but_an_empty_registry_drops_none()
+    public async Task A_worktree_gone_from_the_registry_loses_its_row_but_a_registry_that_cannot_be_read_drops_none()
     {
         _registry.Held.AddRange([Tree(), Tree("b", "feat/b")]);
         var rig = await Start();
         _ = await rig.Tick();
 
-        _registry.Held.Clear();   // what a registry file that can't be read looks like
+        _registry.Unreadable = true;
         _ = await rig.Tick();
         Assert.Equal(2, (await rig.Rows()).Count);
 
-        _registry.Held.Add(Tree("b", "feat/b"));
+        _registry.Unreadable = false;
+        _ = _registry.Held.RemoveAll(static w => w.Path == "/w/a");
         _ = await rig.Tick();
         Assert.Equal(A.Worktree("b"), Assert.Single(await rig.Rows()).Id);
+
+        _registry.Held.Clear();
+        _ = await rig.Tick();
+        Assert.Empty(await rig.Rows());
     }
 
     [Fact]

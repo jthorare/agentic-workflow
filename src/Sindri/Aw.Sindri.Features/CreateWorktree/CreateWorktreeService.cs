@@ -141,14 +141,16 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
 
         // A record whose folder is gone is made again where it started, unless the request names its own base.
         var start = request.Base is null ? who.Held?.BaseCommit ?? baseCommit.Value : baseCommit.Value;
+        var gone = who.Held is { } before && !inspector.FolderExists(before.Path);
         var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
         }
 
+        // A tree made again in place of a gone one is a new tree: its own branch and time, so the boards don't keep the old one's PR (issue 5328). With the folder still there it is the same tree.
         var record = who.Held is { } held
-            ? held with { BaseCommit = start }
+            ? held with { BaseCommit = start, Branch = gone ? request.Branch : held.Branch, CreatedAt = gone ? clock.GetUtcNow() : held.CreatedAt }
             : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
         await registry.Add(record, cancellationToken).ConfigureAwait(false);
         await tracking.Track(record, cancellationToken).ConfigureAwait(false);

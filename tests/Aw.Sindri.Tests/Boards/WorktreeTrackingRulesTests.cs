@@ -25,14 +25,15 @@ public sealed class WorktreeTrackingRulesTests
     }
 
     [Fact]
-    public void Rows_the_registry_lost_are_gone_but_an_empty_registry_names_none()
+    public void Rows_the_registry_lost_are_gone_but_a_registry_that_cannot_be_read_names_none()
     {
         WorktreeRow[] rows = [Row("a"), Row("b")];
 
         var gone = WorktreeTrackingRules.Gone(rows, new HashSet<string>([A.Worktree("a").Value], StringComparer.Ordinal));
 
         Assert.Equal(A.Worktree("b"), Assert.Single(gone).Id);
-        Assert.Empty(WorktreeTrackingRules.Gone(rows, new HashSet<string>(StringComparer.Ordinal)));   // a registry file that can't be read lists nothing
+        Assert.Equal(rows, WorktreeTrackingRules.Gone(rows, new HashSet<string>(StringComparer.Ordinal)));   // the last tree was removed
+        Assert.Empty(WorktreeTrackingRules.Gone(rows, registered: null));
     }
 
     [Fact]
