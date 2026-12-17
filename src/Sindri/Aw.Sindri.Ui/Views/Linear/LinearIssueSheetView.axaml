@@ -169,7 +169,7 @@
         </ItemsControl>
       </StackPanel>
 
-      <StackPanel Spacing="8">
+      <StackPanel x:Name="IssueCommentEdit" Spacing="8">
         <TextBox x:Name="IssueCommentBox" Text="{Binding CommentText}" IsEnabled="{Binding CanComment}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" PlaceholderText="{Binding CommentPlaceholder}" AutomationProperties.Name="{Binding CommentName}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button x:Name="IssueCommentPost" Content="{Binding PostText}" IsEnabled="{Binding CanPost}" Click="OnPostComment" AutomationProperties.Name="{Binding PostText}" />

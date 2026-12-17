@@ -120,6 +120,47 @@ public sealed class LinearIssueSheetViewTests : FrameHost
         Assert.True(ReplyBox(window, thread).IsFocused, "the reply box lost focus");
     }));
 
+    // Posting disables the box that had focus, so by the time the answer lands focus may be nowhere: it still comes back.
+    [Fact]
+    public Task A_posted_comment_gives_focus_back_to_the_comment_box_it_was_typed_in() => OnUi(() => Shown(async (window, sheet) =>
+    {
+        var box = Named<TextBox>(window, "IssueCommentBox");
+        sheet.CommentText = "Budget resets at midnight UTC: agreed.";
+        _ = box.Focus();
+        await Until(window, () => box.IsFocused, "the comment box never took focus");
+
+        await sheet.Post(Token);
+
+        await Until(window, () => box.IsFocused, "focus never came back to the comment box");
+    }));
+
+    [Fact]
+    public Task An_applied_save_gives_focus_to_the_title_when_it_was_asked_from_the_form() => OnUi(() => Shown(async (window, sheet) =>
+    {
+        F.Edit.Pick("Priority", "High");
+        var save = Named<Button>(window, "IssueSave");
+        await Until(window, () => save.IsEffectivelyEnabled, "Save never turned on");
+        _ = save.Focus();
+        await Until(window, () => save.IsFocused, "Save never took focus");
+
+        await sheet.Save(Token);
+
+        await Until(window, () => Named<TextBox>(window, "IssueTitleBox").IsFocused, "focus never went to the title");
+    }));
+
+    [Fact]
+    public Task Keep_editing_always_gives_focus_to_the_title() => OnUi(() => Shown(async (window, sheet) =>
+    {
+        _ = await Replying(window);
+        F.Thread(ThreadedCommentFixture.Sam).ReplyText = "Then we agree.";
+        Assert.True(sheet.Leaving());
+        await Until(window, () => Named<Button>(window, "IssueKeepEditing").IsFocused, "the question never took focus");
+
+        sheet.KeepEditing();
+
+        await Until(window, () => Named<TextBox>(window, "IssueTitleBox").IsFocused, "focus never went to the title");
+    }));
+
     [Fact]
     public Task The_pickers_offer_and_show_linears_names_without_controls_or_bidi_marks() => OnUi(() =>
     {

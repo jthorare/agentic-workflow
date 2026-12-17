@@ -11,10 +11,11 @@ namespace Aw.Sindri.Ui.Views.Linear;
 #pragma warning disable MA0182 // why: LinearIssueSheetView.axaml places it, which the analyzer cannot see
 /// <summary>
 /// An issue's comments as threads: the buttons call their thread's view model, ⌘Enter (Ctrl+Enter elsewhere) in a reply box posts it, and the focus a thread asks for lands on
-/// its reply box (just opened) or back on its Reply button (posted or cancelled).
+/// its reply box (just opened) or back on its Reply button (posted or cancelled), the button only when the owner isn't somewhere else by then (<see cref="LinearFocus"/>).
 /// </summary>
 internal sealed partial class ThreadedCommentPanel : UserControl
 {
+    private const string Card = "CommentThread";
     private const string ReplyBox = "ThreadReplyBox";
     private const string ReplyButton = "ThreadReplyButton";
 
@@ -55,14 +56,18 @@ internal sealed partial class ThreadedCommentPanel : UserControl
     private void OnFocusRequested(object? sender, CommentThreadFocusEventArgs e) =>
         Dispatcher.UIThread.Post(() => Focus(e.Thread, e.Where), DispatcherPriority.Loaded);
 
-    // The thread's own box or button: the one named so whose data context is the thread.
+    // Opening the box is the owner's own click, so it always takes focus. The button gets it back only from inside this thread or from nowhere.
     private void Focus(CommentThreadViewModel thread, CommentThreadFocus where)
     {
-        var name = where == CommentThreadFocus.ReplyBox ? ReplyBox : ReplyButton;
-        var target = this.GetVisualDescendants().OfType<InputElement>()
-            .FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal) && ReferenceEquals(c.DataContext, thread));
-        _ = target?.Focus();
+        if (where == CommentThreadFocus.ReplyBox || LinearFocus.MayMove(this, Part(thread, Card)))
+        {
+            _ = Part(thread, where == CommentThreadFocus.ReplyBox ? ReplyBox : ReplyButton)?.Focus();
+        }
     }
+
+    // A thread's own card, box or button: the one named so whose data context is the thread.
+    private InputElement? Part(CommentThreadViewModel thread, string name) =>
+        this.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal) && ReferenceEquals(c.DataContext, thread));
 
     private void OnStartReply(object? sender, RoutedEventArgs e) => Thread(sender)?.StartReply();
 
