@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>
 /// The tmux <see cref="ITerminalPaneSource"/> (agents spec §15.7, way C): polls 'capture-pane -e -p' on one pane id only while the stream is open, at the rate
 /// <see cref="TerminalPoll"/> gives for the pane's attention (15 a second with focus, 5 on screen, none off screen), and types with 'send-keys' and 'paste-buffer -p' through the
-/// pane's own buffer (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
+/// a buffer of each paste's own (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
 /// its environment. It never attaches, never enters copy-mode and never resizes a foreign window. It logs no frame or key.
 /// </summary>
 internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator) : ITerminalPaneSource
@@ -62,7 +63,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private List<string>? _seen;   // the last capture's rows, which a full history finds again by content (the pump only)
         private long _seq;   // per stream, not per enumeration: a reader that comes back gets the next number, so frames always count up
         private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
-        private readonly string _pasteBuffer = TmuxPasteBuffer.Name(target);
         private int _server;   // the pid of the tmux server that answered first; 0 until then
         private bool _gone;   // set when a later answer came from another server
 
@@ -176,10 +176,26 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 return SindriErrors.InvalidInput.With("A paste is over 256 KiB");
             }
 
-            var loaded = await Typed(["load-buffer", "-b", _pasteBuffer, "-"], text, cancellationToken).ConfigureAwait(false);
-            return loaded.IsError
-                ? loaded
-                : Live(await Typed(["paste-buffer", "-p", "-d", "-b", _pasteBuffer, "-t", target.Pane], stdin: null, cancellationToken).ConfigureAwait(false));
+            var buffer = TmuxPasteBuffer.Name(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))));
+            var pasted = false;
+            try
+            {
+                var sent = await Typed(["load-buffer", "-b", buffer, "-"], text, cancellationToken).ConfigureAwait(false);
+                if (sent.IsSuccess)
+                {
+                    sent = Live(await Typed(["paste-buffer", "-p", "-d", "-b", buffer, "-t", target.Pane], stdin: null, cancellationToken).ConfigureAwait(false));
+                }
+
+                pasted = sent.IsSuccess;
+                return sent;
+            }
+            finally
+            {
+                if (!pasted)   // only a paste that went through drops its buffer ('-d'): a failed or cancelled one would leave the clipboard's text in the server
+                {
+                    _ = await Call(["delete-buffer", "-b", buffer], stdin: null, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
         }
 
         public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)

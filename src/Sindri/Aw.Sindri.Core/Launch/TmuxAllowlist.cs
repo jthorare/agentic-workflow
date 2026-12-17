@@ -33,7 +33,8 @@ public static partial class TmuxAllowlist
         {
             "capture-pane" => CapturePane(rest),
             "send-keys" => SendKeys(rest),
-            "load-buffer" => rest is ["-b", { } buffer, "-"] && TmuxPasteBuffer.IsName(buffer) ? null : "load-buffer takes only '-b sindri-paste-<pane hash> -'",
+            "load-buffer" => rest is ["-b", { } buffer, "-"] && TmuxPasteBuffer.IsName(buffer) ? null : "load-buffer takes only '-b sindri-paste-<12 hex> -'",
+            "delete-buffer" => rest is ["-b", { } used] && TmuxPasteBuffer.IsName(used) ? null : "delete-buffer takes only '-b sindri-paste-<12 hex>'",
             "paste-buffer" => PasteBuffer(rest),
             "display-message" => DisplayMessage(rest),
             "list-clients" => Flags(rest, valued: ["-t", "-F"], bare: [], mustHave: ["-t"], target: "-t"),
@@ -123,7 +124,7 @@ public static partial class TmuxAllowlist
             }
         }
 
-        return !TmuxPasteBuffer.IsName(buffer) ? "paste-buffer uses only a pane's own buffer, sindri-paste-<pane hash>" : target is null ? "paste-buffer needs -t" : Target(target);
+        return !TmuxPasteBuffer.IsName(buffer) ? "paste-buffer uses only a paste's own buffer, sindri-paste-<12 hex>" : target is null ? "paste-buffer needs -t" : Target(target);
     }
 
     private static string? DisplayMessage(string[] args) =>

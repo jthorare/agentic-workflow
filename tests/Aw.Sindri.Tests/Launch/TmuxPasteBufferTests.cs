@@ -3,33 +3,22 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Tests.Launch;
 
-/// <summary>A pane's own tmux paste buffer (boards spec PR 4): 'sindri-paste-&lt;hash&gt;', one name per socket, session and pane, and the only buffer shape the allowlist takes.</summary>
+/// <summary>The tmux buffer of one paste (boards spec PR 4): 'sindri-paste-&lt;12 hex digits&gt;', one random name per paste, and the only buffer shape the allowlist takes.</summary>
 [Lane(TestLane.Unit)]
 public sealed class TmuxPasteBufferTests
 {
-    private static TerminalTarget Pane(string session, string pane, string socket = "sindri") => new(socket, SocketIsPath: false, session, pane, Foreign: false);
-
     [Fact]
-    public void Two_panes_of_one_server_never_share_a_buffer()
+    public void Two_random_numbers_give_two_names_and_only_the_low_48_bits_count()
     {
-        var a = TmuxPasteBuffer.Name(Pane("sindri-abcd1234", "%1"));
-        var b = TmuxPasteBuffer.Name(Pane("sindri-abcd1234", "%2"));
-        var c = TmuxPasteBuffer.Name(Pane("sindri-abcd5678", "%1"));
-
-        Assert.Equal(3, new[] { a, b, c }.Distinct(StringComparer.Ordinal).Count());
-    }
-
-    [Fact]
-    public void One_pane_keeps_its_name_and_another_socket_gets_another()
-    {
-        Assert.Equal(TmuxPasteBuffer.Name(Pane("main", "%3")), TmuxPasteBuffer.Name(Pane("main", "%3")));
-        Assert.NotEqual(TmuxPasteBuffer.Name(Pane("main", "%3")), TmuxPasteBuffer.Name(Pane("main", "%3", socket: "team")), StringComparer.Ordinal);
+        Assert.Equal("sindri-paste-00000000002a", TmuxPasteBuffer.Name(42));
+        Assert.Equal("sindri-paste-ffffffffffff", TmuxPasteBuffer.Name(ulong.MaxValue));
+        Assert.NotEqual(TmuxPasteBuffer.Name(1), TmuxPasteBuffer.Name(2), StringComparer.Ordinal);
     }
 
     [Fact]
     public void The_name_is_the_prefix_and_12_lower_case_hex_digits_and_passes_both_allowlists()
     {
-        var name = TmuxPasteBuffer.Name(Pane("sindri-abcd1234", "%1"));
+        var name = TmuxPasteBuffer.Name(0x1234_5678_9ABC);
 
         Assert.Matches("^sindri-paste-[0-9a-f]{12}$", name);
         Assert.True(TmuxPasteBuffer.IsName(name));
@@ -37,6 +26,7 @@ public sealed class TmuxPasteBufferTests
         {
             Assert.True(TmuxAllowlist.Check(list, ["load-buffer", "-b", name, "-"]).IsSuccess);
             Assert.True(TmuxAllowlist.Check(list, ["paste-buffer", "-p", "-d", "-b", name, "-t", "%1"]).IsSuccess);
+            Assert.True(TmuxAllowlist.Check(list, ["delete-buffer", "-b", name]).IsSuccess);
         }
     }
 
