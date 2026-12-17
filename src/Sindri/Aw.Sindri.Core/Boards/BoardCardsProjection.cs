@@ -1,0 +1,141 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>
+/// Folds the 'board.card.*' events into the cards (views.db 0018) and each card's history (views.db 0019, issue 5247): a pure fold a 'views rebuild' reproduces. A history line
+/// is keyed by its event's sequence, so folding an event twice writes the same line. An event for a card the view doesn't hold is skipped. An event recorded before sources,
+/// links and reopens existed folds as it always did, and gets its history line too. A link whose target another card holds folds as a conflict on the asking card
+/// (<see cref="BoardCardRules.Holder"/>), whatever the writer saw when it recorded it: two cards never share work silently.
+/// </summary>
+/// <param name="events">Reads the payloads through the package's AwJson options.</param>
+internal sealed partial class BoardCardsProjection(EventFactory events) : IProjection
+{
+    private static readonly HashSet<string> _types =
+    [
+        EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved,
+        EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened,
+    ];
+
+    public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory];
+
+    public bool Handles(string eventType) => _types.Contains(eventType);
+
+    public ValueTask<Result<Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(recorded);
+        ArgumentNullException.ThrowIfNull(rows);
+        var fold = new Fold(recorded, rows, cancellationToken);
+        return recorded.Envelope.Type switch
+        {
+            EventTypes.BoardCardAdded => Added(fold),
+            EventTypes.BoardCardPrBound => PrBound(fold),
+            EventTypes.BoardCardLinked => Linked(fold),
+            EventTypes.BoardCardLinkConflicted => Conflicted(fold),
+            EventTypes.BoardCardRemoved => Removed(fold),
+            _ => Field(fold),
+        };
+    }
+
+    // the events that change the card's own fields: title and key, column, hands-off, and a reopen
+    private ValueTask<Result<Unit>> Field(Fold fold)
+    {
+        var at = fold.At;
+        return fold.Recorded.Envelope.Type switch
+        {
+            EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
+                (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
+            EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column })),
+            EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
+                (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff })),
+            EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
+                    fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
+            _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
+        };
+    }
+
+    private static string? PrTarget(string? pr) => pr is null ? null : BoardCardTarget.OfPr(pr);
+
+    private async ValueTask<Result<Unit>> Added(Fold fold)
+    {
+        var payload = events.Payload<BoardCardAdded>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var p = payload.Value;
+        var card = new BoardCardRow(p.Card, p.Board, p.Column, p.Title, p.IssueKey, p.PrimaryPr, HandsOff: false, Version: 1, fold.At, p.Source);
+        var line = fold.Line(card, BoardCardChange.Added) with { Title = p.Title, IssueKey = p.IssueKey, Column = p.Column, Target = PrTarget(p.PrimaryPr) };
+        return await fold.Put(card, line).ConfigureAwait(false);
+    }
+
+    // a change of the card's own fields: the row and one history line
+    private async ValueTask<Result<Unit>> Change<TPayload>(Fold fold, Func<TPayload, BoardCardId> target, Func<BoardCardRow, TPayload, (BoardCardRow Card, BoardCardHistoryRow Line)> change)
+    {
+        var payload = events.Payload<TPayload>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var held = await fold.Card(target(payload.Value)).ConfigureAwait(false);
+        if (held.IsError || held.Value is null)
+        {
+            return held.IsError ? held.Error : Unit.Value;
+        }
+
+        var (card, line) = change(held.Value, payload.Value);
+        return await fold.Put(card, line).ConfigureAwait(false);
+    }
+
+    // the card goes, and its history with it, so what it held is free again
+    private async ValueTask<Result<Unit>> Removed(Fold fold)
+    {
+        var payload = events.Payload<BoardCardRemoved>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var card = payload.Value.Card;
+        var lines = await fold.Rows.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Value, fold.Cancellation).ConfigureAwait(false);
+        if (lines.IsError)
+        {
+            return lines.Error;
+        }
+
+        foreach (var line in lines.Value)
+        {
+            var gone = await fold.Rows.Delete(ViewNames.BoardCardHistory, BoardCardHistoryRow.Key(card, line.Sequence), fold.Cancellation).ConfigureAwait(false);
+            if (gone.IsError)
+            {
+                return gone.Error;
+            }
+        }
+
+        return await fold.Rows.Delete(ViewNames.BoardCards, card.Value, fold.Cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>One event being folded: the event, the rows of the open page and what the card reads and writes share.</summary>
+    private readonly record struct Fold(LedgerEvent Recorded, IViewRows Rows, CancellationToken Cancellation)
+    {
+        public DateTimeOffset At => Recorded.Envelope.OccurredAt;
+
+        public BoardCardHistoryRow Line(BoardCardRow card, BoardCardChange change) => new(card.Id, card.Board, Recorded.Sequence, At, Recorded.Envelope.Actor, change);
+
+        public ValueTask<Result<BoardCardRow?>> Card(BoardCardId card) => Rows.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, Cancellation);
+
+        public async ValueTask<Result<Unit>> Put(BoardCardRow card, BoardCardHistoryRow line)
+        {
+            var put = await Rows.Put(ViewNames.BoardCards, card.Id.Value, card, Cancellation).ConfigureAwait(false);
+            return put.IsError ? put.Error : await Rows.Put(ViewNames.BoardCardHistory, BoardCardHistoryRow.Key(line.Card, line.Sequence), line, Cancellation).ConfigureAwait(false);
+        }
+    }
+}

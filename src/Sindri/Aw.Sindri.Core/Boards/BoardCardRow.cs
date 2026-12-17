@@ -15,4 +15,9 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="HandsOff">Whether the owner took the card out of automation.</param>
 /// <param name="Version">The card's version: 1 when added, one more on each change.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
-public sealed record BoardCardRow(BoardCardId Id, BoardId Board, string Column, string Title, string? IssueKey, string? PrimaryPr, bool HandsOff, long Version, DateTimeOffset UpdatedAt);
+/// <param name="Source">What the card stands for, the identity its id is derived from (issue 5247); null for a card recorded before sources.</param>
+/// <param name="Conflicts">The links the card asked for and another card holds (SND-CARD-001), oldest first; null or empty when there are none.</param>
+/// <param name="Reopened">Why the card was last reopened, or null when it never was.</param>
+public sealed record BoardCardRow(
+    BoardCardId Id, BoardId Board, string Column, string Title, string? IssueKey, string? PrimaryPr, bool HandsOff, long Version, DateTimeOffset UpdatedAt,
+    BoardCardSource? Source = null, IReadOnlyList<BoardCardConflict>? Conflicts = null, BoardCardReopen? Reopened = null);
