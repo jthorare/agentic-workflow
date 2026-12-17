@@ -62,7 +62,7 @@ It returns the `body.md` path, the table, and a **Mismatches** list: every claim
 7. **Attach** (PR must exist). Run `bash "$S/attach.sh" <pr> <folder>` directly without asking for permission; the local stack uses seeded data (no PII concerns). It uploads every `./...png`/`./...webm` in `body.md`, moves video links under their headings, checks video order by size, and prints the PR URL. Exit 6: size mismatch; fix first.
 8. **Stop stacks at the end only:** `--down` on the last `proof.sh`, or `bash "$S/release.sh" <n>` plus `bash "$S/stack.sh" down <pr-worktree>`. Only stops what this skill started.
 
-`proof-main` is shared by all sessions. Each `proof.sh` run holds a lease on it (`<n>`, renewed per call, expires after 2 h, `UI_BEFORE_AFTER_LEASE_TTL_S`). With another live lease, main is not refreshed, reseeded or stopped, so the `main @sha` label may lag `origin/main`. The last lease released stops main. Leases live in `UI_BEFORE_AFTER_STATE_DIR`; two copies of this skill on one machine must share it, or one copy can stop main under the other.
+`proof-main` is shared by all sessions. `main-worktree.sh` uses the one git already lists, whoever made it, and asks Sindri or git for a new one only when there is none. It stops, and changes nothing, when that tree holds uncommitted work and lacks the script's own lock. Each `proof.sh` run holds a lease on it (`<n>`, renewed per call, expires after 2 h, `UI_BEFORE_AFTER_LEASE_TTL_S`). With another live lease, main is not refreshed, reseeded or stopped, so the `main @sha` label may lag `origin/main`. The last lease released stops main. Leases live in `UI_BEFORE_AFTER_STATE_DIR`; two copies of this skill on one machine must share it, or one copy can stop main under the other.
 
 ## Options
 
