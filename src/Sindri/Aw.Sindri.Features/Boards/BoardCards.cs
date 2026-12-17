@@ -108,7 +108,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return new BoardCardWritten(card.Value, Sequence: null, Changed: false);
         }
 
-        var entry = events.Entry(EventTypes.BoardCardUpdated, update, Versioned(EventTypes.BoardCardUpdated, id, update.Version));
+        var entry = events.Entry(EventTypes.BoardCardUpdated, update, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{EventTypes.BoardCardUpdated}:{id.Value}:{Hash(update.Title + "\n" + update.IssueKey)}:{card.Value.UpdatedAt.UtcTicks}"));
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)

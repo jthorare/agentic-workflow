@@ -31,14 +31,14 @@ public static class BoardCardRules
     /// <param name="card">The card as the views hold it.</param>
     /// <param name="title">The title sent.</param>
     /// <param name="issueKey">The issue key sent; null keeps the card's.</param>
-    /// <returns>The 'board.card.updated' payload at the next version; null when nothing differs. The column, the hands-off flag, the primary PR and the links are never touched.</returns>
+    /// <returns>The 'board.card.updated' payload, at the card's own version (a title or key edit does not bump it); null when nothing differs. The column, the hands-off flag, the primary PR and the links are never touched.</returns>
     public static BoardCardUpdated? Update(BoardCardRow card, string title, string? issueKey)
     {
         ArgumentNullException.ThrowIfNull(card);
         var key = issueKey ?? card.IssueKey;
         return string.Equals(card.Title, title, StringComparison.Ordinal) && string.Equals(card.IssueKey, key, StringComparison.Ordinal)
             ? null
-            : new BoardCardUpdated(card.Id, title, key, card.Version + 1);
+            : new BoardCardUpdated(card.Id, title, key, card.Version);
     }
 
     /// <summary>The card that holds a target another card asks for.</summary>

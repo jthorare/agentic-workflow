@@ -66,6 +66,18 @@ internal sealed partial class BoardCards
         var reopened = new List<BoardCardWritten>();
         foreach (var card in lines.Value.Where(static l => l.IsHold()).Select(static l => l.Card).Distinct())
         {
+            // why: reverting the revert that reopened a card puts the fix back, so it reopens nothing
+            var current = await Current(card, seen: null, cancellationToken).ConfigureAwait(false);
+            if (current.IsError)
+            {
+                return current.Error;
+            }
+
+            if (string.Equals(current.Value.Reopened?.RevertPr, BoardPr.Format(repo, number), StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             var written = await Reopen(new BoardCardReopening(card, $"Reverted by {by}", by), cancellationToken).ConfigureAwait(false);
             if (written.IsError)
             {

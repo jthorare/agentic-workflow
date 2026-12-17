@@ -74,7 +74,7 @@ public sealed class BoardCardRulesTests
 
         Assert.Null(BoardCardRules.Update(card, "Title", "AW-12"));
         Assert.Null(BoardCardRules.Update(card, "Title", issueKey: null));   // no key sent keeps the card's
-        Assert.Equal(("New", "AW-12", 5L), (BoardCardRules.Update(card, "New", issueKey: null)?.Title, BoardCardRules.Update(card, "New", issueKey: null)?.IssueKey, BoardCardRules.Update(card, "New", issueKey: null)?.Version));
+        Assert.Equal(("New", "AW-12", 4L), (BoardCardRules.Update(card, "New", issueKey: null)?.Title, BoardCardRules.Update(card, "New", issueKey: null)?.IssueKey, BoardCardRules.Update(card, "New", issueKey: null)?.Version));
         Assert.Equal("PLAT-7", BoardCardRules.Update(card, "Title", "PLAT-7")?.IssueKey);
     }
 }

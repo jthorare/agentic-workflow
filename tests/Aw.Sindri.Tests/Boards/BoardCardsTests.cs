@@ -73,7 +73,7 @@ public sealed class BoardCardsTests
 
         Assert.Equal((card, true, false), (moved.Card.Id, moved.Changed, same.Changed));
         Assert.Equal(card, Assert.Single(await h.AllCards()).Id);
-        Assert.Equal(("PLAT-7", "Login times out on SSO", "In Review", true, Pr1, 5L), (detail.Card.IssueKey, detail.Card.Title, detail.Card.Column, detail.Card.HandsOff, detail.Card.PrimaryPr, detail.Card.Version));
+        Assert.Equal(("PLAT-7", "Login times out on SSO", "In Review", true, Pr1, 4L), (detail.Card.IssueKey, detail.Card.Title, detail.Card.Column, detail.Card.HandsOff, detail.Card.PrimaryPr, detail.Card.Version));
         Assert.Equal(BoardCardsHarness.Issue, detail.Card.Source?.Id);
         Assert.Equal(("pr", Pr1, true), (Assert.Single(detail.Links).Kind, detail.Links[0].Reference, detail.Links[0].Primary));
         Assert.Equal(1, h.Count(EventTypes.BoardCardUpdated));
@@ -160,6 +160,23 @@ public sealed class BoardCardsTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_revert_of_the_revert_that_reopened_a_card_reopens_nothing()
+    {
+        var h = await BoardCardsHarness.Start();
+        var card = (await h.Cards().Upsert(Linear(BoardCardsHarness.Work), Token)).Value.Card.Id;
+        _ = (await h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, Pr1, Primary: true), Token)).Value;
+        await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(card, "Done", Version: 3), "done");
+        _ = (await h.Cards().ReopenReverted(Pr1, Revert, Token)).Value;
+        await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(card, "Done", Version: 5), "done-again");
+
+        var back = (await h.Cards().ReopenReverted(Revert, "jthorare/agentic-workflow#115", Token)).Value;   // #115 reverts #109, the revert: the fix is back
+        var detail = await h.Detail(card);
+
+        Assert.Empty(back);
+        Assert.Equal(("Done", 1), (detail.Card.Column, h.Count(EventTypes.BoardCardReopened)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_reopen_by_hand_keeps_a_card_that_never_reached_the_last_column_where_it_is()
     {
         var h = await BoardCardsHarness.Start();
@@ -183,13 +200,13 @@ public sealed class BoardCardsTests
 
         await h.Boards.CatchUp();
         var a = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work, title: "From A"), Token)).Value;
-        var b = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work, title: "From B"), Token)).Value;   // reads version 1, loses version 2, reads again and writes version 3
+        var b = (await h.Lagging(waits: 1).Upsert(Linear(BoardCardsHarness.Work, title: "From B"), Token)).Value;   // a title edit keeps the version, so both edits land and the later one reads last
         var card = Assert.Single(await h.AllCards());
 
         Assert.Equal((true, false, first.Card.Id), (first.Changed, second.Changed, second.Card.Id));
         Assert.Equal(1, h.Count(EventTypes.BoardCardAdded));
-        Assert.Equal((2L, 3L), (a.Card.Version, b.Card.Version));
-        Assert.Equal(("From B", 3L, 2), (card.Title, card.Version, h.Count(EventTypes.BoardCardUpdated)));
+        Assert.Equal((1L, 1L), (a.Card.Version, b.Card.Version));
+        Assert.Equal(("From B", 1L, 2), (card.Title, card.Version, h.Count(EventTypes.BoardCardUpdated)));
     }
 
     [Fact, Trait("Lane", "unit")]
