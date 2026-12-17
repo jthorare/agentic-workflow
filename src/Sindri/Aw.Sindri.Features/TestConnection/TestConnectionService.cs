@@ -69,9 +69,9 @@ internal sealed partial class TestConnectionService(IConnectionStore store, ICon
             return await Record(connection, ConnectionStatus.Connected, "the stored secret was read; this connection has no probe URL to try it against", cancellationToken, ok: true).ConfigureAwait(false);
         }
 
-        if (tried.IsError && (tried.Error.Code == SindriErrors.ConnectionKeyUnchecked.Code || tried.Error.Code == SindriErrors.ConnectionKeyRateLimited.Code))
+        if (tried.IsError && (tried.Error.Code == SindriErrors.ConnectionKeyUnchecked.Code || tried.Error.Code == SindriErrors.ConnectionKeyRateLimited.Code || tried.Error.Code == SindriErrors.ConnectionRateLimited.Code))
         {
-            // the service was out of reach or rate limiting: that says nothing about the key, so the row keeps its status
+            // the service was out of reach or rate limiting: that says nothing about the key or the sign-in, so the row keeps its status
             return new TestConnectionResponse(ConnectionView.From(connection), Ok: false, ConnectionFailures.Reason(tried.Error));
         }
 

@@ -46,6 +46,7 @@ public static class ConnectionFailures
         _ when code == SindriErrors.ConnectionKeyRefused.Code => SindriErrors.ConnectionKeyRefused.Title,
         _ when code == SindriErrors.ConnectionKeyUnchecked.Code => SindriErrors.ConnectionKeyUnchecked.Title,
         _ when code == SindriErrors.ConnectionKeyRateLimited.Code => SindriErrors.ConnectionKeyRateLimited.Title,
+        _ when code == SindriErrors.ConnectionRateLimited.Code => SindriErrors.ConnectionRateLimited.Title,
         _ when code == SindriErrors.ConnectionSsoRequired.Code => SindriErrors.ConnectionSsoRequired.Title,
         _ => null,
     };
