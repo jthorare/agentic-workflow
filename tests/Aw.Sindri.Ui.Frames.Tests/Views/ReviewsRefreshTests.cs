@@ -48,7 +48,7 @@ public sealed class ReviewsRefreshTests : FrameHost
         var (window, page) = await Show(EmptyCache(), width);
         Frame(window, "reviews-unverified-" + width.ToString(CultureInfo.InvariantCulture), "ph7-");
 
-        Assert.DoesNotContain(AllClear, page.EmptyLines ?? []);
+        Assert.DoesNotContain(AllClear, page.EmptyLines ?? [], StringComparer.Ordinal);
         Assert.Contains(page.EmptyLines ?? [], line => line.Contains("verif", StringComparison.OrdinalIgnoreCase));
         Assert.True(Visible(window, "ReviewsEmpty"));
         Assert.True(Visible(window, "ReviewsLibrary"));
@@ -68,7 +68,7 @@ public sealed class ReviewsRefreshTests : FrameHost
         if (recovery == "empty")
         {
             Assert.Empty(page.Groups);
-            Assert.Contains(AllClear, page.EmptyLines ?? []);
+            Assert.Contains(AllClear, page.EmptyLines ?? [], StringComparer.Ordinal);
         }
         else
         {
@@ -94,13 +94,13 @@ public sealed class ReviewsRefreshTests : FrameHost
     public Task A_failed_request_retires_the_previous_all_clear() => OnUi(async () =>
     {
         var (window, page) = await Show(RouteAnswer.Api("reviews", "empty"), 1000);
-        Assert.Contains(AllClear, page.EmptyLines ?? []);
+        Assert.Contains(AllClear, page.EmptyLines ?? [], StringComparer.Ordinal);
         Server.ReviewsAnswer = RouteAnswer.Problem(HttpStatusCode.BadGateway, "SND-REVIEW-502", "github returned 502");
 
         await page.Retry(Token);
         Settle(window);
 
         Assert.True(Visible(window, "ReviewsRetry"));
-        Assert.DoesNotContain(AllClear, page.EmptyLines ?? []);
+        Assert.DoesNotContain(AllClear, page.EmptyLines ?? [], StringComparer.Ordinal);
     });
 }
