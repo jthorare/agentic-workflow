@@ -1,3 +1,4 @@
+using Aw.Meta.Core.Commands;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Infrastructure.Processes;
 using Aw.Meta.Testing;
@@ -60,6 +61,18 @@ public sealed class TmuxLanePaneTests
 
         Assert.Equal(4242, pid.Value);
         Assert.Equal(["tmux -L t1 display-message -p -t =t1-api: #{pane_pid}"], _runner.Lines);
+    }
+
+    // A lane whose pid can't be asked for is not a lane that is down (#5400): the recycle would launch a second agent into it.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_tmux_that_does_not_answer_in_time_is_an_error_not_a_missing_session()
+    {
+        _ = _runner.When("display-message", static _ => new CommandResult(-1, string.Empty, string.Empty, TimedOut: true));
+
+        var pid = await (await TeamPane()).PanePid("t1-api", CancellationToken.None);
+
+        Assert.True(pid.IsError);
+        Assert.Contains("t1-api", pid.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -53,6 +53,20 @@ public sealed class InMemoryWorktreeFiles : IWorktreeFiles
     public string Resolve(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        var resolved = path;
+        for (var followed = 0; followed < MaxLinks && Follow(resolved) is { } next; followed++)
+        {
+            resolved = next;
+        }
+
+        return resolved;
+    }
+
+    private const int MaxLinks = 40;
+
+    // The path with its first link replaced by the link's target; null when no part of it is a link.
+    private string? Follow(string path)
+    {
         foreach (var (link, target) in _links)
         {
             if (string.Equals(path, link, StringComparison.Ordinal) || path.StartsWith(link + "/", StringComparison.Ordinal))
@@ -61,7 +75,7 @@ public sealed class InMemoryWorktreeFiles : IWorktreeFiles
             }
         }
 
-        return path;
+        return null;
     }
 
     /// <summary>When set, every call fails with this error.</summary>

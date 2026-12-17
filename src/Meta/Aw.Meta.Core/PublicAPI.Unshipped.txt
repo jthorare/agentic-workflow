@@ -2045,6 +2045,23 @@ Aw.Meta.Core.Ports.ILanePane.PressEnter(string! session, System.Threading.Cancel
 Aw.Meta.Core.Ports.ILanePane.PressEscape(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Meta.Core.Ports.ILanePane.Type(string! session, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Meta.Core.Ports.ILaneSessions
+Aw.Meta.Core.Lanes.LaneClaude
+Aw.Meta.Core.Lanes.LaneClaude.<Clone>$() -> Aw.Meta.Core.Lanes.LaneClaude!
+Aw.Meta.Core.Lanes.LaneClaude.Deconstruct(out Aw.Meta.Core.Ids.SessionId Session, out string? Status, out System.DateTimeOffset? Since) -> void
+Aw.Meta.Core.Lanes.LaneClaude.Equals(Aw.Meta.Core.Lanes.LaneClaude? other) -> bool
+Aw.Meta.Core.Lanes.LaneClaude.LaneClaude(Aw.Meta.Core.Ids.SessionId Session, string? Status, System.DateTimeOffset? Since) -> void
+Aw.Meta.Core.Lanes.LaneClaude.Session.get -> Aw.Meta.Core.Ids.SessionId
+Aw.Meta.Core.Lanes.LaneClaude.Session.init -> void
+Aw.Meta.Core.Lanes.LaneClaude.Since.get -> System.DateTimeOffset?
+Aw.Meta.Core.Lanes.LaneClaude.Since.init -> void
+Aw.Meta.Core.Lanes.LaneClaude.Status.get -> string?
+Aw.Meta.Core.Lanes.LaneClaude.Status.init -> void
+override Aw.Meta.Core.Lanes.LaneClaude.Equals(object? obj) -> bool
+override Aw.Meta.Core.Lanes.LaneClaude.GetHashCode() -> int
+override Aw.Meta.Core.Lanes.LaneClaude.ToString() -> string!
+static Aw.Meta.Core.Lanes.LaneClaude.operator !=(Aw.Meta.Core.Lanes.LaneClaude? left, Aw.Meta.Core.Lanes.LaneClaude? right) -> bool
+static Aw.Meta.Core.Lanes.LaneClaude.operator ==(Aw.Meta.Core.Lanes.LaneClaude? left, Aw.Meta.Core.Lanes.LaneClaude? right) -> bool
+Aw.Meta.Core.Ports.ILaneSessions.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Lanes.LaneClaude?>!>
 Aw.Meta.Core.Ports.ILaneSessions.Status(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Meta.Core.Ports.ILaneSessions.Current(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Ids.SessionId?>!>
 Aw.Meta.Core.Ports.TranscriptTail

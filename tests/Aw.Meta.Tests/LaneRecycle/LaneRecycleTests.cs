@@ -143,7 +143,7 @@ public sealed class LaneRecycleTests
         var result = await Run(NewSessionAppears);
 
         Assert.Equal(MetaErrors.CommandFailed.Code, result.Error.Code);
-        Assert.Equal(2, _world.LaneSessions.Calls);
+        Assert.Empty(_world.Delay.Waits);
         Assert.Empty(_world.Panes.Woken);
         Assert.Empty(_world.Log.Lines);
     }
@@ -159,7 +159,8 @@ public sealed class LaneRecycleTests
         Assert.Equal(
             "lane api did not report a new session id within 180 s of /clear (time in a running turn not counted); nothing more was sent. "
             + "lane-sessions/api still holds s-old, the old session once the /clear goes through: a relaunch of the lane would open it. "
-            + "Run it again: aw-meta lane-recycle api --digest '/home/x/digests/t1-api-2026-10-17.md' (it records the lane's live session id and sends the continue line)",
+            + "Run it again: aw-meta lane-recycle api --digest '/home/x/digests/t1-api-2026-10-17.md' (it records the lane's live session id and sends the continue line; "
+            + "a session that was used after the /clear is cleared again only with a digest written since it started)",
             result.Error.Message);
         Assert.Equal([("t1-api", "/clear")], _world.Panes.Woken);
         Assert.Equal("s-old", (await _world.LaneFiles.Record("api", CancellationToken.None)).Value!.Session!.Value.Value);

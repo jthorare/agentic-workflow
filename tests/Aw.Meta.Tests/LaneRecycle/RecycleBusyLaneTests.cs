@@ -171,21 +171,15 @@ public sealed class RecycleBusyLaneTests
         Assert.Equal("s-new", await Recorded());
     }
 
-    // A lane cleared by hand that has worked since: its context is real, so a recycle clears it as always.
+    // A lane cleared by hand that has worked since and then wrote the digest: its context is real, so a recycle clears it as always.
     [Fact, Trait("Lane", "unit")]
     public async Task A_live_session_that_was_used_is_cleared_even_when_lane_sessions_holds_an_older_id()
     {
         await Ready("idle");
-        _world.LaneSessions.Set(Pane, "s-used");
+        _world.LaneSessions.Set(Pane, "s-used", since: A.At(30));   // the digest is from A.At(55)
         _world.ClaudeTranscripts.PutUsage("s-used", 310_000, A.At(40));
 
-        var result = await Run(_ =>
-        {
-            if (_world.Panes.Woken.Count > 0)
-            {
-                _world.LaneSessions.Set(Pane, "s-new");
-            }
-        });
+        var result = await Run(ClearLands);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
         Assert.Equal([(Pane, "/clear"), (Pane, ContinueLine)], _world.Panes.Woken);
@@ -239,5 +233,193 @@ public sealed class RecycleBusyLaneTests
         Assert.Contains("lane-sessions/api still holds s-old", result.Error.Message, StringComparison.Ordinal);
         Assert.Contains(Again, result.Error.Message, StringComparison.Ordinal);
         Assert.Equal([(Pane, "/clear")], _world.Panes.Woken);
+    }
+
+    // The /clear, once typed, takes effect at the next poll.
+    private void ClearLands(TimeSpan _)
+    {
+        if (_world.Panes.Woken.Count > 0)
+        {
+            _world.LaneSessions.Set(Pane, "s-new");
+        }
+    }
+
+    // One tmux call that times out, or a sessions record read while Claude Code writes it, says nothing about the turn.
+    [Fact, Trait("Lane", "unit")]
+    public async Task One_read_that_fails_during_a_turn_does_not_end_the_wait()
+    {
+        await Ready("busy");
+        var polls = 0;
+        var typedInTheTurn = 0;
+
+        var result = await Run(elapsed =>
+        {
+            _world.LaneSessions.SetUnreadable(Pane, ++polls == 2);
+            if (elapsed < TimeSpan.FromMinutes(5))
+            {
+                typedInTheTurn = _world.Panes.Woken.Count;
+                return;
+            }
+
+            _world.LaneSessions.SetStatus(Pane, "idle");
+            ClearLands(elapsed);
+        });
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal(0, typedInTheTurn);
+        Assert.Equal([(Pane, "/clear"), (Pane, ContinueLine)], _world.Panes.Woken);
+        Assert.Equal("s-new", await Recorded());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_lane_that_stays_unreadable_for_30_minutes_is_refused_with_nothing_typed()
+    {
+        await Ready("busy");
+
+        var result = await Run(_ => _world.LaneSessions.SetUnreadable(Pane, unreadable: true));
+
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
+        Assert.Contains("can't be read", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(Again, result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("s-old", await Recorded());
+    }
+
+    // The old id in lane-sessions is not the live one, so a /clear here would let the poll take the live id from before it as the new one.
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_already_cleared_lane_that_can_not_be_read_for_a_moment_gets_no_clear()
+    {
+        await Ready("busy");
+        _world.LaneSessions.Set(Pane, "s-new");
+        var polls = 0;
+
+        var result = await Run(_ =>
+        {
+            _world.LaneSessions.SetStatus(Pane, "idle");
+            _world.LaneSessions.SetUnreadable(Pane, ++polls < 3);
+        });
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([(Pane, ContinueLine)], _world.Panes.Woken);
+        Assert.Equal("s-new", await Recorded());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Time_the_lane_can_not_be_read_after_the_clear_does_not_use_up_the_180_s()
+    {
+        await Ready("idle");
+
+        var result = await Run(elapsed =>
+        {
+            if (_world.Panes.Woken.Count > 0)
+            {
+                _world.LaneSessions.SetUnreadable(Pane, elapsed < TimeSpan.FromMinutes(5));
+                _world.LaneSessions.Set(Pane, "s-new");
+            }
+        });
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([(Pane, "/clear"), (Pane, ContinueLine)], _world.Panes.Woken);
+        Assert.Equal("s-new", await Recorded());
+    }
+
+    // Claude Code may show "idle" for a moment before it runs the /clear an earlier recycle left in its queue.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_queued_clear_that_runs_just_after_the_turn_ends_is_not_typed_again()
+    {
+        await Ready("busy");
+        var polls = 0;
+
+        var result = await Run(_ =>
+        {
+            polls++;
+            if (polls == 3)
+            {
+                _world.LaneSessions.SetStatus(Pane, "idle");
+            }
+            else if (polls == 4)
+            {
+                _world.LaneSessions.Set(Pane, "s-new");
+            }
+        });
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([(Pane, ContinueLine)], _world.Panes.Woken);
+        Assert.Equal("s-new", await Recorded());
+    }
+
+    // The first run gave up, its /clear landed as s-new, and someone worked in s-new: the digest knows nothing of that work.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_used_after_the_late_clear_is_refused_while_the_digest_is_older_than_it()
+    {
+        await Ready("idle");
+        _world.LaneSessions.Set(Pane, "s-new", since: A.At(57));   // the digest is from A.At(55)
+        _world.ClaudeTranscripts.PutUsage("s-new", 60_000, A.At(58));
+
+        var result = await Run(ClearLands);
+
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
+        Assert.Contains("s-new", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("fresh digest", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("s-old", await Recorded());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_used_session_is_refused_for_an_older_digest_also_when_the_lane_has_no_recorded_id()
+    {
+        await Ready("idle");
+        _world.LaneFiles.Put(new LaneRecord("api", Session: null, Agent: null));
+        _world.LaneSessions.Set(Pane, "s-new", since: A.At(57));
+        _world.ClaudeTranscripts.PutUsage("s-new", 60_000, A.At(58));
+
+        var result = await Run(ClearLands);
+
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
+    }
+
+    // Nothing shows whether the digest covers the session, so the refusal names the way on: clear it by hand, then run the command again.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_used_session_with_no_known_start_is_refused_when_lane_sessions_holds_another_id()
+    {
+        await Ready("idle");
+        _world.LaneSessions.Set(Pane, "s-used");
+        _world.ClaudeTranscripts.PutUsage("s-used", 60_000, A.At(40));
+
+        var result = await Run(ClearLands);
+
+        Assert.Empty(_world.Panes.Woken);
+        Assert.Equal(MetaErrors.RecycleRefused.Code, result.Error.Code);
+        Assert.Contains("type /clear", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(Again, result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_whose_transcript_can_not_be_read_is_not_taken_for_a_cleared_one()
+    {
+        await Ready("idle");
+        _world.LaneSessions.Set(Pane, "s-full", since: A.At(30));
+        _world.ClaudeTranscripts.FailFor("s-full");
+
+        var result = await Run(ClearLands);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([(Pane, "/clear"), (Pane, ContinueLine)], _world.Panes.Woken);
+    }
+
+    // The context check reads the last 1 MiB; one long tool result can fill it with no API call in sight.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_with_its_last_API_call_far_back_in_the_transcript_is_not_taken_for_a_cleared_one()
+    {
+        await Ready("idle");
+        _world.LaneSessions.Set(Pane, "s-full", since: A.At(30));
+        var longResult = "{\"type\":\"user\",\"text\":\"" + new string('x', LaneContextReader.TailBytes) + "\"}";
+        _world.ClaudeTranscripts.Put("s-full", A.UsageLine(310_000) + "\n" + longResult + "\n", A.At(40));
+
+        var result = await Run(ClearLands);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal([(Pane, "/clear"), (Pane, ContinueLine)], _world.Panes.Woken);
     }
 }

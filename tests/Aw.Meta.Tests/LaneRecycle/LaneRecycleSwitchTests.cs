@@ -99,6 +99,86 @@ public sealed class LaneRecycleSwitchTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task One_read_that_fails_during_a_turn_does_not_send_the_exit()
+    {
+        await Ready();
+        _world.LaneSessions.SetStatus("t1-api", "busy");
+        var polls = 0;
+        var typedInTheTurn = 0;
+
+        var result = await Service(() =>
+        {
+            _world.LaneSessions.SetUnreadable("t1-api", ++polls == 2);
+            if (polls < 100)
+            {
+                typedInTheTurn = _world.Panes.Woken.Count;
+                return;
+            }
+
+            _world.LaneSessions.SetStatus("t1-api", "idle");
+            if (_world.Panes.Woken.Count > 0)
+            {
+                ClaudeIsGone();
+            }
+        }).Handle(new LaneRecycleRequest("api", Digest, DryRun: false), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal(0, typedInTheTurn);
+        Assert.Equal([("t1-api", "/exit")], _world.Panes.Woken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_lane_that_can_not_be_read_after_the_exit_is_not_taken_for_an_exited_one()
+    {
+        await Ready();
+        var polls = 0;
+        var exited = false;
+
+        var result = await Service(() =>
+        {
+            if (_world.Panes.Woken.Count == 0)
+            {
+                return;
+            }
+
+            exited = ++polls > 10;
+            _world.LaneSessions.SetUnreadable("t1-api", !exited);
+            if (exited)
+            {
+                ClaudeIsGone();
+            }
+        }).Handle(new LaneRecycleRequest("api", Digest, DryRun: false), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.True(exited, "the launcher ran before the Claude was gone");
+    }
+
+    // A message can start a turn between the check and the /exit, which then waits in Claude Code's queue.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_turn_that_starts_under_the_exit_does_not_use_up_the_60_s()
+    {
+        await Ready();
+        var polls = 0;
+
+        var result = await Service(() =>
+        {
+            if (_world.Panes.Woken.Count == 0)
+            {
+                return;
+            }
+
+            _world.LaneSessions.SetStatus("t1-api", "busy");
+            if (++polls > 100)
+            {
+                ClaudeIsGone();
+            }
+        }).Handle(new LaneRecycleRequest("api", Digest, DryRun: false), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        _ = Assert.Single(_world.Runner.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_narrow_pane_gets_no_keys_on_the_switch_path_and_no_launch()
     {
         await Ready();

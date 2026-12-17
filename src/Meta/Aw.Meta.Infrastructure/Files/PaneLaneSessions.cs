@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Meta.Core.Ids;
+using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Infrastructure.Files;
@@ -19,6 +20,9 @@ internal sealed class PaneLaneSessions(ILanePane pane, IProcessTable processes, 
 
     public async ValueTask<Result<string?>> Status(string session, CancellationToken cancellationToken) =>
         Results.Success((await Find(session, cancellationToken).ConfigureAwait(false))?.Status);
+
+    public async ValueTask<Result<LaneClaude?>> Read(string session, CancellationToken cancellationToken) =>
+        Results.Success(await Find(session, cancellationToken).ConfigureAwait(false) is { } claude ? new LaneClaude(claude.Session, claude.Status, Since: null) : null);
 
     private sealed record Claude(SessionId Session, string? Status);
 
