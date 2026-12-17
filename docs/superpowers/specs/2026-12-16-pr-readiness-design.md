@@ -60,7 +60,7 @@ Nearly every `path:line` in the issue still points at the right code. Since the 
 
 | # | Issue says | Code on main | Consequence for the spec |
 |---|---|---|---|
-| F1 | The thread query reads 100 flags once, so readiness can miss threads | True, in two places with opposite errors. Forge reads every root comment over REST, and a thread past the first 100 flags defaults to unresolved (`GitHubForge.Threads.cs:12`, `:222`). That is a false hold. `prChampion` reads only `reviewThreads(first:100)` (`SKILL.md:104`), so it never sees an open thread at position 130. That is the unsafe pass | Ph1a fixes Forge. Ph4b stops using the skill's own query in an `enforce` repository |
+| F1 | The thread query reads 100 flags once, so readiness can miss threads | True, in two places with opposite errors. Forge reads every root comment over REST, and a thread past the first 100 flags defaults to unresolved (`GitHubForge.Threads.cs:12`, `:222`). That is a false hold. `prChampion` reads only `reviewThreads(first:100)` (`SKILL.md:104`), so it never sees an open thread at position 130. That is the unsafe pass | Ph1a fixes the display read. Ph1b reads every page for the decision. Ph4b stops using the skill's own query in an `enforce` repository |
 | F2 | "Never forward credentials to a continuation on another host" | Forge already never follows an off-host link (`GitHubApi.cs:62`, `:109-110`). It stops and returns the short list as a success. Page 20 does the same (`:48`) | The bug is silent truncation, not a leaked token. Ph1a turns both into a typed failure |
 | F3 | Read checks and statuses at the pinned head | Check runs stop at 50 pages and drop the `More` flag (`GitHubForge.cs:146`, `:166-172`). A 404 on statuses reads as "no statuses" (`:178-181`). Zero runs is `ChecksState.None`, the same value for "none exist" and "none read" | Ph1a keeps `More`, and Ph1b separates empty from unread |
 | F4 | Read required contexts from base policy, rulesets included | Nothing in `src/Forge` reads branch protection or rulesets. Three other "required" notions exist: the profile's review block (`Aw.Sindri.Core/Reviews/RequiredChecks.cs`), `gh pr checks --required` in aw-meta (`Aw.Meta.Core/Github/RequiredCheck.cs`) and the same call in `prChampion`, where a failure becomes `[]` (`SKILL.md:102`) | Ph1b adds the first real read. §3.1 gives GitHub's set its own name. Open decision 4 |
@@ -90,7 +90,7 @@ Nearly every `path:line` in the issue still points at the right code. Since the 
 | P4 | "Requires an approved Linear export" | A search of `Aw.Sindri.Core` finds no milestone or project-document read | A real prerequisite. Open decision 6 |
 | P5 | Keep receipts outside the candidate branch | A `review` packet kind exists, with `review.json` checked for shape only, frozen under `$AW_STATE_DIR/packets/<owner>/<name>/<id>/frozen/` (`PacketKinds.cs:100`) | The receipt is a frozen `review` packet. No new store |
 | P6 | Deduplicate in the existing proposal store | True as described: target plus normalized title, rejected ones never saved again (`SqliteProposalStore.Save.cs:24-36`) | Reuse as is |
-| P7 | The miner consumes corrections | Two miners exist: the `steering-miner` graph and the `aw-evolution.py` worker that `EvolutionService` starts (`EvolutionService.cs:50-66`) | Ph9 adds an input to the existing save path. It adds no third miner |
+| P7 | The miner consumes corrections | Two miners exist: the `steering-miner` graph and the `aw-evolution.py` worker that `EvolutionService` starts (`EvolutionService.cs:50-66`) | Ph9 adds one ingest pass that `EvolutionService.Run` calls. It saves through the same proposal store. It adds no third miner |
 | P8 | Add Codex, Cursor and Antigravity adapters to `skill-evals.sh` | The script runs `claude plugin eval` only. It has a $60 daily cap. Ten cases are 240 runs | Feasibility and cost are unknown. Open decision 7 |
 | P9 | Reuse the board templates | Main's three templates (`board-project-stage`, `board-plan-build`, `board-pr-follow-up`, `Graph/Templates/BoardPipeline.cs`) start by hand, work locally and say "Never publish, push, merge ... or mark a PR ready". None opens a draft | Draft creation in Ph13 is a new external write. Open decision 5 |
 | P10 | Sample the ledger head, wait, then read the card | Main's `board_card` block (`Graph/Blocks/BoardCardBlock.cs`) does this: a check, then an act. It can still miss a pause that lands between the two | Ph14 reuses the block for the read. The fence is the ledger's order (§3.5) |
@@ -140,16 +140,16 @@ required     known | unknown, and the contexts with the app each is bound to
 threads      total, unresolved, each unresolved root id; pagesRead, complete
 reviews      id, state, commit, authorId, authorType, submittedAt, editedAt, editorId, bodyDigest
 comments     id, authorId, authorType, createdAt, editedAt, editorId, bodyDigest
-completion   complete | incomplete(failures[]) | moved
+completion   complete | incomplete(gaps[]: kind, list, detail) | moved
 observedAt, retryAfter, digest
 ```
 
 Rules:
 
-1. The collector reads the poll digest (§3.5), reads every page, then reads the poll digest again. Any difference makes the observation `moved`. Sindri uses nothing from it.
-2. A page limit with more pages, a repeated cursor, a malformed list, an off-host link, a GraphQL answer with `errors` and data, or a 5xx makes it `incomplete`. Each failure names the list.
-3. Empty is a claim. `threads.total = 0` is valid only with `complete`. A 404 on statuses is "no statuses" only when the collector read the commit itself.
-4. `required` is GitHub's set, and this spec calls it **GitHub-required checks**. It needs two reads: the `isRequired` flag on each context of the head's status rollup, and the branch rules for a context that never reported. `known` needs both reads complete. A 403 or a 404 on either is `unknown`, never "no rules". The policy's `requiredContexts` list (§3.6) adds contexts to the set and never makes an unread set `known`. The profile's review block keeps its name, "Required checks".
+1. The collector reads the poll digest (§3.5), reads every page, then reads the poll digest again. Any difference makes the observation `moved`. Sindri uses nothing from it. The second look compares the threads, the reviews, the comments, the checks and `mergeable`, and not only the head and the base tip. A second look that can't be read makes it `incomplete` (open decision 19).
+2. Any gap makes it `incomplete`. A gap has a kind and names its list. The kinds are the 15 of `ObservationGapKind` in draft PR 5321. They include a list longer than 30 pages, a repeated cursor, a malformed list, a next link to another host or path, and a GraphQL answer with `errors`. They also include a count that differs from GitHub's own total, and one id that came back twice with different content.
+3. Empty is a claim. `threads.total = 0` is valid only with `complete`. A 404 on statuses is "no statuses" only as the answer to the first page. On a later page it is a gap.
+4. `required` is GitHub's set, and this spec calls it **GitHub-required checks**. It needs two reads, as draft PR 5321 does them: the branch protection inside the base branch's own answer, and the rulesets from `/rules/branches/<branch>`. Both list a context that never reported. `known` needs both reads complete. A 403 or a 404 on either is `unknown`, never "no rules". When every gap of an observation has the source `policy`, the rest of it still counts: the decision holds with `checks.required.unknown`, not with `observation.incomplete`. The policy's `requiredContexts` list (§3.6) adds contexts to the set and never makes an unread set `known`. The profile's review block keeps its name, "Required checks".
 5. The collector matches an author by `authorId`, GitHub's numeric account id. A login, a display name and a green check from an app with the same name do not match.
 6. Bodies stay local. The observation carries their sha256 and, for a body that matched a clean format, that format's id.
 7. Every sha in a record is 40 characters. A short one is a schema failure.
@@ -886,16 +886,35 @@ No product code.
 Makes existing reads fail loudly when GitHub cuts them. No port change.
 
 - Changes: `GitHubApi.All` returns a typed failure at the page cap and on an off-host link. `GitHubForge.CheckRuns` and `CommitStatuses` return `More` as a failure. `ThreadFlags` pages `reviewThreads` by `endCursor` and checks `totalCount`.
-- Tests: ThreadBeyondFirstPage, ValidEmptyAndIncomplete, ForeignContinuation, BoundedReplay.
-- Needs: recorded Forge fixtures (scripted HTTP pages).
+- **State:** nobody has drafted this. Draft PR 5321 (below) leaves the display reads as they are and says so. Its new reading has the same four cases right, on its own code path.
+- Tests: ThreadBeyondFirstPage, ValidEmptyAndIncomplete, ForeignContinuation, BoundedReplay, each on the display reads.
+- Needs: nothing. It edits `GitHubApi.cs`, as PR 5321 does, so it goes in after it. No decision reads the display path, so no later phase waits for Ph1a.
 - Rollback: revert. Display reads then cut lists as they do today.
 - Risk: a PR with more than 2,000 comments (20 pages of 100, `GitHubApi.cs:48`, a code fact) now shows an error line on Reviews where it showed a short list. That is the intent.
 
 ### Ph1b Forge: the observation
 
-- Changes: the read-only port `IForgeReads` with `Observe` and the poll digest (§3.1, §3.5), one result per PR. The GitHub adapter with conditional requests, the file adapter (`WorldForge`, with seeded target moves and no default passing observation), the fakes, the public API files and `ForgeReadContract`. The architecture test. The token scope note in `docs/csharp/forge.md`. `GitHubApi` reads `X-RateLimit-Remaining` and `X-RateLimit-Reset` from every answer.
-- Tests: MovingTarget, RequiredContextIdentity, TrustedReviewIdentity. Add: one of the two required reads fails and `required` is `unknown`. A short sha is refused.
-- Needs: Ph1a.
+**The reading is being built in draft PR 5321** (branch `proof5222/01-forge-reads`, plan position 01, read at `8f5eedf503`, from outside the team). Nobody else starts it.
+
+Built there, and this spec takes it as written (§3.1):
+
+- `Observe` returns a `PullObservation` with named gaps, the retry time after a throttle, the repository id, the merge base, and numeric account ids.
+- Every list has a 30-page limit. The collector checks counts against GitHub's own total.
+- Required checks come from the base branch's answer and its rulesets, each context with the app it is bound to. An unread policy is unknown, never empty.
+- The file adapter is incomplete until a test seeds it. The CLI has `aw-forge-fake observe`.
+- Tests there: ThreadBeyondFirstPage, ValidEmpty, ForeignContinuation, MovingTarget (head and base tip), RequiredContextIdentity, TrustedReviewIdentity, BoundedReplay.
+
+Open work after PR 5321. Each line is a difference from this spec:
+
+1. **The second look compares the head and the base tip only.** The failing case: the collector reads the threads, then a reviewer opens one, then it reads the checks. The head is the same, so the reading is complete with 0 open threads. Open decision 19.
+2. **A review has no edit time and no editor.** Threads and comments have an edit time, with no editor. The failing case: someone edits a Bugbot review into the clean text. The account and the commit still match, so it reads as clean. Open decision 19.
+3. `Observe` sits on `IForge`, beside `Merge` and `Push`. This spec wants the read-only `IForgeReads` and the architecture test (§3.1, TP-15). Ph2 can split it out.
+4. An unread policy makes the whole reading incomplete. Its gap kind is `PolicyUnknown`, so Ph2 maps it as §3.1 rule 4 says.
+5. It does not refuse a short sha (§3.1 rule 7).
+6. Not there yet: the poll digest of §3.5, conditional requests, `X-RateLimit-Remaining` and `X-RateLimit-Reset` from every answer, and the token scope note in `docs/csharp/forge.md`. Ph2 needs the digest and the two headers before it can merge.
+
+- Tests to add: one of the two required reads fails and `required` is `unknown`. A short sha is refused. A thread opened between two pages gives `moved`. An edited review is never clean.
+- Needs: nothing. PR 5321 reads through its own strict path, so it does not wait for Ph1a.
 - Rollback: turn the reader off. The policy then gets `observation.incomplete`. It never falls back to the display cache.
 
 ### Ph2 Sindri: the decision, its writer and its fence
@@ -903,7 +922,7 @@ Makes existing reads fail loudly when GitHub cuts them. No port change.
 - Changes: `Core/Reviews/ReviewReadiness.cs`, `BugbotVerdict.cs`, the reason table as one Core type, the policy reader and `readiness.schema.json`, `Features/GetReviewReadiness/` with the coordinator and the slot chain, the fetch, the three verbs, the four routes of §3.2 (readiness, recheck, policy, approve), the checks for 004, 008, 009 and 404, the MCP tool, the three ledger events, `view_review_readiness`, the fencing, the `sindri doctor` row. `ReviewSummaryReader` is not changed: its `Newest` fallback stays for display and is never an input. The mode record. The harness check on `sindri review approve`. The discovery read (§3.5). The `poll_cursor` row and the gate every readiness request passes: Ph2 already sends requests, through the coordinator, the restart reruns and the recheck verb, so the gate ships with them.
 - Docs: `docs/csharp/sindri.md` (routes, verbs), `docs/sindri/errors.md`, the AGENTS.md Commands line, `Usage.cs`, `src/Sindri/aot-smoke/expected.txt`, the event catalog, the API goldens of all four routes.
 - Tests: ExplicitBotClean, BotCounterexamples, SameHeadChangedInputs, DuplicateDeliveryOneWriter, PushBetweenPages, RestartAfterAppend. Add: an older worker's `decided` is refused after a newer `requested`. A comment posted during a collection gives one decision and one reread. A check named like an instruction reaches a session fenced. `repo.json` is read at `baseTip`. Each row of the "can't give a decision" table. A policy that names a clean format the build doesn't ship holds with `policy.unknown`, and the shipped list is empty. Test formats live in the test project. A lane session that can read the token runs `sindri review approve`: it is refused and the item stays `missing`. With serve down and no mode record the answer is `sindri.unavailable`, never off. GitHub's required set is unread and `requiredContexts` names `build`: the decision holds. A restart inside a `Retry-After` wait sends no request before the time in the `poll_cursor` row: no rerun, no one-PR read, no Recheck. A 429 in the middle of a collection on three PRs raises no Needs-you row. A block merged into a repository that was off turns it on at the next discovery read, with nobody pressing anything. A mode record older than 24 h answers `sindri.unavailable`. The live head can't be read and the stored decision is `ready`: the answer is a hold with `observation.pending`. `POST /sindri/reviews/approvals` from an agent session answers `SND-AUTH-002` and writes no event. An unsynced repository, a missing connection, a connection that needs sign-in and an unknown PR each answer their own code from the readiness service.
-- Needs: Ph1b. Until Ph3 merges, the receipt reads `review.missing`.
+- Needs: Ph1b, its open work 1, 2 and 6 included. Until Ph3 merges, the receipt reads `review.missing`.
 - Rollback: first set `mode: observe` in each repository that enforces, as Ph4b's rollback does. Once Ph4b has merged, revert Ph4b too: without the verbs `shipRelease` can't read the mode and opens drafts. Then turn the verbs off. Before Ph4b no skill acts on the answer.
 
 ### Ph2b Sindri: the Reviews cell, the panel and the poll
@@ -940,20 +959,24 @@ Makes existing reads fail loudly when GitHub cuts them. No port change.
 
 ### Ph5 Skills: find the existing owner
 
-**Being built in draft PR 5288** (branch `proof5222/05-dup-owner`, read at `f6c987e54d`, from outside the team). Nobody else starts Ph5.
+**Being built in draft PR 5288** (branch `proof5222/05-dup-owner`, read at `8c9789d101`, from outside the team). Nobody else starts Ph5.
 
 What PR 5179 left open, and what PR 5288 builds of it:
 
-- Built there: `dup-index.sh` runs for every diff with a logic change. Its answer has a state per failure: `stale`, `uncovered`, and a reason code for not indexed, tool error, timeout and malformed output. A blocking duplicate stays open until it has a `reuse` or `intentional` disposition. A new `deps-check.sh` runs the repository's dependency checker.
+- The scan runs for every diff with non-test source lines, tiny ones included. Its answer has a state per failure: `stale`, `uncovered`, and a reason code for not indexed, tool error, timeout and malformed output.
+- A blocking duplicate stays open until it has a `reuse` or `intentional` disposition. `owner-checks.sh` fills the dispositions from the review state file: a `rejected` finding with a reason is `intentional`, and a `fixed` one is `reuse`.
+- `deps-check.sh` runs the base branch's dependency checker from an export of the base, and reads the PR's tree as data. So a PR can't change its own checker.
+- `review-proof-gates.md` gains a fifth question, guard coverage.
 - Tests there: `skills/review/scripts/review-scripts.test.sh` covers the stale, uncovered and unavailable states (the issue's DuplicateScanUnavailable), the dispositions and the import cycle case. OwnerAndCallerCoverage is open: item 4 below.
 
 Open work after PR 5288. Each line is a difference from this spec, to settle in that PR or in a follow-up:
 
-1. **It blocks as soon as it merges.** The lens holds a finding as blocking in every repository. This spec logs first (§4 rule 2) and holds only where the base branch's `readiness` block turned the gate on. Open decision 14.
+1. **It blocks as soon as it merges.** A duplicate, a failed dependency check, and a scan that did not answer while no lens recorded a search are blocking findings in every repository. This spec logs first (§4 rule 2) and holds only where the base branch's `readiness` block turned the gate on. Open decision 14.
 2. **It always runs the catalog entry `check-deps`** of the base branch. This spec names the command in `readiness.boundaryCommand` (§3.6), so a repository picks its own entry or none.
-3. **Its `/review` call does not pass `--dispositions`.** The script takes the flag, and the skill never fills it. So no disposition reaches the scan, and rule 9 of §3.3 has no input.
+3. **The author alone can make a duplicate `intentional`**, with any reason. This spec wants a reviewer who is not the author to agree (§3.3 rule 9). Open decision 13.
 4. **It does not record each owner and caller it found.** The receipt needs them for OwnerAndCallerCoverage.
-5. The receipt's `duplicates` and `boundary` fields (§3.3) wait for Ph3. Ph3 maps the script's states to them one to one.
+5. **A dependency check that could not run is a finding of severity `issue`**, which does not block. This spec holds on it with `boundary.unknown` when the block names a command.
+6. The receipt's `duplicates` and `boundary` fields (§3.3) wait for Ph3. Ph3 maps the script's states to them one to one.
 
 `review-proof-gates.md` stays the owner of the rules. `review-prevention.md` is on main with an overlapping table. An unmerged branch, `skills/5211-board-pipeline-nits` (read at `3647210066`), deletes it and moves its table into `review-proof-gates.md`. When that lands, one file holds the rules and Ph5 has nothing to split.
 
@@ -962,40 +985,42 @@ Open work after PR 5288. Each line is a difference from this spec, to settle in 
 
 ### Ph6 Skills: run the application's regression checks
 
-**Being built in draft PR 5293** (branch `proof5222/06-regression-contract`, read at `2e13a78fee`, stacked on PR 5288). Nobody else starts Ph6.
+**Being built in draft PR 5293** (branch `proof5222/06-regression-contract`, read at `73b7664ef3`, stacked on PR 5288). Nobody else starts Ph6.
 
 Built there, and this spec takes it as written:
 
-- `evidence-select.sh check` says whether a pack proves one exact head. It holds on a short or other head, another base, a FAIL verdict, a missing or empty attachment, and a required suite that is missing, failed or ran on another head. `pick` still only locates.
+- `evidence-select.sh check` says whether a pack proves one exact head. It holds on a short or other head, another base, a FAIL verdict, a pack with no evidence file, a missing or empty attachment, and a required suite that is missing, failed, has no head or ran on another head. `pick` still only locates.
 - `pack.json` gains `base` (the merge base, a full sha), `preconditions` (services, the actor's role and seed, fixtures with expected and observed rows, reviewer access) and `regression` rows.
+- A `regression` row has a suite, its kinds, the entry (`route` or `helper`), the head and the status. The eight kinds are the issue's tests: PersistedSave, PartialWriteAndFlag (two kinds), old client against new server and the reverse, cancel, query count and a removed guard. A row through a helper does not count for a kind.
 - A pack is tied to the head and the merge base. Those two commits fix the diff, so this replaces "the whole-diff digest matches" from revision 2 of this spec.
 - `verify-web` records the preconditions before its first journey.
 
 Open work after PR 5293. Each line is a difference from this spec:
 
-1. **It blocks as soon as it merges**, in every repository: `/review` adds a blocking finding `evidence-<reason>`. This spec logs first and holds only in `enforce` mode. Open decision 14, as for Ph5.
+1. **It blocks as soon as it merges**, in every repository: `/review` adds a blocking finding `evidence-<first reason>`. This spec logs first and holds only in `enforce` mode. Open decision 14, as for Ph5.
 2. **Every suite is required for every PR.** `/review` requires each catalog entry with `regression` in its `terms`. This spec names suites per path in `readiness.regression[]` with a `when` list and a time budget (§3.6). Open decision 15.
-3. **An incomplete pack blocks and a missing pack does not.** Only `verify-web` writes `preconditions`. A pack from `verify-ios`, `verify-desktop` or `ui-evidence` holds with `no-preconditions`, while a PR with no pack gets no finding. A repository with no service or no fixture always holds with `no-services` or `no-fixtures`. Open decision 16.
-4. **A regression row is the producer's own word**: suite, head and status, with no exit code and no log. This spec has the skill run the catalog command and keep its exit code and log tail in the pack.
-5. Not there yet: feature flags in `preconditions`, and the issue's tests PersistedSave, PartialWriteAndFlag, the direct-helper rejection and old client against new server.
-6. The reason codes are the script's own (`stale-head`, `fixture-empty`). Ph8 maps them to this spec's `proof.*` reasons (§3.2). No skill reads the script's codes as a readiness decision.
+3. **Each kind is required by the type of diff, in every repository.** A diff that writes to a store needs `persisted-save` and `partial-write` rows, even when the application has no such tests. Open decision 15 covers it.
+4. **An incomplete pack blocks and a missing pack does not.** Only `verify-web` writes `preconditions`. A pack from `verify-ios`, `verify-desktop` or `ui-evidence` holds with `no-preconditions`, while a PR with no pack gets no finding. A repository with no service or no fixture always holds with `no-services` or `no-fixtures`. Open decision 16.
+5. **Nobody runs the suites.** A regression row is the producer's own word: suite, head and status, with no exit code and no log. `/review` should not run a PR's code. So the author's side runs them: one shared script runs the catalog command at the head and writes the row with its exit code and its log tail. The verify skills and `prChampion` call it.
+6. **A `suite-*` reason is a blocking finding there.** Once Ph3 writes the receipt's `regression` rows, `/review` puts it in the row and files no finding for it (§3.3 rule 10).
+7. The other reason codes are the script's own (`stale-head`, `fixture-empty`). Ph8 maps them to this spec's `proof.*` reasons (§3.2). No skill reads the script's codes as a readiness decision.
+8. `preconditions` has no field for the feature flags that were on. The `flag-off` kind covers the off state only.
 
 - Needs: Ph5 (PR 5288). The application owns the fixtures in the issue's "Which repo owns the check" table. The toolkit refuses a missing one. It does not write them.
 - Rollback: empty the `regression` list and run the full configured suite.
 
 ### Ph7 Packets: freeze the brief
 
-**Being built in draft PR 5294** (branch `proof5222/07-linear-scope`, read at `ef3ea14d7d`). Nobody else starts Ph7.
+**Being built in draft PR 5294** (branch `proof5222/07-linear-scope`, read at `c605712488`). Nobody else starts Ph7.
 
-Built there, and this spec takes it as written (§3.4): the optional `scope.json`, the schema rule `PKT-SCP-007`, the lineage rule `PKT-SCP-008`, a public `ScopingChecks.ScopeDigest`, and a packet hash that covers the file only when it exists. Revision 2 of this spec typed `sources.json` under a new schema version. PR 5294's optional file is the better cut: no old packet changes its hash.
+Built there, and this spec takes it as written (§3.4): the optional `scope.json`, the schema rule `PKT-SCP-007`, the lineage rule `PKT-SCP-008`, a public `ScopingChecks.ScopeDigest`, and a packet hash that covers the file only when it exists. An approval time is a full RFC 3339 time with an offset. `specToProvenPR` gives each accepted outcome a `REQ-<n>` id, an owner in the code and a planned proof. Revision 2 of this spec typed `sources.json` under a new schema version. PR 5294's optional file is the better cut: no old packet changes its hash.
 
 Open work after PR 5294:
 
-1. **The approval is a field an agent writes.** `PKT-SCP-008` passes when `approval` has any `by` text and a time. This spec counts an approval only with a ledger event from a human (§3.4). Ph8 adds that check in Sindri. `aw-packets` keeps the shape check. Open decision 13 covers the same rule for dispositions, and open decision 17 this one.
+1. **The approval is a field an agent writes.** `PKT-SCP-008` passes when `approval` has any `by` text and a well-formed time. This spec counts an approval only with a ledger event from a human (§3.4). Ph8 adds that check in Sindri. `aw-packets` keeps the shape check. Open decision 13 covers the same rule for dispositions, and open decision 17 this one.
 2. **One source, one revision.** `source` is a system and a project. The file keeps no text digest of what was read, and no document or milestone. Ph8 adds `original.sources` (§3.4).
 3. **No link between two freezes** of one brief, apart from the equal `original.digest`. Sindri records the first one (§3.4).
 4. Moved to position 08 by PR 5294's own description: the line packets' reference to the effective digest.
-5. Not there yet: `specToProvenPR` maps each accepted outcome to a requirement id, an owner and a planned proof.
 
 - Tests there: the original survives an amendment, and an edit to a frozen brief fails `verify`. Add in Sindri (Ph8): an amendment with no approval event leaves its items `missing` with the reason `scope.unapproved`.
 - Needs: open decision 6 (how Sindri reads the Linear original).
@@ -1003,7 +1028,7 @@ Open work after PR 5294:
 
 ### Ph8 Packets and Sindri: proof per requirement
 
-**The packet half is being built in draft PR 5301** (branch `proof5222/08-proof-per-requirement`, read at `a12e81732d`, stacked on PR 5294). Nobody else starts it. It adds the check `PKT-PRF-009`: an evidence ref whose path starts `app-run/` or `evidence/` must name a file of the pack, and the file's bytes must hash to the ref's `sha256`. It agrees with this spec. The packet half needs Ph7 only. It does not wait for Ph2. The Sindri half (`ProjectProofReader` and what follows) does.
+**The packet half is being built in draft PR 5301** (branch `proof5222/08-proof-per-requirement`, read at `8ed836ad14`, stacked on PR 5294). Nobody else starts it. It adds the check `PKT-PRF-009`: an evidence ref whose path starts `app-run/` or `evidence/` must name a file of the pack, and the file's bytes must hash to the ref's `sha256`. It refuses any other spelling of such a path (`./`, `..`, another case, an absolute path, a backslash), so no spelling skips the hash. It agrees with this spec. The packet half needs Ph7 only. It does not wait for Ph2. The Sindri half (`ProjectProofReader` and what follows) does.
 
 **The rule PR 5301 leaves to Sindri.** `PKT-PRF-009` passes a ref that points outside the pack and only counts it. So `ProjectProofReader` resolves every such ref itself and compares the hash of what it finds with the ref's `sha256`. A ref it can't resolve, or whose hash differs, is `proof.inaccessible`. It is never `verified`.
 
@@ -1022,9 +1047,30 @@ Open work after PR 5294:
 
 ### Ph9 Sindri: group confirmed corrections
 
-- Changes: `addressReview` writes one outcome per finding into its state file after it verified the final head: confirmed fix, accepted tradeoff, false positive or failed reply. `EvolutionService.Save` takes those outcomes and the shadow file's disagreements as a second input, one bounded page at a time. Two independent confirmed occurrences nominate a candidate (issue 5222, PR 9). A retry or a duplicate comment adds no support.
-- Tests: SteeringMinerRunTests (a truncated batch, an injected command, a missing provider), ConfirmedCorrectionOnly, ReplayAfterSave.
-- Needs: Ph4a.
+**Being built in draft PR 5322** (branch `proof5222/09-private-corrections`, read at `86e83fbeaf`, from outside the team). Nobody else starts Ph9.
+
+Built there, and this spec takes it as written:
+
+- `CorrectionGroups` nominates a correction after two confirmed fixes from independent work (issue 5222, PR 9). A retry, a repeated comment, a false positive and a failed reply add no support.
+- An accepted tradeoff counts against the correction. One on each side gives the route `Inspect`, not a nomination.
+- `CorrectionIngest` saves through the existing proposal store and moves its cursor last, so a crash replays the page. A rejected proposal is never saved again.
+- An outcome holds opaque refs and labels, never the text of a finding.
+- The `steering-miner` graph reports what it read per agent, what it cut and what it dropped.
+- Tests there: ConfirmedCorrectionOnly, ReplayAfterSave, SteeringMinerRunTests (a truncated batch, an injected command, a missing provider).
+
+It is a separate pass, where revision 4 of this spec put a second input on `EvolutionService.Save`. The pass is the better cut: `Save` parses a model's output, and these outcomes need no model. `EvolutionService.Run` calls it.
+
+Open work after PR 5322. Nothing calls the pass yet: it has no reader of outcomes and no stored cursor. Each line is a difference from this spec, with this spec's default:
+
+1. **It counts support inside one page only.** The failing case: a fix confirmed on Monday and the same fix confirmed on Thursday land in two pages. Each page has one, so each waits, and the cursor passes both. Default: support counts over every stored outcome. The page bounds only the new work.
+2. **The first sighting of a finding wins.** The failing case: a finding is `Unresolved` at a head, and its fix is confirmed later at the same head. The second outcome is dropped. An accepted tradeoff that arrives second is lost too, so a contradicted correction can be nominated. Default: the latest outcome per finding and head wins.
+3. **An `Inspect` group is counted and not kept.** The cursor moves past it, and nobody can find it again. Default: it stays in the stored outcomes, and the pass returns it each time until a person settles it.
+4. **An outcome needs fields no file has**: a sequence number, a lineage, a target and a title. Default: the review state file stays the record (§3). `addressReview` writes the target and the title per finding, after it verified the final head. The reader adds the lineage and the number.
+5. **The shadow file is not an input.** Default: a disagreement of Ph4a that the lane lead gave a verdict (§9 item 3) becomes an outcome too.
+6. **The title is free text and no leak gate reads it at the save.** It stays on the box. Ph11 runs the gate (§4) on it before any provider sees it.
+
+- Tests to add: the same correction in two pages nominates once. An outcome that changes at one head counts by its latest value. An `Inspect` group is still listed after the cursor moved.
+- Needs: Ph4a, and Ph3 for the receipt the outcomes come from.
 - Rollback: stop the intake. Rejection history stays.
 
 ### Ph11 Sindri: propose tested simplifications
@@ -1093,31 +1139,35 @@ Exercise push races, partial reads, lost responses, paused cards, rollback, repl
 
 ## 8. Parallel plan
 
-**Hold: nobody on this team starts any position until the owner answers open decision 18.** An outside session is building the issue's positions in order, as draft PRs: 05 (PR 5288), 06 (PR 5293, stacked on it), 07 (PR 5294) and the packet half of 08 (PR 5301, stacked on PR 5294). The plan below is the order and the dependencies for whoever builds each phase. It assigns nothing.
+**Hold: nobody on this team starts any position until the owner answers open decision 18.** An outside session is building the issue's positions as draft PRs: 01 (PR 5321), 05 (PR 5288), 06 (PR 5293, stacked on PR 5288), 07 (PR 5294), the packet half of 08 (PR 5301, stacked on PR 5294) and 09 (PR 5322). So the first position with no draft is Ph2. The plan below is the order and the dependencies for whoever builds each phase. It assigns nothing.
 
 | Phase | State on 2026-12-17 |
 |---|---|
+| Ph1a | no draft. Position 01's PR leaves the display reads alone |
+| Ph1b | the reading is being built in draft PR 5321. Its open work (§7) has no draft |
 | Ph5 | being built in draft PR 5288 |
 | Ph6 | being built in draft PR 5293, stacked on PR 5288 |
 | Ph7 | being built in draft PR 5294 |
 | Ph8, the packet half | being built in draft PR 5301, stacked on PR 5294 |
 | Ph8, the Sindri half | not started, held for open decision 18 |
+| Ph9 | being built in draft PR 5322. Its open work (§7) has no draft |
 | every other phase | not started, held for open decision 18 |
 
-Five tracks run side by side. A track lists its phases in merge order. Two phases of one track can build together when neither needs the other: Ph0 and Ph16, Ph6 and Ph3, Ph11 and Ph10.
+Five tracks run side by side. A track lists its phases in merge order. Two phases of one track can build together when neither needs the other: Ph0 and Ph16, Ph1a and Ph2, Ph6 and Ph3, Ph11 and Ph10.
 
 | Track | Code | Phases in order |
 |---|---|---|
-| A | `src/Forge`, `src/Sindri` | Ph1a, Ph1b, Ph2, Ph2b, Ph14, Ph15 |
+| A | `src/Forge`, `src/Sindri` | Ph1b (draft PR 5321), Ph1a, Ph2, Ph2b, Ph14, Ph15 |
 | B | `skills/` | Ph5 (draft PR 5288), Ph6 (draft PR 5293), Ph3, Ph4a, Ph4b |
 | C | `src/Packets` | Ph7 (draft PR 5294), Ph8, Ph13 |
-| D | learning | Ph9, Ph11, Ph10, Ph12 |
+| D | learning | Ph9 (draft PR 5322), Ph11, Ph10, Ph12 |
 | E | pilot, production, sweeps | Ph0, Ph16, Ph17, Ph18, Ph19 |
 
 ```mermaid
 flowchart LR
   P0[Ph0] -. a repository that names a bot .-> P4b[Ph4b]
-  P1a[Ph1a] --> P1b[Ph1b] --> P2[Ph2] --> P2b[Ph2b]
+  P1a[Ph1a]
+  P1b[Ph1b] --> P2[Ph2] --> P2b[Ph2b]
   P5[Ph5] --> P6[Ph6]
   P5 --> P3[Ph3]
   P2b --> P4a[Ph4a]
@@ -1129,6 +1179,7 @@ flowchart LR
   P6 --> P8
   P7[Ph7] --> P8
   P8 --> P13[Ph13]
+  P3 --> P9
   P4a --> P9[Ph9] --> P11[Ph11]
   P9 --> P10[Ph10]
   P10 --> P12[Ph12]
@@ -1141,19 +1192,19 @@ flowchart LR
   P17 --> P18 --> P19[Ph19]
 ```
 
-Two notes on the graph. Ph2 ships the rate-limit gate and the discovery read with the writer, so no phase sends a GitHub request without the gate. Ph13 no longer waits for PR 5209, which merged.
+Three notes on the graph. Ph1a blocks no phase: it fixes the display reads, and no decision uses them. Ph2 ships the rate-limit gate and the discovery read with the writer, so no phase sends a GitHub request without the gate. Ph13 no longer waits for PR 5209, which merged.
 
 What can build at the same time, once the hold lifts:
 
 | Wave | Building together | Waits for |
 |---|---|---|
-| 1 | Ph0's baseline script, Ph1a, Ph5 (draft PR 5288), Ph7 (draft PR 5294), Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11). Ph7 goes on with the default of open decision 6 |
-| 2 | Ph1b, Ph6 (draft PR 5293), Ph3 | Ph1b waits for Ph1a. Ph6 waits for Ph5. Ph3 waits for Ph5 and the session-id table |
+| 1 | Ph0's baseline script, Ph1b (draft PR 5321), Ph5 (draft PR 5288), Ph7 (draft PR 5294), Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11). Ph7 goes on with the default of open decision 6 |
+| 2 | Ph1a, Ph6 (draft PR 5293), Ph3 | Ph1a waits for PR 5321, since both edit `GitHubApi.cs`. Ph6 waits for Ph5. Ph3 waits for Ph5 and the session-id table |
 | 3 | Ph2 | Ph1b |
 | 4 | Ph2b, Ph8 | Ph2. Ph8's Sindri half also waits for Ph6 and Ph7. Its packet half (draft PR 5301) waits for Ph7 only and can land from wave 2 |
 | 5 | Ph4a | Ph2b, Ph3 |
 | | **The v1 line. The pilot starts here.** | |
-| 6 | Ph9, Ph13 | Ph4a. Ph13 waits for Ph8 |
+| 6 | Ph9 (draft PR 5322), Ph13 | Ph9's open work waits for Ph3 and Ph4a. PR 5322 itself can land earlier, since nothing calls it. Ph13 waits for Ph8 |
 | 7 | Ph11, Ph10 (adapters, no paid run), Ph14, Ph4b | Ph9. Ph14 waits for Ph13 and the two boards PRs. Ph4b: the pilot's exit (§9). The owner's answer to open decision 1. For a repository that names a bot: Ph0's Bugbot check on that repository. For a repository whose `brief` is not `optional`: Ph8 and the second pass of §9 item 4. |
 | 8 | Ph12, Ph15 | Ph10's matrix (open decision 7), Ph11, Ph14 |
 | 9 | Ph17 | Ph15, Ph16 |
@@ -1180,9 +1231,10 @@ Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a t
 
 | Row | Check | Verifies |
 |---|---|---|
-| TP-1 | 150 threads over two pages with one open at position 130: the observation lists its root id | REQ-2, Ph1a |
-| TP-2 | A 502, a GraphQL partial answer, a repeated cursor and a page cap each give `incomplete`. A real empty page gives `complete` with zero | REQ-2, Ph1a |
+| TP-1 | 150 threads over two pages with one open at position 130: the observation lists its root id | REQ-2, Ph1b |
+| TP-2 | A 502, a GraphQL partial answer, a repeated cursor and a page cap each give `incomplete`. A real empty page gives `complete` with zero | REQ-2, Ph1b |
 | TP-3 | The base tip moves between the two digest reads: `moved`, zero mutations | REQ-2, Ph1b |
+| TP-34 | The collector reads the threads, a reviewer opens one, and it reads the checks. The head is the same: `moved`, not a complete reading with 0 open threads | REQ-2, Ph1b |
 | TP-4 | A check from another app with the required context's name does not satisfy it. One failed required read gives `unknown` | REQ-5, Ph1b |
 | TP-5 | The same fixture through four provider wrappers: identical sorted reasons, zero writes | REQ-1, Ph4a |
 | TP-6 | A clean Bugbot review on A and a push of B: `bot.stale`. A lookalike login or an edited body: `bot.unverified`. A later comment from the bot: `bot.adverse`. The fixtures are synthetic until Ph0 saves real ones | REQ-5, Ph2 |
@@ -1196,7 +1248,7 @@ Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a t
 | TP-13 | Worker 1 takes slot 1 with `requested` and collects. Worker 2 takes slot 2 with its own `requested`. Worker 1's `decided` at slot 2 is refused. Worker 2's `decided` lands at slot 3 | REQ-8, Ph2 |
 | TP-14 | A session answer and a timeout default leave the hold in place. An amendment with no human approval event counts for nothing | REQ-7, REQ-12, Ph14 |
 | TP-15 | A ready decision emits zero GitHub mutations. No readiness type can name `IForge` | REQ-12, Ph1b |
-| TP-16 | Two independent confirmed fixes nominate one candidate. Repeats and false positives don't | REQ-9, Ph9 |
+| TP-16 | Two independent confirmed fixes nominate one candidate, in one page or in two. Repeats and false positives don't | REQ-9, Ph9 |
 | TP-17 | A private draft can't publish, install or edit a live workflow | REQ-9, REQ-12, Ph11 |
 | TP-18 | A repeated card event after draft creation finds the same draft. A pause after the card read gives `card.paused` | REQ-10, Ph13, Ph14 |
 | TP-19 | A healthy deploy with a failing business invariant keeps the card open | REQ-11, Ph17 |
@@ -1222,7 +1274,7 @@ No file in the tree settles these. Each is a risk to the phase named.
 
 - What Bugbot writes when a commit is clean, and whether it reviews a draft at all (Ph0 answers it, for Ph2 and Ph4b).
 - What the poll's one GraphQL query costs against GitHub's GraphQL limit, which is counted in points and apart from the REST limit (Ph1b).
-- Which GitHub read lists a required context that has not reported yet, and whether the pilot's token may call it (Ph1b).
+- Whether the pilot's token can read the two sources of required checks. Draft PR 5321 takes them from the base branch's answer and from `/rules/branches/<branch>`, and says the first needs no admin right. Both list a context that has not reported yet. A run with the pilot's token settles it (Ph1b).
 - Whether GitHub's check-run and status reads change their ETag on every change the check hash covers (Ph1b). The thread and review facts no longer depend on an ETag: they come from the GraphQL read on every tick.
 - Whether Linear returns a revision for a project description, a document and a milestone (Ph7).
 - Whether Codex, Cursor and Antigravity can each run an eval case headless with stub tools, and what 240 runs cost (Ph10).
@@ -1251,10 +1303,10 @@ Work proceeds on the written default of every decision below, with one exception
 12. **Stop at the v1 line?** (`agent default`) Recommended: build to the line in §8, run the pilot, then decide the second milestone with the pilot's table in hand.
 13. **Who may set a duplicate finding's disposition?** (default, owner to confirm) Default: the author sets `reuse`. `intentional` needs a reason and counts only after a reviewer who is not the author agrees (§3.3 rule 9). The other option lets the author set both alone, which makes "intentional" a way past the gate.
 14. **Does the duplicate and dependency gate block as soon as its PR merges?** (default, owner to confirm) Draft PR 5288 blocks in every repository from its merge. This needs the owner's answer before PR 5288 merges: after the merge the default is no longer what runs. Default: as this spec has it. The scan runs and reports everywhere. It holds a PR only where the base branch's `readiness` block is in `enforce` mode. The other option takes PR 5288's behavior and accepts a hold in repositories that never opted in.
-15. **Which regression suites does a PR need?** (default, owner to confirm) Draft PR 5293 requires every catalog entry with `regression` in its `terms`, for every PR. The failing case: a one-line docs PR in a repository with three such suites holds three times with `suite-missing`. Default: as this spec has it. The base branch's `readiness.regression[]` names each suite with the paths it guards and a time budget, and a PR needs only the suites whose paths it touches. The other option takes PR 5293's rule.
+15. **Which regression suites does a PR need?** (default, owner to confirm) Draft PR 5293 requires every catalog entry with `regression` in its `terms`, for every PR. The failing case: a one-line docs PR in a repository with three such suites holds three times with `suite-missing`. Default: as this spec has it. The base branch's `readiness.regression[]` names each suite with the paths it guards and a time budget, and a PR needs only the suites whose paths it touches. The same holds for the eight kinds that PR 5293 requires by type of diff. The failing case: a diff that writes to a store, in a repository with no such tests, holds with `kind-missing-persisted-save`. Default: `/review` lists a missing kind as a non-blocking finding, and only the suites of the block hold. The other option takes PR 5293's rule.
 16. **What does a pack with no preconditions do?** (default, owner to confirm) In draft PR 5293 a pack without `preconditions` is a blocking finding and a missing pack is nothing. The failing case: an iOS PR with a passing `verify-ios` pack is blocked, and deleting the pack clears it. Default: both are treated alike. Where the policy needs proof, a missing pack and an incomplete one both hold. Elsewhere both are a note, with one exception: a regression suite the policy requires holds with `regression.missing` when no pack holds its row (§3.3 rule 10). A producer may write "none" with a reason for services and fixtures, so a command-line repository can pass. The other option takes PR 5293's rule.
 17. **Does an approval written in a packet count?** (default, owner to confirm) Draft PR 5294 accepts `approval {by, at}` with any text. The failing case: an agent drops REQ-3 in an amendment and writes `"by": "owner"` itself, and the brief's lineage passes. Default: the field stays as the record of who and when. It counts only when the ledger holds an approval from a person for that digest (§3.4). The other option trusts the field.
-18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 05, 06, 07 and the packet half of 08 (draft PRs 5288, 5293, 5294 and 5301) and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft: Ph1a, Ph1b, Ph2. The other option hands every position to one side.
+18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 01, 05, 06, 07, the packet half of 08 and 09 (draft PRs 5321, 5288, 5293, 5294, 5301 and 5322), the open work of each, and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft: Ph2 first. Its branch `proof5222/02-readiness-decision` exists and holds the same commit as 01, so ask before anyone starts. The other option hands every position to one side.
 
 ## 13. Where each number and rule comes from
 
@@ -1270,6 +1322,8 @@ Work proceeds on the written default of every decision below, with one exception
 | §3.3 rule 3 | A base move with an identical diff keeps the receipt | agent default (open decision 3) |
 | §3.3 rule 10 | Three `regression.*` codes and a receipt row per suite, not a blocking finding that holds with `review.open` | agent default (PR review round 1). Draft PR 5293 files a finding only when a pack exists, so a suite that never ran would give none |
 | §3.2 | `review.author.unknown` and `scope.unapproved` are codes of their own, with owner `owner` | agent default (PR review round 1) |
+| §3.1 rule 2 | 30 pages per list | draft PR 5321 (`GitHubObservation.PageLimit`) |
+| Ph9 | Support counts over all stored outcomes. The latest outcome per finding and head wins. An `Inspect` group stays listed | agent default (against draft PR 5322) |
 | §3.5 | Fast poll 60 s, at most 5 PRs. Slow poll 15 min. Once on wake | agent default ("poll with backoff and resume on wake" is issue 5222, Contracts and safety 6) |
 | §3.5 | One reread. 3 tries. 120 s per collection. Reruns spread over 60 s. A 2 s wait for the projector at the card read | agent default |
 | §3.5 | The slot is ten digits wide | agent default |
