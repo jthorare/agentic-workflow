@@ -398,7 +398,7 @@ $1
       ents="$(printf '%s' "$lensed" | while IFS= read -r entry; do
         [ -n "$entry" ] || continue
         rest="${entry#*=}" at="${rest##*@}"
-        case "$at" in "" | *[!0-9]*) continue ;; esac
+        case "$at" in ("" | *[!0-9]*) continue ;; esac
         if [ "$(slug "${rest%@*}")" = "$lens" ]; then printf '%s %s\n' "$at" "${entry%%=*}"; fi
       done | sort -n -k1,1)"
       # With --from: each entry's line moved through the diff from the saved run's commit to this head. An entry on a
@@ -446,38 +446,56 @@ $1
       pair=()
       if [ -n "$best" ]; then vote "$best" >/dev/null; fi
       if [ -n "$mapped" ]; then
-        # Shift 0: the non-crossing pairing of findings and moved entries, each pair at most 3 lines apart, with the
-        # most pairs, then the least summed distance. Nearest-pair-first is not enough: saved 12 and 14 with findings
-        # at 10 and 13 would pair 13 with 12 and leave 10 alone. sc[i,j] is the best score of findings i.. and
-        # entries j.. (pairs x K minus distance). The walk from the top line pairs when that keeps the best score,
-        # and else skips the entry before the finding, so a tie goes to the lower finding line, then the lower entry.
-        np=${#pl[@]} K=100000 w=$((ne + 1))
-        sc=()
-        i=$np
-        while [ "$i" -ge 0 ]; do
-          j=$ne
-          while [ "$j" -ge 0 ]; do
-            v=0
-            if [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; then
-              a=${sc[(i + 1) * w + j]} b=${sc[i * w + j + 1]}
-              v=$((a > b ? a : b))
-              g=$((pl[i] - el[j])) && g=${g#-}
-              if [ "$g" -le 3 ]; then c=$((K - g + sc[(i + 1) * w + j + 1])) && v=$((c > v ? c : v)); fi
-            fi
-            sc[i * w + j]=$v
-            j=$((j - 1))
+        # Shift 0, in two steps. First a finding on the very line of a free moved entry is pinned to it, in line order,
+        # each finding and entry once: a carried entry whose fix left its line in place can't take a neighbor's id
+        # (#5173: saved 20 and 23, 23 fixed elsewhere, findings at 19 and 20 gave 20 the 23 entry's id).
+        # Then each gap between two pins gets the non-crossing pairing of its findings and entries, each pair at most
+        # 3 lines apart, with the most pairs, then the least summed distance. No pair crosses a pin. Nearest-pair-first
+        # is not enough: saved 12 and 14 with findings at 10 and 13 would pair 13 with 12 and leave 10 alone.
+        np=${#pl[@]}
+        # gap I0 I1 J0 J1: the most-pairs pairing of findings I0..I1-1 and entries J0..J1-1. sc[i,j] is the best score
+        # of findings i.. and entries j.. (pairs x K minus distance). The walk from the top line pairs when that keeps
+        # the best score, and else skips the entry before the finding, so a tie goes to the lower finding line, then
+        # the lower entry.
+        gap() {
+          local i0=$1 i1=$2 j0=$3 j1=$4 K=100000 w=$(($4 + 1)) i j v a b c g
+          local -a sc=()
+          i=$i1
+          while [ "$i" -ge "$i0" ]; do
+            j=$j1
+            while [ "$j" -ge "$j0" ]; do
+              v=0
+              if [ "$i" -lt "$i1" ] && [ "$j" -lt "$j1" ]; then
+                a=${sc[(i + 1) * w + j]} b=${sc[i * w + j + 1]}
+                v=$((a > b ? a : b))
+                g=$((pl[i] - el[j])) && g=${g#-}
+                if [ "$g" -le 3 ]; then c=$((K - g + sc[(i + 1) * w + j + 1])) && v=$((c > v ? c : v)); fi
+              fi
+              sc[i * w + j]=$v
+              j=$((j - 1))
+            done
+            i=$((i - 1))
           done
-          i=$((i - 1))
-        done
-        i=0 j=0
+          i=$i0 j=$j0
+          while [ "$i" -lt "$i1" ] && [ "$j" -lt "$j1" ]; do
+            g=$((pl[i] - el[j])) && g=${g#-} v=${sc[i * w + j]}
+            if [ "$g" -le 3 ] && [ $((K - g + sc[(i + 1) * w + j + 1])) -eq "$v" ]; then
+              pair[i]=$j i=$((i + 1)) j=$((j + 1))
+            elif [ "${sc[i * w + j + 1]}" -eq "$v" ]; then j=$((j + 1))
+            else i=$((i + 1))
+            fi
+          done
+        }
+        i=0 j=0 pi=0 pj=0
         while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
-          g=$((pl[i] - el[j])) && g=${g#-} v=${sc[i * w + j]}
-          if [ "$g" -le 3 ] && [ $((K - g + sc[(i + 1) * w + j + 1])) -eq "$v" ]; then
-            pair[i]=$j i=$((i + 1)) j=$((j + 1))
-          elif [ "${sc[i * w + j + 1]}" -eq "$v" ]; then j=$((j + 1))
-          else i=$((i + 1))
+          if [ "${pl[i]}" -lt "${el[j]}" ]; then i=$((i + 1))
+          elif [ "${pl[i]}" -gt "${el[j]}" ] || ! free "${ei[j]}"; then j=$((j + 1))
+          else
+            gap "$pi" "$i" "$pj" "$j"
+            pair[i]=$j i=$((i + 1)) j=$((j + 1)) pi=$i pj=$j
           fi
         done
+        gap "$pi" "$np" "$pj" "$ne"
       fi
       k=0
       while [ "$k" -lt "$np" ]; do

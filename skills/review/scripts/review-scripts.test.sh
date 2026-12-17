@@ -157,6 +157,14 @@ printf '"src/auth/caf\\303\\251.py"\n' > "$G/q.stat"
 g8="$(bash "$HERE/size-gate.sh" --diffstat "$G/q.stat" --patch "$G/q.patch")"
 expect "quoted path counts its lines" "$g8" "changed_lines=900"
 
+# Case-blind path risk (#5193): bash 3.2 has no ${path,,}, so size-gate matches paths under nocasematch.
+# Only the paths say auth and money here; no added line holds a risk word.
+printf '3\t0\tsrc/Billing/Invoice.cs\n3\t0\tSRC/AUTH/Login.CS\n' > "$G/uc.stat"
+{ hunk src/Billing/Invoice.cs 3; hunk SRC/AUTH/Login.CS 3; } > "$G/uc.patch"
+g9="$(bash "$HERE/size-gate.sh" --diffstat "$G/uc.stat" --patch "$G/uc.patch")"
+expect "upper-case billing and auth paths are risky" "$g9" "risky=true"
+expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=auth,money"
+
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
 mkdir -p src/pay .agents/rules docs
@@ -537,6 +545,16 @@ if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 
 # the 12 finding's id. The most pairs give 10 -> 12 and 13 -> 14, as the vote and main do.
 got="$(fid_map map1 "$B" "$B" "a-x=x@12 a-x-2=x@14" "10 13")"
 if [ "$got" = "10:a-x 13:a-x-2" ]; then ok; else bad "diff map, shift 0 most pairs, run 10 13: got '$got', want '10:a-x 13:a-x-2'"; fi
+# Shift 0 pins a finding on a saved line to that entry before it counts pairs (#5173). Saved s20 and s23, no change:
+# s23 was fixed somewhere else, so its line stays. The lens reports a new finding at 19 and s20's at 20. The most
+# pairs gave 20 -> s23 and 19 -> s20. The pin gives 20 -> s20, and 19 gets a new id.
+got="$(fid_map map1 "$B" "$B" "s20=x@20 s23=x@23" "19 20")"
+if [ "$got" = "19:a-x 20:s20" ]; then ok; else bad "diff map, shift 0 exact line pins first, run 19 20: got '$got', want '19:a-x 20:s20'"; fi
+# The same shape from the chain fuzzer (#5173, seed 100008). Run 1 saves s31, s67 and s68. s67 is fixed somewhere
+# else and the file doesn't change. Run 2 reports s31 and s68 on their lines and a new finding at 69.
+read -r A B <<<"$(map_repo keep80 80 'NR == 2 { print "l2 changed"; next } { print }')"
+got="$(fid_map keep80 "$B" "$B" "s31=x@31 s67=x@67 s68=x@68" "31 68 69")"
+if [ "$got" = "31:s31 68:s68 69:a-x" ]; then ok; else bad "diff map, kept fixed line in run 2, run 31 68 69: got '$got', want '31:s31 68:s68 69:a-x'"; fi
 # Case 2a: 6 lines added after line 3 and 14 after line 15. Saved 10 moves to 16 and 20 to 40.
 read -r A B <<<"$(map_repo map2a 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i } NR == 15 { for (i = 1; i <= 14; i++) print "b" i }')"
 got="$(fid_map map2a "$A" "$B" "s10=x@10 s20=x@20" "16 40")"
