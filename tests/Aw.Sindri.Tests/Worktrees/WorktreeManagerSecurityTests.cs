@@ -147,13 +147,13 @@ public sealed class WorktreeManagerSecurityTests
     public async Task A_repo_accepts_64_tracked_trees_and_refuses_the_65th()
     {
         using var rig = await WorktreeRig.Create();
-        for (var i = 0; i < 64; i++)
-        {
-            Assert.True((await rig.Create(WorktreeRig.Human(), "feat/n" + i.ToString(System.Globalization.CultureInfo.InvariantCulture))).IsSuccess);
-        }
+        const int expectedCap = 64;   // why: using WorktreeNames.PerRepoCap would let a change to the limit pass unnoticed.
+        await rig.SeedTrackedWorktrees(expectedCap - 1);
 
+        var last = await rig.Create(WorktreeRig.Human(), "feat/last");
         var over = await rig.Create(WorktreeRig.Human(), "feat/over");
 
+        Assert.True(last.IsSuccess);
         Assert.Equal(SindriErrors.WorktreeQuota.Code, over.Error.Code);
     }
 
