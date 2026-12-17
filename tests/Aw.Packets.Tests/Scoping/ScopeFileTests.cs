@@ -86,6 +86,31 @@ public sealed class ScopeFileTests
         Assert.Contains(failures, static f => f.Subject == "scope.json amendments[0].approval");
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("2026-12-02")]
+    [InlineData("12/02/2026")]
+    [InlineData("Dec 2 2026")]
+    [InlineData("2026-12-02T10:00:00")]
+    [InlineData("2026-12-02 10:00:00Z")]
+    public async Task An_approval_time_that_is_not_RFC_3339_with_an_offset_fails(string at)
+    {
+        var loose = ScopeFixtures.Amended.Replace("\"at\": \"2026-12-02T10:00:00Z\"", $"\"at\": \"{at}\"", StringComparison.Ordinal);
+
+        var failures = Failures(await Run(loose), ScopingRules.ScopeLineage);
+
+        Assert.Contains(failures, static f => f.Subject == "scope.json amendments[0].approval");
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("2026-12-02T10:00:00+02:00")]
+    [InlineData("2026-12-02T10:00:00.123Z")]
+    public async Task An_approval_time_with_an_offset_or_fraction_passes(string at)
+    {
+        var strict = ScopeFixtures.Amended.Replace("\"at\": \"2026-12-02T10:00:00Z\"", $"\"at\": \"{at}\"", StringComparison.Ordinal);
+
+        _ = Only(await Run(strict), ScopingRules.ScopeLineage, CheckState.Pass);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Amendments_must_be_numbered_from_1_in_order()
     {
