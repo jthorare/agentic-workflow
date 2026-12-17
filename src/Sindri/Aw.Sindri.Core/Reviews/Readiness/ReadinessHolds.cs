@@ -24,6 +24,7 @@ public static class ReadinessHolds
         ["PROOF-READER-UNAVAILABLE"] = ("lane", "wait for the project proof reader (position 08)"),
         ["PROOF-SIBLING-ONLY"] = ("lane", "wait for the combined sibling audit (position 15)"),
         ["DIFF-UNREADABLE"] = ("forge", "read the diff again"),
+        ["DECISION-UNRECORDED"] = ("owner", "free the Sindri home's disk or fix its permissions, then decide again"),
     };
 
     /// <summary>The hold for a code, with its owner and next action.</summary>
