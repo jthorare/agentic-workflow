@@ -28,6 +28,7 @@ internal static partial class Labels
         ["ReplaceConnectionKey"] = "Replace connection key",
         ["CreateMemory"] = "Create memory",
         ["CreateBoard"] = "Create board",
+        ["ActOnDecision"] = "Settle decision",
         ["WriteMemoryFact"] = "Write memory fact",
         ["ForgetMemoryFact"] = "Forget memory facts",
         ["PurgeResources"] = "Purge resources",

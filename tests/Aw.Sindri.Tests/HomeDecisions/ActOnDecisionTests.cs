@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.HomeDecisions;
+using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.HomeDecisions;
@@ -236,6 +237,15 @@ public sealed class ActOnDecisionTests
         var missing = await Send(new ActOnDecisionRequest(HomeRowId.From("need:run:none@1:1/ask"), "accept", new DecisionExpect("1", "x")));
 
         Assert.Equal("SND-HOME-002", missing.Error.Code);
+    }
+
+    [Fact]
+    public void The_act_is_the_owners_and_waits_for_the_views()
+    {
+        var row = Assert.Single(HomeRows.All);
+
+        Assert.Equal(("ActOnDecision", "POST", "/sindri/home/rows/{id}/act"), (row.Action.Value, row.Method, row.Route));
+        Assert.True(row is { SessionOk: false, ReadsViews: true });
     }
 
     private void AssertNothingHappened()

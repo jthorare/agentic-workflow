@@ -27320,5 +27320,11 @@ Aw.Sindri.Core.Events.WorkflowQuestionPayload.Tradeoff.get -> string?
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Tradeoff.init -> void
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Proof.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Proof.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.HomeActionRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeSnoozeTime -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeVersionMissing -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeTextLength -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeEvidenceMoved -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HomeDecisionClosed -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.HomeAskSuperseded -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeCardMoved -> Aw.Kernel.ErrorDefinition!

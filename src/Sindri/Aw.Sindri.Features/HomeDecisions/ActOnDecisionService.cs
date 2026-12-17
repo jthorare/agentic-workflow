@@ -1,10 +1,184 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Home;
+using Aw.Sindri.Core.HomeReads;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.HomeDecisions;
 
-/// <summary>The owner settles a decision from Home (issue 5251).</summary>
-internal sealed class ActOnDecisionService : IService<ActOnDecisionRequest, ActOnDecisionResponse>
+/// <summary>
+/// The owner settles a decision from Home (issue 5251): accept what is recommended, choose an option or write an answer, ask for a clarification, or put it off. The decision is read again here and refused when
+/// anything the person read moved: the question, its evidence or head, or its board card. An answer goes out through <see cref="QuestionDelivery"/>, which checks the question once more right before it is sent.
+/// </summary>
+/// <param name="view">The Home rows.</param>
+/// <param name="asks">Reads the decision as it is now.</param>
+/// <param name="delivery">Delivers an answer.</param>
+/// <param name="marks">Records the act on the row.</param>
+/// <param name="scrubber">Scrubs a clarification before it is stored.</param>
+/// <param name="callers">Who acts.</param>
+/// <param name="clock">Bounds a snooze time.</param>
+internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, QuestionDelivery delivery, DecisionMarks marks, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
+    : IService<ActOnDecisionRequest, ActOnDecisionResponse>
 {
-    public ValueTask<Result<ActOnDecisionResponse>> Handle(ActOnDecisionRequest request, CancellationToken cancellationToken) => throw new NotSupportedException("a decision is not settled from Home yet");
+    private const int ClarifyMax = 8000;
+    private const int SnoozeDays = 365;
+    private const string ReadAgain = "nothing was sent (fix: read the decision again)";
+
+    public async ValueTask<Result<ActOnDecisionResponse>> Handle(ActOnDecisionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (OwnerCaller.Refusal(callers, "settling a decision") is { } refused)
+        {
+            return refused;
+        }
+
+        var row = await view.Get(request.Id, cancellationToken).ConfigureAwait(false);
+        if (row.IsError || row.Value is null)
+        {
+            return row.IsError ? row.Error : SindriErrors.HomeNotFound.With($"No Home row {request.Id.Value}.");
+        }
+
+        if (row.Value.Decision is not { } decision)
+        {
+            return SindriErrors.HomeActionRefused.With($"{request.Id.Value} is not a decision; there is nothing to settle (fix: open the row)");
+        }
+
+        var now = await asks.Snapshot(row.Value, decision, cancellationToken).ConfigureAwait(false);
+        if (now.IsError)
+        {
+            return now.Error;
+        }
+
+        return Stale(request.Expect, now.Value) is { } stale
+            ? stale
+            : request.Action switch
+            {
+                AskEffects.Accept or AskEffects.Choose => await Answer(request, row.Value, now.Value, cancellationToken).ConfigureAwait(false),
+                AskEffects.Clarify => await Clarify(request, row.Value, now.Value.Ask, cancellationToken).ConfigureAwait(false),
+                AskEffects.Defer => await Defer(request, row.Value, now.Value.Ask, cancellationToken).ConfigureAwait(false),
+                _ => SindriErrors.HomeActionRefused.With($"an action is accept, choose, clarify or defer, not '{SafeText.Line(SafeText.Escape(request.Action ?? string.Empty), 40)}'"),
+            };
+    }
+
+    // What moved since the person read the decision, the most telling first; null when nothing did.
+    private static Error? Stale(DecisionExpect? seen, DecisionSnapshot now)
+    {
+        if (seen is not { Ask: { } ask, Evidence: { } evidence })
+        {
+            return SindriErrors.HomeVersionMissing.With("the act names no version of what you saw (fix: send ask.expect of GET /sindri/home/rows/{id} back as 'expect')");
+        }
+
+        if (now.Closed is { } closed)
+        {
+            return SindriErrors.HomeDecisionClosed.With($"{closed} Nothing was sent (fix: open the run to see what it did)");
+        }
+
+        if (!string.Equals(ask, now.Ask.Expect.Ask, StringComparison.Ordinal))
+        {
+            return SindriErrors.HomeAskSuperseded.With($"the question was asked again since you read it; {ReadAgain}");
+        }
+
+        if (!string.Equals(evidence, now.Ask.Expect.Evidence, StringComparison.Ordinal))
+        {
+            return SindriErrors.HomeEvidenceMoved.With($"the evidence or the head commit changed since you read it; {ReadAgain}");
+        }
+
+        return string.Equals(seen.Card, now.Ask.Expect.Card, StringComparison.Ordinal)
+            ? null
+            : SindriErrors.HomeCardMoved.With($"the card was {seen.Card ?? "none"} when you read it and is {now.Ask.Expect.Card ?? "none"} now; {ReadAgain}");
+    }
+
+    private async ValueTask<Result<ActOnDecisionResponse>> Answer(ActOnDecisionRequest request, HomeRow row, DecisionSnapshot now, CancellationToken cancellationToken)
+    {
+        if (now is not { Ask.CannotAnswer: null, Question: { Payload: { } payload } question })
+        {
+            return SindriErrors.HomeActionRefused.With(now.Ask.CannotAnswer ?? "Sindri can't answer this decision yet (fix: answer it where it was asked).");
+        }
+
+        var picked = request.Action == AskEffects.Accept ? Recommended(payload.Recommended) : Chosen(request, now.Ask.Options, payload.Choices);
+        if (picked.IsError)
+        {
+            return picked.Error;
+        }
+
+        var choices = payload.Choices.Count > 0;
+        var answer = new GraphAnswer(payload.Run, payload.Node, choices ? null : picked.Value, choices ? picked.Value : null, By()) { Item = payload.Item };
+        var delivered = await delivery.Deliver(answer, question.Sequence, cancellationToken).ConfigureAwait(false);
+        if (delivered.IsError)
+        {
+            return delivered.Error;
+        }
+
+        // why: the run has the answer, so a failed write here is no failure of the act; the collector settles the row from the 'workflow.answered' event within a minute
+        var surface = row.Decision?.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal));
+        _ = surface is null ? Results.Success(0) : await marks.Answered(row, surface, cancellationToken).ConfigureAwait(false);
+        return Did(request, now.Ask, request.Action == AskEffects.Choose ? request.Choice : null, delivered.Value, until: null);
+    }
+
+    private static Result<string> Recommended(string? recommended) => recommended is null
+        ? SindriErrors.HomeActionRefused.With("nothing is recommended for this decision (fix: choose an option or write an answer)")
+        : recommended;
+
+    // The answer the person chose, as the question itself words it: the options they read are cleaned, the run wants its own.
+    private static Result<string> Chosen(ActOnDecisionRequest request, IReadOnlyList<string> shown, IReadOnlyList<string> choices)
+    {
+        if (choices.Count == 0)
+        {
+            if (request.Choice is not null)
+            {
+                return SindriErrors.HomeActionRefused.With("this question has no options (fix: send the answer as 'text')");
+            }
+
+            return string.IsNullOrWhiteSpace(request.Text) ? SindriErrors.HomeTextLength.With("the answer is empty (fix: write it in 'text')") : request.Text;
+        }
+
+        var matches = request.Choice is { } choice ? choices.Where((_, at) => string.Equals(shown[at], choice, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Take(2).ToList() : [];
+        return matches.Count == 1
+            ? matches[0]
+            : SindriErrors.HomeActionRefused.With($"the answer must be exactly one of the options (fix: send 'choice' as one of: {string.Join(", ", shown)})");
+    }
+
+    private async ValueTask<Result<ActOnDecisionResponse>> Clarify(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, CancellationToken cancellationToken)
+    {
+        var text = request.Text?.Trim() ?? string.Empty;
+        if (text.Length is 0 or > ClarifyMax)
+        {
+            return SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"a clarification is 1 to {ClarifyMax} characters, not {text.Length} (fix: write what you want to know in 'text')"));
+        }
+
+        var kept = await marks.Clarified(row, ask.Expect.Ask, SafeText.CleanBlock(scrubber, text, ClarifyMax), By(), cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : Did(request, ask, option: null, answer: null, until: null);
+    }
+
+    private async ValueTask<Result<ActOnDecisionResponse>> Defer(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, CancellationToken cancellationToken)
+    {
+        if (row.State == HomeState.Muted)
+        {
+            return SindriErrors.HomeActionRefused.With("the row is muted, so there is nothing to put off (fix: unmute it first)");
+        }
+
+        var now = clock.GetUtcNow();
+        if (request.Until is not { } until || until <= now || until > now.AddDays(SnoozeDays))
+        {
+            return SindriErrors.HomeSnoozeTime.With(string.Create(CultureInfo.InvariantCulture, $"a decision is put off until a time in the next {SnoozeDays} days (fix: send 'until' as an RFC 3339 time after {now:O})"));
+        }
+
+        var snoozed = await marks.Snoozed(row, until, cancellationToken).ConfigureAwait(false);
+        return snoozed.IsError ? snoozed.Error : Did(request, ask, option: null, answer: null, until);
+    }
+
+    // The act's answer says the very effect the read previewed.
+    private static ActOnDecisionResponse Did(ActOnDecisionRequest request, HomeAsk ask, string? option, string? answer, DateTimeOffset? until)
+    {
+        var action = request.Action ?? string.Empty;
+        var effect = ask.Effects.FirstOrDefault(e => string.Equals(e.Action, action, StringComparison.Ordinal) && (option is null || string.Equals(e.Option, option, StringComparison.Ordinal)));
+        return new ActOnDecisionResponse(request.Id, action, effect?.Effect ?? string.Empty, ask.Target, answer, until);
+    }
+
+    private string By() => callers.Current?.Actor ?? "service:host";
 }

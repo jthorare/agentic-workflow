@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetHomeRank;
 using Aw.Sindri.Features.GetHomeRow;
+using Aw.Sindri.Features.HomeDecisions;
 using Aw.Sindri.Features.ListHome;
 using Aw.Sindri.Features.ListHomeDone;
 
@@ -14,7 +15,7 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The Home reads (home spec §8): GET /sindri/home?split=&amp;after=&amp;limit=&amp;snoozed=&amp;project=&amp;repo=&amp;urgency= (the last three narrow the page, issue 5250), GET /sindri/home/rows/{id} and GET /sindri/home/rank/{id} (the ids percent-encoded), and GET /sindri/home/done. Each binds, calls one service and maps the result.
-/// The writes (act, snooze, done, undo, mute) are later phases.
+/// The one write is the act on a decision (issue 5251); snooze, done, undo and mute of any row are later phases.
 /// </summary>
 internal static class HomeEndpoints
 {
@@ -55,6 +56,19 @@ internal static class HomeEndpoints
         {
             var rowId = RowId(id);
             return rowId.IsError ? rowId.ToHttpResult() : (await service.Handle(new GetHomeRankRequest(rowId.Value), ct).ConfigureAwait(false)).ToHttpResult();
+        });
+        return group;
+    }
+
+    /// <summary>POST /sindri/home/rows/{id}/act (home spec §8, issue 5251): the owner settles a decision. It binds, calls one service and maps the result.</summary>
+    internal static RouteGroupBuilder MapHomeWrites(this RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/home/rows/{id}/act", static async Task<IResult> (string id, ActOnDecisionBody? body, IService<ActOnDecisionRequest, ActOnDecisionResponse> service, CancellationToken ct) =>
+        {
+            var rowId = RowId(id);
+            return rowId.IsError
+                ? rowId.ToHttpResult()
+                : (await service.Handle(new ActOnDecisionRequest(rowId.Value, body?.Action, body?.Expect, body?.Choice, body?.Text, body?.Until), ct).ConfigureAwait(false)).ToHttpResult();
         });
         return group;
     }

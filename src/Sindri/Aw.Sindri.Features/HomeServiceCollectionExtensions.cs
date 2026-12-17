@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
 
-/// <summary>Registers the Home slices (home spec §8): the four reads behind the query chain, and the collectors that raise and clear rows (E1).</summary>
+/// <summary>Registers the Home slices (home spec §8): the four reads behind the query chain, the act on a decision, and the collectors that raise and clear rows (E1).</summary>
 internal static class HomeServiceCollectionExtensions
 {
     /// <summary>Adds ListHome, GetHomeRow, ListHomeDone, GetHomeRank, the built-in collectors and the source board they report to.</summary>
@@ -31,6 +31,7 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
             .AddScoped<DecisionAsks>().AddScoped<IHomeAskReader>(static sp => sp.GetRequiredService<DecisionAsks>()).AddScoped<DecisionMarks>()
+            .AddScoped<IValidator<ActOnDecisionRequest>, AcceptAllValidator<ActOnDecisionRequest>>().AddCommand<ActOnDecisionRequest, ActOnDecisionResponse, ActOnDecisionService>()   // a decision settled from Home (issue 5251)
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen
             .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
             .AddSingleton(static sp => SourceBoard(sp.GetRequiredService<TimeProvider>()))
