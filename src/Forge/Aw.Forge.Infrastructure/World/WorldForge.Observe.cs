@@ -8,4 +8,7 @@ internal partial class WorldForge
 {
     public ValueTask<Result<PullObservation>> Observe(ForgeRef pull, CancellationToken cancellationToken) =>
         throw new NotSupportedException("red: world observation");
+
+    public Result<Unit> SeedObservation(SeedObservationRequest request) =>
+        throw new NotSupportedException("red: world observation seed");
 }
