@@ -65,8 +65,10 @@
 #       Exit 0 ok, 1 hold (or jq is missing), 2 usage.
 #
 #   evidence-select.sh stamp [--cwd <dir>]
-#       Print the three fields for a record written from this checkout, one JSON object on one line:
-#       {"pr":12,"branch":"feat/x","head":"<full sha>"}. "pr" is the open PR of the current branch as `gh` reports it,
+#       Print the fields for a record written from this checkout, one JSON object on one line:
+#       {"pr":12,"branch":"feat/x","head":"<full sha>","base":"<full sha>"}. "base" is the merge base with the PR's
+#       base branch (gh's baseRefName), the base /review checks a pack against; with no open PR, with origin/HEAD,
+#       then main or master; null outside a repository. "pr" is the open PR of the current branch as `gh` reports it,
 #       else null; "branch" is null on a detached HEAD; "head" is null outside a repository.
 #
 # Exit 0 ok (pick: also when nothing matched), 1 jq is missing (pick and check; stamp needs none) or check holds, 2 usage.
@@ -326,9 +328,22 @@ case "$cmd" in
     done
     [ -n "$dir" ] && [ -d "$dir" ] || usage
     checkout "$dir"
+    # The base: the merge base with the PR's own base branch, the one /review computes (prepare-diff.sh), so a pack made
+    # on a branch stacked on another branch checks against the same commit. No open PR: origin/HEAD, then main, master.
+    co_base="" base_name=""
+    if [ -n "$co_head" ]; then
+      if [ -n "$co_pr" ]; then
+        base_name="$(cd "$dir" && gh pr view --json baseRefName --jq .baseRefName 2> /dev/null)" || base_name=""
+      fi
+      for r in ${base_name:+"origin/$base_name" "$base_name"} origin/HEAD main master; do
+        git -C "$dir" rev-parse --verify -q "$r^{commit}" > /dev/null 2>&1 || continue
+        co_base="$(git -C "$dir" merge-base "$r" HEAD 2> /dev/null)" || co_base=""
+        break
+      done
+    fi
     # No jq here, so a producer needs none: a ref name can hold a double quote but no backslash or control character.
     q() { if [ -n "$1" ]; then printf '"%s"' "$(printf '%s' "$1" | sed 's/"/\\"/g')"; else printf 'null'; fi; }
-    printf '{"pr":%s,"branch":%s,"head":%s}\n' "${co_pr:-null}" "$(q "$co_branch")" "$(q "$co_head")"
+    printf '{"pr":%s,"branch":%s,"head":%s,"base":%s}\n' "${co_pr:-null}" "$(q "$co_branch")" "$(q "$co_head")" "$(q "$co_base")"
     ;;
 
   *) usage ;;

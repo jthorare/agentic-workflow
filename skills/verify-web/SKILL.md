@@ -105,10 +105,10 @@ source "$SHARED_DIR/repo-slug.sh"
 RUN_ID="$(date -u +%Y%m%d-%H%M%S)-<slug>"   # <slug> = 2–4 word kebab summary of what is being verified
 mkdir -p "$AW_DIR/verification/$RUN_ID"
 echo "run dir: $AW_DIR/verification/$RUN_ID"
-bash "$SHARED_DIR/scripts/evidence-select.sh" stamp   # {"pr":…,"branch":…,"head":…}: copy into pack.json
+bash "$SHARED_DIR/scripts/evidence-select.sh" stamp   # {"pr":…,"branch":…,"head":…,"base":…}: copy into pack.json
 ```
 
-Copy the `pr`, `branch` and `head` of the `stamp` line into `pack.json` unchanged, a `null` included. They say which PR the pack proves: `/review`, `/shipRelease` and `/bugHunt` take a pack only when they match (`_shared/evidence-pack.md`, "The pack of a PR").
+Copy the `pr`, `branch`, `head` and `base` of the `stamp` line into `pack.json` unchanged, a `null` included. They say which PR the pack proves: `/review`, `/shipRelease` and `/bugHunt` take a pack only when they match (`_shared/evidence-pack.md`, "The pack of a PR").
 
 **Preconditions, before the first journey.** Record each one in `pack.json.preconditions`
 (`_shared/evidence-pack.md`, "Does the pack prove this head"). `/review` holds a pack without them.
@@ -119,7 +119,7 @@ Copy the `pr`, `branch` and `head` of the `stamp` line into `pack.json` unchange
 3. `fixtures`: for each record type the journeys read, the rows you expect (`">0"`, or `0` for a deliberate empty
    state) and the rows the page or API shows.
 4. `access`: open the run as the scoped reviewer identity, not the owner's. Record `ok` or `denied`.
-5. Add `base`: `git merge-base origin/HEAD HEAD`, the full sha.
+5. Copy `base` from the `stamp` line: the merge base with the PR's own base branch, the one `/review` checks against.
 
 Also record each regression suite the repository names (its `commands.json` entries with `regression` in `terms`) that
 you ran at this head, in `pack.json.regression`. Give each row the `kinds` it proves and its `entry`: `route` when the test

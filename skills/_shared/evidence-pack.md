@@ -38,7 +38,7 @@ A match by `pr` or `branch` does not look at `head`, so the pack picked can be o
 
 No output means no evidence. From a checkout (`--cwd`), `gh` down or logged out gives the same result for a pack that names its PR: the caller has no number to ask with. The consumer says so in plain words ("no verification pack for this PR") and goes on without an evidence section.
 
-A producer gets the three fields from `bash "$SHARED_DIR/scripts/evidence-select.sh" stamp`, run in the checkout it verifies. It prints `{"pr":12,"branch":"feat/x","head":"<full sha>"}`: `pr` is the branch's open PR or `null`, `branch` is `null` on a detached HEAD. The producer copies the three into `pack.json` unchanged.
+A producer gets the three fields from `bash "$SHARED_DIR/scripts/evidence-select.sh" stamp`, run in the checkout it verifies. It prints `{"pr":12,"branch":"feat/x","head":"<full sha>","base":"<full sha>"}`: `pr` is the branch's open PR or `null`, `branch` is `null` on a detached HEAD. `base` is the merge base with the PR's own base branch, the one `/review` checks the pack against. A branch stacked on another branch gets that branch's merge base, not the default branch's. With no open PR it falls back to `origin/HEAD`, then `main` or `master`. The producer copies all four into `pack.json` unchanged.
 
 A run on a detached HEAD records `{"pr":null,"branch":null,"head":"<sha>"}`. That pack matches a PR only while the PR head is that exact commit: after one more commit `pick` prints nothing for it. Verify from the branch's checkout when the pack must outlive the next commit.
 
