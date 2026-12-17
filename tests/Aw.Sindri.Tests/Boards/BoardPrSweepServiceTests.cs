@@ -27,7 +27,7 @@ public sealed class BoardPrSweepServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events);
+    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, _v.Watch());
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
