@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// (<see cref="ReviewListBuilder.Classify"/>): a requested review, or commits after the owner's last one. It reads Context's stored records only; nothing here calls GitHub.
 /// A held row is reported as answered on two facts: the owner's review is on the commit the row asked about or on the head, or the stored record says the pull request
 /// closed. A withdrawn request, or a pull request the records no longer hold, is only not reported. A pull request ready to merge is not reported here: 'home-lanes' has that row.
+/// A box with no profile yet, or a profile with no GitHub source, is not set up and not a failed read; a missing 'review.login' is a failed read.
 /// </summary>
 /// <param name="reviews">The stored open pull requests and the GitHub source's state.</param>
 /// <param name="index">Which pull requests a stored record says closed.</param>
@@ -39,10 +41,10 @@ internal sealed class ReviewWaitSource(IReviewFacts reviews, IOpenPrIndex index,
     public async ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(held);
-        var (pulls, unread) = await Pulls(cancellationToken).ConfigureAwait(false);
-        if (pulls is null)
+        var stored = await reviews.Read(cancellationToken).ConfigureAwait(false);
+        if (Unusable(stored) is { } stopped)
         {
-            return HomeSourceResult.Failed(SourceName, unread);
+            return stopped;
         }
 
         // why: after the records, so a box with no GitHub source says that and not that a login is missing
@@ -52,6 +54,7 @@ internal sealed class ReviewWaitSource(IReviewFacts reviews, IOpenPrIndex index,
             return HomeSourceResult.Failed(SourceName, unknown);
         }
 
+        var pulls = stored.Value.Pulls;
         List<HomeSighting> asks = [.. pulls.SelectMany(p => Ask(p, login, now))];
         var answered = await Answered(Quiet(held, asks), pulls, login, cancellationToken).ConfigureAwait(false);
         if (answered.IsError)
@@ -80,31 +83,25 @@ internal sealed class ReviewWaitSource(IReviewFacts reviews, IOpenPrIndex index,
         return (login, string.Empty);
     }
 
-    // The stored open pull requests, or why they can't be used.
-    private async ValueTask<(IReadOnlyList<ReviewPull>? Pulls, string Problem)> Pulls(CancellationToken cancellationToken)
+    // What the pass says when the stored pull requests can't be used, or null when they can. No profile and no GitHub source are not set up: nothing failed there.
+    private static HomeSourceResult? Unusable(Result<ReviewFactsSnapshot> stored)
     {
-        var stored = await reviews.Read(cancellationToken).ConfigureAwait(false);
         if (stored.IsError)
         {
-            return (null, "the stored pull requests could not be read: " + stored.Error.Code);
+            return string.Equals(stored.Error.Code, SindriErrors.ProfileMissing.Code, StringComparison.Ordinal)
+                ? HomeSourceResult.NotSetUp(SourceName, "there is no profile yet")
+                : HomeSourceResult.Failed(SourceName, "the stored pull requests could not be read: " + stored.Error.Code);
         }
 
-        if (Unusable(stored.Value) is { } problem)
+        // why: after a failed pull the records may be old (a review given since, a request withdrawn), so neither an ask nor a silence is worth anything
+        return stored.Value.Github switch
         {
-            return (null, problem);
-        }
-
-        return (stored.Value.Pulls, string.Empty);
+            null => HomeSourceResult.NotSetUp(SourceName, "the profile has no GitHub source"),
+            { LastCode: { } code } => HomeSourceResult.Failed(SourceName, "the last read of GitHub failed: " + code),
+            { Usable: false } => HomeSourceResult.Failed(SourceName, FirstRead),
+            _ => null,
+        };
     }
-
-    // why: after a failed pull the records may be old (a review given since, a request withdrawn), so neither an ask nor a silence is worth anything
-    private static string? Unusable(ReviewFactsSnapshot stored) => stored.Github switch
-    {
-        null => "the profile has no GitHub source",
-        { LastCode: { } code } => "the last read of GitHub failed: " + code,
-        { Usable: false } => FirstRead,
-        _ => null,
-    };
 
     // The held rows this source reported and does not ask for now.
     private static List<(HomeRow Row, HomeSurface Surface)> Quiet(IReadOnlyList<HomeRow> held, List<HomeSighting> asks)
