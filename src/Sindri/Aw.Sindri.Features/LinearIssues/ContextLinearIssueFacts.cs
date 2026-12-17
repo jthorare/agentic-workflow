@@ -60,7 +60,7 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
         }
 
         // why: an id that can't be one matches no issue, as an id nothing has does
-        if (Unreadable(filter.Assignee) || Unreadable(filter.Project) || Unreadable(filter.Cycle))
+        if (HasUnreadableId(filter))
         {
             return new LinearIssueFactsPage([], More: false);
         }
@@ -70,8 +70,7 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
             return SindriErrors.InvalidQuery.With($"after '{after.Record}' is not a record Sindri stores");
         }
 
-        var context = new LinearIssueFilter(filter.Team, Id(filter.Assignee), filter.StateTypes, Id(filter.Project), Id(filter.Cycle), filter.Limit);
-        var page = await engine.IssueList(context, Cursor(after), caller.Value, cancellationToken).ConfigureAwait(false);
+        var page = await engine.IssueList(StoreFilter(filter), Cursor(after), caller.Value, cancellationToken).ConfigureAwait(false);
         if (page.IsError)
         {
             return page.Error;
@@ -132,7 +131,17 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
     private static LinearIssueCursor? Cursor(LinearIssuePosition? after) =>
         after is not null && RecordKey.TryFrom(after.Record, out var key) ? new LinearIssueCursor(after.UpdatedAt, key) : null;
 
-    private static bool Unreadable(string? text) => text is not null && !ExternalId.TryFrom(text, out _);
+    private static LinearIssueFilter StoreFilter(LinearIssueFactsFilter filter) =>
+        new(filter.Team, Id(filter.Assignee), filter.StateTypes, Id(filter.Project), Id(filter.Cycle), filter.Limit)
+        {
+            State = Id(filter.State),
+            Priority = filter.Priority,
+            Label = Id(filter.Label),
+            Initiative = Id(filter.Initiative),
+        };
+
+    private static bool HasUnreadableId(LinearIssueFactsFilter filter) =>
+        new[] { filter.Assignee, filter.Project, filter.Cycle, filter.State, filter.Label, filter.Initiative }.Any(static id => id is not null && Id(id) is null);
 
     private static ExternalId? Id(string? text) => text is not null && ExternalId.TryFrom(text, out var id) ? id : null;
 

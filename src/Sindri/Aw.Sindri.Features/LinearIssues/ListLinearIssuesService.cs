@@ -7,10 +7,10 @@ using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
-/// The Work page's Linear list (Linear hub spec §3; contract with the app, 2026-11-06). Open means a state type other than completed and canceled. <b>mine</b> reads the viewer's open issues in one go
-/// (Context's largest page, 200), filters priority, label and state in Sindri, orders them by priority (urgent first, none last) then newest update and pages them by offset; over 200 assigned open
-/// issues the rest are not listed. <b>teams</b> keeps Context's newest-first order, passes team, project, cycle and the state types through, drops the viewer's own issues and the priority, label and
-/// state misses in Sindri, and reads pages until the page is full; its cursor is <c language="text">t&lt;rows before&gt;.&lt;updated ticks&gt;.&lt;record&gt;</c>: the rows returned so far and the store position to read on after. That position is the last row returned, or, when 50 store pages went by
+/// The Work page's Linear list (Linear hub spec §3; contract with the app, 2026-11-06). Open means a state type other than completed and canceled. Every filter is the store's
+/// (issue 5257), so it narrows before any paging. <b>mine</b> reads the viewer's matching issues in one go (Context's largest page, 200), orders them by priority (urgent first, none last) then newest
+/// update and pages them by offset; over 200 matches the rest are not listed. <b>teams</b> keeps Context's newest-first order, drops the viewer's own issues in Sindri, and reads pages until the page is
+/// full; its cursor is <c language="text">t&lt;rows before&gt;.&lt;updated ticks&gt;.&lt;record&gt;</c>: the rows returned so far and the store position to read on after. That position is the last row returned, or, when 50 store pages went by
 /// without filling the page, the last row scanned (the page may then be short or empty, and the total stays null). Its total is known only on the last page.
 /// </summary>
 /// <param name="facts">The stored issues, source and feed.</param>
@@ -74,14 +74,14 @@ internal sealed class ListLinearIssuesService(ILinearIssueFacts facts, ILinearIt
             return new Found([], Next: null, Total: 0);
         }
 
-        var page = await facts.Issues(new LinearIssueFactsFilter(q.Team, viewer.Id, q.StateTypes, q.Project, q.Cycle, ContextPage), after: null, cancellationToken).ConfigureAwait(false);
+        var page = await facts.Issues(q.Filter(viewer.Id), after: null, cancellationToken).ConfigureAwait(false);
         if (page.IsError)
         {
             return page.Error;
         }
 
         // why: Linear's own order puts "no priority" (0) last, after low (4)
-        var matching = page.Value.Issues.Where(q.Matches)
+        var matching = page.Value.Issues
             .OrderBy(static i => i.Priority == 0 ? int.MaxValue : i.Priority)
             .ThenByDescending(static i => i.UpdatedAt)
             .ThenBy(static i => i.Record, StringComparer.Ordinal)
@@ -120,7 +120,7 @@ internal sealed class ListLinearIssuesService(ILinearIssueFacts facts, ILinearIt
     // Reads store pages from position until the page is full; the flag says there may be more after it.
     private async ValueTask<Result<(List<LinearIssueRowView> Rows, bool More, LinearIssuePosition? Resume)>> Scan(Query q, LinearPersonView? viewer, LinearIssuePosition? position, CancellationToken cancellationToken)
     {
-        var filter = new LinearIssueFactsFilter(q.Team, q.Assignee, q.StateTypes, q.Project, q.Cycle, ContextPage);
+        var filter = q.Filter(q.Assignee);
         List<LinearIssueRowView> rows = [];
         var more = false;
         var pageMore = false;
@@ -132,7 +132,7 @@ internal sealed class ListLinearIssuesService(ILinearIssueFacts facts, ILinearIt
                 return page.Error;
             }
 
-            more = Fill(rows, Others(q, viewer, page.Value.Issues), q.Limit);
+            more = Fill(rows, Others(viewer, page.Value.Issues), q.Limit);
 
             // why: a full page that ends the store's page may still have matches after it; Sindri can't know without reading on, so it offers the next page
             more |= rows.Count == q.Limit && page.Value.More;
@@ -149,8 +149,8 @@ internal sealed class ListLinearIssuesService(ILinearIssueFacts facts, ILinearIt
         return (rows, more, !more && pageMore ? position : null);
     }
 
-    private static IEnumerable<LinearIssueRowView> Others(Query q, LinearPersonView? viewer, IEnumerable<LinearIssueRowView> issues) =>
-        issues.Where(i => (viewer is null || i.Assignee?.Id != viewer.Id) && q.Matches(i));
+    private static IEnumerable<LinearIssueRowView> Others(LinearPersonView? viewer, IEnumerable<LinearIssueRowView> issues) =>
+        issues.Where(i => viewer is null || i.Assignee?.Id != viewer.Id);
 
     // Adds matches until the page is full; true when one more match was left over.
     private static bool Fill(List<LinearIssueRowView> rows, IEnumerable<LinearIssueRowView> matches, int limit)
@@ -217,7 +217,7 @@ internal sealed class ListLinearIssuesService(ILinearIssueFacts facts, ILinearIt
 
         var state = Text(r.State);
         var open = state is null || string.Equals(state, "open", StringComparison.Ordinal);
-        return new Query(group, Team(r.Team), Text(r.Project), Text(r.Cycle), open ? null : state, open ? _open : null, Text(r.Assignee), priority, Text(r.Label), Text(r.After), limit.Value);
+        return new Query(group, Team(r.Team), Text(r.Project), Text(r.Cycle), open ? null : state, open ? _open : null, Text(r.Assignee), priority, Text(r.Label), Text(r.Initiative), Text(r.After), limit.Value);
     }
 
     // The number in the text if it is whole and within the range, the fallback when there is no text, else null.
@@ -231,11 +231,21 @@ internal sealed class ListLinearIssuesService(ILinearIssueFacts facts, ILinearIt
 
     private sealed record Found(IReadOnlyList<LinearIssueRowView> Issues, string? Next, int? Total);
 
-    private sealed record Query(string Group, string? Team, string? Project, string? Cycle, string? StateId, IReadOnlyList<string>? StateTypes, string? Assignee, int? Priority, string? Label, string? After, int Limit)
+    private sealed record Query(
+        string Group,
+        string? Team,
+        string? Project,
+        string? Cycle,
+        string? StateId,
+        IReadOnlyList<string>? StateTypes,
+        string? Assignee,
+        int? Priority,
+        string? Label,
+        string? Initiative,
+        string? After,
+        int Limit)
     {
-        internal bool Matches(LinearIssueRowView issue) =>
-            (StateId is null || string.Equals(issue.State.Id, StateId, StringComparison.Ordinal))
-            && (Priority is null || issue.Priority == Priority)
-            && (Label is null || issue.Labels.Any(l => string.Equals(l.Id, Label, StringComparison.Ordinal)));
+        // The store's filter for this query, with the assignee the group reads for.
+        internal LinearIssueFactsFilter Filter(string? assignee) => new(Team, assignee, StateTypes, Project, Cycle, ContextPage, StateId, Priority, Label, Initiative);
     }
 }

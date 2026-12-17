@@ -208,7 +208,7 @@ public sealed class ListLinearIssuesTests
     }
 
     [Fact]
-    public async Task Mine_filters_priority_and_label_in_sindri()
+    public async Task Mine_filters_by_priority_and_label()
     {
         _ = _facts.WithIssues(Row("ENG-1", Viewer, priority: 1, labelId: Label), Row("ENG-2", Viewer, priority: 1), Row("ENG-3", Viewer, priority: 3, labelId: Label));
 
@@ -308,7 +308,7 @@ public sealed class ListLinearIssuesTests
     }
 
     [Fact]
-    public async Task Teams_filters_state_priority_and_label_in_sindri()
+    public async Task Teams_filters_by_priority_and_label()
     {
         _ = _facts.WithIssues(Row("ENG-1", Sam, priority: 1, labelId: Label, updatedMinutesAgo: 1), Row("ENG-2", Sam, priority: 3, updatedMinutesAgo: 2), Row("ENG-3", Sam, priority: 1, updatedMinutesAgo: 3));
 
