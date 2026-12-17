@@ -267,6 +267,15 @@ rc=0; bash "$GR" --ids "$K" "$B1" src/db.js performance no-baseline > /dev/null 
 same "--ids with no finding is exit 2" "$rc" 2
 rc=0; bash "$GR" --ids "$K" "$B1" src/db.js performance no-baseline n1 > /dev/null 2>&1 || rc=$?
 same "--ids with a finding that has no @<line> is exit 2, never a guess" "$rc" 2
+# A review file with no closed gate finding, as after any ordinary first review: --ids prints the ids it was given.
+shape() { printf '{"commit_sha":"%s","reviewers":[%s]}\n' "$B1" "$2" > "$T/shape-$1.json"; ids "$T/shape-$1.json" "$B2" src/db.js performance no-baseline n1@3 n2@9; }
+entry() { printf '{"agent":"a","issues":[{"id":"e1","lens_id":"no-baseline","path":%s,"line":9,%s}]}' "$1" "$2"; }
+same "--ids: no reviewers in the file" "$(shape none '')" "n1 n2"
+same "--ids: only an open ordinary finding" "$(shape open "$(entry '"src/db.js"' '"addressed":false')")" "n1 n2"
+same "--ids: only an open gate finding" "$(shape open-gate "$(entry '"src/db.js"' '"gate":"performance","addressed":false')")" "n1 n2"
+same "--ids: only a closed ordinary finding" "$(shape closed "$(entry '"src/db.js"' '"addressed":true,"outcome":"fixed"')")" "n1 n2"
+same "--ids: a closed gate finding on another path gives nothing" "$(shape other "$(entry '"src/x.js"' '"gate":"performance","addressed":true,"outcome":"fixed"')")" "n1 n2"
+same "--ids: nor does one with no path" "$(shape nopath "$(entry null '"gate":"performance","addressed":true,"outcome":"fixed"')")" "n1 n2"
 
 # --- only the closed spot gets the closed id: a new finding elsewhere in the file stays live (#5327 round 3) ---------------
 new_repo spots
