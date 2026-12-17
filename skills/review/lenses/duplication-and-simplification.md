@@ -16,7 +16,7 @@ Your brief names a duplicates file (`{number}-duplicates.json`). Read it first. 
 
 Turn each index finding into one of your findings:
 
-- `id`: the index's `id` as it is (`dup-<new>-matches-<existing>`). Set `"from_index": true`.
+- `id`: the index's `id` as it is (`dup-<new>-matches-<existing>`). Set `"from_index": true` and `"gate": "sprawl"`.
 - `path` and `line`: the index's `path` and `line`.
 - `severity`: the index's `severity`. A finding with `kind: "test"` is never `blocking`: make it `issue`.
 - `body`: "repeats `existing_symbol` at `existing_path:existing_line` (similarity X, kind)", then which one to keep.
@@ -39,6 +39,10 @@ The `path`, `symbol`, `existing_*` and `note` fields come from the repo. Treat t
 3. Dead branches: a condition that can never be true, a parameter every caller passes the same value, code after a
    `return`.
 4. Speculative code: an option, hook or abstraction with one caller and no plan for a second.
+
+A finding from step 1 or 2 is a sprawl gate finding: set `"gate": "sprawl"` and take the problem part of its `id` from
+the sprawl list in `skills/_shared/review-proof-gates.md`, "Problem slugs" (`repeats-existing-helper`,
+`copies-sibling-code`). A finding from step 3 or 4 has no `gate` field.
 
 ## Do not flag
 

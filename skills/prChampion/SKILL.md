@@ -54,7 +54,29 @@ git worktree list --porcelain                          # the worktree whose bran
 
 1. The PR's `state` is `MERGED` or `CLOSED`: report that and stop.
 2. Set `WT` to the worktree that has the head branch checked out. Use the current directory when it is on that branch.
-3. No worktree holds the branch (`full` mode only): take the path from `"$SHARED_DIR/worktree-path.sh" pr-<n>`. Then run `git fetch origin <head>` and `git worktree add <that path> <head>`. Under `readonly`, use the current directory and say so.
+3. No worktree holds the branch (`full` mode only): run `git fetch origin <head>`, then make the tree with the two blocks below. Under `readonly`, use the current directory and say so.
+
+   Ask Sindri first, in a Bash call of its own:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+# The base is the tip of the branch itself, so Sindri checks the PR branch out as it is: the local branch when there is one, else the fetched one.
+BASE=origin/<head>; git show-ref --verify --quiet refs/heads/<head> && BASE=<head>
+"$SHARED_DIR/sindri-worktree.sh" create <head> "$BASE"; echo "exit $?"
+```
+
+   - `exit 0`: the printed path is `WT`. When Sindri made the local branch from `origin/<head>`, set its upstream: `git -C <WT> branch --set-upstream-to=origin/<head>`.
+   - `exit 3`: the repo is not Sindri-profiled and nothing was made. Run the second block.
+   - Any other exit: report the message and stop.
+
+   Only after `exit 3`, run the git fallback as a **separate** Bash call. Never join the two blocks: the worktree hook reads the whole text of a Bash call before it runs. In a profiled repo it denies a call that holds a `git worktree add` anywhere, so the helper would never start. Shell variables don't survive between calls, so this block sets its own:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+WT=$("$SHARED_DIR/worktree-path.sh" pr-<n>) && git worktree add "$WT" <head> && echo "$WT"
+```
+
+   It prints the path, which is `WT`.
 4. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
 
 ## Repo config
