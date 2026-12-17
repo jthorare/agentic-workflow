@@ -3,10 +3,26 @@ using Aw.Sindri.Ui.ViewModels.Rows;
 
 namespace Aw.Sindri.Ui.ViewModels.Home;
 
-/// <summary>The Home page as rows (home spec §7.1, U1): the tabs with their counts, and the groups of the selected split in the order the API ranked them.</summary>
+/// <summary>
+/// The Home page as rows (home spec §7.1, U1; issue 5250): the tabs with their counts, the filters, the line that names a source Sindri could not read, and the groups
+/// of the selected split in the order the API ranked them. The filters run here, over the rows the page holds (it holds every page of the read), so a pick shows at once.
+/// </summary>
 internal sealed class HomeRowsViewModel : ObservableObject
 {
-    private readonly List<HomeRowItem> _rows = [];
+    private readonly HomeRowFilter _repo = new(Labels.AllRepos, "repo", static r => Known(r.Row.Repo), static v => v);
+    private readonly HomeRowFilter _project = new(Labels.HomeAllProjects, "project", static r => Known(r.Row.Decision?.Project), static v => v);
+    private readonly HomeRowFilter _urgency = new(Labels.HomeAnyUrgency, "urgency", static r => r.Row.Decision?.Urgency, Labels.HomeUrgency);
+    private List<HomeRowItem> _open = [];
+
+    /// <summary>Initializes a new instance of the <see cref="HomeRowsViewModel"/> class.</summary>
+    public HomeRowsViewModel()
+    {
+        Filters = [_repo, _project, _urgency];
+        foreach (var filter in Filters)
+        {
+            filter.Picked += (_, _) => Fill();
+        }
+    }
 
     /// <summary>The fact columns every row shows.</summary>
     public static IReadOnlyList<RowColumn> Columns { get; } = [new(HomeRowItem.Why, string.Empty), new(HomeRowItem.Object, string.Empty), new(HomeRowItem.From, string.Empty, Wide: true)];
@@ -14,24 +30,61 @@ internal sealed class HomeRowsViewModel : ObservableObject
     /// <summary>What a screen reader says for the tabs as a whole.</summary>
     public static string TabsName => Labels.HomeTabsName;
 
+    /// <summary>What a screen reader says for the filters as a whole.</summary>
+    public static string FiltersName => Labels.HomeFiltersName;
+
+    /// <summary>The words of the button that turns every filter off.</summary>
+    public static string ClearFiltersText => Labels.ClearFilters;
+
     /// <summary>The page's title.</summary>
     public static string Title => Labels.HomeTitle;
 
-    /// <summary>The header's tabs, each with its open count.</summary>
+    /// <summary>The header's tabs, each with its open count; a filter does not change them.</summary>
     public IReadOnlyList<HomeTab> Tabs
     {
         get;
         private set => Set(ref field, value);
     } = [];
 
-    /// <summary>The groups that hold a row under the selected split.</summary>
+    /// <summary>The filters: repo, project and urgency.</summary>
+    public IReadOnlyList<HomeRowFilter> Filters { get; }
+
+    /// <summary>True while at least one filter is offered.</summary>
+    public bool HasFilters
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>True while a filter is on.</summary>
+    public bool IsFiltered
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>"2 of 6 shown" while a filter is on and the tab has rows; null otherwise.</summary>
+    public string? ShownLine
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>The sources Sindri could not read in time, each with its last good read; null while every one is up to date.</summary>
+    public string? SourceLine
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>The groups that hold a row under the selected split and the filters.</summary>
     public IReadOnlyList<HomeRowGroup> Groups
     {
         get;
         private set => Set(ref field, value);
     } = [];
 
-    /// <summary>The one plain line a split with no rows shows, or null while it has rows.</summary>
+    /// <summary>The one plain line a list with no rows shows, or null while it has rows.</summary>
     public string? EmptyLine
     {
         get;
@@ -45,27 +98,31 @@ internal sealed class HomeRowsViewModel : ObservableObject
         private set => Set(ref field, value);
     }
 
-    /// <summary>Shows a first page, in place of what the page held.</summary>
-    /// <param name="page">The read's first page.</param>
-    /// <param name="now">The time the ages count to.</param>
-    internal void Show(HomeView page, DateTimeOffset now)
-    {
-        _rows.Clear();
-        Add(page, now);
-    }
+    /// <summary>Raised when `/` asks for the filters: the page focuses the first one.</summary>
+    internal event EventHandler? FiltersFocusRequested;
 
-    /// <summary>Adds a later page; a row the page already holds is not added twice.</summary>
-    /// <param name="page">The page read with the cursor of the one before.</param>
-    /// <param name="now">The time the ages count to.</param>
-    internal void Add(HomeView page, DateTimeOffset now)
+    /// <summary>Raised when J or K is pressed outside the list: the page focuses its first row.</summary>
+    internal event EventHandler? RowsFocusRequested;
+
+    /// <summary>Raised once the filters are off and before the page shows it, so the page can move focus off the button that goes with them.</summary>
+    internal event EventHandler? Clearing;
+
+    /// <summary>Shows one read of Home in place of what the page held; the split and the filters stay. A row in two pages is listed once.</summary>
+    /// <param name="pages">Every page of the read, in order.</param>
+    /// <param name="now">The time the ages count to, in the owner's time zone.</param>
+    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(page);
-        var held = _rows.Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
-        _rows.AddRange(page.NeedsYou.Concat(page.Moving).Where(r => held.Add(r.Id)).Select(r => HomeRowItem.Of(r, now)));
+        ArgumentNullException.ThrowIfNull(pages);
+        _open = [.. pages.SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now))];
+        foreach (var filter in Filters)
+        {
+            filter.Offer(_open);
+        }
+
         Fill();
     }
 
-    /// <summary>Selects a split: its rows show, the counts stay.</summary>
+    /// <summary>Selects a split: its rows show, the counts and the filters stay.</summary>
     /// <param name="split">The split to show.</param>
     internal void Select(HomeSplit split)
     {
@@ -73,17 +130,56 @@ internal sealed class HomeRowsViewModel : ObservableObject
         Fill();
     }
 
-    private static bool IsOpen(HomeRowItem row) => string.Equals(row.Row.State, "open", StringComparison.Ordinal);
+    /// <summary>Turns every filter off (the Clear filters button, Esc).</summary>
+    /// <returns>True when one was on.</returns>
+    internal bool ClearFilters()
+    {
+        if (!IsFiltered)
+        {
+            return false;
+        }
+
+        foreach (var filter in Filters)
+        {
+            filter.Reset();
+            filter.Offer(_open);   // why: a value kept only because it was picked goes with the pick
+        }
+
+        Clearing?.Invoke(this, EventArgs.Empty);
+        Fill();
+        return true;
+    }
+
+    /// <summary>Asks the page to focus the first filter.</summary>
+    /// <returns>True when a filter is offered.</returns>
+    internal bool FocusFilters()
+    {
+        if (HasFilters)
+        {
+            FiltersFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        return HasFilters;
+    }
+
+    /// <summary>Asks the page to focus its first row.</summary>
+    internal void FocusRows() => RowsFocusRequested?.Invoke(this, EventArgs.Empty);
+
+    private static string? Known(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     private void Fill()
     {
-        var open = _rows.Where(IsOpen).ToList();
-        Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), open.Count(r => HomeSplits.Holds(s, r.Row.Kind)), s == Split))];
-        var shown = open.Where(r => HomeSplits.Holds(Split, r.Row.Kind)).ToList();
+        Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), _open.Count(r => HomeSplits.Holds(s, r.Row.Kind)), s == Split))];
+        var inTab = _open.Where(r => HomeSplits.Holds(Split, r.Row.Kind)).ToList();
+        var shown = inTab.Where(r => Filters.All(f => f.Passes(r))).ToList();
         // An empty tab keeps the Needs you head with its 0 (#3733 frame tab-messages-empty): the tab's one line sits under it.
         Groups = shown.Count == 0
             ? [new HomeRowGroup(Labels.HomeNeedsYouGroup, [])]
             : [.. new[] { Group(Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
+        HasFilters = Filters.Any(static f => f.IsOffered);
+        IsFiltered = Filters.Any(static f => f.Value is not null);
+        ShownLine = null;
+        SourceLine = null;
         EmptyLine = shown.Count > 0 ? null : HomeSplits.EmptyLine(Split);
     }
 

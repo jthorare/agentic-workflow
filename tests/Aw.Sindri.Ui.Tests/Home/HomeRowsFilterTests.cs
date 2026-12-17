@@ -1,0 +1,209 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Aw.Kernel.Json;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels.Home;
+using Aw.Sindri.Ui.ViewModels.Rows;
+
+namespace Aw.Sindri.Ui.Tests.Home;
+
+/// <summary>Home's filters, decision rows and source line (issue 5250): what each filter offers and hides, the three empty lists that must not read alike, and an older Sindri's answer.</summary>
+[Lane(TestLane.Unit)]
+public sealed class HomeRowsFilterTests
+{
+    private static HomeRowsViewModel Shown(HomeView page)
+    {
+        var home = new HomeRowsViewModel();
+        home.Show([page], HomePages.Now);
+        return home;
+    }
+
+    // Two repos, one project, all three urgencies.
+    private static HomeView Mixed() => HomePages.Of(
+        HomePages.Decision("need:a", repo: "api", project: "Billing"),
+        HomePages.Row("gh:b", repo: "web", blocks: 2),
+        HomePages.Row("gh:c", repo: "web"),
+        HomePages.Decision("need:d", urgency: "later"));
+
+    private static HomeRowFilter Filter(HomeRowsViewModel home, string noun) => home.Filters.Single(f => f.Name.EndsWith("filter by " + noun, StringComparison.Ordinal));
+
+    private static string[] Words(HomeRowFilter filter) => [.. filter.Choices.Select(c => c.Text)];
+
+    private static string[] Keys(HomeRowsViewModel home) => [.. home.Groups.SelectMany(g => g.Rows).Select(r => r.Key)];
+
+    private static HomeSourceHealthView Down(string name, DateTimeOffset? read) => new(name, "unavailable", read, "it broke");
+
+    [Fact]
+    public void Each_filter_offers_only_values_the_rows_have()
+    {
+        var home = Shown(Mixed());
+
+        Assert.Equal(["All repos", "api", "web"], Words(Filter(home, "repo")), StringComparer.Ordinal);
+        Assert.Equal(["All projects", "Billing"], Words(Filter(home, "project")), StringComparer.Ordinal);
+        Assert.Equal(["Any urgency", "Blocking", "Waiting", "Can wait"], Words(Filter(home, "urgency")), StringComparer.Ordinal);
+        Assert.True(home.HasFilters);
+    }
+
+    [Fact]
+    public void A_filter_every_row_would_pass_is_not_offered()
+    {
+        var home = Shown(HomePages.Of(HomePages.Row("gh:a", repo: "web"), HomePages.Row("gh:b", repo: "web")));
+
+        Assert.All(home.Filters, f => Assert.False(f.IsOffered));
+        Assert.False(home.HasFilters);
+    }
+
+    [Fact]
+    public void A_picked_repo_hides_the_other_rows_and_says_how_many_show()
+    {
+        var home = Shown(Mixed());
+
+        Filter(home, "repo").Pick("web");
+
+        Assert.Equal(["gh:b", "gh:c"], Keys(home), StringComparer.Ordinal);
+        Assert.Equal((true, "2 of 4 shown", null), (home.IsFiltered, home.ShownLine, home.EmptyLine));
+        Assert.Equal(4, home.Tabs[0].Count);   // the tabs, and the top bar that reads them, keep the whole count
+    }
+
+    [Theory]
+    [InlineData("blocking", "need:a gh:b")]
+    [InlineData("waiting", "gh:c")]
+    [InlineData("later", "need:d")]
+    public void Urgency_reads_a_decisions_own_word_and_else_whether_something_waits_behind_the_row(string urgency, string keys)
+    {
+        var home = Shown(Mixed());
+
+        Filter(home, "urgency").Pick(urgency);
+
+        Assert.Equal(keys.Split(' '), Keys(home), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Two_filters_both_hold_and_one_call_clears_them()
+    {
+        var home = Shown(Mixed());
+        Filter(home, "repo").Pick("web");
+        Filter(home, "urgency").Pick("blocking");
+        Assert.Equal(["gh:b"], Keys(home), StringComparer.Ordinal);
+
+        Assert.True(home.ClearFilters());
+
+        Assert.Equal(4, Keys(home).Length);
+        Assert.Equal((false, null), (home.IsFiltered, home.ShownLine));
+        Assert.False(home.ClearFilters());   // nothing left to clear: Esc goes on to the next layer
+    }
+
+    [Fact]
+    public void A_filter_with_no_match_does_not_read_like_an_empty_queue()
+    {
+        var home = Shown(Mixed());
+        Filter(home, "repo").Pick("api");
+        Filter(home, "urgency").Pick("later");
+
+        Assert.Equal(("No match: the filters hide 4 rows", "0 of 4 shown"), (home.EmptyLine, home.ShownLine));
+        Assert.Equal(("Nothing needs you.", null), (Shown(HomePages.Of()).EmptyLine, Shown(HomePages.Of()).ShownLine));
+    }
+
+    [Fact]
+    public void A_tab_with_no_rows_says_so_even_while_a_filter_is_on()
+    {
+        var home = Shown(Mixed());
+        Filter(home, "repo").Pick("web");
+
+        home.Select(HomeSplit.Agents);
+
+        Assert.Equal(("Nothing in Agents", null), (home.EmptyLine, home.ShownLine));
+    }
+
+    [Fact]
+    public void A_refresh_keeps_the_filter_when_its_last_row_left()
+    {
+        var home = Shown(Mixed());
+        Filter(home, "repo").Pick("api");
+
+        home.Show([HomePages.Of(HomePages.Row("gh:b", repo: "web"))], HomePages.Now);
+
+        Assert.Equal(("No match: the filters hide 1 row", true), (home.EmptyLine, home.IsFiltered));
+        Assert.Equal(["All repos", "api", "web"], Words(Filter(home, "repo")), StringComparer.Ordinal);
+        _ = home.ClearFilters();
+        Assert.Equal(["All repos", "web"], Words(Filter(home, "repo")), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void An_empty_list_with_a_failed_source_never_says_that_nothing_needs_you()
+    {
+        var home = Shown(HomePages.Of() with { Sources = [HomePages.Read("home-runs"), Down("workflow-questions", HomePages.Now.AddMinutes(-18))] });
+
+        Assert.Equal("Nothing waiting in what Sindri could read", home.EmptyLine);
+        Assert.Equal("Not up to date: workflow questions (last read 08:52)", home.SourceLine);
+        home.Select(HomeSplit.Work);
+        Assert.Equal("Nothing waiting in what Sindri could read", home.EmptyLine);
+    }
+
+    [Fact]
+    public void The_source_line_names_each_source_in_words_and_never_by_its_raw_name()
+    {
+        var sources = new[] { Down("aw-meta-owner", read: null), Down("brand-new-source", HomePages.Now.AddDays(-1)), new HomeSourceHealthView("home-lanes", "stale", HomePages.Now.AddMinutes(-10)) };
+
+        var home = Shown(HomePages.Of(HomePages.Row("gh:a")) with { Sources = sources });
+
+        Assert.Equal("Not up to date: questions from agent lanes (not read yet), another source (last read 16 Dec 09:10), agent lanes (last read 09:00)", home.SourceLine);
+        Assert.Null(home.EmptyLine);
+    }
+
+    [Fact]
+    public void A_decision_row_says_what_is_next_its_project_its_repo_and_how_many_places_ask()
+    {
+        var row = Shown(HomePages.Of(HomePages.Decision("need:a", repo: "api", project: "Billing", places: 3))).Groups[0].Rows[0];
+
+        Assert.Equal(("Title of need:a", "Answer the question · Billing", "20m"), (row.Title, row.SubLine, row.Age));
+        Assert.Equal(new RowFact(RowFactKind.Text, "3 places ask"), row.Facts[HomeRowItem.Why]);
+        Assert.Equal(new RowFact(RowFactKind.Ref, "repo api"), row.Facts[HomeRowItem.Object]);
+        Assert.Equal(new RowFact(RowFactKind.Person, "workflow nightly"), row.Facts[HomeRowItem.From]);
+    }
+
+    [Fact]
+    public void A_decision_one_place_asks_for_keeps_its_reason_word()
+    {
+        var row = Shown(HomePages.Of(HomePages.Decision("need:a"))).Groups[0].Rows[0];
+
+        Assert.Equal("Answer the question", row.SubLine);
+        Assert.Equal(new RowFact(RowFactKind.Text, "question"), row.Facts[HomeRowItem.Why]);
+    }
+
+    [Fact]
+    public void An_older_Sindris_answer_without_the_new_fields_still_shows()
+    {
+        var served = GoldenFiles.Node("home", "fixture").AsObject();
+        _ = served.Remove("sources");
+        foreach (var row in served["needsYou"]!.AsArray())
+        {
+            _ = row!.AsObject().Remove("decision");
+        }
+
+        var home = Shown(AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(served.ToJsonString()), SindriApiClient.Json).Value);
+
+        Assert.Equal((6, null), (Keys(home).Length, home.SourceLine));
+        Assert.All(home.Groups[0].Rows, r => Assert.Null(r.SubLine));
+        home.Select(HomeSplit.Work);
+        Assert.Equal("Nothing in Work", home.EmptyLine);
+    }
+
+    [Fact]
+    public void The_new_fields_are_read_as_the_server_writes_them()
+    {
+        var served = GoldenFiles.Node("home", "fixture").AsObject();
+        served["sources"] = JsonNode.Parse("""[{"name":"home-runs","state":"ok","lastGoodRead":"2026-12-17T09:09:00.0000000Z"},{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"no aw-meta"}]""");
+        served["needsYou"]![0]!["decision"] = JsonNode.Parse("""{"key":"meta:default/q3","digest":"00","facts":{"version":"1","head":null,"options":null},"surfaces":[{"source":"aw-meta-owner","ref":"q3"},{"source":"boards","ref":"c1"}],"seen":["version:1"],"urgency":"blocking","nextAction":"Answer the lane's question","card":"card:c1"}""");
+
+        var page = AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(served.ToJsonString()), SindriApiClient.Json).Value;
+
+        var decision = Assert.IsType<HomeDecisionView>(page.NeedsYou[0].Decision);
+        Assert.Equal((2, "blocking", "Answer the lane's question", null, "card:c1"), (decision.Surfaces.Count, decision.Urgency, decision.NextAction, decision.Project, decision.Card));
+        Assert.Equal([("home-runs", "ok"), ("home-lanes", "unavailable")], page.Sources!.Select(s => (s.Name, s.State)));
+        Assert.Null(page.NeedsYou[1].Decision);
+    }
+}

@@ -65,13 +65,6 @@ internal sealed partial class ShellViewModel
         }
         while (after is not null && pages.Count < MaxHomePages);
 
-        var now = _clock.GetUtcNow();
-        HomeRows.Show(pages[0], now);
-        foreach (var more in pages.Skip(1))
-        {
-            HomeRows.Add(more, now);
-        }
-
+        HomeRows.Show(pages, _clock.GetLocalNow());
         ShowHomeCounts();
-    }
-}
+    }}
