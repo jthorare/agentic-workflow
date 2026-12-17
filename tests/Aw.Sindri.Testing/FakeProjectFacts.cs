@@ -57,6 +57,15 @@ public sealed class FakeProjectFacts : IProjectFacts
         return this;
     }
 
+    /// <summary>Fails only the updates read with <paramref name="error"/>, as when Context's project update store can't be read; the snapshot and freshness reads keep their answers.</summary>
+    /// <param name="error">The error.</param>
+    /// <returns>The same instance.</returns>
+    public FakeProjectFacts FailingUpdates(Error error)
+    {
+        _updates = error;
+        return this;
+    }
+
     /// <inheritdoc/>
     public ValueTask<Result<ProjectFactsSnapshot>> Read(IReadOnlyList<string> attached, CancellationToken cancellationToken)
     {

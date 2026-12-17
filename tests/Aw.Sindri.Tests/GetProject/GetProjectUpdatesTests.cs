@@ -1,5 +1,6 @@
 using Aw.Context.Testing.Engine;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Features.GetProject;
 using Aw.Sindri.Features.ProjectFacts;
@@ -68,5 +69,37 @@ public sealed class GetProjectUpdatesTests
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Empty(result.Value.Updates);
         Assert.Empty(_facts.UpdatesAsked);
+    }
+
+    [Fact]
+    public async Task A_hidden_project_serves_no_updates()
+    {
+        var led = ProjectRows.Fact(leadIsOwner: true);
+        _ = _facts.With(new ProjectFactsSnapshot(Owner: null, [led], [led], [], FirstReadDone: true))
+            .WithUpdates(new ProjectUpdate("u-1", "onTrack", "Fine", "linear:user/usr1", _newer));
+        await _h.SeedHidden(version: 1, hidden: true);
+        using var entered = _h.Human();
+
+        var result = await Get().Handle(new GetProjectRequest(ProjectRows.LinearKey), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal((ProjectRows.LinearKey, true), (result.Value.Project.Key, result.Value.Hidden));
+        Assert.Empty(result.Value.Updates);
+        Assert.Empty(_facts.UpdatesAsked);
+    }
+
+    [Fact]
+    public async Task A_failed_updates_read_serves_the_project_with_no_updates()
+    {
+        await _h.SeedAttached();
+        _ = _facts.FailingUpdates(SindriErrors.ProjectFactsUnavailable.With("CTX-STORE: the update store can't be read"));
+        using var entered = _h.Human();
+
+        var result = await Get().Handle(new GetProjectRequest(ProjectRows.LinearId.Value), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal((ProjectRows.LinearId.Value, false), (result.Value.Project.Key, result.Value.Hidden));
+        Assert.Empty(result.Value.Updates);
+        Expect.Sequence([ProjectRows.LinearKey], [.. _facts.UpdatesAsked]);
     }
 }
