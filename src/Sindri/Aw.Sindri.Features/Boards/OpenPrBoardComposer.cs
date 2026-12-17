@@ -32,6 +32,16 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
             return row.IsError ? row.Error : Results.Success<ComposedBoard?>(value: null);
         }
 
+        return await Compose(row.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Composes a board from its row: the one the views hold, or a default board recorded a moment ago that they don't hold yet.</summary>
+    /// <param name="board">The board's row.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The board, or the error of a read.</returns>
+    public async ValueTask<Result<ComposedBoard?>> Compose(BoardRow board, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(board);
         var local = await LocalWork.Read(views, cancellationToken).ConfigureAwait(false);
         if (local.IsError)
         {
@@ -39,7 +49,7 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
         }
 
         var inputs = await Inputs(local.Value, cancellationToken).ConfigureAwait(false);
-        return inputs.IsError ? inputs.Error : await Build(row.Value, local.Value, inputs.Value, cancellationToken).ConfigureAwait(false);
+        return inputs.IsError ? inputs.Error : await Build(board, local.Value, inputs.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // the profile's PR filter and the open PR records, the two reads after the views

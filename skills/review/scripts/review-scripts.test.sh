@@ -13,7 +13,7 @@ fails=0 passes=0
 ok() { passes=$((passes + 1)); }
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 expect() { # name, haystack, needle
-  if printf '%s\n' "$2" | grep -qx -- "$3"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+  if grep -qx -- "$3" <<< "$2"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
 }
 expect_in_file() { # name, file, fixed string
   if grep -qF -- "$3" "$2"; then ok; else bad "$1: '$3' not in $2"; fi
@@ -105,15 +105,34 @@ printf 'diff --git a/src/core/engine.rs b/src/core/engine.rs\n+++ b/src/core/eng
 printf 'A\tsrc/core/Cargo.toml\nM\tsrc/core/engine.rs\n' > "$G/huge.files"
 g3="$(bash "$HERE/size-gate.sh" --diffstat "$G/huge.stat" --patch "$G/huge.patch" --files "$G/huge.files")"
 expect "over 800 source lines is risky" "$g3" "risky_reasons=size"
-if printf '%s\n' "$g3" | grep -q '^lenses=.*architecture'; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
+if grep -q '^lenses=.*architecture' <<< "$g3"; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
 
 # A small diff that adds a source file: the duplication lens runs, even under 40 added lines.
 printf '30\t0\tsrc/a.py\n30\t0\tsrc/b.py\n30\t0\tsrc/c.py\n30\t0\tsrc/d.py\n30\t0\tsrc/e.py\n30\t0\tsrc/f.py\n30\t0\tsrc/g.py\n' > "$G/newfile.stat"
 printf 'diff --git a/src/g.py b/src/g.py\n+++ b/src/g.py\n+x = 1\n' > "$G/newfile.patch"
 printf 'M\tsrc/a.py\nA\tsrc/g.py\n' > "$G/newfile.files"
 g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/newfile.stat" --patch "$G/newfile.patch" --files "$G/newfile.files")"
-if printf '%s\n' "$g4" | grep -q '^lenses=.*proof-and-performance'; then ok; else bad "source change should add the proof lens: $g4"; fi
-if printf '%s\n' "$g4" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "new source file should add the duplication lens: $g4"; fi
+if grep -q '^lenses=.*proof-and-performance' <<< "$g4"; then ok; else bad "source change should add the proof lens: $g4"; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g4"; then ok; else bad "new source file should add the duplication lens: $g4"; fi
+
+# A diff that adds only a lock file, a workflow yml and a rules yaml: nothing there can repeat a module (#5180).
+printf '200\t0\tsrc/App/packages.lock.json\n20\t0\t.github/workflows/ci.yml\n10\t0\trules/engineering/no-nested-tx.yaml\n' > "$G/lock.stat"
+printf 'diff --git a/rules/engineering/no-nested-tx.yaml b/rules/engineering/no-nested-tx.yaml\n+++ b/rules/engineering/no-nested-tx.yaml\n+id: no-nested-tx\n' > "$G/lock.patch"
+printf 'A\tsrc/App/packages.lock.json\nA\t.github/workflows/ci.yml\nA\trules/engineering/no-nested-tx.yaml\n' > "$G/lock.files"
+g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
+expect "lock, workflow and rules files are a normal diff" "$g5" "tier=normal"
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "a lock file, workflow yml or rules yaml must not add the duplication lens: $g5"; else ok; fi
+# The same diff with one added code file: the lens runs.
+printf 'A\tsrc/App/packages.lock.json\nA\t.github/workflows/ci.yml\nA\tsrc/App/Rules.cs\n' > "$G/lock.files"
+g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then ok; else bad "an added code file beside a lock file should add the duplication lens: $g5"; fi
+# A copied code file (status C) is a new module too; an added test file is not.
+printf 'C100\tsrc/App/Old.cs\tsrc/App/New.cs\n' > "$G/lock.files"
+g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then ok; else bad "a copied code file should add the duplication lens: $g5"; fi
+printf 'A\ttests/App.Tests/RulesTests.cs\n' > "$G/lock.files"
+g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "an added test file must not add the duplication lens: $g5"; else ok; fi
 
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
@@ -708,6 +727,61 @@ rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "unknown subcommand: exit $rc, want 2"; fi
+
+# --- gate-slug: fixed problem slugs per gate, and the id of a gate finding with no path (#5180) ---------------------
+gs() { bash "$HERE/gate-slug.sh" "$@"; }
+if [ "$(gs id proof no-real-run)" = proof-no-real-run ]; then ok; else bad "path-less proof id: got '$(gs id proof no-real-run)'"; fi
+if [ "$(gs id performance no-baseline)" = perf-no-baseline ]; then ok; else bad "path-less performance id: got '$(gs id performance no-baseline)'"; fi
+if [ "$(gs id regression no-old-new-diff)" = regression-no-old-new-diff ]; then ok; else bad "path-less regression id"; fi
+if [ "$(gs id sprawl repeats-existing-helper)" = sprawl-repeats-existing-helper ]; then ok; else bad "path-less sprawl id"; fi
+# Every path-less id is its own: two gates never share one, so they never share an evidence file.
+all_ids="$(gs list | while IFS="$(printf '\t')" read -r g s; do gs id "$g" "$s"; done)"
+n_ids="$(printf '%s\n' "$all_ids" | grep -c .)" n_uniq="$(printf '%s\n' "$all_ids" | sort -u | grep -c .)"
+if [ "$n_ids" -ge 8 ] && [ "$n_ids" = "$n_uniq" ]; then ok; else bad "path-less gate ids are unique: $n_ids ids, $n_uniq distinct"; fi
+# A slug is on one gate's list only, so two gate findings on one path get two ids from finding-id.sh.
+n_slugs="$(gs list | cut -f2 | sort -u | grep -c .)"
+if [ "$n_slugs" = "$n_ids" ]; then ok; else bad "a slug on two gates' lists: $n_ids rows, $n_slugs distinct slugs"; fi
+if [ "$(fid id src/a/rule.cs "$(gs list proof | sed -n 1p | cut -f2)")" = rule-no-real-run ]; then ok; else bad "a gate slug goes through finding-id.sh as the problem part"; fi
+# A reworded claim is refused, with the list to pick from, so the id never follows the wording.
+rc=0; err="$(gs id proof no-real-artifact-run 2>&1)" || rc=$?
+if [ "$rc" -eq 1 ] && grep -q 'no-real-run' <<< "$err"; then ok; else bad "a slug off the list: exit $rc, said '$err'"; fi
+rc=0; gs check performance no-old-new-diff >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 1 ]; then ok; else bad "another gate's slug: exit $rc, want 1"; fi
+rc=0; gs check proof no-negative-controls >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 0 ]; then ok; else bad "a listed slug: exit $rc, want 0"; fi
+rc=0; gs id style x >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "an unknown gate: exit $rc, want 2"; fi
+rc=0; gs >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "gate-slug with no arguments: exit $rc, want 2"; fi
+# A path-less gate id is the text finding-id.sh gives a finding on a file named perf.*, proof.*, regression.* or
+# sprawl.* (#5296 review round 1). Step 7.3 of SKILL.md reserves every path-less gate id: it reads them with one
+# command and passes them after --other on every finding-id.sh call. The command is read out of SKILL.md, so the text
+# an agent runs is the text under test.
+SKILL="$HERE/../SKILL.md"
+# shellcheck disable=SC2016 # the text of the command, not an expansion
+gate_line="$(grep -F 'gate_ids="$(bash "$S/gate-slug.sh" ids)"' "$SKILL" | sed -n '1s/^ *//p' || true)"
+gate_ids="" S="$HERE"
+if [ -n "$gate_line" ]; then eval "$gate_line" 2>/dev/null || true; fi
+if [ "$(printf '%s\n' "$gate_ids" | sort)" = "$(printf '%s\n' "$all_ids" | sort)" ] && [ -n "$gate_ids" ]; then ok; else
+  bad "SKILL.md Step 7.3 gate_ids command: got '$(printf '%s' "$gate_ids" | tr '\n' ' ')', want every path-less gate id"; fi
+# shellcheck disable=SC2016
+if grep -qF -- '--other $other $gate_ids' "$SKILL"; then ok; else bad "SKILL.md Step 7.3 call: no '--other \$other \$gate_ids'"; fi
+# shellcheck disable=SC2086 # gate_ids is a list of words
+got="$(fid id src/bench/perf.cs no-baseline --line 12 --other $gate_ids --run no-baseline@12)"
+if [ "$got" = bench-perf-no-baseline ]; then ok; else bad "perf.cs with Step 7.3's --other list: got '$got', want 'bench-perf-no-baseline'"; fi
+# shellcheck disable=SC2086
+got="$(fid id tests/regression.sh no-old-new-diff --line 3 --other $gate_ids --run no-old-new-diff@3)"
+if [ "$got" = tests-regression-no-old-new-diff ]; then ok; else bad "regression.sh with Step 7.3's --other list: got '$got', want 'tests-regression-no-old-new-diff'"; fi
+# A file with another name is not renamed by the list.
+# shellcheck disable=SC2086
+got="$(fid id src/bench/query.cs no-baseline --line 12 --other $gate_ids --run no-baseline@12)"
+if [ "$got" = query-no-baseline ]; then ok; else bad "query.cs with Step 7.3's --other list: got '$got', want 'query-no-baseline'"; fi
+rc=0; gs ids extra >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "gate-slug ids with an argument: exit $rc, want 2"; fi
+# The gates doc shows the same list: every slug of the script is in it.
+GATES_DOC="$HERE/../../_shared/review-proof-gates.md"
+missing="$(gs list | cut -f2 | while read -r s; do grep -qF -- "\`$s\`" "$GATES_DOC" || echo "$s"; done)"
+if [ -z "$missing" ]; then ok; else bad "slugs missing from review-proof-gates.md: $(printf '%s' "$missing" | tr '\n' ' ')"; fi
 
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
