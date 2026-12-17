@@ -96,7 +96,7 @@ internal sealed class GitProcess : IGit
     }
 
     // The tree-ish the red's change is measured from. The parent branch is the nearest ref whose tip is a proper ancestor of the
-    // baseline, ignoring refs main already holds (a merged old branch) and refs named like a branch at the baseline (an earlier
+    // baseline, ignoring refs main already holds (a merged old branch) and refs named like a branch that holds the baseline (an earlier
     // pushed state of the red's own branch). The tree is that tip plus what main added to the red by a merge, so a main merge
     // before the baseline stays out. No such ref, or any git failure: the merge base with main.
     private static string RedBase(string directory, string baseline, string main, string mergeBase)
@@ -113,7 +113,14 @@ internal sealed class GitProcess : IGit
             .Where(static f => f.Length == 2 && !f[1].EndsWith("/HEAD", StringComparison.Ordinal))
             .Select(static f => (Sha: f[0], Name: BranchName(f[1])))
             .ToList();
-        var own = refs.Where(r => string.Equals(r.Sha, baseline, StringComparison.Ordinal)).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
+        // The red's own branch names: every ref that holds the baseline (the branch usually has fix commits past it by judge time).
+        var holding = Run(directory, "for-each-ref", $"--contains={baseline}", "--format=%(refname)", "refs/heads", "refs/remotes");
+        if (holding.ExitCode != 0)
+        {
+            return mergeBase;
+        }
+
+        var own = holding.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static l => BranchName(l.Trim())).ToHashSet(StringComparer.Ordinal);
         var tips = refs.Where(r => !string.Equals(r.Sha, baseline, StringComparison.Ordinal) && !own.Contains(r.Name)).Select(static r => r.Sha).Distinct(StringComparer.Ordinal).ToList();
         if (tips.Count == 0)
         {

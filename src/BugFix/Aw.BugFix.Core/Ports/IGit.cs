@@ -70,7 +70,7 @@ public interface IGit
     /// <summary>
     /// The red branch's own change, in the shape of <see cref="Diff"/>: the diff from where the red left its parent branch to the baseline.
     /// The parent branch is the nearest ref whose tip is a proper ancestor of the baseline, leaving out refs main already holds and refs
-    /// named like a branch at the baseline; the start is that tip plus what main added to the red by a merge. With no such ref, the start
+    /// named like a branch that holds the baseline; the start is that tip plus what main added to the red by a merge. With no such ref, the start
     /// is the merge base of the baseline and main (a red cut from main). An empty diff (empty stat, empty full text) when main can't be found or the baseline is already on main.
     /// </summary>
     /// <param name="directory">A directory inside the repository.</param>

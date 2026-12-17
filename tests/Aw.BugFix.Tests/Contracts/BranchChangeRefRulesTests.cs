@@ -54,6 +54,27 @@ public sealed class BranchChangeRefRulesTests : IDisposable
         Assert.DoesNotContain("lower/a.txt", change.Value.Stat, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void An_earlier_pushed_state_of_the_reds_own_branch_is_not_the_base_when_the_branch_has_fix_commits_past_the_baseline()
+    {
+        var root = _temp.Repo("repo", new Dictionary<string, string>(StringComparer.Ordinal) { ["src/base.txt"] = "base\n" });
+        _ = TempDirectory.Git(root, "checkout", "-q", "-b", "lower", "main");
+        _ = Commit(root, "lower/a.txt");
+        _ = TempDirectory.Git(root, "checkout", "-q", "-b", "bugfix/x", "lower");
+        var first = Commit(root, "tests/red.txt");
+        _ = TempDirectory.Git(root, "update-ref", "refs/remotes/origin/bugfix/x", first);
+        var baseline = Commit(root, "src/wiring.txt");
+        _ = Commit(root, "src/fix.txt");   // the fix, past the baseline: no ref points at the baseline now
+
+        var change = _git.BranchChange(root, baseline);
+
+        Assert.True(change.IsSuccess);
+        Assert.Contains("tests/red.txt", change.Value.Stat, StringComparison.Ordinal);
+        Assert.Contains("src/wiring.txt", change.Value.Stat, StringComparison.Ordinal);
+        Assert.DoesNotContain("src/fix.txt", change.Value.Stat, StringComparison.Ordinal);
+        Assert.DoesNotContain("lower/a.txt", change.Value.Stat, StringComparison.Ordinal);
+    }
+
     private static string Commit(string root, string file)
     {
         TempDirectory.Write(root, file, file + "\n");
