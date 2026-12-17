@@ -291,6 +291,21 @@ public sealed class ProjectFactsTests
         Assert.Equal(["u-new", "u-old"], [.. answer.Updates.Select(u => u.Id.Value)], StringComparer.Ordinal);
     }
 
+    /// <summary>Guards <c language="text">UpdatesLimit</c>: the service passes it to the store, so the fake store's own order is not what is checked here.</summary>
+    [Fact]
+    public async Task At_most_the_limit_of_updates_come_and_they_are_the_newest()
+    {
+        await Seed(Project(_alpha, "Alpha"));
+        var rows = Enumerable.Range(0, GetProjectFactsService.UpdatesLimit + 1).Select(i => Update(UpdateId(i), "alpha", _projectAt.AddDays(-i))).ToArray();
+        await PutUpdates(rows);
+
+        var answer = await Read([_alpha], updatesOf: _alpha);
+
+        Assert.Equal(GetProjectFactsService.UpdatesLimit, answer.Updates.Count);
+        Assert.DoesNotContain(answer.Updates, u => u.Id.Value == UpdateId(GetProjectFactsService.UpdatesLimit));
+        Assert.Equal(UpdateId(0), answer.Updates[0].Id.Value);
+    }
+
     [Fact]
     public async Task No_updates_come_unless_asked_or_for_a_project_the_caller_cannot_see()
     {
@@ -303,6 +318,8 @@ public sealed class ProjectFactsTests
         Assert.Empty(unasked.Updates);
         Assert.Empty(unseen.Updates);
     }
+
+    private static string UpdateId(int number) => "u-" + number.ToString("D2", CultureInfo.InvariantCulture);
 
     private static LinearProjectUpdateRow Update(string id, string project, DateTimeOffset createdAt) =>
         new(ExternalId.From(id), ExternalId.From(project), "atRisk", "Blocked on pricing", ExternalId.From("usr1"), createdAt);

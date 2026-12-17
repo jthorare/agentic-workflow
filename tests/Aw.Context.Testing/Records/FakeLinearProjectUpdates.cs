@@ -11,14 +11,21 @@ public sealed class FakeLinearProjectUpdates : ILinearProjectUpdates
     /// <summary>What the read answers.</summary>
     public Result<IReadOnlyList<LinearProjectUpdateRow>> Answer { get; set; } = Array.Empty<LinearProjectUpdateRow>();
 
+    /// <summary>True: the first read never answers until its token is cancelled (a tick's time cap); later reads answer as <see cref="Answer"/> does.</summary>
+    public bool HangFirstRead { get; set; }
+
     /// <summary>How many times Linear was asked.</summary>
     public int Calls => Volatile.Read(ref _calls);
 
     /// <inheritdoc />
-    public ValueTask<Result<IReadOnlyList<LinearProjectUpdateRow>>> Fetch(LinearSettings settings, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<LinearProjectUpdateRow>>> Fetch(LinearSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        _ = Interlocked.Increment(ref _calls);
-        return ValueTask.FromResult(Answer);
+        if (Interlocked.Increment(ref _calls) == 1 && HangFirstRead)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Answer;
     }
 }

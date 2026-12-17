@@ -1,3 +1,4 @@
+using Aw.Context.Core;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Results;
@@ -55,5 +56,48 @@ public sealed class TickProjectUpdatesTests
 
         Assert.Empty((await world.ProjectUpdateStore.ForProject(_p1, 5, Ct)).Value);
         Assert.Equal(0, world.ProjectUpdates.Calls);
+    }
+
+    [Fact]
+    public async Task A_failed_read_shows_its_code_on_the_row_and_as_the_sources_last_outcome_and_keeps_the_stored_updates()
+    {
+        using var world = Rig(LinearSourceIds.Projects, "linear:project/p1");
+        _ = await world.ProjectUpdateStore.Put(_update, Ct);
+        world.ProjectUpdates.Answer = ContextErrors.SourceUnavailable.With("Linear is down");
+
+        var report = await Tick(world);
+
+        Assert.Equal(ContextErrors.SourceUnavailable.Code, Assert.Single(report.Value.Sources).Code);
+        Assert.Equal(ContextErrors.SourceUnavailable.Code, (await world.Records.LastOutcome(LinearSourceIds.Projects, Ct)).Value?.Code);
+        _ = Assert.Single((await world.ProjectUpdateStore.ForProject(_p1, 5, Ct)).Value);
+        // why: the feed itself worked, so its backoff stays clear
+        Assert.Equal(0, (await world.Records.Backoff(LinearSourceIds.Projects, Ct)).Value.Failures);
+    }
+
+    [Fact]
+    public async Task A_failed_write_shows_its_code_and_stops_at_the_first_failure()
+    {
+        using var world = Rig(LinearSourceIds.Projects, "linear:project/p1");
+        world.ProjectUpdates.Answer = new[] { _update, _update with { Id = ExternalId.From("u2") } };
+        world.ProjectUpdateStore.PutFails = ContextErrors.SourceUnavailable.With("the store is full");
+
+        var report = await Tick(world);
+
+        Assert.Equal(ContextErrors.SourceUnavailable.Code, Assert.Single(report.Value.Sources).Code);
+        Assert.Equal(ContextErrors.SourceUnavailable.Code, (await world.Records.LastOutcome(LinearSourceIds.Projects, Ct)).Value?.Code);
+    }
+
+    [Fact]
+    public async Task The_next_tick_that_reads_well_clears_the_code()
+    {
+        using var world = Rig(LinearSourceIds.Projects, "linear:project/p1");
+        world.ProjectUpdates.Answer = ContextErrors.SourceUnavailable.With("Linear is down");
+        _ = await Tick(world);
+        world.ProjectUpdates.Answer = new[] { _update };
+
+        var report = await Tick(world);
+
+        Assert.Null(Assert.Single(report.Value.Sources).Code);
+        Assert.Null((await world.Records.LastOutcome(LinearSourceIds.Projects, Ct)).Value?.Code);
     }
 }

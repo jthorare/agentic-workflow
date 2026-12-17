@@ -52,8 +52,8 @@ internal static class ProjectScenarios
         GoldenHost.Start(temporary: true, ct, scenario == "empty-no-linear" ? ItemScenarios.ProfileYaml : scenario == "empty-key-missing" ? NoKeyProfile : LinearProfile,
             extra: services => services.Replace(ServiceDescriptor.Singleton<IProjectFacts>(slug == LinearSlug ? LinearFacts(scenario) : Facts(slug, scenario))));
 
-    /// <summary>Runs the scenario against <paramref name="host"/> and returns the body to compare.</summary>
-    public static async Task<string> Body(GoldenHost host, string slug, string scenario, CancellationToken ct)
+    /// <summary>Runs the scenario against <paramref name="host"/> and returns the body to compare; <paramref name="asSession"/> reads the route as an agent session instead of the human.</summary>
+    public static async Task<string> Body(GoldenHost host, string slug, string scenario, CancellationToken ct, bool asSession = false)
     {
         await ViewScenarios.Approve(host, ct);
         await ViewScenarios.CatchUp(host, ct);   // why: the attach reads the project views, which wait for the first build
@@ -70,7 +70,7 @@ internal static class ProjectScenarios
             return await Write(host, slug, scenario, attached);
         }
 
-        var caller = scenario == "untrusted-name" ? ItemScenarios.Session("demo") : ItemScenarios.Human(host);
+        var caller = asSession || scenario == "untrusted-name" ? ItemScenarios.Session("demo") : ItemScenarios.Human(host);
         var path = (slug, scenario) switch
         {
             ("projects-id", "led") => "/sindri/projects/" + Uri.EscapeDataString(Led),   // why: the app and the CLI send a led key escaped as one segment

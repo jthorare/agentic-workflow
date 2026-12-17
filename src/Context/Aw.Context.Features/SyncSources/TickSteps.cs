@@ -10,7 +10,7 @@ namespace Aw.Context.Features.SyncSources;
 /// The steps the index tick adds to a feed beyond the decision pass: <see cref="LinearViewerRun"/> for the Linear projects feed, then <see cref="LinearProjectUpdatesRun"/>, for the Linear projects feed, and <see cref="LinearLookupsRun"/> for the Linear issue feed.
 /// A host that registers no viewer, identity store, lookups, lookup store, project updates reader or project update store gets none of them. A feed with more than one step runs them in order on the same row.
 /// </summary>
-/// <param name="clock">The clock.</param>
+/// <param name="failures">Shows a step's first failure (and gives the steps their clock).</param>
 /// <param name="viewers">The viewer of each source that has one; null: none.</param>
 /// <param name="identities">The identity store; null: none.</param>
 /// <param name="lookups">Reads the pickers' lists from Linear; null: none.</param>
@@ -18,7 +18,7 @@ namespace Aw.Context.Features.SyncSources;
 /// <param name="projectUpdates">Reads the project updates from Linear; null: none.</param>
 /// <param name="projectUpdateStore">Keeps the project updates; null: none.</param>
 internal sealed class TickSteps(
-    TimeProvider clock,
+    StepFailures failures,
     ISourceViewers? viewers = null,
     ISourceIdentityStore? identities = null,
     ILinearLookups? lookups = null,
@@ -64,7 +64,7 @@ internal sealed class TickSteps(
 
         if (lookups is not null && lookupStore is not null && feed.Source == LinearSourceIds.Issues && settings.Linear is { } linear)
         {
-            var run = new LinearLookupsRun(lookups, lookupStore, linear, clock);
+            var run = new LinearLookupsRun(lookups, lookupStore, linear, failures.Clock, failures);
             steps.Add(row => run.Execute(row, cancellationToken));
         }
 
@@ -75,13 +75,13 @@ internal sealed class TickSteps(
     {
         if (identities is not null && viewers?.ForLinear(settings) is { } viewer)
         {
-            var run = new LinearViewerRun(viewer, identities, clock);
+            var run = new LinearViewerRun(viewer, identities, failures.Clock);
             steps.Add(row => run.Execute(row, cancellationToken));
         }
 
         if (projectUpdates is not null && projectUpdateStore is not null && settings.Linear is { } linear)
         {
-            var run = new LinearProjectUpdatesRun(projectUpdates, projectUpdateStore, linear);
+            var run = new LinearProjectUpdatesRun(projectUpdates, projectUpdateStore, linear, failures);
             steps.Add(row => run.Execute(row, cancellationToken));
         }
     }

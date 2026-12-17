@@ -16,9 +16,13 @@ namespace Aw.Context.Features.SyncSources;
 /// <param name="feeds">The feeds, built per call.</param>
 /// <param name="store">The record store the pages commit into.</param>
 /// <param name="clock">The clock the ticks read.</param>
-internal sealed class RecordFeedSync(IRecordFeedCatalog feeds, IRecordStore store, TimeProvider clock) : ISourcePurges
+/// <param name="tickCap">The longest one feed's tick, steps included, runs; null: <see cref="IndexSync.FeedCap"/>. Only a test sets it.</param>
+internal sealed class RecordFeedSync(IRecordFeedCatalog feeds, IRecordStore store, TimeProvider clock, TimeSpan? tickCap = null) : ISourcePurges
 {
     private readonly SyncLocks _locks = new();
+
+    /// <summary>The longest one feed's tick, steps included, runs before its own cap stops it.</summary>
+    public TimeSpan TickCap { get; } = tickCap ?? IndexSync.FeedCap;
 
     /// <summary>The record store the feeds commit into, for the decision pass that reads the stored records.</summary>
     public IRecordStore OwnedRecords() => store;

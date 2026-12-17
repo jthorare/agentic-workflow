@@ -1,3 +1,5 @@
+using Aw.Context.Core.Linear;
+
 namespace Aw.Context.Infrastructure.Records;
 
 /// <summary>The record store's SQL (context.db, migration 0018_s4_record_store). Values are always bound, never formatted in.</summary>
@@ -180,6 +182,8 @@ internal static class RecordSql
         "DELETE FROM intent_link WHERE record IN " + SourceKeys,
         "DELETE FROM intent_record WHERE source = @source",
         "DELETE FROM source_cursor WHERE source = @source",
+        // why: the project updates hang on no source_record row (they are keyed by Linear's project id), so the records' delete never reaches them; purging the Linear projects feed removes them with it
+        "DELETE FROM linear_project_update WHERE @source = '" + LinearSourceIds.Projects.Value + "'",
     ];
 
     /// <summary>What a purge would delete: the source's records, their chunks and the chunk vectors of those chunks.</summary>
