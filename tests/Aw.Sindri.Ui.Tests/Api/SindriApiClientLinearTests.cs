@@ -316,6 +316,15 @@ public sealed class SindriApiClientLinearTests
         Assert.Equal(("00000000-0000-4000-8000-0000000000f1", null), (issue.Comments[0].ParentId, issue.Comments[1].ParentId));
     }
 
+    // The served body itself, not a name typed here: renaming the field on the server must turn this red.
+    [Fact]
+    public async Task LinearIssue_reads_the_parent_id_the_route_serves_for_a_reply()
+    {
+        var issue = (await Client(Ok("linear-issue", "session")).LinearIssue(_api, "ENG-12", Token)).Value;
+
+        Assert.Equal("00000000-0000-4000-8000-0000000000f2", Assert.Single(issue.Comments, c => c.ParentId is not null).ParentId);
+    }
+
     [Fact]
     public async Task LinearComment_reads_an_unknown_outcome_with_its_client_id_and_hands_a_session_refusal_back()
     {
