@@ -6,4 +6,5 @@ namespace Aw.Sindri.Core.Home;
 /// <param name="After">The id of the last row of the previous page, or null.</param>
 /// <param name="Limit">The most rows to return.</param>
 /// <param name="Scope">What an agent session may see, or null for the owner, who sees every row.</param>
-public sealed record HomeQuery(HomeGroup? Group, IReadOnlyList<HomeState> States, string? After, int Limit, HomeScope? Scope = null);
+/// <param name="Filter">The project, repo and urgency to narrow the page to (issue 5250), or null for every row.</param>
+public sealed record HomeQuery(HomeGroup? Group, IReadOnlyList<HomeState> States, string? After, int Limit, HomeScope? Scope = null, HomeFilter? Filter = null);

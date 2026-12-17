@@ -12,6 +12,7 @@ public static class HomePaging
     /// <summary>
     /// Orders <paramref name="rows"/> by rank position and then id (ordinal), keeps those of the query's group and states, starts after the row named by its cursor
     /// (an unknown cursor starts at the top) and takes one page. The counts cover all of <paramref name="rows"/> the query's scope sees: a session's page and counts leave out other repos' rows.
+    /// The query's filter (issue 5250) narrows the page only: the counts stay those of the whole view, so a filtered page still says how much waits in all.
     /// </summary>
     /// <param name="rows">Every row of the view.</param>
     /// <param name="query">What to read.</param>
@@ -31,7 +32,7 @@ public static class HomePaging
             rows.Count(static r => r.State == HomeState.Snoozed),
             rows.Count(static r => r.State == HomeState.Done));
         var ordered = rows
-            .Where(r => (query.Group is null || r.Group == query.Group) && query.States.Contains(r.State))
+            .Where(r => (query.Group is null || r.Group == query.Group) && query.States.Contains(r.State) && (query.Filter is null || query.Filter.Matches(r)))
             .OrderBy(static r => r.Rank.Position)
             .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)
             .ToList();
