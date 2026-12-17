@@ -109,13 +109,12 @@ internal sealed partial class LinearWorkView : UserControl
         e.Handled = true;
         var top = origin.Y;
         var bottom = top + group.Bounds.Height;
-        // After a manual page scroll, preserve the position of an already visible row. Its layout
-        // still uses the old inner offset, so clamp the target to the group's viewport.
+        // When the group heading has already scrolled away, anchor the inner viewport instead.
+        // Its position stays stable across sheet resizes even if a row wraps at the new width.
         if (LinearScroll.Offset.Y >= top && button.DataContext is LinearSinceRowViewModel &&
-            button.TranslatePoint(default, LinearStrip) is { } row &&
             button.FindAncestorOfType<ScrollViewer>()?.TranslatePoint(default, LinearStrip) is { } viewport)
         {
-            top = Math.Clamp(row.Y, viewport.Y, Math.Max(viewport.Y, bottom - button.Bounds.Height));
+            top = viewport.Y;
         }
 
         top -= LinearStripTop.Bounds.Height;
