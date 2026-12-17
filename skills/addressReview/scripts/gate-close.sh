@@ -3,18 +3,33 @@
 # One item per call: the gate, what the implementer reported and the two file paths.
 #
 #   gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a
-#                 [--reason TEXT] [--evidence PATH] [--baseline PATH]
+#                 [--reason TEXT] [--evidence PATH] [--baseline PATH] [--fix-commit SHA]
+#
+#   gate-close.sh head <branch>    the head sha a close saves as `closed_head_sha`; see "The saved head" below
 #
 #   --reason     the result's `reason` (a rejection or an n/a), one line
 #   --evidence   the result's `evidence` path: the file the implementer wrote, <evidence dir>/<id>.md
 #   --baseline   the performance baseline the orchestrator wrote, <evidence dir>/<id>-baseline.md
+#   --fix-commit the entry's saved `fix_commit`, or empty
 #
 # The rule (issues #5268, #5269, #5270):
 #   unresolved, answered   stay open: a gate item is closed by evidence or by a reason, never by a reply alone.
 #   rejected, n/a          close on a reason that is not blank and is not a deferral. No file is needed.
-#   fixed                  closes on the implementer's own evidence file: it exists, is not empty and is not the
-#                          baseline file. On the performance gate the baseline file must also exist, not be empty
-#                          and hold a `source: production` or `source: local` line.
+#   fixed                  closes on the implementer's own evidence file: a regular file, not a link, that holds
+#                          text and is not the baseline file. On the performance gate the baseline file must also
+#                          exist and hold a source line and at least one more line of text.
+#
+# The source line of a baseline is its first line that starts with `source:`, in any letter case, with or without a
+# list dash in front. The word after the colon must be `production` or `local`; text after that word is a note:
+# `source: local`, `- source: local`, `SOURCE: local`, `source: local (EXPLAIN on the dev DB)`. A dash, a slash or an
+# underscore is part of the word, so `production-like` and `local-dev` do not count.
+#
+# A file named `*-baseline.md` is a baseline file, with one exception: a performance id itself ends in `-baseline`
+# (`db-no-baseline`), so its evidence file does too. The --baseline path says which id this is: `<id>-baseline.md`
+# makes `<id>.md` the item's own evidence name. Every other `*-baseline.md` name is some item's baseline file.
+#
+# The script can't tell an evidence file of this run from one an earlier run left. The orchestrator moves an old
+# `<id>.md` aside before dispatch (gate-evidence-aside.sh), so a file at the path is this run's.
 #
 # A deferral is a reason that puts the work off ("will monitor", "in a follow-up", "follow-up PR", "same as before")
 # and names nothing a reader can check: a `path/file.ext:LINE`, a commit sha, or a command. Any text in backticks is
@@ -24,17 +39,37 @@
 # A reason wrongly refused keeps the item open on every run, so a doubtful one closes: "fix src/db.js:41 in a
 # follow-up" closes here, and the reply on the PR shows it.
 #
+# The saved head. /review compares a closed finding's code with `closed_head_sha`, so that sha must hold our fix and
+# nothing the gates did not see. `head <branch>` runs after the push, whether it landed or not. It fetches the branch
+# from origin and prints `closed_head_sha=<the merge base of HEAD and that branch>`: the newest commit both sides have.
+#   the push landed     that is our HEAD, also when somebody pushed right after us.
+#   it was rejected     somebody else's commit is on the PR and not in it, so /review sees that commit as a change.
+# Then `on_pr=yes` when all of HEAD is on the PR, else `on_pr=no`.
+#
 # Prints `decision=close` or `decision=open`; on a close `outcome=fixed|rejected|n/a`, and for a performance fix
-# `baseline=production|local`; then `reason=<one line>`.
-# Exit: 0 a decision was printed, 2 usage. Bash 3.2 safe; reads the two files, writes nothing.
+# `baseline=production|local`; then `reason=<one line>`. A close as `fixed` ends with `fix_commit=<sha>` when the sha of
+# --fix-commit is on the branch, else with `fix_commit=none`: the evidence closes the item, and no commit is its fix.
+# Exit: 0 a decision or a head was printed, 1 `head` could not read the branch (it prints no sha: save none), 2 usage.
+# Bash 3.2 safe; reads the two files, writes nothing. Only `head` uses the network.
 set -u
 
 usage() {
-  echo "usage: gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a [--reason TEXT] [--evidence PATH] [--baseline PATH]" >&2
+  echo "usage: gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a [--reason TEXT] [--evidence PATH] [--baseline PATH] [--fix-commit SHA] | head <branch>" >&2
   exit 2
 }
 
-gate="" status="" reason="" evidence="" baseline=""
+if [ "${1:-}" = head ]; then
+  if [ "$#" -ne 2 ] || [ -z "$2" ]; then usage; fi
+  if ! git fetch -q --no-tags origin "refs/heads/$2" || ! base="$(git merge-base HEAD FETCH_HEAD)"; then
+    echo "gate-close: no common commit of HEAD and origin's $2" >&2
+    exit 1
+  fi
+  if [ "$base" = "$(git rev-parse HEAD)" ]; then on_pr=yes; else on_pr=no; fi
+  printf 'closed_head_sha=%s\non_pr=%s\n' "$base" "$on_pr"
+  exit 0
+fi
+
+gate="" status="" reason="" evidence="" baseline="" fix=""
 while [ "$#" -gt 0 ]; do
   [ "$#" -ge 2 ] || usage
   case "$1" in
@@ -43,6 +78,7 @@ while [ "$#" -gt 0 ]; do
     --reason) reason="$2" ;;
     --evidence) evidence="$2" ;;
     --baseline) baseline="$2" ;;
+    --fix-commit) fix="$2" ;;
     *) usage ;;
   esac
   shift 2
@@ -65,6 +101,13 @@ close() { # outcome, reason, [baseline source]
   printf 'decision=close\noutcome=%s\n' "$1"
   [ -n "${3:-}" ] && printf 'baseline=%s\n' "$3"
   printf 'reason=%s\n' "$2"
+  if [ "$1" = fixed ]; then
+    if [[ "$fix" =~ ^[0-9a-f]{7,64}$ ]] && git merge-base --is-ancestor "$fix" HEAD 2> /dev/null; then
+      printf 'fix_commit=%s\n' "$fix"
+    else
+      printf 'fix_commit=none\n'
+    fi
+  fi
   exit 0
 }
 
@@ -122,20 +165,32 @@ if [ -n "$baseline" ]; then
   if [ "$evidence" = "$baseline" ]; then is_baseline=1; fi
   if [ -e "$evidence" ] && [ -e "$baseline" ] && [ "$evidence" -ef "$baseline" ]; then is_baseline=1; fi
 fi
-case "$evidence" in
+own=""
+case "$baseline" in
+  *-baseline.md) own="${baseline##*/}"; own="${own%-baseline.md}.md" ;;
+esac
+case "${evidence##*/}" in
+  "$own") ;;
   *-baseline.md) is_baseline=1 ;;
 esac
 if [ "$is_baseline" -eq 1 ]; then stay_open "the evidence path is the baseline file, not the implementer's output"; fi
+if [ -L "$evidence" ]; then stay_open "the evidence path $evidence is a link: write the output to a file of its own"; fi
 if [ ! -f "$evidence" ]; then stay_open "no evidence file at $evidence"; fi
-if [ ! -s "$evidence" ]; then stay_open "the evidence file at $evidence is empty"; fi
+if ! grep -q '[^[:space:]]' "$evidence"; then stay_open "the evidence file at $evidence is empty"; fi
 
 if [ "$gate" != performance ]; then close fixed "evidence at $evidence"; fi
 
 if [ -z "$baseline" ] || [ ! -f "$baseline" ]; then stay_open "performance fixed without a baseline file"; fi
-if [ ! -s "$baseline" ]; then stay_open "the baseline file at $baseline is empty"; fi
-src="$(sed -n 's/^[Ss]ource:[[:space:]]*//p' "$baseline" | sed -n 1p | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+if ! grep -q '[^[:space:]]' "$baseline"; then stay_open "the baseline file at $baseline is empty"; fi
+SOURCE_LINE='^[[:space:]]*([-*][[:space:]]*)?source[[:space:]]*:'
+# -a and LC_ALL=C: a cut UTF-8 character (`cut -c` on an EXPLAIN table) must not turn the file into "binary".
+src="$(LC_ALL=C grep -a -i -E "$SOURCE_LINE" "$baseline" | LC_ALL=C sed -n 1p | LC_ALL=C tr '[:upper:]' '[:lower:]' |
+  LC_ALL=C sed -E -e 's/^[^:]*:[[:space:]]*//' -e 's#^([a-z0-9_/-]*).*$#\1#')"
 if [ "$src" = production ] || [ "$src" = local ]; then
+  if ! LC_ALL=C grep -a -v -i -E "$SOURCE_LINE" "$baseline" | LC_ALL=C grep -a -q '[^[:space:]]'; then
+    stay_open "the baseline at $baseline holds a source line and no numbers: add the query, panel or command and what it printed"
+  fi
   close fixed "evidence at $evidence, $src baseline at $baseline" "$src"
 fi
-if [ -z "$src" ]; then stay_open "the baseline names no source: its first lines need 'source: production' or 'source: local'"; fi
+if [ -z "$src" ]; then stay_open "the baseline names no source: it needs a line 'source: production' or 'source: local'"; fi
 stay_open "a baseline with source '$src' does not count: only production or local"
