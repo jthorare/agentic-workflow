@@ -74,6 +74,25 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
+    public async Task The_view_names_the_commit_the_tree_was_made_from_on_create_on_asking_again_and_in_the_list()
+    {
+        using var rig = await WorktreeRig.Create();
+        var baseline = await rig.Repo.Git("rev-parse", "HEAD");
+        var main = await rig.CommitOnMain("main moves on");
+        _ = Directory.CreateDirectory(Path.Combine(rig.Repo.Path, ".claude", "worktrees", "left-behind"));
+
+        var based = await rig.Create(WorktreeRig.Human(), "fix/x", from: baseline);
+        var plain = await rig.Create(WorktreeRig.Human(), "fix/y");
+        await WorktreeRig.Commit(based.Value.Path);
+        var again = await rig.Create(WorktreeRig.Human(), "fix/x", from: "fix/x");
+        var listed = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
+
+        Assert.Equal((baseline, main, baseline), (based.Value.BaseCommit, plain.Value.BaseCommit, again.Value.BaseCommit));
+        Assert.Equal([baseline, main], listed.Where(w => w.Tracked).Select(w => w.BaseCommit));
+        Assert.Null(Assert.Single(listed, w => !w.Tracked).BaseCommit);
+    }
+
+    [Fact]
     public async Task Create_with_a_short_sha_as_the_base_starts_at_that_commit()
     {
         using var rig = await WorktreeRig.Create();

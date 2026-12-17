@@ -21,7 +21,8 @@ check() { # <label> <got> <want>
 unset AW_SINDRI_DISABLE
 BIN="$TMP/bin"; mkdir -p "$BIN"
 CALLS="$TMP/calls"
-# The stub: STUB_PROFILED=1 makes `repo status` exit 0; STUB_REFUSE=1 makes a create fail like a refusal.
+# The stub: STUB_PROFILED=1 makes `repo status` exit 0; STUB_REFUSE=1 makes a create fail like a refusal;
+# STUB_OLD_SERVE=1 makes a create with --base fail as it does when the running serve is an older build.
 cat > "$BIN/sindri" <<STUB
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >> "$CALLS"
@@ -29,6 +30,7 @@ case "\$1 \$2" in
   "repo status") [ "\${STUB_PROFILED:-0}" = 1 ]; exit \$? ;;
   "worktree create")
     if [ "\${STUB_REFUSE:-0}" = 1 ]; then echo "SND-WT-008: no/such is not a commit of /repo as it is now" >&2; exit 2; fi
+    case "\${STUB_OLD_SERVE:-0} \$*" in "1 "*" --base "*) echo "SND-WT-002 the running Sindri is an older build that ignores --base, so $TMP/wt/bugfix-x-a1 is not known to start at \$5" >&2; exit 2 ;; esac
     printf '{"worktreeId":"wt_0123456789ab","path":"$TMP/wt/bugfix-x-a1","repo":"demo","branch":"%s","tracked":true}\n' "\$3"
     ;;
   "worktree list")
@@ -75,6 +77,13 @@ check "create without jq: the same path" "$RC,$OUT" "0,$TMP/wt/bugfix-x-a1"
 STUB_REFUSE=1 run create bugfix/x-a1 no/such
 check "refused create: exit 1 and no path" "$RC,$OUT" "1,"
 check "refused create: sindri's message is on stderr" "$(grep -c 'SND-WT-008' "$TMP/err")" "1"
+
+# A serve of an older build made the tree without the base: exit 1, and the path is only in the message, never on stdout.
+STUB_OLD_SERVE=1 run create bugfix/x-a1 1a2b3c4
+check "older serve: exit 1 and no path" "$RC,$OUT" "1,"
+check "older serve: the message names the tree" "$(grep -c "SND-WT-002.*$TMP/wt/bugfix-x-a1" "$TMP/err")" "1"
+STUB_OLD_SERVE=1 run create bugfix/x-a1
+check "older serve, no base asked: the path" "$RC,$OUT" "0,$TMP/wt/bugfix-x-a1"
 
 # A name that could be an option never reaches sindri.
 run create bugfix/x-a1 --detach

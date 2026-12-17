@@ -15,8 +15,11 @@ public sealed class WorktreeVerbsTests : IDisposable
     private static readonly FakeControlPlaneProbe _probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3));
 
     private static readonly string _created = JsonSerializer.Serialize(
-        new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/bugfix-eng-1-a1", "demo", "bugfix/eng-1-a1", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human:cli"),
+        new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/bugfix-eng-1-a1", "demo", "bugfix/eng-1-a1", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human:cli", "0123456789abcdef0123456789abcdef01234567"),
         SliceHarness.Json);
+
+    /// <summary>The answer of a control plane that predates --base: the tree is made, and no baseCommit says where.</summary>
+    private const string OldBuildCreated = """{"worktreeId":"wt_0123456789ab","path":"/wt/demo/bugfix-eng-1-a1","repo":"demo","branch":"bugfix/eng-1-a1","strategy":"git_worktree","reclaimable":false,"tracked":true,"dirty":false,"merged":false,"missing":false,"owner":"human:cli"}""";
 
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
@@ -78,6 +81,36 @@ public sealed class WorktreeVerbsTests : IDisposable
         Assert.True(exit == 0, _error.ToString());
         Assert.Equal("release/1", Text(Body(api), "base"));
         Assert.Equal("/wt/demo/bugfix-eng-1-a1", JsonDocument.Parse(_out.ToString()).RootElement.GetProperty("path").GetString());
+        Assert.Equal("0123456789abcdef0123456789abcdef01234567", JsonDocument.Parse(_out.ToString()).RootElement.GetProperty("baseCommit").GetString());
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("create", "bugfix/eng-1-a1", "--base", "release/1")]
+    [InlineData("create", "bugfix/eng-1-a1", "--base", "release/1", "--json")]
+    public async Task Create_with_base_fails_when_an_older_control_plane_answers_without_a_base_commit(params string[] args)
+    {
+        var api = new ScriptedApi((HttpStatusCode.OK, OldBuildCreated));
+
+        var exit = await Run(api, args);
+
+        Assert.Equal(2, exit);
+        Assert.Empty(_out.ToString());
+        var error = _error.ToString();
+        Assert.StartsWith("SND-WT-002 ", error, StringComparison.Ordinal);
+        Assert.Contains("/wt/demo/bugfix-eng-1-a1", error, StringComparison.Ordinal);
+        Assert.Contains("sindri restart", error, StringComparison.Ordinal);
+        Assert.Contains("sindri worktree remove wt_0123456789ab", error, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Create_without_base_takes_the_answer_of_an_older_control_plane()
+    {
+        var api = new ScriptedApi((HttpStatusCode.OK, OldBuildCreated));
+
+        var exit = await Run(api, "create", "bugfix/eng-1-a1");
+
+        Assert.True(exit == 0, _error.ToString());
+        Assert.StartsWith("created wt_0123456789ab", _out.ToString(), StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]

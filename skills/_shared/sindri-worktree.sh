@@ -5,7 +5,7 @@
 #
 #   sindri-worktree.sh create <branch> [<base>]   run inside the repo or any of its worktrees
 #       Prints the tree's path. <base> is where a new branch starts: a commit, a branch or origin/<branch>
-#       (`sindri worktree create --base`). A branch that exists is checked out as it is when <base> is its own tip.
+#       (`sindri worktree create --base`); never HEAD, which Sindri would read in the main checkout: pass its sha. A branch that exists is checked out as it is when <base> is its own tip.
 #       Without <base> a new branch starts at the repo's main branch, and a tree this caller already made is printed
 #       again as it is.
 #   sindri-worktree.sh forget <path>
@@ -15,7 +15,8 @@
 #
 # A repo is profiled when `sindri repo status` exits 0 in it. AW_SINDRI_DISABLE=1, or no `sindri` on PATH, is "not
 # profiled" too.
-# Exit: 0 done (create: the path is on stdout), 1 Sindri refused (its message is on stderr; nothing was made),
+# Exit: 0 done (create: the path is on stdout), 1 Sindri refused (its message is on stderr; nothing was made, except by a
+# `sindri serve` of an older build, which ignores the base: the message then names the tree to remove, and no path is printed),
 # 2 usage, 3 not a profiled repo (nothing was done). Bash 3.2 safe; jq is used when present, sed otherwise.
 set -u
 

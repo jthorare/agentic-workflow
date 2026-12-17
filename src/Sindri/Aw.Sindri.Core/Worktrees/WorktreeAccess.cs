@@ -80,6 +80,6 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
     {
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(state);
-        return new WorktreeView(WorktreeId.From(worktree.Ref), worktree.Path, worktree.Repo, worktree.Branch, worktree.Strategy, state.Reclaimable, Tracked: true, state.Dirty, state.Merged, state.Missing, worktree.Owner);
+        return new WorktreeView(WorktreeId.From(worktree.Ref), worktree.Path, worktree.Repo, worktree.Branch, worktree.Strategy, state.Reclaimable, Tracked: true, state.Dirty, state.Merged, state.Missing, worktree.Owner, worktree.BaseCommit);
     }
 }
