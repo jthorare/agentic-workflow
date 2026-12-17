@@ -12,7 +12,8 @@ namespace Aw.Sindri.Features.ListReviews;
 /// The per-head summary behind a row's CI and open required checks (PR review page spec §6.1, §6.2 "Cache"). A head with a stored summary costs nothing; one without is read from the forge
 /// (<see cref="IPullRequests.Get"/> for the check runs, <see cref="IPullRequests.Files"/> for the changed paths), at most <see cref="MaxHeadsAtOnce"/> at a time, decided and stored. A forge failure
 /// stops reading new heads for this call (a rate limit, a rejected credential or an unreachable forge), except a PR the forge doesn't have, which skips only itself, and a repo the forge refuses (SND-FORGE-005), which skips that repo's PRs; a stored summary whose CI is still running is read again;
-/// the open count leaves out the body: and manual: checks, which only the PR page can decide; each row then keeps its newest stored summary, even of an older head, or none.
+/// when a body: or manual: check applies after the <c language="text">when</c> globs, only the PR page can decide (the list has no PR body and no ticks), so the summary is undecided and keeps the head's stored count while CI still runs, or none (#5067); a stored summary with no known state (written before #5067) is read again;
+/// each row then keeps its newest stored summary, even of an older head, or none.
 /// </summary>
 /// <param name="cache">The stored summaries.</param>
 /// <param name="forge">The forge port.</param>
@@ -58,7 +59,8 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
 
     private async ValueTask<ReviewSummary?> ForHead(ReviewPull pull, ReviewPullRef reference, string head, Pass pass, CancellationToken cancellationToken)
     {
-        if (await Settled(reference, head, cancellationToken).ConfigureAwait(false) is { } hit)
+        var stored = await Stored(reference, head, cancellationToken).ConfigureAwait(false);
+        if (Settled(stored) is { } hit)
         {
             return hit;
         }
@@ -75,9 +77,13 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         }
 
         // why: the stored record's head can lag the forge's; the summary is saved under the forge's head, so look there before reading the files
-        if (!string.Equals(view.Value.HeadSha, head, StringComparison.OrdinalIgnoreCase) && await Settled(reference, view.Value.HeadSha, cancellationToken).ConfigureAwait(false) is { } current)
+        if (!string.Equals(view.Value.HeadSha, head, StringComparison.OrdinalIgnoreCase))
         {
-            return current;
+            stored = await Stored(reference, view.Value.HeadSha, cancellationToken).ConfigureAwait(false);
+            if (Settled(stored) is { } current)
+            {
+                return current;
+            }
         }
 
         var files = await forge.Files(link, cancellationToken).ConfigureAwait(false);
@@ -86,7 +92,8 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
             return Failed(pass, files.Error, pull.Repo);
         }
 
-        var summary = Decide(pull, view.Value, files.Value, pass.Review);
+        // why: a running head is decided again; when the list can't decide, the count the page stored for this head stays only while CI still runs (#5067)
+        var summary = Decide(pull, view.Value, files.Value, pass.Review, stored?.RequiredOpen);
         _ = await cache.Write(reference, summary, cancellationToken).ConfigureAwait(false);
         return summary;
     }
@@ -105,32 +112,41 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
     [LoggerMessage(Level = LogLevel.Warning, Message = "SND-FORGE-005 the forge refused {Repo}; its PRs show no CI this pass: {Detail}")]
     private static partial void LogRepoRefused(ILogger logger, string repo, string detail);
 
-    // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit
-    private async ValueTask<ReviewSummary?> Settled(ReviewPullRef reference, string head, CancellationToken cancellationToken)
+    private async ValueTask<ReviewSummary?> Stored(ReviewPullRef reference, string head, CancellationToken cancellationToken)
     {
         var stored = await cache.Read(reference, head, cancellationToken).ConfigureAwait(false);
-        return stored.IsSuccess && stored.Value is { Ci: not ReviewCi.Running } hit ? hit : null;
+        return stored.IsSuccess ? stored.Value : null;
     }
 
-    // why: the page owns the body: and manual: checks (the list has no PR body and no ticks), so the list's count leaves them out rather than freezing them as open per head
-    private static List<PrReviewCheck> ListChecks(PrReviewSettings? review, string repo)
+    // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit;
+    // one stored before #5067 has no known state and may say "no required checks" for a manual or body check, so it is decided once more
+    private static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running, Known: not null } ? stored : null;
+
+    private static IReadOnlyList<PrReviewCheck> Checks(PrReviewSettings? review, string repo)
     {
         var settings = PrReviewDefaults.For(review, repo).Settings ?? PrReviewDefaults.Resolve(review, PrReviewDefaults.DefaultName);
-        return [.. (settings?.Checks ?? []).Where(static c => c.Need?.Body is null && c.Need?.Manual != true)];
+        return settings?.Checks ?? [];
     }
 
-    private ReviewSummary Decide(ReviewPull pull, PullView view, PullFiles files, PrReviewSettings? review)
+    // why: the page owns the body: and manual: checks (the list has no PR body and no ticks); one that applies leaves the list undecided rather than counted or "no required checks" (#5067)
+    private static bool PageOnly(RequiredCheckResult result) => string.Equals(result.Need, "body", StringComparison.Ordinal) || string.Equals(result.Need, "manual", StringComparison.Ordinal);
+
+    private ReviewSummary Decide(ReviewPull pull, PullView view, PullFiles files, PrReviewSettings? review, int? kept)
     {
-        var checks = ListChecks(review, pull.Repo);
+        var checks = Checks(review, pull.Repo);
         var runs = view.Checks.Runs ?? [];
         var inputs = new RequiredCheckInputs(
             checks, [.. files.Files.Select(static f => f.Path)], view.HeadSha, runs, Body: null, new HashSet<string>(StringComparer.Ordinal),
             pull.Claims.Count > 0 ? [.. pull.Claims.Select(static c => c.Ref)] : null, reference => pull.Claims.Any(c => c.Resolved && string.Equals(c.Ref, reference, StringComparison.Ordinal)));
         var ci = view.Checks.Runs is null ? FromState(view.Checks.State) : RequiredChecks.RollUp(runs, view.HeadSha);
-        // why: the page calls it "no required checks" after the when globs drop checks, so the list decides on the same results or the row flips on page open (#5066)
+        // why: the page calls it "no required checks" after the when globs drop checks, so the list decides on the same results or the row flips on page open (#5066); a page-only check the globs drop doesn't count
         var results = RequiredChecks.Evaluate(inputs);
-        var (known, open) = results.Count == 0 ? (RequiredChecksKnown.NoneNamed, 0) : (RequiredChecksKnown.Decided, RequiredChecks.OpenCount(results));
-        return new ReviewSummary(view.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, kept: null), clock.GetUtcNow(), ci == ReviewCi.Fail ? RequiredChecks.OldestFailure(runs, view.HeadSha) : null);
+        var (known, open) = results.Count == 0 ? (RequiredChecksKnown.NoneNamed, 0)
+            : results.Any(PageOnly) ? (RequiredChecksKnown.Undecided, 0)
+            : (RequiredChecksKnown.Decided, RequiredChecks.OpenCount(results));
+        // why: the page's count was taken while CI ran and counts the running CI checks open; once CI settles it is stale, so the row says notRead until the page reads again (#5067)
+        var keep = ci == ReviewCi.Running ? kept : null;
+        return new ReviewSummary(view.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, keep), clock.GetUtcNow(), ci == ReviewCi.Fail ? RequiredChecks.OldestFailure(runs, view.HeadSha) : null, known);
     }
 
     private static ReviewCi FromState(PullChecksState state) => state switch
