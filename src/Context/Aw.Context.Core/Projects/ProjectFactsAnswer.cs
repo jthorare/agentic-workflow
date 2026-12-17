@@ -1,3 +1,4 @@
+using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
 
 namespace Aw.Context.Core.Projects;
@@ -9,4 +10,8 @@ namespace Aw.Context.Core.Projects;
 /// <param name="Teams">The Linear team keys the profile reads ('context.sources.linear.teams').</param>
 /// <param name="FirstReadDone">The projects feed has finished its first read (its phase moved past Recent).</param>
 /// <param name="PrWindowDays">The index window ('context.index.windowDays') the PR counts see, or null when the profile reads no GitHub repos.</param>
-public sealed record ProjectFactsAnswer(UserRef? Owner, IReadOnlyList<ProjectFact> Projects, IReadOnlyList<ProjectFact> Catalog, IReadOnlyList<string> Teams, bool FirstReadDone, int? PrWindowDays = null);
+public sealed record ProjectFactsAnswer(UserRef? Owner, IReadOnlyList<ProjectFact> Projects, IReadOnlyList<ProjectFact> Catalog, IReadOnlyList<string> Teams, bool FirstReadDone, int? PrWindowDays = null)
+{
+    /// <summary>The newest stored updates of <see cref="ProjectFactsRequest.UpdatesOf"/>, newest first; empty when none was asked, the store holds none, or the caller can't see that project.</summary>
+    public IReadOnlyList<LinearProjectUpdateRow> Updates { get; init; } = [];
+}
