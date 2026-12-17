@@ -87,7 +87,7 @@ Optional fields, present only when their writer had a reason:
 | `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly`. A gate finding that `review` reopened keeps it | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix, and the commit of an item with nothing new to commit); `review` (`gate-reopen.sh`, for an entry with no `closed_head_sha`) |
 | `closed_head_sha` | The PR's head sha when a proof gate finding closed, read after the push. Absent for other findings, under `AW_GIT_MODE=readonly` and in a file older than this field | `addressReview` | `review` (`gate-reopen.sh`: a closed gate finding reopens only when its code changed since this sha; `_shared/review-proof-gates.md`, "Closed gate findings") |
 | `evidence` | Path of the evidence file for a proof gate item (`_shared/review-proof-gates.md`): backtest output, regression diff, dedupe search or the measurement of the new path. An absolute path. It is the implementer's `<id>.md`, never the baseline file `<id>-baseline.md`. Absent for other findings, and for a gate item closed as `rejected` or `n/a` | `addressReview` | `addressReview` (the reply); `review` (the `CLOSED_GATE` line its lenses read) |
-| `outcome` | The result of an addressed item: `fixed`, `answered`, `rejected` or `n/a` (a proof gate that does not apply) | `addressReview` | `review` (a gate finding closed `rejected` or `n/a` is not raised again; `_shared/review-proof-gates.md`, "Closed gate findings") |
+| `outcome` | The result of an addressed item: `fixed`, `answered`, `rejected` or `n/a` (a proof gate that does not apply) | `addressReview` | `review` (a gate finding closed with any of `fixed`, `rejected` or `n/a` stays closed until its code changes; `_shared/review-proof-gates.md`, "Closed gate findings") |
 | `reply_body` | The reply text of an `answered` or `rejected` item | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
 | `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
 | `rejected_reason` | Why a rejected finding was wrong | `addressReview` | No skill |
@@ -125,6 +125,10 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`, and drops `line_gone`:
 it has a live line again.
 
+A closed gate finding is the exception. When `gate-reopen.sh` prints `reopen` and a lens raises the finding again, it
+keeps only `posted_comment_id`, `thread_id`, `fix_commit` and `addressed_at` of these fields, and `addressed` is `false`
+(`_shared/review-proof-gates.md`, "Closed gate findings").
+
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.
 - A full review: an old finding stays only when it is `addressed`, or has a `posted_comment_id`, a `thread_id` or a
@@ -160,7 +164,7 @@ its row here in the same PR. `{n}` is the PR number.
 | `{n}-files.txt` | `review` | `git diff --name-status` of the same diff: one line per file, a status letter, a tab and the path. The fallback writes `M` for every path |
 | `{n}-diff-index.txt` | `review` | Per file: path, first line and last line of its section in `{n}.patch`, tab-separated. Not written in the raw `gh pr diff` fallback |
 | `{n}-rules.md` | `review` | The house rules for the changed files, read from the base ref, with numbered lines |
-| `{n}-learnings.txt` | `review` | The last 30 lines of `learnings.md`. Empty when there is no log |
+| `{n}-learnings.txt` | `review` | The last 30 lines of `learnings.md`, then one `CLOSED_GATE` line per closed gate finding of `{n}.json`. Empty when there is neither |
 | `{n}-duplicates.json` | `review` | The code index's duplicate candidates, for the `duplication-and-simplification` lens |
 | `{n}-lens-<lens>.json` | a `review` lens | One lens's findings: a `reviewers[]` entry |
 | `{n}-verifier.json` | the `review` verifier | The verifier's verdict per finding |
