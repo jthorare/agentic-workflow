@@ -150,7 +150,7 @@ Every GitHub function the owner uses in a PR review, with its v3 answer. "Ship" 
 | 9 | Linked issues | Linear chips exist. | Exists; `closes #N` chips later: Linear is the owner's tracker |
 | 10 | Labels, assignees | Read labels exist (`PullSnapshot.Labels`). Writes through `.` menu. | Ship R2b, R3b2 |
 | 11 | Milestone | The forge member ships with labels. No Sindri surface reads it. | Member R2b; UI later: nothing reads it |
-| 12 | Draft toggle | "Ready for review" and "Convert to draft" in `.`. Needs GraphQL `markPullRequestReadyForReview` and `convertPullRequestToDraft`. | Ship R2b, R3b2 |
+| 12 | Draft toggle | "Ready for review" and "Convert to draft" in `.`. Needs GraphQL `markPullRequestReadyForReview` and `convertPullRequestToDraft`. "Ready for review" is a person's own click and stays enabled. While the readiness decision holds, the menu row shows the first hold title beside it (`2026-12-16-pr-readiness-design.md` §6.5). | Ship R2b, R3b2 |
 | 13 | Conflicts state | `PullSnapshot.Mergeable` exists. The header shows "conflicts with <base>". The fix is "Start babysitter" (§3.9), not an in-app merge editor. | State R10a1; editor later: needs a checkout and a merge tool |
 | 14 | Update branch | `.` menu, REST `update-branch`. | Ship R2b, R3b2 |
 | 15 | CODEOWNERS | A file-header chip "owner: @x" read with `FileText` at the base. | Later: the owner knows the owners |
