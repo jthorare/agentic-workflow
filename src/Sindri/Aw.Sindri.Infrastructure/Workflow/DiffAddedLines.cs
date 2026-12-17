@@ -7,19 +7,30 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// <summary>
 /// Reads the added lines out of a zero-context unified diff made with <see cref="GitArgs"/>. A '--- ' or '+++ ' line is a file header only between a 'diff --git' line and that file's first '@@'; inside a hunk the
 /// old and new line counts of '@@ -a,b +c,d @@' say how many '-', '+' and ' ' lines are content, whatever text follows the first character (issue 5126). An added line it can't place in a file fails the
-/// parse, so a header shape it doesn't know never becomes a scan that passes (issue 5190).
+/// parse, so a header shape it doesn't know never becomes a scan that passes (issue 5190). So does a hunk that ends before every added line its header counts has come, and an added line outside every hunk: no
+/// added line is dropped while the parse succeeds.
 /// </summary>
 internal static class DiffAddedLines
 {
+    // What an error names in place of a file header when the diff gave none.
+    private const string NoHeader = "no '+++' line";
+
     /// <summary>
     /// The git arguments every Sindri reader of this parser runs, followed by the caller's own (issue 5123): the prefixes are pinned so 'diff.noprefix' or 'diff.mnemonicPrefix' can't change the headers, and no
     /// textconv or external driver rewrites the content the scan sees. '--text' gives the lines of a file git calls binary (a NUL byte, or the 'binary' or '-diff' attribute) and '--no-relative' keeps
-    /// 'diff.relative' from cutting the diff to the caller's subfolder and its paths to that folder (issue 5190).
+    /// 'diff.relative' from cutting the diff to the caller's subfolder and its paths to that folder (issue 5190). '--inter-hunk-context=0' keeps 'diff.interHunkContext' from fusing two hunks around the lines
+    /// between them, and 'diff.suppressBlankEmpty=false' keeps a blank context line one space long: with both keys set a hunk held an empty line the parser read as the hunk's end.
     /// </summary>
     internal static string[] GitArgs(params ReadOnlySpan<string> tail) =>
-        ["-c", "core.quotepath=false", "diff", "--no-color", "--unified=0", "--no-renames", "--no-ext-diff", "--no-textconv", "--text", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", .. tail];
+        [
+            "-c", "core.quotepath=false", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-color", "--unified=0", "--inter-hunk-context=0", "--no-renames", "--no-ext-diff", "--no-textconv", "--text",
+            "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", .. tail,
+        ];
 
-    /// <summary>The added lines of <paramref name="diff"/>, or <paramref name="unplaced"/> when an added line comes with no file header the parser can read.</summary>
+    /// <summary>
+    /// The added lines of <paramref name="diff"/>, or <paramref name="unplaced"/> when the parser can't account for one: an added line with no file header it can read, a hunk that ends with added lines still
+    /// to come, or an added line outside every hunk. The error names the diff line and the file header, never content.
+    /// </summary>
     internal static Result<IReadOnlyList<(string Path, int Line, string Text)>> Parse(string diff, ErrorDefinition unplaced)
     {
         ArgumentNullException.ThrowIfNull(diff);
@@ -34,13 +45,16 @@ internal static class DiffAddedLines
             {
                 reader.Structure(text);
             }
-            else if (reader.Unplaced)
+
+            if (reader.Fault is { } fault)
             {
-                return unplaced.With(string.Create(CultureInfo.InvariantCulture, $"diff line {number} adds a line with no file: the file header before it is missing or has a shape the parser doesn't read ({reader.Header ?? "no '+++' line"})"));
+                return unplaced.With(string.Create(CultureInfo.InvariantCulture, $"diff line {number} {fault}"));
             }
         }
 
-        return reader.Added;
+        return reader.Owed > 0
+            ? unplaced.With(string.Create(CultureInfo.InvariantCulture, $"the diff ends inside a hunk with {reader.Owed} added line(s) still to come ({reader.Header ?? NoHeader})"))
+            : reader.Added;
     }
 
     private sealed class Reader
@@ -53,8 +67,11 @@ internal static class DiffAddedLines
 
         internal List<(string Path, int Line, string Text)> Added { get; } = [];
 
-        // True once an added line arrived with no file to put it in.
-        internal bool Unplaced { get; private set; }
+        // What went wrong on the line just read, worded to follow 'diff line N'; null while every added line is accounted for. It never holds content.
+        internal string? Fault { get; private set; }
+
+        // The added lines the current hunk's header counts and that have not come yet.
+        internal int Owed => _newLeft;
 
         // The current file's '+++' line, or null before one.
         internal string? Header { get; private set; }
@@ -84,7 +101,13 @@ internal static class DiffAddedLines
                 case '\\':
                     return true;
                 default:
-                    _oldLeft = _newLeft = 0;   // a line the counts don't allow: the hunk is over, read the line as structure
+                    // A line the counts don't allow (an empty line, a header, a context line with one side used up): the hunk is over. Added lines it still owed would be dropped, so that fails the parse.
+                    if (_newLeft > 0)
+                    {
+                        Fault = string.Create(CultureInfo.InvariantCulture, $"ends a hunk with {_newLeft} added line(s) still to come ({Header ?? NoHeader})");
+                    }
+
+                    _oldLeft = _newLeft = 0;
                     return false;
             }
         }
@@ -94,7 +117,7 @@ internal static class DiffAddedLines
             _newLeft--;
             if (_path is null)
             {
-                Unplaced = true;
+                Fault = $"adds a line with no file: the file header before it is missing or has a shape the parser doesn't read ({Header ?? NoHeader})";
             }
             else
             {
@@ -121,6 +144,11 @@ internal static class DiffAddedLines
             {
                 _inHeader = false;
                 (_oldLeft, _line, _newLeft) = Hunk(text);
+            }
+            else if (text.StartsWith('+'))
+            {
+                // No header line but '+++ ' starts with '+', so this is an added line no hunk counts.
+                Fault = $"is an added line outside every hunk ({Header ?? NoHeader})";
             }
         }
     }

@@ -3,7 +3,11 @@ using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.Checks;
 
-/// <summary>The staged secret scan (SND-SCRUB-002): a line the scrubber would change holds a secret. A hit names the file and line, never the match.</summary>
+/// <summary>
+/// The staged secret scan (SND-SCRUB-002): a line the scrubber would change holds a secret. A hit names the file and line, never the match. A file is binary when one of its added lines holds a NUL byte;
+/// its lines go through the fixed-prefix rules only, so byte noise that reads like a URL with a password doesn't refuse a font or an image. What git or .gitattributes calls the file plays no part: a
+/// plain-text file marked 'binary' gets every rule.
+/// </summary>
 public static class SecretScan
 {
     /// <summary>The findings for the lines that hold a secret.</summary>
@@ -15,15 +19,16 @@ public static class SecretScan
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(finder);
+        var binary = lines.Where(static l => l.Text.Contains('\0', StringComparison.Ordinal)).Select(static l => l.Path).ToHashSet(StringComparer.Ordinal);
         return [.. lines
-            .Where(l => HoldsSecret(finder, l.Text))
+            .Where(l => HoldsSecret(finder, l.Text, binary.Contains(l.Path)))
             .Select(l => new RuleFinding(rule, string.Create(CultureInfo.InvariantCulture, $"a secret on an added line of {l.Path}:{l.Line} (remove it and rotate it; nothing is pushed)"), l.Path, l.Line))];
     }
 
     // A line is clean unless some hit could be a credential: only a secret-assignment to a *SECRET key whose value is shaped like a resource name is a pointer (#2644). A blocked scan fails closed.
-    private static bool HoldsSecret(ISecretFinder finder, string text)
+    private static bool HoldsSecret(ISecretFinder finder, string text, bool binary)
     {
-        var hits = finder.Find(text, out var complete);
+        var hits = binary ? finder.FindFixedPrefix(text, out var complete) : finder.Find(text, out complete);
         return !complete || hits.Any(static h => !(string.Equals(h.Rule, "secret-assignment", StringComparison.Ordinal) && ResourceName.KeyNamesASecret(h.Key) && ResourceName.Looks(h.Value)));
     }
 }

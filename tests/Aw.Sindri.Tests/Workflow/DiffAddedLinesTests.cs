@@ -198,6 +198,15 @@ public sealed class DiffAddedLinesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_last_hunk_with_every_added_line_and_a_no_newline_marker_parses_with_or_without_a_final_line_break()
+    {
+        var diff = string.Join('\n', "diff --git a/f.txt b/f.txt", "index 111..222 100644", "--- a/f.txt", "+++ b/f.txt", "@@ -1 +1,2 @@", "-old", "+one", "+two", "\\ No newline at end of file");
+
+        Assert.Equal([("f.txt", 1, "one"), ("f.txt", 2, "two")], Parse(diff));
+        Assert.Equal([("f.txt", 1, "one"), ("f.txt", 2, "two")], Parse(diff + "\n"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void An_added_line_after_its_hunk_is_full_fails_the_parse()
     {
         var diff = string.Join("\n", "diff --git a/f.txt b/f.txt", "index 111..222 100644", "--- a/f.txt", "+++ b/f.txt", "@@ -0,0 +1 @@", "+one", "+MADEUP");

@@ -16,6 +16,11 @@ public sealed class ScrubBinaryFileTests
     // Byte noise that reads like a URL with a user and a password before the host: the credentialed-url rule matches it. Built at run time so no scanner reads the source as a leak.
     private static readonly string _urlLikeNoise = string.Concat("q:", "//a:b", "@c");
 
+    // A made-up password assignment and a made-up GitHub-token-shaped string, built at run time for the same reason.
+    private static readonly string _passwordAssignment = string.Concat("pass", "word = \"", "abcdefghij0123456789xy", "\"");
+
+    private static readonly string _token = "ghp_" + new string('a', 36);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact, Trait("Lane", "integration")]
@@ -27,6 +32,46 @@ public sealed class ScrubBinaryFileTests
         var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: repo.Path), Token);
 
         Assert.False(done.IsError, done.IsError ? done.Error.Message : null);
+    }
+
+    // The file is plain text that .gitattributes marks binary: no NUL byte, so every rule still runs (issue 5190 case 2).
+    [Fact, Trait("Lane", "integration")]
+    public async Task Staged_refuses_a_password_assignment_in_a_plain_text_file_that_gitattributes_marks_binary()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Stage(repo, ".gitattributes", Encoding.ASCII.GetBytes("*.pem binary\n"));
+        await Stage(repo, "key.pem", Encoding.ASCII.GetBytes($"# notes\n{_passwordAssignment}\n"));
+
+        var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: repo.Path), Token);
+
+        Assert.True(done.IsError, "the scrub passed a password in a text file marked binary");
+        Assert.Equal("SND-SCRUB-002", done.Error.Code);
+        Assert.Contains("key.pem:2", done.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Staged_refuses_a_token_with_a_fixed_prefix_inside_a_binary_file()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Stage(repo, "blob.bin", [0, 1, 0, 0, (byte)'\n', 2, (byte)' ', .. Encoding.ASCII.GetBytes(_token), (byte)'\n', 0, 0, (byte)'\n']);
+
+        var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: repo.Path), Token);
+
+        Assert.True(done.IsError, "the scrub passed a token inside a binary file");
+        Assert.Equal("SND-SCRUB-002", done.Error.Code);
+        Assert.Contains("blob.bin:2", done.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_token, done.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Findings_keeps_every_rule_for_a_file_with_no_nul_byte_next_to_a_binary_one()
+    {
+        var finder = new RedactingSecretFinder(Redactor.Default);
+        AddedLine[] lines = [new("font.ttf", 1, "\0\0"), new("notes.txt", 1, _urlLikeNoise), new("notes.txt", 2, _passwordAssignment)];
+
+        var found = SecretScan.Findings("X-1", lines, finder);
+
+        Assert.Equal([("notes.txt", 1), ("notes.txt", 2)], found.Select(static f => (f.Path, f.Line)));
     }
 
     [Fact, Trait("Lane", "unit")]
