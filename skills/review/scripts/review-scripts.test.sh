@@ -157,6 +157,14 @@ printf '"src/auth/caf\\303\\251.py"\n' > "$G/q.stat"
 g8="$(bash "$HERE/size-gate.sh" --diffstat "$G/q.stat" --patch "$G/q.patch")"
 expect "quoted path counts its lines" "$g8" "changed_lines=900"
 
+# Case-blind path risk (#5193): bash 3.2 has no ${path,,}, so size-gate matches paths under nocasematch.
+# Only the paths say auth and money here; no added line holds a risk word.
+printf '3\t0\tsrc/Billing/Invoice.cs\n3\t0\tSRC/AUTH/Login.CS\n' > "$G/uc.stat"
+{ hunk src/Billing/Invoice.cs 3; hunk SRC/AUTH/Login.CS 3; } > "$G/uc.patch"
+g9="$(bash "$HERE/size-gate.sh" --diffstat "$G/uc.stat" --patch "$G/uc.patch")"
+expect "upper-case billing and auth paths are risky" "$g9" "risky=true"
+expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=auth,money"
+
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
 mkdir -p src/pay .agents/rules docs

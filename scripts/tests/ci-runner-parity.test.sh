@@ -426,6 +426,10 @@ if [ -n "$hits" ]; then bad "BSD touch has no -d 'N minutes ago' in any suite (a
 else ok "BSD touch has no -d 'N minutes ago' in any suite (add a touch -t fallback)"; fi
 # 5c. BSD wc pads its count ("       1"), so "$(wc -l <f)" = 1 is false there (skill-evals: "calls: alpha-natural-1").
 scan "BSD wc pads counts: compare \$(wc ...) as a string only after tr -d ' '" 'wc -[lcw][^|)]*\)" *(!=|=) '
+# 5f (#5193). bash 3.2 has no associative arrays (size-gate.sh:40 on the runner: "declare: -A: invalid option", so
+#     review-scripts.test.sh exited 2) and no case-changing expansions (${var,,} / ${var^^}: "bad substitution").
+scan "bash 3.2 has no associative arrays (declare -A / local -A)" '(^|[;&|[:space:]])(declare|local|typeset)[[:space:]]+-[A-Za-z]*A[A-Za-z]*[[:space:]]+[A-Za-z_]'
+scan "bash 3.2 has no \${var,,} or \${var^^} (lowercase through tr instead)" '\$\{[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?(,,?|\^\^?)\}'
 # 5d. macOS /tmp is a symlink to /private/tmp, and the stub claude runs under env -i, so its $PWD is the physical path:
 #     skill-evals' /tmp roots must be taken through pwd -P ("claude cwd"). 4b moves only TMPDIR, which they ignore.
 hits="$(cd "$ROOT" && grep -nE 'mktemp -d /tmp/' scripts/tests/skill-evals.test.sh | grep -v 'pwd -P')"
