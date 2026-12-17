@@ -137,6 +137,19 @@ public sealed class LinearWriteClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Replying_sends_the_parent_id_and_a_parent_that_is_not_on_the_issue_is_refused()
+    {
+        var parent = ExternalId.From(_linear.Comments.Single().Id);
+        var clientId = NewClientId();
+
+        var view = (await _client.ReplyComment(_settings, IssueId, new LinearReplyDraft(parent, "Agreed", clientId), Ct)).Value;
+
+        Assert.Equal(IssueId, view.Id);
+        Assert.Contains(_linear.Comments, c => c.Id == clientId.Value && c.Body == "Agreed");
+        Assert.True((await _client.ReplyComment(_settings, IssueId, new LinearReplyDraft(ExternalId.From("no-such-comment"), "x", NewClientId()), Ct)).IsError);
+    }
+
+    [Fact]
     public async Task Editing_a_comment_replaces_its_text_and_answers_its_issue()
     {
         var comment = _linear.Comments.Single();

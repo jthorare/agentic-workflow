@@ -11352,6 +11352,8 @@ Aw.Context.Core.Linear.LinearCommentRow.Id.init -> void
 Aw.Context.Core.Linear.LinearCommentRow.LinearCommentRow(Aw.Context.Core.Sources.ExternalId Id, Aw.Context.Core.Sources.ExternalId? AuthorId, System.DateTimeOffset CreatedAt, string! Body, bool Sindri) -> void
 Aw.Context.Core.Linear.LinearCommentRow.Sindri.get -> bool
 Aw.Context.Core.Linear.LinearCommentRow.Sindri.init -> void
+Aw.Context.Core.Linear.LinearCommentRow.ParentId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearCommentRow.ParentId.init -> void
 Aw.Context.Core.Linear.LinearIssueFields
 Aw.Context.Core.Linear.LinearIssueFields.AssigneeId.get -> Aw.Context.Core.Sources.ExternalId?
 Aw.Context.Core.Linear.LinearIssueFields.AssigneeId.init -> void
@@ -12689,3 +12691,52 @@ Aw.Context.Core.Map.MapText.Anchors.get -> Aw.Context.Core.Graph.AnchorScrub!
 Aw.Context.Core.Records.IRecordStore.DueForReread(Aw.Context.Core.Sources.SourceId source, System.DateTimeOffset staleBefore, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>!>!>
 virtual Aw.Context.Core.Sync.RecordFeed.Reread(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.RecordKey, string!>! knownHeads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Context.Core.Sync.RecordReread!>
 Aw.Context.Core.Sync.SourceProgress.NeedsRecovery() -> bool
+Aw.Context.Core.Linear.ILinearProjectUpdates
+Aw.Context.Core.Linear.ILinearProjectUpdates.Fetch(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!>!>
+Aw.Context.Core.Linear.ILinearProjectUpdateStore
+Aw.Context.Core.Linear.ILinearProjectUpdateStore.ForProject(Aw.Context.Core.Sources.ExternalId projectId, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!>!>
+Aw.Context.Core.Linear.ILinearProjectUpdateStore.Put(Aw.Context.Core.Linear.LinearProjectUpdateRow! update, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Context.Core.Linear.LinearProjectUpdateRow
+Aw.Context.Core.Linear.LinearProjectUpdateRow.AuthorId.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearProjectUpdateRow.AuthorId.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Body.get -> string!
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Body.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateRow.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectUpdateRow!
+Aw.Context.Core.Linear.LinearProjectUpdateRow.CreatedAt.get -> System.DateTimeOffset
+Aw.Context.Core.Linear.LinearProjectUpdateRow.CreatedAt.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out Aw.Context.Core.Sources.ExternalId ProjectId, out string! Health, out string! Body, out Aw.Context.Core.Sources.ExternalId AuthorId, out System.DateTimeOffset CreatedAt) -> void
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Equals(Aw.Context.Core.Linear.LinearProjectUpdateRow? other) -> bool
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Health.get -> string!
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Health.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearProjectUpdateRow.Id.init -> void
+Aw.Context.Core.Linear.LinearProjectUpdateRow.LinearProjectUpdateRow(Aw.Context.Core.Sources.ExternalId Id, Aw.Context.Core.Sources.ExternalId ProjectId, string! Health, string! Body, Aw.Context.Core.Sources.ExternalId AuthorId, System.DateTimeOffset CreatedAt) -> void
+Aw.Context.Core.Linear.LinearProjectUpdateRow.ProjectId.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearProjectUpdateRow.ProjectId.init -> void
+override Aw.Context.Core.Linear.LinearProjectUpdateRow.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectUpdateRow.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectUpdateRow.ToString() -> string!
+static Aw.Context.Core.Linear.LinearProjectUpdateRow.operator !=(Aw.Context.Core.Linear.LinearProjectUpdateRow? left, Aw.Context.Core.Linear.LinearProjectUpdateRow? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectUpdateRow.operator ==(Aw.Context.Core.Linear.LinearProjectUpdateRow? left, Aw.Context.Core.Linear.LinearProjectUpdateRow? right) -> bool
+Aw.Context.Core.Facade.IContextLinearWrites.Reply(Aw.Context.Core.Linear.LinearIssueKey! key, Aw.Context.Core.Linear.LinearReplyDraft! reply, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearWriteOutcome!>!>
+Aw.Context.Core.Linear.ILinearWrites.ReplyComment(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId issueId, Aw.Context.Core.Linear.LinearReplyDraft! reply, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearIssueView!>!>
+Aw.Context.Core.Linear.LinearReplyDraft
+Aw.Context.Core.Linear.LinearReplyDraft.Body.get -> string!
+Aw.Context.Core.Linear.LinearReplyDraft.Body.init -> void
+Aw.Context.Core.Linear.LinearReplyDraft.ClientId.get -> Aw.Context.Core.Linear.LinearClientId!
+Aw.Context.Core.Linear.LinearReplyDraft.ClientId.init -> void
+Aw.Context.Core.Linear.LinearReplyDraft.<Clone>$() -> Aw.Context.Core.Linear.LinearReplyDraft!
+Aw.Context.Core.Linear.LinearReplyDraft.Deconstruct(out Aw.Context.Core.Sources.ExternalId ParentId, out string! Body, out Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+Aw.Context.Core.Linear.LinearReplyDraft.Equals(Aw.Context.Core.Linear.LinearReplyDraft? other) -> bool
+Aw.Context.Core.Linear.LinearReplyDraft.LinearReplyDraft(Aw.Context.Core.Sources.ExternalId ParentId, string! Body, Aw.Context.Core.Linear.LinearClientId! ClientId) -> void
+Aw.Context.Core.Linear.LinearReplyDraft.ParentId.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearReplyDraft.ParentId.init -> void
+override Aw.Context.Core.Linear.LinearReplyDraft.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearReplyDraft.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearReplyDraft.ToString() -> string!
+static Aw.Context.Core.Linear.LinearReplyDraft.operator !=(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
+static Aw.Context.Core.Linear.LinearReplyDraft.operator ==(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.init -> void
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.get -> Aw.Context.Core.Sources.RecordKey?
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.init -> void

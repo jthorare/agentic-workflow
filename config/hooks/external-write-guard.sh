@@ -46,6 +46,7 @@ deny() {
 
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || { failopen empty-input; allow; }
+command -v jq > /dev/null 2>&1 || { failopen jq-missing; allow; }
 
 TOOL_NAME="$(printf '%s' "$INPUT" | jq -r '.tool_name // empty')"
 COMMAND="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')"

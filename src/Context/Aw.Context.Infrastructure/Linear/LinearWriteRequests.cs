@@ -52,8 +52,12 @@ internal static class LinearWriteRequests
         return Request(IssueUpdate, new JsonObject { ["id"] = issueId.Value, ["input"] = input });
     }
 
-    public static LinearRequest CreateComment(ExternalId issueId, string body, LinearClientId clientId) =>
-        Request(CommentCreate, new JsonObject { ["input"] = new JsonObject { ["id"] = clientId.Value, ["issueId"] = issueId.Value, ["body"] = body } });
+    public static LinearRequest CreateComment(ExternalId issueId, string body, LinearClientId clientId, ExternalId? parentId = null)
+    {
+        JsonObject input = new() { ["id"] = clientId.Value, ["issueId"] = issueId.Value, ["body"] = body };
+        Put(input, "parentId", parentId?.Value);
+        return Request(CommentCreate, new JsonObject { ["input"] = input });
+    }
 
     public static LinearRequest UpdateComment(ExternalId commentId, string body) =>
         Request(CommentUpdate, new JsonObject { ["id"] = commentId.Value, ["input"] = new JsonObject { ["body"] = body } });

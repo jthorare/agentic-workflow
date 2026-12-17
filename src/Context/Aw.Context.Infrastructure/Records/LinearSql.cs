@@ -14,7 +14,7 @@ internal static class LinearSql
     internal const string StoredDescription = "SELECT coalesce(description, '') FROM linear_issue WHERE key = @key";
 
     internal const string StoredComments =
-        "SELECT id, author_id, created_at, body, sindri FROM linear_comment WHERE issue_key = @key ORDER BY created_at DESC, id ASC";
+        "SELECT id, author_id, created_at, body, sindri, parent_id FROM linear_comment WHERE issue_key = @key ORDER BY created_at DESC, id ASC";
 
     internal const string UpsertIssue =
         "INSERT INTO linear_issue (key, team_id, identifier, state_id, state_name, state_type, assignee_id, priority, estimate, cycle_id, project_id, parent_id, labels, due_date, sort_order, updated_at, description) " +
@@ -26,8 +26,8 @@ internal static class LinearSql
     internal const string DeleteComments = "DELETE FROM linear_comment WHERE issue_key = @key";
 
     internal const string InsertComment =
-        "INSERT INTO linear_comment (id, issue_key, author_id, created_at, body, sindri) VALUES (@id, @key, @author, @created, @body, @sindri) " +
-        "ON CONFLICT (id) DO UPDATE SET issue_key = excluded.issue_key, author_id = excluded.author_id, created_at = excluded.created_at, body = excluded.body, sindri = excluded.sindri";
+        "INSERT INTO linear_comment (id, issue_key, author_id, created_at, body, sindri, parent_id) VALUES (@id, @key, @author, @created, @body, @sindri, @parent) " +
+        "ON CONFLICT (id) DO UPDATE SET issue_key = excluded.issue_key, author_id = excluded.author_id, created_at = excluded.created_at, body = excluded.body, sindri = excluded.sindri, parent_id = excluded.parent_id";
 
     internal const string InsertChange = "INSERT INTO linear_issue_change (issue_key, field, \"old\", \"new\", at, via, old_name, new_name) VALUES (@key, @field, @old, @new, @at, @via, @oldName, @newName)";
 
@@ -71,13 +71,13 @@ internal static class LinearSql
 
     /// <summary>An issue's newest @limit comments past a tombstone, newest first.</summary>
     internal const string IssueCommentsEvenIfRemoved =
-        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
+        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri, c.parent_id FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
         "WHERE c.issue_key = @key AND " + VisibleEvenIfRemoved + " ORDER BY c.created_at DESC, c.id ASC LIMIT @limit";
 
     internal const string GetIssue = "SELECT " + IssueColumns + " FROM linear_issue i JOIN source_record r ON r.key = i.key WHERE i.key = @key AND " + Visible;
 
     internal const string IssueComments =
-        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
+        "SELECT c.id, c.author_id, c.created_at, c.body, c.sindri, c.parent_id FROM linear_comment c JOIN source_record r ON r.key = c.issue_key " +
         "WHERE c.issue_key = @key AND " + Visible + " ORDER BY c.created_at DESC, c.id ASC";
 
     /// <summary>Assignments to the viewer that a sync saw (the owner's own save is not news to them), and state moves a sync saw on issues assigned to them, after a marker.</summary>

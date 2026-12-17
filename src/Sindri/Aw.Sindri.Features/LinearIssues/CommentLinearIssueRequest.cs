@@ -6,4 +6,5 @@ namespace Aw.Sindri.Features.LinearIssues;
 /// <param name="Key">The issue's key, 'ENG-12'.</param>
 /// <param name="ClientId">The app's uuid, made at the box's first character; a retry sends the same one, so the comment is never posted twice.</param>
 /// <param name="Body">The comment as markdown, 1 to 65,536 characters.</param>
-internal sealed record CommentLinearIssueRequest(string Key, string ClientId, string Body) : ICommand<CommentLinearIssueResponse>;
+/// <param name="ParentId">The Linear id of the comment this one answers (a reply in its thread; boards spec D5); null for a top-level comment.</param>
+internal sealed record CommentLinearIssueRequest(string Key, string ClientId, string Body, string? ParentId = null) : ICommand<CommentLinearIssueResponse>;

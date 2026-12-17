@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+  "title": "SND-BOARD-409",
+  "status": 409,
+  "detail": "A board named 'Sprint 12' already exists for every repo (sindri board list shows them). Pick another name.",
+  "traceId": "<trace>"
+}

@@ -21,8 +21,8 @@ public sealed class LinearIssueSideTests
 
     private static LinearIssue Bare() => new("issue-2", "ENG-13", "Nothing set", _at);
 
-    private static LinearComment Comment(string id, string body, int minute, string? author = "user-ada") =>
-        new(id, body, _at.AddMinutes(minute), author is null ? null : new LinearNamed(author, "Name of " + author));
+    private static LinearComment Comment(string id, string body, int minute, string? author = "user-ada", string? parent = null) =>
+        new(id, body, _at.AddMinutes(minute), author is null ? null : new LinearNamed(author, "Name of " + author), parent is null ? null : new LinearNamed(parent));
 
     private static LinearIssue WithComments(params LinearComment[] comments) =>
         Bare() with { Comments = new LinearConnection<LinearComment>(comments) };
@@ -77,6 +77,15 @@ public sealed class LinearIssueSideTests
 
         var row = Assert.Single(side.Comments);
         Assert.Equal(new LinearCommentRow(ExternalId.From("c1"), ExternalId.From("user-ada"), _at.AddMinutes(3), "first", Sindri: false), row);
+    }
+
+    [Fact]
+    public void A_reply_keeps_the_id_of_the_comment_it_answers_and_a_top_level_comment_has_none()
+    {
+        var rows = LinearIssueItem.Side(WithComments(Comment("c1", "first", 1), Comment("c2", "reply", 2, parent: "c1"))).Comments;
+
+        Assert.Equal("c1", rows.Single(static r => r.Id.Value == "c2").ParentId?.Value);
+        Assert.Null(rows.Single(static r => r.Id.Value == "c1").ParentId);
     }
 
     [Fact]
@@ -179,7 +188,7 @@ public sealed class LinearIssueSideTests
     {
         var item = LinearIssueItem.Of(Bare(), []);
 
-        Assert.Equal("2026-11-01T09:00:00.0000000Z;f3", item.Version.Value);
+        Assert.Equal("2026-11-01T09:00:00.0000000Z;f4", item.Version.Value);
     }
 
     [Fact]
