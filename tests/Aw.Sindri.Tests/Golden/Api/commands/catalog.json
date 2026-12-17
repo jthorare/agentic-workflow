@@ -2243,6 +2243,23 @@
       "confirm": null
     },
     {
+      "action": "SkillPush",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workflows/{slug}/skill-push",
+      "cli": "sindri wf skill-push <slug> <node> <action> [--digest <digest>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SkipSetupStep",
       "class": "desk",
       "allowedCallers": [

@@ -47,7 +47,8 @@ public static class Authorization
     {
         ArgumentNullException.ThrowIfNull(row);
         var who = WhoIs(caller);
-        var allowed = (Allowed(actionClass) & who) != Who.None || Granted(actionClass, caller, row);
+        var allowed = (!row.HumanOnly || caller?.Class == CallerClass.Human)
+            && ((Allowed(actionClass) & who) != Who.None || Granted(actionClass, caller, row));
         return new AuthorizationDecision(caller?.Actor ?? "none", allowed ? null : Refusal(row));
     }
 
@@ -70,7 +71,8 @@ public static class Authorization
     public static IReadOnlyList<string> CallersFor(CommandRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return CallersFor(row.Class, row.ServiceGrants);
+        var callers = CallersFor(row.Class, row.ServiceGrants);
+        return row.HumanOnly ? [.. callers.Where(static name => string.Equals(name, HumanAtTerminal, StringComparison.Ordinal) || string.Equals(name, HumanInApp, StringComparison.Ordinal))] : callers;
     }
 
     private static Who Allowed(ActionClass actionClass) => _table.GetValueOrDefault(actionClass, Who.None);

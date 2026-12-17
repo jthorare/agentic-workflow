@@ -167,6 +167,7 @@ internal sealed class LedgerDatabase : IDisposable
 
     /// <summary>The first migration with 'workflow_run.token_budget' (#4550); the frozen-budget store reads and writes it, and a file from before it answers "not recorded".</summary>
     internal const int RunTokenBudgetVersion = 25;
+    internal const int SkillPushVersion = 26;
 
     private static IReadOnlyList<Migration> LoadMigrations()
     {

@@ -10,6 +10,7 @@ using Aw.Sindri.Features.DeleteWorkflow;
 using Aw.Sindri.Features.PauseWorkflow;
 using Aw.Sindri.Features.PinWorkflowOutput;
 using Aw.Sindri.Features.ReplaceWorkflow;
+using Aw.Sindri.Features.SkillPush;
 using Aw.Sindri.Features.TestWorkflow;
 using Aw.Sindri.Features.ValidateWorkflow;
 
@@ -28,6 +29,7 @@ internal static class WorkflowWriteEndpoints
         MapOps(group);
         MapReplace(group);
         MapActivate(group);
+        MapSkillPush(group);
         MapPause(group);
         MapDelete(group);
         MapTest(group);
@@ -102,6 +104,20 @@ internal static class WorkflowWriteEndpoints
             return parsed.IsError
                 ? ((Result<ActivateWorkflowResponse>)parsed.Error).ToHttpResult()
                 : (await service.Handle(new ActivateWorkflowRequest(parsed.Value, body?.Revision, By(callers), body?.IfLatest == true, body?.UntestedOk == true), ct).ConfigureAwait(false)).ToHttpResult();
+        });
+    }
+
+    private static void MapSkillPush(RouteGroupBuilder group)
+    {
+        _ = group.MapPost("/workflows/{slug}/skill-push", static async (string slug, SkillPushBody? body, IService<SkillPushRequest, SkillPushResponse> service, CancellationToken ct) =>
+        {
+            var parsed = WorkflowReadEndpoints.Slug(slug);
+            if (parsed.IsError || body?.Node is not { } node || body.Action is not { } action)
+            {
+                return ((Result<SkillPushResponse>)(parsed.IsError ? parsed.Error : SindriErrors.InvalidInput.With("send node and action for skill push approval"))).ToHttpResult();
+            }
+
+            return (await service.Handle(new SkillPushRequest(parsed.Value, node, action, body.Digest), ct).ConfigureAwait(false)).ToHttpResult();
         });
     }
 

@@ -49,5 +49,18 @@ public sealed class LaunchedSessionAuthorizationTests
     public void The_command_list_shows_a_human_and_a_session_for_the_agent_node_rows(string action) =>
         Assert.Equal(["human+terminal", "human", "session"], Authorization.CallersFor(Row(action)));
 
+    [Fact, Trait("Lane", "unit")]
+    public void Only_humans_can_approve_a_skill_push()
+    {
+        var row = Row("SkillPush");
+
+        Assert.Equal(["human+terminal", "human"], Authorization.CallersFor(row));
+        Assert.True(Authorization.Decide(row.Class, A.Caller().Human().Build(), row).Allowed);
+        Assert.True(Authorization.Decide(row.Class, A.Caller().AtTerminal().Build(), row).Allowed);
+        Assert.False(Authorization.Decide(row.Class, A.Caller().Session().Build(), row).Allowed);
+        Assert.False(Authorization.Decide(row.Class, A.Caller().Launched().Build(), row).Allowed);
+        Assert.False(Authorization.Decide(row.Class, A.Caller().Service("setup").Build(), row).Allowed);
+    }
+
     private static CommandRow Row(string action) => _catalog.Rows.Single(r => string.Equals(r.Action.Value, action, StringComparison.Ordinal));
 }

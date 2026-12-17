@@ -54,7 +54,7 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public TimeSpan? StepTimeout { get; init; }
 
-    /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7). Nothing sets it yet. Never serialized.</summary>
+    /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool GithubPushApproved { get; init; }
 }

@@ -7,6 +7,7 @@ using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
 
@@ -54,6 +55,57 @@ public sealed class SqliteWorkflowStoreContractTests : WorkflowStoreContract, ID
         var loser = Expect.Only(results.Where(static r => r.IsError).ToList());
         Expect.Equal(SindriErrors.GraphStaleRevision.Code, loser.Error.Code);
         Expect.Equal(2, (await store.Get(id, ct)).Value.LatestRevision);
+    }
+
+    /// <summary>A grant applies to exactly one active target, survives a reopen, and disappears on revocation.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task Skill_push_tracks_revision_node_repo_and_folder()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var workflows = Create();
+        var store = (ISkillPushStore)workflows;
+        var id = WorkflowId.From("WF-00000000000000000000000000000001");
+        var first = (await workflows.Create(id, WorkflowSlug.From("push"), Spec("one"), "owner", ct)).Value;
+        _ = (await workflows.Activate(id, 1, ct)).Value;
+        Assert.False((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);
+        Assert.Equal(0, (await store.Grant(first with { SpecHash = "wrong" }, "fix", "web", "sha", ct)).Value);
+        Assert.Equal(1, (await store.Grant(first, "fix", "web", "sha", ct)).Value);
+        store = (ISkillPushStore)Create();
+        Assert.True((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);
+        Assert.False((await store.Approved((id, 1), "other", "web", "sha", ct)).Value);
+        Assert.False((await store.Approved((id, 1), "fix", "elsewhere", "sha", ct)).Value);
+        Assert.False((await store.Approved((id, 1), "fix", "web", "changed", ct)).Value);
+        _ = (await workflows.Save(id, 1, Spec("two"), "owner", ct)).Value;
+        _ = (await workflows.Activate(id, 2, ct)).Value;
+        Assert.False((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);
+        Assert.False((await store.Approved((id, 2), "fix", "web", "sha", ct)).Value);
+        _ = (await workflows.Activate(id, 1, ct)).Value;
+        Assert.Equal(1, (await store.Revoke(id, "fix", ct)).Value);
+        Assert.False((await store.Approved((id, 1), "fix", "web", "sha", ct)).Value);
+    }
+
+    /// <summary>Files beneath the skill count, including helper scripts. An old loaded SKILL.md cannot be granted.</summary>
+    [Fact]
+    public void Skill_push_detects_nested_script_changes()
+    {
+        var store = (ISkillPushStore)Create();
+        var folder = Path.Combine(_home.Path, "skill");
+        _ = Directory.CreateDirectory(Path.Combine(folder, "scripts"));
+        var path = Path.Combine(folder, "block.yaml");
+        File.WriteAllText(path, "block");
+        var markdown = Path.Combine(folder, "SKILL.md");
+        File.WriteAllText(markdown, "initial");
+        var block = new SkillBlocksStub(SkillFixtures.BugFixOrchestrator).Loaded[0] with
+        {
+            Path = path,
+            SkillMdSha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(markdown))),
+        };
+        var before = store.FolderSha(block).Value;
+        File.WriteAllText(Path.Combine(folder, "scripts", "test.sh"), "changed");
+        Assert.NotEqual(before, store.FolderSha(block).Value);
+        File.WriteAllText(markdown, "changed");
+        Assert.True(store.FolderSha(block).IsError);
     }
 
     private static GraphSpec Spec(string name) =>

@@ -34,8 +34,24 @@ blocks:
   exist and hold no newline.
 - **Fact keys** are derived, `fact:<block id in camelCase><Output capitalised>`: `fact:reviewFindings`,
   `fact:bugFixOrchestratorPr`. They must be unique across all manifests and at most 64 characters.
-- **`pushes: true`** pins the skill folder's hash: editing any file in it needs a re-approval before the run finishes
-  that block.
+- **`pushes: true`** requests GitHub access. A changed skill folder requires fresh approval for subsequent launches.
+
+## Approve a push
+
+Only a human can preview, grant or revoke access. Use the node ID in the active workflow revision.
+Check the skill, repository, revision, spec hash and folder hash in the preview before copying its digest.
+The GitHub API can act on any branch the agent App permits. The [pre-push hook](sindri-sandbox.md) limits Git pushes only.
+
+```sh
+sindri wf skill-push <slug> <node> preview
+sindri wf skill-push <slug> <node> grant --digest <digest-from-preview>
+sindri wf skill-push <slug> <node> revoke
+```
+
+Each command accepts `--json`. The API uses `POST /sindri/workflows/{slug}/skill-push` with
+`{"node":"fix","action":"preview"}`. For `grant`, include the preview's `digest`.
+If the target changes, inspect a fresh preview. Only matching live launches can use the grant.
+Revocation clears every revision for this workflow and node. It does not withdraw credentials already issued to running sessions.
 
 ## The `aw-result` block
 
