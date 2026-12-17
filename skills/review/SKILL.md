@@ -91,7 +91,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh gate-slug.sh gate-reopen.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -286,7 +286,7 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    R="$AW_DIR/reviews"
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
      | if .lens_id then "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
-   addressed="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p and .addressed == true) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   addressed="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p and (.addressed == true or .stale == true)) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
    gate_ids="$(bash "$S/gate-slug.sh" ids)"
@@ -308,6 +308,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      finding on that exact line. A live or new finding 1 to 3 lines away gets its own id, and `postReview` posts it.
      So `postReview` posts a rejected finding a second time when a lens flags it 1 line away. That is the choice: the old
      id could hide a live finding behind its `addressed` flag.
+   - `--addressed` also lists the ids with `stale: true`. Step 8 sets that flag on an open finding that a `full` run did
+     not find again. Most of them were fixed by hand. Such an id goes back only to a finding on its exact line. It then
+     keeps its thread, and a new finding next to it gets its own id.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
@@ -334,6 +337,20 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      `finding-id.sh` like any lens id. With `path: null`, the id is the line `bash "$S/gate-slug.sh" id <gate> <slug>`
      prints (`proof-no-real-run`, `perf-no-baseline`): the gate prefix keeps two path-less gate findings apart, so
      they never share an evidence file. A `from_index` finding is the exception below.
+   - When `{number}.json` exists, check the near pairs once the calls for every finding on a `path` are done. The
+     author can have fixed a saved finding by hand, in another file. Its entry is still open, so a new finding up to 3
+     lines away gets its id. Pass the ids the script printed for that `path`, each with the line of its finding
+     (`<id>@` for none):
+     ```bash
+     bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>
+     ```
+     It prints one JSON line per open saved finding whose id went to a finding on another line, with the saved
+     `summary` and `body`. No output: go on. Otherwise compare each saved text with the new finding's title and body:
+     - **The same problem:** keep the id. When in doubt, it is the same problem if the saved text names the same symbol
+       or statement as the new one, and a different problem if not.
+     - **A different problem:** add the saved id behind `$addressed`. Then run the `finding-id.sh` calls for that `path`
+       again, in the same order. Leave the ids of the first pass out of `--seen`, and use the new answer for every
+       finding of the `path`. Run `near-pairs.sh` again on the new ids, until each pair it prints is the same problem.
    - A gate finding with a `path` then gets its closed id back. A fix often edits the flagged line, and `finding-id.sh`
      gives the finding a new id then, so Step 8 rule 4 would find no closed entry for it. When `{number}.json` exists,
      first finish the calls above for every finding on that `path`. Then run this once per gate and slug, with those
@@ -428,7 +445,7 @@ total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
-   `lens_id`, and drops `line_gone`: it has a live line again. It takes the new finding's `gate`. It keeps `addressed`, `posted_comment_id`,
+   `lens_id`, and drops `line_gone` and `stale`: it has a live line again. It takes the new finding's `gate`. It keeps `addressed`, `posted_comment_id`,
    `thread_id`, `fix_commit`, `closed_head_sha`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
@@ -452,6 +469,11 @@ total finding count. Then carry old findings over:
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.
+
+In `full` mode the lenses read every line again. So a carried finding with a `path` and `addressed: false` whose `id`
+no finding of this run got in Step 7 gets `stale: true`. An `id` that went to a finding the cap of 8 cut is not stale.
+The entry stays open, and `/addressReview` still lists it. Set no flag when a lens output is missing: that lens may
+have raised the finding. `incremental` and `unchanged` never set the flag, and they keep one that is there.
 
 Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
 modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save

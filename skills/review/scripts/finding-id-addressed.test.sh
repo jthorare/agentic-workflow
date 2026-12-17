@@ -283,8 +283,9 @@ want "near pairs, an entry and a finding with no line" "$(near "$T/noline.json" 
 jq '.commit_sha = "0123456789abcdef0123456789abcdef01234567"' "$T/open.json" >"$T/lost.json"
 want "near pairs, a lost commit" "$(near "$T/lost.json" "$K3" s20@22 s23@26)" "s23 25>26"
 for args in "$T/none.json $K2 a s23@26" "$T/open.json $K2 a" "$T/open.json $K2 a s23" "$T/open.json $K2 a s23@x"; do
+  rc=0
   # shellcheck disable=SC2086 # args is a list of words
-  rc=0; (cd "$k" && bash "$HERE/near-pairs.sh" $args >/dev/null 2>&1) || rc=$?
+  (cd "$k" && bash "$HERE/near-pairs.sh" $args >/dev/null 2>&1) || rc=$?
   want "near pairs usage, ${args#"$T/"}" "$rc" 2
 done
 

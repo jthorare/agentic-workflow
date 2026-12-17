@@ -41,9 +41,11 @@
 #   and `-` (`ID=LENS@-`) for a carried finding whose line a fix removed (`line_gone: true`). A `-` entry is taken:
 #   no rule pairs it with a finding or prints its id. So a fixed finding that comes back gets a new id and is posted
 #   again, and no other finding inherits its thread.
-#   Each --addressed ID is a SAVED_ID whose finding the state file holds as `addressed: true`: it was fixed, rejected,
-#   answered or closed as n/a. A fix made in another file, or on other lines, leaves the entry's line in place, and so
-#   does a close with no change. So the entry has a real LINE. It pairs only with a finding on that exact line, never
+#   Each --addressed ID is a closed or stale SAVED_ID. Closed: the state file holds its finding as `addressed: true`, so
+#   it was fixed, rejected, answered or closed as n/a. Stale: the finding is open with `stale: true`, because the last
+#   full review did not find it again (#5298). All that this header says about an addressed entry holds for a stale one.
+#   A fix made in another file, or on other lines, leaves the entry's line in place, and so does a close with no change.
+#   So the entry has a real LINE. It pairs only with a finding on that exact line, never
 #   with one up to 3 lines away. So a live finding or a new finding next to it can't take its id, its thread and its
 #   `addressed` flag (#5173). The exact line is the line the diff moved it to. In the vote of rule 2a it is LINE plus
 #   the winning shift. Without --run it is LINE. A finding on the exact line is the closed one flagged again, and it
