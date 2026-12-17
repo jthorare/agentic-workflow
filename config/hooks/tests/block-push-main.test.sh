@@ -6,6 +6,8 @@
 #    command, the payload's `.cwd`, then the hook's own directory. git's options before `push` don't hide the push.
 # 4. Review nits of #5005 (#5016): `popd`, `cd`'s flags and a bare `cd`, `$HOME` with no path, `--git-dir`,
 #    `--attr-source`, and what a variable the hook can't resolve does.
+# 5. #5129: HEAD and bare pushes, refspec destinations, bash -c / eval, a backslash in a word, redirects, an && at a
+#    line end, wrappers. Not covered (contrived, listed in the PR): a CDPATH-resolved cd, a symlink made in the same command.
 # Runs in a temp git repo; never touches $HOME.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
