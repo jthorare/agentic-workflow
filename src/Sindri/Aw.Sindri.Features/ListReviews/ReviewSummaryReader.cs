@@ -172,7 +172,8 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         // returns true only for the first refusal of a repo in this pass
         internal bool Failed(Error error, string repo)
         {
-            if (error.Code == SindriErrors.ForgeRepoRefused.Code)
+            // SSO (SND-FORGE-006) is the repo's organization turning the token away: the same reach as a repo refusal
+            if (error.Code == SindriErrors.ForgeRepoRefused.Code || error.Code == SindriErrors.ForgeSsoRequired.Code)
             {
                 return _refusedRepos.TryAdd(repo, value: true);
             }

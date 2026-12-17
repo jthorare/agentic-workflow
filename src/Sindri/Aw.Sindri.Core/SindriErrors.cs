@@ -254,6 +254,9 @@ public static partial class SindriErrors
     /// <summary>SND-FORGE-005: the forge refused this request for one repo (an HTTP 403 that is not a rate limit); the credential is fine and other repos can still be read.</summary>
     public static readonly ErrorDefinition ForgeRepoRefused = new("SND-FORGE-005", ErrorKind.Forbidden, "The forge refused this request for the repo");
 
+    /// <summary>SND-FORGE-006: the forge answered that the repo's organization has not authorized this token for SAML SSO (AW-FORGE-010). The token is good and other organizations' repos can still be read; a new sign-in changes nothing.</summary>
+    public static readonly ErrorDefinition ForgeSsoRequired = new("SND-FORGE-006", ErrorKind.Forbidden, "The organization needs this token authorized for SSO");
+
     /// <summary>SND-ENGINE-001: the Temporal server, or the SDK call to it, didn't answer (API spec §3.8, E-30).</summary>
     public static readonly ErrorDefinition EngineUnavailable = new("SND-ENGINE-001", ErrorKind.Unavailable, "The Temporal server didn't answer (fix: sindri doctor; sindri serve starts the dev server)");
 
@@ -274,7 +277,7 @@ public static partial class SindriErrors
         LauncherInvalid, LaunchNotApproved, LaunchFormUnsupported, LaunchPrePushForeign, LaunchPushRefused, LaunchTrustUnavailable, LaunchFactFileTracked, LaunchT3Unavailable, LaunchT3NoProject, LaunchT3NoProvider,
         LaunchSandboxUnavailable, LaunchUnconfinable, LaunchSelfCheckFailed, LaunchLoginUnavailable, LaunchGitHubTokenFailed, LaunchLimitHit, LaunchSessionWait, LaunchPrepareFailed, SandboxAllowRefused, LaunchSessionIdTimedOut, LaunchNoUsableAgent, ModelNoneAllowed, ModelListUnavailable, AuthLaunchSecret, SessionSourceFailed, SessionsUnavailable, SessionsTestOverride, SessionNotFound, SessionConflict,
         WorktreeInvalid, WorktreeConflict, WorktreeGitFailed, WorktreeDirty, WorktreeQuota, WorktreeUnknown, WorktreeInUse, SetupFolderInvalid, SetupRepoExists, SetupConfirmationRefused, SetupRepoNotInProfile, SetupScanRootInvalid, SetupRestartRunsOpen, SetupNoRepoToAdd, SetupInstallUnfinished, SetupServeDidNotStart, SetupOauthBlocked, SetupNoClientId, SetupPassTimedOut, SetupPassFailed,
-        NoForge, ForgeRefused, ForgeNotFound, ForgeUnavailable, ForgeRepoRefused, EngineUnavailable, EngineNotFound, InvalidQuery, RouteRemoved, HandoffTooLarge, HandoffRateLimited,
+        NoForge, ForgeRefused, ForgeNotFound, ForgeUnavailable, ForgeRepoRefused, ForgeSsoRequired, EngineUnavailable, EngineNotFound, InvalidQuery, RouteRemoved, HandoffTooLarge, HandoffRateLimited,
         ScrubStagedSecrets, ScrubForeignHook, ScrubNotARepo, ScrubGitFailed, SelfHealDraftUnwritable,
         ProjectAlreadyOnPage, ProjectFactsUnavailable, ProjectNotSynced, ProjectInvalid, ProjectNotFound, ProjectConflict,
         GraphInvalid, GraphFindings, GraphUnknownBlock, GraphBadReference, GraphBadExpression, GraphBadCron, GraphStaleRevision, GraphNotFound, GraphSlugTaken, GraphIdTaken, GraphArchived, GraphRunIdTaken, GraphRunNotFound, GraphBlockFailed, GraphPromptAnswer, GraphPromptFieldEmpty, GraphPromptCouldNotAnswer, GraphOverBudget, GraphRunControlsPending, GraphNotActive, GraphBadPayload, GraphRunEnded, GraphOutputTruncated, GraphOpInvalid, GraphRunLoop, GraphResultUnavailable, GraphNodeNotWaiting, GraphNodeNotTakenOver, GraphDeleteActive, GraphDeleteRunInFlight, GraphNotWaiting, GraphSetupRunRefused, GraphReferenceToContinuedFailure, GraphRerunNotEnded, GraphRerunUpstreamNotDone, GraphRerunBranchNotTaken, GraphRunsFilterInvalid,

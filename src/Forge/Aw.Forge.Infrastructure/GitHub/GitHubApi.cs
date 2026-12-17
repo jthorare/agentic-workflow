@@ -10,10 +10,12 @@ namespace Aw.Forge.Infrastructure.GitHub;
 
 /// <summary>
 /// The HTTP side of the GitHub adapter: the API base per host, the bearer token (re-asked once on a 401), pagination and
-/// the mapping of transport failures, 401, rate limits and 5xx to port errors. Everything else is the caller's to read.
+/// the mapping of transport failures, 401, rate limits (by header, or a 403 whose message names a secondary rate limit), the SSO refusal (a 403 with X-GitHub-SSO) and 5xx to port errors. Everything else is the caller's to read.
 /// </summary>
 internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, ForgeHosts hosts)
 {
+    private const string SsoHeader = "X-GitHub-SSO";
+    private const string SecondaryRateLimitWords = "secondary rate";
     private int _sent;
 
     /// <summary>Requests that left this process.</summary>
@@ -187,6 +189,12 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
             return ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
         }
 
+        // why (#5289): GitHub's SSO refusal is a 403 the repo did not decide; the header's link, the body and the token stay out of the error
+        if (status == (int)HttpStatusCode.Forbidden && response.Headers.Contains(SsoHeader))
+        {
+            return ForgeErrors.SsoRequired.With("the organization needs this token authorized for SSO (fix: authorize the token for the organization in GitHub's token settings)");
+        }
+
         string text;
         if (raw)
         {
@@ -203,7 +211,15 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
             text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return new GitHubReply(status, ParseBody(text), NextPage(response));
+        var parsed = ParseBody(text);
+
+        // why (#5289): GitHub may name a secondary rate limit only in the error message, with no rate-limit header; read as a refusal it would skip the repo instead of stopping the pass
+        if (status == (int)HttpStatusCode.Forbidden && parsed.Str("message").Contains(SecondaryRateLimitWords, StringComparison.OrdinalIgnoreCase))
+        {
+            return ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
+        }
+
+        return new GitHubReply(status, parsed, NextPage(response));
     }
 
     // why: GitHub's secondary rate limit is a 403 with Retry-After and no X-RateLimit-Remaining: 0; read as a refusal it would skip the repo instead of stopping the pass
