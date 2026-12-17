@@ -277,6 +277,73 @@ test_a_packet_reviews_its_pages_and_cards() {
   echo "$out" | grep -q "^lens productReview carry" || fail "packet: product carries"
 }
 
+# packet_surfaces <name> <expected "a b"> <before-fn> <after-fn>: a packet in $T/<name>, round 1 from before-fn, round 2 from
+# after-fn; round 2's surfaces.txt must equal the expected list. The functions write files into $K.
+packet_surfaces() {
+  local name="$1" want="$2" got
+  K="$T/$name"; mkdir -p "$K/prs"; echo '{}' >"$K/packet.json"
+  "$3"
+  AW_DIR='' bash "$SCRIPT" start "$K" >/dev/null || { fail "$name: start r1"; return; }
+  "$4"
+  AW_DIR='' bash "$SCRIPT" start "$K" >/dev/null || { fail "$name: start r2"; return; }
+  got="$(tr '\n' ' ' <"$K/reviews/r2/surfaces.txt" | sed 's/ $//')"
+  [ "$got" = "$want" ] || fail "$name: surfaces are \"$got\", want \"$want\""
+}
+
+# A changed binary file has no ---/+++ lines; GNU diff prints "Binary files X and Y differ" (#5208).
+__bin_before() { printf '# Doc\n\nOne page.\n' >"$K/doc.md"; printf 'card\n' >"$K/prs/pr-01.md"; }
+__bin_after() { printf '# Doc\n\nOne page.\nShow the button.\n' >"$K/doc.md"; printf 'card\0\1\2\n' >"$K/prs/pr-01.md"; }
+test_a_changed_binary_file_still_has_its_surface() {
+  setup
+  # Both sides binary: the first card is binary from round 1, the second round changes its bytes.
+  __bin_before() { printf '# Doc\n\nOne page.\n' >"$K/doc.md"; printf 'card\0\1\n' >"$K/prs/pr-01.md"; }
+  packet_surfaces binary "arch design" __bin_before __bin_after
+}
+
+# GNU diff 3.10 quotes a path with a space: +++ "r2/plan-snapshot/engineering.md"<TAB>... (#5208).
+test_a_quoted_header_path_keeps_its_surface() {
+  setup
+  local shim="$T/qshim" real; mkdir -p "$shim"; real="$(command -v diff)"
+  # The shim quotes the path of every ---/+++ header that carries a tab-and-timestamp suffix, the way GNU diff 3.10 does.
+  cat >"$shim/diff" <<SHIM
+#!/bin/sh
+out="\$($real "\$@")"; rc=\$?
+printf '%s\n' "\$out" | awk -F'\t' '/^(---|\+\+\+) / && NF > 1 { h = substr(\$1, 1, 4); print h "\"" substr(\$1, 5) "\"\t" \$2; next } { print }'
+exit \$rc
+SHIM
+  chmod +x "$shim/diff"
+  printf '# Engineering\n\nOne process.\n' >"$P/engineering.md"
+  rounds start "$P" >/dev/null || fail "quoted: start r1"
+  printf 'More words here.\n' >>"$P/engineering.md"
+  PATH="$shim:$PATH" rounds start "$P" >/dev/null || fail "quoted: start r2"
+  grep -q '^+++ "' "$R/r2/plan.diff" || fail "quoted: the shim quoted the header"
+  [ "$(tr '\n' ' ' <"$R/r2/surfaces.txt")" = "arch " ] || fail "quoted: surfaces are \"$(tr '\n' ' ' <"$R/r2/surfaces.txt")\", want \"arch \""
+}
+
+# A deleted file has +++ /dev/null; its surface comes from the old name.
+test_a_deleted_file_keeps_its_surface() {
+  setup
+  __del_before() { printf '<p>tdd</p>\n' >"$K/tdd.html"; printf 'one\n' >"$K/doc.md"; }
+  __del_after() { rm -f "$K/tdd.html"; }
+  packet_surfaces deleted arch __del_before __del_after
+}
+
+# "\ No newline at end of file" sits inside a hunk without counting as a line.
+test_no_newline_marker_does_not_break_the_next_file() {
+  setup
+  __nn_before() { printf '<p>a</p>' >"$K/tdd.html"; printf '# Doc\n\nOne page.\n' >"$K/doc.md"; }
+  __nn_after() { printf '<p>b</p>' >"$K/tdd.html"; printf '# Doc\n\nOne page.\nShow the dialog.\n' >"$K/doc.md"; }
+  packet_surfaces nonewline "arch design" __nn_before __nn_after
+}
+
+# A removed content line "-- x" prints as "--- x" inside a hunk; it is a line, not a file header.
+test_a_removed_line_starting_with_dashes_is_not_a_header() {
+  setup
+  __dash_before() { printf 'intro\n-- hit the dialog\nend\n' >"$K/doc.md"; }
+  __dash_after() { printf 'intro\nend\n' >"$K/doc.md"; }
+  packet_surfaces dashes design __dash_before __dash_after
+}
+
 test_usage_and_missing_inputs_exit_2() {
   setup
   bash "$SCRIPT" >/dev/null 2>&1; [ $? = 2 ] || fail "usage: no args exits 2"
@@ -299,6 +366,6 @@ if [ "$FAILURES" -gt 0 ]; then
 fi
 # The same rows again with a busybox-style diff (#5203); the inner run prints its own verdict.
 if [ "${AW_TEST_BUSYBOX_DIFF:-}" != 1 ]; then
-  AW_TEST_BUSYBOX_DIFF=1 bash "$0" >/dev/null || { echo "FAIL: the suite fails with a busybox-style diff (header line missing)"; exit 1; }
+  inner="$(AW_TEST_BUSYBOX_DIFF=1 bash "$0" 2>&1)" || { printf '%s\n' "$inner" | grep '^FAIL' ; echo "FAIL: the suite fails with a busybox-style diff (header line missing)"; exit 1; }
 fi
 echo "rounds.test.sh: all passed"

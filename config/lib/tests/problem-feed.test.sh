@@ -40,6 +40,13 @@ export AW_STATE_DIR="$WORK/state"
 unset AW_JUDGE_CHILD AW_PROVIDER
 F="$AW_STATE_DIR/problem-feed/demo/s-1.json"
 
+# The paste shim above: an inline delimiter that is the letter d is a delimiter, not the option (#5208).
+printf 'a\nb\n' > "$WORK/two-lines"
+check "paste shim: -sdd FILE joins with the letter d" "$(paste -sdd "$WORK/two-lines" 2>&1)" "adb"
+check "paste shim: -s -dd FILE joins with the letter d" "$(paste -s -dd "$WORK/two-lines" 2>&1)" "adb"
+check "paste shim: -sd d FILE joins with the letter d" "$(paste -sd d "$WORK/two-lines" 2>&1)" "adb"
+check "paste shim: a bare -sd' ' still prints usage" "$(paste -sd' ' 2>&1 < "$WORK/two-lines" | head -1)" "usage: paste [-s] [-d delimiters] file ..."
+
 # update <producer> <sid> <jq program> [jq args]: sources the lib in a subshell and runs one update.
 update() { ( . "$LIB" && pf_update "$@" ); }
 ADD='.problems["k"] = {key: "s-1|demo-kind|res|demo/1", kind: "demo-kind", resource: "res", tool: "", failures: ((.problems["k"].failures // 0) + 1), denies: 0, advisories: 1}'
