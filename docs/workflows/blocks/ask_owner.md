@@ -10,6 +10,10 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 | `choices` | list of text, optional | The answers to pick from. With choices, an answer must be one of them. |
 | `timeout` | text, optional | How long to wait: `90s`, `15m`, `2h`, `1d`, `1h30m`. Without it the node waits until someone answers or the run is cancelled. |
 | `default` | text, optional | What `answer` holds when the node times out (empty text when missing). With choices it must be one of them. |
+| `observed` | text, optional | What was seen and led to the question. |
+| `recommended` | text, optional | The answer you recommend. With choices it must be one of them. It is shown, never picked for the owner. |
+| `tradeoff` | text, optional | What the recommended answer costs. |
+| `proof` | list of text, optional | Links and references that back the question up. |
 
 ## Outputs
 
