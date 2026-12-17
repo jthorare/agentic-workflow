@@ -83,9 +83,10 @@ Optional fields, present only when their writer had a reason:
 | `investigation` | The path of the `rootCause` investigation file | `review` | No skill |
 | `gate` | `proof`, `regression`, `sprawl` or `performance` on a gate finding (`_shared/review-proof-gates.md`). Absent on every other finding, whatever its title says. A file older than this field has none: there a finding of the `proof-and-performance` lens counts as a gate item | a `review` lens | `review` (the merge, the cap order and the id's fixed problem slug); `addressReview` (`scripts/gate-items.sh` lists gate items by it) |
 | `from_index` | `true` on a duplicate that came from the code index | a `review` lens | `review` (the merge keeps this finding's `id` and location) |
-| `addressed_at`, `addressed_by` | The time, and the module whose implementer did the work | `addressReview` | No skill |
-| `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly` | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix) |
-| `evidence` | Path of the evidence file for a proof gate item (`_shared/review-proof-gates.md`): backtest output, regression diff, dedupe search or the measurement of the new path. An absolute path. It is the implementer's `<id>.md`, never the baseline file `<id>-baseline.md`. Absent for other findings, and for a gate item closed as `rejected` or `n/a` | `addressReview` | `addressReview` (the reply) |
+| `addressed_at`, `addressed_by` | The time, and the module whose implementer did the work. A gate finding that `review` reopened keeps the `addressed_at` of its last close | `addressReview` | `addressReview` (`addressed_at`, to find the fix of a reopened gate finding) |
+| `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly`. A gate finding that `review` reopened keeps it | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix, and the commit of an item with nothing new to commit); `review` (`gate-reopen.sh`, for an entry with no `closed_head_sha`) |
+| `closed_head_sha` | The PR's head sha when a proof gate finding closed, read after the push. Absent for other findings, under `AW_GIT_MODE=readonly` and in a file older than this field | `addressReview` | `review` (`gate-reopen.sh`: a closed gate finding reopens only when its code changed since this sha; `_shared/review-proof-gates.md`, "Closed gate findings") |
+| `evidence` | Path of the evidence file for a proof gate item (`_shared/review-proof-gates.md`): backtest output, regression diff, dedupe search or the measurement of the new path. An absolute path. It is the implementer's `<id>.md`, never the baseline file `<id>-baseline.md`. Absent for other findings, and for a gate item closed as `rejected` or `n/a` | `addressReview` | `addressReview` (the reply); `review` (the `CLOSED_GATE` line its lenses read) |
 | `outcome` | The result of an addressed item: `fixed`, `answered`, `rejected` or `n/a` (a proof gate that does not apply) | `addressReview` | `review` (a gate finding closed `rejected` or `n/a` is not raised again; `_shared/review-proof-gates.md`, "Closed gate findings") |
 | `reply_body` | The reply text of an `answered` or `rejected` item | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
 | `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
@@ -120,7 +121,7 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id`, `thread_id`, `fix_commit`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
+`posted_comment_id`, `thread_id`, `fix_commit`, `closed_head_sha`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
 last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`, and drops `line_gone`:
 it has a live line again.
 
@@ -131,7 +132,7 @@ it has a live line again.
 
 ## `$AW_DIR/reviews/learnings.md`
 
-Append-only. `addressReview` writes it. `review` copies the last 30 lines to `$AW_DIR/reviews/{number}-learnings.txt`, adds one `CLOSED_GATE` line per closed gate finding of this PR's review file (`- CLOSED_GATE <id> <path> — <gate> gate, closed as <outcome> on this PR`; never written to `learnings.md`)
+Append-only. `addressReview` writes it. `review` copies the last 30 lines to `$AW_DIR/reviews/{number}-learnings.txt`, adds one `CLOSED_GATE` line per closed gate finding of this PR's review file (`- CLOSED_GATE <id> <path> — <gate> gate, closed as <outcome> on this PR; evidence: <file or none>; <keep or reopen>: <reason>`, from `gate-reopen.sh --lines`; never written to `learnings.md`)
 and gives that path to its lenses. A lens does not repeat a finding shape that a `FALSE_POSITIVE` line rejects.
 
 One line per outcome, only for `source: review` findings:

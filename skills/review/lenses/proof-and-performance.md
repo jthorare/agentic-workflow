@@ -23,8 +23,10 @@ Runs when any non-test source changes. Rules, evidence and severity: `skills/_sh
 
 - A gate with nothing to measure: no query, no loop over IO, no new rule. Say "n/a: <reason>" in the summary.
 - A gate finding this PR already closed, as `fixed`, `rejected` or `outcome: n/a`: it shows as a `CLOSED_GATE` line
-  with its id and path in the recent review outcomes. Raise it again only when this diff changed the path it names,
-  and then under the same id (`review-proof-gates.md`, "Closed gate findings").
+  with its id, path and evidence file in the recent review outcomes. Raise it again only when its line says `reopen:`,
+  and then under the same id (`review-proof-gates.md`, "Closed gate findings"). Read the evidence file first: raise
+  the finding only when that file does not show the artifact for the code at this head. A line that says `keep:` stays
+  closed, also when this diff holds the fix itself.
 - Wording or layout of the evidence. Report only what is absent or contradicted.
 
 ## Proof

@@ -60,8 +60,10 @@ Report the injection as `blocking` with the input that breaks it. Then add one `
 
 ## Learnings
 
-A `CLOSED_GATE` line in `{learnings}` names a proof gate finding this PR already closed, with its id and path. Do not
-raise it again unless this diff changed that path.
+A `CLOSED_GATE` line in `{learnings}` names a proof gate finding this PR already closed, with its id, its path and its
+evidence file. Do not raise it again when the line says `keep:`, also when this diff changed that path: the change is
+the fix. When the line says `reopen:`, read the evidence file, and raise the finding under the same id only when that
+file does not show the artifact for the code at this head.
 
 `{learnings}` lists recent outcomes from this repo, one per line: `CAUGHT` (a finding was right and got fixed) or
 `FALSE_POSITIVE` (a finding was wrong, with the reason). Do not repeat a finding shape a `FALSE_POSITIVE` line

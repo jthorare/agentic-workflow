@@ -82,27 +82,34 @@ with the `file:line` that shows when the code runs.
 `fixed` with an evidence file, `rejected` with a reason a reader can check, or `n/a` with a reason.
 
 `/review` does not raise a closed gate finding again while its code is the same. When the code changed since the
-last review, the lens checks the gate on the new code and may raise it, and the finding reopens. This holds for all
-three outcomes: a gate finding closed `fixed` whose code changed is open again too.
+close, the lens checks the gate on the new code and may raise it, and the finding reopens. This holds for all three
+outcomes.
 
-"The code changed" has one meaning per review mode:
+`skills/review/scripts/gate-reopen.sh` decides whether the code changed, the same way in every review mode. It prints
+`keep` or `reopen` with a reason. The comparison starts at `closed_head_sha`: the PR head when `/addressReview` closed
+the finding, after its push. That head holds the fix commit, so a fix never reopens its own finding. It also holds the
+other fixes of that run, so a rejection does not reopen on them.
 
-- `incremental`: the changed files of this review (`{number}-files.txt`) hold the finding's `path`. A finding with no
-  path counts as changed: an incremental review always has new commits.
-- `full`: `git diff --quiet <the old review's commit_sha> <head sha> -- <path>` exits with anything but 0. A sha the
-  clone no longer has (a force-push) counts as changed. A finding with no path compares the whole tree.
+- **A finding with a path** reopens when that file differs between the close and the reviewed head.
+- **A finding with no path** reopens when a source line changed anywhere in the tree. Tests and docs don't count, by the
+  rule of `size-gate.sh`. The finding is about what the PR does when it runs, and the lens that raises it only runs on a
+  source change. So a README-only commit can't make its evidence stale.
+- **An entry with no `closed_head_sha`** (closed by an older toolkit, or by a `readonly` run) starts at its `fix_commit`
+  when its outcome is `fixed`. Without one it starts at the last reviewed head. That start is older than the close, so
+  the finding can reopen once. The next close writes the field.
+- **A sha the clone no longer has** (a force-push or a rebase, after git's cleanup) is named in the reason. The
+  comparison then starts at the next sha of that list. With none left, or when `git diff` fails, the answer is
+  `reopen`: "can't compare" is never read as "unchanged". The lens still reads the evidence file before it raises the
+  finding.
 
 Two things hold the rule:
 
 1. The lens and the verifier read this PR's closed gate findings as `CLOSED_GATE` lines in their review outcomes.
-   `/review` writes one line per closed gate finding of `{number}.json` (`gate-items.sh --closed-lines`), so the list
-   does not depend on the last 30 lines of `learnings.md`.
-2. When a lens raises one anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason for a finding with
-   the same `id`, unless the code changed. Then it reopens the finding: `addressed: false`, and the old `outcome`,
-   reason, reply, `evidence` and `fix_commit` go.
-
-Known cost: an incremental review can't tell a change that came after the close from one made in the same
-`/addressReview` run. When that run rejects a gate finding and fixes another finding in the same file, the next review
-may reopen it once. The second rejection makes no commit, so it ends there.
+   `gate-reopen.sh --lines` writes one line per closed gate finding of `{number}.json`, so the list does not depend on
+   the last 30 lines of `learnings.md`. The line holds the evidence file and `keep:` or `reopen:`. A lens raises a
+   `reopen:` finding only when that evidence does not show the artifact for the code at this head.
+2. When a lens raises one anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason on `keep`. On
+   `reopen` it sets `addressed: false`, and the old `outcome`, reason, reply, `evidence` and `closed_head_sha` go.
+   `fix_commit` and `addressed_at` stay: when the next fix run only reruns the path, they name the commit of the fix.
 
 Only gate findings follow this rule. An ordinary finding that is fixed and comes back gets a new id.
