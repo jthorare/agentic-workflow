@@ -80,6 +80,7 @@ public sealed class ConceptBoundsFramesTests : FrameHost
         Assert.Equal(fileX, CheckLayout(window, host));
     }
 
+    // why: every measured control belongs to this window's visual tree.
     private static Rect Box(Window window, Visual control) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
 
     private static double CheckLayout(Window window, Grid host)

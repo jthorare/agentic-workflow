@@ -55,6 +55,7 @@ public sealed class ConceptColumnsFramesTests : FrameHost
     private static Button ButtonFor(ItemsControl list, string id) =>
         list.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetAutomationId(b) == id);
 
+    // why: every measured control belongs to this window's visual tree.
     private static Rect Box(Window window, Visual control) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
 
     private static (double Name, double Suggestions, double Files) Columns(Window window, ItemsControl list)
