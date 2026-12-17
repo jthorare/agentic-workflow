@@ -118,7 +118,10 @@
               <ItemsControl Name="IssueFieldTicks" IsVisible="{Binding IsTicks}" IsEnabled="{Binding IsEnabled}" ItemsSource="{Binding Options}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="lvm:LinearChoiceViewModel">
-                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsTicked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" />
+                    <!-- A TextBlock, not string content: a CheckBox reads the underscore of "needs_review" as an access key and drops it. -->
+                    <CheckBox IsChecked="{Binding IsTicked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}">
+                      <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
+                    </CheckBox>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
