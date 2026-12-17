@@ -2,7 +2,9 @@
 
 The native run used product commit `2bf8fbba38291bfbd842619e898f608bf35887c7` and the same UI assembly as the four passing regression cases. Its SHA-256 was `a4385569e50d6a912d0422fcd9362cae7beade05dcb5b9e3dd976310156cf489`. The original judge decision remains partial (`baccd26d-0328-4c11-81b2-caac58a88df1`).
 
-The first button started at y=250 in a viewport starting at y=251. The local margin change moves it to y=252. The harness focuses APP-1, sends 199 routed Tab presses and checks the focused button against the inner viewport after each press. APP-200 fits between y=651 and y=683 at both widths. Shift+Tab and Tab return to APP-200. An 80 px scroll leaves focus there and Tab advances to APP-201. The page offset stays at zero.
+The first button started at y=250 in a viewport starting at y=251. The local margin change moves it to y=252.
+
+The harness focuses APP-1, sends 199 routed Tab presses and checks the focused button against the inner viewport after each press. APP-200 fits between y=651 and y=683 at both widths. Shift+Tab and Tab return to APP-200. An 80 px scroll leaves focus there and Tab advances to APP-201. The page offset stays at zero.
 
 | Window | First row | Row 200 |
 | --- | --- | --- |

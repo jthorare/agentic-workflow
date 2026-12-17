@@ -3,13 +3,14 @@
 The December 16 report showed keys below even short titles, with wide gaps before the state transition and again before the time.
 At both widths, APP-1 now fits on one line. Its timestamp follows the transition by 16 px.
 APP-2 wraps onto two complete lines as the title column narrows from 568 to 422.5 px.
+
 APP-3 has no transition. ENG-12 shows optional priority and project badges after the time.
-No text overlaps or actions clip. The scroll boundary shows part of the next row.
+No text overlaps. All actions fit. Part of the next row appears at the bottom of the list.
 
 ## Native macOS capture
 
 A temporary harness opened Sindri's ShellWindow with Avalonia UsePlatformDetect on macOS 27.2.1 (26B131, arm64).
-The platform handle was NSWindow, the scale was 2× and the actual theme was Dark.
+Avalonia reported `NSWindow` for `HandleDescriptor`, a scale of 2× and the Dark theme.
 The harness supplied FakeSindriApi with the synthetic LinearUpdateLayoutTests fixture and rendered only the window's client area with RenderTargetBitmap at 96 dpi.
 The UI binaries came from feb095ce50. Their source and the fixture match 97a4f00ac2, which changes only LinearUpdateScrollTests.
 
