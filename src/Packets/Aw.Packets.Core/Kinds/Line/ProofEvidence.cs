@@ -4,7 +4,8 @@ using System.Security.Cryptography;
 namespace Aw.Packets.Core.Kinds.Line;
 
 /// <summary>
-/// PKT-PRF-009: an evidence ref whose path starts 'app-run/' or 'evidence/' points into the proof pack, so the pack must
+/// PKT-PRF-009: every evidence path is a plain relative path ('/' separators, no '.', '..', empty or trailing-dot segment,
+/// the pack folders spelled exactly). One that starts 'app-run/' or 'evidence/' points into the proof pack, so the pack must
 /// hold that exact file and its bytes must hash to the recorded sha256. A path outside the pack (a run area, a viewer URL)
 /// is the project proof reader's to resolve: this check never reads the network, a database or another directory.
 /// </summary>
@@ -25,13 +26,19 @@ internal static class ProofEvidence
             for (var j = 0; j < file.Items[i].Evidence.Count; j++)
             {
                 var evidence = file.Items[i].Evidence[j];
+                var where = $"items[{i.ToString(CultureInfo.InvariantCulture)}].evidence[{j.ToString(CultureInfo.InvariantCulture)}]";
+                if (Spelling(evidence.Path) is { } bad)
+                {
+                    failures.Add((where, bad, "Write the path relative to the pack or the run area, with '/' separators and the folders spelled app-run/ or evidence/ exactly."));
+                    continue;
+                }
+
                 if (!_inPack.Any(p => evidence.Path.StartsWith(p, StringComparison.Ordinal)))
                 {
                     outside++;
                     continue;
                 }
 
-                var where = $"items[{i.ToString(CultureInfo.InvariantCulture)}].evidence[{j.ToString(CultureInfo.InvariantCulture)}]";
                 if (Problem(evidence, present) is { } problem)
                 {
                     failures.Add((where, problem.Message, problem.Fix));
@@ -42,13 +49,36 @@ internal static class ProofEvidence
         return (failures, outside);
     }
 
-    private static (string Message, string Fix)? Problem(EvidenceRef evidence, IReadOnlyDictionary<string, ReadOnlyMemory<byte>> present)
+    // Every ref, inside or outside the pack, is a plain relative path; and a first folder that spells app-run or evidence
+    // any other way (case, a leading './') is refused, so another spelling of the same file can't skip the hash.
+    private static string? Spelling(string path)
     {
-        if (evidence.Path.Split('/').Any(static segment => segment.Length == 0 || string.Equals(segment, ".", StringComparison.Ordinal) || string.Equals(segment, "..", StringComparison.Ordinal)))
+        if (!IsRelative(path))
         {
-            return ($"evidence path {evidence.Path} is not a plain path to a file in the pack.", "Point the evidence at the artifact's own path under app-run/ or evidence/.");
+            return $"evidence path {path} is not a relative path with '/' separators.";
         }
 
+        var segments = path.Split('/');
+        if (segments.Any(static s => !IsPlainSegment(s)))
+        {
+            return $"evidence path {path} has an empty, '.', '..' or trailing-dot or trailing-space segment.";
+        }
+
+        var first = segments[0] + "/";
+        return _inPack.Any(p => string.Equals(p, first, StringComparison.OrdinalIgnoreCase) && !string.Equals(p, first, StringComparison.Ordinal))
+            ? $"evidence path {path} spells the pack folder {first} in another case; it is {first.ToLowerInvariant()}."
+            : null;
+    }
+
+    private static bool IsRelative(string path) =>
+        path.Length > 0 && path[0] != '/' && !(path.Length > 1 && path[1] == ':')
+        && !path.Contains('\\', StringComparison.Ordinal) && !path.Contains('\0', StringComparison.Ordinal);
+
+    // A trailing dot covers '.' and '..' too.
+    private static bool IsPlainSegment(string segment) => segment.Length > 0 && !segment.EndsWith(' ') && !segment.EndsWith('.');
+
+    private static (string Message, string Fix)? Problem(EvidenceRef evidence, IReadOnlyDictionary<string, ReadOnlyMemory<byte>> present)
+    {
         if (!present.TryGetValue(evidence.Path, out var bytes))
         {
             return ($"evidence path {evidence.Path} is not a file of the pack.", "Add the artifact to the pack (and to packet.json's links), or point the evidence at the file that is there.");

@@ -19,7 +19,7 @@ public sealed class ProofEvidenceTests
 
     private static string WithEvidence(string path, string sha) =>
         "{ \"schemaVersion\": 1, \"parent\": \"" + LinePacketBuilder.OtherHash + "\", \"items\": [{ \"id\": \"AC-1\", \"text\": \"The link expires.\", \"status\": \"passing\", " +
-        "\"evidence\": [{ \"kind\": \"screenshot\", \"path\": \"" + path + "\", \"sha256\": \"" + sha + "\", \"commit\": \"" + PacketBuilder.BaseSha + "\", \"at\": \"2026-10-16T09:00:00Z\" }] }] }\n";
+        "\"evidence\": [{ \"kind\": \"screenshot\", \"path\": \"" + System.Text.Json.JsonEncodedText.Encode(path).ToString() + "\", \"sha256\": \"" + sha + "\", \"commit\": \"" + PacketBuilder.BaseSha + "\", \"at\": \"2026-10-16T09:00:00Z\" }] }] }\n";
 
     private static List<CheckResult> Failures(IEnumerable<CheckResult> checks) => [.. checks.Where(static c => c.Rule == Rule && c.State == CheckState.Fail)];
 
