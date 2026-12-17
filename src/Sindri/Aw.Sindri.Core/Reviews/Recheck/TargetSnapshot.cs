@@ -15,5 +15,28 @@ public sealed record TargetSnapshot(string BaseTip, string? MergeBase, string He
     /// <summary>The fields that differ from <paramref name="after"/>, or are unknown on either side, in declaration order.</summary>
     /// <param name="after">The snapshot after the last page.</param>
     /// <returns>The changed field names; empty when the target held still.</returns>
-    public IReadOnlyList<string> Changes(TargetSnapshot after) => throw new NotSupportedException("red: compare every field");
+    public IReadOnlyList<string> Changes(TargetSnapshot after)
+    {
+        ArgumentNullException.ThrowIfNull(after);
+        var changed = new List<string>();
+        Compare(changed, nameof(BaseTip), BaseTip, after.BaseTip);
+        Compare(changed, nameof(MergeBase), MergeBase, after.MergeBase);
+        Compare(changed, nameof(Head), Head, after.Head);
+        Compare(changed, nameof(DiffDigest), DiffDigest, after.DiffDigest);
+        Compare(changed, nameof(ScopeDigest), ScopeDigest, after.ScopeDigest);
+        if (PolicyRevision != after.PolicyRevision)
+        {
+            changed.Add(nameof(PolicyRevision));
+        }
+
+        return changed;
+    }
+
+    private static void Compare(List<string> changed, string field, string? before, string? after)
+    {
+        if (before is null || after is null || !string.Equals(before, after, StringComparison.Ordinal))
+        {
+            changed.Add(field);
+        }
+    }
 }
