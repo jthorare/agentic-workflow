@@ -56,6 +56,7 @@ STUB
 chmod +x "$WORK/bin/sindri"
 
 HEALTHY='{"views":{"stalled":false,"stalledAt":null},"health":{"word":"healthy","problems":[],"sentence":null}}'
+# shellcheck disable=SC2016  # the backticks are text in the JSON
 STALLED='{"views":{"stalled":true,"stalledAt":7,"stalledType":"item.created"},"health":{"word":"stalled","problems":[{"code":"SND-VIEW-001","text":"Views are stalled at 7: run `sindri views rebuild`","clause":"the views stopped at event 7"}]}}'
 STALE_BUILD='{"views":{"stalled":false,"stalledAt":null},"health":{"word":"degraded","problems":[{"code":"SND-BUILD-001","text":"The running build is not the installed one: sindri restart","clause":"the running build is not the installed one"}]}}'
 
