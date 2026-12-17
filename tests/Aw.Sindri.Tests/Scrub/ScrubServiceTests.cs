@@ -81,7 +81,7 @@ public sealed class ScrubServiceTests
         await CommitFile(repo, "shared.txt", $"line1\nline2\nline3\nk = \"{ScrubFixtures.Secret}\"\n", "shifted secret");
         _ = await repo.Git("checkout", "-q", "main");
         await CommitFile(repo, "shared.txt", "head-top\nline1\nline2\nline3\n", "head top");
-        _ = await repo.Git("merge", "--no-commit", "--no-ff", "other");
+        _ = await repo.Git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "merge", "--no-commit", "--no-ff", "other");
 
         var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: repo.Path), Token);
 
@@ -123,7 +123,7 @@ public sealed class ScrubServiceTests
         _ = await repo.Git("checkout", "-q", "-b", "p3");
         await CommitFile(repo, "p3.txt", $"k = \"{ScrubFixtures.Secret}\"\n", "p3 secret");
         _ = await repo.Git("checkout", "-q", "main");
-        _ = await repo.Git("merge", "--no-commit", "p2", "p3");
+        _ = await repo.Git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "merge", "--no-commit", "p2", "p3");
 
         var clean = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: repo.Path), Token);
         Assert.True(clean.IsSuccess, clean.IsError ? clean.Error.Message : null);
@@ -164,7 +164,7 @@ public sealed class ScrubServiceTests
         using var worktreeParent = new TempHome();
         var worktree = Path.Combine(worktreeParent.Path, "wt");
         _ = await repo.Git("worktree", "add", "-q", "-b", "wt-branch", worktree, "main");
-        await TempGitRepo.GitIn(worktree, "merge", "--no-commit", "--no-ff", "other");
+        await TempGitRepo.GitIn(worktree, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "merge", "--no-commit", "--no-ff", "other");
 
         var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: worktree), Token);
 
