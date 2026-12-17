@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Linear;
@@ -13,33 +14,46 @@ namespace Aw.Sindri.Ui.Views.Linear;
 /// <summary>The Work page's Linear view: its buttons call the view model, and "Show more" moves focus to the first new row.</summary>
 internal sealed partial class LinearWorkView : UserControl
 {
+    private readonly TranslateTransform _stripOffset = new();
     private LinearWorkViewModel? _subscribed;
 
     public LinearWorkView()
     {
         InitializeComponent();
         LinearStripGroups.AddHandler(RequestBringIntoViewEvent, OnUpdateInView, handledEventsToo: true);
-        LinearStripGroups.ContainerPrepared += (_, e) => SizeGroup(e.Container, e.Index);
-        LinearStripGroups.ContainerIndexChanged += (_, e) => SizeGroup(e.Container, e.NewIndex);
-        LinearStripHeader.SizeChanged += (_, _) => SizeGroup(LinearStripGroups.ContainerFromIndex(0), 0);
+        LinearStripTop.RenderTransform = _stripOffset;
+        LinearStripGroups.ContainerPrepared += (_, e) => e.Container.MaxHeight = GroupHeight;
+        LinearStripTop.SizeChanged += (_, _) => SizeGroups();
+        LinearStrip.SizeChanged += (_, _) => PinStripTop();
         LinearScroll.PropertyChanged += (_, e) =>
         {
             if (e.Property == ScrollViewer.ViewportProperty)
             {
-                SizeGroup(LinearStripGroups.ContainerFromIndex(0), 0);
+                SizeGroups();
+            }
+            else if (e.Property == ScrollViewer.OffsetProperty)
+            {
+                PinStripTop();
             }
         };
     }
 
-    // Only the first group sits directly below Mark all seen. DesiredSize includes the header margins.
-    private void SizeGroup(Control? container, int index)
+    // The action and any refresh error share the same space above every group.
+    private double GroupHeight => Math.Max(0, LinearScroll.Viewport.Height - LinearStripTop.Bounds.Height);
+
+    private void SizeGroups()
     {
-        if (container is not null)
+        foreach (var container in LinearStripGroups.GetRealizedContainers())
         {
-            var header = LinearStrip.BorderThickness.Top + LinearStrip.Padding.Top + LinearStripHeader.DesiredSize.Height;
-            container.MaxHeight = index == 0 ? Math.Max(0, LinearScroll.Viewport.Height - header) : double.PositiveInfinity;
+            container.MaxHeight = GroupHeight;
         }
+
+        PinStripTop();
     }
+
+    // The card starts at the top of the page. Its header leaves with it before the issue list.
+    private void PinStripTop() =>
+        _stripOffset.Y = Math.Clamp(LinearScroll.Offset.Y, 0, Math.Max(0, LinearStrip.Bounds.Height - LinearStripTop.Bounds.Height));
 
     private LinearWorkViewModel? Work => DataContext as LinearWorkViewModel;
 
@@ -81,22 +95,30 @@ internal sealed partial class LinearWorkView : UserControl
             .FirstOrDefault(b => string.Equals(b.Name, "LinearRowTitle", StringComparison.Ordinal) && b.DataContext is LinearIssueRowViewModel row && string.Equals(row.Key, key, StringComparison.Ordinal))
             ?.Focus();
 
-    // The group scroller has already received the request. Forward the group's visible bounds to the page:
-    // the row still has its old offset until layout, which can otherwise scroll both headings off the page.
+    // The inner scroller has already received the request. Reveal the group below the pinned header
+    // without returning to the top of the card when focus moves to a later group.
     private void OnUpdateInView(object? sender, RequestBringIntoViewEventArgs e)
     {
-        if (e.Source is not Button { DataContext: LinearSinceRowViewModel } row ||
-            row.FindAncestorOfType<ScrollViewer>()?.Parent is not Grid group ||
+        if (e.Source is not Button button ||
+            button.GetVisualAncestors().OfType<Grid>().FirstOrDefault(g => g.Name == "LinearUpdateGroup") is not { } group ||
             group.TranslatePoint(default, LinearStrip) is not { } origin)
         {
             return;
         }
 
         e.Handled = true;
-        // Keep the card heading when it is on screen. If the user scrolled past it, anchor the group
-        // instead so opening and closing the issue sheet cannot reset the page to the top.
-        var bottom = origin.Y + group.Bounds.Height;
-        var top = LinearScroll.Offset.Y >= origin.Y || bottom > LinearScroll.Viewport.Height ? origin.Y : 0;
+        var top = origin.Y;
+        var bottom = top + group.Bounds.Height;
+        // After a manual page scroll, preserve the position of an already visible row. Its layout
+        // still uses the old inner offset, so clamp the target to the group's viewport.
+        if (LinearScroll.Offset.Y >= top && button.DataContext is LinearSinceRowViewModel &&
+            button.TranslatePoint(default, LinearStrip) is { } row &&
+            button.FindAncestorOfType<ScrollViewer>()?.TranslatePoint(default, LinearStrip) is { } viewport)
+        {
+            top = Math.Clamp(row.Y, viewport.Y, Math.Max(viewport.Y, bottom - button.Bounds.Height));
+        }
+
+        top -= LinearStripTop.Bounds.Height;
         LinearStrip.BringIntoView(new Rect(0, top, LinearStrip.Bounds.Width, bottom - top));
     }
 

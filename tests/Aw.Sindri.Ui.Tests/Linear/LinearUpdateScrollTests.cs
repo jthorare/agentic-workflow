@@ -55,14 +55,66 @@ public sealed class LinearUpdateScrollTests : FrameHost
     public Task Keyboard_focus_stays_inside_both_viewports_at_minimum_window_height() => OnUi(async () =>
     {
         var (window, _) = await Expanded(width: 1000, height: 600, count: 20);
+        CheckGroupFocus(window, index: 0, expectedRows: 20);
+    });
+
+    [Fact]
+    public Task Focusing_the_second_expanded_group_keeps_the_card_action_and_scope_above_it() => OnUi(async () =>
+    {
+        var (window, _) = await Expanded(width: 1000, height: 600, count: 40, assigned: 20);
+        var other = window.GetVisualDescendants().OfType<Button>().Last(b => b.Name == "LinearSinceGroupToggle");
+        other.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        CheckGroupFocus(window, index: 1, expectedRows: 20);
+    });
+
+    [Fact]
+    public Task A_failed_refresh_keeps_the_action_and_error_above_the_retained_rows() => OnUi(async () =>
+    {
+        var (window, shell) = await Expanded(width: 1000, height: 600, count: 20);
+        Assert.False(Visible(window, "LinearStripProblem"));
+        Server.LinearSinceAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-LINEAR-001", "The store can't be read.");
+        await shell.Linear.RetryStrip();
+        Settle(window);
+
+        Assert.True(Visible(window, "LinearStripProblem"));
+        CheckGroupFocus(window, index: 0, expectedRows: 20);
+    });
+
+    [Fact]
+    public Task Focusing_a_fully_visible_second_group_preserves_the_page_offset() => OnUi(async () =>
+    {
+        var (window, _) = await Expanded(width: 1000, height: 700, count: 8, assigned: 6);
         var page = Named<ScrollViewer>(window, "LinearScroll");
-        var group = Named<Border>(window, "LinearSinceGroupHeader");
+        page.Offset = new Vector(0, 100);
+        Settle(window);
+        var before = page.Offset;
+        Assert.True(before.Y > 0);
+
+        var group = page.GetVisualDescendants().OfType<Border>().Last(b => b.Name == "LinearSinceGroupHeader");
+        var last = page.GetVisualDescendants().OfType<Button>().Last(b => b.Name == "LinearSinceRowOpen");
+        AssertVisible(group, page);
+        AssertVisible(last, page);
+        Assert.True(last.Focus(NavigationMethod.Tab));
+        Settle(window);
+
+        Assert.Equal(before, page.Offset);
+        AssertVisible(last, page);
+    });
+
+    private static void CheckGroupFocus(Window window, int index, int expectedRows)
+    {
+        var page = Named<ScrollViewer>(window, "LinearScroll");
+        var group = page.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "LinearSinceGroupHeader").ElementAt(index);
         var heading = Named<TextBlock>(window, "LinearStripHeading");
         var scope = Named<TextBlock>(window, "LinearStripScope");
         var mark = Named<Button>(window, "LinearStripMarkAllSeen");
-        var rows = page.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "LinearSinceRowOpen").ToList();
+        var problem = Named<StackPanel>(window, "LinearStripProblem");
+        var container = group.GetVisualParent() ?? throw new InvalidOperationException("No group container");
+        var rows = container.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "LinearSinceRowOpen").ToList();
+        Assert.Equal(expectedRows, rows.Count);
         var scroll = rows[0].FindAncestorOfType<ScrollViewer>() ?? throw new InvalidOperationException("No updates viewport");
-        Assert.Equal(20, rows.Count);
         foreach (var row in new[] { rows[0], rows[^1], rows[0] })
         {
             Assert.True(row.Focus(NavigationMethod.Tab));
@@ -73,12 +125,20 @@ public sealed class LinearUpdateScrollTests : FrameHost
             AssertVisible(group, page);
             AssertVisible(row, scroll);
             AssertVisible(row, page);
+            var header = BoundsInWindow(group, window);
+            Assert.True(BoundsInWindow(mark, window).Bottom <= header.Top);
+            Assert.True(header.Bottom <= BoundsInWindow(row, window).Top);
+            if (problem.IsEffectivelyVisible)
+            {
+                AssertVisible(problem, page);
+                Assert.True(BoundsInWindow(problem, window).Bottom <= header.Top);
+            }
         }
-    });
+    }
 
-    private async Task<(Window Window, ShellViewModel Shell)> Expanded(int width, int height, int count)
+    private async Task<(Window Window, ShellViewModel Shell)> Expanded(int width, int height, int count, int assigned = 320)
     {
-        Server.LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, Updates(count));
+        Server.LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, Updates(count, assigned));
         var (window, shell) = await Connected(width: width, height: height);
         window.RequestedThemeVariant = ThemeVariant.Dark;
         shell.GoTo(PageId.Work);
@@ -150,14 +210,14 @@ public sealed class LinearUpdateScrollTests : FrameHost
         Assert.True(control.IsEffectivelyVisible && top.Y >= 0 && top.Y + control.Bounds.Height <= viewport.Bounds.Height + 1, control.Name);
     }
 
-    private static string Updates(int count)
+    private static string Updates(int count, int assigned)
     {
         var items = new JsonArray();
         for (var i = 1; i <= count; i++)
         {
             items.Add(new JsonObject
             {
-                ["kind"] = i <= 320 ? "assigned" : "mentioned",
+                ["kind"] = i <= assigned ? "assigned" : "mentioned",
                 ["key"] = "APP-" + i.ToString(CultureInfo.InvariantCulture),
                 ["title"] = i == 1 ? "Keep the draft export available while the background worker retries the interrupted download on a slow connection" : "Save draft",
                 ["actor"] = null,
