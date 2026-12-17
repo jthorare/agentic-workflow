@@ -109,6 +109,10 @@ internal sealed partial class SqliteProposalStore(LedgerDatabase database, IIdGe
         }
     }
 
+    public ValueTask<Result<StoredProposal>> Release(ProposalId id, string actor, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<StageResult>> Stage(ProposalId id, StoredProposal readAs, StageOutcome outcome, LeakLayer? heldBy, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     private static SqlStatement ById(ProposalId id) => new(ProposalSql.Select + " WHERE p.id = $id", c => c.Bind("$id", id.Value));
 
     private async ValueTask<Result<SqliteUnitOfWork>> Begin(CancellationToken cancellationToken)
