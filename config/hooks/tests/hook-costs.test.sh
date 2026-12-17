@@ -459,6 +459,31 @@ else
   echo "skip - signals through the wrapper (no perl to start it with INT at its default)"; skipped=$((skipped + 1))
 fi
 
+# --- 16a. A second TERM while the first is still being answered changes nothing: the hook's exit code and one record ---
+# deny-term.sh <mark>: waits on a 30 s sleep (pid in <mark>.pid); on TERM it exits 2.
+cat > "$H/deny-term.sh" <<'EOF2'
+#!/usr/bin/env bash
+trap 'echo trapped >&2; exit 2' TERM
+cat > /dev/null
+sleep 30 > /dev/null 2>&1 &
+printf '%s\n' "$!" > "$1.pid"
+wait
+EOF2
+chmod +x "$H/deny-term.sh"
+for gap in 0.005 0.03; do
+  m="$WORK/tt.$gap"
+  claude_payload "sess-tt-$gap" Stop > "$WORK/p.json"
+  bash "$H/hook-run.sh" aw:denyterm "$H/deny-term.sh" "$m" < "$WORK/p.json" > /dev/null 2>&1 &
+  wp=$!; i=0
+  while [ ! -s "$m.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  sleep 0.1
+  kill -TERM "$wp" 2> /dev/null; sleep "$gap"; kill -TERM "$wp" 2> /dev/null
+  wait "$wp" 2> /dev/null; rc=$?
+  kill "$(cat "$m.pid" 2> /dev/null)" 2> /dev/null
+  check "two TERMs ${gap} s apart: the hook's exit 2 is kept" "$rc" "2"
+  check "two TERMs ${gap} s apart: one record" "$(jq -r .rc "$COSTS/sess-tt-$gap.jsonl" 2> /dev/null | tr '\n' ',')" "2,"
+done
+
 # --- 16b. The hook has exited, a background child still holds its stdout: TERM and INT end the wrapper (issue 4621) ---
 # orphan.sh <mark>: starts a 6 s sleep that keeps the hook's stdout open, records its pid in <mark>.pid, exits 0 at once.
 cat > "$H/orphan.sh" <<'EOF2'
