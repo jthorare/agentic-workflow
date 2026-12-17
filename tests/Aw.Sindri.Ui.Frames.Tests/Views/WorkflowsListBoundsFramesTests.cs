@@ -26,7 +26,7 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
         for (var i = 0; i < _names.Length; i++)
         {
             var slug = "task-" + i.ToString(CultureInfo.InvariantCulture);
-            var scheduled = mixed && i == 2;
+            var scheduled = mixed && i == 0;
             var recent = new JsonArray();
             if (i < 2)
             {
@@ -69,12 +69,13 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
         var rows = Named<ItemsControl>(window, "WorkflowRows");
         var failed = rows.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "WorkflowRow" && b.DataContext is WorkflowRowViewModel model && model.Slug == "task-0");
         Assert.Contains(Words(failed), t => t.Text == "Active");
+        Assert.Contains(Words(failed), t => t.Text == (mixed ? "Every day" : "By hand"));
         Assert.Contains(Words(Named<Control>(failed, "RowLastRun")), t => t.Text == "Failed 3m ago");
 
         var heads = Named<StackPanel>(window, "WorkflowColumns");
         Assert.Equal(width == 1728, Words(heads).Any(t => t.Text == "Next run"));
         Assert.Equal(width == 1728, Words(rows).Any(t => t.Text == "Not scheduled"));
-        Assert.Equal(width == 1728 && mixed, Words(rows).Any(t => t.Text == next.ToString("H:mm", CultureInfo.InvariantCulture)));
+        Assert.Equal(width == 1728 && mixed, Words(failed).Any(t => t.Text == next.ToString("H:mm", CultureInfo.InvariantCulture)));
         CheckBounds(window, heads, rows);
     });
 
