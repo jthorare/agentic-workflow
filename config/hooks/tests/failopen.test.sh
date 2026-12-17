@@ -230,6 +230,27 @@ run_case "outbox-flush: outbox unreadable" outbox-flush.sh '{"session_id":"s1","
 run_case "outbox-flush: unparsable stdin" outbox-flush.sh "$SECRET" "outbox-flush input-unparsable"
 run_case "outbox-flush: empty stdin" outbox-flush.sh "" "outbox-flush empty-input"
 
+# --- jq missing (#5297) ---
+# Not a run_case: the baseline copies print "jq: command not found" on stderr, which is the bug. Each hook lets the call through,
+# prints nothing on stderr and logs one jq-missing row. The PreToolUse hooks still answer allow on stdout.
+NO_JQ="$(path_without jq)"
+no_jq() { # <hook> <stdin> <expected stdout>
+  local cur st t got
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; t="$(mktemp -d)"
+  printf '%s' "$2" > "$t/in"
+  bounded "$t/1" "$t/in" env AW_STATE_DIR="$st" PATH="$FAKE_BIN:$NO_JQ" bash "$cur/$1.sh"
+  got="rc=$(cat "$t/1.r") out=$(cat "$t/1.o") err=$(cat "$t/1.e") log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null | paste -sd';' -)"
+  if [ "$got" = "rc=0 out=$3 err= log=$1 jq-missing" ]; then echo "PASS: $1: jq missing"; else
+    echo "FAIL: $1: jq missing — expected exit 0, stdout '$3', empty stderr and one jq-missing row"; echo "  got: $got"; fail=1
+  fi
+}
+ALLOW='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}'
+no_jq done-gate "{\"session_id\":\"s1\",\"transcript_path\":\"$CLAIM\"}" ""
+no_jq outbox-flush '{"session_id":"s1","teammate_name":"t"}' ""
+no_jq send-gate "$SEND" "$ALLOW"
+no_jq scope-gate "$AGENT" "$ALLOW"
+no_jq external-write-guard '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"gh pr merge 1"}}' "$ALLOW"
+
 # --- meta-stop-gate.sh (Stop) and meta-outbox.sh (PostToolUse SendMessage), against a stub aw-meta ---
 printf '#!/usr/bin/env bash\ncat > /dev/null\nexit "${META_MODE:-0}"\n' > "$FAKE_BIN/aw-meta"
 chmod +x "$FAKE_BIN/aw-meta"
