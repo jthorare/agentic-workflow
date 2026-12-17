@@ -52,7 +52,7 @@ internal static partial class SteeringMiner
             .. Source(fromTranscripts),
             Node("shape", "code", "Check and cut the batch", new JsonObject { ["input"] = fromTranscripts ? "{{load.turns}}" : "{{item}}", ["code"] = ShapeCode, ["timeout"] = "10s" }),
             Node("label", "prompt", "Label each turn", new JsonObject { ["prompt"] = LabelPrompt, ["output"] = Answer("labels", LabelRow()) }),
-            Node("keep", "code", "Keep the corrections", new JsonObject { ["input"] = """{"refs":{{shape.result.refs}},"labels":{{label.labels}},"cut":{{shape.result.dropped}}}""", ["code"] = KeepCode, ["timeout"] = "10s" }),
+            Node("keep", "code", "Keep the corrections", new JsonObject { ["input"] = """{"refs":{{shape.result.refs}},"labels":{{label.labels}},"cut":"{{shape.result.dropped}}"}""", ["code"] = KeepCode, ["timeout"] = "10s" }),
             Node("gather", "collect", "Gather the corrections", new JsonObject { ["value"] = "{{keep.result}}" }),
             Node("group", "code", "Group the same mistake", new JsonObject { ["input"] = "{{gather.items}}", ["code"] = GroupCode, ["timeout"] = "10s" }),
             Node("merge", "prompt", "Say which phrases mean the same", new JsonObject { ["prompt"] = MergePrompt, ["output"] = Answer("merges", MergeRow()) }),
