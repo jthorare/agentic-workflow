@@ -17,7 +17,7 @@ public sealed class ToastPickWindowTests
 
     private void Wait(double seconds)
     {
-        for (var tenths = (int)Math.Round(seconds * 10); tenths > 0; tenths--)
+        for (var tenths = (int)Math.Round(seconds * 10, MidpointRounding.AwayFromZero); tenths > 0; tenths--)
         {
             _clock.Advance(TimeSpan.FromMilliseconds(100));
         }
