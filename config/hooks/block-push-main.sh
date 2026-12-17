@@ -338,8 +338,10 @@ push_judge() {
       # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
       --tags) tags=1; continue ;;
       -q | --quiet | -v | --verbose | --porcelain | --dry-run | -n) continue ;;
+      # Flags with no value that change nothing but how tags are sent (#5192). `--force-with-lease=<ref>` has a value.
+      --no-verify | --verify | --atomic | --no-atomic | --force-with-lease | --no-force-with-lease) continue ;;
+      --force-if-includes | --thin | --no-thin | --progress | --no-progress | --ipv4 | --ipv6) continue ;;
       --*=*) odd=1; continue ;;
-      -o) odd=1; skip=1; continue ;;
       -*) odd=1 ;;
     esac
     # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
@@ -351,11 +353,11 @@ push_judge() {
         # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
         # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
         # long options that take a value as the next word are matched by any prefix of two or more characters.
-        if [ "${#name}" -ge 2 ]; then
-          for opt in repo push-option receive-pack exec recurse-submodules; do
-            [[ $opt == "$name"* ]] && skip=1
-          done
-        fi
+        # `--e` is `--exec`, the only long option that starts with e, so one letter is enough for it.
+        for opt in repo push-option receive-pack exec recurse-submodules; do
+          [ -n "$name" ] && [[ $opt == "$name"* ]] || continue
+          if [ "${#name}" -ge 2 ] || [ "$opt" = exec ]; then skip=1; fi
+        done
         # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
         if [ "${#name}" -ge 2 ]; then [[ all == "$name"* ]] && PUSH_MAIN=1; fi
         if [ "${#name}" -ge 1 ]; then
