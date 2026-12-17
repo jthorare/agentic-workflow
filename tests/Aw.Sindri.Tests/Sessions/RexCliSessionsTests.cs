@@ -92,8 +92,7 @@ public sealed class RexCliSessionsTests : IDisposable
         _ = await Rex(path: $"relative/bin:{_bin}").Focus("blk_1", Token);
 
         var childPath = _runner.Calls[0].Options!.Environment!["PATH"]!;
-        Assert.DoesNotContain("relative", childPath, StringComparison.Ordinal);
-        Assert.StartsWith(_bin + Path.PathSeparator, childPath, StringComparison.Ordinal);
+        Assert.Equal(_bin, childPath);   // the relative entry is gone and this fixture passes no system folder
     }
 
     [Fact, Trait("Lane", "unit")]
