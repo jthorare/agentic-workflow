@@ -7,7 +7,7 @@ internal sealed record LauncherOptions(string Home)
     /// <summary>The executable the agent runs under (<c lang="text">sindri session wrap</c>), as the host finds it.</summary>
     public string SindriExecutable { get; init; } = "sindri";
 
-    /// <summary>AW_SINDRI_HOME for the agent when it isn't the default (so the id hook writes under the right home), else null.</summary>
+    /// <summary>Resolved Sindri home for agent runs. Only a standalone launcher without the app may omit it.</summary>
     public string? SindriHome { get; init; }
 
     /// <summary>The host start bound (launcher spec §3: 4 s).</summary>

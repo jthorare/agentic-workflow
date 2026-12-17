@@ -33,6 +33,9 @@ public static partial class GraphTemplates
             SkillProposer.Name,
             "Run it with a payload holding 'findings' (from a steering-miner run) and 'repo' (the toolkit repo's name in your profile): for each of the top 5, a model picks the skill to change and an agent drafts the edit on its own branch.",
             SkillProposer.Json()),
+        (BoardPipeline.Project, "Produce scope, technical design, system design, tickets or alpha QA for a board card.", BoardPipeline.Json(BoardPipeline.Project)),
+        (BoardPipeline.Plan, "Plan a card, wait for human approval, build locally and review the commit independently.", BoardPipeline.Json(BoardPipeline.Plan)),
+        (BoardPipeline.FollowUp, "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision.", BoardPipeline.Json(BoardPipeline.FollowUp)),
     ];
 
     /// <summary>Every template, in the order they are listed.</summary>
