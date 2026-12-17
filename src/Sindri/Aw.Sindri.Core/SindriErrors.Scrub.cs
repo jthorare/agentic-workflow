@@ -13,6 +13,6 @@ public static partial class SindriErrors
     /// <summary>SND-SCRUB-004: 'scrub --staged' or '--install-pre-commit' ran outside a git repo.</summary>
     public static readonly ErrorDefinition ScrubNotARepo = new("SND-SCRUB-004", ErrorKind.Invalid, "Not a git repository");
 
-    /// <summary>SND-SCRUB-005: 'git diff --cached' failed, so the staged changes could not be scanned.</summary>
-    public static readonly ErrorDefinition ScrubGitFailed = new("SND-SCRUB-005", ErrorKind.Unavailable, "git diff --cached failed");
+    /// <summary>SND-SCRUB-005: 'git diff --cached' failed or printed a diff the parser can't read, so the staged changes could not be scanned.</summary>
+    public static readonly ErrorDefinition ScrubGitFailed = new("SND-SCRUB-005", ErrorKind.Unavailable, "git diff --cached failed, or its diff could not be read");
 }

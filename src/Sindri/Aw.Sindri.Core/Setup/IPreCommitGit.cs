@@ -34,6 +34,6 @@ public interface IPreCommitGit
     /// <summary>Reads the lines the staged diff adds ('git diff --cached --unified=0').</summary>
     /// <param name="repo">The repo's folder; null is the current directory.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The added lines, SND-SCRUB-004 outside a repo, or SND-SCRUB-005 when the diff failed.</returns>
+    /// <returns>The added lines, SND-SCRUB-004 outside a repo, or SND-SCRUB-005 when the diff failed or could not be read.</returns>
     public ValueTask<Result<IReadOnlyList<AddedLine>>> StagedAddedLines(string? repo, CancellationToken cancellationToken);
 }
