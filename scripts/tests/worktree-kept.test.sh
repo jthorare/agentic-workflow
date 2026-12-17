@@ -577,7 +577,7 @@ SH
   HOOK_PAUSE="$WORK/out.paused" PATH="$HOOK_PATH" bash "$SCRIPT" --tree "$WT" --reason "first" -- bash -c ': > "$1.ran"; while [ ! -e "$1.go" ]; do sleep 0.05; done' _ "$WORK/out.first" > "$WORK/out.1" 2> "$WORK/out.2" &
   wpid=$!
   for _ in $(seq 1 200); do [ ! -e "$WORK/out.paused" ] && [ ! -e "$WORK/out.first.ran" ] || break; sleep 0.1; done
-  STUB_SLOW=2 PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "second" -- true > "$WORK/out.t2.1" 2> "$WORK/out.t2.2" &
+  STUB_SLOW=2 timeout 20 env PATH="$NO_FLOCK_PATH" bash "$SCRIPT" --tree "$WT" --reason "second" -- true > "$WORK/out.t2.1" 2> "$WORK/out.t2.2" &
   second=$!
   for _ in $(seq 1 200); do grep -q -- '--reason second' "$LOG" && break; kill -0 "$second" 2> /dev/null || break; sleep 0.1; done
   : > "$WORK/out.paused.go"
