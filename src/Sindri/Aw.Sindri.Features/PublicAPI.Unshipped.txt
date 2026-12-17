@@ -6365,3 +6365,5 @@ static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.operator 
 static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest.operator ==(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftRequest? right) -> bool
 static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator !=(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? right) -> bool
 static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator ==(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? right) -> bool
+Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.get -> Aw.Sindri.Core.Health.SelfHealDraftsStatus?
+Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.init -> void

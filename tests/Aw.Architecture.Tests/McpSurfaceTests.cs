@@ -84,6 +84,8 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.RerunWorkflowRun.RerunWorkflowRunRequest",   // #3204: a session may re-run an ended run from a step exactly as it may start one (workflow_rerun)
         "Aw.Sindri.Features.TestWorkflow.TestWorkflowRequest",   // #3198: a session may start the fenced test of a workflow (workflow_test); the service refuses its model and agents switches
         "Aw.Sindri.Features.ValidateWorkflow.ValidateWorkflowRequest",
+        // why: boards spec D6 (agent_bind): a session ties itself to an issue, a PR or a card; the request names no session, so a session can bind only itself (desk class with SessionOk)
+        "Aw.Sindri.Features.BindAgent.BindAgentRequest",   // internal to Features, so named by its full name
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];
