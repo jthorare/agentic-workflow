@@ -48,6 +48,33 @@ Use only applicable rows. Search the base tree for the producer, its callers and
    difference, not a worry.
 5. The evidence path goes in the PR body or the reply to the finding, so the next reader can open it.
 
+## Problem slugs
+
+A gate finding carries `gate: proof | regression | sprawl | performance` in the review file. Nothing else makes a
+finding a gate finding: not its lens alone, and never a word in its title.
+
+A gate finding says something is absent, and a reviewer words that differently on each run. So the problem part of
+its `id` comes from this list, word for word. `skills/review/scripts/gate-slug.sh` holds the same list and refuses
+any other slug.
+
+| Gate | Slug | The finding says |
+|------|------|------------------|
+| Proof | `no-real-run` | No run of the rule or detector over the real bad case |
+| Proof | `no-negative-controls` | No run over good code the rule must not flag |
+| Proof | `no-changed-path-run` | No run of the changed path with its output |
+| Regression | `no-old-new-diff` | No old result and new result for a changed path |
+| Regression | `unintended-difference` | The old and the new result differ, and nothing says that is wanted |
+| Sprawl | `repeats-existing-helper` | A shared helper already does the job |
+| Sprawl | `copies-sibling-code` | A copy of a neighbour's logic |
+| Performance | `no-baseline` | No baseline for a changed query, loop, cron or hot path |
+| Performance | `slower-than-baseline` | The delta against the baseline is a regression |
+
+A finding with a path gets the id `<file-slug>-<slug>`. A finding with no path gets the gate's prefix in front:
+`proof-`, `regression-`, `sprawl-` or `perf-` (`perf-no-baseline`). Two gates never share an id, so they never share
+an evidence file. A duplicate from the code index keeps the index's `dup-...` id.
+
+When a cap on the number of findings applies, a gate finding ranks below a defect finding of the same severity.
+
 ## Baseline
 
 A performance baseline is a file with the numbers, the query, panel or command that gave them and the expected delta.
