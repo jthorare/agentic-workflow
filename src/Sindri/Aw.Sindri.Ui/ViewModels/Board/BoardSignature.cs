@@ -20,7 +20,7 @@ internal static class BoardSignature
         Source(text, board.Github);
         foreach (var card in board.Cards ?? [])
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{Count(card.Sessions)}\t{Count(card.Worktrees)}\t");
+            _ = text.Append(CultureInfo.InvariantCulture, $"c\t{card.Card.Id}\t{card.Card.Column}\t{card.Card.Title}\t{card.Card.IssueKey}\t{card.Card.HandsOff}\t{Count(card.Sessions)}\t{Count(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
             Pr(text, card.Pr);
         }
 

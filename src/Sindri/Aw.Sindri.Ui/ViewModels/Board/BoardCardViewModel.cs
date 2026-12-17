@@ -21,6 +21,7 @@ internal sealed class BoardCardViewModel : ObservableObject
     {
         IssueKey = BoardText.Clean(card.Card.IssueKey);
         IsHandsOff = card.Card.HandsOff;
+        RexBlock = FirstBlock(card.RexBlocks);
         Chips = BuildChips();
         Name = BuildName();
     }
@@ -32,7 +33,7 @@ internal sealed class BoardCardViewModel : ObservableObject
         : this(ports, card.Pr, card.Pr.Pr, card.Column, card.Pr.Title, (card.Sessions?.Count ?? 0, card.Worktrees?.Count ?? 0))
     {
         IsPrOnly = true;
-        RexBlock = card.RexBlocks?.FirstOrDefault(static b => !string.IsNullOrWhiteSpace(b));
+        RexBlock = FirstBlock(card.RexBlocks);
         Chips = BuildChips();
         Name = BuildName();
     }
@@ -120,7 +121,7 @@ internal sealed class BoardCardViewModel : ObservableObject
     /// <summary>The link as text for the popover; the no-link sentence when there is none.</summary>
     public string LinkText => Link?.AbsoluteUri ?? Labels.BoardNoLink;
 
-    /// <summary>The Rex block a session of the PR runs in, or null when none is known.</summary>
+    /// <summary>The Rex block a session of the card or its PR runs in, or null when none is known.</summary>
     public string? RexBlock { get; }
 
     /// <summary>True when Open in Rex has a block to focus.</summary>
@@ -203,6 +204,8 @@ internal sealed class BoardCardViewModel : ObservableObject
         NoteText = opened ? string.Empty : Labels.BoardLinkRefused;
         return opened;
     }
+
+    private static string? FirstBlock(IReadOnlyList<string>? blocks) => blocks?.FirstOrDefault(static b => !string.IsNullOrWhiteSpace(b));
 
     private List<BoardChip> BuildChips()
     {

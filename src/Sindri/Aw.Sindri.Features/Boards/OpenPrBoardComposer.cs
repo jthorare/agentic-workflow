@@ -28,7 +28,6 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
     /// <returns>The board, null when no board has that id, or the error of a read.</returns>
     public async ValueTask<Result<ComposedBoard?>> Compose(BoardId board, CancellationToken cancellationToken)
     {
-        _ = fleet;   // red (#5045): the fleet states aren't read yet, so no card serves a Rex block
         var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
         if (row.IsError || row.Value is null)
         {
@@ -42,8 +41,32 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
         }
 
         var inputs = await Inputs(local.Value, cancellationToken).ConfigureAwait(false);
-        return inputs.IsError ? inputs.Error : await Build(row.Value, local.Value, inputs.Value, cancellationToken).ConfigureAwait(false);
+        return inputs.IsError ? inputs.Error : await Build(row.Value, local.Value, inputs.Value, RexBlocks(cancellationToken), cancellationToken).ConfigureAwait(false);
     }
+
+    // why: the Rex block of each live session lives only in its aw:fleet state file (REX_BLOCK, checked by the reader); an unreadable fleet dir serves no blocks, never a failed board
+    private Dictionary<string, string> RexBlocks(CancellationToken cancellationToken)
+    {
+        var read = fleet.Read(cancellationToken);
+        var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (read.IsError)
+        {
+            return blocks;
+        }
+
+        foreach (var file in read.Value.Where(static f => f.State != HookState.Ended))
+        {
+            if (file.Env.TryGetValue("REX_BLOCK", out var block) && !string.IsNullOrWhiteSpace(block))
+            {
+                blocks[file.Session.Value] = block;
+            }
+        }
+
+        return blocks;
+    }
+
+    private static IReadOnlyList<string> BlocksOf(IReadOnlyList<string> sessions, Dictionary<string, string> blocks) =>
+        [.. sessions.Select(s => blocks.GetValueOrDefault(s)).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     // the profile's PR filter and the open PR records, the two reads after the views
     private async ValueTask<Result<(ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine)>> Inputs(LocalWork local, CancellationToken cancellationToken)
@@ -64,7 +87,8 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
         return (read.Value, sync, Mine.Of(sync, profile.Value?.Profile.Review?.Login, local));
     }
 
-    private async ValueTask<Result<ComposedBoard?>> Build(BoardRow board, LocalWork local, (ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine) inputs, CancellationToken cancellationToken)
+    private async ValueTask<Result<ComposedBoard?>> Build(
+        BoardRow board, LocalWork local, (ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine) inputs, Dictionary<string, string> rex, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var open = inputs.Snapshot.Pulls
@@ -84,24 +108,26 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
                 _ = card.HandsOff && handsOff.Add(pr.Pr);
             }
 
-            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), local.SessionsOf(card.Id, card.PrimaryPr)));
+            var sessions = local.SessionsOf(card.Id, card.PrimaryPr);
+            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = BlocksOf(sessions, rex) });
         }
 
-        var prOnly = await PrOnly(open.Where(o => !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)), local, (inputs.Sync, now), statuses, cancellationToken).ConfigureAwait(false);
+        var prOnly = await PrOnly(open.Where(o => !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)), local, (inputs.Sync, now, rex), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github);
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review
     private async ValueTask<List<BoardPrOnlyCard>> PrOnly(
-        IEnumerable<KeyValuePair<string, ReviewPull>> unbound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
+        IEnumerable<KeyValuePair<string, ReviewPull>> unbound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, Dictionary<string, string> Rex) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
     {
         var prOnly = new List<BoardPrOnlyCard>();
         foreach (var (key, pull) in unbound.OrderByDescending(static o => o.Value.UpdatedAt))
         {
             var status = await Status(pull, at.Sync, at.Now, cancellationToken).ConfigureAwait(false);
             statuses[key] = status;
-            prOnly.Add(new BoardPrOnlyCard(status, pull.Draft ? BoardPrOnlyCard.Drafts : BoardPrOnlyCard.InReview, local.WorktreesOf(card: null, key), local.SessionsOf(card: null, key)));
+            var sessions = local.SessionsOf(card: null, key);
+            prOnly.Add(new BoardPrOnlyCard(status, pull.Draft ? BoardPrOnlyCard.Drafts : BoardPrOnlyCard.InReview, local.WorktreesOf(card: null, key), sessions) { RexBlocks = BlocksOf(sessions, at.Rex) });
         }
 
         return prOnly;

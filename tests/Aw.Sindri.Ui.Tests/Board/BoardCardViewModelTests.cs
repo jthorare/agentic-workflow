@@ -109,6 +109,25 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
+    public async Task Open_in_Rex_on_a_stored_card_focuses_the_Rex_block_of_its_session()
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", BoardSamples.Pr(40), sessions: 1, rexBlocks: ["blk_40"]), Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.Equal((true, null), (card.CanOpenInRex, card.RexTip));
+        Assert.Equal(["blk_40"], _focused);
+    }
+
+    [Fact]
+    public void A_stored_card_with_no_Rex_block_keeps_Open_in_Rex_off()
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1), Ports);
+
+        Assert.Equal((false, Labels.BoardRexOff), (card.CanOpenInRex, card.RexTip));
+    }
+
+    [Fact]
     public async Task Open_in_Rex_is_off_with_its_reason_when_no_Rex_block_is_known()
     {
         var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
