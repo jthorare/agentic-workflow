@@ -24,13 +24,14 @@ public sealed class ConceptColumnsFramesTests : FrameHost
     public Task Mixed_suggestions_and_keyboard_focus_keep_the_map_columns_aligned(int width) => OnUi(async () =>
     {
         Server.ContextPinsAnswer = _ => AConcepts.Served(AConcepts.Pinned());
-        Server.ContextConceptsAnswer = _ => AConcepts.Served(AConcepts.Ok(
+        var concepts = AConcepts.Ok(
         [
             AConcepts.Concept("concept:billing", "Billing", code: 125, source: "override"),
             AConcepts.Concept("concept:refunds", "Refunds", features: 0, source: "override"),
             AConcepts.Concept("concept:auth", LongName, code: 1, source: "override"),
             AConcepts.Concept("concept:alerts", "Alerts", code: 17),
-        ]) with { PagesInNoConcept = 8 });
+        ]);
+        Server.ContextConceptsAnswer = _ => AConcepts.Served(concepts with { PagesInNoConcept = 8 });
         var (window, shell) = await Connected(width: width, height: 900);
         window.RequestedThemeVariant = ThemeVariant.Dark;
         shell.GoTo(PageId.Context);
