@@ -29,4 +29,7 @@ public enum ObserveFault
 
     /// <summary>A next link on the same host but another repository's path.</summary>
     OtherPath = 9,
+
+    /// <summary>A next link in GitHub's id form, but naming another repository's id.</summary>
+    OtherRepoId = 10,
 }

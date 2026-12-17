@@ -345,7 +345,7 @@ public sealed class GitHubForgeObserveTests
         var observation = await Observe(server);
 
         Assert.False(observation.Complete);
-        Assert.Contains(observation.Gaps, g => g.Source == "target");
+        Assert.Contains(observation.Gaps, g => g.Source == "target" && g.Kind == ObservationGapKind.TargetMoved);
     }
 
     // review of #5321: a next link on the API host but into another repository is not this list
@@ -360,6 +360,32 @@ public sealed class GitHubForgeObserveTests
         Assert.False(observation.Complete);
         _ = Gap(observation, ObservationGapKind.ForeignContinuation);
         Assert.DoesNotContain(server.Seen, s => s.Url.AbsolutePath.Contains("/other/", StringComparison.Ordinal));
+    }
+
+    // review of #5321: GitHub's next links use /repositories/<id>/; only the id read from the pull is accepted
+    [Fact]
+    public async Task A_next_link_naming_another_repository_id_is_not_followed()
+    {
+        var server = new ObserveServer { Threads = 3 };
+        server.Faults["pulls/7/comments"] = (1, ObserveFault.OtherRepoId);
+
+        var observation = await Observe(server);
+
+        Assert.False(observation.Complete);
+        _ = Gap(observation, ObservationGapKind.ForeignContinuation);
+        Assert.DoesNotContain(server.Seen, s => s.Url.AbsolutePath.Contains("/repositories/999/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Id_form_next_links_are_followed_on_every_list()
+    {
+        var server = new ObserveServer { Threads = 250 };
+
+        var observation = await Observe(server);
+
+        Assert.True(observation.Complete, string.Join("; ", observation.Gaps));
+        Assert.Equal(250, observation.Counts.InlineComments);
+        Assert.Contains(server.Seen, s => s.Url.AbsolutePath.StartsWith("/repositories/4242/pulls/7/comments", StringComparison.Ordinal));
     }
 
     [Fact]
