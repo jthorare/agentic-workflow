@@ -50,7 +50,7 @@ public sealed class DigestOpensTests
         var changed = row with { Decision = row.Decision! with { Digest = "other" } };
         var moved = row with { Version = 9, Rank = row.Rank with { Position = 4 } };
 
-        Assert.NotEqual(Mark(row), Mark(changed));
+        Assert.NotEqual(Mark(row), Mark(changed), StringComparer.Ordinal);
         Assert.Equal(Mark(row), Mark(moved));
     }
 
