@@ -489,11 +489,13 @@ scan "BSD wc pads counts: compare \$(wc ...) as a string only after tr -d ' '" '
 # 5f (#5193). bash 3.2 has no associative arrays (size-gate.sh:40 on the runner: "declare: -A: invalid option", so
 #     review-scripts.test.sh exited 2) and no case-changing expansions (${var,,} / ${var^^}: "bad substitution").
 #     The -A flag may sit among other flags (declare -A -g m, local -gA m) and after any non-word byte ($(declare -A m));
-#     a name must follow, so a grep pattern like meta-launch.test.sh's 'declare -A|' is no hit.
-ASSOC_RE='(^|[^A-Za-z0-9_-])(declare|local|typeset)([[:space:]]+-[A-Za-z]+)*[[:space:]]+-[A-Za-z]*A[A-Za-z]*([[:space:]]+-[A-Za-z]+)*[[:space:]]+[A-Za-z_]'
+#     a name must follow, so a grep pattern like meta-launch.test.sh's 'declare -A|' is no hit. The name may be quoted or a
+#     variable (declare -A "$n"), and a -- may stand before it (#5343).
+ASSOC_RE='(^|[^A-Za-z0-9_-])(declare|local|typeset|readonly)([[:space:]]+-[A-Za-z]+)*[[:space:]]+-[A-Za-z]*A[A-Za-z]*([[:space:]]+-[A-Za-z]+)*([[:space:]]+--)?[[:space:]]+["'"'"']?[A-Za-z_$]'
 #     Any , or ^ right after the name: ${v,,}, ${v,,pattern}, ${v^^[a-z]}, ${1,,}, ${@^^}, ${!ref,,}, ${a[i],}.
+#     A subscript may hold one more pair of brackets, ${a[${b[0]}],,} (#5343); a regex can't count, so a third level is missed.
 #     Also the @ forms (#5300): ${v@U}, ${v@L}, ${v@u}, and ${v@Q} and its kind. bash 3.2 has none of them.
-CASE_RE='\$\{!?([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])(\[[^]]*\])?(,|\^|@[A-Za-z]\})'
+CASE_RE='\$\{!?([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])(\[([^][]|\[[^][]*\])*\])?(,|\^|@[A-Za-z]\})'
 #     The two scans first prove themselves on planted lines (#5300): comments and quoted text are no hit, every
 #     bad form is one.
 SAMPLES="$(mktemp -d)"
@@ -546,6 +548,13 @@ declare -A -g m
 declare -g -A m
 x="$(declare -A m)"
 (typeset -A m)
+declare -A "$n"
+declare -A $n
+local -A "${n}_map"
+declare -A 'm'
+declare -A -- m
+declare -gA -- "$n"
+readonly -A m
 SAMPLE
 cat > "$SAMPLES/wide-case.sh" <<'SAMPLE'
 a=${v,,pattern}
@@ -554,12 +563,18 @@ a=${1,,}
 a=${@^^}
 a=${*,}
 a=${!ref,,}
+a=${a[${b[0]}],,}
+a="${a[${b[$i]}]^}"
+a=${a[${b[0]}]@U}
 SAMPLE
 cat > "$SAMPLES/near.sh" <<'SAMPLE'
 declare -a list; local -r A=1; declare -g m
 my-declare -A m
 grep -E declare\ -A\|local f
 a=${v:-,}${v%,}${v#^}${v/,/^}${a[1,2]}
+readonly -a list; readonly A=1; declare -a -- A; declare -- A=1; readonly "$n"
+printf '%s' "declare -A" "$n"
+a="${a[${b[0]}]},${a[${b[0]}]:-,}^${a[${b[1,2]}]}"
 SAMPLE
 # sample_re LABEL ERE FILE WANT: one scan alone hits WANT lines of FILE
 sample_re() {
@@ -567,9 +582,9 @@ sample_re() {
   got="$(scan_hits "$2" 1 "$SAMPLES/$3" | grep -c . || true)"
   if [ "$got" = "$4" ]; then ok "$1"; else bad "$1 (hit $got lines of $3, want $4)"; fi
 }
-sample_re "the associative-array scan hits -A among other flags and after a (" "$ASSOC_RE" wide-assoc.sh 4
-sample_re "the case-change scan hits a pattern, \${1,,}, \${@^^}, \${*,} and \${!ref,,}" "$CASE_RE" wide-case.sh 6
-sample "the 5f scans pass declare -a, my-declare -A and \${v%,}" near.sh 0
+sample_re "the associative-array scan hits -A among other flags, after a (, with a quoted name, with -- and on readonly" "$ASSOC_RE" wide-assoc.sh 11
+sample_re "the case-change scan hits a pattern, \${1,,}, \${@^^}, \${*,}, \${!ref,,} and \${a[\${b[0]}],,}" "$CASE_RE" wide-case.sh 9
+sample "the 5f scans pass declare -a, my-declare -A, readonly -a, \${v%,} and \${a[\${b[0]}]}," near.sh 0
 # 5g (#5300, #5291). A relative `date -d '5 minutes ago'` is GNU only: BSD date refuses it. A deliberate fallback passes:
 #     the GNU form and a BSD one (date -v, or date -r N) joined by `||`, in either order, also over a line ending in `\`
 #     or `||`. Inside touch -t "$(...)" a fallback is a hit too: busybox date (the bash:3.2 image) refuses both forms, so
