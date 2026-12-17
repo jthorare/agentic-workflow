@@ -83,7 +83,7 @@ internal sealed class GitProcess : IGit
 
     // What the branch holds past where it left its parent branch: the red commit's own change (the check and its wiring), also
     // when the red sits on a branch stacked on another PR branch. Empty when the baseline is on main or main can't be found.
-    public Result<CommitDiff> BranchChange(string directory, string baseline)
+    public Result<CommitDiff> BranchChange(string directory, string baseline, string? redBase)
     {
         if (MainRefOf(directory) is not { } main || MergeBaseWith(directory, baseline, main) is not { } mergeBase)
         {
@@ -169,6 +169,10 @@ internal sealed class GitProcess : IGit
         var slash = rest.IndexOf('/', StringComparison.Ordinal);
         return slash < 0 ? rest : rest[(slash + 1)..];
     }
+
+    public Result<string> CommitOf(string directory, string revision) => throw new NotSupportedException();
+
+    public Result<string> MergeBase(string directory, string first, string second) => throw new NotSupportedException();
 
     public Result<string> FileAt(string directory, string commit, string path)
     {

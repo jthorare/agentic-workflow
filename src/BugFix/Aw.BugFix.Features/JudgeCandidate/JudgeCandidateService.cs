@@ -162,7 +162,7 @@ internal sealed class JudgeCandidateService(IStateStore store, IRunLedger ledger
         }
 
         var diffs = new List<CommitDiff>();
-        var branch = git.BranchChange(candidate.Worktree, baseline);
+        var branch = git.BranchChange(candidate.Worktree, baseline, null);
         if (branch.IsError)
         {
             return branch.Error;
