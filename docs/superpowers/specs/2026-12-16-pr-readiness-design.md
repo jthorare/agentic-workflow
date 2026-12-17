@@ -213,6 +213,7 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 - A stored `ready` that is not current is never returned as ready. The answer is a hold with `observation.moved`, `current: false` and exit 1. In the example the other values are cut with `…` to fit the page. A real answer and a fixture carry every value in full (§3.1 rule 7).
 - Reasons sort by `code`, then by `source`. The `passed` words are `checks.required`, `threads`, `mergeable`, `bot`, `review`, `duplicates`, `boundary`, `regression`, `proof`, `scope`. A gate that did not apply gives no word.
 - A skill branches on `code`, `kind`, `owner` and `action` only. `next` is a sentence built from a fixed template per code. A slot in it takes a number, a sha, a time, or an id that matches `[A-Za-z0-9._-]{1,64}`. `source` holds the same four kinds only. A branch name, a key path and an id that fails the pattern go in `detail`.
+- `<cause>` is a fixed phrase per cause, never GitHub's text. `source.id` of `observation.incomplete` and `observation.stopped` holds the cause and the list, such as `PageLimit.comments`. The cause is a gap kind (§3.1 rule 2), `TimedOut` or `Restarted`. The phrases are "GitHub didn't answer" (`Unavailable`), "the comment list is longer than 30 pages" (`PageLimit`, with the list's name), "the read took over 120 s", "Sindri restarted during the read", and "GitHub's answer for the comment list was not complete" for any other kind.
 - Any string GitHub or Linear wrote (a check name, a login, a path, a title) sits in a `detail` field. For a `proof.*` or `scope.*` reason, `detail` also holds the requirement's own words from the brief, and `next` keeps the id only. For a session caller the endpoint fences `detail` through `IReviewFencing`, as the other review reads do. Ph2 has a fixture whose check name is an instruction.
 
 **The reason table.** One row per code. This is the one copy: the JSON, the CLI text and the app all read it.
@@ -222,6 +223,7 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 | `decision.none` | `unknown` | `anyone` | `run: recheck` | Not checked yet | Run a check |
 | `observation.pending` | `unknown` | `sindri` | `wait` | Still checking | Wait until `<time>` |
 | `observation.incomplete` | `unknown` | `sindri` | `wait` | Couldn't read all of the PR from GitHub | Sindri tries again at `<time>` |
+| `observation.stopped` | `unknown` | `owner` | `run: recheck` | Stopped after 3 tries: `<cause>` | Recheck to try again |
 | `observation.moved` | `unknown` | `anyone` | `run: recheck` | The PR changed since the check | Run with `--recheck`. After one recheck that returns this code again, stop and report the race |
 | `sindri.unavailable` | `unknown` | `owner` | `run: sindri serve` | Sindri isn't running | Run `sindri serve` |
 | `diff.unknown` | `unknown` | `owner` | `ask` | Couldn't fetch the PR's commits into the checkout | Check the repository's checkout in Settings |
@@ -267,7 +269,21 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 
 Dotted codes are decision reasons. `SND-REVIEW-0NN` codes are tool errors. Main ships 001 to 009, 404 and 503 (`SindriErrors.Review.cs`). Two specs reserve 010 to 024: the PR review page spec (2026-11-04, §9) has 010 to 014, and the Reviews page spec (2026-11-12, §9) has 015 to 024. So the next free number is 025. This spec numbers no new code: a new one takes the next free number when its PR is built. Two reserved codes already say what this spec needs, and it uses them as they are. `SND-REVIEW-020` is a bad PR link. `SND-REVIEW-023` is a CLI that can't reach Sindri. Ph2 lists both kinds in `docs/sindri/errors.md`.
 
-For a session caller, a reason whose way out is a person's approval says "Ask the owner" in `next` and never prints the approve command. The requirement ids in the `proof.*` rows fit the id pattern, or they go in `detail`.
+**Two texts for an approval.** Four reasons end with a person's approval. Their `next` in the table is written for an agent. An answer to a person has one more field on them, `nextOwner`:
+
+| Code | `nextOwner` |
+|---|---|
+| `review.author.unknown` | Compare the reviewer's session with the authors of the commits, then approve |
+| `scope.changed` | Read the changed source beside the frozen brief, then keep the brief or ask an agent for an amendment |
+| `scope.unapproved` | Read what changes in the brief, then approve |
+| `policy.changed` | Read the old and the new block, then approve |
+
+- **The app** shows `nextOwner` when a reason has one, and `next` for every other reason.
+- **A session** gets `next` only: the routes and the MCP tool leave `nextOwner` out for a session caller. The CLI leaves it out too when the harness probe (below) finds an agent above it, since a lane session can read the person's token.
+- **A person's terminal** prints `nextOwner`. With `--json` it has both fields.
+- `next` is the same for every caller. Neither text ever prints the approve command.
+
+The requirement ids in the `proof.*` rows fit the id pattern, or they go in `detail`.
 
 **The Bugbot verdict** (`BugbotVerdict`) applies only when the policy names an account (§3.6). It is `clean` only for a review that nobody dismissed, whose `authorId` is the policy's id, whose `commit` is `head`, whose `editedAt` is null, and whose body matches one allowlisted clean format in full. The decision stores the matched format's id.
 
@@ -460,7 +476,8 @@ A gap to GitHub always remains between step 4 and step 5. That is why a decision
 - A collection has 120 s. Past that it records `observation.incomplete`.
 - Three tries in a row stop the automatic retries. Only two things count as a try: an `observation.incomplete` decision, and a `requested` that a restart found with no `decided`. The next `requested` then carries `try` plus one. A complete decision or a person's Recheck sets it back to 0. A `moved` collection and its refused reread do not count, and the next `requested` keeps the number: the poll's next tick is their retry. So a PR whose checks finish one after another during collections raises no row.
 - After a restart the coordinator can't tell a crash from a `moved` read: both leave a `requested` with no `decided`. It counts one try for either. It counts none when the `poll_cursor` row says the wait is not over: the limit ended that collection.
-- A stopped PR drops to the slow poll and raises one Needs-you row. A PR past the page cap is the usual cause.
+- **The stop is a stored fact.** On the third failed try in a row the coordinator records `decided` with `observation.stopped` in place of `observation.incomplete`. The app reads that code and counts nothing. When the third try is a `requested` that a restart found, the coordinator starts no collection. It appends a `requested` and then the `decided`, with the key of the one it found.
+- A stopped PR drops to the slow poll and raises one Needs-you row. A PR past the page cap is the usual cause. When the slow poll sees a changed digest, it starts one collection. If that one fails too, it records `observation.stopped` again. An agent's `--recheck` does the same: only a person's Recheck or a complete decision sets `try` back to 0.
 - A refused lease (`SND-LEASE-003`) is not a fence refusal. The coordinator waits for the lease and counts no try.
 - When the one reread is refused too, the PR has no current decision until the next poll. Its row shows "Out of date".
 - A 403, a 429 or a spent budget in the middle of a collection ends it with no `decided` and writes the `poll_cursor` row. It is a wait, not a try, like the lease case. The cause is GitHub's limit, not the PR.
@@ -488,7 +505,7 @@ One digest costs four reads per PR, and two more per repository:
 
 - It returns one result per PR. One deleted PR does not fail the others.
 - A REST read sends `If-None-Match`. GitHub does not count a 304 against the primary limit.
-- **Fast tier, every 60 s:** at most 5 PRs. A PR qualifies when it is open, its repository takes part, and its newest decision holds on at least one reason that clears without a person (`wait`), or it has no decision yet. The 5 with the newest activity win.
+- **Fast tier, every 60 s:** at most 5 PRs. A PR qualifies when it is open, its repository takes part, and its newest decision holds on at least one reason that clears without a person (`wait`), or it has no decision yet. A PR that holds on `observation.stopped` never qualifies. The 5 with the newest activity win.
 - **Slow tier, every 15 min:** every other open PR of a repository that takes part. Once on wake.
 - **A base-only move** does not start a full observation. When the digest differs in `baseTip` alone, the coordinator rereads `mergeable` and the GitHub-required rules, computes the new merge base and `diffDigest` locally, and reuses the lists of the last complete observation. That is 3 requests, not about 12.
 - **The live head comes first.** A push to a PR that shows "Can go to review" must not wait for the slow tier. While the Reviews page or a board shows such a row, the coordinator reads that repository's open pulls every 60 s and compares each head. A different head turns the row to "Out of date" at once and queues a check. Every read of one PR (the CLI, the route, the MCP tool, opening the panel) reads the pull first and compares its head before it answers. A stored `ready` is `current` only when a live-head read inside the last 60 s matched it. When that read can't be made or fails, the answer is a hold with `observation.pending` (§3.2).
@@ -657,7 +674,7 @@ The code's `verdict: ready` keeps its name. Only the screen says "Can go to revi
 
 ### 6.2 States
 
-One state set for every place. The rows are in order, and the first row that matches is the state. So each decision has exactly one state. A place that can't show a state says so here. The glyph is a member of `StateGlyph`. The tone is a class of `StatusChip.axaml`, which has `ok`, `running`, `waiting`, `attention`, `error`, `neutral` and `draft`. A PR with an `unknown` reason that a person or an agent owns is Held, with that reason's own title, never "Couldn't check". Main has six: `None`, `Ok`, `Down`, `Stale`, `Profile`, `Warning`. Ph2b adds two, `Running` and `Held`, each with its drawing.
+One state set for every place. The rows are in order, and the first row that matches is the state. So each decision has exactly one state. A place that can't show a state says so here. The glyph is a member of `StateGlyph`. The tone is a class of `StatusChip.axaml`, which has `ok`, `running`, `waiting`, `attention`, `error`, `neutral` and `draft`. A PR with an `unknown` reason that a person or an agent owns is Held, with that reason's own title, never "Couldn't check". The one exception is `observation.stopped`, which has its own row. `StateGlyph` on main has six: `None`, `Ok`, `Down`, `Stale`, `Profile`, `Warning`. Ph2b adds two, `Running` and `Held`, each with its drawing.
 
 | State | When | List cell | Panel header | Card chip | Glyph | Chip tone |
 |---|---|---|---|---|---|---|
@@ -670,12 +687,13 @@ One state set for every place. The rows are in order, and the first row that mat
 | Out of date, pushed | `current: false` otherwise, a newer `requested` that no collection works on, or a stalled projector | Out of date | "Checked at `91aa0c2`. The head is now `4e5f6a7`." | Out of date | `Stale` | `waiting` |
 | Can go to review | `ready`, `current`, and the PR is a draft | Can go to review | "Can go to review at `b7c8d9e`" | Can go to review | `Ok` | `ok` |
 | Nothing held | `ready`, `current`, and the PR is not a draft | Nothing held | "Nothing held at `b7c8d9e`" | Nothing held | `Ok` | `ok` |
-| Couldn't check | `hold`, one reason is `observation.incomplete`, and no reason's owner is `owner` or `agent` | Couldn't check | "Couldn't check: GitHub didn't answer. Trying again at 23:47." | Couldn't check | `Down` | `error` |
+| Stopped | `hold`, and one reason is `observation.stopped`, whatever the others are | Couldn't check | "Stopped after 3 tries: the comment list is longer than 30 pages. Recheck to try again." | Couldn't check | `Down` | `error` |
+| Couldn't check | `hold`, one reason is `observation.incomplete`, and no reason's owner is `owner` or `agent` | Couldn't check | "Couldn't check: `<cause>`. Trying again at 23:47." With the cause `Unavailable`: "Couldn't check: GitHub didn't answer. Trying again at 23:47." | Couldn't check | `Down` | `error` |
 | In review, held | either Held state below, and the PR is not a draft | the same lead as a draft's (§6.3): "Needs you: 1 +1", "Waiting on CI" | "In review, held at `b7c8d9e`" | the same words as the cell | as the Held row it comes from | as the Held row it comes from |
 | Held, on a person or an agent | `hold`, and a reason's owner is `owner` or `agent` | who acts first (§6.3) | "Held at `b7c8d9e`" | the same words as the cell | `Held` | `attention` for `owner`, `neutral` for `agent` |
 | Held, waiting | `hold`, and every reason is a wait, `mergeable.unknown` and `card.unknown` included | the wait's words (§6.3) | "Held at `b7c8d9e`" | the same words as the cell | `Running` | `waiting` |
 
-Two Held rows for an agent and for a person share the `Held` glyph. They differ in tone and in their words ("Needs you", "Needs an agent"). `error` is for a failure only: Couldn't check and Error. A hold on a person is a normal to-do and takes `attention`.
+Two Held rows for an agent and for a person share the `Held` glyph. They differ in tone and in their words ("Needs you", "Needs an agent"). `error` is for a failure only: Stopped, Couldn't check and Error. A hold on a person is a normal to-do and takes `attention`.
 
 **Off, with a way on.** For a repository in the profile the Off panel has a second line, "To turn them on, run this in the repository's checkout and merge the change", then the command `sindri review policy <owner/name> --write` and a Copy command button. A repository outside the profile shows the first sentence only.
 
@@ -733,7 +751,7 @@ When the page is narrower than the row needs, columns leave in this order, one a
 
 Below 424 px the page scrolls sideways. A column that left keeps its text in the row's accessible name and in the row's tooltip. Ph2b ships frames that check the sum: a 1000 window, 1280 with the 520 sheet (three columns gone, the title gets 338 px), 1280 with the 760 sheet (five gone), and text scale 1.3.
 
-**Which rows.** A row gets a cell when its repository takes part and the PR is in the "Yours" group. A "Waiting on you" row gets none: the question belongs to the author. A PR that is no longer a draft still gets a cell, with the words of §6.2: "Nothing held" when the decision is ready, and the same lead as a draft's for a hold, with the tooltip "In review, held. Marked ready on GitHub while held: `<first reason>`".
+**Which rows.** A row gets a cell when its repository takes part and the PR is in the "Yours" group. A "Waiting on you" row gets none: the question belongs to the author. A PR that is no longer a draft still gets a cell, with the words of §6.2: "Nothing held" when the decision is ready, and the same lead as a draft's for a hold, with the tooltip "In review, held: `<first reason>`".
 
 **When the Reviews spec's sections land.** That spec (2026-11-12, §5.1) replaces the columns with sections and one reason chip, and folds Drafts. The cell's words then become the reason chip of a row in Drafts. A draft that needs the owner unfolds the section. That change belongs to the PR that builds the sections, not to a phase here.
 
@@ -759,8 +777,8 @@ Read and good: GitHub-required checks 6 of 6 · 0 open threads of 14 (all pages 
 ```
 
 - **Header.** The head and the age. The base tip and the policy revision are in the header's tooltip, not on the line.
-- **Groups.** Reasons group by who acts, in the order of §6.3. Each reason is two lines: its title, then its next step. Both come from the table in §3.2. A reason about a requirement has one more line between them: the requirement's own words from the brief, taken from `detail`. An id alone doesn't tell the person what is missing.
-- **One control per reason, and only ones a phase builds.** "Copy command" copies the skill call or the CLI line (Ph2b). For `threads.open`, `bot.adverse` and `review.open` the control is the existing "Send as fix task", which opens the fix sheet the page has today (Ph2b). A wait has no control.
+- **Groups.** Reasons group by who acts, in the order of §6.3. Each reason is two lines: its title, then its next step. Both come from §3.2. For the four approval reasons the next step is `nextOwner`, so the app never tells the owner to ask the owner. A reason about a requirement has one more line between them: the requirement's own words from the brief, taken from `detail`. An id alone doesn't tell the person what is missing.
+- **One control per reason, and only ones a phase builds.** "Copy command" copies the skill call or the CLI line (Ph2b). For `threads.open`, `bot.adverse` and `review.open` the control is the existing "Send as fix task", which opens the fix sheet the page has today (Ph2b). A wait has no control. Neither has `observation.stopped`: its way on is the Recheck button in the header.
 - **Approve.** A reason whose way out is a person's approval has an **Approve** action (Ph2b): `policy.changed`, `scope.unapproved`, `scope.changed` and `review.author.unknown`. On `scope.changed` the action reads **Keep the frozen brief**. The row shows what is approved first: the old and the new block, the items the amendment changes, or the changed source beside the frozen brief. For an unrecorded author it shows the reviewer's session and worktree from the receipt, beside the authors of the branch's commits. The app calls the approve route (§3.2), which records `review.approval.recorded`, and Sindri checks again. The approve command is never offered to copy.
 - **Is anyone on it: later work.** The panel does not say whether a session works on a reason. The table it would read (`view_session_links`) exists, and nothing on main writes `session.linked`. A wrong "nobody" would start a second agent. The line comes back when a phase adds the writer.
 - **Sources.** The app builds each link from the host, the repository and the id. It never opens a URL stored in a record.
@@ -775,12 +793,12 @@ Read and good: GitHub-required checks 6 of 6 · 0 open threads of 14 (all pages 
 
 **Until Ph14 merges, a hold shows only on the Reviews page.** Ph14 builds these rows, and it needs the board work (§7). Nothing here is v1 behavior.
 
-A row appears only when a person can resolve the hold: a reason whose owner is `owner` in §3.2. Waiting on CI, on Bugbot or on an agent is never a row. Four named exceptions:
+A row appears only when a person can resolve the hold: a reason whose owner is `owner` in §3.2. Waiting on CI, on Bugbot or on an agent is never a row. Three named exceptions, and one case to know:
 
 - `card.paused` raises no row: the owner did that.
 - `sindri.unavailable` raises no row: with Sindri down the app has no data, and its own "not running" state says so.
 - `tool.error` raises no row: it is the answer of one command, not a stored decision.
-- A PR whose automatic retries stopped after three tries (§3.5) raises a row, though its reason is Sindri's. Only a person can look at why.
+- A PR whose automatic retries stopped after three tries (§3.5) holds with `observation.stopped`, whose owner is `owner`. So it raises a row like any other. `observation.incomplete` raises none: Sindri still tries.
 
 The row has its own kind, `review-hold` (a new `NeedsYouKind`): label "review · held", CLI `sindri review readiness <pr>`. A row about a PR has the PR as subject, opens the PR page's Readiness panel, and has one action, **Open the PR**. A row about a repository has the repository as subject, opens that repository's section of the Reviews page, and has one action, **Open the repository**. One row per decision identity (§5).
 
@@ -803,7 +821,7 @@ Needs you
  The readiness block has a key Sindri can't read               toolshed/loan-desk · 2d
    readiness.bot.accountId is missing. Fix the block on main.                                [ Open the repository ]
 
- A clean Bugbot review didn't come from the account in the policy   toolshed/loan-desk#14 · 8m
+ A clean Bugbot review didn't come from the account in the policy, or someone edited it   toolshed/loan-desk#14 · 8m
    Open review 2291 on GitHub and check its author.                                          [ Open the PR ]
 
  A finding came back after two fixes                           toolshed/loan-desk#14 · 40m
@@ -819,10 +837,10 @@ Needs you
    The packet is a newer version. Reinstall Sindri: scripts/install-cs.sh                    [ Open the PR ]
 
  Sindri stopped checking this PR                               toolshed/loan-desk#9 · 2h
-   3 tries failed: the comment list passes GitHub's page limit. Recheck by hand.             [ Open the PR ]
+   Stopped after 3 tries: the comment list is longer than 30 pages. Recheck to try again.    [ Open the PR ]
 ```
 
-The other `owner` reasons use the same shape with their title and next step from §3.2: `duplicates.stale`, `duplicates.uncovered`, `boundary.unknown`, `review.author.unknown` and `scope.unapproved`.
+The other `owner` reasons use the same shape with their title and next step from §3.2, `nextOwner` where it exists: `duplicates.stale`, `duplicates.uncovered`, `boundary.unknown`, `review.author.unknown` and `scope.unapproved`.
 
 An approval never waives missing proof: it schedules a recheck. An answer from a session, or a timeout default, changes nothing. The empty state and the stale-source state belong to issue 5250.
 
@@ -921,14 +939,14 @@ Open work after PR 5321. Each line is a difference from this spec:
 
 - Changes: `Core/Reviews/ReviewReadiness.cs`, `BugbotVerdict.cs`, the reason table as one Core type, the policy reader and `readiness.schema.json`, `Features/GetReviewReadiness/` with the coordinator and the slot chain, the fetch, the three verbs, the four routes of §3.2 (readiness, recheck, policy, approve), the checks for 004, 008, 009 and 404, the MCP tool, the three ledger events, `view_review_readiness`, the fencing, the `sindri doctor` row. `ReviewSummaryReader` is not changed: its `Newest` fallback stays for display and is never an input. The mode record. The harness check on `sindri review approve`. The discovery read (§3.5). The `poll_cursor` row and the gate every readiness request passes: Ph2 already sends requests, through the coordinator, the restart reruns and the recheck verb, so the gate ships with them.
 - Docs: `docs/csharp/sindri.md` (routes, verbs), `docs/sindri/errors.md`, the AGENTS.md Commands line, `Usage.cs`, `src/Sindri/aot-smoke/expected.txt`, the event catalog, the API goldens of all four routes.
-- Tests: ExplicitBotClean, BotCounterexamples, SameHeadChangedInputs, DuplicateDeliveryOneWriter, PushBetweenPages, RestartAfterAppend. Add: an older worker's `decided` is refused after a newer `requested`. A comment posted during a collection gives one decision and one reread. A check named like an instruction reaches a session fenced. `repo.json` is read at `baseTip`. Each row of the "can't give a decision" table. A policy that names a clean format the build doesn't ship holds with `policy.unknown`, and the shipped list is empty. Test formats live in the test project. A lane session that can read the token runs `sindri review approve`: it is refused and the item stays `missing`. With serve down and no mode record the answer is `sindri.unavailable`, never off. GitHub's required set is unread and `requiredContexts` names `build`: the decision holds. A restart inside a `Retry-After` wait sends no request before the time in the `poll_cursor` row: no rerun, no one-PR read, no Recheck. A 429 in the middle of a collection on three PRs raises no Needs-you row. A block merged into a repository that was off turns it on at the next discovery read, with nobody pressing anything. A mode record older than 24 h answers `sindri.unavailable`. The live head can't be read and the stored decision is `ready`: the answer is a hold with `observation.pending`. `POST /sindri/reviews/approvals` from an agent session answers `SND-AUTH-002` and writes no event. An unsynced repository, a missing connection, a connection that needs sign-in and an unknown PR each answer their own code from the readiness service.
+- Tests: ExplicitBotClean, BotCounterexamples, SameHeadChangedInputs, DuplicateDeliveryOneWriter, PushBetweenPages, RestartAfterAppend. Add: an older worker's `decided` is refused after a newer `requested`. A comment posted during a collection gives one decision and one reread. A check named like an instruction reaches a session fenced. `repo.json` is read at `baseTip`. Each row of the "can't give a decision" table. The four approval reasons carry `nextOwner` for a person, and neither a session caller nor a CLI under an agent harness gets it. `next` is the same for both. The third failed try in a row records `observation.stopped`, also when a restart finds the third `requested`. A policy that names a clean format the build doesn't ship holds with `policy.unknown`, and the shipped list is empty. Test formats live in the test project. A lane session that can read the token runs `sindri review approve`: it is refused and the item stays `missing`. With serve down and no mode record the answer is `sindri.unavailable`, never off. GitHub's required set is unread and `requiredContexts` names `build`: the decision holds. A restart inside a `Retry-After` wait sends no request before the time in the `poll_cursor` row: no rerun, no one-PR read, no Recheck. A 429 in the middle of a collection on three PRs raises no Needs-you row. A block merged into a repository that was off turns it on at the next discovery read, with nobody pressing anything. A mode record older than 24 h answers `sindri.unavailable`. The live head can't be read and the stored decision is `ready`: the answer is a hold with `observation.pending`. `POST /sindri/reviews/approvals` from an agent session answers `SND-AUTH-002` and writes no event. An unsynced repository, a missing connection, a connection that needs sign-in and an unknown PR each answer their own code from the readiness service.
 - Needs: Ph1b, its open work 1, 2 and 6 included. Until Ph3 merges, the receipt reads `review.missing`.
 - Rollback: first set `mode: observe` in each repository that enforces, as Ph4b's rollback does. Once Ph4b has merged, revert Ph4b too: without the verbs `shipRelease` can't read the mode and opens drafts. Then turn the verbs off. Before Ph4b no skill acts on the answer.
 
 ### Ph2b Sindri: the Reviews cell, the panel and the poll
 
 - Changes: the READINESS column, the Readiness panel with Recheck, "Copy command" and "Send as fix task", the state set of §6.2, the accessibility rules of §6.8, the poll with its tiers and budget, the base-only refresh. The two new `StateGlyph` members, `Running` and `Held`. The Approve action, which calls the approve route of Ph2. The readiness sentence in `ReviewRowViewModel.AutomationName`. The column rules for narrow windows. The `g k` key. The live-head read. The discovery read's third trigger: opening the Reviews page. The Off panel's turn-on line with its Copy command. The "readiness: observing" words on a repository's section heading. The requirement's own words on a reason's second line.
-- Tests: MissingProofStaysVisible. Add: every state of §6.2 on the list and the panel as frames, each reason code of §3.2 alone gives exactly one state (`mergeable.unknown` gives "Sindri is checking", `observation.incomplete` gives "Couldn't check"), a moved `main` shows "Rechecking" and costs 3 requests, a spent budget shows "Recheck at", the announcement fires once. The three budgets of §6.9. Frames at a 1000 window, at 1280 with the 520 sheet and with the 760 sheet, and at text scale 1.3, each checked against the sum of §6.4. Three `moved` collections in a row raise no Needs-you row. A push to a PR that shows "Can go to review" turns the row to "Out of date" within one 60 s tick. The longest cell text, "Needs an agent: 12 +1", fits 24 characters on a draft and on a non-draft row. No cell carries an observing mark and the section heading does. The Off panel shows the command only for a profile repository.
+- Tests: MissingProofStaysVisible. Add: every state of §6.2 on the list and the panel as frames, each reason code of §3.2 alone gives exactly one state (`mergeable.unknown` gives "Sindri is checking", `observation.incomplete` gives "Couldn't check", `observation.stopped` gives "Stopped after 3 tries"), no panel line says "Ask the owner" or names a retry time after the stop, a moved `main` shows "Rechecking" and costs 3 requests, a spent budget shows "Recheck at", the announcement fires once. The three budgets of §6.9. Frames at a 1000 window, at 1280 with the 520 sheet and with the 760 sheet, and at text scale 1.3, each checked against the sum of §6.4. Three `moved` collections in a row raise no Needs-you row. A push to a PR that shows "Can go to review" turns the row to "Out of date" within one 60 s tick. The longest cell text, "Needs an agent: 12 +1", fits 24 characters on a draft and on a non-draft row. No cell carries an observing mark and the section heading does. The Off panel shows the command only for a profile repository.
 - Needs: Ph2. UI PRs carry before-and-after shots and pass the adversarial design review.
 - Rollback: hide the column and the panel. The poll stops.
 
@@ -1265,6 +1283,7 @@ Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a t
 | TP-31 | An agent writes an amendment that drops REQ-3 and nobody approved it: the decision holds with `scope.unapproved`, owner `owner`. From Ph14 the person has one Needs-you row | REQ-6, REQ-7, Ph8 |
 | TP-32 | `shipRelease` in an `observe` repository opens a ready PR, before and after a rollback from `enforce` | REQ-12, Ph4b |
 | TP-33 | Each reason code alone, and each pair of one wait and one `unknown`, matches one state of §6.2 | REQ-6, Ph2b |
+| TP-35 | A PR past the page limit fails three times: the decision holds with `observation.stopped`, the panel says "Stopped after 3 tries" with the cause and no retry time, and the same reason raises one Needs-you row. A person's Recheck starts again at 0 tries | REQ-2, REQ-6, Ph2, Ph2b, Ph14 |
 
 TP-13 follows a model check. `ReadinessFence.tla` passes for the shared key chain and fails for a key per event. The file is not on main and not in this PR. It is a working file on the author's box, in two versions. The first is `$AW_DIR/plans/pr-readiness-r1/tla/ReadinessFence.tla`. The second, which adds the dirty flag and the projector's pause rule, is in that lane's scratch folder (`r2-arch/tla/`). So a reader of this PR can't rerun it.
 
@@ -1323,6 +1342,7 @@ Work proceeds on the written default of every decision below, with one exception
 | §3.3 rule 3 | A base move with an identical diff keeps the receipt | agent default (open decision 3) |
 | §3.3 rule 10 | Three `regression.*` codes and a receipt row per suite, not a blocking finding that holds with `review.open` | agent default (PR review round 1). Draft PR 5293 files a finding only when a pack exists, so a suite that never ran would give none |
 | §3.2 | `review.author.unknown` and `scope.unapproved` are codes of their own, with owner `owner` | agent default (PR review round 1) |
+| §3.2 | `observation.stopped` is a stored code of its own. `nextOwner` holds the person's text | agent default (meta's UX pass on revision 5) |
 | §3.1 rule 2 | 30 pages per list | draft PR 5321 (`GitHubObservation.PageLimit`) |
 | §3.1 rule 1 | The second look compares the whole poll digest | agent default (open decision 19) |
 | Ph9 | Support counts over all stored outcomes. The latest outcome per finding and head wins. An `Inspect` group stays listed | agent default (against draft PR 5322) |
@@ -1341,7 +1361,7 @@ Work proceeds on the written default of every decision below, with one exception
 | §3.6 | `regression[].budgetSeconds` defaults to 600 | agent default |
 | §6.2 | Tones: `attention` for a hold on the person, `neutral` for an agent, `error` only for a failure. "Nothing held" for a non-draft. No observing mark per cell | agent default (meta's UX pass) |
 | §6.4 | Column width 150. Cell at most 24 characters. PULL REQUEST column at least 240 px. Columns leave in the order DESIGN DOC, AUTHOR, REQUIRED CHECKS, AGE, CI. Sideways scroll below 424 px. Cell on "Yours" rows only | agent default |
-| §6.6 | Which reasons raise a Needs-you row | agent default (owner `owner` in §3.2, with the four exceptions of §6.6) |
+| §6.6 | Which reasons raise a Needs-you row | agent default (owner `owner` in §3.2, with the three exceptions of §6.6) |
 | §6.8 | `g k` for Recheck | agent default (round 3) |
 | §6.9 | 200 ms, 100 ms, 2 s at p95 | owner decision (issue 5222, Pilot and exit criteria, Performance sweep) |
 | Ph1a | 2,000 comments, 50 check pages | code fact (`GitHubApi.cs:48`, `GitHubForge.cs:146`) |
