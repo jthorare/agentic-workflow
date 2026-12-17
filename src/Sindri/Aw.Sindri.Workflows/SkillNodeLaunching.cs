@@ -114,7 +114,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     /// <returns>The stand-in, or null.</returns>
     internal static SkillNodeLaunched? StandIn(WorkflowRun row, LoadedSkillBlock loaded, RunSkillConfig config, NodeRunAddress address)
     {
-        if (!string.Equals(row.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) || WithAgents(row.TestOptions))
+        if (!GraphTestWalk.StubAgent(row))
         {
             return null;
         }
@@ -136,9 +136,6 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var started = new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input: null, config.Timeout);
         return new SkillNodeLaunched(started, Watch: null, output.ToJsonString(GraphTestWalk.Readable), ["out", success]);
     }
-
-    private static bool WithAgents(string? options) =>
-        options is not null && JsonNode.Parse(options) is JsonObject parsed && parsed["withAgents"] is JsonValue value && value.TryGetValue<bool>(out var on) && on;
 
     // The block's input values: a literal as written; a text input that reads a reference has every value fenced as untrusted and is only ever handed over as its file; a path that reads one must still be one absolute path.
     /// <summary>The block's input values (#4915).</summary>
