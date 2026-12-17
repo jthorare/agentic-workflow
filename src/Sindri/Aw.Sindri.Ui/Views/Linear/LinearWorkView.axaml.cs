@@ -111,8 +111,9 @@ internal sealed partial class LinearWorkView : UserControl
         var bottom = top + group.Bounds.Height;
         // When the group heading has already scrolled away, anchor the inner viewport instead.
         // Its position stays stable across sheet resizes even if a row wraps at the new width.
-        if (LinearScroll.Offset.Y >= top && button.DataContext is LinearSinceRowViewModel &&
-            button.FindAncestorOfType<ScrollViewer>()?.TranslatePoint(default, LinearStrip) is { } viewport)
+        if (button.DataContext is LinearSinceRowViewModel &&
+            button.FindAncestorOfType<ScrollViewer>()?.TranslatePoint(default, LinearStrip) is { } viewport &&
+            LinearScroll.Offset.Y + LinearStripTop.Bounds.Height >= viewport.Y)
         {
             top = viewport.Y;
         }
