@@ -19,7 +19,7 @@ namespace Aw.Sindri.Tests.ApiGoldens;
 /// 'POST /linear/issues/{key}/comments' and 'POST /linear/issues', each in its endings. Context's write facade is a <see cref="FakeContextLinearWrites"/> scripted per scenario.
 /// The change rows run over ENG's five states, two members, two labels and one cycle (<c language="text">ChangeLookups</c>) and a stored ENG-12 already at the state the scenario ends in (In Review at 10:05 after an edit; Done at 10:01 for
 /// the conflict); 'team-not-picked' reads ENG as a team the profile didn't pick (the gate is a fake, as in <see cref="LinearIssueScenarios"/>). The comment and create rows use ENG's lookups from <see cref="LinearReadScenarios"/> and
-/// stored issues the route re-reads afterwards ('linear-comment/applied-slow' is a write that only Context's re-read found: the fake's NextFoundOnReread). One group, 'LinearWrite'.
+/// stored issues the route re-reads afterwards ('linear-comment/applied-slow' is a write that only Context's re-read found: the fake's NextFoundOnReread). One group, 'LinearWrite', with the project writes of <see cref="LinearProjectWriteScenarios"/>.
 /// </summary>
 internal static class LinearWriteScenarios
 {
@@ -48,6 +48,7 @@ internal static class LinearWriteScenarios
         ("linear-change", "rate-limited"), ("linear-change", "no-write-key"), ("linear-change", "team-not-picked"), ("linear-change", "bad-value"), ("linear-change", "session"), ("linear-change", "set-only"),
         ("linear-comment", "applied"), ("linear-comment", "applied-slow"), ("linear-comment", "unknown"), ("linear-comment", "session"),
         ("linear-create", "applied"), ("linear-create", "unknown"), ("linear-create", "bad-value"), ("linear-create", "session"),
+        .. LinearProjectWriteScenarios.All,
     ];
 
     /// <summary>Whether <paramref name="slug"/> and <paramref name="scenario"/> belong to this class.</summary>
@@ -56,7 +57,11 @@ internal static class LinearWriteScenarios
     /// <summary>Starts the scenario's host: the item profile over the scenario's stored issue, the team's lookups, the write gate and a scripted Context.</summary>
     public static Task<GoldenHost> Start(string slug, string scenario, CancellationToken ct) => GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services =>
     {
-        if (slug == "linear-change")
+        if (LinearProjectWriteScenarios.Handles(slug, scenario))
+        {
+            LinearProjectWriteScenarios.Wire(services, LinearProjectWriteScenarios.Writes(slug, scenario));
+        }
+        else if (slug == "linear-change")
         {
             _ = services.Replace(ServiceDescriptor.Singleton<ILinearIssueFacts>(ChangeStored(scenario)));
             _ = services.Replace(ServiceDescriptor.Singleton<ILinearItemLinks>(LinearIssueScenarios.Links()));
@@ -94,6 +99,11 @@ internal static class LinearWriteScenarios
     /// <summary>The request a scenario sends.</summary>
     internal static HttpRequestMessage Request(string slug, string scenario, (string Name, string Value)[] caller)
     {
+        if (LinearProjectWriteScenarios.Handles(slug, scenario))
+        {
+            return LinearProjectWriteScenarios.Request(slug, scenario, caller);
+        }
+
         if (slug == "linear-change")
         {
             var changed = scenario == "bad-value" ? "00000000-0000-4000-8000-0000000000ff" : Review;
