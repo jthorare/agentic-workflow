@@ -157,6 +157,39 @@ refund = 1|money,size
 plain = 1|size
 ROWS
 
+# The test and doc patterns reach awk with their backslashes (#5352). gawk and BSD awk turn `\.` in a -v value into `.`, so
+# `\.(md|...)$` matched bin/runcmd, the file counted as a doc, and its added lines were never scanned. mawk keeps the
+# backslash, so each file also runs under an awk that treats -v the way gawk does: the rows fail on any box.
+mkdir -p "$G/gawk-v"
+cat > "$G/gawk-v/awk" <<SH
+#!/usr/bin/env bash
+REAL_AWK='$(command -v awk)'
+SH
+cat >> "$G/gawk-v/awk" <<'SH'
+args=() value=0
+for a in "$@"; do
+  case "$value$a" in 1* | 0-v?*) a="$(printf '%s' "$a" | sed 's/\\\././g')" ;; esac
+  value=0; [ "$a" = -v ] && value=1
+  args+=("$a")
+done
+exec "$REAL_AWK" "${args[@]}"
+SH
+chmod +x "$G/gawk-v/awk"
+if [ "$(PATH="$G/gawk-v:$PATH" awk -v re='a\.b' 'BEGIN { print re }')" = "a.b" ]; then ok; else bad "the gawk stand-in keeps the backslash of a -v value"; fi
+while IFS='|' read -r path want; do
+  printf '1\t0\t%s\n' "$path" > "$G/esc.stat"
+  printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -0,0 +1 @@\n+password = read()\n' "$path" "$path" "$path" "$path" > "$G/esc.patch"
+  g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/esc.stat" --patch "$G/esc.patch")"
+  expect "$path with this box's awk" "$g4" "risky_reasons=$want"
+  g4="$(PATH="$G/gawk-v:$PATH" bash "$HERE/size-gate.sh" --diffstat "$G/esc.stat" --patch "$G/esc.patch")"
+  expect "$path with gawk's -v" "$g4" "risky_reasons=$want"
+done <<'ROWS'
+bin/runcmd|auth
+bin/contest-sh|auth
+bin/notes.md|
+bin/run.test.sh|
+ROWS
+
 # Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
 printf 'src/auth/login.py\n' > "$G/fb.stat"
 {
@@ -173,8 +206,9 @@ expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
 # Patch parsing (#5128): paths with spaces, quoted paths, content lines that look like headers, per-file counts.
 hunk() { # path add_count [del_count]: one file section with a real @@ header
   printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,%s +1,%s @@\n' "$1" "$1" "$1" "$1" "${3:-0}" "$2"
-  for i in $(seq 1 "${3:-0}"); do echo "-old$i"; done
-  for i in $(seq 1 "$2"); do echo "+new$i"; done
+  local i   # not `seq 1 N`: BSD seq counts down from 1 to 0, so a count of 0 gave 2 lines (#5342)
+  for ((i = 1; i <= ${3:-0}; i++)); do echo "-old$i"; done
+  for ((i = 1; i <= $2; i++)); do echo "+new$i"; done
 }
 printf 'My App/auth/a.py\nMy App/auth/b.py\nMy App/auth/c.py\n' > "$G/sp.stat"
 { hunk "My App/auth/a.py" 300; hunk "My App/auth/b.py" 300; hunk "My App/auth/c.py" 300; } > "$G/sp.patch"
@@ -208,6 +242,12 @@ printf '3\t0\tsrc/Billing/Invoice.cs\n3\t0\tSRC/AUTH/Login.CS\n' > "$G/uc.stat"
 g9="$(bash "$HERE/size-gate.sh" --diffstat "$G/uc.stat" --patch "$G/uc.patch")"
 expect "upper-case billing and auth paths are risky" "$g9" "risky=true"
 expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=auth,money"
+# The case-blind match ends with its path (#5343). Left on, it would read src/TESTS/ as a test folder and README.MD as a doc:
+# source_lines=1.
+printf '1\t0\tsrc/Payments/a.cs\n1\t0\tsrc/TESTS/b.cs\n1\t0\tREADME.MD\n' > "$G/nc.stat"
+{ hunk src/Payments/a.cs 1; hunk src/TESTS/b.cs 1; hunk README.MD 1; } > "$G/nc.patch"
+g10="$(bash "$HERE/size-gate.sh" --diffstat "$G/nc.stat" --patch "$G/nc.patch")"
+expect "the test and doc path rules stay case-sensitive after a risky path" "$g10" "source_lines=3"
 
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
@@ -584,6 +624,43 @@ got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "34")"
 if [ "$got" = "34:s34" ]; then ok; else bad "diff map, fix on 32, run 34: got '$got', want '34:s34'"; fi
 got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
 if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+# The same diff path under an awk that refuses a newline in a variable, as BSD awk (macOS) does (#5342): the entries
+# reach awk some other way. The stand-in is first on PATH, so the pairing row fails on Linux too. The `map` row is a guard:
+# `map` hands over one line, so it passed before the fix as well. The stand-in reads -v values and the operands behind
+# the program text, never the program text itself, which may start with an assignment.
+mkdir -p "$T/bsd-awk"
+cat > "$T/bsd-awk/awk" <<SH
+#!/usr/bin/env bash
+REAL_AWK='$(command -v awk)'
+SH
+cat >> "$T/bsd-awk/awk" <<'SH'
+prev="" prog=""   # prog: the program text (or a -f file) is behind us
+for a in "$@"; do
+  v=""
+  case "$prog$prev" in
+    1*) v="$a" ;;
+    -v) v="$a" ;;
+    -F) ;;
+    -f) prog=1 ;;
+    *) case "$a" in -v?*) v="${a#-v}" ;; -*) ;; *) prog=1 ;; esac ;;
+  esac
+  prev=""
+  [ -n "$prog" ] || case "$a" in -v | -F | -f) prev="$a" ;; esac
+  if [[ "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && [[ "$v" == *$'\n'* ]]; then echo "awk: newline in string" >&2; exit 2; fi
+done
+exec "$REAL_AWK" "$@"
+SH
+chmod +x "$T/bsd-awk/awk"
+rc=0; PATH="$T/bsd-awk:$PATH" awk -v v=$'1\n2' 'BEGIN { exit 0 }' 2>/dev/null || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in -v: exit $rc, want 2"; fi
+rc=0; printf 'l\n' | PATH="$T/bsd-awk:$PATH" awk -F , '{ exit 0 }' v=$'1\n2' 2>/dev/null || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in an operand: exit $rc, want 2"; fi
+rc=0; got="$(PATH="$T/bsd-awk:$PATH" awk -F , $'x=1\nEND { print 7 }' /dev/null 2>/dev/null)" || rc=$?
+if [ "$rc" -eq 0 ] && [ "$got" = 7 ]; then ok; else bad "the BSD awk stand-in refuses a program that starts with x=1: exit $rc, got '$got', want 7"; fi
+got="$(PATH="$T/bsd-awk:$PATH" fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
+if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map under BSD awk, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+got="$(PATH="$T/bsd-awk:$PATH" fid map a.sh 34 --from "$A" --to "$B" --repo "$T/map1")"
+if [ "$got" = 34 ]; then ok; else bad "map under BSD awk, line 34: got '$got', want 34"; fi
 # Shift 0 takes the most pairs, then the least summed distance (round 6 of #5142). Saved 12 and 14, no change, and the
 # lens reports 10 and 13, a 1-2 line drift. The nearest pair alone (13 with 12) left 10 with no entry and handed 13
 # the 12 finding's id. The most pairs give 10 -> 12 and 13 -> 14, as the vote and main do.
@@ -809,6 +886,7 @@ first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
 got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
 if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
 # A number group with a word behind it keeps its dashes, and the trailing-number loop ends (#5090).
+. "$HERE/../../../scripts/lib/test-portable.sh"   # timeout for macOS (no GNU timeout)
 rc=0; got="$(timeout 5 bash "$HERE/finding-id.sh" id a.py retry-3-times)" || rc=$?
 if [ "$rc" -eq 0 ] && [ "$got" = a-retry-3-times ]; then ok; else bad "retry-3-times: exit $rc, got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?

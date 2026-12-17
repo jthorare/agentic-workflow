@@ -1,0 +1,117 @@
+using Aw.Kernel;
+using Aw.Kernel.Ids;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Features.RerunWorkflowRun;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Tests.RerunWorkflowRun;
+
+/// <summary>
+/// Who may re-run a test run (#5218): a re-run keeps the test options, so a session may not re-run a test that ran the model or agents (owner usage, as in the test route).
+/// The graph is t -> b; every re-run starts from b.
+/// </summary>
+[Lane(TestLane.Unit)]
+public sealed class RerunTestCallerTests
+{
+    private const string Fenced = "{\"withModel\":false,\"withAgents\":false}";
+    private const string WithModel = "{\"withModel\":true,\"withAgents\":false}";
+    private const string WithAgents = "{\"withModel\":false,\"withAgents\":true}";
+
+    private static readonly WorkflowId _id = WorkflowId.From("WF-00000000000000000000000000000001");
+    private static readonly WorkflowSlug _slug = WorkflowSlug.From("nightly-check");
+    private static readonly WorkflowRunId _source = WorkflowRunId.Of(_slug, 1, 1);
+
+    private readonly FakeTimeProvider _clock = new();
+    private readonly SequentialIdGenerator _ids = new();
+    private readonly InMemoryWorkflowStore _workflows;
+    private readonly InMemoryWorkflowRunStore _runs;
+    private readonly CountingStarter _starter = new();
+
+    public RerunTestCallerTests()
+    {
+        _workflows = new InMemoryWorkflowStore(_clock);
+        _runs = new InMemoryWorkflowRunStore(_clock);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(WithModel)]
+    [InlineData(WithAgents)]
+    public async Task A_session_may_not_rerun_a_test_with_the_model_or_agents(string options)
+    {
+        await EndedTest(options);
+
+        var result = await Rerun(CallerClass.Session);
+
+        Assert.True(result.IsError);
+        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+        Assert.Equal(0, _starter.Started);
+    }
+
+    [Fact]
+    public async Task A_session_may_rerun_a_fenced_test()
+    {
+        await EndedTest(Fenced);
+
+        var result = await Rerun(CallerClass.Session);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, _starter.Started);
+    }
+
+    [Fact]
+    public async Task The_owner_may_rerun_a_test_with_agents()
+    {
+        await EndedTest(WithAgents);
+
+        var result = await Rerun(CallerClass.Human);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, _starter.Started);
+    }
+
+    private ValueTask<Result<RerunWorkflowRunResponse>> Rerun(CallerClass caller)
+    {
+        var callers = new FixedCallerContextAccessor(new CallerContext(caller, Terminal: false, "caller", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null));
+        return new RerunWorkflowRunService(_workflows, _runs, _starter, callers).Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "caller"), Token);
+    }
+
+    // A succeeded test run of revision 1 with the given options.
+    private async Task EndedTest(string options)
+    {
+        var (t, b) = (NodeId.From("t"), NodeId.From("b"));
+        var spec = new GraphSpec(Version: 1, Name: "Nightly check", Description: null, Concurrency: null, Resources: null,
+            Nodes: [new GraphNode(t, "manual", Title: null, []), new GraphNode(b, "http", Title: null, [])],
+            Edges: [new GraphEdge(t, Output: null, b)]);
+        _ = (await _workflows.Create(_id, _slug, spec, "owner", Token)).Value;
+        _ = (await _workflows.Activate(_id, 1, Token)).Value;
+        var now = _clock.GetUtcNow();
+        _ = (await _runs.Insert(new WorkflowRun(_source, _id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Succeeded, Outputs: null, Error: null, ItemId: null, now, now,
+            Mode: WorkflowRunMode.Test, TestOptions: options), Token)).Value;
+        foreach (var node in new[] { t, b })
+        {
+            _ = (await _runs.RecordNodeRun(new NodeRun(_source, node, 0, NodeRunStatus.Succeeded, Input: "{}", "{\"n\":1}", Truncated: false, Error: null, Usage: null), Token)).Value;
+        }
+    }
+
+    /// <summary>Counts the starts it is asked for.</summary>
+    private sealed class CountingStarter : IGraphRunStarter
+    {
+        public int Started { get; private set; }
+
+        public ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
+        {
+            Started++;
+            return ValueTask.FromResult<Result<GraphStart>>(new GraphStart(GraphStartKind.Started, WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence)));
+        }
+    }
+}
