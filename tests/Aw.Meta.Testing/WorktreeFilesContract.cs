@@ -29,6 +29,34 @@ public abstract class WorktreeFilesContract
     /// <returns>The git directory.</returns>
     protected abstract string ArrangeLock(DateTimeOffset? lockedAt);
 
+    /// <summary>A directory "lane" whose parent can also be reached through a symbolic link.</summary>
+    /// <returns>The directory spelled through the link, and spelled without it.</returns>
+    protected abstract (string ThroughLink, string Direct) ArrangeLinkedParent();
+
+    /// <summary>A link in the middle of a path is followed, so both spellings of one directory resolve to the same text (#5353).</summary>
+    [Fact]
+    public void Both_spellings_of_a_directory_under_a_linked_parent_resolve_to_one_path()
+    {
+        var (throughLink, direct) = ArrangeLinkedParent();
+        var files = Create();
+
+        var resolved = files.Resolve(throughLink);
+
+        Expect.That(resolved == files.Resolve(direct), "one directory, one path: " + resolved);
+        Expect.That(resolved != throughLink, "the link's own spelling is gone");
+        Expect.That(files.Resolve(resolved) == resolved, "a physical path stays as it is");
+    }
+
+    /// <summary>A path under a link that does not exist on disk still has its link followed.</summary>
+    [Fact]
+    public void A_missing_directory_under_a_linked_parent_resolves_through_the_link()
+    {
+        var (throughLink, direct) = ArrangeLinkedParent();
+        var files = Create();
+
+        Expect.That(files.Resolve(throughLink + "-gone") == files.Resolve(direct + "-gone"), "the missing tail is kept");
+    }
+
     /// <summary>The lock file's modification time is when the lock was set.</summary>
     /// <returns>A task.</returns>
     [Fact]

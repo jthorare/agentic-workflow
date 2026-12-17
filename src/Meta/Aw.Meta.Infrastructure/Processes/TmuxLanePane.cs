@@ -47,12 +47,22 @@ internal sealed class TmuxLanePane(ICommandRunner runner, string tmux, string? s
         var name = await SocketName(cancellationToken).ConfigureAwait(false);
         if (name.IsError)
         {
-            return Results.Success<int?>(value: null);
+            return name.Error;
         }
 
         var shown = await Run(name.Value, ["display-message", "-p", "-t", Target(session), "#{pane_pid}"], cancellationToken).ConfigureAwait(false);
+        if (shown.IsError)
+        {
+            return shown.Error;
+        }
+
+        if (shown.Value.TimedOut)
+        {
+            return MetaErrors.CommandFailed.With($"tmux display-message did not answer in time for {session}");
+        }
+
         return Results.Success<int?>(
-            shown.IsSuccess && shown.Value.ExitCode == 0 && int.TryParse(shown.Value.Stdout.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pid) ? pid : null);
+            shown.Value.ExitCode == 0 && int.TryParse(shown.Value.Stdout.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pid) ? pid : null);
     }
 
     public async ValueTask<Result<int?>> Width(string session, CancellationToken cancellationToken)

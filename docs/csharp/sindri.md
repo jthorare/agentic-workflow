@@ -936,6 +936,8 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-JOB-003` | The job is not waiting for a model harness (409; `ResumeJob`) |
 | `SND-JOB-004` | A refresh job wrote no progress line for 30 min and was ended as timed out (`RefreshContextMap`; never retried; a job that keeps writing lines is never cut off) |
 | `SND-SVC-404` | No service of the live profile, and no built-in, has that name (404; API P6) |
+| `SND-OBS-004` | An outcome result payload carries a contract version this build does not read (`OutcomeCohort.Read`; issue 5262). The payload is refused whole |
+| `SND-OBS-005` | An outcome metric definition or its bounds can't be counted (`OutcomeCohort.Count`): the numerator is not success or failure, the version is below 1, the minimum sample is below 0, the horizon is not above zero, the window or cutoff time is not UTC, the window ends at or before its start, or the cutoff is below 0 |
 
 ### Workflow errors (`WorkflowErrors`)
 
@@ -1007,6 +1009,27 @@ It reads the failure on standard input and scrubs it through `ITextScrubber` (`A
 Tier 1 sends each problem's code and `clause`, not its `text`. A text can carry an age ("Service index failed 9 min ago"), and that would make a new file each run. Nothing posts a draft anywhere.
 
 A failure that names an expected policy refusal gets no draft: the list is `SelfHealDraft.ExpectedRefusals` in Core (`SND-AUTH-002`, `SND-BOARD-003`, `SND-SETUP-009`, `SND-WT-004`, `SND-QUOTA-001`, `SND-REMOTE-001` to `-004`). It prints `draft written: <path>`, `draft already there: <path>` or `no draft: <code> is an expected refusal, not a fault`, all exit 0. Empty input is `SND-CLI-003`, exit 2. `--json` prints `{path, created, refusal}`.
+
+## Outcome cohort contract (issue 5262, PR 1)
+
+`Aw.Sindri.Core.Outcomes` says how outcome metrics count their units. It is pure code: nothing registers it, stores it or shows it yet.
+
+- `OutcomeMetric` is one versioned definition: name, version, cohort, eligibility rule name, policy revision, unit, clock, horizon, exclusions, numerator and minimum sample.
+- `OutcomeObservation` is one fact about one unit: enrolled, attempt, success or failure, with the ledger sequence and time of its source event.
+- `OutcomeCohort.Count(metric, bounds, observations, missing)` returns an `OutcomeResult`. `OutcomeBounds` holds the half-open UTC window `[from, to)`, the inclusive cutoff sequence and that event's time.
+
+The rules of the count:
+
+1. A unit is eligible when its first enrollment at or below the cutoff falls in the window and no exclusion label matches. Attempts and outcomes without an enrollment add no unit.
+2. Each eligible unit is in exactly one of four counts: `success`, `failure`, `unknown` (no confirmed outcome, horizon passed) or `pending` (no confirmed outcome, still within the horizon). The latest confirmed outcome by sequence decides.
+3. A retry adds to `attempts` and never to `eligible`. A session shared by two units adds 1 to `sessions`.
+4. `rate` is the numerator over the confirmed units. It is null when no unit is confirmed, when fewer are confirmed than the minimum sample, or when the result is incomplete. `coverage` is the confirmed units over the eligible ones.
+5. A non-empty `missing` list makes the result incomplete: it keeps the counts of what was read and has no `rate` and no `coverage`.
+6. Evidence above the cutoff is not read, so a count at the same cutoff gives the same result after late evidence arrives. A later cutoff gives a result with another `Key`.
+
+Example: 20 eligible pull requests, 16 with a confirmed review, 2 of those corrected. With the numerator `failure` the result has `rate` 2 of 16 and `coverage` 16 of 20, and the 4 unreviewed ones stay in `unknown`.
+
+`OutcomeCohort.Read` reads a result payload and refuses a `contract` other than 1 with `SND-OBS-004`. The pinned payload is `tests/Aw.Sindri.Tests/Golden/Outcomes/OutcomeCohort.v1.json`. Rollback: revert the PR; nothing reads these types.
 
 ## Hook contract
 

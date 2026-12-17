@@ -26877,6 +26877,170 @@ Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Revie
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Undecided = 2 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 static Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpenFor(Aw.Sindri.Core.Reviews.RequiredChecksKnown known, int open, int? kept) -> int?
+Aw.Sindri.Core.Outcomes.OutcomeBounds
+Aw.Sindri.Core.Outcomes.OutcomeBounds.<Clone>$() -> Aw.Sindri.Core.Outcomes.OutcomeBounds!
+Aw.Sindri.Core.Outcomes.OutcomeBounds.CutoffAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Outcomes.OutcomeBounds.CutoffAt.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeBounds.Cutoff.get -> long
+Aw.Sindri.Core.Outcomes.OutcomeBounds.Cutoff.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeBounds.Deconstruct(out System.DateTimeOffset From, out System.DateTimeOffset To, out long Cutoff, out System.DateTimeOffset CutoffAt) -> void
+Aw.Sindri.Core.Outcomes.OutcomeBounds.Equals(Aw.Sindri.Core.Outcomes.OutcomeBounds? other) -> bool
+Aw.Sindri.Core.Outcomes.OutcomeBounds.From.get -> System.DateTimeOffset
+Aw.Sindri.Core.Outcomes.OutcomeBounds.From.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeBounds.OutcomeBounds(System.DateTimeOffset From, System.DateTimeOffset To, long Cutoff, System.DateTimeOffset CutoffAt) -> void
+Aw.Sindri.Core.Outcomes.OutcomeBounds.To.get -> System.DateTimeOffset
+Aw.Sindri.Core.Outcomes.OutcomeBounds.To.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCohort
+Aw.Sindri.Core.Outcomes.OutcomeCounts
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Attempts.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Attempts.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.<Clone>$() -> Aw.Sindri.Core.Outcomes.OutcomeCounts!
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Deconstruct(out int Eligible, out int Success, out int Failure, out int Unknown, out int Pending, out int Excluded, out int Attempts, out int Sessions) -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Eligible.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Eligible.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Equals(Aw.Sindri.Core.Outcomes.OutcomeCounts? other) -> bool
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Excluded.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Excluded.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Failure.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Failure.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.OutcomeCounts(int Eligible, int Success, int Failure, int Unknown, int Pending, int Excluded, int Attempts, int Sessions) -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Pending.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Pending.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Sessions.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Sessions.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Success.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Success.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Unknown.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeCounts.Unknown.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeEvidence
+Aw.Sindri.Core.Outcomes.OutcomeEvidence.Attempt = 2 -> Aw.Sindri.Core.Outcomes.OutcomeEvidence
+Aw.Sindri.Core.Outcomes.OutcomeEvidence.Enrolled = 1 -> Aw.Sindri.Core.Outcomes.OutcomeEvidence
+Aw.Sindri.Core.Outcomes.OutcomeEvidence.Failure = 4 -> Aw.Sindri.Core.Outcomes.OutcomeEvidence
+Aw.Sindri.Core.Outcomes.OutcomeEvidence.Success = 3 -> Aw.Sindri.Core.Outcomes.OutcomeEvidence
+Aw.Sindri.Core.Outcomes.OutcomeMetric
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Clock.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Clock.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.<Clone>$() -> Aw.Sindri.Core.Outcomes.OutcomeMetric!
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Cohort.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Cohort.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Deconstruct(out string! Name, out int Version, out string! Cohort, out string! Eligibility, out int PolicyRevision, out string! Unit, out string! Clock, out System.TimeSpan Horizon, out System.Collections.Generic.IReadOnlyList<string!>! Exclusions, out Aw.Sindri.Core.Outcomes.OutcomeEvidence Numerator, out int MinimumSample) -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Eligibility.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Eligibility.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Equals(Aw.Sindri.Core.Outcomes.OutcomeMetric? other) -> bool
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Exclusions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Exclusions.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Horizon.get -> System.TimeSpan
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Horizon.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.MinimumSample.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeMetric.MinimumSample.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Name.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Name.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Numerator.get -> Aw.Sindri.Core.Outcomes.OutcomeEvidence
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Numerator.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.OutcomeMetric(string! Name, int Version, string! Cohort, string! Eligibility, int PolicyRevision, string! Unit, string! Clock, System.TimeSpan Horizon, System.Collections.Generic.IReadOnlyList<string!>! Exclusions, Aw.Sindri.Core.Outcomes.OutcomeEvidence Numerator, int MinimumSample) -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.PolicyRevision.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeMetric.PolicyRevision.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Unit.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Unit.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Version.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeMetric.Version.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeMissing
+Aw.Sindri.Core.Outcomes.OutcomeMissing.LedgerPage = 1 -> Aw.Sindri.Core.Outcomes.OutcomeMissing
+Aw.Sindri.Core.Outcomes.OutcomeMissing.ScanBudget = 2 -> Aw.Sindri.Core.Outcomes.OutcomeMissing
+Aw.Sindri.Core.Outcomes.OutcomeObservation
+Aw.Sindri.Core.Outcomes.OutcomeObservation.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Outcomes.OutcomeObservation.At.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Attempt.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Attempt.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.<Clone>$() -> Aw.Sindri.Core.Outcomes.OutcomeObservation!
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Deconstruct(out string! Metric, out int MetricVersion, out Aw.Sindri.Core.Ids.RecordKey Unit, out Aw.Sindri.Core.Outcomes.OutcomeEvidence Evidence, out long Sequence, out System.DateTimeOffset At, out int Attempt, out Aw.Sindri.Core.Ids.SessionId? Session, out System.Collections.Generic.IReadOnlyList<string!>? Labels) -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Equals(Aw.Sindri.Core.Outcomes.OutcomeObservation? other) -> bool
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Evidence.get -> Aw.Sindri.Core.Outcomes.OutcomeEvidence
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Evidence.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Labels.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Metric.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Metric.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.MetricVersion.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeObservation.MetricVersion.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.OutcomeObservation(string! Metric, int MetricVersion, Aw.Sindri.Core.Ids.RecordKey Unit, Aw.Sindri.Core.Outcomes.OutcomeEvidence Evidence, long Sequence, System.DateTimeOffset At, int Attempt = 0, Aw.Sindri.Core.Ids.SessionId? Session = null, System.Collections.Generic.IReadOnlyList<string!>? Labels = null) -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Sequence.get -> long
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Sequence.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Session.get -> Aw.Sindri.Core.Ids.SessionId?
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Session.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Unit.get -> Aw.Sindri.Core.Ids.RecordKey
+Aw.Sindri.Core.Outcomes.OutcomeObservation.Unit.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeRate
+Aw.Sindri.Core.Outcomes.OutcomeRate.<Clone>$() -> Aw.Sindri.Core.Outcomes.OutcomeRate!
+Aw.Sindri.Core.Outcomes.OutcomeRate.Deconstruct(out int Numerator, out int Denominator) -> void
+Aw.Sindri.Core.Outcomes.OutcomeRate.Denominator.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeRate.Denominator.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeRate.Equals(Aw.Sindri.Core.Outcomes.OutcomeRate? other) -> bool
+Aw.Sindri.Core.Outcomes.OutcomeRate.Numerator.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeRate.Numerator.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeRate.OutcomeRate(int Numerator, int Denominator) -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult
+Aw.Sindri.Core.Outcomes.OutcomeResult.Bounds.get -> Aw.Sindri.Core.Outcomes.OutcomeBounds!
+Aw.Sindri.Core.Outcomes.OutcomeResult.Bounds.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.<Clone>$() -> Aw.Sindri.Core.Outcomes.OutcomeResult!
+Aw.Sindri.Core.Outcomes.OutcomeResult.Cohort.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeResult.Cohort.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.Complete.get -> bool
+Aw.Sindri.Core.Outcomes.OutcomeResult.Contract.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeResult.Contract.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.Counts.get -> Aw.Sindri.Core.Outcomes.OutcomeCounts!
+Aw.Sindri.Core.Outcomes.OutcomeResult.Counts.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.Coverage.get -> Aw.Sindri.Core.Outcomes.OutcomeRate?
+Aw.Sindri.Core.Outcomes.OutcomeResult.Coverage.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.Deconstruct(out int Contract, out string! Metric, out int MetricVersion, out string! Cohort, out int PolicyRevision, out Aw.Sindri.Core.Outcomes.OutcomeBounds! Bounds, out Aw.Sindri.Core.Outcomes.OutcomeCounts! Counts, out Aw.Sindri.Core.Outcomes.OutcomeRate? Rate, out Aw.Sindri.Core.Outcomes.OutcomeRate? Coverage, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Outcomes.OutcomeMissing>! Missing) -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.Equals(Aw.Sindri.Core.Outcomes.OutcomeResult? other) -> bool
+Aw.Sindri.Core.Outcomes.OutcomeResult.Key.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeResult.Metric.get -> string!
+Aw.Sindri.Core.Outcomes.OutcomeResult.Metric.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.MetricVersion.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeResult.MetricVersion.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.Missing.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Outcomes.OutcomeMissing>!
+Aw.Sindri.Core.Outcomes.OutcomeResult.Missing.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.OutcomeResult(int Contract, string! Metric, int MetricVersion, string! Cohort, int PolicyRevision, Aw.Sindri.Core.Outcomes.OutcomeBounds! Bounds, Aw.Sindri.Core.Outcomes.OutcomeCounts! Counts, Aw.Sindri.Core.Outcomes.OutcomeRate? Rate, Aw.Sindri.Core.Outcomes.OutcomeRate? Coverage, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Outcomes.OutcomeMissing>! Missing) -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.PolicyRevision.get -> int
+Aw.Sindri.Core.Outcomes.OutcomeResult.PolicyRevision.init -> void
+Aw.Sindri.Core.Outcomes.OutcomeResult.Rate.get -> Aw.Sindri.Core.Outcomes.OutcomeRate?
+Aw.Sindri.Core.Outcomes.OutcomeResult.Rate.init -> void
+const Aw.Sindri.Core.Outcomes.OutcomeCohort.Contract = 1 -> int
+override Aw.Sindri.Core.Outcomes.OutcomeBounds.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Outcomes.OutcomeBounds.GetHashCode() -> int
+override Aw.Sindri.Core.Outcomes.OutcomeBounds.ToString() -> string!
+override Aw.Sindri.Core.Outcomes.OutcomeCounts.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Outcomes.OutcomeCounts.GetHashCode() -> int
+override Aw.Sindri.Core.Outcomes.OutcomeCounts.ToString() -> string!
+override Aw.Sindri.Core.Outcomes.OutcomeMetric.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Outcomes.OutcomeMetric.GetHashCode() -> int
+override Aw.Sindri.Core.Outcomes.OutcomeMetric.ToString() -> string!
+override Aw.Sindri.Core.Outcomes.OutcomeObservation.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Outcomes.OutcomeObservation.GetHashCode() -> int
+override Aw.Sindri.Core.Outcomes.OutcomeObservation.ToString() -> string!
+override Aw.Sindri.Core.Outcomes.OutcomeRate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Outcomes.OutcomeRate.GetHashCode() -> int
+override Aw.Sindri.Core.Outcomes.OutcomeRate.ToString() -> string!
+override Aw.Sindri.Core.Outcomes.OutcomeResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Outcomes.OutcomeResult.GetHashCode() -> int
+override Aw.Sindri.Core.Outcomes.OutcomeResult.ToString() -> string!
+static Aw.Sindri.Core.Outcomes.OutcomeBounds.operator !=(Aw.Sindri.Core.Outcomes.OutcomeBounds? left, Aw.Sindri.Core.Outcomes.OutcomeBounds? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeBounds.operator ==(Aw.Sindri.Core.Outcomes.OutcomeBounds? left, Aw.Sindri.Core.Outcomes.OutcomeBounds? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeCohort.Count(Aw.Sindri.Core.Outcomes.OutcomeMetric! metric, Aw.Sindri.Core.Outcomes.OutcomeBounds! bounds, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Outcomes.OutcomeObservation!>! observations, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Outcomes.OutcomeMissing>! missing) -> Aw.Kernel.Result<Aw.Sindri.Core.Outcomes.OutcomeResult!>!
+static Aw.Sindri.Core.Outcomes.OutcomeCohort.Read(System.ReadOnlySpan<byte> utf8Json, System.Text.Json.JsonSerializerOptions! options) -> Aw.Kernel.Result<Aw.Sindri.Core.Outcomes.OutcomeResult!>!
+static Aw.Sindri.Core.Outcomes.OutcomeCounts.operator !=(Aw.Sindri.Core.Outcomes.OutcomeCounts? left, Aw.Sindri.Core.Outcomes.OutcomeCounts? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeCounts.operator ==(Aw.Sindri.Core.Outcomes.OutcomeCounts? left, Aw.Sindri.Core.Outcomes.OutcomeCounts? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeMetric.operator !=(Aw.Sindri.Core.Outcomes.OutcomeMetric? left, Aw.Sindri.Core.Outcomes.OutcomeMetric? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeMetric.operator ==(Aw.Sindri.Core.Outcomes.OutcomeMetric? left, Aw.Sindri.Core.Outcomes.OutcomeMetric? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeObservation.operator !=(Aw.Sindri.Core.Outcomes.OutcomeObservation? left, Aw.Sindri.Core.Outcomes.OutcomeObservation? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeObservation.operator ==(Aw.Sindri.Core.Outcomes.OutcomeObservation? left, Aw.Sindri.Core.Outcomes.OutcomeObservation? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeRate.operator !=(Aw.Sindri.Core.Outcomes.OutcomeRate? left, Aw.Sindri.Core.Outcomes.OutcomeRate? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeRate.operator ==(Aw.Sindri.Core.Outcomes.OutcomeRate? left, Aw.Sindri.Core.Outcomes.OutcomeRate? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeResult.operator !=(Aw.Sindri.Core.Outcomes.OutcomeResult? left, Aw.Sindri.Core.Outcomes.OutcomeResult? right) -> bool
+static Aw.Sindri.Core.Outcomes.OutcomeResult.operator ==(Aw.Sindri.Core.Outcomes.OutcomeResult? left, Aw.Sindri.Core.Outcomes.OutcomeResult? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.OutcomeContractUnsupported -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.OutcomeDefinitionInvalid -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ConnectionSsoRequired -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock
