@@ -68,4 +68,19 @@ internal sealed class WorldPull
     public int Stamp { get; set; }
 
     public string? MergedSha { get; set; }
+
+    /// <summary>The repository's immutable id, for a strict observation; 0 until seeded.</summary>
+    public long RepoId { get; set; }
+
+    /// <summary>The merge base, for a strict observation; null until seeded.</summary>
+    public string? MergeBase { get; set; }
+
+    /// <summary>The base branch's required checks; null means the policy is unknown.</summary>
+    public List<WorldRequired>? Required { get; set; }
+
+    /// <summary>A head the next observation moves to between its two target reads.</summary>
+    public string? MoveHeadTo { get; set; }
+
+    /// <summary>A base tip the next observation moves to between its two target reads.</summary>
+    public string? MoveBaseTo { get; set; }
 }
