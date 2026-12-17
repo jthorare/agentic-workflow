@@ -123,7 +123,7 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task The_open_count_leaves_out_body_and_manual_checks()
+    public async Task A_body_or_manual_check_that_applies_leaves_the_count_undecided()   // the page decides those from the PR body and ticks; the list has neither (#5067)
     {
         var settings = new PrReviewSettings(
             Settings: new Dictionary<string, PrReviewSettingsEntry>(StringComparer.Ordinal)
@@ -135,7 +135,9 @@ public sealed class ReviewSummaryReaderTests : IDisposable
 
         var read = await _reader.Read([Pull(number: 1, url: pull.Link)], settings, Token);
 
-        Assert.Equal(1, read[("acme/api", 1)].RequiredOpen);
+        var summary = read[("acme/api", 1)];
+        Assert.Null(summary.RequiredOpen);
+        Assert.Equal(RequiredChecksKnown.Undecided, summary.Known);
     }
 
     [Fact]
@@ -144,12 +146,25 @@ public sealed class ReviewSummaryReaderTests : IDisposable
         var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
         pull.Files = [new PullFile("src/A.cs", PreviousPath: null, PullFileStatus.Modified, 1, 0, Patch: null)];
 
-        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token);
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Only(new PrReviewCheck("ui", "UI tests ran", Need: new PrReviewNeed(Ci: "ui-tests"))), Token);
 
         var summary = read[("acme/api", 1)];
-        Assert.Equal((Head, ReviewCi.Pass, 0), (summary.Sha, summary.Ci, summary.RequiredOpen));   // ui passed; the manual check is the page's, not counted
+        Assert.Equal((Head, ReviewCi.Pass, 0, (RequiredChecksKnown?)RequiredChecksKnown.Decided), (summary.Sha, summary.Ci, summary.RequiredOpen, summary.Known));   // ui passed: decided, none open
         var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
         Assert.Equal(summary, stored.Value);
+    }
+
+    [Fact]
+    public async Task A_running_head_the_list_cannot_decide_keeps_the_count_the_page_stored()   // the page counted the manual check open; the list's re-read of the running head must not wipe it (#5067)
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), new ReviewSummary(Head, ReviewCi.Running, 1, KnownInstants.Epoch.AddMinutes(-1), Known: RequiredChecksKnown.Decided), Token);
+
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token);
+
+        Assert.Equal((ReviewCi.Pass, 1), (read[("acme/api", 1)].Ci, read[("acme/api", 1)].RequiredOpen));
+        var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
+        Assert.Equal(1, stored.Value?.RequiredOpen);
     }
 
     [Fact]
