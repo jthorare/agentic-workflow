@@ -71,7 +71,7 @@ _call="${AW_HOOK_CALL:-}"
 # (inferred: the heartbeat of a hook that traps every other signal stops with nothing trapped). It drops whatever the hook
 # prints after the TERM, so a timeout fails open. On bash 3.2 a process substitution starts with INT and QUIT ignored, the script inherits
 # that, and a shell can't trap a signal ignored at its start: there only TERM reaches the script's trap.
-_rc="" _ob="" _eb="" _pid="" _sig=""
+_rc="" _ob="" _eb="" _pid="" _sig="" _insig=""
 # Once the script has exited and only a background child holds its streams, there is nothing left to forward to: the
 # trap writes the record and exits 143 / 130 at once (`_gone`), so the host's kill is not outlasted by that child.
 _gone() {
@@ -95,13 +95,17 @@ _line() {
 # _signal <name> <code>: forward the signal to the script. If the script ends and its result still doesn't come (a background
 # child of it holds its stdout open, as bash 3.2 leaves it when a hook redirects a `&` job), stop waiting for those streams after 1 s (with no exit code yet,
 # end with the signal's code) instead of waiting for that child. A script that traps the signal and takes longer than 2 s to end is left to the read loop.
+# A second signal that lands while `_signal` runs is dropped: it would end the wrapper with 143 over the script's own exit code
+# and write a second record. One that comes after `_signal` went back to the read loop is forwarded.
 _signal() {
+  [ -z "$_insig" ] || return 0
+  _insig=1
   _sig="$1"
   _gone "$2" || [ -z "$_pid" ] || kill "-$1" "$_pid" 2> /dev/null
-  [ -n "$_pid" ] || return 0
+  [ -n "$_pid" ] || { _insig=""; return 0; }
   local i=0 l
   while kill -0 "$_pid" 2> /dev/null; do
-    [ "$i" -lt 40 ] || return 0
+    [ "$i" -lt 40 ] || { _insig=""; return 0; }
     sleep 0.05; i=$((i + 1))
   done
   while IFS= read -r -t 1 l <&6; do _line "$l"; done

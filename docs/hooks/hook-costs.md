@@ -22,8 +22,8 @@ contract: bump `v`.
 - **Retention.** A file or marker older than 14 days (by mtime) is removed. A `SessionStart` (Cursor `sessionStart`)
   record runs that sweep, and so does the first record of each UTC day on the box, so a box whose sessions run for weeks
   still sweeps. An empty stamp file `.swept.<day>` (days since 1970) in `hook-costs/` marks the day as swept; every
-  other record costs one `[ -e ]` test. The day comes from the record's time, so on bash below 4.2 (no `EPOCHREALTIME` and no
-  `printf '%(%s)T'`, so `ts` is null) only a `SessionStart` sweeps.
+  other record costs one `[ -e ]` test. The day comes from the record's time. bash below 4.2 has no
+  clock builtin, so there it comes from `date +%s`. Only when that fails too is `ts` null, and then only a `SessionStart` sweeps.
 - `AW_JUDGE_CHILD` set (a hook run by the judge's own model call): nothing is written. `AW_HOOK_COST_DISABLE=1`: nothing is
   written. The writer never calls judge, aw-meta or any other toolkit CLI.
 - **A Sindri Step keeps no records.** The sandbox plan lists `hook-costs` as absent (`HookInventory`, `StatePathKind.Absent`): the
@@ -185,14 +185,17 @@ Limits:
   `/dev/null` or a file. A `TERM` or `INT` after the script has exited still ends the wrapper at once (exit `143` or `130`,
   record written), whatever child holds the streams.
 - On bash older than 4.1 a NUL byte ends the text read at that point (the rest of that stream is lost, not skipped).
-- When a hook ends on TERM or INT but a background child still holds its stdout or stderr (bash 3.2 leaves its saved descriptors open in a redirected `&` job), the wrapper waits 1 s for the result, then ends with the hook's exit code.
+- A hook can end on `TERM` or `INT` while a background child still holds its stderr (bash 3.2 leaves its saved descriptors open
+  in a redirected `&` job). The wrapper then waits 1 s for the result and ends with the hook's exit code, with `err` null. When
+  the child holds stdout, the wrapper ends with `143` or `130` after that 1 s, and `out` and `err` are null. The hook's stderr
+  can then arrive after the wrapper has exited.
 - bash older than 4.1 (macOS `/bin/bash` 3.2) reads the payload one byte per call. That takes about 0.35 s for 1 MiB,
   against 0.05 s.
 - On bash 3.2 the script starts with `INT` and `QUIT` ignored, because bash 3.2 starts a process substitution that way. A
   shell can't trap a signal it inherits as ignored, so an `INT` never reaches the script's trap and the script runs on.
   `TERM` works. At a timeout the host sends only `TERM`, so a timeout works the same as on bash 5.
 - bash 3.2.57 (the `bash:3.2` Docker image, on Linux) ran eight checks by hand. They were passthrough, a NUL in the payload
-  and in the output, closed stdin, 1 MiB of stdin, a missing script (exit 126), `TERM` and `INT`. All match bash 5.2 except the missing script's exit code and `INT`, both
+  and in the output, closed stdin, 1 MiB of stdin, a missing script, `TERM` and `INT`. All match bash 5.2 except `INT`,
   above. Nobody has run them on a Mac yet.
 
 ### Which Claude hooks are wrapped
