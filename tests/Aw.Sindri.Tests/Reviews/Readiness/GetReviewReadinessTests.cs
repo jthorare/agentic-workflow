@@ -173,7 +173,7 @@ public sealed class GetReviewReadinessTests
         public ValueTask<Result<ReviewReceipt?>> Newest(long repoId, int number, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Unavailable
                 ? Results.Failure<ReviewReceipt?>(SindriErrors.ReadyReceiptsUnavailable.With("none"))
-                : Results.Success<ReviewReceipt?>(new ReviewReceipt(4242, 7, _base, _mergeBase, _head, Diff, "reviewer", "receipt-1")));
+                : Results.Success<ReviewReceipt?>(new ReviewReceipt(4242, 7, _base, _mergeBase, _head, Diff, "reviewer", "receipt-1", AuthorsVerified: true)));
     }
 
     private sealed class Proof(bool available) : IProjectProofReader
