@@ -177,6 +177,38 @@ public sealed class DiffAddedLinesTests
         Assert.Equal(_unplaced.Code, added.Error.Code);
     }
 
+    // A hunk whose header promises more added lines than arrive before it ends: the lines after the cut would be dropped, so the parse fails.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("@@ -2,3 +2,3 @@ a|-b|+B1||-c|+MADEUP")]            // an empty line: a blank context line under diff.suppressBlankEmpty
+    [InlineData("@@ -0,0 +1,2 @@|+one| context|+two")]              // a context line with no old line left
+    [InlineData("@@ -0,0 +1,2 @@|+one|@@ -5,0 +7 @@|+x")]           // the next hunk header
+    [InlineData("@@ -0,0 +1,2 @@|+one|diff --git a/g b/g|--- a/g|+++ b/g|@@ -0,0 +1 @@|+x")]   // the next file header
+    [InlineData("@@ -0,0 +1,2 @@|+one")]                            // the end of the diff
+    [InlineData("@@ -0,0 +1,2 @@|+one|")]                           // the end of the diff after a line break
+    public void A_hunk_that_ends_with_added_lines_still_owed_fails_the_parse(string hunk)
+    {
+        string[] lines = ["diff --git a/f.txt b/f.txt", "index 111..222 100644", "--- a/f.txt", "+++ b/f.txt", .. hunk.Split('|')];
+        var diff = string.Join('\n', lines);
+
+        var added = DiffAddedLines.Parse(diff, _unplaced);
+
+        Assert.True(added.IsError, "the parse dropped the added lines after the cut");
+        Assert.Equal(_unplaced.Code, added.Error.Code);
+        Assert.DoesNotContain("MADEUP", added.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_added_line_after_its_hunk_is_full_fails_the_parse()
+    {
+        var diff = string.Join("\n", "diff --git a/f.txt b/f.txt", "index 111..222 100644", "--- a/f.txt", "+++ b/f.txt", "@@ -0,0 +1 @@", "+one", "+MADEUP");
+
+        var added = DiffAddedLines.Parse(diff, _unplaced);
+
+        Assert.True(added.IsError, "the parse dropped an added line outside every hunk");
+        Assert.Equal(_unplaced.Code, added.Error.Code);
+        Assert.DoesNotContain("MADEUP", added.Error.Message, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void A_deleted_file_with_no_added_line_still_parses() =>
         Assert.Empty(Parse(string.Join("\n", "diff --git a/g b/g", "deleted file mode 100644", "--- a/g", "+++ /dev/null", "@@ -1 +0,0 @@", "-bye")));

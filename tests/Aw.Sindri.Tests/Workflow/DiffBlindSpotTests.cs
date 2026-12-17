@@ -6,7 +6,7 @@ namespace Aw.Sindri.Tests.Workflow;
 
 /// <summary>
 /// The three readers of the zero-context diff (the PR secret gate, the checks' branch changes and 'sindri scrub --staged') read every added line of a file git calls binary, of a file whose name git
-/// quotes, and of every file in the repo when 'diff.relative' is on and they run from a subfolder (issue 5190).
+/// quotes, and of every file in the repo when 'diff.relative' is on and they run from a subfolder (issue 5190), and of a hunk the repo's config would fuse with its neighbour (PR 5235 review).
 /// </summary>
 public sealed class DiffBlindSpotTests
 {
@@ -15,6 +15,11 @@ public sealed class DiffBlindSpotTests
     // blob.dat has a NUL byte, so git sniffs it as binary; key.pem and lock.txt are binary or -diff by .gitattributes.
     private static readonly (string Path, int Line, string Text)[] _binaryLines =
         [("blob.dat", 1, "\0bin"), ("blob.dat", 2, "SECRET"), ("key.pem", 1, "SECRET"), ("lock.txt", 1, "SECRET")];
+
+    // With diff.interHunkContext=3 git fuses the hunks of lines 2 and 4 into one, and with diff.suppressBlankEmpty=true it prints the blank line 3 between them as an empty line.
+    private const string FusedBase = "a\nb\n\nc\nd\n";
+
+    private static readonly (string Path, int Line, string Text)[] _fusedLines = [("f.txt", 2, "B1"), ("f.txt", 4, "MADEUP")];
 
     private static readonly (string Path, int Line, string Text)[] _relativeLines = [("sub/s.txt", 1, "s"), ("top.txt", 1, "secret")];
 
@@ -149,6 +154,59 @@ public sealed class DiffBlindSpotTests
 
         Assert.False(staged.IsError);
         Assert.Equal(_relativeLines, staged.Value.Select(static l => (l.Path, l.Line, l.Text)));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_pr_secret_gate_reads_every_added_line_when_the_repo_config_fuses_hunks_and_empties_blank_context_lines()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Commit(repo, "f.txt", FusedBase);
+        var baseSha = await repo.Git("rev-parse", "HEAD");
+        await StageFusedChange(repo);
+        await CommitStaged(repo);
+
+        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, Token);
+
+        Assert.False(added.IsError);
+        Assert.Equal(_fusedLines, added.Value);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_branch_changes_read_every_added_line_when_the_repo_config_fuses_hunks_and_empties_blank_context_lines()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Commit(repo, "f.txt", FusedBase);
+        var baseSha = await repo.Git("rev-parse", "HEAD");
+        await StageFusedChange(repo);
+        await CommitStaged(repo);
+        var head = await repo.Git("rev-parse", "HEAD");
+
+        var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);
+
+        Assert.False(changes.IsError);
+        Assert.Equal(_fusedLines, changes.Value.AddedLines.Select(static l => (l.Path, l.Line, l.Text)));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Staged_reads_every_added_line_when_the_repo_config_fuses_hunks_and_empties_blank_context_lines()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Commit(repo, "f.txt", FusedBase);
+        await StageFusedChange(repo);
+
+        var staged = await new GitPreCommit().StagedAddedLines(repo.Path, Token);
+
+        Assert.False(staged.IsError);
+        Assert.Equal(_fusedLines, staged.Value.Select(static l => (l.Path, l.Line, l.Text)));
+    }
+
+    // Sets the two config keys and stages a change to lines 2 and 4 of f.txt, around its blank line 3.
+    private static async Task StageFusedChange(TempGitRepo repo)
+    {
+        _ = await repo.Git("config", "diff.interHunkContext", "3");
+        _ = await repo.Git("config", "diff.suppressBlankEmpty", "true");
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "f.txt"), "a\nB1\n\nMADEUP\nd\n", Token);
+        _ = await repo.Git("add", "f.txt");
     }
 
     // Writes and stages the three binary files.
