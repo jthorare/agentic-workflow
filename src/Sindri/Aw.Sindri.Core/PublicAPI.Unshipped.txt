@@ -27709,20 +27709,17 @@ Aw.Sindri.Core.Reviews.Recheck.RecheckSource.PlanIntake = 4 -> Aw.Sindri.Core.Re
 Aw.Sindri.Core.Reviews.Recheck.RecheckSource.Schedule = 3 -> Aw.Sindri.Core.Reviews.Recheck.RecheckSource
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.<Clone>$() -> Aw.Sindri.Core.Reviews.Recheck.RecheckStep!
-Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Deconstruct(out Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! Slot, out Aw.Sindri.Core.Reviews.Recheck.RecheckOutcome Outcome, out Aw.Sindri.Core.Reviews.Recheck.RecheckFence? Next) -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Equals(Aw.Sindri.Core.Reviews.Recheck.RecheckStep? other) -> bool
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Next.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckFence?
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Next.init -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Outcome.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckOutcome
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Outcome.init -> void
-Aw.Sindri.Core.Reviews.Recheck.RecheckStep.RecheckStep(Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! Slot, Aw.Sindri.Core.Reviews.Recheck.RecheckOutcome Outcome, Aw.Sindri.Core.Reviews.Recheck.RecheckFence? Next) -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Slot.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckSlot!
 Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Slot.init -> void
 Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot
 Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.<Clone>$() -> Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot!
 Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.BaseTip.get -> string!
 Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.BaseTip.init -> void
-Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.Changes(Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot! after) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.Deconstruct(out string! BaseTip, out string? MergeBase, out string! Head, out string? DiffDigest, out string? ScopeDigest, out int PolicyRevision) -> void
 Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.DiffDigest.get -> string?
 Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.DiffDigest.init -> void
@@ -27783,3 +27780,9 @@ static Aw.Sindri.Core.Reviews.Recheck.RecheckStep.operator !=(Aw.Sindri.Core.Rev
 static Aw.Sindri.Core.Reviews.Recheck.RecheckStep.operator ==(Aw.Sindri.Core.Reviews.Recheck.RecheckStep? left, Aw.Sindri.Core.Reviews.Recheck.RecheckStep? right) -> bool
 static Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.operator !=(Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot? left, Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot? right) -> bool
 static Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.operator ==(Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot? left, Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot? right) -> bool
+Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Deconstruct(out Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! Slot, out Aw.Sindri.Core.Reviews.Recheck.RecheckOutcome Outcome, out Aw.Sindri.Core.Reviews.Recheck.RecheckFence? Next, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds) -> void
+Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Holds.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>!
+Aw.Sindri.Core.Reviews.Recheck.RecheckStep.Holds.init -> void
+Aw.Sindri.Core.Reviews.Recheck.RecheckStep.RecheckStep(Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! Slot, Aw.Sindri.Core.Reviews.Recheck.RecheckOutcome Outcome, Aw.Sindri.Core.Reviews.Recheck.RecheckFence? Next, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds) -> void
+Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.Moved(Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot! after) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot.Unknown(Aw.Sindri.Core.Reviews.Recheck.TargetSnapshot! after) -> System.Collections.Generic.IReadOnlyList<string!>!

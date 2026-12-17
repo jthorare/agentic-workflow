@@ -2,7 +2,8 @@ namespace Aw.Sindri.Core.Reviews.Recheck;
 
 /// <summary>
 /// The target a read is about, taken before the first page and after the last. A read whose two snapshots differ is dropped.
-/// A null field is unknown, and an unknown field always counts as changed: an unreadable diff can't prove the target held still.
+/// A null field is unknown. Unknown is not moved: re-reading can't make an unreadable diff readable, so an unknown field is
+/// recorded as a hold, never read again in a loop.
 /// </summary>
 /// <param name="BaseTip">The base branch tip.</param>
 /// <param name="MergeBase">The merge base, or null when unknown.</param>
@@ -12,31 +13,13 @@ namespace Aw.Sindri.Core.Reviews.Recheck;
 /// <param name="PolicyRevision">The readiness policy revision.</param>
 public sealed record TargetSnapshot(string BaseTip, string? MergeBase, string Head, string? DiffDigest, string? ScopeDigest, int PolicyRevision)
 {
-    /// <summary>The fields that differ from <paramref name="after"/>, or are unknown on either side, in declaration order.</summary>
+    /// <summary>The fields known on both sides whose values differ, in declaration order: the target moved.</summary>
     /// <param name="after">The snapshot after the last page.</param>
-    /// <returns>The changed field names; empty when the target held still.</returns>
-    public IReadOnlyList<string> Changes(TargetSnapshot after)
-    {
-        ArgumentNullException.ThrowIfNull(after);
-        var changed = new List<string>();
-        Compare(changed, nameof(BaseTip), BaseTip, after.BaseTip);
-        Compare(changed, nameof(MergeBase), MergeBase, after.MergeBase);
-        Compare(changed, nameof(Head), Head, after.Head);
-        Compare(changed, nameof(DiffDigest), DiffDigest, after.DiffDigest);
-        Compare(changed, nameof(ScopeDigest), ScopeDigest, after.ScopeDigest);
-        if (PolicyRevision != after.PolicyRevision)
-        {
-            changed.Add(nameof(PolicyRevision));
-        }
+    /// <returns>The moved field names; empty when nothing known moved.</returns>
+    public IReadOnlyList<string> Moved(TargetSnapshot after) => throw new NotSupportedException("red: moved");
 
-        return changed;
-    }
-
-    private static void Compare(List<string> changed, string field, string? before, string? after)
-    {
-        if (before is null || after is null || !string.Equals(before, after, StringComparison.Ordinal))
-        {
-            changed.Add(field);
-        }
-    }
+    /// <summary>The fields unknown (null) on either side, in declaration order: the read can't prove they held still.</summary>
+    /// <param name="after">The snapshot after the last page.</param>
+    /// <returns>The unknown field names; empty when every field is known.</returns>
+    public IReadOnlyList<string> Unknown(TargetSnapshot after) => throw new NotSupportedException("red: unknown");
 }

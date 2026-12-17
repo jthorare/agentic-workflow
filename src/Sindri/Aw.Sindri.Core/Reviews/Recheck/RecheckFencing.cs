@@ -23,15 +23,15 @@ public static class RecheckFencing
 
         if (delivery.CardVersion <= slot.CardVersion || slot.Seen.Contains(delivery.DeliveryId))
         {
-            return new RecheckStep(slot, RecheckOutcome.Duplicate, Next: null);
+            return new RecheckStep(slot, RecheckOutcome.Duplicate, Next: null, []);
         }
 
         // why: past the duplicate check a plan version is always newer than the recorded one
         var seen = slot with { Seen = [.. slot.Seen, delivery.DeliveryId], CardVersion = delivery.CardVersion ?? slot.CardVersion };
         return slot.Phase switch
         {
-            RecheckPhase.Pending => new RecheckStep(seen, RecheckOutcome.Joined, Next: null),
-            RecheckPhase.Collecting => new RecheckStep(seen with { MoreQueued = true }, RecheckOutcome.Queued, Next: null),
+            RecheckPhase.Pending => new RecheckStep(seen, RecheckOutcome.Joined, Next: null, []),
+            RecheckPhase.Collecting => new RecheckStep(seen with { MoreQueued = true }, RecheckOutcome.Queued, Next: null, []),
             RecheckPhase.Idle => Schedule(seen with { Seen = [delivery.DeliveryId] }, RecheckOutcome.Started),
             _ => throw new ArgumentOutOfRangeException(nameof(slot), slot.Phase, "Unknown recheck phase."),
         };
@@ -45,8 +45,8 @@ public static class RecheckFencing
     {
         ArgumentNullException.ThrowIfNull(slot);
         return Holds(slot, fence, RecheckPhase.Pending)
-            ? new RecheckStep(slot with { Phase = RecheckPhase.Collecting }, RecheckOutcome.Collecting, Next: null)
-            : new RecheckStep(slot, RecheckOutcome.Stale, Next: null);
+            ? new RecheckStep(slot with { Phase = RecheckPhase.Collecting }, RecheckOutcome.Collecting, Next: null, [])
+            : new RecheckStep(slot, RecheckOutcome.Stale, Next: null, []);
     }
 
     /// <summary>Ends a read: accepts it when the target held still, drops it and schedules a fresh read when it moved.</summary>
@@ -61,17 +61,17 @@ public static class RecheckFencing
         ArgumentNullException.ThrowIfNull(before);
         if (!Holds(slot, fence, RecheckPhase.Collecting))
         {
-            return new RecheckStep(slot, RecheckOutcome.Stale, Next: null);
+            return new RecheckStep(slot, RecheckOutcome.Stale, Next: null, []);
         }
 
-        if (before.Changes(after).Count > 0)
+        if (before.Moved(after).Count > 0)
         {
             return Schedule(slot, RecheckOutcome.Discarded);
         }
 
         return slot.MoreQueued
             ? Schedule(slot, RecheckOutcome.Accepted)
-            : new RecheckStep(slot with { Phase = RecheckPhase.Idle }, RecheckOutcome.Accepted, Next: null);
+            : new RecheckStep(slot with { Phase = RecheckPhase.Idle }, RecheckOutcome.Accepted, Next: null, []);
     }
 
     /// <summary>
@@ -95,6 +95,6 @@ public static class RecheckFencing
     private static RecheckStep Schedule(RecheckSlot slot, RecheckOutcome outcome)
     {
         var next = slot with { Generation = slot.Generation + 1, Phase = RecheckPhase.Pending, MoreQueued = false };
-        return new RecheckStep(next, outcome, new RecheckFence(next.Key, next.Generation));
+        return new RecheckStep(next, outcome, new RecheckFence(next.Key, next.Generation), []);
     }
 }

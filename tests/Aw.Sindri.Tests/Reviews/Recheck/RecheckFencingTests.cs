@@ -157,17 +157,82 @@ public sealed class RecheckFencingTests
         Assert.Equal(RecheckOutcome.Discarded, done.Outcome);
         Assert.Equal(new RecheckFence(_pull, 2), done.Next);
         Assert.Equal(RecheckPhase.Pending, done.Slot.Phase);
-        Assert.Equal(field, Assert.Single(_target.Changes(after)));
+        Assert.Equal(field, Assert.Single(_target.Moved(after)));
+        Assert.Empty(done.Holds);
+    }
+
+    // Review of #5390: an unknown field is a hold, never a reread loop (02 sets DiffDigest null on purpose, DIFF-UNREADABLE)
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("diff", "DiffDigest")]
+    [InlineData("merge-base", "MergeBase")]
+    [InlineData("scope", "ScopeDigest")]
+    public void An_unknown_field_on_both_reads_records_a_hold_and_schedules_nothing(string unknown, string field)
+    {
+        var target = unknown switch
+        {
+            "diff" => _target with { DiffDigest = null },
+            "merge-base" => _target with { MergeBase = null },
+            _ => _target with { ScopeDigest = null },
+        };
+        var first = RecheckFencing.Offer(RecheckSlot.Empty(_pull), Event("dlv-1"));
+        var begun = RecheckFencing.Begin(first.Slot, first.Next!);
+
+        var done = RecheckFencing.Finish(begun.Slot, first.Next!, target, target);
+
+        Assert.Equal(RecheckOutcome.Accepted, done.Outcome);
+        Assert.Null(done.Next);
+        Assert.Equal(RecheckPhase.Idle, done.Slot.Phase);
+        Assert.Equal(1, done.Slot.Generation);
+        var hold = Assert.Single(done.Holds);
+        Assert.Equal("TARGET-UNKNOWN", hold.Code);
+        Assert.Contains(field, hold.Detail, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void An_unknown_field_counts_as_moved_even_when_both_sides_are_unknown()
+    public void A_field_unknown_on_one_side_only_is_a_hold_not_a_move()
+    {
+        var first = RecheckFencing.Offer(RecheckSlot.Empty(_pull), Event("dlv-1"));
+        var begun = RecheckFencing.Begin(first.Slot, first.Next!);
+
+        var done = RecheckFencing.Finish(begun.Slot, first.Next!, _target with { DiffDigest = null }, _target);
+
+        Assert.Equal(RecheckOutcome.Accepted, done.Outcome);
+        Assert.Null(done.Next);
+        Assert.Equal("TARGET-UNKNOWN", Assert.Single(done.Holds).Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_known_field_that_moved_beside_an_unknown_one_still_reads_again()
+    {
+        var first = RecheckFencing.Offer(RecheckSlot.Empty(_pull), Event("dlv-1"));
+        var begun = RecheckFencing.Begin(first.Slot, first.Next!);
+        var before = _target with { DiffDigest = null };
+
+        var done = RecheckFencing.Finish(begun.Slot, first.Next!, before, before with { Head = new string('e', 40) });
+
+        Assert.Equal(RecheckOutcome.Discarded, done.Outcome);
+        Assert.Equal(new RecheckFence(_pull, 2), done.Next);
+        Assert.Empty(done.Holds);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Moved_and_unknown_are_kept_apart()
     {
         var unknown = _target with { DiffDigest = null, MergeBase = null };
+        string[] fields = ["MergeBase", "DiffDigest"];
 
-        string[] moved = ["MergeBase", "DiffDigest"];
+        Assert.Empty(unknown.Moved(unknown));
+        Assert.Equal(fields, unknown.Unknown(unknown));
+        Assert.Empty(_target.Moved(_target with { }));
+        Assert.Empty(_target.Unknown(_target with { }));
+    }
 
-        Assert.Equal(moved, unknown.Changes(unknown));
-        Assert.Empty(_target.Changes(_target with { }));
+    // Review of #5390: a plan event must carry the card version the duplicate check needs
+    [Fact, Trait("Lane", "unit")]
+    public void A_plan_event_without_a_card_version_is_refused()
+    {
+        var versionless = new RecheckDelivery(_card, RecheckDeliveryId.From("plan-a"), RecheckSource.PlanIntake, CardVersion: null);
+
+        _ = Assert.Throws<ArgumentException>(() => RecheckFencing.Offer(RecheckSlot.Empty(_card), versionless));
     }
 }

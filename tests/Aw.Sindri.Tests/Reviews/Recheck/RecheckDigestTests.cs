@@ -19,8 +19,10 @@ public sealed class RecheckDigestTests
         return new(input, 4242, 7, "bbbb", "cccc", head, "dddd", 1, h.Count == 0, h, observation, BotVerdict: null, at ?? _at);
     }
 
-    private static ProjectProof Proof(params string[] artifacts) =>
-        new("scope-1", "scope-1", [new RequirementProof("REQ-1", RequirementState.Verified, "author", PullLink: null, artifacts, ReasonCode: null, Reason: null)]);
+    private static ProjectProof Proof(params string[] artifacts) => Proof("author", pull: null, artifacts);
+
+    private static ProjectProof Proof(string owner, string? pull, params string[] artifacts) =>
+        new("scope-1", "scope-1", [new RequirementProof("REQ-1", RequirementState.Verified, owner, pull, artifacts, ReasonCode: null, Reason: null)]);
 
     // TP-40
     [Fact, Trait("Lane", "unit")]
@@ -52,5 +54,37 @@ public sealed class RecheckDigestTests
         Assert.NotEqual(first, RecheckDigest.Of(Decision([]), Proof("art-1")), StringComparer.Ordinal);
         Assert.NotEqual(first, RecheckDigest.Of(Decision(), Proof("art-9")), StringComparer.Ordinal);
         Assert.NotEqual(first, RecheckDigest.Of(Decision(), proof: null), StringComparer.Ordinal);
+    }
+
+    // Review of #5390: a requirement moving to another owner or sibling pull request is a changed decision
+    [Fact, Trait("Lane", "unit")]
+    public void A_requirement_owner_or_pull_change_changes_the_digest()
+    {
+        var first = RecheckDigest.Of(Decision(), Proof("author", pull: null, "art-1"));
+
+        Assert.NotEqual(first, RecheckDigest.Of(Decision(), Proof("reviewer", pull: null, "art-1")), StringComparer.Ordinal);
+        Assert.NotEqual(first, RecheckDigest.Of(Decision(), Proof("author", "https://github.com/acme/widgets/pull/9", "art-1")), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Holds_with_one_code_and_owner_digest_the_same_in_any_order()
+    {
+        var wait = new ReadinessHold("CHECKS-PENDING", "forge", "wait for build", "x");
+        var rerun = new ReadinessHold("CHECKS-PENDING", "forge", "rerun lint", "y");
+
+        Assert.Equal(RecheckDigest.Of(Decision([wait, rerun]), Proof("art-1")), RecheckDigest.Of(Decision([rerun, wait]), Proof("art-1")));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_separator_inside_a_field_cannot_collide_with_two_fields()
+    {
+        var joined = new ReadinessHold("CHECKS-PENDING", "forge", "a|b", "x");
+        var split = new ReadinessHold("CHECKS-PENDING", "forge|a", "b", "x");
+        var newline = new ReadinessHold("CHECKS-PENDING", "forge", "a\nhold|B|c|d", "x");
+
+        var first = RecheckDigest.Of(Decision([joined]), Proof("art-1"));
+
+        Assert.NotEqual(first, RecheckDigest.Of(Decision([split]), Proof("art-1")), StringComparer.Ordinal);
+        Assert.NotEqual(RecheckDigest.Of(Decision([newline]), Proof("art-1")), RecheckDigest.Of(Decision([new("CHECKS-PENDING", "forge", "a", "x"), new("B", "c", "d", "x")]), Proof("art-1")), StringComparer.Ordinal);
     }
 }
