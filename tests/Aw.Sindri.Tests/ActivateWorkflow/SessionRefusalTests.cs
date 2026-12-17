@@ -64,6 +64,7 @@ public sealed class SessionRefusalTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
         _ = (await _rig.Workflows.Pause(Id, Token)).Value;
+        using var nextCommand = EnterSession();
         var resumed = await Activate().Handle(new ActivateWorkflowRequest(Slug, 1, "session:s1"), Token);
         Assert.True(resumed.IsSuccess);
         Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
@@ -108,7 +109,7 @@ public sealed class SessionRefusalTests : IDisposable
         var activate = await Call(services, HostWorkflowTools.Activate);
         var pause = await Call(services, HostWorkflowTools.Pause);
 
-        Assert.False(activate.IsError);
+        Assert.False(activate.IsError is true);
         Assert.True(pause.IsError);
         Assert.Equal("SND-AUTH-002", Structured(pause)["code"]!.GetValue<string>());
         Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
