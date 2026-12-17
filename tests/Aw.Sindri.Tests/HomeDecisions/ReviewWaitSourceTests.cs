@@ -16,7 +16,7 @@ namespace Aw.Sindri.Tests.HomeDecisions;
 
 /// <summary>
 /// The 'reviews' source (issue 5250) over the stored pull requests: a requested review and new commits are decisions keyed by the pull request and the blocker, answered only by
-/// the owner's own review or a stored close. Records that can't be trusted are a failed read, so Home keeps its rows.
+/// the owner's own review or a stored close. Records that can't be trusted are a failed read, and a box with no profile or no GitHub source is not set up; Home keeps its rows on both.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class ReviewWaitSourceTests
@@ -170,8 +170,6 @@ public sealed class ReviewWaitSourceTests
     {
         var waiting = ReviewPulls.Pull(requested: [Owner]);
 
-        Stored(github: null, waiting);
-        Assert.Equal("the profile has no GitHub source", await Problem());
         Stored(new ProjectSourceFreshness("github", Usable: false, LastSync: null, LastCode: null), waiting);
         Assert.Equal("Sindri has not finished its first read of GitHub", await Problem());
         Stored(new ProjectSourceFreshness("github", Usable: true, _now, "AW-CONNECTORS-002"), waiting);
@@ -181,8 +179,35 @@ public sealed class ReviewWaitSourceTests
         Stored(waiting);
         Login(login: null);
         Assert.Contains("review.login", await Problem(), StringComparison.Ordinal);
-        Stored(github: null, waiting);
-        Assert.Equal("the profile has no GitHub source", await Problem());   // nothing is connected: that comes before the missing login
+    }
+
+    [Fact]
+    public async Task A_profile_with_no_GitHub_source_is_not_set_up_and_its_held_row_stays_open()
+    {
+        Stored(ReviewPulls.Pull(requested: [Owner]));
+        var held = await Held();
+        Stored(github: null);
+        Login(login: null);   // nothing is connected: that comes before the missing login
+
+        await AssertNotSetUp(held, "the profile has no GitHub source");
+    }
+
+    [Fact]
+    public async Task A_box_with_no_profile_yet_is_not_set_up_and_its_held_row_stays_open()
+    {
+        Stored(ReviewPulls.Pull(requested: [Owner]));
+        var held = await Held();
+        _ = _facts.Failing(SindriErrors.ProfileMissing.With("no profile yet"));
+
+        await AssertNotSetUp(held, "there is no profile yet");
+    }
+
+    [Fact]
+    public async Task A_profile_that_does_not_parse_is_a_failed_read()
+    {
+        _ = _facts.Failing(SindriErrors.ProfileInvalid.With("line 3"));
+
+        Assert.Contains(SindriErrors.ProfileInvalid.Code, await Problem(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -196,10 +221,21 @@ public sealed class ReviewWaitSourceTests
         Assert.False((await Source(held)).Read.Ok);
     }
 
+    private async Task AssertNotSetUp(IReadOnlyList<HomeRow> held, string reason)
+    {
+        var read = await Source(held);
+
+        Assert.Equal(new HomeSourceRead("reviews", Ok: false, reason) { NotSetUp = true }, read.Read);
+        Assert.Empty(read.Sightings);
+        Assert.Equal(HomeState.Open, Assert.Single(held).State);
+        Assert.True(HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now).IsEmpty);
+    }
+
+    // The reason of a read that failed, as opposed to a source that is not set up.
     private async Task<string?> Problem()
     {
         var read = await Source();
-        Assert.False(read.Read.Ok);
+        Assert.Equal((false, false), (read.Read.Ok, read.Read.NotSetUp));
         Assert.Empty(read.Sightings);
         return read.Read.Reason;
     }
