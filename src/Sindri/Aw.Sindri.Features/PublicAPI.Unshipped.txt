@@ -6364,3 +6364,5 @@ Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.get -> Aw.Sindri.Core.Home.Ho
 Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.init -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSourceHealth!>!
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.init -> void
+Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Ask.get -> Aw.Sindri.Core.HomeReads.HomeAsk?
+Aw.Sindri.Features.GetHomeRow.GetHomeRowResponse.Ask.init -> void

@@ -27151,6 +27151,126 @@ Aw.Sindri.Core.Home.MetaReadOutcome.NotSetUp = 4 -> Aw.Sindri.Core.Home.MetaRead
 Aw.Sindri.Core.Home.MetaTeamRead.NotSetUp.get -> bool
 Aw.Sindri.Core.Home.MetaTeamRead.NotSetUp.init -> void
 static Aw.Sindri.Core.Home.MetaTeamRead.NoTeam(string! reason) -> Aw.Sindri.Core.Home.MetaTeamRead!
+Aw.Sindri.Core.HomeReads.HomeAsk
+Aw.Sindri.Core.HomeReads.HomeAsk.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeAsk!
+Aw.Sindri.Core.HomeReads.HomeAsk.Deconstruct(out string! Decision, out string? Observed, out System.Collections.Generic.IReadOnlyList<string!>! Options, out bool TakesText, out string? Recommended, out string? Tradeoff, out System.Collections.Generic.IReadOnlyList<string!>! Proof, out string? Log, out string? Default, out System.DateTimeOffset? ExpiresAt, out Aw.Sindri.Core.HomeReads.HomeAskTarget! Target, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeAskEffect!>! Effects, out Aw.Sindri.Core.HomeReads.HomeAskExpect! Expect, out string? CannotAnswer, out Aw.Sindri.Core.HomeReads.HomeClarification? Clarification) -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Equals(Aw.Sindri.Core.HomeReads.HomeAsk? other) -> bool
+Aw.Sindri.Core.HomeReads.HomeAsk.Decision.get -> string!
+Aw.Sindri.Core.HomeReads.HomeAsk.Decision.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Observed.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAsk.Observed.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Options.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.HomeReads.HomeAsk.Options.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.TakesText.get -> bool
+Aw.Sindri.Core.HomeReads.HomeAsk.TakesText.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Recommended.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAsk.Recommended.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Tradeoff.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAsk.Tradeoff.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Proof.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.HomeReads.HomeAsk.Proof.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Log.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAsk.Log.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Default.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAsk.Default.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.ExpiresAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.HomeReads.HomeAsk.ExpiresAt.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Target.get -> Aw.Sindri.Core.HomeReads.HomeAskTarget!
+Aw.Sindri.Core.HomeReads.HomeAsk.Target.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Effects.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeAskEffect!>!
+Aw.Sindri.Core.HomeReads.HomeAsk.Effects.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Expect.get -> Aw.Sindri.Core.HomeReads.HomeAskExpect!
+Aw.Sindri.Core.HomeReads.HomeAsk.Expect.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.CannotAnswer.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAsk.CannotAnswer.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.Clarification.get -> Aw.Sindri.Core.HomeReads.HomeClarification?
+Aw.Sindri.Core.HomeReads.HomeAsk.Clarification.init -> void
+Aw.Sindri.Core.HomeReads.HomeAsk.HomeAsk(string! Decision, string? Observed, System.Collections.Generic.IReadOnlyList<string!>! Options, bool TakesText, string? Recommended, string? Tradeoff, System.Collections.Generic.IReadOnlyList<string!>! Proof, string? Log, string? Default, System.DateTimeOffset? ExpiresAt, Aw.Sindri.Core.HomeReads.HomeAskTarget! Target, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.HomeReads.HomeAskEffect!>! Effects, Aw.Sindri.Core.HomeReads.HomeAskExpect! Expect, string? CannotAnswer, Aw.Sindri.Core.HomeReads.HomeClarification? Clarification = null) -> void
+override Aw.Sindri.Core.HomeReads.HomeAsk.Equals(object? obj) -> bool
+override Aw.Sindri.Core.HomeReads.HomeAsk.GetHashCode() -> int
+override Aw.Sindri.Core.HomeReads.HomeAsk.ToString() -> string!
+static Aw.Sindri.Core.HomeReads.HomeAsk.operator !=(Aw.Sindri.Core.HomeReads.HomeAsk? left, Aw.Sindri.Core.HomeReads.HomeAsk? right) -> bool
+static Aw.Sindri.Core.HomeReads.HomeAsk.operator ==(Aw.Sindri.Core.HomeReads.HomeAsk? left, Aw.Sindri.Core.HomeReads.HomeAsk? right) -> bool
+Aw.Sindri.Core.HomeReads.HomeAskTarget
+Aw.Sindri.Core.HomeReads.HomeAskTarget.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeAskTarget!
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Deconstruct(out string! Source, out string! Ref, out string? Run, out string? Workflow, out string? Node, out int? LoopItem, out string? WorkItem, out string? Branch, out string? Card, out string? CardTitle) -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Equals(Aw.Sindri.Core.HomeReads.HomeAskTarget? other) -> bool
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Source.get -> string!
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Source.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Ref.get -> string!
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Ref.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Run.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Run.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Workflow.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Workflow.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Node.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Node.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.LoopItem.get -> int?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.LoopItem.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.WorkItem.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.WorkItem.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Branch.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Branch.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Card.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.Card.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.CardTitle.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskTarget.CardTitle.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskTarget.HomeAskTarget(string! Source, string! Ref, string? Run = null, string? Workflow = null, string? Node = null, int? LoopItem = null, string? WorkItem = null, string? Branch = null, string? Card = null, string? CardTitle = null) -> void
+override Aw.Sindri.Core.HomeReads.HomeAskTarget.Equals(object? obj) -> bool
+override Aw.Sindri.Core.HomeReads.HomeAskTarget.GetHashCode() -> int
+override Aw.Sindri.Core.HomeReads.HomeAskTarget.ToString() -> string!
+static Aw.Sindri.Core.HomeReads.HomeAskTarget.operator !=(Aw.Sindri.Core.HomeReads.HomeAskTarget? left, Aw.Sindri.Core.HomeReads.HomeAskTarget? right) -> bool
+static Aw.Sindri.Core.HomeReads.HomeAskTarget.operator ==(Aw.Sindri.Core.HomeReads.HomeAskTarget? left, Aw.Sindri.Core.HomeReads.HomeAskTarget? right) -> bool
+Aw.Sindri.Core.HomeReads.HomeAskEffect
+Aw.Sindri.Core.HomeReads.HomeAskEffect.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeAskEffect!
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Deconstruct(out string! Action, out string? Option, out string! Effect) -> void
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Equals(Aw.Sindri.Core.HomeReads.HomeAskEffect? other) -> bool
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Action.get -> string!
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Action.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Option.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Option.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Effect.get -> string!
+Aw.Sindri.Core.HomeReads.HomeAskEffect.Effect.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskEffect.HomeAskEffect(string! Action, string? Option, string! Effect) -> void
+override Aw.Sindri.Core.HomeReads.HomeAskEffect.Equals(object? obj) -> bool
+override Aw.Sindri.Core.HomeReads.HomeAskEffect.GetHashCode() -> int
+override Aw.Sindri.Core.HomeReads.HomeAskEffect.ToString() -> string!
+static Aw.Sindri.Core.HomeReads.HomeAskEffect.operator !=(Aw.Sindri.Core.HomeReads.HomeAskEffect? left, Aw.Sindri.Core.HomeReads.HomeAskEffect? right) -> bool
+static Aw.Sindri.Core.HomeReads.HomeAskEffect.operator ==(Aw.Sindri.Core.HomeReads.HomeAskEffect? left, Aw.Sindri.Core.HomeReads.HomeAskEffect? right) -> bool
+Aw.Sindri.Core.HomeReads.HomeAskExpect
+Aw.Sindri.Core.HomeReads.HomeAskExpect.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeAskExpect!
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Deconstruct(out string! Ask, out string! Evidence, out string? Card) -> void
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Equals(Aw.Sindri.Core.HomeReads.HomeAskExpect? other) -> bool
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Ask.get -> string!
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Ask.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Evidence.get -> string!
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Evidence.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Card.get -> string?
+Aw.Sindri.Core.HomeReads.HomeAskExpect.Card.init -> void
+Aw.Sindri.Core.HomeReads.HomeAskExpect.HomeAskExpect(string! Ask, string! Evidence, string? Card) -> void
+override Aw.Sindri.Core.HomeReads.HomeAskExpect.Equals(object? obj) -> bool
+override Aw.Sindri.Core.HomeReads.HomeAskExpect.GetHashCode() -> int
+override Aw.Sindri.Core.HomeReads.HomeAskExpect.ToString() -> string!
+static Aw.Sindri.Core.HomeReads.HomeAskExpect.operator !=(Aw.Sindri.Core.HomeReads.HomeAskExpect? left, Aw.Sindri.Core.HomeReads.HomeAskExpect? right) -> bool
+static Aw.Sindri.Core.HomeReads.HomeAskExpect.operator ==(Aw.Sindri.Core.HomeReads.HomeAskExpect? left, Aw.Sindri.Core.HomeReads.HomeAskExpect? right) -> bool
+Aw.Sindri.Core.HomeReads.HomeClarification
+Aw.Sindri.Core.HomeReads.HomeClarification.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeClarification!
+Aw.Sindri.Core.HomeReads.HomeClarification.Deconstruct(out string! Text, out string! By, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.HomeReads.HomeClarification.Equals(Aw.Sindri.Core.HomeReads.HomeClarification? other) -> bool
+Aw.Sindri.Core.HomeReads.HomeClarification.Text.get -> string!
+Aw.Sindri.Core.HomeReads.HomeClarification.Text.init -> void
+Aw.Sindri.Core.HomeReads.HomeClarification.By.get -> string!
+Aw.Sindri.Core.HomeReads.HomeClarification.By.init -> void
+Aw.Sindri.Core.HomeReads.HomeClarification.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.HomeReads.HomeClarification.At.init -> void
+Aw.Sindri.Core.HomeReads.HomeClarification.HomeClarification(string! Text, string! By, System.DateTimeOffset At) -> void
+override Aw.Sindri.Core.HomeReads.HomeClarification.Equals(object? obj) -> bool
+override Aw.Sindri.Core.HomeReads.HomeClarification.GetHashCode() -> int
+override Aw.Sindri.Core.HomeReads.HomeClarification.ToString() -> string!
+static Aw.Sindri.Core.HomeReads.HomeClarification.operator !=(Aw.Sindri.Core.HomeReads.HomeClarification? left, Aw.Sindri.Core.HomeReads.HomeClarification? right) -> bool
+static Aw.Sindri.Core.HomeReads.HomeClarification.operator ==(Aw.Sindri.Core.HomeReads.HomeClarification? left, Aw.Sindri.Core.HomeReads.HomeClarification? right) -> bool
+Aw.Sindri.Core.HomeReads.IHomeAskReader
+Aw.Sindri.Core.HomeReads.IHomeAskReader.Read(Aw.Sindri.Core.Home.HomeRow! row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.HomeReads.HomeAsk?>!>
 Aw.Sindri.Core.Answers.QuestionAsks
 Aw.Sindri.Core.Answers.QuestionAsks.QuestionAsks(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events) -> void
 Aw.Sindri.Core.Answers.QuestionAsks.Moved(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Error?>
