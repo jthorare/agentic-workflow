@@ -18,7 +18,12 @@
 #
 # The source line of a baseline is its first line that starts with `source:`, in any letter case, with or without a
 # list dash in front. The word after the colon must be `production` or `local`; text after that word is a note:
-# `source: local`, `- source: local`, `SOURCE: local`, `source: local (EXPLAIN on the dev DB)`.
+# `source: local`, `- source: local`, `SOURCE: local`, `source: local (EXPLAIN on the dev DB)`. A dash, a slash or an
+# underscore is part of the word, so `production-like` and `local-dev` do not count.
+#
+# A file named `*-baseline.md` is a baseline file, with one exception: a performance id itself ends in `-baseline`
+# (`db-no-baseline`), so its evidence file does too. The --baseline path says which id this is: `<id>-baseline.md`
+# makes `<id>.md` the item's own evidence name. Every other `*-baseline.md` name is some item's baseline file.
 #
 # The script can't tell an evidence file of this run from one an earlier run left. The orchestrator moves an old
 # `<id>.md` aside before dispatch (gate-evidence-aside.sh), so a file at the path is this run's.
@@ -129,7 +134,12 @@ if [ -n "$baseline" ]; then
   if [ "$evidence" = "$baseline" ]; then is_baseline=1; fi
   if [ -e "$evidence" ] && [ -e "$baseline" ] && [ "$evidence" -ef "$baseline" ]; then is_baseline=1; fi
 fi
-case "$evidence" in
+own=""
+case "$baseline" in
+  *-baseline.md) own="${baseline##*/}"; own="${own%-baseline.md}.md" ;;
+esac
+case "${evidence##*/}" in
+  "$own") ;;
   *-baseline.md) is_baseline=1 ;;
 esac
 if [ "$is_baseline" -eq 1 ]; then stay_open "the evidence path is the baseline file, not the implementer's output"; fi
@@ -142,10 +152,11 @@ if [ "$gate" != performance ]; then close fixed "evidence at $evidence"; fi
 if [ -z "$baseline" ] || [ ! -f "$baseline" ]; then stay_open "performance fixed without a baseline file"; fi
 if ! grep -q '[^[:space:]]' "$baseline"; then stay_open "the baseline file at $baseline is empty"; fi
 SOURCE_LINE='^[[:space:]]*([-*][[:space:]]*)?source[[:space:]]*:'
-src="$(grep -i -E "$SOURCE_LINE" "$baseline" | sed -n 1p | tr '[:upper:]' '[:lower:]' |
-  sed -E -e 's/^[^:]*:[[:space:]]*//' -e 's/^([a-z]*).*$/\1/')"
+# -a and LC_ALL=C: a cut UTF-8 character (`cut -c` on an EXPLAIN table) must not turn the file into "binary".
+src="$(LC_ALL=C grep -a -i -E "$SOURCE_LINE" "$baseline" | LC_ALL=C sed -n 1p | LC_ALL=C tr '[:upper:]' '[:lower:]' |
+  LC_ALL=C sed -E -e 's/^[^:]*:[[:space:]]*//' -e 's#^([a-z0-9_/-]*).*$#\1#')"
 if [ "$src" = production ] || [ "$src" = local ]; then
-  if ! grep -v -i -E "$SOURCE_LINE" "$baseline" | grep -q '[^[:space:]]'; then
+  if ! LC_ALL=C grep -a -v -i -E "$SOURCE_LINE" "$baseline" | LC_ALL=C grep -a -q '[^[:space:]]'; then
     stay_open "the baseline at $baseline holds a source line and no numbers: add the query, panel or command and what it printed"
   fi
   close fixed "evidence at $evidence, $src baseline at $baseline" "$src"
