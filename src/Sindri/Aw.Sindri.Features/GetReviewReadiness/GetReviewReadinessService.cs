@@ -69,10 +69,11 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
             return appended.Error;
         }
 
+        // why: false is "this input is already recorded" (an unchanged re-read), not a failure; only an error holds
         var result = appended.Value;
-        return result.Recorded
-            ? new GetReviewReadinessResponse(result.Decision, Recorded: true)
-            : new GetReviewReadinessResponse(Unrecorded(result.Decision, SindriErrors.ReadyRecordFailed.With("the fenced append was not taken")), Recorded: false);
+        return result.Recorded.IsSuccess
+            ? new GetReviewReadinessResponse(result.Decision, result.Recorded.Value)
+            : new GetReviewReadinessResponse(Unrecorded(result.Decision, result.Recorded.Error), Recorded: false);
     }
 
     private static ReadinessDecision Unrecorded(ReadinessDecision decision, Error error)

@@ -40,7 +40,7 @@ internal sealed class RecheckGate(IRecheckSlots slots, IRecheckCards cards) : IR
 
         var merged = Merge(decision, step.Holds);
         var recorded = await decisions.Append(merged, cancellationToken).ConfigureAwait(false);
-        return new RecheckAppend(merged, recorded.IsSuccess && recorded.Value, step);
+        return new RecheckAppend(merged, recorded, step);
     }
 
     // why: every refusal records nothing; a moved target stores the fresh read and a changed card invalidates the key's tokens

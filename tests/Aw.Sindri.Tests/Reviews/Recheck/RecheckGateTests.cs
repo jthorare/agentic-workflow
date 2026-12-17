@@ -52,7 +52,7 @@ public sealed class RecheckGateTests
         var result = await gate.Append(Guard(), _target, Decision(), decisions, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.True(result.Value.Recorded);
+        Assert.True(result.Value.Recorded.Value);
         _ = Assert.Single(decisions.Records);
         Assert.Equal(RecheckPhase.Idle, (await Stored(slots)).Phase);
     }
