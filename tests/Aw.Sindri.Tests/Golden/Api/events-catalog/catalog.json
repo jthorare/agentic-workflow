@@ -624,6 +624,13 @@
       ]
     },
     {
+      "type": "workflow.notes.cleared",
+      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>",
+      "invalidates": [
+        "needs-you"
+      ]
+    },
+    {
       "type": "workflow.question",
       "keyShape": "workflow.question:<run id>:<node id>[:<item index>]",
       "invalidates": [
