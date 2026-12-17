@@ -9,12 +9,13 @@ using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
 /// <summary>With both status endpoints available, the warning appears once and the indexed commit remains inspectable.</summary>
 [Lane(TestLane.Integration)]
-public sealed partial class SystemPublicationFramesTests : FrameHost
+public sealed class SystemPublicationFramesTests : FrameHost
 {
     private const string Lag = "orchard: code index is behind main; code-index-main-move rebuilds it on its next tick";
     private const string Code = "SND-CODEIDX-014";
@@ -31,7 +32,7 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
             Health = new HealthView("degraded", [new HealthProblemView(Code, Lag)]),
             Sessions = new SessionCountsView(2, 1, 1, Running: 1, ProblemRows: [source]),
         };
-        Server.IndexStatusAnswer = CleanIndex(typical: true);
+        Server.IndexStatusAnswer = SystemCardAndServiceScreenshotTests.CleanIndex(typical: true);
         Server.CodeIndexStatusAnswer = Index(stale: true);
     }
 
@@ -54,21 +55,16 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         Assert.Contains(Code, words, StringComparison.Ordinal);
         Assert.Contains(Lag, words, StringComparison.Ordinal);
         Assert.Equal(2, words.Split("behind main", StringSplitOptions.None).Length);
-        Assert.Contains("orchard @ abcdef0", words, StringComparison.Ordinal);
+        CheckRepoDiagnostic(overview, Lag, "orchard @ abcdef0");
         Assert.DoesNotContain("has caught up", words, StringComparison.Ordinal);
         var history = Words(Named<Border>(overview, "ContextMapPanel"));
         Assert.Contains(dated ? "2026-12-16 16:15 UTC" : "Publication time unknown", history, StringComparison.Ordinal);
 
-        var agents = Named<Border>(overview, "AgentsCard");
-        agents.BringIntoView();
-        Frame(window, name + "-sessions", prefix: "");
-        var sentence = Assert.Single(Named<ItemsControl>(agents, "AgentsProblems").GetVisualDescendants().OfType<TextBlock>());
-        var names = string.Concat(sentence.Inlines!.OfType<Run>().Select(run => run.Text));
-        Assert.Contains("orchard-build", names, StringComparison.Ordinal);
-        Assert.Contains("orchard-review", names, StringComparison.Ordinal);
-        var scroll = overview.FindAncestorOfType<ScrollViewer>();
-        Assert.NotNull(scroll);
-        scroll.Offset = default;
+        Assert.Contains("Context map snapshot v14", history, StringComparison.Ordinal);
+        CheckSyntheticSessions(window, overview, name);
+        await ChangeLiveRepoAndRebuild(shell.Health, window, overview, name);
+        Assert.Equal(history, Words(Named<Border>(overview, "ContextMapPanel")));
+
         Server.Current = A.Status() with { Health = new HealthView("healthy", []), Sessions = new SessionCountsView(2, 1, 0, Running: 1) };
         Server.CodeIndexStatusAnswer = Index(stale: false);
         await shell.Health.Refresh(Token);
@@ -81,34 +77,54 @@ public sealed partial class SystemPublicationFramesTests : FrameHost
         Assert.Contains("orchard @ 1234567", Words(overview), StringComparison.Ordinal);
     });
 
-    [Theory]
-    [InlineData(1000)]
-    [InlineData(1280)]
-    public Task Only_the_service_with_a_recorded_run_has_a_tick(int width) => OnUi(async () =>
+    private static void CheckSyntheticSessions(Window window, StackPanel overview, string name)
     {
-        Server.IndexStatusAnswer = CleanIndex(typical: true);
-        Server.ServiceView = RouteAnswer.Api("services", "ran-ok");
-        var (window, shell) = await Connected(width: width);
-        shell.GoTo(PageId.System);
-        Settle(window);
-        var list = Named<ItemsControl>(window, "ServicesList");
-        var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
-        Assert.Contains("heartbeat", Words(Assert.IsType<Grid>(tick.Parent)), StringComparison.Ordinal);
-        Assert.IsType<Grid>(tick.Parent).BringIntoView();
-        Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");
-        CheckScreenshot(window, pixels => pixels.CheckTick(tick, 2, 10, lit: true));
-    });
+        var agents = Named<Border>(overview, "AgentsCard");
+        agents.BringIntoView();
+        Frame(window, name + "-sessions", prefix: "");
+        var sentence = Assert.Single(Named<ItemsControl>(agents, "AgentsProblems").GetVisualDescendants().OfType<TextBlock>());
+        var names = string.Concat(sentence.Inlines!.OfType<Run>().Select(run => run.Text));
+        Assert.Contains("orchard-build", names, StringComparison.Ordinal);
+        Assert.Contains("orchard-review", names, StringComparison.Ordinal);
+        var scroll = overview.FindAncestorOfType<ScrollViewer>();
+        Assert.NotNull(scroll);
+        scroll.Offset = default;
+    }
 
-    private static string Words(Control root) =>
+    // Keep the same map and warning code while both endpoints report a different repo, commit and rebuild.
+    private async Task ChangeLiveRepoAndRebuild(HealthViewModel health, Window window, StackPanel overview, string name)
+    {
+        const string NewLag = "harbor: code index is 3 commits behind main; next rebuild at 16:45 UTC";
+        Server.Current = Server.Current with { Health = new HealthView("degraded", [new HealthProblemView(Code, NewLag)]) };
+        Server.CodeIndexStatusAnswer = Index(stale: true, repo: "harbor", lag: NewLag, previous: "456789abcdef0123456789abcdef0123456789ab");
+        await health.Refresh(Token);
+        await health.RefreshViews(A.Record().Url, Token);
+        Frame(window, name + "-harbor-next-rebuild", prefix: "");
+        CheckRepoDiagnostic(overview, NewLag, "harbor @ 456789a");
+        Assert.DoesNotContain("next tick", Words(overview), StringComparison.Ordinal);
+        Assert.DoesNotContain("orchard @", Words(overview), StringComparison.Ordinal);
+        Assert.Equal(2, Words(overview).Split("behind main", StringSplitOptions.None).Length);
+    }
+
+    private static void CheckRepoDiagnostic(StackPanel overview, string message, string repoAndCommit)
+    {
+        var problems = Named<ItemsControl>(overview, "ProblemLines");
+        var code = Assert.Single(problems.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, Code, StringComparison.Ordinal));
+        var row = Assert.IsType<Grid>(code.Parent);
+        Assert.Contains(message, Words(row), StringComparison.Ordinal);
+        Assert.Contains(repoAndCommit, Words(Named<ItemsControl>(overview, "CodeIndexLines")), StringComparison.Ordinal);
+    }
+
+    internal static string Words(Control root) =>
         string.Join(' ', root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
 
-    private static RouteAnswer Index(bool stale)
+    private static RouteAnswer Index(bool stale, string repo = "orchard", string lag = Lag, string previous = "abcdef0123456789abcdef0123456789abcdef01")
     {
-        var commit = stale ? "abcdef0123456789abcdef0123456789abcdef01" : "123456789abcdef0123456789abcdef012345678";
+        var commit = stale ? previous : "123456789abcdef0123456789abcdef012345678";
         var status = stale
-            ? $$"""{"repo":"orchard","state":"stale","embeddingsPercent":null,"waiting":null,"paused":false,"needsLook":true,"lookWords":"{{Lag}}"}"""
-            : """{"repo":"orchard","state":"ok","embeddingsPercent":null,"waiting":null,"paused":false,"needsLook":false,"lookWords":null}""";
+            ? $$"""{"repo":"{{repo}}","state":"stale","embeddingsPercent":null,"waiting":null,"paused":false,"needsLook":true,"lookWords":"{{lag}}"}"""
+            : $$"""{"repo":"{{repo}}","state":"ok","embeddingsPercent":null,"waiting":null,"paused":false,"needsLook":false,"lookWords":null}""";
         return new RouteAnswer(HttpStatusCode.OK,
-            $$"""{"repos":[{"repo":"orchard","state":"ok","commit":"{{commit}}","builtAt":"2026-12-16T16:00:00Z","layers":[{"layer":"structure","state":"ok","code":null,"detail":"ok"}],"counts":null}],"health":[{{status}}]}""");
+            $$"""{"repos":[{"repo":"{{repo}}","state":"ok","commit":"{{commit}}","builtAt":"2026-12-16T16:00:00Z","layers":[{"layer":"structure","state":"ok","code":null,"detail":"ok"}],"counts":null}],"health":[{{status}}]}""");
     }
 }
