@@ -12,7 +12,15 @@ Your brief names a duplicates file (`{number}-duplicates.json`). Read it first. 
   `path:line` and the one it repeats at `existing_path:existing_line`. An empty `findings` list is a real clean answer.
   Skip the repo-wide search in step 1 below for the files the index checked. Today it checks C# only, so still search
   for the PR's other languages.
-- `"state": "unavailable"`, or no such file: do the repo-wide search in step 1 yourself. Do not mention the index.
+- `"state": "stale"` or `"uncovered"`: its findings stand, but an empty list proves nothing. Do the repo-wide search in
+  step 1 for every changed file.
+- `"state": "unavailable"`, or no such file: do the repo-wide search in step 1 yourself.
+- On any state but `ok`, name the search you ran (the commands and the folders) in your summary line. With no named
+  search, the merge step adds a blocking `duplicate-scan-<reason_code>` finding.
+- A finding with `"open": true` is a blocking logic duplicate with no `disposition`. Keep it `blocking`.
+
+`{number}-deps.json` sits beside it: the repository's own dependency checker. On `"state": "absent"` or `"error"`, list
+each import the PR adds or changes and the module that owns it.
 
 Turn each index finding into one of your findings:
 

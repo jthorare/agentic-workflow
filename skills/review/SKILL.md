@@ -91,7 +91,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh deps-check.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -209,22 +209,39 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
 
-**Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
-`duplication-and-simplification`. Run this once, before the dispatch:
+**Existing owner checks.** Run these once, before the dispatch, for every diff where `test_only=false` and
+`source_lines` is above 0, at every tier. A tiny diff gets the same query as a big one:
 
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "$S/dup-index.sh" --repo "$(git rev-parse --show-toplevel)" --base "{base_ref}" --head "{head_sha}" \
+top="$(git rev-parse --show-toplevel)"
+bash "$S/dup-index.sh" --repo "$top" --base "{base_ref}" --head "{head_sha}" --source-lines "{source_lines}" \
   --out "$AW_DIR/reviews/{number}-duplicates.json"
+bash "$S/deps-check.sh" --repo "$top" --base "{base_ref}" --out "$AW_DIR/reviews/{number}-deps.json"
 ```
 
-It runs `sindri index duplicates --json` once, when `sindri` is on PATH. It always writes the file and exits 0. It prints
-`state=ok` with the index's findings, or `state=unavailable` with a `reason`. The reasons: no `sindri`, a repo with no
-index (exit 3), a tool error (exit 2) or output that isn't a usable answer.
+`dup-index.sh` runs `sindri index duplicates --json` once, when `sindri` is on PATH. It always writes the file and exits
+0. It prints `state`, `findings`, `open_blocking`, `checked`, `index_commit`, `reason_code` and `reason`:
 
-Never retry it, and never stop the review on it. On `unavailable` the lens does its own search. Don't stop to tell the
-user; the report's `Duplicates:` line records which search ran.
+1. **`ok`**: the index answered for this merge base and head, and the index holds the merge base. An empty list is clean.
+2. **`stale`**: the index is older than the merge base, or its commit isn't in the checkout. The findings stand. An
+   empty list proves nothing.
+3. **`uncovered`**: the index checked 0 symbols while source lines changed.
+4. **`unavailable`**: no answer for this target. `reason_code` says why: `no-sindri`, `bad-ref`, `not-indexed`,
+   `tool-error`, `timeout`, `tool-exit`, `malformed` or `target-mismatch` (a push or a moved base after the pin).
+
+Never retry it. On any state but `ok`, the reviewer with `{duplicates}` searches siblings itself and names the search.
+With no named search, Step 7 adds a blocking finding `duplicate-scan-<reason_code>`. A finding with `open: true` is a
+blocking logic duplicate with no disposition. It stays blocking until the author picks `reuse` or `intentional` with a
+reason. The bad case: a PR copies an existing price check into a new module and the review passes because the index was
+a week old.
+
+`deps-check.sh` runs the repository's own dependency checker: the `check-deps` entry of the base's
+`.agentic-workflow/commands.json`, read-only entries only. The repository owns the rules; the script only runs them.
+It prints `state=pass`, `fail`, `absent` or `error` with a `reason_code`. On `fail`, Step 7 adds a blocking finding
+with the checker's `output_tail`. On `absent` or `error`, the reviewer with `{duplicates}` lists each changed import
+and its owner by hand.
 
 **Dispatch in parallel** (tier: fast) one subagent per lens, per `_shared/parallel-dispatch.md`. The formal check
 reviewer, when assigned, runs in the same batch at the `default` tier. Each brief is
@@ -239,7 +256,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
-| `{duplicates}` | For `duplication-and-simplification`: the absolute path of `{number}-duplicates.json`. Otherwise `none` |
+| `{duplicates}` | For `duplication-and-simplification`, or the tiny tier's `reviewer`: the absolute path of `{number}-duplicates.json` (`{number}-deps.json` sits beside it). Otherwise `none` |
 | `{output}` | `$AW_DIR/reviews/{number}-lens-<lens>.json` |
 | `{scope_note}` | On `incremental`: the `note` from Step 3, and "review only this diff; open the surrounding code for context". Otherwise empty |
 
@@ -530,7 +547,8 @@ Findings saved to $AW_DIR/reviews/{number}.json
 Run #{review_run} (previous run findings: {previous_run_finding_count}), diff: {mode} ({note})
 Size gate: {tier}, {changed_lines} changed lines in {files} files, risky: {risky} ({risky_reasons})
 Lenses: {lenses, comma-joined}
-Duplicates: code index, {findings} found | own search ({reason}) | not run (no duplication lens)
+Duplicates: code index at {index_commit}, {checked} checked, {findings} found, {open_blocking} open | own search ({reason_code}) | not run (test-only diff)
+Dependencies: {deps state} ({reason_code})
 Verifier: kept {K} of {N}, dropped {D}, {M} new | skipped (not risky)
 Formal check: <one line>
 
