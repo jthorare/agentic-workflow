@@ -17,9 +17,6 @@ internal sealed partial class ShellViewModel
     /// <summary>True while Work shows the board.</summary>
     public bool IsBoardShown => IsWork && Board.IsBoard;
 
-    /// <summary>True on a page that pins its own head and scrolls its own rows: Projects, and Work on the board.</summary>
-    public bool IsFixedPage => IsProjects || IsBoardShown;
-
     [MemberNotNull(nameof(Board))]
     private void InitBoard(ILauncher launcher)
     {

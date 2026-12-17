@@ -17,6 +17,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="WorkView">The Work page's last pick on the Sindri / Linear switch: <see cref="SindriView"/> or <see cref="LinearView"/> (Linear hub spec §3).</param>
 /// <param name="LinearSince">The marker the since-you-looked strip last dismissed; null before the first Dismiss (Linear hub spec §3).</param>
 /// <param name="HomeLayout">What Home shows: <see cref="HomePanels"/> or <see cref="HomeRows"/> (home spec §7.1, U1).</param>
+/// <param name="LinearUpdatesCollapsed">True when the Work page's Linear updates panel is folded to its header (#5256).</param>
 /// <param name="BoardHubEnabled">The Work page's Board | List switcher (boards spec PR 4). False is the rollback: Work shows the list only, and G B does nothing.</param>
 /// <param name="WorkLayout">The Work page's last pick on the Board | List switcher: <see cref="ListLayout"/> or <see cref="BoardLayout"/>.</param>
 internal sealed record UiPreferences(
@@ -32,6 +33,7 @@ internal sealed record UiPreferences(
     string WorkView = UiPreferences.SindriView,
     string? LinearSince = null,
     string HomeLayout = UiPreferences.HomePanels,
+    bool LinearUpdatesCollapsed = false,
     bool BoardHubEnabled = true,
     string WorkLayout = UiPreferences.ListLayout)
 {
@@ -119,6 +121,7 @@ internal sealed record UiPreferences(
         ClampView(WorkView),
         NonBlank(LinearSince),
         ClampHome(HomeLayout),
+        LinearUpdatesCollapsed,
         BoardHubEnabled,
         ClampLayout(WorkLayout));
 
@@ -167,6 +170,7 @@ internal sealed record UiPreferences(
 
     private bool SameRest(UiPreferences other) =>
         SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
+        && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
         && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal);
 
     private static string ClampView(string view) => string.Equals(view, LinearView, StringComparison.Ordinal) ? LinearView : SindriView;

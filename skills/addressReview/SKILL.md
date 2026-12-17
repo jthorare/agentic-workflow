@@ -97,7 +97,7 @@ gh pr list --head "$(git branch --show-current)" --json number,title,url
 
 If several PRs match, **Ask the user** to pick one. If none match, stop: "No open PR found for the current branch. Use `/addressReview <number>` to name one."
 
-Set `O` (owner), `R` (repo name) and `N` (number) from the URL. Source the slug helper in every bash block that uses `$AW_DIR`:
+Take the owner, the repo name and the number from the URL. Each bash block runs in its own shell, so a block that uses `$O`, `$R` or `$N` sets them first. Source the slug helper in every bash block that uses `$AW_DIR`:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
@@ -112,6 +112,8 @@ Write both reads to files. Don't print the bodies into your context.
 **Unresolved review threads** (GraphQL). Keep `isOutdated` threads: a moved line doesn't mean the concern is gone. GraphQL drops the `[bot]` suffix from a bot's login, so add it back when `__typename` is `Bot`:
 
 ```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+O="{owner}"; R="{repo}"; N="{N}"
 gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine comments(first:50){nodes{databaseId body createdAt author{__typename login}}}}}}}}' \
   -f o="$O" -f r="$R" -F n="$N" \
   --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .comments.nodes[0] as $c
@@ -128,6 +130,8 @@ Each thread carries both ids. Step 9 replies with `posted_comment_id` and resolv
 **Top-level PR comments** (REST), newer than the `human_comments_fetched_at` cursor in the state file (none on the first run):
 
 ```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+O="{owner}"; R="{repo}"; N="{N}"
 CURSOR="$(jq -r '.human_comments_fetched_at // empty' "$AW_DIR/reviews/$N.json" 2>/dev/null)"
 gh api "repos/$O/$R/issues/$N/comments" --paginate \
   --jq '.[] | {id: "gh-comment-\(.id)", source: "github", type: "general", author: .user.login, path: null, line: null,
@@ -164,8 +168,9 @@ Never drop every `[bot]` author. Review bots post real findings.
 2. **Merge by id.** Match each GitHub thread against every entry of the file, also the ones Step 4.1 left out for severity. A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source` (Step 10's learnings read it), `fix_commit` and `body`. For a `source: review` entry that body is the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
 3. **Addressed, still open.** A GitHub thread whose matching entry has `addressed: true` is one of five cases. First list the gate items that closed as `fixed` on evidence alone. They have no `fix_commit`, like a fix that a `readonly` run left uncommitted, and the script tells the two apart:
    ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
-   bash "$A/scripts/gate-items.sh" --evidence-only "$AW_DIR/reviews/{N}.json"   # one id per line
+   [ ! -f "$AW_DIR/reviews/{N}.json" ] || bash "$A/scripts/gate-items.sh" --evidence-only "$AW_DIR/reviews/{N}.json"   # one id per line
    ```
    Then take the first case that fits:
    - The script listed the entry's id. With `replied_at`, mark the item `resolve_only: true`. Without it, the reply call failed: mark the item `reply_pending: true`, with the text from `reply_body`. Never put it back on the list as work, and don't read `replied_by` here: that can be the reply of an earlier close.
@@ -206,14 +211,15 @@ The triage output is a JSON array of groups: `module`, `files`, `focus`, `rules`
 A gate item is a finding with a `gate` field: `proof`, `regression`, `sprawl` or `performance` (`$SHARED_DIR/review-proof-gates.md`). `/review` writes the field. List the gate items of the review file with the script, and take the ones on the work list:
 
 ```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
 bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$A" scripts/gate-items.sh scripts/gate-close.sh || exit 3
-bash "$A/scripts/gate-items.sh" "$AW_DIR/reviews/{N}.json"   # <id><TAB><gate> per gate item
+[ ! -f "$AW_DIR/reviews/{N}.json" ] || bash "$A/scripts/gate-items.sh" "$AW_DIR/reviews/{N}.json"   # <id><TAB><gate> per gate item
 ```
 
-Exit 3 means the toolkit checkout is older than this skill: stop and quote the lines it printed. Write the gate the script printed into the item's work list entry as `gate`, so the implementer and Step 7 read it from there.
+With no review file (a run on GitHub threads alone) there is no gate item, and the block prints nothing. Exit 3 means the toolkit checkout is older than this skill: stop and quote the lines it printed. Exit 2 means the script can't read the file or an entry's `gate`: stop and quote the line it printed, which names the entry. Write the gate the script printed into the item's work list entry as `gate`, so the implementer and Step 7 read it from there.
 
-Never pick a gate item by a word in its id, summary or body. A finding titled "Regression: parse() drops the 30s default" with no `gate` field is an ordinary finding and needs no evidence file. An older review file has no `gate` field: there the script lists the findings of the `proof-and-performance` lens. A GitHub comment is never a gate item.
+Never pick a gate item by a word in its id, summary or body. A finding titled "Regression: parse() drops the 30s default" with no `gate` field is an ordinary finding and needs no evidence file. An older review file has no `gate` field: there the script lists the findings of the `proof-and-performance` lens, the code-index duplicates, and a carried finding whose text says "performance gate", "regression gate" or "proof gate". A GitHub comment is never a gate item.
 
 A gate item is closed by evidence or by a reason a reader can check, never by a reply alone. Step 7 decides each one with `scripts/gate-close.sh`.
 
@@ -237,6 +243,7 @@ Under `--plan`, skip this whole section: a plan-only run reads no observability,
 5. **Record.** Put the evidence path in the reply ("Fixed in `<sha>`. Evidence: `<path>`") and in the state-file entry's `evidence` field.
 6. **Old evidence.** A file an earlier run left at `<id>.md` would close this run's item with nothing run. Right before Step 6 dispatch, move it aside for every gate item you dispatch:
    ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
    bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$A" scripts/gate-evidence-aside.sh || exit 3
    bash "$A/scripts/gate-evidence-aside.sh" "$AW_DIR/reviews/{N}-evidence" <id> <id> ...
@@ -304,6 +311,7 @@ When every implementer returns, check that every result file exists and isn't em
 
 3. **Decide each gate item.** For each item of Proof gate items that has an entry in a result file's `results[]`, run the close rule. An item in `unresolved[]` has no status to pass: it stays open, and the script is not run for it. It is a script, so the same result gets the same answer on every run:
    ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
    bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$A" scripts/gate-close.sh || exit 3
    F="$AW_DIR/reviews/{N}-result-<module-slug>.json"   # never type a reason or a path into the call: bash runs what is in backticks
@@ -353,6 +361,7 @@ A `resolve_only` item has no result from this run. With a `fix_commit` it gets t
 Never resolve a thread whose reply call failed. This holds for every item with a reply: `fixed`, `answered`, `rejected`, `n/a`, `reply_pending` and a `resolve_only` item with a `fix_commit`. Skip the resolve and go on to the next item. Step 2 reads only open threads, so a thread resolved without its reply never comes back. Commands:
 
 ```bash
+O="{owner}"; R="{repo}"; N="{N}"
 # Reply in an inline thread (needs posted_comment_id)
 gh api "repos/$O/$R/pulls/$N/comments/$CID/replies" -f body="$BODY"
 # Reply to a top-level comment (no thread to reply in)

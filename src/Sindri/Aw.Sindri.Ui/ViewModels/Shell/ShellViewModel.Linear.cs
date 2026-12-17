@@ -13,6 +13,12 @@ internal sealed partial class ShellViewModel
     /// <summary>The Linear "New issue" dialog (`C` on the Linear view).</summary>
     public NewLinearIssueViewModel NewIssue { get; private set; }
 
+    /// <summary>
+    /// True while the page shown pins its own head and scrolls its own rows, so the shell's page scroller stands still: Projects, Work on the board, and Work on the
+    /// Linear view, whose filter row stays under the tabs while the updates and the issues scroll (#5256). Work's Sindri view scrolls with the page as before.
+    /// </summary>
+    public bool IsFixedPage => IsProjects || IsBoardShown || (IsWork && Linear.IsLinear);
+
     [MemberNotNull(nameof(Linear), nameof(NewIssue))]
     private void InitLinear()
     {
@@ -25,6 +31,14 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(IsWork), StringComparison.Ordinal))
             {
                 Linear.SetShown(IsWork);
+                OnChanged(nameof(IsFixedPage));   // every page change raises IsWork
+            }
+        };
+        Linear.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(LinearWorkViewModel.IsLinear), StringComparison.Ordinal))
+            {
+                OnChanged(nameof(IsFixedPage));
             }
         };
         Linear.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect Linear and Reconnect open the Connections page, a top tab
