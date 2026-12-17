@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.LinearIssues;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -9,17 +10,18 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <summary>
 /// POST /sindri/linear/issues/{key}/change (Linear hub spec 2026-11-04 §3, §5.3, D6; command, owner only): edits a stored Linear issue. 200 is the edit with the re-read issue; a field Linear changed since the sheet opened is
 /// 409 SND-LINEAR-409 with the differing fields and Linear's issue, and nothing was sent. The 409's members are written as they are, not cleaned like an error's extensions: they carry the issue's own text, which this owner-only route
-/// returns plain, as GET /sindri/linear/issues/{key} does. Every other ending is an error.
+/// returns plain, as GET /sindri/linear/issues/{key} does. Every other ending is an error. A session's 200 has the issue's Linear text inside the untrusted fence, as its GET does (#4980).
 /// </summary>
 internal static class ChangeLinearIssueEndpoint
 {
     internal static RouteGroupBuilder MapChangeLinearIssue(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/linear/issues/{key}/change", static async (string key, ChangeLinearIssueBody body, IService<ChangeLinearIssueRequest, LinearChangeResult> service, HttpContext http, CancellationToken ct) =>
+        _ = group.MapPost("/linear/issues/{key}/change", static async Task<IResult> (string key, ChangeLinearIssueBody body, IService<ChangeLinearIssueRequest, LinearChangeResult> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, HttpContext http, CancellationToken ct) =>
         {
             var result = await service.Handle(body.ToRequest(key), ct).ConfigureAwait(false);
             return result.IsError ? result.ToHttpResult()
                 : result.Value.Conflict is { } conflict ? Conflict(conflict, http.RequestServices.GetRequiredService<JsonSerializerOptions>())
+                : callers.Current?.Class == CallerClass.Session && result.Value.Applied is { } applied ? fencing.Changed(applied)
                 : TypedResults.Ok(result.Value.Applied);
         });
         return group;

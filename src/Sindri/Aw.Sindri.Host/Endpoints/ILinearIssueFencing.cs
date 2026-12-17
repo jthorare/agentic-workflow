@@ -17,4 +17,19 @@ internal interface ILinearIssueFencing
     /// <param name="issue">The issue.</param>
     /// <returns>The JSON answer with the title, description, comments and names fenced.</returns>
     public IResult One(GetLinearIssueResponse issue);
+
+    /// <summary>An applied edit as a session reads it.</summary>
+    /// <param name="change">The edit, with the re-read issue.</param>
+    /// <returns>The JSON answer with the issue fenced as <see cref="One"/> fences it.</returns>
+    public IResult Changed(LinearChangeApplied change);
+
+    /// <summary>A posted comment as a session reads it.</summary>
+    /// <param name="comment">The comment's answer.</param>
+    /// <returns>The JSON answer with the comment's text and its author's name fenced.</returns>
+    public IResult Commented(CommentLinearIssueResponse comment);
+
+    /// <summary>A created issue as a session reads it.</summary>
+    /// <param name="created">The create's answer.</param>
+    /// <returns>The 201's JSON body with the title and the names fenced.</returns>
+    public IResult Created(CreateLinearIssueResponse created);
 }

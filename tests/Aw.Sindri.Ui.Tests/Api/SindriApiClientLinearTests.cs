@@ -230,16 +230,16 @@ public sealed class SindriApiClientLinearTests
     }
 
     [Theory]
-    [InlineData("applied", null, null)]
-    [InlineData("applied-store-failed", "SND-LINEAR-013", null)]
-    [InlineData("already-applied", null, true)]
-    [InlineData("session", null, null)]
-    public async Task LinearChange_reads_an_applied_edit_with_the_re_read_issue(string scenario, string? warning, bool? already)
+    [InlineData("applied", null, null, "In Review")]
+    [InlineData("applied-store-failed", "SND-LINEAR-013", null, "In Review")]
+    [InlineData("already-applied", null, true, "In Review")]
+    [InlineData("session", null, null, "<untrusted source=\"sindri:linear\">In Review</untrusted>")]   // #4980: a session's answer is fenced, as its read is
+    public async Task LinearChange_reads_an_applied_edit_with_the_re_read_issue(string scenario, string? warning, bool? already, string state)
     {
         var result = await Client(Served("linear-change", scenario)).LinearChange(_api, "ENG-12", _noFields, _noFields, Token);
 
         var applied = Assert.IsType<LinearChangeApplied>(result.Value);
-        Assert.Equal(("applied", warning, already, "ENG-12", "In Review"), (applied.Outcome, applied.Warning, applied.AlreadyApplied, applied.Issue.Key, applied.Issue.State.Name));
+        Assert.Equal(("applied", warning, already, "ENG-12", state), (applied.Outcome, applied.Warning, applied.AlreadyApplied, applied.Issue.Key, applied.Issue.State.Name));
         Assert.Equal(true, applied.Issue.Write?.Allowed);
     }
 

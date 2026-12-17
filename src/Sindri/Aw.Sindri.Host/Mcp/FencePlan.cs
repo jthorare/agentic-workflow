@@ -118,6 +118,19 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("comments[].author.name"), new("comments[].body"),
     ]);
 
+    /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
+    internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
+
+    /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
+    internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
+    [
+        new("issue.title"), new("issue.state.name", Mark: false), new("issue.assignee.name", Mark: false), new("issue.project.name", Mark: false),
+        new("issue.cycle.name", Mark: false), new("issue.labels[].name", Mark: false),
+    ]);
+
+    /// <summary>POST /sindri/linear/issues/{key}/comments for a session: the comment's text and its author's name.</summary>
+    internal static FencePlan LinearCommentWritten { get; } = new("sindri:linear", [new("comment.author.name"), new("comment.body")]);
+
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [
