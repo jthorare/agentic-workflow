@@ -107,12 +107,13 @@ fix() {
   return 1
 }
 
-# failure_text: what goes in the Tier-2 draft. Codes and sentences only, so the same failure hashes the same.
+# failure_text: what goes in the Tier-2 draft. Codes and clauses only (a .text can carry an age), so the same failure
+# hashes the same.
 failure_text() {
   local fixed=$1
   if [ -n "$STATUS_JSON" ]; then
     printf 'sindri status: %s\n' "$(printf '%s' "$STATUS_JSON" | jq -r '.health.word // "unknown"')"
-    printf '%s' "$STATUS_JSON" | jq -r '.health.problems[]? | "\(.code) \(.text)"'
+    printf '%s' "$STATUS_JSON" | jq -r '.health.problems[]? | "\(.code) \(.clause // .text)"'
   else
     printf 'sindri status --json: exit %s, no status\n' "$STATUS_RC"
     sed -n '1,20p' "$STATUS_ERR"

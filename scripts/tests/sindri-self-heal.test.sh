@@ -141,7 +141,7 @@ printf '%s' "$STALLED" >"$STUB/status.json"; echo fail >"$STUB/rebuild"
 run
 check "a rebuild that keeps failing: exit 1" "$RC" "1"
 check "a rebuild that keeps failing: 3 tries" "$(count "views rebuild")" "3"
-contains "the draft holds the health problem" "$(cat "$STUB/draft")" "SND-VIEW-001 Views are stalled at 7"
+contains "the draft holds the health problem" "$(cat "$STUB/draft")" "SND-VIEW-001 the views stopped at event 7"
 
 fresh
 printf '%s' '{"views":{"stalled":true,"stalledAt":null,"stalledType":"SND-LEDGER-002: locked"},"health":{"word":"stalled","problems":[{"code":"SND-LEDGER-002","text":"The ledger cannot be read: run sindri doctor"}]}}' >"$STUB/status.json"

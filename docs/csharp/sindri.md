@@ -1001,7 +1001,9 @@ Exit codes: 0 healed or nothing to do, 1 still degraded, 2 usage, 3 refused. A s
 
 Tier 2 is `sindri self-heal draft [--json]` (slice `WriteSelfHealDraft`). It runs in process and never starts or calls serve.
 
-It reads the failure on standard input and scrubs it through `ITextScrubber` (`Aw.Redaction`). Then it writes the draft to `$AW_STATE_DIR/self-heal/drafts/<sha256>.md` through the `ISelfHealDrafts` port (`FileSelfHealDrafts`: folder 0700, file 0600). The name is the SHA-256 of the scrubbed text, with line ends and trailing blanks evened out. So the same failure gives one file, and a second run leaves it as it is. Nothing posts a draft anywhere.
+It reads the failure on standard input and scrubs it through `ITextScrubber` (`Aw.Redaction`). Then it writes the draft to `$AW_STATE_DIR/self-heal/drafts/<sha256>.md` through the `ISelfHealDrafts` port (`FileSelfHealDrafts`: folder 0700, file 0600). The name is the SHA-256 of the scrubbed text, with line ends and trailing blanks evened out. So the same failure gives one file, and a second run leaves it as it is.
+
+Tier 1 sends each problem's code and `clause`, not its `text`. A text can carry an age ("Service index failed 9 min ago"), and that would make a new file each run. Nothing posts a draft anywhere.
 
 A failure that names an expected policy refusal gets no draft: the list is `SelfHealDraft.ExpectedRefusals` in Core (`SND-AUTH-002`, `SND-BOARD-003`, `SND-SETUP-009`, `SND-WT-004`, `SND-QUOTA-001`, `SND-REMOTE-001` to `-004`). It prints `draft written: <path>`, `draft already there: <path>` or `no draft: <code> is an expected refusal, not a fault`, all exit 0. Empty input is `SND-CLI-003`, exit 2. `--json` prints `{path, created, refusal}`.
 
