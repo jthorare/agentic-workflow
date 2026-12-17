@@ -16,7 +16,7 @@ public sealed class WorktreeSizeHostTests
     {
         var (running, most) = (0, 0);
         var last = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var cache = new WorktreeSizeCache(TimeProvider.System, (path, _) =>
+        var cache = new WorktreeSizeCache(TimeProvider.System, (path, stop) =>
         {
             most = Math.Max(most, Interlocked.Increment(ref running));
             try

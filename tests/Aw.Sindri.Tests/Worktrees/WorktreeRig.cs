@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.CreateWorktree;
 using Aw.Sindri.Features.ListWorktrees;
