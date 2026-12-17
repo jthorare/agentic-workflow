@@ -9,7 +9,7 @@ public static class WorktreeNames
     public const int PerSessionCap = 3;
 
     /// <summary>How many tracked worktrees one repo may hold at once, whoever made them.</summary>
-    public const int PerRepoCap = 12;
+    public const int PerRepoCap = 64;
 
     private const int MaxBranch = 200;
 

@@ -26672,7 +26672,7 @@ Aw.Sindri.Core.Worktrees.WorktreeState.Merged.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeState.Missing.get -> bool
 Aw.Sindri.Core.Worktrees.WorktreeState.Reclaimable.get -> bool
 Aw.Sindri.Core.Worktrees.WorktreeState.WorktreeState(bool Exists, bool Dirty, bool Merged) -> void
-const Aw.Sindri.Core.Worktrees.WorktreeNames.PerRepoCap = 12 -> int
+const Aw.Sindri.Core.Worktrees.WorktreeNames.PerRepoCap = 64 -> int
 const Aw.Sindri.Core.Worktrees.WorktreeNames.PerSessionCap = 3 -> int
 override Aw.Sindri.Core.Worktrees.ManagedWorktree.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Worktrees.ManagedWorktree.GetHashCode() -> int

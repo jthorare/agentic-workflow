@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.CreateWorktree;
 
 /// <summary>
 /// Makes a tracked worktree in the repo's one worktree root (D13). The branch passes the pure rules and git's own ref check; the folder is the sanitized branch under the root and must stay inside it once
-/// links are resolved; the base is the repo's main branch as it is now (nothing is fetched). A session is held to 3 worktrees, any repo to 12; asking again for a worktree the caller already made returns it, whatever was committed in it since.
+/// links are resolved; the base is the repo's main branch as it is now (nothing is fetched). A session is held to 3 worktrees, any repo to 64; asking again for a worktree the caller already made returns it, whatever was committed in it since.
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="worktrees">Makes the worktree through the profile's strategy.</param>
