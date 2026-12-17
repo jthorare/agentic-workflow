@@ -9,6 +9,7 @@ using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Icons;
 using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Tests.ReviewPage;
@@ -68,6 +69,27 @@ public sealed class ReviewPageViewTests : FrameHost
         segments[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));   // "1 risky file"
 
         await Until(window, () => !shell.ReviewPage.Panels.Single(p => string.Equals(p.Id, "risk", StringComparison.Ordinal)).IsCollapsed, "the risk panel never opened");
+    });
+
+    // #5105: a muted part ("No required checks", "No doc named") has no glyph, so it draws no icon and keeps no gap for one.
+    [Fact]
+    public Task A_muted_strip_part_has_no_icon_slot_and_its_text_starts_at_the_pills_padding() => OnUi(async () =>
+    {
+        Server.ReviewPageAnswer = RouteAnswer.Api("reviews-pr", "empty-panels");
+        var (window, _) = await OnPage(1440);
+
+        var muted = window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Name == "ReviewStripSegment" && b.IsEffectivelyVisible && b.DataContext is ReviewStripSegmentViewModel { IsMuted: true })
+            .ToList();
+        Assert.Equal(2, muted.Count);
+        Assert.All(muted, segment =>
+        {
+            var icon = segment.GetVisualDescendants().OfType<StateIcon>().Single();
+            var text = segment.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible);
+            var content = (Control)text.GetVisualParent()!;
+            Assert.False(icon.IsVisible, "a muted strip part still shows its blank icon slot");
+            Assert.Equal(0, Origin(text, content).X, precision: 0);   // the text opens the pill's content, right at its padding
+        });
     });
 
     [Fact]

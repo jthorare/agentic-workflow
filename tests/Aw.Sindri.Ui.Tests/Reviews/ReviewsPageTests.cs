@@ -67,6 +67,17 @@ public sealed class ReviewsPageTests
     }
 
     [Fact]
+    public async Task A_row_with_no_CI_hides_its_CI_icon_slot_and_a_row_with_CI_shows_it()
+    {
+        var page = await _f.Shown(Token);
+
+        var draft = page.Groups[1].Sections[1].Rows[0];
+        var failing = page.Groups[0].Sections[0].Rows[0];
+        Assert.Equal((StateGlyph.None, false), (draft.CiGlyph, draft.HasCiGlyph));
+        Assert.Equal((StateGlyph.Down, true), (failing.CiGlyph, failing.HasCiGlyph));
+    }
+
+    [Fact]
     public async Task New_commits_since_the_owners_review_read_as_served()
     {
         var page = await _f.Shown(Token);
