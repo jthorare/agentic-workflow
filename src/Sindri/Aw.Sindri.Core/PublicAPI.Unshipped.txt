@@ -24314,7 +24314,6 @@ Aw.Sindri.Core.Evolve.StoredProposal.Attempts.init -> void
 Aw.Sindri.Core.Evolve.StoredProposal.<Clone>$() -> Aw.Sindri.Core.Evolve.StoredProposal!
 Aw.Sindri.Core.Evolve.StoredProposal.CreatedAt.get -> System.DateTimeOffset
 Aw.Sindri.Core.Evolve.StoredProposal.CreatedAt.init -> void
-Aw.Sindri.Core.Evolve.StoredProposal.Deconstruct(out Aw.Sindri.Core.Evolve.ProposalId Id, out Aw.Sindri.Core.Evolve.Proposal! Original, out Aw.Sindri.Core.Evolve.ProposalState State, out Aw.Sindri.Core.Evolve.ProposalTier Tier, out int Attempts, out Aw.Sindri.Core.Evolve.LeakLayer? HeldBy, out System.Collections.Generic.IReadOnlyList<string!>! Sessions, out string! Origin, out System.DateTimeOffset CreatedAt, out System.DateTimeOffset UpdatedAt, out Aw.Sindri.Core.Evolve.ProposalDraft? Draft) -> void
 Aw.Sindri.Core.Evolve.StoredProposal.Equals(Aw.Sindri.Core.Evolve.StoredProposal? other) -> bool
 Aw.Sindri.Core.Evolve.StoredProposal.HeldBy.get -> Aw.Sindri.Core.Evolve.LeakLayer?
 Aw.Sindri.Core.Evolve.StoredProposal.HeldBy.init -> void
@@ -24329,7 +24328,6 @@ Aw.Sindri.Core.Evolve.StoredProposal.Sessions.get -> System.Collections.Generic.
 Aw.Sindri.Core.Evolve.StoredProposal.Sessions.init -> void
 Aw.Sindri.Core.Evolve.StoredProposal.State.get -> Aw.Sindri.Core.Evolve.ProposalState
 Aw.Sindri.Core.Evolve.StoredProposal.State.init -> void
-Aw.Sindri.Core.Evolve.StoredProposal.StoredProposal(Aw.Sindri.Core.Evolve.ProposalId Id, Aw.Sindri.Core.Evolve.Proposal! Original, Aw.Sindri.Core.Evolve.ProposalState State, Aw.Sindri.Core.Evolve.ProposalTier Tier, int Attempts, Aw.Sindri.Core.Evolve.LeakLayer? HeldBy, System.Collections.Generic.IReadOnlyList<string!>! Sessions, string! Origin, System.DateTimeOffset CreatedAt, System.DateTimeOffset UpdatedAt, Aw.Sindri.Core.Evolve.ProposalDraft? Draft = null) -> void
 Aw.Sindri.Core.Evolve.StoredProposal.Tier.get -> Aw.Sindri.Core.Evolve.ProposalTier
 Aw.Sindri.Core.Evolve.StoredProposal.Tier.init -> void
 Aw.Sindri.Core.Evolve.StoredProposal.UpdatedAt.get -> System.DateTimeOffset
@@ -24402,7 +24400,6 @@ static Aw.Sindri.Core.Evolve.ProposalDraft.operator !=(Aw.Sindri.Core.Evolve.Pro
 static Aw.Sindri.Core.Evolve.ProposalDraft.operator ==(Aw.Sindri.Core.Evolve.ProposalDraft? left, Aw.Sindri.Core.Evolve.ProposalDraft? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.ProposalNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ProposalNotRejectable -> Aw.Kernel.ErrorDefinition!
-
 Aw.Sindri.Core.Graph.Runs.NodeRunTimes
 static Aw.Sindri.Core.Graph.Runs.NodeRunTimes.Stamp(Aw.Sindri.Core.Graph.Runs.NodeRun! row, System.DateTimeOffset now) -> Aw.Sindri.Core.Graph.Runs.NodeRun!
 Aw.Sindri.Core.Graph.Runs.RunWords
@@ -28173,3 +28170,43 @@ static readonly Aw.Sindri.Core.SindriErrors.RecheckSlotUnreadable -> Aw.Kernel.E
 
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ReadinessDecision(string! InputDigest, long RepoId, int Number, string! BaseTip, string? MergeBase, string! Head, string? DiffDigest, int PolicyRevision, bool Ready, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, string! ObservationDigest, Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, System.DateTimeOffset DecidedAt, long? Generation = null) -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckSlot.Matches(Aw.Sindri.Core.Reviews.Recheck.RecheckSlot! other) -> bool
+Aw.Sindri.Core.Evolve.IProposalStore.Release(Aw.Sindri.Core.Evolve.ProposalId id, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StoredProposal!>!>
+Aw.Sindri.Core.Evolve.IProposalStore.Stage(Aw.Sindri.Core.Evolve.ProposalId id, Aw.Sindri.Core.Evolve.StoredProposal! readAs, Aw.Sindri.Core.Evolve.StageOutcome! outcome, Aw.Sindri.Core.Evolve.LeakLayer? heldBy, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StageResult!>!>
+Aw.Sindri.Core.Evolve.StageOutcome.Deconstruct(out Aw.Sindri.Core.Evolve.ProposalState State, out int Attempts) -> void
+Aw.Sindri.Core.Evolve.StageOutcome.StageOutcome(Aw.Sindri.Core.Evolve.ProposalState State, int Attempts) -> void
+Aw.Sindri.Core.Evolve.StageResult
+Aw.Sindri.Core.Evolve.StageResult.<Clone>$() -> Aw.Sindri.Core.Evolve.StageResult!
+Aw.Sindri.Core.Evolve.StageResult.Applied.get -> bool
+Aw.Sindri.Core.Evolve.StageResult.Applied.init -> void
+Aw.Sindri.Core.Evolve.StageResult.Current.get -> Aw.Sindri.Core.Evolve.StoredProposal!
+Aw.Sindri.Core.Evolve.StageResult.Current.init -> void
+Aw.Sindri.Core.Evolve.StageResult.Deconstruct(out bool Applied, out Aw.Sindri.Core.Evolve.StoredProposal! Current) -> void
+Aw.Sindri.Core.Evolve.StageResult.Equals(Aw.Sindri.Core.Evolve.StageResult? other) -> bool
+Aw.Sindri.Core.Evolve.StageResult.StageResult(bool Applied, Aw.Sindri.Core.Evolve.StoredProposal! Current) -> void
+Aw.Sindri.Core.Evolve.StoredProposal.Deconstruct(out Aw.Sindri.Core.Evolve.ProposalId Id, out Aw.Sindri.Core.Evolve.Proposal! Original, out Aw.Sindri.Core.Evolve.ProposalState State, out Aw.Sindri.Core.Evolve.ProposalTier Tier, out int Attempts, out Aw.Sindri.Core.Evolve.LeakLayer? HeldBy, out System.Collections.Generic.IReadOnlyList<string!>! Sessions, out string! Origin, out System.DateTimeOffset CreatedAt, out System.DateTimeOffset UpdatedAt, out Aw.Sindri.Core.Evolve.ProposalDraft? Draft, out string? ReleasedBy, out System.DateTimeOffset? ReleasedAt) -> void
+Aw.Sindri.Core.Evolve.StoredProposal.ReleasedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Evolve.StoredProposal.ReleasedAt.init -> void
+Aw.Sindri.Core.Evolve.StoredProposal.ReleasedBy.get -> string?
+Aw.Sindri.Core.Evolve.StoredProposal.ReleasedBy.init -> void
+Aw.Sindri.Core.Evolve.StoredProposal.StoredProposal(Aw.Sindri.Core.Evolve.ProposalId Id, Aw.Sindri.Core.Evolve.Proposal! Original, Aw.Sindri.Core.Evolve.ProposalState State, Aw.Sindri.Core.Evolve.ProposalTier Tier, int Attempts, Aw.Sindri.Core.Evolve.LeakLayer? HeldBy, System.Collections.Generic.IReadOnlyList<string!>! Sessions, string! Origin, System.DateTimeOffset CreatedAt, System.DateTimeOffset UpdatedAt, Aw.Sindri.Core.Evolve.ProposalDraft? Draft = null, string? ReleasedBy = null, System.DateTimeOffset? ReleasedAt = null) -> void
+override Aw.Sindri.Core.Evolve.StageResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Evolve.StageResult.GetHashCode() -> int
+override Aw.Sindri.Core.Evolve.StageResult.ToString() -> string!
+static Aw.Sindri.Core.Evolve.StageResult.operator !=(Aw.Sindri.Core.Evolve.StageResult? left, Aw.Sindri.Core.Evolve.StageResult? right) -> bool
+static Aw.Sindri.Core.Evolve.StageResult.operator ==(Aw.Sindri.Core.Evolve.StageResult? left, Aw.Sindri.Core.Evolve.StageResult? right) -> bool
+Aw.Sindri.Core.Evolve.StageOutcome
+Aw.Sindri.Core.Evolve.StageOutcome.<Clone>$() -> Aw.Sindri.Core.Evolve.StageOutcome!
+Aw.Sindri.Core.Evolve.StageOutcome.Attempts.get -> int
+Aw.Sindri.Core.Evolve.StageOutcome.Attempts.init -> void
+Aw.Sindri.Core.Evolve.StageOutcome.Equals(Aw.Sindri.Core.Evolve.StageOutcome? other) -> bool
+Aw.Sindri.Core.Evolve.StageOutcome.State.get -> Aw.Sindri.Core.Evolve.ProposalState
+Aw.Sindri.Core.Evolve.StageOutcome.State.init -> void
+override Aw.Sindri.Core.Evolve.StageOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Evolve.StageOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.Evolve.StageOutcome.ToString() -> string!
+static Aw.Sindri.Core.Evolve.StageOutcome.operator !=(Aw.Sindri.Core.Evolve.StageOutcome? left, Aw.Sindri.Core.Evolve.StageOutcome? right) -> bool
+static Aw.Sindri.Core.Evolve.StageOutcome.operator ==(Aw.Sindri.Core.Evolve.StageOutcome? left, Aw.Sindri.Core.Evolve.StageOutcome? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.ProposalNotReleasable -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Evolve.ProposalStates
+const Aw.Sindri.Core.Evolve.ProposalStates.MaxAttempts = 3 -> int
+static Aw.Sindri.Core.Evolve.ProposalStates.CanStage(Aw.Sindri.Core.Evolve.ProposalState state, int attempts) -> bool

@@ -1596,6 +1596,24 @@
       "confirm": null
     },
     {
+      "action": "ReleaseProposal",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/proposals/{id}/release",
+      "cli": "sindri proposal release <id>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RelinkPinAliases",
       "class": "job",
       "allowedCallers": [
