@@ -34,6 +34,41 @@ public sealed class ScrubBinaryFileTests
         Assert.False(done.IsError, done.IsError ? done.Error.Message : null);
     }
 
+    // Git looks for a NUL byte in a file's first 8000 bytes only, so it calls these files text, and one stray NUL must not take the other rules off them (PR 5235 review, round 2).
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Staged_refuses_a_password_in_a_text_file_with_a_late_nul_byte(bool nulOnSecretLine, bool url)
+    {
+        using var repo = await TempGitRepo.Create();
+        await Stage(repo, "dump.sql", Text(url ? _urlLikeNoise : _passwordAssignment, nulOnSecretLine));
+
+        await AssertRefused(repo, nulOnSecretLine ? "dump.sql:402" : "dump.sql:1");
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Staged_refuses_a_password_and_a_late_nul_byte_added_to_a_committed_text_file()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Stage(repo, "dump.sql", Encoding.ASCII.GetBytes(Filler()));
+        _ = await repo.Git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--no-verify", "-m", "dump");
+        await Stage(repo, "dump.sql", Text(_passwordAssignment, nulOnSecretLine: false));
+
+        await AssertRefused(repo, "dump.sql:1");
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Staged_refuses_a_password_in_a_file_with_an_early_nul_byte_that_gitattributes_marks_as_text()
+    {
+        using var repo = await TempGitRepo.Create();
+        await Stage(repo, ".gitattributes", Encoding.ASCII.GetBytes("*.sql diff\n"));
+        await Stage(repo, "dump.sql", Encoding.ASCII.GetBytes($"x\0y\n{_passwordAssignment}\n"));
+
+        await AssertRefused(repo, "dump.sql:2");
+    }
+
     // The file is plain text that .gitattributes marks binary: no NUL byte, so every rule still runs (issue 5190 case 2).
     [Fact, Trait("Lane", "integration")]
     public async Task Staged_refuses_a_password_assignment_in_a_plain_text_file_that_gitattributes_marks_binary()
@@ -83,6 +118,21 @@ public sealed class ScrubBinaryFileTests
         var found = SecretScan.Findings("X-1", lines, finder);
 
         Assert.Empty(found);
+    }
+
+    private static string Filler() => string.Concat(Enumerable.Repeat("a plain line of a dump, forty bytes long\n", 400));
+
+    // The secret on line 1 and the NUL on line 402, or both on line 402: past the 8000 bytes git looks at.
+    private static byte[] Text(string secret, bool nulOnSecretLine) =>
+        Encoding.ASCII.GetBytes(nulOnSecretLine ? $"-- dump\n{Filler()}{secret} \0\n" : $"{secret}\n{Filler()}x\0y\n");
+
+    private static async Task AssertRefused(TempGitRepo repo, string where)
+    {
+        var done = await ScrubRig.Service().Handle(new ScrubRequest(ScrubMode.Staged, Repo: repo.Path), Token);
+
+        Assert.True(done.IsError, "the scrub passed a secret in a file git calls text");
+        Assert.Equal("SND-SCRUB-002", done.Error.Code);
+        Assert.EndsWith("\n" + where, done.Error.Message, StringComparison.Ordinal);
     }
 
     // A file like a font: NUL bytes on its first and last lines, and the URL-like noise on a line with no NUL of its own.
