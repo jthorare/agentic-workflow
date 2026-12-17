@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Home;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Home;
@@ -24,6 +25,13 @@ public sealed class HomeDecisionReconcileTests
 
     private static HomeSighting See(string key, string source, string? head = "abc123", bool answered = false, string title = "Review requested: the Home inbox spec") =>
         new(key, new HomeSurface(source, source + "-ref"), HomeRowSamples.Row($"{source}:x") with { Title = title }, new HomeDecisionFacts(Head: head), HomeUrgency.Waiting, "Review the PR", Answered: answered);
+
+    // The same decision from a surface that knows which profile repo it is about.
+    private static HomeSighting InRepo(string source, string repo)
+    {
+        var seen = See(_review, source);
+        return seen with { Row = seen.Row with { Repo = RepoName.From(repo) } };
+    }
 
     // Reviews says it is answered; the other two still show the old state.
     private static HomeSighting[] AnsweredOnReviews() => [See(_review, Reviews, answered: true), See(_review, Boards), See(_review, Meta)];
@@ -132,6 +140,36 @@ public sealed class HomeDecisionReconcileTests
         var row = Assert.Single(Open());
         Assert.Equal("def456", row.Decision!.Facts.Head);
         Assert.Equal(Boards, Assert.Single(row.Decision.Surfaces).Source);
+    }
+
+    [Fact]
+    public void A_head_that_returns_to_an_earlier_commit_leaves_the_answered_row_closed()
+    {
+        _ = Pass([See(_review, Reviews, head: "abc123")]);
+        _ = Pass([See(_review, Reviews, head: "def456")]);
+        _ = Pass([See(_review, Reviews, head: "def456", answered: true)]);
+
+        var plan = Pass([See(_review, Reviews, head: "abc123")]);   // a force-push back to the first commit: on purpose not a new ask, Home had that commit before
+
+        Assert.Empty(plan.Reopened);
+        Assert.Empty(Open());
+    }
+
+    [Fact]
+    public void An_empty_repo_is_filled_in_by_a_later_surface_and_a_set_one_never_changes()
+    {
+        _ = Pass([See(_review, Meta)]);
+        Assert.Null(Assert.Single(Open()).Repo);
+
+        var filled = Pass([See(_review, Meta), InRepo(Reviews, "demo")]);
+
+        Assert.Single(filled.Changed);
+        Assert.Equal("demo", Assert.Single(Open()).Repo?.Value);
+
+        _ = Pass([InRepo(Boards, "other"), See(_review, Meta)]);
+
+        Assert.Equal("demo", Assert.Single(Open()).Repo?.Value);
+        Assert.True(Pass([InRepo(Boards, "other"), See(_review, Meta)]).IsEmpty);
     }
 
     [Fact]
