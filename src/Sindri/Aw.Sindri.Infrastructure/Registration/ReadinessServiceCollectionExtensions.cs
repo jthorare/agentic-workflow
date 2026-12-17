@@ -13,6 +13,7 @@ internal static class ReadinessServiceCollectionExtensions
         services.TryAddSingleton<Core.Reviews.Readiness.IProjectProofReader, Reviews.Readiness.UnavailableProjectProofReader>();
         return services
             .AddSingleton<Core.Reviews.Readiness.IReadinessDecisions, Reviews.Readiness.FileReadinessDecisions>()
-            .AddSingleton<Core.Reviews.Readiness.IReadinessPolicySource, Reviews.Readiness.FileReadinessPolicySource>();
+            .AddSingleton<Core.Reviews.Readiness.IReadinessPolicySource, Reviews.Readiness.FileReadinessPolicySource>()
+            .AddSingleton<Core.Reviews.Recheck.IRecheckSlots, Reviews.Recheck.FileRecheckSlots>();
     }
 }
