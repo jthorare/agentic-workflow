@@ -6,5 +6,5 @@ namespace Aw.Sindri.Infrastructure.Reviews.Readiness;
 internal sealed class UnavailableReviewReceipts : IReviewReceipts
 {
     public ValueTask<Result<ReviewReceipt?>> Newest(long repoId, int number, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("red: receipts stub");
+        ValueTask.FromResult(Results.Failure<ReviewReceipt?>(Core.SindriErrors.ReadyReceiptsUnavailable.With("no review receipt store is registered yet (issue 5222, position 03)")));
 }
