@@ -69,8 +69,45 @@ internal sealed partial class SqliteProposalStore(LedgerDatabase database, IIdGe
         }
     }
 
-    public ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("red: park the live proposal as held with its attempts used up");
+    // why: Core's ProposalStates.MaxAttempts (internal there); at it, CanStage is false for a held proposal. ReplayAfterSaveTests asserts that, so a change to the max fails it
+    private const int ParkedAttempts = 3;
+
+    public async ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken)
+    {
+        var begun = await Begin(cancellationToken).ConfigureAwait(false);
+        if (begun.IsError)
+        {
+            return begun.Error;
+        }
+
+        await using (begun.Value.ConfigureAwait(false))
+        {
+            var same = await Rows(begun.Value, new SqlStatement(
+                ProposalSql.Select + " WHERE p.target = $target AND p.norm_title = $title ORDER BY p.created_at DESC, p.id DESC",
+                c => c.Bind("$target", target).Bind("$title", ProposalTitles.Normalized(title))), cancellationToken).ConfigureAwait(false);
+            if (same.IsError)
+            {
+                return same.Error;
+            }
+
+            // why: only a proposal that could still be staged or published is parked; a rejected, merged or published one is left as it is
+            if (same.Value.FirstOrDefault(static p => p.State is ProposalState.Proposed or ProposalState.Staged or ProposalState.Held) is not { } live)
+            {
+                return Results.Success<StoredProposal?>(value: null);   // why: the session closes without a commit, so nothing is written
+            }
+
+            var now = clock.GetUtcNow();
+            var update = new SqlStatement(
+                "UPDATE proposal SET state = $state, attempts = $attempts, held_by = NULL, updated_at = $at WHERE id = $id",
+                c => c.Bind("$state", ProposalSql.Name(ProposalState.Held)).Bind("$attempts", ParkedAttempts)
+                    .Bind("$at", ProposalSql.Stamp(now)).Bind("$id", live.Id.Value),
+                $"proposal {live.Id.Value}");
+            var written = await LeaseReads.WriteAndCommit(begun.Value, update, cancellationToken).ConfigureAwait(false);
+            return written.IsError
+                ? written.Error
+                : Results.Success<StoredProposal?>(live with { State = ProposalState.Held, Attempts = ParkedAttempts, HeldBy = null, UpdatedAt = now });
+        }
+    }
 
     private static SqlStatement ById(ProposalId id) => new(ProposalSql.Select + " WHERE p.id = $id", c => c.Bind("$id", id.Value));
 
