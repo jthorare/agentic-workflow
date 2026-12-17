@@ -78,15 +78,18 @@ internal sealed partial class ShellViewModel
             return false;
         }
 
-        switch (key)
+        return key switch
         {
-            case "/":
-                return HomeRows.FocusFilters();
-            case "J" or "K":
-                HomeRows.FocusRows();
-                return true;
-            default:
-                return key is "A" or "X" or "Y" or "Enter";
+            "/" => HomeRows.FocusFilters(),
+            "J" or "K" => FocusRows(),
+            "A" or "X" or "Y" or "Enter" => true,
+            _ => false,
+        };
+
+        bool FocusRows()
+        {
+            HomeRows.FocusRows();
+            return true;
         }
     }
 }

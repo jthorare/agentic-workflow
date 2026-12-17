@@ -59,7 +59,7 @@ internal sealed class HomeRowFilter : ObservableObject
     }
 
     /// <summary>What a screen reader says: the shown choice, then what it filters by.</summary>
-    public string Name => Labels.FilterName(Selected.Text, _noun);
+    public string Name => NameFor(Selected.Text);
 
     /// <summary>The picked value; null while the filter is off.</summary>
     internal string? Value => Selected.Value;
@@ -95,6 +95,8 @@ internal sealed class HomeRowFilter : ObservableObject
     }
 
     private int Rank(string? value) => value is not null && _order.IndexOf(value) is var at and >= 0 ? at : int.MaxValue;
+
+    private string NameFor(string text) => Labels.FilterName(text, _noun);
 
     // One object per value for the filter's life: the drop-down keeps its selection by reference.
     private HomeFilterChoice Choice(string value)

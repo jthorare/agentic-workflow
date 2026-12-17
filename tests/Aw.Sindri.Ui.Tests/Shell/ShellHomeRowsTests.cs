@@ -97,6 +97,9 @@ public sealed class ShellHomeRowsTests
         return shell;
     }
 
+    private static readonly string[] _focusKeys = ["/", "J", "K"];
+    private static readonly string[] _rowKeys = ["J", "Enter"];
+
     [Fact]
     public Task Slash_asks_for_the_filters_and_J_or_K_for_the_rows() => UiThread.Run(async () =>
     {
@@ -105,7 +108,7 @@ public sealed class ShellHomeRowsTests
         shell.HomeRows.FiltersFocusRequested += (_, _) => asked.Add("filters");
         shell.HomeRows.RowsFocusRequested += (_, _) => asked.Add("rows");
 
-        Assert.Equal([true, true, true], new[] { "/", "J", "K" }.Select(k => shell.Press(k)));
+        Assert.Equal([true, true, true], _focusKeys.Select(k => shell.Press(k)));
 
         Assert.Equal(["filters", "rows", "rows"], asked, StringComparer.Ordinal);
     }, Token);
@@ -121,7 +124,7 @@ public sealed class ShellHomeRowsTests
 
         await shell.ShowHomeAsRows(rows: true);
 
-        Assert.Equal([true, true], new[] { "J", "Enter" }.Select(k => shell.Press(k)));
+        Assert.Equal([true, true], _rowKeys.Select(k => shell.Press(k)));
         Assert.Equal((selected, false), (shell.NeedsYou.SelectedId, shell.IsSheetShown));
     }, Token);
 

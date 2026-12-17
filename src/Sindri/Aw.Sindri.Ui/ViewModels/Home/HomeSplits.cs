@@ -45,6 +45,7 @@ internal static class HomeSplits
     {
         HomeSplit.All => Labels.HomeNothingNeedsYou,
         HomeSplit.Messages => Labels.HomeMessagesLater,
+        HomeSplit.Reviews or HomeSplit.Work or HomeSplit.Agents => Labels.HomeNothingIn(Label(split)),
         _ => Labels.HomeNothingIn(Label(split)),
     };
 
