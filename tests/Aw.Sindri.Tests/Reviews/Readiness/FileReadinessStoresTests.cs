@@ -94,14 +94,12 @@ public sealed class FileReadinessStoresTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task The_stub_receipt_store_and_proof_reader_say_they_are_unavailable()
+    public async Task The_stub_proof_reader_says_it_is_unavailable()
     {
         var ct = TestContext.Current.CancellationToken;
 
-        var receipt = await new UnavailableReviewReceipts().Newest(4242, 7, ct);
         var proof = await new UnavailableProjectProofReader().Read(new ProjectProofRequest(4242, 7, "b", "c", "a", "d"), ct);
 
-        Assert.Equal(SindriErrors.ReadyReceiptsUnavailable.Code, receipt.Error.Code);
         Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, proof.Error.Code);
     }
 }
