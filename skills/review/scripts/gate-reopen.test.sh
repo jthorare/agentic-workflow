@@ -116,8 +116,8 @@ printf 't\n' > tests/a.test.js; commit "test only"; C2="$(sha)"
 same "path-less: a test-only commit keeps it closed" "$(decide "$J" "$C2" g)" keep
 printf '2\n' > 'src/[id]/page.js'; commit "bracket path"; C3="$(sha)"
 same "path-less: a source change reopens it" "$(decide "$J" "$C3" g)" reopen
-one "" "$C2" "" fixed ""
-same "an empty path counts as no path" "$(decide "$J" "$C3" g)" reopen
+one "" "$C0" "" fixed ""
+same "an empty path counts as no path" "$(decide "$J" "$C1" g)" keep
 one 'src/[id]/page.js' "$C2" "" rejected ""
 same "a path with brackets is read as written" "$(decide "$J" "$C3" g)" reopen
 one src/i "$C2" "" rejected ""
@@ -186,15 +186,16 @@ new_repo rb
 mkdir src; printf 'a\n' > src/a.js; printf 'b\n' > b.js; commit base
 git checkout -q -b feat; printf 'a2\n' > src/a.js; commit "fix"; OLD="$(sha)"
 git checkout -q main; printf 'b2\n' > b.js; commit "main moves"; git checkout -q feat
-GIT_COMMITTER_DATE="2099-01-02T00:00:00Z" git rebase -q main
+GIT_COMMITTER_DATE="2031-01-02T00:00:00Z" git rebase -q main
 one src/a.js "$OLD" "$OLD" fixed ""
 same "after a rebase with the same code it stays closed" "$(decide "$J" "$(sha)" g)" keep
 # /addressReview Step 7.1 for a finding that reopens later: the saved fix_commit is off the branch, and a local finding
-# has no comment date. The kept addressed_at (here 2099-01-01) finds the rebased fix.
+# has no comment date. The kept addressed_at (here 2031-01-01, a day before the rebase) finds the rebased fix.
 need "after a rebase the old fix_commit is off the branch" "$(git merge-base --is-ancestor "$OLD" HEAD || echo off)" off
-jq '.reviewers[].issues[].addressed_at = "2099-01-01T00:00:00Z"' "$J" > "$J.at"
+jq '.reviewers[].issues[].addressed_at = "2031-01-01T00:00:00Z"' "$J" > "$J.at"
 at="$(reopened "$J.at" | jq -r '.addressed_at // empty')"
-same "the kept addressed_at finds the rebased fix" "$(git log -1 --format=%H --since="${at:-2100-01-01T00:00:00Z}" HEAD -- src/a.js)" "$(sha)"
+same "the kept addressed_at finds the rebased fix" "$([ -z "$at" ] || git log -1 --format=%H --since="$at" HEAD -- src/a.js)" "$(sha)"
+need "a start after the rebase finds nothing" "$(git log -1 --format=%H --since=2031-01-03T00:00:00Z HEAD -- src/a.js)" ""
 
 # --- output and usage -------------------------------------------------------------------------------------------------
 cat > "$J" <<'JSON'

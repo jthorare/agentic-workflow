@@ -265,7 +265,7 @@ o="$(gate --gate performance --status fixed --evidence "$E/perf-slower-than-base
 expect "another item's baseline file stays open" "$o" "decision=open"
 # The file db-no-baseline.md is the evidence of the id db-no-baseline, and the baseline of the id db-no.
 o="$(gate --gate performance --status fixed --evidence "$E/db-no-baseline.md" --baseline "$E/db-no-baseline.md")"
-expect "db-no-baseline.md is the baseline file of the id db-no" "$o" "decision=open"
+expect "db-no-baseline.md is the baseline file of the id db-no" "$o" "reason=the evidence path is the baseline file, not the implementer's output"
 printf 'source: local\nSCAN events\n' > "$E/db-baseline.md"
 o="$(gate --gate performance --status fixed --evidence "$E/db-no-baseline.md" --baseline "$E/db-baseline.md")"
 expect "db-no-baseline.md is no evidence for the id db" "$o" "decision=open"
