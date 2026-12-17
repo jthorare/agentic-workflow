@@ -32,8 +32,8 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>True when the card shows: on the Linear view while connected, with issues, a failed feed or read, or an answered read with nothing new.</summary>
     public bool ShowsStrip => IsLinear && !ShowsConnect && (HasNew || StripFailed || FeedFailing || ShowsNothingNew);
 
-    /// <summary>True when the last read answered and nothing is new: the card says so.</summary>
-    public bool ShowsNothingNew => SinceAnswered && !HasNew && !StripFailed && !FeedFailing && !ShowsConnect;
+    /// <summary>True when the last read answered and nothing is new: the card says so. Never beside a list read that failed (#5259).</summary>
+    public bool ShowsNothingNew => SinceAnswered && !HasNew && !StripFailed && !FeedFailing && !ShowsConnect && !ListFailed;
 
     /// <summary>True when Linear refused the key (SND-CONTEXT-071): the card says why and offers Reconnect, which opens the Connections page.</summary>
     public bool StripNeedsReconnect => FeedFailing && string.Equals(_list?.Feed.Code, "SND-CONTEXT-071", StringComparison.Ordinal);

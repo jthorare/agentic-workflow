@@ -139,10 +139,11 @@
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Top" />
       <TextBlock Classes="caption subtle" Text="{Binding OlderText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding OlderText}" />
     </StackPanel>
-    <StackPanel x:Name="LinearSindriDown" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsSindriDown}">
+    <StackPanel x:Name="LinearSindriDown" Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowsReadProblem}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-      <TextBlock Classes="caption subtle" Text="{Binding SindriDownText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding SindriDownText}" />
+      <TextBlock x:Name="LinearReadLine" Classes="caption subtle" Text="{Binding ReadProblemText}" TextWrapping="Wrap" MaxWidth="640" VerticalAlignment="Center" AutomationProperties.Name="{Binding ReadProblemText}" />
       <TextBlock x:Name="LinearAsOf" Classes="caption subtle" Text="{Binding AsOfText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding AsOfText}" />
+      <Button x:Name="LinearReadRetry" Content="{Binding RetryText}" Click="OnRetryStrip" VerticalAlignment="Center" AutomationProperties.Name="{Binding RetryText}" />
     </StackPanel>
 
     <Border x:Name="LinearPanel" Classes="panel" IsVisible="{Binding !ShowsConnect}" AutomationProperties.Name="{Binding ListName}"
