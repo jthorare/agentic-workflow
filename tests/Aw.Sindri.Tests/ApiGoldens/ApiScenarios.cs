@@ -32,7 +32,7 @@ internal static class ApiScenarios
         ["Requests"] = RequestScenarios.All,
         ["Streams"] = StreamScenarios.All,
         ["Jobs"] = [.. JobScenarios.All, .. JobScopeScenarios.All],
-        ["Launches"] = [.. LaunchScenarios.All, .. WrapSessionScenarios.All],
+        ["Launches"] = [.. LaunchScenarios.All, .. WrapSessionScenarios.All, .. BindAgentScenarios.All],
         ["Setup"] = [.. SetupScenarios.All, .. SetupRepoScenarios.All, .. SetupAccountScenarios.All],
         ["Recipes"] = AppChallengeScenarios.All,
         ["CodeIndex"] = CodeIndexScenarios.All,
@@ -112,7 +112,7 @@ internal static class ApiScenarios
             ? await LinkScenarios.Start(scenario, ct)
             : AgentStartScenarios.NeedsLocator(slug, scenario)
             ? await AgentStartScenarios.StartHost(scenario, ct)
-            : WrapSessionScenarios.Handles(slug, scenario)
+            : WrapSessionScenarios.Handles(slug, scenario) || BindAgentScenarios.Handles(slug, scenario)
             ? await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml)
             : SessionScenarios.NeedsCgroup(slug, scenario)
             ? await SessionScenarios.Start(ct)
@@ -233,6 +233,7 @@ internal static class ApiScenarios
         : SetupAccountScenarios.Handles(slug, scenario) ? () => SetupAccountScenarios.Body(host, slug, scenario)
         : SessionScenarios.Handles(slug, scenario) ? () => SessionScenarios.Body(host, slug, scenario, ct)
         : WrapSessionScenarios.Handles(slug, scenario) ? () => WrapSessionScenarios.Body(host, slug, scenario, ct)
+        : BindAgentScenarios.Handles(slug, scenario) ? () => BindAgentScenarios.Body(host, scenario, ct)
         : SandboxScenarios.Handles(slug, scenario) ? () => SandboxScenarios.Body(host, slug, scenario, ct)
         : ProjectScenarios.Handles(slug, scenario) ? () => ProjectScenarios.Body(host, slug, scenario, ct)
         : TodoScenarios.Handles(slug, scenario) ? () => TodoScenarios.Body(host, slug, scenario, ct)
