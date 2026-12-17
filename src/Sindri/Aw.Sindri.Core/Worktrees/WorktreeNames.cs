@@ -5,10 +5,10 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <summary>The pure rules for a worktree's branch and folder name, and the quota. git's own 'check-ref-format' runs on top of these (<see cref="IWorktreeInspector.IsBranchName"/>).</summary>
 public static class WorktreeNames
 {
-    /// <summary>How many worktrees one session may hold at once.</summary>
+    /// <summary>How many worktrees one session may hold at once; a record whose folder is gone does not count.</summary>
     public const int PerSessionCap = 3;
 
-    /// <summary>How many tracked worktrees one repo may hold at once, whoever made them.</summary>
+    /// <summary>How many tracked worktrees one repo may hold at once, whoever made them; a record whose folder is gone does not count.</summary>
     public const int PerRepoCap = 12;
 
     private const int MaxBranch = 200;
@@ -16,6 +16,9 @@ public static class WorktreeNames
     private const string Forbidden = "~^:?*[\\";
 
     private static readonly string[] _refParts = ["origin/", "refs/", "heads/", "remotes/", "tags/"];
+
+    /// <summary>The names git reads from one worktree's own git dir, '@' for HEAD included: in the profile's checkout they are another commit than in the caller's worktree.</summary>
+    private static readonly string[] _perWorktree = ["HEAD", "@", "ORIG_HEAD", "FETCH_HEAD", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISECT_HEAD"];
 
     /// <summary>Checks a branch name without git: no leading '-', no '..', no '@{', no spaces or control characters, none of '~^:?*[\', no empty part, no trailing '/', '.' or '.lock'.
     /// And no name git could read as another ref: none that starts with 'origin/', 'refs/', 'heads/', 'remotes/' or 'tags/', and not 'HEAD' or '@' (any letter case: some file systems fold it).</summary>
@@ -26,6 +29,38 @@ public static class WorktreeNames
         ArgumentNullException.ThrowIfNull(branch);
         var bad = ShapeProblem(branch) ?? RefProblem(branch);
         return bad is null ? null : SindriErrors.WorktreeInvalid.With(bad);
+    }
+
+    /// <summary>
+    /// Checks the base a create names ('--base'; a commit sha, a branch, 'origin/&lt;branch&gt;', a tag) without git: 1 to 200 characters, no leading '-' (git would read it as an option), no spaces or
+    /// control characters, and none of '..', '@{' and ':' (a range, a reflog entry or a path in a tree is not one commit to start from). Nor HEAD, '@' or another name each worktree has its own of, with or without a suffix such as '~2' and in any letter
+    /// case (some file systems fold it): git resolves the base in the profile's checkout, not in the caller's worktree. 'origin/HEAD' and a branch such as 'feature/head' pass. git resolves it afterwards.
+    /// </summary>
+    /// <param name="reference">The base as the caller wrote it.</param>
+    /// <returns>SND-WT-001 naming the problem, or null.</returns>
+    public static Error? CheckBase(string reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        var bad = reference switch
+        {
+            { Length: 0 } or { Length: > MaxBranch } => "a base is 1 to 200 characters",
+            _ when reference.StartsWith('-') => "a base may not start with '-'",
+            _ when reference.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c)) => "a base may not hold spaces or control characters",
+            _ when IsPerWorktree(reference) => $"'{reference}' would be read in the repo's main checkout, not in your worktree: pass the commit itself, --base \"$(git rev-parse HEAD)\" (git rev-parse turns any ref into its sha)",
+            _ when reference.Contains("..", StringComparison.Ordinal) || reference.Contains("@{", StringComparison.Ordinal) || reference.Contains(':', StringComparison.Ordinal) => "a base names one commit: it may not hold '..', '@{' or ':'",
+            _ => null,
+        };
+        return bad is null ? null : SindriErrors.WorktreeInvalid.With(bad);
+    }
+
+    /// <summary>Whether the part of <paramref name="reference"/> before its first '~', '^' or '@{' is a per-worktree name; nothing before '@{' is HEAD's own reflog.</summary>
+    private static bool IsPerWorktree(string reference)
+    {
+        var suffix = reference.AsSpan().IndexOfAny('~', '^');
+        var name = suffix < 0 ? reference : reference[..suffix];
+        var reflog = name.IndexOf("@{", StringComparison.Ordinal);
+        name = reflog < 0 ? name : name[..reflog];
+        return reflog == 0 || _perWorktree.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
     private static string? ShapeProblem(string branch) => branch switch

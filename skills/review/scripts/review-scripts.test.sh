@@ -140,6 +140,56 @@ g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch
 expect "tiny but risky stays tiny" "$g4" "tier=tiny"
 expect "dates are risky" "$g4" "risky_reasons=time"
 
+# The risky word first in a diff bigger than a pipe holds (64 KB on Linux): the match still counts (#5350).
+printf '3001\t0\tsrc/a.py\n' > "$G/early.stat"
+early_patch() { # first added line -> a patch of that line and 3000 more, about 130 KB
+  printf 'diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -0,0 +1,3001 @@\n+%s\n' "$1"
+  awk 'BEGIN { for (i = 1; i <= 3000; i++) printf "+value_%d = \"plain text to fill the line\"\n", i }'
+}
+while IFS='|' read -r word want; do
+  early_patch "$word" > "$G/early.patch"
+  g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/early.stat" --patch "$G/early.patch")"
+  expect "a big diff that starts with '$word'" "$g4" "risky_reasons=$want"
+done <<'ROWS'
+password = read()|auth,size
+drop table users|migration,deletion,size
+refund = 1|money,size
+plain = 1|size
+ROWS
+
+# The test and doc patterns reach awk with their backslashes (#5352). gawk and BSD awk turn `\.` in a -v value into `.`, so
+# `\.(md|...)$` matched bin/runcmd, the file counted as a doc, and its added lines were never scanned. mawk keeps the
+# backslash, so each file also runs under an awk that treats -v the way gawk does: the rows fail on any box.
+mkdir -p "$G/gawk-v"
+cat > "$G/gawk-v/awk" <<SH
+#!/usr/bin/env bash
+REAL_AWK='$(command -v awk)'
+SH
+cat >> "$G/gawk-v/awk" <<'SH'
+args=() value=0
+for a in "$@"; do
+  case "$value$a" in 1* | 0-v?*) a="$(printf '%s' "$a" | sed 's/\\\././g')" ;; esac
+  value=0; [ "$a" = -v ] && value=1
+  args+=("$a")
+done
+exec "$REAL_AWK" "${args[@]}"
+SH
+chmod +x "$G/gawk-v/awk"
+if [ "$(PATH="$G/gawk-v:$PATH" awk -v re='a\.b' 'BEGIN { print re }')" = "a.b" ]; then ok; else bad "the gawk stand-in keeps the backslash of a -v value"; fi
+while IFS='|' read -r path want; do
+  printf '1\t0\t%s\n' "$path" > "$G/esc.stat"
+  printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -0,0 +1 @@\n+password = read()\n' "$path" "$path" "$path" "$path" > "$G/esc.patch"
+  g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/esc.stat" --patch "$G/esc.patch")"
+  expect "$path with this box's awk" "$g4" "risky_reasons=$want"
+  g4="$(PATH="$G/gawk-v:$PATH" bash "$HERE/size-gate.sh" --diffstat "$G/esc.stat" --patch "$G/esc.patch")"
+  expect "$path with gawk's -v" "$g4" "risky_reasons=$want"
+done <<'ROWS'
+bin/runcmd|auth
+bin/contest-sh|auth
+bin/notes.md|
+bin/run.test.sh|
+ROWS
+
 # Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
 printf 'src/auth/login.py\n' > "$G/fb.stat"
 {
@@ -156,8 +206,9 @@ expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
 # Patch parsing (#5128): paths with spaces, quoted paths, content lines that look like headers, per-file counts.
 hunk() { # path add_count [del_count]: one file section with a real @@ header
   printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,%s +1,%s @@\n' "$1" "$1" "$1" "$1" "${3:-0}" "$2"
-  for i in $(seq 1 "${3:-0}"); do echo "-old$i"; done
-  for i in $(seq 1 "$2"); do echo "+new$i"; done
+  local i   # not `seq 1 N`: BSD seq counts down from 1 to 0, so a count of 0 gave 2 lines (#5342)
+  for ((i = 1; i <= ${3:-0}; i++)); do echo "-old$i"; done
+  for ((i = 1; i <= $2; i++)); do echo "+new$i"; done
 }
 printf 'My App/auth/a.py\nMy App/auth/b.py\nMy App/auth/c.py\n' > "$G/sp.stat"
 { hunk "My App/auth/a.py" 300; hunk "My App/auth/b.py" 300; hunk "My App/auth/c.py" 300; } > "$G/sp.patch"
@@ -191,6 +242,12 @@ printf '3\t0\tsrc/Billing/Invoice.cs\n3\t0\tSRC/AUTH/Login.CS\n' > "$G/uc.stat"
 g9="$(bash "$HERE/size-gate.sh" --diffstat "$G/uc.stat" --patch "$G/uc.patch")"
 expect "upper-case billing and auth paths are risky" "$g9" "risky=true"
 expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=auth,money"
+# The case-blind match ends with its path (#5343). Left on, it would read src/TESTS/ as a test folder and README.MD as a doc:
+# source_lines=1.
+printf '1\t0\tsrc/Payments/a.cs\n1\t0\tsrc/TESTS/b.cs\n1\t0\tREADME.MD\n' > "$G/nc.stat"
+{ hunk src/Payments/a.cs 1; hunk src/TESTS/b.cs 1; hunk README.MD 1; } > "$G/nc.patch"
+g10="$(bash "$HERE/size-gate.sh" --diffstat "$G/nc.stat" --patch "$G/nc.patch")"
+expect "the test and doc path rules stay case-sensitive after a risky path" "$g10" "source_lines=3"
 
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
@@ -567,6 +624,43 @@ got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "34")"
 if [ "$got" = "34:s34" ]; then ok; else bad "diff map, fix on 32, run 34: got '$got', want '34:s34'"; fi
 got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
 if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+# The same diff path under an awk that refuses a newline in a variable, as BSD awk (macOS) does (#5342): the entries
+# reach awk some other way. The stand-in is first on PATH, so the pairing row fails on Linux too. The `map` row is a guard:
+# `map` hands over one line, so it passed before the fix as well. The stand-in reads -v values and the operands behind
+# the program text, never the program text itself, which may start with an assignment.
+mkdir -p "$T/bsd-awk"
+cat > "$T/bsd-awk/awk" <<SH
+#!/usr/bin/env bash
+REAL_AWK='$(command -v awk)'
+SH
+cat >> "$T/bsd-awk/awk" <<'SH'
+prev="" prog=""   # prog: the program text (or a -f file) is behind us
+for a in "$@"; do
+  v=""
+  case "$prog$prev" in
+    1*) v="$a" ;;
+    -v) v="$a" ;;
+    -F) ;;
+    -f) prog=1 ;;
+    *) case "$a" in -v?*) v="${a#-v}" ;; -*) ;; *) prog=1 ;; esac ;;
+  esac
+  prev=""
+  [ -n "$prog" ] || case "$a" in -v | -F | -f) prev="$a" ;; esac
+  if [[ "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && [[ "$v" == *$'\n'* ]]; then echo "awk: newline in string" >&2; exit 2; fi
+done
+exec "$REAL_AWK" "$@"
+SH
+chmod +x "$T/bsd-awk/awk"
+rc=0; PATH="$T/bsd-awk:$PATH" awk -v v=$'1\n2' 'BEGIN { exit 0 }' 2>/dev/null || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in -v: exit $rc, want 2"; fi
+rc=0; printf 'l\n' | PATH="$T/bsd-awk:$PATH" awk -F , '{ exit 0 }' v=$'1\n2' 2>/dev/null || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in an operand: exit $rc, want 2"; fi
+rc=0; got="$(PATH="$T/bsd-awk:$PATH" awk -F , $'x=1\nEND { print 7 }' /dev/null 2>/dev/null)" || rc=$?
+if [ "$rc" -eq 0 ] && [ "$got" = 7 ]; then ok; else bad "the BSD awk stand-in refuses a program that starts with x=1: exit $rc, got '$got', want 7"; fi
+got="$(PATH="$T/bsd-awk:$PATH" fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
+if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map under BSD awk, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+got="$(PATH="$T/bsd-awk:$PATH" fid map a.sh 34 --from "$A" --to "$B" --repo "$T/map1")"
+if [ "$got" = 34 ]; then ok; else bad "map under BSD awk, line 34: got '$got', want 34"; fi
 # Shift 0 takes the most pairs, then the least summed distance (round 6 of #5142). Saved 12 and 14, no change, and the
 # lens reports 10 and 13, a 1-2 line drift. The nearest pair alone (13 with 12) left 10 with no entry and handed 13
 # the 12 finding's id. The most pairs give 10 -> 12 and 13 -> 14, as the vote and main do.
@@ -582,6 +676,50 @@ if [ "$got" = "19:a-x 20:s20" ]; then ok; else bad "diff map, shift 0 exact line
 read -r A B <<<"$(map_repo keep80 80 'NR == 2 { print "l2 changed"; next } { print }')"
 got="$(fid_map keep80 "$B" "$B" "s31=x@31 s67=x@67 s68=x@68" "31 68 69")"
 if [ "$got" = "31:s31 68:s68 69:a-x" ]; then ok; else bad "diff map, kept fixed line in run 2, run 31 68 69: got '$got', want '31:s31 68:s68 69:a-x'"; fi
+# An addressed carried entry pairs only by its exact line (#5173, #5175). `--addressed ID...` names the saved ids whose
+# finding is `addressed: true` in the state file. Such an entry was fixed, and a fix made elsewhere leaves its line in
+# place, so it is carried with a real line. Within 3 lines of it, a live finding or a new finding took its id, its
+# thread and its `addressed` flag, and was never posted.
+# (a) #5175's repro over 3 commits. Run 1 at A saves s9 at 9 and s11 at 11. B fixes s9 in another file, so a.sh stays.
+# Run 2 at B reports s11 alone, and Step 8 carries s9 at line 9. C rewrites line 11, a partial fix, and the lens flags
+# 11 again. s11's own entry is on a changed line and pairs with nothing. The finding gets a new id, never s9.
+d="$T/addr3" && mkdir -p "$d"
+git -C "$d" init -q -b main . && git -C "$d" config commit.gpgsign false
+seq 1 40 | sed 's/^/l/' >"$d/a.sh" && git -C "$d" add -A && git -C "$d" commit -q -m A
+A="$(git -C "$d" rev-parse HEAD)"
+printf '# guard\n' >"$d/b.sh" && git -C "$d" add -A && git -C "$d" commit -q -m B
+B="$(git -C "$d" rev-parse HEAD)"
+run2="$(fid_map addr3 "$A" "$B" "s9=x@9 s11=x@11 --addressed s9" "11")"
+carried="$(fid map a.sh 9 --from "$A" --to "$B" --repo "$d")"
+awk 'NR == 11 { print "l11 partial fix"; next } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+got="$(fid_map addr3 "$B" "$C" "s9=x@$carried s11=x@11 --addressed s9" "11")"
+if [ "$run2" = "11:s11" ] && [ "$carried" = 9 ] && [ "$got" = "11:a-x" ]; then ok; else
+  bad "addressed carried entry, rewritten neighbor line, run 11: run 2 '$run2' map '$carried' got '$got', want 11:s11, 9 and 11:a-x"; fi
+# The same commit with a new finding at 8 beside the rewritten 11: neither takes s9. Both print a-x: fid_map passes no --seen, and numbering needs it.
+got="$(fid_map addr3 "$B" "$C" "s9=x@$carried s11=x@11 --addressed s9" "8 11")"
+if [ "$got" = "8:a-x 11:a-x" ]; then ok; else bad "addressed carried entry, new at 8 + rewritten 11: got '$got', want '8:a-x 11:a-x'"; fi
+# (b) One step, no change in a.sh (B to B of the repo above). Saved s20 and s23, s23 addressed with its line in place. The lens reports s20's finding 2
+# lines down, at 22. It is nearer 23 than 20, and it still keeps s20.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s23" "22")"
+if [ "$got" = "22:s20" ]; then ok; else bad "addressed carried entry, live finding drifts toward it, run 22: got '$got', want '22:s20'"; fi
+# (c) A new finding next to an addressed carried entry gets a new id. s20 sits on its line and 22 is new.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s23" "20 22")"
+if [ "$got" = "20:s20 22:a-x" ]; then ok; else bad "addressed carried entry, new finding at 22, run 20 22: got '$got', want '20:s20 22:a-x'"; fi
+# Guards. An addressed entry flagged again on its exact line keeps its own id: the fix didn't hold, and the finding
+# goes back to its thread.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s23" "20 23")"
+if [ "$got" = "20:s20 23:s23" ]; then ok; else bad "addressed entry flagged on its own line, run 20 23: got '$got', want '20:s20 23:s23'"; fi
+# A carried entry that is not addressed still pairs within 3 lines: s23 is open, and the lens reports it at 25.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s20" "25")"
+if [ "$got" = "25:s23" ]; then ok; else bad "open carried entry on a shifted line, run 25: got '$got', want '25:s23'"; fi
+# And with no id after --addressed (no finding of the path is addressed), every entry pairs as before.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed" "22 25")"
+if [ "$got" = "22:s20 25:s23" ]; then ok; else bad "empty --addressed, run 22 25: got '$got', want '22:s20 25:s23'"; fi
+# The exact line is the line the diff moved the entry to: 6 lines added after line 3 move addressed s10 to 16.
+read -r A B <<<"$(map_repo addrmove 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i }')"
+got="$(fid_map addrmove "$A" "$B" "s10=x@10 s20=x@20 --addressed s10" "16 26")"
+if [ "$got" = "16:s10 26:s20" ]; then ok; else bad "addressed entry flagged on its moved line, run 16 26: got '$got', want '16:s10 26:s20'"; fi
 # Case 2a: 6 lines added after line 3 and 14 after line 15. Saved 10 moves to 16 and 20 to 40.
 read -r A B <<<"$(map_repo map2a 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i } NR == 15 { for (i = 1; i <= 14; i++) print "b" i }')"
 got="$(fid_map map2a "$A" "$B" "s10=x@10 s20=x@20" "16 40")"
@@ -590,6 +728,33 @@ if [ "$got" = "16:s10 40:s20" ]; then ok; else bad "diff map, two inserts, run 1
 nofrom="$(fid_map map2a "" "$B" "s10=x@10 s20=x@20" "16 40")"
 got="$(fid_map map2a 0123456789abcdef0123456789abcdef01234567 "$B" "s10=x@10 s20=x@20" "16 40")"
 if [ "$got" = "$nofrom" ]; then ok; else bad "diff map, unknown --from: got '$got', want the vote's '$nofrom'"; fi
+# The vote, with an addressed finding flagged again on its own line (#5173, round 1 of #5299). The saved commit is not
+# in the clone, as after a force push, and a.sh didn't change. Each finding keeps the id of the entry on its line.
+# An open entry far away, or 3 lines away, took the finding with a shift that moved the addressed entry off its line.
+lost=0123456789abcdef0123456789abcdef01234567
+got="$(fid_map addr3 "$lost" HEAD "s23=x@23 s60=x@60 --addressed s23" "23")"
+if [ "$got" = "23:s23" ]; then ok; else bad "vote, addressed s23 flagged on its line, open s60 far away, run 23: got '$got', want '23:s23'"; fi
+got="$(fid_map addr3 "$lost" HEAD "s20=x@20 s23=x@23 --addressed s20" "20 21")"
+if [ "$got" = "20:s20 21:s23" ]; then ok; else bad "vote, addressed s20 flagged on its line, open s23 below, run 20 21: got '$got', want '20:s20 21:s23'"; fi
+got="$(fid_map addr3 "$lost" HEAD "s20=x@20 s23=x@23 --addressed s23" "21 23")"
+if [ "$got" = "21:s20 23:s23" ]; then ok; else bad "vote, addressed s23 flagged on its line, open s20 above, run 21 23: got '$got', want '21:s20 23:s23'"; fi
+# The open s20 is 3 lines above, and the one finding is on addressed s23's own line: s23, not s20 moved by 3.
+got="$(fid_map addr3 "$lost" HEAD "s20=x@20 s23=x@23 --addressed s23" "23")"
+if [ "$got" = "23:s23" ]; then ok; else bad "vote, addressed s23 flagged on its line, only open s20 near, run 23: got '$got', want '23:s23'"; fi
+# Guard: a shift with more pairs still wins. 6 lines added above: 16 is open s10 moved, not addressed s16 flagged again.
+got="$(fid_map addr3 "$lost" HEAD "s10=x@10 s16=x@16 s20=x@20 --addressed s16" "16 26")"
+if [ "$got" = "16:s10 26:s20" ]; then ok; else bad "vote guard, shift 6 puts s10 on addressed s16's old line, run 16 26: got '$got', want '16:s10 26:s20'"; fi
+# A shift that puts every finding of the run exactly on an entry counts the addressed pairs too (round 2 of #5299).
+# 10 lines added above: 20 is open s10 moved, and 30 is addressed s20 flagged again. Shift 0 hid the live finding at 20
+# behind s20's `addressed` flag.
+got="$(fid_map addr3 "$lost" HEAD "s10=x@10 s20=x@20 --addressed s20" "20 30")"
+if [ "$got" = "20:s10 30:s20" ]; then ok; else bad "vote, shift 10 puts open s10 and addressed s20 on their findings, run 20 30: got '$got', want '20:s10 30:s20'"; fi
+# 2 lines added above, and all four are flagged.
+got="$(fid_map addr3 "$lost" HEAD "s14=x@14 s16=x@16 s21=x@21 s23=x@23 --addressed s16 s23" "16 18 23 25")"
+if [ "$got" = "16:s14 18:s16 23:s21 25:s23" ]; then ok; else bad "vote, shift 2 puts every entry on its finding, run 16 18 23 25: got '$got', want '16:s14 18:s16 23:s21 25:s23'"; fi
+# The same with one line added. 15 and 16 fit a file moved by 1 exactly, and shift 0 leaves 16 alone.
+got="$(fid_map addr3 "$lost" HEAD "s14=x@14 s15=x@15 --addressed s14" "15 16")"
+if [ "$got" = "15:s14 16:s15" ]; then ok; else bad "vote, shift 1 puts addressed s14 and open s15 on their findings, run 15 16: got '$got', want '15:s14 16:s15'"; fi
 # Case 2b: line 12 changed and 15 lines added after line 5. Saved 4 stays, 10 moves to 25 and 25 to 40.
 read -r A B <<<"$(map_repo map2b 30 'NR == 12 { print "l12 changed"; next } { print } NR == 5 { for (i = 1; i <= 15; i++) print "a" i }')"
 got="$(fid_map map2b "$A" "$B" "s4=x@4 s10=x@10 s25=x@25" "4 25 40")"
@@ -667,6 +832,28 @@ for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
   # shellcheck disable=SC2016 # the literal doc text
   expect_in_file "the merge drops line_gone when a new finding takes the id" "$f" 'and drops `line_gone`'
 done
+# A carried finding no finding paired with in a full run is stale (#5298). Step 7's command passes its id with the
+# addressed ones, Step 8 writes and drops the flag, and the field has its row in the contract.
+# shellcheck disable=SC2016 # the literal SKILL.md text, up to the end of the loop
+expect_in_file "SKILL.md Step 7 passes stale ids in --addressed" "$HERE/../SKILL.md" 'select(.path == $p and (.addressed == true or .stale == true)) | .id // empty'
+expect_in_file "SKILL.md Step 7 runs near-pairs.sh" "$HERE/../SKILL.md" 'bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>'
+# A different problem: one more call for that finding only. The whole path never runs again (round 1 of #5420).
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
+  expect_in_file "a different problem: one more call for that finding only" "$f" 'once more for that finding only'
+done
+# The call can repeat, and each text says so. An answer that is already in --seen ends it (round 2 of #5420).
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
+  expect_in_file "a different problem: the call can repeat" "$f" 'a different problem too'
+  # shellcheck disable=SC2016 # a backtick, not a command: the .md files write `--seen`
+  if grep -qF -- 'already in --seen' <<< "$(tr -d '`' < "$f")"; then ok; else bad "a different problem: an answer in --seen ends it: not in $f"; fi
+done
+if grep -qF -- 'until each pair' "$HERE/../SKILL.md"; then bad "SKILL.md Step 7 still runs the whole path until each pair fits"; else ok; fi
+expect_in_file "SKILL.md Step 3 requires near-pairs.sh" "$HERE/../SKILL.md" 'gate-reopen.sh near-pairs.sh || exit 3'
+expect_in_file "SKILL.md Step 8 sets stale" "$HERE/../SKILL.md" 'gets `stale: true`'
+expect_in_file "review-file.md has a stale row" "$HERE/../../_shared/review-file.md" '| `stale` | `true`'
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
+  expect_in_file "the merge drops stale when a new finding takes the id" "$f" 'drops `line_gone` and `stale`'
+done
 # A gone entry's id is never printed: not for a no-line finding (with or without --run), not by the nearest-line
 # rule, and not by rule 3, which would print it as text.
 got="$(fid id a.sh x s10=x@- --run x@) $(fid id a.sh x s10=x@-) $(fid id a.sh x --line 5 s10=x@-) $(fid id a.sh x a-x=x@-) $(fid id a.sh x --line 5 a-x=x@- --run x@5)"
@@ -721,6 +908,7 @@ first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
 got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
 if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
 # A number group with a word behind it keeps its dashes, and the trailing-number loop ends (#5090).
+. "$HERE/../../../scripts/lib/test-portable.sh"   # timeout for macOS (no GNU timeout)
 rc=0; got="$(timeout 5 bash "$HERE/finding-id.sh" id a.py retry-3-times)" || rc=$?
 if [ "$rc" -eq 0 ] && [ "$got" = a-retry-3-times ]; then ok; else bad "retry-3-times: exit $rc, got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?

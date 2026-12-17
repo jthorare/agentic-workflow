@@ -80,6 +80,15 @@ patch_counts() { # path -> "add del" counted in that file's section of the patch
     on && $1 == "-" { d++ }
     END { print a + 0, d + 0 }'
 }
+# Case-blind path matches through nocasematch, not ${path,,} (bash 4 only) or a tr fork per path. The set and the unset
+# live in this one function, so no `continue` in the loop can leave nocasematch on for TEST_RE, DOC_RE or a later case.
+path_risks() {
+  shopt -s nocasematch
+  [[ "$1" =~ auth|permission|secret|credential|oauth|(^|/)acl|rbac|session ]] && risk auth
+  [[ "$1" =~ pay|billing|invoice|price|pricing|money|currency|ledger ]] && risk money
+  [[ "$1" =~ lock|mutex|retry|queue|worker|lease|scheduler|(^|/)jobs?/ ]] && risk concurrency
+  shopt -u nocasematch
+}
 while IFS=$'\t' read -r add del path; do
   if [ -z "${path:-}" ]; then
     [ -n "${add:-}" ] && [ -z "${del:-}" ] || continue
@@ -98,21 +107,20 @@ while IFS=$'\t' read -r add del path; do
   [[ "$path" =~ $UI_RE ]] && ui=1
   [[ "$path" =~ $BACKEND_RE ]] && backend=1
   [[ "$path" =~ (^|/)migrations?/|\.sql$|(^|/)schema\.(rb|prisma|sql)$ ]] && risk migration
-  # Case-blind path matches through nocasematch, not ${path,,} (bash 4 only) or a tr fork per path.
-  shopt -s nocasematch
-  [[ "$path" =~ auth|permission|secret|credential|oauth|(^|/)acl|rbac|session ]] && risk auth
-  [[ "$path" =~ pay|billing|invoice|price|pricing|money|currency|ledger ]] && risk money
-  [[ "$path" =~ lock|mutex|retry|queue|worker|lease|scheduler|(^|/)jobs?/ ]] && risk concurrency
-  shopt -u nocasematch
+  path_risks "$path"
 done < "$STAT"
 
-# Added lines of non-test, non-doc files only.
-ADDED="$(awk "$PATCH_AWK" "$PATCH" | awk -F'\t' -v test_re="$TEST_RE" -v doc_re="$DOC_RE" '
+# Added lines of non-test, non-doc files only. The patterns go through ENVIRON, not -v: gawk and BSD awk turn the `\.` of a
+# -v value into `.`, and bin/runcmd then counts as a doc (#5352).
+ADDED="$(awk "$PATCH_AWK" "$PATCH" | TEST_RE="$TEST_RE" DOC_RE="$DOC_RE" awk -F'\t' '
+  BEGIN { test_re = ENVIRON["TEST_RE"]; doc_re = ENVIRON["DOC_RE"] }
   $1 == "F" { keep = !($2 ~ test_re || $2 ~ doc_re); next }
   keep && $1 == "+" { print substr($0, 3) }
 ')"
 
-has() { printf '%s\n' "$ADDED" | grep -Eqi -- "$1"; }
+# A here-string, not a pipe: grep -q stops at the first match, printf then dies on the closed pipe, and pipefail turns the
+# match into a miss (#5350).
+has() { grep -Eqi -- "$1" <<< "$ADDED"; }
 has '\b(create|alter|drop)\s+(table|index|column)|add_column|remove_column|migrationbuilder' && risk migration
 has 'password|secret|api[_-]?key|jwt|bearer|authori[sz]e|permission|csrf|private[_-]?key' && risk auth
 has '\b(amount|price|currency|cents|balance|invoice|refund|payout|subtotal)\b' && risk money
