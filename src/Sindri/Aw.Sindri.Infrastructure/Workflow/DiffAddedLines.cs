@@ -7,8 +7,8 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// <summary>
 /// Reads the added lines out of a zero-context unified diff made with <see cref="GitArgs"/>. A '--- ' or '+++ ' line is a file header only between a 'diff --git' line and that file's first '@@'; inside a hunk the
 /// old and new line counts of '@@ -a,b +c,d @@' say how many '-', '+' and ' ' lines are content, whatever text follows the first character (issue 5126). An added line it can't place in a file fails the
-/// parse, so a header shape it doesn't know never becomes a scan that passes (issue 5190). So does a hunk that ends before every added line its header counts has come, and an added line outside every hunk: no
-/// added line is dropped while the parse succeeds.
+/// parse, so a header shape it doesn't know never becomes a scan that passes (issue 5190). So does a hunk that ends before every added line its header counts has come, an added line outside every hunk, and a
+/// hunk header whose numbers it can't read: no added line is dropped while the parse succeeds.
 /// </summary>
 internal static class DiffAddedLines
 {
@@ -45,7 +45,7 @@ internal static class DiffAddedLines
 
     /// <summary>
     /// The added lines of <paramref name="diff"/>, or <paramref name="unplaced"/> when the parser can't account for one: an added line with no file header it can read, a hunk that ends with added lines still
-    /// to come, or an added line outside every hunk. The error names the diff line and the file header, never content.
+    /// to come, an added line outside every hunk, or a hunk header whose numbers don't parse. The error names the diff line and the file header, never content.
     /// </summary>
     internal static Result<IReadOnlyList<(string Path, int Line, string Text)>> Parse(string diff, ErrorDefinition unplaced)
     {
@@ -164,13 +164,26 @@ internal static class DiffAddedLines
             }
             else if (text.StartsWith("@@ ", StringComparison.Ordinal))
             {
-                _inHeader = false;
-                (_oldLeft, _line, Owed) = Hunk(text);
+                StartHunk(text);
             }
             else if (text.StartsWith('+'))
             {
                 // No header line but '+++ ' starts with '+', so this is an added line no hunk counts.
                 Fault = $"is an added line outside every hunk ({Header ?? NoHeader})";
+            }
+        }
+
+        // A count read as 0 would drop the hunk's lines, so a header that doesn't parse fails. The fault leaves the header out: git prints a line of the file after the second '@@'.
+        private void StartHunk(string text)
+        {
+            _inHeader = false;
+            if (Hunk(text) is { } hunk)
+            {
+                (_oldLeft, _line, Owed) = hunk;
+            }
+            else
+            {
+                Fault = $"is a hunk header whose line numbers the parser can't read ({Header ?? NoHeader})";
             }
         }
     }
@@ -249,28 +262,28 @@ internal static class DiffAddedLines
 
     private static bool IsOctal(byte c) => c is >= (byte)'0' and <= (byte)'7';
 
-    // '@@ -a[,b] +c[,d] @@': a missing count is 1, and 0 is allowed.
-    private static (int OldCount, int NewStart, int NewCount) Hunk(string hunk)
+    // '@@ -a[,b] +c[,d] @@': a missing count is 1, and 0 is allowed. Null when a side is missing or a number doesn't parse.
+    private static (int OldCount, int NewStart, int NewCount)? Hunk(string hunk)
     {
         var end = hunk.IndexOf(" @@", 3, StringComparison.Ordinal);
         var ranges = (end < 0 ? hunk[3..] : hunk[3..end]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var old = ranges.FirstOrDefault(static r => r.StartsWith('-'));
-        var @new = ranges.FirstOrDefault(static r => r.StartsWith('+'));
-        var (_, oldCount) = Range(old);
-        var (newStart, newCount) = Range(@new);
-        return (oldCount, newStart, newCount);
+        var old = Range(ranges.FirstOrDefault(static r => r.StartsWith('-')));
+        var @new = Range(ranges.FirstOrDefault(static r => r.StartsWith('+')));
+        return old is { } o && @new is { } n ? (o.Count, n.Start, n.Count) : null;
     }
 
-    private static (int Start, int Count) Range(string? range)
+    private static (int Start, int Count)? Range(string? range)
     {
         if (range is null)
         {
-            return (0, 0);
+            return null;
         }
 
         var parts = range[1..].Split(',', 2);
-        var start = int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : 0;
-        var count = parts.Length == 1 ? 1 : int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var c) ? c : 0;
-        return (start, count);
+        var start = Number(parts[0]);
+        var count = parts.Length == 1 ? 1 : Number(parts[1]);
+        return start is { } s && count is { } c ? (s, c) : null;
     }
+
+    private static int? Number(string digits) => int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
 }
