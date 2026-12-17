@@ -270,10 +270,16 @@ test_bad_configuration_is_a_tool_error() {
 # #5309: under `set -o pipefail`, `producer | grep -q` fails at random. grep -q exits at the first match, the producer
 # dies on the closed pipe, and pipefail turns the match into a failure; a row that fails ON a match then passes.
 # pipes_into_grep_q ROOT: one `file:line` per statement of a tracked *.test.sh with pipefail that pipes into a quiet
-# grep (-q inside any flag group, --quiet, --silent; grep, egrep, fgrep; a VAR=x, command or env in front). A statement
-# is a line plus the lines it continues on (a trailing `\` or `|`); the line is the statement's first. Comment lines are
-# skipped, and so is WATCHER_TEXT: one line of a PR watcher script that two hook suites hand to the hooks as input and
-# never run. (The '' below keeps this file's own copy of that line from being a hit.)
+# grep: grep, egrep, fgrep or rg, also by path, with -q inside any flag group, --quiet or --silent, before or after the
+# pattern. In front of it may stand `(`, `{`, if, while, until, VAR=x, and command, exec, env, timeout, nice, nohup, time
+# or stdbuf with their flags and numbers. A statement is a line plus the lines it continues on (a trailing `\` or `|`);
+# the line is the statement's first. pipefail counts when `set` starts a statement or follows `;` or `&&`.
+# Not read, so a review has to catch them (#5384): a grep that is not the first command after the pipe
+# (`| { read -r x; grep -q y; }`), one named by a variable, a quoted path or a function, a prefix that takes a word
+# (`env -u NAME`, `timeout "$n"`), a redirect or a $(...) between grep and its -q, a pattern that spans lines, and other
+# readers that stop early (`head -1`, `sed q`). It is no shell parser: heredoc text, a quoted string and a trailing
+# comment count as code. Comment lines are skipped, and so is WATCHER_TEXT: one line of a PR watcher script that two hook
+# suites hand to the hooks as input and never run. (The '' below keeps this file's own copy of that line from being a hit.)
 WATCHER_TEXT='gh pr view 7 --repo acme/app --json state -q .state | ''grep -q MERGED'
 pipes_into_grep_q() {
   local root="$1" f input
@@ -282,14 +288,27 @@ pipes_into_grep_q() {
     input=""
     case "$f" in config/hooks/tests/dup-script.test.sh | config/hooks/tests/retry-guard.test.sh) input="$WATCHER_TEXT" ;; esac
     awk -v name="$f" -v input="$input" '
+      BEGIN {
+        sp = "[[:space:]]+"
+        # One shell word: plain characters and quoted parts. `first` is a plain character that can start a word that is no
+        # flag. A word is no flag, a flag, or a long flag; a lone `--` is none of them, for what follows it is no flag.
+        quoted = "\"[^\"]*\"|\047[^\047]*\047"
+        plain = "[^[:space:]|;&()<>`\"\047]"
+        first = "[^[:space:]|;&()<>`\"\047-]"
+        part = "(" plain "|" quoted ")"
+        word = "((" first "|" quoted ")" part "*|-((" first "|" quoted ")" part "*)?|--" part "+)"
+        prefix = "(([({]|if|while|until|command|exec|env|timeout|nice|nohup|time|stdbuf|[A-Za-z_][A-Za-z0-9_]*=" part "*|-" plain "+|[0-9.]+[smhd]?)" sp ")*"
+        quiet = "(^|[^|])[|]&?[[:space:]]*[({]?" prefix "([^[:space:]|;&()<>`\"\047=]*/)?([ef]?grep|rg)(" sp word ")*" sp "(-[A-Za-z0-9]*q[A-Za-z0-9]*|--quiet|--silent)([^A-Za-z0-9-]|$)"
+        setpf = "(^|;|&&)[[:space:]]*set" sp "[^;&|]*pipefail"
+      }
       function flush(  at) {
         if (input != "" && (at = index(stmt, input)) > 0) stmt = substr(stmt, 1, at - 1) substr(stmt, at + length(input))
-        if (stmt ~ /(^|[^|])\|&?[[:space:]]*([({][[:space:]]*)?(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|command|env)[[:space:]]+)*[ef]?grep([[:space:]]+-[^[:space:]]+([[:space:]]+[0-9]+)?)*[[:space:]]+(-[A-Za-z]*q[A-Za-z]*|--quiet|--silent)([^A-Za-z-]|$)/)
+        if (stmt ~ setpf) pf = 1
+        if (stmt ~ quiet)
           hits[++n] = name ":" start
         stmt = ""
       }
       /^[[:space:]]*#/ { next }
-      /^[[:space:]]*set[[:space:]].*pipefail/ { pf = 1 }
       {
         line = $0
         if (stmt == "") start = FNR
@@ -382,7 +401,8 @@ SH
 $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$hits") || true)"
   # The tree: no tracked suite has one.
   hits="$(pipes_into_grep_q "$ROOT")"
-  [ -z "$hits" ] || fail "a suite with pipefail pipes into grep -q (#5309): use a here-string (grep -q x <<< \"\$out\"), capture the command's output first, or pipe into \`has\` (scripts/lib/test-grep.sh):
+  [ -z "$hits" ] || fail "a suite with pipefail pipes into grep -q (#5309): use a here-string (grep -q x <<< \"\$out\"), capture the command's output first, or pipe into \`has\` (scripts/lib/test-grep.sh).
+The scan reads heredoc text, quoted strings and trailing comments as code: if the line is only text, reword it or keep the pipe and the grep apart ('| ''grep').
 $hits"
   echo "PASS: test_no_suite_with_pipefail_pipes_into_grep_q"
 }
