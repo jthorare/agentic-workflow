@@ -110,8 +110,10 @@ while IFS=$'\t' read -r add del path; do
   path_risks "$path"
 done < "$STAT"
 
-# Added lines of non-test, non-doc files only.
-ADDED="$(awk "$PATCH_AWK" "$PATCH" | awk -F'\t' -v test_re="$TEST_RE" -v doc_re="$DOC_RE" '
+# Added lines of non-test, non-doc files only. The patterns go through ENVIRON, not -v: gawk turns the `\.` of a -v value
+# into `.`, and bin/runcmd then counts as a doc (#5352).
+ADDED="$(awk "$PATCH_AWK" "$PATCH" | TEST_RE="$TEST_RE" DOC_RE="$DOC_RE" awk -F'\t' '
+  BEGIN { test_re = ENVIRON["TEST_RE"]; doc_re = ENVIRON["DOC_RE"] }
   $1 == "F" { keep = !($2 ~ test_re || $2 ~ doc_re); next }
   keep && $1 == "+" { print substr($0, 3) }
 ')"
