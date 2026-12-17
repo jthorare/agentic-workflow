@@ -334,9 +334,10 @@ push_judge() {
   for w in "${W[@]+"${W[@]}"}"; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "$w" in
-      # `--repo <remote>` names the remote, so the word after it is not a refspec (#5171).
-      --repo) skip=1; pos=1; continue ;;
-      --repo=*) pos=1; continue ;;
+      # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
+      # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182).
+      --repo) skip=1; continue ;;
+      --repo=*) continue ;;
       -o | --push-option | --receive-pack | --exec) skip=1; continue ;;
       # `--tags` moves tags only, never a branch (#5171). `--follow-tags` also pushes the branch, so it is not listed.
       --tags) tags=1; continue ;;
