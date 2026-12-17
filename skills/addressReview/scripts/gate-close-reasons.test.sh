@@ -105,6 +105,85 @@ if [ "$rc" -eq 2 ]; then ok; else bad "a missing --status is exit 2, got $rc"; f
 rc=0; bash "$G" --gate proof --status > /dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "a flag with no value is exit 2, got $rc"; fi
 
+# --- gate-items.sh: a gate item is a finding with a `gate` field, never a keyword (#5180) --------------------------
+if command -v jq > /dev/null 2>&1; then
+  cat > "$T/new.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": [
+    {"id": "parse-regression-drops-default", "summary": "Regression: parse() drops the 30s default",
+     "body": "**[issue] Regression: parse() drops the 30s default** the performance of the proof is a baseline"}]},
+  {"agent": "proof-and-performance", "issues": [
+    {"id": "rule-no-real-run", "gate": "proof", "summary": "no run over the real bad code", "body": "x"},
+    {"id": "perf-no-baseline", "gate": "performance", "summary": "no baseline", "body": "x", "addressed": true}]},
+  {"agent": "duplication-and-simplification", "issues": [
+    {"id": "tracker-repeats-existing-helper", "gate": "sprawl", "summary": "repeats createX", "body": "x"},
+    {"id": "tracker-dead-branch", "summary": "dead branch after return", "body": "x"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/new.json")"
+  tab="$(printf '\t')"
+  expect "a finding with gate: proof is a gate item" "$items" "rule-no-real-run${tab}proof"
+  expect "an addressed gate finding is still listed" "$items" "perf-no-baseline${tab}performance"
+  expect "a sprawl finding of the duplication lens is a gate item" "$items" "tracker-repeats-existing-helper${tab}sprawl"
+  if grep -q 'parse-regression-drops-default' <<< "$items"; then bad "an ordinary finding titled Regression is not a gate item"; else ok; fi
+  if grep -q 'tracker-dead-branch' <<< "$items"; then bad "a duplication finding with no gate field is not a gate item"; else ok; fi
+  if [ "$(printf '%s\n' "$items" | grep -c .)" = 3 ]; then ok; else bad "the new file has 3 gate items, got: $items"; fi
+
+  # An older file has no gate field: the proof-and-performance lens's findings still count.
+  cat > "$T/old.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": [
+    {"id": "parse-regression-drops-default", "summary": "Regression: parse() drops the 30s default", "body": "x"}]},
+  {"agent": "proof-and-performance", "issues": [
+    {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
+    {"id": "ledger-query-baseline-missing", "summary": "the production baseline is missing", "body": "x"},
+    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/old.json")"
+  expect "old file: a proof-and-performance finding is a gate item" "$items" "rule-no-real-artifact-run${tab}proof"
+  expect "old file: a baseline finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
+  expect "old file: a regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
+  if grep -q 'parse-regression-drops-default' <<< "$items"; then bad "old file: another lens's finding titled Regression is not a gate item"; else ok; fi
+  # An older file, reviewed again: /review carried the old findings under `earlier-runs`, so the lens name is gone, and
+  # a code-index duplicate sits under the duplication lens (#5296 review round 1). Neither has a gate field.
+  cat > "$T/carried.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": []},
+  {"agent": "duplication-and-simplification", "issues": [
+    {"id": "dup-parsey-matches-createy", "from_index": true, "path": "src/q.js", "line": 9, "summary": "repeats createY", "body": "x"},
+    {"id": "tracker-dead-branch", "summary": "dead branch after return", "body": "x"}]},
+  {"agent": "earlier-runs", "issues": [
+    {"id": "ledger-query-baseline-missing", "path": "src/ledger.cs", "line": 40, "summary": "the production baseline is missing",
+     "body": "**[issue] performance gate: no baseline for the changed query**", "addressed": false, "posted_comment_id": 9001},
+    {"id": "dup-parsex-matches-createx", "from_index": true, "path": "src/p.js", "line": 3, "summary": "repeats createX",
+     "body": "repeats `createX` at shared/x.js:12", "addressed": false, "posted_comment_id": 9002},
+    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"},
+    {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
+    {"id": "cache-null-key", "path": "src/cache.cs", "line": 7, "summary": "a null key throws in Get", "body": "**[issue] a null key throws in Get**"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/carried.json")"
+  expect "old file: a from_index finding is a sprawl item under its lens" "$items" "dup-parsey-matches-createy${tab}sprawl"
+  expect "old file: a carried from_index finding is a sprawl item" "$items" "dup-parsex-matches-createx${tab}sprawl"
+  expect "old file: a carried performance gate finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
+  expect "old file: a carried regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
+  expect "old file: a carried proof gate finding is a proof item" "$items" "rule-no-real-artifact-run${tab}proof"
+  if grep -q 'cache-null-key' <<< "$items"; then bad "old file: an ordinary carried finding is not a gate item, got: $items"; else ok; fi
+  if grep -q 'tracker-dead-branch' <<< "$items"; then bad "old file: a duplication finding that is not from the index is not a gate item"; else ok; fi
+  if [ "$(printf '%s\n' "$items" | grep -c .)" = 5 ]; then ok; else bad "the carried file has 5 gate items, got: $items"; fi
+  printf '{"reviewers": []}\n' > "$T/none.json"
+  rc=0; items="$(bash "$HERE/gate-items.sh" "$T/none.json")" || rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$items" ]; then ok; else bad "a file with no finding: exit $rc, printed '$items'"; fi
+  printf 'not json\n' > "$T/bad.json"
+  rc=0; bash "$HERE/gate-items.sh" "$T/bad.json" > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "a file that is not JSON: exit $rc, want 2"; fi
+  rc=0; bash "$HERE/gate-items.sh" "$T/never-written.json" > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "a missing file: exit $rc, want 2"; fi
+else
+  echo "SKIP: gate-items.sh rows (no jq on PATH)"
+fi
+
 # --- the prompts hand the script what it reads (#5281 review round 1) ------------------------------------------------
 SKILL_MD="$HERE/../SKILL.md"
 PROMPT_MD="$HERE/../implementer-prompt.md"
