@@ -35,7 +35,8 @@ internal sealed class WorktreeRig : IDisposable
         Repo = repo;
         Other = other;
         Root = Path.Combine(_home.Path, "aw-wt", "demo");
-        _registry = new FileWorktreeRegistry(Path.Combine(_home.Path, "worktrees", "registry.json"));
+        RegistryFile = Path.Combine(_home.Path, "worktrees", "registry.json");
+        _registry = new FileWorktreeRegistry(RegistryFile);
         var git = new GitWorktrees();
         SizeSource = new SetSizes(Sizes);
         _worktrees = new LaunchWorktrees(git, git, static _ => ValueTask.FromResult<WorktreeSettings?>(null), name => name == "AW_WORKTREE_ROOT" ? Path.Combine(_home.Path, "aw-wt", "demo") : null);
@@ -65,6 +66,9 @@ internal sealed class WorktreeRig : IDisposable
 
     /// <summary>The tracked worktrees' file.</summary>
     internal IWorktreeRegistry Registry => _registry;
+
+    /// <summary>Where <see cref="Registry"/> keeps its records.</summary>
+    internal string RegistryFile { get; }
 
     /// <summary>The time a new record gets.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;

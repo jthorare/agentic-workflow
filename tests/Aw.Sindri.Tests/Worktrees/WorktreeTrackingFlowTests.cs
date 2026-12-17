@@ -1,5 +1,6 @@
 using Aw.Context.Core.Records;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Tests.Boards;
@@ -25,9 +26,9 @@ public sealed class WorktreeTrackingFlowTests
         return boards;
     }
 
-    private static async Task<WorktreeView> Create(WorktreeRig rig)
+    private static async Task<WorktreeView> Create(WorktreeRig rig, string branch = Branch)
     {
-        var made = await rig.Create(WorktreeRig.Human(), Branch);
+        var made = await rig.Create(WorktreeRig.Human(), branch);
         Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
         return made.Value;
     }
@@ -87,6 +88,91 @@ public sealed class WorktreeTrackingFlowTests
         Assert.Equal(first.WorktreeId, second.WorktreeId);   // the id is the path's
         _ = Assert.Single(await boards.Rows());
         Assert.Equal([EventTypes.WorktreeTracked, EventTypes.WorktreeReleased, EventTypes.WorktreeTracked], boards.Types(), StringComparer.Ordinal);
+
+        _ = await rig.Remove(WorktreeRig.Human(), second.WorktreeId!.Value.Value);
+        await boards.CatchUp();
+        Assert.Empty(await boards.Rows());   // the second release of the same path is an event of its own
+    }
+
+    [Theory]
+    [InlineData("feat/x")]
+    [InlineData("feat-x")]   // the same folder and so the same id, on another branch
+    public async Task A_worktree_made_again_after_git_removed_it_by_hand_is_live_with_no_pr(string again)
+    {
+        using var rig = await WorktreeRig.Create();
+        var boards = await Boards(rig);
+        var first = await Create(rig);
+        await boards.CatchUp();
+        await OpenThenMerge(boards);
+        Assert.True(Assert.Single(await boards.Rows()).Reclaimable);
+        _ = await rig.Repo.Git("worktree", "remove", first.Path);
+        _ = await rig.Repo.Git("branch", "-D", Branch);
+
+        var second = await Create(rig, again);
+        await boards.CatchUp();
+        _ = await boards.Tick();
+
+        Assert.Equal(first.WorktreeId, second.WorktreeId);
+        var row = Assert.Single(await boards.Rows());
+        Assert.Equal((again, false), (row.Branch, row.Reclaimable));
+        Assert.Null(row.PrimaryPr);
+        Assert.Equal(again, Assert.Single(await rig.Tracked()).Branch);
+    }
+
+    [Fact]
+    public async Task A_create_repeated_while_the_folder_is_there_tracks_the_worktree_once()
+    {
+        using var rig = await WorktreeRig.Create();
+        var boards = await Boards(rig);
+        _ = await Create(rig);
+        var made = Assert.Single(await rig.Tracked()).CreatedAt;
+        boards.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        _ = await Create(rig);
+        _ = await boards.Tick();
+
+        Assert.Equal(made, Assert.Single(await rig.Tracked()).CreatedAt);
+        Assert.Equal([EventTypes.WorktreeTracked], boards.Types(), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_next_run_releases_the_last_worktree_when_the_ledger_refused_its_release()
+    {
+        using var rig = await WorktreeRig.Create();
+        var boards = await Boards(rig);
+        var only = await Create(rig);
+        await boards.CatchUp();
+        boards.Slice.Store.FailAppend = static _ => SindriErrors.InvalidInput.With("boom");
+        var removed = await rig.Remove(WorktreeRig.Human(), only.WorktreeId!.Value.Value);
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.Empty(await rig.Tracked());
+        _ = Assert.Single(await boards.Rows());
+
+        boards.Slice.Store.FailAppend = null;
+        _ = await boards.Tick();
+
+        Assert.Empty(await boards.Rows());
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData(null)]   // the file is gone
+    public async Task A_registry_file_that_cannot_be_read_releases_nothing(string? content)
+    {
+        using var rig = await WorktreeRig.Create();
+        var boards = await Boards(rig);
+        _ = await Create(rig);
+        await boards.CatchUp();
+        File.Delete(rig.RegistryFile);
+        if (content is not null)
+        {
+            await File.WriteAllTextAsync(rig.RegistryFile, content, Ct);
+        }
+
+        _ = await boards.Tick();
+
+        _ = Assert.Single(await boards.Rows());
+        Assert.Equal([EventTypes.WorktreeTracked], boards.Types(), StringComparer.Ordinal);
     }
 
     [Fact]
