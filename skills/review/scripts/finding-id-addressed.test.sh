@@ -101,5 +101,56 @@ if [ "$addressed" = s9 ]; then
   want "Step 7 list in the call, new finding at 10" "$(fid id a.sh x --line 10 s9=x@9 --addressed $addressed --run x@10 --from HEAD --to HEAD --repo "$d")" "a-x"
 else bad "Step 7 list in the call: skipped, the query gave '$addressed'"; fi
 
+# --- the reported chain: 3 reviews in one real repo (#5173, fuzz seed 100031 as a fixed case) -----------------------
+# Run 1 at C1 flags lines 1, 16, 20 and 23 of an 80-line file and saves s1, s16, s20 and s23. /addressReview fixes
+# s23 in another file, so its line stays, and C2 also adds 2 lines at the top. Run 2 at C2 reports the 3 live
+# findings. Step 8 saves them at their new lines and moves the carried s23 with `map`. C3 rewrites the line of live
+# finding s20, a partial fix. Run 3 at C3 calls `id` as Step 7 does: --addressed, --seen, --run, --from, --to, --repo.
+# chain FROM TO "SAVED..." "LINE...": a call per line in the order given, each id added to --seen, as "LINE:ID ..."
+# sorted by line. $CHAIN_ADDRESSED holds the --addressed words, so a run by hand can leave them out.
+c="$T/chain" && mkdir -p "$c"
+git -C "$c" init -q -b main . && git -C "$c" config commit.gpgsign false
+seq 1 80 | sed 's/^/o/' >"$c/a.sh" && git -C "$c" add -A && git -C "$c" commit -q -m C1
+C1="$(git -C "$c" rev-parse HEAD)"
+{ printf 'b1\nb2\n'; cat "$c/a.sh"; } >"$c/a.new" && mv "$c/a.new" "$c/a.sh" && printf '# the fix for s23\n' >"$c/b.sh"
+git -C "$c" add -A && git -C "$c" commit -q -m C2
+C2="$(git -C "$c" rev-parse HEAD)"
+awk 'NR == 22 { print "o20 partial fix"; next } { print }' "$c/a.sh" >"$c/a.new" && mv "$c/a.new" "$c/a.sh"
+git -C "$c" add -A && git -C "$c" commit -q -m C3
+C3="$(git -C "$c" rev-parse HEAD)"
+CHAIN_ADDRESSED="${CHAIN_ADDRESSED---addressed s23}"
+chain() {
+  local from="$1" to="$2" saved="$3" lines="$4" runs="" seen="" got="" l id
+  for l in $lines; do runs="$runs x@$l"; done
+  for l in $lines; do
+    # shellcheck disable=SC2086 # saved, the --addressed words, seen and runs are lists of words
+    id="$(fid id a.sh x --line "$l" $saved $CHAIN_ADDRESSED --seen $seen --run $runs --from "$from" --to "$to" --repo "$c")"
+    seen="$seen $id@$l" got="$got $l:$id"
+  done
+  # shellcheck disable=SC2086 # one LINE:ID per word
+  printf '%s\n' $got | sort -t: -k1,1n | tr '\n' ' ' | sed 's/ $//'
+}
+# Run 2: the 3 live findings moved 2 lines down and keep their ids, in both call orders.
+for order in "3 18 22" "22 18 3"; do
+  want "chain run 2, call order $order" "$(chain "$C1" "$C2" "s1=x@1 s16=x@16 s20=x@20 s23=x@23" "$order")" "3:s1 18:s16 22:s20"
+done
+# Step 8: s23 is carried, and `map` moves its line 23 to 25. The others are saved at 3, 18 and 22.
+s23="$(fid map a.sh 23 --from "$C1" --to "$C2" --repo "$c")"
+want "chain step 8, carried s23 moves to" "$s23" "25"
+saved3="s1=x@3 s16=x@18 s20=x@22 s23=x@$s23"
+# Run 3, the report: s20's finding sits on its rewritten line 22, 3 lines from s23's line 25. It never gets s23.
+# Its own entry is on a changed line, so it pairs with nothing (the rule of #5142), and the finding gets a new id.
+for order in "3 18 22" "22 3 18"; do
+  want "chain run 3, s20 on its rewritten line, call order $order" "$(chain "$C2" "$C3" "$saved3" "$order")" "3:s1 18:s16 22:a-x"
+done
+# Run 3 with a new finding at 27, 2 lines from s23's line: a new id.
+for order in "3 18 27" "27 18 3"; do
+  want "chain run 3, new finding 2 lines from s23, call order $order" "$(chain "$C2" "$C3" "$saved3" "$order")" "3:s1 18:s16 27:a-x"
+done
+# Run 3 with a finding on s23's exact line 25: the fixed finding flagged again. It gets s23 back, by design.
+for order in "3 18 25" "25 3 18"; do
+  want "chain run 3, finding on s23's own line, call order $order" "$(chain "$C2" "$C3" "$saved3" "$order")" "3:s1 18:s16 25:s23"
+done
+
 echo "finding-id-addressed: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
