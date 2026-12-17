@@ -130,6 +130,10 @@ base they want the fix built on.
 Create the working branch — **never commit to the base branch**: `git checkout -b bugfix/<ticket-slug>`.
 The check is committed here; that commit is the **baseline**, and every candidate starts from it.
 
+**Stacked on another PR?** When the base branch is another PR's branch, not main, keep the commit you cut from, before the check is
+committed: `git -C "$REPO" rev-parse HEAD > "$STATE/red-base"`. Phase 3 passes it on below; without it the judge sees that PR's whole
+diff as part of the red. If you merge the other PR's branch again before the baseline, write the file again with the commit you merged.
+
 **UI bug** (rootCause's repro steps are navigate/click/fill against the web app):
 
 1. `command -v ui-evidence >/dev/null || { echo "run ./setup.sh from the agentic-workflow checkout"; exit 1; }`, then `ui-evidence doctor` — stop and tell the user if the stack is unhealthy.
@@ -160,11 +164,14 @@ The check is committed here; that commit is the **baseline**, and every candidat
    the command must execute the test.
 
 Then: `bugfix-state advance reproduce --state "$STATE" --evidence <evidence> --check <script-or-test-file> --cwd "$REPO"`
+When the branch is stacked on another PR, add `--red-base "$(cat "$STATE/red-base")"`. It can't be added later.
 
 - Refused because the check **passed** → the bug is not reproduced. **Ask the user**: refine the
   check, or stop. A check that already passes can never prove a fix.
 - Refused because steps are **broken** (selector problem, no failed step) → have `qa-runner` repair
   the script once, commit, and re-run; if still broken, **Ask the user**.
+- Refused with AW-BUGFIX-025 → the red base is not a commit below the baseline. The message names the commit to pass when the other
+  PR's branch moved on; check that it is the commit you cut from, then run the command again with it.
 
 From here on the check is **frozen**: the helper refuses any later run whose check file, executed
 script, or test command differs from the baseline. Implementers must never edit it.
