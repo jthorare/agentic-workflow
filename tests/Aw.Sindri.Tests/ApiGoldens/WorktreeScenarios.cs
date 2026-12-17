@@ -83,6 +83,8 @@ internal static class WorktreeScenarios
 
         public bool IsContained(string root, string path) => throw new NotSupportedException();
 
+        public bool FolderExists(string path) => throw new NotSupportedException();
+
         public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken) => throw new NotSupportedException();
