@@ -40,6 +40,8 @@ public sealed class WorktreeManagerSecurityTests
     [InlineData("main --force")]
     [InlineData("main..HEAD")]
     [InlineData("HEAD:x")]
+    [InlineData("HEAD")]
+    [InlineData("@~1")]
     [InlineData("")]
     public async Task A_base_that_looks_like_an_option_or_is_not_one_commit_is_SND_WT_001_and_nothing_is_made(string from)
     {

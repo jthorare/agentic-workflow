@@ -35,7 +35,7 @@ internal static class WorktreeTools
             {
                 ["branch"] = ContextTools.Property("string", "The branch to check out, a valid git branch name that does not start with '-'"),
                 ["issue"] = ContextTools.Property("string", "An issue key that prefixes the folder name"),
-                ["base"] = ContextTools.Property("string", "Where the branch starts: a commit sha, a branch, 'origin/<branch>' or a tag the repo already has; it does not start with '-'. Default: the repo's main branch. SND-WT-008 when the repo has no such commit"),
+                ["base"] = ContextTools.Property("string", "Where the branch starts: a commit sha, a branch, 'origin/<branch>' or a tag the repo already has; it does not start with '-'. HEAD and '@' are refused (they would be the main checkout's): pass the sha of 'git rev-parse HEAD'. Default: the repo's main branch. SND-WT-008 when the repo has no such commit"),
             },
             required: ["branch"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },

@@ -16,6 +16,7 @@ public sealed class WorktreeCreateToolTests
         var tool = Assert.Single(await mcp.Client.ListToolsAsync(cancellationToken: ct), t => t.Name == "worktree_create");
         var option = await mcp.Call("worktree_create", """{"branch":"feat/x","base":"--detach"}""", ct);
         var range = await mcp.Call("worktree_create", """{"branch":"feat/x","base":"main..feat/y"}""", ct);
+        var head = await mcp.Call("worktree_create", """{"branch":"feat/x","base":"HEAD"}""", ct);
         var wrongType = await mcp.Call("worktree_create", """{"branch":"feat/x","base":5}""", ct);
         var misspelt = await mcp.Call("worktree_create", """{"branch":"feat/x","start":"main"}""", ct);
 
@@ -23,6 +24,7 @@ public sealed class WorktreeCreateToolTests
         Assert.DoesNotContain("base", tool.JsonSchema.GetProperty("required").EnumerateArray().Select(static r => r.GetString()), StringComparer.Ordinal);
         Assert.Equal("SND-WT-001", Code(option));
         Assert.Equal("SND-WT-001", Code(range));
+        Assert.Equal("SND-WT-001", Code(head));
         Assert.Equal("SND-CONTEXT-022", Code(wrongType));
         Assert.Equal("SND-CONTEXT-022", Code(misspelt));
     }

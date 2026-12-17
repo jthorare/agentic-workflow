@@ -194,6 +194,8 @@ done
 run_in "$PROFILED" 'git worktree add -b bugfix/x-a1 ../wt 1a2b3c4'
 check "profiled, start point: stderr names --base <ref>" "$(printf '%s' "$ERR" | grep -c -- '--base <ref>')" "1"
 check "profiled, start point: stderr names the MCP base argument" "$(printf '%s' "$ERR" | grep -c 'MCP `base`')" "1"
+check "profiled, start point: stderr says to pass the sha of HEAD" "$(printf '%s' "$ERR" | grep -cF -- '--base "$(git rev-parse HEAD)"')" "1"
+check "profiled, start point: stderr says what to do when sindri has no --base" "$(printf '%s' "$ERR" | grep -c 'setup\.sh')" "1"
 # A profiled clove repo: the Sindri rule wins for a start-point add too (#5160 let it through before --base existed).
 run_in "$PROFILED_CLOVE" 'git worktree add -b x ../wt 1a2b3c4'
 check "profiled clove repo: git worktree add -b x <path> <sha> denied" "$RC" "2"

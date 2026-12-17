@@ -125,6 +125,7 @@ resolve_dir() {
 sindri_deny() {
   echo "BLOCKED: $1 in a Sindri-profiled repo ($2)." >&2
   echo "Suggestion: Use \`sindri worktree create <branch> --json\` (or the MCP tool \`worktree_create\`) instead; it makes a tracked worktree in the repo's one worktree root. To start from a commit, a branch or a PR head, add \`--base <ref>\` (MCP \`base\`)." >&2
+  echo "For the commit you are on, pass its sha: \`--base \"\$(git rev-parse HEAD)\"\`. Sindri refuses \`--base HEAD\`, because it reads the base in the repo's main checkout. If \`sindri\` does not know \`--base\`, it is an older install: run the toolkit's \`setup.sh\` again." >&2
   exit 2
 }
 
