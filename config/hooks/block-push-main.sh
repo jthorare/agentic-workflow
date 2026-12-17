@@ -360,6 +360,8 @@ push_judge() {
           [[ mirror == "$name"* ]] && PUSH_MAIN=1
         fi
         continue ;;
+      # A bundled short flag that ends in `o` (`-qo`) takes the next word as its push-option value.
+      -*o) skip=1; continue ;;
       -*) continue ;;
     esac
     pos=$((pos + 1))
