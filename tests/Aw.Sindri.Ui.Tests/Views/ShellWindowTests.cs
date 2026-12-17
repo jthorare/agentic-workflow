@@ -248,16 +248,13 @@ public sealed class ShellWindowTests : IDisposable
             t => Assert.Equal(Colour("Color.InkTertiary"), Ink(t)));
     });
 
-    // I3 (home.html .phead): each Home panel has a header row (the eyebrow over a hairline) and a body; "not served yet"
-    // and a group's empty sentence are quiet InkSubtle captions. N2/N6: panel insets and the page gutter are on the spacing scale (16, 24).
     [Fact]
-    public Task Home_panels_have_a_header_row_and_a_quiet_body() => OnUi(async () =>
+    public Task Populated_Home_panels_separate_the_header_from_the_rows_with_a_hairline() => OnUi(async () =>
     {
         _records.Write(A.Record());
-        var (window, _) = await Show(s => s.State == ShellState.Normal);
+        var (window, _) = await Show(s => s.State == ShellState.Normal && s.NeedsYou.Rows.Count > 0 && s.Queue.QueuedRows.Count > 0);
 
-        // U2: Running and Queued are GET /queue's groups; an empty one shows its own sentence (E-18) the same quiet way.
-        foreach (var name in (string[])["NeedsYouPanel", "RunningPanel", "QueuedPanel"])
+        foreach (var name in (string[])["NeedsYouPanel", "QueuedPanel"])
         {
             var panel = Named<Border>(window, name);
             var head = panel.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("phead"));
@@ -265,26 +262,36 @@ public sealed class ShellWindowTests : IDisposable
             Assert.Contains(head.GetVisualDescendants().OfType<TextBlock>(), t => t.Classes.Contains("section-title"));
         }
 
-        foreach (var (name, text) in (ReadOnlySpan<(string, string)>)[("RunningPanel", "Nothing running.")])
+        Assert.Equal(new Thickness(24), Named<Panel>(window, "PageContent").Margin);
+        Frame(window, "home-panels");
+    });
+
+    [Fact]
+    public Task Empty_Home_groups_show_their_quiet_caption_beside_the_title_in_one_row() => OnUi(async () =>
+    {
+        _records.Write(A.Record());
+        _server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
+        var (window, _) = await Show(s => s.State == ShellState.Normal && !s.NeedsYou.IsLoading && s.Queue.QueuedRows.Count > 0);
+
+        foreach (var (group, text) in (ReadOnlySpan<(string, string)>)[("NeedsYou", "Nothing needs you."), ("Running", "Nothing running.")])
         {
-            var panel = Named<Border>(window, name);
+            var panel = Named<Border>(window, group + "Panel");
             var head = panel.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("phead"));
-            var quiet = panel.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == text && t.IsEffectivelyVisible);
+            Assert.Equal(36, panel.Bounds.Height);
+            Assert.Equal(36, head.Bounds.Height);
+            Assert.Equal(new Thickness(0), head.BorderThickness);
+            var title = head.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("section-title"));
+            var quiet = head.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == text && t.IsEffectivelyVisible);
             Assert.Contains("caption", quiet.Classes, StringComparer.Ordinal);
             Assert.Equal(Colour("Color.InkSubtle"), Ink(quiet));
 
-            // I3: the caption sits centred in the panel's body, across and down (states.html .empty).
-            var box = Box(window, name);
-            var at = quiet.TranslatePoint(new Point(0, 0), window) ?? default;
-            var ink = quiet.TextLayout.HitTestTextPosition(0);
-            var inkCentreX = at.X + quiet.Padding.Left + ink.X + (quiet.TextLayout.Width / 2);
-            var headBottom = (head.TranslatePoint(new Point(0, 0), window) ?? default).Y + head.Bounds.Height;
-            Assert.InRange(inkCentreX - box.Center.X, -1, 1);
-            Assert.InRange(at.Y + (quiet.Bounds.Height / 2) - ((headBottom + box.Bottom) / 2), -1, 1);
+            var heading = Box(window, group + "Heading");
+            var caption = Box(window, group + "Empty");
+            Assert.True(title.IsEffectivelyVisible);
+            Assert.InRange(caption.Left - heading.Right, 23, 25);
+            Assert.InRange(caption.Center.Y - heading.Center.Y, -1, 1);
+            Assert.InRange(caption.Center.Y - Box(window, group + "Panel").Center.Y, -1, 1);
         }
-
-        Assert.Equal(new Thickness(24), Named<Panel>(window, "PageContent").Margin);
-        Frame(window, "home-panels");
     });
 
     // I7 (states.html Not running): a compact card centred in the page, with the struck ◆ mark.
