@@ -15,11 +15,16 @@
 #   ./setup.sh [--providers ...] --with-tmux     # also install the toolkit's tmux config to ~/.tmux.conf (opt-in; old file backed up)
 #   ./setup.sh [--providers ...] --with-memory-sync  # also copy Claude's memories to codex, cursor and antigravity as an index + files (opt-in; they can hold work details)
 #   ./setup.sh [--providers ...] --with-design   # also link the design skill pack (web and desktop) and the external packs
-#   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios, verify-ios)
+#   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios, verify-ios), and, on macOS only, register the xcodebuildmcp MCP server and install Claude's swift-lsp plugin (both need Xcode)
 #   ./setup.sh [--providers ...] --with-external # also link the external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
 #   ./setup.sh [--providers ...] --with-all      # link every skill pack (design, ios, external and the rarely used extra pack)
 #     Without these, only the core skill pack is linked. Each run links the packs it names and unlinks the toolkit's links of
 #     the others; $AW_STATE_DIR/installed-packs records them. Pack lists: providers/skill-packs.sh.
+#     Without the ios pack, a run also removes the xcodebuildmcp MCP server an older setup registered (every other server stays).
+#   ./setup.sh [--providers ...] --prune-plugins # also remove the plugins an older setup installed and this one no longer does
+#     (Claude: github, superpowers, compound-engineering with its compound-engineering-plugin marketplace, and swift-lsp without
+#     the ios pack) and the unused stock plugins in the Codex and Cursor plugin caches (lists: providers/<name>/install.sh).
+#     Every other plugin stays. Add --dry-run to see the list first.
 #   ./setup.sh --profile <web-app|ios|personal> --target <dir> [--dry-run]
 #
 # --providers defaults to every provider whose CLI is installed
@@ -39,7 +44,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -158,6 +163,7 @@ WITH_TMUX=0
 WITH_WARP_LAYOUT=0
 WITH_MEMORY_SYNC=0
 AW_PACKS="core"
+AW_PRUNE_PLUGINS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --providers) PROVIDERS_ARG="${2:-}"; shift 2 || { echo "--providers needs a value"; exit 1; } ;;
@@ -178,11 +184,12 @@ while [ $# -gt 0 ]; do
     --with-ios) AW_PACKS="$AW_PACKS ios"; shift ;;
     --with-external) AW_PACKS="$AW_PACKS external"; shift ;;
     --with-all) AW_PACKS="$AW_PACKS design ios extra external"; shift ;;
+    --prune-plugins) AW_PRUNE_PLUGINS=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
   esac
 done
-export AW_DRY_RUN TOOLKIT_DIR
+export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS
 
 # shellcheck source=providers/lib.sh
 source "$SCRIPT_DIR/providers/lib.sh"
@@ -545,19 +552,13 @@ fi
 # --- MCP server catalog (registered with every selected provider) ---
 XCODEBUILDMCP_VERSION="2.3.0"  # pin: bump here when upgrading (keep config/mcp.json in sync)
 
-AW_MCP_SERVERS="$(jq -nc \
-  --arg serena "$HOME/.local/bin/serena-docker" \
-  --arg xcode "xcodebuildmcp@$XCODEBUILDMCP_VERSION" \
-  --arg darwin "$([ "$(uname)" = "Darwin" ] && echo 1 || echo 0)" '
-  [ {name: "serena", command: $serena, args: []},
-    (if $darwin == "1" then {name: "xcodebuildmcp", command: "npx", args: ["-y", $xcode, "mcp"]} else empty end)
-  ]')"
-export AW_MCP_SERVERS
-# Servers the toolkit no longer ships: each provider removes them from an existing install (agentic-bridge, the MCP
-# bridge, retired 2026-10-10: never used; the ledger and judge's outbox carry agent handoffs; headroom, the content
-# compression MCP server, retired 2026-10-18: about 4.2 GB of RAM per Claude session; it returns only as the proxy wrapper below).
-AW_MCP_RETIRED="agentic-bridge headroom prism-mcp"
-export AW_MCP_RETIRED
+# serena always. xcodebuildmcp belongs to the ios pack (#4940): registered on macOS under --with-ios or --with-all, and
+# removed from an existing install when the pack is off.
+# AW_MCP_RETIRED holds the servers the toolkit no longer ships: each provider removes them from an existing install
+# (agentic-bridge, the MCP bridge, retired 2026-10-10: never used; the ledger and judge's outbox carry agent handoffs;
+# headroom, the content compression MCP server, retired 2026-10-18: about 4.2 GB of RAM per Claude session; it returns only
+# as the proxy wrapper below).
+aw_set_mcp_catalog "$XCODEBUILDMCP_VERSION"
 # The bridge package itself: after the pull only its ignored output (dist, node_modules, bridge.db) is left.
 aw_remove_retired_dir "$SCRIPT_DIR" mcp-bridge
 
@@ -765,7 +766,7 @@ echo "Output directory:   ~/.agentic-workflow/<repo-slug>/"
 echo "MCP registered:     $(printf '%s' "$AW_MCP_SERVERS" | jq -r 'map(.name) | join(", ")')"
 case " $PROVIDERS " in *" claude "*)
   echo "Claude statusline:  $CLAUDE_DIR/statusline.sh"
-  echo "Claude plugins:     github, superpowers, compound-engineering, playwright" ;;
+  echo "Claude plugins:     $(claude_plugins_wanted | sed 's/@[^ ]*//g; s/ /, /g')" ;;
 esac
 echo "Custom agents:      run ./setup.sh --install-agents to install lean agent types"
 # The meta step's failure (if any) comes last, after everything else has been installed.

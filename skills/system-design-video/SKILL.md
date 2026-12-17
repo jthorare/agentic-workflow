@@ -33,10 +33,13 @@ Read before starting: `references/style.md` (look, motion, legibility), `referen
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 source "$SHARED_DIR/repo-slug.sh"          # sets REPO_SLUG, AW_DIR
-SKILL="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/system-design-video"
+S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/system-design-video"
+bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/packet-to-storyboard.ts scripts/doctor.sh scripts/review.sh scripts/deliver.sh scripts/playback-check.sh whiteboard/render.ts || exit 3   # playback-check.sh: review.sh and deliver.sh run it
 D="$AW_DIR/videos/<design>/<persona>"      # brief.md, storyboard.json, narration.md, take/, deliverables/
 mkdir -p "$D"
 ```
+
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: render nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 Output goes under `$AW_DIR/videos/` (never into the code repo): `brief.md`, `storyboard.json`, `narration.md`, `take/`, `deliverables/`.
 
@@ -66,14 +69,14 @@ Every number on the board comes from a source line you can cite. Trace the worke
 - Node colors come from the packet's `diagrams/colors.json` (blue = primary ink, violet = secondary, green = tertiary, red = danger, grey = chalk), the same file the doc's diagrams were styled with.
 
 ```bash
-bun $SKILL/scripts/packet-to-storyboard.ts <packet dir> --keys model,paths,rollout,pr-order --out $D/storyboard.json
+bun $S/scripts/packet-to-storyboard.ts <packet dir> --keys model,paths,rollout,pr-order --out $D/storyboard.json
 ```
 It parses flowchart (nested subgraphs) and stateDiagram-v2 sources, lays each out in layers (arrows that would cross a box bend around it), and writes one beat per subgraph (or per layer of loose nodes), each scene in its own region of the world with the camera framed on the beat. Every `say` it writes is a scaffold (the group title): rewrite each into one spoken sentence from the doc's own words and numbers, add the worked-example beats the diagram does not carry, and keep each `src`. Check the stills for an arrow that still crosses a box; move that node or add `via` waypoints by hand.
 
 ## Step 0: Check the machine
 
 ```bash
-$SKILL/scripts/doctor.sh
+$S/scripts/doctor.sh
 ```
 It checks ffmpeg, bun, and playwright-core with its Chromium. It prints the install command for anything missing; it never installs. If the browser stack is missing, **Ask the user** whether to run the printed command.
 
@@ -93,15 +96,15 @@ One video per audience, each answering one person's question (`references/person
 
 ```bash
 TOKENS=design-tokens.json        # the project's tokens
-bun $SKILL/whiteboard/render.ts $D/storyboard.json $D/take --tokens $TOKENS --still 5,12,20   # stills in seconds
-bun $SKILL/whiteboard/render.ts $D/storyboard.json $D/take --tokens $TOKENS                   # footage.mp4 + layout.json
-$SKILL/scripts/review.sh $D/take                                                              # one still per beat, in sheets
+bun $S/whiteboard/render.ts $D/storyboard.json $D/take --tokens $TOKENS --still 5,12,20   # stills in seconds
+bun $S/whiteboard/render.ts $D/storyboard.json $D/take --tokens $TOKENS                   # footage.mp4 + layout.json
+$S/scripts/review.sh $D/take                                                              # one still per beat, in sheets
 ```
 
 Read every `take/check/sheet-*.jpg` against the storyboard and run the checklist in `references/style.md`. Fix overlaps and clipping in the storyboard, re-render, read the sheets again. Then encode:
 
 ```bash
-$SKILL/scripts/deliver.sh $D/take/footage.mp4 $D/deliverables/v1 <name> <board-hex>   # board hex is in take/resolved-inks.json
+$S/scripts/deliver.sh $D/take/footage.mp4 $D/deliverables/v1 <name> <board-hex>   # board hex is in take/resolved-inks.json
 ```
 
 This writes the 1080p and 720p MP4s (BT.709 tagged, no audio) and prints ffprobe and a corner-pixel check against the board color. Extract 3 to 6 frames from the 1080p during motion and one from the 720p cut (`ffmpeg -ss <t> -i <mp4> -frames:v 1`), and read them.

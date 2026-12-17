@@ -105,8 +105,11 @@ check "install-skills, back to core: verify-ios is unlinked" "$([ -L "$T/skills/
 # --- 6. setup.sh wiring (static: a dry run of setup.sh is too slow for a unit suite) ---
 for flag in --with-design --with-ios --with-external --with-all; do
   check "setup.sh parses $flag" "$(grep -c -- "^    $flag) AW_PACKS=" "$ROOT/setup.sh")" "1"
-  check "setup.sh usage names $flag" "$(sed -n '2,30p' "$ROOT/setup.sh" | grep -c -- "$flag ")" "1"
+  check "setup.sh usage names $flag" "$(sed -n '2,36p' "$ROOT/setup.sh" | grep -c -- "$flag ")" "1"
 done
+check "setup.sh parses --prune-plugins" "$(grep -c -- '^    --prune-plugins) AW_PRUNE_PLUGINS=1' "$ROOT/setup.sh")" "1"
+check "setup.sh usage names --prune-plugins" "$(sed -n '2,36p' "$ROOT/setup.sh" | grep -c -- '--prune-plugins ')" "1"
+check "setup.sh takes the MCP catalog from the packs (#4940)" "$(grep -c '^aw_set_mcp_catalog "\$XCODEBUILDMCP_VERSION"$' "$ROOT/setup.sh")" "1"
 check "setup.sh sources the pack lists" "$(grep -c 'source "$SCRIPT_DIR/providers/skill-packs.sh"' "$ROOT/setup.sh")" "1"
 check "setup.sh has no skill list of its own" "$(grep -c '^MANAGED_SKILLS=(' "$ROOT/setup.sh")" "0"
 check "setup.sh records installed-packs" "$(grep -c 'installed-packs"$' "$ROOT/setup.sh")" "1"

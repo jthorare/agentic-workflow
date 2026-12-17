@@ -10,4 +10,17 @@ public sealed record ReviewSummary(string Sha, ReviewCi Ci, int? RequiredOpen, D
 {
     /// <summary>"none open", "2 open"; null when <see cref="RequiredOpen"/> is.</summary>
     public string? RequiredText => RequiredOpen is { } n ? (n == 0 ? "none open" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{n} open")) : null;
+
+    /// <summary>The one rule every writer of a head's summary uses for <see cref="RequiredOpen"/> (#5066): null when no checks are named, the open count when decided, the kept value when the checks couldn't be decided.</summary>
+    /// <param name="known">What the writer knows about the required checks.</param>
+    /// <param name="open">The open count; read only when <paramref name="known"/> is <see cref="RequiredChecksKnown.Decided"/>.</param>
+    /// <param name="kept">The head's stored <see cref="RequiredOpen"/>; null when nothing is stored.</param>
+    /// <returns>The value to store.</returns>
+    public static int? RequiredOpenFor(RequiredChecksKnown known, int open, int? kept) => known switch
+    {
+        RequiredChecksKnown.NoneNamed => null,
+        RequiredChecksKnown.Decided => open,
+        RequiredChecksKnown.Undecided => kept,
+        _ => throw new ArgumentOutOfRangeException(nameof(known), known, message: null),
+    };
 }

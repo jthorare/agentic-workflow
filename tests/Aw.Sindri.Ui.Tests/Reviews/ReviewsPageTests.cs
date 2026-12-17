@@ -63,7 +63,18 @@ public sealed class ReviewsPageTests
         var yours = page.Groups[1].Sections;
         Assert.Equal(("you", "running", StateGlyph.Stale, "1 open", null), (yours[0].Rows[0].Author, yours[0].Rows[0].Ci, yours[0].Rows[0].CiGlyph, yours[0].Rows[0].Required, yours[0].Rows[0].WaitingChip));
         var draft = yours[1].Rows[0];
-        Assert.Equal((true, "no CI", string.Empty, "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
+        Assert.Equal((true, "no CI", "—", "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
+    }
+
+    [Fact]
+    public async Task A_row_with_no_CI_hides_its_CI_icon_slot_and_a_row_with_CI_shows_it()
+    {
+        var page = await _f.Shown(Token);
+
+        var draft = page.Groups[1].Sections[1].Rows[0];
+        var failing = page.Groups[0].Sections[0].Rows[0];
+        Assert.Equal((StateGlyph.None, false), (draft.CiGlyph, draft.HasCiGlyph));
+        Assert.Equal((StateGlyph.Down, true), (failing.CiGlyph, failing.HasCiGlyph));
     }
 
     [Fact]
@@ -141,9 +152,40 @@ public sealed class ReviewsPageTests
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal("PR list is from 23:45: github failed: SND-INDEX-401", page.StaleText);
+        Assert.Equal(("PR list is from 23:45. GitHub didn't answer.", "SND-INDEX-401"), (page.StaleText, page.StaleDetail));
         Assert.Equal(2, page.Groups.Count);
-        Assert.StartsWith("GitHub failing: SND-INDEX-401", page.SubLine, StringComparison.Ordinal);
+        Assert.StartsWith("GitHub not answering", page.SubLine, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_project_with_no_checks_says_so_in_the_required_column()
+    {
+        var list = Golden("some");
+        var row = list["groups"]![0]!["sections"]![0]!["rows"]![0]!;
+        row["requiredState"] = "noneNamed";
+        row["requiredOpen"] = null;
+        row["requiredText"] = null;
+        _f.Serve(list);
+
+        var page = await _f.Shown(Token);
+
+        Assert.Equal("No required checks", page.Groups[0].Sections[0].Rows[0].Required);
+    }
+
+    [Fact]
+    public void An_unreachable_sindri_reads_in_words_and_no_port_or_code()
+    {
+        var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-002", Kernel.ErrorKind.Unavailable, "nothing answered at 127.0.0.1:37655"));
+
+        Assert.Equal("Couldn't read your PRs just now. Sindri isn't answering. Try again in a moment.", text);
+    }
+
+    [Fact]
+    public void An_answer_the_app_cant_read_says_so_and_not_that_sindri_is_down()
+    {
+        var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-003", Kernel.ErrorKind.Invalid, "Sindri's API gave an answer this app can't read"));
+
+        Assert.Equal("Couldn't read your PRs just now. Sindri's API gave an answer this app can't read", text);
     }
 
     [Fact]
