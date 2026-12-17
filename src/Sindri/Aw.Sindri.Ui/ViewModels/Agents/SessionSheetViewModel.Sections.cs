@@ -31,7 +31,7 @@ internal sealed partial class SessionSheetViewModel
     /// <summary>What the callout says.</summary>
     public string CalloutText { get; } = Labels.SheetAskingCallout;
 
-    /// <summary>"In this status for 4m"; empty before the clock is wired.</summary>
+    /// <summary>"In this status for 4m"; empty before a session is drawn.</summary>
     public string InStatusText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>"Started 2025-10-09 08:55:00"; empty when the start is not known.</summary>
@@ -72,7 +72,7 @@ internal sealed partial class SessionSheetViewModel
             string.Equals(Heading, view.Session.ProviderLabel, StringComparison.Ordinal) ? null : view.Session.ProviderLabel,
             string.IsNullOrWhiteSpace(repo) ? null : Labels.ItemRepo + " " + repo,
             string.IsNullOrWhiteSpace(worktree) ? null : Labels.SheetWorktree + " " + SessionPresentation.Folder(worktree),
-            string.IsNullOrWhiteSpace(worktree) ? null : "Branch unavailable",
+            string.IsNullOrWhiteSpace(worktree) && string.IsNullOrWhiteSpace(repo) ? null : "Branch unavailable",
         }.Where(p => p is not null));
         if (!string.Equals(WorkingDirectory, view.Cwd, StringComparison.Ordinal))
         {
@@ -117,7 +117,7 @@ internal sealed partial class SessionSheetViewModel
     {
         Sections = Group((Labels.SheetWhereWorking, _whereLabels), (Labels.SheetTiming, _timingLabels));
         IsAsking = string.Equals(session.State, "asking", StringComparison.Ordinal);
-        InStatusText = _catalog is null ? string.Empty : Labels.SheetInStatusFor(Labels.Duration((long)Math.Max(0, (_clock.GetUtcNow() - session.Since).TotalSeconds)));
+        InStatusText = Labels.SheetInStatusFor(Labels.Duration((long)Math.Max(0, (_clock.GetUtcNow() - session.Since).TotalSeconds)));
         StartedText = session.StartedAt is { } started ? Labels.SheetStarted + " " + Labels.SheetTime(started) : string.Empty;
         DrawAttach(session.Host);
         RefCopy = _catalog is { } catalog ? new CopyAction(catalog.Clipboard, _clock, Labels.SheetCopyRef + " " + session.Ref, Labels.SheetCopyRef) : null;

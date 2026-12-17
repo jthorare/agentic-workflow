@@ -38,7 +38,7 @@ internal sealed partial class SessionSheetViewModel
             .. StepFields(session),
             (Labels.SheetStarted, session.StartedAt is { } started ? Labels.SheetTime(started) : null),
             (Labels.SheetSince, Labels.SheetTime(session.Since)),
-            (Labels.SheetStateSource, SourceName(session.StateSource)),
+            (Labels.SheetStateSource, Detection(session.StateSource)),
             (Labels.CellProcess, session.Pid is { } pid ? Number(pid) : null),
             (Labels.SheetWorkingDirectory, view.Cwd)]);
         HostFields = HostDetails(session.Host);
@@ -64,6 +64,15 @@ internal sealed partial class SessionSheetViewModel
             (Labels.SheetSocket, host.Socket),
             (Labels.SheetAttachedClients, host.AttachedClients is { } clients ? Number(clients) : null));
     }
+
+    // StateSource.Record is Claude's own status, independent of the fleet hook.
+    private static string? Detection(string source) => source switch
+    {
+        "record" => "Reported by Claude Code",
+        "hook" => "From the session’s hook",
+        "transcript" => "Estimated from the last transcript update",
+        _ => null,
+    };
 
     private static string SourceName(string source) => source switch
     {
