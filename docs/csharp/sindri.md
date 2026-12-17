@@ -982,6 +982,30 @@ summary, and `sandbox.denied` and `sandbox.limit-hit` are public events that inv
 
 `sindri scrub` is local (no control plane): bare, it redacts standard input through `Aw.Redaction`; `--staged` scans the added lines of `git diff --cached --unified=0` and exits 1 with `SND-SCRUB-002` on a finding (the pre-commit hook turns that into a refused commit; `scripts/sindri-guard-proof.sh` greps the code); `--install-pre-commit [--repo PATH] [--bin PATH]` writes the hook at `git rev-parse --git-path hooks/pre-commit`. `SND-SCRUB-003` is a foreign hook or a `core.hooksPath` (nothing is written there), `-004` not a repo, `-005` a failed `git diff`. The hook body is v3 (marker `# sindri-pre-commit v3`, no shape line, the stable `~/.local/bin/sindri` baked in, fails closed with `sindri-scrub: ... not found` and a fix naming `./setup.sh`); the installer replaces v2 (`# sindri-pre-commit v2`) and v1 (`# sindri-scrub-pre-commit v1`) and refuses anything else. `repo onboard` installs it through `IRepoHooks` after approval, and doctor reports one `pre-commit:<repo>` line per profile repo (`IRepoHookStates`). Git is reached through the `IPreCommitGit` port (`GitPreCommit` in Infrastructure, over `GitProcess`: the hook path, `core.hooksPath` counts as foreign unless it sits in the git directory, and the staged added lines), and the installer is the `IPreCommitInstaller` port (`PreCommitInstaller` in the scrub slice) so that `PreCommitRepoHooks` (the `IRepoHooks` adapter; it bakes in the stable `~/.local/bin/sindri`) and `RepoHookStates` (the doctor's reader) reach it without crossing slices. `NoSecretCheckHook` is no longer registered.
 
+## Self-heal (Boards spec PR 9, REQ-13)
+
+Self-heal has two tiers. Tier 1 is `scripts/sindri-self-heal.sh [--repo <path>]`. An agent, or the toolkit's scaffolding, runs it when Sindri looks degraded. It reads `sindri status --json`, and with `--repo` also `sindri repo status <path> --json`. Then it runs at most 3 fixes, each at most 3 times:
+
+| What is wrong | The fix |
+|---|---|
+| `status --json` gives no status (the control plane is down) | `sindri --headless` |
+| `views.stalled` with a `stalledAt` (the views stopped on an event) | `sindri views rebuild` |
+| the repo is in the live profile (`repo status` gives a name) but `not-onboarded` | `sindri repo onboard <path>` |
+
+That table is the whole allowlist (`HEAL_ALLOWED` in the script). The script picks a fix by name. No text from the command line or from Sindri's answers becomes a command. It never runs `sindri restart` or `sindri mcp register --apply`. `--check <word...>` says whether the allowlist lets a command line run (exit 0) or not (exit 3), and runs nothing. The guards, in order:
+
+1. `AW_SINDRI_DISABLE=1`: one line, exit 0.
+2. `AW_SINDRI_SELF_HEAL_DEPTH` set and not 0: exit 3, so a run never starts another. The script sets it to 1 for every `sindri` it runs.
+3. `$AW_STATE_DIR/self-heal.lock`: its first line is the last run's start time in epoch seconds. A run within 5 minutes of that exits 3 and says how long to wait.
+
+Exit codes: 0 healed or nothing to do, 1 still degraded, 2 usage, 3 refused. A stall that comes from the ledger (no `stalledAt`) is not a Tier-1 fix, and neither is any other health problem. Those go to Tier 2 and exit 1.
+
+Tier 2 is `sindri self-heal draft [--json]` (slice `WriteSelfHealDraft`). It runs in process and never starts or calls serve.
+
+It reads the failure on standard input and scrubs it through `ITextScrubber` (`Aw.Redaction`). Then it writes the draft to `$AW_STATE_DIR/self-heal/drafts/<sha256>.md` through the `ISelfHealDrafts` port (`FileSelfHealDrafts`: folder 0700, file 0600). The name is the SHA-256 of the scrubbed text, with line ends and trailing blanks evened out. So the same failure gives one file, and a second run leaves it as it is. Nothing posts a draft anywhere.
+
+A failure that names an expected policy refusal gets no draft: the list is `SelfHealDraft.ExpectedRefusals` in Core (`SND-AUTH-002`, `SND-BOARD-003`, `SND-SETUP-009`, `SND-WT-004`, `SND-QUOTA-001`, `SND-REMOTE-001` to `-004`). It prints `draft written: <path>`, `draft already there: <path>` or `no draft: <code> is an expected refusal, not a fault`, all exit 0. Empty input is `SND-CLI-003`, exit 2. `--json` prints `{path, created, refusal}`.
+
 ## Hook contract
 
 The `Hooks → Sindri` cli edge in `deps.yaml` (sindri-nudge) is this binary's: the hook runs `sindri repo status --nudge`
