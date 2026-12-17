@@ -5,8 +5,25 @@
 set -uo pipefail
 
 # BSD paste (macOS) needs a file operand: with none it prints "usage: paste ..." and exits 1. This function
-# makes the Linux run behave the same, so a bare `paste -sd' '` goes red here too (#5193).
-paste() { local a; for a in "$@"; do case "$a" in -) command paste "$@"; return ;; -*) ;; *) command paste "$@"; return ;; esac; done; echo "usage: paste [-s] [-d delimiters] file ..." >&2; return 1; }
+# makes the Linux run behave the same, so a bare `paste -sd' '` or `paste -s -d ' '` goes red here too (#5193, #5202).
+# Options: -s, -d X (two words), -dX, combined -sd X, and -- ends them. A lone - is a file operand (stdin).
+paste() {
+  local a
+  local args=("$@") i=0 n=$#
+  while [ "$i" -lt "$n" ]; do
+    a="${args[$i]}"
+    case "$a" in
+      --) i=$((i + 1)); break ;;
+      -) break ;;
+      -*d) i=$((i + 1)) ;; # -d or -sd: the delimiter is the next word
+      -*) ;;
+      *) break ;;
+    esac
+    i=$((i + 1))
+  done
+  if [ "$i" -lt "$n" ]; then command paste "$@"; return; fi
+  echo "usage: paste [-s] [-d delimiters] file ..." >&2; return 1
+}
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB="$DIR/../problem-feed.sh"
 TURN="$DIR/../../hooks/turn-origin.sh"
