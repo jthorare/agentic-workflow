@@ -19,8 +19,8 @@
 # The base's entry keeps the rest of the trust line: the checker reads {head} as data only and never loads code, config
 # or plugins from it. Not allowed: `make -C {head}`, `node --require={head}/...`, `PYTHONPATH={head}`,
 # `--config {head}/...`, or a checker that picks up .eslintrc, conftest.py or pyproject plugins from the root it is given.
-# A head with a tracked symlink whose target is absolute or climbs out with ".." is refused (head-symlink): the checker
-# could print a file from the reviewer's box into output_tail, which the review posts.
+# A head with a tracked symlink whose real path leaves the tree or reaches into .git is refused (head-symlink): the
+# checker could print a file from the reviewer's box into output_tail, which the review posts.
 # Limits: the export has no ignored files (no node_modules), so a checker that needs them ends as error; files marked
 # export-ignore in the base's .gitattributes are missing from the export too.
 # Writes FILE in every case: {state, reason_code, reason, command, exit, output_tail}. "state" is one of:
@@ -73,16 +73,36 @@ printf '%s' "$entry" | jq -e '[.run.argv[] | scan("\\{[a-z_]+\\}")] | all(. == "
 printf '%s' "$entry" | jq -e 'any(.run.argv[]; contains("{head}"))' >/dev/null ||
   answer error no-head-root "check-deps doesn't take the PR's tree: its argv has no {head}" "$argv" null ""
 
-# A head symlink that points outside its tree would hand the checker a file from this box.
+# A head symlink whose real path leaves the tree, or reaches into .git, would hand the checker a file from this box
+# (.git/config can hold a token). Each tracked link is followed to its real path: chains, links to folders and "..".
 # A function, not an inline loop: bash 3.2 can't parse a case pattern inside $( ).
+real_root="$(cd "$repo" && pwd -P)"
+resolves_inside() { # repo-relative link path -> 0 when its real path stays in the tree and outside .git
+  local p="$real_root/$1" t d i=0 rel lower
+  while [ -L "$p" ]; do
+    i=$((i + 1)); [ "$i" -le 40 ] || return 1
+    t="$(readlink "$p")" || return 1
+    case "$t" in /*) p="$t" ;; *) p="$(dirname "$p")/$t" ;; esac
+  done
+  if [ -d "$p" ]; then
+    p="$(cd "$p" 2>/dev/null && pwd -P)" || return 1
+  else
+    d="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)" || return 1
+    p="$d/$(basename "$p")"
+  fi
+  case "$p" in "$real_root" | "$real_root"/*) ;; *) return 1 ;; esac
+  rel="${p#"$real_root"}"
+  lower="$(printf '%s' "$rel/" | tr '[:upper:]' '[:lower:]')"
+  case "$lower" in */.git/*) return 1 ;; esac
+  return 0
+}
 escaping_link() {
-  local l t
-  while IFS= read -r l; do
-    t="$(readlink "$repo/$l" 2>/dev/null || true)"
-    case "/$t/" in
-      //* | */../*) printf '%s\n' "$l"; return 0 ;;
-    esac
-  done < <(git -C "$repo" ls-files -s 2>/dev/null | awk '$1 == "120000" { sub(/^[^\t]*\t/, ""); print }')
+  local entry l
+  while IFS= read -r -d '' entry; do
+    case "$entry" in 120000\ *) ;; *) continue ;; esac
+    l="${entry#*$'\t'}"
+    resolves_inside "$l" || { printf '%s\n' "$l"; return 0; }
+  done < <(git -C "$repo" ls-files -s -z 2>/dev/null)
   return 0
 }
 escape="$(escaping_link)"
