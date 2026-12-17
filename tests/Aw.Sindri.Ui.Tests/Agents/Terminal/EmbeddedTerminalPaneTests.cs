@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
@@ -113,6 +114,42 @@ public sealed class EmbeddedTerminalPaneTests
             Assert.Equal(TerminalAttention.Hidden, EmbeddedTerminalPane.AttentionOf(shown: false, inViewport: true, hasKeys: true));
             Assert.Equal(TerminalAttention.Hidden, EmbeddedTerminalPane.AttentionOf(shown: true, inViewport: false, hasKeys: true));
             Assert.Equal(TerminalAttention.Hidden, EmbeddedTerminalPane.AttentionOf(shown: false, inViewport: false, hasKeys: false));
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    // The viewport is in the pane's own coordinates, so a pane that is scrolled away still gets one with a size: only where it lies says the pane is out of sight.
+    [Fact]
+    public async Task A_pane_scrolled_out_of_sight_is_hidden_and_a_partly_visible_one_is_not()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View, Height = 300 };
+            var scroller = new ScrollViewer { Content = new StackPanel { Children = { pane, new Border { Height = 2000 } } } };
+            var window = new Window { Content = scroller, Width = 900, Height = 600 };
+            try
+            {
+                TerminalAttention At(double offset)
+                {
+                    scroller.Offset = new Vector(0, offset);
+                    Settle(window);
+                    return pane.Attention;
+                }
+
+                window.Show();
+                Settle(window);
+                var (top, partly, away, back) = (At(0), At(150), At(1000), At(0));
+                Assert.Equal(
+                    (TerminalAttention.Visible, TerminalAttention.Visible, TerminalAttention.Hidden, TerminalAttention.Visible),
+                    (top, partly, away, back));
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
             return true;
         }, TestContext.Current.CancellationToken);
     }
