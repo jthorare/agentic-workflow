@@ -6,7 +6,8 @@
 # for the same problem gets its folder in front: <folder-slug>-<file-slug>-<problem-slug> (rule 4 of `id`).
 #
 # Usage: finding-id.sh file-slug PATH
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]
+#        finding-id.sh map PATH LINE [--from SHA] [--to SHA] [--repo DIR]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -16,7 +17,14 @@
 #   4. Nothing left (a name of punctuation only): the slug is `file`.
 #   a.test.sh -> a-test, a.g.cs -> a-g, .env.example -> env-example, Foo_Bar.cs -> foo-bar, dir/x.y.z.md -> x-y-z
 #
-# id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...] prints the id to store for a lens finding on PATH.
+# map PATH LINE --from SHA --to SHA prints LINE of PATH at FROM moved to TO, by the same diff rule 2a reads. A line
+#   below a hunk moves by its added minus removed lines. A line the diff removed or changed prints an empty line: its
+#   code is gone, and any line given to it could be a live neighbor finding's line. No FROM, FROM or TO not a commit,
+#   or PATH not in FROM: LINE as it is. Step 8 of SKILL.md moves each carried finding's line this way and saves an
+#   empty answer as `line: null` with `line_gone: true`, so a saved line is always a line at the saved `commit_sha`.
+#   --to defaults to HEAD and --repo to the current folder.
+#
+# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -27,9 +35,20 @@
 #   A known id shares a reading with LENS_ID when one of its readings is one of LENS_ID's. A known id is a finished
 #   id, so its readings are its own, and those of each lens id that it could have come from (its problem alone, or
 #   behind any file part).
-#   N is the finding's line. SAVED_ID are the ids the state file already holds for PATH, from earlier runs. Each
+#   N is the finding's line. SAVED_ID are the ids the state file already holds for PATH, from earlier runs. A
+#   SAVED_ID is either a bare id (a review file written before #5134) or ID=LENS@LINE: the id, the `lens_id` the
+#   review file saved beside it and the `line` of its finding. LINE is empty (`ID=LENS@`) for a finding with no line,
+#   and `-` (`ID=LENS@-`) for a carried finding whose line a fix removed (`line_gone: true`). A `-` entry is taken:
+#   no rule pairs it with a finding or prints its id. So a fixed finding that comes back gets a new id and is posted
+#   again, and no other finding inherits its thread.
+#   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
+#   Each --run LENS@LINE is one finding this run has on PATH, as its lens id and its line: every finding of the run on
+#   PATH, this one included, in any order. A finding with no line is `LENS@`. LENS_ID@N must be one of them, or
+#   LENS_ID@ for a call with no --line. Rule 2a reads it.
+#   --from SHA is the commit the saved run reviewed (`commit_sha` of the review file), --to SHA this run's head
+#   (default HEAD), and --repo DIR the checkout that has both (default the current folder). Rule 2a reads them.
 #   A known id of PATH may have folder slugs in front, put there by rule 4 on an earlier call. It is read without
 #   them too: on src/b/index.ts, `b-index-x` and `src-b-index-x` are read as `index-x`.
 #   The answer is the first of rules 1 to 3 that applies, and rule 4 then checks it:
@@ -46,13 +65,43 @@
 #      shared reading on one line is almost always one finding that two lenses saw.
 #      A seen id on another line never matches: `env-var-missing` on line 3 and `var-missing` on line 9 share a
 #      reading and are two problems.
-#   2. A saved id that shares a reading and that no seen id took. The line is not compared, because lines move
-#      between runs. So an id saved before this rule is never renamed.
-#      When no such saved id shares a reading: a saved id that is numbered for LENS_ID and that no seen id took. So
-#      an id that rule 3 or rule 4c printed on an earlier run is read back, also when the id that forced the number
-#      is gone. Without this the finding gets a new id and is posted a second time.
-#   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, the next reading that is
-#      free, and after the last reading the first one with `-2`, `-3` and so on.
+#   2. A saved id that no seen id took, found in this order:
+#      a. An ID=LENS@LINE entry whose LENS (slugged by step 3) is LENS_ID. The text of the id is not read.
+#         With --run, the findings of the run with LENS_ID and the entries with LENS_ID and a LINE pair up by the
+#         line shift most of them share. A fix commit that adds lines above them moves every finding by the same
+#         count, so each keeps its id: run 1 at 10 and 20, run 2 at 16 and 26. The steps:
+#           1. Each finding line minus each entry line is a candidate shift.
+#           2. For one shift, walk both lists in line order. A finding and an entry pair when the finding is at most
+#              3 lines from the entry's line plus the shift. Each is used once, and no two pairs cross.
+#           3. The shift with the most pairs wins. A tie goes to the least summed distance of its pairs, then to the
+#              smaller shift size, then to the negative shift.
+#         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
+#         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
+#         With --from, no vote: `git diff -U0 FROM TO -- :(literal)PATH` moves each entry's line. An entry moves by the lines
+#         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
+#         changed moves nowhere and pairs with no finding. Then a finding and an entry pair at shift 0: the two
+#         nearest each other first (at most 3 lines; a tie goes to the lower finding line, then the lower entry
+#         line), then the rest above that pair and the rest below it the same way, so no two pairs cross.
+#         So with entries at 23 and 38, a fix on line 23 and a new finding at 52, 38 keeps its id and 52 gets a
+#         new one. The vote gave 38 the id of 23. When FROM or TO is not a commit, or PATH is not in FROM, the vote.
+#         Every call reads the same --run, so the pairs don't depend on the call order. The run's findings with no
+#         line take the entries with an empty LINE, in the order given: with M such findings, the first M such
+#         entries. They never take an entry with a LINE, and with none free they get a new id. A finding with a line
+#         left without a pair, or whose entry a seen id took, takes the first free entry with an empty LINE after
+#         those M, in the order given.
+#         Without --run, the free entry whose LINE is nearest N wins, a tie goes to the lower LINE, and an entry with
+#         an empty LINE, or a call with no N, comes after every entry with a known distance, in the order given.
+#         So `x`, `x` and `x-sh` on x.sh at lines 1, 5 and 9 get their run 1 ids back in any call or state file
+#         order (#5134: the text rules swapped them).
+#      b. A bare saved id (no lens id) that shares a reading. The line is not compared, because lines move between
+#         runs. So an id saved before this rule is never renamed.
+#      c. When no bare saved id shares a reading: a bare saved id that is numbered for LENS_ID. So an id that rule 3
+#         or rule 4c printed on an earlier run is read back, also when the id that forced the number is gone.
+#         Without this the finding gets a new id and is posted a second time.
+#      An ID=LENS@LINE entry with another lens id is never matched by text: it belongs to the finding of its own
+#      lens id, which may come later in the run.
+#   3. <file-slug>-<problem> with the longest file part cut. When a seen id took that one, or an ID=LENS@LINE entry
+#      holds it, the next reading that is free, and after the last reading the first one with `-2`, `-3` and so on.
 #   4. Only an answer of rule 3 is checked, and only when an --other id is the same text. Without this rule the two
 #      files' findings have one id: the review file keeps one of them and the other is lost (#5020). The first of
 #      these that no --other id and no seen id took is printed:
@@ -89,36 +138,111 @@ file_slug() { # path -> the file slug
   printf '%s' "${s:-file}"
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]"
+# The -U0 diff of PATH from FROM to TO. Fails when either is not a commit or PATH is not in FROM.
+# PATH is read literally, never as a glob: `app/[id]/page.tsx` is not `app/i/page.tsx`.
+diff_hunks() {
+  git -C "$repo" cat-file -e "$from^{commit}" 2>/dev/null && git -C "$repo" cat-file -e "$to^{commit}" 2>/dev/null &&
+    git -C "$repo" cat-file -e "$from:./$path" 2>/dev/null &&
+    git -C "$repo" diff --no-ext-diff --no-color -U0 "$from" "$to" -- ":(literal)$path"
+}
+
+map_lines() { # hunks, "LINE TAG" lines -> each LINE moved through the hunks, as "LINE TAG"
+  # A line the diff removed or changed is left out: its code is gone, and any line given to it could be a live
+  # neighbor finding's line, which would then hand that finding this one's id.
+  printf '%s\n' "$1" | awk -v ents="$2" '
+    # @@ -a,b +c,d @@: old lines a..a+b-1 became d new lines. A missing count is 1; b=0 adds lines after line a.
+    /^@@ -/ {
+      split($2, o, ","); split($3, n, ",")
+      h++; ha[h] = substr(o[1], 2) + 0; hb[h] = (2 in o) ? o[2] + 0 : 1
+      hd[h] = (2 in n) ? n[2] + 0 : 1
+    }
+    END {
+      m = split(ents, e, "\n")
+      for (k = 1; k <= m; k++) {
+        if (e[k] == "") continue
+        split(e[k], f, " "); l = f[1] + 0; net = 0; gone = 0
+        for (x = 1; x <= h; x++) {
+          end = hb[x] == 0 ? ha[x] : ha[x] + hb[x] - 1
+          if (hb[x] > 0 && l >= ha[x] && l <= end) { gone = 1; break }
+          if (l > end) net += hd[x] - hb[x]
+        }
+        if (!gone) print (l + net) " " f[2]
+      }
+    }'
+}
+
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | map PATH LINE [--from SHA] [--to SHA] [--repo DIR] | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
     [ $# -eq 1 ] && [ -n "$1" ] || die "usage: finding-id.sh file-slug PATH"
     file_slug "$1"; echo
     ;;
+  map)
+    usage="usage: finding-id.sh map PATH LINE [--from SHA] [--to SHA] [--repo DIR]"
+    [ $# -ge 2 ] && [ -n "$1" ] || die "$usage"
+    path="$1" line="$2" from="" to=HEAD repo=.; shift 2
+    case "$line" in "" | *[!0-9]*) die "$usage" ;; esac
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --from) [ $# -ge 2 ] || die "$usage"; from="$2"; shift ;;
+        --to) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; to="$2"; shift ;;
+        --repo) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; repo="$2"; shift ;;
+        *) die "$usage" ;;
+      esac
+      shift
+    done
+    if [ -n "$from" ] && hunks="$(diff_hunks)"; then
+      moved="$(map_lines "$hunks" "$line x")"
+      printf '%s\n' "${moved%% *}"
+    else
+      printf '%s\n' "$line"
+    fi
+    ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID...] [--seen ID@LINE...] [--other ID...]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
-    line="" saved="" seen="" other="" mode=saved
+    line="" saved="" lensed="" gone="" seen="" other="" run="" from="" to=HEAD repo=. mode=saved
     while [ $# -gt 0 ]; do
       case "$1" in
         --line) [ $# -ge 2 ] || die "$usage"; line="$2"; shift ;;
+        --from) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; from="$2"; shift ;;
+        --to) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; to="$2"; shift ;;
+        --repo) [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"; repo="$2"; shift ;;
         --seen) mode=seen ;;
         --other) mode=other ;;
+        --run) mode=run ;;
         "") ;;
         *) case "$mode" in
             seen) seen="$seen$1
 " ;;
             other) other="$other${1%@*}
 " ;;
-            *) saved="$saved$1
+            run) case "$1" in *@*) ;; *) die "$usage" ;; esac
+              run="$run$(slug "${1%@*}")@${1##*@}
 " ;;
+            *) case "$1" in
+                *=*@-) gone="$gone${1%%=*}
+" ;; # ID=LENS@-: a line a fix removed. Taken, never paired
+                *=*@*) lensed="$lensed$1
+" ;; # ID=LENS@LINE (#5134): rule 2a reads it, the text rules never do
+                *=*) die "$usage" ;;
+                *) saved="$saved$1
+" ;;
+              esac ;;
           esac ;;
       esac
       shift
     done
     [ -n "$lens" ] || die "LENS_ID has no letter or digit"
+    if [ -n "$run" ]; then
+      case "$line" in *[!0-9]*) die "--run needs a number for --line" ;; esac
+      case "
+$run" in *"
+$lens@$line
+"*) ;; *) die "--run must name this finding, $lens@$line" ;; esac
+    fi
     name="$(base_name "$path")"
     fs="$(file_slug "$path")"
     whole="$(slug "$name")"
@@ -254,6 +378,7 @@ EOF2
     done <<EOF2
 $seen
 EOF2
+    taken="$taken$gone" # a gone entry's id is never printed again
     free() { # id -> 0 when no seen id took it
       case "
 $taken" in
@@ -263,6 +388,160 @@ $1
       esac
       return 0
     }
+    # Rule 2a with --run: pair this lens id's findings and entries by the line shift most of them share.
+    # The run's findings of this lens id with no line. They take the first that many entries with no line, in the
+    # order given, and a finding with a line never takes one of those.
+    nolines=0
+    if [ -n "$run" ]; then nolines="$(printf '%s' "$run" | grep -c -x -F -- "$lens@" || true)"; fi
+    if [ -n "$run" ] && [ -n "$line" ]; then
+      peers="$(printf '%s' "$run" | sed -n "s/^$lens@\([0-9][0-9]*\)\$/\1/p" | sort -n)"
+      ents="$(printf '%s' "$lensed" | while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        rest="${entry#*=}" at="${rest##*@}"
+        case "$at" in "" | *[!0-9]*) continue ;; esac
+        if [ "$(slug "${rest%@*}")" = "$lens" ]; then printf '%s %s\n' "$at" "${entry%%=*}"; fi
+      done | sort -n -k1,1)"
+      # With --from: each entry's line moved through the diff from the saved run's commit to this head. An entry on a
+      # line the diff removed or changed is dropped here. No diff (an unknown commit, or no PATH at --from): the vote.
+      hunks="" mapped=""
+      if [ -n "$from" ] && hunks="$(diff_hunks)"; then
+        mapped=1
+        ents="$(map_lines "$hunks" "$ents" | sort -n -k1,1)"
+      fi
+      # shellcheck disable=SC2206,SC2207 # numbers and slugs, no glob characters
+      pl=($peers) el=($(printf '%s\n' "$ents" | cut -d' ' -f1)) ei=($(printf '%s\n' "$ents" | cut -d' ' -f2))
+      np=${#pl[@]} ne=${#el[@]}
+      # The offset vote. Each finding line minus each entry line is a candidate shift d. For one d, walk both lists in
+      # line order: a finding and an entry pair when the finding is at most 3 lines from the entry's line plus d, and
+      # otherwise the lower of the two is skipped. Each is used once and no two pairs cross. The d with the most pairs
+      # wins; a tie goes to the least summed distance, then the smaller |d|, then the smaller d.
+      vote() { # d -> "count distance", and pair[finding index] = entry index for that d
+        local d=$1 i=0 j=0 n=0 dist=0 g
+        pair=()
+        while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
+          g=$((pl[i] - el[j] - d))
+          if [ "$g" -ge -3 ] && [ "$g" -le 3 ]; then
+            pair[i]=$j n=$((n + 1)) dist=$((dist + (g < 0 ? -g : g))) i=$((i + 1)) j=$((j + 1))
+          elif [ "$g" -lt 0 ]; then i=$((i + 1))
+          else j=$((j + 1))
+          fi
+        done
+        printf '%s %s' "$n" "$dist"
+      }
+      best="" best_n=-1 best_dist=0 i=0
+      [ -z "$mapped" ] || np=0 # the diff moved the lines: pair at shift 0 below, no vote
+      while [ "$i" -lt "$np" ]; do
+        j=0
+        while [ "$j" -lt "$ne" ]; do
+          d=$((pl[i] - el[j])) r="$(vote "$d")"
+          n="${r% *}" dist="${r#* }" ad=$((d < 0 ? -d : d)) bd=$((best < 0 ? -best : best))
+          if [ "$n" -gt "$best_n" ] || { [ "$n" -eq "$best_n" ] && { [ "$dist" -lt "$best_dist" ] ||
+            { [ "$dist" -eq "$best_dist" ] && { [ "$ad" -lt "$bd" ] || { [ "$ad" -eq "$bd" ] && [ "$d" -lt "$best" ]; }; }; }; }; }; then
+            best=$d best_n=$n best_dist=$dist
+          fi
+          j=$((j + 1))
+        done
+        i=$((i + 1))
+      done
+      pair=()
+      if [ -n "$best" ]; then vote "$best" >/dev/null; fi
+      if [ -n "$mapped" ]; then
+        # Shift 0, in two steps. First a finding on the very line of a free moved entry is pinned to it, in line order,
+        # each finding and entry once: a carried entry whose fix left its line in place can't take a neighbor's id
+        # (#5173: saved 20 and 23, 23 fixed elsewhere, findings at 19 and 20 gave 20 the 23 entry's id).
+        # Then each gap between two pins gets the non-crossing pairing of its findings and entries, each pair at most
+        # 3 lines apart, with the most pairs, then the least summed distance. No pair crosses a pin. Nearest-pair-first
+        # is not enough: saved 12 and 14 with findings at 10 and 13 would pair 13 with 12 and leave 10 alone.
+        np=${#pl[@]}
+        # gap I0 I1 J0 J1: the most-pairs pairing of findings I0..I1-1 and entries J0..J1-1. sc[i,j] is the best score
+        # of findings i.. and entries j.. (pairs x K minus distance). The walk from the top line pairs when that keeps
+        # the best score, and else skips the entry before the finding, so a tie goes to the lower finding line, then
+        # the lower entry.
+        gap() {
+          local i0=$1 i1=$2 j0=$3 j1=$4 K=100000 w=$(($4 + 1)) i j v a b c g
+          local -a sc=()
+          i=$i1
+          while [ "$i" -ge "$i0" ]; do
+            j=$j1
+            while [ "$j" -ge "$j0" ]; do
+              v=0
+              if [ "$i" -lt "$i1" ] && [ "$j" -lt "$j1" ]; then
+                a=${sc[(i + 1) * w + j]} b=${sc[i * w + j + 1]}
+                v=$((a > b ? a : b))
+                g=$((pl[i] - el[j])) && g=${g#-}
+                if [ "$g" -le 3 ]; then c=$((K - g + sc[(i + 1) * w + j + 1])) && v=$((c > v ? c : v)); fi
+              fi
+              sc[i * w + j]=$v
+              j=$((j - 1))
+            done
+            i=$((i - 1))
+          done
+          i=$i0 j=$j0
+          while [ "$i" -lt "$i1" ] && [ "$j" -lt "$j1" ]; do
+            g=$((pl[i] - el[j])) && g=${g#-} v=${sc[i * w + j]}
+            if [ "$g" -le 3 ] && [ $((K - g + sc[(i + 1) * w + j + 1])) -eq "$v" ]; then
+              pair[i]=$j i=$((i + 1)) j=$((j + 1))
+            elif [ "${sc[i * w + j + 1]}" -eq "$v" ]; then j=$((j + 1))
+            else i=$((i + 1))
+            fi
+          done
+        }
+        i=0 j=0 pi=0 pj=0
+        while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
+          if [ "${pl[i]}" -lt "${el[j]}" ]; then i=$((i + 1))
+          elif [ "${pl[i]}" -gt "${el[j]}" ] || ! free "${ei[j]}"; then j=$((j + 1))
+          else
+            gap "$pi" "$i" "$pj" "$j"
+            pair[i]=$j i=$((i + 1)) j=$((j + 1)) pi=$i pj=$j
+          fi
+        done
+        gap "$pi" "$np" "$pj" "$ne"
+      fi
+      k=0
+      while [ "$k" -lt "$np" ]; do
+        if [ "${pl[k]}" = "$line" ] && [ -n "${pair[k]:-}" ] && free "${ei[${pair[k]}]}"; then
+          printf '%s\n' "${ei[${pair[k]}]}"; exit 0
+        fi
+        k=$((k + 1))
+      done
+    fi
+    # Rule 2a: the free entry with this lens id whose line is nearest N; a tie goes to the lower line, and an entry
+    # with no line (or a call with no N) comes after every entry with a known distance, in the order given. With
+    # --run, only the entries with no line are left to pick from here: a finding with no line takes one of the first
+    # `nolines` of them, and a finding with a line one of the rest.
+    pick="" pick_d="" pick_at="" k=0
+    while IFS= read -r entry; do
+      [ -n "$entry" ] || continue
+      id="${entry%%=*}" rest="${entry#*=}"
+      at="${rest##*@}"
+      [ "$(slug "${rest%@*}")" = "$lens" ] || continue
+      if [ -n "$run" ]; then
+        [ -z "$at" ] || continue
+        k=$((k + 1))
+        if [ -z "$line" ]; then [ "$k" -le "$nolines" ] || continue; else [ "$k" -gt "$nolines" ] || continue; fi
+      fi
+      free "$id" || continue
+      d=""
+      case "$line:$at" in
+        *[!0-9:]* | :* | *:) ;;
+        *) if [ "$at" -ge "$line" ]; then d=$((at - line)); else d=$((line - at)); fi ;;
+      esac
+      if [ -z "$pick" ]; then pick="$id" pick_d="$d" pick_at="$at"; continue; fi
+      [ -n "$d" ] || continue
+      if [ -z "$pick_d" ] || [ "$d" -lt "$pick_d" ] || { [ "$d" -eq "$pick_d" ] && [ "$at" -lt "$pick_at" ]; }; then
+        pick="$id" pick_d="$d" pick_at="$at"
+      fi
+    done <<EOF2
+$lensed
+EOF2
+    if [ -n "$pick" ]; then printf '%s\n' "$pick"; exit 0; fi
+    # An entry with a lens id belongs to the finding of that lens id: no later rule gives its id to this finding.
+    while IFS= read -r entry; do
+      [ -n "$entry" ] && taken="$taken${entry%%=*}
+"
+    done <<EOF2
+$lensed
+EOF2
     while IFS= read -r known; do
       [ -n "$known" ] || continue
       if free "$known" && shares "$known"; then printf '%s\n' "$known"; exit 0; fi

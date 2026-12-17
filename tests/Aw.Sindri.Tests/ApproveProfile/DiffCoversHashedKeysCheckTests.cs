@@ -77,6 +77,19 @@ public sealed class DiffCoversHashedKeysCheckTests
     }
 
     [Fact]
+    public void Every_boards_prSync_key_shows_in_the_diff()
+    {
+        (string Key, SindriProfile Live)[] changed =
+        [
+            ("boards.prSync.filter", _approved with { Boards = new BoardSettings(new BoardPrSyncSettings(Filter: BoardPrFilter.All)) }),
+            ("boards.prSync.authors", _approved with { Boards = new BoardSettings(new BoardPrSyncSettings(Authors: ["octocat"])) }),
+            ("boards.prSync.staleHours", _approved with { Boards = new BoardSettings(new BoardPrSyncSettings(StaleHours: 48)) }),
+        ];
+
+        Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
+    }
+
+    [Fact]
     public void Every_change_to_a_worktrees_key_changes_the_diff()
     {
         AssertDiffSees("worktrees.strategy", _approved with { Worktrees = new WorktreeSettings(Strategy: WorktreeSettings.Clove) });

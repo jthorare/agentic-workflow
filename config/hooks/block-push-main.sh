@@ -36,6 +36,9 @@ fi
 #   2. Split at `;`, `&&`, `||`, `|`, `&`, `(` and `)` into simple commands.
 #   3. Per command, skip what can come before `git`: `then do else elif if while until ! { }`, VAR=x words, and the wrappers
 #      env, nohup, time, command, sudo, exec, builtin (with their `-options`) and timeout (with its options and duration).
+#      Also (#5129) eval, stdbuf, ionice, setsid, nice (-n N), xargs, and a shell started with -c (bash, sh, zsh, dash, ksh), whose
+#      quoted text is read as plain words; a path to git (`/usr/bin/git`) is git; redirects and their targets are dropped; an
+#      `&&`, `||` or `|` at a line end carries to the next line; outside quotes a backslash goes and the next character stays.
 #   4. Keep the commands that now start with `git push`, with git's own options between the two words skipped
 #      (`-C <dir>`, `-c <k=v>`, `--git-dir <dir>`, `--no-pager`, ...), so `git -C <dir> push origin main` is judged too.
 # Each kept push carries the directory it runs in (#4873), because a bare push lands on that repo's branch, and the hook's
@@ -98,7 +101,13 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
     if (c == "#") { pc = substr(out, length(out), 1); if (pc == "" || pc ~ /[ \t;&|()]/) break }
     # A backslash at the end of a line joins the next one (review of #5084: `cd <main> \` then `&& git push`).
     if (c == "\\" && i == n) { cont = 1; i++; continue }
-    if (c == "\\") { out = out c substr(line, i + 1, 1); i += 2; continue }
+    # Outside quotes bash drops a backslash and keeps the next character (`ma\in` is `main`). A backslash before a
+    # character that means something to this scan (a separator, a quote, #, a redirect, a space) stays with it.
+    if (c == "\\") {
+      nxt = substr(line, i + 1, 1)
+      if (nxt ~ /[;&|()#<> \t\\"]/ || nxt == sq) out = out c nxt; else out = out nxt
+      i += 2; continue
+    }
     if (c == sq || c == dquote) { st = (c == sq) ? "s" : "d"; qlen = length(out); qprev = substr(out, qlen, 1); i++; continue }
     if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
       rest = substr(line, i + 2)
@@ -208,13 +217,13 @@ function dirop(q,   A, nw, verb, i, t, tmp, tl, nl) {
 # pl: the hook does not know the current dir. sl: it does not know the stack. named: every dir the command named so far.
 # condpend: a dir op ran after `&&`; it holds while only `&&` follows, and a later `;` or `||` loses the dir.
 BEGIN {
-  cdir = ""; depth = 0; nd = 0; pl = 0; sl = 0; named = ""; cands = ""; condpend = 0
+  cdir = ""; depth = 0; nd = 0; pl = 0; sl = 0; named = ""; cands = ""; condpend = 0; carry = ";"
   SEP = "\034"; LSEP = "\036"; EMPTY = "\035"; OP = "\037"; sq = sprintf("%c", 39)
   base = ENVIRON["AW_PUSH_BASE"]; home = ENVIRON["HOME"]
 }
 {
-  if (condpend) { lose(); condpend = 0 }
-  lastsep = ";"
+  if (condpend && carry != "A") { lose(); condpend = 0 }
+  lastsep = carry; carry = ";"
   s = $0
   gsub(/[0-9]*>&[0-9-]*/, " ", s)
   gsub(/&>/, ">", s)
@@ -224,6 +233,9 @@ BEGIN {
   gsub(/&&/, "\n" OP "A\n", s); gsub(/\|\|/, "\n" OP "O\n", s); gsub(/;/, "\n" OP ";\n", s)
   gsub(/\|/, "\n" OP "|\n", s); gsub(/&/, "\n" OP "&\n", s)
   n = split(s, P, "\n")
+  # A line that ends in `&&`, `||` or `|` carries it to the next line (#5129).
+  for (k = n; k >= 1 && P[k] ~ /^[ \t]*$/; k--) ;
+  if (k >= 1 && substr(P[k], 1, 1) == OP && substr(P[k], 2, 1) ~ /[AO|]/) carry = substr(P[k], 2, 1)
   for (k = 1; k <= n; k++) {
     p = P[k]; wrap = 0
     if (substr(p, 1, 1) == OP) {
@@ -252,9 +264,15 @@ BEGIN {
       if (!match(p, /^[^ \t]+/)) break
       w = substr(p, 1, RLENGTH); r = substr(p, RLENGTH + 1)
       if (w ~ /^(then|do|else|elif|if|while|until|!|\{|\})$/) { p = r; wrap = 0; continue }
-      if (w ~ /^(env|nohup|time|command|sudo|exec|builtin)$/) { p = r; wrap = 1; continue }
+      if (w ~ /^(env|nohup|time|command|sudo|exec|builtin|eval|stdbuf|ionice|setsid|chrt|taskset)$/) { p = r; wrap = 1; continue }
+      # A shell started with -c, and nice and xargs (#5129): the words after their options run as the command. The text
+      # after `bash -c` was flattened with its quotes off, so it reads as plain words.
+      bw = w; sub(/^.*\//, "", bw)
+      if (bw ~ /^(bash|sh|zsh|dash|ksh)$/) { p = r; wrap = 1; continue }
+      if (w == "nice") { p = r; wrap = 3; continue }
+      if (w == "xargs") { p = r; wrap = 4; continue }
       if (w == "timeout") { p = r; wrap = 2; continue }
-      if ((wrap == 1 && w ~ /^-[ugU]$/) || (wrap == 2 && w ~ /^-[sk]$/)) { p = r; sub(/^[ \t]+[^ \t]+/, "", p); continue }
+      if ((wrap == 1 && w ~ /^-[ugU]$/) || (wrap == 2 && w ~ /^-[sk]$/) || (wrap == 3 && w == "-n") || (wrap == 4 && w ~ /^-[IiLnPsEd]$/)) { p = r; sub(/^[ \t]+[^ \t]+/, "", p); continue }
       if (wrap > 0 && w ~ /^-/) { p = r; continue }
       if (wrap == 2 && w ~ /^[0-9.]+[smhd]?$/) { p = r; wrap = 0; continue }
       if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) { p = r; continue }
@@ -274,7 +292,10 @@ BEGIN {
       else if (lastsep == "A") condpend = 1
       continue
     }
+    # A path to git (`/usr/bin/git`) is git (#5129). Redirects and their target words are not arguments.
+    sub(/^[^ \t]*\/git[ \t]/, "git ", p)
     if (p !~ /^git[ \t]/) continue
+    gsub(/[ \t]*[0-9]*>+[ \t]*[^ \t]+/, "", p)
     r = substr(p, 4); dir = cdir; gd = ""; lost = pl; pc = cands
     for (;;) {
       sub(/^[ \t]+/, "", r)
@@ -297,21 +318,80 @@ BEGIN {
 }')
 [ -n "$PUSHES" ] || exit 0
 
-CMDS=$(cut -d $'\034' -f1 <<<"$PUSHES")
-
-# Check if pushing to main or master explicitly (with optional flags before remote, and refspec support)
-# Blocks: git push origin main, git push -u origin main, git push --set-upstream origin main, git push origin HEAD:main
+# Judge the refspecs of each push (#5129). An option that takes its value as the next word is skipped with it. The first
+# word left is the remote; the others are refspecs, `[+]<src>[:<dst>]`, and the destination is the part after `:` (or the
+# whole word). A destination of main or master blocks at once. A push with no refspec, or a destination of HEAD or `@`,
+# lands on the branch of the dir it runs in, so it goes to the branch check below. A lone word `main` blocks too (a remote
+# of that name is rare, and `git push main` used to be blocked).
+# Blocks: git push origin main, git push -u origin master, git push origin HEAD:main, git push origin main:main
 # Allows: git push origin main:feature (pushing main TO a non-main refspec)
-MAIN_PUSHES="$(grep -E '\bgit\s+push\b.*\b(main|master)\b' <<<"$CMDS" || true)"
-if [ -n "$MAIN_PUSHES" ] && grep -qvE '\bgit\s+push\b.*\b(main|master)\s*:' <<<"$MAIN_PUSHES"; then
-  echo "BLOCKED: Pushing directly to main/master is not allowed." >&2
-  echo "Suggestion: Create a feature branch and open a pull request instead." >&2
-  exit 2
-fi
+# `git push --tags` with no refspec pushes tags only, so it is allowed on main (#5171).
+# push_judge <push command>: sets PUSH_MAIN (a refspec names main or master) and PUSH_HEAD (the push lands on the dir's branch)
+push_judge() {
+  PUSH_MAIN=0; PUSH_HEAD=0
+  local -a W=(); local pos=0 w d skip=0 tags=0 odd=0 opt rest="${1#git push}" name
+  read -r -a W <<<"$rest"
+  for w in "${W[@]+"${W[@]}"}"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$w" in
+      # A dash word other than these leaves `--tags` no tags-only allow (git takes any unambiguous prefix of an option,
+      # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
+      --tags) tags=1; continue ;;
+      -q | --quiet | -v | --verbose | --porcelain | --dry-run | -n) continue ;;
+      --*=*) odd=1; continue ;;
+      -o) odd=1; skip=1; continue ;;
+      -*) odd=1 ;;
+    esac
+    # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
+    # attached value (`-ofoo`) takes no next word.
+    if [[ $w =~ ^-[vqnfdu46]*o$ ]]; then skip=1; continue; fi
+    case "$w" in
+      --*)
+        name="${w#--}"
+        # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
+        # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
+        # long options that take a value as the next word are matched by any prefix of two or more characters.
+        if [ "${#name}" -ge 2 ]; then
+          for opt in repo push-option receive-pack exec recurse-submodules; do
+            [[ $opt == "$name"* ]] && skip=1
+          done
+        fi
+        # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
+        if [ "${#name}" -ge 2 ]; then [[ all == "$name"* ]] && PUSH_MAIN=1; fi
+        if [ "${#name}" -ge 1 ]; then
+          [[ branches == "$name"* ]] && PUSH_MAIN=1
+          [[ mirror == "$name"* ]] && PUSH_MAIN=1
+        fi
+        continue ;;
+      -*) continue ;;
+    esac
+    pos=$((pos + 1))
+    w="${w#+}"
+    # The matching refspec `:` (or `+:`) pushes every branch that has a same-named remote branch, main included.
+    if [ "$w" = ":" ]; then PUSH_MAIN=1; continue; fi
+    if [ "$pos" = 1 ]; then
+      case "$w" in main | master) PUSH_MAIN=1 ;; esac
+      continue
+    fi
+    case "$w" in *:*) d="${w#*:}" ;; *) d="$w" ;; esac
+    # git reads `heads/main` and `refs/heads/main` as the same ref.
+    d="${d#refs/}"
+    case "$d" in
+      # A glob can match main: block it, except under tags/.
+      tags/*) continue ;;
+      *"*"*) PUSH_MAIN=1 ;;
+    esac
+    d="${d#heads/}"
+    case "$d" in
+      main | master) PUSH_MAIN=1 ;;
+      HEAD | @ | "") PUSH_HEAD=1 ;;
+    esac
+  done
+  if [ "$pos" -le 1 ] && { [ "$tags" = 0 ] || [ "$odd" = 1 ]; }; then PUSH_HEAD=1; fi
+}
 
-# Check if pushing with current branch being main/master (bare push without explicit non-main destination)
-# Handles: git push, git push origin, git push --tags, git push -u origin (each as its own command, so
-# `git push && echo done` counts)
+# The branch check: a push with no refspec, or one to HEAD, lands on the current branch (git push, git push origin,
+# git push --tags, git push -u origin HEAD; each as its own command, so `git push && echo done` counts).
 # The branch is the one of the directory the push runs in (see the order above), never just the hook's own.
 # resolve_dir <dir> <base>: sets RESOLVED. Empty is <base>; `~`, `$HOME` and `${HOME}` are expanded, alone or with a path;
 # a relative directory is read against <base>.
@@ -338,8 +418,13 @@ branch_of() {
   fi
 }
 while IFS=$'\034' read -r cmd dir gitdir named; do
-  if grep -qE '\bgit\s+push(\s+(-[a-zA-Z]|--[a-zA-Z-]+=?\S*)\s*)*\s*($|2>)' <<<"$cmd" || \
-     grep -qE '\bgit\s+push\s+(-\S+\s+(\S+\s+)?)*origin\s*($|2>)' <<<"$cmd"; then
+  push_judge "$cmd"
+  if [ "$PUSH_MAIN" = 1 ]; then
+    echo "BLOCKED: Pushing directly to main/master is not allowed." >&2
+    echo "Suggestion: Create a feature branch and open a pull request instead." >&2
+    exit 2
+  fi
+  if [ "$PUSH_HEAD" = 1 ]; then
     resolve_dir "$dir" "$BASE"; dir="$RESOLVED"
     # Note: "" in a non-git or unreadable directory: the branch check silently passes (known limitation)
     branch_of "$dir" "$gitdir"

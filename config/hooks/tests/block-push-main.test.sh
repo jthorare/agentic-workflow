@@ -6,6 +6,8 @@
 #    command, the payload's `.cwd`, then the hook's own directory. git's options before `push` don't hide the push.
 # 4. Review nits of #5005 (#5016): `popd`, `cd`'s flags and a bare `cd`, `$HOME` with no path, `--git-dir`,
 #    `--attr-source`, and what a variable the hook can't resolve does.
+# 5. #5129: HEAD and bare pushes, refspec destinations, bash -c / eval, a backslash in a word, redirects, an && at a
+#    line end, wrappers. Not covered (contrived, listed in the PR): a CDPATH-resolved cd, a symlink made in the same command.
 # Runs in a temp git repo; never touches $HOME.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -283,5 +285,142 @@ blocked_in "a comment with an apostrophe, then a push on the next line" "$MAIN_T
 blocked_in "a comment ending in a backslash, then a bare push" "$MAIN_TREE" '# note \'$'\n''git push'
 blocked_in "a # inside a word is not a comment" "$WT" 'echo a#b; git push origin main'
 allowed_in "a comment naming main after a feature push" "$WT" 'git push origin feat # never to main'
+
+# --- #5129: bypasses found in the reviews of #5084 (each exited 0 on a push of main) ---
+# 1. HEAD and a missing refspec mean the branch of the dir the push runs in.
+blocked_in "push -u origin HEAD on main" "$MAIN_TREE" "git push -u origin HEAD"
+blocked_in "push origin HEAD on main" "$MAIN_TREE" "git push origin HEAD"
+blocked_in "push -u origin HEAD in -C main tree" "$WT" "git -C $MAIN_TREE push -u origin HEAD"
+allowed_in "push -u origin HEAD on a feature branch" "$WT" "git push -u origin HEAD"
+allowed_in "push -u origin HEAD in -C worktree, hook on main" "$MAIN_TREE" "git -C $WT push -u origin HEAD"
+# 2. The destination of each refspec is judged: the part after `:`, or the whole word.
+blocked_in "main:main" "$WT" "git push origin main:main"
+blocked_in "main main:x" "$WT" "git push origin main main:x"
+# The next 4 rows already passed on main's hook before #5129's fix: regression rows, not proof of the fix.
+blocked_in "x:main after a feature refspec" "$WT" "git push origin feature:other feature:main"
+blocked_in "+HEAD:main (forced)" "$WT" "git push origin +HEAD:main"
+blocked_in "HEAD:refs/heads/main" "$WT" "git push origin HEAD:refs/heads/main"
+allowed_in "main:feature" "$WT" "git push origin main:feature"
+allowed_in "main:x main:y" "$WT" "git push origin main:x main:y"
+# 3. A shell started with -c, and eval, run the text after them.
+blocked_in "bash -c" "$WT" "bash -c 'git push origin main'"
+blocked_in "sh -c" "$WT" 'sh -c "git push origin main"'
+blocked_in "zsh -lc" "$WT" "zsh -lc 'git push origin main'"
+blocked_in "eval" "$WT" "eval git push origin main"
+blocked_in "bash -c bare push on main" "$MAIN_TREE" "bash -c 'git push'"
+allowed_in "bash -c feature push" "$WT" "bash -c 'git push origin feature'"
+allowed_in "eval feature push" "$WT" "eval git push origin feature"
+# 4. A backslash outside quotes is dropped and the next character kept.
+blocked_in "ma\\in" "$WT" 'git push origin HEAD:ma\in'
+blocked_in "m\\ain" "$WT" 'git push origin m\ain'
+# 5. A redirect does not hide a bare push.
+blocked_in "redirect to /dev/null" "$MAIN_TREE" "git push >/dev/null 2>&1"
+blocked_in "redirect to a file" "$MAIN_TREE" "git push > out.txt"
+blocked_in "&> redirect" "$MAIN_TREE" "git push &> out.txt"
+blocked_in ">> redirect after origin" "$MAIN_TREE" "git push origin >> out.txt"
+allowed_in "redirect, feature branch" "$WT" "git push >/dev/null 2>&1"
+# 6. An && or || or | at a line end carries to the next line.
+blocked_in "&& at a line end before cd" "$MAIN_TREE" "false &&"$'\n'"cd $WT"$'\n'"git push"
+# Regression row too (passed before the fix).
+blocked_in "|| at a line end before cd" "$MAIN_TREE" "false ||"$'\n'"cd $WT"$'\n'"git push"
+allowed_in "&& at a line end, cd holds" "$MAIN_TREE" "true &&"$'\n'"cd $WT &&"$'\n'"git push"
+# 7. Wrappers and a path to git; a push option on main.
+blocked_in "nice" "$MAIN_TREE" "nice git push"
+blocked_in "nice -n 5" "$MAIN_TREE" "nice -n 5 git push origin main"
+blocked_in "stdbuf -oL" "$MAIN_TREE" "stdbuf -oL git push"
+blocked_in "xargs" "$WT" "xargs git push origin main"
+blocked_in "/usr/bin/git" "$WT" "/usr/bin/git push origin main"
+blocked_in "bare push -o ci.skip on main" "$MAIN_TREE" "git push -o ci.skip"
+blocked_in "bare push --push-option X on main" "$MAIN_TREE" "git push --push-option ci.skip"
+allowed_in "nice, feature branch" "$WT" "nice git push"
+allowed_in "bare push -o ci.skip on a feature branch" "$WT" "git push -o ci.skip"
+
+# --- #5171: review nits of #5168 ---
+# --repo's value is skipped, never read as the remote: git's first positional word is the remote and overrides --repo,
+# so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The next word stays the remote.
+blocked_in "--repo origin feature, session on main (feature is the remote: a bare push)" "$MAIN_TREE" "git push --repo origin feature"
+blocked_in "--repo=origin feature, session on main (feature is the remote: a bare push)" "$MAIN_TREE" "git push --repo=origin feature"
+blocked_in "--repo=fork origin, session on main (origin overrides --repo)" "$MAIN_TREE" "git push --repo=fork origin"
+blocked_in "--repo origin main" "$WT" "git push --repo origin main"
+blocked_in "--repo origin, bare push on main" "$MAIN_TREE" "git push --repo origin"
+# A push option's value is skipped with it; a leading + and a remote word of main are read.
+blocked_in "-o ci.skip origin, bare push on main" "$MAIN_TREE" "git push -o ci.skip origin"
+blocked_in "+main (forced)" "$WT" "git push origin +main"
+blocked_in "remote word main" "$WT" "git push main"
+# An empty quoted word is a word: a bare push on a feature branch, and an empty remote before main.
+allowed_in 'push "" on a feature branch' "$WT" 'git push ""'
+blocked_in "push '' main" "$WT" "git push '' main"
+# Tags don't move main: --tags alone is allowed on main. A branch refspec or a bare --follow-tags (it also pushes the branch) stays blocked.
+allowed_in "--tags on main" "$MAIN_TREE" "git push --tags"
+allowed_in "origin --tags on main" "$MAIN_TREE" "git push origin --tags"
+blocked_in "--follow-tags with no refspec on main" "$MAIN_TREE" "git push --follow-tags"
+blocked_in "--tags origin main" "$WT" "git push --tags origin main"
+blocked_in "--tags origin HEAD on main" "$MAIN_TREE" "git push --tags origin HEAD"
+# A later flag can take the tags-only allow back: --no-tags undoes --tags, and --all, --branches and --mirror push branches too (review of #5182).
+blocked_in "--tags --no-tags on main (a bare push)" "$MAIN_TREE" "git push --tags --no-tags"
+blocked_in "--tags --no-tag origin on main" "$MAIN_TREE" "git push --tags --no-tag origin"
+blocked_in "--tags --all on main" "$MAIN_TREE" "git push --tags --all"
+blocked_in "--branches --tags on main" "$MAIN_TREE" "git push --branches --tags"
+blocked_in "--mirror --tags on main" "$MAIN_TREE" "git push --mirror --tags origin"
+
+# --- #5183: refspec and option forms that pushed main past the hook ---
+# 1. git reads a short destination `heads/main` as refs/heads/main.
+blocked_in "HEAD:heads/main" "$WT" "git push origin HEAD:heads/main"
+blocked_in "@:heads/main" "$WT" "git push origin @:heads/main"
+blocked_in "sha:heads/main" "$WT" "git push origin abc1234:heads/main"
+blocked_in "+HEAD:heads/master (forced)" "$WT" "git push origin +HEAD:heads/master"
+blocked_in "HEAD:refs/heads/main still" "$WT" "git push origin HEAD:refs/heads/main"
+allowed_in "HEAD:heads/feature" "$WT" "git push origin HEAD:heads/feature"
+# 2. A destination glob can match main: fail closed.
+blocked_in "glob refspec, quoted" "$WT" "git push origin 'refs/heads/*:refs/heads/*'"
+blocked_in "glob refspec, unquoted" "$WT" "git push origin refs/heads/*:refs/heads/*"
+blocked_in "glob refspec, forced" "$WT" "git push origin +refs/heads/*:refs/heads/*"
+blocked_in "glob refspec, with --tags" "$WT" "git push --tags origin 'refs/heads/*:refs/heads/*'"
+blocked_in "glob source only (m*)" "$MAIN_TREE" "git push origin 'refs/heads/m*'"
+blocked_in "glob destination m*" "$WT" "git push origin 'refs/heads/*:refs/heads/m*'"
+allowed_in "tags glob" "$WT" "git push origin 'refs/tags/*:refs/tags/*'"
+# 3. The matching refspec pushes every branch with a same-named remote branch.
+blocked_in "matching refspec ':'" "$WT" "git push origin :"
+blocked_in "matching refspec '+:'" "$WT" "git push origin +:"
+blocked_in "matching refspec after -u" "$WT" "git push -u origin :"
+# 4. --all, --branches and --mirror push every branch, from any dir.
+blocked_in "--all from a feature worktree" "$WT" "git push --all origin"
+blocked_in "--branches from a feature worktree" "$WT" "git push --branches origin"
+blocked_in "--mirror from a feature worktree" "$WT" "git push --mirror origin"
+blocked_in "--all after the remote" "$WT" "git push origin --all"
+blocked_in "--all prefix --al" "$WT" "git push --al origin"
+blocked_in "--branches prefix --bra" "$WT" "git push --bra origin"
+blocked_in "--mirror prefix --mirr" "$WT" "git push --mirr origin"
+# 5. git accepts an unambiguous option prefix, so only the exact flags of a tags-only push keep the allow.
+blocked_in "--rep --tags origin on main" "$MAIN_TREE" "git push --rep --tags origin"
+blocked_in "--tags --no-ta on main" "$MAIN_TREE" "git push --tags --no-ta"
+blocked_in "--tags --no-tag on main" "$MAIN_TREE" "git push --tags --no-tag"
+blocked_in "--tags -u on main" "$MAIN_TREE" "git push --tags -u"
+blocked_in "--tags --follow-tags on main" "$MAIN_TREE" "git push --tags --follow-tags"
+blocked_in "-qo --tags on main (--tags is the push-option value)" "$MAIN_TREE" "git push -qo --tags"
+blocked_in "--tags --force on main" "$MAIN_TREE" "git push --tags --force"
+allowed_in "--tags -q on main" "$MAIN_TREE" "git push --tags -q"
+allowed_in "--tags --quiet on main" "$MAIN_TREE" "git push --tags --quiet"
+allowed_in "-v --tags on main" "$MAIN_TREE" "git push -v --tags"
+allowed_in "--tags --dry-run on main" "$MAIN_TREE" "git push --tags --dry-run"
+allowed_in "--tags -n origin on main" "$MAIN_TREE" "git push --tags -n origin"
+allowed_in "--tags --porcelain on main" "$MAIN_TREE" "git push --tags --porcelain"
+
+# A long option that takes its value as the next word: the value is never the remote. Each row ends in a remote and has no
+# --tags, so only the value skip decides it (review of #5185).
+blocked_in "-o ci.skip origin (value skip)" "$MAIN_TREE" "git push -o ci.skip origin"
+blocked_in "--push-option ci.skip origin (value skip)" "$MAIN_TREE" "git push --push-option ci.skip origin"
+blocked_in "--push-o ci.skip origin (prefix)" "$MAIN_TREE" "git push --push-o ci.skip origin"
+blocked_in "--pu x origin (two-letter prefix)" "$MAIN_TREE" "git push --pu x origin"
+blocked_in "--receive-pack git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --receive-pack git-receive-pack origin"
+blocked_in "--exec git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --exec git-receive-pack origin"
+blocked_in "--ex git-receive-pack origin (two-letter prefix)" "$MAIN_TREE" "git push --ex git-receive-pack origin"
+blocked_in "--rep fork origin (value skip)" "$MAIN_TREE" "git push --rep fork origin"
+blocked_in "--repo fork origin (value skip)" "$MAIN_TREE" "git push --repo fork origin"
+blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "git push --recurse-submodules on-demand origin"
+
+# A bundled short flag that ends in `o` takes the next word; an attached value (`-ofoo`) takes none (review of #5185).
+blocked_in "-qo ci.skip origin (bundled o takes the next word)" "$MAIN_TREE" "git push -qo ci.skip origin"
+blocked_in "-ofoo origin HEAD:main (attached value, no next word)" "$WT" "git push -ofoo origin HEAD:main"
 
 [ "$fail" = 0 ] && echo "all passed" || exit 1
