@@ -192,5 +192,11 @@ for order in "3 18 25" "25 3 18"; do
   want "chain run 3, finding on s23's own line, call order $order" "$(chain "$C2" "$C3" "$saved3" "$order")" "3:s1 18:s16 25:s23"
 done
 
+# --- the call order never changes a pair (#5413): an entry an earlier call took stays pinned to the finding on its line ------
+# 10 sits on p10's line, so 13 is left with q12, 1 line away, and never takes r16, 3 lines away.
+for order in "13 10 8" "8 10 13" "10 8 13" "10 13 8"; do
+  want "pin on 10, call order $order" "$(CHAIN_ADDRESSED="" chain "$C1" "$C1" "p10=x@10 q12=x@12 r16=x@16 --addressed" "$order")" "8:a-x 10:p10 13:q12"
+done
+
 echo "finding-id-addressed: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
