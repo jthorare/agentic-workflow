@@ -23,9 +23,12 @@ One run turns a project into a status doc (the source of truth), one page per pe
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 source "$SHARED_DIR/repo-slug.sh"          # sets REPO_SLUG, AW_DIR
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/system-design"
+bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/build_prs.py scripts/build_share.py scripts/write_packet.py scripts/draw_diagrams.mjs scripts/tokens_to_css.py scripts/apply_doc_style.py scripts/build_page.py scripts/verify_page.mjs scripts/legibility.mjs || exit 3
 SD="$AW_DIR/system-design/<slug>"          # one folder per design = the packet (layout below)
 mkdir -p "$SD"/{prs,diagrams,mockups,shots,share}
 ```
+
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. A `No such file or directory` line for `require-scripts.sh` itself means the same thing: the toolkit is older. Stop: write nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 If the user names another deliverables folder (a notes vault, a docs dir), use it for `$SD` instead. Never write deliverables into the code repo unless asked.
 

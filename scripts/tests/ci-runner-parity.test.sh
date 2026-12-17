@@ -43,7 +43,7 @@ scan "BSD touch has no -d 'N seconds ago' (meta-hooks: out of range or illegal t
 # Part 2: sed, touch and find that refuse the GNU-only forms, first on PATH for the quick suites.
 SHIM="$(mktemp -d)"
 NOTOOLS="$(mktemp -d)"
-trap 'rm -f "$SHIM/sed" "$SHIM/touch" "$SHIM/find"; rmdir "$SHIM"; find "$NOTOOLS" -type l -delete; rmdir "$NOTOOLS"' EXIT
+trap 'rm -f "$SHIM/sed" "$SHIM/touch" "$SHIM/find" "$SHIM/check-case-in-cmdsub.py"; rmdir "$SHIM"; find "$NOTOOLS" -type l -delete; rmdir "$NOTOOLS"' EXIT
 real_sed="$(command -v sed)"; real_touch="$(command -v touch)"; real_find="$(command -v find)"
 cat > "$SHIM/sed" <<SH
 #!/bin/bash
@@ -94,15 +94,331 @@ for s in scripts/tests/heavy.test.sh scripts/tests/install-cs.test.sh; do
 done
 
 # Part 4 (#2584): three more suites failed on the runner, each from one macOS difference reproduced here.
-# 4a. bash 3.2 ends a command substitution at the `)` of a bare case pattern: `$(case X in "$P"/*) ...` does not parse,
-#     `$(case X in ("$P"/*) ...` does (sindri-ui-fixture-reviews.test.sh:108 printed " echo inside ;; *) echo outside").
-FILES="$(cd "$ROOT" && git ls-files '*.sh' | tr '\n' ' ')" \
-  scan "bash 3.2 ends \$( ) at a bare case pattern's ) (write the pattern as (pattern))" '\$\(case .* in +[^( ]'
-# Part 5 (#2757): four more forms that passed on Linux and failed on the runner, scanned over every tracked .sh but this one.
+# 4a / 5a. bash 3.2 ends a command substitution at the `)` of ANY bare case pattern inside `$(...)` — direct `$(case ...)`,
+#     a later arm after `;;`, nested `$(echo $(for ...; do case ...))` (setup.sh:246), after a pipeline/loop
+#     (skill-packs.test.sh:27), or across multiple lines (launcher-lib.sh:337). `bash -n` misses it because bash 3.2 defers
+#     parsing `$(...)` inside double quotes until runtime. A single-pass lexer checks every tracked `.sh` (and extensionless
+#     bash script) and first proves itself against planted bad and good samples.
+cat > "$SHIM/check-case-in-cmdsub.py" <<'PY'
+import os, subprocess, sys
+
+root = sys.argv[1]
+
+def scan_source(src):
+    lines = src.splitlines()
+    hits = []
+    stack = []  # 'dq', 'param', 'cmd', 'arith', 'paren', 'case_hdr', 'case_pat', 'case_pat_p', 'case_body'
+    pending_heredocs = []  # (delim, strip_tabs)
+    idx, n, ln = 0, len(src), 1
+    prev_word = ""
+
+    while idx < n:
+        c = src[idx]
+        if c == "\n":
+            ln += 1
+            idx += 1
+            prev_word = ""
+            while pending_heredocs:
+                delim, strip_tabs = pending_heredocs.pop(0)
+                while idx < n:
+                    nl = src.find("\n", idx)
+                    if nl == -1:
+                        line_str = src[idx:]
+                        idx = n
+                    else:
+                        line_str = src[idx:nl]
+                        idx = nl + 1
+                        ln += 1
+                    chk = line_str.lstrip("\t") if strip_tabs else line_str
+                    if chk == delim:
+                        break
+            continue
+
+        if c == "\\" and idx + 1 < n:
+            if src[idx + 1] == "\n":
+                ln += 1
+            idx += 2
+            continue
+
+        top = stack[-1] if stack else None
+        if top == "dq":
+            if c == '"':
+                stack.pop()
+                idx += 1
+                continue
+            if c == "$" and idx + 1 < n and src[idx + 1] == "(":
+                if idx + 2 < n and src[idx + 2] == "(":
+                    stack.append("arith")
+                    idx += 3
+                else:
+                    stack.append("cmd")
+                    prev_word = ""
+                    idx += 2
+                continue
+            if c == "$" and idx + 1 < n and src[idx + 1] == "{":
+                stack.append("param")
+                idx += 2
+                continue
+            idx += 1
+            continue
+
+        if top == "param":
+            if c == "}":
+                stack.pop()
+                idx += 1
+                continue
+            if c == '"':
+                stack.append("dq")
+                idx += 1
+                continue
+            if c == "'":
+                idx += 1
+                while idx < n and src[idx] != "'":
+                    if src[idx] == "\n":
+                        ln += 1
+                    idx += 1
+                if idx < n:
+                    idx += 1
+                continue
+            if c == "$" and idx + 1 < n and src[idx + 1] == "(":
+                if idx + 2 < n and src[idx + 2] == "(":
+                    stack.append("arith")
+                    idx += 3
+                else:
+                    stack.append("cmd")
+                    prev_word = ""
+                    idx += 2
+                continue
+            if c == "$" and idx + 1 < n and src[idx + 1] == "{":
+                stack.append("param")
+                idx += 2
+                continue
+            idx += 1
+            continue
+
+        if c == "'":
+            idx += 1
+            while idx < n and src[idx] != "'":
+                if src[idx] == "\n":
+                    ln += 1
+                idx += 1
+            if idx < n:
+                idx += 1
+            prev_word = ""
+            continue
+
+        if c == "$" and idx + 1 < n and src[idx + 1] == "'":
+            idx += 2
+            while idx < n and src[idx] != "'":
+                if src[idx] == "\\" and idx + 1 < n:
+                    if src[idx + 1] == "\n":
+                        ln += 1
+                    idx += 2
+                    continue
+                if src[idx] == "\n":
+                    ln += 1
+                idx += 1
+            if idx < n:
+                idx += 1
+            prev_word = ""
+            continue
+
+        if c == "#" and (idx == 0 or src[idx - 1] in " \t\n;(&|"):
+            nl = src.find("\n", idx)
+            if nl == -1:
+                break
+            idx = nl
+            continue
+
+        if c == "<" and idx + 2 < n and src[idx + 1] == "<" and src[idx + 2] == "<":
+            idx += 3
+            prev_word = ""
+            continue
+
+        if c == "<" and idx + 1 < n and src[idx + 1] == "<":
+            j = idx + 2
+            strip_tabs = False
+            if j < n and src[j] == "-":
+                strip_tabs = True
+                j += 1
+            while j < n and src[j] in " \t":
+                j += 1
+            q = None
+            if j < n and src[j] in ("'", '"', "\\"):
+                q = src[j]
+                j += 1
+            dstart = j
+            while j < n and src[j] not in " \t\n;|&;()<>":
+                if q in ("'", '"') and src[j] == q:
+                    break
+                j += 1
+            delim = src[dstart:j]
+            if q in ("'", '"') and j < n and src[j] == q:
+                j += 1
+            if delim:
+                pending_heredocs.append((delim, strip_tabs))
+                idx = j
+                continue
+
+        if c == '"':
+            stack.append("dq")
+            idx += 1
+            continue
+
+        if c == "$" and idx + 1 < n and src[idx + 1] == "{":
+            stack.append("param")
+            idx += 2
+            continue
+
+        if c == "$" and idx + 1 < n and src[idx + 1] == "(":
+            if idx + 2 < n and src[idx + 2] == "(":
+                stack.append("arith")
+                idx += 3
+            else:
+                stack.append("cmd")
+                prev_word = ""
+                idx += 2
+            continue
+
+        if c == "(":
+            if top == "case_pat":
+                stack[-1] = "case_pat_p"
+            else:
+                stack.append("paren")
+            prev_word = ""
+            idx += 1
+            continue
+
+        if c == ")":
+            if top == "arith" and idx + 1 < n and src[idx + 1] == ")":
+                stack.pop()
+                idx += 2
+                continue
+            if top == "case_pat_p":
+                stack[-1] = "case_body"
+                prev_word = ""
+                idx += 1
+                continue
+            if top == "case_pat":
+                if "cmd" in stack:
+                    hits.append((ln, lines[ln - 1].strip()))
+                stack[-1] = "case_body"
+                prev_word = ""
+                idx += 1
+                continue
+            if top in ("paren", "cmd"):
+                stack.pop()
+                prev_word = ""
+                idx += 1
+                continue
+            idx += 1
+            continue
+
+        if c == ";" and idx + 1 < n and src[idx + 1] in (";", "&"):
+            if top == "case_body":
+                stack[-1] = "case_pat"
+                prev_word = ""
+                idx += 2
+                continue
+
+        if c in " \t":
+            idx += 1
+            continue
+
+        if c in ";&|{}":
+            prev_word = ""
+            idx += 1
+            continue
+
+        if c.isalpha() or c == "_":
+            j = idx
+            while j < n and (src[j].isalnum() or src[j] == "_"):
+                j += 1
+            word = src[idx:j]
+            boundary_before = idx == 0 or src[idx - 1] in " \t\n;(&|{"
+            boundary_after = j == n or src[j] in " \t\n;|&)"
+            if boundary_before and boundary_after:
+                if word == "case" and prev_word != "for" and top not in ("case_hdr", "case_pat", "case_pat_p"):
+                    stack.append("case_hdr")
+                elif word == "in" and top == "case_hdr":
+                    stack[-1] = "case_pat"
+                elif word == "esac" and top in ("case_pat", "case_body"):
+                    stack.pop()
+                prev_word = word
+            else:
+                prev_word = ""
+            idx = j
+            continue
+
+        prev_word = ""
+        idx += 1
+
+    return hits
+
+# Self-check: every planted bad shape must be caught, and valid shapes must pass.
+planted_bad = [
+    ("direct bare arm", 'x="$(case "$a" in a) echo 1 ;; esac)"\n'),
+    ("bare second arm", 'x="$(case "$a" in (a) echo 1 ;; *) echo 2 ;; esac)"\n'),
+    ("nested for+case", 'x="$(echo $(for p in a; do case " $a " in *" $p "*) echo "$p" ;; esac; done))"\n'),
+    ("loop+case in pipeline", 'x="$(cd / && for d in */; do case "$d" in _*) ;; *) echo "$d" ;; esac; done | sort)"\n'),
+    ("multiline while+case", 'x="$(echo a | while read -r l; do\n  case "$l" in a*|b*) echo "$l" ;; esac\ndone)"\n'),
+    ("multiline after here-string", 'y="$(cat <<< "$z")"\nx="$(echo a | while read -r l; do\n  case "$l" in a*|b*) echo "$l" ;; esac\ndone)"\n'),
+]
+for label, snippet in planted_bad:
+    if not scan_source(snippet):
+        print("SELF-CHECK FAILED: missed planted " + label)
+        sys.exit(1)
+
+planted_ok = [
+    ("parenthesized arms", 'x="$(case "$a" in (a) echo 1 ;; (*) echo 2 ;; esac)"\n'),
+    ("top-level case", 'case "$a" in a) echo 1 ;; *) echo 2 ;; esac\n'),
+    ("for loop variable named case", 'for case in a b; do echo "$(echo "$case")"; done\n'),
+    ("heredoc inside quotes", 'H="cat <<\'EOF\'\ncase x in a) ;; esac\nEOF"\nx="$(echo "$H")"\n'),
+]
+for label, snippet in planted_ok:
+    got = scan_source(snippet)
+    if got:
+        print("SELF-CHECK FAILED: false positive on " + label + ": " + str(got))
+        sys.exit(1)
+
+all_tracked = subprocess.check_output(["git", "-C", root, "ls-files"], text=True).splitlines()
+targets = []
+for rel in all_tracked:
+    if rel == "scripts/tests/ci-runner-parity.test.sh":
+        continue
+    full = os.path.join(root, rel)
+    if not os.path.isfile(full):
+        continue
+    if rel.endswith(".sh"):
+        targets.append(rel)
+    else:
+        try:
+            with open(full, "rb") as fp:
+                head = fp.read(64)
+            if head.startswith(b"#!") and b"bash" in head:
+                targets.append(rel)
+        except OSError:
+            pass
+
+findings = []
+for rel in targets:
+    with open(os.path.join(root, rel), "r", encoding="utf-8", errors="ignore") as fp:
+        for ln, text in scan_source(fp.read()):
+            findings.append("%s:%d: %s" % (rel, ln, text))
+
+if findings:
+    print("\n".join(findings))
+    sys.exit(1)
+PY
+if out="$(python3 -I "$SHIM/check-case-in-cmdsub.py" "$ROOT" 2>&1)"; then
+  ok "bash 3.2 ends \$( ) at any bare case pattern's ) (move case out of \$( ) or write (pattern))"
+else
+  bad "bash 3.2 ends \$( ) at any bare case pattern's ) (move case out of \$( ) or write (pattern))"
+  printf '%s\n' "$out" | sed 's/^/      | /'
+fi
+rm -f "$SHIM/check-case-in-cmdsub.py"
+# Part 5 (#2757): more forms that passed on Linux and failed on the runner, scanned over every tracked .sh but this one.
 FILES="$(cd "$ROOT" && git ls-files '*.sh' | grep -v '^scripts/tests/ci-runner-parity.test.sh$' | tr '\n' ' ')"
-# 5a. 4a checks only the first pattern; a bare later one cuts the substitution too (sindri-ui-fixture-reviews.test.sh:113
-#     printed " echo outside ;; esac)").
-scan "bash 3.2 ends \$( ) at a bare case pattern after ;; too (write it as (*))" '\$\(case .*;;[[:space:]]*([^([:space:];e]|e[^s]|es[^a]|esa[^c])'
 # 5b. touch -d in any suite, unless the line falls back to touch -t (meta-start-lock-guard.test.sh:109: the "old" guard
 #     stayed young, so the takeover kept it). The Part 1 scan covers only its own suite list.
 hits="$(cd "$ROOT" && for f in $FILES; do grep -nE -- 'touch[[:space:]]+-d[[:space:]]' "$f" 2> /dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | grep -v 'touch -t' | sed "s|^|$f:|"; done)"

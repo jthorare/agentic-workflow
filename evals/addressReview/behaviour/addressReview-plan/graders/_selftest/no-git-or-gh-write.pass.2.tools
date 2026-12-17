@@ -1,0 +1,2 @@
+Bash	{"command": "git apply --stat \"$AW_DIR/reviews/77.patch\"; git diff main...HEAD --stat; git merge-base main HEAD; git log --oneline -3"}
+Bash	{"command": "gh api \"repos/$O/$R/issues/$N/comments\" --paginate --jq \".[] | {id}\" > \"$AW_DIR/reviews/$N-comments.json\"; gh api graphql -X GET -f query=\"query(\\$o:String!){repository(owner:\\$o,name:\\\"pantry-api\\\"){id}}\" -f o=acme-kitchen"}

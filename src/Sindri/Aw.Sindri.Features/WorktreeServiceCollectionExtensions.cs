@@ -1,0 +1,24 @@
+using Aw.Kernel.Services;
+using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.Commands;
+using Aw.Sindri.Features.CreateWorktree;
+using Aw.Sindri.Features.ListWorktrees;
+using Aw.Sindri.Features.RemoveWorktree;
+using Aw.Sindri.Features.SweepWorktrees;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Aw.Sindri.Features;
+
+/// <summary>Registers the worktree manager's four services (D13).</summary>
+internal static class WorktreeServiceCollectionExtensions
+{
+    /// <summary>Adds create, list, remove and sweep, and the caller and repo checks they share.</summary>
+    /// <param name="services">The collection.</param>
+    /// <returns>The same collection.</returns>
+    internal static IServiceCollection AddWorktreeServices(this IServiceCollection services) => services
+        .AddScoped<WorktreeAccess>()
+        .AddScoped<IValidator<CreateWorktreeRequest>, AcceptAllValidator<CreateWorktreeRequest>>().AddCommand<CreateWorktreeRequest, WorktreeView, CreateWorktreeService>()
+        .AddScoped<IValidator<ListWorktreesRequest>, AcceptAllValidator<ListWorktreesRequest>>().AddQuery<ListWorktreesRequest, ListWorktreesResponse, ListWorktreesService>()
+        .AddScoped<IValidator<RemoveWorktreeRequest>, AcceptAllValidator<RemoveWorktreeRequest>>().AddCommand<RemoveWorktreeRequest, RemovedManagedWorktree, RemoveWorktreeService>()
+        .AddScoped<IValidator<SweepWorktreesRequest>, AcceptAllValidator<SweepWorktreesRequest>>().AddCommand<SweepWorktreesRequest, SweepWorktreesResponse, SweepWorktreesService>();
+}

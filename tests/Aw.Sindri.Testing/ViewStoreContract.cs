@@ -33,6 +33,8 @@ public abstract class ViewStoreContract
     private const string HitHomeRow = "run:hit";
     private const string HitHomeEdge = "hit|blocks|other";
     private const string HitPr = "hit/repo#1";
+    private const string HitTree = "wt_000000000001";   // the worktree manager's id shape: 'wt_' and 12 hex
+    private const string MissTree = "wt_000000000002";
     private const string HitIssue = "ENG-1";
     private static readonly RepoName _hitRepoName = RepoName.From(HitRepo);
     private static readonly ProjectId _hitProject = ProjectId.From("prj_0" + new string('1', 25));
@@ -384,7 +386,7 @@ public abstract class ViewStoreContract
         {
             ViewNames.BoardCards => (await reader.Where<BoardCardRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
             ViewNames.SessionLinks => (await reader.Where<SessionLinkRow>(view, column, value, Token)).Value.Select(static r => r.Session.Value),
-            _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
+            _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => string.Equals(r.Id.Value, HitTree, StringComparison.Ordinal) ? "hit" : r.Id.Value),
         };
     }
 
@@ -408,8 +410,8 @@ public abstract class ViewStoreContract
         (ViewNames.BoardCards, "miss", new BoardCardRow(BoardCardId.From("miss"), BoardId.From("miss-board"), "Todo", "t", "ENG-2", "miss/repo#2", HandsOff: false, 1, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "hit", new SessionLinkRow(SessionId.From("hit"), _hitProject, HitIssue, HitPr, Card: null, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "miss", new SessionLinkRow(SessionId.From("miss"), ProjectId: null, "ENG-2", "miss/repo#2", Card: null, KnownInstants.Epoch)),
-        (ViewNames.Worktrees, "hit", new WorktreeRow(WorktreeId.From("hit"), HitRepo, "/w/hit", "b", Session: null, Card: null, HitPr, Reclaimable: true, KnownInstants.Epoch)),
-        (ViewNames.Worktrees, "miss", new WorktreeRow(WorktreeId.From("miss"), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
+        (ViewNames.Worktrees, HitTree, new WorktreeRow(WorktreeId.From(HitTree), HitRepo, "/w/hit", "b", Session: null, Card: null, HitPr, Reclaimable: true, KnownInstants.Epoch)),
+        (ViewNames.Worktrees, MissTree, new WorktreeRow(WorktreeId.From(MissTree), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
         ];
 
         public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees];

@@ -68,7 +68,7 @@ public sealed class WorktreeDoneDetachedTests : IDisposable
         var sweep = await Sweep("--path", onMain);
 
         Assert.True(Directory.Exists(onMain), sweep.Out);
-        Assert.Contains("detached, not a gate tree", sweep.Out, StringComparison.Ordinal);
+        Assert.Contains($"detached, not a gate tree: the owning lane runs worktree-sweep --path {onMain} --done", sweep.Out, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]
