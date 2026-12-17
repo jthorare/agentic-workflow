@@ -8,6 +8,9 @@
 # on an approval ask, and on PreToolUse and PostToolUse as the session's last tool.
 # Writes nothing when AW_FLEET_DISABLE=1 (a session the human wants unseen) or AW_JUDGE_CHILD is set (the toolkit's own claude -p).
 # Provider: AW_HOOK_PROVIDER (set by the Codex, Cursor and Antigravity adapters; unset or claude is Claude Code) -> the catalog's AgentId.
+# Codex: a payload with no transcript_path never creates a file. /side runs an ephemeral thread in the same process, with its own session id and
+# no transcript, and its newer file would hide the main session (#5419). 'codex exec --ephemeral' has none either, so it gets no file. An
+# existing file is still updated: adapters/codex.sh drops the path on Stop.
 # env: four names of the agent's own environment ride into the file when they pass their own pattern (boards spec D6): REX_BLOCK (the Rex
 # block the session runs in), AW_META_TEAM and AW_META_LANE (an aw-meta lane) and TERM_PROGRAM. Each has its own regex; a value that fails it is left out.
 # Bounded: no network and no CLI calls (macOS: a ps per ancestor step, to find the agent's pid and start time); one jq run, one mktemp, one mv.
@@ -180,6 +183,9 @@ elif [ -x /bin/ps ]; then
   done
 fi
 
+NEED_PATH=false
+if [ "$PROVIDER" = codex ] && [ ! -f "$FILE" ]; then NEED_PATH=true; fi
+
 NOW="${EPOCHREALTIME:-}"
 [ -n "$NOW" ] || NOW="$(date +%s)"
 
@@ -191,9 +197,10 @@ RX_BLOCK="${REX_BLOCK:-}"; TM_TEAM="${AW_META_TEAM:-}"; TM_LANE="${AW_META_LANE:
 [[ $TM_PROGRAM =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || TM_PROGRAM=""
 
 JSON="$(jq -c --arg sid "$SID" --arg provider "$PROVIDER" --arg event "$EVENT" --arg state "$STATE" --arg reason "$REASON" \
-  --argjson now "$NOW" --argjson pid "$PID" --argjson ticks "$TICKS" \
+  --argjson now "$NOW" --argjson pid "$PID" --argjson ticks "$TICKS" --argjson needPath "$NEED_PATH" \
   --arg rex "$RX_BLOCK" --arg team "$TM_TEAM" --arg lane "$TM_LANE" --arg term "$TM_PROGRAM" '
   select(.session_id == $sid and .hook_event_name == $event and (.cwd | type == "string" and length > 0))
+  | select(($needPath | not) or (.transcript_path | type == "string" and length > 0))
   | (($now * 1000) | floor) as $ms
   | (.tool_name // "") as $tool
   | ((($ms / 1000) | floor | strftime("%Y-%m-%dT%H:%M:%S")) + "." + (($ms % 1000) | tostring | ("000" + .) | .[-3:]) + "Z") as $at

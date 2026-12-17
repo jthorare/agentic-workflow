@@ -211,7 +211,7 @@
           ],
           "questions": [
             "Confirm 80% included-allotment soft cap before cross-provider fallback (agent default)?",
-            "Confirm per-repo active worktree cap of 12 before sweep warning (agent default)?"
+            "Show the sweep warning at 64 tracked worktrees per repo?"
           ]
         }
       ]
@@ -224,8 +224,8 @@
       "notes": "Leaves 20% interactive headroom on your primary subscription while unattended workflows shift to remaining included allotments."
     },
     {
-      "q": "Confirm active worktree cap of 12 per repo before warning with reclaimable merged worktrees?",
-      "options": ["Cap at 12 per repo (Recommended)", "Cap at 20 per repo"],
+      "q": "When should we show reclaimable merged worktrees for a repo?",
+      "options": ["At the cap of 64 (Recommended)", "Warn early at 20"],
       "notes": "Dirty or unpushed worktrees are never force-removed (SND-WT-004); only clean merged/closed ones sweep."
     }
   ],

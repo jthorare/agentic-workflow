@@ -29,12 +29,10 @@ public static partial class TmuxAllowlist
 
         var launch = list == TmuxList.Launch;
         var rest = args.Skip(1).ToArray();
-        var problem = args[0] switch
+        var problem = args[0].EndsWith("-buffer", StringComparison.Ordinal) ? Buffer(args[0], rest) : args[0] switch
         {
             "capture-pane" => CapturePane(rest),
             "send-keys" => SendKeys(rest),
-            "load-buffer" => rest is ["-b", "sindri-paste", "-"] ? null : "load-buffer takes only '-b sindri-paste -'",
-            "paste-buffer" => PasteBuffer(rest),
             "display-message" => DisplayMessage(rest),
             "list-clients" => Flags(rest, valued: ["-t", "-F"], bare: [], mustHave: ["-t"], target: "-t"),
             "list-panes" => ListPanes(rest, launch),
@@ -102,6 +100,15 @@ public static partial class TmuxAllowlist
 
     private static bool IsKey(string key) => _keys.Contains(key) || ModifiedKey.IsMatch(key);
 
+    // The three verbs that touch a buffer, on both lists, and only a buffer Sindri named. 'delete-buffer' with no name deletes the newest one, which can be the owner's.
+    private static string? Buffer(string verb, string[] rest) => verb switch
+    {
+        "load-buffer" => rest is ["-b", { } buffer, "-"] && TmuxPasteBuffer.IsName(buffer) ? null : "load-buffer takes only '-b sindri-paste-<12 hex> -'",
+        "delete-buffer" => rest is ["-b", { } used] && TmuxPasteBuffer.IsName(used) ? null : "delete-buffer takes only '-b sindri-paste-<12 hex>'",
+        "paste-buffer" => PasteBuffer(rest),
+        _ => $"'{verb}' is on no list",
+    };
+
     private static string? PasteBuffer(string[] args)
     {
         string? buffer = null;
@@ -123,7 +130,7 @@ public static partial class TmuxAllowlist
             }
         }
 
-        return buffer != "sindri-paste" ? "paste-buffer uses only the buffer sindri-paste" : target is null ? "paste-buffer needs -t" : Target(target);
+        return !TmuxPasteBuffer.IsName(buffer) ? "paste-buffer uses only a paste's own buffer, sindri-paste-<12 hex>" : target is null ? "paste-buffer needs -t" : Target(target);
     }
 
     private static string? DisplayMessage(string[] args) =>

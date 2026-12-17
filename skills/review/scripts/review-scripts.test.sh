@@ -135,6 +135,31 @@ printf 'A\ttests/App.Tests/RulesTests.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
 if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "an added test file must not add the duplication lens: $g5"; else ok; fi
 
+# Any other added file that can hold code counts too, whatever its extension, and so does a path git quotes (#5302).
+while IFS='|' read -r path want; do
+  printf 'A\t%s\n' "$path" > "$G/lock.files"
+  g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
+  got=no; if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then got=yes; fi
+  if [ "$got" = "$want" ]; then ok; else bad "an added $path starts the duplication lens: $got, want $want"; fi
+done <<'ROWS'
+src/Page.razor|yes
+src/Page.cshtml|yes
+src/View.axaml|yes
+src/index.mts|yes
+web/page.html|yes
+web/page.css|yes
+infra/main.tf|yes
+scripts/heavy|yes
+"src/caf\303\251.cs"|yes
+"docs/caf\303\251.md"|no
+"tests/caf\303\251.cs"|no
+"src/caf\303\251.json"|no
+src/App/app.json|no
+src/App/app.toml|no
+src/App/app.xml|no
+go.sum|no
+ROWS
+
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
 g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch")"
@@ -970,10 +995,45 @@ got="$(fid id src/bench/query.cs no-baseline --line 12 --other $gate_ids --run n
 if [ "$got" = query-no-baseline ]; then ok; else bad "query.cs with Step 7.3's --other list: got '$got', want 'query-no-baseline'"; fi
 rc=0; gs ids extra >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "gate-slug ids with an argument: exit $rc, want 2"; fi
-# The gates doc shows the same list: every slug of the script is in it.
+# The gates doc shows the same list: the same slugs under the same gates, in its "Problem slugs" table (#5302).
 GATES_DOC="$HERE/../../_shared/review-proof-gates.md"
-missing="$(gs list | cut -f2 | while read -r s; do grep -qF -- "\`$s\`" "$GATES_DOC" || echo "$s"; done)"
-if [ -z "$missing" ]; then ok; else bad "slugs missing from review-proof-gates.md: $(printf '%s' "$missing" | tr '\n' ' ')"; fi
+doc_slugs="$(awk -F' *[|] *' '/^## / { on = ($0 == "## Problem slugs") } on && $3 ~ /^`.*`$/ { gsub(/`/, "", $3); print tolower($2) "\t" $3 }' "$GATES_DOC")"
+if [ "$doc_slugs" = "$(gs list)" ]; then ok; else
+  bad "the slugs of review-proof-gates.md and gate-slug.sh differ:"; diff <(printf '%s\n' "$doc_slugs") <(gs list) | sed 's/^/    /' || true; fi
+
+# Every ```bash block of the two skills runs in its own shell, so it sets $AW_DIR (a line with repo-slug.sh, which sources it), $S and $R before
+# it uses them (#5302, PR #5436 round 1). An unset one reads "/reviews/...", and gate-evidence-aside.sh then exits 0 and moves nothing.
+unset_vars() { # file -> "<line of the block> <variable>" per variable a block uses before it sets it
+  awk '
+    function used(v) { return $0 ~ ("[$]([{]" v "[^A-Za-z0-9_]|" v "([^A-Za-z0-9_]|$))") }
+    /^[ ]*```/ { if (on) on = 0; else if ($0 ~ /^[ ]*```(bash|sh)[ ]*$/) { on = 1; start = NR; split("", set) } ; next }
+    !on || /^[ ]*#/ { next }
+    /repo-slug[.]sh/ { set["AW_DIR"] = 1 }
+    { n = split("AW_DIR S R", v, " ")
+      for (i = 1; i <= n; i++) {
+        if ($0 ~ ("(^|[ ;])" v[i] "=")) set[v[i]] = 1
+        if (!(v[i] in set) && used(v[i])) { print start, v[i]; set[v[i]] = 1 }
+      } }' "$1"
+}
+cat > "$D/blocks.md" <<'MD'
+```bash
+bash "$S/x.sh" "${R}/1.json" "$AW_DIR/reviews"
+```
+  ```bash
+  source "$SHARED_DIR/repo-slug.sh"
+  S=a; R="$AW_DIR/reviews"
+  bash "$S/x.sh" "$R" "$RC" "$SHARED_DIR"
+  ```
+```
+$AW_DIR in a text block
+```
+MD
+got="$(unset_vars "$D/blocks.md" | tr '\n' ',')"
+if [ "$got" = "1 AW_DIR,1 S,1 R," ]; then ok; else bad "unset_vars on the sample: got '$got', want '1 AW_DIR,1 S,1 R,'"; fi
+for f in "$HERE/../SKILL.md" "$HERE/../../addressReview/SKILL.md"; do
+  got="$(unset_vars "$f")"
+  if [ -z "$got" ]; then ok; else bad "$f: bash blocks that use a variable they don't set (line, variable): $(printf '%s' "$got" | tr '\n' ',')"; fi
+done
 
 done_=1
 echo "review-scripts: $passes passed, $fails failed"
