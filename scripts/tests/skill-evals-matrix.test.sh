@@ -93,9 +93,60 @@ plan 10 48; ledger; echo '{"case":"d01","provider":"codex","arm":"candidate","re
 check
 [ "$RC" -eq 1 ] && has "MATRIX-LEAK d01" <<<"$OUT" && ok "a discovery case in the evaluation ledger holds" || fail "leak (rc=$RC): $OUT"
 
+echo "rows outside the plan's cells"
+row() { jq -nc --arg case "$1" --arg prov "$2" --arg arm "$3" --argjson rep "$4" --arg out "$5" \
+  '{case: $case, provider: $prov, arm: $arm, repeat: $rep, model: "m-x", revision: "rev-1", cost_usd: 0.1, trace_digest: "sha256:x", outcome: $out, violations: []}' >>"$TMP/ledger.jsonl"; }
+plan 10 48; ledger; mutate 'if .case == "c01" and .arm == "candidate" then .outcome = "fail" else . end'; row c01 claude-code baseline 9 fail
+check
+[ "$RC" -eq 1 ] && has "MATRIX-NO-GAIN baseline 12 failures, candidate 12" <<<"$OUT" && has "MATRIX-UNKNOWN c01/claude-code/baseline/9" <<<"$OUT" \
+  && ok "a stray baseline fail past repeat 3 neither counts nor hides no gain" || fail "stray repeat (rc=$RC): $OUT"
+
+plan 10 48; ledger
+mutate 'if (.case == "c05" or (.case == "c06" and .repeat == 1)) and .provider == "cursor" and .arm == "candidate" then .outcome = "fail" else . end'
+row c02 cursor baseline 9 fail; row c03 cursor baseline 4 fail
+check
+[ "$RC" -eq 1 ] && has "MATRIX-REGRESSION cursor baseline 3 candidate 4" <<<"$OUT" && has "MATRIX-UNKNOWN c03/cursor/baseline/4" <<<"$OUT" \
+  && ok "two stray cursor baseline fails don't hide a cursor regression" || fail "hidden regression (rc=$RC): $OUT"
+
+plan 10 48; ledger; mutate 'if .case == "c04" and .provider == "codex" and .arm == "candidate" and .repeat == 1 then .repeat = "01" else . end'
+check
+[ "$RC" -eq 1 ] && has "MATRIX-MISSING c04/codex/candidate/1" <<<"$OUT" && has 'MATRIX-UNKNOWN c04/codex/candidate/"01"' <<<"$OUT" \
+  && ok "a string repeat is no cell and is named" || fail "string repeat (rc=$RC): $OUT"
+
+plan 10 48; ledger; mutate 'if .case == "c08" and .provider == "codex" and .arm == "candidate" and .repeat == 2 then .outcome = "PASS" else . end'
+check
+[ "$RC" -eq 1 ] && has 'MATRIX-OUTCOME c08/codex/candidate/2 "PASS"' <<<"$OUT" && ok "an outcome other than pass or fail holds" || fail "outcome (rc=$RC): $OUT"
+
+echo "budget bypass"
+plan 10 1 0
+set +e; OUT="$(bash "$SCRIPT" --matrix-plan "$TMP/plan.json" 2>&1)"; RC=$?; set -e
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID est_cost_per_run_usd" <<<"$OUT" && ok "a zero cost estimate is refused" || fail "zero est (rc=$RC): $OUT"
+
+plan 10 1; ledger; mutate 'if .case == "c09" and .repeat == 1 then del(.cost_usd) else . end'
+check
+[ "$RC" -eq 1 ] && has "MATRIX-COST c09/claude-code/baseline/1" <<<"$OUT" && ok "a row without cost_usd holds" || fail "no cost (rc=$RC): $OUT"
+
+plan 10 48; ledger; mutate 'if .case == "c09" and .provider == "codex" and .arm == "baseline" and .repeat == 1 then .cost_usd = -5 else . end'
+check
+[ "$RC" -eq 1 ] && has "MATRIX-COST c09/codex/baseline/1" <<<"$OUT" && ok "a negative cost holds" || fail "negative cost (rc=$RC): $OUT"
+
+echo "plan shape"
+plan 0 48
+set +e; OUT="$(bash "$SCRIPT" --matrix-plan "$TMP/plan.json" 2>&1)"; RC=$?; set -e
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID no evaluation cases" <<<"$OUT" && ok "a plan with no evaluation case is refused" || fail "0 cases (rc=$RC): $OUT"
+
+plan 10 48; jq '.repeats = 0' "$TMP/plan.json" >"$TMP/p2" && mv "$TMP/p2" "$TMP/plan.json"
+set +e; OUT="$(bash "$SCRIPT" --matrix-plan "$TMP/plan.json" 2>&1)"; RC=$?; set -e
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID repeats" <<<"$OUT" && ok "zero repeats is refused" || fail "0 repeats (rc=$RC): $OUT"
+check
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID repeats" <<<"$OUT" && ok "the check refuses the same bad plan" || fail "check 0 repeats (rc=$RC): $OUT"
+
 echo "usage"
 set +e; bash "$SCRIPT" --matrix-check "$TMP/plan.json" >/dev/null 2>&1; RC=$?; set -e
 [ "$RC" -eq 64 ] && ok "--matrix-check without a ledger is a usage error" || fail "usage rc=$RC"
+plan 10 48
+set +e; OUT="$(bash "$SCRIPT" --matrix-check "$TMP/plan.json" "$TMP/nope.jsonl" 2>&1)"; RC=$?; set -e
+[ "$RC" -eq 3 ] && has "not readable" <<<"$OUT" && ok "an unreadable ledger is an environment error, exit 3" || fail "unreadable ledger (rc=$RC): $OUT"
 
 echo ""
 echo "skill-evals-matrix: $PASS passed, $FAIL failed"
