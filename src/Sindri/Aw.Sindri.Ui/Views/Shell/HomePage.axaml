@@ -15,6 +15,11 @@
        home.html .phead) and a body. Running and With you, and Queued, are GET /queue's groups (U2: at most five rows, then
        "Show all N in Queue"; each group's own empty sentence, E-18); Needs you is the served list (U3'). The health strip is the status as labelled cells and opens Health. -->
   <UserControl.Styles>
+    <!-- Both shortcuts open Reviews on the same waiting count. Keep the standalone one when Decisions hides Todo,
+         or when its footer is still loading, shows an error or offers Connect GitHub. -->
+    <Style Selector="Button#ReviewsWaitingLink.no-reviews, Button#ReviewsWaitingLink.todo-shown.reviews-count">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <!-- The two focus regions of Home (todo spec D6, §3.3): the one with focus draws its edge in the accent colour and its heading in the link
          colour. The headings are 13 and 15 px, under the large-text size, so they need 4.5:1: Brush.Primary is 3.89:1 on Surface1, Brush.Link 5.3 (#4538). -->
     <Style Selector="Border.panel.region-focus">
@@ -145,7 +150,8 @@
         </Border>
 
         <!-- Review page spec §16 pick 5: one line under Needs you, not counted in it; it opens Reviews. -->
-        <Button x:Name="ReviewsWaitingLink" Classes="copy" HorizontalAlignment="Left" Click="OnOpenReviews" IsVisible="{Binding HasReviewsWaitingLine}"
+        <Button x:Name="ReviewsWaitingLink" Classes="copy" HorizontalAlignment="Left" Click="OnOpenReviews"
+                Classes.no-reviews="{Binding !HasReviewsWaitingLine}" Classes.todo-shown="{Binding IsTodoShown}" Classes.reviews-count="{Binding Elsewhere.HasReviewsCount}"
                 AutomationProperties.Name="{Binding ReviewsWaitingLine}">
           <TextBlock Classes="caption" Text="{Binding ReviewsWaitingLine}" />
         </Button>
