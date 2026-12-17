@@ -73,10 +73,10 @@ bounded_sync() {
   ( sleep "$secs" 2> /dev/null && _aw_kill_tree "$child" ) > /dev/null 2>&1 < /dev/null &
   wd=$!
   { wait "$child"; } 2> /dev/null || rc=$?
-  pkill -P "$wd" 2> /dev/null
   # Reaped here with stderr closed: the hook goes on after this, and bash 3.2 (macOS) prints the ended job's notice
-  # ("Terminated: 15 ( sleep ... )") on the hook's stderr wherever it reaps it later (#5193). TERM ends the subshell at once.
-  { kill "$wd"; wait "$wd"; } 2> /dev/null
+  # ("Terminated: 15 ( sleep ... )") on the hook's stderr wherever it reaps it later (#5193). The kill is a KILL, for the subshell
+  # and its sleep: when the host starts the hook with TERM ignored, both ignore TERM too, and `wait` would last the whole budget.
+  { _aw_kill_tree "$wd"; wait "$wd"; } 2> /dev/null
   return "$rc"
 }
 # Issue 4664: a session that has a problem feed file (problem-feed/<producer>/<session>.json) counts as one that has a guard file.
