@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Sindri.Infrastructure.Workflows;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -60,5 +62,35 @@ public sealed class RerunWalkTests
         Assert.Contains($"{rerun.Run.Value}/a", rig.Blocks.Log, StringComparer.Ordinal);
         Assert.Contains($"{rerun.Run.Value}/b", rig.Blocks.Log, StringComparer.Ordinal);
         Assert.True(JsonNode.Parse(run.Trigger)!["flag"]!.GetValue<bool>());   // the source trigger's fields stay at the top of the re-run's trigger
+    }
+
+    // #5218: the re-run of a test run is a test run too. The fake session has already ended well, so a re-run that went live would succeed, with one launch and two writes.
+    [Fact]
+    public async Task A_re_run_of_a_test_run_walks_its_steps_again_and_writes_and_launches_nothing()
+    {
+        var runtime = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("{}", Reason: null) };
+        runtime.End(new AgentSessionState(AgentSessionEnd.Exit, ExitCode: 0));
+        await using var rig = await GraphRig.StartAsync(runtime);
+        runtime.RunRows = rig.Runs;
+        var workflow = await rig.Define(GraphRig.Spec("unlimited",
+            [
+                GraphRig.Node("start", "manual"), GraphRig.Node("a", "echo"), GraphRig.Node("agent", "run_agent", config: new JsonObject { ["repo"] = "web", ["prompt"] = "check it" }),
+                GraphRig.Node("tell", "notify", config: new JsonObject { ["title"] = "Main gate red" }), GraphRig.Node("make", "create_item", config: new JsonObject { ["title"] = "Fix the drift" }),
+            ],
+            [GraphRig.Edge("start", "a"), GraphRig.Edge("a", "agent"), GraphRig.Edge("agent", "tell"), GraphRig.Edge("tell", "make")]));
+        var first = await rig.TriggerTest(workflow, WorkflowRunNumbers.TestFirst);
+        Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Final(first.RunId)).Status);
+
+        var rerun = await rig.Rerun(first.RunId, "agent");
+        var run = await rig.Final(rerun.Run);
+        var nodes = await rig.NodeStatuses(rerun.Run);
+
+        Assert.Empty(runtime.Launches);
+        Assert.Empty(rig.Ports.Notified);
+        Assert.Empty(rig.Ports.Created);
+        Assert.Equal(WorkflowRunMode.Test, run.Mode);
+        Assert.Equal(WorkflowRunStatus.Succeeded, run.Status);
+        Assert.Equal(["agent", "tell", "make"], rerun.Rerun);
+        Assert.All(rerun.Rerun, node => Assert.Equal(NodeRunStatus.Succeeded, nodes[node]));   // why: the steps did run, so nothing written is not nothing walked
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
@@ -81,6 +82,9 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>The simulated launch output of an agent-free test run.</summary>
     public string? AgentStandIn { get; init; }
 
+    /// <summary>Where the launch reads its run, as the real one does: a test run that may not start agents (<see cref="GraphTestWalk.StubAgent"/>) gets a stand-in output and no launch. Null launches for every run.</summary>
+    public IWorkflowRunStore? RunRows { get; set; }
+
     /// <summary>A 'run_skill' test run's stand-in output and its branches, answered instead of a launch (#4915); null launches a session.</summary>
     public (string Output, IReadOnlyList<string> Taken)? SkillStandIn { get; init; }
 
@@ -100,6 +104,11 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         if (AgentStandIn is { } output)
         {
             return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input, Timeout, TestOutput: output);
+        }
+
+        if (RunRows is { } runs && GraphTestWalk.StubAgent((await runs.Get(node.Run, cancellationToken).ConfigureAwait(false)).Value))
+        {
+            return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input, Timeout, TestOutput: "{}");
         }
 
         _launches.Enqueue(node);
