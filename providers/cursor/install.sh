@@ -132,8 +132,8 @@ cursor_install_agents() {
   echo "  cursor: lean agent types → $(cursor_agents_dir) (manifest: $manifest)"
 }
 
-# Cursor keeps user rules in the app's settings, not in a file, so the voice can't be written for it.
-# Skill runs still get it through the preamble.
+# Cursor keeps user rules in the app's settings, not in a file, so the voice and the worktree rule can't be written for it.
+# Skill runs still get both through the preamble.
 # The pasteable copy has the user's name filled in (aw_voice_name), so it's written under the state root.
 cursor_install_voice() {
   local out
@@ -141,6 +141,7 @@ cursor_install_voice() {
   aw_write_voice_copy "$(aw_voice_name "$out")"
   echo "  voice: Cursor has no global rules file; paste $out into"
   echo "         Cursor > Settings > Rules > User Rules once (skills read it on their own)"
+  echo "  worktree rule: paste $TOOLKIT_DIR/config/worktree-rule.md there too (skills read it through the preamble)"
 }
 
 cursor_install() {

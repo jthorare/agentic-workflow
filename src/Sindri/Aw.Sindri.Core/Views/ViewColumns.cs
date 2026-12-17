@@ -20,13 +20,18 @@ public static class ViewColumns
             return ["step", "instance"];
         }
 
+        if (BoardPath(view, column) is { } board)
+        {
+            return board;
+        }
+
         var name = column switch
         {
             ViewColumn.Item => "item",
             ViewColumn.State => "state",
             ViewColumn.Repo => "repo",
             ViewColumn.Kind => "kind",
-            ViewColumn.Reason or ViewColumn.Instance => null,
+            ViewColumn.Reason or ViewColumn.Instance or ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable => null,
             _ => null,
         };
         return name is null
@@ -43,4 +48,17 @@ public static class ViewColumns
                 _ => null,
             };
     }
+
+    // the views.db 0018 views (boards, session links, worktrees): each column's JSON property is its camel-case name
+    private static IReadOnlyList<string>? BoardPath(string view, ViewColumn column) => (view, column) switch
+    {
+        (ViewNames.BoardCards, ViewColumn.Board) => ["board"],
+        (ViewNames.BoardCards, ViewColumn.HandsOff) => ["handsOff"],
+        (ViewNames.BoardCards or ViewNames.SessionLinks or ViewNames.Worktrees, ViewColumn.PrimaryPr) => ["primaryPr"],
+        (ViewNames.BoardCards or ViewNames.SessionLinks, ViewColumn.IssueKey) => ["issueKey"],
+        (ViewNames.SessionLinks, ViewColumn.ProjectId) => ["projectId"],
+        (ViewNames.Worktrees, ViewColumn.Repo) => ["repo"],
+        (ViewNames.Worktrees, ViewColumn.Reclaimable) => ["reclaimable"],
+        _ => null,
+    };
 }

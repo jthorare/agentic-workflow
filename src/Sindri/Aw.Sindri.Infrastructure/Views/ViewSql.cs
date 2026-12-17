@@ -54,6 +54,10 @@ internal static class ViewSql
         [ViewNames.Todo] = new ViewTable("view_todo"),
         [ViewNames.HomeRows] = new ViewTable("view_home_rows", Columns(ViewNames.HomeRows)),
         [ViewNames.HomeLinks] = new ViewTable("view_home_links", Columns(ViewNames.HomeLinks)),
+        [ViewNames.Boards] = new ViewTable("view_boards"),
+        [ViewNames.BoardCards] = new ViewTable("view_board_cards", Columns(ViewNames.BoardCards)),
+        [ViewNames.SessionLinks] = new ViewTable("view_session_links", Columns(ViewNames.SessionLinks)),
+        [ViewNames.Worktrees] = new ViewTable("view_worktrees", Columns(ViewNames.Worktrees)),
     };
 
     /// <summary>The columns migrations 0003, 0004 and 0005 generate for <paramref name="view"/>: the ones <see cref="ViewColumns"/> maps, named after the column.</summary>

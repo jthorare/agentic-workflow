@@ -151,5 +151,17 @@ public static class EventCatalog
         new(EventTypes.WorkflowTriggerSkipped, Public: false, PublicPayload: null, "workflow.trigger.skipped:<workflow>:<deliveryKey>:<reason>"),
         new(EventTypes.CatchUpCapped, Public: false, PublicPayload: null, "catchup.capped:<name>:<kind>:<atTicks>"),
         new(EventTypes.ViewsRebuilt, Public: false, PublicPayload: null, "views.rebuilt:<commandId>"),
+        new(EventTypes.BoardCreated, Public: true, typeof(BoardEventPublic), "board.created:<board>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardAdded, Public: true, typeof(BoardEventPublic), "board.card.added:<card>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardMoved, Public: true, typeof(BoardEventPublic), "board.card.moved:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardPrBound, Public: true, typeof(BoardEventPublic), "board.card.pr.bound:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardFlagsSet, Public: true, typeof(BoardEventPublic), "board.card.flags.set:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardRemoved, Public: true, typeof(BoardEventPublic), "board.card.removed:<card>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardPrClosed, Public: true, typeof(BoardEventPublic), "board.pr.closed:<owner/name#number>:<slot>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.SessionLinked, Public: true, typeof(BoardEventPublic), "session.linked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.SessionUnlinked, Public: true, typeof(BoardEventPublic), "session.unlinked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreeTracked, Public: true, typeof(BoardEventPublic), "worktree.tracked:<worktree>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreePrBound, Public: true, typeof(BoardEventPublic), "worktree.pr.bound:<worktree>:<ulid>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>") { Invalidates = [ApiViews.Boards] },
     ];
 }

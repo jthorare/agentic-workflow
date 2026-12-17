@@ -474,7 +474,7 @@ claude_install_agents() {
   echo "  claude: lean agent types → $(claude_agents_dir) (manifest: $manifest)"
 }
 
-claude_install_voice() { aw_retire_prism_block "$CLAUDE_DIR/CLAUDE.md"; aw_install_voice "$CLAUDE_DIR/CLAUDE.md"; }
+claude_install_voice() { aw_retire_prism_block "$CLAUDE_DIR/CLAUDE.md"; aw_install_voice "$CLAUDE_DIR/CLAUDE.md"; aw_install_worktree_rule "$CLAUDE_DIR/CLAUDE.md"; }
 
 # Full Claude install (skills, config, hooks, voice, MCP, plugins). Agents are opt-in
 # via `setup.sh --install-agents`.
