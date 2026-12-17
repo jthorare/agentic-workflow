@@ -164,8 +164,9 @@ Never drop every `[bot]` author. Review bots post real findings.
 2. **Merge by id.** Match each GitHub thread against every entry of the file, also the ones Step 4.1 left out for severity. A GitHub thread whose `thread_id` or `posted_comment_id` matches a local entry is one item. It keeps the local `id`, severity, `source` (Step 10's learnings read it), `fix_commit` and `body`. For a `source: review` entry that body is the full finding that /postReview posted. It gains the GitHub `thread_id` and `posted_comment_id`.
 3. **Addressed, still open.** A GitHub thread whose matching entry has `addressed: true` is one of five cases. First list the gate items that closed as `fixed` on evidence alone. They have no `fix_commit`, like a fix that a `readonly` run left uncommitted, and the script tells the two apart:
    ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
-   bash "$A/scripts/gate-items.sh" --evidence-only "$AW_DIR/reviews/{N}.json"   # one id per line
+   [ ! -f "$AW_DIR/reviews/{N}.json" ] || bash "$A/scripts/gate-items.sh" --evidence-only "$AW_DIR/reviews/{N}.json"   # one id per line
    ```
    Then take the first case that fits:
    - The script listed the entry's id. With `replied_at`, mark the item `resolve_only: true`. Without it, the reply call failed: mark the item `reply_pending: true`, with the text from `reply_body`. Never put it back on the list as work, and don't read `replied_by` here: that can be the reply of an earlier close.
@@ -206,14 +207,15 @@ The triage output is a JSON array of groups: `module`, `files`, `focus`, `rules`
 A gate item is a finding with a `gate` field: `proof`, `regression`, `sprawl` or `performance` (`$SHARED_DIR/review-proof-gates.md`). `/review` writes the field. List the gate items of the review file with the script, and take the ones on the work list:
 
 ```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
 bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$A" scripts/gate-items.sh scripts/gate-close.sh || exit 3
-bash "$A/scripts/gate-items.sh" "$AW_DIR/reviews/{N}.json"   # <id><TAB><gate> per gate item
+[ ! -f "$AW_DIR/reviews/{N}.json" ] || bash "$A/scripts/gate-items.sh" "$AW_DIR/reviews/{N}.json"   # <id><TAB><gate> per gate item
 ```
 
-Exit 3 means the toolkit checkout is older than this skill: stop and quote the lines it printed. Write the gate the script printed into the item's work list entry as `gate`, so the implementer and Step 7 read it from there.
+With no review file (a run on GitHub threads alone) there is no gate item, and the block prints nothing. Exit 3 means the toolkit checkout is older than this skill: stop and quote the lines it printed. Exit 2 means the script can't read the file or an entry's `gate`: stop and quote the line it printed, which names the entry. Write the gate the script printed into the item's work list entry as `gate`, so the implementer and Step 7 read it from there.
 
-Never pick a gate item by a word in its id, summary or body. A finding titled "Regression: parse() drops the 30s default" with no `gate` field is an ordinary finding and needs no evidence file. An older review file has no `gate` field: there the script lists the findings of the `proof-and-performance` lens. A GitHub comment is never a gate item.
+Never pick a gate item by a word in its id, summary or body. A finding titled "Regression: parse() drops the 30s default" with no `gate` field is an ordinary finding and needs no evidence file. An older review file has no `gate` field: there the script lists the findings of the `proof-and-performance` lens, the code-index duplicates, and a carried finding whose text says "performance gate", "regression gate" or "proof gate". A GitHub comment is never a gate item.
 
 A gate item is closed by evidence or by a reason a reader can check, never by a reply alone. Step 7 decides each one with `scripts/gate-close.sh`.
 
