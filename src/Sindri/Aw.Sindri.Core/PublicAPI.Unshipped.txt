@@ -26761,9 +26761,9 @@ static Aw.Sindri.Core.Worktrees.WorktreeAccess.MayTouch(Aw.Sindri.Core.Worktrees
 static Aw.Sindri.Core.Worktrees.WorktreeAccess.View(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Worktrees.WorktreeState! state) -> Aw.Sindri.Core.Worktrees.WorktreeView!
 static Aw.Sindri.Core.Worktrees.WorktreeView.operator !=(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeView.operator ==(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
-Aw.Sindri.Core.Worktrees.WorktreeView.Deconstruct(out Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, out string! Path, out string! Repo, out string! Branch, out string! Strategy, out bool Reclaimable, out bool Tracked, out bool Dirty, out bool Merged, out bool Missing, out string! Owner, out string? BaseCommit) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Deconstruct(out Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, out string! Path, out string! Repo, out string! Branch, out string! Strategy, out bool Reclaimable, out bool Tracked, out bool Dirty, out bool Merged, out bool Missing, out string! Owner, out string? BaseCommit, out long? DiskBytes, out string? PrState, out string? Session) -> void
 Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeId.get -> Aw.Sindri.Core.Ids.WorktreeId?
-Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeView(Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, string! Path, string! Repo, string! Branch, string! Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string! Owner, string? BaseCommit = null) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeView(Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, string! Path, string! Repo, string! Branch, string! Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string! Owner, string? BaseCommit = null, long? DiskBytes = null, string? PrState = null, string? Session = null) -> void
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
@@ -27092,3 +27092,14 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.Jso
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
+Aw.Sindri.Core.Worktrees.WorktreeView.DiskBytes.get -> long?
+Aw.Sindri.Core.Worktrees.WorktreeView.DiskBytes.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.PrState.get -> string?
+Aw.Sindri.Core.Worktrees.WorktreeView.PrState.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Session.get -> string?
+Aw.Sindri.Core.Worktrees.WorktreeView.Session.init -> void
+Aw.Sindri.Core.Worktrees.IWorktreeSizes
+Aw.Sindri.Core.Worktrees.IWorktreeSizes.Read(string! path) -> long?
+Aw.Sindri.Core.Worktrees.IWorktreeSizes.MeasureNext(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreePulls
+Aw.Sindri.Core.Worktrees.IWorktreePulls.States(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.WorktreeView!>! worktrees, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
