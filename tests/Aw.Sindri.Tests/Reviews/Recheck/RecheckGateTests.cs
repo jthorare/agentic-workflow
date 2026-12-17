@@ -88,6 +88,17 @@ public sealed class RecheckGateTests
         Assert.NotEqual(Decision().InputDigest, decisions.Records[^1].InputDigest, StringComparer.Ordinal);
     }
 
+    // Review of #5390 (scope a): records can land out of order, so each fenced record carries its generation
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_recorded_decision_carries_the_fence_generation()
+    {
+        var (_, _, decisions, gate, _) = Build();
+
+        _ = await gate.Append(Guard(), _target, Decision(), decisions, CancellationToken.None);
+
+        Assert.Equal(1L, Assert.Single(decisions.Records).Generation);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_stale_token_records_nothing()
     {

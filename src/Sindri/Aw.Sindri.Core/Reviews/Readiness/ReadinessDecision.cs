@@ -17,6 +17,8 @@ namespace Aw.Sindri.Core.Reviews.Readiness;
 /// <param name="ObservationDigest">The forge reading's digest.</param>
 /// <param name="BotVerdict">The review that carried the clean bot verdict, or null.</param>
 /// <param name="DecidedAt">When.</param>
+/// <param name="Generation">The recheck generation that recorded it (PR 14), or null for an unfenced read and every older line. Not
+/// part of <paramref name="InputDigest"/>: a reader orders fenced records by it, so a stalled older read landing late never wins.</param>
 public sealed record ReadinessDecision(
     string InputDigest,
     long RepoId,
@@ -30,4 +32,5 @@ public sealed record ReadinessDecision(
     IReadOnlyList<ReadinessHold> Holds,
     string ObservationDigest,
     BotVerdictEvidence? BotVerdict,
-    DateTimeOffset DecidedAt);
+    DateTimeOffset DecidedAt,
+    long? Generation = null);

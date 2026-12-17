@@ -27460,7 +27460,6 @@ Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.BotVerdict.get -> Aw.Sindri.C
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.BotVerdict.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.DecidedAt.get -> System.DateTimeOffset
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.DecidedAt.init -> void
-Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Deconstruct(out string! InputDigest, out long RepoId, out int Number, out string! BaseTip, out string? MergeBase, out string! Head, out string? DiffDigest, out int PolicyRevision, out bool Ready, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, out string! ObservationDigest, out Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, out System.DateTimeOffset DecidedAt) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.DiffDigest.get -> string?
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.DiffDigest.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Equals(Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision? other) -> bool
@@ -27478,7 +27477,6 @@ Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ObservationDigest.get -> stri
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ObservationDigest.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.PolicyRevision.get -> int
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.PolicyRevision.init -> void
-Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ReadinessDecision(string! InputDigest, long RepoId, int Number, string! BaseTip, string? MergeBase, string! Head, string? DiffDigest, int PolicyRevision, bool Ready, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, string! ObservationDigest, Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, System.DateTimeOffset DecidedAt) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Ready.get -> bool
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Ready.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.RepoId.get -> long
@@ -27844,3 +27842,8 @@ Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.get -> Aw.Kernel.Result<bo
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Recorded.init -> void
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckStep!
 Aw.Sindri.Core.Reviews.Recheck.RecheckAppend.Step.init -> void
+
+Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Deconstruct(out string! InputDigest, out long RepoId, out int Number, out string! BaseTip, out string? MergeBase, out string! Head, out string? DiffDigest, out int PolicyRevision, out bool Ready, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, out string! ObservationDigest, out Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, out System.DateTimeOffset DecidedAt, out long? Generation) -> void
+Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.get -> long?
+Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.Generation.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReadinessDecision.ReadinessDecision(string! InputDigest, long RepoId, int Number, string! BaseTip, string? MergeBase, string! Head, string? DiffDigest, int PolicyRevision, bool Ready, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReadinessHold!>! Holds, string! ObservationDigest, Aw.Sindri.Core.Reviews.Readiness.BotVerdictEvidence? BotVerdict, System.DateTimeOffset DecidedAt, long? Generation = null) -> void
