@@ -166,8 +166,8 @@ public sealed class SteeringMinerTests : IClassFixture<RoslynWarmup>
     public void A_batch_with_no_cut_count_never_reports_complete_coverage()
     {
         var known = Batch(3);
-        known["cut"] = 0;
         var unknown = Batch(3);
+        _ = unknown.Remove("cut");
 
         var whole = Rank([known]);
         var unsure = Rank([known, unknown]);
@@ -284,6 +284,7 @@ public sealed class SteeringMinerTests : IClassFixture<RoslynWarmup>
         ["turns"] = turns,
         ["labeled"] = turns,
         ["dropped"] = 0,
+        ["cut"] = 0,
         ["corrections"] = new JsonArray([.. rows.Select(static r => (JsonNode?)Row(r.Ref, r.Label, r.Mistake))]),
     };
 

@@ -89,6 +89,7 @@ Keep each batch's JSON under 60,000 bytes, counted as the engine writes it: a no
 
 - `truncated`: the turn cap cut older turns.
 - `cut`: turns that `shape` dropped, past 20 per batch or as bad rows.
+- `cutUnknown`: batches whose cut count was missing or unreadable. Any of them makes `complete` false: nobody knows those batches were read whole.
 - `dropped`: label rows that `keep` dropped.
 - `missing`: agents that gave no turn.
 - `complete`: true only when the cap, `shape` and the agents left nothing out.
