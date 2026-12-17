@@ -27349,3 +27349,6 @@ static Aw.Sindri.Core.DigestPlans.DigestPlan.Opened(Aw.Sindri.Core.DigestPlans.D
 static Aw.Sindri.Core.DigestPlans.DigestPlan.At(Aw.Sindri.Core.Digests.DigestRecord! last, Aw.Sindri.Core.DigestPlans.DigestMoment! moment, Aw.Sindri.Core.DigestPlans.DigestRuns! runs, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.DigestPlans.DigestOpen!>! open) -> Aw.Sindri.Core.Digests.DigestRecord!
 const Aw.Sindri.Core.Events.EventTypes.DigestDelivered = "digest.delivered" -> string!
 const Aw.Sindri.Core.Events.EventTypes.DigestMarked = "digest.marked" -> string!
+const Aw.Sindri.Core.Digests.DigestRecord.KeyPrefix = "digest:" -> string!
+Aw.Sindri.Core.Digests.DigestRecord.Key() -> string!
+static Aw.Sindri.Core.Digests.DigestSchedule.MachineZone(System.TimeProvider! clock) -> string!

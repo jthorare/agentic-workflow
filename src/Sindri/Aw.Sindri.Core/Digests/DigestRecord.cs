@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace Aw.Sindri.Core.Digests;
@@ -24,4 +25,12 @@ public sealed record DigestRecord(
     IReadOnlyList<string> Failing,
     IReadOnlyList<string> Recovered,
     IReadOnlyList<string> Known,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DailyDigest? Digest = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DailyDigest? Digest = null)
+{
+    /// <summary>The start of both events' idempotency key.</summary>
+    public const string KeyPrefix = "digest:";
+
+    /// <summary>The record's idempotency key: one per due time, and in time order as text, so the greatest key is the newest record.</summary>
+    /// <returns>'digest:' and the due time in UTC.</returns>
+    public string Key() => KeyPrefix + Due.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
+}

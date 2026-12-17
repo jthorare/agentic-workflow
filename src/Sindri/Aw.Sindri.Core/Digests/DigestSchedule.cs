@@ -65,6 +65,15 @@ public sealed class DigestSchedule
             : Invalid("digest.timezone", error);
     }
 
+    /// <summary>The machine's timezone as an IANA id, or UTC when it has none.</summary>
+    /// <param name="clock">The clock, which knows the machine's timezone.</param>
+    /// <returns>The id.</returns>
+    public static string MachineZone(TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        return clock.LocalTimeZone.HasIanaId ? clock.LocalTimeZone.Id : TimeZoneInfo.Utc.Id;
+    }
+
     /// <summary>The due time to deliver now.</summary>
     /// <param name="handled">The last due time that was delivered or had nothing to say.</param>
     /// <param name="now">The time now.</param>
