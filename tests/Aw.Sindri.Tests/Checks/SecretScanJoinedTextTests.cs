@@ -60,7 +60,7 @@ public sealed class SecretScanJoinedTextTests
     {
         IReadOnlyList<string> texts = ["\0\u0001", .. MadeUpKey.FileLines("RSA"), "\0"];
 
-        var found = SecretScan.Findings(Rule, MadeUpKey.Added("blob.bin", 1, texts), new RedactingSecretFinder(Redactor.Default));
+        var found = SecretScan.Findings(Rule, [.. MadeUpKey.Added("blob.bin", 1, texts).Select(static l => l with { InBinaryFile = true })], new RedactingSecretFinder(Redactor.Default));
 
         var finding = Assert.Single(found);
         Assert.Equal(2, finding.Line);
@@ -71,7 +71,7 @@ public sealed class SecretScanJoinedTextTests
     {
         IReadOnlyList<string> texts = ["\0\u0001", string.Join(' ', MadeUpKey.FileLines("RSA")), MadeUpKey.BodyLine(4), "\0"];
 
-        var found = SecretScan.Findings(Rule, MadeUpKey.Added("blob.bin", 1, texts), new RedactingSecretFinder(Redactor.Default));
+        var found = SecretScan.Findings(Rule, [.. MadeUpKey.Added("blob.bin", 1, texts).Select(static l => l with { InBinaryFile = true })], new RedactingSecretFinder(Redactor.Default));
 
         var finding = Assert.Single(found);
         Assert.Equal(2, finding.Line);
