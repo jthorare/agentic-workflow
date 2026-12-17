@@ -8,12 +8,13 @@ using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.Scrub;
 
-/// <summary>'sindri scrub' (cutover spec §6.2): redacts a text through the text scrubber (Aw.Redaction), scans the added lines of the staged diff, or installs the pre-commit hook.</summary>
+/// <summary>'sindri scrub' (cutover spec §6.2): redacts a text through the text scrubber (Aw.Redaction), scans the added lines of the staged diff or of a push's commits, or installs the pre-commit hook.</summary>
 /// <param name="scrubber">Recognises and redacts secrets.</param>
 /// <param name="finder">Names the rule and value of each secret on a staged line.</param>
 /// <param name="git">The staged diff.</param>
 /// <param name="installer">Writes the hook.</param>
-internal sealed class ScrubService(ITextScrubber scrubber, ISecretFinder finder, IPreCommitGit git, IPreCommitInstaller installer) : IService<ScrubRequest, ScrubResponse>
+/// <param name="pushedScan">Scans the commits of a push.</param>
+internal sealed class ScrubService(ITextScrubber scrubber, ISecretFinder finder, IPreCommitGit git, IPreCommitInstaller installer, PushedScan pushedScan) : IService<ScrubRequest, ScrubResponse>
 {
     public async ValueTask<Result<ScrubResponse>> Handle(ScrubRequest request, CancellationToken cancellationToken)
     {
@@ -23,6 +24,7 @@ internal sealed class ScrubService(ITextScrubber scrubber, ISecretFinder finder,
             ScrubMode.Stdin => new ScrubResponse(scrubber.Scrub(request.Text)),
             ScrubMode.Staged => await Staged(request, cancellationToken).ConfigureAwait(false),
             ScrubMode.InstallPreCommit => await Install(request, cancellationToken).ConfigureAwait(false),
+            ScrubMode.Pushed => await pushedScan.Run(request.Repo, request.Pushed ?? [], cancellationToken).ConfigureAwait(false),
             _ => throw new ArgumentOutOfRangeException(nameof(request)),
         };
     }
