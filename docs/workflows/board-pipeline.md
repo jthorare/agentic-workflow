@@ -33,7 +33,9 @@ Use the stored card ID and current numeric version. Copy the original acceptance
 sindri wf run app-plan --payload '{"cardId":"crd-1","version":2,"revision":"brief-v3","spec":"A stale tab must never erase an unrelated field saved in another tab."}'
 ```
 
-The card must have an issue key. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed. A one-day timeout has no build edge. The workflow reads the card again before building. A version change, a different binding or hands-off stops it. If an external source changes without a card update, stop and start again with the accepted brief. There is no automatic cancellation after launch.
+The card must have an issue key. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed. A one-day timeout has no build edge.
+
+The workflow reads the card again before building. A version change, a different binding or hands-off stops it. If an external source changes without a card update, stop and start again with the accepted brief. There is no automatic cancellation after launch.
 
 The implementation agent commits in its assigned worktree. The second agent checks that commit independently. Read the report for missing objects or missing tests. This review does not set a GitHub check. Require a fresh final-diff review, explicit current bot clearance, resolved threads, successful required checks and accessible evidence before handoff. A tool failure keeps the decision open.
 

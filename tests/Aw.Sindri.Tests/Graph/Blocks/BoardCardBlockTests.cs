@@ -20,7 +20,7 @@ public sealed class BoardCardBlockTests
     {
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Private", ["Todo", "Done"], "owner/app"));
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Private", "ENG-123", PrimaryPr: null));
-        var block = new BoardCardBlock(_h.Views);
+        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress);
         var context = BlockFakes.Context(new JsonObject { ["cardId"] = _card.Value });
         var initial = await block.Execute(context, Token);
         Assert.Null(initial.Value.Outputs["snapshot"]!["primaryPr"]);
@@ -39,12 +39,42 @@ public sealed class BoardCardBlockTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_committed_pause_must_be_projected_before_the_card_can_be_returned(bool catchUp)
+    {
+        var slice = _h.Slice;
+        var lease = await slice.HoldLease();
+        var created = new BoardCreated(_board, "Work", ["Todo"], Repo: null);
+        var added = new BoardCardAdded(_card, _board, "Todo", "Private", IssueKey: null, PrimaryPr: null);
+        var paused = new BoardCardFlagsSet(_card, HandsOff: true, Version: 2);
+        _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardCreated, created, "board"), lease, Token)).Value;
+        _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardCardAdded, added, "card"), lease, Token)).Value;
+        await _h.Apply((await slice.Store.ReadAfter(0, 2, Token)).Value);
+        _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardCardFlagsSet, paused, "pause"), lease, Token)).Value;
+
+        var block = new BoardCardBlock(_h.Views, slice.Store, _h.Progress);
+        var pending = block.Execute(BlockFakes.Context(new JsonObject { ["cardId"] = _card.Value }), Token).AsTask();
+        Assert.False(pending.IsCompleted);
+        if (catchUp)
+        {
+            await _h.Apply((await slice.Store.ReadAfter(2, 1, Token)).Value);
+            Assert.True((await pending).Value.Outputs["handsOff"]!.GetValue<bool>());
+        }
+        else
+        {
+            slice.Clock.Advance(TimeSpan.FromSeconds(3));
+            Assert.Equal("SND-API-011", (await pending).Error.Code);
+        }
+    }
+
     [Fact]
     public async Task A_rebuild_refuses_even_a_card_still_present_in_the_store()
     {
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Work", ["Todo"], Repo: null));
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Private", IssueKey: null, PrimaryPr: null));
-        var block = new BoardCardBlock(_h.Views);
+        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress);
         var context = BlockFakes.Context(new JsonObject { ["cardId"] = _card.Value });
         var before = await block.Execute(context, Token);
         Assert.Null(before.Value.Outputs["boardRepo"]);
@@ -58,7 +88,7 @@ public sealed class BoardCardBlockTests
     [Fact]
     public async Task Invalid_unknown_or_orphaned_cards_stop_the_step()
     {
-        var block = new BoardCardBlock(_h.Views);
+        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress);
         Assert.Empty(block.CheckConfig(new JsonObject { ["cardId"] = "{{start.payload.cardId}}" }));
         Assert.NotEmpty(block.CheckConfig(new JsonObject { ["cardId"] = "../invalid" }));
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Private", IssueKey: null, PrimaryPr: null));

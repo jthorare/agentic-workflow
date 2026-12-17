@@ -2,13 +2,16 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>Reads a stored card and its board at execution time, without handing free-form titles to later steps.</summary>
 /// <param name="views">The board and card projections.</param>
-public sealed class BoardCardBlock(IViewReader views) : IGraphBlock
+/// <param name="ledger">The durable head, including changes the projector has not seen.</param>
+/// <param name="progress">Waits for the projector to reach that head.</param>
+public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IProjectorStatus progress) : IGraphBlock
 {
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -63,13 +66,34 @@ public sealed class BoardCardBlock(IViewReader views) : IGraphBlock
             return SindriErrors.GraphBlockFailed.With("board_card needs a valid cardId");
         }
 
+        var ready = await Ready(cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await Read(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Sample once. Waiting for a moving head can starve a busy workflow, but the projector's cached head can miss a pause.
+    private async ValueTask<Result<Unit>> Ready(CancellationToken cancellationToken)
+    {
+        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
+        if (head.IsError)
+        {
+            return head.Error;
+        }
+
+        var reached = await progress.WaitFor(head.Value, TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+        if (reached.IsError)
+        {
+            return reached.Error;
+        }
+
         var state = await views.State(cancellationToken).ConfigureAwait(false);
         if (state.IsError || state.Value is not { Rebuilding: false, StalledAt: null })
         {
             return state.IsError ? state.Error : SindriErrors.GraphBlockFailed.With("Board views are missing, rebuilding or stalled");
         }
 
-        return await Read(id, cancellationToken).ConfigureAwait(false);
+        return state.Value.Cursor < head.Value
+            ? SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head")
+            : Unit.Value;
     }
 
     private async ValueTask<Result<BlockResult>> Read(BoardCardId id, CancellationToken cancellationToken)

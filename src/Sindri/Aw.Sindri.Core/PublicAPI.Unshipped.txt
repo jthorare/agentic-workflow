@@ -26818,6 +26818,6 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Execute(Aw.Sindri.Core.Graph.Blocks.B
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.IsTrigger.get -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
-Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!

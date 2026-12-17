@@ -36,11 +36,11 @@ internal static partial class BoardPipeline
     private const string Stage =
         "task = request[\"stage\"]?.GetValue<string>() switch\n" +
         "{\n" +
-        "    \"scope\" => \"Map the problem to code, data and measurable examples. Produce a PRD with goals, non-goals, uncertain signals and questions.\",\n" +
-        "    \"tdd\" => \"Write the technical design against the approved PRD. Trace each goal to a shared owner, boundary tests and deployment order.\",\n" +
-        "    \"design\" => \"Check the technical design against existing systems. Describe integration boundaries, failure modes, rollout and recovery.\",\n" +
-        "    \"tickets\" => \"Produce ordered issue drafts with dependencies, owning files, acceptance criteria and proof per ticket. Flag uncovered requirements.\",\n" +
-        "    \"alpha\" => \"Exercise the integrated product against the original goals and approved amendments. Report observed vs expected outcomes and missing evidence.\",\n" +
+        "    \"scope\" => \"scope\",\n" +
+        "    \"tdd\" => \"tdd\",\n" +
+        "    \"design\" => \"design\",\n" +
+        "    \"tickets\" => \"tickets\",\n" +
+        "    \"alpha\" => \"alpha\",\n" +
         "    _ => throw new InvalidOperationException(\"Unknown stage\")\n" +
         "};\n" +
         "if (request[\"stage\"]?.GetValue<string>() != \"scope\" && string.IsNullOrWhiteSpace(request[\"prior\"]?.GetValue<string>()))\n" +
@@ -49,7 +49,7 @@ internal static partial class BoardPipeline
     private const string Planning =
         "if (string.IsNullOrWhiteSpace(card[\"issueKey\"]?.GetValue<string>()))\n" +
         "    throw new InvalidOperationException(\"Bind a tracker issue before planning\");\n" +
-        "task = \"Plan only. Compare the issue with the original spec, locate existing logic and propose tests, implementation, migration and rollback. Do not implement.\";";
+        "task = \"plan\";";
 
     private const string Feedback =
         "var pr = card[\"primaryPr\"]?.GetValue<string>();\n" +
@@ -63,19 +63,19 @@ internal static partial class BoardPipeline
         "var sender = request[\"sender\"]?.GetValue<string>();\n" +
         "var action = kind switch\n" +
         "{\n" +
-        "    \"ci\" when request[\"conclusion\"]?.GetValue<string>() is \"failure\" or \"timed_out\" or \"action_required\" => \"Reproduce the failed check and isolate the smallest correction.\",\n" +
-        "    \"conflict\" => \"Identify conflicting changes, lost behavior and safe resolution order.\",\n" +
-        "    \"queue\" => \"Diagnose why the PR left the merge queue. Report the next check or owner.\",\n" +
-        "    \"merged\" => \"Compare the merged diff with findings. Separate fixed, deferred, rejected and unknown. Propose a regression fixture for repeated misses.\",\n" +
+        "    \"ci\" when request[\"conclusion\"]?.GetValue<string>() is \"failure\" or \"timed_out\" or \"action_required\" => \"ci\",\n" +
+        "    \"conflict\" => \"conflict\",\n" +
+        "    \"queue\" => \"queue\",\n" +
+        "    \"merged\" => \"merged\",\n" +
         "    \"review\" when !string.IsNullOrWhiteSpace(body) && !string.IsNullOrWhiteSpace(sender) && !string.IsNullOrWhiteSpace(author)\n" +
         "        && !string.Equals(sender, author, StringComparison.OrdinalIgnoreCase)\n" +
         "        && (request[\"actorType\"]?.GetValue<string>() == \"User\" ||\n" +
         "            (request[\"actorType\"]?.GetValue<string>() == \"Bot\" && string.Equals(sender, \"cursor[bot]\", StringComparison.OrdinalIgnoreCase) && request[\"inline\"]?.GetValue<bool>() == true))\n" +
-        "        => \"Verify the finding against current code and propose the smallest fix and failing regression test.\",\n" +
+        "        => \"review\",\n" +
         "    _ => null\n" +
         "};\n" +
         "if (action is null) return new JsonObject { [\"act\"] = false };\n" +
-        "task = \"Inspect the supplied head with git. Stop if missing or superseded. Do not edit the PR. \" + action;";
+        "task = action;";
 
     private static string Route(string kind)
     {

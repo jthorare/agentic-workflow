@@ -28,6 +28,8 @@ public static class GraphTestBindings
     {
         typeof(TimeProvider),
         typeof(Views.IViewReader),
+        typeof(Views.IProjectorStatus),
+        typeof(Ledger.ILedgerReader),
         typeof(ICodeRunPort),
         typeof(IGraphResultPort),
         typeof(IForEachLimitSource),

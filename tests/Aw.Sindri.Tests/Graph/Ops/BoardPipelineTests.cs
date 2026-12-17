@@ -60,7 +60,9 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         request["repo"] = "elsewhere";
         var output = Read(Route(Project, Card, request));
         Assert.Equal("profile-app", output["repo"]!.GetValue<string>());
-        Assert.Contains(expected, output["task"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(stage, output["task"]!.GetValue<string>());
+        var prompt = GraphTemplates.Find(Project)!.Spec.Nodes.Single(static node => node.Id.Value == "work").Config["prompt"]!.GetValue<string>();
+        Assert.Contains(expected, prompt, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -117,6 +119,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         var spec = GraphTemplates.Find(Plan)!.Spec;
         _ = Assert.Single(spec.Edges, static edge => edge.From.Value == "decision" && edge.Output == "answered");
         Assert.DoesNotContain(spec.Edges, static edge => edge.Output == "timeout");
+        Assert.Equal("decision.answer != \"stop\"", spec.Nodes.Single(static node => node.Id.Value == "continue_plan").Config["when"]!.GetValue<string>());
         Assert.Equal("verify", Assert.Single(spec.Edges, static edge => edge.To.Value == "build").From.Value);
     }
 
