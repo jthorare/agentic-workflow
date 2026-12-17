@@ -24,6 +24,7 @@ public static class ReadinessHolds
         ["REVIEW-RECEIPT-UNAVAILABLE"] = ("lane", "wait for the review receipt store (position 03)"),
         ["REVIEW-RECEIPT-MISSING"] = ("reviewer", "run an independent review of this diff"),
         ["REVIEW-RECEIPT-STALE"] = ("reviewer", "review the current diff again"),
+        ["REVIEW-AUTHORS-UNVERIFIED"] = ("owner", "decide how commits name their session (owner question q8)"),
         ["PROOF-READER-UNAVAILABLE"] = ("lane", "wait for the project proof reader (position 08)"),
         ["PROOF-SIBLING-ONLY"] = ("lane", "wait for the combined sibling audit (position 15)"),
         ["DIFF-UNREADABLE"] = ("forge", "read the diff again"),
