@@ -275,7 +275,7 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
-     | if .lens_id then "\(.id)=\(.lens_id)@\(.line // "")" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
+     | if .lens_id then "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
    bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other <id ...> \
@@ -286,7 +286,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      (`a.test.sh` gives `a-test`, `.env.example` gives `env-example`). Never write the file part yourself.
    - The ids after the lens's id are the ones the state file already holds for that `path`. A finding saved with a
      `lens_id` goes in as `<id>=<lens_id>@<line>`. The script gives that id back to the finding with the same lens id,
-     and never reads the id's text. Findings of one lens id pair with its saved entries at the lines the diff since the
+     and never reads the id's text. A finding saved with `line_gone: true` goes in as `<id>=<lens_id>@-`. The script
+     never gives that id to any finding, so a fixed finding that comes back gets a new id. Findings of one lens id pair with its saved entries at the lines the diff since the
      saved run moved them to. So a fix commit that moves lines keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
      both cases the script keeps the old id and never renames it, and Step 8 matches it.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
@@ -395,7 +396,8 @@ replaced them.
 
 Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
 modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
-`line: null`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
+`line: null` and `line_gone: true`. Keep `line_gone` on later runs. Step 7 then never gives its id to another
+finding. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
 
 ```bash
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"

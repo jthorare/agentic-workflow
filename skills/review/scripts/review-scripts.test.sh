@@ -567,15 +567,54 @@ got="$(fid id a.sh x --line 21 "s30=x@$carried" --run x@21 --from "$B" --to "$C"
 if [ "$carried" = 22 ] && [ "$got" = s30 ]; then ok; else bad "carried line over 3 commits: map '$carried', id '$got', want 22 and s30"; fi
 # A carried line the fix deleted is saved with no line, so it can't land on a live neighbor's line. Run 1 at A saves
 # s20 at 20 and a-x at 21. B deletes line 21 (the fix for a-x), and run 2 reports s20 at 20. a-x is carried: map
-# prints nothing, so it is saved with no line. C adds 2 lines at the top, and run 3's s20 finding at 22 keeps s20.
+# prints nothing, so it is saved gone (`ID=LENS@-`). C adds 2 lines at the top, and run 3's s20 finding at 22 keeps s20.
 # Had a-x been saved at the line above the delete, 20, the two entries tie on 22 and a-x wins on text.
 d="$T/gone"
 read -r A B <<<"$(map_repo gone 40 'NR != 21')"
 awk 'NR == 1 { print "t1"; print "t2" } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
 C="$(git -C "$d" rev-parse HEAD)"
 gone="$(fid map a.sh 21 --from "$A" --to "$B" --repo "$d")"
-got="$(fid id a.sh x --line 22 s20=x@20 "a-x=x@$gone" --run x@22 --from "$B" --to "$C" --repo "$d")"
+got="$(fid id a.sh x --line 22 s20=x@20 "a-x=x@${gone:--}" --run x@22 --from "$B" --to "$C" --repo "$d")"
 if [ -z "$gone" ] && [ "$got" = s20 ]; then ok; else bad "carried deleted line: map '$gone', id '$got', want '' and s20"; fi
+# A carried line the fix removed is saved gone (`line_gone: true`), and Step 7 passes it as `ID=LENS@-`. Its id is
+# taken but never pairs, so a later finding of its lens can't inherit its thread (round 5 of #5142). Run 1 at A saves
+# s10 at 10 and s30 at 30. B deletes line 10: run 2 gives s30 at 29, and s10 maps to nothing. C rewrites line 29 and
+# the lens flags it again, plus a new finding at 5. Run 3 reads the saved ids with SKILL.md's own Step 7 query.
+d="$T/gone3"
+read -r A B <<<"$(map_repo gone3 40 'NR != 10')"
+run2="$(fid id a.sh x --line 29 s10=x@10 s30=x@30 --run x@29 --from "$A" --to "$B" --repo "$d")"
+gone="$(fid map a.sh 10 --from "$A" --to "$B" --repo "$d")"
+awk 'NR == 29 { print "l30 partial fix"; next } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.sh","id":"s10","lens_id":"x","line":null,"line_gone":true},{"path":"a.sh","id":"s30","lens_id":"x","line":29},{"path":"a.sh","id":"n0","lens_id":"y","line":null}]}]}' >"$d/state.json"
+q="$(awk 'index($0, "saved=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$HERE/../SKILL.md")"
+q="${q#*\'}" q="${q%%\'*}"
+saved="$(jq -r --arg p a.sh "$q" "$d/state.json")"
+if [ "$run2" = s30 ] && [ -z "$gone" ] && [ "$saved" = "$(printf 's10=x@-\ns30=x@29\nn0=y@')" ]; then ok; else
+  bad "gone line saved: run 2 '$run2' map '$gone' saved '$(printf '%s' "$saved" | tr '\n' ' ')', want s30, '' and s10=x@- s30=x@29 n0=y@"; fi
+# Both call orders, and the new finding at 5 alone with line 29 unchanged (C = B, so s30 pairs at 29).
+run3() { # first second: the ids of the findings at those lines, called in that order
+  local a b
+  # shellcheck disable=SC2086 # saved is a list of words
+  a="$(fid id a.sh x --line "$1" $saved --run x@5 x@29 --from "$B" --to "$C" --repo "$d")"
+  # shellcheck disable=SC2086
+  b="$(fid id a.sh x --line "$2" $saved --seen "$a@$1" --run x@5 x@29 --from "$B" --to "$C" --repo "$d")"
+  printf '%s %s' "$a" "$b"
+}
+read -r g29 g5 <<<"$(run3 29 5)" && read -r h5 h29 <<<"$(run3 5 29)"
+# shellcheck disable=SC2086
+k5="$(fid id a.sh x --line 5 $saved --run x@5 x@29 --from "$B" --to "$B" --repo "$d")"
+for p in "29 then 5:$g29:$g5" "5 then 29:$h29:$h5" "5 with 29 unchanged:s30:$k5"; do
+  IFS=: read -r name i29 i5 <<<"$p"
+  if [ "$i29" != s10 ] && [ "$i5" != s10 ] && [ "$i5" != s30 ] && [ "$i29" != "$i5" ]; then ok; else
+    bad "run 3 after a gone line, $name: 29 got '$i29', 5 got '$i5', want s30 or a new id at 29, a new id at 5, never s10"; fi
+done
+# shellcheck disable=SC2016 # the literal SKILL.md text
+expect_in_file "SKILL.md Step 8 saves a gone line with line_gone" "$HERE/../SKILL.md" '`line: null` and `line_gone: true`'
+# A gone entry's id is never printed: not for a no-line finding (with or without --run), not by the nearest-line
+# rule, and not by rule 3, which would print it as text.
+got="$(fid id a.sh x s10=x@- --run x@) $(fid id a.sh x s10=x@-) $(fid id a.sh x --line 5 s10=x@-) $(fid id a.sh x a-x=x@-) $(fid id a.sh x --line 5 a-x=x@- --run x@5)"
+if [ "$got" = "a-x a-x a-x a-x-2 a-x-2" ]; then ok; else bad "a LENS@- entry is taken and never pairs: got '$got', want 'a-x a-x a-x a-x-2 a-x-2'"; fi
 # The path is read literally: an edit to app/i/page.tsx is not an edit to app/[id]/page.tsx, which git reads as a glob.
 d="$T/literal"
 mkdir -p "$d/app/[id]" "$d/app/i"

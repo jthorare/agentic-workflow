@@ -7,7 +7,7 @@
 #
 # Usage: finding-id.sh file-slug PATH
 #        finding-id.sh map PATH LINE [--from SHA] [--to SHA] [--repo DIR]
-#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]
+#        finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]
 #
 # file-slug PATH prints the file slug. The one rule:
 #   1. Take the base name (the text after the last `/`; a trailing `/` is dropped first).
@@ -21,10 +21,10 @@
 #   below a hunk moves by its added minus removed lines. A line the diff removed or changed prints an empty line: its
 #   code is gone, and any line given to it could be a live neighbor finding's line. No FROM, FROM or TO not a commit,
 #   or PATH not in FROM: LINE as it is. Step 8 of SKILL.md moves each carried finding's line this way and saves an
-#   empty answer as `line: null`, so a saved line is always a line at the saved `commit_sha`. --to defaults to HEAD
-#   and --repo to the current folder.
+#   empty answer as `line: null` with `line_gone: true`, so a saved line is always a line at the saved `commit_sha`.
+#   --to defaults to HEAD and --repo to the current folder.
 #
-# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]] prints the id to store for a lens finding on PATH.
+# id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]] prints the id to store for a lens finding on PATH.
 #   LENS_ID is slugged by step 3. A lens may have put a file part in front of the problem, and it may have read
 #   "file name" several ways: the whole name slugged (a-test-sh), the file slug (a-test), the name up to its first
 #   `.` (a). A dotfile is read without its leading dot, and one more way: without its last extension, so
@@ -37,7 +37,10 @@
 #   behind any file part).
 #   N is the finding's line. SAVED_ID are the ids the state file already holds for PATH, from earlier runs. A
 #   SAVED_ID is either a bare id (a review file written before #5134) or ID=LENS@LINE: the id, the `lens_id` the
-#   review file saved beside it and the `line` of its finding. LINE may be empty (`ID=LENS@`) when the line was null.
+#   review file saved beside it and the `line` of its finding. LINE is empty (`ID=LENS@`) for a finding with no line,
+#   and `-` (`ID=LENS@-`) for a carried finding whose line a fix removed (`line_gone: true`). A `-` entry is taken:
+#   no rule pairs it with a finding or prints its id. So a fixed finding that comes back gets a new id and is posted
+#   again, and no other finding inherits its thread.
 #   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
@@ -168,7 +171,7 @@ map_lines() { # hunks, "LINE TAG" lines -> each LINE moved through the hunks, as
     }'
 }
 
-[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | map PATH LINE [--from SHA] [--to SHA] [--repo DIR] | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
+[ $# -ge 1 ] || die "need a subcommand: file-slug PATH | map PATH LINE [--from SHA] [--to SHA] [--repo DIR] | id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
 cmd="$1"; shift
 case "$cmd" in
   file-slug)
@@ -197,10 +200,10 @@ case "$cmd" in
     fi
     ;;
   id)
-    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@LINE]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
+    usage="usage: finding-id.sh id PATH LENS_ID [--line N] [SAVED_ID[=LENS@[LINE|-]]...] [--seen ID@LINE...] [--other ID...] [--run LENS@[LINE]...] [--from SHA [--to SHA] [--repo DIR]]"
     [ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || die "$usage"
     path="$1" lens="$(slug "$2")"; shift 2
-    line="" saved="" lensed="" seen="" other="" run="" from="" to=HEAD repo=. mode=saved
+    line="" saved="" lensed="" gone="" seen="" other="" run="" from="" to=HEAD repo=. mode=saved
     while [ $# -gt 0 ]; do
       case "$1" in
         --line) [ $# -ge 2 ] || die "$usage"; line="$2"; shift ;;
@@ -220,6 +223,8 @@ case "$cmd" in
               run="$run$(slug "${1%@*}")@${1##*@}
 " ;;
             *) case "$1" in
+                *=*@-) gone="$gone${1%%=*}
+" ;; # ID=LENS@-: a line a fix removed. Taken, never paired
                 *=*@*) lensed="$lensed$1
 " ;; # ID=LENS@LINE (#5134): rule 2a reads it, the text rules never do
                 *=*) die "$usage" ;;
@@ -373,6 +378,7 @@ EOF2
     done <<EOF2
 $seen
 EOF2
+    taken="$taken$gone" # a gone entry's id is never printed again
     free() { # id -> 0 when no seen id took it
       case "
 $taken" in
