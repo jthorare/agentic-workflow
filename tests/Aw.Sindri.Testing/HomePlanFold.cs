@@ -1,0 +1,55 @@
+using Aw.Sindri.Core.Home;
+
+namespace Aw.Sindri.Testing;
+
+/// <summary>Applies a collector's plan to a set of Home rows the way the Home projection folds the plan's events: raise, change, done, reopen, clear.</summary>
+public static class HomePlanFold
+{
+    /// <summary>The rows after <paramref name="plan"/>.</summary>
+    /// <param name="held">The rows before.</param>
+    /// <param name="plan">The plan.</param>
+    /// <returns>The rows after, in id order.</returns>
+    public static IReadOnlyList<HomeRow> Apply(IReadOnlyList<HomeRow> held, HomePlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        ArgumentNullException.ThrowIfNull(plan);
+        var rows = held.ToDictionary(static r => r.Id.Value, StringComparer.Ordinal);
+        foreach (var raise in plan.Raised)
+        {
+            rows[raise.Row.Id.Value] = raise.Row;
+        }
+
+        foreach (var change in plan.Changed.Where(c => rows.ContainsKey(c.Row.Id.Value)))
+        {
+            var row = rows[change.Row.Id.Value];
+            rows[row.Id.Value] = row with
+            {
+                Version = change.Row.Version,
+                Title = change.Row.Title,
+                Facts = change.Row.Facts,
+                WaitsOn = change.Row.WaitsOn,
+                Links = change.Row.Links,
+                Actions = change.Row.Actions,
+                Source = change.Row.Source,
+                Decision = change.Row.Decision ?? row.Decision,
+            };
+        }
+
+        foreach (var done in plan.Settled.Where(d => rows.ContainsKey(d.Id.Value)))
+        {
+            rows[done.Id.Value] = rows[done.Id.Value] with { Version = done.Version, State = HomeState.Done, DoneAt = done.At };
+        }
+
+        foreach (var open in plan.Reopened.Where(o => rows.ContainsKey(o.Id.Value)))
+        {
+            rows[open.Id.Value] = rows[open.Id.Value] with { Version = open.Version, State = HomeState.Open, DoneAt = null };
+        }
+
+        foreach (var id in plan.Cleared)
+        {
+            _ = rows.Remove(id.Value);
+        }
+
+        return [.. rows.Values.OrderBy(static r => r.Id.Value, StringComparer.Ordinal)];
+    }
+}

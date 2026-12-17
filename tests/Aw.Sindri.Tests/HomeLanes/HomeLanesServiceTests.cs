@@ -32,7 +32,7 @@ public sealed class HomeLanesServiceTests
     public HomeLanesServiceTests()
     {
         _team = new FakeMetaTeamReader(Box(recycle: true, queue: [3099]));
-        _service = new HomeLanesService(_team, _repos, _view, new HomeRowWriter(_h.Store, _h.Events), new PassThroughScrubber(), _h.Clock);
+        _service = new HomeLanesService(_team, _repos, _view, new HomeRowWriter(_h.Store, _h.Events), new PassThroughScrubber(), _h.Clock, new HomeSourceBoard(_h.Clock));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

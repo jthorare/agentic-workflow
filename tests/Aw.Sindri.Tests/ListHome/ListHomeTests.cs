@@ -18,7 +18,11 @@ public sealed class ListHomeTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private ListHomeService Service() => new(_view, _views.Progress, _slice.Callers);
+    private readonly HomeSourceBoard _board;
+
+    public ListHomeTests() => _board = new HomeSourceBoard(_slice.Clock);
+
+    private ListHomeService Service() => new(_view, _views.Progress, _slice.Callers, _board);
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_page_holds_the_rows_in_rank_order_with_the_counts_of_every_bucket()
@@ -145,5 +149,52 @@ public sealed class ListHomeTests
         var page = await Service().Handle(new ListHomeRequest(), Token);
 
         Assert.Equal(SindriErrors.AuthRefused.Code, page.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_page_names_each_source_and_says_which_could_not_be_read()
+    {
+        _board.Record(new HomeSourceRead("home-runs", Ok: true));
+        _board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, "aw-meta exited 2"));
+        using var human = _slice.Callers.Enter(A.Caller().Human().Build());
+
+        var page = (await Service().Handle(new ListHomeRequest(), Token)).Value;
+
+        Assert.Equal(["aw-meta-owner", "home-runs"], [.. page.Sources.Select(static s => s.Name)]);
+        Assert.Equal([HomeSourceState.Unavailable, HomeSourceState.Ok], [.. page.Sources.Select(static s => s.State)]);
+        Assert.Equal("aw-meta exited 2", page.Sources[0].Reason);
+        var degraded = Assert.Single(page.Degraded);
+        Assert.Equal(("source-unavailable", "aw-meta-owner: aw-meta exited 2"), (degraded.Code, degraded.Detail));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_gets_a_sources_state_without_its_reason()
+    {
+        _board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, "/home/sam/.agentic-workflow/meta/meta.db does not exist"));
+        using var session = _slice.Callers.Enter(A.Caller().Session().InRepo("demo").Build());
+
+        var page = (await Service().Handle(new ListHomeRequest(), Token)).Value;
+
+        Assert.Equal(HomeSourceState.Unavailable, page.Sources[0].State);
+        Assert.Null(page.Sources[0].Reason);
+        Assert.Equal("aw-meta-owner", Assert.Single(page.Degraded).Detail);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_filter_narrows_the_page_to_a_repo_and_a_session_still_sees_only_its_own()
+    {
+        _view.Put(HomeFixture.Row("gh:review:jthorare/other#7", position: 7, repo: "other"));
+        using (_slice.Callers.Enter(A.Caller().Human().Build()))
+        {
+            var page = (await Service().Handle(new ListHomeRequest(Filter: new HomeFilter(Repo: Aw.Sindri.Core.Ids.RepoName.From("other"))), Token)).Value;
+
+            Assert.Equal("gh:review:jthorare/other#7", Assert.Single(page.NeedsYou).Id.Value);
+            Assert.Equal(7, page.Counts.NeedsYou);
+        }
+
+        using var session = _slice.Callers.Enter(A.Caller().Session().InRepo("demo").Build());
+        var cut = (await Service().Handle(new ListHomeRequest(Filter: new HomeFilter(Repo: Aw.Sindri.Core.Ids.RepoName.From("other"))), Token)).Value;
+
+        Assert.Empty(cut.NeedsYou);
     }
 }

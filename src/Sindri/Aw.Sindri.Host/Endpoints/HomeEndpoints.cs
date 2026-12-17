@@ -12,14 +12,14 @@ using Aw.Sindri.Features.ListHomeDone;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The Home reads (home spec §8): GET /sindri/home?split=&amp;after=&amp;limit=&amp;snoozed=, GET /sindri/home/rows/{id} and GET /sindri/home/rank/{id} (the ids percent-encoded), and GET /sindri/home/done. Each binds, calls one service and maps the result.
+/// The Home reads (home spec §8): GET /sindri/home?split=&amp;after=&amp;limit=&amp;snoozed=&amp;project=&amp;repo=&amp;urgency= (the last three narrow the page, issue 5250), GET /sindri/home/rows/{id} and GET /sindri/home/rank/{id} (the ids percent-encoded), and GET /sindri/home/done. Each binds, calls one service and maps the result.
 /// The writes (act, snooze, done, undo, mute) are later phases.
 /// </summary>
 internal static class HomeEndpoints
 {
     internal static RouteGroupBuilder MapHomeReads(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/home", static async Task<IResult> (string? split, string? after, int? limit, string? snoozed, IService<ListHomeRequest, ListHomeResponse> service, CancellationToken ct) =>
+        _ = group.MapGet("/home", static async Task<IResult> (string? split, string? after, int? limit, string? snoozed, string? project, string? repo, string? urgency, IService<ListHomeRequest, ListHomeResponse> service, CancellationToken ct) =>
         {
             var which = Split(split);
             if (which.IsError)
@@ -27,7 +27,13 @@ internal static class HomeEndpoints
                 return which.ToHttpResult();
             }
 
-            var request = new ListHomeRequest(which.Value, string.Equals(snoozed, "1", StringComparison.Ordinal) || string.Equals(snoozed, "true", StringComparison.Ordinal), string.IsNullOrEmpty(after) ? null : after, limit ?? 0);
+            var filter = Filter(project, repo, urgency);
+            if (filter.IsError)
+            {
+                return filter.ToHttpResult();
+            }
+
+            var request = new ListHomeRequest(which.Value, string.Equals(snoozed, "1", StringComparison.Ordinal) || string.Equals(snoozed, "true", StringComparison.Ordinal), string.IsNullOrEmpty(after) ? null : after, limit ?? 0, filter.Value);
             return (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult();
         });
         _ = group.MapGet("/home/rows/{id}", static async Task<IResult> (string id, IService<GetHomeRowRequest, GetHomeRowResponse> service, CancellationToken ct) =>
@@ -49,6 +55,40 @@ internal static class HomeEndpoints
     private static Result<HomeRowId> RowId(string id) => HomeRowId.TryFrom(Uri.UnescapeDataString(id), out var rowId)
         ? rowId
         : SindriErrors.InvalidInput.With($"'{SafeText.Line(SafeText.Escape(id), 80)}' isn't a Home row id (<source>:<id>, such as gh:pr:owner/repo#12)");
+
+    // The page's filter (issue 5250): each of project, repo and urgency is optional, and an empty value is no filter.
+    private static Result<HomeFilter?> Filter(string? project, string? repo, string? urgency)
+    {
+        RepoName? named = null;
+        if (!string.IsNullOrEmpty(repo))
+        {
+            if (!RepoName.TryFrom(repo, out var parsed))
+            {
+                return SindriErrors.InvalidInput.With($"'{SafeText.Line(SafeText.Escape(repo), 80)}' isn't a repo name (fix: ?repo=<a repo of the profile>)");
+            }
+
+            named = parsed;
+        }
+
+        HomeUrgency? level = null;
+        if (!string.IsNullOrEmpty(urgency))
+        {
+            level = urgency switch
+            {
+                "blocking" => HomeUrgency.Blocking,
+                "waiting" => HomeUrgency.Waiting,
+                "later" => HomeUrgency.Later,
+                _ => null,
+            };
+            if (level is null)
+            {
+                return SindriErrors.InvalidInput.With($"urgency is blocking, waiting or later, not '{SafeText.Line(SafeText.Escape(urgency), 40)}' (fix: ?urgency=blocking)");
+            }
+        }
+
+        var filter = new HomeFilter(string.IsNullOrEmpty(project) ? null : project, named, level);
+        return filter.IsEmpty ? (HomeFilter?)null : filter;
+    }
 
     private static Result<HomeGroup?> Split(string? split) => split switch
     {

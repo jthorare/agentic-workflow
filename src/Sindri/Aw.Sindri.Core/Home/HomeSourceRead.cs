@@ -1,0 +1,7 @@
+namespace Aw.Sindri.Core.Home;
+
+/// <summary>How one source's read went in one pass (issue 5250). A source that was not read says nothing about its decisions: none of them is cleared or answered by its silence.</summary>
+/// <param name="Name">The source's name.</param>
+/// <param name="Ok">True when the read gave the source's whole current list.</param>
+/// <param name="Reason">Why it could not be read, in one line; null when <paramref name="Ok"/>.</param>
+public sealed record HomeSourceRead(string Name, bool Ok, string? Reason = null);
