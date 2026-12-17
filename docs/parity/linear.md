@@ -31,7 +31,7 @@ Evidence paths are relative to the repo root.
 | Priority tab / filters | Priority filter, show snoozed, unread first (confirmed) | None | missing #2991 | |
 | Notification types | assigned, mentioned, status, comment, reactions... (confirmed) | 3 kinds: assigned, mentioned, state | partial | `Api/Linear/LinearSinceItem.cs` |
 | Strip is readable | Inbox shows title, actor, text | Strip is "a wall of underlined links with empty states and no titles" | missing #2536 | #2536 |
-| Row in Home "Needs you" when assigned | Inbox entry on assign | Home shows "N new on your Linear issues" count only; no per-issue row | missing #2246 | `ui.md:865`; #2246 |
+| Row in Home "Needs you" when assigned | Inbox entry on assign | Home shows the "N Linear issues with changes not marked seen" count only; no per-issue row | missing #2246 | `ui.md:865`; #2246 |
 | OS / tray notification | Desktop, mobile, email, Slack channels (confirmed) | Tray tooltip line only | partial | `ui.md:865` |
 | Subscribe / unsubscribe | `Shift+S`; `Ctrl/Cmd+Shift+S`; auto on create, assign, mention (confirmed) | None; Sindri reads only issues of the viewer's teams | missing #2991 | |
 | Reminders | Reminder on issue / project (confirmed) | None | missing #2991 | |

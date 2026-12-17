@@ -87,6 +87,8 @@ internal sealed partial class HomePage : UserControl
 
     private void OnOpenLinear(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.OpenLinear();
 
+    private void OnRetryLinearNew(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.RetryLinearNew();
+
     private void OnShowNeedsYouHeld(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.NeedsYou.ShowHeld();
 
     // Focus arriving on a Needs-you row selects it, and the Queue's selection gives way: one selection on Home.

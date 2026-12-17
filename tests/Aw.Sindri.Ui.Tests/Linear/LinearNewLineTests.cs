@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Linear;
 
-/// <summary>Home's "N new on your Linear issues" line and the tray's same line (Linear hub spec §3, "With #2076"): N is the since-you-looked strip's count.</summary>
+/// <summary>Home's "N Linear issues with changes not marked seen" line and the tray's same line (Linear hub spec §3, "With #2076"): N is the since-you-looked strip's count.</summary>
 [Lane(TestLane.Unit)]
 public sealed class LinearNewLineTests
 {
@@ -34,7 +34,7 @@ public sealed class LinearNewLineTests
         await ShellWait.Until(shell, () => shell.Linear.NewCount == 2, Token);
         shell.GoTo(PageId.Home);
 
-        Assert.Equal(("2 new on your Linear issues", true), (shell.LinearNewLine, shell.HasLinearNewLine));
+        Assert.Equal(("2 Linear issues with changes not marked seen", true), (shell.LinearNewLine, shell.HasLinearNewLine));
 
         shell.OpenLinear();
 
@@ -52,7 +52,7 @@ public sealed class LinearNewLineTests
 
         await ShellWait.Until(fresh, () => fresh.LinearNewLine is not null, Token);
 
-        Assert.Equal(("2 new on your Linear issues", PageId.Home), (fresh.LinearNewLine, fresh.CurrentPage));
+        Assert.Equal(("2 Linear issues with changes not marked seen", PageId.Home), (fresh.LinearNewLine, fresh.CurrentPage));
     }, Token);
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class LinearNewLineTests
     {
         var shell = await ShellOnWork();
 
-        await ShellWait.Until(shell, () => shell.Attention.Tray.Tooltip.Contains("\n2 new on your Linear issues", StringComparison.Ordinal) && !shell.Todo.IsLoading, Token);
+        await ShellWait.Until(shell, () => shell.Attention.Tray.Tooltip.Contains("\n2 Linear issues with changes not marked seen", StringComparison.Ordinal) && !shell.Todo.IsLoading, Token);
 
         // The whole tooltip, line by line: the needs-you head, the session counts (when the status serves them), the Linear line, then the todo counts.
         var lines = shell.Attention.Tray.Tooltip.Split('\n');
@@ -97,10 +97,10 @@ public sealed class LinearNewLineTests
         var with = AttentionSummary.For(feed: null, ShellState.Normal, A.Noon).WithLinearNew(3);
         var without = AttentionSummary.For(feed: null, ShellState.Normal, A.Noon).WithLinearNew(0);
 
-        Assert.Equal((without.Tray.Tooltip + "\n3 new on your Linear issues", with.Badge, with.Title), (with.Tray.Tooltip, without.Badge, without.Title));
+        Assert.Equal((without.Tray.Tooltip + "\n3 Linear issues with changes not marked seen", with.Badge, with.Title), (with.Tray.Tooltip, without.Badge, without.Title));
     }
 
     [Fact]
     public void One_reads_the_same_way() =>
-        Assert.EndsWith("\n1 new on your Linear issues", AttentionSummary.For(feed: null, ShellState.Normal, A.Noon).WithLinearNew(1).Tray.Tooltip, StringComparison.Ordinal);
+        Assert.EndsWith("\n1 Linear issue with changes not marked seen", AttentionSummary.For(feed: null, ShellState.Normal, A.Noon).WithLinearNew(1).Tray.Tooltip, StringComparison.Ordinal);
 }

@@ -133,6 +133,12 @@ internal sealed class ShellText
     /// <summary><see cref="Labels.NeedsYouRetry"/>.</summary>
     public string NeedsYouRetry { get; } = Labels.NeedsYouRetry;
 
+    /// <summary><see cref="Labels.LinearNewRetry"/>.</summary>
+    public string LinearNewRetry { get; } = Labels.LinearNewRetry;
+
+    /// <summary><see cref="Labels.LinearNewRetryName"/>.</summary>
+    public string LinearNewRetryName { get; } = Labels.LinearNewRetryName;
+
     /// <summary><see cref="Labels.NeedsYouPanel"/>.</summary>
     public string NeedsYouPanel { get; } = Labels.NeedsYouPanel;
 

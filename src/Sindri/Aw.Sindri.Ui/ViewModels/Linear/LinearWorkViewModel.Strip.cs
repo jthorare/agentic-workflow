@@ -26,6 +26,9 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>How many issues the card holds (the tab and the Home line carry it).</summary>
     public int NewCount => _stripShown.Count;
 
+    /// <summary>When the changes were last read: the count is that read's while <see cref="StripFailed"/> (Home says so); null before the first answer.</summary>
+    internal DateTimeOffset? SinceReadAt { get; private set; }
+
     /// <summary>True when the card holds issues (Mark all seen shows).</summary>
     public bool HasNew => NewCount > 0;
 
@@ -117,6 +120,7 @@ internal sealed partial class LinearWorkViewModel
             return;
         }
 
+        SinceReadAt = _clock.GetUtcNow();
         Show(answer.Value);
     }
 

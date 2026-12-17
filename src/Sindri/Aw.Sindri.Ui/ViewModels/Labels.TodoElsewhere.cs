@@ -17,8 +17,11 @@ internal static partial class Labels
     /// <summary>The Reviews part when its read failed.</summary>
     internal const string ElsewhereReviewsFailed = "Reviews didn't load";
 
-    /// <summary>The Linear part when its read failed.</summary>
-    internal const string ElsewhereLinearFailed = "Linear didn't load";
+    /// <summary>The Linear part when its read failed: it names the read (the issues assigned to the owner), because Home has a second Linear read, the changes line (#5225).</summary>
+    internal const string ElsewhereLinearFailed = "Assigned Linear issues didn't load";
+
+    /// <summary>What Retry beside the failed Linear part reads again, for its screen-reader name.</summary>
+    internal const string ElsewhereLinearRetryWhat = "assigned Linear issues";
 
     /// <summary>The Reviews part when no GitHub is connected (a home with no profile yet); it opens Connections.</summary>
     internal const string ElsewhereReviewsNotConnected = "Connect GitHub";
@@ -51,7 +54,7 @@ internal static partial class Labels
     internal static string ElsewhereOpens(string target, string text) => $"Opens {target}: {text}";
 
     /// <summary>A Retry button's name for a screen reader.</summary>
-    /// <param name="what">"Reviews" or "Linear".</param>
+    /// <param name="what">"Reviews" or "assigned Linear issues".</param>
     /// <returns>"Retry Reviews".</returns>
     internal static string ElsewhereRetryName(string what) => "Retry " + what;
 

@@ -7,7 +7,8 @@ namespace Aw.Sindri.Ui.ViewModels.Todo;
 /// <param name="CanRetry">True while the part says its read failed; the line draws Retry beside it.</param>
 /// <param name="RetryName">The Retry button's name: "Retry Reviews"; empty when there is no button.</param>
 /// <param name="IsAction">True when the part is an action (Connect Linear), drawn as a link in the primary colour; set by the part's maker, never read back from its words.</param>
-internal sealed record ElsewherePartViewModel(ElsewherePart Part, string Text, string Name, bool CanRetry, string RetryName, bool IsAction = false)
+/// <param name="Detail">Why the part's read failed, from the failed answer's own error ("The views are behind. · SND-API-011"): the part's tooltip; empty when there is nothing to add.</param>
+internal sealed record ElsewherePartViewModel(ElsewherePart Part, string Text, string Name, bool CanRetry, string RetryName, bool IsAction = false, string Detail = "")
 {
     /// <summary>The Retry button's word.</summary>
     public string RetryText { get; } = Labels.ElsewhereRetry;

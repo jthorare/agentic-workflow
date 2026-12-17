@@ -122,7 +122,7 @@ public sealed class FromElsewhereLineTests
         Assert.Equal(
             [
                 "Opens Reviews: Reviews didn't load", "Retry Reviews",
-                "Opens Linear: Linear didn't load", "Retry Linear",
+                "Opens Linear: Assigned Linear issues didn't load", "Retry assigned Linear issues",
             ],
             names,
             StringComparer.Ordinal);

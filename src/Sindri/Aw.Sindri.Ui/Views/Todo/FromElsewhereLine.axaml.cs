@@ -122,7 +122,13 @@ internal sealed partial class FromElsewhereLine : UserControl
             }
 
             var line = _line;
-            ElsewhereWords.Children.Add(Link(part.Text, part.Name, "Elsewhere" + part.Part, () => line.Open(part.Part), part.IsAction));
+            var link = Link(part.Text, part.Name, "Elsewhere" + part.Part, () => line.Open(part.Part), part.IsAction);
+            if (part.Detail.Length > 0)
+            {
+                ToolTip.SetTip(link, part.Detail);   // why the read failed, from its own error
+            }
+
+            ElsewhereWords.Children.Add(link);
             if (part.CanRetry)
             {
                 ElsewhereWords.Children.Add(Link(part.RetryText, part.RetryName, "Elsewhere" + part.Part + "Retry", () => _ = line.Retry(part.Part)));

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Linear;
@@ -17,11 +18,29 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the sheet's subject is a Linear issue.</summary>
     public bool IsIssueSheet => SheetLink?.Kind == DeepLinkKind.Issue;
 
-    /// <summary>Home's line ("3 new on your Linear issues"); null when none are new. It opens Work on the Linear view.</summary>
-    public string? LinearNewLine => Linear.NewCount > 0 ? Labels.LinearNewLine(Linear.NewCount) : null;
+    /// <summary>
+    /// Home's Linear changes line (#5225): "3 Linear issues with changes not marked seen", or "Linear changes didn't load" when the read failed and no earlier count is held;
+    /// null when the read answered and none are new. It opens Work on the Linear view.
+    /// </summary>
+    public string? LinearNewLine => Linear.NewCount > 0 ? Labels.LinearNewLine(Linear.NewCount) : Linear.StripFailed ? Labels.LinearNewFailed : null;
 
     /// <summary>True when Home draws the Linear line.</summary>
     public bool HasLinearNewLine => LinearNewLine is not null;
+
+    /// <summary>"cached, last read 10:05" while the last read of the changes failed and the count is an earlier read's; empty when the count is the last read's answer.</summary>
+    public string LinearNewCached => Linear is { StripFailed: true, NewCount: > 0, SinceReadAt: { } at }
+        ? Labels.LinearNewCached(TimeZoneInfo.ConvertTime(at, _clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture))
+        : string.Empty;
+
+    /// <summary>True while the last read of the changes failed: Home draws Retry beside the line.</summary>
+    public bool CanRetryLinearNew => Linear.StripFailed;
+
+    /// <summary>The line's name for a screen reader: where it goes, its words and the cached note.</summary>
+    public string LinearNewName => LinearNewLine is { } line ? Labels.LinearNewName(line, LinearNewCached) : string.Empty;
+
+    /// <summary>Retry beside Home's Linear changes line: reads the changes again (and Work's list while Work is shown).</summary>
+    /// <returns>A task that completes when the read is shown.</returns>
+    internal Task RetryLinearNew() => Health.ApiUrl() is { } url ? Linear.Refresh(url, CancellationToken.None) : Task.CompletedTask;
 
     /// <summary>Home's Linear line: Work, on the Linear view.</summary>
     internal void OpenLinear()
@@ -54,7 +73,7 @@ internal sealed partial class ShellViewModel
         {
             if (string.Equals(e.PropertyName, nameof(LinearWorkViewModel.NewCount), StringComparison.Ordinal))
             {
-                Changed(nameof(LinearNewLine), nameof(HasLinearNewLine));
+                Changed(nameof(LinearNewLine), nameof(HasLinearNewLine), nameof(LinearNewCached), nameof(CanRetryLinearNew), nameof(LinearNewName));   // the strip raises its names together, after StripFailed is set
                 Reattend();   // the tray's tooltip carries the count
             }
         };

@@ -131,8 +131,23 @@ public sealed class FromElsewhereTests
 
         var line = await Ready();
 
-        Assert.Equal("2 PRs waiting on your review · Linear didn't load", line.Text);
-        Assert.Equal((ElsewherePart.Linear, true, "Retry Linear"), (line.Parts[1].Part, line.Parts[1].CanRetry, line.Parts[1].RetryName));
+        Assert.Equal("2 PRs waiting on your review · Assigned Linear issues didn't load", line.Text);
+        Assert.Equal((ElsewherePart.Linear, true, "Retry assigned Linear issues"), (line.Parts[1].Part, line.Parts[1].CanRetry, line.Parts[1].RetryName));
+    }
+
+    // #5225: the failed part's tooltip is the failed answer's own reason and code; a part that loaded has none.
+    [Fact]
+    public async Task A_failed_linear_read_keeps_its_reason_for_the_tooltip_and_a_retry_that_answers_drops_it()
+    {
+        _server.LinearIssuesAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-API-011", "The views are behind.");
+        var line = await Ready();
+
+        Assert.Equal(["", "The views are behind. · SND-API-011"], line.Parts.Select(p => p.Detail));
+
+        Assigned(2);
+        await line.Retry(ElsewherePart.Linear);
+
+        Assert.Equal(["", ""], line.Parts.Select(p => p.Detail));
     }
 
     [Fact]

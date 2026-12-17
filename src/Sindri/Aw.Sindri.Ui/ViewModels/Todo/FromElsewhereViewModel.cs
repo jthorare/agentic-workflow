@@ -18,6 +18,7 @@ internal sealed class FromElsewhereViewModel(ISindriApi api) : ObservableObject
     private (bool Loading, int Waiting, bool Failed) _reviews = (Loading: true, Waiting: 0, Failed: false);
     private LinearState _linear = LinearState.Loading;
     private int _assigned;
+    private string _linearWhy = string.Empty;   // the failed read's own error, for the part's tooltip
     private bool _viewsStalled;
     private bool _profileMissing;
     private Uri? _url;
@@ -95,12 +96,12 @@ internal sealed class FromElsewhereViewModel(ISindriApi api) : ObservableObject
             return;   // a newer read was asked for since: its answer is the one to show
         }
 
-        (_linear, _assigned) = list switch
+        (_linear, _assigned, _linearWhy) = list switch
         {
-            { IsError: true } when OlderSindri.IsNotServed(list.Error) => (LinearState.NotShown, 0),
-            { IsError: true } => (LinearState.Failed, 0),
-            { Value.Connected: false } => (LinearState.NotConnected, 0),
-            _ => (LinearState.Ready, list.Value.Total ?? list.Value.Rows.Count),
+            { IsError: true } when OlderSindri.IsNotServed(list.Error) => (LinearState.NotShown, 0, string.Empty),
+            { IsError: true } => (LinearState.Failed, 0, Labels.InstanceRefused(list.Error)),
+            { Value.Connected: false } => (LinearState.NotConnected, 0, string.Empty),
+            _ => (LinearState.Ready, list.Value.Total ?? list.Value.Rows.Count, string.Empty),
         };
         Show();
     }
@@ -173,7 +174,7 @@ internal sealed class FromElsewhereViewModel(ISindriApi api) : ObservableObject
 
     private ElsewherePartViewModel? LinearPart() => _linear switch
     {
-        LinearState.Failed => Part(ElsewherePart.Linear, Labels.ElsewhereLinearFailed, "Linear", retryName: "Linear"),
+        LinearState.Failed => Part(ElsewherePart.Linear, Labels.ElsewhereLinearFailed, "Linear", retryName: Labels.ElsewhereLinearRetryWhat) with { Detail = _linearWhy },
         LinearState.NotConnected => Part(ElsewherePart.Linear, Labels.ElsewhereLinearNotConnected, "Connections", isAction: true),
         LinearState.Ready when _assigned > 0 => Part(ElsewherePart.Linear, Labels.ElsewhereLinear(_assigned), "Linear"),
         LinearState.Loading or LinearState.Ready or LinearState.NotShown => null,
