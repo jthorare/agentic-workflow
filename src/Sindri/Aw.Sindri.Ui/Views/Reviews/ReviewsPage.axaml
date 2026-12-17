@@ -113,15 +113,15 @@
                                       AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                                 <Grid ColumnDefinitions="*,140,70,120,160,140" AutomationProperties.AccessibilityView="Raw">
                                   <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
-                                      <TextBlock Classes="body-strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" Margin="0,0,8,0">
+                                      <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
                                       <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
                                         <TextBlock Text="{Binding WaitingChip}" />
                                       </Border>
                                       <Border Classes="status-chip draft" IsVisible="{Binding IsDraft}">
                                         <TextBlock Text="{Binding DraftText}" />
                                       </Border>
-                                    </StackPanel>
+                                    </WrapPanel>
                                     <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
                                   </StackPanel>
                                   <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
