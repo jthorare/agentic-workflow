@@ -109,7 +109,8 @@ Two things hold the rule:
    `gate-reopen.sh --lines` writes one line per closed gate finding of `{number}.json`, so the list does not depend on
    the last 30 lines of `learnings.md`. The line holds the evidence file and `keep:` or `reopen:`. A lens raises a
    `reopen:` finding only when that evidence does not show the artifact for the code at this head.
-2. When a lens raises one anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason on `keep`. On
+2. `gate-reopen.sh --ids` matches a raised gate finding to its closed entry by path, gate and slug, so it has the closed
+   `id` also when the fix edited the flagged line. When a lens raises one anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason on `keep`. On
    `reopen` it sets `addressed: false`, and the old `outcome`, reason, reply, `evidence` and `closed_head_sha` go.
    `fix_commit` and `addressed_at` stay: when the next fix run only reruns the path, they name the commit of the fix.
 

@@ -326,6 +326,15 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      `finding-id.sh` like any lens id. With `path: null`, the id is the line `bash "$S/gate-slug.sh" id <gate> <slug>`
      prints (`proof-no-real-run`, `perf-no-baseline`): the gate prefix keeps two path-less gate findings apart, so
      they never share an evidence file. A `from_index` finding is the exception below.
+   - A gate finding with a `path` then gets its closed id back. A fix often edits the flagged line, and `finding-id.sh`
+     gives the finding a new id then, so Step 8 rule 4 would find no closed entry for it. When `{number}.json` exists,
+     first finish the calls above for every finding on that `path`. Then run this once per gate and slug, with those
+     findings' ids in line order, and store the ids it prints, in the same order:
+     ```bash
+     bash "$S/gate-reopen.sh" --ids "$R/{number}.json" "<path>" <gate> <slug> <id ...>
+     ```
+     An id the file already holds stays. A new one takes a free closed entry of the same path, gate and slug. With two
+     findings and one closed entry, the first takes it and the other keeps its own id.
    - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't
      run the script on it.
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`), and at one severity put a defect finding before a

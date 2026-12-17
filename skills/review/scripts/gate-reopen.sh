@@ -5,6 +5,13 @@
 #   gate-reopen.sh <reviews/N.json> <head sha>           `<id><TAB>keep|reopen<TAB><reason>` per closed gate finding
 #   gate-reopen.sh --lines <reviews/N.json> <head sha>   the same decision as a line for a lens to read:
 #       `- CLOSED_GATE <id> <path> — <gate> gate, closed as <outcome> on this PR; evidence: <file|none>; keep|reopen: <reason>`
+#   gate-reopen.sh --ids <reviews/N.json> <path> <gate> <slug> <id>...   the final ids of this run's findings
+#
+# --ids gives a closed finding its id back. A fix often edits the flagged line, and finding-id.sh then gives the finding a
+# new id (`db-no-baseline-2`), which has no closed entry to keep or reopen. Pass the ids finding-id.sh printed for this
+# run's findings of one gate and one slug on one path, in line order. An id the file already holds stays as it is. Each
+# new one takes the next closed entry of the same path, gate and lens id that no other finding of the call has, also one
+# with `line_gone`. With none left it keeps its new id. One id per line, in the order given.
 #
 # keep    the code is the same since the close: /review never raises or reopens the finding.
 # reopen  the code changed, or the script could not compare it: the finding reopens if a lens raises it again.
@@ -29,10 +36,29 @@ set -u
 
 die() { echo "gate-reopen: $*" >&2; exit 2; }
 
+if [ "${1:-}" = --ids ]; then
+  if [ "$#" -lt 6 ] || [ ! -f "$2" ]; then
+    echo "usage: gate-reopen.sh --ids <reviews/N.json> <path> <gate> <slug> <id>..." >&2
+    exit 2
+  fi
+  file="$2" path="$3" gate="$4" slug="$5"
+  shift 5
+  jq -r --arg p "$path" --arg g "$gate" --arg s "$slug" --arg ids "$(printf '%s\n' "$@")" '
+    ($ids | split("\n")) as $run
+    | [.reviewers[]?.issues[]? | select(.path == $p)] as $old
+    | ($old | map(.id)) as $known
+    | ($old | map(select(.addressed == true and .gate == $g and .lens_id == $s) | .id) | unique - $run) as $closed
+    | reduce $run[] as $id ({left: $closed, out: []};
+        if ($known | index([$id])) != null or .left == [] then .out += [$id]
+        else .out += [.left[0]] | .left |= .[1:] end)
+    | .out[]' "$file" || die "$file is not a review file"
+  exit 0
+fi
+
 lines=0
 if [ "${1:-}" = --lines ]; then lines=1; shift; fi
 if [ "$#" -ne 2 ] || [ ! -f "$1" ]; then
-  echo "usage: gate-reopen.sh [--lines] <reviews/N.json> <head sha>" >&2
+  echo "usage: gate-reopen.sh [--lines] <reviews/N.json> <head sha> | --ids <reviews/N.json> <path> <gate> <slug> <id>..." >&2
   exit 2
 fi
 file="$1"
