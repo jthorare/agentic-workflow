@@ -155,7 +155,7 @@ public sealed class BoardCardsTests
         Assert.Equal(card, Assert.Single(await h.AllCards()).Id);
         Assert.Equal(("In Progress", 4L, Pr1), (detail.Card.Column, detail.Card.Version, detail.Card.PrimaryPr));
         Assert.Equal(("Reverted by " + Revert, Revert), (detail.Card.Reopened?.Reason, detail.Card.Reopened?.RevertPr));
-        Assert.Equal([Pr1, Revert], detail.Links.Select(static l => l.Reference));
+        Assert.Equal([Pr1, Revert], detail.Links.Select(static l => l.Reference), StringComparer.Ordinal);
         Assert.Contains(detail.History, static l => l.Change == BoardCardChange.Reopened && l.Reason == "Reverted by " + Revert && l.Column == "In Progress");
     }
 
@@ -259,8 +259,8 @@ public sealed class BoardCardsTests
         Assert.Equal(SindriErrors.CardConflict.Code, stale.Error.Code);
         Assert.Equal((SindriErrors.CardNotFound.Code, "SND-CARD-404"), (noCard.Error.Code, SindriErrors.CardNotFound.Code));
         Assert.Equal(SindriErrors.BoardNotFound.Code, noBoard.Error.Code);
-        Assert.All(new[] { badPr, badPrimary }, static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
-        Assert.All(new[] { badTitle, badColumn }, static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
+        Assert.All([badPr, badPrimary], static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
+        Assert.All([badTitle, badColumn], static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
         Assert.Equal(events, h.Boards.Slice.Store.Events.Count);
     }
 

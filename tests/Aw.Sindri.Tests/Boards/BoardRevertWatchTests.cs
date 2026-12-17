@@ -28,7 +28,7 @@ public sealed class BoardRevertWatchTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<(BoardCardsHarness H, BoardCardId Card)> Fixed()
+    private static async Task<(BoardCardsHarness H, BoardCardId Card)> Fixed()
     {
         var h = await BoardCardsHarness.Start();
         // why: the harness's issue ids are uuids

@@ -137,8 +137,15 @@ public sealed class CliBoardCardVerbsTests : IDisposable
         Assert.Contains("usage: sindri board card add <board> --title <text>", Err, StringComparison.Ordinal);
     }
 
+    private static readonly string[] _usageForms =
+    [
+        "sindri board card add <board> --title <text>",
+        "sindri board card link <card>",
+        "sindri board card reopen <card> --reason <text>",
+        "sindri board card show <card>",
+    ];
+
     [Fact, Trait("Lane", "unit")]
     public void Usage_names_the_card_verbs() =>
-        Assert.All(new[] { "sindri board card add <board> --title <text>", "sindri board card link <card>", "sindri board card reopen <card> --reason <text>", "sindri board card show <card>" },
-            static form => Assert.Contains(form, Usage.Text, StringComparison.Ordinal));
+        Assert.All(_usageForms, static form => Assert.Contains(form, Usage.Text, StringComparison.Ordinal));
 }

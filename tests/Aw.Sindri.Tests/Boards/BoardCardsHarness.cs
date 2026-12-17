@@ -22,7 +22,10 @@ internal sealed class BoardCardsHarness
 
     private static readonly string[] _cardViews = [ViewNames.Boards, ViewNames.BoardCards, ViewNames.BoardCardHistory];
 
-    private BoardCardsHarness(BoardsHarness boards) => Boards = boards;
+    private BoardCardsHarness(BoardsHarness boards)
+    {
+        Boards = boards;
+    }
 
     internal BoardsHarness Boards { get; }
 

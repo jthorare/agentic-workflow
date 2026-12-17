@@ -63,7 +63,7 @@ public sealed class BoardCardSlicesTests
         var badBoard = await Upsert(h).Handle(new UpsertBoardCardRequest("not a board", "Title"), Token);
         var byId = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", "linear:issue/" + BoardCardsHarness.Issue, "AW-12", "acme"), Token);
 
-        Assert.All(new[] { byKey, both, badBoard }, static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
+        Assert.All([byKey, both, badBoard], static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
         Assert.Contains("not by its key", byKey.Error.Message, StringComparison.Ordinal);
         Assert.Equal((BoardCardsHarness.Issue, "acme", "AW-12"), (byId.Value.Card.Source?.Identity, byId.Value.Card.Source?.Workspace, byId.Value.Card.IssueKey));
     }
@@ -89,7 +89,7 @@ public sealed class BoardCardSlicesTests
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
         var missing = await Read(h).Handle(new GetBoardCardRequest("crd_none"), Token);
 
-        Assert.All(new[] { nobody, add, link, reopen }, static r => Assert.Equal((SindriErrors.AuthRefused.Code, "SND-AUTH-002"), (r.Error.Code, SindriErrors.AuthRefused.Code)));
+        Assert.All([nobody, add, link, reopen], static r => Assert.Equal((SindriErrors.AuthRefused.Code, "SND-AUTH-002"), (r.Error.Code, SindriErrors.AuthRefused.Code)));
         Assert.Equal(events, h.Boards.Slice.Store.Events.Count);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
         Assert.Equal((made.Card.Id, BoardCardChange.Added), (read.Value.Card.Id, Assert.Single(read.Value.History).Change));
@@ -101,7 +101,7 @@ public sealed class BoardCardSlicesTests
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard"], rows.Select(static r => r.Action.Value));
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, false, true), (r.Class, r.SessionOk, r.ReadsViews)));
     }
 }

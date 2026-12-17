@@ -36,7 +36,7 @@ public sealed class BoardCardRulesTests
         var first = BoardCardIds.Local("cmd-1");
 
         Assert.Equal(first, BoardCardIds.Local("cmd-1"));
-        Assert.NotEqual(first.Identity, BoardCardIds.Local("cmd-2").Identity);
+        Assert.NotEqual(first.Identity, BoardCardIds.Local("cmd-2").Identity, StringComparer.Ordinal);
         Assert.Matches("^loc_[0-9a-f]{32}$", first.Identity);
         Assert.Equal(BoardCardSource.Local, first.Kind);
     }

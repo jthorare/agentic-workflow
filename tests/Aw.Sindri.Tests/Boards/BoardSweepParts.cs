@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
