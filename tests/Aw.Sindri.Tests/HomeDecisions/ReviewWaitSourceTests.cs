@@ -32,7 +32,10 @@ public sealed class ReviewWaitSourceTests
     private readonly InMemoryProfiles _profiles = new();
     private readonly Index _index = new();
 
-    public ReviewWaitSourceTests() => Login(Owner);
+    public ReviewWaitSourceTests()
+    {
+        Login(Owner);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

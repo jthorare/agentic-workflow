@@ -99,7 +99,7 @@ public sealed class SkillSessionSourceTests
         Assert.Empty(sightings);
         var plan = HomeDecisionReconcile.Plan(sightings, [new HomeSourceRead("skill-sessions", Ok: true)], held, Now);
         Assert.Empty(plan.Settled);
-        Assert.Single(plan.Cleared);
+        _ = Assert.Single(plan.Cleared);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class SkillSessionSourceTests
         var second = Assert.Single(await Read());
 
         Assert.Equal(first.Key, second.Key);
-        Assert.NotEqual(first.Facts.Version, second.Facts.Version);
+        Assert.NotEqual(first.Facts.Version, second.Facts.Version, StringComparer.Ordinal);
         Assert.Equal("Squash or merge?", second.Row.Title);
     }
 

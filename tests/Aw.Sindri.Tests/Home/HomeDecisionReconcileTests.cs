@@ -163,7 +163,7 @@ public sealed class HomeDecisionReconcileTests
 
         var filled = Pass([See(_review, Meta), InRepo(Reviews, "demo")]);
 
-        Assert.Single(filled.Changed);
+        _ = Assert.Single(filled.Changed);
         Assert.Equal("demo", Assert.Single(Open()).Repo?.Value);
 
         _ = Pass([InRepo(Boards, "other"), See(_review, Meta)]);
