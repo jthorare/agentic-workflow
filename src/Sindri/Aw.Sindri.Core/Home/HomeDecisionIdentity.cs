@@ -53,6 +53,15 @@ public static class HomeDecisionIdentity
         return $"meta:{team}/";
     }
 
+    /// <summary>The team named in the key of an aw-meta question.</summary>
+    /// <param name="key">Any decision's key.</param>
+    /// <returns>The name; null for the key of another kind of decision.</returns>
+    public static string? MetaTeamOf(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key.Split('/') is [var head, _] && head.StartsWith("meta:", StringComparison.Ordinal) ? head["meta:".Length..] : null;
+    }
+
     /// <summary>Whether two keys name the same decision.</summary>
     /// <param name="left">One key.</param>
     /// <param name="right">The other.</param>

@@ -27207,6 +27207,7 @@ static Aw.Sindri.Core.Home.HomeDecisionIdentity.Launch(string! launch) -> string
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.PullRequest(string! repo, int number, string! blocker) -> string!
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaQuestion(string! team, int number) -> string!
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaTeam(string! team) -> string!
+static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaTeamOf(string! key) -> string?
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.Same(string! left, string! right) -> bool
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.TryRowId(string! key, out Aw.Sindri.Core.Ids.HomeRowId id) -> bool
 Aw.Sindri.Core.Home.HomeSighting
