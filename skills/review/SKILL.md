@@ -385,9 +385,9 @@ writer and readers: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shar
 total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
-2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`,
-   `reply_body` and `replied_at`.
+2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
+   `lens_id`, and drops `line_gone`: it has a live line again. It keeps `addressed`, `posted_comment_id`,
+   `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 
@@ -396,7 +396,7 @@ replaced them.
 
 Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
 modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
-`line: null` and `line_gone: true`. Keep `line_gone` on later runs. Step 7 then never gives its id to another
+`line: null` and `line_gone: true`. Keep `line_gone` on later runs until a new finding takes its id. Step 7 then never gives its id to another
 finding. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
 
 ```bash

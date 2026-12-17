@@ -616,6 +616,12 @@ for p in "29 then 5:$g29:$g5" "5 then 29:$h29:$h5" "5 with 29 unchanged:s30:$k5"
 done
 # shellcheck disable=SC2016 # the literal SKILL.md text
 expect_in_file "SKILL.md Step 8 saves a gone line with line_gone" "$HERE/../SKILL.md" '`line: null` and `line_gone: true`'
+# A gone finding a new finding takes back by id has a live line again: the merge drops `line_gone` (round 6 of #5142).
+# Kept, Step 7 passes it as `ID=LENS@-` next run, and the same live finding posts again under a new id.
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
+  # shellcheck disable=SC2016 # the literal doc text
+  expect_in_file "the merge drops line_gone when a new finding takes the id" "$f" 'and drops `line_gone`'
+done
 # A gone entry's id is never printed: not for a no-line finding (with or without --run), not by the nearest-line
 # rule, and not by rule 3, which would print it as text.
 got="$(fid id a.sh x s10=x@- --run x@) $(fid id a.sh x s10=x@-) $(fid id a.sh x --line 5 s10=x@-) $(fid id a.sh x a-x=x@-) $(fid id a.sh x --line 5 a-x=x@- --run x@5)"
