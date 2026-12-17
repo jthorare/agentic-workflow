@@ -384,7 +384,7 @@ public abstract class ViewStoreContract
         {
             ViewNames.BoardCards => (await reader.Where<BoardCardRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
             ViewNames.SessionLinks => (await reader.Where<SessionLinkRow>(view, column, value, Token)).Value.Select(static r => r.Session.Value),
-            _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
+            _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Path["/w/".Length..]),   // the id is A.Worktree(name); the path keeps the name
         };
     }
 

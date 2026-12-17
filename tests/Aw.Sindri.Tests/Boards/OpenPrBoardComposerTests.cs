@@ -118,7 +118,7 @@ public sealed class OpenPrBoardComposerTests
 
         List<string> shown = [Pr(7), Pr(9)];
         Assert.Equal(shown, mine.PrOnly.Select(static c => c.Pr.Pr).Order(StringComparer.Ordinal), StringComparer.Ordinal);
-        Assert.Equal(["wt-1"], mine.PrOnly.Single(static c => c.Pr.Pr.EndsWith("#9", StringComparison.Ordinal)).Worktrees, StringComparer.Ordinal);
+        Assert.Equal([A.Worktree("wt-1").Value], mine.PrOnly.Single(static c => c.Pr.Pr.EndsWith("#9", StringComparison.Ordinal)).Worktrees, StringComparer.Ordinal);
         Assert.Equal(3, all.PrOnly.Count);
     }
 
