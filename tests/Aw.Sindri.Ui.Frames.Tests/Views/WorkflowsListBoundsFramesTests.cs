@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -64,7 +66,9 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
         window.RequestedThemeVariant = ThemeVariant.Dark;
         shell.GoTo(PageId.Workflows);
         await Until(window, () => shell.Workflows.Rows.Count == _names.Length && Visible(window, "WorkflowRows"));
-        Frame(window, (mixed ? "mixed-" : "manual-") + width.ToString(CultureInfo.InvariantCulture), "wf-bounds-");
+        Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+        var name = (mixed ? "wf-bounds-mixed-" : "wf-bounds-manual-") + width.ToString(CultureInfo.InvariantCulture);
+        Frame(window, name, string.Empty);
 
         var rows = Named<ItemsControl>(window, "WorkflowRows");
         var failed = rows.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "WorkflowRow" && b.DataContext is WorkflowRowViewModel model && model.Slug == "task-0");
@@ -77,6 +81,8 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
         Assert.Equal(width == 1728, Words(rows).Any(t => t.Text == "Not scheduled"));
         Assert.Equal(width == 1728 && mixed, Words(failed).Any(t => t.Text == next.ToString("H:mm", CultureInfo.InvariantCulture)));
         CheckBounds(window, heads, rows);
+        var count = CheckControls(window, Named<StackPanel>(window, "WorkflowsRoot"));
+        await RecordCapture(window, name, count);
     });
 
     private static IEnumerable<TextBlock> Words(Visual root) =>
@@ -94,12 +100,46 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
             Assert.DoesNotContain(occupied, bounds.Intersects);
             occupied.Add(bounds);
         }
+    }
 
-        foreach (var control in rows.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && (c is Button || c.Name == "RowLastRun" || c.Name == "RowStrip")))
+    // Parent and child intentionally share pixels. Compare siblings, and check every clipping ancestor.
+    private static int CheckControls(Window window, Control root)
+    {
+        var controls = root.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0 && c.Bounds.Height > 0);
+        var count = 0;
+        foreach (var siblings in controls.GroupBy(c => c.GetVisualParent()))
         {
-            var bounds = InWindow(window, control);
-            Assert.DoesNotContain(occupied, other => bounds.Intersects(other) && !bounds.Contains(other));
+            var occupied = new List<Rect>();
+            foreach (var control in siblings)
+            {
+                var bounds = InWindow(window, control);
+                foreach (var clip in control.GetVisualAncestors().OfType<Control>().Where(c => c.ClipToBounds))
+                {
+                    var viewport = new Rect(clip.TranslatePoint(default, window)!.Value, clip.Bounds.Size);
+                    Assert.True(viewport.Contains(bounds), $"{control} clipped by {clip}");
+                }
+
+                Assert.DoesNotContain(occupied, bounds.Intersects);
+                occupied.Add(bounds);
+                count++;
+            }
         }
+
+        return count;
+    }
+
+    private static async Task RecordCapture(Window window, string name, int count)
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("AW_UI_FRAMES"), "1", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var path = Path.Combine(AppContext.BaseDirectory, "frames", name + ".png");
+        var bytes = await File.ReadAllBytesAsync(path, Token);
+        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        var details = string.Create(CultureInfo.InvariantCulture, $"{name}.png | {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture} | Avalonia Headless | {window.ActualThemeVariant.Key} | {window.Bounds.Width}x{window.Bounds.Height} | {count} controls checked | SHA256 {hash}\n");
+        await File.WriteAllTextAsync(path + ".txt", details, Token);
     }
 
     private static Rect InWindow(Window window, Control control)
