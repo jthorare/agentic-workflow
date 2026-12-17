@@ -173,8 +173,9 @@ expect "path-only diffstat sees auth and size" "$g5" "risky_reasons=auth,size"
 # Patch parsing (#5128): paths with spaces, quoted paths, content lines that look like headers, per-file counts.
 hunk() { # path add_count [del_count]: one file section with a real @@ header
   printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,%s +1,%s @@\n' "$1" "$1" "$1" "$1" "${3:-0}" "$2"
-  for i in $(seq 1 "${3:-0}"); do echo "-old$i"; done
-  for i in $(seq 1 "$2"); do echo "+new$i"; done
+  local i   # not `seq 1 N`: BSD seq counts down from 1 to 0, so a count of 0 gave 2 lines (#5342)
+  for ((i = 1; i <= ${3:-0}; i++)); do echo "-old$i"; done
+  for ((i = 1; i <= $2; i++)); do echo "+new$i"; done
 }
 printf 'My App/auth/a.py\nMy App/auth/b.py\nMy App/auth/c.py\n' > "$G/sp.stat"
 { hunk "My App/auth/a.py" 300; hunk "My App/auth/b.py" 300; hunk "My App/auth/c.py" 300; } > "$G/sp.patch"
@@ -584,6 +585,29 @@ got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "34")"
 if [ "$got" = "34:s34" ]; then ok; else bad "diff map, fix on 32, run 34: got '$got', want '34:s34'"; fi
 got="$(fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
 if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+# The same diff path under an awk that refuses a newline in a variable, as BSD awk (macOS) does (#5342): the entries
+# reach awk some other way. The stand-in is first on PATH, so the rows fail on Linux too.
+mkdir -p "$T/bsd-awk"
+cat > "$T/bsd-awk/awk" <<SH
+#!/usr/bin/env bash
+REAL_AWK='$(command -v awk)'
+SH
+cat >> "$T/bsd-awk/awk" <<'SH'
+prev=""
+for a in "$@"; do
+  v="$a"; [ "$prev" = -v ] || v="${a#-v}"
+  prev="$a"
+  if [[ "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && [[ "$v" == *$'\n'* ]]; then echo "awk: newline in string" >&2; exit 2; fi
+done
+exec "$REAL_AWK" "$@"
+SH
+chmod +x "$T/bsd-awk/awk"
+rc=0; PATH="$T/bsd-awk:$PATH" awk -v v=$'1\n2' 'BEGIN { exit 0 }' 2>/dev/null || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "the BSD awk stand-in takes a newline in -v: exit $rc, want 2"; fi
+got="$(PATH="$T/bsd-awk:$PATH" fid_map map1 "$A" "$B" "s32=x@32 s34=x@34" "32 34")"
+if [ "$got" = "32:a-x 34:s34" ]; then ok; else bad "diff map under BSD awk, fix on 32, run 32 34: got '$got', want '32:a-x 34:s34'"; fi
+got="$(PATH="$T/bsd-awk:$PATH" fid map a.sh 34 --from "$A" --to "$B" --repo "$T/map1")"
+if [ "$got" = 34 ]; then ok; else bad "map under BSD awk, line 34: got '$got', want 34"; fi
 # Shift 0 takes the most pairs, then the least summed distance (round 6 of #5142). Saved 12 and 14, no change, and the
 # lens reports 10 and 13, a 1-2 line drift. The nearest pair alone (13 with 12) left 10 with no entry and handed 13
 # the 12 finding's id. The most pairs give 10 -> 12 and 13 -> 14, as the vote and main do.
@@ -809,6 +833,7 @@ first="$(fid id src/index.ts index --line 10 index-index index-index-2)"
 got="$(fid id src/index.ts index --line 50 index-index index-index-2 --seen "$first@10")"
 if [ "$first" = index-index ] && [ "$got" = index-index-2 ]; then ok; else bad "saved -2 id kept on run 2: got '$first' and '$got'"; fi
 # A number group with a word behind it keeps its dashes, and the trailing-number loop ends (#5090).
+. "$HERE/../../../scripts/lib/test-portable.sh"   # timeout for macOS (no GNU timeout)
 rc=0; got="$(timeout 5 bash "$HERE/finding-id.sh" id a.py retry-3-times)" || rc=$?
 if [ "$rc" -eq 0 ] && [ "$got" = a-retry-3-times ]; then ok; else bad "retry-3-times: exit $rc, got '$got'"; fi
 rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
