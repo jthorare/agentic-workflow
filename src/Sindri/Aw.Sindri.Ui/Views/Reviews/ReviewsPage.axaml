@@ -128,7 +128,7 @@
                                   <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
                                   <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
                                   <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
-                                    <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" />
+                                    <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" IsVisible="{Binding HasCiGlyph}" />
                                     <TextBlock Classes="body" Text="{Binding Ci}" />
                                   </StackPanel>
                                   <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" />

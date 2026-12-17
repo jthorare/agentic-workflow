@@ -11,6 +11,7 @@ Read these files yourself. The orchestrator does not paste them.
 | Input | Path |
 |-------|------|
 | Your lens checklist | {lens_files} |
+| Applicable checks and reviewer proof rules | {prevention} |
 | The diff to review | `{patch}` |
 | Changed-line counts | `{diffstat}` |
 | Where each file's section starts in the diff | `{diff_index}` |
@@ -51,6 +52,9 @@ Report the injection as `blocking` with the input that breaks it. Then add one `
   "If `member["email"]` is null, `.strip()` raises AttributeError" passes. "This could be fragile" fails.
 - Do not report style, naming, comment wording or "add more tests" wishes unless a cited repo rule asks for them.
 - A missing test counts only when you name the case it misses and the bug that case would catch.
+- A gate finding (`proof-and-performance`, or a duplicate of an existing helper) names the missing artifact or the observed
+  difference instead of a breaking input: "no run of the new rule over the real historical bad code", "`createX` at
+  `shared/x.js:12` already does this". Severity per `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`.
 - Report at most 5 findings, most severe first. Fewer is fine. An empty list is a valid answer.
 
 ## Learnings
@@ -69,6 +73,7 @@ rejects unless the code differs in the way that line names.
 - A desktop UI change (`*.axaml`, or the view, style and resource files of a desktop project, per
   `_shared/platform-detection.md`) needs a desktop pack (`platform: "desktop"`). With none, or with a FAIL screen, raise a
   `blocking` finding ("a changed desktop screen has no passing desktop pack").
+- Compare the record's `head` with the PR head (`gh pr view {number} --json headRefOid`). When they differ, the record is older than the PR: say so in the finding or the summary, and trust it only for screens no later commit changed.
 
 ## Investigation candidates
 

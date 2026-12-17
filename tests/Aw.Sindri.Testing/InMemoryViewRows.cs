@@ -114,7 +114,16 @@ internal sealed class InMemoryViewRows(Dictionary<string, SortedDictionary<strin
             }
         }
 
-        return at.ValueKind == JsonValueKind.String ? at.GetString() : null;
+        // why: SQLite's generated column holds json_extract's value, a JSON true or false as 1 or 0 and a number as itself, and an INTEGER column compares a bound '1' as 1
+        return at.ValueKind switch
+        {
+            JsonValueKind.String => at.GetString(),
+            JsonValueKind.True => "1",
+            JsonValueKind.False => "0",
+            JsonValueKind.Number => at.GetRawText(),
+            JsonValueKind.Undefined or JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Null => null,
+            _ => null,
+        };
     }
 
     private Result<IReadOnlyList<TRow>> Read<TRow>(IEnumerable<string> texts)

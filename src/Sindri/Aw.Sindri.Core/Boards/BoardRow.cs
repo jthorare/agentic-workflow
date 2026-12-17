@@ -1,0 +1,11 @@
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>A board (boards spec, views.db 0018 'view_boards'), keyed by its id, folded from 'board.created'.</summary>
+/// <param name="Id">The board's id.</param>
+/// <param name="Name">The board's name.</param>
+/// <param name="Columns">The column names, left to right.</param>
+/// <param name="Repo">The repo (owner/name) the board's open-PR radar reads; null reads every synced repo.</param>
+/// <param name="CreatedAt">When it was created.</param>
+public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt);

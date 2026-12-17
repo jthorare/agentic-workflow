@@ -50,7 +50,7 @@
               ToolTip.Tip="{Binding NewWorkflowTip}" VerticalAlignment="Top" AutomationProperties.Name="{Binding NewWorkflowText}" />
       </StackPanel>
     </Grid>
-    <TextBlock Text="{Binding EvolutionNote}" Classes="caption subtle" IsVisible="{Binding !!EvolutionNote}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding EvolutionNote}" Classes="caption subtle" IsVisible="{Binding EvolutionNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
 
     <!-- Level 1: the workflows. -->
     <StackPanel x:Name="WorkflowsListLevel" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding IsList}">

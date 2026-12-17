@@ -1,0 +1,41 @@
+namespace Aw.Sindri.Core.Events;
+
+/// <summary>The board, session-link and worktree event types (boards spec, views.db 0018), split out of EventTypes for its file-length limit.</summary>
+public static partial class EventTypes
+{
+    /// <summary>A board was created.</summary>
+    public const string BoardCreated = "board.created";
+
+    /// <summary>A card was added to a board.</summary>
+    public const string BoardCardAdded = "board.card.added";
+
+    /// <summary>A card moved to another column.</summary>
+    public const string BoardCardMoved = "board.card.moved";
+
+    /// <summary>A card was bound to a PR, or unbound.</summary>
+    public const string BoardCardPrBound = "board.card.pr.bound";
+
+    /// <summary>A card's flags changed (hands off).</summary>
+    public const string BoardCardFlagsSet = "board.card.flags.set";
+
+    /// <summary>A card was removed from its board.</summary>
+    public const string BoardCardRemoved = "board.card.removed";
+
+    /// <summary>A PR bound to a tracked worktree closed or merged: its worktrees become reclaimable for the clean sweep (D14).</summary>
+    public const string BoardPrClosed = "board.pr.closed";
+
+    /// <summary>A session was linked to what it works on.</summary>
+    public const string SessionLinked = "session.linked";
+
+    /// <summary>A session's link was removed.</summary>
+    public const string SessionUnlinked = "session.unlinked";
+
+    /// <summary>Sindri started tracking a worktree.</summary>
+    public const string WorktreeTracked = "worktree.tracked";
+
+    /// <summary>A tracked worktree was bound to a PR, or unbound.</summary>
+    public const string WorktreePrBound = "worktree.pr.bound";
+
+    /// <summary>A tracked worktree was removed.</summary>
+    public const string WorktreeReleased = "worktree.released";
+}

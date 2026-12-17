@@ -1,0 +1,7 @@
+{"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
+  {"id": "PRRT_human", "comments": {"nodes": [{"databaseId": 9000}]}},
+  {"id": "PRRT_missing_file", "comments": {"nodes": [{"databaseId": 9001}]}}
+]}}}}}
+{"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
+  {"id": "PRRT_report_count", "comments": {"nodes": [{"databaseId": 9002}]}}
+]}}}}}

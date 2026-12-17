@@ -21,6 +21,19 @@ public sealed class CodeRunSandboxTests
     }
 
     [Fact]
+    public void Seatbelt_allows_only_literal_parent_metadata_for_the_runner_under_the_hidden_home()
+    {
+        var runner = SandboxRequests.StateDir + "/bin/cs/abc/sindri-code-runner";
+        var request = CodeRunSandbox.Request(LaunchId.From("LCH-" + new string('e', 32)), runner, SandboxRequests.RunArea, SandboxRequests.Home + "/repos/app", SandboxRequests.Host);
+        var plan = ProcessSandboxPlanner.Build(SandboxMechanism.Seatbelt, request).Value;
+        var profile = SeatbeltProfile.RenderProcess(plan, SandboxRequests.RunArea);
+
+        string[] parents = [SandboxRequests.StateDir + "/bin/cs", SandboxRequests.StateDir + "/bin", SandboxRequests.StateDir, SandboxRequests.Home, SandboxRequests.RunArea, SandboxRequests.SindriHome + "/workflow/areas", SandboxRequests.SindriHome + "/workflow", SandboxRequests.SindriHome];
+        Assert.Equal(parents.Select(static path => $"(allow file-read-metadata (literal \"{path}\"))"), profile.Split('\n').Where(static line => line.Contains("file-read-metadata", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Contains($"(deny file-read* file-write* (subpath \"{SandboxRequests.StateDir}\"))", profile, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Network_and_writes_outside_the_mounts_are_refused()
     {
         var plan = Plan(Repo);

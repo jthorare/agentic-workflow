@@ -65,6 +65,21 @@ check "worktree add in clove repo: deny" "$(printf '%s' "$OUT" | jq -r .decision
 check "worktree add in clove repo: reason names clove new" "$(printf '%s' "$OUT" | jq -r '.reason | test("clove new")')" "true"
 rm -f "$BIN/clove"
 
+# A Sindri-profiled repo (REPO is a top-level repos[].path of the live profile): git worktree add and clove new are
+# denied with the sindri worktree create redirect; AW_SINDRI_DISABLE=1 drops back to the clove-only rule (no clove here).
+mkdir -p "$AW_STATE_DIR/sindri-app/profile"
+printf 'repos:\n  - name: repo\n    path: %s\n' "$REPO" > "$AW_STATE_DIR/sindri-app/profile/profile.yaml"
+run "$(pre 'git worktree add -b feat/x ../wt')" "$HOOKS/block-worktree-add.sh"
+check "worktree add in a profiled repo: deny" "$(printf '%s' "$OUT" | jq -r .decision)" "deny"
+check "worktree add in a profiled repo: reason names sindri worktree create" "$(printf '%s' "$OUT" | jq -r '.reason | test("sindri worktree create <branch> --json")')" "true"
+run "$(pre 'clove new feat/x --json')" "$HOOKS/block-worktree-add.sh"
+check "clove new in a profiled repo: deny" "$(printf '%s' "$OUT" | jq -r .decision)" "deny"
+OUT="$(pre 'git worktree add -b feat/x ../wt' | AW_SINDRI_DISABLE=1 bash "$ADAPTER" "$HOOKS/block-worktree-add.sh" 2> "$WORK/err")"
+check "AW_SINDRI_DISABLE=1, no clove: allow" "$OUT" '{"decision":"allow"}'
+run "$(pre 'git worktree add -b bugfix/x-a1 ../wt HEAD')" "$HOOKS/block-worktree-add.sh"
+check "worktree add with a start point in a profiled repo: allow (sindri has no --base)" "$OUT" '{"decision":"allow"}'
+rm -rf "$AW_STATE_DIR/sindri-app"
+
 if [ -f "$HOOKS/rtk-rewrite.sh" ]; then
   run "$(pre 'git status')" "$HOOKS/rtk-rewrite.sh"
   check "rtk: allow" "$(printf '%s' "$OUT" | jq -r .decision)" "allow"

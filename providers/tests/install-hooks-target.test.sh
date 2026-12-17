@@ -28,9 +28,9 @@ CT="$WORK/claude-home"
 q bash "$ROOT/providers/claude/install-hooks.sh" --target-dir "$CT"
 check "claude: settings.json lands in the target dir" "$([ -f "$CT/settings.json" ] && echo y)" "y"
 check "claude: hook scripts land in DIR/hooks" "$([ -x "$CT/hooks/block-destructive.sh" ] && [ -f "$CT/hooks/lib/failopen.sh" ] && echo y)" "y"
-check "claude: Bash safety commands are rooted at DIR/hooks" \
+check "claude: Bash safety commands and the EnterWorktree|Agent guard are rooted at DIR/hooks" \
   "$(jq -r '[.hooks.PreToolUse[].hooks[].command] | join(",")' "$CT/settings.json")" \
-  "$CT/hooks/block-destructive.sh,$CT/hooks/block-push-main.sh,$CT/hooks/block-worktree-add.sh,$CT/hooks/detect-secrets.sh,$CT/hooks/rtk-rewrite.sh"
+  "$CT/hooks/block-destructive.sh,$CT/hooks/block-push-main.sh,$CT/hooks/block-worktree-add.sh,$CT/hooks/detect-secrets.sh,$CT/hooks/rtk-rewrite.sh,$CT/hooks/block-worktree-add.sh"
 check "claude: SessionStart commands are rooted at DIR/hooks" \
   "$(jq -r '[.hooks.SessionStart[].hooks[].command] | join(",")' "$CT/settings.json")" \
   "$CT/hooks/git-context.sh"
@@ -53,7 +53,7 @@ check "claude: a refused run writes nothing" "$(home_files)" "0"
 mkdir -p "$HOME/.claude"; echo '{}' > "$HOME/.claude/settings.json"
 q bash "$ROOT/providers/claude/install-hooks.sh"
 check "claude: default install keeps ~/.claude/hooks commands" \
-  "$(jq -r '.hooks.PreToolUse[].hooks[0].command' "$HOME/.claude/settings.json")" "~/.claude/hooks/block-destructive.sh"
+  "$(jq -r '[.hooks.PreToolUse[].hooks[0].command] | join(",")' "$HOME/.claude/settings.json")" "~/.claude/hooks/block-destructive.sh,~/.claude/hooks/block-worktree-add.sh"
 
 # ---------------- codex ----------------
 rm -r "$HOME/.claude"

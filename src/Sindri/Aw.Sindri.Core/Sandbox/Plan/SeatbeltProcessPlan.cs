@@ -23,7 +23,7 @@ public static class SeatbeltProcessPlan
         List<PlanMount> mounts =
         [
             .. plan.Mounts.Where(m => !ReferenceEquals(m, tmp)),
-            new PlanMount(real, PlanMountKind.ReadWrite, Reason: "private scratch and home, removed with the process's run area"),
+            new PlanMount(real, PlanMountKind.ReadWrite, Reason: "private scratch and home, removed with the process's run area") { ResolveRealPath = tmp.ResolveRealPath },
         ];
         var environment = plan.Environment.Select(e => e.Name switch
         {

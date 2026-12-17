@@ -18,6 +18,9 @@ internal sealed class ReviewStripSegmentViewModel(string panel, string text, Sta
     /// <summary>True for a placeholder while the page loads.</summary>
     public bool IsLoading { get; } = isLoading;
 
+    /// <summary>True when the part draws its glyph: not while loading, and not for a muted part, whose glyph is none.</summary>
+    public bool ShowsGlyph => !IsLoading && Glyph != StateGlyph.None;
+
     /// <summary>The screen-reader name: the panel's title and the words.</summary>
     public string AutomationName { get; } = isLoading ? text : ReviewPanelViewModel.TitleOf(panel) + ": " + text;
 }

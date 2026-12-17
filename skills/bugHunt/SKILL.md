@@ -123,7 +123,7 @@ Browser driving, DOM snapshots and screenshots stay in that subagent (`thin-orch
   source "$SHARED_DIR/repo-slug.sh"
   bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/verification" --cwd .
   ```
-  It prints the newest pack whose record names this branch, its head commit or its open PR. No output: this fix has no pack. Report `Evidence pack: none recorded for this branch`, never another branch's pack.
+  It prints the newest pack whose record names this fix's open PR, its head commit, or its branch (a default branch matches by head commit only). No output: this fix has no pack. Report `Evidence pack: none recorded for this branch`, never another branch's pack.
 - A `FAIL` verdict in the pack counts as verification failure → Step 7.
 
 ## Step 7: Loop on Failure

@@ -11,7 +11,10 @@ Focus: **{focus}**
   select by `id`). Don't fetch comments with `gh api`: the body is already in the file.
 - House rules to read first: {rules}.
 - Example files to match: {exemplars}.
+- Files with an uncommitted edit already in the checkout: {dirty_files}. An earlier `readonly` run can leave a
+  fix there.
 - Result file to write: `{result_file}`.
+- Evidence folder: `{evidence_dir}` (`$AW_DIR/reviews/{number}-evidence`) for proof gate items.
 
 Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the new-file line, or null), `body`,
 `source` (`review` or `github`), `author` and `resolve_only`.
@@ -27,7 +30,8 @@ Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the ne
 
 ### 2. Do each item
 
-Skip items with `resolve_only: true`: they are already fixed. Report them as `fixed` with no change.
+Skip items with `resolve_only: true`: an earlier run addressed them. Change no code for them and write no entry for
+them, in `results` or in `unresolved`.
 
 **`action: fix`**
 - Fix the cause, not the symptom. Keep the change to what the item flagged.
@@ -38,6 +42,16 @@ Skip items with `resolve_only: true`: they are already fixed. Report them as `fi
   invariant, grep for the other instances, and pick the smallest mechanism. Fix the flagged instance first. Then
   either build the mechanism inside the files this PR already touches, or name the follow-up (the class, the
   instances found, the mechanism) in the `note`. The follow-up never replaces the flagged fix.
+
+When an item's fix is already in the checkout, keep it and report `fixed`. List its files in `changed_files`, also
+when you changed nothing in them. The orchestrator commits them.
+
+**A proof gate item** (its id or body names the proof, regression, sprawl or performance gate, per
+`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`): the fix is the evidence. Run the
+rule or path over the real artifact the item names, with negative controls, or replace the copy with the helper the item
+cites. A performance baseline is already at `{evidence_dir}/<id>.md`; if it is missing, report the item `unresolved`.
+Write the command output to `{evidence_dir}/<id>.md` and set `evidence` on the result. Never report such an item
+`answered` or `rejected` with "will monitor" or "follow-up".
 
 **`action: question`**: change no code. Write the answer in `reply`: why the code is this way, the tradeoff, or
 that the code should change after all (then change it and report `fixed`).
@@ -71,6 +85,9 @@ Write this JSON to `{result_file}`:
     {"id": "export-csv-cells-not-escaped", "status": "fixed",
      "reply": "Cells are quoted and inner quotes doubled; csv.test.js covers a comma and a quote.",
      "note": "npm test -- csv: 4 passed"},
+    {"id": "rules-no-nested-tx-copies-sibling-matcher", "status": "fixed",
+     "reply": "Calls createDrizzleTracker from shared/sql-drizzle-tracking.js; the copied matcher is gone.",
+     "evidence": "reviews/412-evidence/rules-no-nested-tx-copies-sibling-matcher.md"},
     {"id": "gh-comment-7002", "status": "answered",
      "reply": "The API takes the typed text as-is (api/items.ts:30), so parsing has to happen here."},
     {"id": "gh-thread-5003", "status": "rejected",
@@ -88,5 +105,5 @@ Write this JSON to `{result_file}`:
 GitHub reply: one or two sentences, concrete, no "Fixed in" prefix (the orchestrator adds the sha). Set
 `decision_needed` to a one-line question when an item needs the owner to choose; leave that item `unresolved`.
 
-Then answer in three lines: `verdict: pass` (every item has a result) or `fail`, `artifact: {result_file}`, and the
-counts per status.
+Then answer in three lines: `verdict: pass` (every item without `resolve_only` has a result) or `fail`,
+`artifact: {result_file}`, and the counts per status.
