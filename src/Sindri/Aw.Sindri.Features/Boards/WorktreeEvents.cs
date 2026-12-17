@@ -37,7 +37,7 @@ internal sealed class WorktreeEvents(ILedgerStore ledger, EventFactory events)
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError
             ? appended.Error
-            : Results.Success<WorktreeRow?>(appended.Value.AlreadyRecorded ? null : new WorktreeRow(id, repo, worktree.Path, worktree.Branch, Session: null, Card: null, PrimaryPr: null, Reclaimable: false, entry.Envelope.OccurredAt));
+            : Results.Success(appended.Value.AlreadyRecorded ? null : new WorktreeRow(id, repo, worktree.Path, worktree.Branch, Session: null, Card: null, PrimaryPr: null, Reclaimable: false, entry.Envelope.OccurredAt));
     }
 
     /// <summary>Records 'worktree.pr.bound'.</summary>
