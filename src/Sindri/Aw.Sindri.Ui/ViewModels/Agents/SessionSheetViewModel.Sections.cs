@@ -38,7 +38,7 @@ internal sealed partial class SessionSheetViewModel
     public string StartedText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The repository and worktree, if known.</summary>
-    public string Repository { get; private set => Set(ref field, value); } = string.Empty;
+    public string RepoWorktreeSubtitle { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The full working directory, including any worktree.</summary>
     public string WorkingDirectory { get; private set => Set(ref field, value); } = string.Empty;
@@ -53,7 +53,14 @@ internal sealed partial class SessionSheetViewModel
 
     private void DrawDirectory(SessionView view)
     {
-        Repository = SessionPresentation.Repo(view.Session);
+        // SessionRowView supplies a worktree path but no Git branch. A folder name need not match the checked-out branch.
+        var repo = view.Session.Repo;
+        var worktree = view.Session.Worktree;
+        RepoWorktreeSubtitle = string.Join(" · ", new[]
+        {
+            string.IsNullOrWhiteSpace(repo) ? null : Labels.ItemRepo + " " + repo,
+            string.IsNullOrWhiteSpace(worktree) ? null : Labels.SheetWorktree + " " + SessionPresentation.Folder(worktree),
+        }.Where(p => p is not null));
         WorkingDirectory = view.Cwd ?? string.Empty;
         OnChanged(nameof(DirectoryName));
         const string label = "Copy working directory";

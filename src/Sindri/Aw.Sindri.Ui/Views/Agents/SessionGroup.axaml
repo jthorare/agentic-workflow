@@ -9,7 +9,8 @@
     <Button x:Name="AgentGroupToggle" Classes="group-toggle" Background="{DynamicResource Brush.Surface2}" Padding="24,4" Click="OnToggle" AutomationProperties.Name="{Binding ToggleName}">
       <StackPanel Orientation="Horizontal" Spacing="16" AutomationProperties.AccessibilityView="Raw">
         <TextBlock Classes="body-strong" Text="{Binding Header}" />
-        <TextBlock Classes="caption subtle" VerticalAlignment="Center" Text="{Binding LocationHint}" />
+        <TextBlock x:Name="SessionLocationHint" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding LocationHint}"
+                   IsVisible="{Binding LocationHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
     </Button>
     <ItemsControl x:Name="AgentGroupRows" ItemsSource="{Binding Rows}" IsVisible="{Binding IsExpanded}">
