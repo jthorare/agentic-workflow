@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.ListReviews;
 /// The per-head summary behind a row's CI and open required checks (PR review page spec §6.1, §6.2 "Cache"). A head with a stored summary costs nothing; one without is read from the forge
 /// (<see cref="IPullRequests.Get"/> for the check runs, <see cref="IPullRequests.Files"/> for the changed paths), at most <see cref="MaxHeadsAtOnce"/> at a time, decided and stored. A forge failure
 /// stops reading new heads for this call (a rate limit, a rejected credential or an unreachable forge), except a PR the forge doesn't have, which skips only itself, and a repo the forge refuses (SND-FORGE-005), which skips that repo's PRs; a stored summary whose CI is still running is read again;
-/// when a body: or manual: check applies after the <c language="text">when</c> globs, only the PR page can decide (the list has no PR body and no ticks), so the summary is undecided and keeps the head's stored count, or none (#5067);
+/// when a body: or manual: check applies after the <c language="text">when</c> globs, only the PR page can decide (the list has no PR body and no ticks), so the summary is undecided and keeps the head's stored count while CI still runs, or none (#5067); a stored summary with no known state (written before #5067) is read again;
 /// each row then keeps its newest stored summary, even of an older head, or none.
 /// </summary>
 /// <param name="cache">The stored summaries.</param>
@@ -92,7 +92,7 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
             return Failed(pass, files.Error, pull.Repo);
         }
 
-        // why: a running head is decided again; when the list can't decide, the count the page stored for this head stays (#5067)
+        // why: a running head is decided again; when the list can't decide, the count the page stored for this head stays only while CI still runs (#5067)
         var summary = Decide(pull, view.Value, files.Value, pass.Review, stored?.RequiredOpen);
         _ = await cache.Write(reference, summary, cancellationToken).ConfigureAwait(false);
         return summary;
@@ -118,8 +118,9 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         return stored.IsSuccess ? stored.Value : null;
     }
 
-    // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit
-    private static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running } ? stored : null;
+    // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit;
+    // one stored before #5067 has no known state and may say "no required checks" for a manual or body check, so it is decided once more
+    private static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running, Known: not null } ? stored : null;
 
     private static IReadOnlyList<PrReviewCheck> Checks(PrReviewSettings? review, string repo)
     {
@@ -143,7 +144,9 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         var (known, open) = results.Count == 0 ? (RequiredChecksKnown.NoneNamed, 0)
             : results.Any(PageOnly) ? (RequiredChecksKnown.Undecided, 0)
             : (RequiredChecksKnown.Decided, RequiredChecks.OpenCount(results));
-        return new ReviewSummary(view.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, kept), clock.GetUtcNow(), ci == ReviewCi.Fail ? RequiredChecks.OldestFailure(runs, view.HeadSha) : null, known);
+        // why: the page's count was taken while CI ran and counts the running CI checks open; once CI settles it is stale, so the row says notRead until the page reads again (#5067)
+        var keep = ci == ReviewCi.Running ? kept : null;
+        return new ReviewSummary(view.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, keep), clock.GetUtcNow(), ci == ReviewCi.Fail ? RequiredChecks.OldestFailure(runs, view.HeadSha) : null, known);
     }
 
     private static ReviewCi FromState(PullChecksState state) => state switch

@@ -53,7 +53,7 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     [Fact]
     public async Task A_head_with_a_stored_summary_costs_no_forge_call()
     {
-        var stored = new ReviewSummary(Head, ReviewCi.Pass, 0, KnownInstants.Epoch);
+        var stored = new ReviewSummary(Head, ReviewCi.Pass, 0, KnownInstants.Epoch, Known: RequiredChecksKnown.Decided);
         _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), stored, Token);
 
         var read = await _reader.Read([Pull(number: 1, url: "https://github.com/acme/api/pull/1")], Strict(), Token);
@@ -113,7 +113,7 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     public async Task A_summary_stored_under_the_forges_head_is_found_without_reading_the_files()
     {
         var pull = Seed(1, Old, new PullCheckRun("ui-tests", "github-actions", "success", Old));
-        var stored = new ReviewSummary(Old, ReviewCi.Pass, 0, KnownInstants.Epoch);
+        var stored = new ReviewSummary(Old, ReviewCi.Pass, 0, KnownInstants.Epoch, Known: RequiredChecksKnown.Decided);
         _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), stored, Token);
 
         var read = await _reader.Read([Pull(number: 1, head: Head, url: pull.Link)], Strict(), Token);
@@ -155,16 +155,46 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task A_running_head_the_list_cannot_decide_keeps_the_count_the_page_stored()   // the page counted the manual check open; the list's re-read of the running head must not wipe it (#5067)
+    public async Task A_running_head_the_list_cannot_decide_keeps_the_count_the_page_stored()   // the page counted the manual check open; the list's re-read of the still-running head must not wipe it (#5067)
     {
-        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
-        _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), new ReviewSummary(Head, ReviewCi.Running, 1, KnownInstants.Epoch.AddMinutes(-1), Known: RequiredChecksKnown.Decided), Token);
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "pending", Head));
+        _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), new ReviewSummary(Head, ReviewCi.Running, 2, KnownInstants.Epoch.AddMinutes(-1), Known: RequiredChecksKnown.Decided), Token);
 
         var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token);
 
-        Assert.Equal((ReviewCi.Pass, 1), (read[("acme/api", 1)].Ci, read[("acme/api", 1)].RequiredOpen));
+        Assert.Equal((ReviewCi.Running, 2), (read[("acme/api", 1)].Ci, read[("acme/api", 1)].RequiredOpen));
         var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
-        Assert.Equal(1, stored.Value?.RequiredOpen);
+        Assert.Equal(2, stored.Value?.RequiredOpen);
+    }
+
+    [Fact]
+    public async Task Once_CI_passes_the_list_drops_the_count_the_page_stored_while_it_ran()   // review of #5187: the page stored "2 open" (ui-tests running + the unticked manual check); ui-tests passes, the page would say "1 open", so the row must not keep "2 open"
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        _ = await _cache.Write(new ReviewPullRef("acme", "api", 1), new ReviewSummary(Head, ReviewCi.Running, 2, KnownInstants.Epoch.AddMinutes(-1), Known: RequiredChecksKnown.Decided), Token);
+
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token);
+
+        var summary = read[("acme/api", 1)];
+        Assert.Equal((ReviewCi.Pass, null, (RequiredChecksKnown?)RequiredChecksKnown.Undecided), (summary.Ci, summary.RequiredOpen, summary.Known));
+        var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
+        Assert.Equal((ReviewCi.Pass, null), (stored.Value?.Ci, stored.Value?.RequiredOpen));
+    }
+
+    [Fact]
+    public async Task A_settled_summary_stored_before_the_known_state_is_decided_once_more()   // review of #5187: an old summary.json has no "known" and a null count, which reads "No required checks" for a manual check
+    {
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        pull.Files = [new PullFile("src/A.cs", PreviousPath: null, PullFileStatus.Modified, 1, 0, Patch: null)];
+        var file = Path.Combine(_home.Path, "reviews", "cache", "acme", "api", "1", Head);
+        _ = Directory.CreateDirectory(file);
+        await File.WriteAllTextAsync(Path.Combine(file, "summary.json"), """{"sha":"__HEAD__","ci":"pass","requiredOpen":null,"at":"2026-11-01T10:00:00+00:00"}""".Replace("__HEAD__", Head, StringComparison.Ordinal), Token);
+
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], Only(new PrReviewCheck("qa", "QA pass", Need: new PrReviewNeed(Manual: true))), Token);
+
+        Assert.Contains(_forge.Calls, static c => string.Equals(c, "Get", StringComparison.Ordinal));
+        Assert.Equal(RequiredChecksKnown.Undecided, read[("acme/api", 1)].Known);
+        Assert.Equal(RequiredChecksKnown.Undecided, (await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token)).Value?.Known);
     }
 
     [Fact]
