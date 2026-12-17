@@ -84,11 +84,11 @@ public sealed class AgentsMonitoringTests : FrameHost
         Assert.DoesNotContain(rows.SelectMany(Words), word => string.Equals(word, "unknown", StringComparison.OrdinalIgnoreCase));
         if (mixed)
         {
-            Assert.Single(rows, row => Words(row).Contains("Warp", StringComparer.Ordinal));
+            _ = Assert.Single(rows, row => Words(row).Contains("Warp", StringComparer.Ordinal));
         }
         else
         {
-            Assert.Single(Words(page), word => word.Contains("location", StringComparison.OrdinalIgnoreCase));
+            _ = Assert.Single(Words(page), word => word.Contains("location", StringComparison.OrdinalIgnoreCase));
         }
 
         Assert.Equal(3, rows.Count(row => Visible(row, "SessionRowEstimated")));
@@ -144,6 +144,6 @@ public sealed class AgentsMonitoringTests : FrameHost
         details.IsExpanded = true;
         Settle(window);
         Assert.DoesNotContain("record", Words(details), StringComparer.Ordinal);
-        Assert.True(Words(details).Count(word => string.Equals(word, "warp", StringComparison.OrdinalIgnoreCase)) <= 1);
+        Assert.Empty(Words(details).Where(word => string.Equals(word, "warp", StringComparison.OrdinalIgnoreCase)).Skip(1));
     });
 }
