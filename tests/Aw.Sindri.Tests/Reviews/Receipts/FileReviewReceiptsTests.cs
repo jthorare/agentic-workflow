@@ -15,7 +15,7 @@ public sealed class FileReviewReceiptsTests : IDisposable
     private string FileOf(long repo, int number) => Path.Combine(_home.Path, "reviews", "receipts", repo.ToString(System.Globalization.CultureInfo.InvariantCulture), number.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".jsonl");
 
     private static ReviewReceipt Receipt(string head, int number = 7) =>
-        ReviewReceipts.Seal(new ObservedPullTarget(4242, "https://github.com/acme/widgets/pull/7", number, "main", new string('b', 40), new string('c', 40), head, Open: true, Draft: true, Mergeable: true), new string('c', 40), new string('d', 64), "reviewer-1");
+        ReviewReceipts.Seal(new ObservedPullTarget(4242, "https://github.com/acme/widgets/pull/7", number, "main", new string('b', 40), new string('c', 40), head, Open: true, Draft: true, Mergeable: true), new string('c', 40), new string('d', 64), new ReceiptReviewer("reviewer-1", "claude-code"), []);
 
     [Fact, Trait("Lane", "integration")]
     public async Task Receipts_append_once_per_digest_and_the_newest_wins()

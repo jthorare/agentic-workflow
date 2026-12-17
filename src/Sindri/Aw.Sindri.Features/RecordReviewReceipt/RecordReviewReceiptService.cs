@@ -38,7 +38,7 @@ internal sealed class RecordReviewReceiptService(ICallerContextAccessor callers,
             return SindriErrors.ReadyReceiptKeysUnreadable.With(target.MergeBase is null ? "the merge base is unreadable" : "the diff is unreadable");
         }
 
-        var receipt = ReviewReceipts.Seal(target, mergeBase, diff, reviewer.Value);
+        var receipt = ReviewReceipts.Seal(target, mergeBase, diff, new ReceiptReviewer(reviewer.Value, "unknown"), request.Findings ?? []);
         var appended = await receipts.Append(receipt, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : new RecordReviewReceiptResponse(receipt, appended.Value);
     }

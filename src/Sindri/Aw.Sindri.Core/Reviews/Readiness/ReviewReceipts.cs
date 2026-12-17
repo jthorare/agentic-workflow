@@ -11,13 +11,16 @@ public static class ReviewReceipts
     /// <param name="target">The pull request as the forge read it: repository id, number, base tip and head.</param>
     /// <param name="mergeBase">The merge base (the target's, known not null).</param>
     /// <param name="diffDigest">The diff digest.</param>
-    /// <param name="reviewerSession">The reviewer's host-reported session id.</param>
+    /// <param name="reviewer">The reviewer's host-reported session and its launch's provider.</param>
+    /// <param name="findings">The findings the reviewer raised (stub: not yet sealed).</param>
     /// <returns>The sealed receipt.</returns>
-    public static ReviewReceipt Seal(ObservedPullTarget target, string mergeBase, string diffDigest, string reviewerSession)
+    public static ReviewReceipt Seal(ObservedPullTarget target, string mergeBase, string diffDigest, ReceiptReviewer reviewer, IReadOnlyList<ReceiptFinding> findings)
     {
         ArgumentNullException.ThrowIfNull(target);
-        var text = string.Join('\n', target.RepoId.ToString(CultureInfo.InvariantCulture), target.Number.ToString(CultureInfo.InvariantCulture), target.BaseTip, mergeBase, target.Head, diffDigest, reviewerSession, "authors-unverified");
+        ArgumentNullException.ThrowIfNull(reviewer);
+        ArgumentNullException.ThrowIfNull(findings);
+        var text = string.Join('\n', target.RepoId.ToString(CultureInfo.InvariantCulture), target.Number.ToString(CultureInfo.InvariantCulture), target.BaseTip, mergeBase, target.Head, diffDigest, reviewer.Session, "authors-unverified");
         var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-        return new ReviewReceipt(target.RepoId, target.Number, target.BaseTip, mergeBase, target.Head, diffDigest, reviewerSession, digest, AuthorsVerified: false);
+        return new ReviewReceipt(target.RepoId, target.Number, target.BaseTip, mergeBase, target.Head, diffDigest, reviewer.Session, digest, AuthorsVerified: false);
     }
 }

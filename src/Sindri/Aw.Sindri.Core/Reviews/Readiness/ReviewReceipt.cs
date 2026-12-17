@@ -14,4 +14,6 @@ namespace Aw.Sindri.Core.Reviews.Readiness;
 /// <param name="Digest">sha256 of the receipt.</param>
 /// <param name="AuthorsVerified">True only when Sindri proved the reviewer session authored no commit in the diff. Until commits name their
 /// session (owner question q8), every receipt is false and the decision holds.</param>
-public sealed record ReviewReceipt(long RepoId, int Number, string BaseTip, string MergeBase, string Head, string DiffDigest, string ReviewerSession, string Digest, bool AuthorsVerified = false);
+/// <param name="Provider">The reviewer launch's agent (claude-code, codex ...), from serve's launch row; null on a receipt older than 03b.</param>
+/// <param name="Findings">The findings the reviewer raised, as it stated them (position 03b); null or empty when it sent none.</param>
+public sealed record ReviewReceipt(long RepoId, int Number, string BaseTip, string MergeBase, string Head, string DiffDigest, string ReviewerSession, string Digest, bool AuthorsVerified = false, string? Provider = null, IReadOnlyList<ReceiptFinding>? Findings = null);

@@ -27249,10 +27249,63 @@ Aw.Sindri.Core.Forge.PullDiff
 static Aw.Sindri.Core.Forge.PullDiff.Digest(Aw.Sindri.Core.Forge.PullFiles! files) -> string?
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.AuthorsVerified.get -> bool
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.AuthorsVerified.init -> void
-Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Deconstruct(out long RepoId, out int Number, out string! BaseTip, out string! MergeBase, out string! Head, out string! DiffDigest, out string! ReviewerSession, out string! Digest, out bool AuthorsVerified) -> void
-Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewReceipt(long RepoId, int Number, string! BaseTip, string! MergeBase, string! Head, string! DiffDigest, string! ReviewerSession, string! Digest, bool AuthorsVerified = false) -> void
 Aw.Sindri.Core.Reviews.Readiness.IReviewReceipts.Append(Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt! receipt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptKeysUnreadable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts
-static Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts.Seal(Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string! mergeBase, string! diffDigest, string! reviewerSession) -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.<Clone>$() -> Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.Equals(Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding? other) -> bool
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.FindingId.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.LineageKey.get -> string!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.LineageKey.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.Target.get -> string!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.Target.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.Title.get -> string!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.Title.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.<Clone>$() -> Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.Deconstruct(out string! Session, out string! Provider) -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.Equals(Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer? other) -> bool
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.Provider.get -> string!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.Provider.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.ReceiptReviewer(string! Session, string! Provider) -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.Session.get -> string!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.Session.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Deconstruct(out long RepoId, out int Number, out string! BaseTip, out string! MergeBase, out string! Head, out string! DiffDigest, out string! ReviewerSession, out string! Digest, out bool AuthorsVerified, out string? Provider, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>? Findings) -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Findings.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>?
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Findings.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Provider.get -> string?
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Provider.init -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewReceipt(long RepoId, int Number, string! BaseTip, string! MergeBase, string! Head, string! DiffDigest, string! ReviewerSession, string! Digest, bool AuthorsVerified = false, string? Provider = null, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>? Findings = null) -> void
+override Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.ToString() -> string!
+override Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.ToString() -> string!
+static Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.operator !=(Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding? left, Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding? right) -> bool
+static Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.operator ==(Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding? left, Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding? right) -> bool
+static Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.operator !=(Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer? left, Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer? right) -> bool
+static Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer.operator ==(Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer? left, Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer? right) -> bool
+static Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts.Seal(Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string! mergeBase, string! diffDigest, Aw.Sindri.Core.Reviews.Readiness.ReceiptReviewer! reviewer, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding!>! findings) -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.Deconstruct(out Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId FindingId, out string! LineageKey, out string! Target, out string! Title) -> void
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.FindingId.get -> Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId
+Aw.Sindri.Core.Reviews.Readiness.ReceiptFinding.ReceiptFinding(Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId FindingId, string! LineageKey, string! Target, string! Title) -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.Equals(Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId other) -> bool
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.Equals(Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId>! comparer) -> bool
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.IsInitialized() -> bool
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.ReviewFindingId() -> void
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.Value.get -> string!
+override Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.ToString() -> string!
+static Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.From(string! value) -> Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId
+static Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId
+static Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.TryFrom(string? value, out Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId vo) -> bool
+static Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId result) -> bool
+static Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.operator !=(Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId left, Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId right) -> bool
+static Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId.operator ==(Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId left, Aw.Sindri.Core.Reviews.Readiness.ReviewFindingId right) -> bool

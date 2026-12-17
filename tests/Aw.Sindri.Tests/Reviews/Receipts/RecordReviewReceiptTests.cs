@@ -42,8 +42,8 @@ public sealed class RecordReviewReceiptTests
         return (new RecordReviewReceiptService(new FixedCallerContextAccessor(caller), new Launches(row), pulls, receipts), receipts, pulls);
     }
 
-    private static Task<Result<RecordReviewReceiptResponse>> Write(RecordReviewReceiptService service) =>
-        service.Handle(new RecordReviewReceiptRequest(Link), TestContext.Current.CancellationToken).AsTask();
+    private static Task<Result<RecordReviewReceiptResponse>> Write(RecordReviewReceiptService service, IReadOnlyList<ReceiptFinding>? findings = null) =>
+        service.Handle(new RecordReviewReceiptRequest(Link, findings), TestContext.Current.CancellationToken).AsTask();
 
     [Fact, Trait("Lane", "unit")]
     public async Task RecordReviewReceipt_refuses_a_caller_that_sindri_did_not_launch()
@@ -117,6 +117,23 @@ public sealed class RecordReviewReceiptTests
         Assert.Equal(first.Value.Receipt.Digest, second.Value.Receipt.Digest);
         Assert.False(second.Value.Recorded);
         _ = Assert.Single(receipts.Appended);
+    }
+
+    // position 03b: learning (09) groups by the reviewer's target and title and lists providers; none of it may come from the author later
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_receipt_carries_the_reviewers_findings_and_its_launchs_provider()
+    {
+        ReceiptFinding[] findings = [new(ReviewFindingId.From("src-a-cs-missing-timeout"), "lin-1", "skills/review/lenses/proof-and-performance.md", "missing timeout on retry")];
+        var (service, receipts, _) = Build(new CallerContextBuilder().Launched(Launch).Build(), Row(_reported));
+        var (bare, _, _) = Build(new CallerContextBuilder().Launched(Launch).Build(), Row(_reported));
+
+        var result = await Write(service, findings);
+        var without = await Write(bare);
+
+        var receipt = Assert.Single(receipts.Appended);
+        Assert.Equal("claude-code", receipt.Provider);
+        Assert.Equal(findings, receipt.Findings);
+        Assert.NotEqual(without.Value.Receipt.Digest, result.Value.Receipt.Digest, StringComparer.Ordinal);
     }
 
     private sealed class Launches(LaunchRow? row) : ILaunchViews
