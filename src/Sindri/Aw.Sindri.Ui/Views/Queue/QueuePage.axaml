@@ -11,8 +11,10 @@
   <!-- The Queue page (UI spec §4.5, queue.html): the API's groups in its order, each a collapsible section with its
        count; empty groups hidden (a filtered one shows its own sentence, E-18); the view's own sentence when every group
        is empty; skeleton rows on the first load only (§4.1). Create item (C) sits at the right of the title. Under the title the Sindri / Linear switch
-       (Linear hub spec §3; the Add project sheet's underline tabs) picks this queue or the Linear view; the Create button names the active view's C. -->
-  <StackPanel Spacing="{StaticResource Size.PanelGap}">
+       (Linear hub spec §3; the Add project sheet's underline tabs) picks this queue or the Linear view; the Create button names the active view's C.
+       Three rows: the title, the switch, the view. On the Sindri view the shell's page scroller scrolls all three, as before. On the Linear view that scroller
+       stands still (ShellViewModel.IsFixedPage), the page is as tall as the window's room, and the Linear view pins its filter row and scrolls the rest itself (#5256). -->
+  <Grid x:Name="WorkRoot" RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Size.PanelGap}">
     <Grid ColumnDefinitions="Auto,*,Auto">
       <TextBlock Classes="page-title" Text="{Binding Text.Work}" AutomationProperties.Name="{Binding Text.Work}" VerticalAlignment="Center" />
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -25,7 +27,7 @@
       </StackPanel>
     </Grid>
 
-    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}">
+    <Border Grid.Row="1" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}">
       <StackPanel x:Name="WorkSwitch" Orientation="Horizontal" Spacing="16" KeyDown="OnSwitchKey" AutomationProperties.Name="{Binding Linear.SwitchName}"
                   AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Tab">
         <Border Classes="add-tab" Classes.on="{Binding Linear.IsSindri}">
@@ -39,9 +41,9 @@
       </StackPanel>
     </Border>
 
-    <linear:LinearWorkView x:Name="LinearWork" DataContext="{Binding Linear}" IsVisible="{Binding IsLinear}" />
+    <linear:LinearWorkView x:Name="LinearWork" Grid.Row="2" DataContext="{Binding Linear}" IsVisible="{Binding IsLinear}" />
 
-    <StackPanel x:Name="SindriWork" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding !Linear.IsLinear}">
+    <StackPanel x:Name="SindriWork" Grid.Row="2" Spacing="{StaticResource Size.PanelGap}" IsVisible="{Binding !Linear.IsLinear}">
     <!-- F3 spec work §2: the toolbar: All and Running with counts, the repo chip, then the text filter below. -->
     <StackPanel x:Name="QueueToolbar" Orientation="Horizontal" Spacing="8">
       <Button x:Name="SegmentAll" Classes="segment" Classes.selected="{Binding !Queue.IsRunningSegment}" Content="{Binding Queue.AllSegment}" Click="OnSegmentAll" AutomationProperties.Name="{Binding Queue.AllSegment}" />
@@ -147,5 +149,5 @@
     </Border>
     <TextBlock x:Name="QueueFooter" Classes="caption subtle" IsVisible="{Binding Queue.HasFooter}" Text="{Binding Queue.FooterText}" AutomationProperties.Name="{Binding Queue.FooterText}" />
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </UserControl>

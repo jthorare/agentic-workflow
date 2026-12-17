@@ -9,6 +9,7 @@ namespace Aw.Meta.Infrastructure.Files;
 /// <summary>IWorktreeFiles over the file system: the newest file time in the directory and one level below it (directory times and OS metadata files do not count).</summary>
 internal sealed class DirectoryWorktreeFiles(Func<string, string?> environment) : IWorktreeFiles
 {
+    private const int MaxLinks = 40;
     private static readonly Result<string?> _notConfigured = Results.Success<string?>(value: null);
 
     public async ValueTask<Result<string?>> ConfiguredRoot(string repo, CancellationToken cancellationToken)
@@ -32,6 +33,65 @@ internal sealed class DirectoryWorktreeFiles(Func<string, string?> environment) 
             return _notConfigured;
         }
     }
+
+    // Walks the path from the root: a segment that is a link is replaced by its target's segments, which are then walked the same way.
+    // File.ResolveLinkTarget follows only the last segment, and "/tmp/x" on macOS has its link in the first.
+    public string Resolve(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (!path.StartsWith('/'))
+        {
+            return path;
+        }
+
+        try
+        {
+            return Walk(path) ?? path;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return path;
+        }
+    }
+
+    // Null when more links are met than a path may hold (40, as the kernel counts): they run in a circle.
+    private static string? Walk(string path)
+    {
+        var left = new Stack<string>(Segments(path));
+        List<string> walked = [];
+        var links = 0;
+        while (left.TryPop(out var segment))
+        {
+            if (segment == "..")
+            {
+                walked.RemoveRange(Math.Max(0, walked.Count - 1), Math.Min(1, walked.Count));
+                continue;
+            }
+
+            walked.Add(segment);
+            if (new FileInfo("/" + string.Join('/', walked)).LinkTarget is not { } target)
+            {
+                continue;
+            }
+
+            if (++links > MaxLinks)
+            {
+                return null;
+            }
+
+            walked.RemoveRange(target.StartsWith('/') ? 0 : walked.Count - 1, target.StartsWith('/') ? walked.Count : 1);
+            foreach (var next in Segments(target))
+            {
+                left.Push(next);
+            }
+        }
+
+        return "/" + string.Join('/', walked);
+    }
+
+    // Last segment first, so a stack gives them back in order.
+    private static IEnumerable<string> Segments(string path) =>
+        path.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(static s => s != ".").Reverse();
 
     // "git worktree lock" writes the reason into <git dir>/locked and never touches the file again, so its time is when the lock was set.
     public ValueTask<DateTimeOffset?> LockSetAt(string gitDirectory, CancellationToken cancellationToken)

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Infrastructure.Connections.GitHub;
 
 namespace Aw.Sindri.Infrastructure.Connections;
 
@@ -23,6 +24,20 @@ internal sealed class HttpConnectionProbe(HttpClient http) : IConnectionProbe
             if (response.IsSuccessStatusCode)
             {
                 return Unit.Value;
+            }
+
+            // why (#5150): GitHub's SSO refusal and its body-only secondary rate limit are 403s a new sign-in can't fix
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && GitHubForbidden.IsGitHub(request.RequestUri))
+            {
+                if (GitHubForbidden.IsSso(response))
+                {
+                    return GitHubForbidden.SsoRequired();
+                }
+
+                if (await GitHubForbidden.NamesSecondaryRateLimit(response, cancellationToken).ConfigureAwait(false))
+                {
+                    return SindriErrors.ConnectionRateLimited.With("GitHub is rate limiting this connection; wait a minute and test again");
+                }
             }
 
             var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
