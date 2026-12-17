@@ -119,4 +119,42 @@ public sealed class SweepIncludeNoPrPathTests
         Assert.Contains(kept.Reasons, r => r.Contains("changed since the last full sweep", StringComparison.Ordinal));
         Assert.Equal(Stamp(5), await _world.Values.Get(KvKeys.WorktreesSweepStart, CancellationToken.None) is { IsSuccess: true } g ? g.Value : null);
     }
+
+    // #5353: on macOS /tmp is a link to /private/tmp, and git lists the tree under /private/tmp. The lane types /tmp.
+    private async Task<SweepWorktreesResponse> SweepPath(string path)
+    {
+        var service = new SweepWorktreesService(_world.Config, _world.Sweeper);
+        var result = await service.Handle(new SweepWorktreesRequest(DryRun: false, Pr: null, IncludeNoPr: true, Path: path), CancellationToken.None);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        return result.Value;
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_path_through_a_linked_directory_finds_the_tree_git_lists_without_the_link()
+    {
+        Script();
+        _ = await _world.Values.Set(KvKeys.WorktreesSweepStart, Stamp(60), CancellationToken.None);
+        _world.WorktreeFiles.Touch(Loose, A.At(10));
+        _world.WorktreeFiles.Link("/short", "/work/.claude/worktrees");
+        await _world.Ready();
+
+        var swept = await SweepPath("/short/loose");
+
+        Assert.Contains(swept.Removed, r => string.Equals(r.Path, Loose, StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_path_sweep_finds_its_baseline_when_the_first_run_went_through_the_link()
+    {
+        Script();
+        _world.WorktreeFiles.Touch(Loose, A.At(10));
+        _world.WorktreeFiles.Link("/short", "/work/.claude/worktrees");
+        await _world.Ready();
+
+        var first = await SweepPath("/short/loose");
+        var second = await SweepPath(Loose);
+
+        _ = Assert.Single(first.Kept);
+        Assert.Contains(second.Removed, r => string.Equals(r.Path, Loose, StringComparison.Ordinal));
+    }
 }

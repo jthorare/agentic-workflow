@@ -33,6 +33,8 @@ internal sealed class DirectoryWorktreeFiles(Func<string, string?> environment) 
         }
     }
 
+    public string Resolve(string path) => path;
+
     // "git worktree lock" writes the reason into <git dir>/locked and never touches the file again, so its time is when the lock was set.
     public ValueTask<DateTimeOffset?> LockSetAt(string gitDirectory, CancellationToken cancellationToken)
     {

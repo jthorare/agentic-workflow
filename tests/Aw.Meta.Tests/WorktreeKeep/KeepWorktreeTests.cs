@@ -123,6 +123,19 @@ public sealed class KeepWorktreeTests
         Assert.Equal(["git worktree lock --reason shots queued " + Lane], LockCalls());
     }
 
+    // #5353: git itself can't name the top level of a tree whose directory is gone, so the link is followed without git.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_path_through_a_linked_directory_is_kept_when_git_can_not_resolve_it()
+    {
+        _world.WorktreeFiles.Link("/short", "/work/.claude/worktrees");
+
+        var result = await Run(Main + Tree(Lane), new KeepWorktreeRequest("/short/lane", "shots queued"));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+        Assert.Equal(Lane, result.Value.Path);
+        Assert.Equal(["git worktree lock --reason shots queued " + Lane], LockCalls());
+    }
+
     [Fact, Trait("Lane", "unit")]
     public Task A_path_that_is_no_worktree_of_the_team_repo_is_refused() => AssertRefused(Main + Tree(Lane), "/work/.claude/worktrees/other", "not a worktree of /work");
 
