@@ -15,8 +15,8 @@ Your brief names a duplicates file (`{number}-duplicates.json`). Read it first. 
 - `"state": "stale"` or `"uncovered"`: its findings stand, but an empty list proves nothing. Do the repo-wide search in
   step 1 for every changed file.
 - `"state": "unavailable"`, or no such file: do the repo-wide search in step 1 yourself.
-- On any state but `ok`, name the search you ran (the commands and the folders) in your summary line. With no named
-  search, the merge step adds a blocking `duplicate-scan-<reason_code>` finding.
+- On any state but `ok`, write the search you ran (the commands and the folders) in your output's `search` field. With
+  no `search`, the merge step adds a blocking `duplicate-scan-<reason_code>` finding.
 - A finding with `"open": true` is a blocking logic duplicate with no `disposition`. Keep it `blocking`.
 
 `{number}-deps.json` sits beside it: the repository's own dependency checker. On `"state": "absent"` or `"error"`, list

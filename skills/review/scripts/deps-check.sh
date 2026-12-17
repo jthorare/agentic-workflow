@@ -11,6 +11,11 @@
 # (schemas/repo-config/commands.schema.json). Only an entry with "effects": "read-only" and "cwd": "repo" runs, with
 # its argv as written; an entry with a {placeholder} in its argv is refused. It runs once in --repo, capped at 5 minutes
 # where `timeout` exists.
+# Trust boundary: the checker runs from the PR head's tree on the reviewer's box, so the PR must not change the code it
+# runs. It is refused (error, checker-changed) when the diff from the merge base, or the uncommitted tree, touches the
+# folder of any argv word that names a tracked file (that file alone when it sits at the root), or a root manifest an
+# interpreter reads (package.json, .npmrc, pyproject.toml, setup.cfg, Gemfile, go.mod). The head's data, such as the
+# dependency list and the source it checks, is what the checker reads; it never runs.
 # Writes FILE in every case: {state, reason_code, reason, command, exit, output_tail}. "state" is one of:
 #   pass    the checker exited 0
 #   fail    the checker exited 1: the repository's rules found a problem (output_tail says which)
@@ -60,6 +65,38 @@ printf '%s' "$entry" | jq -e 'any(.run.argv[]; test("\\{[a-z_]+\\}")) | not' >/d
 
 cmd=()
 while IFS= read -r a; do cmd+=("$a"); done < <(printf '%s' "$argv" | jq -r '.[]')
+
+# The guarded paths: each argv word that is a tracked file gives its folder (or itself at the root), plus the manifests.
+guards="package.json
+.npmrc
+pyproject.toml
+setup.cfg
+Gemfile
+go.mod
+"
+for a in "${cmd[@]}"; do
+  case "$a" in -* | /* | *..*) continue ;; esac
+  rel="${a#./}"
+  git -C "$repo" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1 || continue
+  case "$rel" in */*) guards="$guards${rel%/*}/
+" ;; *) guards="$guards$rel
+" ;; esac
+done
+mb="$(git -C "$repo" merge-base "$base" HEAD 2>/dev/null)" ||
+  answer error bad-ref "the head shares no merge base with $base" "$argv" null ""
+changed="$( { git -C "$repo" diff --name-only "$mb" HEAD; git -C "$repo" diff --name-only HEAD; } 2>/dev/null | sort -u)"
+hit=""
+while IFS= read -r g; do
+  [ -n "$g" ] && [ -z "$hit" ] || continue
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    case "$g" in
+      */) case "$c" in "$g"*) hit="$c"; break ;; esac ;;
+      *) if [ "$c" = "$g" ]; then hit="$c"; break; fi ;;
+    esac
+  done <<< "$changed"
+done <<< "$guards"
+[ -z "$hit" ] || answer error checker-changed "the PR changes $hit, which the checker runs or loads" "$argv" null ""
 command -v timeout >/dev/null 2>&1 && cmd=(timeout 300 "${cmd[@]}")
 log="$(mktemp "${TMPDIR:-/tmp}/aw-deps-check.XXXXXX")"
 trap 'rm -f -- "$log"' EXIT

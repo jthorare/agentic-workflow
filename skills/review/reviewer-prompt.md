@@ -103,6 +103,7 @@ Write one JSON object to `{output}` with the Write tool:
   "agent": "{lens}",
   "focus": "{focus}",
   "summary": "Two sentences: what you read and what you found.",
+  "search": "The sibling search you ran when {duplicates} isn't an ok scan: the commands and folders. Leave it out otherwise.",
   "issues": [
     {
       "id": "reminders-due-soon-drops-last-day",

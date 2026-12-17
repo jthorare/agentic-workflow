@@ -1,6 +1,6 @@
 # Review proof gates (shared)
 
-Four questions a PR answers with evidence before anyone calls it merge-ready. `/review` checks them
+Five questions a PR answers with evidence before anyone calls it merge-ready. `/review` checks them
 (`skills/review/lenses/proof-and-performance.md`, `skills/review/lenses/duplication-and-simplification.md`).
 `/addressReview` gathers the evidence for the ones it finds open. Below the gates are the checks to pick by changed
 behavior: every `/review` reviewer gets this file, and `/specToProvenPR` applies its stage author rules. This is the one
@@ -14,6 +14,7 @@ not evidence until the reviewer can open the artifact it names. Tests passing pr
 |------|----------|----------|-----------------------|
 | Proof | Does it work on real artifacts? | A detector, linter or rule: a run over the real historical bad code it targets, plus negative controls (good code it must not flag). Behaviour: the changed path run once, with its output. A made-up fixture does not count | `issue`; `blocking` for a detector or rule that never saw the real bad case |
 | Regression | What changed against the old behaviour? | One row per changed path: old result, new result, each difference named and judged intended or not. Taken by running both versions, not by reading the diff | `issue`; `blocking` when an unintended difference shows |
+| Guard coverage | Does a test reach the guard through the code that ships? | For each new or changed guard (a check, a limit, a permission): the test through the public entry point (route, command, exported function). It fails with the guard removed. Name the entry point and the guard's `file:line` | `blocking` when the only test calls the helper directly, or still passes with the guard removed |
 | Sprawl | Does the repo already have this? | For each new function, module or constant block: the search run (`rg` pattern or symbol lookup) and what it found. A copy of a sibling's logic, or a hand-rolled version of an exported helper, names both `file:line` | `blocking` when an existing shared helper does the job; `issue` for a copy of sibling code that already disagrees with it |
 | Performance | Is it slower than today? | A change to a query, a transaction boundary, a loop over DB calls, a cron or a hot path (see Hot path): a baseline and the expected delta. The baseline is read from the repo's observability (latency, transaction duration, query plan, row counts; read-only). A repo with no production metrics takes a local measurement, labeled `source: local` (see Baseline) | `blocking` when there is something to measure and the baseline is missing; `blocking` when the delta is a regression |
 
