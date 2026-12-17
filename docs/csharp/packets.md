@@ -123,7 +123,7 @@ which packet is in force under a phase is Sindri's to say.
 `PacketKinds` (`Aw.Packets.Core.Kinds`) is the registry: a kind is a name and the fixed files its schema lists. Every
 command takes `--kind` (anywhere in its arguments; `build`, the packet above, when it isn't given; an unknown kind is a
 usage error, exit 2). The `build` kind has no fixed list (`packet.json` links its files); the `scoping` kind (scoping
-station spec §8.3, P1) lists fifteen; the six **line kinds** (below, LN-PKT1) list their files too, `packet.json` and `index.json` among them.
+station spec §8.3, P1) lists fifteen, plus an optional `scope.json`; the six **line kinds** (below, LN-PKT1) list their files too, `packet.json` and `index.json` among them.
 
 | File | Format | Checked here |
 |---|---|---|
@@ -131,6 +131,7 @@ station spec §8.3, P1) lists fifteen; the six **line kinds** (below, LN-PKT1) l
 | `lenses.json` | one JSON object, `LensesFile` (`schemas/packets/lenses.schema.json`) | well formed, and the schema (`PKT-SCP-004`, `-005`) |
 | `answers.jsonl`, `rounds.jsonl` | one JSON object per line (blank lines allowed) | well formed |
 | `brief.md` | UTF-8 text | well formed |
+| `scope.json` (optional) | one JSON object, the frozen tracker brief | well formed, the schema (`PKT-SCP-007`) and the lineage (`PKT-SCP-008`) |
 
 **Rules (schema only).** What the files mean (citations, coverage, trust, and every check across files) stays in
 Sindri's `ScopePacketChecks`, which `aw-packets` (tier 1) must not reference (tier 3); Sindri calls `aw-packets` through
@@ -146,10 +147,23 @@ rules).
 | `PKT-SCP-004` | `lenses.json` has `schemaVersion` 1 and the four lenses (`code`, `product`, `related`, `history`); each has `anchors`, `depth` (0 to 32) and `hops` (the hop kinds walked, each of `state`, `flow`, `dependency`, `component` at most once, in any order, empty at depth 0), `mapVersion` (a non-empty string, as the context engine writes it, for example `v12@a41b07d`), `foundCount` (at least the nodes and items listed, more when a band is `truncated`), `nodes[]`, `edges[]`, `items[]` and `truncated[]` (bands `code`, `product`, `intent`, each once); ids match `^L-(code\|product\|related\|history)-[1-9][0-9]*$`; `band` and `trust` (`untrusted`, `owner`) are from their enums; no unknown field |
 | `PKT-SCP-005` | the lens item ids are unique across the file, and each names the lens it sits in |
 | `PKT-SCP-006` | `graph.json` has `schemaVersion` 1, every node a unique non-empty `id`, and every edge both ends (`unchecked` when the file is missing or not well formed) |
+| `PKT-SCP-007` | `scope.json` has `schemaVersion` 1; `source` names the tracker (`system`, `project`); `original` has `revision`, `capturedAt` (RFC 3339), `requirements[]` of `{id, text}` with ids like `REQ-1` (unique, kept for life), `exclusions[]` and `digest`; each of `amendments[]` has `seq`, `reason`, `approval` and `changes[]` of `{op: add\|edit\|remove, id, text}` (no `text` on a remove); `effectiveDigest`; no unknown field. An `original` with `unavailable: true` needs no `revision` or `capturedAt` and lists no requirements |
+| `PKT-SCP-008` | `original.digest` matches the original requirements and exclusions; `original.approval` and each amendment's `approval` are `{by, at}` with a signer and an RFC 3339 time with a `T`, seconds and a `Z` or offset (a date alone is refused); amendments are numbered 1..n in order (`seq` is the order; approval times are recorded, not compared); an edit or remove names a requirement the scope holds at that point, an add names an id never used before; `effectiveDigest` matches the original with every amendment applied (checked only when the original digest holds) |
 
-`PKT-SCP-004` and `-005` are `unchecked` when `lenses.json` is missing or not well formed.
+`PKT-SCP-004` and `-005` are `unchecked` when `lenses.json` is missing or not well formed. `PKT-SCP-007` and `-008`
+are `unchecked` when `scope.json` is missing (a packet from before the frozen brief) or not well formed, and `-008` is
+`unchecked` when `-007` fails.
 
-**`validate --kind scoping <packet-dir> [--json]`** runs those five rules; the output is the build kind's (`kind` is
+**The frozen brief (`scope.json`).** It keeps the tracker's original export and the owner's approved amendments apart.
+A digest is `sha256:` and the lowercase hex of the canonical JSON (the packet digest's form) of
+`{"exclusions":[...],"requirements":[{"id","text"}...]}`; `ScopingChecks.ScopeDigest` computes it. `original.digest`
+never changes after the export; `effectiveDigest` is the original with each amendment applied in `seq` order.
+
+The packet hash covers the file only when it exists, so a packet frozen before it keeps its hash. An edit to a frozen
+brief fails `verify`, even when the editor recomputes its digests to match a newer source. Comparing the frozen brief with the tracker's current
+source, and holding a project that has no brief, is Sindri's job, not this check's.
+
+**`validate --kind scoping <packet-dir> [--json]`** runs those eight rules; the output is the build kind's (`kind` is
 `scoping`, and there is no `packet`). Exit 0 passed, 1 a check failed, 2 the directory is missing. It takes no `--repo`
 and writes nothing.
 
