@@ -423,7 +423,7 @@ FILES="$(cd "$ROOT" && git ls-files '*.sh' | grep -v '^scripts/tests/ci-runner-p
 #    Extensionless bash scripts too (evals/stubs/bin/*, scripts/serena-docker): a tracked file with no dot in its name
 #    whose #! line names bash, the same pick as 4a's python.
 FILES="$FILES$(cd "$ROOT" && git ls-files | awk -F/ '$NF !~ /[.[:space:]]/' | while IFS= read -r f; do
-  [ -f "$f" ] && head -n 1 "$f" 2> /dev/null | grep -q '^#!.*bash' && printf '%s ' "$f"; done)"
+  [ -f "$f" ] && [[ "$(head -n 1 "$f" 2> /dev/null | tr -d '\0')" == '#!'*bash* ]] && printf '%s ' "$f"; done)"
 # 5b. touch -d in any suite, unless the line falls back to touch -t (meta-start-lock-guard.test.sh:109: the "old" guard
 #     stayed young, so the takeover kept it). The Part 1 scan covers only its own suite list.
 hits="$(cd "$ROOT" && for f in $FILES; do grep -nE -- 'touch[[:space:]]+-d[[:space:]]' "$f" 2> /dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | grep -v 'touch -t' | sed "s|^|$f:|"; done)"
@@ -511,7 +511,7 @@ if darwin; then
 elif command -v docker > /dev/null 2>&1 && docker image inspect bash:3.2 > /dev/null 2>&1; then
   if out="$(docker run --rm -v "$ROOT:/w:ro" bash:3.2 sh -c 'apk add --no-cache jq perl > /dev/null 2>&1 || { echo NOAPK; exit 3; }; cd /w && bash config/hooks/tests/hook-costs.test.sh' 2>&1)"; then
     ok "config/hooks/tests/hook-costs.test.sh passes on bash 3.2"
-  elif printf '%s\n' "$out" | grep -q '^NOAPK$'; then
+  elif grep -q '^NOAPK$' <<< "$out"; then
     echo "SKIP: hook-costs on bash 3.2 (apk could not fetch jq and perl)"
   else
     bad "config/hooks/tests/hook-costs.test.sh fails on bash 3.2"
