@@ -464,7 +464,7 @@ A lane can sit idle for hours and nothing notices: it parks a question on the ow
 | no record, no status (an older Claude Code) or another word | the screen decides: `to interrupt` in the last 15 lines is a running turn |
 | can't be read at the moment | neither busy nor idle: `LANE IDLE` keeps its clock, and the usage watch types nothing. The next poll looks again |
 
-**What counts as text in the input box.** aw-meta captures a pane with its styles (`tmux capture-pane -e -p`) and gives every command the plain text. Claude draws a suggested prompt in an empty input box in dim text, and nobody typed it. So aw-meta drops the box's text when all of it is dim, also the rows a long suggestion wraps onto. A box with any text that is not dim stays whole, and dim text outside the box stays. The input box is the `❯` row between two rules.
+**What counts as text in the input box.** aw-meta captures a pane with its styles (`tmux capture-pane -e -p`) and gives every command the plain text. Claude draws a suggested prompt in an empty input box in dim text, and nobody typed it. When Claude draws the cursor itself, the first letter of the suggestion is in reverse video and not dim. So aw-meta drops the box's text when all of it is dim, or when all of it is dim after one first character in reverse video. That includes the rows a long suggestion wraps onto. A box with any other text stays whole, also one typed letter under the cursor, and dim text outside the box stays. The input box is the `❯` row between two rules.
 
 A lane whose pane, sessions record or hook beat can't be read is left as it was. The clock starts at the first idle poll, or at the last activity when that is known and earlier. Each poll:
 
