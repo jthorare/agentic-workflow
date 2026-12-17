@@ -63,7 +63,9 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
                 return Failed(started.Input, failure.Text);
             }
 
-            return await Supervise(new AgentWait(node.Id, itemIndex, launch), started, address, reference, events).ConfigureAwait(true);
+            return started.TestOutput is { } stand
+                ? new GraphBlockOutcome(NodeRunStatus.Succeeded, started.Input, stand, ["out"], Error: null)
+                : await Supervise(new AgentWait(node.Id, itemIndex, launch), started, address, reference, events).ConfigureAwait(true);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {

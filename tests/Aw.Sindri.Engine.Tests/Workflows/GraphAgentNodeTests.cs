@@ -14,6 +14,22 @@ public sealed class GraphAgentNodeTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_test_stand_in_completes_without_watching_or_closing_a_session()
+    {
+        var runtime = new FakeAgentNodeRuntime { AgentStandIn = """{"summary":"(test) summary","would":["would have: run agent in web"]}""" };
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await AgentNodeRig.Start(rig, """{"summary":"string"}""");
+
+        var final = await rig.Final(run);
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, final.Status);
+        Assert.Empty(runtime.Launches);
+        Assert.False(runtime.Watching.IsCompleted);
+        Assert.Empty(runtime.Closes);
+        Assert.Equal("(test) summary", (await rig.NodeOutput(run, "agent"))!["summary"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task A_report_ends_the_node_with_the_declared_outputs_and_the_standard_fields()
     {
         var runtime = new FakeAgentNodeRuntime();

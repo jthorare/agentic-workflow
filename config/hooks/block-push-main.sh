@@ -340,6 +340,8 @@ push_judge() {
       case "$w" in
         # A dash word other than these leaves `--tags` no tags-only allow (git takes any unambiguous prefix of an option,
         # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
+        # Only whole words are listed: a bundle of listed short flags (`--tags -q4`, `--tags -46`) is a dash word "other
+        # than these" too, so it loses the allow and the push is blocked on main. That fails closed (#5220).
         --tags) tags=1; continue ;;
         -q | --quiet | -v | --verbose | --porcelain | --dry-run | -n) continue ;;
         # Flags with no value that change nothing but how tags are sent (#5192). `--force-with-lease=<ref>` has a value.

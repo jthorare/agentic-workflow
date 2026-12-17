@@ -472,6 +472,24 @@
       "confirm": null
     },
     {
+      "action": "CreateBoard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards",
+      "cli": "sindri board create <name> [--repo <repo>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CreateHandoffItem",
       "class": "desk",
       "allowedCallers": [
