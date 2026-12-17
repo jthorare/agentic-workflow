@@ -24130,9 +24130,11 @@ Aw.Sindri.Core.Graph.Blocks.HumanTurnRef
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.At.get -> System.DateTimeOffset
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.At.init -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.HumanTurnRef!
-Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Deconstruct(out string! Ref, out string! Session, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Deconstruct(out string! Ref, out string! Session, out System.DateTimeOffset At, out string? Provider) -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Equals(Aw.Sindri.Core.Graph.Blocks.HumanTurnRef? other) -> bool
-Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.HumanTurnRef(string! Ref, string! Session, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.HumanTurnRef(string! Ref, string! Session, System.DateTimeOffset At, string? Provider = null) -> void
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Provider.get -> string?
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Provider.init -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Ref.get -> string!
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Ref.init -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Session.get -> string!
@@ -24204,6 +24206,7 @@ static Aw.Sindri.Core.Graph.Blocks.TranscriptTurnText.operator ==(Aw.Sindri.Core
 Aw.Sindri.Core.Evolve.IProposalStore
 Aw.Sindri.Core.Evolve.IProposalStore.Find(Aw.Sindri.Core.Evolve.ProposalId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StoredProposal?>!>
 Aw.Sindri.Core.Evolve.IProposalStore.List(Aw.Sindri.Core.Evolve.ProposalState? state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Evolve.StoredProposal!>!>!>
+Aw.Sindri.Core.Evolve.IProposalStore.Hold(string! target, string! title, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StoredProposal?>!>
 Aw.Sindri.Core.Evolve.IProposalStore.Reject(Aw.Sindri.Core.Evolve.ProposalId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.StoredProposal!>!>
 Aw.Sindri.Core.Evolve.IProposalStore.Save(Aw.Sindri.Core.Evolve.ProposalToSave! proposal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Evolve.ProposalSaved!>!>
 Aw.Sindri.Core.Evolve.LeakLayer

@@ -47,7 +47,7 @@ internal sealed class FreezeScopingPacketService(IScopingPacketSource source, IF
             return hash.Error;
         }
 
-        var record = Record(request, instance, hash.Value);
+        var record = Record(request, instance, hash.Value, files.Value.Present.Keys.ToHashSet(StringComparer.Ordinal));
         return await Complete(request, notFrozen, record, hash.Value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -77,7 +77,7 @@ internal sealed class FreezeScopingPacketService(IScopingPacketSource source, IF
         };
     }
 
-    private FreezeRecord Record(FreezeScopingPacketRequest request, PacketId instance, PacketHash hash) => new()
+    private FreezeRecord Record(FreezeScopingPacketRequest request, PacketId instance, PacketHash hash, HashSet<string> present) => new()
     {
         SchemaVersion = 1,
         Kind = PacketKinds.Scoping.Name,
@@ -87,6 +87,6 @@ internal sealed class FreezeScopingPacketService(IScopingPacketSource source, IF
         DigestVersion = PacketDigest.Version,
         By = request.By,
         FrozenAt = clock.GetUtcNow(),
-        Files = [.. PacketKinds.Scoping.Files.Select(static f => f.Name).Order(StringComparer.Ordinal)],
+        Files = [.. PacketKinds.Scoping.Files.Select(static f => f.Name).Concat(PacketKinds.Scoping.OptionalFiles.Select(static f => f.Name).Where(present.Contains)).Order(StringComparer.Ordinal)],
     };
 }

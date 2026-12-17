@@ -18,7 +18,7 @@ Read these files yourself. The orchestrator does not paste them.
 | Repo rules from the base commit (may be empty) | `{rules}` |
 | Recent review outcomes (may be empty) | `{learnings}` |
 | Captured evidence | {evidence} |
-| The code index's duplicate check (`none` outside the duplication lens) | {duplicates} |
+| The code index's duplicate check (`none` outside the duplication lens and the tiny reviewer) | {duplicates} |
 | Write your output here | `{output}` |
 
 {scope_note}
@@ -103,6 +103,7 @@ Write one JSON object to `{output}` with the Write tool:
   "agent": "{lens}",
   "focus": "{focus}",
   "summary": "Two sentences: what you read and what you found.",
+  "search": "The sibling search you ran when {duplicates} isn't an ok scan: the commands and folders. Leave it out otherwise.",
   "issues": [
     {
       "id": "reminders-due-soon-drops-last-day",

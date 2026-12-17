@@ -139,12 +139,12 @@ internal sealed class LinePacketBuilder
         $"{{ \"schemaVersion\": 1, \"kind\": \"{kind}\", \"parents\": {parents}, \"acceptance\": {{ \"self\": {self}, \"extends\": {extends} }} }}\n";
 
     /// <summary>An acceptance.json with one item.</summary>
-    /// <param name="status">The item's status; a passing item gets one evidence ref.</param>
+    /// <param name="status">The item's status; a passing item gets one evidence ref to evidence/shot.txt with its real hash.</param>
     /// <returns>The text.</returns>
     public static string Acceptance(string status)
     {
         var evidence = status == "passing"
-            ? $"[{{ \"kind\": \"test\", \"path\": \"evidence/shot.txt\", \"sha256\": \"{Hash}\", \"commit\": \"{Sha}\", \"at\": \"2026-10-16T09:00:00Z\" }}]"
+            ? $"[{{ \"kind\": \"test\", \"path\": \"evidence/shot.txt\", \"sha256\": \"{FileHash("shot\n"u8.ToArray())}\", \"commit\": \"{Sha}\", \"at\": \"2026-10-16T09:00:00Z\" }}]"
             : "[]";
         return $"{{ \"schemaVersion\": 1, \"parent\": \"{OtherHash}\", \"items\": [{{ \"id\": \"AC-1\", \"text\": \"The link expires.\", \"form\": \"event\", \"status\": \"{status}\", \"evidence\": {evidence}, \"parent\": null }}] }}\n";
     }
