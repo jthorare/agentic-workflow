@@ -118,7 +118,7 @@ rc=0; bash "$G" --gate proof --status > /dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "a flag with no value is exit 2, got $rc"; fi
 
 # --- gate-items.sh: a gate item is a finding with a `gate` field, never a keyword (#5180) --------------------------
-if jq_rows 21 "gate-items.sh"; then
+if jq_rows 35 "gate-items.sh"; then
   cat > "$T/new.json" <<'JSON'
 {"reviewers": [
   {"agent": "logic-and-invariants", "issues": [
