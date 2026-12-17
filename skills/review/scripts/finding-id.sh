@@ -43,10 +43,11 @@
 #   again, and no other finding inherits its thread.
 #   Each --addressed ID is a SAVED_ID whose finding the state file holds as `addressed: true`: it was fixed. A fix
 #   made in another file, or on other lines, leaves the entry's line in place, so the entry has a real LINE. It pairs
-#   only with a finding on that exact line (the line the diff moved it to), never with one up to 3 lines away. So a
-#   live finding or a new finding next to it can't take its id, its thread and its `addressed` flag (#5173). A
-#   finding on its exact line is the fixed one flagged again, and it keeps the id. The list may be empty. It comes
-#   before --seen, --other and --run.
+#   only with a finding on that exact line, never with one up to 3 lines away. So a live finding or a new finding
+#   next to it can't take its id, its thread and its `addressed` flag (#5173). The exact line is the line the diff
+#   moved it to. In the vote of rule 2a it is LINE plus the winning shift. Without --run it is LINE. A finding on the
+#   exact line is the fixed one flagged again, and it keeps the id. The list may be empty. It comes before --seen,
+#   --other and --run.
 #   An id and a lens id are slugs, so neither holds `=` or `@`, and the last `@` starts the line. Each
 #   --seen ID@LINE is an id this run already printed for PATH, with the line of its finding. Each --other ID is an id
 #   that belongs to ANOTHER path: one the state file holds for it, or one this run already printed for it.
@@ -82,8 +83,11 @@
 #           3. The shift with the most pairs wins. A tie goes to the least summed distance of its pairs, then to the
 #              smaller shift size, then to the negative shift.
 #         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
-#         An --addressed entry gives no candidate shift and no counted pair. It pairs only with the finding on its
-#         line plus the winning shift. With no other entry the shift is 0.
+#         An --addressed entry pairs only with the finding on its line plus the shift, and no open entry takes that
+#         finding from it. It gives one candidate shift, 0, when a finding is on its own LINE, and that pair counts
+#         at shift 0. So with s23 addressed at 23, s60 open at 60 and one finding at 23, the shift is 0 and 23 keeps
+#         s23. At any other shift its pair is not counted: the open entries pick the shift. A shift with more pairs
+#         than shift 0 still wins, and the exact line is then LINE plus that shift. With no candidate the shift is 0.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
 #         With --from, no vote: `git diff -U0 FROM TO -- :(literal)PATH` moves each entry's line. An entry moves by the lines
 #         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
@@ -440,16 +444,18 @@ ${ei[j]}
       # line order: a finding and an entry pair when the finding is at most 3 lines from the entry's line plus d, and
       # otherwise the lower of the two is skipped. Each is used once and no two pairs cross. The d with the most pairs
       # wins; a tie goes to the least summed distance, then the smaller |d|, then the smaller d. An addressed entry
-      # gives no candidate and no counted pair: the open entries pick the shift.
+      # gives one candidate, d = 0, and only when a finding is on its own line. That exact pair counts at d = 0 (a fixed
+      # finding flagged again in a file that didn't move). At any other d the open entries alone are counted.
       vote() { # d -> "count distance", and pair[finding index] = entry index for that d
         local d=$1 i=0 j=0 n=0 dist=0 g x hit
         pair=()
         while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
           g=$((pl[i] - el[j] - d))
           if [ "${ea[j]}" = 1 ]; then
-            # An addressed entry pairs only with the finding on its line plus d, and that pair is not counted. A
-            # finding below that line is skipped when the exact one comes later. Else the entry is skipped.
-            if [ "$g" -eq 0 ]; then pair[i]=$j i=$((i + 1)) j=$((j + 1)); continue; fi
+            # An addressed entry pairs only with the finding on its line plus d, and that pair counts at d = 0 only.
+            # A finding above that line in the file is skipped when the exact one comes later. Else the entry is
+            # skipped.
+            if [ "$g" -eq 0 ]; then pair[i]=$j n=$((n + (d == 0 ? 1 : 0))) i=$((i + 1)) j=$((j + 1)); continue; fi
             hit="" x=$((i + 1))
             while [ "$g" -lt 0 ] && [ "$x" -lt "$np" ] && [ $((pl[x] - el[j] - d)) -le 0 ]; do
               if [ $((pl[x] - el[j] - d)) -eq 0 ]; then hit=1; break; fi
@@ -459,6 +465,14 @@ ${ei[j]}
             continue
           fi
           if [ "$g" -ge -3 ] && [ "$g" -le 3 ]; then
+            # A finding on the exact line of a later addressed entry is that entry's: this open one, up to 3 lines
+            # away, is skipped.
+            hit="" x=$((j + 1))
+            while [ "$g" -gt 0 ] && [ "$x" -lt "$ne" ] && [ $((pl[i] - el[x] - d)) -ge 0 ]; do
+              if [ "${ea[x]}" = 1 ] && [ $((pl[i] - el[x] - d)) -eq 0 ]; then hit=1; break; fi
+              x=$((x + 1))
+            done
+            if [ -n "$hit" ]; then j=$((j + 1)); continue; fi
             pair[i]=$j n=$((n + 1)) dist=$((dist + (g < 0 ? -g : g))) i=$((i + 1)) j=$((j + 1))
           elif [ "$g" -lt 0 ]; then i=$((i + 1))
           else j=$((j + 1))
@@ -471,7 +485,8 @@ ${ei[j]}
       while [ "$i" -lt "$np" ]; do
         j=0
         while [ "$j" -lt "$ne" ]; do
-          if [ "${ea[j]}" = 1 ]; then j=$((j + 1)); continue; fi # an addressed entry gives no candidate shift
+          # An addressed entry gives no candidate shift but 0, for a finding on its own line.
+          if [ "${ea[j]}" = 1 ] && [ "${pl[i]}" -ne "${el[j]}" ]; then j=$((j + 1)); continue; fi
           d=$((pl[i] - el[j])) r="$(vote "$d")"
           n="${r% *}" dist="${r#* }" ad=$((d < 0 ? -d : d)) bd=$((best < 0 ? -best : best))
           if [ "$n" -gt "$best_n" ] || { [ "$n" -eq "$best_n" ] && { [ "$dist" -lt "$best_dist" ] ||
@@ -483,7 +498,7 @@ ${ei[j]}
         i=$((i + 1))
       done
       pair=()
-      # Every entry addressed, so no candidate: shift 0, where a finding on an entry's own line still pairs.
+      # No candidate (every entry is addressed and no finding is on an entry's line): shift 0, where nothing pairs.
       if [ -z "$best" ] && [ "$np" -gt 0 ] && [ "$ne" -gt 0 ]; then best=0; fi
       if [ -n "$best" ]; then vote "$best" >/dev/null; fi
       if [ -n "$mapped" ]; then
