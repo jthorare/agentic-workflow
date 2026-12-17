@@ -10,7 +10,8 @@ namespace Aw.Sindri.Core.Boards;
 /// Folds the 'board.card.*' events into the cards (views.db 0018) and each card's history (views.db 0019, issue 5247): a pure fold a 'views rebuild' reproduces. A history line
 /// is keyed by its event's sequence, so folding an event twice writes the same line. An event for a card the view doesn't hold is skipped. An event recorded before sources,
 /// links and reopens existed folds as it always did, and gets its history line too. A link whose target another card holds folds as a conflict on the asking card
-/// (<see cref="BoardCardRules.Holder"/>), whatever the writer saw when it recorded it: two cards never share work silently.
+/// (<see cref="BoardCardRules.Holder"/>), whatever the writer saw when it recorded it: two cards never share work silently. A card's version never goes back: an event whose writer
+/// read an older version (another writer's event came between) keeps the version the card has, so the next 'v&lt;version&gt;' key is always a new one.
 /// </summary>
 /// <param name="events">Reads the payloads through the package's AwJson options.</param>
 internal sealed partial class BoardCardsProjection(EventFactory events) : IProjection
@@ -92,7 +93,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         var (card, line) = change(held.Value, payload.Value);
-        return await fold.Put(card, line).ConfigureAwait(false);
+        return await fold.Put(card with { Version = Math.Max(held.Value.Version, card.Version) }, line).ConfigureAwait(false);
     }
 
     // the card goes, and its history with it, so what it held is free again

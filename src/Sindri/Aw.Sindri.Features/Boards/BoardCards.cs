@@ -14,9 +14,10 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The card writer (issue 5247), the first production writer of the 'board.card.*' events. Every write waits for the views to reach the ledger's head (up to
-/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A change of the card's own fields is keyed by the version it moves to, so of two
-/// writers one wins and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). An add is keyed by the card's id and a link by the card and the target: a second
-/// delivery of either writes nothing. Titles, reasons and notes are scrubbed.
+/// <see cref="Wait"/>), reads the card and decides on what it read (<see cref="BoardCardRules"/>). A primary PR change and a reopen by hand are keyed by the version they move to, so of
+/// two writers one wins and the other reads again (<see cref="Tries"/> times, then SND-CARD-409). A title or key edit keeps the version and is keyed by its text and when the card
+/// it read last changed. An add is keyed by the card's id (the loser reads the card again and updates it), a link by the card and the target, and a reopen by a revert PR by the
+/// card and that PR: a second delivery of any of them writes nothing. Titles, reasons and notes are scrubbed.
 /// </summary>
 /// <param name="views">The boards, the cards and their history.</param>
 /// <param name="ledger">Appends the events.</param>

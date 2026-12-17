@@ -50,7 +50,7 @@ internal sealed partial class BoardCardsProjection
             return held.IsError ? held.Error : Unit.Value;
         }
 
-        var moved = card with { Version = p.Version, UpdatedAt = fold.At };
+        var moved = card with { Version = Math.Max(card.Version, p.Version), UpdatedAt = fold.At };
         var replaced = string.Equals(card.PrimaryPr, p.PrimaryPr, StringComparison.Ordinal) ? null : card.PrimaryPr;
         if (p.PrimaryPr is null)
         {
