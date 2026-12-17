@@ -2,6 +2,8 @@
 # Tests for config/hooks/meta-stop-gate.sh and meta-outbox.sh (Claude Code), and for the non-Claude lane hooks
 # meta-lane-gate.sh and session-id-report.sh (directly and through the Codex and Cursor adapters), against a stub aw-meta.
 # Run: bash config/hooks/tests/meta-hooks.test.sh
+# Needs jq, git and a ps with -p (procps). Without `ps -p` (busybox, so the plain bash:3.2 image) the rows that need it are skipped
+# and counted. To run every row there: apk add jq git procps.
 set -uo pipefail
 # BSD paste (macOS) needs a file operand: with none it prints "usage: paste ..." and exits 1. This function makes the Linux run
 # behave the same, so a bare `paste -sd' '` goes red here too (#5193; the same function as config/lib/tests/problem-feed.test.sh).
@@ -27,12 +29,18 @@ paste() {
 }
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOKS="$(cd "$DIR/.." && pwd)"
-fail=0
+fail=0 passed=0 skipped=0 failed=0
 check() {
-  if [ "$2" == "$3" ]; then echo "ok - $1"; else
-    echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1
+  if [ "$2" == "$3" ]; then echo "ok - $1"; passed=$((passed + 1)); else
+    echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; failed=$((failed + 1))
   fi
 }
+skip() { echo "skip - $1"; skipped=$((skipped + 1)); }
+# check_ps: a row that passes only when the hook can walk its ancestors with `ps -p`. Asked once, here, of the ps the hooks will use:
+# where it works every such row runs, so a skip can't hide a failure there (#5337).
+PS_P=1; ps -p $$ > /dev/null 2>&1 || PS_P=0
+[ "$PS_P" = 1 ] || echo "# needs procps: this box's ps has no -p, so the hooks can't find their parent process; the rows that need it are skipped"
+check_ps() { if [ "$PS_P" = 1 ]; then check "$@"; else skip "$1 (needs procps)"; fi; }
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done   # the caller may be a meta session: its team config, bin and claude must not reach the stubs
@@ -234,7 +242,7 @@ PATH="$NOBIN" STUB_RC=1 STUB_OUT="OWED reply to sindri-api: docs check" stop "$P
 check "no timeout on PATH, problem-sync failing: stderr holds the stop-check list and nothing of the hook's own" "$RC:$(cat "$WORK/err")" "2:OWED reply to sindri-api: docs check"
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
 if [ "$(uname -s)" = Darwin ]; then
-  echo "skip - bash 3.2 in Docker: the watchdog's end prints nothing (macOS runs the row above on its own bash 3.2)"
+  skip "bash 3.2 in Docker: the watchdog's end prints nothing (macOS runs the row above on its own bash 3.2)"
 elif command -v docker > /dev/null 2>&1 && docker image inspect bash:3.2 > /dev/null 2>&1; then
   cat > "$WORK/bash32.sh" <<'EOF'
 apk add --no-cache jq > /dev/null 2>&1 || { echo NOAPK; exit 3; }
@@ -253,19 +261,20 @@ done
 EOF
   B32="$(docker run --rm -v "$HOOKS/..:/w:ro" -v "$WORK/bash32.sh:/bash32.sh:ro" bash:3.2 sh /bash32.sh 2>&1)"
   if [ "$B32" = NOAPK ]; then
-    echo "skip - bash 3.2 in Docker: the watchdog's end prints nothing (apk could not fetch jq)"
+    skip "bash 3.2 in Docker: the watchdog's end prints nothing (apk could not fetch jq)"
   else
     check "bash 3.2 in Docker, no timeout on PATH, problem-sync failing: stderr holds the stop-check list and nothing of the hook's own (3 stops)" \
       "$(printf '%s\n' "$B32" | paste -sd'|' -)" "2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check"
   fi
 else
-  echo "skip - bash 3.2 in Docker: the watchdog's end prints nothing (no docker or no bash:3.2 image)"
+  skip "bash 3.2 in Docker: the watchdog's end prints nothing (no docker or no bash:3.2 image)"
 fi
 if command -v timeout > /dev/null 2>&1; then
   : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
+  trc=124; timeout --help 2>&1 | grep -i busybox > /dev/null && trc=143   # busybox timeout reports the TERM it sent (#5337)
   AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 stop "$P"; RC=$?
-  check "with timeout on PATH, the resolving sync hangs: ended at the budget (exit 124), counted as a try" \
-    "$RC:$([ "$SECONDS" -lt 10 ] && echo in-time || echo "slow ${SECONDS}s"):$(causes):$(marker)" "0:in-time:problem-sync-exit-124:kept:1"
+  check "with timeout on PATH, the resolving sync hangs: ended at the budget (exit $trc), counted as a try" \
+    "$RC:$([ "$SECONDS" -lt 10 ] && echo in-time || echo "slow ${SECONDS}s"):$(causes):$(marker)" "0:in-time:problem-sync-exit-$trc:kept:1"
 fi
 # Issue 4724: budget parsing, the budget 0 default, a mktemp that needs a template, and a sync that printed no JSON object.
 # STUB_SYNC_OUT replaces the stub's JSON line (the stub reads it below).
@@ -524,21 +533,21 @@ EOF
 printf '%s' "$UPS" > "$WORK/ups.json"
 printf '%s' '{"hook_event_name":"SessionStart","session_id":"agent-own-1"}' > "$WORK/start-own.json"
 printf '%s' '{"hook_event_name":"SessionStart","session_id":"agent-nested-1"}' > "$WORK/start-nested.json"
-shapes="standalone"; command -v node > /dev/null 2>&1 && shapes="standalone npm" || echo "ok - skipped: node is not installed (the npm-shaped cases)"
+shapes="standalone"; command -v node > /dev/null 2>&1 && shapes="standalone npm" || skip "the npm-shaped cases (node is not installed)"
 for shape in $shapes; do
   : > "$CALLS"
   OUT="$(SHAPE=$shape STUB_OUT="a message" bash "$WORK/lane-script.sh" "$HOOKS/meta-lane-gate.sh" "$WORK/ups.json")"
   check "$shape: meta-lane-gate: the lane's own agent gets its inbox" "$OUT:$(cat "$CALLS")" "a message:lane-inbox"
   : > "$CALLS"
   OUT="$(SHAPE=$shape NESTED=1 STUB_OUT="a message" bash "$WORK/lane-script.sh" "$HOOKS/meta-lane-gate.sh" "$WORK/ups.json")"
-  check "$shape: meta-lane-gate: an instance the lane's agent started passes straight through" "$OUT:$(cat "$CALLS")" ":"
+  check_ps "$shape: meta-lane-gate: an instance the lane's agent started passes straight through" "$OUT:$(cat "$CALLS")" ":"
   unlink "$LS/api" 2> /dev/null
   SHAPE=$shape bash "$WORK/lane-script.sh" "$HOOKS/session-id-report.sh" "$WORK/start-own.json"
   check "$shape: session-id-report: the lane's own agent records its id" "$(cat "$LS/api" 2>/dev/null)" "agent-own-1"
   SHAPE=$shape NESTED=1 bash "$WORK/lane-script.sh" "$HOOKS/session-id-report.sh" "$WORK/start-nested.json"
-  check "$shape: session-id-report: a nested instance does not overwrite the lane's id" "$(cat "$LS/api")" "agent-own-1"
+  check_ps "$shape: session-id-report: a nested instance does not overwrite the lane's id" "$(cat "$LS/api")" "agent-own-1"
   SHAPE=$shape NESTED=1 LANE_NAME=nested-only bash "$WORK/lane-script.sh" "$HOOKS/session-id-report.sh" "$WORK/start-nested.json"
-  check "$shape: session-id-report: a nested instance writes no file of its own either" "$(test -e "$LS/nested-only" && echo written || echo no)" "no"
+  check_ps "$shape: session-id-report: a nested instance writes no file of its own either" "$(test -e "$LS/nested-only" && echo written || echo no)" "no"
 done
 # a Claude lane: a codex exec inside it is nobody's hook
 printf 'claude-session-id\n' > "$LS/claude-lane"
@@ -555,7 +564,7 @@ env -u AW_META_LANE_PID AW_META_TEAM=t1 AW_META_LANE=nopid bash "$HOOKS/session-
 check "no AW_META_LANE_PID: session-id-report writes nothing" "$(test -e "$LS/nopid" && echo written || echo no)" "no"
 : > "$CALLS"
 OUT="$(AW_META_LANE_PID=999999 STUB_OUT="a message" AW_META_TEAM=t1 AW_META_LANE=api bash "$HOOKS/meta-lane-gate.sh" < "$WORK/ups.json")"
-check "a session with no lane script among its ancestors passes through" "$OUT:$(cat "$CALLS")" ":"
+check_ps "a session with no lane script among its ancestors passes through" "$OUT:$(cat "$CALLS")" ":"
 
 # --- a busy lane: mail reaches it through the block; both replies "on it" are recorded ---
 unlink "$REPLIED" 2> /dev/null; unlink "$LS/api.owed" 2> /dev/null; : > "$CALLS"
@@ -653,7 +662,7 @@ AW_META_CONFIG="$WORK/team.json" LANE_NAME=api bash "$WORK/lane-script.sh" "$HOO
 check "another lane of the same team registers no role" "$(cat "$CALLS")" ""
 : > "$CALLS"
 AW_META_CONFIG="$WORK/team.json" NESTED=1 LANE_NAME=meta bash "$WORK/lane-script.sh" "$HOOKS/session-id-report.sh" "$WORK/start-nested.json"
-check "an instance the meta's agent started registers no role" "$(cat "$CALLS")" ""
+check_ps "an instance the meta's agent started registers no role" "$(cat "$CALLS")" ""
 : > "$CALLS"
 LANE_NAME=meta bash "$WORK/lane-script.sh" "$HOOKS/session-id-report.sh" "$WORK/start-own.json"
 check "no team config (AW_META_CONFIG unset): the id is recorded and no role is registered" "$(cat "$LS/meta"):$(cat "$CALLS")" "agent-own-1:"
@@ -711,7 +720,7 @@ clear_lane; lane "$STOPR"
 check "C2 trace after a Stop: ran" "$(trace)" "meta-lane-gate Stop ran"
 clear_lane; printf '%s' "$UPS" > "$WORK/in"
 AW_META_LANE_PID=999999 AW_META_TEAM=t1 AW_META_LANE=api bash "$HOOKS/meta-lane-gate.sh" 2> /dev/null < "$WORK/in"
-check "C2 trace when the hook is not under the lane's agent: not-own-agent" "$(trace)" "meta-lane-gate UserPromptSubmit not-own-agent"
+check_ps "C2 trace when the hook is not under the lane's agent: not-own-agent" "$(trace)" "meta-lane-gate UserPromptSubmit not-own-agent"
 clear_lane; printf '%s' "$UPS" > "$WORK/in"
 AW_META_BIN="$WORK/missing" AW_META_TEAM=t1 AW_META_LANE=api bash "$HOOKS/meta-lane-gate.sh" 2> /dev/null < "$WORK/in"
 check "C2 trace when aw-meta is not installed: aw-meta-missing" "$(trace)" "meta-lane-gate UserPromptSubmit aw-meta-missing"
@@ -727,7 +736,7 @@ clear_lane; printf '%s' '{"hook_event_name":"SessionStart","session_id":"s-6"}' 
 AW_META_TEAM=t1 AW_META_LANE=api bash "$HOOKS/session-id-report.sh" 2> /dev/null < "$WORK/in"
 check "C2 session-id-report writes its trace: ran" "$(trace)" "session-id-report SessionStart ran"
 clear_lane; AW_META_LANE_PID=999999 AW_META_TEAM=t1 AW_META_LANE=api bash "$HOOKS/session-id-report.sh" 2> /dev/null < "$WORK/in"
-check "C2 session-id-report outside the lane's agent: not-own-agent" "$(trace)" "session-id-report SessionStart not-own-agent"
+check_ps "C2 session-id-report outside the lane's agent: not-own-agent" "$(trace)" "session-id-report SessionStart not-own-agent"
 clear_lane; printf '%s' "$UPS" > "$WORK/in"; AW_JUDGE_CHILD=1 bash "$HOOKS/meta-lane-gate.sh" 2> /dev/null < "$WORK/in"
 check "C2 outside a lane no trace is written" "$(ls -A "$LS" | wc -l | tr -d ' ')" "0"
 
@@ -826,11 +835,12 @@ nested() { printf '%s' "$2" > "$WORK/in"; AW_META_LANE_PID=999999 AW_META_TEAM=t
 clear_lane; STUB_RC=1 STUB_OUT="owes the meta a reply" lane "$UNM"
 printf 'id-1\n' > "$LS/api"; touch -t "$(date -v-2S +%Y%m%d%H%M.%S 2> /dev/null || date -d '2 seconds ago' +%Y%m%d%H%M.%S)" "$LS/api"   # BSD date -v, GNU date -d (macOS touch lacks a relative date)
 nested meta-lane-gate.sh "$UPS"
-check "a nested agent's gate run keeps the lane's reply-unmarked trace (newer than the session id)" "$(trace)" "meta-lane-gate Stop reply-unmarked"
+check_ps "a nested agent's gate run keeps the lane's reply-unmarked trace (newer than the session id)" "$(trace)" "meta-lane-gate Stop reply-unmarked"
 nested session-id-report.sh '{"hook_event_name":"SessionStart","session_id":"s-6"}'
-check "a nested agent's session-id-report run keeps it too" "$(trace)" "meta-lane-gate Stop reply-unmarked"
+check_ps "a nested agent's session-id-report run keeps it too" "$(trace)" "meta-lane-gate Stop reply-unmarked"
 touch "$LS/api"   # a new session id: the old trace is from an earlier session
 nested meta-lane-gate.sh "$UPS"
-check "a trace older than the session id is replaced by not-own-agent" "$(trace)" "meta-lane-gate UserPromptSubmit not-own-agent"
+check_ps "a trace older than the session id is replaced by not-own-agent" "$(trace)" "meta-lane-gate UserPromptSubmit not-own-agent"
 
+echo "meta-hooks: $passed passed, $skipped skipped, $failed failed"
 exit $fail
