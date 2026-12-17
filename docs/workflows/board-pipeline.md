@@ -1,0 +1,57 @@
+# From a board card to a locally reviewed change
+
+These three starters run on demand. Each needs a stored card on a board scoped to one GitHub repository. A PR-only radar row has no stored card ID. An installation without a card writer can validate the templates and exercise the projection tests. It cannot start from a radar row. Never insert a card directly into SQLite.
+
+| Template | When to run | Result |
+|---|---|---|
+| `board-project-stage` | Start a project or continue after accepting the last deliverable. | One local report for scope, technical design, system design, ticket breakdown or integrated QA. |
+| `board-plan-build` | Plan a tracker issue with a versioned brief. | A question in Needs-you. Build starts a local implementation and independent review. Revise returns another proposal. Stop and timeout end the run. |
+| `board-pr-follow-up` | Bring a failed check, conflict, queue ejection, written review or merged PR to the bound card. | A local diagnosis or a candidate regression test. An ignored event stops before the agent. |
+
+## Bind a revision
+
+Create each starter once per checkout. This example assumes a fresh slug. Replace the two sample values with the board’s exact GitHub slug and its matching profile name. Check the checkout remote first. The saved revision selects the checkout. A run payload cannot override it.
+
+```bash
+sindri wf create app-plan --template board-plan-build
+sindri wf show app-plan --revision latest --json |
+  jq '.spec | (.nodes[] | select(.id=="route").config.code) |=
+      (gsub("REPLACE_OWNER/REPLACE_REPO";"example/app") | gsub("REPLACE_PROFILE";"app"))' > app-plan.json
+sindri wf validate app-plan.json
+sindri wf edit app-plan --base 1 --file app-plan.json
+sindri wf validate --slug app-plan --revision 2
+sindri wf activate app-plan --revision 2
+```
+
+Review the saved prompt, repository mapping and agent settings before activation. The owner activates each revision. The default placeholders refuse execution. The profile must support sandboxed agents and worktrees. Real runs spend agent usage. Use `wf test` without agent or model flags to check routing on a build containing the dry-run fix.
+
+## Give the workflow a card
+
+Use the stored card ID and current numeric version. Copy the original acceptance criteria into `spec` and identify the source version in `revision`. Include accepted amendments and their sources. These are caller-supplied records. Verify their provenance yourself. The workflow does not fetch a Linear project or certify that its content is original.
+
+```bash
+sindri wf run app-plan --payload '{"cardId":"crd-1","version":2,"revision":"brief-v3","spec":"A stale tab must never erase an unrelated field saved in another tab."}'
+```
+
+The card must have an issue key. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed. A one-day timeout has no build edge.
+
+The workflow reads the card again before building. A version change, a different binding or hands-off stops it. If an external source changes without a card update, stop and start again with the accepted brief. There is no automatic cancellation after launch.
+
+The implementation agent commits in its assigned worktree. The second agent checks that commit independently. Read the report for missing objects or missing tests. This review does not set a GitHub check. Require a fresh final-diff review, explicit current bot clearance, resolved threads, successful required checks and accessible evidence before handoff. A tool failure keeps the decision open.
+
+## Project stages and feedback
+
+For `board-project-stage`, add `stage` to the same payload. Use `scope` with the initial problem statement. Then use `tdd`, `design`, `tickets` and `alpha` in separate runs. Supply the accepted previous deliverable as `prior` after scope. Each stage produces a report. A heading or tracker update never approves the next step.
+
+For `board-pr-follow-up`, supply the bound PR and a freshly fetched full head SHA. Fetch the PR ref into the local repository first. Example input follows.
+
+```text
+{"cardId":"crd-1","version":3,"revision":"brief-v3","spec":"Preserve unrelated edits","pr":"example/app#42","head":"0123456789abcdef0123456789abcdef01234567","event":"review","actorType":"User","author":"contributor","sender":"reviewer","body":"Can the stale second tab overwrite the first save?"}
+```
+
+- Use `ci` with a `conclusion` of `failure`, `timed_out` or `action_required`. Include the failing output as data. Other events are `conflict`, `queue` or `merged`.
+- Review accepts nonempty human feedback from another login and inline Cursor findings with `actorType: Bot` and `inline: true`. Empty bodies, self-replies and other bots stop. Written praise may still reach triage.
+- A future board action or poller must fetch the current PR, verify identity, deduplicate deliveries and discard superseded revisions. These manual templates trust the operator for those reads. They do not subscribe to webhooks, move cards, reply to comments or merge.
+- Use the [shared review checks](../../skills/_shared/review-prevention.md) for every participating provider. A proposed rule from a merged PR needs an example and counterexample before promotion.
+
+Pause a slug with `sindri wf pause app-plan`. Cancel any running instance separately. Review local changes before removing worktrees.
