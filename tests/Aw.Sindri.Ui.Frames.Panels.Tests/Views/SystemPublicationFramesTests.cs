@@ -66,7 +66,7 @@ public sealed class SystemPublicationFramesTests : FrameHost
         shell.GoTo(PageId.System);
         Settle(window);
         var list = Named<ItemsControl>(window, "ServicesList");
-        var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible));
+        var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
         Assert.Contains("heartbeat", Words(Assert.IsType<Panel>(tick.Parent)), StringComparison.Ordinal);
         tick.BringIntoView();
         Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");

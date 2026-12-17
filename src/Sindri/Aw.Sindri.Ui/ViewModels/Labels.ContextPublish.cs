@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>The app's own copy (<see cref="Labels"/>, continued): the Health page's Context map card (code index spec 6.4). The state is always a word; the sentences under it are Sindri's.</summary>
@@ -11,8 +13,8 @@ internal static partial class Labels
     /// <param name="published">The recorded publication time, when available.</param>
     /// <returns>Version and publication time in UTC.</returns>
     internal static string MapPublication(int version, DateTimeOffset? published) => published is { } at
-        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Map v{version} · Published {at.UtcDateTime:yyyy-MM-dd HH:mm} UTC")
-        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Map v{version} · Publication time unknown");
+        ? string.Create(CultureInfo.InvariantCulture, $"Map v{version} · Published {at.UtcDateTime:yyyy-MM-dd HH:mm} UTC")
+        : string.Create(CultureInfo.InvariantCulture, $"Map v{version} · Publication time unknown");
 
     /// <summary>The map is ready and waits for the code index.</summary>
     internal const string MapHeld = "Held for the code index";

@@ -165,10 +165,8 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
             return NoCommitLine(repo, health);
         }
 
-        var word = StateWords(StateOf(repo, health), health);
         var age = repo.BuiltAt is { } built ? ", " + Labels.CodeIndexAge(clock.GetUtcNow() - built) : string.Empty;
-        var reported = health is { Paused: false, LookWords: { } words } && string.Equals(health.State, "stale", StringComparison.Ordinal) && _reported.Contains(words);
-        var state = reported || string.Equals(StateOf(repo, health), "ok", StringComparison.Ordinal) ? string.Empty : " (" + word + ")";
+        var state = StateSuffix(repo, health);
         var shown = repo.Layers.Where(Shown).Select(l => Words(l, health)).ToList();
         if (health?.EmbeddingsPercent is { } percent && !repo.Layers.Any(static l => string.Equals(l.Layer, "embeddings", StringComparison.Ordinal)))
         {
@@ -177,6 +175,13 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
 
         var layers = string.Join(" · ", shown);
         return repo.Repo + " @ " + commit[..Math.Min(ShortSha, commit.Length)] + age + state + (layers.Length == 0 ? string.Empty : ", " + layers);
+    }
+
+    private string StateSuffix(CodeIndexRepoView repo, CodeIndexHealthView? health)
+    {
+        var reported = health is { Paused: false, LookWords: { } words } && string.Equals(health.State, "stale", StringComparison.Ordinal) && _reported.Contains(words);
+        var state = StateOf(repo, health);
+        return reported || string.Equals(state, "ok", StringComparison.Ordinal) ? string.Empty : " (" + StateWords(state, health) + ")";
     }
 
     // A repo with no commit: the server's look words when it flags the repo and no pause holds the build (#3515: a flagged repo with no build yet never reads as plain "build queued"),
