@@ -12835,3 +12835,7 @@ Aw.Context.Core.Linear.ILinearLookupStore.Choices(System.Threading.CancellationT
 Aw.Context.Core.Linear.ILinearLookups.FetchProjects(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupProject!>!>!>
 Aw.Context.Core.Linear.ILinearLookups.FetchInitiatives(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupInitiative!>!>!>
 Aw.Context.Core.Facade.IContextIssues.IssueChoices(Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearFilterChoices!>!>
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.init -> void
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.get -> Aw.Context.Core.Sources.RecordKey?
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.init -> void
