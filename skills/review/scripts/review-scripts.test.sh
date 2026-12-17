@@ -484,12 +484,25 @@ else
   echo "SKIP: make is not on PATH (the Makefile case)"
 fi
 git -C "$T/deps" checkout -q main
-(cd "$T/deps" && git checkout -q -b leak && rm imports.txt && ln -s /etc/hosts imports.txt && commit leak)
-expect "a head symlink out of the tree is refused" "$(dc leak main leak | sed -n 's/^reason_code=//p')" "head-symlink"
-if grep -q localhost "$T/deps-leak.json"; then bad "a file outside the tree reached output_tail"; else ok; fi
+# A head symlink whose real path leaves the tree or reaches into .git is refused; one that stays inside is data.
+link_case() { # branch, link target, link name (default x)
+  git -C "$T/deps" checkout -q main
+  (cd "$T/deps" && git checkout -q -b "$1" && ln -s "$2" "${3:-x}" && commit "$1")
+  dc "$1" main "$1" | sed -n 's/^reason_code=//p'
+}
+for c in "labs:/etc/hosts" "ldots:../../../../../../etc/hosts" "ldir:../" "lgit:.git/config" "lgitdir:.git" \
+  "lgitcase:.GIT/config" "lgitdeep:tools/../.git/config"; do
+  expect "a link to ${c#*:} is refused" "$(link_case "${c%%:*}" "${c#*:}")" "head-symlink"
+done
+if grep -q localhost "$T/deps-labs.json"; then bad "a file outside the tree reached output_tail"; else ok; fi
 git -C "$T/deps" checkout -q main
-(cd "$T/deps" && git checkout -q -b inlink && ln -s imports.txt alias.txt && commit inlink)
-expect "a symlink inside the tree is fine" "$(dc inlink main inlink)" "state=pass"
+(cd "$T/deps" && git checkout -q -b lchain && ln -s hop2 hop1 && ln -s /etc/hosts hop2 && commit lchain)
+expect "a chain of links that ends outside is refused" "$(dc lchain main lchain | sed -n 's/^reason_code=//p')" "head-symlink"
+expect "a link inside the tree is fine" "$(link_case linside imports.txt alias.txt)" ""
+git -C "$T/deps" checkout -q main
+(cd "$T/deps" && git checkout -q -b linchain && ln -s hopb hopa && ln -s tools/lib.sh hopb && commit linchain)
+expect "a chain that stays inside is fine" "$(dc linchain main linchain)" "state=pass"
+expect "a link with a non-ASCII name inside the tree is fine" "$(link_case lutf imports.txt 'naïve.txt')" ""
 git -C "$T/deps" checkout -q main
 (cd "$T/deps" && git checkout -q -b noroot && deps_cfg read-only '["bash","tools/deps.sh"]' && commit noroot)
 expect "a checker that never sees the head is refused" "$(dc noroot noroot noroot)" "reason_code=no-head-root"
