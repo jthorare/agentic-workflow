@@ -14,13 +14,17 @@ namespace Aw.Sindri.Ui.Views.Terminal;
 /// <summary>
 /// The live pane with no chrome (boards spec PR 4, F5): the framed <see cref="Controls.TerminalPaneControl"/>, the card states, the ended banner and the read-only strip of
 /// a <see cref="TerminalViewViewModel"/>. It owns no socket and routes no key: the host draws frames into <see cref="PaneDrawing"/>, sends keys, and keeps the focus escape
-/// (the view model's Route: F6, Shift+F6 and the second chord). It reports <see cref="AttentionChanged"/>, which sets how often Serve captures the pane.
+/// (the view model's Route: F6, Shift+F6 and the second chord). It reports <see cref="AttentionChanged"/>, which sets how often Serve captures the pane: with the keys in
+/// the active window, on screen, or off screen (hidden, scrolled away, or in a minimized window).
 /// </summary>
 internal sealed partial class EmbeddedTerminalPane : UserControl
 {
     private TerminalViewViewModel? _followed;
     private bool _attached;
     private bool _inViewport = true;
+    private Window? _window;
+    private bool _windowActive = true;   // until the window says otherwise: a pane in a host with no window (a test, a popup) keeps its keys
+    private bool _minimized;
 
     public EmbeddedTerminalPane()
     {
@@ -61,6 +65,15 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _attached = true;
+        _window = TopLevel.GetTopLevel(this) as Window;
+        if (_window is { } window)
+        {
+            window.Activated += OnWindowActivated;
+            window.Deactivated += OnWindowDeactivated;
+            window.PropertyChanged += OnWindowPropertyChanged;
+            _minimized = window.WindowState == WindowState.Minimized;
+        }
+
         Attend();
     }
 
@@ -69,7 +82,39 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         _attached = false;
+        if (_window is { } window)
+        {
+            window.Activated -= OnWindowActivated;
+            window.Deactivated -= OnWindowDeactivated;
+            window.PropertyChanged -= OnWindowPropertyChanged;
+            (_window, _windowActive, _minimized) = (null, true, false);
+        }
+
         Attend();
+    }
+
+    /// <summary>
+    /// The window around the pane got or lost the desktop's focus, or was minimized or restored. A pane in a window that is not the active one has no keys (5 captures a
+    /// second, not 15), and a pane in a minimized window is off screen (none), whatever its view model says.
+    /// </summary>
+    /// <param name="active">True when the window is the active one.</param>
+    /// <param name="minimized">True when the window is minimized.</param>
+    internal void WindowChanged(bool active, bool minimized)
+    {
+        (_windowActive, _minimized) = (active, minimized);
+        Attend();
+    }
+
+    private void OnWindowActivated(object? sender, EventArgs e) => WindowChanged(active: true, _minimized);
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => WindowChanged(active: false, _minimized);
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty && sender is Window window)
+        {
+            WindowChanged(_windowActive, window.WindowState == WindowState.Minimized);
+        }
     }
 
     // A press in the pane (or on its card) gives it the keys; the host then moves keyboard focus here.
@@ -111,7 +156,7 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
 
     private void Attend()
     {
-        var now = AttentionOf(_attached && IsEffectivelyVisible, _inViewport, _followed?.IsPaneAccented == true);
+        var now = AttentionOf(_attached && IsEffectivelyVisible && !_minimized, _inViewport, _windowActive && _followed?.IsPaneAccented == true);
         if (now == Attention)
         {
             return;

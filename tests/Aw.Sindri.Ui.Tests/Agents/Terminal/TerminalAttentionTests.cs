@@ -85,6 +85,30 @@ public sealed class TerminalAttentionTests
         Assert.Equal((true, false), (preview.View.IsReadOnly, plain.View.IsReadOnly));
     }
 
+    // The view switched to another session while the old socket's ready was still sending a queued key: the old ready's readOnly is not the new pane's.
+    [Fact]
+    public async Task A_ready_of_a_socket_the_view_switched_away_from_never_makes_the_new_pane_a_preview()
+    {
+        var f = new TerminalFixture();
+        f.View.Open(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Look);
+        f.View.SocketOpening();
+        var socket = new FakeTerminalConnector { Script = [ReadOnlyReadyJson, FrameJson], IgnoresCancellation = true };
+        var session = new TerminalSession(socket, f.View, _ => { });
+        using var ends = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        socket.BeforeSend = async _ =>
+        {
+            f.View.SwitchTo(TerminalFixture.Lane("qa"));
+            await ends.CancelAsync();
+        };
+        var queued = await session.SendKey("A", "a", Token);
+
+        await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), ends.Token);
+
+        Assert.Equal(TerminalKeyFate.Queued, queued);
+        Assert.True(ends.IsCancellationRequested);   // the queued key's send ran, so the switch happened inside the ready
+        Assert.False(f.View.IsReadOnly);
+    }
+
     [Fact]
     public void A_read_only_preview_never_takes_the_keys_and_says_why()
     {

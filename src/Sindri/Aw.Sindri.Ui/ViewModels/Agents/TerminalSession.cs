@@ -254,6 +254,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
                         _ = await link.Send(queued, cancellationToken).ConfigureAwait(true);
                     }
 
+                    cancellationToken.ThrowIfCancellationRequested();   // the view switched during a queued key's send: this ready is not the shown pane's news
                     view.ReadOnlyPreview(message.ReadOnly);
                     _ready = true;
                     _ = await SendWanted(link, cancellationToken).ConfigureAwait(true);

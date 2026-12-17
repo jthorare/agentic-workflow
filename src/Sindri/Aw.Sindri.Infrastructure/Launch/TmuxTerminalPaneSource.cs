@@ -63,6 +63,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private long _seq;   // per stream, not per enumeration: a reader that comes back gets the next number, so frames always count up
         private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
         private readonly string _pasteBuffer = TmuxPasteBuffer.Name(target);
+        private int _server;   // the pid of the tmux server that answered first; 0 until then
+        private bool _gone;   // set when a later answer came from another server
 
         public bool ReadOnly => false;
 
@@ -84,7 +86,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 var facts = await Facts(cancellationToken).ConfigureAwait(false);
                 if (facts is null)
                 {
-                    yield break;   // tmux or the session went away: the socket closes with 4016
+                    yield break;   // tmux or the session went away, or another server took the socket: the socket closes with 4016
                 }
 
                 if (await Capture(facts, cancellationToken).ConfigureAwait(false) is not { } shown)

@@ -68,6 +68,41 @@ public sealed class EmbeddedTerminalPaneTests
         }, TestContext.Current.CancellationToken);
     }
 
+    // A pane left open with the keys is not captured 15 times a second while its window is in the background, and not at all while the window is minimized.
+    [Fact]
+    public async Task A_pane_with_the_keys_is_only_visible_in_a_window_that_is_not_active_and_hidden_in_a_minimized_one()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                f.View.ClickPane();
+                Settle(window);
+                pane.WindowChanged(active: true, minimized: false);
+                var typing = pane.Attention;
+                pane.WindowChanged(active: false, minimized: false);
+                var background = pane.Attention;
+                pane.WindowChanged(active: false, minimized: true);
+                var minimized = pane.Attention;
+                pane.WindowChanged(active: true, minimized: false);
+
+                Assert.Equal((TerminalAttention.Focused, TerminalAttention.Visible, TerminalAttention.Hidden, TerminalAttention.Focused), (typing, background, minimized, pane.Attention));
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task Hidden_wins_over_the_keys_and_a_pane_out_of_its_viewport_is_hidden()
     {

@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Launch;
 
 /// <summary>
 /// Two panes on one real tmux server (boards spec PR 4): each pastes through its own buffer, so pastes made at the same time never land in the other pane, and a pane
-/// off screen is not captured until it shows again. Heavy: it starts tmux.
+/// off screen is not captured until it shows again, and ends instead of showing another session when the tmux server was restarted meanwhile. Heavy: it starts tmux.
 /// </summary>
 [Lane(TestLane.Heavy)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -74,6 +74,28 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
         await pump;
     }
 
+    [Fact]
+    public async Task A_pane_paused_off_screen_ends_when_another_tmux_server_took_its_socket()
+    {
+        await using var pane = await Open(Left);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        stop.CancelAfter(TimeSpan.FromSeconds(20));
+        var (seen, pump) = Watch(pane, stop.Token);
+        await Until(() => Shows(seen, "ready>"), stop.Token);
+
+        pane.Attend(PaneAttention.Hidden);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), Token);   // the one capture the change of attention made is over
+        _ = _tmux.Run("kill-server");
+        await using var other = await Open(Left, "second> ");   // a new server on the same socket: the same name and pane id are another session's now
+
+        pane.Attend(PaneAttention.Visible);
+        await pump;
+
+        Assert.False(stop.IsCancellationRequested);   // the stream ended by itself (the socket closes with 4016), not by the test's deadline
+        Assert.False(Shows(seen, "second>"));
+        Assert.True((await pane.SendText("typed-into-the-wrong-pane", Token)).IsError);
+    }
+
     private static string Round(string side, int round) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{side}-paste-{round}.");
 
     private static bool Shows(ConcurrentQueue<TerminalFrame> seen, string text) => seen.Any(f => f.Rows.Any(r => r.Contains(text, StringComparison.Ordinal)));
@@ -108,10 +130,10 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
         }
     }
 
-    private async Task<IOpenTerminalPane> Open(string name)
+    private async Task<IOpenTerminalPane> Open(string name, string prompt = "ready> ")
     {
         var host = new TmuxSessionHost(_tmux.Options);
-        var session = new HostSession(name, _tmux.Scratch, ["sh", "-c", "printf 'ready> '; cat"], new Dictionary<string, string>(StringComparer.Ordinal))
+        var session = new HostSession(name, _tmux.Scratch, ["sh", "-c", "printf '" + prompt + "'; cat"], new Dictionary<string, string>(StringComparer.Ordinal))
         {
             Size = new HostSize(120, 36),
         };
