@@ -6647,6 +6647,7 @@ static Aw.Context.Core.Trust.UntrustedFence.CapOnWord(string! text, int max = 20
 static Aw.Context.Core.Trust.UntrustedFence.Cap(string! text, int max = 200) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Escape(string! text) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Prefix(string! text, int length) -> string!
+static Aw.Context.Core.Trust.UntrustedFence.Unwrap(string! source, string! fenced) -> string?
 static Aw.Context.Core.Trust.UntrustedFence.Wrap(string! source, string? author, string! body) -> string!
 static readonly Aw.Context.Core.ContextErrors.AdjudicationCapped -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Context.Core.ContextErrors.AllSourcesUnavailable -> Aw.Kernel.ErrorDefinition!
