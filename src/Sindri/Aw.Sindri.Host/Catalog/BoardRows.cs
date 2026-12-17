@@ -7,7 +7,7 @@ namespace Aw.Sindri.Host.Catalog;
 /// <summary>
 /// The boards' writes (issue 5044): make a board. Desk class like the item writes, but an agent session may run it too (SessionOk), as it may make a memory: a new board removes
 /// and changes nothing. It reads the views (the name check), so it waits for them. The reads (list, show) are queries and have no row. The card writes (add or update, link,
-/// reopen; issue 5247) are the owner's.
+/// reopen; issue 5247; hands-off and move, boards spec REQ-9) are the owner's.
 /// </summary>
 internal static class BoardRows
 {
@@ -19,6 +19,8 @@ internal static class BoardRows
         Card("UpsertBoardCard", typeof(UpsertBoardCardRequest), "/sindri/board-cards", "sindri board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>]"),
         Card("LinkBoardCard", typeof(LinkBoardCardRequest), "/sindri/board-cards/link", "sindri board card link <card> (--pr <pr> | --run <id> | --session <id> | --branch <branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>]"),
         Card("ReopenBoardCard", typeof(ReopenBoardCardRequest), "/sindri/board-cards/reopen", "sindri board card reopen <card> --reason <text> [--revert-pr <pr>] [--version <n>]"),
+        Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> (--on | --off) [--version <n>]"),
+        Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
     ];
 
     // the card writes (issue 5247): desk class and the owner's, so an agent session is refused (SND-AUTH-002); each reads the card through the views

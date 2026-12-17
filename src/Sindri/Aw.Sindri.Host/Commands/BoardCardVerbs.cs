@@ -8,7 +8,8 @@ using Aw.Sindri.Features.Boards;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri board card add|link|reopen|show' (issue 5247): clients of POST /sindri/board-cards, /board-cards/link, /board-cards/reopen and GET /sindri/board-cards/{card}. The
+/// 'sindri board card add|link|reopen|hands-off|move|show' (issue 5247; hands-off and move: boards spec REQ-9): clients of POST /sindri/board-cards, /board-cards/link,
+/// /board-cards/reopen, /board-cards/hands-off, /board-cards/move and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. The
 /// writes are the owner's (an agent session gets SND-AUTH-002); 'show' is a read an agent session may run, fenced when stdout isn't a terminal unless --no-fence. They start the
 /// control plane unless --no-start; inside an agent session they never do. A write prints the card's line; --json prints the answer. Exit 0 ok, 1 not running, 2 refused.
 /// </summary>
@@ -21,6 +22,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
         + " | board card link <card> (--pr <owner/name#n> | --run <id> | --session <id> | --branch <owner/name:branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>] [--json] [--no-start]"
         + " | board card reopen <card> --reason <text> [--revert-pr <owner/name#n>] [--version <n>] [--json] [--no-start]"
+        + " | board card hands-off <card> (--on | --off) [--version <n>] [--json] [--no-start]"
+        + " | board card move <card> --column <column> [--version <n>] [--json] [--no-start]"
         + " | board card show <card> [--json] [--fence | --no-fence] [--no-start]";
 
     private static readonly (string Flag, BoardCardLinkKind Kind)[] _kinds =
@@ -47,6 +50,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
                 parsed.Value("--workspace"), parsed.Value("--local-key"), parsed.Value("--column")), parsed, ct).ConfigureAwait(false),
             "link" => await Write("/sindri/board-cards/link", Link(parsed), parsed, ct).ConfigureAwait(false),
             "reopen" => await Write("/sindri/board-cards/reopen", new ReopenBoardCardRequest(parsed.Words[0], parsed.Value("--reason") ?? string.Empty, parsed.Value("--revert-pr"), Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "hands-off" => await HandsOff(parsed, ct).ConfigureAwait(false),
+            "move" => await Write("/sindri/board-cards/move", new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
             _ => await Show(parsed, ct).ConfigureAwait(false),
         };
     }
@@ -58,6 +63,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         "link" => parsed.Only("--pr", "--run", "--session", "--branch", "--evidence", "--primary", "--from", "--version", "--json", "--no-start")
             && _kinds.Count(k => parsed.Value(k.Flag) is not null) == 1 && VersionOk(parsed),
         "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
+        "hands-off" => parsed.Only("--on", "--off", "--version", "--json", "--no-start") && parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed),
+        "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
         "show" => parsed.Only("--json", "--no-start", "--fence", "--no-fence") && !(parsed.Has("--fence") && parsed.Has("--no-fence")),
         _ => false,
     };
@@ -85,6 +92,47 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
             : await output.Text($"{(written.Changed ? "wrote" : "unchanged")} {Line(written.Card)}\n", 0).ConfigureAwait(false);
+    }
+
+    // hands-off on also cancels the card's runs: the line says how many, and a run it could not cancel is exit 1 with the way to finish
+    private async Task<int> HandsOff(BoardCardArgs parsed, CancellationToken ct)
+    {
+        var answer = await client.Post<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse>("/sindri/board-cards/hands-off", new SetBoardCardHandsOffRequest(parsed.Words[0], parsed.Has("--on"), Version(parsed)), ct).ConfigureAwait(false);
+        if (answer.IsError)
+        {
+            return await output.Error(answer.Error).ConfigureAwait(false);
+        }
+
+        var written = answer.Value.Value;
+        var code = written.StillRunning.Count > 0 || written.Unread is not null ? 1 : 0;
+        return parsed.Has("--json") ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false) : await output.Text(HandsOffText(written), code).ConfigureAwait(false);
+    }
+
+    private static string HandsOffText(BoardCardHandsOffResponse written)
+    {
+        var card = written.Card;
+        var text = new StringBuilder().AppendLine(CultureInfo.InvariantCulture, $"{(written.Changed ? "wrote" : "unchanged")} {Line(card)}  hands-off {(card.HandsOff ? "on" : "off")}");
+        foreach (var run in written.Cancelled)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"cancelled {run.Value}");
+        }
+
+        foreach (var left in written.StillRunning)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"still running {left.Run.Value}: {left.Code} {left.Message} (fix: sindri wf cancel {left.Run.Value})");
+        }
+
+        if (written.Unread is { } unread)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"the card's runs could not be listed: {unread}");
+        }
+
+        if (written.StillRunning.Count > 0 || written.Unread is not null)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"The card is hands-off and nothing new starts on it. Run this again to cancel what is left: sindri board card hands-off {card.Id.Value} --on");
+        }
+
+        return text.ToString();
     }
 
     private async Task<int> Show(BoardCardArgs parsed, CancellationToken ct)

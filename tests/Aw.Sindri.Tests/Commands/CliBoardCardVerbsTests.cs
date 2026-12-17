@@ -6,6 +6,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -15,7 +16,7 @@ using Aw.Sindri.Testing;
 namespace Aw.Sindri.Tests.Commands;
 
 /// <summary>
-/// What 'sindri board card add|link|reopen|show' send and print (issue 5247): each write posts its request and prints the card's line, 'show' prints the source, the links
+/// What 'sindri board card add|link|reopen|hands-off|move|show' send and print (issue 5247; hands-off and move: boards spec REQ-9): each write posts its request and prints the card's line, 'show' prints the source, the links
 /// and the history, a link conflict exits nonzero with SND-CARD-001, and a bad shape is the usage.
 /// </summary>
 public sealed class CliBoardCardVerbsTests : IDisposable
@@ -83,6 +84,51 @@ public sealed class CliBoardCardVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Hands_off_posts_the_flag_and_the_version_and_prints_the_runs_it_cancelled()
+    {
+        var api = new RoutedApi().OnPostRaw("/sindri/board-cards/hands-off", HttpStatusCode.OK, HandsOffAnswer([WorkflowRunId.From("board-plan-build@1:4")], []));
+
+        var code = await Run(api, "card", "hands-off", Card, "--on", "--version", "1");
+
+        Assert.Equal((0, $"wrote {Card}  v2  To Do  Login times out  AW-12  {Pr}  hands-off on\ncancelled board-plan-build@1:4\n", string.Empty), (code, Out, Err));
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        Assert.Equal((Card, true, 1L), (sent.RootElement.GetProperty("card").GetString(), sent.RootElement.GetProperty("on").GetBoolean(), sent.RootElement.GetProperty("version").GetInt64()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Hands_off_with_a_run_left_names_it_says_how_to_finish_and_exits_1()
+    {
+        var left = new BoardCardRunLeft(WorkflowRunId.From("board-plan-build@1:4"), "SND-ENGINE-001", "temporal is down");
+        var api = new RoutedApi().OnPostRaw("/sindri/board-cards/hands-off", HttpStatusCode.OK, HandsOffAnswer([], [left]));
+
+        var code = await Run(api, "card", "hands-off", Card, "--on");
+        var text = Out;
+        var json = await Run(api, "card", "hands-off", Card, "--on", "--json");
+
+        Assert.Equal((1, 1), (code, json));
+        Assert.Contains("still running board-plan-build@1:4: SND-ENGINE-001 temporal is down (fix: sindri wf cancel board-plan-build@1:4)", text, StringComparison.Ordinal);
+        Assert.Contains($"sindri board card hands-off {Card} --on", text, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Hands_off_off_posts_false_and_move_posts_the_column()
+    {
+        var api = new RoutedApi().OnPostRaw("/sindri/board-cards/hands-off", HttpStatusCode.OK, HandsOffAnswer([], [])).OnPostRaw("/sindri/board-cards/move", HttpStatusCode.OK, _written);
+
+        var off = await Run(api, "card", "hands-off", Card, "--off");
+        using var flag = JsonDocument.Parse(api.Calls[^1].Body!);
+        var moved = await Run(api, "card", "move", Card, "--column", "In Review", "--version", "2");
+        using var move = JsonDocument.Parse(api.Calls[^1].Body!);
+
+        Assert.Equal((0, 0), (off, moved));
+        Assert.False(flag.RootElement.GetProperty("on").GetBoolean());
+        Assert.Equal((Card, "In Review", 2L), (move.RootElement.GetProperty("card").GetString(), move.RootElement.GetProperty("column").GetString(), move.RootElement.GetProperty("version").GetInt64()));
+    }
+
+    private static string HandsOffAnswer(IReadOnlyList<WorkflowRunId> cancelled, IReadOnlyList<BoardCardRunLeft> left) =>
+        Json(new BoardCardHandsOffResponse(new CommandAccepted(CommandId.From(new Guid(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), 12), _row with { HandsOff = true }, Changed: true, cancelled, left));
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Show_prints_the_source_the_conflicts_the_links_and_the_history()
     {
         var card = _row with { Conflicts = [new BoardCardConflict("pr:jthorare/web#8", BoardCardId.From("crd_other"), KnownInstants.Epoch, From: null)] };
@@ -123,6 +169,11 @@ public sealed class CliBoardCardVerbsTests : IDisposable
     [InlineData("card", "link", "crd_1", "--pr", "o/r#1", "--run", "r1")]
     [InlineData("card", "link", "crd_1", "--pr", "o/r#1", "--version", "x")]
     [InlineData("card", "reopen", "crd_1")]
+    [InlineData("card", "hands-off", "crd_1")]
+    [InlineData("card", "hands-off", "crd_1", "--on", "--off")]
+    [InlineData("card", "hands-off", "crd_1", "--on", "--version", "x")]
+    [InlineData("card", "move", "crd_1")]
+    [InlineData("card", "move", "crd_1", "--column", "Done", "--on")]
     [InlineData("card", "show")]
     [InlineData("card", "show", "crd_1", "--primary")]
     [InlineData("card", "drop", "crd_1")]
@@ -139,6 +190,6 @@ public sealed class CliBoardCardVerbsTests : IDisposable
 
     [Fact, Trait("Lane", "unit")]
     public void Usage_names_the_card_verbs() =>
-        Assert.All(new[] { "sindri board card add <board> --title <text>", "sindri board card link <card>", "sindri board card reopen <card> --reason <text>", "sindri board card show <card>" },
+        Assert.All(new[] { "sindri board card add <board> --title <text>", "sindri board card link <card>", "sindri board card reopen <card> --reason <text>", "sindri board card hands-off <card> (--on | --off)", "sindri board card move <card> --column <column>", "sindri board card show <card>" },
             static form => Assert.Contains(form, Usage.Text, StringComparison.Ordinal));
 }
