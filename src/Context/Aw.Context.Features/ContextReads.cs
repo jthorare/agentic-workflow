@@ -51,6 +51,26 @@ internal sealed class ContextReads(
         }
     }
 
+    public async ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken)
+    {
+        var pulls = new List<StoredRecord>();
+        foreach (var key in keys.Distinct())
+        {
+            var record = await records.Get(key, cancellationToken).ConfigureAwait(false);
+            if (record.IsError)
+            {
+                return record.Error;
+            }
+
+            if (record.Value is { Kind: RecordKind.Pr, RemovedAt: null } pull && pull.Source.Value == "github" && audience.Allows(pull.Audience, pull.Key))
+            {
+                pulls.Add(pull);
+            }
+        }
+
+        return pulls;
+    }
+
     public ValueTask<Result<IReadOnlyList<RepoHead>>> Heads(ContextScope scope, CancellationToken cancellationToken) => heads.Handle(new MapHeadsRequest(scope), cancellationToken);
 
     public ValueTask<Result<RelinkPinAliasesResult>> RelinkPinAliases(ContextScope scope, CancellationToken cancellationToken) => relink.Handle(new RelinkPinAliasesRequest(scope), cancellationToken);

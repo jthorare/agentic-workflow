@@ -15924,12 +15924,14 @@ Aw.Sindri.Core.Reviews.ReviewSummary.FailedAt.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.Ci.get -> Aw.Sindri.Core.Reviews.ReviewCi
 Aw.Sindri.Core.Reviews.ReviewSummary.Ci.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewSummary!
-Aw.Sindri.Core.Reviews.ReviewSummary.Deconstruct(out string! Sha, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out System.DateTimeOffset At, out System.DateTimeOffset? FailedAt) -> void
+Aw.Sindri.Core.Reviews.ReviewSummary.Deconstruct(out string! Sha, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out System.DateTimeOffset At, out System.DateTimeOffset? FailedAt, out Aw.Sindri.Core.Reviews.RequiredChecksKnown? Known) -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.Equals(Aw.Sindri.Core.Reviews.ReviewSummary? other) -> bool
 Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpen.get -> int?
 Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpen.init -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.RequiredText.get -> string?
-Aw.Sindri.Core.Reviews.ReviewSummary.ReviewSummary(string! Sha, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, System.DateTimeOffset At, System.DateTimeOffset? FailedAt = null) -> void
+Aw.Sindri.Core.Reviews.ReviewSummary.Known.get -> Aw.Sindri.Core.Reviews.RequiredChecksKnown?
+Aw.Sindri.Core.Reviews.ReviewSummary.Known.init -> void
+Aw.Sindri.Core.Reviews.ReviewSummary.ReviewSummary(string! Sha, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, System.DateTimeOffset At, System.DateTimeOffset? FailedAt = null, Aw.Sindri.Core.Reviews.RequiredChecksKnown? Known = null) -> void
 Aw.Sindri.Core.Reviews.ReviewSummary.Sha.get -> string!
 Aw.Sindri.Core.Reviews.ReviewSummary.Sha.init -> void
 Aw.Sindri.Core.Reviews.ReviewWait
@@ -26807,6 +26809,28 @@ static Aw.Sindri.Core.Events.RexFocusAttempted.operator !=(Aw.Sindri.Core.Events
 static Aw.Sindri.Core.Events.RexFocusAttempted.operator ==(Aw.Sindri.Core.Events.RexFocusAttempted? left, Aw.Sindri.Core.Events.RexFocusAttempted? right) -> bool
 const Aw.Sindri.Core.Events.EventTypes.RexFocusAttempted = "rex.focus.attempted" -> string!
 static readonly Aw.Sindri.Core.SindriErrors.RexUnavailable -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Health.ISelfHealDrafts
+Aw.Sindri.Core.Health.ISelfHealDrafts.Save(string! name, string! body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Health.SelfHealDraftSaved!>!>
+Aw.Sindri.Core.Health.SelfHealDraft
+Aw.Sindri.Core.Health.SelfHealDraftSaved
+Aw.Sindri.Core.Health.SelfHealDraftSaved.<Clone>$() -> Aw.Sindri.Core.Health.SelfHealDraftSaved!
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Created.get -> bool
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Created.init -> void
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Deconstruct(out string! Path, out bool Created) -> void
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Equals(Aw.Sindri.Core.Health.SelfHealDraftSaved? other) -> bool
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Path.get -> string!
+Aw.Sindri.Core.Health.SelfHealDraftSaved.Path.init -> void
+Aw.Sindri.Core.Health.SelfHealDraftSaved.SelfHealDraftSaved(string! Path, bool Created) -> void
+override Aw.Sindri.Core.Health.SelfHealDraftSaved.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Health.SelfHealDraftSaved.GetHashCode() -> int
+override Aw.Sindri.Core.Health.SelfHealDraftSaved.ToString() -> string!
+static Aw.Sindri.Core.Health.SelfHealDraft.Body(string! scrubbed) -> string!
+static Aw.Sindri.Core.Health.SelfHealDraft.ExpectedRefusal(string! failure) -> string?
+static Aw.Sindri.Core.Health.SelfHealDraft.ExpectedRefusals.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Health.SelfHealDraft.Name(string! scrubbed) -> string!
+static Aw.Sindri.Core.Health.SelfHealDraftSaved.operator !=(Aw.Sindri.Core.Health.SelfHealDraftSaved? left, Aw.Sindri.Core.Health.SelfHealDraftSaved? right) -> bool
+static Aw.Sindri.Core.Health.SelfHealDraftSaved.operator ==(Aw.Sindri.Core.Health.SelfHealDraftSaved? left, Aw.Sindri.Core.Health.SelfHealDraftSaved? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.SelfHealDraftUnwritable -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.RequiredChecksKnown
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown

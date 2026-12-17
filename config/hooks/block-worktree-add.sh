@@ -22,6 +22,8 @@ failopen() {
 # - A Sindri-profiled repo (its root, or a folder inside it, is a top-level `repos[].path` of the live Sindri profile):
 #   deny `git worktree add`, a direct `clove new`, and (Claude Code only) the EnterWorktree tool and Agent calls with
 #   `isolation: "worktree"`. The reason points to `sindri worktree create <branch> --json` (MCP `worktree_create`).
+#   A `git worktree add` that names a start commit is allowed there (sindri can't branch from one), also when clove
+#   manages the repo.
 # - A clove repo that is not profiled (https://clove.fast/): deny `git worktree add`; `clove new` stays allowed.
 # - Any other repo: allow.
 # The profile is read in process (AW_SINDRI_PROFILE, else ${AW_SINDRI_HOME:-$AW_STATE_DIR/sindri-app}/profile/profile.yaml,
@@ -300,9 +302,14 @@ command -v clove >/dev/null 2>&1 && HAVE_CLOVE=1
 while IFS=$'\t' read -r kind target base; do
   [ -n "$target" ] || continue
   dir="$(resolve_dir "$target")" || continue
-  if [ "$base" != base ] && profiled "$dir"; then
-    if [ "$kind" = clove ]; then sindri_deny "do not run \`clove new\` directly" "$dir"; fi
-    sindri_deny "do not run \`git worktree add\`" "$dir"
+  if profiled "$dir"; then
+    if [ "$base" != base ]; then
+      if [ "$kind" = clove ]; then sindri_deny "do not run \`clove new\` directly" "$dir"; fi
+      sindri_deny "do not run \`git worktree add\`" "$dir"
+    fi
+    # A start-point add in a profiled repo is allowed, also when clove manages the repo: `clove new` is denied here,
+    # so the clove rule would leave no way to make the tree (#5160).
+    continue
   fi
   # A non-profiled clove repo: `clove new` is the right tool; only raw `git worktree add` is denied.
   [ "$kind" = git ] || continue

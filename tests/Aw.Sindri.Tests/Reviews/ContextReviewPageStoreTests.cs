@@ -125,6 +125,8 @@ public sealed class ContextReviewPageStoreTests
 
         public ValueTask<Result<IReadOnlyList<StoredRecord>>> OpenPulls(AudienceScope audience, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Pulls));
 
+        public ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken) => FakeContextEngine.Instance.StoredPulls(keys, audience, cancellationToken);
+
         public ValueTask<Result<IReadOnlyList<LibraryClaim>>> Claims(RecordKey prKey, AudienceScope audience, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(PrClaims));
 
         public ValueTask<Result<IReadOnlyDictionary<RecordKey, IReadOnlyList<LibraryClaim>>>> Claims(IReadOnlyList<RecordKey> prKeys, AudienceScope audience, CancellationToken cancellationToken) =>

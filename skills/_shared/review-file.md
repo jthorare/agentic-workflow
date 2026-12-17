@@ -62,6 +62,7 @@ contract. The table under [Scratch files](#scratch-files-in-aw_dirreviews) fixes
 | Field | Value | Written by | Read by |
 |-------|-------|------------|---------|
 | `id` | Stable kebab-case `<file-slug>-<problem-slug>`. A second file with the same base name has its folder in front: `<folder-slug>-<file-slug>-<problem-slug>`. No line numbers, no shas. The same finding keeps its id across runs. `skills/review/scripts/finding-id.sh` owns the file part: it computes the slug from `path`, and nothing else writes it | `review`; `addressReview` | `review` (matches findings across runs); `postReview` (skips a posted id, writes the markers); `addressReview` (the work list, the learnings line) |
+| `lens_id` | The lens's id as `review` passed it to `finding-id.sh`, before the script set the file part. Absent on a `source: github` entry and in a file written before #5134 | `review` | `review` (the next run passes `<id>=<lens_id>@<line>` to `finding-id.sh`, which matches a finding by path and lens id, not by the text of the id) |
 | `severity` | `blocking`, `issue`, `suggestion` or `nit` | `review` | `postReview` (the order, the `REQUEST_CHANGES` event); `addressReview` (the default run takes `blocking` and `issue`) |
 | `path` | The changed file, or `null` for a finding with no single line | `review`; `addressReview` | `postReview`; `addressReview` |
 | `line` | The line number in the new version of the file (GitHub `side: RIGHT`). `null` when `path` is `null` | `review`; `addressReview` | `postReview` (places the comment); `addressReview` |
@@ -118,7 +119,8 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
 `posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
-last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity and the `line`.
+last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`, and drops `line_gone`:
+it has a live line again.
 
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.
