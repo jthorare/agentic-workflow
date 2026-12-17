@@ -10,7 +10,8 @@
 #       Write the one review to POST to --out and print the plan on stdout:
 #       {event, commit_id, head_moved, blocking, inline:[...], body:[...], skipped:[...]}.
 #       <pr.json> is `gh pr view N --json number,title,url,headRefOid,baseRefName,author,reviews`; a missing field reads as empty.
-#       A finding with `reopened_at` (a gate finding /review reopened) goes up again when no review with its id is newer.
+#       A finding with `reopened_at` (a gate finding /review reopened) goes up again when neither a review with its id
+#       nor the local `posted_at` is newer.
 #       --body-only puts every finding in the review body (the retry after an HTTP 422).
 #       --evidence goes under "### Evidence" without its front matter. When its `head:` is a sha that does not start
 #       the PR's headRefOid, the section opens with "Proved at <sha>; the PR head is now <sha>." (7 characters each).
@@ -118,7 +119,7 @@ $ev"
          | [.order[] as $k | .by[$k]]) as $all
       | [ $all[]
           # /review reopened it after it last went up: its old comment sits in a resolved thread, so it goes up again
-          | (.reopened_at != null and .reopened_at > ($seen[.id // ""] // "")) as $again
+          | (.reopened_at != null and .reopened_at > ([$seen[.id // ""] // "", $st.posted_at // ""] | max)) as $again
           | .skip = (if .addressed then "addressed"
                      elif $again then null
                      elif .posted_comment_id != null then "already posted"

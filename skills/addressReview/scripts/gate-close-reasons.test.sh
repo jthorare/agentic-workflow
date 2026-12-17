@@ -89,6 +89,8 @@ stays_open rejected "it was a follow-up PR, fine once it is merged"
 stays_open rejected "it was a follow-up PR, we wait until it lands"
 stays_open rejected "it was a follow-up PR that nobody has merged"
 stays_open rejected "it was a follow-up issue and it is done next sprint"
+stays_open rejected "it was a follow-up PR and it hasn't been merged"
+stays_open rejected "it was a follow-up PR that will have been merged in May"
 # A backtick typed as an apostrophe is no command, on one line or two.
 stays_open rejected "$(printf 'we don`t need it now, we will monitor\nthe table won`t grow')"
 closes rejected "$(printf 'same as before: `git log\n  -S nestedTx` found no commit')"
@@ -328,6 +330,7 @@ base_row "a baseline with a source line and nothing else stays open" "decision=o
 base_row "a second source: line counts as numbers" "baseline=local" 'source: local\nsource: events, 1200 rows\n'
 base_row "two source lines and nothing else stay open" "decision=open" 'source: local\nsource: local\n'
 base_row "production and local and nothing else stay open" "decision=open" 'source: production\n- source: local (dev DB)\n'
+base_row "a number in the note of a second source: local is no measurement" "decision=open" 'source: production\nsource: local (pg 16)\n'
 base_row "a second source line with no number stays open" "decision=open" 'source: production\nsource: the Grafana panel\n'
 base_row "a baseline with only blank lines is empty" "reason=the baseline file at $E/form-baseline.md is empty" '\n  \n'
 base_row "production-like is not production" "decision=open" 'source: production-like staging copy\np95: 12 ms\n'

@@ -112,12 +112,23 @@ close() { # outcome, reason, [baseline source]
   exit 0
 }
 
-# 0 when the reason puts the work off. A negated mention ("no follow-up needed") and a
-# past one ("this was a follow-up issue and it is closed") are taken out first.
+# 0 when the text says that something is finished ("it is closed", "that already landed"). A negated, open or future one
+# ("isn't done yet", "once it is merged", "is done next sprint") is taken out first.
+finished() {
+  local done='(closed|merged|landed|shipped|done)'
+  printf '%s\n' "$1" |
+    LC_ALL=C sed -E -e "s/(^|[^a-z])([a-z]+n[^a-z ]{1,3}t|(is|was|has|did|wo)nt|not|never|nobody|no one|none|until|till|once|when|if|whether|unless|after|before|will|would|should|could|can|must|may|might|is it)( [a-z0-9#'-]+){0,8} $done/ /g" \
+      -e "s/$done (next|later|soon|tomorrow|by|in (a|the) (next|later))([^a-z]|\$)/ /g" |
+    grep -Eq "(^|[^a-z])(is|was|got|has|been|already|and|it|that|which|we|i|#[0-9]+) ((now|already|since) )*$done([^a-z]|\$)"
+}
+
+# 0 when the reason puts the work off. A negated mention ("no follow-up needed") is taken out first, and so is a past
+# one when the reason says it is finished ("this was a follow-up issue and it is closed").
 defers() {
   local text
   text="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr '\n\t' '  ' |
-    sed -E -e 's/(^|[^a-z])was (a|an|the) follow[- ]?ups?/\1/g' -e 's/(^|[^a-z])(no|not a|without a|without any|needs no|need no) follow[- ]?ups?/\1/g')"
+    sed -E 's/(^|[^a-z])(no|not a|without a|without any|needs no|need no) follow[- ]?ups?/\1/g')"
+  if finished "$text"; then text="$(printf '%s' "$text" | sed -E 's/(^|[^a-z])was (a|an|the) follow[- ]?ups?/\1/g')"; fi
   printf '%s\n' "$text" | grep -Eq \
     -e "(^|[^a-z])(will|we'll|we will|i'll|i will) (monitor|watch)([^a-z]|\$)" \
     -e '(^|[^a-z])(in|as|for|to) (a|the|another|some) (later |separate )?follow[- ]?up([^a-z]|$)' \
@@ -129,7 +140,7 @@ defers() {
 # 0 when the reason names a command (any text in backticks, or one of a few known ones) or a commit sha
 # (7 to 40 hex characters with a digit, so "defaced" is a word; from 10 characters on no word is all hex letters).
 names_proof() {
-  printf '%s\n' "$1" | tr '\n' ' ' | grep -Eq '`[^`]*[^`[:space:]][^`]*`' && return 0   # a command can span two lines
+  printf '%s\n' "$1" | tr '\n' ' ' | grep -Eq '(^|[^[:alnum:]])`[^`]*[^`[:space:]][^`]*`' && return 0   # can span two lines; don`t opens none
   printf '%s\n' "$1" | grep -Eiq '(^|[^a-z])(git (log|grep|blame|show|diff)|explain query plan|rg|grep) ' && return 0
   printf '%s\n' "$1" | grep -Eq '(^|[^A-Za-z])EXPLAIN ' && return 0   # upper case only: "will explain in a follow-up" is prose
   printf '%s\n' "$1" | tr -c '0-9a-zA-Z#\n' '\n' | grep -Eix '[0-9a-f]{7,40}' | grep -Eq '[0-9]|.{10}'
@@ -192,7 +203,9 @@ SOURCE_LINE='^[[:space:]]*([-*][[:space:]]*)?source[[:space:]]*:'
 src="$(LC_ALL=C grep -a -i -E "$SOURCE_LINE" "$baseline" | LC_ALL=C sed -n 1p | LC_ALL=C tr '[:upper:]' '[:lower:]' |
   LC_ALL=C sed -E -e 's/^[^:]*:[[:space:]]*//' -e 's#^([a-z0-9_/-]*).*$#\1#')"
 if [ "$src" = production ] || [ "$src" = local ]; then
-  if [ "$(LC_ALL=C grep -a -c '[^[:space:]]' "$baseline")" -lt 2 ]; then   # only the first source line is no number
+  # A source line is no number when it only names production or local, or holds no digit.
+  if ! LC_ALL=C grep -a -v -i -E -e "${SOURCE_LINE}[[:space:]]*(production|local)([^a-z0-9_/-]|\$)" -e "${SOURCE_LINE}[^0-9]*\$" "$baseline" |
+    LC_ALL=C grep -a '[^[:space:]]' > /dev/null; then
     stay_open "the baseline at $baseline holds a source line and no numbers: add the query, panel or command and what it printed"
   fi
   close fixed "evidence at $evidence, $src baseline at $baseline" "$src"

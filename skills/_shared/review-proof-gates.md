@@ -120,7 +120,8 @@ first, the sha is the newest commit both sides have. So their change counts as a
 - **A finding with no path** reopens when a source line changed anywhere in the tree. Tests and docs don't count, by the
   rule of `size-gate.sh`. The finding is about what the PR does when it runs, and the lens that raises it only runs on a
   source change. So a README-only commit can't make its evidence stale. A changed binary that is no image and a
-  `requirements*.txt` count as a source change. A change of the file mode alone does not.
+  `requirements*.txt` (or a `.txt` in a `requirements/` folder) count as a source change. A change of the file mode
+  alone does not, except on a binary.
 - **An entry with no `closed_head_sha`** (closed by an older toolkit, or by a `readonly` run) starts at its `fix_commit`
   when its outcome is `fixed`. Without one it starts at the last reviewed head. That start is older than the close, so
   the finding can reopen once. The next close outside `readonly` writes the field.
