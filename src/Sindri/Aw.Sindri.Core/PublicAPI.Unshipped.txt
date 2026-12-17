@@ -26289,3 +26289,4 @@ static Aw.Sindri.Core.Health.SelfHealDraft.ExpectedRefusals.get -> System.Collec
 static Aw.Sindri.Core.Health.SelfHealDraft.Name(string! scrubbed) -> string!
 static Aw.Sindri.Core.Health.SelfHealDraftSaved.operator !=(Aw.Sindri.Core.Health.SelfHealDraftSaved? left, Aw.Sindri.Core.Health.SelfHealDraftSaved? right) -> bool
 static Aw.Sindri.Core.Health.SelfHealDraftSaved.operator ==(Aw.Sindri.Core.Health.SelfHealDraftSaved? left, Aw.Sindri.Core.Health.SelfHealDraftSaved? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.SelfHealDraftUnwritable -> Aw.Kernel.ErrorDefinition!

@@ -1,4 +1,6 @@
+using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Health;
 
 namespace Aw.Sindri.Infrastructure.Health;
@@ -7,6 +9,42 @@ namespace Aw.Sindri.Infrastructure.Health;
 /// <param name="folder">The drafts folder.</param>
 internal sealed class FileSelfHealDrafts(string folder) : ISelfHealDrafts
 {
-    public ValueTask<Result<SelfHealDraftSaved>> Save(string name, string body, CancellationToken cancellationToken) =>
-        throw new NotSupportedException($"{folder}{name}{body}");
+    public async ValueTask<Result<SelfHealDraftSaved>> Save(string name, string body, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(body);
+        var path = Path.Combine(folder, name);
+        try
+        {
+            OwnerOnly.EnsureDirectory(folder);
+            if (File.Exists(path))
+            {
+                return new SelfHealDraftSaved(path, Created: false);
+            }
+
+            var temp = path + ".tmp-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture);
+            await File.WriteAllTextAsync(temp, body, cancellationToken).ConfigureAwait(false);
+            OwnerOnly.RestrictFiles(temp);
+            return Move(temp, path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return SindriErrors.SelfHealDraftUnwritable.With($"can't write {path}: {e.Message}");
+        }
+    }
+
+    // why: a second writer of the same failure may land first; its draft holds the same text, so ours is dropped.
+    private static SelfHealDraftSaved Move(string temp, string path)
+    {
+        try
+        {
+            File.Move(temp, path, overwrite: false);
+            return new SelfHealDraftSaved(path, Created: true);
+        }
+        catch (IOException) when (File.Exists(path))
+        {
+            File.Delete(temp);
+            return new SelfHealDraftSaved(path, Created: false);
+        }
+    }
 }

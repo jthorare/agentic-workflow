@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Health;
 using Aw.Sindri.Core.Text;
 
@@ -14,6 +15,21 @@ namespace Aw.Sindri.Features.WriteSelfHealDraft;
 /// <param name="drafts">The drafts folder.</param>
 internal sealed class WriteSelfHealDraftService(ITextScrubber scrubber, ISelfHealDrafts drafts) : IService<WriteSelfHealDraftRequest, WriteSelfHealDraftResponse>
 {
-    public ValueTask<Result<WriteSelfHealDraftResponse>> Handle(WriteSelfHealDraftRequest request, CancellationToken cancellationToken) =>
-        throw new NotSupportedException($"{scrubber}{drafts}");
+    public async ValueTask<Result<WriteSelfHealDraftResponse>> Handle(WriteSelfHealDraftRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(request.Failure))
+        {
+            return SindriErrors.InvalidInput.With("self-heal draft: no failure text on standard input");
+        }
+
+        if (SelfHealDraft.ExpectedRefusal(request.Failure) is { } refusal)
+        {
+            return new WriteSelfHealDraftResponse(Path: null, Created: false, Refusal: refusal);
+        }
+
+        var scrubbed = scrubber.Scrub(request.Failure);
+        var saved = await drafts.Save(SelfHealDraft.Name(scrubbed), SelfHealDraft.Body(scrubbed), cancellationToken).ConfigureAwait(false);
+        return saved.IsError ? saved.Error : new WriteSelfHealDraftResponse(saved.Value.Path, saved.Value.Created, Refusal: null);
+    }
 }
