@@ -16,7 +16,8 @@ internal static partial class BoardPipeline
         + "Report summary (string) with requirement IDs, source locations, decisions, tests, gaps and next step. ";
 
     private const string Proof =
-        "Use skills/_shared/review-prevention.md in the toolkit. Check shared owners, duplicate calculations, deployment order, denied requests, stale writes and actual production entry points. "
+        "Apply the checks that fit the change: one owner per shared rule with no duplicate calculation, deployment order and rollback, stale writes, "
+        + "denied and mixed-role requests, a cancel or retry during a write, a query per row and the actual production entry point. "
         + "Show before/after evidence for changed behavior. Identify anything you could not run. ";
 
     internal static string Json(string kind)
@@ -126,7 +127,7 @@ internal static partial class BoardPipeline
             ["id"] = "replan",
             ["type"] = "run_agent",
             ["title"] = "Propose an alternative for a new approval",
-            ["config"] = Agent(Context + "The owner rejected this proposal: {{work.summary}}. Give a revised plan and tradeoffs. No implementation."),
+            ["config"] = Agent(Context + Instructions(Plan) + "The owner rejected this proposal: {{work.summary}}. Give a revised plan and tradeoffs. No implementation."),
         });
         nodes.Add((JsonNode)new JsonObject
         {
