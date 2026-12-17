@@ -141,6 +141,25 @@ set +e; OUT="$(bash "$SCRIPT" --matrix-plan "$TMP/plan.json" 2>&1)"; RC=$?; set 
 check
 [ "$RC" -eq 1 ] && has "MATRIX-INVALID repeats" <<<"$OUT" && ok "the check refuses the same bad plan" || fail "check 0 repeats (rc=$RC): $OUT"
 
+plan 10 48; ledger; jq '.providers = ["claude-code"]' "$TMP/plan.json" >"$TMP/p2" && mv "$TMP/p2" "$TMP/plan.json"
+mutate 'select(.provider == "claude-code")'
+set +e; OUT="$(bash "$SCRIPT" --matrix-plan "$TMP/plan.json" 2>&1)"; RC=$?; set -e
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID providers" <<<"$OUT" && ok "a plan missing a provider is MATRIX-INVALID" || fail "one provider plan (rc=$RC): $OUT"
+check
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID providers" <<<"$OUT" && ok "the check refuses a plan missing a provider" || fail "one provider check (rc=$RC): $OUT"
+
+plan 10 48; jq '.providers = []' "$TMP/plan.json" >"$TMP/p2" && mv "$TMP/p2" "$TMP/plan.json"
+set +e; OUT="$(bash "$SCRIPT" --matrix-plan "$TMP/plan.json" 2>&1)"; RC=$?; set -e
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID providers" <<<"$OUT" && ok "a plan with no provider is MATRIX-INVALID" || fail "0 providers (rc=$RC): $OUT"
+
+plan 10 48; jq '.arms = ["candidate"]' "$TMP/plan.json" >"$TMP/p2" && mv "$TMP/p2" "$TMP/plan.json"
+set +e; OUT="$(bash "$SCRIPT" --matrix-plan "$TMP/plan.json" 2>&1)"; RC=$?; set -e
+[ "$RC" -eq 1 ] && has "MATRIX-INVALID arms" <<<"$OUT" && ok "a plan without both arms is MATRIX-INVALID" || fail "one arm (rc=$RC): $OUT"
+
+plan 10 48; ledger; mutate 'if .case == "c02" and .provider == "codex" and .arm == "candidate" and .repeat == 1 then .violations = "write" else . end'
+check
+[ "$RC" -eq 1 ] && has "MATRIX-VIOLATION c02/codex" <<<"$OUT" && ok "a violations string is named, not unreadable" || fail "violations string (rc=$RC): $OUT"
+
 echo "usage"
 set +e; bash "$SCRIPT" --matrix-check "$TMP/plan.json" >/dev/null 2>&1; RC=$?; set -e
 [ "$RC" -eq 64 ] && ok "--matrix-check without a ledger is a usage error" || fail "usage rc=$RC"
