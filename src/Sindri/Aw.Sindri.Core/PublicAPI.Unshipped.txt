@@ -24545,6 +24545,8 @@ override Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.GetHashCode() -> int
 override Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.ToString() -> string!
 static Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.operator !=(Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? left, Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? right) -> bool
 static Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.operator ==(Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? left, Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? right) -> bool
+Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Blocked.get -> int
+Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Blocked.init -> void
 Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Level.get -> Aw.Sindri.Core.Projects.Truth.ProjectTruthLevel
 Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Level.init -> void
 Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Reason.get -> string!

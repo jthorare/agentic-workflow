@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Api.Reviews;
+
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>The Reviews list's error lines (continued): the code each keeps for a tooltip, apart from its words.</summary>
@@ -6,7 +8,27 @@ internal sealed partial class ReviewsPageViewModel
     /// <summary>The stale line's error code, for its tooltip; null for none.</summary>
     public string? StaleDetail { get; private set => Set(ref field, value); }
 
-    private void ShowStale(Api.Reviews.ReviewStaleView? stale) => (StaleText, StaleDetail) = (stale?.Text, stale?.Code);
+    // An empty cache only proves there are no PRs after a successful GitHub read.
+    private void ShowReadState(ReviewList list, int groupCount)
+    {
+        var github = list.Freshness.FirstOrDefault(f => string.Equals(f.Source, "github", StringComparison.Ordinal));
+        var stale = list.Stale;
+        StaleText = stale is not null && groupCount > 0 ? Labels.ReviewsStaleRows(stale.Text) : stale?.Text;
+        StaleDetail = stale?.Code;
+        ShowHeader(list, groupCount, stale is null ? github : null);
+        var verified = stale is null && string.Equals(github?.State, "ok", StringComparison.Ordinal);
+        EmptyLines = groupCount == 0 ? EmptyMessage(list.Empty, verified) : null;
+    }
+
+    private static IReadOnlyList<string>? EmptyMessage(ReviewEmptyView? empty, bool verified)
+    {
+        if (empty is null)
+        {
+            return null;
+        }
+
+        return verified ? [empty.Text, empty.Hint, empty.Teams] : [Labels.ReviewsUnverified];
+    }
 
     /// <summary>The last read's failure line; empty when the last read worked.</summary>
     public string Error { get; private set => Set(ref field, value); } = string.Empty;

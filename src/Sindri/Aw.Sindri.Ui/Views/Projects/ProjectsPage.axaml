@@ -6,7 +6,7 @@
              x:DataType="pvm:ProjectsPageViewModel">
   <!-- The Projects page (Projects page spec §3, issue 3717 frames round 11): the title, the views' tabs (keys 1 to 4), Sort (O) and Group (B) and Add project
        on one bar, the freshness line, the served sentence as an empty block or a banner, a view's own empty state, the column heads, the groups of 40 px rows,
-       the Finished and Hidden folds (on Projects only), and the key hints. As the page narrows, Agents goes first, then Items, Target and the health reason
+       the Finished and Hidden folds (on Projects only), and the key hints. As the page narrows, Agents goes first, then Items and the legacy health reason
        (the col-* styles below, set from ShowsAgents and ShowsWide). Add opens the Add project sheet. Every named line is a Border wrapper (a TextBlock's peer
        ignores AutomationProperties.Name). -->
   <UserControl.Styles>
@@ -18,7 +18,7 @@
       </Setter>
     </Style>
     <Style Selector="Grid.no-agents Border.col-agents"><Setter Property="IsVisible" Value="False" /></Style>
-    <Style Selector="Grid.narrow Border.col-agents, Grid.narrow Border.col-items, Grid.narrow Border.col-target, Grid.narrow Border.col-reason">
+    <Style Selector="Grid.narrow Border.col-agents, Grid.narrow Border.col-items, Grid.narrow Border.col-reason">
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <!-- The banner over the rows (#4588): red for an error the server names (data unavailable, the Linear key missing), the plain card with a hairline and a grey dot for a note (still syncing). -->
