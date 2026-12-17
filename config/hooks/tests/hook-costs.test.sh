@@ -112,7 +112,9 @@ check "codex: sid" "$(field "$F" .sid)" "sess-cx1"
 check "codex: rc of the hook (before the adapter maps it)" "$(field "$F" .rc)" "2"
 check "codex: out bytes" "$(field "$F" .out)" "5"
 check "codex: err bytes" "$(field "$F" .err)" "3"
-check "codex: us is a whole number" "$(field "$F" '.us | type')" "number"
+# us needs a clock finer than a second: with no EPOCHREALTIME (bash 3.2, macOS /bin/bash) t0 is unknown and us is null by design.
+if [ -n "${EPOCHREALTIME:-}" ]; then us_type=number; else us_type=null; fi
+check "codex: us is a whole number (null without EPOCHREALTIME)" "$(field "$F" '.us | type')" "$us_type"
 check "codex: ts is a whole number" "$(field "$F" '(.ts | floor) == .ts')" "true"
 check "codex: hv from lib/VERSION" "$(field "$F" .hv)" "testver1"
 check "codex: file is 0600" "$(stat -c %a "$F" 2> /dev/null || stat -f %Lp "$F" 2> /dev/null)" "600"
@@ -393,6 +395,8 @@ printf 'a b' > "$WORK/arg.o"; : > "$WORK/arg.e"
 bash "$H/hook-run.sh" aw:catf "$H/catf.sh" "$WORK/arg.o" "$WORK/arg.e" 0 "$WORK/exact.stdin" < "$WORK/in.json" > /dev/null 2>&1
 check "wrapper: the script's stdin is the payload byte for byte" "$(cmp -s "$WORK/in.json" "$WORK/exact.stdin" && echo same)" "same"
 
+# bash 3.2 (macOS /bin/bash) starts a process substitution with INT ignored, so an INT never reaches a hook's trap there.
+bash_old=0; [ "${BASH_VERSINFO[0]}" -ge 4 ] || bash_old=1
 # --- 16. TERM and INT reach the wrapped hook (the host's timeout kill), and nothing stays in TMPDIR (issue 4621) ---
 # sig.sh <mark> [trap]: waits on a 60 s sleep. With "trap": on TERM it ends the sleep, writes "term" to <mark>, prints
 # "bye" and exits 7; on INT the same with "int" and exit 9. Without: no trap, so the signal ends it. Pids in <mark>.pids.
@@ -441,8 +445,12 @@ if command -v perl > /dev/null 2>&1; then
   check "TERM: what the hook printed in its trap passes" "$(cat "$WORK/sig.term.o" 2> /dev/null)" "bye"
   check "TERM: the wrapper ends with the hook, not after its 60 s" "$([ "$sw_secs" -lt 20 ] && echo fast || echo "$sw_secs s")" "fast"
   check "TERM: the call is recorded with the hook's exit code" "$(field "$COSTS/sess-sig-term.jsonl" '[.hook, .rc] | map(tostring) | join(",")')" "sig,7"
-  signal_wrapped int INT trap
-  check "INT: the hook's own INT trap ran, exit code kept" "$(cat "$WORK/sig.int" 2> /dev/null):$sw_rc" "int:9"
+  if [ "$bash_old" = 1 ]; then
+    echo "skip - INT: the hook's own INT trap (bash 3.2 starts a process substitution with INT ignored; docs/hooks/hook-costs.md Limits)"; skipped=$((skipped + 1))
+  else
+    signal_wrapped int INT trap
+    check "INT: the hook's own INT trap ran, exit code kept" "$(cat "$WORK/sig.int" 2> /dev/null):$sw_rc" "int:9"
+  fi
   signal_wrapped plain TERM
   check "TERM, a hook with no trap: it dies of the signal" "$sw_hook" "gone"
   check "TERM, a hook with no trap: exit 143" "$sw_rc" "143"
@@ -450,6 +458,31 @@ if command -v perl > /dev/null 2>&1; then
 else
   echo "skip - signals through the wrapper (no perl to start it with INT at its default)"; skipped=$((skipped + 1))
 fi
+
+# --- 16a. A second TERM while the first is still being answered changes nothing: the hook's exit code and one record ---
+# deny-term.sh <mark>: waits on a 30 s sleep (pid in <mark>.pid); on TERM it exits 2.
+cat > "$H/deny-term.sh" <<'EOF2'
+#!/usr/bin/env bash
+trap 'echo trapped >&2; exit 2' TERM
+cat > /dev/null
+sleep 30 > /dev/null 2>&1 &
+printf '%s\n' "$!" > "$1.pid"
+wait
+EOF2
+chmod +x "$H/deny-term.sh"
+for gap in 0.005 0.03; do
+  m="$WORK/tt.$gap"
+  claude_payload "sess-tt-$gap" Stop > "$WORK/p.json"
+  bash "$H/hook-run.sh" aw:denyterm "$H/deny-term.sh" "$m" < "$WORK/p.json" > /dev/null 2>&1 &
+  wp=$!; i=0
+  while [ ! -s "$m.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  sleep 0.1
+  kill -TERM "$wp" 2> /dev/null; sleep "$gap"; kill -TERM "$wp" 2> /dev/null
+  wait "$wp" 2> /dev/null; rc=$?
+  kill "$(cat "$m.pid" 2> /dev/null)" 2> /dev/null
+  check "two TERMs ${gap} s apart: the hook's exit 2 is kept" "$rc" "2"
+  check "two TERMs ${gap} s apart: one record" "$(jq -r .rc "$COSTS/sess-tt-$gap.jsonl" 2> /dev/null | tr '\n' ',')" "2,"
+done
 
 # --- 16b. The hook has exited, a background child still holds its stdout: TERM and INT end the wrapper (issue 4621) ---
 # orphan.sh <mark>: starts a 6 s sleep that keeps the hook's stdout open, records its pid in <mark>.pid, exits 0 at once.
@@ -572,7 +605,9 @@ check "watchdog hook, TERM: the host's kill is no watchdog kill, the record has 
 : > "$HANG/git.pid"
 mkdir -p "$WORK/wdtmp"
 printf '{"hook_event_name":"UserPromptSubmit","session_id":"sess-wd3","prompt":"hi"}' > "$WORK/wd.json"
-if command -v perl > /dev/null 2>&1; then
+if [ "$bash_old" = 1 ]; then
+  echo "skip - watchdog hook INT (bash 3.2 starts a process substitution with INT ignored)"; skipped=$((skipped + 1))
+elif command -v perl > /dev/null 2>&1; then
   TMPDIR="$WORK/wdtmp" PATH="$HANG:$PATH" AW_SINDRI_TASKS_BUDGET_MS=25000 perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' bash "$H/hook-run.sh" aw:sindri-tasks "$H/sindri-tasks.sh" < "$WORK/wd.json" > "$WORK/wd.o" 2> "$WORK/wd.e" &
   wp=$!
   i=0; while [ ! -s "$HANG/git.pid" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done

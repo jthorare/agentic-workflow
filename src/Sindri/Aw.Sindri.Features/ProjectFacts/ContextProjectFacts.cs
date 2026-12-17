@@ -62,6 +62,30 @@ internal sealed class ContextProjectFacts(IApprovedProfile approvals, ICallerCon
         return progress.Value.Where(static p => Shown(p.Source)).Select(static p => new ProjectSourceFreshness(p.Source.Value, p.Usable, p.LastSync, p.LastCode)).ToList();
     }
 
+    public async ValueTask<Result<IReadOnlyList<ProjectUpdate>>> Updates(string linearKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(linearKey);
+        if (!RecordKey.TryFrom(linearKey, out var key))
+        {
+            return Results.Success<IReadOnlyList<ProjectUpdate>>([]);
+        }
+
+        var scope = await Scope(cancellationToken).ConfigureAwait(false);
+        if (scope.IsError)
+        {
+            return Unavailable(scope.Error);
+        }
+
+        // why: asking for the key as attached keeps the audience rule: Context reads updates only for a project the caller's catalog holds
+        var answer = await engine.Projects(new ProjectFactsRequest([key]) { UpdatesOf = key }, scope.Value, cancellationToken).ConfigureAwait(false);
+        if (answer.IsError)
+        {
+            return Unavailable(answer.Error);
+        }
+
+        return answer.Value.Updates.Select(static u => new ProjectUpdate(u.Id.Value, u.Health, u.Body, UserPrefix + u.AuthorId.Value, u.CreatedAt)).ToList();
+    }
+
     private async ValueTask<Result<ContextScope>> Scope(CancellationToken cancellationToken)
     {
         var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);

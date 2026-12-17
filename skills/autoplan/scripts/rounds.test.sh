@@ -12,12 +12,36 @@ SCRIPT="$(cd "$(dirname "$0")" && pwd)/rounds.sh"
 FAILURES=0
 fail() { echo "FAIL: $1"; FAILURES=$((FAILURES + 1)); }
 
+# diff_shim <dir> <awk rules>: writes <dir>/diff, the real diff with the rules run on the lines outside a hunk only. The @@ counts
+# say when a hunk ends, so a changed line that looks like a file header (an added "++ x" prints as "+++ x") stays as it is. It
+# prints nothing when the real diff prints nothing, and it exits with the real diff's status.
+diff_shim() {
+  local real; real="$(command -v diff)"
+  cat >"$1/headers.awk" <<'AWK'
+left > 0 || right > 0 {
+  c = substr($0, 1, 1)
+  if (c == " " || c == "") { left--; right-- } else if (c == "-") left--; else if (c == "+") right--
+  print; next
+}
+/^@@ / {
+  left = 1; right = 1
+  if (match($0, / -[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); left = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+  if (match($0, / \+[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); right = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+  print; next
+}
+AWK
+  printf '%s\n{ print }\n' "$2" >>"$1/headers.awk"
+  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\n[ -z "$out" ] || printf "%%s\\n" "$out" | awk -f "%s"\nexit $rc\n' "$real" "$1/headers.awk" >"$1/diff"
+  chmod +x "$1/diff"
+}
+
 # AW_TEST_BUSYBOX_DIFF=1: put a diff first on PATH that prints the way busybox diff does: no "diff -ruN" header line (#5203),
 # and "/dev/null" as the missing side of an added or deleted file, where GNU diff prints the path with an epoch timestamp (#5219).
 if [ "${AW_TEST_BUSYBOX_DIFF:-}" = 1 ]; then
-  __shim="$(mktemp -d)"; __real_diff="$(command -v diff)"
-  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\n[ -z "$out" ] || printf "%%s\\n" "$out" | grep -v "^diff -ruN " | sed -e "s|^+++ .*\t19[67][09]-.*|+++ /dev/null|" -e "s|^--- .*\t19[67][09]-.*|--- /dev/null|"\nexit $rc\n' "$__real_diff" >"$__shim/diff"
-  chmod +x "$__shim/diff"; export PATH="$__shim:$PATH"
+  __shim="$(mktemp -d)"
+  diff_shim "$__shim" '/^diff -ruN / { next }
+/^(---|\+\+\+) .*\t19[67][09]-/ { print substr($0, 1, 4) "/dev/null"; next }'
+  export PATH="$__shim:$PATH"
 fi
 
 rounds() { AW_DIR="$AWD" bash "$SCRIPT" "$@"; }
@@ -303,26 +327,11 @@ test_a_changed_binary_file_still_has_its_surface() {
 # GNU diff 3.10 quotes a path with a space: +++ "r2/plan-snapshot/engineering.md"<TAB>... (#5208).
 test_a_quoted_header_path_keeps_its_surface() {
   setup
-  local shim="$T/qshim" real; mkdir -p "$shim"; real="$(command -v diff)"
-  # The shim quotes the path of every ---/+++ file header, the way GNU diff 3.10 does for a path with a space. It counts each
-  # hunk's lines from its @@ line, so a removed "-- x" line (printed "--- x") stays as it is.
-  cat >"$shim/quote.awk" <<'AWK'
-left > 0 || right > 0 {
-  c = substr($0, 1, 1)
-  if (c == " " || c == "") { left--; right-- } else if (c == "-") left--; else if (c == "+") right--
-  print; next
-}
-/^@@ / {
-  left = 1; right = 1
-  if (match($0, / -[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); left = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
-  if (match($0, / \+[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); right = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
-  print; next
-}
-/^(---|\+\+\+) / { k = index($0, "\t"); p = (k > 0) ? substr($0, 5, k - 5) : substr($0, 5); print substr($0, 1, 4) "\"" p "\"" ((k > 0) ? substr($0, k) : ""); next }
-{ print }
-AWK
-  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\nprintf "%%s\\n" "$out" | awk -f "%s"\nexit $rc\n' "$real" "$shim/quote.awk" >"$shim/diff"
-  chmod +x "$shim/diff"
+  local shim="$T/qshim"; mkdir -p "$shim"
+  # The shim quotes the path of every ---/+++ file header, the way GNU diff 3.10 does for a path with a space. A removed "-- x"
+  # line (printed "--- x") is inside a hunk, so it stays as it is.
+  diff_shim "$shim" '/^(---|\+\+\+) / { k = index($0, "\t"); p = (k > 0) ? substr($0, 5, k - 5) : substr($0, 5); print substr($0, 1, 4) "\"" p "\"" ((k > 0) ? substr($0, k) : ""); next }'
+  [ "$("$shim/diff" -ruN "$P" "$P"; echo "rc=$?")" = "rc=0" ] || fail "quoted: the shim prints something for two equal folders"
   printf '# Engineering\n\n-- old note\nOne process.\n' >"$P/engineering.md"
   rounds start "$P" >/dev/null || fail "quoted: start r1"
   printf '# Engineering\n\nOne process.\nMore words here.\n' >"$P/engineering.md"
@@ -356,6 +365,17 @@ test_a_removed_line_starting_with_dashes_is_not_a_header() {
   __dash_before() { printf 'intro\n-- hit the dialog\nend\n' >"$K/doc.md"; }
   __dash_after() { printf 'intro\nend\n' >"$K/doc.md"; }
   packet_surfaces dashes design __dash_before __dash_after
+}
+
+# An added line "++ x<TAB>1970-01-01" prints as "+++ x<TAB>1970-01-01" inside a hunk, the shape of an added file's GNU header. The
+# busybox-style diff must leave it alone and still turn the header of a really added file into /dev/null (#5284).
+test_an_added_line_shaped_like_an_epoch_header_stays() {
+  setup; round1
+  printf '++ x\t1970-01-01\n' >>"$P/plan.md"
+  printf 'one\n' >"$P/design.md"
+  rounds start "$P" >/dev/null || fail "epoch line: start r2"
+  grep -qx "$(printf '+++ x\t1970-01-01')" "$R/r2/plan.diff" || fail "epoch line: the added line changed, got: $(grep '^+++ ' "$R/r2/plan.diff")"
+  [ "${AW_TEST_BUSYBOX_DIFF:-}" != 1 ] || grep -qx -- '--- /dev/null' "$R/r2/plan.diff" || fail "epoch line: the added file's old side is not /dev/null"
 }
 
 test_usage_and_missing_inputs_exit_2() {

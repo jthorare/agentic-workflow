@@ -151,6 +151,7 @@ public sealed class GoldenContractTests
         ["memories-id-facts"] = As<MemoryFactWritten>,   // POST /sindri/memories/{name}/facts; the forgot* scenarios are DELETE's MemoryForgotten (_readByScenario)
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
+        ["worktrees"] = As<Ui.Api.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
     };
 
     // A scenario of a slug that holds files of another shape than the rest of its folder (todos-note/conflict.json is the TodoItem GET /todos/{id} serves).
@@ -405,6 +406,20 @@ public sealed class GoldenContractTests
         Assert.Equal([("auth", "Sign in", 2), (null, null, 1)], [.. moved.To.Select(t => (t.Id, t.Name, t.Features))]);
         Assert.Null(pins.Pins[1].Moved);
         Assert.All(Read<PinsView>("context-pins", "approved").Pins, p => Assert.Null(p.Moved));
+    }
+
+    // Every optional field is asserted by value: a renamed one would still read, as null.
+    [Fact]
+    public void The_worktrees_golden_carries_the_cap_and_each_rows_size_pr_state_and_session()
+    {
+        var list = Read<Ui.Api.Worktrees.WorktreeList>("worktrees", "listed");
+
+        Assert.Equal(12, list.Cap);
+        Assert.Equal(["wt_00000000000a", "wt_00000000000b", null], list.Worktrees.Select(static w => w.WorktreeId), StringComparer.Ordinal);
+        Assert.Equal([true, true, false], list.Worktrees.Select(static w => w.Tracked));
+        Assert.Equal((long?[])[4_294_967_296L, null, null], list.Worktrees.Select(static w => w.DiskBytes));
+        Assert.Equal(["open", null, null], list.Worktrees.Select(static w => w.PrState), StringComparer.Ordinal);
+        Assert.Equal(["claude-code/s-1", null, null], list.Worktrees.Select(static w => w.Session), StringComparer.Ordinal);
     }
 
     // A refusal's ProblemDetails names its SND code in title; any other body has none.
