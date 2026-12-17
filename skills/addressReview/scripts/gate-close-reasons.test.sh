@@ -12,11 +12,21 @@ G="$HERE/gate-close.sh"
 T="$(mktemp -d "${TMPDIR:-/tmp}/aw-gate-close-reasons.XXXXXX")"
 trap 'rm -r -f -- "$T"' EXIT
 
-fails=0 passes=0
+fails=0 passes=0 skips=0
 ok() { passes=$((passes + 1)); }
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 expect() { # name, output, wanted line
   if grep -qx -- "$3" <<< "$2"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+}
+# Rows that need jq. A box without it counts them as skipped. With jq, jq_rows_end checks the number, so it stays right.
+jq_rows() { # number of rows, what they cover: true when they can run
+  want_rows=$1 rows_before=$((passes + fails))
+  command -v jq > /dev/null 2>&1 && return 0
+  echo "SKIP: $2, $1 rows (no jq on PATH)"; skips=$((skips + $1)); return 1
+}
+jq_rows_end() {
+  local ran=$((passes + fails - rows_before))
+  if [ "$ran" -ne "$want_rows" ]; then bad "the jq block says $want_rows rows and ran $ran: fix the number in its jq_rows call"; fi
 }
 gate() { bash "$G" "$@" 2>&1 || true; }
 closes() { # status, reason
@@ -108,7 +118,7 @@ rc=0; bash "$G" --gate proof --status > /dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "a flag with no value is exit 2, got $rc"; fi
 
 # --- gate-items.sh: a gate item is a finding with a `gate` field, never a keyword (#5180) --------------------------
-if command -v jq > /dev/null 2>&1; then
+if jq_rows 21 "gate-items.sh"; then
   cat > "$T/new.json" <<'JSON'
 {"reviewers": [
   {"agent": "logic-and-invariants", "issues": [
@@ -218,8 +228,7 @@ JSON
   expect "SKILL.md's gate-items.sh call with a review file" "$out" "rule-no-real-run${tab}proof"
   rc=0; bash "$HERE/gate-items.sh" "$T/never-written.json" > /dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 2 ]; then ok; else bad "a missing file: exit $rc, want 2"; fi
-else
-  echo "SKIP: gate-items.sh rows (no jq on PATH)"
+  jq_rows_end
 fi
 
 # --- the prompts hand the script what it reads (#5281 review round 1) ------------------------------------------------
@@ -230,7 +239,7 @@ if grep -qF 'case "$E" in /*)' "$SKILL_MD"; then ok; else bad "Step 7 takes an a
 if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in double quotes, where bash runs a command in backticks"; else ok; fi
 # Run Step 7.3's own lines, read out of SKILL.md, on a result file whose reason holds a command in backticks.
 # Step 7.3 reads that file with jq. The rows keep their indent, so the guard is the only change to them.
-if command -v jq > /dev/null 2>&1; then
+if jq_rows 2 "Step 7.3"; then
 mkdir -p "$T/aw/reviews"
 jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
   '{results: [{id: "other", status: "rejected", reason: "we will monitor it"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
@@ -244,8 +253,7 @@ printf '{"reviewers": [{"issues": [{"id": "gate-x", "fix_commit": null}]}]}\n' >
 o="$(bash "$T/step7.sh" 2>&1 || true)"
 expect "Step 7.3 closes on a reason with a command in backticks" "$o" "decision=close"
 if [ -e "$T/ran" ]; then bad "Step 7.3 ran the command in the reason"; else ok; fi
-else
-  echo "SKIP: Step 7.3 rows (no jq on PATH)"
+  jq_rows_end
 fi
 for form in '`path/file.ext:LINE`' 'a sha of 7 or more hex characters' 'the command in backticks'; do
   if grep -qF -- "$form" "$PROMPT_MD"; then ok; else bad "the prompt names the form: $form"; fi
@@ -349,12 +357,13 @@ has_text "the move leaves resolve_only items out" 'Never pass a `resolve_only` i
 # An n/a the orchestrator wrote on an earlier run is gone before this run writes its own (#5341). Runs SKILL.md's line.
 clear_line="$(sed -n 's/^ *\(rm -f -- .*result-orchestrator\.json"\).*/\1/p' "$SKILL_MD" | sed -n 1p)"
 if [ -n "$clear_line" ]; then ok; else bad "SKILL.md clears an old {N}-result-orchestrator.json"; fi
+mkdir -p "$T/aw/reviews"; touch "$T/aw/reviews/412-result-db.json"   # the jq block above didn't run on a box without jq
 printf '{"results": []}\n' > "$T/aw/reviews/412-result-orchestrator.json"
 (AW_DIR="$T/aw"; eval "$(printf '%s' "$clear_line" | sed 's/{N}/412/g')")
 if [ ! -e "$T/aw/reviews/412-result-orchestrator.json" ] && [ -e "$T/aw/reviews/412-result-db.json" ]; then ok; else bad "the clear takes the orchestrator's file and no other"; fi
 
 # --- gate-items.sh --closed: the closed gate findings of this PR, for the lenses (#5286) ------------------------------
-if command -v jq > /dev/null 2>&1; then
+if jq_rows 6 "gate-items.sh --closed"; then
   cat > "$T/closed.json" <<'JSON'
 {"reviewers": [
   {"agent": "logic-and-invariants", "issues": [
@@ -375,7 +384,8 @@ JSON
   if [ "$(bash "$HERE/gate-items.sh" "$T/closed.json" | grep -c .)" = 4 ]; then ok; else bad "without --closed every gate item is listed"; fi
   rc=0; bash "$HERE/gate-items.sh" --closed > /dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 2 ]; then ok; else bad "--closed with no file is exit 2, got $rc"; fi
+  jq_rows_end
 fi
 
-echo "gate-close-reasons: $passes passed, $fails failed"
+echo "gate-close-reasons: $passes passed, $skips skipped, $fails failed"
 [ "$fails" -eq 0 ]

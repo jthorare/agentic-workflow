@@ -1,12 +1,12 @@
 namespace Aw.Sindri.Core.Sessions;
 
-/// <summary>The only environment names the collector keeps (collector spec §4.1 step 5); every other value is dropped as it is parsed and never logged.</summary>
+/// <summary>The only environment names the collector keeps (collector spec §4.1 step 5; REX_BLOCK is the Rex block the session runs in, boards spec D6); every other value is dropped as it is parsed and never logged.</summary>
 public static class EnvironmentAllowlist
 {
     /// <summary>The names.</summary>
     public static IReadOnlySet<string> Names { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        "AW_SINDRI_LAUNCH", "AW_SINDRI_CHILD", "AW_JUDGE_CHILD", "AW_META_TEAM", "AW_META_LANE", "TMUX", "TMUX_PANE", "TERM_PROGRAM", "WARP_FOCUS_URL",
+        "AW_SINDRI_LAUNCH", "AW_SINDRI_CHILD", "AW_JUDGE_CHILD", "AW_META_TEAM", "AW_META_LANE", "REX_BLOCK", "TMUX", "TMUX_PANE", "TERM_PROGRAM", "WARP_FOCUS_URL",
         "KITTY_WINDOW_ID", "KITTY_LISTEN_ON", "WEZTERM_PANE", "WINDOWID", "DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE", "DBUS_SESSION_BUS_ADDRESS",
     };
 
