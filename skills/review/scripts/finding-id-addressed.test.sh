@@ -99,6 +99,11 @@ done
 # addressed id, and hid it.
 want "shared line, vote, a finding 2 lines above too, run 17 19" "$(vote "s55=x@19 s48=x@19 s52=x@9 --addressed s48" "17 19")" "17:a-x 19:s55"
 want "shared line, vote, a finding 1 line above too, run 14 15" "$(vote "s12=x@15 s15=x@15 s35=x@2 --addressed s12 s35" "14 15")" "14:a-x 15:s15"
+# The closed id stays away from a shared line also when the open entry went to another finding.
+want "shared line, no --run, open s55 already went to 17, finding at 19" "$(fid id a.sh x --line 19 s55=x@19 s48=x@19 --addressed s48 --seen s55@17)" "a-x"
+want "shared line, diff path, open s55 already went to 17, finding at 19" \
+  "$(fid id a.sh x --line 19 s55=x@19 s48=x@19 --addressed s48 --seen s55@17 --run x@17 x@19 --from HEAD --to HEAD --repo "$d")" "a-x"
+want "shared line guard, an open entry of another lens on the line changes nothing" "$(fid id a.sh x --line 19 s55=y@19 s48=x@19 --addressed s48 --run x@19)" "s48"
 want "shared line guard, two open entries and an addressed one, run 22 23" "$(vote "s10=x@23 s60=x@23 s23=x@23 --addressed s23" "22 23")" "22:s10 23:s60"
 # Guard. Two open entries on one line: the id decides in the pairing, as before.
 want "shared line guard, two open entries, vote" "$(vote "s60=x@23 s10=x@23 --addressed" "23")" "23:s10"
