@@ -26,6 +26,8 @@ internal sealed class DigestRig
 {
     private static readonly BuiltInService _sync = new(ServiceName.From("index-sync"), new Cadence(TimeSpan.FromMinutes(5)));
 
+    private static readonly WorkflowId _workflow = WorkflowId.From("WF-00000000000000000000000000000001");
+
     private LeaseGrant? _grant;
     private long _projected;
     private int _keys;
@@ -77,16 +79,11 @@ internal sealed class DigestRig
     public Task Sync(ServiceOutcome outcome) => Record(EventTypes.ServiceRan,
         new ServiceRan(V.Slice.Ids.New<CommandId>(), ServiceName.From("index-sync"), V.Slice.Clock.GetUtcNow(), outcome, outcome == ServiceOutcome.Failed ? "SND-SCHED-001" : null));
 
-    /// <summary>A live run of the 'nightly' workflow that ended; a failed one also raises its Home row, as 'home-runs' does.</summary>
-    public async Task Nightly(int occurrence, bool ok, string mode = WorkflowRunMode.Live)
-    {
-        var run = WorkflowRunId.Of(WorkflowSlug.From("nightly"), 3, occurrence);
-        await Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, ok ? "succeeded" : "failed", ok ? null : "boom", "service:workflow", mode));
-        if (!ok && mode == WorkflowRunMode.Live)
-        {
-            await Raise(HomeRowSamples.Row(HomeRunRows.IdOf(run).Value) with { Kind = HomeKind.RunFailed, Title = "nightly failed: boom", Since = V.Slice.Clock.GetUtcNow() });
-        }
-    }
+    /// <summary>A run of the 'nightly' workflow that its schedule started, and how it ended.</summary>
+    public Task Nightly(int occurrence, bool ok, string mode = WorkflowRunMode.Live) => Ended(WorkflowRunId.Of(WorkflowSlug.From("nightly"), 3, occurrence), """{"kind":"schedule"}""", ok, mode);
+
+    /// <summary>A run of the 'board-pipeline' workflow for one card, and how it ended; with no <paramref name="trigger"/> nothing says what started it, as for an old event.</summary>
+    public Task Card(int card, bool ok, string? trigger = """{"kind":"manual","by":"human:ui"}""") => Ended(WorkflowRunId.Of(WorkflowSlug.From("board-pipeline"), 1, card), trigger, ok, WorkflowRunMode.Live);
 
     /// <summary>A decision that waits on the owner.</summary>
     public Task Ask(string id, string project) => Raise(HomeRowSamples.Row(id) with
@@ -113,6 +110,23 @@ internal sealed class DigestRig
 
     /// <summary>The needs-you rows as they stand.</summary>
     public async Task<IReadOnlyList<NeedsYouRow>> NeedsYou() => [.. (await V.Views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, Token)).Value.Select(static r => r.Row)];
+
+    // The run's events; a live one that failed also raises the row the 'home-runs' collector makes of it.
+    private async Task Ended(WorkflowRunId run, string? trigger, bool ok, string mode)
+    {
+        var now = V.Slice.Clock.GetUtcNow();
+        if (trigger is not null)
+        {
+            await Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, _workflow, 1, trigger, "service:workflow", mode));
+        }
+
+        await Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, ok ? "succeeded" : "failed", ok ? null : "boom", "service:workflow", mode));
+        if (!ok && mode == WorkflowRunMode.Live)
+        {
+            var failed = new WorkflowRun(run, _workflow, 1, trigger ?? "{}", WorkflowRunStatus.Failed, Outputs: null, Error: "boom", ItemId: null, now, now);
+            await Raise(HomeRunRows.Failed(failed, now, new PassThroughScrubber()).Row);
+        }
+    }
 
     private Task Raise(HomeRow row) => Record(EventTypes.HomeRowRaised, new HomeRowRaised(row, []));
 

@@ -78,7 +78,7 @@ public sealed class DigestPlanTests
     }
 
     [Fact]
-    public void Failed_runs_of_one_workflow_are_one_line_that_opens_the_newest()
+    public void Failed_scheduled_runs_of_one_workflow_are_one_line_that_opens_the_newest()
     {
         var opened = DigestPlan.Opened(Moment(day: 0), []);
         DigestOpen[] open =
@@ -91,6 +91,14 @@ public sealed class DigestPlanTests
 
         Assert.Equal("workflow-run/nightly@3:2", Assert.Single(Only(plan).Failures).Route);
         Assert.Equal(2, plan.Known.Count);
+    }
+
+    [Fact]
+    public void Turning_it_on_tracks_only_what_can_recover()
+    {
+        DigestOpen[] open = [Failure("a", "workflow:nightly"), Failure("b", Sync), Failure("sindri:run-failed:board-pipeline@1:1", "sindri:run-failed:board-pipeline@1:1"), Failure("c", "connection:linear:work")];
+
+        Assert.Equal([Sync, "workflow:nightly"], DigestPlan.Opened(Moment(day: 0), open).Failing);
     }
 
     [Fact]

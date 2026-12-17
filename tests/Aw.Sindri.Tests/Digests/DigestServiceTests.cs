@@ -83,6 +83,53 @@ public sealed class DigestServiceTests
     }
 
     [Fact]
+    public async Task A_cards_failed_run_stays_listed_when_another_cards_run_succeeds()
+    {
+        var rig = await Started(_on);
+        await rig.Card(1, ok: false);
+        await rig.Card(2, ok: true);
+        await rig.Passes("2026-06-01T08:10:00Z", "2026-06-01T20:00:00Z");
+        await rig.Card(3, ok: true);
+        await rig.Ask("need:a", "web");
+        await rig.Passes("2026-06-01T20:10:00Z", "2026-06-02T20:00:00Z");
+
+        var delivered = rig.Delivered();
+
+        Assert.Equal(2, delivered.Count);
+        Assert.All(delivered, static r =>
+        {
+            Assert.Equal("workflow-run/board-pipeline@1:1", Assert.Single(r.Digest!.Groups.SelectMany(static g => g.Failures)).Route);
+            Assert.Empty(r.Digest.Groups.SelectMany(static g => g.Recoveries));
+        });
+    }
+
+    [Fact]
+    public async Task Two_cards_that_failed_are_two_lines_with_their_own_links()
+    {
+        var rig = await Started(_on);
+        await rig.Card(1, ok: false);
+        await rig.Card(2, ok: false);
+
+        _ = await rig.Pass("2026-06-01T09:00:00Z");
+
+        Assert.Equal(["workflow-run/board-pipeline@1:1", "workflow-run/board-pipeline@1:2"], Only(Assert.Single(rig.Delivered())).Failures.Select(static f => f.Route));
+    }
+
+    [Fact]
+    public async Task A_failed_run_with_no_record_of_what_started_it_stays_listed()
+    {
+        var rig = await Started(_on);
+        await rig.Card(1, ok: false, trigger: null);
+        await rig.Card(2, ok: true, trigger: null);
+
+        _ = await rig.Pass("2026-06-01T09:00:00Z");
+
+        var digest = Only(Assert.Single(rig.Delivered()));
+        Assert.Equal("sindri:run-failed:board-pipeline@1:1", Assert.Single(digest.Failures).Id);
+        Assert.Empty(digest.Recoveries);
+    }
+
+    [Fact]
     public async Task A_failed_test_run_is_not_a_failure()
     {
         var rig = await Started(_on);

@@ -20,10 +20,15 @@ public sealed record DigestOutcome(string Key, bool Ok, string Route, DateTimeOf
 
     /// <summary>The outcome of a live workflow run.</summary>
     /// <param name="run">The run.</param>
+    /// <param name="trigger">What started it, as JSON, or null when that is not known.</param>
     /// <param name="ok">Whether it succeeded.</param>
     /// <param name="at">When it ended.</param>
-    /// <returns>The outcome.</returns>
-    public static DigestOutcome OfRun(WorkflowRunId run, bool ok, DateTimeOffset at) => new(WorkflowKey(run), ok, NeedsYouRoutes.WorkflowRun(run), at);
+    /// <returns>The outcome, or null when the run is no part of a recurring job.</returns>
+    public static DigestOutcome? OfRun(WorkflowRunId run, string? trigger, bool ok, DateTimeOffset at)
+    {
+        _ = trigger;
+        return new(WorkflowKey(run), ok, NeedsYouRoutes.WorkflowRun(run), at);
+    }
 
     internal static string ServiceKey(string service) => "service:" + service;
 

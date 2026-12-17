@@ -9,6 +9,8 @@ namespace Aw.Sindri.Tests.Digests;
 [Lane(TestLane.Unit)]
 public sealed class DigestRunsTests
 {
+    private const string Scheduled = """{"kind":"schedule","date":"2026-06-02"}""";
+
     private static readonly DateTimeOffset _at = new(2026, 6, 2, 3, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -25,13 +27,13 @@ public sealed class DigestRunsTests
     }
 
     [Fact]
-    public void Runs_of_one_workflow_count_together_whatever_their_revision()
+    public void Scheduled_runs_of_one_workflow_count_together_whatever_their_revision()
     {
         var runs = new DigestRuns([], []);
 
         runs.Add(Nightly(occurrence: 1, ok: false));
         runs.Add(Nightly(occurrence: 2, ok: false));
-        runs.Add(DigestOutcome.OfRun(WorkflowRunId.From("nightly@4:1"), ok: false, _at));
+        runs.Add(DigestOutcome.OfRun(WorkflowRunId.From("nightly@4:1"), Scheduled, ok: false, _at)!);
 
         Assert.Equal(3, runs.FailuresOf("workflow:nightly"));
         Assert.Equal("workflow:nightly", Assert.Single(runs.Failing));
@@ -65,7 +67,20 @@ public sealed class DigestRunsTests
         Assert.Empty(runs.Back);
     }
 
+    [Theory]
+    [InlineData("""{"kind":"manual","by":"human:ui"}""")]
+    [InlineData("""{"kind":"workflow_call"}""")]
+    [InlineData("""{"kind":"rerun","original":{"kind":"schedule"}}""")]
+    [InlineData("{}")]
+    [InlineData("not json")]
+    [InlineData(null)]
+    public void A_run_no_schedule_started_never_counts_for_or_against_another_run(string? trigger)
+    {
+        Assert.Null(DigestOutcome.OfRun(WorkflowRunId.From("board-pipeline@1:1"), trigger, ok: false, _at));
+        Assert.Null(DigestOutcome.OfRun(WorkflowRunId.From("board-pipeline@1:2"), trigger, ok: true, _at));
+    }
+
     private static DigestOutcome Sync(bool ok, int hours = 0) => DigestOutcome.OfService(ServiceName.From("index-sync"), ok, _at.AddHours(hours));
 
-    private static DigestOutcome Nightly(int occurrence, bool ok) => DigestOutcome.OfRun(WorkflowRunId.Of(WorkflowSlug.From("nightly"), 3, occurrence), ok, _at);
+    private static DigestOutcome Nightly(int occurrence, bool ok) => DigestOutcome.OfRun(WorkflowRunId.Of(WorkflowSlug.From("nightly"), 3, occurrence), Scheduled, ok, _at)!;
 }

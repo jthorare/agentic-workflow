@@ -27289,7 +27289,7 @@ override Aw.Sindri.Core.DigestPlans.DigestOutcome.ToString() -> string!
 static Aw.Sindri.Core.DigestPlans.DigestOutcome.operator !=(Aw.Sindri.Core.DigestPlans.DigestOutcome? left, Aw.Sindri.Core.DigestPlans.DigestOutcome? right) -> bool
 static Aw.Sindri.Core.DigestPlans.DigestOutcome.operator ==(Aw.Sindri.Core.DigestPlans.DigestOutcome? left, Aw.Sindri.Core.DigestPlans.DigestOutcome? right) -> bool
 static Aw.Sindri.Core.DigestPlans.DigestOutcome.OfService(Aw.Sindri.Core.Ids.ServiceName service, bool ok, System.DateTimeOffset at) -> Aw.Sindri.Core.DigestPlans.DigestOutcome!
-static Aw.Sindri.Core.DigestPlans.DigestOutcome.OfRun(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, bool ok, System.DateTimeOffset at) -> Aw.Sindri.Core.DigestPlans.DigestOutcome!
+static Aw.Sindri.Core.DigestPlans.DigestOutcome.OfRun(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string? trigger, bool ok, System.DateTimeOffset at) -> Aw.Sindri.Core.DigestPlans.DigestOutcome?
 Aw.Sindri.Core.DigestPlans.DigestRuns
 Aw.Sindri.Core.DigestPlans.DigestRuns.DigestRuns(System.Collections.Generic.IReadOnlyList<string!>! failing, System.Collections.Generic.IReadOnlyList<string!>! recovered) -> void
 Aw.Sindri.Core.DigestPlans.DigestRuns.Failing.get -> System.Collections.Generic.IReadOnlyList<string!>!

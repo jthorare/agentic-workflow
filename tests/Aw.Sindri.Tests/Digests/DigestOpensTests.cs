@@ -55,14 +55,32 @@ public sealed class DigestOpensTests
     }
 
     [Fact]
-    public void A_failed_run_and_a_failed_service_name_what_failed()
+    public void A_failed_scheduled_run_and_a_failed_service_name_what_failed()
     {
-        var run = HomeRowSamples.Row(HomeRunRows.IdOf(WorkflowRunId.From("nightly@3:12")).Value) with { Kind = HomeKind.RunFailed };
+        var run = FailedRun("nightly@3:12", "schedule");
 
         var open = DigestOpens.Of([run], [Listed("failure:service:index-sync", NeedsYouKind.Failure, "service/index-sync")]);
 
         Assert.Equal([("workflow:nightly", "workflow-run/nightly@3:12"), ("service:index-sync", "service/index-sync")], open.Select(static o => (o.FailureOf, o.Route)));
     }
+
+    [Theory]
+    [InlineData("manual by human:ui")]
+    [InlineData("workflow_call")]
+    [InlineData("rerun by human:ui")]
+    [InlineData("unknown trigger")]
+    public void A_failed_run_no_schedule_started_is_a_failure_of_its_own(string startedBy)
+    {
+        var open = DigestOpens.Of([FailedRun("board-pipeline@1:1", startedBy), FailedRun("board-pipeline@1:2", startedBy)], []);
+
+        Assert.Equal(
+            [("sindri:run-failed:board-pipeline@1:1", "workflow-run/board-pipeline@1:1"), ("sindri:run-failed:board-pipeline@1:2", "workflow-run/board-pipeline@1:2")],
+            open.Select(static o => (o.FailureOf, o.Route)));
+    }
+
+    [Fact]
+    public void A_failed_run_row_with_no_word_on_what_started_it_is_a_failure_of_its_own() =>
+        Assert.Equal("sindri:run-failed:nightly@3:12", Assert.Single(DigestOpens.Of([FailedRun("nightly@3:12", "schedule") with { Facts = [] }], [])).FailureOf);
 
     [Fact]
     public void A_connection_that_needs_a_new_sign_in_is_a_failure_of_its_own() =>
@@ -75,6 +93,12 @@ public sealed class DigestOpensTests
 
         Assert.Empty(DigestOpens.Of([message, HomeRowSamples.Row()], [Listed("workflow-notify:nightly@3:12:notify", NeedsYouKind.WorkflowNotify, "workflow-run/nightly@3:12")]));
     }
+
+    private static HomeRow FailedRun(string run, string startedBy) => HomeRowSamples.Row(HomeRunRows.IdOf(WorkflowRunId.From(run)).Value) with
+    {
+        Kind = HomeKind.RunFailed,
+        Facts = [new HomeFact(HomeFactKind.Why, "failed"), new HomeFact(HomeFactKind.Ref, run), new HomeFact(HomeFactKind.From, startedBy)],
+    };
 
     private static string Mark(HomeRow row) => Assert.Single(DigestOpens.Of([row], [])).Mark;
 

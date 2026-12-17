@@ -139,6 +139,6 @@ internal sealed class DigestReads(ILedgerReader ledger, EventFactory events, IHo
 
         return Results.Success(string.Equals(finished.Value.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
             ? null
-            : DigestOutcome.OfRun(finished.Value.RunId, string.Equals(finished.Value.Status, "succeeded", StringComparison.Ordinal), recorded.Envelope.OccurredAt));
+            : DigestOutcome.OfRun(finished.Value.RunId, trigger: null, string.Equals(finished.Value.Status, "succeeded", StringComparison.Ordinal), recorded.Envelope.OccurredAt));
     }
 }
