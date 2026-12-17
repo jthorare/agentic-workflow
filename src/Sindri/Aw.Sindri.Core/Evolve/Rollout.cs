@@ -39,12 +39,13 @@ internal static class Rollout
     /// <param name="manifest">The current manifest.</param>
     /// <param name="window">The counts so far.</param>
     /// <param name="now">Now.</param>
-    /// <returns>The same manifest when nothing changes, else the next version.</returns>
+    /// <returns>The same manifest when nothing changes (or the canary has no owner on record), else the next version.</returns>
     public static RetirementManifest Next(RetirementManifest manifest, CanaryWindow window, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(window);
-        if (manifest.Stage != RolloutStage.Canary)
+        // why: a stored canary with no owner on record was never approved; it must not reach Adopted
+        if (manifest.Stage != RolloutStage.Canary || string.IsNullOrWhiteSpace(manifest.ApprovedBy))
         {
             return manifest;
         }

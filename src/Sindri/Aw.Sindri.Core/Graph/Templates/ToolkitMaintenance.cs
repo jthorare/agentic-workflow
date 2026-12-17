@@ -25,7 +25,8 @@ internal static class ToolkitMaintenance
         + "and retire_when (what would bring the removed text back). Make the examples up; never copy them from a session.";
 
     /// <summary>
-    /// 'inventory', once: fails the run without 'repo' or a 'candidates' list. Each candidate is held, with every reason, unless it has 0 static callers, an
+    /// 'inventory', once: fails the run without 'repo' or a 'candidates' list. A candidate without a readable path is held as 'path missing', named
+    /// 'candidate N' by its place. Each candidate is held, with every reason, unless it has 0 static callers, an
     /// empty pack link list, an empty dynamic reference list, a usage count of exactly 0 and a covering check; a missing or unreadable field is unknown and
     /// holds. The first clear candidate is the pick; the other clear ones wait for a later run. Output: has ("yes" or "no"), path, coveredBy, waiting, held, text.
     /// </summary>
@@ -45,16 +46,20 @@ internal static class ToolkitMaintenance
         "",
         "var held = new JsonArray();",
         "var clear = new List<(string Path, string Covered)>();",
+        "var place = 0;",
         "foreach (var node in candidates)",
         "{",
+        "    place++;",
         "    var c = node as JsonObject;",
         "    var path = Str(c?[\"path\"])?.Trim() ?? string.Empty;",
+        "    var reasons = new JsonArray();",
         "    if (path.Length == 0)",
         "    {",
-        "        continue;",
+        "        // why: never skip a candidate silently; name it by its place in the list so the owner sees it was not checked",
+        "        path = $\"candidate {place}\";",
+        "        reasons.Add((JsonNode)\"path missing\");",
         "    }",
         "",
-        "    var reasons = new JsonArray();",
         "    var callers = Int(c?[\"callers\"]);",
         "    if (callers != 0)",
         "    {",
