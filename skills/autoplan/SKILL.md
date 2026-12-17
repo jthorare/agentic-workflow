@@ -54,9 +54,12 @@ Where things go (`rounds.sh paths <plan>` prints them):
    ```bash
    SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
    source "$SHARED_DIR/repo-slug.sh"
-   ROUNDS="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh"
-   bash "$ROUNDS" start "<plan>"          # add --fresh or --round N when given
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan"
+   bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/rounds.sh || exit 3
+   bash "$S/scripts/rounds.sh" start "<plan>"          # add --fresh or --round N when given
    ```
+
+   If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: dispatch no lens, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
    It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. Exit 1 means round N already finished: start the next one.
 
@@ -80,7 +83,8 @@ Where things go (`rounds.sh paths <plan>` prints them):
 3. **Check each lens file** the moment its agent returns:
 
    ```bash
-   bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh" check "<output>" --lens <name>
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan"
+   bash "$S/scripts/rounds.sh" check "<output>" --lens <name>
    ```
 
    - Exit 0 prints `verdict=<V>`.
@@ -150,7 +154,8 @@ Where things go (`rounds.sh paths <plan>` prints them):
    ```bash
    SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
    source "$SHARED_DIR/repo-slug.sh"
-   bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh" finish "<plan>" <N>
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan"
+   bash "$S/scripts/rounds.sh" finish "<plan>" <N>
    ```
 
    - It checks the trailing `verdict:` line and checks that the verdict matches the rule over the open findings and lens statuses. It checks the ids, then writes `ledger.json` and copies the review to `<root>/consolidated-review.md`.
@@ -166,7 +171,8 @@ Where things go (`rounds.sh paths <plan>` prints them):
       ```bash
       SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
       source "$SHARED_DIR/repo-slug.sh"
-      bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan/scripts/rounds.sh" converge "<plan>" --start <N0>
+      S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan"
+      bash "$S/scripts/rounds.sh" converge "<plan>" --start <N0>
       ```
 
    2. `stop pass` (0 open CRITICAL and HIGH): stop. List the open MEDIUM and LOW findings as optional notes for whoever builds the plan.

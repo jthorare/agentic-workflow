@@ -238,6 +238,8 @@ absent "unfail_removes_it" "$(cat "$U/profile/profile.yaml")" "broken"
 check "unfail validates the profile and approves nothing" "$(tr '\n' ';' < "$STUB_LOG")" "profile validate --json;"
 AW_SINDRI_HOME="$WORK/elsewhere" bash "$FIXTURE" fail >/dev/null 2>&1; check "every_verb_refuses_an_unguarded_home: fail" "$?" "2"
 AW_SINDRI_HOME="$WORK/elsewhere" bash "$FIXTURE" unfail >/dev/null 2>&1; check "every_verb_refuses_an_unguarded_home: unfail" "$?" "2"
+AW_SINDRI_HOME="$WORK/elsewhere" bash "$FIXTURE" boards up >/dev/null 2>&1; check "every_verb_refuses_an_unguarded_home: boards" "$?" "2"
+AW_SINDRI_HOME="$U" bash "$FIXTURE" boards sideways >/dev/null 2>&1; check "boards needs up or down (exit 2)" "$?" "2"
 
 : > "$STUB_LOG"
 PATH="$WORK/bin:$PATH" AW_SINDRI_HOME="$U" SINDRI="$STUB" bash "$FIXTURE" items --large >/dev/null 2>&1; check "items --large exits 0" "$?" "0"

@@ -1,0 +1,7 @@
+// Shopping list CSV export.
+function toCsv(items) {
+  const rows = items.map((i) => [i.name, i.quantity, i.unit].join(","));
+  return ["name,quantity,unit", ...rows].join("\n");
+}
+
+module.exports = { toCsv };

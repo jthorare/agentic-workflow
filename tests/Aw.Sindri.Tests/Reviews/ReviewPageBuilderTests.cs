@@ -140,7 +140,7 @@ public sealed class ReviewPageBuilderTests
         var risky = new[] { new PrReviewRisky(["db/**"], "Migrations change stored data") };
         var page = ReviewPageBuilder.Build(Facts(With(risky: risky), files: [File("db/1.sql"), File("src/a.cs")], library: library, runs: [new PullCheckRun("ui", "actions", "failure", Head), new PullCheckRun("lint", "actions", "success", Head)]));
 
-        Assert.Equal([("requiredChecks", "none open"), ("docMap", "Covers Ph5, REQ-E3"), ("risk", "1 risky file"), ("ci", "1 failing")], page.Strip.Select(static s => (s.Panel, s.Text)));
+        Assert.Equal([("requiredChecks", "No required checks"), ("docMap", "Covers Ph5, REQ-E3"), ("risk", "1 risky file"), ("ci", "1 failing")], page.Strip.Select(static s => (s.Panel, s.Text)));
     }
 
     [Fact]

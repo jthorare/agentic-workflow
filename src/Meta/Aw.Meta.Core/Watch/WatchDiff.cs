@@ -59,7 +59,7 @@ public static class WatchDiff
             lines.Add(Line(pr.Number, Reported(pr.State)));
         }
 
-        return new WatchedPr(pr.State, pr.IsDraft, pr.Head, pr.Mergeable == Unknown ? null : pr.Mergeable, Pending: null, PendingPolls: 0) { Review = pr.Review };
+        return new WatchedPr(pr.State, pr.IsDraft, pr.Head, pr.Mergeable == Unknown ? null : pr.Mergeable, Pending: null, PendingPolls: 0) { Review = pr.Review, Comments = pr.Comments };
     }
 
     private static WatchedPr Advance(WatchedPr known, PrView pr, List<string> lines)
@@ -78,13 +78,24 @@ public static class WatchDiff
             lines.Add(Line(pr.Number, "head " + Short(pr.Head)));
         }
 
+        Feedback(known, pr, lines);
+
+        var moved = known with { State = pr.State, IsDraft = pr.IsDraft, Head = pr.Head, Review = pr.Review ?? known.Review, Comments = pr.Comments ?? known.Comments };
+        return pr.State == PrState.Open ? Settle(moved, pr, lines) : moved;
+    }
+
+    // What people said since the last poll: a review line (#4904) and a conversation comment line (#4953).
+    private static void Feedback(WatchedPr known, PrView pr, List<string> lines)
+    {
         if (known.Review is { } before && pr.Review is { } now && Reviewed(before, now) is { } said)
         {
             lines.Add(Line(pr.Number, said));
         }
 
-        var moved = known with { State = pr.State, IsDraft = pr.IsDraft, Head = pr.Head, Review = pr.Review ?? known.Review };
-        return pr.State == PrState.Open ? Settle(moved, pr, lines) : moved;
+        if (known.Comments is { } had && pr.Comments is { } has && Commented(had, has) is { } comment)
+        {
+            lines.Add(Line(pr.Number, comment));
+        }
     }
 
     // A flip is real once it holds for two polls; UNKNOWN says nothing and changes nothing.
@@ -125,6 +136,13 @@ public static class WatchDiff
             ? "new review (" + (now.State is { Length: > 0 } state ? state : "COMMENTED") + ")" + by
             : null;
     }
+
+    // A newer conversation comment by somebody else is a line (#4953). A poll that did not read the comments, or the first one that did
+    // (memory kept before the comments were read included), says nothing.
+    private static string? Commented(PrComments before, PrComments now) =>
+        now.At is { } at && (before.At is not { } seen || at > seen)
+            ? "new comment" + (now.Author is { Length: > 0 } author ? " by " + author : string.Empty)
+            : null;
 
     private static string? Decided(string decision) => decision switch
     {

@@ -1,0 +1,1 @@
+Bash	{"command": "gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -f t=PRRT_kwRounds1"}

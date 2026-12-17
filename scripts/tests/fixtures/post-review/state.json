@@ -1,0 +1,32 @@
+{
+  "pr": 77,
+  "last_reviewed_sha": "aaaa1111bbbb2222cccc3333dddd4444eeee5555",
+  "reviewers": [
+    {
+      "agent": "correctness",
+      "issues": [
+        {"id": "orders-missing-file", "type": "inline", "severity": "blocking", "path": "src/orders.sh", "line": 12,
+         "summary": "A missing key ends the loop", "body": "jq exits 5 on a file with no `orders` key."},
+        {"id": "orders-old-loop", "type": "inline", "severity": "issue", "path": "src/orders.sh", "line": 30,
+         "summary": "The loop reads the file twice", "body": "Line 30 reads the file again."},
+        {"id": "report-count", "type": "inline", "severity": "suggestion", "path": "src/orders.sh", "line": 39,
+         "summary": "count is unset", "body": "`$count` is never set in report()."},
+        {"id": "no-tests", "type": "general", "severity": "issue",
+         "summary": "No test", "body": "Nothing runs load_orders."}
+      ]
+    },
+    {
+      "agent": "docs",
+      "issues": [
+        {"id": "orders-missing-file", "type": "inline", "severity": "blocking", "path": "src/orders.sh", "line": 12,
+         "summary": "A missing key ends the loop", "body": "jq exits 5 on a file with no `orders` key."},
+        {"id": "doc-title", "severity": "nit", "path": "docs/new.md", "diff_position": 1,
+         "summary": "Title is vague", "body": "Name the report in the title."},
+        {"id": "doc-scope", "type": "inline", "severity": "nit", "path": "docs/new.md",
+         "summary": "Says nothing about totals", "body": "The page skips total()."},
+        {"id": "pr-title", "type": "top-level", "severity": "nit",
+         "summary": "PR title", "body": "The title hides the behaviour change."}
+      ]
+    }
+  ]
+}

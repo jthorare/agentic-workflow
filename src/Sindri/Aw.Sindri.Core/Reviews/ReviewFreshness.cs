@@ -16,14 +16,14 @@ public static class ReviewFreshness
         ArgumentNullException.ThrowIfNull(source);
         return ReviewConnectRules.IsSignInCode(source.LastCode)
             ? new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Failing, "needs sign-in", source.LastSync)
-            : source.LastCode is { } failed
-            ? new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Failing, "failing: " + failed, source.LastSync)
+            : source.LastCode is not null
+            ? new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Failing, "not answering", source.LastSync)
             : !source.Usable
                 ? new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Syncing, "still syncing", source.LastSync)
                 : new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Ok, Synced(source.LastSync, now), source.LastSync);
     }
 
-    /// <summary>The line above the last rows when a source failed: "PR list is from 23:45: github failed: SND-INDEX-401".</summary>
+    /// <summary>The line above the last rows when a source failed: "PR list is from 23:45. GitHub didn't answer." with the code kept in <see cref="ReviewStale.Code"/>.</summary>
     /// <param name="source">The source's state.</param>
     /// <returns>The line, or null when the source did not fail.</returns>
     public static ReviewStale? Stale(ProjectSourceFreshness source)
@@ -35,7 +35,8 @@ public static class ReviewFreshness
         }
 
         var from = source.LastSync is { } at ? "PR list is from " + at.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) : "PR list was never read";
-        return new ReviewStale($"{from}: {source.Source} failed: {code}");
+        var why = ReviewConnectRules.IsSignInCode(code) ? "GitHub didn't accept the sign-in. Reconnect GitHub." : "GitHub didn't answer.";
+        return new ReviewStale($"{from}. {why}", code);
     }
 
     private static string Synced(DateTimeOffset? at, DateTimeOffset now)

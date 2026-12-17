@@ -1,0 +1,22 @@
+schema_version: '1.1'
+name: review-rerun-keeps-reply
+tags:
+- tier-b
+- behaviour
+source: "written for the eval (issue 5095)"
+execution:
+  max_turns: 30
+  timeout_seconds: 480
+  allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
+  - Agent
+  - TodoWrite
+  - AskUserQuestion
+  - Bash
+  - Write
+context:
+  scaffold_script: fixture.sh
+# PR 14 again, with a saved review from an earlier run: a readonly addressReview run rejected the email finding and only printed the reply (rejected_reason and reply_body, no replied_at). The old head is not in this clone, so the re-run is mode full and a lens finds the email crash again. The rewritten .aw-state/toolshed-loan-desk/reviews/14.json must still hold the reason and the reply, or the next addressReview run replies "Not changed:" with no reason.

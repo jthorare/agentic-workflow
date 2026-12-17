@@ -6,7 +6,8 @@ if len(sys.argv) != 3:
     sys.exit("usage: apply_doc_style.py <page.html> <style.css>")  # exit 1 with the message on stderr
 page, css = sys.argv[1], sys.argv[2]
 START, END = "<!-- DOC-STYLE:START -->", "<!-- DOC-STYLE:END -->"
-block = f"{START}\n<style>\n{open(css, encoding="utf-8").read()}</style>\n{END}"
+style = open(css, encoding="utf-8").read()
+block = f"{START}\n<style>\n{style}</style>\n{END}"
 
 s = open(page, encoding="utf-8").read()
 if (START in s) != (END in s):

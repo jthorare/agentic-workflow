@@ -109,7 +109,7 @@ public sealed class OpenPrBoardComposerTests
     public async Task Mine_shows_the_owners_and_the_locally_bound_prs_and_all_shows_every_one()
     {
         await Board();
-        await _h.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(WorktreeId.From("wt-1"), BoardPulls.Repo, "/w/9", "feat/9", Session: null, Card: null, Pr(9)));
+        await _h.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(WorktreeId.From("wt_000000000001"), BoardPulls.Repo, "/w/9", "feat/9", Session: null, Card: null, Pr(9)));
         Open(BoardPulls.Open(7), BoardPulls.Open(8, author: "stranger"), BoardPulls.Open(9, author: "bot"));
 
         var mine = await Compose();
@@ -118,7 +118,7 @@ public sealed class OpenPrBoardComposerTests
 
         List<string> shown = [Pr(7), Pr(9)];
         Assert.Equal(shown, mine.PrOnly.Select(static c => c.Pr.Pr).Order(StringComparer.Ordinal), StringComparer.Ordinal);
-        Assert.Equal(["wt-1"], mine.PrOnly.Single(static c => c.Pr.Pr.EndsWith("#9", StringComparison.Ordinal)).Worktrees, StringComparer.Ordinal);
+        Assert.Equal(["wt_000000000001"], mine.PrOnly.Single(static c => c.Pr.Pr.EndsWith("#9", StringComparison.Ordinal)).Worktrees, StringComparer.Ordinal);
         Assert.Equal(3, all.PrOnly.Count);
     }
 
