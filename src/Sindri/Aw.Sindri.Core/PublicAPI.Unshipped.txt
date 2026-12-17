@@ -27161,6 +27161,8 @@ Aw.Sindri.Core.Answers.QuestionDelivery.QuestionDelivery(Aw.Sindri.Core.Graph.Ru
 Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long? expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Home.HomePlan.Woke.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSettle!>!
 Aw.Sindri.Core.Home.HomePlan.Woke.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.Decisions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.HomeRowId>?
+Aw.Sindri.Core.Boards.BoardCardView.Decisions.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.get -> string?
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Recommended.get -> string?

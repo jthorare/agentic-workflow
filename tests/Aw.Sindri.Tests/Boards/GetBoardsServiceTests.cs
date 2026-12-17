@@ -3,6 +3,7 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
@@ -60,6 +61,23 @@ public sealed class GetBoardsServiceTests
         Assert.NotNull(composed);
         _ = Assert.Single(composed.PrOnly);
         Assert.Equal(1, composed.LeftBehind);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_lists_the_open_decisions_that_wait_for_it_and_drops_an_answered_one()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Ship it", IssueKey: null, PrimaryPr: null));
+        var id = HomeRowId.From("need:meta:default/q7");
+        var decision = new HomeDecision("meta:default/q7", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: HomeRowId.From("card:crd-1"));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(id.Value) with { Decision = decision }, []));
+
+        var open = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+        await _h.Fold(EventTypes.HomeRowDone, new HomeRowDone(id, 2, At: null));
+        var answered = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal([id], Assert.Single(open.Value.Board!.Cards).Decisions!);   // why: the board exists and its one card has a decision
+        Assert.Null(Assert.Single(answered.Value.Board!.Cards).Decisions);   // why: as above
     }
 
     [Fact, Trait("Lane", "unit")]
