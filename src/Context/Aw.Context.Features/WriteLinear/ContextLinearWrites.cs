@@ -88,6 +88,32 @@ internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads
     }
 
     /// <inheritdoc />
+    public async ValueTask<Result<LinearWriteOutcome>> Reply(LinearIssueKey key, LinearReplyDraft reply, ContextScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(reply);
+        var prepared = await Prepare(scope, LinearWriteLimits.Text("comment", reply.Body, required: true), key, cancellationToken).ConfigureAwait(false);
+        if (prepared.IsError)
+        {
+            return prepared.Error;
+        }
+
+        var (settings, issue) = prepared.Value;
+        var owned = await OwnComment(settings, issue, reply.ParentId, cancellationToken).ConfigureAwait(false);
+        if (owned is not null)
+        {
+            return owned;
+        }
+
+        var sent = await writes.ReplyComment(settings, issue.Id, reply, cancellationToken).ConfigureAwait(false);
+        return await Finish(scope, new Write(sent, LinearWrittenFields.None, ByClientId: true), async () =>
+        {
+            var comment = await reads.Comment(settings, ExternalId.From(reply.ClientId.Value), cancellationToken).ConfigureAwait(false);
+            return comment.IsSuccess && comment.Value is { } found && found.IssueId == issue.Id ? issue : null;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<Result<LinearWriteOutcome>> EditComment(LinearIssueKey key, ExternalId commentId, string body, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);

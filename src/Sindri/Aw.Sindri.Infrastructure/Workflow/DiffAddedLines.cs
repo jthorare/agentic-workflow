@@ -27,6 +27,22 @@ internal static class DiffAddedLines
             "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", .. tail,
         ];
 
+    /// <summary>The git arguments that list what git itself calls binary, for <see cref="BinaryPaths"/>: the pins of <see cref="GitArgs"/> that pick the files and paths, and no '--text', which would make every file text.</summary>
+    internal static string[] BinaryArgs(params ReadOnlySpan<string> tail) =>
+        ["diff", "--numstat", "-z", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-relative", .. tail];
+
+    /// <summary>
+    /// The paths git calls binary in the output of <see cref="BinaryArgs"/>: '-' for both counts, then the raw path. Anything else is left out, so its file gets every rule. So is a path that isn't UTF-8: two
+    /// such names can read as the same text here.
+    /// </summary>
+    internal static HashSet<string> BinaryPaths(string numstat)
+    {
+        ArgumentNullException.ThrowIfNull(numstat);
+        const string Binary = "-\t-\t";
+        return numstat.Split('\0').Where(static r => r.StartsWith(Binary, StringComparison.Ordinal) && !r.Contains('\uFFFD', StringComparison.Ordinal)).Select(static r => r[Binary.Length..])
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
     /// <summary>
     /// The added lines of <paramref name="diff"/>, or <paramref name="unplaced"/> when the parser can't account for one: an added line with no file header it can read, a hunk that ends with added lines still
     /// to come, or an added line outside every hunk. The error names the diff line and the file header, never content.

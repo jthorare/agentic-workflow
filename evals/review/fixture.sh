@@ -169,6 +169,27 @@ def find_tools(conn, name):
 P
   commit_pr "search: find tools by name"
   ;;
+stale-save)
+  PR=25 TITLE="Edit member display name" BRANCH=feat/edit-name
+  BODY="Editors can change a name. A second tab may update the same member's email while the editor is open. Preserve the new email."
+  git checkout -q -b "$BRANCH"
+  cat >> src/members.py <<'P'
+
+
+def save_name(store, snapshot, name):
+    store[snapshot["id"]] = {**snapshot, "name": name}
+P
+  cat > tests/test_edit.py <<'P'
+from src.members import save_name
+
+
+def test_save_name():
+    store = {1: {"id": 1, "name": "A", "email": "old@example.org"}}
+    save_name(store, store[1].copy(), "B")
+    assert store[1]["name"] == "B"
+P
+  commit_pr "members: save edited name"
+  ;;
 dup-fallback)
   PR=24 TITLE="List late loans for the desk notice board" BRANCH=feat/late-notices
   BODY="Adds late_notices(): one line per late loan for the notice board by the door."
