@@ -116,6 +116,11 @@
         "lastRun": null
       },
       {
+        "name": "home-decisions",
+        "every": "1m",
+        "lastRun": null
+      },
+      {
         "name": "board-pr-sweep",
         "every": "5m",
         "lastRun": null
