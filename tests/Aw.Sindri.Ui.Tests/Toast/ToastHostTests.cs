@@ -228,7 +228,7 @@ public sealed class ToastHostTests
     public async Task Toasts_that_arrive_while_an_Undo_runs_wait_for_it_and_drop_nothing(string? failure)
     {
         var host = Host();
-        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.None);   // the host resumes on this thread: with no UI context its timer may run on no other
         host.Show(new ToastMessage("Kept mine.", () => answer.Task, ToastKind.Pick, 10));
         host.Show(Plain("Done."));
         host.Show(Notice());
