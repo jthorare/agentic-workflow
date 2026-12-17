@@ -26841,6 +26841,35 @@ static Aw.Sindri.Core.Events.RexFocusAttempted.operator !=(Aw.Sindri.Core.Events
 static Aw.Sindri.Core.Events.RexFocusAttempted.operator ==(Aw.Sindri.Core.Events.RexFocusAttempted? left, Aw.Sindri.Core.Events.RexFocusAttempted? right) -> bool
 const Aw.Sindri.Core.Events.EventTypes.RexFocusAttempted = "rex.focus.attempted" -> string!
 static readonly Aw.Sindri.Core.SindriErrors.RexUnavailable -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Launch.IOpenTerminalPane.ReadOnly.get -> bool
+Aw.Sindri.Core.Launch.IOpenTerminalPane.Attend(Aw.Sindri.Core.Launch.PaneAttention attention) -> void
+Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.PaneAttention.Focused = 0 -> Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.PaneAttention.Visible = 1 -> Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.PaneAttention.Hidden = 2 -> Aw.Sindri.Core.Launch.PaneAttention
+Aw.Sindri.Core.Launch.TerminalPoll
+const Aw.Sindri.Core.Launch.TerminalPoll.FocusedHz = 15 -> int
+const Aw.Sindri.Core.Launch.TerminalPoll.VisibleHz = 5 -> int
+static Aw.Sindri.Core.Launch.TerminalPoll.Interval(Aw.Sindri.Core.Launch.PaneAttention attention) -> System.TimeSpan?
+static Aw.Sindri.Core.Launch.TerminalPoll.Next(Aw.Sindri.Core.Launch.PaneAttention attention, bool changed) -> Aw.Sindri.Core.Launch.TerminalPollStep
+Aw.Sindri.Core.Launch.TerminalPollStep
+Aw.Sindri.Core.Launch.TerminalPollStep.Deconstruct(out bool Emit, out System.TimeSpan? Wait) -> void
+Aw.Sindri.Core.Launch.TerminalPollStep.Equals(Aw.Sindri.Core.Launch.TerminalPollStep other) -> bool
+Aw.Sindri.Core.Launch.TerminalPollStep.TerminalPollStep(bool Emit, System.TimeSpan? Wait) -> void
+Aw.Sindri.Core.Launch.TerminalPollStep.TerminalPollStep() -> void
+~override Aw.Sindri.Core.Launch.TerminalPollStep.Equals(object obj) -> bool
+override Aw.Sindri.Core.Launch.TerminalPollStep.GetHashCode() -> int
+~override Aw.Sindri.Core.Launch.TerminalPollStep.ToString() -> string
+static Aw.Sindri.Core.Launch.TerminalPollStep.operator !=(Aw.Sindri.Core.Launch.TerminalPollStep left, Aw.Sindri.Core.Launch.TerminalPollStep right) -> bool
+static Aw.Sindri.Core.Launch.TerminalPollStep.operator ==(Aw.Sindri.Core.Launch.TerminalPollStep left, Aw.Sindri.Core.Launch.TerminalPollStep right) -> bool
+Aw.Sindri.Core.Launch.TerminalPollStep.Emit.get -> bool
+Aw.Sindri.Core.Launch.TerminalPollStep.Emit.init -> void
+Aw.Sindri.Core.Launch.TerminalPollStep.Wait.get -> System.TimeSpan?
+Aw.Sindri.Core.Launch.TerminalPollStep.Wait.init -> void
+Aw.Sindri.Core.Launch.TmuxPasteBuffer
+const Aw.Sindri.Core.Launch.TmuxPasteBuffer.Prefix = "sindri-paste-" -> string!
+static Aw.Sindri.Core.Launch.TmuxPasteBuffer.Name(ulong random) -> string!
+static Aw.Sindri.Core.Launch.TmuxPasteBuffer.IsName(string? name) -> bool
 Aw.Sindri.Core.Projects.Facts.IProjectFacts.Updates(string! linearKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!>!>
 Aw.Sindri.Core.Projects.Facts.ProjectUpdate
 Aw.Sindri.Core.Projects.Facts.ProjectUpdate.<Clone>$() -> Aw.Sindri.Core.Projects.Facts.ProjectUpdate!

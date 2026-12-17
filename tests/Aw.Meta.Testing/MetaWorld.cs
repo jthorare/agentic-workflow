@@ -149,7 +149,7 @@ public sealed class MetaWorld
     public LaneContextReader Context => new(LaneFiles, LaneSessions, ClaudeTranscripts);
 
     /// <summary>The watch's idle monitor over this world's fakes (#4913).</summary>
-    public IdleMonitor Idle => new(new IdleReader(LaneFiles, ClaudeTranscripts, Panes, Sessions, Messages, Beats), Values, Owner, Log, Clock);
+    public IdleMonitor Idle => new(new IdleReader(LaneFiles, LaneSessions, ClaudeTranscripts, Panes, Sessions, Messages, Beats), Values, Owner, Log, Clock);
 
     /// <summary>One watch poll's usage work over the fakes.</summary>
     public UsageMonitor Monitor => new(
