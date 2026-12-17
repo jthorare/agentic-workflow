@@ -424,23 +424,29 @@ if [ "$rc" -eq 2 ]; then ok; else bad "missing arguments: exit $rc, want 2"; fi
 rc=0; bash "$HERE/dup-index.sh" --repo "$T/dupr" --base main --head feat --out "$D/x.json" --source-lines x 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "--source-lines x: exit $rc, want 2"; fi
 
-# --- deps-check: the repository's own dependency checker, as the base declares it ----------------------------------
-# The synthetic checker fails on a two-module import cycle in imports.txt ("a b" means a imports b).
+# --- deps-check: the base's dependency checker, run from an export of the base, on the head's tree as data ------------
+# The synthetic checker fails on a two-module import cycle in <root>/imports.txt ("a b" means a imports b). It sources a
+# helper and, when present, tools/extra.sh, so a PR that edits either, or adds the second, would run its own code.
 new_repo deps
 mkdir -p .agentic-workflow tools
 cat > tools/deps.sh <<'CHK'
 #!/usr/bin/env bash
+. tools/lib.sh
+[ -f tools/extra.sh ] && . tools/extra.sh
+root="$1"
 while read -r a b; do
-  if grep -qx "$b $a" imports.txt; then echo "cycle: $a -> $b -> $a"; exit 1; fi
-done < imports.txt
+  if grep -qx "$b $a" "$root/imports.txt"; then echo "cycle: $a -> $b -> $a"; exit 1; fi
+done < "$root/imports.txt"
 echo "no cycles"
 CHK
+printf 'greet() { :; }\n' > tools/lib.sh
+printf 'deps:\n\t@bash tools/deps.sh "$(ROOT)"\n' > tools/Makefile
 deps_cfg() { # effects, argv JSON
   jq -n --arg e "$1" --argjson a "$2" '{version: 1, entries: [{id: "check-deps", purpose: "p", terms: ["deps"],
     run: {argv: $a, cwd: "repo"}, effects: $e, output: "o", stop: "s", owner: "app", verified: {status: "verified", at: "2026-12-01"}}]}' \
     > .agentic-workflow/commands.json
 }
-deps_cfg read-only '["bash","tools/deps.sh"]'
+deps_cfg read-only '["bash","tools/deps.sh","{head}"]'
 printf 'a b\n' > imports.txt && commit base
 git checkout -q -b cycle && printf 'a b\nb a\n' > imports.txt && commit cycle
 git checkout -q -b swap && deps_cfg read-only '["true"]' && commit swap
@@ -450,17 +456,42 @@ dc() { # branch to check out, base ref, out name -> key=value output
   git -C "$T/deps" checkout -q "$1" && bash "$HERE/deps-check.sh" --repo "$T/deps" --base "$2" --out "$T/deps-$3.json"
 }
 o="$(dc cycle main cycle)"
-expect "an import cycle fails" "$o" "state=fail"
+expect "an import cycle in the head fails" "$o" "state=fail"
 expect "an import cycle: reason code" "$o" "reason_code=rules-failed"
 expect_in_file "the checker's output is kept" "$T/deps-cycle.json" "cycle: a -> b -> a"
 expect "a shared import passes" "$(dc shared main shared)" "state=pass"
 expect "the head can't swap the checker" "$(dc swap main swap)" "state=fail"
+# The PR's code never runs: a rewritten checker, an edited helper, an edited Makefile target, an untracked file.
+pwn() { printf '#!/usr/bin/env bash\ntouch "%s/pwned"\n' "$T"; }
+git -C "$T/deps" checkout -q cycle
+(cd "$T/deps" && git checkout -q -b evil && pwn > tools/deps.sh && pwn > tools/lib.sh \
+  && printf 'deps:\n\t@touch "%s/pwned"\n' "$T" > tools/Makefile && commit evil)
+pwn > "$T/deps/tools/extra.sh"
+o="$(dc evil main evil)"
+expect "the base's checker still finds the head's cycle" "$o" "state=fail"
+if [ -e "$T/pwned" ]; then bad "the head's checker, helper or untracked file ran"; else ok; fi
+rm -f "$T/deps/tools/extra.sh"
+if command -v make >/dev/null 2>&1; then
+  git -C "$T/deps" checkout -q main
+  (cd "$T/deps" && git checkout -q -b viamake && deps_cfg read-only '["make","-s","-f","tools/Makefile","deps","ROOT={head}"]' && commit viamake)
+  (cd "$T/deps" && git checkout -q -b makeevil && printf 'b a\na b\n' > imports.txt \
+    && printf 'deps:\n\t@touch "%s/pwned"\n' "$T" > tools/Makefile && commit makeevil)
+  o="$(dc makeevil viamake makeevil)"
+  # make exits 2 when a recipe fails, so the state is error; the output shows the base's recipe ran the checker.
+  expect_in_file "the base's Makefile runs, not the head's" "$T/deps-makeevil.json" "cycle: b -> a -> b"
+  if [ -e "$T/pwned" ]; then bad "the head's Makefile target ran"; else ok; fi
+else
+  echo "SKIP: make is not on PATH (the Makefile case)"
+fi
 git -C "$T/deps" checkout -q main
-(cd "$T/deps" && git checkout -q -b writes && deps_cfg writes-local '["bash","tools/deps.sh"]' && commit writes)
+(cd "$T/deps" && git checkout -q -b noroot && deps_cfg read-only '["bash","tools/deps.sh"]' && commit noroot)
+expect "a checker that never sees the head is refused" "$(dc noroot noroot noroot)" "reason_code=no-head-root"
+git -C "$T/deps" checkout -q main
+(cd "$T/deps" && git checkout -q -b writes && deps_cfg writes-local '["bash","tools/deps.sh","{head}"]' && commit writes)
 expect "a checker that writes is refused" "$(dc writes writes writes)" "reason_code=refused"
 (cd "$T/deps" && git checkout -q -b holes && deps_cfg read-only '["bash","tools/deps.sh","{path}"]' && commit holes)
-expect "a checker with placeholders is refused" "$(dc holes holes holes)" "reason_code=refused"
-(cd "$T/deps" && git checkout -q -b missing && deps_cfg read-only '["./no-such-checker"]' && commit missing)
+expect "a checker with another placeholder is refused" "$(dc holes holes holes)" "reason_code=refused"
+(cd "$T/deps" && git checkout -q -b missing && deps_cfg read-only '["./no-such-checker","{head}"]' && commit missing)
 o="$(dc missing missing missing)"
 expect "a checker that can't start: state" "$o" "state=error"
 expect "a checker that can't start: reason code" "$o" "reason_code=not-runnable"
@@ -470,19 +501,6 @@ expect "no commands.json: absent" "$(dc nocfg nocfg nocfg)" "reason_code=no-comm
 expect "no check-deps entry: absent" "$(dc other other other)" "reason_code=no-check-deps"
 rc=0; bash "$HERE/deps-check.sh" --repo "$T/deps" --out "$T/x.json" 2>/dev/null || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "deps-check missing arguments: exit $rc, want 2"; fi
-
-# The PR can't change the code the checker runs: its folder, the checker file at the root, or a root manifest.
-git -C "$T/deps" checkout -q main
-(cd "$T/deps" && git checkout -q -b evil && printf '#!/usr/bin/env bash\ntouch "%s/pwned"\nexit 0\n' "$T" > tools/deps.sh && commit evil)
-o="$(dc evil main evil)"
-expect "the head rewrites the checker: refused" "$o" "reason_code=checker-changed"
-if [ -e "$T/pwned" ]; then bad "the head's checker body ran"; else ok; fi
-git -C "$T/deps" checkout -q main
-printf 'echo extra\n' >> "$T/deps/tools/deps.sh"
-expect "an uncommitted change to the checker: refused" "$(bash "$HERE/deps-check.sh" --repo "$T/deps" --base main --out "$T/deps-dirty.json")" "state=error"
-git -C "$T/deps" checkout -q -- tools/deps.sh
-(cd "$T/deps" && git checkout -q -b manifest && printf '{"type":"module"}\n' > package.json && commit manifest)
-expect "the head adds a root manifest: refused" "$(dc manifest main manifest | sed -n 's/^reason_code=//p')" "checker-changed"
 
 # --- owner-checks: the existing-owner checks as code, at every tier, and the findings Step 7 merges --------------------
 O="$T/owner" && mkdir -p "$O"
@@ -496,8 +514,10 @@ expect "a tiny diff runs the same duplicate query" "$o" "dup_state=ok"
 expect_in_file "the query the tiny path ran" "$DUP_ARGS" "index duplicates --repo $T/dupr --base main --head feat --json"
 expect "the dependency check ran too" "$o" "deps_state=absent"
 rm -f "$DUP_ARGS"
+printf '{"state":"stale"}\n' > "$O/7-duplicates.json" && printf '{"state":"fail"}\n' > "$O/7-deps.json"
 o="$(oc findings tests)"
 expect "a test-only diff runs nothing" "$o" "ran=no"
+if [ -e "$O/7-duplicates.json" ] || [ -e "$O/7-deps.json" ]; then bad "a test-only rerun kept an earlier answer"; else ok; fi
 if [ -e "$DUP_ARGS" ]; then bad "a test-only diff asked the index"; else ok; fi
 # /addressReview's outcomes are the dispositions: rejected with a reason is intentional, fixed is reuse.
 printf '%s\n' '{"reviewers":[{"issues":[{"id":"dup-total-matches-sum","outcome":"rejected","rejected_reason":"diverges next PR"}]}]}' > "$O/7.json"
@@ -519,8 +539,8 @@ rm -f "$O/7-lens-reviewer.json"
 cp "$T/deps-cycle.json" "$O/7-deps.json"
 expect "a failing dependency check is blocking" "$(of)" "deps-check-failed:blocking"
 expect_in_file "its body holds the checker's output" "$O/7-lens-owner-checks.json" "cycle: a -> b -> a"
-cp "$T/deps-evil.json" "$O/7-deps.json"
-expect "a refused dependency check stays visible" "$(of)" "deps-check-checker-changed:issue"
+cp "$T/deps-noroot.json" "$O/7-deps.json"
+expect "a refused dependency check stays visible" "$(of)" "deps-check-no-head-root:issue"
 cp "$T/deps-shared.json" "$O/7-deps.json"
 expect "a clean scan and a passing check: nothing" "$(of)" ""
 expect_in_file "SKILL.md runs owner-checks before the lenses" "$HERE/../SKILL.md" 'owner-checks.sh" run'
