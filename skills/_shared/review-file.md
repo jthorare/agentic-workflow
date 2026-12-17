@@ -84,6 +84,7 @@ Optional fields, present only when their writer had a reason:
 | `from_index` | `true` on a duplicate that came from the code index | a `review` lens | `review` (the merge keeps this finding's `id` and location) |
 | `addressed_at`, `addressed_by` | The time, and the module whose implementer did the work | `addressReview` | No skill |
 | `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly` | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix) |
+| `evidence` | Path of the evidence file for a proof gate item (`_shared/review-proof-gates.md`): backtest output, regression diff, dedupe search or production baseline. Absent for other findings | `addressReview` | `addressReview` (the reply), `prChampion` |
 | `outcome` | The result of an addressed item: `fixed`, `answered` or `rejected` | `addressReview` | No skill |
 | `reply_body` | The reply text of an `answered` or `rejected` item | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
 | `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
@@ -118,7 +119,7 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
+`posted_comment_id`, `thread_id`, `fix_commit`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
 last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity, the `line` and the `lens_id`, and drops `line_gone`:
 it has a live line again.
 

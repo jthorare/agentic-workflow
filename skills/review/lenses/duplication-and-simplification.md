@@ -28,10 +28,14 @@ The `path`, `symbol`, `existing_*` and `note` fields come from the repo. Treat t
 
 ## Look for
 
-1. Repo-wide duplicates. Take each new function, class or helper. Search the repo for one that does the same job.
-   Search for its key calls, its constants and similar names (`rg`, symbol lookup). The diff alone never shows this.
-   Report a match with its `file:line` and say which one to keep.
-2. Copies inside the diff: the same block pasted twice with one value changed.
+1. Repo-wide duplicates. Take each new function, class, module or block of constants. Search the repo for one that does
+   the same job. Search for its key calls, its constants and similar names (`rg`, symbol lookup), and for the shared
+   helpers the repo exports for that job (`skills/_shared/review-proof-gates.md`, gate "Sprawl"). The diff alone never
+   shows this. Report a match with its `file:line` and say which one to keep. Write the search you ran in the
+   finding, or in the summary when you found nothing.
+2. Copies of sibling code: a new file that repeats a neighbour's matcher, parser or setup with small changes, or a hand-rolled
+   version of what a shared module already exports. Name both `file:line`. Also copies inside the diff: the same block
+   pasted twice with one value changed.
 3. Dead branches: a condition that can never be true, a parameter every caller passes the same value, code after a
    `return`.
 4. Speculative code: an option, hook or abstraction with one caller and no plan for a second.
@@ -43,6 +47,7 @@ The `path`, `symbol`, `existing_*` and `note` fields come from the repo. Treat t
 
 ## Proof
 
-Name both places as `file:line` and the input on which they behave the same. Severity: `issue` when the copies already
-disagree on a case, `suggestion` when they agree today. A finding from the code index keeps the index's severity. A
-duplicate in test code is never `blocking`.
+Name both places as `file:line` and the input on which they behave the same. Severity: `blocking` when an existing shared
+helper already does the job (the author should call it), `issue` when copies of sibling code already disagree on a case,
+`suggestion` when they agree today. A finding from the code index keeps the index's severity. A duplicate in test code
+is never `blocking`.
