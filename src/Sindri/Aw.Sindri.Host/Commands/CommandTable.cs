@@ -91,8 +91,7 @@ internal static partial class CommandTable
         var ct = interrupt.Token;
         return args switch
         {
-            [] => await Start(headless: false).Run(ct).ConfigureAwait(false),
-            ["--headless"] => await start.Run(ct).ConfigureAwait(false),
+            [] or ["--headless"] => await Start(headless: args is ["--headless"]).Run(ct).ConfigureAwait(false),   // bare 'sindri' also opens the app
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
             ["scrub", .. var rest] => await new ScrubCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),
@@ -107,6 +106,7 @@ internal static partial class CommandTable
             ["request" or "requests" or "decisions" or "decide" or "needs-you", ..] => await new RequestVerbs(client, output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct).ConfigureAwait(false),
             ["index", "connect", .. var rest] => await new IndexConnectVerbs(services, output, environment).Run(["connect", .. rest], ct).ConfigureAwait(false),
             ["services" or "jobs", ..] or ["index", "embed", ..] => await JobCommands.Run(args, (client, output), start.EnsureRunning, services.GetRequiredService<TimeProvider>(), (ct, interrupt.Again)).ConfigureAwait(false),
+            ["review", "receipt", .. var rest] => await new ReviewReceiptVerbs(client, output, start.EnsureRunning, environment).Run(rest, ct).ConfigureAwait(false),   // a launched reviewer's receipt, proven with AW_SINDRI_LAUNCH_SECRET (issue 5222)
             ["agents" or "skill" or "skills" or "setup" or "code-index" or "index" or "library" or "transcripts" or "review", ..] => await ReadVerbs(args, (client, output), (services, start), session, (ct, interrupt.Again)).ConfigureAwait(false),
             ["repo", ..] => await Repo(args, client, output, services, (ct, interrupt.Again)).ConfigureAwait(false),
             ["ledger", .. var rest] => await new LedgerVerbs(client, output, (launch, c) => start.EnsureRunning(launch, c)).Run(rest, ct).ConfigureAwait(false),

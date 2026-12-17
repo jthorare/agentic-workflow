@@ -54,6 +54,19 @@ public sealed class CliReviewReceiptVerbsTests : IDisposable
         Assert.Contains("\"recorded\":false", _out.ToString(), StringComparison.Ordinal);
     }
 
+    // review of #5463: the launch secret proves the launch; it goes as a header, never in the body
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_launch_secret_is_sent_as_a_header_and_never_in_the_body()
+    {
+        var api = Api(recorded: true);
+
+        _ = await Verbs(api, secret: "launch-proof-1").Run(["write", Link], Token);
+
+        var call = Assert.Single(api.Calls);
+        Assert.Equal("launch-proof-1", call.Headers["X-Sindri-Launch-Secret"]);
+        Assert.DoesNotContain("launch-proof-1", call.Body, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Bad_arguments_exit_2_with_the_usage()
     {
@@ -65,7 +78,7 @@ public sealed class CliReviewReceiptVerbsTests : IDisposable
     private static RoutedApi Api(bool recorded) =>
         new RoutedApi().OnPost("/sindri/reviews/receipts", HttpStatusCode.OK, new RecordReviewReceiptResponse(_receipt, recorded));
 
-    private ReviewReceiptVerbs Verbs(RoutedApi api, List<bool>? launches = null)
+    private ReviewReceiptVerbs Verbs(RoutedApi api, List<bool>? launches = null, string? secret = null)
     {
         var client = new ControlPlaneClient(_probe, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: false, Prover: false, Launch: "LCH-00000000000000000000000000000001"), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
@@ -73,6 +86,6 @@ public sealed class CliReviewReceiptVerbsTests : IDisposable
         {
             launches?.Add(launch);
             return Task.FromResult<Error?>(null);
-        });
+        }, name => name == "AW_SINDRI_LAUNCH_SECRET" ? secret : null);
     }
 }

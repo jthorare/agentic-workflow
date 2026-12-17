@@ -13,7 +13,10 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client; it sends X-Sindri-Launch from AW_SINDRI_LAUNCH.</param>
 /// <param name="output">Where answers go.</param>
 /// <param name="ensureRunning">Checks serve is up (never launches it here).</param>
-internal sealed class ReviewReceiptVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
+/// <param name="environment">Reads AW_SINDRI_LAUNCH_SECRET (stub: not yet sent).</param>
+#pragma warning disable CS9113 // red commit
+internal sealed class ReviewReceiptVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, Func<string, string?> environment)
+#pragma warning restore CS9113
 {
     internal const string Usage = "review receipt write <link> [--json]";
 

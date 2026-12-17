@@ -13,15 +13,13 @@ namespace Aw.Sindri.Features.RecordReviewReceipt;
 /// session id the host reported for the caller's launch; a human, an owner-started session or a launch with no reported id is refused.
 /// Authors stay unverified until commits name their session (owner question q8), so the decision holds on every receipt for now.
 /// </summary>
-#pragma warning disable CS9113 // red commit: the secret check comes in the green one
 internal sealed class RecordReviewReceiptService(ICallerContextAccessor callers, ILaunchViews launches, ILaunchFiles launchFiles, IPullRequests pulls, IReviewReceipts receipts)
-#pragma warning restore CS9113
     : IService<RecordReviewReceiptRequest, RecordReviewReceiptResponse>
 {
     public async ValueTask<Result<RecordReviewReceiptResponse>> Handle(RecordReviewReceiptRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var reviewer = await Reviewer(cancellationToken).ConfigureAwait(false);
+        var reviewer = await Reviewer(request.Secret, cancellationToken).ConfigureAwait(false);
         if (reviewer.IsError)
         {
             return reviewer.Error;
@@ -45,11 +43,18 @@ internal sealed class RecordReviewReceiptService(ICallerContextAccessor callers,
         return appended.IsError ? appended.Error : new RecordReviewReceiptResponse(receipt, appended.Value);
     }
 
-    private async ValueTask<Result<ReceiptReviewer>> Reviewer(CancellationToken cancellationToken)
+    // why: an open launch id alone is guessable by any local process; the launch secret proves the caller is that launch's session
+    private async ValueTask<Result<ReceiptReviewer>> Reviewer(Core.Launches.LaunchSecret? secret, CancellationToken cancellationToken)
     {
         if (callers.Current is not { Class: CallerClass.Session, Launch: { } launch })
         {
             return SindriErrors.ReadyReceiptRefused.With("the caller is not a session Sindri launched");
+        }
+
+        var proven = secret is { } proof ? launchFiles.Verify(launch, proof) : SindriErrors.AuthLaunchSecret.With("a receipt needs the launch secret (X-Sindri-Launch-Secret)");
+        if (proven.IsError)
+        {
+            return proven.Error;
         }
 
         var row = await launches.Get(launch, cancellationToken).ConfigureAwait(false);
