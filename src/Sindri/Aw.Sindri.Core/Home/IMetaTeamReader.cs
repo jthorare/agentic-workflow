@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Home;
 /// </summary>
 public interface IMetaTeamReader
 {
-    /// <summary>One read of every command. Exit 1 (attention) still parses; a missing program, another exit code or JSON that does not parse makes the read unavailable.</summary>
+    /// <summary>One read of every command. Exit 1 (attention) still parses; a missing program, another exit code or JSON that does not parse makes the read unavailable; a missing program or a box with no team is <see cref="MetaTeamRead.NotSetUp"/> as well.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The read; <see cref="MetaTeamRead.Unavailable"/> says why when there is no team to read.</returns>
     public ValueTask<MetaTeamRead> Read(CancellationToken cancellationToken);

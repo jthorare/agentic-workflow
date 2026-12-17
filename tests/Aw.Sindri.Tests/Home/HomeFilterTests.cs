@@ -77,6 +77,22 @@ public sealed class HomeFilterTests
 
         board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, "aw-meta exited 2"));
         Assert.Equal(new HomeSourceHealth("aw-meta-owner", HomeSourceState.Unavailable, HomeRowSamples.Since, "aw-meta exited 2"), board.Current()[0]);
+
+        board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, "no aw-meta") { NotSetUp = true });
+        Assert.Equal(new HomeSourceHealth("aw-meta-owner", HomeSourceState.NotSetUp, HomeRowSamples.Since, "no aw-meta"), board.Current()[0]);
+    }
+
+    [Fact]
+    public void A_served_row_is_the_stored_row_member_for_member_plus_its_urgency()
+    {
+        var row = Row("a:1", "demo", "prj_1", HomeUrgency.Later, blocks: 2) with { SnoozeUntil = HomeRowSamples.Since.AddDays(1), DoneAt = HomeRowSamples.Since };
+
+        var served = HomeServedRow.Of(row);
+
+        Assert.Equal([.. typeof(HomeRow).GetProperties().Select(static p => p.Name), nameof(HomeServedRow.Urgency)], typeof(HomeServedRow).GetProperties().Select(static p => p.Name), StringComparer.Ordinal);
+        Assert.All(typeof(HomeRow).GetProperties(), p => Assert.Equal(p.GetValue(row), typeof(HomeServedRow).GetProperty(p.Name)!.GetValue(served)));
+        Assert.Equal(HomeUrgency.Later, served.Urgency);
+        Assert.Equal(HomeUrgency.Blocking, HomeServedRow.Of(row with { Decision = null }).Urgency);
     }
 
     [Fact]

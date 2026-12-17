@@ -163,6 +163,26 @@ public sealed class HomeDecisionsServiceTests
     }
 
     [Fact]
+    public async Task A_source_that_is_no_longer_set_up_keeps_its_decisions_open_and_is_not_counted_as_not_read()
+    {
+        _reviews.Sightings = [See("reviews")];
+        _ = await Tick();
+        var good = _v.Slice.Clock.GetUtcNow();
+
+        _reviews.Missing = "aw-meta is not on the PATH";
+        var pass = await Tick();
+        _v.Slice.Clock.Advance(HomeDecisionReconcile.AnsweredKeep);
+        _ = await Tick();
+
+        Assert.Equal([EventTypes.HomeRowRaised], await Types());
+        var row = (await Row())!;
+        Assert.Equal((HomeState.Open, null), (row.State, row.Decision!.AnsweredOn));
+        Assert.Equal("reviews", Assert.Single(row.Decision.Surfaces).Source);
+        Assert.DoesNotContain("not read", pass.Summary, StringComparison.Ordinal);
+        Assert.Equal(new HomeSourceHealth("reviews", HomeSourceState.NotSetUp, good, "aw-meta is not on the PATH"), _board.Current().Single(static s => s.Name == "reviews"));
+    }
+
+    [Fact]
     public async Task A_rebuild_mid_way_writes_nothing_and_ends_with_the_same_row()
     {
         _reviews.Sightings = [See("reviews")];
@@ -270,6 +290,8 @@ public sealed class HomeDecisionsServiceTests
 
         public string? Failure { get; set; }
 
+        public string? Missing { get; set; }
+
         public int Reads { get; private set; }
 
         public IReadOnlyList<HomeRow> Held { get; private set; } = [];
@@ -278,7 +300,10 @@ public sealed class HomeDecisionsServiceTests
         {
             Reads++;
             Held = held;
-            return ValueTask.FromResult(Failure is { } reason ? HomeSourceResult.Failed(name, reason) : HomeSourceResult.Good(name, Sightings));
+            return ValueTask.FromResult(
+                Missing is { } missing ? HomeSourceResult.NotSetUp(name, missing)
+                : Failure is { } reason ? HomeSourceResult.Failed(name, reason)
+                : HomeSourceResult.Good(name, Sightings));
         }
     }
 }
