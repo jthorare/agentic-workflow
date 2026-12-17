@@ -563,6 +563,50 @@ if [ "$got" = "19:a-x 20:s20" ]; then ok; else bad "diff map, shift 0 exact line
 read -r A B <<<"$(map_repo keep80 80 'NR == 2 { print "l2 changed"; next } { print }')"
 got="$(fid_map keep80 "$B" "$B" "s31=x@31 s67=x@67 s68=x@68" "31 68 69")"
 if [ "$got" = "31:s31 68:s68 69:a-x" ]; then ok; else bad "diff map, kept fixed line in run 2, run 31 68 69: got '$got', want '31:s31 68:s68 69:a-x'"; fi
+# An addressed carried entry pairs only by its exact line (#5173, #5175). `--addressed ID...` names the saved ids whose
+# finding is `addressed: true` in the state file. Such an entry was fixed, and a fix made elsewhere leaves its line in
+# place, so it is carried with a real line. Within 3 lines of it, a live finding or a new finding took its id, its
+# thread and its `addressed` flag, and was never posted.
+# (a) #5175's repro over 3 commits. Run 1 at A saves s9 at 9 and s11 at 11. B fixes s9 in another file, so a.sh stays.
+# Run 2 at B reports s11 alone, and Step 8 carries s9 at line 9. C rewrites line 11, a partial fix, and the lens flags
+# 11 again. s11's own entry is on a changed line and pairs with nothing. The finding gets a new id, never s9.
+d="$T/addr3" && mkdir -p "$d"
+git -C "$d" init -q -b main . && git -C "$d" config commit.gpgsign false
+seq 1 40 | sed 's/^/l/' >"$d/a.sh" && git -C "$d" add -A && git -C "$d" commit -q -m A
+A="$(git -C "$d" rev-parse HEAD)"
+printf '# guard\n' >"$d/b.sh" && git -C "$d" add -A && git -C "$d" commit -q -m B
+B="$(git -C "$d" rev-parse HEAD)"
+run2="$(fid_map addr3 "$A" "$B" "s9=x@9 s11=x@11 --addressed s9" "11")"
+carried="$(fid map a.sh 9 --from "$A" --to "$B" --repo "$d")"
+awk 'NR == 11 { print "l11 partial fix"; next } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
+C="$(git -C "$d" rev-parse HEAD)"
+got="$(fid_map addr3 "$B" "$C" "s9=x@$carried s11=x@11 --addressed s9" "11")"
+if [ "$run2" = "11:s11" ] && [ "$carried" = 9 ] && [ "$got" = "11:a-x" ]; then ok; else
+  bad "addressed carried entry, rewritten neighbor line, run 11: run 2 '$run2' map '$carried' got '$got', want 11:s11, 9 and 11:a-x"; fi
+# The same commit with a new finding at 8 beside the rewritten 11: neither takes s9, and they get two ids.
+got="$(fid_map addr3 "$B" "$C" "s9=x@$carried s11=x@11 --addressed s9" "8 11")"
+if [ "$got" = "8:a-x 11:a-x-2" ]; then ok; else bad "addressed carried entry, new at 8 + rewritten 11: got '$got', want '8:a-x 11:a-x-2'"; fi
+# (b) One step, no change in a.sh (B to B of the repo above). Saved s20 and s23, s23 addressed with its line in place. The lens reports s20's finding 2
+# lines down, at 22. It is nearer 23 than 20, and it still keeps s20.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s23" "22")"
+if [ "$got" = "22:s20" ]; then ok; else bad "addressed carried entry, live finding drifts toward it, run 22: got '$got', want '22:s20'"; fi
+# (c) A new finding next to an addressed carried entry gets a new id. s20 sits on its line and 22 is new.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s23" "20 22")"
+if [ "$got" = "20:s20 22:a-x" ]; then ok; else bad "addressed carried entry, new finding at 22, run 20 22: got '$got', want '20:s20 22:a-x'"; fi
+# Guards. An addressed entry flagged again on its exact line keeps its own id: the fix didn't hold, and the finding
+# goes back to its thread.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s23" "20 23")"
+if [ "$got" = "20:s20 23:s23" ]; then ok; else bad "addressed entry flagged on its own line, run 20 23: got '$got', want '20:s20 23:s23'"; fi
+# A carried entry that is not addressed still pairs within 3 lines: s23 is open, and the lens reports it at 25.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed s20" "25")"
+if [ "$got" = "25:s23" ]; then ok; else bad "open carried entry on a shifted line, run 25: got '$got', want '25:s23'"; fi
+# And with no id after --addressed (no finding of the path is addressed), every entry pairs as before.
+got="$(fid_map addr3 "$B" "$B" "s20=x@20 s23=x@23 --addressed" "22 25")"
+if [ "$got" = "22:s20 25:s23" ]; then ok; else bad "empty --addressed, run 22 25: got '$got', want '22:s20 25:s23'"; fi
+# The exact line is the line the diff moved the entry to: 6 lines added after line 3 move addressed s10 to 16.
+read -r A B <<<"$(map_repo addrmove 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i }')"
+got="$(fid_map addrmove "$A" "$B" "s10=x@10 s20=x@20 --addressed s10" "16 26")"
+if [ "$got" = "16:s10 26:s20" ]; then ok; else bad "addressed entry flagged on its moved line, run 16 26: got '$got', want '16:s10 26:s20'"; fi
 # Case 2a: 6 lines added after line 3 and 14 after line 15. Saved 10 moves to 16 and 20 to 40.
 read -r A B <<<"$(map_repo map2a 30 '{ print } NR == 3 { for (i = 1; i <= 6; i++) print "a" i } NR == 15 { for (i = 1; i <= 14; i++) print "b" i }')"
 got="$(fid_map map2a "$A" "$B" "s10=x@10 s20=x@20" "16 40")"
