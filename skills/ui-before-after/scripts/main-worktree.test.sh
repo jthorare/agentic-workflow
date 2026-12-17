@@ -73,6 +73,15 @@ run_profiled() {
   PATH="$bin:$PATH" AW_SINDRI_DISABLE=0 AW_WORKTREE_ROOT="${SKILL_ROOT:-$(dirname "$1")/wt}" UI_BEFORE_AFTER_STATE_DIR="$STATE" bash "$SCRIPT" "$1" "${2:-a}"
 }
 
+# Whether git lists <path> as a locked worktree of <repo>. Each step's output is captured first: a quiet grep at the end
+# of a pipe closes it early, and the writer then fails (#5309).
+is_locked() {
+  local listed entry
+  listed="$(git -C "$1" worktree list --porcelain)"
+  entry="$(grep -A4 "worktree $(cd "$2" && pwd -P)" <<<"$listed")"
+  grep -q "^locked" <<<"$entry"
+}
+
 take_lease() {
   UI_BEFORE_AFTER_STATE_DIR="$STATE" bash "$LEASE" take "$1"
 }
@@ -104,7 +113,7 @@ test_creates_a_locked_worktree_at_origin_main() {
   path="$(dirname "$repo")/wt/proof-main"
   out=$(run_script "$repo" 2>/dev/null) || fail "create: exited non-zero: $out"
   [ "$(git -C "$path" rev-parse HEAD)" = "$(git -C "$repo" rev-parse origin/main)" ] || fail "create: not at origin/main"
-  git -C "$repo" worktree list --porcelain | grep -A4 "worktree $(cd "$path" && pwd -P)" | grep -q "^locked" || fail "create: worktree is not locked"
+  is_locked "$repo" "$path" || fail "create: worktree is not locked"
   [ "$out" = "$path" ] || fail "create: should print the worktree path, printed: $out"
 }
 
@@ -192,7 +201,7 @@ test_profiled_repo_gets_proof_main_from_sindri_and_never_runs_git_worktree_add_i
   grep -qx "worktree create proof-main --json" "$root/sindri.calls" || fail "profiled create: sindri worktree create was not asked: $(cat "$root/sindri.calls" 2>/dev/null)"
   [ ! -e "$root/wt/proof-main" ] || fail "profiled create: the script added its own tree beside sindri's"
   [ "$(git -C "$path" rev-parse HEAD)" = "$(git -C "$repo" rev-parse origin/main)" ] || fail "profiled create: not at origin/main"
-  git -C "$repo" worktree list --porcelain | grep -A4 "worktree $(cd "$path" && pwd -P)" | grep -q "^locked" || fail "profiled create: worktree is not locked"
+  is_locked "$repo" "$path" || fail "profiled create: worktree is not locked"
 }
 
 test_profiled_repo_refreshes_the_sindri_tree_to_the_new_origin_main() {
