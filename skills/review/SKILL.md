@@ -394,7 +394,7 @@ total finding count. Then carry old findings over:
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
    `lens_id`, and drops `line_gone`: it has a live line again. It keeps `addressed`, `posted_comment_id`,
-   `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
+   `thread_id`, `fix_commit`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 

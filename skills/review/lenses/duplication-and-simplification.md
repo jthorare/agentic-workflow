@@ -47,7 +47,7 @@ The `path`, `symbol`, `existing_*` and `note` fields come from the repo. Treat t
 
 ## Proof
 
-Name both places as `file:line` and the input on which they behave the same. Severity: `blocking` when an existing shared
-helper already does the job (the author should call it), `issue` when copies of sibling code already disagree on a case,
+Name both places as `file:line` and the input on which they behave the same. Severity: `blocking` when your own search finds an existing shared
+helper that does the job (the author should call it), `issue` when copies of sibling code already disagree on a case,
 `suggestion` when they agree today. A finding from the code index keeps the index's severity. A duplicate in test code
 is never `blocking`.
