@@ -130,6 +130,13 @@ expect "a kind row with no entry is helper-only" "$(krun noentry 'del(.regressio
   "1 kind-helper-only-persisted-save"
 expect "a failed kind row" "$(krun kfail '.regression[0].status = "FAIL"' persisted-save)" "1 kind-failed-persisted-save"
 expect "a kind row from another head" "$(krun kstale ".regression[0].head = \"$OLD\"" persisted-save)" "1 kind-stale-persisted-save"
+expect "a PASS and a FAIL row of one kind at this head" \
+  "$(krun mixed '.regression += [{suite: "save2", kinds: ["persisted-save"], entry: "route", head: $h, status: "FAIL"}]' persisted-save)" \
+  "1 kind-failed-persisted-save"
+oldfail='.regression += [{suite: "save2", kinds: ["persisted-save"], entry: "route", head: "'"$OLD"'", status: "FAIL"}]'
+expect "an old FAIL row beside a current PASS row passes" "$(krun oldfail "$oldfail" persisted-save)" "0 "
+expect "query counts that are text" "$(krun ctext '.regression[3].counts = {"1": "x", "100": "x"}' query-count)" "1 query-count-grows"
+expect "query counts that are null" "$(krun cnull '.regression[3].counts = {"1": null, "100": null}' query-count)" "1 query-count-grows"
 expect "TP-21: queries that grow with the rows" "$(krun grow '.regression[3].counts = {"1": 4, "100": 103}' query-count)" \
   "1 query-count-grows"
 expect "TP-21: query counts missing" "$(krun nocount 'del(.regression[3].counts)' query-count)" "1 query-count-grows"
