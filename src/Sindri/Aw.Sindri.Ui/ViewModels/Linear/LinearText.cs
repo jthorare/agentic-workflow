@@ -21,9 +21,8 @@ internal static partial class LinearText
     internal static IReadOnlyList<LinearTextLine> Lines(string text, Func<Uri, CancellationToken, Task<bool>> open) =>
         [.. text.Split('\n').Select(line => new LinearTextLine(Runs(Clean(line.TrimEnd('\r')), open)))];
 
-    // Control characters and the bidirectional overrides (which can reorder what a line says) are dropped.
-    private static string Clean(string line) =>
-        string.Concat(line.Where(c => !char.IsControl(c) && c is not ((>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069'))));
+    // Terminal escape sequences, control characters and the bidirectional marks (which can reorder what a line says) are dropped.
+    private static string Clean(string line) => UntrustedText.Line(line);
 
     private static List<LinearTextRun> Runs(string line, Func<Uri, CancellationToken, Task<bool>> open)
     {

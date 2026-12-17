@@ -81,6 +81,25 @@ public sealed class LaneContextReader(ILaneFiles files, ILaneSessions sessions, 
         return await Measure(lane, session, threshold, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Whether a session has made no API call yet, as right after a /clear. Claude Code writes the transcript as it goes, so a session with none has made none; one that can't be read may be full, so it counts as used.</summary>
+    /// <param name="session">The session id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when the whole transcript was read and holds no usage, or there is no transcript.</returns>
+    public async ValueTask<bool> IsUnused(Ids.SessionId session, CancellationToken cancellationToken)
+    {
+        var tail = await transcripts.Tail(session, TailBytes, cancellationToken).ConfigureAwait(false);
+        if (tail.IsError || HasUsage(tail.Value))
+        {
+            return false;
+        }
+
+        // One long tool result can fill the tail, so only the whole file shows that no call was made.
+        var whole = tail.Value is null ? tail : await transcripts.Tail(session, int.MaxValue, cancellationToken).ConfigureAwait(false);
+        return whole.IsSuccess && !HasUsage(whole.Value);
+    }
+
+    private static bool HasUsage(TranscriptTail? transcript) => transcript is not null && TranscriptUsage.ContextTokens(transcript.Lines) is not null;
+
     private async ValueTask<Result<LaneContext>> Measure(string lane, Ids.SessionId session, int threshold, CancellationToken cancellationToken)
     {
         var tail = await transcripts.Tail(session, TailBytes, cancellationToken).ConfigureAwait(false);

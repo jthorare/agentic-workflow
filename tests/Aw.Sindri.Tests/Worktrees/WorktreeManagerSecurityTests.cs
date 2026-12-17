@@ -32,6 +32,46 @@ public sealed class WorktreeManagerSecurityTests
         Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
     }
 
+    [Theory]
+    [InlineData("-b")]
+    [InlineData("--detach")]
+    [InlineData("--force")]
+    [InlineData("-")]
+    [InlineData("main --force")]
+    [InlineData("main..HEAD")]
+    [InlineData("HEAD:x")]
+    [InlineData("HEAD")]
+    [InlineData("@~1")]
+    [InlineData("")]
+    public async Task A_base_that_looks_like_an_option_or_is_not_one_commit_is_SND_WT_001_and_nothing_is_made(string from)
+    {
+        using var rig = await WorktreeRig.Create();
+
+        var made = await rig.Create(WorktreeRig.Session(), "feat/x", from: from);
+
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
+        Assert.False(Directory.Exists(rig.Root));
+        Assert.Empty((await rig.List(WorktreeRig.Human())).Value.Worktrees);
+        Assert.Equal("main", await rig.Repo.Git("branch", "--format=%(refname:short)"));
+    }
+
+    [Fact]
+    public async Task A_base_does_not_lift_the_quota_or_let_a_session_reach_another_repo()
+    {
+        using var rig = await WorktreeRig.Create();
+        var head = await rig.Repo.Git("rev-parse", "HEAD");
+        foreach (var branch in new[] { "s/1", "s/2", "s/3" })
+        {
+            Assert.True((await rig.Create(WorktreeRig.Session(), branch, from: head)).IsSuccess);
+        }
+
+        var fourth = await rig.Create(WorktreeRig.Session(), "s/4", from: head);
+        var elsewhere = await rig.Create(WorktreeRig.Session(WorktreeRig.Launch2), "s/5", repo: "other", from: "main");
+
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, fourth.Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, elsewhere.Error.Code);
+    }
+
     [Fact]
     public async Task The_base_is_the_remote_main_even_when_a_local_branch_is_named_origin_main()
     {
@@ -145,17 +185,76 @@ public sealed class WorktreeManagerSecurityTests
     }
 
     [Fact]
-    public async Task A_repo_holds_at_most_twelve_tracked_trees()
+    public async Task A_repo_accepts_64_tracked_trees_and_refuses_the_65th()
     {
         using var rig = await WorktreeRig.Create();
-        for (var i = 0; i < WorktreeNames.PerRepoCap; i++)
-        {
-            Assert.True((await rig.Create(WorktreeRig.Human(), "feat/n" + i.ToString(System.Globalization.CultureInfo.InvariantCulture))).IsSuccess);
-        }
+        const int expectedCap = 64;   // why: using WorktreeNames.PerRepoCap would let a change to the limit pass unnoticed.
+        await rig.SeedTrackedWorktrees(expectedCap - 1);
 
+        var last = await rig.Create(WorktreeRig.Human(), "feat/last");
         var over = await rig.Create(WorktreeRig.Human(), "feat/over");
 
+        Assert.True(last.IsSuccess);
         Assert.Equal(SindriErrors.WorktreeQuota.Code, over.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_record_whose_folder_is_gone_does_not_count_against_the_repo_quota()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        await rig.SeedTrackedWorktrees(WorktreeNames.PerRepoCap - 1);
+        var last = (await rig.Create(human, "feat/last")).Value;
+
+        var full = await rig.Create(human, "feat/next");
+        _ = await rig.Repo.Git("worktree", "remove", last.Path);   // why: what a meta sweep or a hand does; nobody tells Sindri, so the record stays
+        var next = await rig.Create(human, "feat/next");
+        var over = await rig.Create(human, "feat/over");
+        var tracked = await rig.Tracked();
+
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, full.Error.Code);
+        Assert.True(next.IsSuccess, next.IsError ? next.Error.Message : null);
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, over.Error.Code);   // 64 live trees again
+        Assert.Equal(last.Path, Assert.Single(tracked, w => !Directory.Exists(w.Path)).Path);   // the stale record is left for sweep and remove
+    }
+
+    [Fact]
+    public async Task A_record_whose_folder_is_gone_does_not_count_against_the_three_of_a_session_and_making_it_again_does()
+    {
+        using var rig = await WorktreeRig.Create();
+        var session = WorktreeRig.Session();
+        var first = (await rig.Create(session, "feat/1")).Value;
+        _ = await rig.Create(session, "feat/2");
+        _ = await rig.Create(session, "feat/3");
+
+        var full = await rig.Create(session, "feat/4");
+        _ = await rig.Repo.Git("worktree", "remove", first.Path);
+        var fourth = await rig.Create(session, "feat/4");
+        var listed = (await rig.List(session)).Value.Worktrees;
+        var firstAgain = await rig.Create(session, "feat/1");
+        var held = await rig.Create(session, "feat/2");
+
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, full.Error.Code);
+        Assert.True(fourth.IsSuccess, fourth.IsError ? fourth.Error.Message : null);
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, firstAgain.Error.Code);   // why: its folder would be a fourth live tree
+        Assert.Equal(first.Path, Assert.Single(listed, w => w.Missing).Path);
+        Assert.False(Directory.Exists(first.Path));
+        Assert.True(held.IsSuccess, held.IsError ? held.Error.Message : null);   // a tree that is there is returned at the limit too
+    }
+
+    [Fact]
+    public async Task A_tree_whose_folder_is_gone_is_made_again_while_there_is_room()
+    {
+        using var rig = await WorktreeRig.Create();
+        var session = WorktreeRig.Session();
+        var first = (await rig.Create(session, "feat/1")).Value;
+        _ = await rig.Repo.Git("worktree", "remove", first.Path);
+
+        var again = await rig.Create(session, "feat/1");
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal(first.WorktreeId, again.Value.WorktreeId);
+        Assert.True(Directory.Exists(first.Path));
     }
 
     [Fact]

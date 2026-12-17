@@ -58,7 +58,8 @@ public static class PacketDigest
             return PacketsErrors.Malformed.With($"{missing.Name} is missing; a scope packet is hashed with all {kind.Files.Count} files.");
         }
 
-        return Compute(kind.Files.Select(f => (f.Name, files.Present[f.Name], f.Format == PacketFileFormat.Json)), kind.Name);
+        var optional = kind.OptionalFiles.Where(f => files.Present.ContainsKey(f.Name));   // hashed only when present, so an older packet keeps its hash
+        return Compute(kind.Files.Concat(optional).Select(f => (f.Name, files.Present[f.Name], f.Format == PacketFileFormat.Json)), kind.Name);
     }
 
     /// <summary>

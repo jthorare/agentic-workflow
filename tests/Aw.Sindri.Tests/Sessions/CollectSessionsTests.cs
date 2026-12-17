@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Testing;
@@ -263,4 +264,20 @@ public sealed class CollectSessionsTests
         var asking = Assert.Single(_c.Snapshot.Current.Sessions);
         Assert.Equal((SessionState.Asking, AskingReason.Approval, "Bash", StateSource.Hook), (asking.State, asking.Reason, asking.Tool, asking.Source));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Of_two_state_files_one_codex_process_wrote_the_newest_is_the_session_listed()
+    {
+        // why: '/new' in Codex starts a session in the same process and Codex has no SessionEnd, so the replaced session's file stays idle. Files come in name order, which for Codex ids is oldest first (#5419).
+        _ = _c.Fake.With(Proc(20, 1, "codex", argv0: "codex"), cwd: "/w/api");
+        _ = _c.Fleet.With(CodexFile("s1", HookState.Idle, _c.Now.AddMinutes(-5))).With(CodexFile("s2", HookState.Running, _c.Now));
+
+        _ = await _c.Pass();
+
+        var session = Assert.Single(_c.Snapshot.Current!.Sessions);
+        Assert.Equal(("codex/s2", SessionState.Running, StateSource.Hook), (session.Ref.ToString(), session.State, session.Source));
+    }
+
+    private static FleetStateFile CodexFile(string session, HookState state, DateTimeOffset at) =>
+        new(AgentId.From("codex"), SessionId.From(session), state, at) { AgentPid = 20, AgentStartTicks = 100 };
 }

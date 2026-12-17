@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Home;
 /// <list type="bullet">
 /// <item><description>One surface that says the decision is answered (<see cref="HomeSighting.Answered"/>) takes it off Home for every surface.</description></item>
 /// <item><description>A surface that only stops reporting it, with its source read, leaves the row's list of surfaces. The row stays while another surface asks and is cleared when none is left.</description></item>
-/// <item><description>A source that was not read keeps its surfaces and facts: its silence changes nothing.</description></item>
+/// <item><description>A source that was not read keeps its surfaces and facts: its silence changes nothing. One that read only a part (<see cref="HomeSourceRead.KeyPrefix"/>) counts as not read for every other key.</description></item>
 /// <item><description>A surface that comes back while the row is open joins it again. An answered decision opens again only when a surface asks with a materially changed fact (<see cref="HomeDecisionFacts"/>).</description></item>
 /// </list>
 /// An answered row is kept for <see cref="AnsweredKeep"/> after the last surface left, so a surface that comes back with the old facts raises nothing.
@@ -39,7 +39,7 @@ public static class HomeDecisionReconcile
         {
             if (row.Decision is { } before && heldKeys.Add(before.Key))
             {
-                pass.Held(row, before, HomeDecisionRead.Of(before, [.. seen[before.Key]], down));
+                pass.Held(row, before, HomeDecisionRead.Of(before, [.. seen[before.Key]], Unread(before.Key, reads)));
             }
         }
 
@@ -50,6 +50,10 @@ public static class HomeDecisionReconcile
 
         return pass.Plan();
     }
+
+    // The sources that say nothing of a decision by their silence: not read at all, or read only for other keys.
+    private static HashSet<string> Unread(string key, IReadOnlyList<HomeSourceRead> reads) =>
+        reads.Where(r => !r.Ok || (r.KeyPrefix is { } prefix && !key.StartsWith(prefix, StringComparison.Ordinal))).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
 
     // One pass's working lists.
     private sealed class Pass(DateTimeOffset now)

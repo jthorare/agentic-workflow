@@ -418,7 +418,7 @@
             "out"
           ],
           "exampleConfig": {
-            "cardId": "{{start.payload.cardId}}"
+            "cardId": "{{trigger.payload.cardId}}"
           },
           "exampleSpec": {
             "version": 1,
@@ -433,7 +433,7 @@
                 "id": "card",
                 "type": "board_card",
                 "config": {
-                  "cardId": "{{start.payload.cardId}}"
+                  "cardId": "{{trigger.payload.cardId}}"
                 }
               }
             ],
@@ -899,7 +899,9 @@
             "batches": "array",
             "sessions": "number",
             "turns": "number",
-            "truncated": "boolean"
+            "truncated": "boolean",
+            "providers": "object",
+            "missing": "array"
           },
           "branches": [
             "out"

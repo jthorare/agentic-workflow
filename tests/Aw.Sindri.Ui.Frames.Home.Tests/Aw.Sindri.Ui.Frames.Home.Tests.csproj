@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Todo, Needs you and the Home layout. -->
+  <Import Project="../Aw.Sindri.Ui.Frames.props" />
+  <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Tests/OffThreadTimers.cs" Link="Shared/OffThreadTimers.cs" />
+  </ItemGroup>
+</Project>

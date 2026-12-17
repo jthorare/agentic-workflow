@@ -178,7 +178,8 @@ test_every_surface_states_the_worktree_rule() {
     has -F 'clove new <branch> --json' < "$f" || fail "worktree rule: $f doesn't keep clove new for repos that aren't profiled"
     has -F 'AW_SINDRI_DISABLE=1' < "$f" || fail "worktree rule: $f doesn't name AW_SINDRI_DISABLE=1"
     has -F 'EnterWorktree' < "$f" || fail "worktree rule: $f doesn't rule out EnterWorktree"
-    has -F 'names its start commit' < "$f" || fail "worktree rule: $f doesn't keep the start-commit add the hook allows"
+    has -F -- '--base <ref>' < "$f" || fail "worktree rule: $f doesn't name --base for a tree at a commit or a PR head"
+    ! has -F 'names its start commit' < "$f" || fail "worktree rule: $f still allows a start-commit git worktree add (#5154)"
   done
   claude_install_voice >/dev/null
   [ "$(count '<!-- aw:worktree:start -->' "$HOME/.claude/CLAUDE.md")" = 1 ] || fail "worktree rule: a rerun duplicated the block"
@@ -187,7 +188,8 @@ test_every_surface_states_the_worktree_rule() {
     has -F 'sindri worktree create <branch> --json' < "$f" || fail "worktree rule: $f doesn't name sindri worktree create"
     has -F 'AW_SINDRI_DISABLE=1' < "$f" || fail "worktree rule: $f doesn't name AW_SINDRI_DISABLE=1"
   done
-  has -F 'names its start commit' < "$ROOT/skills/_preamble.md" || fail "worktree rule: the preamble doesn't keep the start-commit add the hook allows"
+  has -F -- '--base <ref>' < "$ROOT/skills/_preamble.md" || fail "worktree rule: the preamble doesn't name --base for a tree at a commit or a PR head"
+  ! has -F 'names its start commit' < "$ROOT/skills/_preamble.md" || fail "worktree rule: the preamble still allows a start-commit git worktree add (#5154)"
   teardown_env
   echo "PASS: test_every_surface_states_the_worktree_rule"
 }

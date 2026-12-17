@@ -109,6 +109,11 @@ internal sealed partial class LineContext
         if (file is null)
         {
             _checks.Unchecked(chain, "acceptance.json doesn't match its schema, so its chain rules can't be checked");
+            if (allowPassing)
+            {
+                _checks.Unchecked(_rules.Number(LineRules.ProofEvidence), "acceptance.json doesn't match its schema, so its evidence can't be resolved");
+            }
+
             return;
         }
 
@@ -116,6 +121,20 @@ internal sealed partial class LineContext
             chain,
             allowPassing ? "item ids are unique and every passing item has evidence" : "item ids are unique and no item is passing yet",
             LineProblems.Chain(file, allowPassing).Select(static p => ($"acceptance.json {p.Where}", p.Message, p.Fix)));
+        if (allowPassing)
+        {
+            EvidenceRule(file);
+        }
+    }
+
+    // PKT-PRF-009: evidence inside the pack resolves to a file whose bytes still hash to the recorded sha256.
+    private void EvidenceRule(AcceptanceFile file)
+    {
+        var (failures, outside) = ProofEvidence.Check(file, _files.Present);
+        var passed = outside == 0
+            ? "every evidence ref inside the pack names a file whose bytes match its sha256"
+            : $"every evidence ref inside the pack names a file whose bytes match its sha256; {outside.ToString(System.Globalization.CultureInfo.InvariantCulture)} ref(s) point outside the pack and are left to the project proof reader";
+        _checks.Rule(_rules.Number(LineRules.ProofEvidence), passed, failures.Select(static f => ($"acceptance.json {f.Where}", f.Message, f.Fix)));
     }
 
 }

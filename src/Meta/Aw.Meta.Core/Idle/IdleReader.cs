@@ -7,17 +7,18 @@ using Aw.Meta.Core.Usage;
 namespace Aw.Meta.Core.Idle;
 
 /// <summary>
-/// Looks at each lane with an idle limit (the meta lane never): a Claude lane by its pane (an empty prompt with nothing running)
-/// and its transcript's last write, a lane running another CLI by its last hook beat, and a remote lane by the session listing,
+/// Looks at each lane with an idle limit (the meta lane never): a Claude lane by its pane (an empty prompt), its sessions record (no turn
+/// running) and its transcript's last write, a lane running another CLI by its last hook beat, and a remote lane by the session listing,
 /// or by its last message when the listing doesn't hold it.
 /// </summary>
 /// <param name="files">The lane records (which CLI a lane runs).</param>
+/// <param name="sessions">What each Claude lane is doing now.</param>
 /// <param name="transcripts">Claude Code's transcripts.</param>
 /// <param name="pane">The lanes' tmux sessions.</param>
 /// <param name="directory">The Claude sessions running on this box, with their busy or idle status.</param>
 /// <param name="messages">The inbound messages, for a remote lane's last message.</param>
 /// <param name="beats">The hook beats of the lanes that run another CLI.</param>
-public sealed class IdleReader(ILaneFiles files, IClaudeTranscripts transcripts, ILanePane pane, ISessionDirectory directory, IMessageStore messages, LaneBeats beats)
+public sealed class IdleReader(ILaneFiles files, ILaneSessions sessions, IClaudeTranscripts transcripts, ILanePane pane, ISessionDirectory directory, IMessageStore messages, LaneBeats beats)
 {
     // Only the transcript's write time is wanted; the tail itself is not read.
     private const int TailBytes = 1024;
@@ -79,14 +80,23 @@ public sealed class IdleReader(ILaneFiles files, IClaudeTranscripts transcripts,
             return new IdleReading(lane, session, IdleState.Unknown);
         }
 
-        if (!UsagePane.AtEmptyPrompt(capture.Value))
+        var turn = LaneClaude.Turn(await sessions.Read(session, cancellationToken).ConfigureAwait(false));
+        if (turn == LaneTurnState.Unreadable)
         {
-            return new IdleReading(lane, session, IdleState.Busy);
+            return new IdleReading(lane, session, IdleState.Unknown);
         }
 
+        return UsagePane.AtEmptyPrompt(capture.Value, turn)
+            ? new IdleReading(lane, session, IdleState.Idle, await LastWrite(session, recorded, cancellationToken).ConfigureAwait(false))
+            : new IdleReading(lane, session, IdleState.Busy);
+    }
+
+    // When the lane's transcript was last written; null when it can't be found or read.
+    private async ValueTask<DateTimeOffset?> LastWrite(string session, Ids.SessionId? recorded, CancellationToken cancellationToken)
+    {
         var id = (await Session(session, cancellationToken).ConfigureAwait(false))?.Session ?? recorded;
         var tail = id is { } found ? await transcripts.Tail(found, TailBytes, cancellationToken).ConfigureAwait(false) : null;
-        return new IdleReading(lane, session, IdleState.Idle, tail is { IsSuccess: true, Value: { } read } ? read.ModifiedAt : null);
+        return tail is { IsSuccess: true, Value: { } read } ? read.ModifiedAt : null;
     }
 
     // A remote lane: the listing's status when it holds the session, else only its last message is known.

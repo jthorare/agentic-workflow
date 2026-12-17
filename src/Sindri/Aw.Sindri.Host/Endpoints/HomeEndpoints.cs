@@ -77,7 +77,7 @@ internal static class HomeEndpoints
         }
 
         var filter = new HomeFilter(string.IsNullOrEmpty(project) ? null : project, named, level.Value);
-        return filter.IsEmpty ? (HomeFilter?)null : filter;
+        return filter.IsEmpty ? null : filter;
     }
 
     private static Result<HomeUrgency?> Urgency(string? urgency) => urgency switch

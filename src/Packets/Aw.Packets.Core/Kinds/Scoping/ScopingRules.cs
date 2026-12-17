@@ -23,4 +23,16 @@ public static class ScopingRules
 
     /// <summary>graph.json (the prefiltered graph the scoping Steps worked from) has schemaVersion 1, unique non-empty node ids and edges with both ends.</summary>
     public const string GraphShape = "PKT-SCP-006";
+
+    /// <summary>
+    /// scope.json (optional; a packet from before it leaves this rule unchecked) matches its schema: version 1, the tracker
+    /// source, the original export with stable unique requirement ids, its approval and digest, the amendments and the effective digest.
+    /// </summary>
+    public const string ScopeSchema = "PKT-SCP-007";
+
+    /// <summary>
+    /// scope.json's lineage holds: the original digest matches the original requirements, every amendment is approved and
+    /// numbered 1..n in order, each change names a live id (or adds a new one), and the effective digest matches the result.
+    /// </summary>
+    public const string ScopeLineage = "PKT-SCP-008";
 }

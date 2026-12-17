@@ -156,6 +156,15 @@ internal static partial class Labels
     /// <summary>The Reconnect button.</summary>
     internal const string ReviewsReconnect = "Reconnect GitHub";
 
+    /// <summary>An empty cache before a successful refresh.</summary>
+    internal const string ReviewsUnverified = "We couldn't verify the current PR list.";
+
+    /// <summary>Rows kept after a request failed.</summary>
+    internal const string ReviewsCachedRows = "These PRs may be stale.";
+
+    /// <summary>The last read and its effect on the visible rows.</summary>
+    internal static string ReviewsStaleRows(string warning) => $"{warning} {ReviewsCachedRows}";
+
     /// <summary>The Retry button.</summary>
     internal const string ReviewsRetry = "Retry";
 

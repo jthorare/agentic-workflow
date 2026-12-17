@@ -16,9 +16,9 @@ public sealed class ServicesTabTests
 
         await system.Show();
 
-        Assert.Equal(("Services (21)", "21 scheduled", true), (system.Vm.ServicesTabLabel, system.Vm.ServicesScheduled, system.Vm.ShowOverview));
-        Assert.Equal(21, system.Vm.ServiceTable.Count);
-        Assert.Equal(21, system.Vm.ServiceCard.Count);   // every service, not the first four
+        Assert.Equal(("Services (22)", "22 scheduled", true), (system.Vm.ServicesTabLabel, system.Vm.ServicesScheduled, system.Vm.ShowOverview));
+        Assert.Equal(22, system.Vm.ServiceTable.Count);
+        Assert.Equal(22, system.Vm.ServiceCard.Count);   // every service, not the first four
     }
 
     [Fact]

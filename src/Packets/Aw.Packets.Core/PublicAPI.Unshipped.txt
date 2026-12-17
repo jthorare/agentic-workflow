@@ -489,6 +489,9 @@ Aw.Packets.Core.Kinds.PacketKind.Files.init -> void
 Aw.Packets.Core.Kinds.PacketKind.IsLine.get -> bool
 Aw.Packets.Core.Kinds.PacketKind.IsManifestDriven.get -> bool
 Aw.Packets.Core.Kinds.PacketKind.Name.get -> string!
+Aw.Packets.Core.Kinds.PacketKind.OptionalFiles.get -> System.Collections.Generic.IReadOnlyList<Aw.Packets.Core.Kinds.PacketFileSpec!>!
+Aw.Packets.Core.Kinds.PacketKind.OptionalFiles.init -> void
+static Aw.Packets.Core.Kinds.Scoping.ScopingChecks.ScopeDigest(System.Collections.Generic.IEnumerable<(string! Id, string! Text)>! requirements, System.Collections.Generic.IEnumerable<string!>! exclusions) -> string!
 Aw.Packets.Core.Kinds.PacketKind.Name.init -> void
 Aw.Packets.Core.Kinds.PacketKind.PacketKind(string! Name, System.Collections.Generic.IReadOnlyList<Aw.Packets.Core.Kinds.PacketFileSpec!>! Files) -> void
 Aw.Packets.Core.Kinds.PacketKinds
@@ -934,6 +937,7 @@ const Aw.Packets.Core.Kinds.Line.LineRules.PhaseAmends = 9 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PhaseHoldout = 12 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PhaseId = 7 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PhaseSchema = 8 -> int
+const Aw.Packets.Core.Kinds.Line.LineRules.ProofEvidence = 9 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PullRequestSchema = 7 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.TasksSchema = 7 -> int
 const Aw.Packets.Core.Kinds.PacketKind.ManifestFile = "packet.json" -> string!
@@ -1356,3 +1360,5 @@ override Aw.Packets.Core.Kinds.Line.LineInspectOptions.ToString() -> string!
 static Aw.Packets.Core.Kinds.Line.LineInspectOptions.operator !=(Aw.Packets.Core.Kinds.Line.LineInspectOptions? left, Aw.Packets.Core.Kinds.Line.LineInspectOptions? right) -> bool
 static Aw.Packets.Core.Kinds.Line.LineInspectOptions.operator ==(Aw.Packets.Core.Kinds.Line.LineInspectOptions? left, Aw.Packets.Core.Kinds.Line.LineInspectOptions? right) -> bool
 const Aw.Packets.Core.Kinds.Scoping.ScopingRules.GraphShape = "PKT-SCP-006" -> string!
+const Aw.Packets.Core.Kinds.Scoping.ScopingRules.ScopeLineage = "PKT-SCP-008" -> string!
+const Aw.Packets.Core.Kinds.Scoping.ScopingRules.ScopeSchema = "PKT-SCP-007" -> string!
