@@ -290,6 +290,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
         EndedResumeText = string.Empty;
         ClearSandbox();
         (RepoWorktreeSubtitle, WorkingDirectory, DirectoryCopy) = (string.Empty, string.Empty, null);
+        DirectoryProblem = string.Empty;
         HostCanFocus = false;
         ClearHeader();
     }

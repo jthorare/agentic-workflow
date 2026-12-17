@@ -59,16 +59,23 @@
         </Border>
         <Border IsVisible="{Binding WorkingDirectory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding DirectoryName}"
                 AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="body mono" Text="{Binding WorkingDirectory}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock x:Name="SessionDirectoryPath" Classes="body mono" Text="{Binding WorkingDirectory}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
         <!-- SessionRows.cs always supplies SessionFocus.Pending (Possible=false). Catalog/PendingRows.cs declares FocusSession pending.
              No current host can focus. Require both the host capability and a runnable command before offering Focus terminal. -->
         <Button x:Name="SessionFocus" Content="{Binding FocusLabel}" IsVisible="{Binding IsFocusEnabled}" Click="OnFocusTerminal"
                 HorizontalAlignment="Left" AutomationProperties.Name="{Binding FocusLabel}" />
-        <Button x:Name="SessionDirectoryCopy" Classes="copy" HorizontalAlignment="Left" Click="OnCopyDirectory"
-                IsVisible="{Binding DirectoryCopy, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding DirectoryCopy.Announcement}">
-          <TextBlock Classes="caption" Text="{Binding DirectoryCopy.Label}" AutomationProperties.AccessibilityView="Raw" />
-        </Button>
+        <WrapPanel Orientation="Horizontal" IsVisible="{Binding WorkingDirectory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <Button x:Name="SessionDirectoryOpen" Classes="copy" Margin="0,0,8,0" Click="OnOpenDirectory" AutomationProperties.Name="Open working directory">
+            <TextBlock Classes="caption" Text="Open working directory" AutomationProperties.AccessibilityView="Raw" />
+          </Button>
+          <Button x:Name="SessionDirectoryCopy" Classes="copy" HorizontalAlignment="Left" Click="OnCopyDirectory"
+                  IsVisible="{Binding DirectoryCopy, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding DirectoryCopy.Announcement}">
+            <TextBlock Classes="caption" Text="{Binding DirectoryCopy.Label}" AutomationProperties.AccessibilityView="Raw" />
+          </Button>
+        </WrapPanel>
+        <TextBlock Classes="caption" Text="{Binding DirectoryProblem}" TextWrapping="Wrap"
+                   IsVisible="{Binding DirectoryProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <!-- The copy chips in one row (#3871), the attach command under them as text, so a person sees what goes into their terminal before copying it. -->
         <StackPanel x:Name="SessionCopyChips" Orientation="Horizontal" Spacing="8">
           <Button x:Name="SessionRefCopy" Classes="copy" Click="OnCopyRef" IsVisible="{Binding RefCopy, Converter={x:Static ObjectConverters.IsNotNull}}"

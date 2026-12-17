@@ -55,7 +55,7 @@ public sealed class AgentsSheetRepoWorktreeStatusDurationPidAndFocusSupportTests
         var title = Named<TextBlock>(sheet, "SheetSubjectText");
         var subtitle = Named<TextBlock>(sheet, "SessionRepoWorktreeSubtitle");
         Assert.True(subtitle.IsEffectivelyVisible);
-        Assert.Equal("Claude Code · Repo api · Worktree ideas", subtitle.Text);
+        Assert.Equal("Claude Code · Repo api · Worktree ideas · Branch unavailable", subtitle.Text);
         Assert.Equal("private title", title.Text);
         _ = Assert.Single(Words(sheet), word => string.Equals(word, "private title", StringComparison.Ordinal));
         Assert.DoesNotContain("mono", title.Classes, StringComparer.Ordinal);

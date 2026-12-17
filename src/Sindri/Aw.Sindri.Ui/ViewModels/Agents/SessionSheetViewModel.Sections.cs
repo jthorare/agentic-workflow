@@ -46,6 +46,17 @@ internal sealed partial class SessionSheetViewModel
     /// <summary>The directory's accessible label.</summary>
     public string DirectoryName => Labels.SheetWorkingDirectory + ": " + WorkingDirectory;
 
+    /// <summary>The outcome of asking the desktop to open this folder.</summary>
+    public string DirectoryProblem { get; private set => Set(ref field, value); } = string.Empty;
+
+    internal void DirectoryOpened(string path, bool opened)
+    {
+        if (string.Equals(WorkingDirectory, path, StringComparison.Ordinal))
+        {
+            DirectoryProblem = opened ? string.Empty : "Couldn’t open this folder. Check that it still exists on this computer.";
+        }
+    }
+
     /// <summary>Copies the working directory when it is known.</summary>
     public CopyAction? DirectoryCopy { get; private set => Set(ref field, value); }
 
@@ -61,7 +72,13 @@ internal sealed partial class SessionSheetViewModel
             string.Equals(Heading, view.Session.ProviderLabel, StringComparison.Ordinal) ? null : view.Session.ProviderLabel,
             string.IsNullOrWhiteSpace(repo) ? null : Labels.ItemRepo + " " + repo,
             string.IsNullOrWhiteSpace(worktree) ? null : Labels.SheetWorktree + " " + SessionPresentation.Folder(worktree),
+            string.IsNullOrWhiteSpace(worktree) ? null : "Branch unavailable",
         }.Where(p => p is not null));
+        if (!string.Equals(WorkingDirectory, view.Cwd, StringComparison.Ordinal))
+        {
+            DirectoryProblem = string.Empty;
+        }
+
         WorkingDirectory = view.Cwd ?? string.Empty;
         OnChanged(nameof(DirectoryName));
         const string label = "Copy working directory";
