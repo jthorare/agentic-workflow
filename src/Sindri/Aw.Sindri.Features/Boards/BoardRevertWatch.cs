@@ -79,6 +79,7 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
             return all.Error;
         }
 
+        // why: the filter keeps only links that have both a target and a source, and the compiler does not carry that into the Select
         var pairs = all.Value.Where(static l => l.Change == BoardCardChange.Linked && l.Target is not null && l.From?.StartsWith(FromPrefix, StringComparison.Ordinal) == true)
             .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..])).Distinct().ToList();
         if (pairs.Count == 0)
