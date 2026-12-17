@@ -19,6 +19,8 @@ internal sealed class BoardCardViewModel : ObservableObject
 
     private readonly BoardCardPorts _ports;
     private BoardPrStatusView? _pr;
+    private bool _focusingRex;
+    private bool _openingLink;
 
     /// <summary>A stored card.</summary>
     /// <param name="card">The card as served.</param>
@@ -175,36 +177,52 @@ internal sealed class BoardCardViewModel : ObservableObject
     internal void Update(BoardPrOnlyCardView card) =>
         Draw(card.Pr, card.Column, card.Pr.Title, (card.Sessions?.Count ?? 0, card.Worktrees?.Count ?? 0), card.RexBlocks);
 
-    /// <summary>Open in Rex: asks Sindri to focus the card's Rex block. A refusal shows as the card's note.</summary>
+    /// <summary>Open in Rex: asks Sindri to focus the card's Rex block. A refusal shows as the card's note; a second call before the answer does nothing.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when Sindri answered.</returns>
     internal async Task OpenInRex(CancellationToken cancellationToken)
     {
-        if (RexBlock is not { } block)
+        if (_focusingRex || RexBlock is not { } block)
         {
             return;
         }
 
-        NoteText = string.Empty;
-        if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
+        _focusingRex = true;
+        try
         {
-            NoteText = Labels.BoardRexFailed(failed);
+            NoteText = string.Empty;
+            if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
+            {
+                NoteText = Labels.BoardRexFailed(failed);
+            }
+        }
+        finally
+        {
+            _focusingRex = false;
         }
     }
 
-    /// <summary>The popover's link button: opens the PR in the browser, only when its link is https.</summary>
+    /// <summary>The popover's link button: opens the PR in the browser, only when its link is https; a second call before the answer does nothing.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>True when the system took the link.</returns>
     internal async Task<bool> OpenLink(CancellationToken cancellationToken)
     {
-        if (Link is not { } link)
+        if (_openingLink || Link is not { } link)
         {
             return false;
         }
 
-        var opened = await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true);
-        NoteText = opened ? string.Empty : Labels.BoardLinkRefused;
-        return opened;
+        _openingLink = true;
+        try
+        {
+            var opened = await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true);
+            NoteText = opened ? string.Empty : Labels.BoardLinkRefused;
+            return opened;
+        }
+        finally
+        {
+            _openingLink = false;
+        }
     }
 
     private void Draw(BoardPrStatusView? pr, string column, string title, (int Sessions, int Worktrees) work, IReadOnlyList<string>? rexBlocks)
