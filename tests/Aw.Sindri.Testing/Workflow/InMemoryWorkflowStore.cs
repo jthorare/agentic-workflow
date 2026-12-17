@@ -113,6 +113,7 @@ public sealed class InMemoryWorkflowStore(TimeProvider clock) : IWorkflowStore
 
     private ValueTask<Result<WorkflowRecord>> Pin(WorkflowId id, int revision, bool firstOnly, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
             if (!_workflows.TryGetValue(id, out var entry) || revision < 1 || revision > entry.Revisions.Count)
