@@ -16,6 +16,11 @@ public interface IWorktreeInspector
     /// <returns>True when it is inside.</returns>
     public bool IsContained(string root, string path);
 
+    /// <summary>Whether the folder of a tracked worktree is still there. One look at the disk and no git call, so a create can ask it for every record.</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <returns>True when the folder exists; false when it is gone or can't be seen.</returns>
+    public bool FolderExists(string path);
+
     /// <summary>What the worktree is like now.</summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>

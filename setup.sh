@@ -7,7 +7,7 @@
 #   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
 #   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
 #   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher (opt-in)
-#   ./setup.sh [--providers ...] --with-fleet    # also install the aw:fleet session-state hook for Sindri's session collector (opt-in)
+#   ./setup.sh [--providers ...] --no-fleet      # skip the aw:fleet session-state hook (default-on for claude, codex, cursor and antigravity; --with-fleet is accepted and does nothing)
 #   ./setup.sh [--providers ...] --no-tldraw     # skip the tldraw offline app (the canvas agents draw diagrams on)
 #   ./setup.sh [--providers ...] --no-clove      # skip installing clove (copy-on-write git worktrees)
 #   ./setup.sh [--providers ...] --with-warp-layout  # macOS: also install the Warp window layout (Control-Option-1 through 0; opt-in, edits ~/.zshrc)
@@ -155,7 +155,7 @@ PROVIDERS_ARG=""
 AW_DRY_RUN=0
 WITH_SINDRI=0
 WITH_META=0
-WITH_FLEET=0
+WITH_FLEET=1
 WITH_MODS=0
 WITH_TLDRAW=1
 WITH_CLOVE=1
@@ -174,6 +174,7 @@ while [ $# -gt 0 ]; do
     --with-meta) WITH_META=1; shift ;;
     --no-onyx) shift ;;
     --with-fleet) WITH_FLEET=1; shift ;;
+    --no-fleet) WITH_FLEET=0; shift ;;
     --with-mods) WITH_MODS=1; shift ;;
     --no-tldraw) WITH_TLDRAW=0; shift ;;
     --no-clove) WITH_CLOVE=0; shift ;;
@@ -223,7 +224,7 @@ for _p in $PROVIDERS; do
   "${_p}_detect" || echo "WARN: --providers includes $_p but its CLI is not on PATH; installing files anyway"
 done
 export AW_PROVIDERS="$PROVIDERS"
-# The opt-in lever scripts (install-meta, install-fleet, install-headroom) take --provider claude|codex|cursor only; Antigravity
+# The opt-in lever scripts (install-meta, install-headroom) take --provider claude|codex|cursor only; Antigravity
 # gets a skip line from each step below instead.
 LEVER_PROVIDERS="$(echo $(for _p in $PROVIDERS; do [ "$_p" = antigravity ] || echo "$_p"; done))"
 aw_lever_skip_note() { case " $PROVIDERS " in *" antigravity "*) echo "  $1: skipped for antigravity (not mapped yet)" ;; esac; }
@@ -609,12 +610,11 @@ if [ "$WITH_META" = "1" ]; then
   aw_lever_skip_note meta
 fi
 
-# --- Session state hook (opt-in: ./setup.sh --with-fleet): the aw:fleet hook writes one small state file per session
-# (running, asking, idle, ended; never a prompt or tool input) for Sindri's session collector. Per provider, after the provider
-# install, since its entries merge into the settings that install copies from the template. ---
+# --- Session state hook (default-on, all four providers; skip with --no-fleet): the aw:fleet hook writes one small state file per session
+# (running, asking, idle, ended; never a prompt or tool input) for Sindri's session collector, with REX_BLOCK and AW_META_* from the
+# agent's environment. Per provider, after the provider install, since its entries merge into the settings that install copies from the template. ---
 if [ "$WITH_FLEET" = "1" ]; then
-  aw_lever_skip_note fleet
-  for _p in $LEVER_PROVIDERS; do
+  for _p in $PROVIDERS; do
     if aw_dry; then
       echo "  [dry-run] would run scripts/install-fleet.sh --provider $_p"
     else

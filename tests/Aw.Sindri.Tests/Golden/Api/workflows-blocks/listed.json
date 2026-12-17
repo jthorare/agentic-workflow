@@ -418,7 +418,7 @@
             "out"
           ],
           "exampleConfig": {
-            "cardId": "{{start.payload.cardId}}"
+            "cardId": "{{trigger.payload.cardId}}"
           },
           "exampleSpec": {
             "version": 1,
@@ -433,7 +433,7 @@
                 "id": "card",
                 "type": "board_card",
                 "config": {
-                  "cardId": "{{start.payload.cardId}}"
+                  "cardId": "{{trigger.payload.cardId}}"
                 }
               }
             ],

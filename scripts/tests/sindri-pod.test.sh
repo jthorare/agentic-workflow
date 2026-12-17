@@ -432,11 +432,12 @@ check "wait: the default is 40 attempts 15 s apart (10 minutes)" "$(printf '%s' 
 # --- no process of this run is left: each carries this run's STOP path in its environment (an orphan reparented to
 # systemd keeps it); the loops are bounded, so give them a moment to end on their own, then fail on any that remain
 left() {   # runs in this shell (no subshell of its own to find), results in $WORK/left
-  local d p
+  local d p vars
   : > "$WORK/left"
   for d in /proc/[0-9]*; do
     p="${d#/proc/}"; [ "$p" != "$$" ] || continue
-    tr '\0' '\n' < "$d/environ" 2>/dev/null | grep -qx "STOP=$STOP" && echo "$p" >> "$WORK/left"
+    vars="$(tr '\0' '\n' < "$d/environ" 2>/dev/null)" || continue   # gone, or another user's
+    grep -qx "STOP=$STOP" <<< "$vars" && echo "$p" >> "$WORK/left"
   done
 }
 touch "$STOP"
