@@ -30,6 +30,8 @@ WORK="$(mktemp -d)"
 WORK="$(cd "$WORK" && pwd -P)"
 trap 'find "$WORK" -delete 2> /dev/null; exit $fail' EXIT
 unset AW_WORKTREE_KEPT_SOFT
+# A box with no `timeout` (macOS): the command is not found, exit 127.
+timeout() { echo "timeout: command not found" >&2; return 127; }
 
 # --- the scratch repo: main checkout $WORK/repo, one linked worktree $WORK/wt ---
 g() { git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
