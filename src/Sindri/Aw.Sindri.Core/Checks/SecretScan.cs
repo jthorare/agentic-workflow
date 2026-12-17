@@ -4,14 +4,14 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Core.Checks;
 
 /// <summary>
-/// The staged secret scan (SND-SCRUB-002): a line the scrubber would change holds a secret. A hit names the file and line, never the match. A file is binary when one of its added lines holds a NUL byte;
+/// The secret scan of staged lines (SND-SCRUB-002) and of pushed commits (SND-SCRUB-007): a line the scrubber would change holds a secret. A hit names the file and line, never the match. A file is binary when one of its added lines holds a NUL byte;
 /// its lines go through the fixed-prefix rules only, so byte noise that reads like a URL with a password doesn't refuse a font or an image. What git or .gitattributes calls the file plays no part: a
 /// plain-text file marked 'binary' gets every rule.
 /// </summary>
 public static class SecretScan
 {
     /// <summary>The findings for the lines that hold a secret.</summary>
-    /// <param name="rule">The rule id to report (SND-SCRUB-002).</param>
+    /// <param name="rule">The rule id to report (SND-SCRUB-002 or SND-SCRUB-007).</param>
     /// <param name="lines">The lines the branch added.</param>
     /// <param name="finder">Recognises secrets (Aw.Redaction's patterns) and names the rule and value of each hit.</param>
     /// <returns>One finding per line with a secret.</returns>

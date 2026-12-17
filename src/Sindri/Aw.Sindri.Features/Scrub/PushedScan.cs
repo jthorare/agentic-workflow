@@ -1,20 +1,100 @@
+using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Features.Scrub;
 
-/// <summary>The scan of 'scrub --pushed' (issue 5377). Red: it answers that nothing was found without looking.</summary>
+/// <summary>
+/// The scan of 'scrub --pushed' (issue 5377): each commit the remote does not have, on its own, because a secret added in one commit and removed in the next still reaches the remote. It fails closed: a commit
+/// it can't list or read in full is SND-SCRUB-008, never a pass.
+/// </summary>
 /// <param name="commits">The commits the remote does not have.</param>
 /// <param name="diff">The lines a commit added.</param>
 /// <param name="finder">Names the rule and value of each secret on a line.</param>
 /// <param name="scrubber">Takes a secret out of a file name.</param>
 internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, ISecretFinder finder, ITextScrubber scrubber)
 {
-    internal ValueTask<Result<ScrubResponse>> Run(string? repo, IReadOnlyList<string> pushed, CancellationToken cancellationToken)
+    // Git knows the empty tree in every repository, so a root commit's whole content counts as added.
+    private const string EmptyTreeSha1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    private const string EmptyTreeSha256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
+
+    internal async ValueTask<Result<ScrubResponse>> Run(string? repo, IReadOnlyList<string> pushed, CancellationToken cancellationToken)
     {
-        _ = (commits, diff, finder, scrubber, repo, pushed, cancellationToken);
-        return ValueTask.FromResult(Results.Success(new ScrubResponse("No secrets in the pushed commits.\n")));
+        var folder = repo ?? ".";
+        var outgoing = await Outgoing(folder, pushed, cancellationToken).ConfigureAwait(false);
+        if (outgoing.IsError)
+        {
+            return outgoing.Error;
+        }
+
+        List<string> found = [];
+        foreach (var commit in outgoing.Value)
+        {
+            var added = await OwnLines(folder, commit, cancellationToken).ConfigureAwait(false);
+            if (added.IsError)
+            {
+                return SindriErrors.ScrubPushUnreadable.With($"commit {Short(commit)} can't be scanned: {scrubber.Scrub(added.Error.Message)}");
+            }
+
+            found.AddRange(SecretScan.Findings(SindriErrors.ScrubPushedSecrets.Code, added.Value, finder)
+                .Select(f => string.Create(CultureInfo.InvariantCulture, $"{Short(commit)} {scrubber.Scrub(f.Path ?? string.Empty)}:{f.Line}")));
+        }
+
+        return found.Count == 0
+            ? new ScrubResponse("No secrets in the pushed commits.\n")
+            : SindriErrors.ScrubPushedSecrets.With($"refused: {found.Count} likely secret(s) in the commits this push would send. Take each one out of the commit's history (rewrite the commit that added it: a later commit that deletes it still sends it) and rotate it:\n{string.Join('\n', found)}");
     }
+
+    // The commits of every pushed ref, each once.
+    private async ValueTask<Result<IReadOnlyList<OutgoingCommit>>> Outgoing(string folder, IReadOnlyList<string> pushed, CancellationToken cancellationToken)
+    {
+        Dictionary<string, OutgoingCommit> all = new(StringComparer.Ordinal);
+        foreach (var text in pushed)
+        {
+            if (PushedRef.Parse(text) is not { } reference)
+            {
+                return SindriErrors.ScrubPushUnreadable.With("a pushed ref is not <sha> or <sha>:<remote sha> with full commit ids");
+            }
+
+            var missing = await commits.NotOnRemote(folder, reference.Sha, reference.RemoteSha, cancellationToken).ConfigureAwait(false);
+            if (missing.IsError)
+            {
+                return missing.Error;
+            }
+
+            foreach (var commit in missing.Value)
+            {
+                _ = all.TryAdd(commit.Sha, commit);
+            }
+        }
+
+        return Results.Success<IReadOnlyList<OutgoingCommit>>([.. all.Values]);
+    }
+
+    // The lines that are new against every parent: what a merge brings in from a parent belongs to that parent's commits, which are scanned themselves or are on the remote already.
+    private async ValueTask<Result<IReadOnlyList<AddedLine>>> OwnLines(string folder, OutgoingCommit commit, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> against = commit.Parents.Count == 0 ? [commit.Sha.Length == EmptyTreeSha256.Length ? EmptyTreeSha256 : EmptyTreeSha1] : commit.Parents;
+        IReadOnlyList<AddedLine>? own = null;
+        foreach (var parent in against)
+        {
+            var added = await diff.AddedLines(folder, parent, commit.Sha, cancellationToken).ConfigureAwait(false);
+            if (added.IsError)
+            {
+                return added.Error;
+            }
+
+            var places = added.Value.Select(static l => (l.Path, l.Line)).ToHashSet();
+            own = own is null
+                ? [.. added.Value.Select(static l => new AddedLine(l.Path, l.Line, l.Text))]
+                : [.. own.Where(l => places.Contains((l.Path, l.Line)))];
+        }
+
+        return Results.Success(own ?? []);
+    }
+
+    private static string Short(OutgoingCommit commit) => commit.Sha[..12];
 }

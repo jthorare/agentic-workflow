@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Infrastructure.Workflow;
 
-/// <summary><see cref="IDiffContent"/> through git: the committed change from one commit to another, without rename detection so a moved file's lines count as added.</summary>
+/// <summary><see cref="IDiffContent"/> through git: the committed change from one commit to another, without rename detection so a moved file's lines count as added, and without replace refs, so the added lines are those of the commit a push sends.</summary>
 internal sealed class GitDiffContent : IDiffContent
 {
     public async ValueTask<Result<IReadOnlyList<(string Path, int Line, string Text)>>> AddedLines(string worktree, string baseCommit, string head, CancellationToken cancellationToken)
@@ -12,7 +12,7 @@ internal sealed class GitDiffContent : IDiffContent
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(baseCommit);
         ArgumentNullException.ThrowIfNull(head);
-        var run = await GitProcess.Run(worktree, DiffAddedLines.GitArgs("--end-of-options", baseCommit, head, "--"), cancellationToken).ConfigureAwait(false);
+        var run = await GitProcess.Run(worktree, ["--no-replace-objects", .. DiffAddedLines.GitArgs("--end-of-options", baseCommit, head, "--")], cancellationToken).ConfigureAwait(false);
         return run.Exit == 0
             ? DiffAddedLines.Parse(run.Output, WorkflowErrors.EffectFailed)
             : WorkflowErrors.EffectFailed.With($"git diff {baseCommit} {head} failed in {worktree}: {run.Error.Trim()}");
