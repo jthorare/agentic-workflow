@@ -17,6 +17,7 @@ ok() { passes=$((passes + 1)); }
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 same() { if [ "$2" = "$3" ]; then ok; else bad "$1: got '$2', want '$3'"; fi; } # name, got, want
 holds() { if grep -qF -- "$3" <<< "$2"; then ok; else bad "$1: '$3' not in: $2"; fi; } # name, text, fixed string
+need() { if [ "$2" != "$3" ]; then bad "setup, $1: got '$2', want '$3'"; fi; } # like same, for the setup of a row: not counted
 doc_has() { if grep -qF -- "$3" "$SKILLS/$2"; then ok; else bad "$1: '$3' not in $2"; fi; } # name, file, fixed string
 if ! command -v jq > /dev/null 2>&1; then echo "SKIP: gate-reopen.sh rows (no jq on PATH)"; exit 0; fi
 
@@ -30,6 +31,15 @@ sha() { git rev-parse "${1:-HEAD}"; }
 decide() { bash "$GR" "$1" "$2" 2>&1 | awk -F'\t' -v id="$3" '$1 == id { print $2 }'; } # file, head, id
 why() { bash "$GR" "$1" "$2" 2>&1 | awk -F'\t' -v id="$3" '$1 == id { print $3 }'; }
 
+# The entry as /review Step 8 leaves it after a reopen. The fields that go are read out of SKILL.md, so a text that also
+# clears `fix_commit` or `addressed_at` turns the rows below red.
+reopened() { # review file: prints the first entry
+  local gone
+  gone="$(sed -n '/^   - `reopen`: /,/takes it up again/p' "$SKILLS/review/SKILL.md" | sed 's/takes it up again.*//' | grep -oE '`[a-z_]+(: null)?`' | tr -d '`' | sed 's/: null//' | grep -vx reopen || true)"
+  jq -c --arg gone "$gone" '.reviewers[0].issues[0] | reduce ($gone | split("\n")[]) as $f (.; del(.[$f])) | .addressed = false' "$1"
+}
+
+tab="$(printf '\t')"
 # --- the six steps of the review ------------------------------------------------------------------------------------
 new_repo walk
 R="$T/walk-aw/reviews"; mkdir -p "$R/77-evidence"
@@ -44,30 +54,48 @@ id=csv-no-changed-path-run
 printf 'new, quoted\n' > src/csv.js; commit "fix: csv"
 F="$(sha)"
 printf '$ node src/csv.js\n"a,b"\n' > "$R/77-evidence/$id.md"
-same "walk 1: gate-close closes the fix" "$(bash "$SKILLS/addressReview/scripts/gate-close.sh" --gate proof --status fixed --evidence "$R/77-evidence/$id.md" | sed -n 1p)" "decision=close"
+need "walk 1: gate-close closes the fix" "$(bash "$SKILLS/addressReview/scripts/gate-close.sh" --gate proof --status fixed --evidence "$R/77-evidence/$id.md" | sed -n 1p)" "decision=close"
 jq -n --arg h1 "$H1" --arg f "$F" --arg d "$(sed -n 's/^diff_id=//p' <<< "$d1")" --arg id "$id" --arg e "$R/77-evidence/$id.md" '
   {commit_sha: $h1, last_reviewed_sha: $h1, reviewed_diff_id: $d, reviewers: [{agent: "proof-and-performance", issues: [
     {id: $id, gate: "proof", path: "src/csv.js", line: 1, addressed: true, outcome: "fixed", fix_commit: $f, closed_head_sha: $f, evidence: $e}]}]}' > "$R/77.json"
 # Step 2: the next review's diff holds the fix commit and nothing else.
 d2="$(bash "$HERE/prepare-diff.sh" --base-ref main --head "$F" --pr 77 --out "$R" --prev-sha "$H1" --prev-diff-id "$(jq -r .reviewed_diff_id "$R/77.json")")"
-holds "walk 2: the second review is incremental" "$d2" "mode=incremental"
-holds "walk 2: its file list names the fixed path" "$(cat "$R/77-files.txt")" "src/csv.js"
+need "walk 2: the second review is incremental" "$(sed -n 1p <<< "$d2")" "mode=incremental"
+need "walk 2: its file list names the fixed path" "$(cat "$R/77-files.txt")" "M${tab}src/csv.js"
 # Steps 3 and 4: the lens reads that the code is unchanged and where the evidence is, and Step 8 keeps the close.
 line="$(bash "$GR" --lines "$R/77.json" "$F" 2>&1 || true)"
 holds "walk 3: the CLOSED_GATE line names the finding" "$line" "- CLOSED_GATE $id src/csv.js — proof gate, closed as fixed on this PR"
 holds "walk 3: the CLOSED_GATE line names the evidence file" "$line" "evidence: $R/77-evidence/$id.md"
 holds "walk 3: the CLOSED_GATE line says keep" "$line" "; keep: "
 same "walk 4: the fix commit does not reopen its own finding" "$(decide "$R/77.json" "$F" "$id")" keep
+jq '.reviewers[].issues[].path = null' "$R/77.json" > "$R/77-nopath.json"
+same "walk 4: nor with path null" "$(decide "$R/77-nopath.json" "$F" "$id")" keep
+# The same review in full mode: the last reviewed head is not in the clone, so the whole PR is the diff.
+gone=1234567890123456789012345678901234567890
+d2="$(bash "$HERE/prepare-diff.sh" --base-ref main --head "$F" --pr 77 --out "$R" --prev-sha "$gone" --prev-diff-id other)"
+need "walk 4: this review is full" "$(sed -n 1p <<< "$d2")" "mode=full"
+for f in 77 77-nopath; do
+  jq --arg g "$gone" '.last_reviewed_sha = $g | .commit_sha = $g' "$R/$f.json" > "$R/full.json"
+  same "walk 4: full mode keeps the close ($f)" "$(decide "$R/full.json" "$F" "$id")" keep
+  jq 'del(.reviewers[].issues[].closed_head_sha)' "$R/$f.json" > "$R/old.json"
+  same "walk 4: an old file with no closed_head_sha keeps the close ($f)" "$(decide "$R/old.json" "$F" "$id")" keep
+done
 # A commit that leaves the path alone keeps it closed, and a real change to the path reopens it.
-printf 'other\n' > src/other.js; commit "other file"
+printf 'other\n' > src/other.js; commit "other file"; O="$(sha)"
 same "walk 5: another file's commit keeps it closed" "$(decide "$R/77.json" "$(sha)" "$id")" keep
 printf 'new, quoted, streamed\n' > src/csv.js; commit "change the path again"
 same "walk 6: a later change to the path reopens it" "$(decide "$R/77.json" "$(sha)" "$id")" reopen
 holds "walk 6: the line says reopen" "$(bash "$GR" --lines "$R/77.json" "$(sha)" 2>&1 || true)" "; reopen: "
-# After the reopen the implementer only reruns the path. Step 7.1 finds the kept fix_commit, and the new close holds.
-same "walk 7: the kept fix_commit is on the branch" "$(git merge-base --is-ancestor "$F" HEAD && echo yes)" yes
-jq --arg h "$(sha)" '.reviewers[].issues[].closed_head_sha = $h' "$R/77.json" > "$R/78.json"
-same "walk 7: closed again at the new head, it stays closed" "$(decide "$R/78.json" "$(sha)" "$id")" keep
+same "walk 6: with path null a later source change reopens it" "$(decide "$R/77-nopath.json" "$O" "$id")" reopen
+# After the reopen the implementer only reruns the path, so there is nothing to commit. Step 7.1 check 1 needs the
+# fix_commit of the reopened entry. Then the item closes as `fixed` again, and that close holds too.
+for f in 77 77-nopath; do
+  fix="$(reopened "$R/$f.json" | jq -r '.fix_commit // empty')"
+  same "walk 7: check 1 finds the fix of the reopened entry ($f)" "$(git merge-base --is-ancestor "${fix:-none}" HEAD 2> /dev/null && echo yes)" yes
+  same "walk 7: the reopened entry holds no old close ($f)" "$(reopened "$R/$f.json" | jq -r '[.closed_head_sha, .outcome, .evidence] | map(. // "-") | join(" ")')" "- - -"
+  jq --arg h "$(sha)" '.reviewers[].issues[].closed_head_sha = $h' "$R/$f.json" > "$R/78.json"
+  same "walk 7: closed again at the new head, it stays closed ($f)" "$(decide "$R/78.json" "$(sha)" "$id")" keep
+done
 
 # --- paths, outcomes, and what a finding compares with ----------------------------------------------------------------
 new_repo cmp
@@ -136,7 +164,6 @@ one src/i "" "" rejected ""
 same "old entry: with no sha at all it reopens" "$(decide "$J" "$C4" g)" reopen
 
 # --- a sha this clone does not hold -----------------------------------------------------------------------------------
-gone=1234567890123456789012345678901234567890
 one src/i "$gone" "" fixed ""
 same "a missing sha is never read as unchanged" "$(decide "$J" "$C4" g)" reopen
 holds "a missing sha is named in the reason" "$(why "$J" "$C4" g)" "closed_head_sha 1234567890 is not in this clone"
@@ -164,8 +191,10 @@ one src/a.js "$OLD" "$OLD" fixed ""
 same "after a rebase with the same code it stays closed" "$(decide "$J" "$(sha)" g)" keep
 # /addressReview Step 7.1 for a finding that reopens later: the saved fix_commit is off the branch, and a local finding
 # has no comment date. The kept addressed_at (here 2099-01-01) finds the rebased fix.
-same "after a rebase the old fix_commit is off the branch" "$(git merge-base --is-ancestor "$OLD" HEAD || echo off)" off
-same "the kept addressed_at finds the rebased fix" "$(git log -1 --format=%H --since=2099-01-01T00:00:00Z HEAD -- src/a.js)" "$(sha)"
+need "after a rebase the old fix_commit is off the branch" "$(git merge-base --is-ancestor "$OLD" HEAD || echo off)" off
+jq '.reviewers[].issues[].addressed_at = "2099-01-01T00:00:00Z"' "$J" > "$J.at"
+at="$(reopened "$J.at" | jq -r '.addressed_at // empty')"
+same "the kept addressed_at finds the rebased fix" "$(git log -1 --format=%H --since="${at:-2100-01-01T00:00:00Z}" HEAD -- src/a.js)" "$(sha)"
 
 # --- output and usage -------------------------------------------------------------------------------------------------
 cat > "$J" <<'JSON'
@@ -194,6 +223,14 @@ doc_has "/review keeps fix_commit on a reopen" review/SKILL.md 'Keep `fix_commit
 doc_has "/addressReview saves the head of the close" addressReview/SKILL.md '`closed_head_sha`'
 doc_has "/addressReview finds a rebased fix by addressed_at" addressReview/SKILL.md "for a gate item that reopened, the entry's \`addressed_at\`"
 doc_has "the review file names the field" _shared/review-file.md '| `closed_head_sha` |'
+# One rule in every file (#5327 round 2): the old ones said "changed since the last review" and "only rejected or n/a".
+doc_lacks() { if grep -qF -- "$3" "$SKILLS/$2"; then bad "$1: '$3' still in $2"; else ok; fi; } # name, file, fixed string
+doc_lacks "the review file's outcome row holds for fixed too" _shared/review-file.md 'closed `rejected` or `n/a` is not raised again'
+doc_has "the review file's re-run list names the reopen" _shared/review-file.md 'A closed gate finding is the exception'
+doc_has "the gates doc says what an old file starts at" _shared/review-proof-gates.md '**An entry with no `closed_head_sha`**'
+for f in review/lenses/proof-and-performance.md review/reviewer-prompt.md review/verifier-prompt.md review/SKILL.md _shared/review-proof-gates.md; do
+  if grep -qE 'unless this diff changed|only when this diff changed|diff did not change the path|changed since the last' <<< "$(tr '\n' ' ' < "$SKILLS/$f" | tr -s ' ')"; then bad "$f still goes by the diff of this review"; else ok; fi
+done
 for f in review/lenses/proof-and-performance.md review/reviewer-prompt.md review/verifier-prompt.md; do
   doc_has "the lens text reads the decision off the line" "$f" '`reopen:`'
 done
