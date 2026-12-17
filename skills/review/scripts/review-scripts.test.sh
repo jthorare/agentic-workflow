@@ -634,6 +634,16 @@ if [ "$got" = "16:s10 40:s20" ]; then ok; else bad "diff map, two inserts, run 1
 nofrom="$(fid_map map2a "" "$B" "s10=x@10 s20=x@20" "16 40")"
 got="$(fid_map map2a 0123456789abcdef0123456789abcdef01234567 "$B" "s10=x@10 s20=x@20" "16 40")"
 if [ "$got" = "$nofrom" ]; then ok; else bad "diff map, unknown --from: got '$got', want the vote's '$nofrom'"; fi
+# The vote, with an addressed finding flagged again on its own line (#5173, round 1 of #5299). The saved commit is not
+# in the clone, as after a force push, and a.sh didn't change. Each finding keeps the id of the entry on its line.
+# An open entry far away, or 3 lines away, took the finding with a shift that moved the addressed entry off its line.
+lost=0123456789abcdef0123456789abcdef01234567
+got="$(fid_map addr3 "$lost" HEAD "s23=x@23 s60=x@60 --addressed s23" "23")"
+if [ "$got" = "23:s23" ]; then ok; else bad "vote, addressed s23 flagged on its line, open s60 far away, run 23: got '$got', want '23:s23'"; fi
+got="$(fid_map addr3 "$lost" HEAD "s20=x@20 s23=x@23 --addressed s20" "20 21")"
+if [ "$got" = "20:s20 21:s23" ]; then ok; else bad "vote, addressed s20 flagged on its line, open s23 below, run 20 21: got '$got', want '20:s20 21:s23'"; fi
+got="$(fid_map addr3 "$lost" HEAD "s20=x@20 s23=x@23 --addressed s23" "21 23")"
+if [ "$got" = "21:s20 23:s23" ]; then ok; else bad "vote, addressed s23 flagged on its line, open s20 above, run 21 23: got '$got', want '21:s20 23:s23'"; fi
 # Case 2b: line 12 changed and 15 lines added after line 5. Saved 4 stays, 10 moves to 25 and 25 to 40.
 read -r A B <<<"$(map_repo map2b 30 'NR == 12 { print "l12 changed"; next } { print } NR == 5 { for (i = 1; i <= 15; i++) print "a" i }')"
 got="$(fid_map map2b "$A" "$B" "s4=x@4 s10=x@10 s25=x@25" "4 25 40")"
