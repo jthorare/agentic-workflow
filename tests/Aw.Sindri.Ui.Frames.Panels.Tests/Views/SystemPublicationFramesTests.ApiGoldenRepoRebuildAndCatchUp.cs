@@ -17,7 +17,9 @@ public sealed partial class SystemPublicationFramesTests
     {
         SeedRepoAndSessions(dated: true);
         var status = RouteAnswer.Api("status", "code-index-stale");
-        Server.Current = AwJson.Deserialize<StatusView>(Encoding.UTF8.GetBytes(status.Body), SindriApiClient.Json).Value;
+        var served = AwJson.Deserialize<StatusView>(Encoding.UTF8.GetBytes(status.Body), SindriApiClient.Json).Value;
+        // Manual refresh accepts only the process epoch checked by the shell's ping. The golden and fake have different epochs.
+        Server.Current = served with { Epoch = Server.Pong.Epoch };
         Server.CodeIndexStatusAnswer = RouteAnswer.Api("code-index-status", "stale-repo");
         var (window, shell) = await Connected(s => s.Health.ContextMap.IsVisible, width, 1000);
         shell.GoTo(PageId.System);
