@@ -242,6 +242,12 @@ printf '3\t0\tsrc/Billing/Invoice.cs\n3\t0\tSRC/AUTH/Login.CS\n' > "$G/uc.stat"
 g9="$(bash "$HERE/size-gate.sh" --diffstat "$G/uc.stat" --patch "$G/uc.patch")"
 expect "upper-case billing and auth paths are risky" "$g9" "risky=true"
 expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=auth,money"
+# The case-blind match ends with its path (#5343). Left on, it would read src/TESTS/ as a test folder and README.MD as a doc:
+# source_lines=1.
+printf '1\t0\tsrc/Payments/a.cs\n1\t0\tsrc/TESTS/b.cs\n1\t0\tREADME.MD\n' > "$G/nc.stat"
+{ hunk src/Payments/a.cs 1; hunk src/TESTS/b.cs 1; hunk README.MD 1; } > "$G/nc.patch"
+g10="$(bash "$HERE/size-gate.sh" --diffstat "$G/nc.stat" --patch "$G/nc.patch")"
+expect "the test and doc path rules stay case-sensitive after a risky path" "$g10" "source_lines=3"
 
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
 new_repo cr
