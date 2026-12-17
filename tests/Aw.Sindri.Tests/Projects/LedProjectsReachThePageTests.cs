@@ -33,7 +33,9 @@ public sealed class LedProjectsReachThePageTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private ProjectPageReader Reader() => new(_h.Views.Views, new ContextProjectFacts(_h.Slice.Profiles, _h.Slice.Callers, EngineProxy.Of(_context)), _h.Slice.Profiles, FakeContextEngine.Instance, _h.Slice.Clock, new FakeProjectTruthFacts());
+    private ContextProjectFacts Facts() => new(_h.Slice.Profiles, _h.Slice.Callers, EngineProxy.Of(_context));
+
+    private ProjectPageReader Reader() => new(_h.Views.Views, Facts(), _h.Slice.Profiles, FakeContextEngine.Instance, _h.Slice.Clock, new FakeProjectTruthFacts());
 
     private async Task ApproveProfile() => _ = await _h.Slice.Profiles.Save(SliceHarness.Profile(), Token);
 
@@ -55,7 +57,7 @@ public sealed class LedProjectsReachThePageTests
         await ApproveProfile();
         using var entered = _h.Human();
 
-        var result = await new GetProjectService(Reader(), _h.Views.Views, _h.Views.Progress, _h.Slice.Callers).Handle(new GetProjectRequest(LedKey), Token);
+        var result = await new GetProjectService(Reader(), _h.Views.Views, _h.Views.Progress, _h.Slice.Callers, Facts()).Handle(new GetProjectRequest(LedKey), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal((LedKey, false), (result.Value.Project.Key, result.Value.Hidden));
@@ -70,7 +72,7 @@ public sealed class LedProjectsReachThePageTests
 
         var hide = await _h.Hide().Handle(new HideProjectRequest(LedKey, Hidden: true, Version: 0), Token);
         await _h.SeedHidden(version: 1, hidden: true);
-        var read = await new GetProjectService(Reader(), _h.Views.Views, _h.Views.Progress, _h.Slice.Callers).Handle(new GetProjectRequest(LedKey), Token);
+        var read = await new GetProjectService(Reader(), _h.Views.Views, _h.Views.Progress, _h.Slice.Callers, Facts()).Handle(new GetProjectRequest(LedKey), Token);
 
         Assert.True(hide.IsSuccess, hide.IsError ? hide.Error.ToString() : null);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
