@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// The host's commit for a session (<see cref="IHostGitCommit"/>). It commits only in the worktree the launch record names, and only when that path is its own real path (no symlink along it)
 /// and git's top level. git runs with no system or global config (GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null), no hooks, no fsmonitor, no ssh, no signing, and every clean, smudge and
-/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. A file with a 'filter' attribute that names a driver is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
+/// process filter the repo's config names emptied, so nothing the worktree brings runs on the host. The names come from each config file git reads for the repo: '.git/config', the files it includes and '.git/config.worktree'; when they can't be read, the commit is refused. A file with a 'filter' attribute that names a driver is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
 /// </summary>
 /// <param name="identity">The author and committer; null reads the owner's global 'user.name' and 'user.email' once (the commit itself runs with no global config), else 'Sindri &lt;sindri@localhost&gt;'.</param>
 internal sealed class HostGitCommit((string Name, string Email)? identity = null) : IHostGitCommit
@@ -33,8 +33,7 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         ["GIT_EXEC_PATH"] = null,
         ["GIT_SSH_COMMAND"] = null,
         ["GIT_EXTERNAL_DIFF"] = null,
-        ["GIT_CONFIG_COUNT"] = null,
-        ["GIT_CONFIG_PARAMETERS"] = null,
+        ["GIT_CONFIG"] = null, ["GIT_CONFIG_COUNT"] = null, ["GIT_CONFIG_PARAMETERS"] = null, // GIT_CONFIG: only 'git config' reads it, so the filter names would come from another file than the commit uses
     };
 
     private static readonly string[] _guard =
@@ -57,9 +56,9 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         }
 
         var (name, email) = await Identity(cancellationToken).ConfigureAwait(false);
-        var filters = await Run(worktree, ["config", "--local", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
-        string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. FilterGuard(filters.Exit == 0 ? filters.Output : string.Empty)];
-        if (await Filtered(worktree, request.Paths, guard, cancellationToken).ConfigureAwait(false) is { } filtered)
+        var filters = await Run(worktree, ["config", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
+        string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. FilterGuard(filters.Output)];
+        if ((Unguarded(worktree, filters) ?? await Filtered(worktree, request.Paths, guard, cancellationToken).ConfigureAwait(false)) is { } filtered)
         {
             return filtered;
         }
@@ -79,6 +78,12 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         var head = await Run(worktree, ["rev-parse", "--verify", "HEAD^{commit}"], input: null, guard, cancellationToken).ConfigureAwait(false);
         return head.Exit == 0 && head.Output.Length == 40 ? head.Output : SindriErrors.WorktreeGitFailed.With($"the new commit in {worktree} can't be read: {Reason(head)}");
     }
+
+    // Why the filters can't all be emptied: the read failed (exit 1 is "no filter"), or a name that '-c' can't carry: git ends the key at the first '=', and an argument is always UTF-8.
+    private static Error? Unguarded(string worktree, GitRun filters) =>
+        filters.Exit is not (0 or 1) ? SindriErrors.WorktreeGitFailed.With($"git config failed in {worktree}: {Reason(filters)}")
+        : filters.Output.Contains('=', StringComparison.Ordinal) || filters.Output.Contains('\uFFFD', StringComparison.Ordinal) ? SindriErrors.WorktreeInvalid.With($"the git config of {worktree} has a filter driver whose name has '=' or is not UTF-8, so the host can't turn it off; rename the driver")
+        : null;
 
     private (string Name, string Email)? _owner = identity;
 
