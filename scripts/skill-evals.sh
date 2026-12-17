@@ -69,7 +69,8 @@
 # The paired provider matrix (issue 5222, plan position 10): before a shared skill change is adopted, a frozen plan replays the
 # held-out cases on every provider, baseline against candidate, three repeats each (ten cases are 240 runs). Both modes read
 # JSON only: no model, no network, no spend.
-#   --matrix-plan PLAN           the plan's shape, lineage split and cost: exit 1 MATRIX-INVALID (no evaluation case, repeats
+#   --matrix-plan PLAN           the plan's shape, lineage split and cost: exit 1 MATRIX-INVALID (providers not exactly
+#                                claude-code, codex, cursor and antigravity, arms not exactly baseline and candidate, no evaluation case, repeats
 #                                not a whole number of 1 or more, est_cost_per_run_usd or budget_usd not above 0) or
 #                                MATRIX-LINEAGE (one lineage sits in both the discovery and the evaluation split), exit 2
 #                                MATRIX-BUDGET when cells x est_cost_per_run_usd passes budget_usd (refused before launch);
@@ -1267,11 +1268,19 @@ do_run() {
 # why: the providers whose eval adapter exists; a provider outside it has no runs, so its cells show up as MATRIX-MISSING
 MATRIX_ADAPTERS="claude-code"
 
+# why: the gate is every provider on both arms; a plan naming fewer would pass with the rest never run (scope review, #5370)
+MATRIX_PROVIDERS="claude-code codex cursor antigravity"
+
 # why: one shape check for both modes, so a plan --matrix-plan refuses can't pass --matrix-check (0 repeats is 0 cells and "0 of 0")
 MATRIX_JQ_DEFS='
   def money: (. * 100 | round) / 100;
   def cap($tag): .[0:20] + (if length > 20 then ["\($tag) and \(length - 20) more"] else [] end);
   def invalid: [
+    (($providers | split(" ")) as $all
+     | if (.providers | type) != "array" or (.providers | sort) != ($all | sort)
+       then "MATRIX-INVALID providers must be exactly \($all | join(", ")), got \(.providers | tojson)" else empty end),
+    (if .arms != ["baseline", "candidate"]
+       then "MATRIX-INVALID arms must be exactly [\"baseline\",\"candidate\"], got \(.arms | tojson)" else empty end),
     (if ([.cases[]? | select(.split == "evaluation")] | length) == 0 then "MATRIX-INVALID no evaluation cases" else empty end),
     (if (.repeats | type) != "number" or .repeats < 1 or (.repeats | floor) != .repeats
        then "MATRIX-INVALID repeats must be a whole number of 1 or more, got \(.repeats | tojson)" else empty end),
@@ -1283,7 +1292,7 @@ MATRIX_JQ_DEFS='
 matrix_plan() {
   need jq
   local out rc
-  out="$(jq -r --arg adapters "$MATRIX_ADAPTERS" "$MATRIX_JQ_DEFS"'
+  out="$(jq -r --arg adapters "$MATRIX_ADAPTERS" --arg providers "$MATRIX_PROVIDERS" "$MATRIX_JQ_DEFS"'
     invalid as $bad
     | ([.cases | group_by(.lineage)[] | select((map(.split) | unique | length) > 1) | "MATRIX-LINEAGE \(.[0].lineage): \(map(.id) | join(", ")) cross the discovery and evaluation split"]) as $lin
     | if ($bad + $lin | length) > 0 then ($bad[], $lin[], "EXIT 1") else
@@ -1304,7 +1313,7 @@ matrix_check() {
   need jq
   local out rc
   # why: a row counts only when its key is a plan cell; keying on case alone let repeat 9 or "01" add baseline failures
-  out="$(jq -rs --slurpfile plan "$MATRIX_PLAN" "$MATRIX_JQ_DEFS"'
+  out="$(jq -rs --slurpfile plan "$MATRIX_PLAN" --arg providers "$MATRIX_PROVIDERS" "$MATRIX_JQ_DEFS"'
     def key: "\(.case)/\(.provider)/\(.arm)/\(.repeat | tojson)";
     $plan[0] as $p | . as $rows | ($p | invalid) as $bad
     | if ($bad | length) > 0 then ($bad[], "EXIT 1") else
@@ -1323,7 +1332,8 @@ matrix_check() {
       | ([$rows[] | select((.cost_usd | type) != "number" or .cost_usd < 0) | "\(key) cost_usd \(.cost_usd | tojson)"]) as $costs
       | ([$in[] | select(.model != $p.models[.provider]) | "\(.provider) wants \($p.models[.provider]) got \(.model)"] | unique) as $models
       | ([$rows[] | .cost_usd | select(type == "number" and . >= 0)] | add // 0) as $spent
-      | ([$in[] | select((.violations // []) | length > 0) | "\(.case)/\(.provider): \(.violations | join(","))"] | unique) as $viol
+      | ([$in[] | ((.violations // []) | if type == "array" then map(tostring) else [tojson] end) as $v
+         | select($v | length > 0) | "\(.case)/\(.provider): \($v | join(","))"] | unique) as $viol
       | def fails($arm; $prov): [$in[] | select(.arm == $arm and (.provider == $prov or $prov == null) and .outcome == "fail")] | length;
         ([$p.providers[] as $v | select(fails("candidate"; $v) > fails("baseline"; $v)) | "\($v) baseline \(fails("baseline"; $v)) candidate \(fails("candidate"; $v))"]) as $regress
       | fails("baseline"; null) as $fb | fails("candidate"; null) as $fc
