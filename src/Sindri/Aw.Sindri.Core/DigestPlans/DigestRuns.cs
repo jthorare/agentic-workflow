@@ -10,6 +10,8 @@ public sealed class DigestRuns(IReadOnlyList<string> failing, IReadOnlyList<stri
 {
     private readonly SortedSet<string> _failing = new(failing, StringComparer.Ordinal);
     private readonly SortedSet<string> _recovered = new(recovered, StringComparer.Ordinal);
+    private readonly SortedDictionary<string, DigestOutcome> _back = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
 
     /// <summary>What is failing now, in key order.</summary>
     public IReadOnlyList<string> Failing => [.. _failing];
@@ -18,14 +20,29 @@ public sealed class DigestRuns(IReadOnlyList<string> failing, IReadOnlyList<stri
     public IReadOnlyList<string> Recovered => [.. _recovered];
 
     /// <summary>The success that ended each failure inside this window, in key order; none for one that failed again after it.</summary>
-    public IReadOnlyList<DigestOutcome> Back => throw new NotSupportedException();
+    public IReadOnlyList<DigestOutcome> Back => [.. _back.Values];
 
     /// <summary>Adds the next outcome, in ledger order.</summary>
     /// <param name="outcome">The outcome.</param>
-    public void Add(DigestOutcome outcome) => throw new NotSupportedException();
+    public void Add(DigestOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        if (!outcome.Ok)
+        {
+            _failures[outcome.Key] = FailuresOf(outcome.Key) + 1;
+            _ = _failing.Add(outcome.Key);
+            _ = _recovered.Remove(outcome.Key);
+            _ = _back.Remove(outcome.Key);
+        }
+        else if (_failing.Remove(outcome.Key))
+        {
+            _ = _recovered.Add(outcome.Key);
+            _back[outcome.Key] = outcome;
+        }
+    }
 
     /// <summary>How many times <paramref name="key"/> failed in this window.</summary>
     /// <param name="key">What ran, or null.</param>
     /// <returns>The count; 0 for null.</returns>
-    public int FailuresOf(string? key) => throw new NotSupportedException();
+    public int FailuresOf(string? key) => key is null ? 0 : _failures.GetValueOrDefault(key);
 }
