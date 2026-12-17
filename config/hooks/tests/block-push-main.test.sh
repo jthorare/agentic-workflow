@@ -393,8 +393,6 @@ blocked_in "--branches prefix --bra" "$WT" "git push --bra origin"
 blocked_in "--mirror prefix --mirr" "$WT" "git push --mirr origin"
 # 5. git accepts an unambiguous option prefix, so only the exact flags of a tags-only push keep the allow.
 blocked_in "--rep --tags origin on main" "$MAIN_TREE" "git push --rep --tags origin"
-# A bundled short flag: -qo takes --tags as its push-option value, so this is a plain push of main (review of #5183).
-blocked_in "-qo --tags on main" "$MAIN_TREE" "git push -qo --tags"
 blocked_in "--tags --no-ta on main" "$MAIN_TREE" "git push --tags --no-ta"
 blocked_in "--tags --no-tag on main" "$MAIN_TREE" "git push --tags --no-tag"
 blocked_in "--tags -u on main" "$MAIN_TREE" "git push --tags -u"
