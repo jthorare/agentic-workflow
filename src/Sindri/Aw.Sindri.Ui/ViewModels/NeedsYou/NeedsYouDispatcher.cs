@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Navigation;
 
 namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 
@@ -13,7 +14,6 @@ internal sealed class NeedsYouDispatcher
     private const string PauseAction = "PauseService";
     private const string ResumeServiceAction = "ResumeService";
     private const string RunAction = "RunService";
-    private const string RunRoute = "workflow-run/";
 
     /// <summary>The catalog action that marks a workflow run seen; on a note it is Dismiss.</summary>
     internal const string SeenAction = "MarkWorkflowRunSeen";
@@ -57,7 +57,7 @@ internal sealed class NeedsYouDispatcher
 
     // The run's own id, from the row's open target: its subject spells the '@' of a run id as '.', which no route takes.
     private static string? RunOf(NeedsYouEntry entry) =>
-        entry.Open?.Route is { } route && route.StartsWith(RunRoute, StringComparison.Ordinal) && route.Length > RunRoute.Length ? route[RunRoute.Length..] : null;
+        DeepLink.TryParse(entry.Open?.Route, out var link) && link.Kind == DeepLinkKind.WorkflowRun ? link.Subject : null;
 
     private async Task<NeedsYouDispatch> Seen(string run, string cli)
     {
