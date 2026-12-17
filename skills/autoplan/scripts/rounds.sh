@@ -105,7 +105,7 @@ surfaces_of() {
     # The file name comes from the "+++ " line (a text diff prints it; busybox prints no "diff -ruN" line). A file
     # header is a "--- " line then a "+++ " line outside a hunk; the @@ counts say when a hunk ends. A changed
     # binary file has no such lines: GNU diff prints "Binary files X and Y differ", busybox "Files X and Y differ".
-    inhunk > 0 && /^\\/ { next }
+    # A "\ No newline at end of file" marker inside a hunk matches no case below: it is no line of either side.
     inhunk > 0 {
       c = substr($0, 1, 1)
       if (c == " " || c == "") { ol--; nl-- } else if (c == "-") ol--; else if (c == "+") nl--
@@ -116,7 +116,7 @@ surfaces_of() {
     inhunk == 0 && /^(Binary files|Files) .* differ$/ {
       t = $0; sub(/^(Binary files|Files) /, "", t); sub(/ differ$/, "", t)
       k = index(t, " and ")
-      if (k > 0) { ob = name(substr(t, 1, k - 1)); nb = name(substr(t, k + 5)); byfile((nb == "/dev/null") ? ob : nb) }
+      if (k > 0) byfile(name(substr(t, k + 5)))
       next
     }
     inhunk == 0 && /^--- / { old = name(substr($0, 5)); next }

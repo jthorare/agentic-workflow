@@ -78,6 +78,9 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>The marks the idle sweep was told: true for a takeover, false for a handback.</summary>
     public IReadOnlyList<bool> Holds => [.. _holds];
 
+    /// <summary>The simulated launch output of an agent-free test run.</summary>
+    public string? AgentStandIn { get; init; }
+
     /// <summary>A 'run_skill' test run's stand-in output and its branches, answered instead of a launch (#4915); null launches a session.</summary>
     public (string Output, IReadOnlyList<string> Taken)? SkillStandIn { get; init; }
 
@@ -94,6 +97,11 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     public async Task<AgentNodeLaunched> Launch(AgentNodeRef node, CancellationToken cancellationToken)
     {
+        if (AgentStandIn is { } output)
+        {
+            return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input, Timeout, TestOutput: output);
+        }
+
         _launches.Enqueue(node);
         _ = _launching.TrySetResult();
         if (LaunchThrows is { } thrown)
