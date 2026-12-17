@@ -172,9 +172,22 @@ internal sealed class HomeRowsViewModel : ObservableObject
     private static string? Behind(IReadOnlyList<HomeSourceHealthView> sources, DateTimeOffset now)
     {
         // A source that is not set up on this box has nothing to read. A state this app does not know counts as behind, so the page never claims more than was read.
-        var behind = sources.Where(static s => s.State is not ("ok" or "not-set-up")).Select(s => Labels.HomeSourceRead(s.Name, s.LastGoodRead, now)).Distinct(StringComparer.Ordinal).ToList();
+        // Sources with the same reason share one entry: both aw-meta sources fail together, and after a start every source is not read yet.
+        var behind = sources
+            .Where(static s => s.State is not ("ok" or "not-set-up"))
+            .GroupBy(ReasonOf, StringComparer.Ordinal)
+            .Select(g => Labels.HomeSourcesFor(g.Select(s => Named(s, now)).Distinct(StringComparer.Ordinal), g.Key))
+            .ToList();
         return behind.Count == 0 ? null : Labels.HomeSourcesBehind(behind);
     }
+
+    // Why a source could not be read, on one line, or empty. A stale source has only its time to tell: its served reason says the same in other words.
+    private static string ReasonOf(HomeSourceHealthView source) =>
+        source.Reason is null || string.Equals(source.State, "stale", StringComparison.Ordinal) ? string.Empty : string.Join(' ', source.Reason.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    // A reason already says that the source was not read, so only a source without one says "(not read yet)".
+    private static string Named(HomeSourceHealthView source, DateTimeOffset now) =>
+        source.LastGoodRead is null && ReasonOf(source).Length > 0 ? Labels.HomeSource(source.Name) : Labels.HomeSourceRead(source.Name, source.LastGoodRead, now);
 
     private void Fill()
     {

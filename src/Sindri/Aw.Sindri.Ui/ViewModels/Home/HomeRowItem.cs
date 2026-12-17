@@ -135,7 +135,8 @@ internal sealed partial class HomeRowItem : IRowItem
             return string.IsNullOrEmpty(row.Repo) ? null : Labels.HomeObjectRepo(row.Repo);
         }
 
-        return !string.IsNullOrEmpty(subject) && string.Equals(HomeSplits.GrammarKind(row.Kind), "session", StringComparison.Ordinal) ? Labels.HomeObjectSession(subject) : subject;
+        // why: a waiting skill is drawn as a session, but its object is the run it works for
+        return row.Decision is null && !string.IsNullOrEmpty(subject) && string.Equals(HomeSplits.GrammarKind(row.Kind), "session", StringComparison.Ordinal) ? Labels.HomeObjectSession(subject) : subject;
     }
 
     private static string? Fact(HomeRowView row, string kind) => row.Facts.FirstOrDefault(f => string.Equals(f.Kind, kind, StringComparison.Ordinal))?.Text;

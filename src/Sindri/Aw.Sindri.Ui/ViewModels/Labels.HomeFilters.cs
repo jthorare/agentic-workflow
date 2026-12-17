@@ -76,8 +76,19 @@ internal static partial class Labels
         return $"{HomeSource(name)} (last read {local.ToString(local.Date == now.Date ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture)})";
     }
 
-    /// <summary>The quiet line over the list that names the sources Sindri could not read in time.</summary>
-    /// <param name="sources">The sources, as <see cref="HomeSourceRead"/> writes them.</param>
+    /// <summary>The sources that could not be read for one reason.</summary>
+    /// <param name="sources">The sources, as <see cref="HomeSourceRead"/> or <see cref="HomeSource"/> writes them.</param>
+    /// <param name="reason">Why, on one line, or empty when Sindri gives no reason.</param>
+    /// <returns>"reviews (last read 08:52): your GitHub login is not set".</returns>
+    internal static string HomeSourcesFor(IEnumerable<string> sources, string reason)
+    {
+        var names = string.Join(", ", sources);
+        return reason.Length == 0 ? names : $"{names}: {reason}";
+    }
+
+    /// <summary>The quiet line over the list that names the sources Sindri could not read in time. Two or more entries go on a line each, so no reason's text can look like the next source.</summary>
+    /// <param name="entries">The sources, as <see cref="HomeSourcesFor"/> writes them.</param>
     /// <returns>The line.</returns>
-    internal static string HomeSourcesBehind(IEnumerable<string> sources) => "Not up to date: " + string.Join(", ", sources);
+    internal static string HomeSourcesBehind(IReadOnlyList<string> entries) =>
+        entries.Count == 1 ? "Not up to date: " + entries[0] : "Not up to date:\n" + string.Join('\n', entries);
 }
