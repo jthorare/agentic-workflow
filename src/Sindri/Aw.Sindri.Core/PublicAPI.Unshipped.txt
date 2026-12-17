@@ -27153,11 +27153,12 @@ Aw.Sindri.Core.Home.MetaTeamRead.NotSetUp.init -> void
 static Aw.Sindri.Core.Home.MetaTeamRead.NoTeam(string! reason) -> Aw.Sindri.Core.Home.MetaTeamRead!
 Aw.Sindri.Core.Answers.QuestionAsks
 Aw.Sindri.Core.Answers.QuestionAsks.QuestionAsks(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events) -> void
+Aw.Sindri.Core.Answers.QuestionAsks.Moved(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Error?>
 Aw.Sindri.Core.Answers.QuestionAsks.Batch(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 static Aw.Sindri.Core.Answers.QuestionAsks.Key(string! type, Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer) -> string!
 Aw.Sindri.Core.Answers.QuestionDelivery
 Aw.Sindri.Core.Answers.QuestionDelivery.QuestionDelivery(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Answers.QuestionAsks! asks, Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer! answerer, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> void
-Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long? expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.get -> string?
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Recommended.get -> string?
@@ -27174,3 +27175,5 @@ Aw.Sindri.Core.Events.WorkflowQuestionPayload.Tradeoff.get -> string?
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Tradeoff.init -> void
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Proof.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Events.WorkflowQuestionPayload.Proof.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.HomeDecisionClosed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.HomeAskSuperseded -> Aw.Kernel.ErrorDefinition!

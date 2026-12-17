@@ -13,7 +13,7 @@ namespace Aw.Sindri.Core.Answers;
 /// 'human:&lt;client&gt;' for a person, 'session:launch:&lt;launch id&gt;' for a session Sindri launched, 'session:&lt;client&gt;' for any other session).
 /// </summary>
 /// <param name="runs">The runs.</param>
-/// <param name="asks">Which workflow waits for the answer.</param>
+/// <param name="asks">Which workflow waits, and whether the question is still the one the caller saw.</param>
 /// <param name="answerer">Delivers the answer to the run's workflow.</param>
 /// <param name="ledger">Appends 'workflow.answered'.</param>
 /// <param name="held">The lease this process holds.</param>
@@ -25,9 +25,10 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
 
     /// <summary>Checks and delivers <paramref name="answer"/>, then records it.</summary>
     /// <param name="answer">The answer; its batch workflow is looked up here.</param>
+    /// <param name="expected">The version of the question the caller saw (its ledger sequence), checked as the last thing before the delivery; null skips the check.</param>
     /// <param name="cancellationToken">Cancels the delivery.</param>
     /// <returns>The answer as the node hands it on, or the refusal.</returns>
-    public async ValueTask<Result<string>> Deliver(GraphAnswer answer, CancellationToken cancellationToken)
+    public async ValueTask<Result<string>> Deliver(GraphAnswer answer, long? expected, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(answer);
         var given = TextOf(answer);
@@ -52,6 +53,12 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         if (batch.IsError)
         {
             return batch.Error;
+        }
+
+        // why: nothing is read between this check and the delivery; after it only the workflow itself can tell that the node stopped waiting, and it refuses then
+        if (expected is { } version && await asks.Moved(answer, version, cancellationToken).ConfigureAwait(false) is { } moved)
+        {
+            return moved;
         }
 
         var delivered = await answerer.Answer(answer with { BatchWorkflow = batch.Value }, cancellationToken).ConfigureAwait(false);

@@ -12,7 +12,7 @@ internal sealed class AnswerQuestionService(QuestionDelivery delivery) : IServic
     public async ValueTask<Result<AnswerQuestionResponse>> Handle(AnswerQuestionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var delivered = await delivery.Deliver(new GraphAnswer(request.Run, request.Node, request.Text, request.Choice, request.By) { Item = request.Item }, cancellationToken).ConfigureAwait(false);
+        var delivered = await delivery.Deliver(new GraphAnswer(request.Run, request.Node, request.Text, request.Choice, request.By) { Item = request.Item }, request.Ask, cancellationToken).ConfigureAwait(false);
         return delivered.IsError ? delivered.Error : new AnswerQuestionResponse(request.Run, request.Node, delivered.Value, request.By);
     }
 }

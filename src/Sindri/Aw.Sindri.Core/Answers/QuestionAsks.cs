@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Core.Answers;
 
 /// <summary>
-/// What the ledger and the needs-you view say of the question an answer is for: the workflow that waits for a loop item's answer.
+/// What the ledger and the needs-you view say of the question an answer is for: the workflow that waits for a loop item's answer, and whether the question the person saw is still the one that is asked.
 /// A run's node asks once per item, so the question and its answer each have one known key and nothing is scanned.
 /// </summary>
 /// <param name="views">The needs-you rows.</param>
@@ -27,6 +27,36 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
         return answer.Item is { } item
             ? string.Create(CultureInfo.InvariantCulture, $"{type}:{answer.Run.Value}:{answer.Node.Value}:{item}")
             : $"{type}:{answer.Run.Value}:{answer.Node.Value}";
+    }
+
+    /// <summary>Why the question of version <paramref name="expected"/> takes no answer any more: it is answered (SND-HOME-017), or the node asks another one (SND-HOME-018). Null when it is still the one that is asked.</summary>
+    /// <param name="answer">The answer about to be delivered.</param>
+    /// <param name="expected">The version the person saw: the ledger sequence of the question.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The refusal, a failed read's error, or null.</returns>
+    public async ValueTask<Error?> Moved(GraphAnswer answer, long expected, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        var answered = await ledger.ByKey(Key(EventTypes.WorkflowAnswered, answer), cancellationToken).ConfigureAwait(false);
+        if (answered.IsError)
+        {
+            return answered.Error;
+        }
+
+        if (answered.Value is not null)
+        {
+            return SindriErrors.HomeDecisionClosed.With($"'{answer.Node.Value}' of run {answer.Run.Value} is already answered; nothing was sent (fix: open the run to see the answer)");
+        }
+
+        var asked = await ledger.ByKey(Key(EventTypes.WorkflowQuestion, answer), cancellationToken).ConfigureAwait(false);
+        if (asked.IsError)
+        {
+            return asked.Error;
+        }
+
+        return asked.Value?.Sequence == expected
+            ? null
+            : SindriErrors.HomeAskSuperseded.With($"'{answer.Node.Value}' of run {answer.Run.Value} does not ask the question you saw any more; nothing was sent (fix: read the decision again)");
     }
 
     /// <summary>The workflow that waits for the answer: null for a node outside a loop (the run's own workflow), else the batch child the item's question recorded.</summary>
