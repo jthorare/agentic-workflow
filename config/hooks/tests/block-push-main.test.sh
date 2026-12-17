@@ -461,6 +461,10 @@ allowed_in "-- origin -weird:feature on a main checkout" "$MAIN_TREE" "git push 
 allowed_in "-o -- origin feature on main (-- is -o's value)" "$MAIN_TREE" "git push -o -- origin feature"
 # `--` is no dash word that takes the tags-only allow back: git pushes only tags here (blocked before #5217).
 allowed_in "--tags -- origin on main (tags only)" "$MAIN_TREE" "git push --tags -- origin"
+# An option-looking word after `--` is a positional too, as git reads it: `-o` and `main` are refspecs (blocked), and
+# `--mirror` is a refspec, not the flag that pushes every branch (review round 2 of #5217).
+blocked_in "origin -- -o main from a feature tree" "$WT" "git push origin -- -o main"
+allowed_in "origin -- --mirror from a feature tree (a refspec after --)" "$WT" "git push origin -- --mirror"
 blocked_in "--rep fork origin (value skip)" "$MAIN_TREE" "git push --rep fork origin"
 blocked_in "--repo fork origin (value skip)" "$MAIN_TREE" "git push --repo fork origin"
 blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "git push --recurse-submodules on-demand origin"
