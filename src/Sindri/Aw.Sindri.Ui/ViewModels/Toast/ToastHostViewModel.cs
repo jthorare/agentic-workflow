@@ -4,10 +4,11 @@ namespace Aw.Sindri.Ui.ViewModels.Toast;
 /// The shell's one toast slot (todo spec §3.3, D11). A newer toast replaces an older one, so only the newest Undo works,
 /// except that a pick's toast is never replaced: a newer toast waits behind it until its window closes. A background notice
 /// (<see cref="ToastMessage.WaitsForUndo"/>) also waits behind a plain toast that has Undo, and goes after every other waiting
-/// toast. While an Undo runs nothing shows: a failure's toast comes first, then the ones that waited. A pick counts down
-/// and never pauses; a plain toast with Undo pauses while the pointer or focus is on it. Dismissing a pick's toast hides it
-/// and nothing else: its window still runs to the end. The timer is the injected clock's, one tick a second; its callback
-/// hops to the UI thread's context and a tick whose toast has gone is dropped (generation).
+/// toast. While an Undo runs only a pick's toast shows, at once: Sindri takes a pick's Undo for 10 s after the pick, so it can't
+/// wait. The others wait in the order of <see cref="ToastQueue"/>. A pick counts down and never pauses; a plain toast with Undo
+/// pauses while the pointer or focus is on it. Dismissing a pick's toast hides it and nothing else: its window still runs to the
+/// end. The timer is the injected clock's, one tick a second; its callback hops to the UI thread's context and a tick whose
+/// toast has gone is dropped (generation).
 /// </summary>
 internal sealed class ToastHostViewModel : ObservableObject
 {
@@ -19,14 +20,14 @@ internal sealed class ToastHostViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly bool _macOS;
     private readonly UiContext _ui = new();
-    private readonly List<ToastMessage> _pending = [];
+    private readonly ToastQueue _pending = new();
     private ToastMessage? _current;
     private bool Hidden { get; set; }
     private ITimer? _timer;
     private long _gen;
     private bool _pointerOver;
     private bool _focused;
-    private bool _undoing;
+    private int _undosRunning;
 
     internal ToastHostViewModel(TimeProvider clock, bool? macOS = null)
     {
@@ -69,35 +70,23 @@ internal sealed class ToastHostViewModel : ObservableObject
     public string Announcement { get; private set; } = "";
 
     /// <summary>
-    /// Shows a toast at once, or lets it wait: while a pick's window is open, while an Undo runs, and, for a background notice, while the toast on screen has Undo or another toast waits.
+    /// Shows a toast at once, or lets it wait: while a pick's window is open, while an Undo runs (a pick's toast doesn't wait for that), and, for a background notice, while the toast on
+    /// screen has Undo or says why one failed, or another toast waits.
     /// </summary>
     /// <param name="toast">The toast.</param>
     internal void Show(ToastMessage toast)
     {
         ArgumentNullException.ThrowIfNull(toast);
-        if (!_undoing && !IsPickOpen && !(toast.WaitsForUndo && (HasUndo || _pending.Count > 0)))
+        var waits = IsPickOpen
+            || (_undosRunning > 0 && toast.Kind != ToastKind.Pick)
+            || (toast.WaitsForUndo && (HasUndo || _current is { IsUndoFailure: true } || _pending.Count > 0));
+        if (!waits)
         {
             Start(toast);
             return;
         }
 
-        // A notice goes last and takes an older waiting notice's place.
-        if (toast.WaitsForUndo)
-        {
-            _ = _pending.RemoveAll(static t => t.WaitsForUndo);
-            _pending.Add(toast);
-            return;
-        }
-
-        // Any other toast goes before a waiting notice and takes an older waiting plain toast's place; a pick's stays (it is never replaced). While an Undo runs nothing waiting is
-        // dropped: the person may not have seen it yet.
-        if (!_undoing)
-        {
-            _ = _pending.RemoveAll(static t => t is { Kind: ToastKind.Normal, WaitsForUndo: false });
-        }
-
-        var notice = _pending.FindIndex(static t => t.WaitsForUndo);
-        _pending.Insert(notice < 0 ? _pending.Count : notice, toast);
+        _pending.Add(toast, replacePlain: _undosRunning == 0);   // while an Undo runs nobody has seen the waiting ones yet
     }
 
     /// <summary>The pointer is on the toast, or left it. The flags outlive a toast: the view says what is true when the next one shows.</summary>
@@ -118,7 +107,8 @@ internal sealed class ToastHostViewModel : ObservableObject
     internal void RefreshUndo() => OnChanged(nameof(IsUndoEnabled));
 
     /// <summary>
-    /// Closes the visible toast's window and runs its Undo; false when nothing visible offers one. A failure's toast shows next, for its full time, then the toasts that waited.
+    /// Closes the visible toast's window and runs its Undo; false when nothing visible offers one. A waiting pick's toast shows at once. A failure's toast shows after the picks, then the
+    /// other toasts that waited.
     /// </summary>
     /// <returns>True when an Undo ran.</returns>
     internal async Task<bool> Undo()
@@ -128,8 +118,8 @@ internal sealed class ToastHostViewModel : ObservableObject
             return false;
         }
 
-        _undoing = true;   // first: closing the toast tells its listeners, and one of them may show a toast
-        Close();
+        _undosRunning++;   // first: closing the toast tells its listeners, and one of them may show a toast
+        End();
         string? failure;
         try
         {
@@ -141,18 +131,15 @@ internal sealed class ToastHostViewModel : ObservableObject
         }
         finally
         {
-            _undoing = false;
+            _undosRunning--;
         }
 
         if (failure is not null)
         {
-            Start(new ToastMessage(Labels.ToastUndoFailed(failure)));
-        }
-        else
-        {
-            StartNext();
+            _pending.Add(new ToastMessage(Labels.ToastUndoFailed(failure)) { IsUndoFailure = true }, replacePlain: false);
         }
 
+        StartNext();
         return true;
     }
 
@@ -255,12 +242,11 @@ internal sealed class ToastHostViewModel : ObservableObject
         Changed();
     }
 
+    // Nothing to do while a toast holds the slot (a pick's, shown while the Undo ran); while an Undo runs only a pick's may take it.
     private void StartNext()
     {
-        if (_pending.Count > 0)
+        if (_current is null && _pending.Take(picksOnly: _undosRunning > 0) is { } next)
         {
-            var next = _pending[0];
-            _pending.RemoveAt(0);
             Start(next);
         }
     }

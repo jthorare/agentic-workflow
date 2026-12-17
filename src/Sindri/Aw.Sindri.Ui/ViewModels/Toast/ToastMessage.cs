@@ -13,4 +13,7 @@ internal sealed record ToastMessage(string Text, Func<Task<string?>>? Undo = nul
 {
     /// <summary>True for a toast nobody asked for (a background notice): it waits behind a toast that has Undo and behind every other waiting toast, so it never takes an Undo away.</summary>
     public bool WaitsForUndo { get; init; }
+
+    /// <summary>True for the host's own "Couldn't undo" toast: it waits behind picks only, and no newer toast takes its place in the line.</summary>
+    public bool IsUndoFailure { get; init; }
 }
