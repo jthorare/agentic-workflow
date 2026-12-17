@@ -45,6 +45,18 @@ public sealed class ProofEvidenceTests
     [InlineData("evidence/missing.png")]
     [InlineData("app-run/../../secrets.txt")]
     [InlineData("evidence/")]
+    [InlineData("./evidence/shot.txt")]
+    [InlineData("evidence/./shot.txt")]
+    [InlineData("Evidence/shot.txt")]
+    [InlineData("APP-RUN/run.txt")]
+    [InlineData("evidence\\shot.txt")]
+    [InlineData("/abs/evidence/shot.txt")]
+    [InlineData("C:/evidence/shot.txt")]
+    [InlineData("evidence//shot.txt")]
+    [InlineData("evidence/shot.txt\u0000")]
+    [InlineData("evidence/shot.txt ")]
+    [InlineData("evidence/shot.txt.")]
+    [InlineData("runs/../evidence/shot.txt")]
     public async Task An_in_pack_path_that_is_not_a_file_of_the_pack_fails(string path)
     {
         var checks = await LineChecksTests.Run(_proof, A.LinePacket(_proof).With("acceptance.json", WithEvidence(path, LinePacketBuilder.Hash)).Build());
