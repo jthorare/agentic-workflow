@@ -34,7 +34,7 @@ public sealed class DiffBlindSpotTests
         await WriteBinaryFiles(repo);
         await CommitStaged(repo);
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, Token);
+        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal(_binaryLines, added.Value);
@@ -76,7 +76,7 @@ public sealed class DiffBlindSpotTests
         var baseSha = await repo.Git("rev-parse", "HEAD");
         await Commit(repo, "q\"x.txt", "secret\n");
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, Token);
+        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal([("q\"x.txt", 1, "secret")], added.Value);
@@ -119,7 +119,7 @@ public sealed class DiffBlindSpotTests
         await CommitStaged(repo);
         _ = await repo.Git("config", "diff.relative", "true");
 
-        var added = await new GitDiffContent().AddedLines(Path.Combine(repo.Path, "sub"), baseSha, Token);
+        var added = await new GitDiffContent().AddedLines(Path.Combine(repo.Path, "sub"), baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal(_relativeLines, added.Value);
@@ -165,7 +165,7 @@ public sealed class DiffBlindSpotTests
         await StageFusedChange(repo);
         await CommitStaged(repo);
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, Token);
+        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal(_fusedLines, added.Value);

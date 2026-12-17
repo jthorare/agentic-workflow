@@ -207,7 +207,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         ShowCap(read.Value.Cap);
     }
 
-    // Each repo's tracked worktrees against the cap, the fullest first; nothing when the API serves no cap.
+    // Each repo's tracked worktrees whose folder exists (what 'worktree create' counts) against the cap, the fullest first; nothing when the API serves no cap.
     private void ShowCap(int? cap)
     {
         if (cap is not > 0)
@@ -216,7 +216,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
             return;
         }
 
-        var repos = Rows.Where(static r => r.View.Tracked).GroupBy(static r => r.View.Repo, StringComparer.Ordinal)
+        var repos = Rows.Where(static r => r.View is { Tracked: true, Missing: false }).GroupBy(static r => r.View.Repo, StringComparer.Ordinal)
             .Select(static g => (Repo: g.Key, Used: g.Count())).OrderByDescending(static r => r.Used).ThenBy(static r => r.Repo, StringComparer.Ordinal).ToList();
         IsAtCap = repos.Exists(r => r.Used >= cap.Value);
         CapText = repos.Count == 0 ? string.Empty : Labels.WorktreeCap(repos.Select(r => Labels.WorktreeCapOf(r.Repo, r.Used, cap.Value)), IsAtCap);

@@ -44,7 +44,7 @@ public interface IWorktreeInspector
 
     /// <summary>The worktrees git lists for the repo, and the folders under '.claude/worktrees', that are not in <paramref name="tracked"/>. The main checkout is left out.</summary>
     /// <param name="repoRoot">The repo's main checkout.</param>
-    /// <param name="tracked">The absolute paths the registry tracks.</param>
+    /// <param name="tracked">The absolute paths the registry tracks, each as registered and as its real path.</param>
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>Each orphan's path and branch (empty for a detached or plain folder).</returns>
     public ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken);
