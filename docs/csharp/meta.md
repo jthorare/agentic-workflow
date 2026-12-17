@@ -893,7 +893,8 @@ matches a pattern against every process.
 |---------|------------------|
 | `meta-launch.sh`, `meta-lane.sh` | `ILauncher` (API P10a/b, engine P8) |
 | obligations, owner queue | needs-you (API P4, P11) |
-| `watch`, `gate-run`, `merge-check`, `merge-run` | the PR babysitter (factory addendum §17.9–17.10) |
+| `watch` | the PR babysitter (factory addendum §17.9–17.10) |
+| `gate-run`, `merge-check`, `merge-run` | the `meta_gate_run` workflow block (D12, built): `Infrastructure/Meta/AwMetaGateRunner` runs the verb with `--json --team <team>` for the team whose config names the repo, and a repo with no team leaves by `no_team` ([`sindri-graph.md`](sindri-graph.md), [page](../workflows/blocks/meta_gate_run.md)) |
 
 Sindri reads aw-meta's database directly. `Infrastructure/Meta/MetaDbReader` opens `$AW_STATE_DIR/meta/teams/<team>/meta.db` (the flat `meta/meta.db` for the legacy layout) with `Mode=ReadOnly`. It reads `owner_questions`, `lane_mail`, `meta_events`, `messages`, `gates`, `merges` and `kv`. It never migrates or writes. It accepts `schema_version` 6 to 7 and falls back to the `aw-meta` CLI reader (`AwMetaTeamReader`) when the file is missing or the version is outside that range. So Boards works with `aw-meta` off the PATH. The edge is declared in `deps.yaml` (Sindri to Meta, kind `db`).
 
