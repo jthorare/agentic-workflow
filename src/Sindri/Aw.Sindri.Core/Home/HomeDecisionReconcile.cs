@@ -9,6 +9,7 @@ namespace Aw.Sindri.Core.Home;
 /// <item><description>A surface that only stops reporting it, with its source read, leaves the row's list of surfaces. The row stays while another surface asks and is cleared when none is left.</description></item>
 /// <item><description>A source that was not read keeps its surfaces and facts: its silence changes nothing.</description></item>
 /// <item><description>A surface that comes back while the row is open joins it again. An answered decision opens again only when a surface asks with a materially changed fact (<see cref="HomeDecisionFacts"/>).</description></item>
+/// <item><description>A snoozed decision opens again when its time comes, or earlier when the ask moved (issue 5251).</description></item>
 /// </list>
 /// An answered row is kept for <see cref="AnsweredKeep"/> after the last surface left, so a surface that comes back with the old facts raises nothing.
 /// </summary>
@@ -59,8 +60,9 @@ public static class HomeDecisionReconcile
         private readonly List<HomeRowId> _cleared = [];
         private readonly List<HomeSettle> _settled = [];
         private readonly List<HomeSettle> _reopened = [];
+        private readonly List<HomeSettle> _woke = [];
 
-        internal HomePlan Plan() => new(_raised, _changed, _cleared) { Settled = _settled, Reopened = _reopened };
+        internal HomePlan Plan() => new(_raised, _changed, _cleared) { Settled = _settled, Reopened = _reopened, Woke = _woke };
 
         // A decision Home does not hold: raised, unless no surface asks, one already says it is answered, or its key can't be a row id.
         internal void New(string key, HomeDecisionRead read)
@@ -105,8 +107,21 @@ public static class HomeDecisionReconcile
             }
             else
             {
-                Change(current, before, read);
+                Change(Awake(current, read), before, read);
             }
+        }
+
+        // why: a snoozed decision wakes when its time came, or at once when the ask itself moved, since the owner put off another question (issue 5251); a due row wakes even while its source can't be read
+        private HomeRow Awake(HomeRow current, HomeDecisionRead read)
+        {
+            if (current.State != HomeState.Snoozed || (current.SnoozeUntil > now && !read.News))
+            {
+                return current;
+            }
+
+            var awake = current with { Version = current.Version + 1, State = HomeState.Open, SnoozeUntil = null };
+            _woke.Add(new HomeSettle(awake.Id, awake.Version, now));
+            return awake;
         }
 
         // A decision that is still asked for: written only when something moved.

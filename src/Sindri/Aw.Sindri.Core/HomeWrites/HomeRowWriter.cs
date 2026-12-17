@@ -15,7 +15,7 @@ namespace Aw.Sindri.Core.HomeWrites;
 /// <param name="events">Builds the entries.</param>
 public sealed class HomeRowWriter(ILedgerStore ledger, EventFactory events)
 {
-    /// <summary>Writes <paramref name="plan"/>: raises first, then the reopened rows (revived), the changes, the answered rows (done) and the clears. It stops at the first append that fails.</summary>
+    /// <summary>Writes <paramref name="plan"/>: raises first, then the reopened rows (revived), the snoozed rows that wake (woke), the changes, the answered rows (done) and the clears. It stops at the first append that fails.</summary>
     /// <param name="plan">The pass's plan.</param>
     /// <param name="run">The pass: its grant and its slot.</param>
     /// <param name="cancellationToken">Cancels the writes.</param>
@@ -28,6 +28,7 @@ public sealed class HomeRowWriter(ILedgerStore ledger, EventFactory events)
         var entries = new List<LedgerEntry>();
         entries.AddRange(plan.Raised.Select(r => events.Entry(EventTypes.HomeRowRaised, new HomeRowRaised(r.Row, r.Edges), $"{EventTypes.HomeRowRaised}:{r.Row.Id.Value}:{slot}")));
         entries.AddRange(plan.Reopened.Select(o => events.Entry(EventTypes.HomeRowRevived, new HomeRowRevived(o.Id, o.Version), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.HomeRowRevived}:{o.Id.Value}:v{o.Version}:{slot}"))));
+        entries.AddRange(plan.Woke.Select(w => events.Entry(EventTypes.HomeRowWoke, new HomeRowWoke(w.Id, w.Version), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.HomeRowWoke}:{w.Id.Value}:v{w.Version}:{slot}"))));
         entries.AddRange(plan.Changed.Select(c => events.Entry(EventTypes.HomeRowChanged, Changed(c), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.HomeRowChanged}:{c.Row.Id.Value}:v{c.Row.Version}:{slot}"))));
         entries.AddRange(plan.Settled.Select(d => events.Entry(EventTypes.HomeRowDone, new HomeRowDone(d.Id, d.Version, d.At), string.Create(CultureInfo.InvariantCulture, $"{EventTypes.HomeRowDone}:{d.Id.Value}:v{d.Version}:{slot}"))));
         entries.AddRange(plan.Cleared.Select(id => events.Entry(EventTypes.HomeRowCleared, new HomeRowCleared(id), $"{EventTypes.HomeRowCleared}:{id.Value}:{slot}")));

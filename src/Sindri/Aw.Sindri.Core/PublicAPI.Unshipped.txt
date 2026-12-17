@@ -27159,6 +27159,8 @@ static Aw.Sindri.Core.Answers.QuestionAsks.Key(string! type, Aw.Sindri.Core.Grap
 Aw.Sindri.Core.Answers.QuestionDelivery
 Aw.Sindri.Core.Answers.QuestionDelivery.QuestionDelivery(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Answers.QuestionAsks! asks, Aw.Sindri.Core.Graph.Runs.IGraphRunAnswerer! answerer, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> void
 Aw.Sindri.Core.Answers.QuestionDelivery.Deliver(Aw.Sindri.Core.Graph.Runs.GraphAnswer! answer, long? expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Home.HomePlan.Woke.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSettle!>!
+Aw.Sindri.Core.Home.HomePlan.Woke.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.get -> string?
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Observed.init -> void
 Aw.Sindri.Core.Graph.Blocks.QuestionAsk.Recommended.get -> string?
