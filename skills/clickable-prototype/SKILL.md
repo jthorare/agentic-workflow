@@ -85,19 +85,39 @@ Record what you found in `brief.md` under **Stack**: start command, seed command
 
 **Preflight first.** Copy `references/preflight-template.sh` to `<proto-dir>/preflight.sh` and fill in only what this stack needs, from the run skill or docs: container runtime, package manager, secrets or login, free ports, free disk. Do not hardcode tools the project does not use. Run it as its own Bash call with the literal absolute path (`bash /abs/.../prototypes/<slug>/preflight.sh`, so the allowlist matches); it prints one plain-language fix per miss and exits 1 on any miss. Stop and relay the fixes until it passes.
 
-Create the worktree and block pushes from it (see Git mode). Never edit repo-wide hooks or the main checkout's remote. Shared-config side effects, noted in `brief.md`: `extensions.worktreeConfig=true` is written into the shared `.git/config` (inert for other worktrees, it only makes git read a per-worktree `config.worktree` file; harmless on git 2.20 or newer; it stays after teardown), `git fetch origin` updates the remote-tracking refs (they stay), and git adds the worktree's metadata under `.git/worktrees/` (teardown removes it). The hook path goes in this worktree's `config.worktree`, so the main checkout still pushes normally. Each Bash call is a fresh shell, so the block resolves `$AW_DIR` itself:
+Create the worktree and block pushes from it (see Git mode). Never edit repo-wide hooks or the main checkout's remote. Shared-config side effects, noted in `brief.md`: `extensions.worktreeConfig=true` is written into the shared `.git/config` (inert for other worktrees, it only makes git read a per-worktree `config.worktree` file; harmless on git 2.20 or newer; it stays after teardown), `git fetch origin` updates the remote-tracking refs (they stay), and git adds the worktree's metadata under `.git/worktrees/` (teardown removes it). The hook path goes in this worktree's `config.worktree`, so the main checkout still pushes normally. Each Bash call is a fresh shell, so every block sets its own variables.
+
+Ask Sindri for the tree first, in a Bash call of its own:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-source "$SHARED_DIR/repo-slug.sh"               # sets AW_DIR (fresh shell every call)
 MAIN=$(git rev-parse --show-toplevel)           # the checkout you were started in; never edit it
-SLUG=<slug>
-WT="$(cd "$MAIN" && "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/worktree-path.sh" proto-$SLUG)" || exit 1   # one worktree root per repo (AW_WORKTREE_ROOT, .agentic-workflow/worktrees.json)
 BASE=$(git -C "$MAIN" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
 git -C "$MAIN" fetch origin
-git -C "$MAIN" worktree add --no-track -b local-prototype/$SLUG "$WT" "$BASE"
+cd "$MAIN" && "$SHARED_DIR/sindri-worktree.sh" create local-prototype/<slug> "$BASE"; echo "exit $?"
+```
 
-# Block every push from this worktree: a pre-push hook that always fails, kept outside the tree
+- `exit 0`: the printed path is the worktree. Skip the second block.
+- `exit 3`: the repo is not Sindri-profiled and nothing was made. Run the second block.
+- Any other exit: stop and show the message.
+
+Only after `exit 3`, run the git fallback as a **separate** Bash call. In a profiled repo the worktree hook denies a call that holds a `git worktree add` anywhere, so never join the two blocks:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+MAIN=$(git rev-parse --show-toplevel)
+SLUG=<slug>
+WT="$(cd "$MAIN" && "$SHARED_DIR/worktree-path.sh" proto-$SLUG)" || exit 1   # one worktree root per repo (AW_WORKTREE_ROOT, .agentic-workflow/worktrees.json)
+BASE=$(git -C "$MAIN" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
+git -C "$MAIN" worktree add --no-track -b local-prototype/$SLUG "$WT" "$BASE" && echo "$WT"
+```
+
+Then block every push from the worktree: a pre-push hook that always fails, kept outside the tree.
+
+```bash
+MAIN=$(git rev-parse --show-toplevel)
+SLUG=<slug>
+WT=<the printed path>
 HOOKS="<proto-dir>/hooks"                       # the absolute proto-dir echoed in Phase 1
 mkdir -p "$HOOKS"
 printf '#!/bin/sh\necho "prototype branches are never pushed" >&2\nexit 1\n' > "$HOOKS/pre-push"

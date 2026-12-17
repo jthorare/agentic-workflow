@@ -214,6 +214,8 @@ Stop only for one of these:
 
 Read the sha from git at report time, never from memory: `git -C "$WT" rev-parse HEAD`. It must equal `headRefOid`.
 
+When Step 0 made `WT` and the PR merged, give the tree back with `"$SHARED_DIR/sindri-worktree.sh" forget "$WT"`, run from the main checkout. Sindri's sweep can't tell that a tree with no commits of its own is done, so it would keep one of the repo's 12 places. Sindri refuses a tree with uncommitted or unpushed work: leave that one and name it in the report. Exit 3 means Sindri doesn't track it: leave it.
+
 The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the check counts (`14 green, 0 pending, 0 red`). It also lists each bot with the sha it reviewed, the threads resolved during the run, and the fixes pushed. Then stop for the human merge. A push after the report makes it stale: run Step 3 first.
 
 ## Git mode

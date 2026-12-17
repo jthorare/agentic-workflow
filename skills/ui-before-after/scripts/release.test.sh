@@ -78,13 +78,27 @@ test_without_a_path_the_last_release_stops_main_at_the_worktree_root() {
   grep -q "^stack down $dir/wt/proof-main\$" "$dir/calls.log" 2>/dev/null || fail "root: main not stopped: $out"
 }
 
+test_without_a_path_the_last_release_stops_the_locked_main_outside_the_worktree_root() {
+  local dir out
+  dir=$(make_fixture)
+  git init -q "$dir/repo"
+  git -C "$dir/repo" -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m first
+  # Sindri's root, not the one worktree-path.sh prints.
+  git -C "$dir/repo" worktree add -q --detach "$dir/sindri-root/proof-main"
+  git -C "$dir/repo" worktree lock --reason "ui-before-after main build" "$dir/sindri-root/proof-main"
+  lease "$dir" a
+  out=$(WEB_APP_ROOT="$dir/repo" AW_WORKTREE_ROOT="$dir/wt" release "$dir" a)
+  grep -q "^stack down .*/sindri-root/proof-main\$" "$dir/calls.log" 2>/dev/null || fail "sindri root: main not stopped: $out"
+}
+
 test_the_last_release_stops_main
+test_without_a_path_the_last_release_stops_the_locked_main_outside_the_worktree_root
 test_without_a_path_the_last_release_stops_main_at_the_worktree_root
 test_a_release_with_another_live_lease_leaves_main_running
 test_a_missing_main_worktree_is_not_stopped
 
 if [ "$FAILURES" -eq 0 ]; then
-  echo "4 passed"
+  echo "5 passed"
 else
   echo "$FAILURES failed"
   exit 1

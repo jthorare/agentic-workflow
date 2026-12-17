@@ -48,6 +48,12 @@ if [ -d "$wt" ]; then
   fi
 fi
 git -C "$main" worktree prune
+# In a Sindri-profiled repo, drop Sindri's record of the tree too. Elsewhere the helper does nothing.
+forget="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/sindri-worktree.sh"
+if [ ! -d "$wt" ] && [ -x "$forget" ]; then
+  (cd "$main" && "$forget" forget "$wt")
+  case $? in 0 | 3) ;; *) echo "note: Sindri still lists $wt (see sindri worktree list)" >&2 ;; esac
+fi
 
 if git -C "$main" show-ref --verify --quiet "refs/heads/$branch"; then
   if git -C "$main" branch -D "$branch" >/dev/null; then

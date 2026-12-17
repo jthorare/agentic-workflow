@@ -11,7 +11,7 @@ set -eu
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/lease.sh"
-LOCK_REASON="ui-before-after main build"
+. "$HERE/lib/build-tree.sh"
 
 real_dir() { (cd "$1" 2>/dev/null && pwd -P); }
 
@@ -27,22 +27,10 @@ listed_at() {
   return 1
 }
 
-# Prints the path of the proof-main that carries this script's lock; fails when there is none.
-own_build_tree() {
-  local line tree=""
-  while IFS= read -r line; do
-    case "$line" in
-      "worktree "*) tree="${line#worktree }" ;;
-      "locked $LOCK_REASON") [ "$(basename "$tree")" = proof-main ] && [ -d "$tree" ] && { echo "$tree"; return 0; } ;;
-    esac
-  done <<<"$(git -C "$repo" worktree list --porcelain)"
-  return 1
-}
-
 # Whether <path> is a tree only this script's builds write to.
 is_own_build_tree() {
   local own
-  own="$(own_build_tree)" && [ "$(real_dir "$own")" = "$(real_dir "$1")" ]
+  own="$(own_build_tree "$repo")" && [ "$(real_dir "$own")" = "$(real_dir "$1")" ]
 }
 
 repo="$1"
@@ -61,7 +49,7 @@ if ! listed_at "$path"; then
     path="$made"
   elif [ "$rc" -ne 3 ]; then
     # Sindri's root can be another folder than the one above (the profile's worktrees.root): the tree may be there.
-    path="$(own_build_tree)" || exit 1
+    path="$(own_build_tree "$repo")" || exit 1
     echo "using the proof-main this script locked before: $path" >&2
   fi
 fi
