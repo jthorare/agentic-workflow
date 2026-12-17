@@ -6393,3 +6393,5 @@ static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator 
 static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? right) -> bool
 static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator !=(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
 static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
+Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions
+static Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions.AddSindriRecheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
