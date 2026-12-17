@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
 
-/// <summary>Registers the MarkWorkflowRunSeen command (E1): the owner opened a failed run, so its Home row clears.</summary>
+/// <summary>Registers the MarkWorkflowRunSeen command (E1): the owner opened a run, so a failed run's Home row and any run's notes clear.</summary>
 internal static class MarkWorkflowRunSeenServiceCollectionExtensions
 {
     /// <summary>Adds the command behind the command chain.</summary>
