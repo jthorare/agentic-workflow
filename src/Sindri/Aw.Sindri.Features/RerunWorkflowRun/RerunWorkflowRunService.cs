@@ -25,9 +25,9 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// <param name="starter">Starts or queues the new run and stores the restored node runs before its walk.</param>
 /// <param name="callers">Who asks; a session may not re-run a draft or a pushing 'run_skill' workflow (#4915). Null in a test with no caller.</param>
 /// <param name="skills">The loaded skill blocks, to tell which push; null for none.</param>
-internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
+/// <param name="launches">Which run launched the asking session, for the board card the new run takes. Null in a test with no caller.</param>
+internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null, IGraphLaunchRuns? launches = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
 {
-    private const string TriggerKind = WorkflowRunNumbers.Rerun;
     private const int Attempts = 50;
 
     public async ValueTask<Result<RerunWorkflowRunResponse>> Handle(RerunWorkflowRunRequest request, CancellationToken cancellationToken)
@@ -179,7 +179,12 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
             return next.Error;
         }
 
-        var trigger = Trigger(request, source, input).ToJsonString();
+        var trigger = await Bound(RerunTrigger.Build(request, source, input), cancellationToken).ConfigureAwait(false);
+        if (trigger.IsError)
+        {
+            return trigger.Error;
+        }
+
         var concurrency = Concurrency(plan.Spec.Concurrency);
         var occurrence = next.Value;
         // why: manual runs and re-runs share one count (WorkflowRunNumbers), but two starts at once read the same number (hashed connection and call runs start at 100,000,000 and never hold a counted one, so only that race takes it); the starter refuses a used id with SND-GRAPH-100 and the next number is tried.
@@ -187,7 +192,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         {
             var id = WorkflowRunId.Of(plan.Record.Slug, source.Revision, occurrence);
             var restored = plan.Rows.Select(r => r with { RunId = id }).ToList();
-            var started = await starter.Start(new GraphStartRequest(source.WorkflowId, plan.Record.Slug, source.Revision, occurrence, trigger, concurrency, Restored: restored), cancellationToken).ConfigureAwait(false);
+            var started = await starter.Start(new GraphStartRequest(source.WorkflowId, plan.Record.Slug, source.Revision, occurrence, trigger.Value, concurrency, Restored: restored), cancellationToken).ConfigureAwait(false);
             if (started.IsSuccess)
             {
                 return Answer(started.Value, request.Run, plan);
@@ -202,40 +207,29 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         return SindriErrors.GraphRunIdTaken.With("no free run number after 50 tries");
     }
 
-    private static JsonObject Trigger(RerunWorkflowRunRequest request, WorkflowRun source, JsonObject? input)
+    // why: a session of a card-bound run may re-run a run that has no card of its own; the new run then takes the session's card (boards spec REQ-9), as a run it starts does. The source run's card wins.
+    private async ValueTask<Result<string>> Bound(JsonObject trigger, CancellationToken cancellationToken)
     {
-        var parsed = Parse(source.Trigger);
-        var original = First(parsed);
-        var trigger = new JsonObject();
-        // why: the source trigger's fields stay at the top, so '{{trigger.payload.repo}}' in a step that runs again reads what it read the first time.
-        foreach (var (key, value) in parsed ?? [])
+        var json = trigger.ToJsonString();
+        if (launches is null || callers?.Current?.Launch is not { } launch || CardBoundRun.CardOf(json) is not null)
         {
-            trigger[key] = value?.DeepClone();
+            return json;
         }
 
-        trigger["kind"] = TriggerKind;
-        trigger["of"] = request.Run.Value;
-        trigger["fromNode"] = request.FromNode;
-        trigger["by"] = request.By;
-        trigger["original"] = original?.DeepClone();
-        trigger["input"] = input?.DeepClone();
-        return trigger;
-    }
-
-    // why: a re-run's trigger already holds the first run's trigger as 'original'; carrying the whole re-run trigger would nest one level deeper on every re-run of a re-run
-    private static JsonObject? First(JsonObject? source) =>
-        source is not null && string.Equals(source["kind"]?.ToString(), TriggerKind, StringComparison.Ordinal) && source["original"] is JsonObject first ? first : source;
-
-    private static JsonObject? Parse(string text)
-    {
-        try
+        var launching = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
+        if (launching.IsError || launching.Value is not { } run)
         {
-            return JsonNode.Parse(text) as JsonObject;
+            return launching.IsError ? launching.Error : json;
         }
-        catch (JsonException)   // boundary: a stored trigger that is not JSON is carried as no original
+
+        var parent = await runs.Get(run, cancellationToken).ConfigureAwait(false);
+        if (parent.IsError)
         {
-            return null;
+            return parent.Error;
         }
+
+        CardBoundRun.Inherit(trigger, parent.Value);
+        return trigger.ToJsonString();
     }
 
     private static Result<JsonObject?> Input(string? text)

@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Guards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -119,7 +118,7 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
             return caller.Error;
         }
 
-        var asked = (callee.Value.Record, callee.Value.Revision, Trigger: Trigger(call, CardBoundRun.CardOf(caller.Value.Trigger)));
+        var asked = (callee.Value.Record, callee.Value.Revision, Trigger: Trigger(call, caller.Value));
         return asked;
     }
 
@@ -171,7 +170,7 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
         }
     }
 
-    private static string Trigger(GraphCall call, BoardCardId? card)
+    private static string Trigger(GraphCall call, WorkflowRun caller)
     {
         var trigger = new JsonObject
         {
@@ -184,11 +183,7 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
             ["index"] = call.Index,
             ["by"] = "workflow:" + CallDepth.SlugOf(call.Caller.Value),
         };
-        if (card is { } bound)
-        {
-            trigger[CardBoundRun.Field] = bound.Value;
-        }
-
+        CardBoundRun.Inherit(trigger, caller);
         return trigger.ToJsonString();
     }
 

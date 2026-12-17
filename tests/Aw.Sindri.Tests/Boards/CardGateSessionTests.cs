@@ -1,0 +1,209 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.RerunWorkflowRun;
+using Aw.Sindri.Features.RunWorkflow;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.RunWorkflow;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>
+/// Runs the agent session of a run starts by itself ('sindri wf run', 'sindri wf rerun' or their MCP tools; boards spec REQ-9, NoBabysitterLaunchWhenHandsOff): the new run takes the
+/// card of the run that launched the session, so the gate refuses it and hands-off finds it. A run the owner starts takes none.
+/// </summary>
+public sealed class CardGateSessionTests
+{
+    private const string Child = "board-child";
+
+    private readonly FakeLaunches _launches = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_of_a_card_bound_run_is_refused_a_start_while_the_card_is_hands_off()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        var workflow = await rig.Callable(Child, 2);
+        _launches.Run = (await rig.Fire(card, 1)).Value.RunId;
+        _ = (await rig.H.Cards().SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token)).Value;   // the flag alone: the parent's cancel has not landed yet
+        using var session = Session(rig);
+
+        var started = await Run(rig);
+
+        Assert.Equal("SND-BOARD-003", started.Error.Code);
+        Assert.Empty((await rig.Runs.InFlight(workflow, Token)).Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Hands_off_cancels_a_run_the_session_of_a_card_bound_run_started()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        _ = await rig.Callable(Child, 2);
+        var parent = (await rig.Fire(card, 1)).Value.RunId;
+        _launches.Run = parent;
+        WorkflowRunId child;
+        using (var session = Session(rig))
+        {
+            child = (await Run(rig, """{"repo":"api"}""")).Value.Run;
+        }
+
+        using var human = rig.H.Boards.Human();
+        var on = await rig.HandsOff().Handle(new SetBoardCardHandsOffRequest(card.Value, On: true), Token);
+
+        Assert.Equal(Sorted([parent, child]), Sorted(on.Value.Cancelled), StringComparer.Ordinal);
+        Assert.Equal(Sorted([parent, child]), Sorted(rig.Canceller.Cancelled), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_the_sessions_payload_names_wins_over_the_launching_runs()
+    {
+        var rig = await CardGateRig.Start();
+        var other = await rig.Card("b");
+        _ = await rig.Callable(Child, 2);
+        _launches.Run = (await rig.Fire(await rig.Card("a"), 1)).Value.RunId;
+        using var session = Session(rig);
+
+        var started = await Run(rig, new JsonObject { ["cardId"] = other.Value }.ToJsonString());
+
+        Assert.Equal(other, CardBoundRun.CardOf(await Trigger(rig, started.Value.Run)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_the_session_of_an_unbound_run_starts_carries_no_card()
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        _launches.Run = (await rig.Fire(card: null, 1)).Value.RunId;
+        using var session = Session(rig);
+
+        var trigger = await Trigger(rig, (await Run(rig)).Value.Run);
+
+        Assert.False(JsonNode.Parse(trigger)!.AsObject().ContainsKey("launchCard"));   // why: a stored trigger is a JSON object
+        Assert.Null(CardBoundRun.CardOf(trigger));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_the_owner_starts_carries_no_card_and_asks_for_no_launch()
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        _launches.Fault = SindriErrors.LaunchNotFound.With("the owner's start must not read this");
+        using var human = rig.H.Boards.Human();
+
+        var started = await Run(rig);
+
+        Assert.Null(CardBoundRun.CardOf(await Trigger(rig, started.Value.Run)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_payload_cant_write_the_inherited_card()
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        using var human = rig.H.Boards.Human();
+
+        var started = await Run(rig, """{"launchCard":"crd_0123","parentRun":"nightly@1:1"}""");
+
+        Assert.Null(CardBoundRun.CardOf(await Trigger(rig, started.Value.Run)));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_launching_run_that_cant_be_read_starts_nothing(bool launchUnknown)
+    {
+        var rig = await CardGateRig.Start();
+        var workflow = await rig.Callable(Child, 2);
+        _launches.Run = CardGateRig.Run(99);   // no such row
+        _launches.Fault = launchUnknown ? SindriErrors.LaunchNotFound.With("no row yet") : null;
+        using var session = Session(rig);
+
+        var started = await Run(rig);
+
+        Assert.Equal((launchUnknown ? SindriErrors.LaunchNotFound : SindriErrors.GraphRunNotFound).Code, started.Error.Code);
+        Assert.Empty(rig.Launcher.Launched);
+        Assert.Empty((await rig.Runs.InFlight(workflow, Token)).Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_that_re_runs_an_unbound_run_binds_the_new_run_to_its_own_card()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        var source = await Ended(rig, card: null, 1);
+        _launches.Run = (await rig.Fire(card, 2)).Value.RunId;
+        using var session = Session(rig);
+
+        var again = await Rerun(rig, source);
+
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_re_run_keeps_the_source_runs_card_whoever_asks()
+    {
+        var rig = await CardGateRig.Start();
+        var own = await rig.Card("b");
+        var source = await Ended(rig, own, 1);
+        _launches.Run = (await rig.Fire(await rig.Card("a"), 2)).Value.RunId;
+        using var session = Session(rig);
+
+        var again = await Rerun(rig, source);
+
+        Assert.Equal(own, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_re_run_by_a_session_whose_run_cant_be_read_starts_nothing()
+    {
+        var rig = await CardGateRig.Start();
+        var source = await Ended(rig, card: null, 1);
+        _launches.Run = CardGateRig.Run(99);   // no such row
+        using var session = Session(rig);
+
+        var again = await Rerun(rig, source);
+
+        Assert.Equal(SindriErrors.GraphRunNotFound.Code, again.Error.Code);
+        Assert.Empty((await rig.Runs.InFlight(CardGateRig.Workflow, Token)).Value);
+    }
+
+    private static IDisposable Session(CardGateRig rig) => rig.H.Boards.Slice.Callers.Enter(A.Caller().Launched().Build());
+
+    private ValueTask<Result<RunWorkflowResponse>> Run(CardGateRig rig, string? payload = null) =>
+        new RunWorkflowService(rig.Workflows, rig.Runs, rig.Starter, _launches, rig.H.Boards.Slice.Callers, rig.H.Boards.Slice.Clock, new FixtureChecker())
+            .Handle(new RunWorkflowRequest(WorkflowSlug.From(Child), payload, "session:s1"), Token);
+
+    private ValueTask<Result<RerunWorkflowRunResponse>> Rerun(CardGateRig rig, WorkflowRunId source) =>
+        new RerunWorkflowRunService(rig.Workflows, rig.Runs, rig.Starter, rig.H.Boards.Slice.Callers, skills: null, _launches)
+            .Handle(new RerunWorkflowRunRequest(source, "start", Input: null, "session:s1"), Token);
+
+    private static async Task<WorkflowRunId> Ended(CardGateRig rig, BoardCardId? card, int occurrence)
+    {
+        var run = (await rig.Fire(card, occurrence)).Value.RunId;
+        return (await rig.Runs.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value.Id;
+    }
+
+    private static async Task<string> Trigger(CardGateRig rig, WorkflowRunId run) => (await rig.Runs.Get(run, Token)).Value.Trigger;
+
+    private static List<string> Sorted(IEnumerable<WorkflowRunId> runs) => [.. runs.Select(static r => r.Value).Order(StringComparer.Ordinal)];
+
+    /// <summary>The run that launched the one session of a test.</summary>
+    private sealed class FakeLaunches : IGraphLaunchRuns
+    {
+        public WorkflowRunId? Run { get; set; }
+
+        public Error? Fault { get; set; }
+
+        public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Fault is { } fault ? fault : (Result<WorkflowRunId?>)Run);
+    }
+}

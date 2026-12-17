@@ -27219,4 +27219,5 @@ Aw.Sindri.Core.Graph.Runs.ICardRuns.Cancel(Aw.Sindri.Core.Graph.Ids.WorkflowRunI
 Aw.Sindri.Core.Graph.Runs.CardBoundRun
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.Field = "cardId" -> string!
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.CardOf(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.Inherit(System.Text.Json.Nodes.JsonObject! trigger, Aw.Sindri.Core.Graph.Runs.WorkflowRun! from) -> void
 static readonly Aw.Sindri.Core.SindriErrors.CardHandsOff -> Aw.Kernel.ErrorDefinition!
