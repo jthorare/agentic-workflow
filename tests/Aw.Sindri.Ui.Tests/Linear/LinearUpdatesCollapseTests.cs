@@ -32,7 +32,7 @@ public sealed class LinearUpdatesCollapseTests
 
         Assert.Equal((true, false, Labels.FoldFolded, "Show updates"), (work.IsStripCollapsed, work.IsStripExpanded, work.StripFoldGlyph, work.StripFoldTip));
         Assert.Equal((true, true, 2, "Since you last looked, 2 items"), (work.ShowsStrip, work.HasNew, work.NewCount, work.StripName));
-        Assert.Equal(issues, work.Mine.Rows.Select(r => r.Key));
+        Assert.Equal(issues, work.Mine.Rows.Select(r => r.Key), StringComparer.Ordinal);
         Assert.Equal(queries, _f.Server.LinearQueries.Count);   // a fold reads nothing
     }
 

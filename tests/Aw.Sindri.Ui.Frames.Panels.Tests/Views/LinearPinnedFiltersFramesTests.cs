@@ -167,7 +167,7 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
         }
 
         Assert.Same(shell.Linear.Filter("team").Selected, filters[0].SelectedItem);
-        Assert.True(filters.Select(f => Math.Round(Top(f, bar), MidpointRounding.AwayFromZero)).Distinct().Count() >= 2, "the filters wrap onto a second line");
+        Assert.True(filters.Select(f => Math.Round(Top(f, bar), MidpointRounding.AwayFromZero)).Distinct().Skip(1).Any(), "the filters wrap onto a second line");
         var clear = Named<Button>(window, "LinearClearFilters");
         Assert.True(clear.IsEffectivelyVisible && clear.Bounds.Width >= clear.DesiredSize.Width - 0.5, "Clear filters shows whole");
         Assert.True(Right(clear, bar) <= bar.Bounds.Width + 0.5 && Right(clear, window) <= window.ClientSize.Width, "Clear filters is inside the row and the window");
@@ -198,7 +198,7 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
             });
         }
 
-        Assert.Equal(expected, stops);
+        Assert.Equal(expected, stops, StringComparer.Ordinal);
     });
 
     [Fact]
