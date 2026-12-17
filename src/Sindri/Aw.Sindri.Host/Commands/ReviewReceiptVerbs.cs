@@ -13,12 +13,13 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client; it sends X-Sindri-Launch from AW_SINDRI_LAUNCH.</param>
 /// <param name="output">Where answers go.</param>
 /// <param name="ensureRunning">Checks serve is up (never launches it here).</param>
-/// <param name="environment">Reads AW_SINDRI_LAUNCH_SECRET (stub: not yet sent).</param>
-#pragma warning disable CS9113 // red commit
+/// <param name="environment">Reads AW_SINDRI_LAUNCH_SECRET, sent as X-Sindri-Launch-Secret (never in the body).</param>
 internal sealed class ReviewReceiptVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, Func<string, string?> environment)
-#pragma warning restore CS9113
 {
     internal const string Usage = "review receipt write <link> [--json]";
+
+    private const string Route = "/sindri/reviews/receipts";
+    private const string SecretVariable = "AW_SINDRI_LAUNCH_SECRET";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -39,7 +40,10 @@ internal sealed class ReviewReceiptVerbs(ControlPlaneClient client, Output outpu
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var sent = await client.Post<RecordReviewReceiptRequest, RecordReviewReceiptResponse>("/sindri/reviews/receipts", new RecordReviewReceiptRequest(link), ct).ConfigureAwait(false);
+        var request = new RecordReviewReceiptRequest(link);
+        var sent = environment(SecretVariable) is { Length: > 0 } secret
+            ? await client.PostProven<RecordReviewReceiptRequest, RecordReviewReceiptResponse>(Route, request, secret, ct).ConfigureAwait(false)
+            : await client.Post<RecordReviewReceiptRequest, RecordReviewReceiptResponse>(Route, request, ct).ConfigureAwait(false);
         if (sent.IsError)
         {
             return await output.Error(sent.Error).ConfigureAwait(false);
