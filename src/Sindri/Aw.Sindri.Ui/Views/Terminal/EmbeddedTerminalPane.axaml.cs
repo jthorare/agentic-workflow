@@ -21,7 +21,7 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
 {
     private TerminalViewViewModel? _followed;
     private bool _attached;
-    private bool _inViewport = true;
+    private Rect? _viewport;   // none until the first layout says where the scrollers around the pane have put it
     private Window? _window;
     private bool _windowActive = true;   // until the window says otherwise: a pane in a host with no window (a test, a popup) keeps its keys
     private bool _minimized;
@@ -130,10 +130,12 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
 
     private void OnOpenInRex(object? sender, RoutedEventArgs e) => (DataContext as TerminalViewViewModel)?.OpenInRex();
 
-    // An empty viewport means every scroller around the pane has moved it out of sight (a wall column scrolled away).
+    // The viewport is in the pane's coordinates and is not cut to the pane: a pane that is scrolled away (a wall column) gets one that lies outside its bounds.
+    private bool InViewport => _viewport is not { } viewport || viewport.Intersects(new Rect(Bounds.Size));
+
     private void OnViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
     {
-        _inViewport = e.EffectiveViewport is { Width: > 0, Height: > 0 };
+        _viewport = e.EffectiveViewport;
         Attend();
     }
 
@@ -156,7 +158,7 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
 
     private void Attend()
     {
-        var now = AttentionOf(_attached && IsEffectivelyVisible && !_minimized, _inViewport, _windowActive && _followed?.IsPaneAccented == true);
+        var now = AttentionOf(_attached && IsEffectivelyVisible && !_minimized, InViewport, _windowActive && _followed?.IsPaneAccented == true);
         if (now == Attention)
         {
             return;
