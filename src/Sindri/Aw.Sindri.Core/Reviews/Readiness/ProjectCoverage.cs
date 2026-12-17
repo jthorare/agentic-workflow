@@ -42,7 +42,7 @@ public static class ProjectCoverage
 
         if (judged.Count > 0)
         {
-            return judged[0];
+            return judged.OrderBy(static p => Severity(p.ReasonCode)).First();
         }
 
         return entries.FirstOrDefault(static e => e.Origin == ProofOrigin.AssignedSibling) is { } assigned
@@ -73,6 +73,11 @@ public static class ProjectCoverage
             return (RequirementState.Stale, "PROOF-STALE-BASE", $"The proof ran against {entry.MergeBase}, not the merge base {request.MergeBase}.");
         }
 
+        if (!entry.Passed)
+        {
+            return (RequirementState.Missing, "PROOF-FAILED", "The check that produced this proof did not pass.");
+        }
+
         if (!entry.Readable)
         {
             return (RequirementState.Missing, "PROOF-UNREADABLE", "A reviewer can't read the proof's artifacts.");
@@ -82,6 +87,15 @@ public static class ProjectCoverage
             ? (RequirementState.Missing, "PROOF-MISSING", "The proof lists no artifacts.")
             : (RequirementState.Verified, null, null);
     }
+
+    // With several proofs and none verified, the worst one is reported: failed, then stale, then unreadable, then missing.
+    private static int Severity(string? code) => code switch
+    {
+        "PROOF-FAILED" => 0,
+        "SCOPE-DRIFT" or "PROOF-STALE-HEAD" or "PROOF-STALE-BASE" => 1,
+        "PROOF-UNREADABLE" => 2,
+        _ => 3,
+    };
 
     private static bool IsPerson(string actor) =>
         actor.StartsWith("human:", StringComparison.Ordinal) && actor.Length > "human:".Length && !string.IsNullOrWhiteSpace(actor["human:".Length..]);
