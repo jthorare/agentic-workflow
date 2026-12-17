@@ -625,6 +625,52 @@ for v in _aw_child _aw_wd; do
   term_unset prompt-sort "$v" '{"session_id":"s1","prompt":"hi"}' 0
   term_unset sindri-tasks "$v" '{"session_id":"s1"}' 0
 done
+# A group TERM can be lost twice: in the script forked a moment ago, and in the wrapper when bash 3.2 blocks in wait with its trap
+# pending. The watchdog must outlive it and end the script on the budget. The row sends TERM to the watchdog and its sleep only.
+term_watchdog() { # <hook> <stdin>
+  local cur st p i=0 wd="" rc got
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; printf '%s' "$2" > "$st/in"
+  perl -e 'setpgrp(0,0); exec @ARGV' env PATH="$HANG_BIN:$BASE_PATH" AW_STATE_DIR="$st" TERM_MARK="$st/mark" \
+    AW_DONE_GATE_BUDGET_MS=4000 AW_PROMPT_SORT_BUDGET_MS=4000 AW_SINDRI_TASKS_BUDGET_MS=4000 bash "$cur/$1.sh" < "$st/in" > "$st/out" 2> "$st/err" &
+  p=$!
+  # The watchdog is the wrapper's child whose own child is the sleep of its budget.
+  while [ -z "$wd" ] && [ "$i" -lt 400 ] && kill -0 "$p" 2>/dev/null; do
+    sleep 0.05; i=$((i + 1))
+    wd="$(ps -A -o pid= -o ppid= -o args= | awk -v w="$p" '$2 == w { c[$1] = 1 } $3 == "sleep" && $4 == "4.000" { s[$1] = $2 } END { for (q in s) if (s[q] in c) print s[q], q }')"
+  done
+  # shellcheck disable=SC2086
+  [ -z "$wd" ] || kill -TERM $wd 2>/dev/null
+  i=0; while kill -0 "$p" 2>/dev/null && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done
+  for i in $(ps -A -o pgid= -o pid= | awk -v g="$p" '$1 == g { print $2 }'); do kill -9 "$i" 2>/dev/null; done
+  { wait "$p"; } 2>/dev/null; rc=$?
+  got="rc=$rc out=$(cat "$st/out") err=$(cat "$st/err") log=$(jq -r .cause "$st/logs/failopen.log" 2>/dev/null) watchdog=$([ -n "$wd" ] && echo seen)"
+  if [ "$got" = "rc=0 out= err= log=timeout watchdog=seen" ]; then echo "PASS: $1: a TERM does not end the watchdog, so the budget still ends the script"; else
+    echo "FAIL: $1: a TERM to the watchdog — want rc=0 out= err= log=timeout watchdog=seen, got $got"; fail=1
+  fi
+}
+term_watchdog done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}'
+term_watchdog prompt-sort '{"session_id":"s1","prompt":"hi"}'
+term_watchdog sindri-tasks '{"session_id":"s1"}'
+# The wrapper makes its temp dir after its trap is set. A group TERM that ends that mkdir must not put bash's "Terminated" notice on
+# stderr. The stub hangs on the wrapper's mkdir only (it has -m); failopen's own mkdir runs.
+MKDIR_BIN="$(mktemp -d)"
+printf '#!/usr/bin/env bash\n[ "$1" != -m ] || { : > "$TERM_MARK"; exec sleep 60; }\nPATH="%s" exec mkdir "$@"\n' "$BASE_PATH" > "$MKDIR_BIN/mkdir"; chmod +x "$MKDIR_BIN/mkdir"
+term_mkdir() { # <hook> <host-term rows>
+  local cur st p i=0 rc got mark=no
+  cur="$(stage_current 1)"; st="$(mktemp -d)"
+  perl -e 'setpgrp(0,0); exec @ARGV' env PATH="$MKDIR_BIN:$BASE_PATH" AW_STATE_DIR="$st" TERM_MARK="$st/mark" bash "$cur/$1.sh" < /dev/null > "$st/out" 2> "$st/err" &
+  p=$!
+  while [ ! -e "$st/mark" ] && [ "$i" -lt 400 ] && kill -0 "$p" 2>/dev/null; do sleep 0.05; i=$((i + 1)); done
+  [ ! -e "$st/mark" ] || mark=yes
+  kill -TERM -- "-$p" 2>/dev/null
+  i=0; while kill -0 "$p" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -9 "$p" 2>/dev/null; { wait "$p"; } 2>/dev/null; rc=$?
+  got="rc=$rc out=$(cat "$st/out") err=$(cat "$st/err") rows=$(cat "$st/logs/failopen.log" 2>/dev/null | grep -c host-term) mark=$mark"
+  if [ "$got" = "rc=0 out= err= rows=$2 mark=yes" ]; then echo "PASS: $1: a group TERM during the wrapper's mkdir prints nothing"; else
+    echo "FAIL: $1: a group TERM during the wrapper's mkdir — want rc=0 out= err= rows=$2 mark=yes, got $got"; fail=1
+  fi
+}
+term_mkdir done-gate 1; term_mkdir prompt-sort 0; term_mkdir sindri-tasks 0
 # bash 5.2 runs a trap inside its parser when the signal lands as it reads a $(...) to expand it: the trap's text then ends in
 # "unexpected EOF" and the TERM is lost. A signal can't be aimed at that moment without a debugger, so this row reads the wrapper
 # from its trap to its closing fi (scripts/worktree-kept.sh has the same rule).
