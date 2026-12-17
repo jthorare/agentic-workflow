@@ -280,9 +280,10 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    R="$AW_DIR/reviews"
    saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p)
      | if .lens_id then "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
+   addressed="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p and .addressed == true) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other <id ...> \
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --addressed $addressed --seen <id@line ...> --other $other <id ...> \
      --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
    ```
 
@@ -294,6 +295,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      never gives that id to any finding, so a fixed finding that comes back gets a new id. Findings of one lens id pair with its saved entries at the lines the diff since the
      saved run moved them to. So a fix commit that moves lines keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
      both cases the script keeps the old id and never renames it, and Step 8 matches it.
+   - `--addressed` lists the saved ids of that `path` with `addressed: true`. Keep the word in the call when the list
+     is empty. A fixed finding's line often stays as it was, because the fix was made elsewhere. The script gives such
+     an id only to a finding on that exact line. A live or new finding 1 to 3 lines away gets its own id and is posted.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with

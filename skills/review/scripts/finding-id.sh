@@ -82,6 +82,8 @@
 #           3. The shift with the most pairs wins. A tie goes to the least summed distance of its pairs, then to the
 #              smaller shift size, then to the negative shift.
 #         So with entries at 10 and 20 and a run at 5, 16 and 26, the shift 6 pairs 16 and 26, and 5 gets a new id.
+#         An --addressed entry gives no candidate shift and no counted pair. It pairs only with the finding on its
+#         line plus the winning shift. With no other entry the shift is 0.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
 #         With --from, no vote: `git diff -U0 FROM TO -- :(literal)PATH` moves each entry's line. An entry moves by the lines
 #         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
@@ -96,7 +98,8 @@
 #         entries. They never take an entry with a LINE, and with none free they get a new id. A finding with a line
 #         left without a pair, or whose entry a seen id took, takes the first free entry with an empty LINE after
 #         those M, in the order given.
-#         Without --run, the free entry whose LINE is nearest N wins, a tie goes to the lower LINE, and an entry with
+#         Without --run, the free entry whose LINE is nearest N wins (an --addressed entry only when its LINE is N),
+#         a tie goes to the lower LINE, and an entry with
 #         an empty LINE, or a call with no N, comes after every entry with a known distance, in the order given.
 #         So `x`, `x` and `x-sh` on x.sh at lines 1, 5 and 9 get their run 1 ids back in any call or state file
 #         order (#5134: the text rules swapped them).
@@ -436,12 +439,25 @@ ${ei[j]}
       # The offset vote. Each finding line minus each entry line is a candidate shift d. For one d, walk both lists in
       # line order: a finding and an entry pair when the finding is at most 3 lines from the entry's line plus d, and
       # otherwise the lower of the two is skipped. Each is used once and no two pairs cross. The d with the most pairs
-      # wins; a tie goes to the least summed distance, then the smaller |d|, then the smaller d.
+      # wins; a tie goes to the least summed distance, then the smaller |d|, then the smaller d. An addressed entry
+      # gives no candidate and no counted pair: the open entries pick the shift.
       vote() { # d -> "count distance", and pair[finding index] = entry index for that d
-        local d=$1 i=0 j=0 n=0 dist=0 g
+        local d=$1 i=0 j=0 n=0 dist=0 g x hit
         pair=()
         while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
           g=$((pl[i] - el[j] - d))
+          if [ "${ea[j]}" = 1 ]; then
+            # An addressed entry pairs only with the finding on its line plus d, and that pair is not counted. A
+            # finding below that line is skipped when the exact one comes later. Else the entry is skipped.
+            if [ "$g" -eq 0 ]; then pair[i]=$j i=$((i + 1)) j=$((j + 1)); continue; fi
+            hit="" x=$((i + 1))
+            while [ "$g" -lt 0 ] && [ "$x" -lt "$np" ] && [ $((pl[x] - el[j] - d)) -le 0 ]; do
+              if [ $((pl[x] - el[j] - d)) -eq 0 ]; then hit=1; break; fi
+              x=$((x + 1))
+            done
+            if [ -n "$hit" ]; then i=$((i + 1)); else j=$((j + 1)); fi
+            continue
+          fi
           if [ "$g" -ge -3 ] && [ "$g" -le 3 ]; then
             pair[i]=$j n=$((n + 1)) dist=$((dist + (g < 0 ? -g : g))) i=$((i + 1)) j=$((j + 1))
           elif [ "$g" -lt 0 ]; then i=$((i + 1))
@@ -455,6 +471,7 @@ ${ei[j]}
       while [ "$i" -lt "$np" ]; do
         j=0
         while [ "$j" -lt "$ne" ]; do
+          if [ "${ea[j]}" = 1 ]; then j=$((j + 1)); continue; fi # an addressed entry gives no candidate shift
           d=$((pl[i] - el[j])) r="$(vote "$d")"
           n="${r% *}" dist="${r#* }" ad=$((d < 0 ? -d : d)) bd=$((best < 0 ? -best : best))
           if [ "$n" -gt "$best_n" ] || { [ "$n" -eq "$best_n" ] && { [ "$dist" -lt "$best_dist" ] ||
@@ -466,6 +483,8 @@ ${ei[j]}
         i=$((i + 1))
       done
       pair=()
+      # Every entry addressed, so no candidate: shift 0, where a finding on an entry's own line still pairs.
+      if [ -z "$best" ] && [ "$np" -gt 0 ] && [ "$ne" -gt 0 ]; then best=0; fi
       if [ -n "$best" ]; then vote "$best" >/dev/null; fi
       if [ -n "$mapped" ]; then
         # Shift 0, in two steps. First a finding on the very line of a free moved entry is pinned to it, in line order,
@@ -544,6 +563,12 @@ ${ei[j]}
         if [ -z "$line" ]; then [ "$k" -le "$nolines" ] || continue; else [ "$k" -gt "$nolines" ] || continue; fi
       fi
       free "$id" || continue
+      case "
+$addr" in
+        *"
+$id
+"*) [ -n "$at" ] && [ "$at" = "$line" ] || continue ;; # an addressed entry: its exact line only
+      esac
       d=""
       case "$line:$at" in
         *[!0-9:]* | :* | *:) ;;
