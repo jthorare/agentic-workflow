@@ -163,6 +163,60 @@ public sealed class DecisionSourcesTests
     }
 
     [Fact]
+    public async Task An_answer_in_a_team_that_is_no_longer_selected_settles_its_row_and_each_team_is_read_once()
+    {
+        var third = new MetaOwnerQuestion(3, "lane", "Ours?", _now, Answer: null, AnsweredAt: null);
+        var fourth = third with { Number = 4, Text = "Ours too?" };
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { Board = Board([third, fourth], []) };
+        var source = new MetaOwnerQueueSource(team, new PassThroughScrubber());
+        var held = Held((await source.Read([], _now, Token)).Sightings);
+        team.Board = Board([], [], "aw-dec18");
+        team.Boards["aw-dec17"] = Board([fourth], [third with { Answer = "yes", AnsweredAt = _now }]);
+        var before = team.BoardReads;
+
+        var read = await source.Read(held, _now, Token);
+        var plan = HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now);
+
+        Assert.Equal("need:meta:aw-dec17/q3", Assert.Single(plan.Settled).Id.Value);
+        Assert.Empty(plan.Cleared);
+        Assert.Empty(plan.Raised);
+        Assert.Equal(HomeState.Open, Assert.Single(HomePlanFold.Apply(held, plan), static r => r.Id.Value == "need:meta:aw-dec17/q4").State);
+        Assert.Equal(2, team.BoardReads - before);
+    }
+
+    [Fact]
+    public async Task A_team_that_is_no_longer_selected_and_cannot_be_read_keeps_its_row_and_the_source_stays_ok()
+    {
+        var open = new MetaOwnerQuestion(3, "lane", "Ours?", _now, Answer: null, AnsweredAt: null);
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { Board = Board([open], []) };
+        var source = new MetaOwnerQueueSource(team, new PassThroughScrubber());
+        var held = Held((await source.Read([], _now, Token)).Sightings);
+        team.Board = Board([], [], "aw-dec18");
+        team.Boards["aw-dec17"] = MetaBoardRead.Empty("aw-dec17", MetaReadOutcome.Unavailable, "aw-meta exited 2");
+
+        var read = await source.Read(held, _now, Token);
+
+        Assert.True(read.Read.Ok, read.Read.Reason);
+        Assert.True(HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now).IsEmpty);
+    }
+
+    [Fact]
+    public async Task A_question_Home_does_not_hold_is_not_raised_from_a_team_that_is_no_longer_selected()
+    {
+        var open = new MetaOwnerQuestion(3, "lane", "Ours?", _now, Answer: null, AnsweredAt: null);
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { Board = Board([open], []) };
+        var source = new MetaOwnerQueueSource(team, new PassThroughScrubber());
+        var held = Held((await source.Read([], _now, Token)).Sightings);
+        team.Board = Board([], [], "aw-dec18");
+        team.Boards["aw-dec17"] = Board([open, open with { Number = 9, Text = "New there?" }], [open with { Number = 2, Answer = "yes", AnsweredAt = _now }]);
+
+        var read = await source.Read(held, _now, Token);
+
+        Assert.Empty(read.Sightings);
+        Assert.True(HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now).IsEmpty);
+    }
+
+    [Fact]
     public async Task A_read_that_names_no_team_is_a_failed_read_and_keeps_the_questions()
     {
         var open = new MetaOwnerQuestion(3, "lane", "Ours?", _now, Answer: null, AnsweredAt: null);
