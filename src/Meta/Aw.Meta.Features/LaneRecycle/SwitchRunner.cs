@@ -57,15 +57,9 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
             return MetaErrors.RecycleRefused.With($"{typed.Error.Message}; if the lane's Claude did exit, run {string.Join(' ', Launch(plan))} once its pane is at a shell");
         }
 
-        var gone = await ClaudeGone(plan, cancellationToken).ConfigureAwait(false);
-        if (gone.IsError)
+        if (!await ClaudeGone(plan, cancellationToken).ConfigureAwait(false))
         {
-            return gone.Error;
-        }
-
-        if (!gone.Value)
-        {
-            return MetaErrors.RecycleTimedOut.With($"lane {plan.Lane}'s Claude did not exit within {WaitSeconds} s of {ExitLine}; nothing was launched. Look at the pane, then run {string.Join(' ', Launch(plan))} once it is at its shell");
+            return MetaErrors.RecycleTimedOut.With($"lane {plan.Lane}'s Claude did not exit within {WaitSeconds} s of {ExitLine} (time in a running turn not counted); nothing was launched. Look at the pane, then run {string.Join(' ', Launch(plan))} once it is at its shell");
         }
 
         return await StartRouted(plan, cancellationToken).ConfigureAwait(false);
@@ -92,24 +86,27 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
         return logged.IsError ? logged.Error : new LaneRecycleResponse(plan.Lane, DryRun: false, plan.OldSession.Value, NewSession: null, plan.OldTokens, plan.Digest, Steps(plan), warning);
     }
 
-    // True once the pane shows no Claude session; false when the time runs out.
-    private async ValueTask<Result<bool>> ClaudeGone(RecyclePlan plan, CancellationToken cancellationToken)
+    // True once the pane shows no Claude session; false when the time runs out. As after a /clear, the time starts again while a turn may run, and a
+    // read that fails is not a Claude that ended: the launcher would start the routed agent too early.
+    private async ValueTask<bool> ClaudeGone(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + Wait;
+        var last = clock.GetUtcNow() + LaneTurn.Limit;
         while (true)
         {
-            var found = await sessions.Current(plan.Session, cancellationToken).ConfigureAwait(false);
-            if (found.IsError)
-            {
-                return found.Error;
-            }
-
-            if (found.Value is null)
+            var read = await sessions.Read(plan.Session, cancellationToken).ConfigureAwait(false);
+            if (read.IsSuccess && read.Value is null)
             {
                 return true;
             }
 
-            if (clock.GetUtcNow() >= deadline)
+            var now = clock.GetUtcNow();
+            if (LaneTurn.MayRun(read) && now < last)
+            {
+                deadline = now + Wait;
+            }
+
+            if (now >= deadline)
             {
                 return false;
             }

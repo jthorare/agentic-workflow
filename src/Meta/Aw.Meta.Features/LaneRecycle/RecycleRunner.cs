@@ -61,7 +61,8 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
             return turn.Error;
         }
 
-        var fresh = await Fresh(plan, landed: turn.Value || plan.AlreadyCleared, cancellationToken).ConfigureAwait(false);
+        // A live id that is not the old one is the new session: a /clear already went through (the guard saw it, or it landed during the wait), and typing it again would be a second clear.
+        var fresh = IsOld(plan, turn.Value) ? await Clear(plan, cancellationToken).ConfigureAwait(false) : Results.Success(turn.Value.Value);
         if (fresh.IsError)
         {
             return fresh.Error;
@@ -80,26 +81,6 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
         return await LogRecycle(plan, newSession, outcome, cancellationToken).ConfigureAwait(false);
     }
 
-    // The lane's new session id. When a /clear may have landed already (it waited for a turn, or the guard saw one), the live id is read first: a different one is the new session, and typing /clear again would be a second clear.
-    private async ValueTask<Result<string>> Fresh(RecyclePlan plan, bool landed, CancellationToken cancellationToken)
-    {
-        if (landed)
-        {
-            var live = await sessions.Current(plan.Session, cancellationToken).ConfigureAwait(false);
-            if (live.IsError)
-            {
-                return live.Error;
-            }
-
-            if (live.Value is { } current && !IsOld(plan, current))
-            {
-                return current.Value;
-            }
-        }
-
-        return await Clear(plan, cancellationToken).ConfigureAwait(false);
-    }
-
     private async ValueTask<Result<string>> Clear(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var cleared = await pane.Submit(plan.Session, ClearLine, cancellationToken, exact: true).ConfigureAwait(false);
@@ -109,13 +90,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
             return cleared.Error;
         }
 
-        var fresh = await NewSession(plan, cancellationToken).ConfigureAwait(false);
-        if (fresh.IsError)
-        {
-            return fresh.Error;
-        }
-
-        if (fresh.Value is { } newSession)
+        if (await NewSession(plan, cancellationToken).ConfigureAwait(false) is { } newSession)
         {
             return newSession;
         }
@@ -128,7 +103,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
 
     // What lane-sessions holds after a give-up, and the one command that puts it right: run again, it records the live id and continues.
     private static string StillOld(RecyclePlan plan) =>
-        $"lane-sessions/{plan.Lane} still holds {plan.OldSession.Value}, the old session once the {ClearLine} goes through: a relaunch of the lane would open it. Run it again: {plan.Command} (it records the lane's live session id and sends the continue line)";
+        $"lane-sessions/{plan.Lane} still holds {plan.OldSession.Value}, the old session once the {ClearLine} goes through: a relaunch of the lane would open it. Run it again: {plan.Command} (it records the lane's live session id and sends the continue line; a session that was used after the {ClearLine} is cleared again only with a digest written since it started)";
 
     private readonly record struct Outcome(string? ContinueWarning, string? SettleWarning, IReadOnlyList<string> Settled);
 
@@ -161,34 +136,28 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
         MetaErrors.RecycleTimedOut.With($"lane {plan.Lane} did not report a new session id within {WaitSeconds} s of {ClearLine} (time in a running turn not counted); nothing more was sent. {StillOld(plan)}");
 
     // Polls the lane's Claude until it reports a session id other than the old one; null when the time runs out. A turn that started under the /clear
-    // holds it in Claude Code's queue, so the time starts again while one runs, for at most LaneTurn.Limit.
-    private async ValueTask<Result<string?>> NewSession(RecyclePlan plan, CancellationToken cancellationToken)
+    // holds it in Claude Code's queue, so the time starts again while one may run (a read that fails can't rule one out), for at most LaneTurn.Limit.
+    private async ValueTask<string?> NewSession(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + Wait;
         var last = clock.GetUtcNow() + LaneTurn.Limit;
         while (true)
         {
-            var found = await sessions.Current(plan.Session, cancellationToken).ConfigureAwait(false);
-            if (found.IsError)
+            var read = await sessions.Read(plan.Session, cancellationToken).ConfigureAwait(false);
+            if (read.IsSuccess && read.Value is { } claude && !IsOld(plan, claude.Session))
             {
-                return found.Error;
+                return claude.Session.Value;
             }
 
-            if (found.Value is { } current && !IsOld(plan, current))
-            {
-                return current.Value;
-            }
-
-            var status = await sessions.Status(plan.Session, cancellationToken).ConfigureAwait(false);
             var now = clock.GetUtcNow();
-            if (status.IsSuccess && LaneTurn.IsRunning(status.Value) && now < last)
+            if (LaneTurn.MayRun(read) && now < last)
             {
                 deadline = now + Wait;
             }
 
             if (now >= deadline)
             {
-                return Results.Success<string?>(value: null);
+                return null;
             }
 
             await delay.Wait(Poll, cancellationToken).ConfigureAwait(false);

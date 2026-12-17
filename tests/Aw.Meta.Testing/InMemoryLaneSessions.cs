@@ -68,10 +68,6 @@ public sealed class InMemoryLaneSessions : ILaneSessions
         Done.Of(Found(session)?.Session);
 
     /// <inheritdoc />
-    public ValueTask<Result<string?>> Status(string session, CancellationToken cancellationToken) =>
-        Done.Of(Found(session)?.Status);
-
-    /// <inheritdoc />
     public ValueTask<Result<LaneClaude?>> Read(string session, CancellationToken cancellationToken) =>
         _unreadable.Contains(session)
             ? Done.Failed<LaneClaude?>(MetaErrors.HostUnreadable.With("the sessions record of " + session + " is half written"))

@@ -16,9 +16,11 @@ internal sealed record RecyclePlan(string Team, string Lane, SessionId OldSessio
     internal bool IsMeta { get; init; }
 
     // The command that finishes or repeats this recycle; every give-up names it.
-    internal string Command => $"aw-meta lane-recycle {Lane} --digest '{Digest}'{(IsMeta ? " --detach" : string.Empty)}";
+    internal string Command => CommandFor(Lane, Digest, IsMeta);
 
-    // When the digest was last written and when the lane's current session id was recorded (null when the record has no time), for --dry-run (#2661).
+    internal static string CommandFor(string lane, string digest, bool isMeta) => $"aw-meta lane-recycle {lane} --digest '{digest}'{(isMeta ? " --detach" : string.Empty)}";
+
+    // When the digest was last written and when the lane's current session started: the time lane-sessions recorded its id, or the sessions record's time when lane-sessions holds another id. For --dry-run (#2661).
     internal DateTimeOffset? DigestWrittenAt { get; init; }
 
     internal DateTimeOffset? SessionSince { get; init; }

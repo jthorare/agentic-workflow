@@ -1993,6 +1993,7 @@ Aw.Meta.Core.Config.TeamConfig.Context.init -> void
 Aw.Meta.Core.Coordination.LaneContextReader
 Aw.Meta.Core.Coordination.LaneContextReader.LaneContextReader(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ILaneSessions! sessions, Aw.Meta.Core.Ports.IClaudeTranscripts! transcripts) -> void
 Aw.Meta.Core.Coordination.LaneContextReader.Read(Aw.Meta.Core.Config.TeamConfig! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Lanes.LaneContext!>!>!>
+Aw.Meta.Core.Coordination.LaneContextReader.IsUnused(Aw.Meta.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Meta.Core.Coordination.LaneContextReader.ReadLane(string! team, string! lane, int threshold, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Lanes.LaneContext!>!>
 Aw.Meta.Core.Coordination.PaneSubmitter
 Aw.Meta.Core.Coordination.PaneSubmitter.PaneSubmitter(Aw.Meta.Core.Ports.ILanePane! pane, Aw.Meta.Core.Ports.IDelay! delay) -> void
@@ -2062,7 +2063,6 @@ override Aw.Meta.Core.Lanes.LaneClaude.ToString() -> string!
 static Aw.Meta.Core.Lanes.LaneClaude.operator !=(Aw.Meta.Core.Lanes.LaneClaude? left, Aw.Meta.Core.Lanes.LaneClaude? right) -> bool
 static Aw.Meta.Core.Lanes.LaneClaude.operator ==(Aw.Meta.Core.Lanes.LaneClaude? left, Aw.Meta.Core.Lanes.LaneClaude? right) -> bool
 Aw.Meta.Core.Ports.ILaneSessions.Read(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Lanes.LaneClaude?>!>
-Aw.Meta.Core.Ports.ILaneSessions.Status(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Meta.Core.Ports.ILaneSessions.Current(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Ids.SessionId?>!>
 Aw.Meta.Core.Ports.TranscriptTail
 Aw.Meta.Core.Ports.TranscriptTail.<Clone>$() -> Aw.Meta.Core.Ports.TranscriptTail!
