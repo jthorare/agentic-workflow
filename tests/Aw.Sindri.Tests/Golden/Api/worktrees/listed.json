@@ -1,0 +1,56 @@
+{
+  "worktrees": [
+    {
+      "worktreeId": "wt_00000000000a",
+      "path": "/work/aw-wt/demo/feat-login",
+      "repo": "demo",
+      "branch": "feat/login",
+      "strategy": "git_worktree",
+      "reclaimable": false,
+      "tracked": true,
+      "dirty": false,
+      "merged": false,
+      "missing": false,
+      "owner": "human:cli",
+      "baseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "diskBytes": 4294967296,
+      "prState": "open",
+      "session": "claude-code/s-1"
+    },
+    {
+      "worktreeId": "wt_00000000000b",
+      "path": "/work/aw-wt/demo/fix-flaky-sync",
+      "repo": "demo",
+      "branch": "fix/flaky-sync",
+      "strategy": "git_worktree",
+      "reclaimable": false,
+      "tracked": true,
+      "dirty": true,
+      "merged": false,
+      "missing": false,
+      "owner": "human:cli",
+      "baseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "diskBytes": null,
+      "prState": null,
+      "session": null
+    },
+    {
+      "worktreeId": null,
+      "path": "/work/demo/.claude/worktrees/left-behind",
+      "repo": "demo",
+      "branch": "by-hand",
+      "strategy": "",
+      "reclaimable": false,
+      "tracked": false,
+      "dirty": false,
+      "merged": false,
+      "missing": false,
+      "owner": "",
+      "baseCommit": null,
+      "diskBytes": null,
+      "prState": null,
+      "session": null
+    }
+  ],
+  "cap": 12
+}

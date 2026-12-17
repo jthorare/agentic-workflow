@@ -56,6 +56,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<RunItemRepairHost>()
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
+        .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)
         .AddHostedService<ProfileWatch>()
         .AddSingleton<IFolderWatch, FileFolderWatch>().AddSingleton<NoteFolder>().AddSingleton<NotePasses>().AddSingleton<TodoEventTail>()
         .AddHostedService<TodoNoteWatch>()
