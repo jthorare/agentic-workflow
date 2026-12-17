@@ -119,8 +119,13 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
                     Assert.True(viewport.Contains(bounds), $"{control} clipped by {clip}");
                 }
 
-                Assert.DoesNotContain(occupied, bounds.Intersects);
-                occupied.Add(bounds);
+                // The strip and its empty-state label share a panel. Empty text paints nothing.
+                if (control is not TextBlock text || !string.IsNullOrEmpty(text.Text))
+                {
+                    Assert.DoesNotContain(occupied, bounds.Intersects);
+                    occupied.Add(bounds);
+                }
+
                 count++;
             }
         }
