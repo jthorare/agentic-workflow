@@ -112,7 +112,7 @@ public sealed partial class SystemCardAndServiceScreenshotTests : FrameHost
             var gap = Assert.IsType<double>(window.FindResource("Size.Tick.Gap"));
             var max = Assert.IsType<int>(window.FindResource("Size.Tick.Max"));
             Assert.Equal(40, max);
-            Assert.Equal((w + gap) * max - gap, bar.Bounds.Width);
+            Assert.Equal(((w + gap) * max) - gap, bar.Bounds.Width);
             Assert.Equal(h, bar.Bounds.Height);
             for (var i = 0; i < max; i++)
             {
