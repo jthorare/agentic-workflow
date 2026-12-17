@@ -99,7 +99,7 @@ public sealed class WorkflowListRowTests
         var row = Row("digest", "Daily digest", trigger: trigger);
         if (trigger is null)
         {
-            row.Remove("trigger");
+            Assert.True(row.Remove("trigger"));
         }
 
         var page = await Serve(row);
