@@ -14,4 +14,5 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="Merged">Its branch is merged into the repo's main branch.</param>
 /// <param name="Missing">The folder is gone; only the record is left.</param>
 /// <param name="Owner">The actor that made it; empty for an untracked one.</param>
-public sealed record WorktreeView(WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner);
+/// <param name="BaseCommit">The 40-hex commit the tree was made from; null for an untracked one, and from a server that predates it (such a server ignores the base a create names, so 'sindri worktree create --base' fails without it).</param>
+public sealed record WorktreeView(WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner, string? BaseCommit = null);

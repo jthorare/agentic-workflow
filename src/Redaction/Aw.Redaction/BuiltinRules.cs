@@ -44,7 +44,8 @@ internal static class BuiltinRules
     private static readonly RuleGateClause _digit = AnyChar("0123456789");
     private static readonly RuleGateClause _separator = AnyChar("=:");
 
-    /// <summary>The rules, in priority order. A new or changed pattern needs its gate derived again (RuleGateTests).</summary>
+    /// <summary>The rules, in priority order. A new or changed pattern needs its gate derived again (RuleGateTests), and
+    /// FixedPrefix set when every match starts with a fixed literal and a long token (FixedPrefixRulesTests).</summary>
     public static IReadOnlyList<RedactionRule> All { get; } =
     [
         // A terminated block (the END scan stops at the next BEGIN, so a run of BEGIN lines stays linear), or, when no
@@ -57,25 +58,25 @@ internal static class BuiltinRules
             "-----BEGIN " + KeyLabel + "(?:(?:(?!-----BEGIN )(?s:.)){0,16384}?-----END " + KeyLabel
             + "|(?:[ \t]*\r?\n[A-Za-z][A-Za-z-]{0,39}:[^\r\n]{0,200}){0,8}(?:[ \t]*\r?\n(?=[ \t]*\r?\n))?"
             + "(?:" + BodyBreak + ")?(?=[A-Za-z0-9+/=]{16})[A-Za-z0-9+/=]{1,16384}(?:(?:" + BodyBreak + ")[A-Za-z0-9+/=]{16,16384})*)",
-            Gate: new(Exact("-----BEGIN "))),
-        new("anthropic-key", Start + "sk-ant-[A-Za-z0-9_-]{20,}", Gate: new(Exact("sk-ant-"))),
-        new("openai-key", Start + "sk-(?:proj-)?[A-Za-z0-9_-]{20,}", Gate: new(Exact("sk-"))),
-        new("aws-access-key", Start + "A(?:KIA|SIA)[0-9A-Z]{16}" + End, Gate: new(Exact("AKIA", "ASIA"))),
+            Gate: new(Exact("-----BEGIN ")), FixedPrefix: true),
+        new("anthropic-key", Start + "sk-ant-[A-Za-z0-9_-]{20,}", Gate: new(Exact("sk-ant-")), FixedPrefix: true),
+        new("openai-key", Start + "sk-(?:proj-)?[A-Za-z0-9_-]{20,}", Gate: new(Exact("sk-")), FixedPrefix: true),
+        new("aws-access-key", Start + "A(?:KIA|SIA)[0-9A-Z]{16}" + End, Gate: new(Exact("AKIA", "ASIA")), FixedPrefix: true),
         new("github-token", Start + "(?:gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{22,})",
-            Gate: new(Exact("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"))),
+            Gate: new(Exact("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_")), FixedPrefix: true),
         // Every Slack token shape (messages spec §11): bot, user, cookie, config and refresh tokens (xoxb-, xoxp-, xoxc-, xoxe-, ...), the
         // rotating form 'xoxe.xoxp-' whole, and the app-level token 'xapp-'.
-        new("slack-token", Start + "(?:xoxe\\.)?xox[abceprs]-[A-Za-z0-9-]{10,}", Gate: new(Exact("xox"))),
-        new("slack-app-token", Start + "xapp-[A-Za-z0-9-]{10,}", Gate: new(Exact("xapp-"))),
-        new("stripe-key", Start + "[sr]k_(?:live|test)_[A-Za-z0-9]{16,}", Gate: new(Exact("k_live_", "k_test_"))),
-        new("google-api-key", Start + "AIza[0-9A-Za-z_-]{35}" + End, Gate: new(Exact("AIza"))),
-        new("linear-key", Start + "lin_(?:api|oauth)_[A-Za-z0-9]{32,}", Gate: new(Exact("lin_api_", "lin_oauth_"))),
+        new("slack-token", Start + "(?:xoxe\\.)?xox[abceprs]-[A-Za-z0-9-]{10,}", Gate: new(Exact("xox")), FixedPrefix: true),
+        new("slack-app-token", Start + "xapp-[A-Za-z0-9-]{10,}", Gate: new(Exact("xapp-")), FixedPrefix: true),
+        new("stripe-key", Start + "[sr]k_(?:live|test)_[A-Za-z0-9]{16,}", Gate: new(Exact("k_live_", "k_test_")), FixedPrefix: true),
+        new("google-api-key", Start + "AIza[0-9A-Za-z_-]{35}" + End, Gate: new(Exact("AIza")), FixedPrefix: true),
+        new("linear-key", Start + "lin_(?:api|oauth)_[A-Za-z0-9]{32,}", Gate: new(Exact("lin_api_", "lin_oauth_")), FixedPrefix: true),
         // Atomic segments: each scan ends at the next dot, so an unbounded segment (an 8 KB identity token) stays linear; a
         // match starts only where a run of segment characters starts (so a chain of "-eyJ" can't make it quadratic), and the
         // whole run is the first segment when an eyJ starts a word inside it (${AUTH:-eyJ...}, session-eyJ...).
         new("jwt", "(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*?(?<![A-Za-z0-9_])eyJ)(?>[A-Za-z0-9_-]{8,})\\.(?>[A-Za-z0-9_-]{8,})\\.[A-Za-z0-9_-]{8,}",
             Gate: new(Exact("eyJ"), Exact("."))),
-        new("google-oauth-token", Start + "ya29\\.[A-Za-z0-9_-]{20,}", Gate: new(Exact("ya29."))),
+        new("google-oauth-token", Start + "ya29\\.[A-Za-z0-9_-]{20,}", Gate: new(Exact("ya29.")), FixedPrefix: true),
         new("bearer", Start + "Bearer" + Ws + "+(?<v>[A-Za-z0-9._~+/=-]{20,})", RegexOptions.IgnoreCase,
             new(AnyCase("bearer"))),
         // HTTP Basic credentials (a reversible user:password) after the header name, bare or quoted as in a JSON, JS or

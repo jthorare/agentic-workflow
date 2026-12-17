@@ -126,6 +126,24 @@ public sealed class BindAgentTests
         Assert.Empty(_h.Slice.Store.Events);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Of_two_files_one_process_wrote_the_newest_is_the_session_that_binds(bool newestFirst)
+    {
+        // why: '/new' in Codex starts a new session in the same process, and Codex has no SessionEnd, so the replaced session's file stays idle beside the new one's.
+        _ = await _h.Slice.HoldLease();
+        var newest = Live("sess-rex", "blk_1") with { At = DateTimeOffset.UnixEpoch.AddMinutes(5) };
+        var replaced = newest with { Session = SessionId.From("replaced"), At = DateTimeOffset.UnixEpoch };
+        _ = newestFirst ? _fleet.With(newest).With(replaced) : _fleet.With(replaced).With(newest);
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new BindAgentRequest(Issue: "AW-4916", RexBlock: "blk_1"), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(_rexSession.Value, result.Value.Session);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_dead_sessions_idle_file_in_the_same_block_does_not_stand_in_the_way_of_the_live_one()
     {
