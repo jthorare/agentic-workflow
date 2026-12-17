@@ -113,6 +113,9 @@ internal sealed partial class ProjectsPageViewModel
     /// <summary>The Project column's head.</summary>
     public string ColumnProject => Labels.ProjectsColumnProject;
 
+    /// <summary>The PR health column's head.</summary>
+    public string ColumnHealth => Labels.ProjectsColumnHealth;
+
     /// <summary>The PRs column's head.</summary>
     public string ColumnPrs => Labels.ProjectsColumnPrs;
 
@@ -122,7 +125,7 @@ internal sealed partial class ProjectsPageViewModel
     /// <summary>The Agents column's head.</summary>
     public string ColumnAgents => Labels.ProjectsColumnAgents;
 
-    /// <summary>The Blocked on column's head.</summary>
+    /// <summary>The Waiting on column's head.</summary>
     public string ColumnBlockedOn => Labels.ProjectsColumnBlockedOn;
 
     /// <summary>The Target column's head.</summary>

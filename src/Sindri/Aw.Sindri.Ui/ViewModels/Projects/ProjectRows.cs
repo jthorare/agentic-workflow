@@ -116,7 +116,7 @@ internal static class ProjectRows
     internal static bool WaitsOnYou(ProjectTruthView? truth) =>
         truth is not null && (truth.BlockedOnYou == true || truth.OpenPrs.Any(p => p.WaitsOnYou == true));
 
-    /// <summary>The Blocked on cell: "you" when the server flags the project or a PR as waiting on the owner, else the first reviewer a PR waits on, else nothing.</summary>
+    /// <summary>The Waiting on cell: "you" when the server flags the project or a PR as waiting on the owner, else the first reviewer a PR waits on, else nothing.</summary>
     /// <param name="truth">The project's truth.</param>
     /// <returns>The words; empty for none.</returns>
     internal static string BlockedOn(ProjectTruthView? truth)

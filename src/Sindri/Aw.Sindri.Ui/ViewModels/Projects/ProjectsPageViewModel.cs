@@ -90,7 +90,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     /// <summary>True when the page is wide enough for the Agents column.</summary>
     public bool ShowsAgents { get; private set => Set(ref field, value); } = true;
 
-    /// <summary>True when the page is wide enough for the Items and Target columns and the health reason; narrower, a row keeps its name, PRs, Blocked on and Active.</summary>
+    /// <summary>True when the page is wide enough for the Items and Target columns; narrower, a row keeps its name, PR health, PRs, Waiting on and Active.</summary>
     public bool ShowsWide { get; private set => Set(ref field, value); } = true;
 
     /// <summary>True when the page is wide enough for the words Sort and Group in the bar's two menu buttons; narrower, the buttons show only their values.</summary>
@@ -134,7 +134,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     /// <summary>True while the page is the one shown.</summary>
     internal bool IsActive { get; private set; }
 
-    /// <summary>The page's width changed: from 868 px every column, from 808 every one but Agents, narrower the name, PRs, Blocked on and Active.</summary>
+    /// <summary>The page's width changed: from 868 px every column, from 808 every one but Agents, narrower the name, PR health, PRs, Waiting on and Active.</summary>
     /// <param name="width">The width in px.</param>
     internal void SetPageWidth(double width)
     {

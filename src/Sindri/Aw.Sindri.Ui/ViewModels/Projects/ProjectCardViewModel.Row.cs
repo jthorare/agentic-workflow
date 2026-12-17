@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
-/// <summary>The project as one row of the Projects page (<see cref="ProjectCardViewModel"/>, continued; issue 3717): the served health reason, the PR glyphs, items, agents, who it is blocked on, the target and the age.</summary>
+/// <summary>The project as one row of the Projects page (<see cref="ProjectCardViewModel"/>, continued; issue 3717): the served health reason, the PR glyphs, items, agents, who a PR waits on, the target and the age.</summary>
 internal sealed partial class ProjectCardViewModel
 {
     /// <summary>Sindri's health level as served ("offTrack", "atRisk", "unknown", "onTrack"); null with no open PR that is not a draft.</summary>
@@ -8,6 +8,9 @@ internal sealed partial class ProjectCardViewModel
 
     /// <summary>The server's health reason, word for word; empty with no health.</summary>
     public string HealthReason { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The PR health cell's tooltip: the whole served reason, which the cell trims; null with no health, so no empty tooltip opens.</summary>
+    public string? HealthTip { get; private set => Set(ref field, value); }
 
     /// <summary>True when the row draws a health dot and reason.</summary>
     public bool HasHealth { get; private set => Set(ref field, value); }
@@ -62,7 +65,7 @@ internal sealed partial class ProjectCardViewModel
     public string MatchedInNoteText => Labels.ProjectMatchedInNote;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>True on Needs me: Blocked on adds the ask ("you · review").</summary>
+    /// <summary>True on Needs me: Waiting on adds the ask ("you · review").</summary>
     public bool InNeedsMe
     {
         get;
@@ -78,13 +81,13 @@ internal sealed partial class ProjectCardViewModel
         }
     }
 
-    /// <summary>The Blocked on cell as drawn: on Needs me a project that waits on the owner reads "you · review"; elsewhere <see cref="BlockedOnText"/>. "fix CI" is not shown: it needs an app-side rule.</summary>
+    /// <summary>The Waiting on cell as drawn: on Needs me a project that waits on the owner reads "you · review"; elsewhere <see cref="BlockedOnText"/>. "fix CI" is not shown: it needs an app-side rule.</summary>
     public string BlockedOnCell => InNeedsMe && IsBlockedOnYou ? Labels.ProjectBlockedOnYouReview : BlockedOnText;
 
     /// <summary>True while the row is the one the keys act on.</summary>
     public bool IsSelected { get; internal set => Set(ref field, value); }
 
-    /// <summary>True when Sindri couldn't read its PR, check and agent facts: the row leaves its health, PRs, items, agents and blocked on cells blank, since the served zeros are not real.</summary>
+    /// <summary>True when Sindri couldn't read its PR, check and agent facts: the row leaves its health, PRs, items, agents and waiting on cells blank, since the served zeros are not real.</summary>
     public bool FactsMissing
     {
         get;
@@ -112,6 +115,7 @@ internal sealed partial class ProjectCardViewModel
         var truth = Card.Truth;
         HealthLevel = truth?.Health?.Level;
         HealthReason = truth?.Health?.Reason ?? string.Empty;
+        HealthTip = HealthReason.Length > 0 ? HealthReason : null;
         HasHealth = HealthLevel is not null;
         IsOffTrack = string.Equals(HealthLevel, "offTrack", StringComparison.Ordinal);
         IsAtRisk = string.Equals(HealthLevel, "atRisk", StringComparison.Ordinal);

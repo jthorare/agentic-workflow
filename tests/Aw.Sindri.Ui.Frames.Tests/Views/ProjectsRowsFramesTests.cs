@@ -16,7 +16,8 @@ namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
 /// <summary>
 /// The Projects rows in the window at 1280 and 1000 px (issue 3717, frames round 11): a long name trims before the PRs column, the health groups' heads
-/// show in their fixed order, and a failed truth read shows its one line and state groups instead (frames round 13, truth-failed). Saved under frames/ as projects-rows-*.png.
+/// show in their fixed order, and a failed truth read shows its one line and state groups instead (frames round 13, truth-failed). Issue 5226: the names
+/// share one left edge and the PR health (dot, then the served reason) shares another, beside the PRs cell. Saved under frames/ as projects-rows-*.png.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class ProjectsRowsFramesTests : FrameHost
@@ -32,15 +33,18 @@ public sealed class ProjectsRowsFramesTests : FrameHost
         ["doneItems"] = 2,
         ["totalItems"] = 3,
         ["runningAgents"] = 0,
-        ["health"] = level is null ? null : new JsonObject { ["level"] = level, ["reason"] = "Off track: 2 of 4 PRs red, and a reason long enough to need trimming" },
+        ["health"] = level is null ? null : new JsonObject { ["level"] = level, ["reason"] = Reason },
     };
 
-    // The mixed golden with truth: Checkout rewrite off track (and a long name), Kitchen CI not checked, Mobile app no open PRs.
+    private const string Reason = "Off track: 2 of 4 PRs red, and a reason long enough to need trimming";
+
+    // The mixed golden with truth: Checkout rewrite off track (a long name, and a target long passed), Kitchen CI not checked, Mobile app no open PRs.
     private static string Served(bool factsMissing)
     {
         var list = JsonNode.Parse(GoldenFiles.Api("projects", "mixed"))!;   // why: the golden is a JSON document
         var projects = list["projects"]!.AsArray();
         projects[0]!["name"] = LongName;
+        projects[0]!["target"] = "2020-01-01";
         projects[0]!["truth"] = Truth(factsMissing ? null : "offTrack");
         projects[1]!["truth"] = Truth(factsMissing ? null : "unknown");
         projects[2]!["truth"] = Truth(level: null);
@@ -146,9 +150,9 @@ public sealed class ProjectsRowsFramesTests : FrameHost
         }
     });
 
-    // Issue 4158: at 1000 px the Project cell is about 330 px; the reason beside a short name must trim with an ellipsis inside it, and a long name keeps room.
+    // Issues 4158 and 4153: at 1000 px the name and the PR health share about 300 px; the reason must trim with an ellipsis before the PRs column, and a long name keeps room.
     [Fact]
-    public Task At_1000_the_health_reason_trims_inside_the_Project_cell_and_the_name_keeps_room() => OnUi(async () =>
+    public Task At_1000_the_health_reason_trims_before_the_PRs_column_and_the_name_keeps_room() => OnUi(async () =>
     {
         var (window, _) = await OnProjects(1000, 700);
         var rows = window.GetVisualDescendants().OfType<ProjectRow>().Where(r => r.IsEffectivelyVisible).ToList();
@@ -161,6 +165,109 @@ public sealed class ProjectsRowsFramesTests : FrameHost
 
         var long_ = rows.First(r => Named<TextBlock>(r, "ProjectRowNameText").Text == LongName);
         Assert.True(Named<Border>(long_, "ProjectRowName").Bounds.Width >= 120, "a long name has no room left");
+    });
+
+    private static List<ProjectRow> Rows(Window window) => [.. window.GetVisualDescendants().OfType<ProjectRow>().Where(r => r.IsEffectivelyVisible)];
+
+    private static ProjectRow RowOf(Window window, string name) => Rows(window).First(r => Named<TextBlock>(r, "ProjectRowNameText").Text == name);
+
+    private static void Same(IEnumerable<double> edges, string what)
+    {
+        var all = edges.ToList();
+        Assert.True(all.Max() - all.Min() <= 0.5, string.Create(CultureInfo.InvariantCulture, $"{what} start at {string.Join(", ", all)}"));
+    }
+
+    // Issue 5226: a long name, a short one and a project with no open PR all start their name on one edge and their PR health on another, under the column's head.
+    [Theory]
+    [InlineData(1728, 1000)]
+    [InlineData(1280, 800)]
+    [InlineData(1000, 700)]
+    public Task Names_share_one_left_edge_and_the_PR_health_another(int width, int height) => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects(width, height);
+        var rows = Rows(window);
+
+        Assert.True(rows.Count >= 3, "the long name, Kitchen and Mobile app rows are not all drawn");
+        Same(rows.Select(r => Left(Named<TextBlock>(r, "ProjectRowNameText"), window)), "the names");
+        Same(rows.Select(r => Left(Named<Border>(r, "ProjectRowHealth"), window)).Append(Left(Named<Border>(window, "ProjectsHeadHealth"), window)), "the PR health cells and their head");
+        Same(rows.Select(r => Named<Avalonia.Controls.Shapes.Ellipse>(r, "ProjectRowHealthDot")).Where(d => d.IsEffectivelyVisible).Select(d => Left(d, window)), "the health dots");
+        Frame(window, string.Create(CultureInfo.InvariantCulture, $"projects-rows-health-column-{width}"), prefix: string.Empty);
+    });
+
+    // Issue 5226: the PR health ends where the PRs cell starts (12 px gap), so the blocked count is next to the PR totals; nothing in a row overlaps its neighbour.
+    [Theory]
+    [InlineData(1728, 1000)]
+    [InlineData(1280, 800)]
+    [InlineData(1000, 700)]
+    public Task The_PR_health_sits_between_the_name_and_the_PRs_cell_with_no_overlap(int width, int height) => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects(width, height);
+
+        foreach (var row in Rows(window))
+        {
+            var (name, health, prs) = (Named<Border>(row, "ProjectRowName"), Named<Border>(row, "ProjectRowHealth"), Named<Border>(row, "ProjectRowPrs"));
+            Assert.True(Right(name, row) <= Left(health, row) + 0.5, string.Create(CultureInfo.InvariantCulture, $"the name ends at {Right(name, row)}, past the PR health at {Left(health, row)}"));
+            Assert.True(Right(health, row) <= Left(prs, row) + 0.5, string.Create(CultureInfo.InvariantCulture, $"the PR health ends at {Right(health, row)}, past the PRs cell at {Left(prs, row)}"));
+            Assert.True(Left(prs, row) - Right(health, row) <= 12.5, string.Create(CultureInfo.InvariantCulture, $"the PR health ends at {Right(health, row)}, far from the PRs cell at {Left(prs, row)}"));
+            Assert.True(Right(Named<TextBlock>(row, "ProjectRowAge"), row) <= row.Bounds.Width, "the Active cell runs out of the row");
+        }
+    });
+
+    // Issue 4186: at 1000 px a long name took the whole Project cell and the health dot left with the reason. The dot has its own column now.
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(1000, 700)]
+    public Task A_long_name_keeps_its_health_dot_and_its_reason_whole_in_the_tooltip(int width, int height) => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects(width, height);
+        var row = RowOf(window, LongName);
+
+        var dot = Named<Avalonia.Controls.Shapes.Ellipse>(row, "ProjectRowHealthDot");
+        Assert.True(dot.IsEffectivelyVisible && dot.Bounds.Width >= 8, "the long name's row shows no health dot");
+        Assert.True(Right(dot, row) <= Left(Named<Border>(row, "ProjectRowPrs"), row), "the health dot is under the PRs cell");
+        Assert.Equal(Reason, ToolTip.GetTip(Named<Border>(row, "ProjectRowHealth")) as string);
+        Assert.Equal(LongName, ToolTip.GetTip(Named<Border>(row, "ProjectRowName")) as string);
+    });
+
+    // Issue 5226: a project with no open PR draws no dot, no reason and no PR glyph, and opens no empty tooltip; its name still starts on the shared edge (the test above).
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(1000, 700)]
+    public Task A_project_with_no_open_PR_leaves_its_health_and_PRs_cells_empty(int width, int height) => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects(width, height);
+        var row = RowOf(window, "Mobile app");
+
+        Assert.False(Named<Avalonia.Controls.Shapes.Ellipse>(row, "ProjectRowHealthDot").IsEffectivelyVisible);
+        Assert.True(string.IsNullOrEmpty(Named<TextBlock>(row, "ProjectRowReason").Text));
+        Assert.Null(ToolTip.GetTip(Named<Border>(row, "ProjectRowHealth")));
+        Assert.Empty(Named<Border>(row, "ProjectRowPrs").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>());
+    });
+
+    // Issue 5226: the target and its "passed" word stay on screen, whole, beside a long name and a long reason.
+    [Theory]
+    [InlineData(1728, 1000)]
+    [InlineData(1280, 800)]
+    [InlineData(1000, 700)]
+    public Task A_passed_target_stays_visible_and_whole(int width, int height) => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects(width, height);
+        var target = Named<TextBlock>(RowOf(window, LongName), "ProjectRowTarget");
+
+        Assert.True(target.IsEffectivelyVisible, "the Target cell is hidden");
+        Assert.Equal("Jan 1 passed", target.Text);
+        Assert.DoesNotContain(target.TextLayout.TextLines, l => l.HasCollapsed);
+    });
+
+    // Issue 5226: the heads name the two things apart: "PR health" counts blocked PRs, "Waiting on" names a person.
+    [Fact]
+    public Task The_column_heads_say_PR_health_and_Waiting_on() => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects(1280, 800);
+
+        var heads = Named<Border>(window, "ProjectsColumnHeads").GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+
+        Assert.Equal(["Project", "PR health", "PRs", "Items", "Agents", "Waiting on", "Target", "Active"], heads, StringComparer.Ordinal);
     });
 
     // Issue 4241: under 1100 px the search placeholder is the short "Search projects" and it fits the box; from 1100 it is the long text. Both menu buttons carry a tooltip with their word and value.
