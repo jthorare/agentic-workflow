@@ -91,7 +91,7 @@ to disk. Run this as one block:
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" prepare-diff.sh collect-rules.sh size-gate.sh dup-index.sh deps-check.sh owner-checks.sh finding-id.sh gate-slug.sh gate-reopen.sh near-pairs.sh || exit 3
 R="$AW_DIR/reviews"; mkdir -p "$R"
 PREV_SHA=""; PREV_ID=""
 if [ -f "$R/{number}.json" ]; then
@@ -172,7 +172,7 @@ source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
 R="$AW_DIR/reviews"
 bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number}.patch" \
-  --files "$R/{number}-files.txt" --rules "$R/{number}-rules.md"
+  --files "$R/{number}-files.txt" --rules "$R/{number}-rules.md" > "$R/{number}-gate.txt" && cat "$R/{number}-gate.txt"
 ```
 
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
@@ -209,22 +209,36 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
 
-**Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
-`duplication-and-simplification`. Run this once, before the dispatch:
+**Existing owner checks.** Run this once, before the dispatch, at every tier. It reads the size gate's output (`{number}-gate.txt`, from Step 4) and runs
+the checks for every diff with non-test source lines, a tiny one included:
 
 ```bash
 source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
-bash "$S/dup-index.sh" --repo "$(git rev-parse --show-toplevel)" --base "{base_ref}" --head "{head_sha}" \
-  --out "$AW_DIR/reviews/{number}-duplicates.json"
+R="$AW_DIR/reviews"
+bash "$S/owner-checks.sh" run --repo "$(git rev-parse --show-toplevel)" --base "{base_ref}" --head "{head_sha}" \
+  --gate "$R/{number}-gate.txt" --dir "$R" --number {number}
 ```
 
-It runs `sindri index duplicates --json` once, when `sindri` is on PATH. It always writes the file and exits 0. It prints
-`state=ok` with the index's findings, or `state=unavailable` with a `reason`. The reasons: no `sindri`, a repo with no
-index (exit 3), a tool error (exit 2) or output that isn't a usable answer.
+It prints `ran=no` for a test-only diff. Otherwise it runs two scripts:
 
-Never retry it, and never stop the review on it. On `unavailable` the lens does its own search. Don't stop to tell the
-user; the report's `Duplicates:` line records which search ran.
+1. `dup-index.sh` asks `sindri index duplicates --json` once and writes `{number}-duplicates.json`. Never retry it.
+   Its `state` is one of four, with a `reason_code` when it isn't `ok`:
+   - `ok`: an answer for this merge base and head, from an index that holds the merge base.
+   - `stale`: an older index. The findings stand, and an empty list proves nothing.
+   - `uncovered`: 0 symbols checked while source lines changed.
+   - `unavailable`: no answer for this target.
+2. `deps-check.sh` runs the repository's own dependency checker, the `check-deps` entry of the base's
+   `.agentic-workflow/commands.json`, and writes `{number}-deps.json`: `pass`, `fail`, `absent` or `error`. It runs the
+   base's code from an export of the base commit, and passes the PR's tree as data through `{head}`. It refuses an
+   entry without `{head}` (`no-head-root`).
+
+The dispositions come from this PR's review file: /addressReview's `rejected` outcome with a reason makes a duplicate
+`intentional`, and `fixed` makes it `reuse`. Any other duplicate the index marks blocking stays `open`.
+
+On any duplicate state but `ok`, the reviewer with `{duplicates}` searches siblings itself and writes the commands in
+its `search` field. Step 7 turns the rest into findings. The bad case: a PR copies an existing price check into a new
+module, and the review passes because the index was a week old.
 
 **Dispatch in parallel** (tier: fast) one subagent per lens, per `_shared/parallel-dispatch.md`. The formal check
 reviewer, when assigned, runs in the same batch at the `default` tier. Each brief is
@@ -239,7 +253,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
-| `{duplicates}` | For `duplication-and-simplification`: the absolute path of `{number}-duplicates.json`. Otherwise `none` |
+| `{duplicates}` | For `duplication-and-simplification`, or the tiny tier's `reviewer`: the absolute path of `{number}-duplicates.json` (`{number}-deps.json` sits beside it). Otherwise `none` |
 | `{output}` | `$AW_DIR/reviews/{number}-lens-<lens>.json` |
 | `{scope_note}` | On `incremental`: the `note` from Step 3, and "review only this diff; open the surrounding code for context". Otherwise empty |
 
@@ -266,6 +280,20 @@ missed bugs in the risky files. When `risky=false`, skip this step and say so in
 risky)".
 
 ## Step 7: Merge the findings
+
+First write the existing owner checks' findings as one more lens file, `{number}-lens-owner-checks.json`:
+
+```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts/owner-checks.sh" findings --dir "$AW_DIR/reviews" --number {number}
+```
+
+It adds four kinds of finding. The verifier never sees them, so it never drops them:
+
+- `duplicate-scan-<reason_code>`, blocking: the scan isn't `ok` and no lens file has a `search`.
+- Each open duplicate, blocking, with `from_index`.
+- `deps-check-failed`, blocking, with the checker's output.
+- `deps-check-<reason_code>`, an issue: the dependency check didn't run.
 
 Read the lens JSON files and, when present, the verifier's file. They are short: at most 5 findings per lens.
 
@@ -530,7 +558,8 @@ Findings saved to $AW_DIR/reviews/{number}.json
 Run #{review_run} (previous run findings: {previous_run_finding_count}), diff: {mode} ({note})
 Size gate: {tier}, {changed_lines} changed lines in {files} files, risky: {risky} ({risky_reasons})
 Lenses: {lenses, comma-joined}
-Duplicates: code index, {findings} found | own search ({reason}) | not run (no duplication lens)
+Duplicates: code index at {index_commit}, {checked} checked, {findings} found, {open_blocking} open | own search ({reason_code}) | not run (test-only diff)
+Dependencies: {deps state} ({reason_code})
 Verifier: kept {K} of {N}, dropped {D}, {M} new | skipped (not risky)
 Formal check: <one line>
 
