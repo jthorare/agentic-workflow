@@ -24,6 +24,7 @@ public abstract class ViewStoreContract
     private const string Put = "fixture.put";
     private const string Fail = "fixture.fail";
     private const string Throw = "fixture.throw";
+    private const string PassOver = "fixture.pass-over";
     private const string PutRows = "fixture.rows";
     private const string HitRepo = "hit-repo";
     private static readonly ItemId _hitItem = ItemId.From("ITM-00000000000000000000000000000002");
@@ -98,6 +99,25 @@ public abstract class ViewStoreContract
         Expect.Equal(2L, state?.StalledAt);
         Expect.Equal(Fail, state?.StalledType);
         Expect.Sequence(["alpha"], (await reader.List<ServiceRow>(ViewNames.Services, Token)).Value.Select(r => r.Name.Value));
+    }
+
+    /// <summary>An event a projection passes over moves the cursor and is reported; one that also fails stalls the page and is not, while the ones before it still are.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_passed_over_event_is_reported_and_the_page_goes_on_but_a_failed_one_is_not()
+    {
+        var (store, _) = Create();
+        _ = await store.Open(ViewSchema.Version, Token);
+        IReadOnlyList<IProjection> projections = [new PassingOver(), .. Projections()];
+
+        var clean = (await store.Apply([Event(1, PassOver, "a"), Event(2, Put, "alpha")], projections, Clock.GetUtcNow(), Token)).Value;
+        var stalled = (await store.Apply([Event(3, PassOver, "b"), Event(4, Fail, "bad")], projections, Clock.GetUtcNow(), Token)).Value;
+
+        Expect.True(clean.Stall is null);
+        Expect.Equal(2L, clean.State.Cursor);
+        Expect.Sequence([new ViewSkip(1, PassOver, "fixture: a")], clean.Skipped ?? []);
+        Expect.Equal(4L, stalled.Stall?.Sequence);
+        Expect.Sequence([new ViewSkip(3, PassOver, "fixture: b")], stalled.Skipped ?? []);
     }
 
     /// <summary>A reset empties the named views, sets the cursor to 0, clears the stall and marks rebuilding until FinishRebuild.</summary>
@@ -519,6 +539,20 @@ public abstract class ViewStoreContract
             Expect.True(done.IsSuccess && (after is null) == (before is not null));
             seen.Add($"{key}:{(before is null ? "absent" : "present")}:{(before is null ? "put" : "delete")}");
             return Kernel.Unit.Value;
+        }
+    }
+
+    /// <summary>Passes over the 'fixture.pass-over' events, and over the failing ones too, which the next projection then fails.</summary>
+    private sealed class PassingOver : IProjection
+    {
+        public IReadOnlyList<string> Views => [];
+
+        public bool Handles(string eventType) => eventType is PassOver or Fail;
+
+        public ValueTask<Kernel.Result<Kernel.Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+        {
+            rows.PassOver(recorded, $"fixture: {recorded.IdempotencyKey}");
+            return ValueTask.FromResult<Kernel.Result<Kernel.Unit>>(Kernel.Unit.Value);
         }
     }
 
