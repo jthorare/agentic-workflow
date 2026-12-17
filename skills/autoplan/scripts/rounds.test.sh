@@ -12,11 +12,20 @@ SCRIPT="$(cd "$(dirname "$0")" && pwd)/rounds.sh"
 FAILURES=0
 fail() { echo "FAIL: $1"; FAILURES=$((FAILURES + 1)); }
 
+# AW_TEST_BUSYBOX_DIFF=1: put a diff first on PATH that prints the way busybox diff does: no "diff -ruN" header line (#5203),
+# and "/dev/null" as the missing side of an added or deleted file, where GNU diff prints the path with an epoch timestamp (#5219).
+if [ "${AW_TEST_BUSYBOX_DIFF:-}" = 1 ]; then
+  __shim="$(mktemp -d)"; __real_diff="$(command -v diff)"
+  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\n[ -z "$out" ] || printf "%%s\\n" "$out" | grep -v "^diff -ruN " | sed -e "s|^+++ .*\t19[67][09]-.*|+++ /dev/null|" -e "s|^--- .*\t19[67][09]-.*|--- /dev/null|"\nexit $rc\n' "$__real_diff" >"$__shim/diff"
+  chmod +x "$__shim/diff"; export PATH="$__shim:$PATH"
+fi
+
 rounds() { AW_DIR="$AWD" bash "$SCRIPT" "$@"; }
 
 # setup: a fresh AW_DIR and a plan folder named "feat" with plan.md, product.md, engineering.md, design-brief.md.
 setup() {
-  T="$(mktemp -d)"; AWD="$T/aw"; mkdir -p "$AWD"
+  # macOS mktemp returns /var/folders/..., a symlink to /private/var/...; reach T through a symlink here too (#5193).
+  T="$(mktemp -d)"; ln -s "$T" "$T.link"; printf '%s\n' "$T.link" >>"$__aw_tmp_reg"; T="$T.link"; AWD="$T/aw"; mkdir -p "$AWD"
   P="$T/feat"; mkdir -p "$P"
   printf '# Feat\n\nShip the thing.\n' >"$P/plan.md"
   printf '# Product\n\nOne persona: the packer.\n' >"$P/product.md"
@@ -71,7 +80,9 @@ test_paths_for_a_plan_folder_a_single_file_and_a_packet() {
   rounds paths "$T/spec-x.md" | grep -qx "root=$AWD/plans/spec-x" || fail "paths: a single file uses its own name"
   mkdir -p "$T/pkt"; echo '{}' >"$T/pkt/packet.json"
   out="$(AW_DIR='' bash "$SCRIPT" paths "$T/pkt")" || fail "paths: a packet needs no AW_DIR"
-  echo "$out" | grep -qx "rounds_dir=$T/pkt/reviews" || fail "paths: packet rounds dir, got: $out"
+  # rounds.sh prints the physical path (pwd -P): on macOS /var/folders/... comes back as /private/var/folders/... (#5193).
+  echo "$out" | grep -qx "rounds_dir=$(cd "$T/pkt" && pwd -P)/reviews" || fail "paths: packet rounds dir, got: $out"
+  echo "$out" | grep -qx "source=$(cd "$T/pkt" && pwd -P)" || fail "paths: packet source, got: $out"
   echo "$out" | grep -qx "kind=packet" || fail "paths: packet kind"
 }
 
@@ -267,6 +278,86 @@ test_a_packet_reviews_its_pages_and_cards() {
   echo "$out" | grep -q "^lens productReview carry" || fail "packet: product carries"
 }
 
+# packet_surfaces <name> <expected "a b"> <before-fn> <after-fn>: a packet in $T/<name>, round 1 from before-fn, round 2 from
+# after-fn; round 2's surfaces.txt must equal the expected list. The functions write files into $K.
+packet_surfaces() {
+  local name="$1" want="$2" got
+  K="$T/$name"; mkdir -p "$K/prs"; echo '{}' >"$K/packet.json"
+  "$3"
+  AW_DIR='' bash "$SCRIPT" start "$K" >/dev/null || { fail "$name: start r1"; return; }
+  "$4"
+  AW_DIR='' bash "$SCRIPT" start "$K" >/dev/null || { fail "$name: start r2"; return; }
+  got="$(tr '\n' ' ' <"$K/reviews/r2/surfaces.txt" | sed 's/ $//')"
+  [ "$got" = "$want" ] || fail "$name: surfaces are \"$got\", want \"$want\""
+}
+
+# A changed binary file has no ---/+++ lines; GNU diff prints "Binary files X and Y differ" (#5208).
+test_a_changed_binary_file_still_has_its_surface() {
+  setup
+  # Both sides binary: the first card is binary from round 1, the second round changes its bytes.
+  __bin_before() { printf '# Doc\n\nOne page.\n' >"$K/doc.md"; printf 'card\0\1\n' >"$K/prs/pr-01.md"; }
+  __bin_after() { printf '# Doc\n\nOne page.\nShow the button.\n' >"$K/doc.md"; printf 'card\0\1\2\n' >"$K/prs/pr-01.md"; }
+  packet_surfaces binary "arch design" __bin_before __bin_after
+}
+
+# GNU diff 3.10 quotes a path with a space: +++ "r2/plan-snapshot/engineering.md"<TAB>... (#5208).
+test_a_quoted_header_path_keeps_its_surface() {
+  setup
+  local shim="$T/qshim" real; mkdir -p "$shim"; real="$(command -v diff)"
+  # The shim quotes the path of every ---/+++ file header, the way GNU diff 3.10 does for a path with a space. It counts each
+  # hunk's lines from its @@ line, so a removed "-- x" line (printed "--- x") stays as it is.
+  cat >"$shim/quote.awk" <<'AWK'
+left > 0 || right > 0 {
+  c = substr($0, 1, 1)
+  if (c == " " || c == "") { left--; right-- } else if (c == "-") left--; else if (c == "+") right--
+  print; next
+}
+/^@@ / {
+  left = 1; right = 1
+  if (match($0, / -[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); left = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+  if (match($0, / \+[0-9]+(,[0-9]+)?/)) { t = substr($0, RSTART + 2, RLENGTH - 2); right = (index(t, ",") ? substr(t, index(t, ",") + 1) : 1) + 0 }
+  print; next
+}
+/^(---|\+\+\+) / { k = index($0, "\t"); p = (k > 0) ? substr($0, 5, k - 5) : substr($0, 5); print substr($0, 1, 4) "\"" p "\"" ((k > 0) ? substr($0, k) : ""); next }
+{ print }
+AWK
+  printf '#!/bin/sh\nout="$(%s "$@")"; rc=$?\nprintf "%%s\\n" "$out" | awk -f "%s"\nexit $rc\n' "$real" "$shim/quote.awk" >"$shim/diff"
+  chmod +x "$shim/diff"
+  printf '# Engineering\n\n-- old note\nOne process.\n' >"$P/engineering.md"
+  rounds start "$P" >/dev/null || fail "quoted: start r1"
+  printf '# Engineering\n\nOne process.\nMore words here.\n' >"$P/engineering.md"
+  PATH="$shim:$PATH" rounds start "$P" >/dev/null || fail "quoted: start r2"
+  grep -q '^+++ "' "$R/r2/plan.diff" || fail "quoted: the shim quoted the header"
+  grep -q '^--- old note$' "$R/r2/plan.diff" || fail "quoted: the shim left the removed \"-- old note\" line alone"
+  [ "$(tr '\n' ' ' <"$R/r2/surfaces.txt")" = "arch " ] || fail "quoted: surfaces are \"$(tr '\n' ' ' <"$R/r2/surfaces.txt")\", want \"arch \""
+}
+
+# A deleted file has +++ /dev/null; its surface comes from the old name.
+test_a_deleted_file_keeps_its_surface() {
+  setup
+  __del_before() { printf '<p>tdd</p>\n' >"$K/tdd.html"; printf 'one\n' >"$K/doc.md"; }
+  __del_after() { rm -f "$K/tdd.html"; }
+  packet_surfaces deleted arch __del_before __del_after
+}
+
+# "\ No newline at end of file" sits inside a hunk without counting as a line. The marker here is mid-hunk, after the removed
+# line, so a count that takes it for a line ends the hunk before the added keyword line and loses "design".
+test_no_newline_marker_is_not_a_hunk_line() {
+  setup
+  __nn_before() { printf '<p>a</p>' >"$K/tdd.html"; }
+  __nn_after() { printf '<p>a</p>\n<p>the dialog</p>\n' >"$K/tdd.html"; }
+  packet_surfaces nonewline "arch design" __nn_before __nn_after
+  grep -q '^\\' "$K/reviews/r2/plan.diff" || fail "nonewline: the diff holds the marker"
+}
+
+# A removed content line "-- x" prints as "--- x" inside a hunk; it is a line, not a file header.
+test_a_removed_line_starting_with_dashes_is_not_a_header() {
+  setup
+  __dash_before() { printf 'intro\n-- hit the dialog\nend\n' >"$K/doc.md"; }
+  __dash_after() { printf 'intro\nend\n' >"$K/doc.md"; }
+  packet_surfaces dashes design __dash_before __dash_after
+}
+
 test_usage_and_missing_inputs_exit_2() {
   setup
   bash "$SCRIPT" >/dev/null 2>&1; [ $? = 2 ] || fail "usage: no args exits 2"
@@ -286,5 +377,9 @@ done
 if [ "$FAILURES" -gt 0 ]; then
   echo "$FAILURES failure(s)"
   exit 1
+fi
+# The same rows again with a busybox-style diff (#5203); the inner run prints its own verdict.
+if [ "${AW_TEST_BUSYBOX_DIFF:-}" != 1 ]; then
+  inner="$(AW_TEST_BUSYBOX_DIFF=1 bash "$0" 2>&1)" || { printf '%s\n' "$inner" | grep '^FAIL' ; echo "FAIL: the suite fails with a busybox-style diff"; exit 1; }
 fi
 echo "rounds.test.sh: all passed"

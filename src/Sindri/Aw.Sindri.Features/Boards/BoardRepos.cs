@@ -1,0 +1,46 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Setup;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>The repos of the live profile with the 'owner/name' of each checkout's origin (issue 5044): what a board's open-PR radar is keyed by. Git is asked once per checkout (<see cref="DefaultBoardsSeen"/>).</summary>
+/// <param name="approvals">The live profile's repos.</param>
+/// <param name="tree">Reads a checkout's origin.</param>
+/// <param name="clock">The read time.</param>
+/// <param name="seen">The origins this process read already.</param>
+internal sealed class BoardRepos(IApprovedProfile approvals, IRepoScanTree tree, TimeProvider clock, DefaultBoardsSeen seen)
+{
+    /// <summary>Reads the profile's repos.</summary>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>Each repo with its 'owner/name', null for a checkout with no usable origin; none without a profile; or the profile's error.</returns>
+    public async ValueTask<Result<IReadOnlyList<(RepoEntry Checkout, string? Repo)>>> Read(CancellationToken cancellationToken)
+    {
+        var profile = await approvals.ForRead(cancellationToken).ConfigureAwait(false);
+        if (profile.IsError)
+        {
+            return profile.Error;
+        }
+
+        var read = new List<(RepoEntry Checkout, string? Repo)>();
+        foreach (var checkout in profile.Value?.Profile.Repos ?? [])
+        {
+            read.Add((checkout, await Repo(checkout.Path, cancellationToken).ConfigureAwait(false)));
+        }
+
+        return Results.Success<IReadOnlyList<(RepoEntry Checkout, string? Repo)>>(read);
+    }
+
+    private async ValueTask<string?> Repo(string checkout, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        if (seen.Knows(checkout, now, out var repo))
+        {
+            return repo;
+        }
+
+        repo = RepoScanRules.Origin(await tree.Origin(checkout, cancellationToken).ConfigureAwait(false))?.Slug;
+        seen.Learn(checkout, repo, now);
+        return repo;
+    }
+}

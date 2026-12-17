@@ -8,7 +8,7 @@ using Aw.Sindri.Features.Boards;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri board list|show &lt;board&gt;' (boards spec D14): clients of GET /sindri/boards. They start the control plane unless --no-start; inside an agent session they never do (API spec §7). 'show' prints each column's cards,
+/// 'sindri board list|show &lt;board&gt;' (boards spec D14): clients of GET /sindri/boards; 'board create' goes to <see cref="BoardCreateVerb"/>. They start the control plane unless --no-start; inside an agent session they never do (API spec §7). 'show' prints each column's cards,
 /// then the open PRs no card holds (PR-only cards) and the 'PRs left behind' count. Exit 1 when the views stall or rebuild (the rows may be partial), as the other view reads do.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -17,11 +17,17 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
-    private const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--no-start] | board show <board> [--json] [--no-start]";
+    internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--json] [--fence | --no-fence] [--no-start]"
+        + " | board create <name> [--repo <repo>] [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
+        if (args is ["create", .. var rest])
+        {
+            return await new BoardCreateVerb(client, output, ensureRunning).Run(rest, ct).ConfigureAwait(false);
+        }
+
         var parsed = Parse(args);
         if (parsed.IsError)
         {
@@ -45,7 +51,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         var code = read.AsOf.Stalled || read.AsOf.Rebuilding ? 1 : 0;
         return command.Json
             ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
-            : await output.Text(Text(command, read), code).ConfigureAwait(false);
+            : await output.Text(Text(command, read) + "\n", code).ConfigureAwait(false);
     }
 
     private string Route(Parsed command)

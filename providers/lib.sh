@@ -474,6 +474,14 @@ aw_install_voice() {
   echo "  voice: $1 (replies to $name)"
 }
 
+# The one worktree rule (config/worktree-rule.md: sindri worktree create in a Sindri-profiled repo, clove new in
+# another clove repo), inlined into a provider's global instruction file as the aw:worktree block.
+# Usage: aw_install_worktree_rule <file>
+aw_install_worktree_rule() {
+  aw_write_managed_block "$1" worktree "$TOOLKIT_DIR/config/worktree-rule.md" || return 0
+  aw_dry || echo "  worktree rule: $1"
+}
+
 # The `prism connect` block in a global instruction file (<!-- >>> prism connect managed: ... --> through
 # <!-- <<< prism connect managed: ... -->), removed: the toolkit no longer ships Prism, and
 # its block tells the agent to call session_bootstrap first and stop on "Prism startup failure" when Prism isn't running.

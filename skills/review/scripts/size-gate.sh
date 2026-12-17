@@ -37,7 +37,9 @@ UI_RE='\.(tsx|jsx|vue|svelte|html?|css|scss|less|axaml|xaml|swift|erb|hbs|ejs|nj
 BACKEND_RE='\.(sh|bash|py|go|rb|cs|java|kt|rs|php|ex|exs|scala|sql)$|(^|/)(api|server|services?|backend|workers?|jobs?|scripts?|cmd|infra|handlers?|db)/'
 MANIFEST_RE='(^|/)(package\.json|[^/]*\.csproj|go\.mod|Cargo\.toml|pyproject\.toml|setup\.py|__init__\.py|[^/]*\.gemspec|build\.gradle(\.kts)?|pom\.xml)$|\.(proto|graphql|gql)$|(^|/)(openapi|swagger)[^/]*\.(ya?ml|json)$|(^|/)migrations?/'
 
-declare -A RISK=()
+# Risk tags as a space-padded word list (bash 3.2 has no associative arrays): " auth money ".
+RISK=" "
+risk() { case "$RISK" in *" $1 "*) ;; *) RISK="$RISK$1 " ;; esac; }
 total=0 files=0 tests=0 source_lines=0 ui=0 backend=0 arch=0
 SOURCE_PATHS=()
 # One pass over the unified diff. Prints `F<TAB>path` at each file, then `+<TAB>line` per added line and `-` per removed
@@ -93,10 +95,13 @@ while IFS=$'\t' read -r add del path; do
   source_lines=$((source_lines + add + del))
   [[ "$path" =~ $UI_RE ]] && ui=1
   [[ "$path" =~ $BACKEND_RE ]] && backend=1
-  [[ "$path" =~ (^|/)migrations?/|\.sql$|(^|/)schema\.(rb|prisma|sql)$ ]] && RISK[migration]=1
-  [[ "${path,,}" =~ auth|permission|secret|credential|oauth|(^|/)acl|rbac|session ]] && RISK[auth]=1
-  [[ "${path,,}" =~ pay|billing|invoice|price|pricing|money|currency|ledger ]] && RISK[money]=1
-  [[ "${path,,}" =~ lock|mutex|retry|queue|worker|lease|scheduler|(^|/)jobs?/ ]] && RISK[concurrency]=1
+  [[ "$path" =~ (^|/)migrations?/|\.sql$|(^|/)schema\.(rb|prisma|sql)$ ]] && risk migration
+  # Case-blind path matches through nocasematch, not ${path,,} (bash 4 only) or a tr fork per path.
+  shopt -s nocasematch
+  [[ "$path" =~ auth|permission|secret|credential|oauth|(^|/)acl|rbac|session ]] && risk auth
+  [[ "$path" =~ pay|billing|invoice|price|pricing|money|currency|ledger ]] && risk money
+  [[ "$path" =~ lock|mutex|retry|queue|worker|lease|scheduler|(^|/)jobs?/ ]] && risk concurrency
+  shopt -u nocasematch
 done < "$STAT"
 
 # Added lines of non-test, non-doc files only.
@@ -106,17 +111,19 @@ ADDED="$(awk "$PATCH_AWK" "$PATCH" | awk -F'\t' -v test_re="$TEST_RE" -v doc_re=
 ')"
 
 has() { printf '%s\n' "$ADDED" | grep -Eqi -- "$1"; }
-has '\b(create|alter|drop)\s+(table|index|column)|add_column|remove_column|migrationbuilder' && RISK[migration]=1
-has 'password|secret|api[_-]?key|jwt|bearer|authori[sz]e|permission|csrf|private[_-]?key' && RISK[auth]=1
-has '\b(amount|price|currency|cents|balance|invoice|refund|payout|subtotal)\b' && RISK[money]=1
-has 'timezone|tzinfo|zoneinfo|datetime|timedelta|\butc|dayjs|moment\(|luxon|localdate|zoneddatetime|datetimeoffset|time\.parse|strptime' && RISK[time]=1
-has '\bmutex|semaphore|\block\(|\.lock\(|flock|retry|retries|backoff|\blease\b|for update|advisory|goroutine|thread\b|interlocked|compareandswap' && RISK[concurrency]=1
-has '\bdelete\s+from|\btruncate\b|\bdrop\s+(table|database)|rm -r|\.delete\(|\.destroy\(|deletemany|\bunlink\(|rmtree|directory\.delete|file\.delete' && RISK[deletion]=1
-[ "$source_lines" -gt 800 ] && RISK[size]=1
+has '\b(create|alter|drop)\s+(table|index|column)|add_column|remove_column|migrationbuilder' && risk migration
+has 'password|secret|api[_-]?key|jwt|bearer|authori[sz]e|permission|csrf|private[_-]?key' && risk auth
+has '\b(amount|price|currency|cents|balance|invoice|refund|payout|subtotal)\b' && risk money
+has 'timezone|tzinfo|zoneinfo|datetime|timedelta|\butc|dayjs|moment\(|luxon|localdate|zoneddatetime|datetimeoffset|time\.parse|strptime' && risk time
+has '\bmutex|semaphore|\block\(|\.lock\(|flock|retry|retries|backoff|\blease\b|for update|advisory|goroutine|thread\b|interlocked|compareandswap' && risk concurrency
+has '\bdelete\s+from|\btruncate\b|\bdrop\s+(table|database)|rm -r|\.delete\(|\.destroy\(|deletemany|\bunlink\(|rmtree|directory\.delete|file\.delete' && risk deletion
+[ "$source_lines" -gt 800 ] && risk size
 
+newsrc=0   # a new non-test, non-doc file: a new module may repeat one the repo already has
 if [ -n "$FILES" ] && [ -f "$FILES" ]; then
   while IFS=$'\t' read -r status p1 p2; do
     p="${p2:-$p1}"
+    case "$status" in A*) [[ "$p" =~ $TEST_RE || "$p" =~ $DOC_RE ]] || newsrc=1 ;; esac
     case "$status" in A*|R*) [[ "$p" =~ $MANIFEST_RE ]] && arch=1 ;; M*) [[ "$p" =~ \.(proto|graphql|gql)$|(^|/)migrations?/ ]] && arch=1 ;; esac
   done < "$FILES"
 fi
@@ -136,8 +143,9 @@ else
     [ "${#SOURCE_PATHS[@]}" -gt 0 ] && LENSES+=(fault-handling)
   fi
   if [ "${#SOURCE_PATHS[@]}" -gt 0 ] || { [ -n "$RULES" ] && [ -s "$RULES" ]; }; then LENSES+=(repo-standards); fi
+  if [ "${#SOURCE_PATHS[@]}" -gt 0 ]; then LENSES+=(proof-and-performance); fi
   added_src="$(printf '%s\n' "$ADDED" | grep -c . || true)"
-  if [ "$added_src" -ge 40 ] && has '^\s*(export\s+)?((async\s+)?def|func|function|fn|class|interface|(public|private|internal|protected|static)\b)|^\s*[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{|=>\s*\{'; then
+  if [ "$newsrc" = 1 ] || { [ "$added_src" -ge 40 ] && has '^\s*(export\s+)?((async\s+)?def|func|function|fn|class|interface|(public|private|internal|protected|static)\b)|^\s*[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{|=>\s*\{'; }; then
     LENSES+=(duplication-and-simplification)
   fi
   [ "$ui" = 1 ] && LENSES+=(product-experience)
@@ -148,7 +156,7 @@ fi
 risky=false
 reasons=""
 for r in migration auth money time concurrency deletion size; do
-  [ -n "${RISK[$r]:-}" ] || continue
+  case "$RISK" in *" $r "*) ;; *) continue ;; esac
   risky=true; reasons="${reasons:+$reasons,}$r"
 done
 

@@ -6,7 +6,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri session bind [--issue &lt;key&gt;] [--pr &lt;pr&gt;] [--card &lt;id&gt;] [--rex-block &lt;id&gt;] [--json] [--no-start]' (boards spec D6): a client of POST /sindri/agents/bind. It binds the calling session and no other (there is no --session flag).
-/// The shapes are checked by the service; this verb only splits the flags. Exit 0 bound, 1 refused or not found, 2 usage.
+/// The shapes are checked by the service; this verb only splits the flags. Exit 0 bound, 1 not running, 2 refused or invalid.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>

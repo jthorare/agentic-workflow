@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
@@ -12,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// The host's commit for a session (<see cref="IHostGitCommit"/>). It commits only in the worktree the launch record names, and only when that path is its own real path (no symlink along it)
 /// and git's top level. git runs with no system or global config (GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null), no hooks, no fsmonitor, no ssh, no signing, and every clean, smudge and
-/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
+/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. A file with a 'filter' attribute that names a driver is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
 /// </summary>
 /// <param name="identity">The author and committer; null reads the owner's global 'user.name' and 'user.email' once (the commit itself runs with no global config), else 'Sindri &lt;sindri@localhost&gt;'.</param>
 internal sealed class HostGitCommit((string Name, string Email)? identity = null) : IHostGitCommit
@@ -58,6 +59,11 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         var (name, email) = await Identity(cancellationToken).ConfigureAwait(false);
         var filters = await Run(worktree, ["config", "--local", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
         string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. FilterGuard(filters.Exit == 0 ? filters.Output : string.Empty)];
+        if (await Filtered(worktree, request.Paths, guard, cancellationToken).ConfigureAwait(false) is { } filtered)
+        {
+            return filtered;
+        }
+
         var added = await Run(worktree, ["add", "--all", "--", .. request.Paths], input: null, guard, cancellationToken).ConfigureAwait(false);
         if (added.Exit != 0)
         {
@@ -126,11 +132,82 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         return false;
     }
 
-    /// <summary>'-c filter.&lt;name&gt;.clean=' and the rest for every filter driver the repo's config names, so none of its commands runs (an empty command is no filter).</summary>
+    /// <summary>
+    /// Why the commit is refused: a file it would commit has a 'filter' attribute that names a driver (Git LFS, git-crypt). The host runs no filter, so the commit would store the raw file where
+    /// every other commit of the repo holds the filtered form. The files are the changed and new ones under <paramref name="paths"/> and the ones already staged there, since 'git commit -- paths'
+    /// takes a staged blob as it is. Null when none has such a filter; a file git lists as deleted stores nothing and a symlink is never filtered, so both pass. The names travel as bytes
+    /// (<see cref="Run"/> with '-z'), so one with a leading space or one that is not UTF-8 reaches 'git check-attr' as git wrote it.
+    /// </summary>
+    private static async Task<Error?> Filtered(string worktree, IReadOnlyList<string> paths, IReadOnlyList<string> guard, CancellationToken cancellationToken)
+    {
+        var files = await Run(worktree, ["ls-files", "-z", "--modified", "--others", "--exclude-standard", "--", .. paths], input: null, guard, cancellationToken).ConfigureAwait(false);
+        if (files.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git ls-files failed in {worktree}: {Reason(files)}");
+        }
+
+        // The index against HEAD: a file staged raw and unchanged since is not '--modified', yet the commit takes it. A staged removal stores nothing ('d' leaves it out).
+        var staged = await Run(worktree, ["diff", "--cached", "--name-only", "--no-renames", "--no-ext-diff", "--diff-filter=d", "-z", "--", .. paths], input: null, guard, cancellationToken).ConfigureAwait(false);
+        if (staged.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git diff --cached failed in {worktree}: {Reason(staged)}");
+        }
+
+        var names = files.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).Concat(staged.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.Ordinal).ToList();
+        if (names.Count == 0)
+        {
+            return null;
+        }
+
+        var deleted = await Run(worktree, ["ls-files", "-z", "--deleted", "--", .. paths], input: null, guard, cancellationToken).ConfigureAwait(false);
+        if (deleted.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git ls-files failed in {worktree}: {Reason(deleted)}");
+        }
+
+        var attributes = await Run(worktree, ["check-attr", "-z", "--stdin", "filter"], string.Concat(names.Select(static n => n + "\0")), guard, cancellationToken).ConfigureAwait(false);
+        if (attributes.Exit != 0)
+        {
+            return SindriErrors.WorktreeGitFailed.With($"git check-attr failed in {worktree}: {Reason(attributes)}");
+        }
+
+        var gone = deleted.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        return FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path) && !IsLink(worktree, f.Path)) is { Path: not null } hit
+            ? SindriErrors.WorktreeInvalid.With($"'{Text(hit.Path)}' has the git attribute filter={Text(hit.Filter)}; the host commit runs no filter, so it would store the raw file. Leave it out, or commit it with a git that runs the '{Text(hit.Filter)}' filter")
+            : null;
+    }
+
+    // git stores a symlink's target and never filters it. A name that is not UTF-8 can't be looked up here, so it counts as a file and stays refused.
+    private static bool IsLink(string worktree, string raw)
+    {
+        var text = Text(raw);
+        return !text.Contains('\uFFFD', StringComparison.Ordinal) && new FileInfo(worktree + "/" + text).LinkTarget is not null;
+    }
+
+    /// <summary>
+    /// The paths of 'git check-attr -z filter' output (path, attribute and value, each ended by NUL) whose filter attribute names a driver. 'unspecified', 'unset' and 'set' (a bare 'filter')
+    /// name none, and git runs no filter for them. '' ('filter=') counts: git runs a driver of the empty name ('[filter ""]') for it.
+    /// </summary>
+    internal static IEnumerable<(string Path, string Filter)> FilteredPaths(string attributes)
+    {
+        var fields = attributes.Split('\0');
+        for (var i = 0; i + 2 < fields.Length; i += 3)
+        {
+            if (fields[i + 2] is not ("unspecified" or "unset" or "set"))
+            {
+                yield return (fields[i], fields[i + 2]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// '-c filter.&lt;name&gt;.clean=' and the rest for every filter driver the repo's config names, so none of its commands runs (an empty command is no filter). The empty name counts:
+    /// '[filter ""]' lists as 'filter..clean' and is emptied as '-c filter..clean='.
+    /// </summary>
     internal static IEnumerable<string> FilterGuard(string names)
     {
         var drivers = names.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(static n => n.StartsWith("filter.", StringComparison.Ordinal) && n.LastIndexOf('.') is var dot and > 7 ? n[7..dot] : null)
+            .Select(static n => n.StartsWith("filter.", StringComparison.Ordinal) && n.LastIndexOf('.') is var dot and >= 7 ? n[7..dot] : null)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal);
         foreach (var driver in drivers)
@@ -143,12 +220,23 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         }
     }
 
+    // A name read with 'raw' holds one char per byte; this is the text to show for it.
+    private static string Text(string raw) => Encoding.UTF8.GetString(Encoding.Latin1.GetBytes(raw));
+
+    /// <summary>Runs git. A call with '-z' is raw: its input and output are bytes (Latin-1, one char each) and the output is not trimmed, since NUL-separated file names need not be UTF-8.</summary>
     private static async Task<GitRun> Run(string worktree, string[] args, string? input, IReadOnlyList<string> guard, CancellationToken cancellationToken)
     {
+        var raw = args.Contains("-z", StringComparer.Ordinal);
         var start = ChildEnvironment.Start("git", ["-C", worktree, .. guard, .. args], _environment);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         start.RedirectStandardInput = true;
+        if (raw)
+        {
+            start.StandardOutputEncoding = Encoding.Latin1;
+            start.StandardInputEncoding = Encoding.Latin1;
+        }
+
         Process? git;
         try
         {
@@ -161,26 +249,35 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
 
         using (git)
         {
-            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, input, cancellationToken).ConfigureAwait(false);
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, input, raw, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task<GitRun> Answer(Process git, string? input, CancellationToken cancellationToken)
+    private static async Task<GitRun> Answer(Process git, string? input, bool raw, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(_budget);
         try
         {
-            if (input is not null)
-            {
-                await git.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
-            }
-
-            git.StandardInput.Close();
+            // The reads start first: git answers while it still reads (check-attr echoes each name), and a full output pipe would stop both sides.
             var output = git.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = git.StandardError.ReadToEndAsync(deadline.Token);
+            try
+            {
+                if (input is not null)
+                {
+                    await git.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
+                }
+
+                git.StandardInput.Close();
+            }
+            catch (IOException) // boundary: git ended before it read all of its input; its exit code and stderr say why
+            {
+            }
+
             await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            return new GitRun(git.ExitCode, (await output.ConfigureAwait(false)).Trim(), await error.ConfigureAwait(false));
+            var text = await output.ConfigureAwait(false);
+            return new GitRun(git.ExitCode, raw ? text : text.Trim(), await error.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
