@@ -140,6 +140,23 @@ g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch
 expect "tiny but risky stays tiny" "$g4" "tier=tiny"
 expect "dates are risky" "$g4" "risky_reasons=time"
 
+# The risky word first in a diff bigger than a pipe holds (64 KB on Linux): the match still counts (#5350).
+printf '3001\t0\tsrc/a.py\n' > "$G/early.stat"
+early_patch() { # first added line -> a patch of that line and 3000 more, about 130 KB
+  printf 'diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -0,0 +1,3001 @@\n+%s\n' "$1"
+  awk 'BEGIN { for (i = 1; i <= 3000; i++) printf "+value_%d = \"plain text to fill the line\"\n", i }'
+}
+while IFS='|' read -r word want; do
+  early_patch "$word" > "$G/early.patch"
+  g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/early.stat" --patch "$G/early.patch")"
+  expect "a big diff that starts with '$word'" "$g4" "risky_reasons=$want"
+done <<'ROWS'
+password = read()|auth,size
+drop table users|migration,deletion,size
+refund = 1|money,size
+plain = 1|size
+ROWS
+
 # Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
 printf 'src/auth/login.py\n' > "$G/fb.stat"
 {
