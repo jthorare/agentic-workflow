@@ -19,8 +19,8 @@ internal static class BoardSamples
     internal static BoardPrOnlyCardView PrOnly(BoardPrStatusView pr, params string[] rexBlocks) =>
         new(pr, pr.Draft ? "Drafts" : "In Review", [], rexBlocks.Length > 0 ? ["ses_1"] : [], rexBlocks.Length > 0 ? rexBlocks : null);
 
-    internal static BoardCardView Card(string id, string column, string title, BoardPrStatusView? pr = null, bool handsOff = false, int sessions = 0) =>
-        new(new BoardCardRowView(id, column, title, IssueKey: null, pr?.Pr, handsOff), pr, [], [.. Enumerable.Range(0, sessions).Select(static i => string.Create(_invariant, $"ses_{i}"))]);
+    internal static BoardCardView Card(string id, string column, string title, BoardPrStatusView? pr = null, bool handsOff = false, int sessions = 0, IReadOnlyList<string>? rexBlocks = null) =>
+        new(new BoardCardRowView(id, column, title, IssueKey: null, pr?.Pr, handsOff), pr, [], [.. Enumerable.Range(0, sessions).Select(static i => string.Create(_invariant, $"ses_{i}"))], rexBlocks);
 
     internal static ComposedBoardView Board(IReadOnlyList<BoardCardView> cards, IReadOnlyList<BoardPrOnlyCardView> prOnly, int leftBehind, BoardSourceView? github) =>
         new(Row, cards, prOnly, leftBehind, github);

@@ -31,7 +31,7 @@ public sealed class OpenPrBoardComposerTests
 
     private static string Pr(int number) => BoardPulls.Repo + "#" + number.ToString(CultureInfo.InvariantCulture);
 
-    private OpenPrBoardComposer Composer() => new(_h.Views, _facts, _summaries, _h.Slice.Profiles, _h.Slice.Clock);
+    private OpenPrBoardComposer Composer() => new(_h.Views, _facts, _summaries, _h.Slice.Profiles, _h.Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot());
 
     private async Task Board(BoardPrSyncSettings? sync = null, string? login = "thor")
     {

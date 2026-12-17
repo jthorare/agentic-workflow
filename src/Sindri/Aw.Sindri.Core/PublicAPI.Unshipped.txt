@@ -25908,6 +25908,8 @@ Aw.Sindri.Core.Boards.BoardCardView.Card.get -> Aw.Sindri.Core.Boards.BoardCardR
 Aw.Sindri.Core.Boards.BoardCardView.Card.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Deconstruct(out Aw.Sindri.Core.Boards.BoardCardRow! Card, out Aw.Sindri.Core.Boards.BoardPrStatus? Pr, out System.Collections.Generic.IReadOnlyList<string!>! Worktrees, out System.Collections.Generic.IReadOnlyList<string!>! Sessions) -> void
 Aw.Sindri.Core.Boards.BoardCardView.Equals(Aw.Sindri.Core.Boards.BoardCardView? other) -> bool
+Aw.Sindri.Core.Boards.BoardCardView.RexBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardCardView.RexBlocks.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Pr.get -> Aw.Sindri.Core.Boards.BoardPrStatus?
 Aw.Sindri.Core.Boards.BoardCardView.Pr.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Sessions.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -25926,6 +25928,8 @@ Aw.Sindri.Core.Boards.BoardPrOnlyCard.Column.get -> string!
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Column.init -> void
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Deconstruct(out Aw.Sindri.Core.Boards.BoardPrStatus! Pr, out string! Column, out System.Collections.Generic.IReadOnlyList<string!>! Worktrees, out System.Collections.Generic.IReadOnlyList<string!>! Sessions) -> void
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Equals(Aw.Sindri.Core.Boards.BoardPrOnlyCard? other) -> bool
+Aw.Sindri.Core.Boards.BoardPrOnlyCard.RexBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardPrOnlyCard.RexBlocks.init -> void
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Pr.get -> Aw.Sindri.Core.Boards.BoardPrStatus!
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Pr.init -> void
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Sessions.get -> System.Collections.Generic.IReadOnlyList<string!>!
