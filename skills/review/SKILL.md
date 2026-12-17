@@ -352,10 +352,11 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
        once more for that finding only. Every other id of the first pass stays, because a second run of the whole
        `path` can move an id that was right. It is the call above with two changes:
        1. Take each saved id that you called a different problem out of the pairing. It goes in as `<id>=<lens_id>@-`,
-          so no finding gets it. Run these lines after `saved=`:
+          so no finding gets it. Run these lines after `saved=`. Keep each `(`: bash 3.2 on macOS
+          needs it there:
           ```bash
           fixed=" <the saved ids of the different problems> "
-          saved="$(for e in $saved; do case "$fixed" in *" ${e%%=*} "*) echo "${e%@*}@-" ;; *) echo "$e" ;; esac; done)"
+          saved="$(for e in $saved; do case "$fixed" in (*" ${e%%=*} "*) echo "${e%@*}@-" ;; (*) echo "$e" ;; esac; done)"
           ```
        2. After `--seen`, pass each id that stays and each new id, as `<id>@<line>`. So two different findings get two
           new ids.
