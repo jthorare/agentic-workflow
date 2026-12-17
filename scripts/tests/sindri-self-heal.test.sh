@@ -156,6 +156,17 @@ run
 check "a stale build (fix: restart) is not Tier 1: exit 1" "$RC" "1"
 contains "a stale build goes to a draft" "$(cat "$STUB/draft")" "SND-BUILD-001"
 
+# The same failure, read twice as its age moved on: the draft text must not change, or each run writes a new draft.
+fresh
+printf '%s' '{"views":{"stalled":false,"stalledAt":null},"health":{"word":"degraded","problems":[{"code":"SND-SVC-002","text":"Service index failed 9 min ago","clause":"service index failed"}]}}' >"$STUB/status.json"
+run
+first="$(cat "$STUB/draft")"
+fresh
+printf '%s' '{"views":{"stalled":false,"stalledAt":null},"health":{"word":"degraded","problems":[{"code":"SND-SVC-002","text":"Service index failed 14 min ago","clause":"service index failed"}]}}' >"$STUB/status.json"
+run
+check "the same failure 5 minutes later gives the same draft text (one draft)" "$(cat "$STUB/draft")" "$first"
+lacks "the draft text holds no age" "$first" "min ago"
+
 # --- the allowlist ---
 for words in "--headless" "views rebuild"; do
   # shellcheck disable=SC2086
