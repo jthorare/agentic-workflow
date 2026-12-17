@@ -53,6 +53,8 @@ public sealed class ToastHostTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static Color BrushColor(string key) => Assert.IsAssignableFrom<ISolidColorBrush>(Application.Current!.FindResource(key)).Color;
+
     private static T Named<T>(Visual within, string name)
         where T : Control => within.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
 
@@ -96,6 +98,21 @@ public sealed class ToastHostTests : IDisposable
         Assert.True(shell.Toast.PressEscape(focusOnToast: true));
         Settle(window);
         Assert.False(host.IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task The_toast_stands_out_from_a_card_under_it() => OnUi(async () =>
+    {
+        var (window, shell) = await Running();
+
+        shell.ShowToast(new ToastMessage("Done."));
+        Settle(window);
+
+        var toast = Named<Border>(window, "ToastCard");
+        Assert.Equal(BrushColor("Brush.Surface3"), (toast.Background as ISolidColorBrush)?.Color);
+        Assert.NotEqual(BrushColor("Brush.Surface1"), (toast.Background as ISolidColorBrush)?.Color);   // a page card's fill
+        Assert.Equal((new Thickness(1), (Color?)BrushColor("Brush.HairlineStrong")), (toast.BorderThickness, (toast.BorderBrush as ISolidColorBrush)?.Color));
+        Assert.Equal(Assert.IsType<BoxShadows>(Application.Current!.FindResource("Shadow.Float")), toast.BoxShadow);
     });
 
     [Fact]
