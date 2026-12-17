@@ -1,0 +1,62 @@
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Setup;
+using Aw.Sindri.Core.Worktrees;
+
+namespace Aw.Sindri.Features.ListWorktrees;
+
+/// <summary>
+/// The worktrees' folders with links resolved. The registry keeps a path as it was written, while git and a process report the real one, so under a linked worktree root the texts differ.
+/// One instance serves one list call and resolves each path once.
+/// </summary>
+/// <param name="sessions">The collector's snapshot of the live sessions.</param>
+/// <param name="tree">Resolves a folder's real path.</param>
+internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree)
+{
+    private readonly Dictionary<string, string> _real = new(StringComparer.Ordinal);
+
+    /// <summary>The paths that count as tracked: each as it is registered and as it really is.</summary>
+    /// <param name="tracked">The tracked worktrees.</param>
+    /// <returns>The paths.</returns>
+    internal HashSet<string> Tracked(IReadOnlyList<ManagedWorktree> tracked) =>
+        tracked.Select(static w => w.Path).Concat(tracked.Select(w => Real(w.Path))).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The live session of each worktree that has one (<see cref="WorktreeSessions"/>), matched on real paths. A missing worktree has none.</summary>
+    /// <param name="views">The listed worktrees.</param>
+    /// <returns>The session's ref, by the path the worktree is listed under.</returns>
+    internal Dictionary<string, string> Sessions(IReadOnlyList<WorktreeView> views)
+    {
+        var paths = views.Where(static v => !v.Missing).Select(static v => v.Path).Distinct(StringComparer.Ordinal).ToList();
+        var live = (sessions.Current?.Sessions ?? []).Select(s => s.Cwd is { } cwd ? s with { Cwd = Real(cwd) } : s).ToList();
+        var found = WorktreeSessions.Of(live, [.. paths.Select(Real).Distinct(StringComparer.Ordinal)]);
+        return paths.Where(p => found.ContainsKey(Real(p))).ToDictionary(static p => p, p => found[Real(p)], StringComparer.Ordinal);
+    }
+
+    private string Real(string path)
+    {
+        if (!_real.TryGetValue(path, out var real))
+        {
+            real = Resolved(path);
+            _real[path] = real;
+        }
+
+        return real;
+    }
+
+    // a folder that is gone still has a real parent (git goes on listing it there); a path that can't be resolved keeps its own text
+    private string Resolved(string path)
+    {
+        var folder = path.TrimEnd('/');
+        if (folder.Length == 0)
+        {
+            return path;
+        }
+
+        if (tree.Real(folder) is { } real)
+        {
+            return real;
+        }
+
+        var cut = folder.LastIndexOf('/');
+        return cut > 0 && tree.Real(folder[..cut]) is { } parent ? parent.TrimEnd('/') + folder[cut..] : folder;
+    }
+}

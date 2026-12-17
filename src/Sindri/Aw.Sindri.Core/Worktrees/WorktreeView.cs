@@ -15,4 +15,9 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="Missing">The folder is gone; only the record is left.</param>
 /// <param name="Owner">The actor that made it; empty for an untracked one.</param>
 /// <param name="BaseCommit">The 40-hex commit the tree was made from; null for an untracked one, and from a server that predates it (such a server ignores the base a create names, so 'sindri worktree create --base' fails without it).</param>
-public sealed record WorktreeView(WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner, string? BaseCommit = null);
+/// <param name="DiskBytes">Its size on disk in bytes, as the background measure last found it; null until it was measured, and for a folder that is gone (issue 5042).</param>
+/// <param name="PrState">The state of its branch's pull request in words ('open', 'draft', 'merged', 'closed'), from the stored PR records; null when it has none or the records can't say.</param>
+/// <param name="Session">The ref ('&lt;provider&gt;/&lt;id&gt;') of the live agent session that works in it; null when none does.</param>
+public sealed record WorktreeView(
+    WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner,
+    string? BaseCommit = null, long? DiskBytes = null, string? PrState = null, string? Session = null);
