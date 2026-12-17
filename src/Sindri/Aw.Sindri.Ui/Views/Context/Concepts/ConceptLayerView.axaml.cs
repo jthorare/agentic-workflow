@@ -80,6 +80,14 @@ internal sealed partial class ConceptLayerView : UserControl
         }
     }
 
+    /// <summary>"Pages in no concept (N)" was pressed.</summary>
+    internal event EventHandler? NoConceptRequested;
+
+    /// <summary>Moves focus to the "Pages in no concept (N)" link (after its panel closes).</summary>
+    internal void FocusNoConceptLink() => _ = NoConceptLink.Focus(NavigationMethod.Tab);
+
+    private void OnNoConcept(object? sender, RoutedEventArgs e) => NoConceptRequested?.Invoke(this, EventArgs.Empty);
+
     private void OnNewPin(object? sender, RoutedEventArgs e) => (DataContext as ConceptLayerViewModel)?.NewPin();
 
     private void OnAddSeveral(object? sender, RoutedEventArgs e) => (DataContext as ConceptLayerViewModel)?.AddSeveral();

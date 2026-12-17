@@ -74,6 +74,7 @@ internal sealed partial class ContextPageViewModel
 
     private void ChangedNoConcept()
     {
+        Concepts.SetPagesInNoConcept(_pagesInNoConcept);   // the link sits in the concept list, over its suggested pages column (#5229)
         OnChanged(nameof(ShowNoConceptLink));
         OnChanged(nameof(NoConceptLinkText));
         OnChanged(nameof(ShowNoConcept));

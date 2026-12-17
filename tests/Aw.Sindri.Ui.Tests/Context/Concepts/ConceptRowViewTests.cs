@@ -64,7 +64,7 @@ public sealed class ConceptRowViewTests
                 Assert.True(height <= 48, string.Create(CultureInfo.InvariantCulture, $"a concept row is {height} px tall"));
                 Assert.DoesNotContain("Who may sign in, and how a session starts.", texts, StringComparer.Ordinal);
                 Assert.DoesNotContain(texts, t => t is not null && t.Contains("records", StringComparison.Ordinal));
-                Assert.Contains("40 files", texts, StringComparer.Ordinal);
+                Assert.Contains("40", texts, StringComparer.Ordinal);   // the Files column holds the bare count (#5229); "40 files" is the row's accessible name
             }
             finally
             {
