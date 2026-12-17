@@ -1661,7 +1661,7 @@
   },
   {
     "name": "worktree_create",
-    "description": "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new. A session holds at most 3. Answers the worktreeId and path.",
+    "description": "Make a tracked git worktree of this repo for a branch, in the repo's one worktree root (never anywhere else). The branch is made at the main branch when it is new, or at base when given. A branch that exists is checked out as it is when base is its own tip (a PR branch: base 'origin/<branch>' or the branch itself). Nothing is fetched. A session holds at most 3. Answers the worktreeId and path.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1673,6 +1673,10 @@
         "issue": {
           "type": "string",
           "description": "An issue key that prefixes the folder name"
+        },
+        "base": {
+          "type": "string",
+          "description": "Where the branch starts: a commit sha, a branch, 'origin/<branch>' or a tag the repo already has; it does not start with '-'. HEAD and '@' are refused (they would be the main checkout's): pass the sha of 'git rev-parse HEAD'. Default: the repo's main branch. SND-WT-008 when the repo has no such commit"
         }
       },
       "required": [

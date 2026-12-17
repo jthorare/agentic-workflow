@@ -46,11 +46,15 @@ them, in `results` or in `unresolved`.
 When an item's fix is already in the checkout, keep it and report `fixed`. List its files in `changed_files`, also
 when you changed nothing in them. The orchestrator commits them.
 
-**A proof gate item** (its id or body names the proof, regression, sprawl or performance gate, per
-`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`): the fix is the evidence. Run the
+**A proof gate item** (its work list entry has a `gate` field: `proof`, `regression`, `sprawl` or `performance`, per
+`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`): the fix is the evidence. An item
+with no `gate` field is never a gate item, whatever its title says. Run the
 rule or path over the real artifact the item names, with negative controls, or replace the copy with the helper the item
-cites. Write the command output to `{evidence_dir}/<id>.md` and set `evidence` on the result. A `fixed` item whose
-evidence file is missing or empty stays open.
+cites. Write the command output to `{evidence_dir}/<id>.md` and set `evidence` on the result to that file's absolute path.
+`{evidence_dir}` is absolute already: never shorten it to a path that starts at `reviews/`. A `fixed` item whose
+evidence file is missing or empty stays open. When the evidence shows the code is right as it stands and you changed
+nothing for this item, report it `fixed` and add `"evidence_only": true` to its result. The orchestrator then names no
+commit in the reply. Never set it when a change of yours, or one already in the checkout, fixes the item.
 
 A performance item's baseline is at `{evidence_dir}/<id>-baseline.md`. The orchestrator wrote it: read it, never write
 it, and never name it as your `evidence`. If it is missing, report the item `unresolved`. Your output shows the new
@@ -95,14 +99,20 @@ Write this JSON to `{result_file}`:
     {"id": "export-csv-cells-not-escaped", "status": "fixed",
      "reply": "Cells are quoted and inner quotes doubled; csv.test.js covers a comma and a quote.",
      "note": "npm test -- csv: 4 passed"},
-    {"id": "rules-no-nested-tx-copies-sibling-matcher", "status": "fixed",
-     "reply": "Calls createDrizzleTracker from shared/sql-drizzle-tracking.js; the copied matcher is gone.",
-     "evidence": "reviews/412-evidence/rules-no-nested-tx-copies-sibling-matcher.md"},
+    {"id": "parser-repeats-existing-helper", "status": "fixed",
+     "reply": "Calls createX from shared/x.js; the copied matcher is gone.",
+     "evidence": "{evidence_dir}/parser-repeats-existing-helper.md"},
+    {"id": "ledger-no-baseline", "status": "fixed", "evidence_only": true,
+     "reply": "The query uses ix_events_item on the old and the new path, 12 ms both.",
+     "evidence": "{evidence_dir}/ledger-no-baseline.md"},
     {"id": "gh-comment-7002", "status": "answered",
      "reply": "The API takes the typed text as-is (api/items.ts:30), so parsing has to happen here."},
     {"id": "gh-thread-5003", "status": "rejected",
      "reply": "Not changed: the token is verified in middleware.ts:41 before this handler runs.",
-     "reason": "token verified in middleware.ts:41"}
+     "reason": "token verified in middleware.ts:41"},
+    {"id": "banner-no-baseline", "status": "n/a",
+     "reply": "No query or loop here: the change renames one log field.",
+     "reason": "src/log/banner.js:9 only renames a log field; no query, no loop over IO, not a hot path"}
   ],
   "unresolved": [
     {"id": "auth-jwt-not-verified", "reason": "needs the session store refactor in src/session, outside this module"}
