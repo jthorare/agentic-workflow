@@ -284,6 +284,7 @@ risky)".
 First write the existing owner checks' findings as one more lens file, `{number}-lens-owner-checks.json`:
 
 ```bash
+source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
 bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts/owner-checks.sh" findings --dir "$AW_DIR/reviews" --number {number}
 ```
 
