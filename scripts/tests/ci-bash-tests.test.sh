@@ -325,6 +325,20 @@ pipes_into_grep_q() {
   done
 }
 
+test_the_grep_q_scan_fails_when_awk_dies_on_one_file() {
+  local d f
+  d="$(mktemp -d)"
+  git -C "$d" init -q . && mkdir -p "$d/t"
+  for f in a b c; do echo 'set -o pipefail' > "$d/t/$f.test.sh"; done
+  git -C "$d" add -A
+  if (
+    # shellcheck disable=SC2317 # called by the scan
+    awk() { case "${!#}" in */b.test.sh) return 2 ;; esac; command awk "$@"; }
+    pipes_into_grep_q "$d"
+  ); then fail "awk died on the second of three suites and the scan still passed"; fi
+  echo "PASS: test_the_grep_q_scan_fails_when_awk_dies_on_one_file"
+}
+
 test_no_suite_with_pipefail_pipes_into_grep_q() {
   local d hits want n
   # The scan itself, on a planted repo: lines 3 to 18 are hits, one per form; the lines after them are safe. GREP stands
@@ -395,6 +409,54 @@ some_command | # a note
 some_command 'a | # b' | # a note | # and another
   GREP -q x
 SH
+  # The forms of #5396: lines 3 to 33 are hits, and so is the statement on lines 34 and 35; the lines after them are safe.
+  sed 's/GREP/grep/' > "$d/t/c.test.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "$out" | until GREP -q x; do :; done
+echo "$out" | command GREP -q x
+echo "$out" | exec GREP -q x
+echo "$out" | nice -n 5 GREP -q x
+echo "$out" | nohup GREP -q x
+echo "$out" | time -p GREP -q x
+echo "$out" | stdbuf -oL GREP -q x
+echo "$out" | (GREP -q x)
+echo "$out" | if ! GREP -q x; then :; fi
+echo "$out" | \GREP -q x
+echo "$out" | eGREP -q x
+echo "$out" | GREP --color=never -q x
+echo "$out" | GREP --silent x
+echo "$out" | GREP x - -q
+echo "$out" | GREP -qe x
+echo "$out" | GREP -Fe x -q
+echo "$out" | GREP -ex -q
+echo "$out" | GREP -e -q -q
+echo "$out" | GREP -f "$list" -q
+echo "$out" | GREP --regexp x -q
+echo "$out" | GREP --regexp=x -q
+echo "$out" | GREP --file "$list" -q
+echo "$out" | X=$(pwd) GREP -q x
+echo "$out" | GREP -m$((n)) -q x
+echo "$out" | GREP $(pattern) -q
+echo "$out" | GREP -e"a\"b" -q
+echo "$out" | GREP "a\"b" -q
+echo "$out" | GREP a\ b -q
+echo "$out" | GREP x#y -q
+echo "$out" | GREP '#' -q
+echo "$out" | GREP \# -q
+echo it\'s | # a note
+  GREP -q x
+echo "$out" | GREP -e -q f
+echo "$out" | GREP -F -e -q
+echo "$out" | GREP -eq
+echo "$out" | GREP -f -q
+echo "$out" | GREP --regexp -q
+echo "$out" | GREP --file -q
+echo "$out" | GREP -- --regexp -q
+echo "$out" | GREP "a\" -q "
+echo "$out" | GREP x  # not -q
+echo "$out" | GREP -e x # not -q
+SH
   printf '#!/usr/bin/env bash\ncd x && set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-and.test.sh"
   printf '#!/usr/bin/env bash\nset -e \\\n  -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-continued.test.sh"
   printf '#!/usr/bin/env bash\nset -e; set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-semicolon.test.sh"
@@ -405,6 +467,7 @@ SH
   hits="$(pipes_into_grep_q "$d")"
   want="$(for n in 3 4 5 6 7 8 9 10 11 12 13 14 16 18; do echo "t/a.test.sh:$n"; done
     for n in 3 4 5 6 7 8 9 10 11 12 13 14 15 29 30 32; do echo "t/b.test.sh:$n"; done
+    for n in $(seq 3 34); do echo "t/c.test.sh:$n"; done
     echo "t/pf-and.test.sh:3"; echo "t/pf-continued.test.sh:4"; echo "t/pf-semicolon.test.sh:3")"
   [ "$hits" = "$want" ] || fail "the grep -q scan on the planted suite (< want, > got):
 $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$hits") || true)"
@@ -430,4 +493,5 @@ test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running
 test_the_sindri_home_and_local_bin_overrides_are_scrubbed_per_suite
 test_the_lane_environment_is_stripped_per_suite
 test_bad_configuration_is_a_tool_error
+test_the_grep_q_scan_fails_when_awk_dies_on_one_file
 test_no_suite_with_pipefail_pipes_into_grep_q
