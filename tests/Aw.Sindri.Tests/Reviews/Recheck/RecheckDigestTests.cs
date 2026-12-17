@@ -19,9 +19,9 @@ public sealed class RecheckDigestTests
         return new(input, 4242, 7, "bbbb", "cccc", head, "dddd", 1, h.Count == 0, h, observation, BotVerdict: null, at ?? _at);
     }
 
-    private static ProjectProof Proof(params string[] artifacts) => Proof("author", pull: null, artifacts);
+    private static ProjectProof Proof(params string[] artifacts) => OwnedProof("author", pull: null, artifacts);
 
-    private static ProjectProof Proof(string owner, string? pull, params string[] artifacts) =>
+    private static ProjectProof OwnedProof(string owner, string? pull, params string[] artifacts) =>
         new("scope-1", "scope-1", [new RequirementProof("REQ-1", RequirementState.Verified, owner, pull, artifacts, ReasonCode: null, Reason: null)]);
 
     // TP-40
@@ -60,9 +60,9 @@ public sealed class RecheckDigestTests
     [Fact, Trait("Lane", "unit")]
     public void A_requirement_owner_or_pull_change_changes_the_digest()
     {
-        var first = RecheckDigest.Of(Decision(), Proof("author", pull: null, "art-1"));
+        var first = RecheckDigest.Of(Decision(), OwnedProof("author", pull: null, "art-1"));
 
-        Assert.NotEqual(first, RecheckDigest.Of(Decision(), Proof("reviewer", pull: null, "art-1")), StringComparer.Ordinal);
+        Assert.NotEqual(first, RecheckDigest.Of(Decision(), OwnedProof("reviewer", pull: null, "art-1")), StringComparer.Ordinal);
         Assert.NotEqual(first, RecheckDigest.Of(Decision(), Proof("author", "https://github.com/acme/widgets/pull/9", "art-1")), StringComparer.Ordinal);
     }
 

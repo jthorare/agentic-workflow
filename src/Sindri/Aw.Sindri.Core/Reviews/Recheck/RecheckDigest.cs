@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Reviews.Recheck;
 
 /// <summary>
 /// The digest of one decision as people see it (issue 5222, PR 14): the canonical target, the sorted reasons, the proof
-/// references and the verdict. Poll times, reading digests and each hold's free-text detail are left out, so re-reading an
+/// references (requirement, state, owner, pull request, reason, artifacts) and the verdict. Fields are length-prefixed. Poll times, reading digests and each hold's free-text detail are left out, so re-reading an
 /// unchanged pull request gives the same digest and emits nothing.
 /// </summary>
 public static class RecheckDigest
@@ -20,30 +20,43 @@ public static class RecheckDigest
     {
         ArgumentNullException.ThrowIfNull(decision);
         var b = new StringBuilder();
-        Line(b, $"target|{decision.RepoId}|{decision.Number}|{decision.BaseTip}|{decision.MergeBase}|{decision.Head}|{decision.DiffDigest}|{decision.PolicyRevision}");
-        Line(b, $"ready|{decision.Ready}");
+        Line(b, "target", Inv(decision.RepoId), Inv(decision.Number), decision.BaseTip, decision.MergeBase, decision.Head, decision.DiffDigest, Inv(decision.PolicyRevision));
+        Line(b, "ready", decision.Ready ? "1" : "0");
         // why: a hold's detail is plain text for people (counts, names); the code, owner and next action are the reason
-        foreach (var hold in decision.Holds.OrderBy(h => h.Code, StringComparer.Ordinal).ThenBy(h => h.Owner, StringComparer.Ordinal))
+        foreach (var hold in decision.Holds.OrderBy(h => h.Code, StringComparer.Ordinal).ThenBy(h => h.Owner, StringComparer.Ordinal).ThenBy(h => h.NextAction, StringComparer.Ordinal))
         {
-            Line(b, $"hold|{hold.Code}|{hold.Owner}|{hold.NextAction}");
+            Line(b, "hold", hold.Code, hold.Owner, hold.NextAction);
         }
 
-        Line(b, $"verdict|{decision.BotVerdict?.ReviewKey}|{decision.BotVerdict?.Commit}|{decision.BotVerdict?.BodyDigest}");
+        var bot = decision.BotVerdict;
+        Line(b, "verdict", bot is null ? null : Inv(bot.ReviewKey), bot?.Commit, bot?.BodyDigest);
         if (proof is null)
         {
-            Line(b, $"proof-unread");
+            Line(b, "proof-unread");
         }
         else
         {
-            Line(b, $"proof|{proof.ScopeDigest}|{proof.AmendmentDigest}");
+            Line(b, "proof", proof.ScopeDigest, proof.AmendmentDigest);
             foreach (var r in proof.Requirements.OrderBy(r => r.Requirement, StringComparer.Ordinal))
             {
-                Line(b, $"requirement|{r.Requirement}|{r.State}|{r.ReasonCode}|{string.Join(',', r.ArtifactDigests.Order(StringComparer.Ordinal))}");
+                Line(b, "requirement", [r.Requirement, r.State.ToString(), r.Owner, r.PullLink, r.ReasonCode, .. r.ArtifactDigests.Order(StringComparer.Ordinal)]);
             }
         }
 
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(b.ToString())));
     }
 
-    private static void Line(StringBuilder b, FormattableString text) => b.Append(text.ToString(CultureInfo.InvariantCulture)).Append('\n');
+    // why: every field is length-prefixed ("-" for null), so no separator inside a field can make two inputs hash alike
+    private static void Line(StringBuilder b, string kind, params string?[] fields)
+    {
+        _ = b.Append(kind).Append(':').Append(Inv(fields.Length));
+        foreach (var field in fields)
+        {
+            _ = field is null ? b.Append("|-") : b.Append('|').Append(Inv(field.Length)).Append(':').Append(field);
+        }
+
+        _ = b.Append('\n');
+    }
+
+    private static string Inv(long value) => value.ToString(CultureInfo.InvariantCulture);
 }

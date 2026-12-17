@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Reviews.Readiness;
+
 namespace Aw.Sindri.Core.Reviews.Recheck;
 
 /// <summary>
@@ -19,6 +21,11 @@ public static class RecheckFencing
         if (delivery.Key != slot.Key)
         {
             throw new ArgumentException($"The delivery is for {delivery.Key.Value}, not {slot.Key.Value}.", nameof(delivery));
+        }
+
+        if (delivery.Source == RecheckSource.PlanIntake && delivery.CardVersion is null)
+        {
+            throw new ArgumentException("A plan event carries the card version it was planned at.", nameof(delivery));
         }
 
         if (delivery.CardVersion <= slot.CardVersion || slot.Seen.Contains(delivery.DeliveryId))
@@ -69,9 +76,15 @@ public static class RecheckFencing
             return Schedule(slot, RecheckOutcome.Discarded);
         }
 
-        return slot.MoreQueued
+        // why: re-reading can't make an unreadable diff or merge base readable, so unknown is recorded as a hold, never read again
+        var unknown = before.Unknown(after);
+        IReadOnlyList<ReadinessHold> holds = unknown.Count == 0
+            ? []
+            : [new ReadinessHold("TARGET-UNKNOWN", "forge", "recheck once the forge reads the target whole", "unknown: " + string.Join(", ", unknown))];
+        var accepted = slot.MoreQueued
             ? Schedule(slot, RecheckOutcome.Accepted)
             : new RecheckStep(slot with { Phase = RecheckPhase.Idle }, RecheckOutcome.Accepted, Next: null, []);
+        return accepted with { Holds = holds };
     }
 
     /// <summary>
