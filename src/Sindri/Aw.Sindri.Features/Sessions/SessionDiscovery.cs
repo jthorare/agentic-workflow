@@ -171,7 +171,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     private Candidate FromProcess(AgentProcess found, IReadOnlyList<FleetStateFile> hooks, SourcePass pass)
     {
         var process = found.Process;
-        var hook = hooks.FirstOrDefault(h => h.Provider.Equals(found.Agent.Id) && h.AgentPid == process.Pid && h.AgentStartTicks == process.StartTicks);
+        var hook = hooks.FirstOrDefault(h => h.Provider.Equals(found.Agent.Id) && SessionLiveness.Runs(h, process));
         var files = pass.Value("open-files", process.Pid, _ => processes.OpenFiles(process.Pid), []);
         var known = hook?.Session ?? RolloutId(found.Agent, files);
         return new Candidate(process, found.Agent, known ?? SessionId.OfProcess(process.Pid, process.StartTicks), IdKnown: known is not null, pass.Value("environment", process.Pid, _ => processes.Environment(process.Pid), _emptyEnvironment))

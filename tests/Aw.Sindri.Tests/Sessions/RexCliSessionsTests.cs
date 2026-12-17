@@ -1,0 +1,127 @@
+using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Infrastructure.Sessions;
+
+namespace Aw.Sindri.Tests.Sessions;
+
+/// <summary>The Rex CLI behind Open in Rex (boards spec D6, review R3-07): `rex version` first, the top-level 'session_id' of `rex block inspect`, then the focus; a safe PATH; a flag-shaped id never runs anything.</summary>
+public sealed class RexCliSessionsTests : IDisposable
+{
+    private readonly string _bin = Directory.CreateTempSubdirectory("aw-rex-bin").FullName;
+    private readonly ScriptedRunner _runner = new();
+
+    public RexCliSessionsTests()
+    {
+        File.WriteAllText(Path.Combine(_bin, "rex"), string.Empty);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private RexCliSessions Rex(string? path = null) => new(_runner, name => name == "PATH" ? path ?? _bin : null, systemFolders: []);   // no system folder, so a rex installed on this box can't answer
+
+    public void Dispose() => Directory.Delete(_bin, recursive: true);
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task It_probes_version_then_reads_the_top_level_session_id_then_focuses_with_the_validated_ids_after_fixed_flags()
+    {
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9", "block": { "session_id": "nested" } }""", string.Empty];
+
+        var result = await Rex().Focus("blk_1", Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal("sess-9", result.Value);
+        Assert.Equal(
+            [
+                "--autostart=false --timeout 3s version",
+                "--autostart=false --timeout 3s block inspect blk_1 --json",
+                "--autostart=false --timeout 3s focus -s sess-9 -b blk_1",
+            ],
+            _runner.Calls.Select(static c => string.Join(' ', c.Arguments)),
+            StringComparer.Ordinal);
+        Assert.All(_runner.Calls, c => Assert.Equal(Path.Combine(_bin, "rex"), c.File));   // run by full path, never looked up again by name
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_session_id_that_is_only_nested_is_not_taken_and_nothing_is_focused()
+    {
+        _runner.Answers = ["rex 1.0.2", """{ "block": { "session_id": "nested" } }"""];
+
+        var result = await Rex().Focus("blk_1", Token);
+
+        Assert.Equal("SND-BOARD-005", result.Error.Code);
+        Assert.Equal(2, _runner.Calls.Count);
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("-S")]
+    [InlineData("-C")]
+    [InlineData("-e")]
+    [InlineData("a..b")]
+    public async Task A_flag_or_a_dotdot_id_never_starts_rex(string block)
+    {
+        var result = await Rex().Focus(block, Token);
+
+        Assert.Equal("SND-BOARD-005", result.Error.Code);
+        Assert.Empty(_runner.Calls);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task No_rex_on_the_path_is_snd_board_005_and_runs_nothing()
+    {
+        var result = await Rex(path: "/nonexistent-aw-rex-dir").Focus("blk_1", Token);
+
+        Assert.Equal("SND-BOARD-005", result.Error.Code);
+        Assert.Empty(_runner.Calls);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_failing_version_probe_stops_before_inspect()
+    {
+        _runner.Fail = true;
+
+        var result = await Rex().Focus("blk_1", Token);
+
+        Assert.Equal("SND-BOARD-005", result.Error.Code);
+        _ = Assert.Single(_runner.Calls);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_child_gets_the_safe_path_only()
+    {
+        _runner.Answers = ["rex 1.0.2", """{ "session_id": "sess-9" }""", string.Empty];
+
+        _ = await Rex(path: $"relative/bin:{_bin}").Focus("blk_1", Token);
+
+        var childPath = _runner.Calls[0].Options!.Environment!["PATH"]!;
+        Assert.Equal(_bin, childPath);   // the relative entry is gone and this fixture passes no system folder
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_safe_path_drops_relative_empty_dotdot_and_duplicate_entries_and_ends_with_the_system_folders()
+    {
+        var safe = RexCliSessions.SafePath("bin::.:/abs/ok:/abs/../etc:/abs/ok:/usr/bin");
+
+        Assert.Equal(["/abs/ok", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin", "/bin"], safe);
+    }
+
+    private sealed class ScriptedRunner : IToolRunner
+    {
+        private int _next;
+
+        public string[] Answers { get; set; } = [];
+
+        public bool Fail { get; set; }
+
+        public List<(string File, IReadOnlyList<string> Arguments, ToolRunOptions? Options)> Calls { get; } = [];
+
+        public ToolRun Run(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, ToolRunOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            Calls.Add((fileName, arguments, options));
+            if (Fail || _next >= Answers.Length)
+            {
+                return new ToolRun(ToolOutcome.Exited, ExitCode: 1, Output: string.Empty);
+            }
+
+            return new ToolRun(ToolOutcome.Exited, ExitCode: 0, Output: Answers[_next++]);
+        }
+    }
+}
