@@ -12,7 +12,7 @@ namespace Aw.Sindri.Infrastructure.Connections;
 /// <summary>
 /// IKeyCheck over one HTTPS call per service (#4357). Linear: a POST of `{ viewer { id } }` to its GraphQL endpoint with the key as it is in the Authorization header (a personal API key takes no
 /// 'Bearer'). Slack: a GET of the preset's probe URL (auth.test), which answers 200 with `"ok": false` for a bad token. Any other preset with a probe URL: a GET with a Bearer header, the status decides.
-/// A preset with neither is not checked. The call waits 15 s at most; a 429, or a 403 that carries Retry-After or `x-ratelimit-remaining: 0` (GitHub's secondary rate limit), is SND-CONN-020 "rate limiting", not a refused key. The key goes only into the Authorization header; no error holds it or the body.
+/// A preset with neither is not checked. The call waits 15 s at most; a 429, or a 403 that carries Retry-After or `x-ratelimit-remaining: 0` (GitHub's secondary rate limit), is SND-CONN-020 "rate limiting", not a refused key; so is a GitHub 403 whose body names a secondary rate limit, and a GitHub 403 with X-GitHub-SSO is SND-CONN-021 (#5150). The key goes only into the Authorization header; no error holds it or the body.
 /// </summary>
 /// <param name="http">The HTTP client (no redirects followed).</param>
 /// <param name="timeout">How long the check waits for the service (default 15 s).</param>
@@ -44,6 +44,20 @@ internal sealed class HttpKeyCheck(HttpClient http, TimeSpan? timeout = null) : 
             if (RateLimited(response))
             {
                 return Limited(preset);
+            }
+
+            // why (#5150): GitHub's SSO refusal and its body-only secondary rate limit are 403s that say nothing against the key
+            if (response.StatusCode == HttpStatusCode.Forbidden && GitHubForbidden.IsGitHub(request.RequestUri))
+            {
+                if (GitHubForbidden.IsSso(response))
+                {
+                    return GitHubForbidden.SsoRequired();
+                }
+
+                if (await GitHubForbidden.NamesSecondaryRateLimit(response, timer.Token).ConfigureAwait(false))
+                {
+                    return Limited(preset);
+                }
             }
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest)

@@ -65,9 +65,10 @@ internal sealed partial class GitHubClient
                 return ConnectorsErrors.SsoRequired.With("GitHub refused the request: the organization needs this token authorized for SSO. Authorize the token for the organization in GitHub's token settings; signing in again does not fix it.");
             }
 
+            // why: no retry-after reaches here (IsRateLimit took it), and x-ratelimit-reset with requests left is the hourly limit's reset, not this wait
             if (await NamesSecondaryRateLimit(response, cancellationToken).ConfigureAwait(false))
             {
-                return new Step(Body: null, Next: null, RateLimitedUntil: RateLimitReset(response));
+                return new Step(Body: null, Next: null, RateLimitedUntil: _clock.GetUtcNow().AddSeconds(DefaultWaitSeconds));
             }
         }
 

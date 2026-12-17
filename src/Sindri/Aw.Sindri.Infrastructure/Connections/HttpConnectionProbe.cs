@@ -25,6 +25,20 @@ internal sealed class HttpConnectionProbe(HttpClient http) : IConnectionProbe
                 return Unit.Value;
             }
 
+            // why (#5150): GitHub's SSO refusal and its body-only secondary rate limit are 403s a new sign-in can't fix
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && GitHubForbidden.IsGitHub(request.RequestUri))
+            {
+                if (GitHubForbidden.IsSso(response))
+                {
+                    return GitHubForbidden.SsoRequired();
+                }
+
+                if (await GitHubForbidden.NamesSecondaryRateLimit(response, cancellationToken).ConfigureAwait(false))
+                {
+                    return SindriErrors.ConnectionRateLimited.With("GitHub is rate limiting this connection; wait a minute and test again");
+                }
+            }
+
             var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
             return response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
                 ? SindriErrors.ConnectionNeedsSignIn.With($"the provider answered {status} to the probe")

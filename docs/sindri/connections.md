@@ -120,7 +120,7 @@ The row in `ledger.db` (table `connection`) has the name, kind, preset, non-secr
 
 ## Errors
 
-`SND-CONN-001` to `SND-CONN-011`, `SND-CONN-018` to `SND-CONN-020` are listed in [errors.md](errors.md): not found, needs sign-in, sign-in timeout, state mismatch, refresh failed, secret store unavailable, preset needs a client id, invalid name, consent denied, already exists, key-based (no browser sign-in), the service refused the key, the service could not be reached to check the key, and the service is rate limiting Sindri.
+`SND-CONN-001` to `SND-CONN-011`, `SND-CONN-018` to `SND-CONN-021` are listed in [errors.md](errors.md): not found, needs sign-in, sign-in timeout, state mismatch, refresh failed, secret store unavailable, preset needs a client id, invalid name, consent denied, already exists, key-based (no browser sign-in), the service refused the key, the service could not be reached to check the key, the service is rate limiting Sindri, and the organization needs the token authorized for SSO.
 
 ## In the app
 
