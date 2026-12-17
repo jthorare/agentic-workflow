@@ -89,6 +89,55 @@ expect "a required suite that failed" "$(run sfail '.regression[0].status = "FAI
 expect "a required suite run at another head" \
   "$(run sstale ".regression[0].head = \"$OLD\"" --require-suite api-save)" "1 suite-stale"
 
+expect "a required suite row with no head" "$(run snohead 'del(.regression[0].head)' --require-suite api-save)" "1 suite-no-head"
+
+# No evidence files at all: an empty artifacts list with no raw cross-check output proves nothing. Raw output counts.
+expect "no artifacts and no raw output" "$(run noart '.artifacts = []')" "1 no-artifacts"
+d="$T/raw" && mkdir -p "$d"
+printf '%s' "$good" | jq '.artifacts = [] | .cross_checks = [{claim: "row saved", raw_output_file: "save.txt", status: "PASS"}]' > "$d/pack.json"
+printf 'ok\n' > "$d/save.txt"
+expect "raw cross-check output is evidence" "$(bash "$SEL" check --dir "$d" --head "$HEAD" --base "$BASE"; echo "rc=$?")" "$(printf 'state=ok\nreasons=\ndir=%s\nrc=0' "$d")"
+rm "$d/save.txt"
+expect "a raw output file that is missing" "$(bash "$SEL" check --dir "$d" --head "$HEAD" | sed -n 's/^reasons=//p')" "missing-attachment"
+
+# The application's regression kinds (card 06, TP-19 to TP-21) are tests the application writes. check enforces that the
+# pack carries a PASS row of each kind the review requires, at this head, run through the shipped entry point.
+kinds='.regression = [
+  {suite: "save", kinds: ["persisted-save"], entry: "route", head: $h, status: "PASS"},
+  {suite: "writes", kinds: ["partial-write", "flag-off", "compat-new-client-old-server"], entry: "route", head: $h, status: "PASS"},
+  {suite: "client", kinds: ["compat-old-client-new-server", "cancel"], entry: "route", head: $h, status: "PASS"},
+  {suite: "queries", kinds: ["query-count"], entry: "route", head: $h, status: "PASS", counts: {"1": 4, "100": 4}}]'
+krun() { # name, extra jq edit, required kinds...
+  local name="$1" edit="$2"; shift 2
+  local d="$T/$name" args=() k
+  mkdir -p "$d"
+  printf '%s' "$good" | jq --arg h "$HEAD" "$kinds | $edit" > "$d/pack.json"
+  printf 'png' > "$d/01-orders-desktop.png"
+  for k in "$@"; do args+=(--require-kind "$k"); done
+  local rc=0 out
+  out="$(bash "$SEL" check --dir "$d" --head "$HEAD" --base "$BASE" "${args[@]}" 2>&1)" || rc=$?
+  printf '%s %s\n' "$rc" "$(printf '%s\n' "$out" | sed -n 's/^reasons=//p')"
+}
+ALL="persisted-save partial-write flag-off compat-new-client-old-server compat-old-client-new-server cancel query-count"
+expect "every kind present passes" "$(krun allkinds . $ALL)" "0 "
+for k in $ALL; do
+  expect "TP-19..21: missing $k holds" \
+    "$(krun "drop-$k" "(.regression[] | .kinds) |= map(select(. != \"$k\"))" $ALL)" "1 kind-missing-$k"
+done
+expect "TP-21: a kind proven only through a helper" "$(krun helper '.regression[0].entry = "helper"' persisted-save)" \
+  "1 kind-helper-only-persisted-save"
+expect "a kind row with no entry is helper-only" "$(krun noentry 'del(.regression[0].entry)' persisted-save)" \
+  "1 kind-helper-only-persisted-save"
+expect "a failed kind row" "$(krun kfail '.regression[0].status = "FAIL"' persisted-save)" "1 kind-failed-persisted-save"
+expect "a kind row from another head" "$(krun kstale ".regression[0].head = \"$OLD\"" persisted-save)" "1 kind-stale-persisted-save"
+expect "TP-21: queries that grow with the rows" "$(krun grow '.regression[3].counts = {"1": 4, "100": 103}' query-count)" \
+  "1 query-count-grows"
+expect "TP-21: query counts missing" "$(krun nocount 'del(.regression[3].counts)' query-count)" "1 query-count-grows"
+expect "an unrequired kind may be absent" "$(krun onekind '.regression = .regression[0:1]' persisted-save)" "0 "
+bash "$SEL" check --dir "$T/good" --head "$HEAD" --require-kind > /dev/null 2>&1
+expect "an empty --require-kind is usage" "$?" "2"
+grep -q 'require-kind' "$ROOT/skills/review/SKILL.md" && ok "review passes the required kinds" || bad "review never passes --require-kind"
+
 # Verdict and several reasons at once, sorted and once each.
 expect "a FAIL verdict" "$(run fail '.verdict = "FAIL"')" "1 verdict-fail"
 two_down='.preconditions.services[0].status = "down" | .preconditions.services += [{name: "db", status: "down"}]'
