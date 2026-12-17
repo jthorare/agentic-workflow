@@ -166,5 +166,6 @@ public static class EventCatalog
         new(EventTypes.WorktreeTracked, Public: true, typeof(BoardEventPublic), "worktree.tracked:<worktree>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.WorktreePrBound, Public: true, typeof(BoardEventPublic), "worktree.pr.bound:<worktree>:<ulid>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.WorktreeReleased, Public: true, typeof(BoardEventPublic), "worktree.released:<worktree>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.RexFocusAttempted, Public: false, PublicPayload: null, "rex.focus.attempted:<commandId>"),
     ];
 }

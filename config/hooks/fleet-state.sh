@@ -7,7 +7,9 @@
 # Stores no free text: never tool_input, the notification message, the prompt or a response. The tool NAME is stored (tool, toolAt):
 # on an approval ask, and on PreToolUse and PostToolUse as the session's last tool.
 # Writes nothing when AW_FLEET_DISABLE=1 (a session the human wants unseen) or AW_JUDGE_CHILD is set (the toolkit's own claude -p).
-# Provider: AW_HOOK_PROVIDER (set by the Codex and Cursor adapters; unset or claude is Claude Code) -> the catalog's AgentId.
+# Provider: AW_HOOK_PROVIDER (set by the Codex, Cursor and Antigravity adapters; unset or claude is Claude Code) -> the catalog's AgentId.
+# env: four names of the agent's own environment ride into the file when they pass their own pattern (boards spec D6): REX_BLOCK (the Rex
+# block the session runs in), AW_META_TEAM and AW_META_LANE (an aw-meta lane) and TERM_PROGRAM. Each has its own regex; a value that fails it is left out.
 # Bounded: no network and no CLI calls (macOS: a ps per ancestor step, to find the agent's pid and start time); one jq run, one mktemp, one mv.
 # PreToolUse and PostToolUse run on every tool call, so while the file says running they fork nothing but the final mv: bash rewrites the
 # tool, toolAt, event and at fields in the one-line JSON this hook wrote (no jq, no mktemp; macOS's bash 3.2 may fork one date for the stamp).
@@ -20,6 +22,7 @@ case "${AW_HOOK_PROVIDER:-claude}" in
   claude) PROVIDER=claude-code ;;
   codex) PROVIDER=codex ;;
   cursor) PROVIDER=cursor ;;
+  antigravity) PROVIDER=antigravity ;;
   *) exit 0 ;;
 esac
 FLEET="${AW_FLEET_DIR:-}"
@@ -142,6 +145,7 @@ if [ -r /proc/self/stat ]; then
       cursor)
         if [ "$base" = cursor-agent ] || [ "$comm" = cursor-agent ]; then hit=1
         elif [ "$base" = agent ]; then case "$(readlink "/proc/$p/exe")" in *cursor*) hit=1 ;; esac; fi ;;
+      antigravity) if [ "$base" = agy ] || [ "$comm" = agy ]; then hit=1; fi ;;
     esac
     if [ "$hit" = 1 ]; then
       case "${f[19]:-}" in ''|*[!0-9]*) ;; *) PID="$p"; TICKS="${f[19]}" ;; esac
@@ -166,6 +170,7 @@ elif [ -x /bin/ps ]; then
           cursor-agent:*) hit=1 ;;
           agent:*cursor*) hit=1 ;;
         esac ;;
+      antigravity) [ "$base" = agy ] && hit=1 ;;
     esac
     if [ "$hit" = 1 ]; then
       if mac_epoch "$mon" "$day" "$clock" "$year"; then PID="$p"; TICKS="$MAC_EPOCH"; fi
@@ -178,8 +183,16 @@ fi
 NOW="${EPOCHREALTIME:-}"
 [ -n "$NOW" ] || NOW="$(date +%s)"
 
+# The env names, each against its own pattern (REX_BLOCK is a block id; a TERM_PROGRAM such as iTerm.app or WezTerm is not one).
+RX_BLOCK="${REX_BLOCK:-}"; TM_TEAM="${AW_META_TEAM:-}"; TM_LANE="${AW_META_LANE:-}"; TM_PROGRAM="${TERM_PROGRAM:-}"
+[[ $RX_BLOCK =~ ^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$ ]] && [[ $RX_BLOCK != *..* ]] || RX_BLOCK=""
+[[ $TM_TEAM =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]] || TM_TEAM=""
+[[ $TM_LANE =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]] || TM_LANE=""
+[[ $TM_PROGRAM =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || TM_PROGRAM=""
+
 JSON="$(jq -c --arg sid "$SID" --arg provider "$PROVIDER" --arg event "$EVENT" --arg state "$STATE" --arg reason "$REASON" \
-  --argjson now "$NOW" --argjson pid "$PID" --argjson ticks "$TICKS" '
+  --argjson now "$NOW" --argjson pid "$PID" --argjson ticks "$TICKS" \
+  --arg rex "$RX_BLOCK" --arg team "$TM_TEAM" --arg lane "$TM_LANE" --arg term "$TM_PROGRAM" '
   select(.session_id == $sid and .hook_event_name == $event and (.cwd | type == "string" and length > 0))
   | (($now * 1000) | floor) as $ms
   | (.tool_name // "") as $tool
@@ -202,7 +215,11 @@ JSON="$(jq -c --arg sid "$SID" --arg provider "$PROVIDER" --arg event "$EVENT" -
       transcript: ((.transcript_path // null) | if type == "string" and length > 0 then . else null end),
       agentPid: $pid,
       agentStartTicks: $ticks,
-      env: {}
+      env: ({}
+        + (if $rex != "" then {REX_BLOCK: $rex} else {} end)
+        + (if $team != "" then {AW_META_TEAM: $team} else {} end)
+        + (if $lane != "" then {AW_META_LANE: $lane} else {} end)
+        + (if $term != "" then {TERM_PROGRAM: $term} else {} end))
     }' <<< "$INPUT")" || exit 0
 [ -n "$JSON" ] || exit 0
 

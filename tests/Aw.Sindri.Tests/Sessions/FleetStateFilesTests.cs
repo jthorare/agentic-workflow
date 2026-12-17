@@ -94,4 +94,25 @@ public sealed class FleetStateFilesTests
         Assert.Equal(FleetStateFiles.MaxPerProvider, fleet.Names("claude-code").Count);
         Assert.DoesNotContain("s0514.json", fleet.Names("claude-code"), StringComparer.Ordinal);
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_env_names_the_hook_wrote_are_read_and_a_bad_rex_block_or_an_unlisted_name_is_dropped()
+    {
+        using var fleet = new TempFleet();
+        var at = new DateTimeOffset(2026, 12, 16, 9, 0, 0, TimeSpan.Zero);
+        fleet.Write("antigravity", "agy-1", at, env: """{ "REX_BLOCK": "blk_01.ab:c-d", "AW_META_TEAM": "aw-dec15", "AW_META_LANE": "boards", "TERM_PROGRAM": "WezTerm", "HOME": "/home/x" }""");
+        fleet.Write("codex", "cdx-1", at, env: """{ "REX_BLOCK": "../escape", "TERM_PROGRAM": "iTerm.app" }""");
+        fleet.Write("claude-code", "clc-1", at);
+
+        var read = fleet.Files(pruning: false).Read(TestContext.Current.CancellationToken).Value.ToDictionary(static f => f.Session.Value, StringComparer.Ordinal);
+
+        Assert.Equal(3, read.Count);
+        Assert.Equal("antigravity", read["agy-1"].Provider.Value);
+        Assert.Equal(
+            ["AW_META_LANE=boards", "AW_META_TEAM=aw-dec15", "REX_BLOCK=blk_01.ab:c-d", "TERM_PROGRAM=WezTerm"],
+            read["agy-1"].Env.Select(static e => e.Key + "=" + e.Value).Order(StringComparer.Ordinal),
+            StringComparer.Ordinal);
+        Assert.Equal(["TERM_PROGRAM=iTerm.app"], read["cdx-1"].Env.Select(static e => e.Key + "=" + e.Value), StringComparer.Ordinal);
+        Assert.Empty(read["clc-1"].Env);
+    }
 }
