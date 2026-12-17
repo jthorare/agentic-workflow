@@ -33,14 +33,14 @@ public sealed class AgentsGroupBackgroundAndLocationHintTests : FrameHost
         var hint = Named<TextBlock>(header, "SessionLocationHint");
         Assert.True(hint.IsEffectivelyVisible && hint.Bounds.Width > 0 && hint.Bounds.Height > 0);
         Assert.Equal(mixed ? "1 location unavailable" : "Session locations unavailable", hint.Text);
-        var band = Assert.IsAssignableFrom<ISolidColorBrush>(header.Background);
+        var band = Assert.IsType<ISolidColorBrush>(header.Background, exactMatch: false);
         Assert.True(band.Opacity > 0 && band.Color.A > 0);
         var rows = group.GetVisualDescendants().OfType<SessionRow>().ToList();
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.NotEqual(band.Color, (Named<Border>(row, "SessionRowFrame").Background as ISolidColorBrush)?.Color));
         var locations = rows.SelectMany(row => Named<Border>(row, "SessionRowWhere").GetVisualDescendants()
             .OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text)).ToList();
-        Assert.Equal(mixed ? "Warp" : string.Empty, string.Join(",", locations));
+        Assert.Equal(mixed ? "Warp" : string.Empty, string.Join(',', locations));
     });
 
     private static RouteAnswer Pair(bool mixed)

@@ -33,7 +33,7 @@ public sealed class AgentsSheetRepoWorktreeStatusDurationPidAndFocusSupportTests
         await Until(window, () => shell.Agents.Groups.Count > 0);
         Settle(window);
         var working = window.GetVisualDescendants().OfType<SessionRow>().Single(r => r.DataContext is SessionRowViewModel { IsWorking: true });
-        var dot = Assert.IsAssignableFrom<ISolidColorBrush>(Named<TextBlock>(working, "SessionRowGlyph").Foreground).Color;
+        var dot = Assert.IsType<ISolidColorBrush>(Named<TextBlock>(working, "SessionRowGlyph").Foreground, exactMatch: false).Color;
         const string reference = "claude-code/aaaaaaaa-0000-4000-8000-000000000001";
         shell.Agents.RequestOpen(new SessionOpenRequestedEventArgs(new DeepLink(DeepLinkKind.Session, reference)));
         await Until(window, () => shell.IsSheetShown && shell.AgentSheet.Phase == FramePhase.Shown);
@@ -59,7 +59,7 @@ public sealed class AgentsSheetRepoWorktreeStatusDurationPidAndFocusSupportTests
         Assert.True(subtitle.TranslatePoint(default, sheet)?.Y > title.TranslatePoint(default, sheet)?.Y);
         var glyph = Named<TextBlock>(sheet, "SessionStateDot");
         Assert.True(glyph.IsEffectivelyVisible);
-        Assert.Equal(rowColor, Assert.IsAssignableFrom<ISolidColorBrush>(glyph.Foreground).Color);
+        Assert.Equal(rowColor, Assert.IsType<ISolidColorBrush>(glyph.Foreground, exactMatch: false).Color);
         var line = Named<WrapPanel>(sheet, "SessionStatusLine");
         Assert.Contains("Working", Words(line), StringComparer.Ordinal);
         Assert.Contains("In this status for 4m", Words(line), StringComparer.Ordinal);
