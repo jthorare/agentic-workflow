@@ -13,7 +13,7 @@ fails=0 passes=0
 ok() { passes=$((passes + 1)); }
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 expect() { # name, haystack, needle
-  if printf '%s\n' "$2" | grep -qx -- "$3"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+  if grep -qx -- "$3" <<< "$2"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
 }
 expect_in_file() { # name, file, fixed string
   if grep -qF -- "$3" "$2"; then ok; else bad "$1: '$3' not in $2"; fi
@@ -105,15 +105,15 @@ printf 'diff --git a/src/core/engine.rs b/src/core/engine.rs\n+++ b/src/core/eng
 printf 'A\tsrc/core/Cargo.toml\nM\tsrc/core/engine.rs\n' > "$G/huge.files"
 g3="$(bash "$HERE/size-gate.sh" --diffstat "$G/huge.stat" --patch "$G/huge.patch" --files "$G/huge.files")"
 expect "over 800 source lines is risky" "$g3" "risky_reasons=size"
-if printf '%s\n' "$g3" | grep -q '^lenses=.*architecture'; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
+if grep -q '^lenses=.*architecture' <<< "$g3"; then ok; else bad "new manifest should add the architecture lens: $g3"; fi
 
 # A small diff that adds a source file: the duplication lens runs, even under 40 added lines.
 printf '30\t0\tsrc/a.py\n30\t0\tsrc/b.py\n30\t0\tsrc/c.py\n30\t0\tsrc/d.py\n30\t0\tsrc/e.py\n30\t0\tsrc/f.py\n30\t0\tsrc/g.py\n' > "$G/newfile.stat"
 printf 'diff --git a/src/g.py b/src/g.py\n+++ b/src/g.py\n+x = 1\n' > "$G/newfile.patch"
 printf 'M\tsrc/a.py\nA\tsrc/g.py\n' > "$G/newfile.files"
 g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/newfile.stat" --patch "$G/newfile.patch" --files "$G/newfile.files")"
-if printf '%s\n' "$g4" | grep -q '^lenses=.*proof-and-performance'; then ok; else bad "source change should add the proof lens: $g4"; fi
-if printf '%s\n' "$g4" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "new source file should add the duplication lens: $g4"; fi
+if grep -q '^lenses=.*proof-and-performance' <<< "$g4"; then ok; else bad "source change should add the proof lens: $g4"; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g4"; then ok; else bad "new source file should add the duplication lens: $g4"; fi
 
 # A diff that adds only a lock file, a workflow yml and a rules yaml: nothing there can repeat a module (#5180).
 printf '200\t0\tsrc/App/packages.lock.json\n20\t0\t.github/workflows/ci.yml\n10\t0\trules/engineering/no-nested-tx.yaml\n' > "$G/lock.stat"
@@ -121,24 +121,41 @@ printf 'diff --git a/rules/engineering/no-nested-tx.yaml b/rules/engineering/no-
 printf 'A\tsrc/App/packages.lock.json\nA\t.github/workflows/ci.yml\nA\trules/engineering/no-nested-tx.yaml\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
 expect "lock, workflow and rules files are a normal diff" "$g5" "tier=normal"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then bad "a lock file, workflow yml or rules yaml must not add the duplication lens: $g5"; else ok; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "a lock file, workflow yml or rules yaml must not add the duplication lens: $g5"; else ok; fi
 # The same diff with one added code file: the lens runs.
 printf 'A\tsrc/App/packages.lock.json\nA\t.github/workflows/ci.yml\nA\tsrc/App/Rules.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "an added code file beside a lock file should add the duplication lens: $g5"; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then ok; else bad "an added code file beside a lock file should add the duplication lens: $g5"; fi
 # A copied code file (status C) is a new module too; an added test file is not.
 printf 'C100\tsrc/App/Old.cs\tsrc/App/New.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "a copied code file should add the duplication lens: $g5"; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then ok; else bad "a copied code file should add the duplication lens: $g5"; fi
 printf 'A\ttests/App.Tests/RulesTests.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then bad "an added test file must not add the duplication lens: $g5"; else ok; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "an added test file must not add the duplication lens: $g5"; else ok; fi
 
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
 g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/time.stat" --patch "$G/time.patch")"
 expect "tiny but risky stays tiny" "$g4" "tier=tiny"
 expect "dates are risky" "$g4" "risky_reasons=time"
+
+# The risky word first in a diff bigger than a pipe holds (64 KB on Linux): the match still counts (#5350).
+printf '3001\t0\tsrc/a.py\n' > "$G/early.stat"
+early_patch() { # first added line -> a patch of that line and 3000 more, about 130 KB
+  printf 'diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -0,0 +1,3001 @@\n+%s\n' "$1"
+  awk 'BEGIN { for (i = 1; i <= 3000; i++) printf "+value_%d = \"plain text to fill the line\"\n", i }'
+}
+while IFS='|' read -r word want; do
+  early_patch "$word" > "$G/early.patch"
+  g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/early.stat" --patch "$G/early.patch")"
+  expect "a big diff that starts with '$word'" "$g4" "risky_reasons=$want"
+done <<'ROWS'
+password = read()|auth,size
+drop table users|migration,deletion,size
+refund = 1|money,size
+plain = 1|size
+ROWS
 
 # Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
 printf 'src/auth/login.py\n' > "$G/fb.stat"
@@ -744,7 +761,7 @@ if [ "$n_slugs" = "$n_ids" ]; then ok; else bad "a slug on two gates' lists: $n_
 if [ "$(fid id src/a/rule.cs "$(gs list proof | sed -n 1p | cut -f2)")" = rule-no-real-run ]; then ok; else bad "a gate slug goes through finding-id.sh as the problem part"; fi
 # A reworded claim is refused, with the list to pick from, so the id never follows the wording.
 rc=0; err="$(gs id proof no-real-artifact-run 2>&1)" || rc=$?
-if [ "$rc" -eq 1 ] && printf '%s\n' "$err" | grep -q 'no-real-run'; then ok; else bad "a slug off the list: exit $rc, said '$err'"; fi
+if [ "$rc" -eq 1 ] && grep -q 'no-real-run' <<< "$err"; then ok; else bad "a slug off the list: exit $rc, said '$err'"; fi
 rc=0; gs check performance no-old-new-diff >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 1 ]; then ok; else bad "another gate's slug: exit $rc, want 1"; fi
 rc=0; gs check proof no-negative-controls >/dev/null 2>&1 || rc=$?

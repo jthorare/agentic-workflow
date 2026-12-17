@@ -308,7 +308,8 @@ printf '%s' "$P" > "$WORK/in"
 env -u HOME -u AW_STATE_DIR bash "$HOOKS/meta-stop-gate.sh" 2> "$WORK/err" < "$WORK/in"; RC=$?
 check "HOME and AW_STATE_DIR unset: exit 0, stop-check alone, nothing on stderr" "$RC:$(cat "$CALLS"):$(cat "$WORK/err")" "0:stop-check --session s-1 --transcript /t/s-1.jsonl:"
 # turn-origin's sweep: a marker outlives its guard file (24 h), so a Stop after the sweep still resolves; it goes after 7 days.
-ago() { touch -t "$(date -v-"$1"d +%Y%m%d%H%M.%S 2> /dev/null || date -d "$1 days ago" +%Y%m%d%H%M.%S)" "$2"; }   # BSD date -v, GNU date -d (BSD touch has no relative -d)
+# touch_ago is sourced in a subshell: the lib also defines a timeout function where the box has none, and rows here check for a real one.
+ago() { ( . "$HOOKS/../../scripts/lib/test-portable.sh"; touch_ago "$2" "$1 days ago" ); }
 : > "$RG/s-old.json"; : > "$RG/s-old.synced"; : > "$RG/s-ancient.synced"; : > "$RG/s-new.synced"
 ago 2 "$RG/s-old.json"; ago 2 "$RG/s-old.synced"; ago 8 "$RG/s-ancient.synced"
 printf '{"session_id":"s-x","prompt":"hi"}' > "$WORK/in"
@@ -833,7 +834,7 @@ check "marked reply, lane still owes (mail arrived mid-turn): no unmarked line, 
 # A nested agent's not-own-agent trace does not replace the lane's own trace from this session
 nested() { printf '%s' "$2" > "$WORK/in"; AW_META_LANE_PID=999999 AW_META_TEAM=t1 AW_META_LANE=api bash "$HOOKS/$1" 2> /dev/null < "$WORK/in"; }
 clear_lane; STUB_RC=1 STUB_OUT="owes the meta a reply" lane "$UNM"
-printf 'id-1\n' > "$LS/api"; touch -t "$(date -v-2S +%Y%m%d%H%M.%S 2> /dev/null || date -d '2 seconds ago' +%Y%m%d%H%M.%S)" "$LS/api"   # BSD date -v, GNU date -d (macOS touch lacks a relative date)
+printf 'id-1\n' > "$LS/api"; touch -t 202001010000 "$LS/api"   # it only has to be older than the trace (#5291)
 nested meta-lane-gate.sh "$UPS"
 check_ps "a nested agent's gate run keeps the lane's reply-unmarked trace (newer than the session id)" "$(trace)" "meta-lane-gate Stop reply-unmarked"
 nested session-id-report.sh '{"hook_event_name":"SessionStart","session_id":"s-6"}'
