@@ -9,6 +9,9 @@ public sealed class FakeLinearLookupStore : ILinearLookupStore
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<ExternalId, LinearTeamLookups> _teams = [];
+    private readonly Dictionary<LinearLookupPart, LinearLookupPartState> _parts = [];
+    private IReadOnlyList<LinearLookupProject> _projects = [];
+    private IReadOnlyList<LinearLookupInitiative> _initiatives = [];
     private int _replaces;
     private string? _urlKey;
 
@@ -43,6 +46,14 @@ public sealed class FakeLinearLookupStore : ILinearLookupStore
         ArgumentNullException.ThrowIfNull(urlKey);
         lock (_gate)
         {
+            if (_urlKey is { } stored && !string.Equals(stored, urlKey, StringComparison.Ordinal))
+            {
+                _teams.Clear();
+                _parts.Clear();
+                _projects = [];
+                _initiatives = [];
+            }
+
             _urlKey = urlKey;
         }
 
@@ -68,6 +79,78 @@ public sealed class FakeLinearLookupStore : ILinearLookupStore
         }
 
         _ = Interlocked.Increment(ref _replaces);
+        return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<Unit>> KeepTeams(IReadOnlyList<ExternalId> teams, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(teams);
+        lock (_gate)
+        {
+            foreach (var gone in _teams.Keys.Except(teams).ToList())
+            {
+                _ = _teams.Remove(gone);
+            }
+
+            return Read(LinearLookupPart.Teams, at);
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<Unit>> ReplaceProjects(IReadOnlyList<LinearLookupProject> projects, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(projects);
+        lock (_gate)
+        {
+            _projects = [.. projects];
+            return Read(LinearLookupPart.Projects, at);
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<Unit>> ReplaceInitiatives(IReadOnlyList<LinearLookupInitiative> initiatives, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(initiatives);
+        lock (_gate)
+        {
+            _initiatives = [.. initiatives];
+            return Read(LinearLookupPart.Initiatives, at);
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<Unit>> KeepFailure(LinearLookupPart part, string code, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        lock (_gate)
+        {
+            _parts[part] = new LinearLookupPartState(part, _parts.GetValueOrDefault(part)?.SyncedAt, code);
+        }
+
+        return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<LinearFilterChoices>> Choices(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return ValueTask.FromResult<Result<LinearFilterChoices>>(new LinearFilterChoices(
+                _urlKey,
+                [.. _teams.Values.OrderBy(static t => t.TeamKey, StringComparer.Ordinal).Select(Sorted)],
+                [.. _projects.OrderBy(static p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(static p => p.Name, StringComparer.Ordinal).ThenBy(static p => p.Id.Value, StringComparer.Ordinal)
+                    .Select(static p => p with { TeamIds = [.. p.TeamIds.Distinct().OrderBy(static t => t.Value, StringComparer.Ordinal)] })],
+                [.. _initiatives.OrderBy(static i => i.Name, StringComparer.OrdinalIgnoreCase).ThenBy(static i => i.Name, StringComparer.Ordinal).ThenBy(static i => i.Id.Value, StringComparer.Ordinal)
+                    .Select(static i => i with { ProjectIds = [.. i.ProjectIds.Distinct().OrderBy(static p => p.Value, StringComparer.Ordinal)] })],
+                [.. LinearFilterChoices.Empty.Parts.Select(p => _parts.GetValueOrDefault(p.Part) ?? p)]));
+        }
+    }
+
+    // called with the lock held: the part was read whole, so a kept failure is over
+    private ValueTask<Result<Unit>> Read(LinearLookupPart part, DateTimeOffset at)
+    {
+        _parts[part] = new LinearLookupPartState(part, at, Code: null);
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 

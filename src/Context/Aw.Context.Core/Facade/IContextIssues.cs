@@ -51,6 +51,12 @@ public interface IContextIssues
     /// <returns>The lists, or null when none were stored for the team (or the team's audience isn't the caller's); SND-CONTEXT-020 for a session, 001/004.</returns>
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Reads what the Linear filters offer, for every team the profile reads at once, with projects and initiatives. Owner-only: a session is refused.</summary>
+    /// <param name="scope">The profile's settings and repos, and the caller.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The last stored choices (a team no tick has synced yet has empty lists), with the code of each part whose last read failed; <see cref="LinearFilterChoices.Empty"/> when the profile has no Linear; SND-CONTEXT-020 for a session, 001/004.</returns>
+    public ValueTask<Result<LinearFilterChoices>> IssueChoices(ContextScope scope, CancellationToken cancellationToken);
+
     /// <summary>Reads what changed for the viewer since a marker. Owner-only: a session is refused.</summary>
     /// <param name="marker">Only changes and comments after this instant count.</param>
     /// <param name="viewer">The viewer's Linear user id.</param>

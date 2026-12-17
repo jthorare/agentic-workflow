@@ -11,6 +11,18 @@ public interface ILinearLookups
     /// <returns>One entry per team, or the source's error (down, refused key).</returns>
     public ValueTask<Result<IReadOnlyList<LinearTeamLookups>>> Fetch(LinearSettings settings, CancellationToken cancellationToken);
 
+    /// <summary>Reads every project the settings' teams can see (every project the key sees when they name none), each with its lead and teams.</summary>
+    /// <param name="settings">The checked 'context.sources.linear' settings.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>All of them, or the source's error when any page failed: never a part of the list.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearLookupProject>>> FetchProjects(LinearSettings settings, CancellationToken cancellationToken);
+
+    /// <summary>Reads every initiative the key sees, each with its owner, parent and own projects.</summary>
+    /// <param name="settings">The checked 'context.sources.linear' settings.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>All of them, or the source's error when any page failed: never a part of the list.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearLookupInitiative>>> FetchInitiatives(LinearSettings settings, CancellationToken cancellationToken);
+
     /// <summary>Reads the workspace's URL key ('organization { urlKey }') with the same read key.</summary>
     /// <param name="settings">The checked 'context.sources.linear' settings.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

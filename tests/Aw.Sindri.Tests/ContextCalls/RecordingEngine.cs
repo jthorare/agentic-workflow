@@ -119,6 +119,8 @@ internal sealed class RecordingEngine(IContextEngine inner, List<(ContextCaller 
 
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken) => inner.IssueLookups(team, scope, cancellationToken);
 
+    public ValueTask<Result<LinearFilterChoices>> IssueChoices(ContextScope scope, CancellationToken cancellationToken) => inner.IssueChoices(scope, cancellationToken);
+
     public ValueTask<Result<LinearSince>> IssueSince(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken) => inner.IssueSince(marker, viewer, scope, cancellationToken);
 
     public ValueTask<Result<EmbedRecordsReport>> Embed(EmbedRecordsRequest request, ContextScope scope, CancellationToken cancellationToken) => inner.Embed(request, scope, cancellationToken);

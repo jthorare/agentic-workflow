@@ -96,6 +96,9 @@ internal sealed class ContextReads(
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken) =>
         issues.Lookups(team, scope, cancellationToken);
 
+    public ValueTask<Result<LinearFilterChoices>> IssueChoices(ContextScope scope, CancellationToken cancellationToken) =>
+        issues.Choices(scope, cancellationToken);
+
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>
         issues.WorkspaceUrlKey(scope, cancellationToken);
 

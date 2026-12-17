@@ -15,6 +15,14 @@ internal sealed class LinearLookups(LinearSources linear) : ILinearLookups
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<LinearLookupProject>>> FetchProjects(LinearSettings settings, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("The projects aren't read yet (issue 5257).");
+
+    /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<LinearLookupInitiative>>> FetchInitiatives(LinearSettings settings, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("The initiatives aren't read yet (issue 5257).");
+
+    /// <inheritdoc />
     public ValueTask<Result<string?>> FetchWorkspaceUrlKey(LinearSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);

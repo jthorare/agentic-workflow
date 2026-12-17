@@ -12736,3 +12736,102 @@ override Aw.Context.Core.Linear.LinearReplyDraft.GetHashCode() -> int
 override Aw.Context.Core.Linear.LinearReplyDraft.ToString() -> string!
 static Aw.Context.Core.Linear.LinearReplyDraft.operator !=(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
 static Aw.Context.Core.Linear.LinearReplyDraft.operator ==(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
+Aw.Context.Core.Linear.LinearLookupProject
+Aw.Context.Core.Linear.LinearLookupProject.<Clone>$() -> Aw.Context.Core.Linear.LinearLookupProject!
+Aw.Context.Core.Linear.LinearLookupProject.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Name, out string! State, out Aw.Context.Core.Sources.ExternalId? LeadId, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! TeamIds) -> void
+Aw.Context.Core.Linear.LinearLookupProject.Equals(Aw.Context.Core.Linear.LinearLookupProject? other) -> bool
+Aw.Context.Core.Linear.LinearLookupProject.LinearLookupProject(Aw.Context.Core.Sources.ExternalId Id, string! Name, string! State, Aw.Context.Core.Sources.ExternalId? LeadId, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! TeamIds) -> void
+Aw.Context.Core.Linear.LinearLookupProject.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearLookupProject.Id.init -> void
+Aw.Context.Core.Linear.LinearLookupProject.Name.get -> string!
+Aw.Context.Core.Linear.LinearLookupProject.Name.init -> void
+Aw.Context.Core.Linear.LinearLookupProject.State.get -> string!
+Aw.Context.Core.Linear.LinearLookupProject.State.init -> void
+Aw.Context.Core.Linear.LinearLookupProject.LeadId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearLookupProject.LeadId.init -> void
+Aw.Context.Core.Linear.LinearLookupProject.TeamIds.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>!
+Aw.Context.Core.Linear.LinearLookupProject.TeamIds.init -> void
+override Aw.Context.Core.Linear.LinearLookupProject.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearLookupProject.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearLookupProject.ToString() -> string!
+static Aw.Context.Core.Linear.LinearLookupProject.operator !=(Aw.Context.Core.Linear.LinearLookupProject? left, Aw.Context.Core.Linear.LinearLookupProject? right) -> bool
+static Aw.Context.Core.Linear.LinearLookupProject.operator ==(Aw.Context.Core.Linear.LinearLookupProject? left, Aw.Context.Core.Linear.LinearLookupProject? right) -> bool
+Aw.Context.Core.Linear.LinearLookupInitiative
+Aw.Context.Core.Linear.LinearLookupInitiative.<Clone>$() -> Aw.Context.Core.Linear.LinearLookupInitiative!
+Aw.Context.Core.Linear.LinearLookupInitiative.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Name, out string! Status, out Aw.Context.Core.Sources.ExternalId? OwnerId, out Aw.Context.Core.Sources.ExternalId? ParentId, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! ProjectIds) -> void
+Aw.Context.Core.Linear.LinearLookupInitiative.Equals(Aw.Context.Core.Linear.LinearLookupInitiative? other) -> bool
+Aw.Context.Core.Linear.LinearLookupInitiative.LinearLookupInitiative(Aw.Context.Core.Sources.ExternalId Id, string! Name, string! Status, Aw.Context.Core.Sources.ExternalId? OwnerId, Aw.Context.Core.Sources.ExternalId? ParentId, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! ProjectIds) -> void
+Aw.Context.Core.Linear.LinearLookupInitiative.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearLookupInitiative.Id.init -> void
+Aw.Context.Core.Linear.LinearLookupInitiative.Name.get -> string!
+Aw.Context.Core.Linear.LinearLookupInitiative.Name.init -> void
+Aw.Context.Core.Linear.LinearLookupInitiative.Status.get -> string!
+Aw.Context.Core.Linear.LinearLookupInitiative.Status.init -> void
+Aw.Context.Core.Linear.LinearLookupInitiative.OwnerId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearLookupInitiative.OwnerId.init -> void
+Aw.Context.Core.Linear.LinearLookupInitiative.ParentId.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearLookupInitiative.ParentId.init -> void
+Aw.Context.Core.Linear.LinearLookupInitiative.ProjectIds.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>!
+Aw.Context.Core.Linear.LinearLookupInitiative.ProjectIds.init -> void
+override Aw.Context.Core.Linear.LinearLookupInitiative.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearLookupInitiative.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearLookupInitiative.ToString() -> string!
+static Aw.Context.Core.Linear.LinearLookupInitiative.operator !=(Aw.Context.Core.Linear.LinearLookupInitiative? left, Aw.Context.Core.Linear.LinearLookupInitiative? right) -> bool
+static Aw.Context.Core.Linear.LinearLookupInitiative.operator ==(Aw.Context.Core.Linear.LinearLookupInitiative? left, Aw.Context.Core.Linear.LinearLookupInitiative? right) -> bool
+Aw.Context.Core.Linear.LinearLookupPartState
+Aw.Context.Core.Linear.LinearLookupPartState.<Clone>$() -> Aw.Context.Core.Linear.LinearLookupPartState!
+Aw.Context.Core.Linear.LinearLookupPartState.Deconstruct(out Aw.Context.Core.Linear.LinearLookupPart Part, out System.DateTimeOffset? SyncedAt, out string? Code) -> void
+Aw.Context.Core.Linear.LinearLookupPartState.Equals(Aw.Context.Core.Linear.LinearLookupPartState? other) -> bool
+Aw.Context.Core.Linear.LinearLookupPartState.LinearLookupPartState(Aw.Context.Core.Linear.LinearLookupPart Part, System.DateTimeOffset? SyncedAt, string? Code) -> void
+Aw.Context.Core.Linear.LinearLookupPartState.Part.get -> Aw.Context.Core.Linear.LinearLookupPart
+Aw.Context.Core.Linear.LinearLookupPartState.Part.init -> void
+Aw.Context.Core.Linear.LinearLookupPartState.SyncedAt.get -> System.DateTimeOffset?
+Aw.Context.Core.Linear.LinearLookupPartState.SyncedAt.init -> void
+Aw.Context.Core.Linear.LinearLookupPartState.Code.get -> string?
+Aw.Context.Core.Linear.LinearLookupPartState.Code.init -> void
+override Aw.Context.Core.Linear.LinearLookupPartState.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearLookupPartState.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearLookupPartState.ToString() -> string!
+static Aw.Context.Core.Linear.LinearLookupPartState.operator !=(Aw.Context.Core.Linear.LinearLookupPartState? left, Aw.Context.Core.Linear.LinearLookupPartState? right) -> bool
+static Aw.Context.Core.Linear.LinearLookupPartState.operator ==(Aw.Context.Core.Linear.LinearLookupPartState? left, Aw.Context.Core.Linear.LinearLookupPartState? right) -> bool
+Aw.Context.Core.Linear.LinearFilterChoices
+Aw.Context.Core.Linear.LinearFilterChoices.<Clone>$() -> Aw.Context.Core.Linear.LinearFilterChoices!
+Aw.Context.Core.Linear.LinearFilterChoices.Deconstruct(out string? WorkspaceUrlKey, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamLookups!>! Teams, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupProject!>! Projects, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupInitiative!>! Initiatives, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupPartState!>! Parts) -> void
+Aw.Context.Core.Linear.LinearFilterChoices.Equals(Aw.Context.Core.Linear.LinearFilterChoices? other) -> bool
+Aw.Context.Core.Linear.LinearFilterChoices.LinearFilterChoices(string? WorkspaceUrlKey, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamLookups!>! Teams, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupProject!>! Projects, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupInitiative!>! Initiatives, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupPartState!>! Parts) -> void
+Aw.Context.Core.Linear.LinearFilterChoices.WorkspaceUrlKey.get -> string?
+Aw.Context.Core.Linear.LinearFilterChoices.WorkspaceUrlKey.init -> void
+Aw.Context.Core.Linear.LinearFilterChoices.Teams.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamLookups!>!
+Aw.Context.Core.Linear.LinearFilterChoices.Teams.init -> void
+Aw.Context.Core.Linear.LinearFilterChoices.Projects.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupProject!>!
+Aw.Context.Core.Linear.LinearFilterChoices.Projects.init -> void
+Aw.Context.Core.Linear.LinearFilterChoices.Initiatives.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupInitiative!>!
+Aw.Context.Core.Linear.LinearFilterChoices.Initiatives.init -> void
+Aw.Context.Core.Linear.LinearFilterChoices.Parts.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupPartState!>!
+Aw.Context.Core.Linear.LinearFilterChoices.Parts.init -> void
+override Aw.Context.Core.Linear.LinearFilterChoices.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearFilterChoices.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearFilterChoices.ToString() -> string!
+static Aw.Context.Core.Linear.LinearFilterChoices.operator !=(Aw.Context.Core.Linear.LinearFilterChoices? left, Aw.Context.Core.Linear.LinearFilterChoices? right) -> bool
+static Aw.Context.Core.Linear.LinearFilterChoices.operator ==(Aw.Context.Core.Linear.LinearFilterChoices? left, Aw.Context.Core.Linear.LinearFilterChoices? right) -> bool
+static Aw.Context.Core.Linear.LinearFilterChoices.Empty.get -> Aw.Context.Core.Linear.LinearFilterChoices!
+Aw.Context.Core.Linear.LinearLookupPart
+Aw.Context.Core.Linear.LinearLookupPart.Teams = 0 -> Aw.Context.Core.Linear.LinearLookupPart
+Aw.Context.Core.Linear.LinearLookupPart.Projects = 1 -> Aw.Context.Core.Linear.LinearLookupPart
+Aw.Context.Core.Linear.LinearLookupPart.Initiatives = 2 -> Aw.Context.Core.Linear.LinearLookupPart
+Aw.Context.Core.Linear.LinearIssueFilter.State.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearIssueFilter.State.init -> void
+Aw.Context.Core.Linear.LinearIssueFilter.Priority.get -> int?
+Aw.Context.Core.Linear.LinearIssueFilter.Priority.init -> void
+Aw.Context.Core.Linear.LinearIssueFilter.Label.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearIssueFilter.Label.init -> void
+Aw.Context.Core.Linear.LinearIssueFilter.Initiative.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearIssueFilter.Initiative.init -> void
+Aw.Context.Core.Linear.ILinearLookupStore.KeepTeams(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! teams, System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Context.Core.Linear.ILinearLookupStore.ReplaceProjects(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupProject!>! projects, System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Context.Core.Linear.ILinearLookupStore.ReplaceInitiatives(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupInitiative!>! initiatives, System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Context.Core.Linear.ILinearLookupStore.KeepFailure(Aw.Context.Core.Linear.LinearLookupPart part, string! code, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Context.Core.Linear.ILinearLookupStore.Choices(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearFilterChoices!>!>
+Aw.Context.Core.Linear.ILinearLookups.FetchProjects(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupProject!>!>!>
+Aw.Context.Core.Linear.ILinearLookups.FetchInitiatives(Aw.Context.Core.Linear.LinearSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearLookupInitiative!>!>!>
+Aw.Context.Core.Facade.IContextIssues.IssueChoices(Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearFilterChoices!>!>

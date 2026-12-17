@@ -76,6 +76,9 @@ internal sealed class ContextEngine(
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken) =>
         reads.IssueLookups(team, scope, cancellationToken);
 
+    public ValueTask<Result<LinearFilterChoices>> IssueChoices(ContextScope scope, CancellationToken cancellationToken) =>
+        reads.IssueChoices(scope, cancellationToken);
+
     public ValueTask<Result<LinearSince>> IssueSince(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken) =>
         reads.IssueSince(marker, viewer, scope, cancellationToken);
 

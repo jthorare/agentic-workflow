@@ -73,8 +73,42 @@ internal sealed class IssueReads(ILinearIssueStore issues, ILinearLookupStore? l
         }
 
         // why: a team the profile reads but no tick has synced yet still has a page to show, empty; a team the profile doesn't read has none
-        return Picked(scope, team) ? Results.Success<LinearTeamLookups?>(new LinearTeamLookups(TeamId: null, team, [], [], [], [], Name: null, SyncedAt: null)) : Results.Success<LinearTeamLookups?>(value: null);
+        return Picked(scope, team) ? Results.Success<LinearTeamLookups?>(Unsynced(team)) : Results.Success<LinearTeamLookups?>(value: null);
     }
+
+    public async ValueTask<Result<LinearFilterChoices>> Choices(ContextScope scope, CancellationToken cancellationToken)
+    {
+        if (OwnerOnly(scope, "the Linear filters' choices") is { } refused)
+        {
+            return refused;
+        }
+
+        var audience = await AudienceOf(scope, cancellationToken).ConfigureAwait(false);
+        if (audience.IsError)
+        {
+            return audience.Error;
+        }
+
+        var settings = SettingsReader.Read(scope.Settings);
+        if (settings.IsError || settings.Value.Linear is null || lookups is null)
+        {
+            return settings.IsError ? settings.Error : LinearFilterChoices.Empty;
+        }
+
+        var stored = await lookups.Choices(cancellationToken).ConfigureAwait(false);
+        if (stored.IsError)
+        {
+            return stored;
+        }
+
+        // why: a team's lists are readable when its issues are, as in Lookups; a team the profile reads but no tick has synced yet is offered with empty lists
+        var teams = settings.Value.LinearTeams
+            .Where(t => AudienceKey.TryFrom("linear:" + t, out var key) && audience.Value.Allows(key, RecordKey.From("linear:team/" + t)))
+            .Select(t => stored.Value.Teams.FirstOrDefault(s => s.TeamKey.Equals(t, StringComparison.OrdinalIgnoreCase)) ?? Unsynced(t));
+        return stored.Value with { Teams = [.. teams] };
+    }
+
+    private static LinearTeamLookups Unsynced(string team) => new(TeamId: null, team, [], [], [], [], Name: null, SyncedAt: null);
 
     // why: the profile spells a team key as Linear does ('ENG'); a caller's 'eng' is answered under that spelling
     private static string Spelled(ContextScope scope, string team) =>

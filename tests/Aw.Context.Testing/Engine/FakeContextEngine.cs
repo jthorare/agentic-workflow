@@ -191,6 +191,18 @@ public sealed class FakeContextEngine : IContextEngine
     public static FakeContextEngine WithLookups(Func<string, ContextScope, Result<LinearTeamLookups?>> lookups) => new(probes: null) { Lookups = lookups };
 
     /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<LinearFilterChoices>> IssueChoices(ContextScope scope, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Choices is { } answer ? answer(scope) : Down());
+
+    /// <summary>Gets what <see cref="IssueChoices"/> answers, given the scope it was asked under; null keeps the unavailable answer.</summary>
+    public Func<ContextScope, Result<LinearFilterChoices>>? Choices { get; private init; }
+
+    /// <summary>An engine like <see cref="Instance"/> whose filter choices read answers with <paramref name="choices"/>, so a test can refuse a scope as Context does.</summary>
+    /// <param name="choices">The answer, given the scope.</param>
+    /// <returns>The engine.</returns>
+    public static FakeContextEngine WithChoices(Func<ContextScope, Result<LinearFilterChoices>> choices) => new(probes: null) { Choices = choices };
+
+    /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>
         ValueTask.FromResult<Result<string?>>(Down());
 
