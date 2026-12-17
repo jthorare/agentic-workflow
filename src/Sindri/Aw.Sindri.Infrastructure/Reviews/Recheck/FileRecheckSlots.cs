@@ -14,8 +14,9 @@ namespace Aw.Sindri.Infrastructure.Reviews.Recheck;
 /// A replace holds an exclusive lock file across processes, reads the stored slot, and writes atomically only when it still
 /// equals the slot the caller read.
 /// </summary>
-internal sealed class FileRecheckSlots(ISindriHome home) : IRecheckSlots, IDisposable
+internal sealed class FileRecheckSlots(ISindriHome home, TimeSpan? lockWait = null) : IRecheckSlots, IDisposable
 {
+    private readonly TimeSpan _lockWait = lockWait ?? TimeSpan.FromSeconds(5);
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(RecheckJsonContext.Default);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _folder = Path.Combine(home.Path, "reviews", "recheck", "slots");
@@ -85,6 +86,7 @@ internal sealed class FileRecheckSlots(ISindriHome home) : IRecheckSlots, IDispo
     private async ValueTask<FileStream> Lock(CancellationToken cancellationToken)
     {
         var path = Path.Combine(_folder, "slots.lock");
+        _ = _lockWait;
         while (true)
         {
             try
