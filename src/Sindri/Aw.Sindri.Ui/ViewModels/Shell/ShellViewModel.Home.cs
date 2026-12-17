@@ -159,9 +159,14 @@ internal sealed partial class ShellViewModel
 
     private bool OpenRouteOf(string? rowId)
     {
-        if (rowId is null || NeedsYou.Row(rowId)?.RouteLink is not { } link || link.Kind == DeepLinkKind.NeedsYou)
+        if (rowId is null || NeedsYou.Row(rowId) is not { RouteLink: { } link } row || link.Kind == DeepLinkKind.NeedsYou)
         {
             return false;
+        }
+
+        if (string.Equals(row.Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal))
+        {
+            return false;   // why: a workflow's question is answered from its row, which says what is asked and the 'sindri answer' command; its route, the run page, has neither (#5368)
         }
 
         Navigate(link);

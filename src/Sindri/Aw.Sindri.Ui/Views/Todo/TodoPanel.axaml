@@ -191,11 +191,16 @@
         </StackPanel>
       </Border>
 
-      <!-- The "From elsewhere" line (2 PRs waiting on your review · 1 Linear issue assigned, or Connect Linear when Linear is not set up): read-only counts under the
-           rows, in a slot one row tall in every state (D13), so the collapsed panel's height never follows the line's words. Its view model
-           is the shell's, not the panel's. -->
-      <Border x:Name="TodoElsewhereSlot" Grid.Row="2" Height="{StaticResource Row.Height.Default}" ClipToBounds="True" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0">
-        <tv:FromElsewhereLine x:Name="TodoElsewhere" VerticalAlignment="Center" DataContext="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Elsewhere}" />
+      <!-- Keep the cached activity link beside assignments. Allow a second line when the two feeds need more space. -->
+      <Border x:Name="TodoElsewhereSlot" Grid.Row="2" MinHeight="{StaticResource Row.Height.Default}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0">
+        <WrapPanel VerticalAlignment="Center">
+          <tv:FromElsewhereLine x:Name="TodoElsewhere" VerticalAlignment="Center" DataContext="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Elsewhere}" />
+          <Button x:Name="LinearNewLink" Classes="copy" VerticalAlignment="Center" Click="OnOpenLinear"
+                  DataContext="{Binding $parent[Window].((shell:ShellViewModel)DataContext)}" x:DataType="shell:ShellViewModel"
+                  IsVisible="{Binding HasLinearCachedChangesLine}" AutomationProperties.Name="{Binding LinearCachedChangesLine}">
+            <TextBlock Classes="caption" Text="{Binding LinearCachedChangesLine}" />
+          </Button>
+        </WrapPanel>
       </Border>
 
       <!-- The slots the collapsed body leaves empty, moved under the From elsewhere line (#2908): the collapsed card keeps one height (D13)

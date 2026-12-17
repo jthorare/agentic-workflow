@@ -24564,6 +24564,8 @@ override Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.GetHashCode() -> int
 override Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.ToString() -> string!
 static Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.operator !=(Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? left, Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? right) -> bool
 static Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.operator ==(Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? left, Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth? right) -> bool
+Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Blocked.get -> int
+Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Blocked.init -> void
 Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Level.get -> Aw.Sindri.Core.Projects.Truth.ProjectTruthLevel
 Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Level.init -> void
 Aw.Sindri.Core.Projects.Truth.ProjectTruthHealth.Reason.get -> string!
@@ -27162,6 +27164,35 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.Jso
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.<Clone>$() -> Aw.Sindri.Core.Events.WorkflowNotesClearedPayload!
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out long Through, out string! By) -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Equals(Aw.Sindri.Core.Events.WorkflowNotesClearedPayload? other) -> bool
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Run.init -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.get -> long
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Through.init -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.get -> string!
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.By.init -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.WorkflowNotesClearedPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, long Through, string! By) -> void
+override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.ToString() -> string!
+static Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.operator !=(Aw.Sindri.Core.Events.WorkflowNotesClearedPayload? left, Aw.Sindri.Core.Events.WorkflowNotesClearedPayload? right) -> bool
+static Aw.Sindri.Core.Events.WorkflowNotesClearedPayload.operator ==(Aw.Sindri.Core.Events.WorkflowNotesClearedPayload? left, Aw.Sindri.Core.Events.WorkflowNotesClearedPayload? right) -> bool
+Aw.Sindri.Core.Events.WorkflowNotesClearedPublic
+Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.<Clone>$() -> Aw.Sindri.Core.Events.WorkflowNotesClearedPublic!
+Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run) -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.Equals(Aw.Sindri.Core.Events.WorkflowNotesClearedPublic? other) -> bool
+Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.Run.init -> void
+Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.WorkflowNotesClearedPublic(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run) -> void
+override Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.GetHashCode() -> int
+override Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.ToString() -> string!
+static Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.operator !=(Aw.Sindri.Core.Events.WorkflowNotesClearedPublic? left, Aw.Sindri.Core.Events.WorkflowNotesClearedPublic? right) -> bool
+static Aw.Sindri.Core.Events.WorkflowNotesClearedPublic.operator ==(Aw.Sindri.Core.Events.WorkflowNotesClearedPublic? left, Aw.Sindri.Core.Events.WorkflowNotesClearedPublic? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.WorkflowNotesCleared = "workflow.notes.cleared" -> string!
 Aw.Sindri.Core.Worktrees.WorktreeView.DiskBytes.get -> long?
 Aw.Sindri.Core.Worktrees.WorktreeView.DiskBytes.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeView.PrState.get -> string?
@@ -27173,6 +27204,9 @@ Aw.Sindri.Core.Worktrees.IWorktreeSizes.Read(string! path) -> long?
 Aw.Sindri.Core.Worktrees.IWorktreeSizes.MeasureNext(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Worktrees.IWorktreePulls
 Aw.Sindri.Core.Worktrees.IWorktreePulls.States(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.WorktreeView!>! worktrees, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
+Aw.Sindri.Core.Views.ViewsReady
+static Aw.Sindri.Core.Views.ViewsReady.Wait(Aw.Sindri.Core.Views.IProjectorStatus! views, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, string! notDone, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+static readonly Aw.Sindri.Core.Views.ViewsReady.Limit -> System.TimeSpan
 Aw.Sindri.Core.Boards.OpenPrHead
 Aw.Sindri.Core.Boards.OpenPrHead.<Clone>$() -> Aw.Sindri.Core.Boards.OpenPrHead!
 Aw.Sindri.Core.Boards.OpenPrHead.Deconstruct(out string! Repo, out int Number, out string? HeadRepo, out string? HeadRef) -> void

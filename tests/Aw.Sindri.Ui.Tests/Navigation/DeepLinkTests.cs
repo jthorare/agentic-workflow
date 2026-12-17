@@ -17,6 +17,8 @@ public sealed class DeepLinkTests
     [InlineData("job/JOB-01:2", nameof(DeepLinkKind.Job), "JOB-01:2")]
     [InlineData("connection/linear:work", nameof(DeepLinkKind.Connection), "linear:work")]
     [InlineData("memory/team-notes", nameof(DeepLinkKind.Memory), "team-notes")]
+    [InlineData("workflow-run/nightly@3:12", nameof(DeepLinkKind.WorkflowRun), "nightly@3:12")]
+    [InlineData("workflow-run/board-plan-build@2:1000000001", nameof(DeepLinkKind.WorkflowRun), "board-plan-build@2:1000000001")]
     public void Each_form_parses_and_prints_back(string text, string kind, string? subject)
     {
         Assert.True(DeepLink.TryParse(text, out var link));
@@ -74,6 +76,28 @@ public sealed class DeepLinkTests
     [InlineData("session/claude-code/..")]
     [InlineData("session/claude-code/a b")]
     public void Session_link_refuses_one_segment_three_segments_and_dot_segments(string text) =>
+        Assert.False(DeepLink.TryParse(text, out _));
+
+    [Theory]
+    [InlineData("workflow-run/")]
+    [InlineData("workflow-run/nightly")]
+    [InlineData("workflow-run/nightly.3:12")]
+    [InlineData("workflow-run/nightly@3")]
+    [InlineData("workflow-run/nightly@3:")]
+    [InlineData("workflow-run/nightly@0:12")]
+    [InlineData("workflow-run/nightly@3:012")]
+    [InlineData("workflow-run/nightly@3:-1")]
+    [InlineData("workflow-run/nightly@3:99999999999")]
+    [InlineData("workflow-run/nightly@3:12:1")]
+    [InlineData("workflow-run/nightly@3@4:12")]
+    [InlineData("workflow-run/@3:12")]
+    [InlineData("workflow-run/-nightly@3:12")]
+    [InlineData("workflow-run/Nightly@3:12")]
+    [InlineData("workflow-run/TEST-nightly@1:1")]
+    [InlineData("workflow-run/nightly@3:12/x")]
+    [InlineData("workflow-run/../nightly@3:12")]
+    [InlineData("item/nightly@3:12")]
+    public void A_workflow_run_link_refuses_anything_but_a_run_id(string text) =>
         Assert.False(DeepLink.TryParse(text, out _));
 
     [Theory]

@@ -14,14 +14,14 @@
     </Style>
   </UserControl.Styles>
   <StackPanel x:Name="ConnectionsRoot" Spacing="{StaticResource Size.PanelGap}">
-    <Grid x:Name="ConnectionsHeadRegion" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+    <Grid x:Name="ConnectionsHeadRegion" ColumnDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.SM}" VerticalAlignment="Center">
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}" VerticalAlignment="Center">
         <TextBlock Classes="page-title" Text="{Binding Text.Title}" AutomationProperties.Name="{Binding Text.Title}" />
         <Border x:Name="ConnectionsHeadName" AutomationProperties.Name="{Binding HeadName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" VerticalAlignment="Center">
           <TextBlock x:Name="ConnectionsHead" Classes="caption subtle" Text="{Binding Head}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
       </StackPanel>
-      <Button x:Name="ConnectionsAdd" Grid.Column="2" Content="{Binding Text.Add}" Click="OnAdd" AutomationProperties.Name="{Binding Text.Add}" />
+      <Button x:Name="ConnectionsAdd" Grid.Column="1" Content="{Binding Text.Add}" Click="OnAdd" AutomationProperties.Name="{Binding Text.Add}" />
     </Grid>
     <Border x:Name="ConnectionsPurposeName" AutomationProperties.Name="{Binding Text.Purpose}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
       <TextBlock Classes="body muted" Text="{Binding Text.Purpose}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
