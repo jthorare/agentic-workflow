@@ -65,6 +65,8 @@ if [ "$1" = outbox-record ] || [ "$1" = lane-reply ]; then cat > "$STDIN_SEEN"; 
 # through without a sync (exit 0, nothing printed); STUB_SYNC_RC = its own exit code; STUB_SYNC_SLEEP = it hangs that many seconds.
 SYNC_JSON='{"opened":0,"changed":0,"escalated":0,"resolved":0,"overridden":0}'
 if [ "$1" = problem-sync ]; then
+  # STUB_SYNC_CHILD=<file>: it hangs waiting on a child of its own, whose pid goes into the file.
+  if [ -n "${STUB_SYNC_CHILD:-}" ]; then sleep 30 & echo "$!" > "$STUB_SYNC_CHILD"; wait; fi
   [ -z "${STUB_SYNC_SLEEP:-}" ] || exec sleep "$STUB_SYNC_SLEEP"
   case " $* " in *" --json "*) [ -n "${STUB_SYNC_SILENT:-}" ] || echo "${STUB_SYNC_OUT:-$SYNC_JSON}" ;; esac
   exit "${STUB_SYNC_RC:-${STUB_RC:-0}}"
@@ -206,9 +208,11 @@ if [ "$(id -u)" != 0 ]; then   # root writes into a read-only folder
 fi
 # A sync that hangs is ended at the budget (AW_META_PROBLEM_SYNC_BUDGET_MS, default 10000), on a box with `timeout` and on one without
 # (stock macOS): NOBIN holds what the hook and the stub need and no timeout.
+# On macOS its bash is /bin/bash (3.2), also when Homebrew's bash 5 is first on PATH: the rows for bash 3.2 below need it (#5314).
 NOBIN="$WORK/nobin"; mkdir -p "$NOBIN"
+[ "$(uname -s)" != Darwin ] || ln -s /bin/bash "$NOBIN/bash"
 for t in bash cat jq dirname sleep pgrep pkill rm date mkdir mktemp wc mv find paste sed grep head; do
-  tp="$(type -P "$t")" && ln -s "$tp" "$NOBIN/$t"
+  [ -e "$NOBIN/$t" ] || { tp="$(type -P "$t")" && ln -s "$tp" "$NOBIN/$t"; }
 done
 printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
 PATH="$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 stop "$P"; RC=$?
@@ -221,6 +225,21 @@ check "no timeout on PATH, the resolving sync hangs: ended at the budget, counte
 : > "$CALLS"
 PATH="$NOBIN" stop "$P"
 check "no timeout on PATH, a sync that passes: the marker goes" "$(paste -sd'|' "$CALLS"):$(marker)" "problem-sync --session s-1 --json|$SC:gone"
+# #5356: the budget ends a sync that started a child of its own. The watchdog kills aw-meta first and its child after, so the hook must
+# not end the watchdog in between. The stub pgrep takes 0.3 s (a loaded box), which holds that gap open.
+SLOWPG="$WORK/slowpg"; mkdir -p "$SLOWPG"
+printf '#!/usr/bin/env bash\nsleep 0.3\nexec "%s" "$@"\n' "$(type -P pgrep)" > "$SLOWPG/pgrep"; chmod +x "$SLOWPG/pgrep"
+for pg in plain slow; do
+  if [ "$pg" = slow ]; then pgpath="$SLOWPG:$NOBIN"; else pgpath="$NOBIN"; fi
+  printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG" "$WORK/sync-child"
+  PATH="$pgpath" AW_META_PROBLEM_SYNC_BUDGET_MS=1000 STUB_SYNC_CHILD="$WORK/sync-child" stop "$P"; RC=$?
+  kid="$(cat "$WORK/sync-child" 2> /dev/null)"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$kid" 2> /dev/null || break; sleep 0.1; done
+  check "no timeout on PATH, the sync hangs on a child of its own ($pg pgrep): the child is gone after the budget" \
+    "$RC:$([ -n "$kid" ] && echo started):$(kill -0 "$kid" 2> /dev/null && echo left || echo none):$(causes)" "0:started:none:problem-sync-exit-137"
+  [ -z "$kid" ] || kill -9 "$kid" 2> /dev/null
+done
+rm -f "$RG/s-1.json" "$RG/s-1.synced"
 # A host that starts the hook with TERM ignored: the watchdog and its sleep ignore TERM too, so a TERM would leave `wait` there for the
 # whole budget. The stub sleep records its pid by duration; the sync takes 1 s, so the watchdog's sleep runs before the hook ends it.
 SLEEPBIN="$WORK/sleepbin"; mkdir -p "$SLEEPBIN"
@@ -259,14 +278,16 @@ for _ in 1 2 3; do
   echo "$?:$(cat "$W/err")"
 done
 EOF
-  B32="$(docker run --rm -v "$HOOKS/..:/w:ro" -v "$WORK/bash32.sh:/bash32.sh:ro" bash:3.2 sh /bash32.sh 2>&1)"
+  B32="$(docker run --rm -v "$HOOKS/..:/w:ro" -v "$WORK/bash32.sh:/bash32.sh:ro" bash:3.2 sh /bash32.sh 2> "$WORK/docker-err")"   # docker's own warnings stay out of the compare
   if [ "$B32" = NOAPK ]; then
     skip "bash 3.2 in Docker: the watchdog's end prints nothing (apk could not fetch jq)"
   else
+    [ -n "$B32" ] || sed 's/^/# docker: /' "$WORK/docker-err"
     check "bash 3.2 in Docker, no timeout on PATH, problem-sync failing: stderr holds the stop-check list and nothing of the hook's own (3 stops)" \
       "$(printf '%s\n' "$B32" | paste -sd'|' -)" "2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check|2:OWED reply to sindri-api: docs check"
   fi
 else
+  echo "# NOT COVERED on this box: nothing here goes red when the hook leaves bash 3.2's job notice on stderr (#5193). With docker, run: docker pull bash:3.2"
   skip "bash 3.2 in Docker: the watchdog's end prints nothing (no docker or no bash:3.2 image)"
 fi
 if command -v timeout > /dev/null 2>&1; then

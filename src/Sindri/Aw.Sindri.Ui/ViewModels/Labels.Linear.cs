@@ -269,6 +269,12 @@ internal static partial class Labels
     /// <summary>The card's one action: moves the marker.</summary>
     internal const string LinearMarkAllSeen = "Mark all seen";
 
+    /// <summary>The fold button's tooltip while the card's rows show.</summary>
+    internal const string LinearHideUpdates = "Hide updates";
+
+    /// <summary>The fold button's tooltip while the card is folded to its header.</summary>
+    internal const string LinearShowUpdates = "Show updates";
+
     /// <summary>The card's line when the changes cannot be read.</summary>
     internal const string LinearStripFailed = "Couldn't load what changed";
 

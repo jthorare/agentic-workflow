@@ -68,13 +68,29 @@ public interface IGit
     public string NetBase(string directory, string baseline, string candidate);
 
     /// <summary>
-    /// The red branch's own change: the diff from the merge base of the baseline and main to the baseline, in the shape of <see cref="Diff"/>.
-    /// An empty diff (empty stat, empty full text) when main can't be found or the baseline is already on main.
+    /// The red branch's own change, in the shape of <see cref="Diff"/>: the diff from where the red starts to the baseline. With
+    /// <paramref name="redBase"/> the start is that commit plus what main added to the red by a merge, so neither the parent branch's files nor
+    /// main's are in the diff. Without it the start is the merge base of the baseline and main, and the diff is empty (empty stat, empty full
+    /// text) when main can't be found or the baseline is already on main.
     /// </summary>
     /// <param name="directory">A directory inside the repository.</param>
     /// <param name="baseline">The baseline (red) commit.</param>
+    /// <param name="redBase">The commit the red was cut from, an ancestor of the baseline; null for a red cut from main.</param>
     /// <returns>The diff stat and the diff.</returns>
-    public Result<CommitDiff> BranchChange(string directory, string baseline);
+    public Result<CommitDiff> BranchChange(string directory, string baseline, string? redBase);
+
+    /// <summary>The full id of the commit a revision (a branch, a tag, a short id) names now.</summary>
+    /// <param name="directory">A directory inside the repository.</param>
+    /// <param name="revision">The revision.</param>
+    /// <returns>The commit, or AW-BUGFIX-018 when the revision names none.</returns>
+    public Result<string> CommitOf(string directory, string revision);
+
+    /// <summary>The last commit two commits share (git merge-base).</summary>
+    /// <param name="directory">A directory inside the repository.</param>
+    /// <param name="first">One commit.</param>
+    /// <param name="second">The other commit.</param>
+    /// <returns>The commit, or AW-BUGFIX-018 when they share none.</returns>
+    public Result<string> MergeBase(string directory, string first, string second);
 
     /// <summary>The files changed between two commits, renames as delete plus add, paths raw with '/'.</summary>
     /// <param name="directory">A directory inside the repository.</param>

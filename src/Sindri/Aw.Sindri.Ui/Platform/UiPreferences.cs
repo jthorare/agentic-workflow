@@ -17,6 +17,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="WorkView">The Work page's last pick on the Sindri / Linear switch: <see cref="SindriView"/> or <see cref="LinearView"/> (Linear hub spec §3).</param>
 /// <param name="LinearSince">The marker the since-you-looked strip last dismissed; null before the first Dismiss (Linear hub spec §3).</param>
 /// <param name="HomeLayout">What Home shows: <see cref="HomePanels"/> or <see cref="HomeRows"/> (home spec §7.1, U1).</param>
+/// <param name="LinearUpdatesCollapsed">True when the Work page's Linear updates panel is folded to its header (#5256).</param>
 internal sealed record UiPreferences(
     int Version,
     WindowBounds? Window,
@@ -29,7 +30,8 @@ internal sealed record UiPreferences(
     IReadOnlyDictionary<string, IReadOnlyList<string>> SeenPages,
     string WorkView = UiPreferences.SindriView,
     string? LinearSince = null,
-    string HomeLayout = UiPreferences.HomePanels)
+    string HomeLayout = UiPreferences.HomePanels,
+    bool LinearUpdatesCollapsed = false)
 {
     /// <summary>Home as its panels: the layout a first run shows.</summary>
     internal const string HomePanels = "panels";
@@ -108,7 +110,8 @@ internal sealed record UiPreferences(
         ClampSeenPages(SeenPages),
         ClampView(WorkView),
         NonBlank(LinearSince),
-        ClampHome(HomeLayout));
+        ClampHome(HomeLayout),
+        LinearUpdatesCollapsed);
 
     // The non-blank concept keys with their non-blank page keys (each once, the newest 200); the newest 2000 concepts.
     private static Dictionary<string, IReadOnlyList<string>> ClampSeenPages(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)
@@ -154,7 +157,8 @@ internal sealed record UiPreferences(
         && SameRest(other);
 
     private bool SameRest(UiPreferences other) =>
-        SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal);
+        SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
+        && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed;
 
     private static string ClampView(string view) => string.Equals(view, LinearView, StringComparison.Ordinal) ? LinearView : SindriView;
 
