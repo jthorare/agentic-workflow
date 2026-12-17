@@ -14,12 +14,12 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 using Aw.Sindri.Tests.Workflow.Blocks.Input;
 using RecordKey = Aw.Context.Core.Sources.RecordKey;
@@ -66,7 +66,7 @@ public sealed class ContextOpenPrIndexTests
         Assert.True((await _store.Commit(new RecordBatch(RecordSamples.Github, pulls, [], new SyncPosition(SourceCursor.From("1"), phase, BackfillCursor: null), RecordSamples.Now), Ct)).IsSuccess);
 
     private Task Track(string id, string pr) =>
-        _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(WorktreeId.From(id), "acme/api", "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
+        _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), "acme/api", "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
 
     [Fact]
     public async Task A_stored_closed_record_and_a_stored_merged_record_each_make_the_bound_worktree_reclaimable()
@@ -215,7 +215,7 @@ public sealed class ContextOpenPrIndexTests
         [.. (await _v.Slice.Store.ReadAfter(0, 1000, Ct)).Value.Where(static e => e.Envelope.Type == EventTypes.BoardPrClosed).Select(e => _v.Slice.Events.Payload<BoardPrClosed>(e).Value)];
 
     private async Task<string[]> Reclaimable() =>
-        [.. (await _v.Views.Where<WorktreeRow>(ViewNames.Worktrees, ViewColumn.Reclaimable, "1", Ct)).Value.Select(static w => w.Id.Value).Order(StringComparer.Ordinal)];
+        [.. (await _v.Views.Where<WorktreeRow>(ViewNames.Worktrees, ViewColumn.Reclaimable, "1", Ct)).Value.Select(static w => w.Path["/w/".Length..]).Order(StringComparer.Ordinal)];
 
     /// <summary>
     /// Context's two reads the index makes, answered from a record store the way the engine answers them: <c language="text">StoredPulls</c> as ContextReads does (one Get per key),

@@ -2,11 +2,11 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -30,7 +30,7 @@ public sealed class BoardPrSweepServiceTests
     private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events);
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
-        _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(WorktreeId.From(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
+        _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));
 
     [Fact]
     public async Task A_bound_pr_the_index_says_merged_makes_its_worktree_reclaimable_once()
@@ -48,11 +48,11 @@ public sealed class BoardPrSweepServiceTests
         Assert.Equal((Pr, BoardPrCloseReason.Binding, true), (closed.Pr, closed.Reason, closed.Merged));
         Assert.Equal([Pr, "jthorare/agentic-workflow#43"], askedFirst, StringComparer.Ordinal);   // only the bound PRs are asked about
         Assert.Equal(["jthorare/agentic-workflow#43"], _index.Asked, StringComparer.Ordinal);   // a reclaimable worktree is not asked about again
-        Assert.Equal(["a"], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
+        Assert.Equal([A.Worktree("a").Value], closed.Worktrees.Select(static w => w.Value), StringComparer.Ordinal);
         Assert.False(first.Idle);
         Assert.True(second.Idle);   // 'a' is reclaimable now, so the next pass has nothing to release
-        Assert.True((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, "a", Token)).Value!.Reclaimable);
-        Assert.False((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, "b", Token)).Value!.Reclaimable);
+        Assert.True((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, A.Worktree("a").Value, Token)).Value!.Reclaimable);
+        Assert.False((await _v.Views.Get<WorktreeRow>(ViewNames.Worktrees, A.Worktree("b").Value, Token)).Value!.Reclaimable);
     }
 
     [Fact]

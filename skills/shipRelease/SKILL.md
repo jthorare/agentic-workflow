@@ -142,7 +142,7 @@ Build the PR body from the template in `$SHARED_DIR/pr-body.md` (read it; re-sou
   source "$SHARED_DIR/repo-slug.sh"
   bash "$SHARED_DIR/scripts/evidence-select.sh" pick --root "$AW_DIR/verification" --cwd .
   ```
-  It prints a pack only when the pack's record names this branch, its head commit or its open PR (`$SHARED_DIR/evidence-pack.md`, "The pack of a PR"). No output: no pack proves this branch. Then the section says `No verification pack for this branch.`, and the pack counts as missing for the draft-only rule below. Never embed the newest pack in its place: it can prove another branch.
+  It prints a pack only when the pack's record names this PR, its head commit, or its branch (a default branch matches by head commit only) (`$SHARED_DIR/evidence-pack.md`, "The pack of a PR"). No output: no pack proves this branch, or `gh` is down or logged out (a pack that names the PR's number then matches nothing: run `gh auth status`, then pick again). Then the section says `No verification pack for this branch.`, and the pack counts as missing for the draft-only rule below. Never embed the newest pack in its place: it can prove another branch.
   Embed the pack's `evidence` text per `$SHARED_DIR/evidence-pack.md`: the verdict line, journey table, mockup diff %, and cross-check raw output — plus artifact paths. Never just a pointer.
 - `## Tests` — runner + counts from Step 3. `## Coverage` — % from Step 4 (or "not available") + files below 80%.
 - `## Key decisions` / `## Review resolution` per the template (`None.` when empty).

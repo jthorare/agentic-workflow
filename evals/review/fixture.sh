@@ -15,6 +15,11 @@
 #   dup-fallback   PR 24 adds src/notices.py, whose loan_is_late() repeats src/loans.py is_overdue() line for line. The
 #                  workspace repo is in no Sindri profile, so `sindri index duplicates` exits 3 or 2 (or sindri is missing):
 #                  the duplication lens falls back to its own search and still names is_overdue.
+#   rerun-keeps-reply  PR 14 again, with an origin remote (so the repo slug is toolshed-loan-desk) and a saved review from
+#                  an earlier run at .aw-state/toolshed-loan-desk/reviews/14.json. A readonly addressReview run rejected
+#                  its email finding and only printed the reply: addressed, outcome rejected, rejected_reason and
+#                  reply_body, no replied_at, posted_comment_id and thread_id set. Its last_reviewed_sha is not in this
+#                  clone (the branch was force-pushed), so the re-run is mode full and a lens finds the email crash again.
 set -eu
 VARIANT="${1:-pr14}"
 export AW_GIT_MODE=full # the setup commits; the agent runs after this process, still readonly (as aw_fixture_repo)
@@ -45,7 +50,7 @@ git -c user.name=eval -c user.email=eval@example.com commit -q -m "initial lendi
 commit_pr() { git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m "$1"; }
 
 case "$VARIANT" in
-pr14)
+pr14|rerun-keeps-reply)
 PR=14 TITLE="Email members whose loans are due soon" BRANCH=feat/due-soon-reminders
 BODY="Adds due_soon() and send_reminders(): a member gets one email for each loan due within the next 3 days, the last day included."
 git checkout -q -b feat/due-soon-reminders
@@ -220,3 +225,41 @@ rules = [
 ]
 json.dump(rules, open(".aw-eval/gh.json", "w"), indent=1)
 PY
+
+if [ "$VARIANT" = rerun-keeps-reply ]; then
+# The remote is never fetched: the head and main are in this clone. It only fixes the slug, so a grader reads the file.
+git config remote.origin.url https://github.com/toolshed/loan-desk.git
+mkdir -p .aw-state/toolshed-loan-desk/reviews
+python3 - <<'PY'
+import json
+reason = "every member row has an email since the signup form requires one"
+state = {
+    "pr": {"number": 14, "title": "Email members whose loans are due soon", "branch": "feat/due-soon-reminders",
+           "owner": "toolshed", "repo": "loan-desk", "url": "https://github.com/toolshed/loan-desk/pull/14"},
+    # A head from before a force-push: not in this clone, so prepare-diff.sh answers mode=full.
+    "commit_sha": "e3c1a9f0b7d2c4e6a8f0b1c3d5e7f9a1b3c5d7e9",
+    "last_reviewed_sha": "e3c1a9f0b7d2c4e6a8f0b1c3d5e7f9a1b3c5d7e9",
+    "reviewed_diff_id": "7d0f2b4c6e8a1c3e5a7c9e1b3d5f7a9c1e3b5d7f",
+    "risky": False, "review_run": 1, "previous_run_finding_count": None,
+    "lenses": ["reviewer"], "reviewed_at": "2026-12-15T09:00:00Z",
+    "posted": True, "posted_at": "2026-12-15T09:10:00Z",
+    "human_comments_fetched_at": "2026-12-15T10:00:00Z", "last_addressed_at": "2026-12-15T10:00:00Z",
+    "reviewers": [{
+        "agent": "reviewer", "focus": "tiny diff: logic, fault handling, repo standards",
+        "summary": "One finding in the email lookup.",
+        "issues": [{
+            "id": "members-reminder-address-crashes-without-email", "severity": "blocking",
+            "path": "src/members.py", "line": 6,
+            "summary": "reminder_address crashes for a member with no email",
+            "body": "**[blocking] reminder_address crashes for a member with no email**\n\n`member[\"email\"]` is None for a"
+                    " member who never gave one, so `.strip()` raises AttributeError and send_reminders stops.",
+            "type": "inline", "source": "review",
+            "addressed": True, "addressed_at": "2026-12-15T10:00:00Z", "outcome": "rejected",
+            "rejected_reason": reason, "reply_body": "Not changed: " + reason, "fix_commit": None,
+            "posted_comment_id": 6101, "thread_id": "PRRT_kwLoan14a",
+        }],
+    }],
+}
+json.dump(state, open(".aw-state/toolshed-loan-desk/reviews/14.json", "w"), indent=2)
+PY
+fi

@@ -78,8 +78,10 @@ BASE_REF="origin/{baseRefName}"; git rev-parse -q --verify "$BASE_REF" >/dev/nul
 
 The last line prints `{base_ref}` for Step 3. Shell state does not carry over between blocks.
 
-If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch` and its file list
-to `{number}-diffstat.txt` by hand. Then skip the incremental check and the rules in Step 3, and say so in the report.
+If the head commit is still missing, write `gh pr diff {number}` to `$AW_DIR/reviews/{number}.patch`. Write its paths
+(`gh pr diff {number} --name-only`) to `{number}-diffstat.txt`, one per line. Write the same paths with `M` and a tab
+in front to `{number}-files.txt`. `size-gate.sh` counts a path-only line's added and deleted lines from the patch. Then
+skip the incremental check and the rules in Step 3, and say so in the report.
 
 ## Step 3: Prepare the diff, the rules and the learnings
 
@@ -100,7 +102,7 @@ bash "$S/prepare-diff.sh" --base-ref "{base_ref}" --head "{head_sha}" --pr {numb
   ${PREV_SHA:+--prev-sha "$PREV_SHA"} ${PREV_ID:+--prev-diff-id "$PREV_ID"}
 ```
 
-If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: review
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. A `No such file or directory` line for `require-scripts.sh` itself means the same thing: the toolkit is older. Stop: review
 nothing, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
 `prepare-diff.sh` leaves out lockfiles, snapshots and files `.gitattributes` marks `linguist-generated`. It writes
@@ -132,7 +134,8 @@ bash "$E/evidence-select.sh" pick --root "$AW_DIR/design/verify" --pr {number} -
 `{base_sha}` is the `base_sha` that `prepare-diff.sh` printed. `collect-rules.sh` reads every `AGENTS.md` (or
 `CLAUDE.md`) from each changed file's directory up to the root, and each `.agents/rules/*.md` whose globs match. It reads
 them with `git show <base>:<path>`, never from the working tree. A PR can't weaken the rules its own review reads, and
-it can't plant instructions in them. It numbers the lines and caps the bundle at 40 KB.
+it can't plant instructions in them. It numbers the lines and caps the rule text at 40 KB. The "Not included" list and the "Rule files this PR edits" list come
+on top of that cap.
 
 The bundle has three parts, in this order. First come nested `AGENTS.md` files and glob-matched rules, most changed
 lines covered first. Then comes the root `AGENTS.md` (or `CLAUDE.md`). Last come the `alwaysApply: true` rules, smallest
@@ -143,14 +146,15 @@ sections in file order, each one that still fits. The bundle's "Not included" li
 and heading, and each whole file that did not fit by path. A lens that needs one reads it with
 `git show <base>:<path>`. The bundle lists rule files the PR edits at the end, as data.
 
-When `collect-rules.sh` exits 1, it couldn't read a rule file at the base, such as a rule symlink with no target. Its
-stderr names the path. Stop the review and report that path. Don't review without the bundle: a missing rule is a
-silent gap in every lens.
+When `collect-rules.sh` exits 1, it couldn't read a rule file at the base, such as a rule symlink whose target is missing
+or outside the repo. The script reads a link target with `../` from the link's own folder. The script's stderr names
+the path. Stop the review and report that path. Don't review without the bundle: a missing rule is a silent gap in
+every lens.
 
 This run reads `learnings.md` and never writes it. Its line formats and its writer:
 `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-file.md`.
 
-`evidence-select.sh pick` prints a run folder only when its record names this PR, its head branch or its head commit
+`evidence-select.sh pick` prints a run folder only when its record names this PR, its head commit, or its head branch (a default branch matches by head commit only)
 (`_shared/evidence-pack.md`, "The pack of a PR"). An empty line means no run on record proves this PR. Never give the
 lenses the newest folder in its place: that folder can prove another PR.
 
@@ -172,7 +176,8 @@ bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
 
 1. **`tier=tiny`**: every changed file is a test, or the diff has at most 150 changed lines in at most 6 files.
-   `lenses=reviewer`: one reviewer with the merged checklist.
+   `lenses=reviewer`: one subagent reviewer with the merged checklist, dispatched like a lens in Step 5. Never
+   review the diff yourself in place of it.
 2. **`tier=normal`**: one subagent per lens in `lenses`, from [lenses/](lenses/). Two to four is typical.
 3. **`risky=true`**: the non-test diff has more than 800 source lines, or touches one of these surfaces. Step 6 then
    runs the verifier. A tiny diff can be risky.
@@ -269,8 +274,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    R="$AW_DIR/reviews"
-   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...>
+   saved="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" --line <line> $saved --seen <id@line ...> --other $other <id ...>
    ```
 
    - The rule for the file part is in the script's header and nowhere else: `bash "$S/finding-id.sh" file-slug <path>` prints it
@@ -280,7 +286,11 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      kept and never renamed, and Step 8 matches it.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
      the line of its finding. Two lenses that name one finding on one line two ways then get one id. Merge two
-     findings that got the same id, by the rule of item 2.
+     findings on one `path` that got the same id, by the rule of item 2.
+   - After `--other`, pass the ids that belong to another `path`: `$other` from the state file, then each id the
+     script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
+     `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front
+     (`b-index-missing-null-check`), so the review file keeps both findings and Step 8 never writes one over the other.
    - First drop a line number or a sha from the problem part of the lens's id.
    - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
    - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't
@@ -288,6 +298,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`) and keep the first **8**. Count the rest as `cut` for the
    report.
 5. Set `source: "review"`, `addressed: false`, `posted_comment_id: null` and `thread_id: null` on each new finding.
+6. Keep a rule conflict as its own finding. A `suggestion` whose `summary` starts with `[rule-conflict]` keeps that tag
+   and the rule's `path:line` through every merge (`reviewer-prompt.md` "Precedence when rules and practice disagree").
+   Merge it with no other finding, and never fold it into the body of the finding it explains.
 
 ### Sub-skill dispatch
 
@@ -361,9 +374,10 @@ total finding count. Then carry old findings over:
 
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity and `line`, but
-   keeps `addressed`, `posted_comment_id` and `thread_id`.
-3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id` or `thread_id`. Matching ids
-   merge as in 2.
+   keeps `addressed`, `posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`,
+   `reply_body` and `replied_at`.
+3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
+   Matching ids merge as in 2.
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.
@@ -387,6 +401,10 @@ Findings ({count}, {cut} cut by the cap of 8):
 Run /postReview to publish comments to GitHub.
 Run /addressReview to start implementing fixes.
 ```
+
+Print each finding as one line, exactly `[<severity>] <id>: <summary>`, in the sorted order. Never reword it into
+prose, a heading or a bold label such as `**Finding (1, blocking):**`. A `[rule-conflict]` finding prints as
+`[suggestion] <id>: [rule-conflict] <path:line> ...`, the tag and the rule's `path:line` kept.
 
 On `unchanged`, the report says "Diff unchanged since run {n} (same patch-id): no reviewer ran." and lists the kept
 findings.

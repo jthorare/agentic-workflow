@@ -34,7 +34,7 @@ Read before starting: `references/style.md` (look, motion, legibility), `referen
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 source "$SHARED_DIR/repo-slug.sh"          # sets REPO_SLUG, AW_DIR
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/system-design-video"
-bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/packet-to-storyboard.ts scripts/doctor.sh scripts/review.sh scripts/deliver.sh scripts/playback-check.sh whiteboard/render.ts || exit 3
+bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/packet-to-storyboard.ts scripts/doctor.sh scripts/review.sh scripts/deliver.sh scripts/playback-check.sh whiteboard/render.ts || exit 3   # playback-check.sh: review.sh and deliver.sh run it
 D="$AW_DIR/videos/<design>/<persona>"      # brief.md, storyboard.json, narration.md, take/, deliverables/
 mkdir -p "$D"
 ```
