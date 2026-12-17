@@ -34,5 +34,5 @@ internal static partial class Labels
     /// <summary>The time a counting toast's Undo lasts, said once.</summary>
     /// <param name="seconds">The window's length.</param>
     /// <returns>The words, such as "within 10 seconds".</returns>
-    internal static string ToastSpokenWithin(int seconds) => string.Create(CultureInfo.InvariantCulture, $"within {seconds} seconds");
+    internal static string ToastSpokenWithin(int seconds) => string.Create(CultureInfo.InvariantCulture, $"within {seconds} {(seconds == 1 ? "second" : "seconds")}");
 }

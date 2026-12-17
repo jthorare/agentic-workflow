@@ -84,6 +84,11 @@ internal sealed class ToastHostViewModel : ObservableObject
             || (toast.WaitsForUndo && (HasUndo || _current is { IsUndoFailure: true } || _pending.Count > 0));
         if (!waits)
         {
+            if (_undosRunning == 0 && !toast.WaitsForUndo)
+            {
+                _pending.DropPlain();   // an older plain toast never comes back after a newer toast
+            }
+
             Start(toast, toast.CountdownSeconds is { } s ? TimeSpan.FromSeconds(s) : DefaultFor);
             return;
         }

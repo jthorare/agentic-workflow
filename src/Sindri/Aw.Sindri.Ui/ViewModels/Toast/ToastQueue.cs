@@ -28,12 +28,15 @@ internal sealed class ToastQueue(TimeProvider clock)
         }
         else if (replacePlain)
         {
-            _ = _waiting.RemoveAll(static w => PlaceOf(w.Toast) == Place.Plain);
+            DropPlain();
         }
 
         var behind = _waiting.FindIndex(w => PlaceOf(w.Toast) > place);
         _waiting.Insert(behind < 0 ? _waiting.Count : behind, new Waiting(toast, clock.GetTimestamp()));
     }
+
+    /// <summary>Drops the plain toasts that wait. Picks, the failures of an Undo and the background notice stay.</summary>
+    internal void DropPlain() => _ = _waiting.RemoveAll(static w => PlaceOf(w.Toast) == Place.Plain);
 
     /// <summary>Takes the next toast out, or null when none may show. One whose countdown ended while it waited comes out as a plain toast without Undo.</summary>
     /// <param name="undoablePicksOnly">Whether only a pick that can still be undone may show now.</param>
