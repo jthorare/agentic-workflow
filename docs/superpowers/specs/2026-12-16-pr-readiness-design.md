@@ -714,8 +714,8 @@ If Ph2 passes the repository's PR size limit, the pure Core evaluator (`ReviewRe
 No product code.
 
 - Do: on the pilot repository, open one draft PR and one ready PR, each with a clean commit and then a commit with a planted defect. Record what Bugbot posts, from which account id, on which commit, and whether it reviews the draft. Save the four answers as Forge fixtures. Write one script that counts, per week, human corrections and repeats from the `addressReview` state files that exist.
-- Exit: the fixtures are in the tree, the `bot` object for the pilot is known, and open decision 2 has its facts.
-- Needs: open decision 11 (which repository).
+- Exit: the fixtures are in the tree, the `bot` object for that repository is known, and open decision 2 has its facts.
+- Needs: the baseline script needs nothing and starts in wave 1 on the pilot repository. The Bugbot check needs a repository where Bugbot runs (open decision 11) and waits for one. Until then Ph2 ships `BugbotVerdict` against hand-written fixtures and no clean format id, so a repository that names a bot holds with `policy.unknown`.
 
 ### Ph1a Forge: complete reads
 
@@ -770,7 +770,7 @@ Makes existing reads fail loudly when GitHub cuts them. No port change.
 
 - Changes: `shipRelease` opens every PR of an `enforce` repository as a draft and stops passing `--ready` by itself. `prChampion` no longer runs `gh pr ready` before Step 3. The shared decision replaces the four gates, the `reviewThreads(first:100)` query and the `|| echo '[]'`. For a typed `--ready` the skill rechecks with `--expect-head`, runs `gh pr ready`, reads the PR back and reports a race. The skill prints "opened as a draft: readiness is on for this repository". It never moves an existing public PR back to draft without the owner.
 - Tests: DraftWithoutProof, ReadyRace.
-- Needs: the pilot's exit (§9) and open decisions 1 and 2. It does not wait for Ph8.
+- Needs: the pilot's exit (§9), the owner's answer to open decision 1, and open decision 2. It does not wait for Ph8.
 - Rollback: set `mode: observe`. Drafts and decision history stay.
 
 ### Ph5 Skills: find the existing owner
@@ -821,7 +821,7 @@ What PR 5179 left open:
 
 - Changes: provider adapters in `scripts/skill-evals.sh` beside the Claude path, each with stub tools, a temp home and denied external writes. A frozen evaluation plan before any draft. A paired matrix: baseline and candidate, the same held-out cases, three repeats per provider (issue 5222, PR 10).
 - Tests: LineageIsolation, PairedProviderMatrix (all 240 cells for ten cases, or the script refuses the run before launch).
-- Needs: Ph9 and open decision 7.
+- Needs: Ph9. Any paid run needs the owner's number (open decision 7).
 - Rollback: pin the prior rule. Keep the failed fixture.
 
 ### Ph12 Sindri: retire unused rules
@@ -888,14 +888,14 @@ Five tracks. A track's phases are serial. Tracks run side by side.
 
 ```mermaid
 flowchart LR
-  P0[Ph0] --> P2[Ph2]
-  P1a[Ph1a] --> P1b[Ph1b] --> P2 --> P2b[Ph2b]
+  P0[Ph0] --> P4b[Ph4b]
+  P1a[Ph1a] --> P1b[Ph1b] --> P2[Ph2] --> P2b[Ph2b]
   P5[Ph5] --> P6[Ph6]
   P5 --> P3[Ph3]
   P2 --> P4a[Ph4a]
   P3 --> P4a
   P4a --> PILOT([pilot])
-  PILOT --> P4b[Ph4b]
+  PILOT --> P4b
   P2 --> P8[Ph8]
   P6 --> P8
   P7[Ph7] --> P8
@@ -916,15 +916,15 @@ What builds at the same time:
 
 | Wave | Building together | Waits for |
 |---|---|---|
-| 1 | Ph0, Ph1a, Ph5, Ph7, Ph16 | open decision 11 for Ph0 |
+| 1 | Ph0's baseline script, Ph1a, Ph5, Ph7, Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11) |
 | 2 | Ph1b, Ph6, Ph3 | Ph1a, Ph5, the session-id table |
-| 3 | Ph2 | Ph1b, Ph0's fixtures |
+| 3 | Ph2 | Ph1b |
 | 4 | Ph2b, Ph4a | Ph2, Ph3 |
 | | **The v1 line. The pilot starts here.** | |
 | 5 | Ph8, Ph9 | Ph6, Ph7, Ph4a |
 | 6 | Ph11, Ph13, Ph4b | Ph9, Ph8, PR 5209, the pilot's exit |
-| 7 | Ph10, Ph14 | open decision 7, Ph13, the two boards PRs |
-| 8 | Ph12, Ph15 | Ph10, Ph11, Ph14 |
+| 7 | Ph10 (adapters, no paid run), Ph14 | Ph9, Ph13, the two boards PRs |
+| 8 | Ph12, Ph15 | Ph10's matrix (open decision 7), Ph11, Ph14 |
 | 9 | Ph17 | Ph15, Ph16 |
 | 10 | Ph18, then Ph19 | everything |
 
@@ -936,7 +936,7 @@ Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a t
 
 ## 9. Pilot and exit
 
-1. **Wave 1, Ph0.** The Bugbot check and the baseline count (§7).
+1. **Wave 1, Ph0.** The baseline count starts. The Bugbot check waits for a repository where Bugbot runs (§7, open decision 11).
 2. **The pilot starts when Ph4a merges.** It shadows 20 eligible PRs in a row on one Mac, in `observe` mode, with `brief: optional` (issue 5222: 20 consecutive PRs). It compares the decision with `prChampion`'s four gates, which need no proof bundle.
 3. **Who reads it.** The skills lane lead runs `shadow-report.sh` and gives each disagreement a verdict: the old gates were wrong, the decision was wrong, or the fixture was. The owner gets that one table. One unsafe "ready" stops the pilot (issue 5222).
 4. **A second, shorter pass after Ph8** shadows 5 PRs that have a frozen brief, for the `proof.*` and `scope.*` reasons (agent default).
@@ -989,20 +989,20 @@ No file in the tree settles these. Each is a risk to the phase named.
 
 ## 12. Open decisions for the owner
 
-Each has a recommended default. Work proceeds on the default unless the owner picks another. Each default below is an agent default until the owner confirms it.
+Work proceeds on the written default of every decision below. Nine carry the tag `agent default`: the agent took the default, and review can change it. Three carry **default, owner to confirm**: decisions 1, 7 and 11. Work proceeds on their defaults too, and each names the phase that waits for the owner.
 
-1. **Who may move a PR out of draft once enforcement is on?** Recommended: only a person, by typing `--ready`, pressing the button on GitHub, or using "Ready for review" in the Reviews page. Sindri never does it by itself. The other option lets a board workflow do it for a card the owner marked "auto".
-2. **What if Bugbot ignores drafts?** Then "stay a draft until Bugbot is clean" can never finish. Ph0 finds out. Recommended: stay in observation and report it. The other option: a skill posts the comment that asks Bugbot to run on the draft. That is a GitHub write and needs the owner's yes.
-3. **Does a moved `main` alone make a review and its proof stale?** Recommended: no. They stay valid while the PR's whole diff is identical, blob for blob, and no conflict exists. Sindri recomputes the decision either way, with 3 requests. The strict option redoes review and proof on every base move, and on this repository `main` moves many times an hour.
-4. **When GitHub's required checks can't be read, what counts as required?** Recommended: the contexts named under `requiredContexts`, read from the base branch. With none named, hold with `checks.required.unknown` and a Needs-you row. The other option treats every check on the head as required.
-5. **May a board workflow open the draft PR?** PR 5209's templates only work locally. Recommended: no new write path. The workflow ends with a local commit and tells the owner, who runs shipRelease. The other option adds a step that runs shipRelease under the push approval the boards design already has.
-6. **Where does the original brief come from?** Recommended: Sindri reads the Linear project, its documents and milestones once, at freeze time, and stores their text digests. When Sindri can't read the original, the owner confirms the text shown before the freeze. The other option is a manual export file.
-7. **How much may the four-provider evaluation spend?** Ten cases are 240 runs, and the cap is $60 a day for Claude alone. Recommended: measure the cost of one case on each provider first, then set a cap per evaluation. No matrix runs before that number exists. Only Ph12 waits for it.
-8. **Who sets the production sample, window and rollback threshold per requirement?** Recommended: the requirement's owner writes them into the brief before release, and the freeze refuses a production requirement without them.
-9. **Is `aw-meta merge-check` left alone?** Recommended: yes. It answers "may merge", after a person reviewed. A later change can make it read the same decision.
-10. **20 PRs and one check, not 17.** Recommended: take the split in §7. The other option keeps the issue's 17 and accepts one large Forge PR, a decision writer with no fence until Ph14, and no decision on screen until wave 6.
-11. **Which repository is the pilot?** Facts: this repository has no `.agentic-workflow/repo.json` and no `reviewBots`, and its last 60 PRs have owner comments only. So no bot reviews here, and the `bot.*` rules can't be exercised here. Recommended: two steps. First this repository, with `mode: observe`, `bot: "none"` and `brief: optional`: it opens many PRs a day, so 20 PRs take days, and it exercises checks, threads, conflicts, the receipt, the fence and the poll. Then the owner's application repository that has Bugbot, for Ph0's check and the bot rules, before Ph4b. The other option waits for the application repository and pilots only there.
-12. **Stop at the v1 line?** Recommended: build to the line in §8, run the pilot, then decide the second milestone with the pilot's table in hand.
+1. **Who may move a PR out of draft once enforcement is on?** (default, owner to confirm) Default: only a person, by typing `--ready`, pressing the button on GitHub, or using "Ready for review" in the Reviews page. Sindri never does it by itself. The other option lets a board workflow do it for a card the owner marked "auto". Ph4b waits for the owner's answer.
+2. **What if Bugbot ignores drafts?** (`agent default`) Then "stay a draft until Bugbot is clean" can never finish. Ph0 finds out. Recommended: stay in observation and report it. The other option: a skill posts the comment that asks Bugbot to run on the draft. That is a GitHub write and needs the owner's yes.
+3. **Does a moved `main` alone make a review and its proof stale?** (`agent default`) Recommended: no. They stay valid while the PR's whole diff is identical, blob for blob, and no conflict exists. Sindri recomputes the decision either way, with 3 requests. The strict option redoes review and proof on every base move, and on this repository `main` moves many times an hour.
+4. **When GitHub's required checks can't be read, what counts as required?** (`agent default`) Recommended: the contexts named under `requiredContexts`, read from the base branch. With none named, hold with `checks.required.unknown` and a Needs-you row. The other option treats every check on the head as required.
+5. **May a board workflow open the draft PR?** (`agent default`) PR 5209's templates only work locally. Recommended: no new write path. The workflow ends with a local commit and tells the owner, who runs shipRelease. The other option adds a step that runs shipRelease under the push approval the boards design already has.
+6. **Where does the original brief come from?** (`agent default`) Recommended: Sindri reads the Linear project, its documents and milestones once, at freeze time, and stores their text digests. When Sindri can't read the original, the owner confirms the text shown before the freeze. The other option is a manual export file.
+7. **How much may the four-provider evaluation spend?** (default, owner to confirm) Ten cases are 240 runs, and the cap is $60 a day for Claude alone. Default: no paid run until the owner names a number. That includes pricing one case on each provider. Ph10's adapters can be built and tested with stub tools at no cost. The matrix and Ph12 wait for the number.
+8. **Who sets the production sample, window and rollback threshold per requirement?** (`agent default`) Recommended: the requirement's owner writes them into the brief before release, and the freeze refuses a production requirement without them.
+9. **Is `aw-meta merge-check` left alone?** (`agent default`) Recommended: yes. It answers "may merge", after a person reviewed. A later change can make it read the same decision.
+10. **20 PRs and one check, not 17.** (`agent default`) Recommended: take the split in §7. The other option keeps the issue's 17 and accepts one large Forge PR, a decision writer with no fence until Ph14, and no decision on screen until wave 6.
+11. **Which repository is the pilot?** (default, owner to confirm) Facts: this repository has no `.agentic-workflow/repo.json` and no `reviewBots`, and its last 60 PRs have owner comments only. So no bot reviews here. Default: this repository, with `mode: observe`, `bot: "none"` and `brief: optional`. It opens many PRs a day, so 20 PRs take days, and it exercises checks, threads, conflicts, the receipt, the fence and the poll. The other pick is a repository where Bugbot already runs. Until such a repository takes part, the Bugbot rule (§3.2) stays untested outside fixtures, and Ph0's Bugbot check waits for one. Ph4b does not turn on for a repository that names a bot before that check ran there.
+12. **Stop at the v1 line?** (`agent default`) Recommended: build to the line in §8, run the pilot, then decide the second milestone with the pilot's table in hand.
 
 ## 13. Where each number and rule comes from
 
