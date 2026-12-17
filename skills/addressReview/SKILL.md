@@ -288,8 +288,9 @@ When every implementer returns, check that every result file exists and isn't em
    ```bash
    A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
    bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$A" scripts/gate-close.sh || exit 3
+   E="<the result's evidence>"; case "$E" in /*) ;; ?*) E="$AW_DIR/$E" ;; esac   # absolute, or relative to $AW_DIR
    bash "$A/scripts/gate-close.sh" --gate <proof|regression|sprawl|performance> --status <fixed|answered|rejected|unresolved|n/a> \
-     --reason "<the result's reason>" --evidence "<the result's evidence, an absolute path>" \
+     --reason "<the result's reason>" --evidence "$E" \
      --baseline "$AW_DIR/reviews/{N}-evidence/<id>-baseline.md"
    ```
    `--gate` is the item's gate from `gate-items.sh`. Leave out `--evidence` when the result has none, and `--reason` when it has none. Exit 3 means the toolkit checkout is older than this skill: stop and quote the lines it printed. The script prints `decision=close` or `decision=open`, then `reason=`.

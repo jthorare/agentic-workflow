@@ -112,7 +112,9 @@ Write this JSON to `{result_file}`:
 }
 ```
 
-`status` is `fixed`, `answered` or `rejected`, and for a proof gate item also `n/a`; there is no skip or defer status. Each `reply` is the text for the
+`status` is `fixed`, `answered` or `rejected`, and for a proof gate item also `n/a`; there is no skip or defer status.
+`reason` is required for `rejected` and `n/a`: a result without one stays open, even with a `reply`. `evidence` is the
+absolute path, or a path relative to `$AW_DIR`. Each `reply` is the text for the
 GitHub reply: one or two sentences, concrete, no "Fixed in" prefix (the orchestrator adds the sha). Set
 `decision_needed` to a one-line question when an item needs the owner to choose; leave that item `unresolved`.
 
