@@ -37,6 +37,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         return real.StartsWith(prefix, StringComparison.Ordinal) && real.Length > prefix.Length && !real[prefix.Length..].Contains('/', StringComparison.Ordinal);
     }
 
+    public bool FolderExists(string path) => Directory.Exists(path);
+
     public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);

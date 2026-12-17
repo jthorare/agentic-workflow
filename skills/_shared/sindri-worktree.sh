@@ -9,9 +9,9 @@
 #       Without <base> a new branch starts at the repo's main branch, and a tree this caller already made is printed
 #       again as it is.
 #   sindri-worktree.sh forget <path>
-#       Drops Sindri's record of a tree whose folder is gone (after `git worktree remove <path>`), so it stops
-#       counting against the quota of 3 per session and 12 per repo. A folder that is still there is removed by
-#       Sindri first, never forced. A path Sindri doesn't track is fine.
+#       Drops Sindri's record of a tree whose folder is gone (after `git worktree remove <path>`), so `sindri worktree
+#       list` stops showing it as missing. Such a record takes no room in the quota (3 per session, 12 per repo). A
+#       folder that is still there is removed by Sindri first, never forced. A path Sindri doesn't track is fine.
 #
 # A repo is profiled when `sindri repo status` exits 0 in it. AW_SINDRI_DISABLE=1, or no `sindri` on PATH, is "not
 # profiled" too.

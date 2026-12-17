@@ -11,13 +11,13 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <summary>
 /// Makes a tracked worktree in the repo's one worktree root (D13). The branch passes the pure rules and git's own ref check; the folder is the sanitized branch under the root and must stay inside it once
 /// links are resolved; the base is the one the request names (a commit, a branch, 'origin/&lt;branch&gt;'), else the repo's main branch, as it is now (nothing is fetched). A branch that exists is checked out as it
-/// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 12; asking again for a worktree the caller already made returns it, whatever was
+/// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 12, counting only the trees whose folder is still there; asking again for a worktree the caller already made returns it, whatever was
 /// committed in it since, unless the request names a base that is neither the one it was made from nor its head now (SND-WT-002).
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="worktrees">Makes the worktree through the profile's strategy.</param>
 /// <param name="registry">Tracks it.</param>
-/// <param name="inspector">The git ref check, the containment check and the state of a tree asked for again.</param>
+/// <param name="inspector">The git ref check, the containment check, the folder check of the quota and the state of a tree asked for again.</param>
 /// <param name="clock">The time of the record.</param>
 internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock)
     : IService<CreateWorktreeRequest, WorktreeView>
@@ -49,7 +49,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
 
         var tracked = await registry.List(cancellationToken).ConfigureAwait(false);
         var held = tracked.FirstOrDefault(w => string.Equals(w.Ref, spot.Value.Ref, StringComparison.Ordinal));
-        var refused = held is null ? Quota(tracked, spot.Value.Repo, caller.Value) : Ownership(held, caller.Value);
+        var refused = (held is null ? null : Ownership(held, caller.Value)) ?? Quota(tracked, held, spot.Value.Repo, caller.Value);
         if (refused is not null)
         {
             return refused;
@@ -194,14 +194,23 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             ? SindriErrors.AuthRefused.With($"{held.Ref} was made by {held.Owner}")
             : null;
 
-    private static Error? Quota(IReadOnlyList<ManagedWorktree> tracked, string repo, CallerContext caller)
+    /// <summary>
+    /// Why one more tree is too many, or null. Only a record whose folder is there counts: a tree that 'git worktree remove' took away keeps its record until a sweep or a remove. So a tree the caller already
+    /// holds needs no room while its folder is there, and needs it again once the folder is gone.
+    /// </summary>
+    private Error? Quota(IReadOnlyList<ManagedWorktree> tracked, ManagedWorktree? held, string repo, CallerContext caller)
     {
-        if (tracked.Where(w => string.Equals(w.Repo, repo, StringComparison.Ordinal)).Skip(WorktreeNames.PerRepoCap - 1).Any())
+        if (held is not null && inspector.FolderExists(held.Path))
+        {
+            return null;
+        }
+
+        if (tracked.Where(w => string.Equals(w.Repo, repo, StringComparison.Ordinal) && inspector.FolderExists(w.Path)).Skip(WorktreeNames.PerRepoCap - 1).Any())
         {
             return SindriErrors.WorktreeQuota.With($"{repo} already holds {WorktreeNames.PerRepoCap} tracked worktrees (fix: sindri worktree sweep, or remove one)");
         }
 
-        return caller.Class == CallerClass.Session && tracked.Where(w => string.Equals(w.Owner, caller.Actor, StringComparison.Ordinal)).Skip(WorktreeNames.PerSessionCap - 1).Any()
+        return caller.Class == CallerClass.Session && tracked.Where(w => string.Equals(w.Owner, caller.Actor, StringComparison.Ordinal) && inspector.FolderExists(w.Path)).Skip(WorktreeNames.PerSessionCap - 1).Any()
             ? SindriErrors.WorktreeQuota.With($"this session already holds {WorktreeNames.PerSessionCap} worktrees (fix: worktree_release one)")
             : null;
     }

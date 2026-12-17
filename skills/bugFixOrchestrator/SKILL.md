@@ -295,7 +295,7 @@ Outcome:
 - Attempt cap reached (the helper refuses a 6th) → Phase 6 as unresolved.
 - Outside a meta lane, remove every worktree except the winning candidate's once it is evaluated
   (`git worktree remove <path>`, then `"$SHARED_DIR/sindri-worktree.sh" forget <path>`: in a profiled repo that drops
-  Sindri's record of the tree, so the next attempt fits the quota of 3; elsewhere it does nothing). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
+  Sindri's record of the tree; elsewhere it does nothing). In a meta lane (`AW_META_TEAM` and `AW_META_LANE` both set) only meta removes
   worktrees: leave them, and once each losing one is evaluated tell the team's meta by path and branch
   ("evaluated, lost: <path> on bugfix/<ticket-slug>-a<n>, free to remove"); meta picks how to remove it.
   Keep the branches until the ticket closes either way.

@@ -5,10 +5,10 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <summary>The pure rules for a worktree's branch and folder name, and the quota. git's own 'check-ref-format' runs on top of these (<see cref="IWorktreeInspector.IsBranchName"/>).</summary>
 public static class WorktreeNames
 {
-    /// <summary>How many worktrees one session may hold at once.</summary>
+    /// <summary>How many worktrees one session may hold at once; a record whose folder is gone does not count.</summary>
     public const int PerSessionCap = 3;
 
-    /// <summary>How many tracked worktrees one repo may hold at once, whoever made them.</summary>
+    /// <summary>How many tracked worktrees one repo may hold at once, whoever made them; a record whose folder is gone does not count.</summary>
     public const int PerRepoCap = 12;
 
     private const int MaxBranch = 200;
