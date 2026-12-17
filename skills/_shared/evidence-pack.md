@@ -42,6 +42,29 @@ A producer gets the three fields from `bash "$SHARED_DIR/scripts/evidence-select
 
 A run on a detached HEAD records `{"pr":null,"branch":null,"head":"<sha>"}`. That pack matches a PR only while the PR head is that exact commit: after one more commit `pick` prints nothing for it. Verify from the branch's checkout when the pack must outlive the next commit.
 
+## Does the pack prove this head
+
+`pick` finds the pack a PR owns; `check` says whether it proves the exact commit under review (issue 5222):
+
+```bash
+bash "$SHARED_DIR/scripts/evidence-select.sh" check --dir <folder pick printed> --head <head sha> --base <base sha> [--require-suite <name>]...
+```
+
+It prints `state=ok`, or `state=hold` with `reasons`: sorted, comma-joined codes, each named in the script's header.
+Exit 0 ok, 1 hold, 2 usage. A pack holds when:
+
+1. Its `head` is not the full head sha (`short-head`, `stale-head`, `no-head`), or with `--base` its `base` differs.
+2. Its `verdict` is FAIL.
+3. Its `preconditions` are missing or one fails. A service isn't `up`, or the role differs from `expected_role`. The
+   actor names no seed, or the pack lists no fixtures. A fixture has no expectation, or it expects `">0"` rows and
+   shows none.
+   The scoped reviewer identity can't open the run.
+4. An `artifacts` entry is not a non-empty file inside the folder.
+5. A required suite has no `regression` row, a row that didn't PASS, or a row from another head.
+
+A deliberate empty state passes: a fixture with `"expected": 0` and `"observed": 0`. A producer that can't fill
+`preconditions` leaves it out, and the pack holds as `no-preconditions`. That's the honest answer: nobody checked.
+
 `pick --root "$AW_DIR/design/verify"` does the same for design runs. There the record is `comparison-report.json`, with the same three fields (`design-artifact-paths.md`).
 
 ## pack.json schema
@@ -56,6 +79,14 @@ A run on a detached HEAD records `{"pr":null,"branch":null,"head":"<sha>"}`. Tha
   "pr": 12,
   "branch": "feat/login-flow",
   "head": "<full sha of the commit verified>",
+  "base": "<full sha of the base the head was verified on>",
+  "preconditions": {
+    "services": [ { "name": "api", "status": "up | down" } ],
+    "actor": { "role": "admin", "expected_role": "admin", "seed": "<seed or fixture-set id>" },
+    "fixtures": [ { "name": "orders", "expected": "\">0\" or a whole number (0: a deliberate empty state)", "observed": 3 } ],
+    "access": { "identity": "<the scoped reviewer identity that opened the run>", "status": "ok | denied" }
+  },
+  "regression": [ { "suite": "<commands.json id>", "head": "<full sha it ran at>", "status": "PASS | FAIL" } ],
   "base_url": "http://localhost:3000",
   "plan": "<path to verification-plan.md or null>",
   "lenses": [ { "name": "functional", "status": "PASS|WARN|FAIL|SKIPPED",

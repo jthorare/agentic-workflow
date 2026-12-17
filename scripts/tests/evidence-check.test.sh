@@ -91,9 +91,8 @@ expect "a required suite run at another head" \
 
 # Verdict and several reasons at once, sorted and once each.
 expect "a FAIL verdict" "$(run fail '.verdict = "FAIL"')" "1 verdict-fail"
-expect "several reasons, sorted" \
-  "$(run many ".head = \"$OLD\" | .preconditions.services[0].status = \"down\" | .preconditions.services += [{\"name\":\"db\",\"status\":\"down\"}]")" \
-  "1 dead-service,stale-head"
+two_down='.preconditions.services[0].status = "down" | .preconditions.services += [{name: "db", status: "down"}]'
+expect "several reasons, sorted and once each" "$(run many ".head = \"$OLD\" | $two_down")" "1 dead-service,stale-head"
 
 # Records that aren't a pack, and usage.
 d="$T/none" && mkdir -p "$d"
