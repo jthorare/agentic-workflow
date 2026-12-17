@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <summary>
 /// Makes a tracked worktree in the repo's one worktree root (D13). The branch passes the pure rules and git's own ref check; the folder is the sanitized branch under the root and must stay inside it once
 /// links are resolved; the base is the one the request names (a commit, a branch, 'origin/&lt;branch&gt;'), else the repo's main branch, as it is now (nothing is fetched). A branch that exists is checked out as it
-/// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 12, counting only the trees whose folder is still there; asking again for a worktree the caller already made returns it, whatever was
+/// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 64, counting only the trees whose folder is still there; asking again for a worktree the caller already made returns it, whatever was
 /// committed in it since, unless the request names a base that is neither the one it was made from nor its head now (SND-WT-002).
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>

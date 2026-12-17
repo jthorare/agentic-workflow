@@ -81,6 +81,25 @@ internal sealed class WorktreeRig : IDisposable
 
     internal static CallerContext Session(string launch = Launch1, string repo = "demo") => new CallerContextBuilder().Launched(launch).InRepo(repo).Build();
 
+    /// <summary>Quota checks folder existence, so empty directories suffice for the seeded records.</summary>
+    internal async Task SeedTrackedWorktrees(int count)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var baseCommit = await Repo.Git("rev-parse", "HEAD");
+        var strategy = await _worktrees.Strategy(token);
+        var owner = Human().Actor;
+        for (var i = 1; i <= count; i++)
+        {
+            var branch = "feat/seed-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var path = Path.Combine(Root, WorktreeNames.Slug(branch));
+            _ = Directory.CreateDirectory(path);
+            var row = new ManagedWorktree(CreateWorktreeService.IdOf(path), "demo", Repo.Path, branch, path, owner, baseCommit, strategy, DateTimeOffset.UnixEpoch.AddSeconds(i));
+            await _registry.Add(row, token);
+        }
+    }
+
+    internal ValueTask<IReadOnlyList<ManagedWorktree>> Tracked() => _registry.List(TestContext.Current.CancellationToken);
+
     internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null) =>
         new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue, from), TestContext.Current.CancellationToken);
 
