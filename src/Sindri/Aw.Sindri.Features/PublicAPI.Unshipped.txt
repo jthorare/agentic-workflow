@@ -3854,17 +3854,19 @@ Aw.Sindri.Features.GetProject.GetProjectResponse
 Aw.Sindri.Features.GetProject.GetProjectResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.GetProject.GetProjectResponse.AsOf.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.<Clone>$() -> Aw.Sindri.Features.GetProject.GetProjectResponse!
-Aw.Sindri.Features.GetProject.GetProjectResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out string? Viewer, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, out Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, out bool Hidden) -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out string? Viewer, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, out Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, out bool Hidden, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>! Updates) -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Equals(Aw.Sindri.Features.GetProject.GetProjectResponse? other) -> bool
 Aw.Sindri.Features.GetProject.GetProjectResponse.Freshness.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>!
 Aw.Sindri.Features.GetProject.GetProjectResponse.Freshness.init -> void
-Aw.Sindri.Features.GetProject.GetProjectResponse.GetProjectResponse(Aw.Sindri.Core.Views.AsOf! AsOf, string? Viewer, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, bool Hidden) -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.GetProjectResponse(Aw.Sindri.Core.Views.AsOf! AsOf, string? Viewer, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, bool Hidden, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>! Updates) -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Hidden.get -> bool
 Aw.Sindri.Features.GetProject.GetProjectResponse.Hidden.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Project.get -> Aw.Sindri.Core.Projects.Cards.ProjectCard!
 Aw.Sindri.Features.GetProject.GetProjectResponse.Project.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Viewer.get -> string?
 Aw.Sindri.Features.GetProject.GetProjectResponse.Viewer.init -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.Updates.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!
+Aw.Sindri.Features.GetProject.GetProjectResponse.Updates.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsRequest
 Aw.Sindri.Features.ListProjects.ListProjectsRequest.All.get -> bool
 Aw.Sindri.Features.ListProjects.ListProjectsRequest.All.init -> void

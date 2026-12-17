@@ -596,7 +596,7 @@ public sealed class CliProjectVerbsTests : IDisposable
     private static ProjectCard Card(string key, string name, ProjectState? state = ProjectState.Planned, int? issues = null, bool counting = false, DateTimeOffset? at = null, long version = 1, string? notes = null, IReadOnlyList<ProjectLink>? links = null) =>
         new(key, ProjectOrigin.HandMade, name, Description: null, state, StateSetByOwner: false, Health: null, Lead: null, Target: null, issues, counting, OpenPrs: null, PrScope: null, at, FinishedAt: null, [], links ?? [], notes, Synced: true, version);
 
-    private static GetProjectResponse Shown(ProjectCard card, bool hidden) => new(_fine, Viewer: null, [], card, hidden);
+    private static GetProjectResponse Shown(ProjectCard card, bool hidden) => new(_fine, Viewer: null, [], card, hidden, Updates: []);
 
     private ProjectVerbs Verbs(RoutedApi api, DateOnly? today = null)
     {

@@ -50,4 +50,17 @@ public sealed class ProjectFencingTests
         Assert.Contains("mine", card.GetProperty("notes").GetString(), StringComparison.Ordinal);
         Assert.Equal(JsonValueKind.Null, fenced.GetProperty("viewer").ValueKind);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void One_project_fences_each_project_updates_text()
+    {
+        var body = Json($$$"""{"viewer":null,"hidden":false,"project":{"id":"prj_1","name":"n","description":null,"lead":null,"notes":null},"updates":[{"id":"u1","health":"atRisk","body":"{{{Attack}}}","authorId":"linear:user/usr1","createdAt":"2026-12-15T10:00:00Z"}]}""");
+
+        var fenced = McpFencing.Apply(body, FencePlan.OneProject);
+
+        var update = fenced.GetProperty("updates")[0];
+        Assert.StartsWith("""<untrusted source="sindri:project">""", update.GetProperty("body").GetString(), StringComparison.Ordinal);
+        Assert.Contains(Attack, update.GetProperty("body").GetString(), StringComparison.Ordinal);
+        Assert.Equal("atRisk", update.GetProperty("health").GetString());
+    }
 }

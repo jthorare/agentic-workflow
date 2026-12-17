@@ -12735,3 +12735,7 @@ override Aw.Context.Core.Linear.LinearReplyDraft.GetHashCode() -> int
 override Aw.Context.Core.Linear.LinearReplyDraft.ToString() -> string!
 static Aw.Context.Core.Linear.LinearReplyDraft.operator !=(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
 static Aw.Context.Core.Linear.LinearReplyDraft.operator ==(Aw.Context.Core.Linear.LinearReplyDraft? left, Aw.Context.Core.Linear.LinearReplyDraft? right) -> bool
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearProjectUpdateRow!>!
+Aw.Context.Core.Projects.ProjectFactsAnswer.Updates.init -> void
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.get -> Aw.Context.Core.Sources.RecordKey?
+Aw.Context.Core.Projects.ProjectFactsRequest.UpdatesOf.init -> void
