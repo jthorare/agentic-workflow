@@ -80,11 +80,17 @@ internal sealed class GitProcess : IGit
             : Failed(run, "log");
     }
 
-    // What the branch holds past main at the baseline: the red commit's own change (the check and its wiring). Empty when
-    // the baseline is on main or main can't be found.
-    public Result<CommitDiff> BranchChange(string directory, string baseline)
+    // The red's own change (the check and its wiring). From the named red base when there is one; else what the branch holds past
+    // main, which is empty when the baseline is on main or main can't be found.
+    public Result<CommitDiff> BranchChange(string directory, string baseline, string? redBase)
     {
-        if (MainCommitOf(directory, baseline) is not { } mergeBase)
+        var mergeBase = MainCommitOf(directory, baseline);
+        if (redBase is not null)
+        {
+            return Diff(directory, mergeBase is null ? redBase : WithMain(directory, redBase, mergeBase), baseline);
+        }
+
+        if (mergeBase is null)
         {
             return new CommitDiff(string.Empty, string.Empty);
         }
@@ -92,6 +98,19 @@ internal sealed class GitProcess : IGit
         return Value(directory, "rev-parse", baseline).Bind(sha =>
             string.Equals(sha, mergeBase, StringComparison.Ordinal) ? new CommitDiff(string.Empty, string.Empty) : Diff(directory, mergeBase, baseline));
     }
+
+    // The red base plus what main added to the red by a merge. Exit 1 is a conflict: git still writes the tree, with conflict marks in
+    // the files both sides changed, so only those files show the red's hand-made resolution and main's other files stay out.
+    private static string WithMain(string directory, string redBase, string mainCommit)
+    {
+        var merged = Run(directory, "merge-tree", "--write-tree", redBase, mainCommit);
+        return merged.ExitCode is 0 or 1 && merged.Output.Split('\n')[0].Trim() is { Length: > 0 } tree ? tree : redBase;
+    }
+
+    public Result<string> CommitOf(string directory, string revision) =>
+        Value(directory, "rev-parse", "--verify", "--end-of-options", $"{revision}^{{commit}}");
+
+    public Result<string> MergeBase(string directory, string first, string second) => Value(directory, "merge-base", first, second);
 
     public Result<string> FileAt(string directory, string commit, string path)
     {

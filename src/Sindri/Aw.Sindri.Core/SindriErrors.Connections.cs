@@ -46,6 +46,9 @@ public static partial class SindriErrors
     /// <summary>SND-CONN-020: the service is rate limiting Sindri (a 429, or a 403 with Retry-After or no requests left), so the pasted key was not checked (#4422); nothing was stored.</summary>
     public static readonly ErrorDefinition ConnectionKeyRateLimited = new("SND-CONN-020", ErrorKind.RateLimited, "The service is rate limiting Sindri; the key was not checked");
 
+    /// <summary>SND-CONN-021: GitHub answered 403 with an X-GitHub-SSO header (#5150). The credential is good, but the organization has not authorized it for SAML SSO; a new sign-in or key changes nothing.</summary>
+    public static readonly ErrorDefinition ConnectionSsoRequired = new("SND-CONN-021", ErrorKind.Forbidden, "The organization needs this token authorized for SSO; signing in again does not fix it");
+
     /// <summary>SND-CONN-015: an active workflow's connection_event trigger names the connection, so a rename would stop it firing.</summary>
     public static readonly ErrorDefinition ConnectionWatched = new("SND-CONN-015", ErrorKind.Conflict, "An active workflow's trigger watches this connection");
 
