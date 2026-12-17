@@ -455,8 +455,10 @@ SH
   HOOK_PATH="$WORK/bin:$WORK/hook:$WORK/tools"
   # passes <n>: waits until the wrapper made n passes of its wait (20 s at most, or until it is gone)
   passes() {
+    local n
     for _ in $(seq 1 200); do
-      [ "$(grep -c pass "$WORK/out.sleeps" 2> /dev/null)" -lt "$1" ] 2> /dev/null && kill -0 "$wpid" 2> /dev/null || break
+      n="$(grep -c pass "$WORK/out.sleeps" 2> /dev/null)"   # empty: no pass yet, so no file
+      [ "${n:-0}" -lt "$1" ] && kill -0 "$wpid" 2> /dev/null || break
       sleep 0.1
     done
   }
