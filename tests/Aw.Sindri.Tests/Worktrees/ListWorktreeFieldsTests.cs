@@ -97,7 +97,7 @@ public sealed class ListWorktreeFieldsTests
 
         var listed = await rig.List(WorktreeRig.Human());
 
-        Assert.NotEqual(real, made.Value.Path);
+        Assert.NotEqual(real, made.Value.Path, StringComparer.Ordinal);
         Assert.Equal("claude-code/s-1", Row(listed.Value, made.Value.Path).Session);   // the row keeps the registered path
     }
 
