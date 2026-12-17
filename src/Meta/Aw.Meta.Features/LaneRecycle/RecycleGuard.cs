@@ -45,7 +45,7 @@ internal sealed class RecycleGuard(ILaneFiles files, ILaneSessions sessions, IDi
         var digest = await CheckDigest(path, record.Value?.RecordedAt, cancellationToken).ConfigureAwait(false);
         return digest.IsError
             ? digest.Error
-            : await Plan(team, name, record.Value, live.Value, (path, digest.Value), cancellationToken).ConfigureAwait(false);
+            : await Plan(team, new Checked(name, record.Value, live.Value, path, digest.Value), cancellationToken).ConfigureAwait(false);
     }
 
     // The session the lane's Claude runs now; refused for a lane that isn't Claude Code or has none.
@@ -63,19 +63,22 @@ internal sealed class RecycleGuard(ILaneFiles files, ILaneSessions sessions, IDi
             : session;
     }
 
+    // What the refusals found on the way: the lane, its record, the session it runs now and the digest.
+    private sealed record Checked(string Lane, LaneRecord? Record, SessionId Live, string Digest, DateTimeOffset DigestWrittenAt);
+
     // What the recycle will act on, once nothing refuses it.
-    private async ValueTask<RecyclePlan> Plan(TeamConfig team, string name, LaneRecord? record, SessionId live, (string Path, DateTimeOffset WrittenAt) digest, CancellationToken cancellationToken)
+    private async ValueTask<RecyclePlan> Plan(TeamConfig team, Checked lane, CancellationToken cancellationToken)
     {
-        var before = await context.ReadLane(team.Team, name, team.Context.RecycleAt, cancellationToken).ConfigureAwait(false);
-        var (to, model) = Routed(team, name, record);
+        var before = await context.ReadLane(team.Team, lane.Lane, team.Context.RecycleAt, cancellationToken).ConfigureAwait(false);
+        var (to, model) = Routed(team, lane.Lane, lane.Record);
         var tokens = before.IsSuccess ? before.Value.Tokens : null;
-        var dead = tokens is null ? Replaced(record, live) : null;
-        return new RecyclePlan(team.Team, name, dead ?? live, tokens, digest.Path, to, model)
+        var dead = tokens is null ? Replaced(lane.Record, lane.Live) : null;
+        return new RecyclePlan(team.Team, lane.Lane, dead ?? lane.Live, tokens, lane.Digest, to, model)
         {
-            DigestWrittenAt = digest.WrittenAt,
-            SessionSince = record?.RecordedAt,
+            DigestWrittenAt = lane.DigestWrittenAt,
+            SessionSince = lane.Record?.RecordedAt,
             AlreadyCleared = dead is not null,
-            IsMeta = string.Equals(name, team.MetaLane, StringComparison.OrdinalIgnoreCase),
+            IsMeta = string.Equals(lane.Lane, team.MetaLane, StringComparison.OrdinalIgnoreCase),
         };
     }
 
