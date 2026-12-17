@@ -125,8 +125,8 @@ JSON
   expect "a finding with gate: proof is a gate item" "$items" "rule-no-real-run${tab}proof"
   expect "an addressed gate finding is still listed" "$items" "perf-no-baseline${tab}performance"
   expect "a sprawl finding of the duplication lens is a gate item" "$items" "tracker-repeats-existing-helper${tab}sprawl"
-  if printf '%s\n' "$items" | grep -q 'parse-regression-drops-default'; then bad "an ordinary finding titled Regression is not a gate item"; else ok; fi
-  if printf '%s\n' "$items" | grep -q 'tracker-dead-branch'; then bad "a duplication finding with no gate field is not a gate item"; else ok; fi
+  if grep -q 'parse-regression-drops-default' <<< "$items"; then bad "an ordinary finding titled Regression is not a gate item"; else ok; fi
+  if grep -q 'tracker-dead-branch' <<< "$items"; then bad "a duplication finding with no gate field is not a gate item"; else ok; fi
   if [ "$(printf '%s\n' "$items" | grep -c .)" = 3 ]; then ok; else bad "the new file has 3 gate items, got: $items"; fi
 
   # An older file has no gate field: the proof-and-performance lens's findings still count.
@@ -144,7 +144,7 @@ JSON
   expect "old file: a proof-and-performance finding is a gate item" "$items" "rule-no-real-artifact-run${tab}proof"
   expect "old file: a baseline finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
   expect "old file: a regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
-  if printf '%s\n' "$items" | grep -q 'parse-regression-drops-default'; then bad "old file: another lens's finding titled Regression is not a gate item"; else ok; fi
+  if grep -q 'parse-regression-drops-default' <<< "$items"; then bad "old file: another lens's finding titled Regression is not a gate item"; else ok; fi
   # An older file, reviewed again: /review carried the old findings under `earlier-runs`, so the lens name is gone, and
   # a code-index duplicate sits under the duplication lens (#5296 review round 1). Neither has a gate field.
   cat > "$T/carried.json" <<'JSON'
@@ -169,8 +169,8 @@ JSON
   expect "old file: a carried performance gate finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
   expect "old file: a carried regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
   expect "old file: a carried proof gate finding is a proof item" "$items" "rule-no-real-artifact-run${tab}proof"
-  if printf '%s\n' "$items" | grep -q 'cache-null-key'; then bad "old file: an ordinary carried finding is not a gate item, got: $items"; else ok; fi
-  if printf '%s\n' "$items" | grep -q 'tracker-dead-branch'; then bad "old file: a duplication finding that is not from the index is not a gate item"; else ok; fi
+  if grep -q 'cache-null-key' <<< "$items"; then bad "old file: an ordinary carried finding is not a gate item, got: $items"; else ok; fi
+  if grep -q 'tracker-dead-branch' <<< "$items"; then bad "old file: a duplication finding that is not from the index is not a gate item"; else ok; fi
   if [ "$(printf '%s\n' "$items" | grep -c .)" = 5 ]; then ok; else bad "the carried file has 5 gate items, got: $items"; fi
   printf '{"reviewers": []}\n' > "$T/none.json"
   rc=0; items="$(bash "$HERE/gate-items.sh" "$T/none.json")" || rc=$?

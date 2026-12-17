@@ -121,18 +121,18 @@ printf 'diff --git a/rules/engineering/no-nested-tx.yaml b/rules/engineering/no-
 printf 'A\tsrc/App/packages.lock.json\nA\t.github/workflows/ci.yml\nA\trules/engineering/no-nested-tx.yaml\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
 expect "lock, workflow and rules files are a normal diff" "$g5" "tier=normal"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then bad "a lock file, workflow yml or rules yaml must not add the duplication lens: $g5"; else ok; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "a lock file, workflow yml or rules yaml must not add the duplication lens: $g5"; else ok; fi
 # The same diff with one added code file: the lens runs.
 printf 'A\tsrc/App/packages.lock.json\nA\t.github/workflows/ci.yml\nA\tsrc/App/Rules.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "an added code file beside a lock file should add the duplication lens: $g5"; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then ok; else bad "an added code file beside a lock file should add the duplication lens: $g5"; fi
 # A copied code file (status C) is a new module too; an added test file is not.
 printf 'C100\tsrc/App/Old.cs\tsrc/App/New.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then ok; else bad "a copied code file should add the duplication lens: $g5"; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then ok; else bad "a copied code file should add the duplication lens: $g5"; fi
 printf 'A\ttests/App.Tests/RulesTests.cs\n' > "$G/lock.files"
 g5="$(bash "$HERE/size-gate.sh" --diffstat "$G/lock.stat" --patch "$G/lock.patch" --files "$G/lock.files")"
-if printf '%s\n' "$g5" | grep -q '^lenses=.*duplication-and-simplification'; then bad "an added test file must not add the duplication lens: $g5"; else ok; fi
+if grep -q '^lenses=.*duplication-and-simplification' <<< "$g5"; then bad "an added test file must not add the duplication lens: $g5"; else ok; fi
 
 printf '3\t0\tsrc/reminders.py\n' > "$G/time.stat"
 printf 'diff --git a/src/reminders.py b/src/reminders.py\n+++ b/src/reminders.py\n+from datetime import timedelta\n' > "$G/time.patch"
@@ -744,7 +744,7 @@ if [ "$n_slugs" = "$n_ids" ]; then ok; else bad "a slug on two gates' lists: $n_
 if [ "$(fid id src/a/rule.cs "$(gs list proof | sed -n 1p | cut -f2)")" = rule-no-real-run ]; then ok; else bad "a gate slug goes through finding-id.sh as the problem part"; fi
 # A reworded claim is refused, with the list to pick from, so the id never follows the wording.
 rc=0; err="$(gs id proof no-real-artifact-run 2>&1)" || rc=$?
-if [ "$rc" -eq 1 ] && printf '%s\n' "$err" | grep -q 'no-real-run'; then ok; else bad "a slug off the list: exit $rc, said '$err'"; fi
+if [ "$rc" -eq 1 ] && grep -q 'no-real-run' <<< "$err"; then ok; else bad "a slug off the list: exit $rc, said '$err'"; fi
 rc=0; gs check performance no-old-new-diff >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 1 ]; then ok; else bad "another gate's slug: exit $rc, want 1"; fi
 rc=0; gs check proof no-negative-controls >/dev/null 2>&1 || rc=$?
