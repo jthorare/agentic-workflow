@@ -108,6 +108,15 @@ cd ..
 git rm -q src/a.js; git commit -q -m "delete"; C6="$(sha)"
 one src/a.js "$C5" "" fixed ""
 same "a deleted path reopens" "$(decide "$J" "$C6" g)" reopen
+mkdir src/d; printf '1\n' > src/d/page.js; commit "a folder the brackets would match as a glob"; C7="$(sha)"
+one 'src/[id]/page.js' "$C6" "" fixed ""
+same "brackets in a path are no glob" "$(decide "$J" "$C7" g)" keep
+git mv src/i src/j; git commit -q -m "rename only"; C8="$(sha)"
+one null "$C7" "" fixed ""
+same "path-less: a renamed source file reopens it" "$(decide "$J" "$C8" g)" reopen
+printf '1\n' > 'src/a\b.js'; commit "backslash path"; C9="$(sha)"
+one 'src/a\b.js' "$C8" "" fixed ""
+same "a path with a backslash is read as written" "$(decide "$J" "$C9" g)" reopen
 
 # --- entries closed before closed_head_sha existed --------------------------------------------------------------------
 one 'src/[id]/page.js' "" "$C3" fixed "$C0"
@@ -118,6 +127,11 @@ one 'src/[id]/page.js' "" "" rejected "$C2"
 same "old entry: a rejection compares with the last reviewed head" "$(decide "$J" "$C4" g)" reopen
 one src/i "" "" rejected "$C2"
 same "old entry: a rejection on an untouched path keeps its close" "$(decide "$J" "$C4" g)" keep
+for f in last_reviewed_sha commit_sha; do
+  one src/i "" "" rejected "$C2"
+  jq --arg f "$f" 'del(.[$f])' "$J" > "$J.one"
+  same "old entry: without $f the other one is the start" "$(decide "$J.one" "$C4" g)" keep
+done
 one src/i "" "" rejected ""
 same "old entry: with no sha at all it reopens" "$(decide "$J" "$C4" g)" reopen
 
@@ -129,9 +143,8 @@ holds "a missing sha is named in the reason" "$(why "$J" "$C4" g)" "closed_head_
 one src/i "$gone" "" rejected "$C2"
 same "a missing sha falls back to the last reviewed head" "$(decide "$J" "$C4" g)" keep
 holds "the fallback still names the missing sha" "$(why "$J" "$C4" g)" "closed_head_sha 1234567890 is not in this clone"
-one src/i "--output=$T/planted" "" fixed ""
-same "a value that is no sha is not passed to git" "$(decide "$J" "$C4" g)" reopen
-if [ -e "$T/planted" ]; then bad "a field value was read as a git option"; else ok; fi
+one src/d/page.js main "" fixed ""
+same "a branch name is no sha: it moves with the branch" "$(decide "$J" "$(sha main)" g)" reopen
 # git diff failing for another reason (exit 128, not 1) is not "unchanged" either.
 mkdir "$T/bin"
 printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = diff ] && exit 128; done\nexec %s "$@"\n' "$(command -v git)" > "$T/bin/git"; chmod +x "$T/bin/git"

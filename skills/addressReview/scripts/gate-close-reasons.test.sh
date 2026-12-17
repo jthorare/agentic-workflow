@@ -249,6 +249,7 @@ base_row "local-dev is not local" "decision=open" 'source: local-dev\nSCAN event
 base_row "a comma after the source word counts" "baseline=local" 'source: local, dev DB\nSCAN events\n'
 # A cut UTF-8 character (`cut -c` on an EXPLAIN table) makes grep call the file binary without -a.
 base_row "numbers on a line with a cut UTF-8 character count" "baseline=local" 'source: local\nSCAN events \0342\0224\n'
+base_row "numbers on a line with a NUL byte count" "baseline=local" 'source: local\nSCAN \0000 events\n'
 base_row "a source line with a cut UTF-8 character counts" "baseline=local" 'source: local (dev \0342\0224)\nSCAN events\n'
 
 # --- a performance id ends in -baseline itself (#5327 review round 1) --------------------------------------------------
