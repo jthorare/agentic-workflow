@@ -351,7 +351,7 @@ test_the_grep_q_scan_fails_when_awk_dies_on_one_file() {
 }
 
 test_no_suite_with_pipefail_pipes_into_grep_q() {
-  local d hits want n
+  local d hits want n set
   # The scan itself, on a planted repo: lines 3 to 18 are hits, one per form; the lines after them are safe. GREP stands
   # for grep, so these lines are not hits in this file.
   d="$(mktemp -d)"
@@ -420,7 +420,7 @@ some_command | # a note
 some_command 'a | # b' | # a note | # and another
   GREP -q x
 SH
-  # The forms of #5396: lines 3 to 34 are hits, and so is the statement on lines 35 and 36; the lines after them are safe.
+  # The forms of #5396: lines 3 to 37 are hits, and so is the statement on lines 38 and 39; the lines after them are safe.
   sed 's/GREP/grep/' > "$d/t/c.test.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -453,6 +453,9 @@ echo "$out" | GREP $(pattern) -q
 echo "$out" | GREP -e"a\"b" -q
 echo "$out" | GREP "a\"b" -q
 echo "$out" | GREP a\ b -q
+echo "$out" | GREP x\|y -q
+echo "$out" | GREP "x" "-q"
+echo "$out" | GREP x '--quiet'
 echo "$out" | GREP x#y -q
 echo "$out" | GREP '#' -q
 echo "$out" | GREP \# -q
@@ -465,6 +468,9 @@ echo "$out" | GREP -f -q
 echo "$out" | GREP --regexp -q
 echo "$out" | GREP --file -q
 echo "$out" | GREP -- --regexp -q
+echo "$out" | GREP -e "-q"
+echo "$out" | GREP -- '-q'
+echo "$out" | GREP 'x' '--quieter'
 echo "$out" | GREP "a\" -q "
 echo "$out" | GREP x  # not -q
 echo "$out" | GREP -e x # not -q
@@ -472,6 +478,15 @@ SH
   printf '#!/usr/bin/env bash\ncd x && set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-and.test.sh"
   printf '#!/usr/bin/env bash\nset -e \\\n  -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-continued.test.sh"
   printf '#!/usr/bin/env bash\nset -e; set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-semicolon.test.sh"
+  # More places where `set` starts a command: each of these files has one hit, on its last line. The two pf-no files have none.
+  n=0
+  for set in 'x || set -o pipefail' 'x & set -o pipefail' '(set -o pipefail; x)' '{ set -o pipefail; }' \
+    'if x; then set -o pipefail; fi' 'while x; do set -o pipefail; done' 'if x; then y; else set -o pipefail; fi' \
+    $'x || \\\n  set -o pipefail' $'if x\nthen set -o pipefail; fi'; do
+    n=$((n + 1)); printf '#!/usr/bin/env bash\n%s\necho x | %s -q x\n' "$set" grep > "$d/t/pf-in-$n.test.sh"
+  done
+  printf '#!/usr/bin/env bash\nx | set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-no-pipe.test.sh"
+  printf '#!/usr/bin/env bash\necho "undo set pipefail"\necho x | %s -q x\n' grep > "$d/t/pf-no-word.test.sh"
   printf '#!/usr/bin/env bash\nset -eu\necho "set pipefail"\necho x | %s -q x\n' grep > "$d/t/pf-in-text.test.sh"
   printf '#!/usr/bin/env bash\nset -eu\necho x | %s -q x\n' grep > "$d/t/no-pipefail.test.sh"
   printf '#!/usr/bin/env bash\nset -euo pipefail\necho x | %s -q x\n' grep > "$d/t/not-a-suite.sh"
@@ -479,8 +494,9 @@ SH
   hits="$(pipes_into_grep_q "$d")"
   want="$(for n in 3 4 5 6 7 8 9 10 11 12 13 14 16 18; do echo "t/a.test.sh:$n"; done
     for n in 3 4 5 6 7 8 9 10 11 12 13 14 15 29 30 32; do echo "t/b.test.sh:$n"; done
-    for n in $(seq 3 35); do echo "t/c.test.sh:$n"; done
-    echo "t/pf-and.test.sh:3"; echo "t/pf-continued.test.sh:4"; echo "t/pf-semicolon.test.sh:3")"
+    for n in $(seq 3 38); do echo "t/c.test.sh:$n"; done
+    echo "t/pf-and.test.sh:3"; echo "t/pf-continued.test.sh:4"
+    for n in 1:3 2:3 3:3 4:3 5:3 6:3 7:3 8:4 9:4; do echo "t/pf-in-${n%:*}.test.sh:${n#*:}"; done; echo "t/pf-semicolon.test.sh:3")"
   [ "$hits" = "$want" ] || fail "the grep -q scan on the planted suite (< want, > got):
 $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$hits") || true)"
   # The tree: no tracked suite has one.
