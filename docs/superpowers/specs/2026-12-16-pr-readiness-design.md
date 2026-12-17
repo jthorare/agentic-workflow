@@ -84,8 +84,8 @@ Nearly every `path:line` in the issue still points at the right code. Since the 
 
 | # | Issue says | Code on main | Consequence |
 |---|---|---|---|
-| P1 | Add stable requirement ids to the scope payload | `acceptance.json` items already have an id and a text that never change, a `supersededBy` and evidence with a commit (`Kinds/Line/AcceptanceItem.cs`, `EvidenceRef.cs`) | The requirement id is the existing item id. Ph7 adds the source identity and the amendments only |
-| P2 | Extend `ScopingChecks` | The scoping kind is fifteen fixed files. `aw-packets` checks `brief.md`, `sources.json` and `acceptance.json` for shape only (`docs/csharp/packets.md:130-145`). The code comment sends their meaning to Sindri's `ScopePacketChecks`. No class of that name is under `src/Sindri` | Ph7 adds the first typed schema for `sources.json`. Not verified: where the meaning checks went |
+| P1 | Add stable requirement ids to the scope payload | `acceptance.json` items already have an id and a text that never change, a `supersededBy` and evidence with a commit (`Kinds/Line/AcceptanceItem.cs`, `EvidenceRef.cs`) | The brief gets requirement ids of its own (`REQ-1`) in a new `scope.json`, as draft PR 5294 builds it. Ph8 ties each acceptance item to the requirement it proves |
+| P2 | Extend `ScopingChecks` | The scoping kind is fifteen fixed files. `aw-packets` checks `brief.md`, `sources.json` and `acceptance.json` for shape only (`docs/csharp/packets.md:130-145`). The code comment sends their meaning to Sindri's `ScopePacketChecks`. No class of that name is under `src/Sindri` | Ph7 adds an optional typed `scope.json` and leaves `sources.json` alone, so an old packet keeps its hash. Not verified: where the meaning checks went |
 | P3 | Amendments | Only a phase packet has them, and they grant paths (`PhaseAmends.cs`) | A brief amendment is new |
 | P4 | "Requires an approved Linear export" | A search of `Aw.Sindri.Core` finds no milestone or project-document read | A real prerequisite. Open decision 6 |
 | P5 | Keep receipts outside the candidate branch | A `review` packet kind exists, with `review.json` checked for shape only, frozen under `$AW_STATE_DIR/packets/<owner>/<name>/<id>/frozen/` (`PacketKinds.cs:100`) | The receipt is a frozen `review` packet. No new store |
@@ -346,20 +346,25 @@ This stops an honest mistake, the same session reviewing its own fix. It does no
 
 ### 3.4 The frozen brief and the proof bundle
 
-**The brief.** A scoping packet already holds `brief.md`, `sources.json` and `acceptance.json`. Ph7 types `sources.json`:
+**The brief.** A scoping packet holds `brief.md`, `sources.json` and `acceptance.json` today, all checked for shape only. Ph7 adds one optional file, `scope.json`, as draft PR 5294 builds it. An older packet has no such file and keeps its hash.
 
 ```text
-source       kind (linear-project | linear-document | linear-milestone | file), id, revision, digest, readAt
-original     the digest of the packet as first frozen
-amendments   ordered: id, reason, at, parent digest, the item ids it adds, supersedes or drops
-effective    the digest after the last amendment
+source       system, project
+original     revision, capturedAt, approval {by, at}, requirements [{id, text}], exclusions [text], digest
+             or unavailable: true with no requirements, when nobody can read the original
+amendments   ordered: seq, reason, approval {by, at}, changes [{op: add | edit | remove, id, text}]
+effective    effectiveDigest: the original with every amendment applied in order
 ```
 
-No tool rewrites the original packet. An amendment is a new frozen packet that names its parent. A later issue description that differs from the frozen brief changes nothing by itself. It raises `scope.changed` until the owner amends or confirms. The requirement id is the acceptance item id that exists today.
+- **The requirement id** is the id in `scope.json` (`REQ-1`). It is unique, and a removed id is never used again. Ph8 adds a `requirements` list to each acceptance item, so proof ties to a requirement by id and not by matching text.
+- **The digests.** `original.digest` covers the original requirements and exclusions and never changes. `effectiveDigest` is the `scopeDigest` of the decision key (§3.2).
+- **An amendment after the freeze** is a new freeze of the packet with one more entry in `amendments`. Nobody edits a frozen packet: `verify` fails on it. The link between two freezes is the unchanged `original.digest`. Sindri records the first `original.digest` it sees for a project. A later packet with another one holds with `scope.changed`.
+- **The tracker moved.** A later issue description that differs from the frozen brief changes nothing by itself. It raises `scope.changed` until the owner amends or confirms. To notice it, Sindri needs more than PR 5294 stores: the id, the revision and a text digest of each thing it read (project, document, milestone). Ph8 adds them as an optional `original.sources` list (open decision 17).
+- **`approval {by, at}` in the file is a claim**, since an agent writes the file. The next paragraph says when it counts.
 
 **Who may approve.** An agent writes the packet, so a field in the packet can't be the approval. An amendment, a deferral and a sibling assignment count only when the ledger holds a `review.approval.recorded` event that names the packet's digest, appended for a caller with a human token. The owner records it with `sindri review approve <digest>`. Until then the item is `missing`. The same event confirms a `policy.changed` hold.
 
-**The proof bundle.** A frozen `proof` packet. Its `acceptance.json` already ties each passing item to evidence with a path, a sha256 and a commit. Ph8 adds, per evidence entry: the entry point exercised (route or command), the fixture and the seeded role, the expected and the observed result on base and on head, the persisted result where one applies, and whether the reviewer's identity could open the artifact.
+**The proof bundle.** A frozen `proof` packet. Its `acceptance.json` already ties each passing item to evidence with a path, a sha256 and a commit. Ph8 adds, per evidence entry: the entry point exercised (route or command), the expected and the observed result on base and on head, the persisted result where one applies, and the `preconditions` object of an evidence pack as PR 5293 defines it (services, the actor's role and seed, fixtures, reviewer access).
 
 `ProjectProofReader` joins the brief and the bundle and returns one state per active requirement:
 
@@ -807,22 +812,57 @@ Open work after PR 5288. Each line is a difference from this spec, to settle in 
 
 ### Ph6 Skills: run the application's regression checks
 
-- Changes: the skill asks Sindri for the `regression` entries that match the diff and runs those catalog commands. `evidence-select.sh` locates candidates only: the skill accepts one only when its record's head and whole-diff digest match. `verify-web` checks service health, the seeded actor and flags before it runs.
-- Tests: PersistedSave, PartialWriteAndFlag, the direct-helper rejection, old client against new server.
-- Needs: Ph5. The application owns the fixtures in the issue's "Which repo owns the check" table. The toolkit refuses a missing one. It does not write them.
+**Being built in draft PR 5293** (branch `proof5222/06-regression-contract`, read at `2e13a78fee`, stacked on PR 5288). Nobody else starts Ph6.
+
+Built there, and this spec takes it as written:
+
+- `evidence-select.sh check` says whether a pack proves one exact head. It holds on a short or other head, another base, a FAIL verdict, a missing or empty attachment, and a required suite that is missing, failed or ran on another head. `pick` still only locates.
+- `pack.json` gains `base` (the merge base, a full sha), `preconditions` (services, the actor's role and seed, fixtures with expected and observed rows, reviewer access) and `regression` rows.
+- A pack is tied to the head and the merge base. Those two commits fix the diff, so this replaces "the whole-diff digest matches" from revision 2 of this spec.
+- `verify-web` records the preconditions before its first journey.
+
+Open work after PR 5293. Each line is a difference from this spec:
+
+1. **It blocks as soon as it merges**, in every repository: `/review` adds a blocking finding `evidence-<reason>`. This spec logs first and holds only in `enforce` mode. Open decision 14, as for Ph5.
+2. **Every suite is required for every PR.** `/review` requires each catalog entry with `regression` in its `terms`. This spec names suites per path in `readiness.regression[]` with a `when` list and a time budget (§3.6). Open decision 15.
+3. **An incomplete pack blocks and a missing pack does not.** Only `verify-web` writes `preconditions`. A pack from `verify-ios`, `verify-desktop` or `ui-evidence` holds with `no-preconditions`, while a PR with no pack gets no finding. A repository with no service or no fixture always holds with `no-services` or `no-fixtures`. Open decision 16.
+4. **A regression row is the producer's own word**: suite, head and status, with no exit code and no log. This spec has the skill run the catalog command and keep its exit code and log tail in the pack.
+5. Not there yet: feature flags in `preconditions`, and the issue's tests PersistedSave, PartialWriteAndFlag, the direct-helper rejection and old client against new server.
+6. The reason codes are the script's own (`stale-head`, `fixture-empty`). Ph8 maps them to this spec's `proof.*` reasons (§3.2). No skill reads the script's codes as a readiness decision.
+
+- Needs: Ph5 (PR 5288). The application owns the fixtures in the issue's "Which repo owns the check" table. The toolkit refuses a missing one. It does not write them.
 - Rollback: empty the `regression` list and run the full configured suite.
 
 ### Ph7 Packets: freeze the brief
 
-- Changes: a typed `sources.json` (§3.4) under a new schema version, the amendment chain, a line-packet reference to the effective digest. Old frozen fixtures keep their hashes. `specToProvenPR` maps each accepted outcome to an acceptance item id, an owner and a planned proof.
-- Tests: OriginalScopeSurvivesAmendment. An edit to the frozen brief is rejected even when the new issue text matches it. An amendment with no approval event leaves its items `missing`.
+**Being built in draft PR 5294** (branch `proof5222/07-linear-scope`, read at `ef3ea14d7d`). Nobody else starts Ph7.
+
+Built there, and this spec takes it as written (§3.4): the optional `scope.json`, the schema rule `PKT-SCP-007`, the lineage rule `PKT-SCP-008`, a public `ScopingChecks.ScopeDigest`, and a packet hash that covers the file only when it exists. Revision 2 of this spec typed `sources.json` under a new schema version. PR 5294's optional file is the better cut: no old packet changes its hash.
+
+Open work after PR 5294:
+
+1. **The approval is a field an agent writes.** `PKT-SCP-008` passes when `approval` has any `by` text and a time. This spec counts an approval only with a ledger event from a human (§3.4). Ph8 adds that check in Sindri. `aw-packets` keeps the shape check. Open decision 13 covers the same rule for dispositions, and open decision 17 this one.
+2. **One source, one revision.** `source` is a system and a project. The file keeps no text digest of what was read, and no document or milestone. Ph8 adds `original.sources` (§3.4).
+3. **No link between two freezes** of one brief, apart from the equal `original.digest`. Sindri records the first one (§3.4).
+4. Moved to position 08 by PR 5294's own description: the line packets' reference to the effective digest.
+5. Not there yet: `specToProvenPR` maps each accepted outcome to a requirement id, an owner and a planned proof.
+
+- Tests there: the original survives an amendment, and an edit to a frozen brief fails `verify`. Add in Sindri (Ph8): an amendment with no approval event leaves its items `missing`.
 - Needs: open decision 6 (how Sindri reads the Linear original).
-- Rollback: pin the old schema version. Every original digest stays.
+- Rollback: leave `scope.json` out. Every packet without it keeps its hash.
 
 ### Ph8 Packets and Sindri: proof per requirement
 
 - Changes: the evidence fields of §3.4, shared validate-and-freeze checks, `ProjectProofReader`, `CheckProvenanceService` stops a database fixture of unknown provenance, `ui-evidence` checks viewer access.
-- Tests: MissingSiblingCoverage, EvidencePreconditions, FreezeMatchesValidation, the empty-fixture screenshot rejection. Add: `elsewhere` with no approval event is `missing`.
+- What PR 5293 and PR 5294 force on this phase:
+  1. `ProjectProofReader` computes the scope digest with `ScopingChecks.ScopeDigest`. It writes no second digest.
+  2. Each acceptance item gains a `requirements` list of `scope.json` ids. An item that names none proves no requirement.
+  3. The line packets carry the effective digest (moved here from Ph7).
+  4. Sindri checks every `approval` in `scope.json` against a `review.approval.recorded` event that names the digest it approves.
+  5. The optional `original.sources` list, and the first-seen `original.digest` per project.
+  6. One evidence shape. The proof bundle's evidence entry takes PR 5293's `preconditions` and `regression` fields as they are. Ph8 does not define a second set of names.
+  7. The mapping from `evidence-select.sh check` reasons to `proof.missing`, `proof.stale` and `proof.inaccessible`.
+- Tests: MissingSiblingCoverage, EvidencePreconditions, FreezeMatchesValidation, the empty-fixture screenshot rejection. Add: `elsewhere` with no approval event is `missing`. A second freeze with another `original.digest` holds with `scope.changed`.
 - Needs: Ph2, Ph6, Ph7.
 - Rollback: the old schema stays readable. Proof of an unsupported version holds.
 
@@ -899,13 +939,22 @@ Exercise push races, partial reads, lost responses, paused cards, rollback, repl
 
 ## 8. Parallel plan
 
+**Hold: nobody on this team starts any position until the owner answers open decision 18.** An outside session is building the issue's positions in order, as draft PRs: 05 (PR 5288), 06 (PR 5293, stacked on it) and 07 (PR 5294). The plan below is the order and the dependencies for whoever builds each phase. It assigns nothing.
+
+| Phase | State on 2026-12-17 |
+|---|---|
+| Ph5 | being built in draft PR 5288 |
+| Ph6 | being built in draft PR 5293, stacked on PR 5288 |
+| Ph7 | being built in draft PR 5294 |
+| every other phase | not started, held for open decision 18 |
+
 Five tracks. A track's phases are serial. Tracks run side by side.
 
 | Track | Code | Phases in order |
 |---|---|---|
 | A | `src/Forge`, `src/Sindri` | Ph1a, Ph1b, Ph2, Ph2b, Ph14, Ph15 |
-| B | `skills/` | Ph5 (in draft PR 5288, taken), Ph6, Ph3, Ph4a, Ph4b |
-| C | `src/Packets` | Ph7, Ph8, Ph13 |
+| B | `skills/` | Ph5 (draft PR 5288), Ph6 (draft PR 5293), Ph3, Ph4a, Ph4b |
+| C | `src/Packets` | Ph7 (draft PR 5294), Ph8, Ph13 |
 | D | learning | Ph9, Ph11, Ph10, Ph12 |
 | E | pilot, production, sweeps | Ph0, Ph16, Ph17, Ph18, Ph19 |
 
@@ -935,12 +984,12 @@ flowchart LR
   P17 --> P18 --> P19[Ph19]
 ```
 
-What builds at the same time:
+What can build at the same time, once the hold lifts:
 
 | Wave | Building together | Waits for |
 |---|---|---|
-| 1 | Ph0's baseline script, Ph1a, Ph5 (in draft PR 5288, nobody else starts it), Ph7, Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11) |
-| 2 | Ph1b, Ph6, Ph3 | Ph1a, Ph5, the session-id table |
+| 1 | Ph0's baseline script, Ph1a, Ph5 (draft PR 5288), Ph7 (draft PR 5294), Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11) |
+| 2 | Ph1b, Ph6 (draft PR 5293), Ph3 | Ph1a, Ph5, the session-id table |
 | 3 | Ph2 | Ph1b |
 | 4 | Ph2b, Ph4a | Ph2, Ph3 |
 | | **The v1 line. The pilot starts here.** | |
@@ -953,7 +1002,7 @@ What builds at the same time:
 
 **The v1 line.** Ph0, Ph1a, Ph1b, Ph2, Ph2b, Ph3, Ph4a and the pilot are the first useful version. After them the owner sees one decision per PR in the app, with its reasons, and the skills log where it disagrees with their gates. It is safe to stop there. Everything after the line is a second milestone with its own go.
 
-Wave 1 has four builders with no shared file, and PR 5288's author on Ph5. Ph2 is the one narrow point: three tracks wait for it, so it gets the first free builder and the first review slot.
+Wave 1 has no shared file between its phases. Ph5 and Ph6 touch `skills/review/SKILL.md` in a stack, in that order. Ph2 is the one narrow point: three tracks wait for it, so it gets the first free builder and the first review slot.
 
 Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a then Ph4b), `skills/addressReview/SKILL.md` (Ph3 then Ph9), `skills/review/SKILL.md` (Ph5 then Ph3), `GraphTemplates.cs` (PR 5209, then Ph11, Ph12, Ph14, Ph15, Ph17, each one line).
 
@@ -1012,7 +1061,7 @@ No file in the tree settles these. Each is a risk to the phase named.
 
 ## 12. Open decisions for the owner
 
-Work proceeds on the written default of every decision below. Ten carry the tag `agent default`: the agent took the default, and review can change it. Four carry **default, owner to confirm**: decisions 1, 7, 11 and 13. Work proceeds on their defaults too, and each names the phase that waits for the owner.
+Work proceeds on the written default of every decision below. Ten carry the tag `agent default`: the agent took the default, and review can change it. Eight carry **default, owner to confirm**: decisions 1, 7, 11, 13 and 15 to 18. Work proceeds on their defaults too, and each names the phase that waits for the owner.
 
 1. **Who may move a PR out of draft once enforcement is on?** (default, owner to confirm) Default: only a person, by typing `--ready`, pressing the button on GitHub, or using "Ready for review" in the Reviews page. Sindri never does it by itself. The other option lets a board workflow do it for a card the owner marked "auto". Ph4b waits for the owner's answer.
 2. **What if Bugbot ignores drafts?** (`agent default`) Then "stay a draft until Bugbot is clean" can never finish. Ph0 finds out. Recommended: stay in observation and report it. The other option: a skill posts the comment that asks Bugbot to run on the draft. That is a GitHub write and needs the owner's yes.
@@ -1028,6 +1077,10 @@ Work proceeds on the written default of every decision below. Ten carry the tag 
 12. **Stop at the v1 line?** (`agent default`) Recommended: build to the line in §8, run the pilot, then decide the second milestone with the pilot's table in hand.
 13. **Who may set a duplicate finding's disposition?** (default, owner to confirm) Default: the author sets `reuse`. `intentional` needs a reason and counts only after a reviewer who is not the author agrees (§3.3 rule 9). The other option lets the author set both alone, which makes "intentional" a way past the gate.
 14. **Does the duplicate and dependency gate block as soon as its PR merges?** (`agent default`) Draft PR 5288 blocks in every repository from its merge. Default: as this spec has it. The scan runs and reports everywhere. It holds a PR only where the base branch's `readiness` block is in `enforce` mode. The other option takes PR 5288's behavior and accepts a hold in repositories that never opted in.
+15. **Which regression suites does a PR need?** (default, owner to confirm) Draft PR 5293 requires every catalog entry with `regression` in its `terms`, for every PR. The failing case: a one-line docs PR in a repository with three such suites holds three times with `suite-missing`. Default: as this spec has it. The base branch's `readiness.regression[]` names each suite with the paths it guards and a time budget, and a PR needs only the suites whose paths it touches. The other option takes PR 5293's rule.
+16. **What does a pack with no preconditions do?** (default, owner to confirm) In draft PR 5293 a pack without `preconditions` is a blocking finding and a missing pack is nothing. The failing case: an iOS PR with a passing `verify-ios` pack is blocked, and deleting the pack clears it. Default: both are treated alike. Where the policy needs proof, a missing pack and an incomplete one both hold. Elsewhere both are a note. A producer may write "none" with a reason for services and fixtures, so a command-line repository can pass. The other option takes PR 5293's rule.
+17. **Does an approval written in a packet count?** (default, owner to confirm) Draft PR 5294 accepts `approval {by, at}` with any text. The failing case: an agent drops REQ-3 in an amendment and writes `"by": "owner"` itself, and the brief's lineage passes. Default: the field stays as the record of who and when. It counts only when the ledger holds an approval from a person for that digest (§3.4). The other option trusts the field.
+18. **Who builds which positions?** (default, owner to confirm) Default: the outside session keeps 05, 06 and 07 and any position it opens next. This team builds a position only after the owner assigns it, and starts with the ones that have no draft: Ph1a, Ph1b, Ph2. The other option hands every position to one side.
 
 ## 13. Where each number and rule comes from
 
