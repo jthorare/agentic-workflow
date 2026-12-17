@@ -7,9 +7,17 @@
   <!-- Work's board (boards spec PR 4, D14): the metrics strip with the "PRs left behind (N)" pill (or "Connect GitHub for PR Radar" when no GitHub source can be used) and the
        radar buckets as words with an icon; then the columns side by side, each under its accent bar and scrolling its own cards. A card that is an open PR and nothing else says
        "PR only" and can't be moved; its actions are Open in Rex and the Open PR popover (a flyout: Enter or Space opens it, focus goes in, Esc gives focus back).
+       With two boards or more a picker sits left of the strip; it stays while the picked board can't be read.
        Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
   <Grid x:Name="BoardRoot" RowDefinitions="Auto,Auto,*" RowSpacing="12">
-    <Border x:Name="BoardStrip" Classes="panel board-strip" IsVisible="{Binding HasBoard}" AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+    <Grid ColumnDefinitions="Auto,*">
+    <ComboBox x:Name="BoardPicker" ItemsSource="{Binding Boards}" SelectedItem="{Binding SelectedBoard, Mode=TwoWay}" IsVisible="{Binding ShowsPicker}" MinWidth="160" MaxWidth="260" Height="28" Margin="4,4,12,4"
+              VerticalAlignment="Center" AutomationProperties.Name="{Binding PickerName}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="board:BoardChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}" AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <WrapPanel Orientation="Horizontal">
         <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" VerticalAlignment="Center" Margin="0,4,16,4" />
         <TextBlock x:Name="BoardCards" Classes="caption subtle" Text="{Binding CardsText}" VerticalAlignment="Center" Margin="0,4,12,4" />
@@ -41,6 +49,7 @@
         </ItemsControl>
       </WrapPanel>
     </Border>
+    </Grid>
 
     <StackPanel x:Name="BoardStates" Grid.Row="1" Spacing="8">
       <Border x:Name="BoardReadingName" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">

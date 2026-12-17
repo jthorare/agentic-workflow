@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>
-/// The Work page's board (boards spec PR 4, D14): the Board | List switcher and its remembered pick, the first board's columns and cards as GET /sindri/boards/{board}
+/// The Work page's board (boards spec PR 4, D14): the Board | List switcher and its remembered pick, the picked board's columns and cards as GET /sindri/boards/{board}
 /// composes them, and the metrics strip with the "PRs left behind (N)" pill that filters the board to the open-PR radar. The count is the served one; the buckets beside it
 /// are counted from the cards shown. The board is read only while Work shows it. <see cref="UiPreferences.BoardHubEnabled"/> off is the rollback: no switcher, the list only.
 /// </summary>
@@ -18,7 +18,8 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     private readonly BoardCardPorts _ports;
     private readonly Dictionary<(bool PrOnly, string Id), BoardCardViewModel> _cards = [];
     private Uri? _url;
-    private string? _board;
+    private string? _board;   // the board picked, or the first one
+    private string? _drawn;   // the board whose cards are drawn
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
     private bool _picked;
     private int _reads;   // counts the reads asked for, so a slow older answer is dropped
@@ -57,9 +58,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject
 
     /// <summary>The board's name; empty before the first board is read.</summary>
     public string BoardName { get; private set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>True when there are two boards or more to pick from.</summary>
-    public bool ShowsPicker { get; }
 
     /// <summary>True until the first answer.</summary>
     public bool IsReading { get; private set => Set(ref field, value); } = true;
@@ -160,7 +158,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     /// <summary>True while Work shows the board.</summary>
     internal bool IsActive { get; private set; }
 
-    /// <summary>The read made when the board was shown.</summary>
+    /// <summary>The read made when the board was shown or picked.</summary>
     internal Task CatchUp { get; private set; } = Task.CompletedTask;
 
     /// <summary>The radar pill: shows only the PRs left behind, or every card again.</summary>
@@ -207,16 +205,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject
         {
             CatchUp = Refresh(url, CancellationToken.None);
         }
-    }
-
-    /// <summary>Shows another board.</summary>
-    /// <param name="board">The board's id.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>A task that ends when the board is shown.</returns>
-    internal Task Pick(string board, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(board);
-        return CatchUp.WaitAsync(cancellationToken);   // the picker comes with the fix
     }
 
     /// <summary>Reads again after a failed read.</summary>

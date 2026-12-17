@@ -15,6 +15,9 @@ internal static partial class Labels
     /// <summary>The switcher's accessible name.</summary>
     internal const string WorkLayoutSwitch = "Work layout";
 
+    /// <summary>The board picker's accessible name.</summary>
+    internal const string BoardPicker = "Choose a board";
+
     /// <summary>The board before its first answer.</summary>
     internal const string BoardReading = "Reading the board…";
 

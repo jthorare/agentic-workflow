@@ -3,10 +3,10 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>The board's reads (<see cref="BoardHubViewModel"/>, continued): the list of boards, then the first one with its cards and radar, drawn only when it changed.</summary>
+/// <summary>The board's reads (<see cref="BoardHubViewModel"/>, continued): the list of boards, then the picked one with its cards and radar, drawn only when it changed.</summary>
 internal sealed partial class BoardHubViewModel
 {
-    /// <summary>Reads the boards, then the first one (or the one already shown, while it exists) with its cards and radar.</summary>
+    /// <summary>Reads the boards, then the picked one (the first one until a pick, or when the picked one is gone) with its cards and radar.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the board is shown.</returns>
@@ -26,15 +26,13 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        var boards = listed.Value.Boards ?? [];
-        var board = boards.FirstOrDefault(b => string.Equals(b.Id, _board, StringComparison.Ordinal)) ?? (boards.Count > 0 ? boards[0] : null);
-        if (board is null)
+        if (ListBoards(listed.Value.Boards ?? []) is not { } board)
         {
             ShowNone();
             return;
         }
 
-        await ReadOne(url, board.Id, read, cancellationToken).ConfigureAwait(true);
+        await ReadOne(url, board, read, cancellationToken).ConfigureAwait(true);
     }
 
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
@@ -57,25 +55,35 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        _board = board;
         Show(composed);
     }
 
-    // The last good board stays under the failed text; with none drawn, the failure is the page.
+    // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
     private void Failed(Error error)
     {
+        if (!string.Equals(_drawn, _board, StringComparison.Ordinal))
+        {
+            Clear();
+        }
+
         IsReading = false;
         (IsFailed, IsEmpty, FailedText) = (!HasBoard, false, Labels.BoardFailed(error));
     }
 
     private void ShowNone()
     {
-        (_board, _shown) = (null, null);
+        Clear();
+        (IsReading, IsFailed, FailedText, IsEmpty) = (false, false, string.Empty, true);
+    }
+
+    private void Clear()
+    {
+        (_drawn, _shown) = (null, null);
         _cards.Clear();
         Columns.Clear();
         Buckets.Clear();
         LeftBehind = 0;
-        (IsReading, IsFailed, FailedText, HasBoard, IsEmpty, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, false, string.Empty, false, true, string.Empty, string.Empty, string.Empty, false, string.Empty);
+        (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
@@ -88,7 +96,12 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        _shown = signature;
+        if (!string.Equals(_drawn, composed.Board.Id, StringComparison.Ordinal))
+        {
+            Clear();   // another board: none of the last one's cards and columns stay
+        }
+
+        (_drawn, _shown) = (composed.Board.Id, signature);
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly];
         foreach (var gone in _cards.Values.Except(cards).ToList())
