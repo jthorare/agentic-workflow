@@ -61,7 +61,7 @@ internal sealed class FileSelfHealDrafts(string folder) : ISelfHealDrafts
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!SelfHealDraft.IsName(file.Name))
+            if (!SelfHealDraft.IsName(file.Name) || !file.Exists)   // why: a draft deleted since the listing has no date; .NET answers the year 1601 for it
             {
                 continue;
             }

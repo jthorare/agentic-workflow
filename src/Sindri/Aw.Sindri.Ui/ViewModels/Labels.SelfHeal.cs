@@ -9,10 +9,12 @@ internal static partial class Labels
     /// <param name="count">How many drafts.</param>
     /// <param name="newestAt">When the newest was written, or null when the answer has no time.</param>
     /// <param name="folder">The drafts folder.</param>
-    /// <returns>"Self-heal left 2 drafts · newest 2026-01-02 03:04 · /state/self-heal/drafts".</returns>
+    /// <returns>"Self-heal couldn't fix 2 problems and wrote a draft of each · newest 2026-01-02 03:04 · /state/self-heal/drafts".</returns>
     internal static string SelfHealDrafts(int count, DateTimeOffset? newestAt, string folder)
     {
-        var drafts = count == 1 ? "Self-heal left 1 draft" : string.Create(CultureInfo.InvariantCulture, $"Self-heal left {count} drafts");
+        var drafts = count == 1
+            ? "Self-heal couldn't fix 1 problem and wrote a draft"
+            : string.Create(CultureInfo.InvariantCulture, $"Self-heal couldn't fix {count} problems and wrote a draft of each");
         var newest = newestAt is { } at ? " · newest " + at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : string.Empty;
         return drafts + newest + " · " + folder;
     }

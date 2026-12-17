@@ -2,7 +2,8 @@ namespace Aw.Sindri.Ui.ViewModels.Toast;
 
 /// <summary>
 /// The shell's one toast slot (todo spec §3.3, D11). A newer toast replaces an older one, so only the newest Undo works,
-/// except that a pick's toast is never replaced: a newer toast waits behind it until its window closes. A pick counts down
+/// except that a pick's toast is never replaced: a newer toast waits behind it until its window closes. A background notice
+/// (<see cref="ToastMessage.WaitsForUndo"/>) also waits behind a plain toast that has Undo. A pick counts down
 /// and never pauses; a plain toast with Undo pauses while the pointer or focus is on it. Dismissing a pick's toast hides it
 /// and nothing else: its window still runs to the end. The timer is the injected clock's, one tick a second; its callback
 /// hops to the UI thread's context and a tick whose toast has gone is dropped (generation).
@@ -53,7 +54,7 @@ internal sealed class ToastHostViewModel : ObservableObject
     /// <summary>Whether the toast is a pick's, shown or hidden.</summary>
     internal bool IsPickOpen => _current is { Kind: ToastKind.Pick };
 
-    /// <summary>Whether a toast is waiting behind a pick's.</summary>
+    /// <summary>How many toasts wait for the one on screen to end.</summary>
     internal int PendingCount => _pending.Count;
 
     /// <summary>Whether the timer is stopped by the pointer or focus (a plain toast with Undo only).</summary>
@@ -65,12 +66,12 @@ internal sealed class ToastHostViewModel : ObservableObject
     /// <summary>What the polite region says, once: the text, and the Undo key when there is Undo.</summary>
     public string Announcement { get; private set; } = "";
 
-    /// <summary>Shows a toast: at once, unless a pick's window is open, when it waits behind it.</summary>
+    /// <summary>Shows a toast: at once, unless a pick's window is open, or the toast is a background notice and the one on screen has Undo; then it waits.</summary>
     /// <param name="toast">The toast.</param>
     internal void Show(ToastMessage toast)
     {
         ArgumentNullException.ThrowIfNull(toast);
-        if (!IsPickOpen)
+        if (!IsPickOpen && !(toast.WaitsForUndo && HasUndo))
         {
             Start(toast);
             return;
@@ -206,7 +207,7 @@ internal sealed class ToastHostViewModel : ObservableObject
         OnChanged(nameof(IsUndoEnabled));
     }
 
-    // Closes the slot, then shows the toast that waited behind a pick's window.
+    // Closes the slot, then shows the toast that waited for it.
     private void End()
     {
         StopTimer();
