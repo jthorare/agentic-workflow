@@ -243,7 +243,7 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 | `review.open` | `failed` | `agent` | `skill: addressReview` | `<n>` blocking findings are open | Fix each finding and rerun its failing case |
 | `review.recurring` | `failed` | `owner` | `ask` | A finding came back after two fixes | Decide: fix by hand, accept, or drop the finding |
 | `duplicates.unknown` | `unknown` | `owner` | `ask` | The duplicate scan could not run: the repository has no code index | Run `sindri repo onboard <path>`, or set `duplicates.notIndexed: pass` on the base branch |
-| `duplicates.stale` | `unknown` | `owner` | `ask` | The duplicate scan read a code index older than this PR's merge base | Run `sindri code-index status --repo <path>` to see the commit the index is at. Main has no command that starts an index build by hand: naming or adding one is open work in Ph5. Then run `/review` again |
+| `duplicates.stale` | `unknown` | `owner` | `ask` | The duplicate scan read a code index older than this PR's merge base | Pull the default branch in the repository's checkout, then run `sindri services run code-index-main-move` (the service also runs by itself every minute). When `sindri code-index status` shows the new commit, run `/review` again |
 | `duplicates.uncovered` | `unknown` | `owner` | `ask` | The duplicate scan checked 0 symbols while source lines changed | Check that the code index covers the changed files, then run `/review` again |
 | `duplicates.failed` | `unknown` | `agent` | `skill: review` | The duplicate scan failed, timed out or did not run | Run `/review` again |
 | `boundary.failed` | `failed` | `agent` | `skill: prChampion` | The dependency check failed | Fix the edges the check names |
