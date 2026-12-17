@@ -3,9 +3,8 @@ using System.Globalization;
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>
-/// The app's own copy (UI spec §12.4): labels, headings and the sentences no API serves at that moment. Everything else
-/// the app shows is the API's text as it is. One file, shared by every head (heads get theirs through the app, e.g.
-/// <see cref="Platform.TrayView"/>). Later phases add theirs here, keyed by view name and action id.
+/// App copy shared by every head (UI spec §12.4), keyed by view and action.
+/// API text appears as served. Each view's labels live in a partial class file.
 /// </summary>
 internal static partial class Labels
 {
