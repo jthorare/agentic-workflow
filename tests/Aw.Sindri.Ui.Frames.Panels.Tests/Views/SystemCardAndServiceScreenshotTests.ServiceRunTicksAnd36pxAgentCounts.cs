@@ -13,10 +13,7 @@ public sealed partial class SystemCardAndServiceScreenshotTests
     public Task Pausing_a_service_keeps_its_failed_run_visible_and_accessible() => OnUi(async () =>
     {
         Server.ServiceView = new RouteAnswer(System.Net.HttpStatusCode.OK,
-            """
-            {"services":[{"name":"heartbeat","every":"5s","paused":true,"pausedBy":"human:owner",
-            "lastRun":{"slot":"2026-01-01T00:00:00Z","outcome":"failed","code":"SND-SCHED-001","ranAt":"2026-01-01T00:00:00Z"}}]}
-            """);
+            """{"services":[{"name":"heartbeat","every":"5s","paused":true,"pausedBy":"human:owner","lastRun":{"slot":"2026-01-01T00:00:00Z","outcome":"failed","code":"SND-SCHED-001","ranAt":"2026-01-01T00:00:00Z"}}]}""");
         var (window, shell) = await Connected(width: 1000);
         shell.GoTo(PageId.System);
         Settle(window);
