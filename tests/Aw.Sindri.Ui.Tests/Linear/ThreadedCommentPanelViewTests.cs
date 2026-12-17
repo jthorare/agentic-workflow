@@ -76,4 +76,71 @@ public sealed class ThreadedCommentPanelViewTests : FrameHost
         await Until(window, () => !box.IsEffectivelyVisible && button.IsFocused, "focus never went back to Reply");
         Assert.Equal(3, In<Border>(window, "CommentThread", sam).GetVisualDescendants().OfType<StackPanel>().Count(p => p.Name == "ThreadComment"));
     }));
+
+    [Fact]
+    public Task A_posted_reply_leaves_focus_in_another_threads_box_the_owner_moved_to() => OnUi(() => Shown(async window =>
+    {
+        var (sam, run) = (F.Thread(ThreadedCommentFixture.Sam), F.Thread(ThreadedCommentFixture.Run));
+        var gate = F.Edit.Server.LinearCommentGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        sam.StartReply();
+        sam.ReplyText = "Then we agree.";
+        var posting = sam.Post(Token);
+        run.StartReply();
+        await Until(window, () => In<TextBox>(window, "ThreadReplyBox", run).IsFocused, "the second reply box never took focus");
+
+        gate.SetResult();
+        await posting;
+        Settle(window);
+
+        Assert.Equal("Replied", sam.ReplyStatus);
+        Assert.False(In<Button>(window, "ThreadReplyButton", sam).IsFocused, "the posted reply pulled focus to its own Reply button");
+        Assert.True(In<TextBox>(window, "ThreadReplyBox", run).IsFocused, "the second reply box lost focus");
+    }));
+
+    [Fact]
+    public Task A_new_thread_from_a_re_read_leaves_focus_and_text_in_the_box_being_typed_in() => OnUi(() => Shown(async window =>
+    {
+        var sam = F.Thread(ThreadedCommentFixture.Sam);
+        var box = await Typing(window, sam);
+        var added = F.Issue["comments"]![0]!.DeepClone();
+        (added["id"], added["body"], added["createdAt"]) = ("00000000-0000-4000-8000-0000000000f8", "One more thing.", "2025-12-31T23:55:00.0000000Z");
+        F.Issue["comments"]!.AsArray().Insert(0, added);
+        F.Serve();
+
+        await F.Edit.Sheet.Refresh(LinearIssueEditFixture.Url, Token);
+        Settle(window);
+
+        Assert.Equal(3, F.Edit.Sheet.Threads.Threads.Count);
+        Assert.True(In<TextBox>(window, "ThreadReplyBox", sam).IsFocused, "the box being typed in lost focus");
+        Assert.Same(box, In<TextBox>(window, "ThreadReplyBox", sam));
+        Assert.Equal("Then we agree.", box.Text);
+    }));
+
+    // Moving a card rebuilds it, so the card with focus stays and the others move around it.
+    [Fact]
+    public Task A_re_read_that_puts_the_box_being_typed_in_first_moves_the_other_thread() => OnUi(() => Shown(async window =>
+    {
+        var run = F.Thread(ThreadedCommentFixture.Run);
+        var box = await Typing(window, run);
+        F.Issue["comments"]![1]!["createdAt"] = "2025-12-31T23:58:00.0000000Z";
+        F.Serve();
+
+        await F.Edit.Sheet.Refresh(LinearIssueEditFixture.Url, Token);
+        Settle(window);
+
+        Assert.Equal([ThreadedCommentFixture.Run, ThreadedCommentFixture.Sam], F.Edit.Sheet.Threads.Threads.Select(t => t.RootId), StringComparer.Ordinal);
+        Assert.True(In<TextBox>(window, "ThreadReplyBox", run).IsFocused, "the box being typed in lost focus");
+        Assert.Same(box, In<TextBox>(window, "ThreadReplyBox", run));
+    }));
+
+    // Opens a thread's reply box, waits until it has focus and types in it.
+    private static async Task<TextBox> Typing(Window window, CommentThreadViewModel thread)
+    {
+        var box = In<TextBox>(window, "ThreadReplyBox", thread);
+        thread.StartReply();
+        await Until(window, () => box.IsFocused, "the reply box never took focus");
+        thread.ReplyText = "Then we agree.";
+        Settle(window);
+        return box;
+    }
 }
