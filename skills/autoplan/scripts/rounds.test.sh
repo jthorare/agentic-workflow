@@ -16,7 +16,8 @@ rounds() { AW_DIR="$AWD" bash "$SCRIPT" "$@"; }
 
 # setup: a fresh AW_DIR and a plan folder named "feat" with plan.md, product.md, engineering.md, design-brief.md.
 setup() {
-  T="$(mktemp -d)"; AWD="$T/aw"; mkdir -p "$AWD"
+  # macOS mktemp returns /var/folders/..., a symlink to /private/var/...; reach T through a symlink here too (#5193).
+  T="$(mktemp -d)"; ln -s "$T" "$T.link"; printf '%s\n' "$T.link" >>"$__aw_tmp_reg"; T="$T.link"; AWD="$T/aw"; mkdir -p "$AWD"
   P="$T/feat"; mkdir -p "$P"
   printf '# Feat\n\nShip the thing.\n' >"$P/plan.md"
   printf '# Product\n\nOne persona: the packer.\n' >"$P/product.md"
