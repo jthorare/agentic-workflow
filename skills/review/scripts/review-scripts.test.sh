@@ -246,7 +246,7 @@ expect "upper-case paths give the auth and money reasons" "$g9" "risky_reasons=a
 # source_lines=1.
 printf '1\t0\tsrc/Payments/a.cs\n1\t0\tsrc/TESTS/b.cs\n1\t0\tREADME.MD\n' > "$G/nc.stat"
 { hunk src/Payments/a.cs 1; hunk src/TESTS/b.cs 1; hunk README.MD 1; } > "$G/nc.patch"
-g10="$(bash "$HERE/size-gate.sh" --diffstat "$G/nc.stat" --patch "$G/nc.patch")"
+g10="$(bash "$HERE/size-gate.sh" --diffstat "$G/nc.stat" --patch "$G/nc.patch" || true)"  # no output is a FAIL below, not the end of the suite
 expect "the test and doc path rules stay case-sensitive after a risky path" "$g10" "source_lines=3"
 
 # --- collect-rules: base ref wins over the PR's edit, nested and glob rules, ranking, cap -----------------------------
