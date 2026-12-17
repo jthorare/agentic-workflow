@@ -9,7 +9,7 @@ using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
 
-/// <summary>A link to a workflow run (#5368): the Needs-you rows about a run open its page on Workflows, which marks an ended run seen.</summary>
+/// <summary>A link to a workflow run (#5368): a note's or a failed run's Needs-you row opens its page on Workflows, which marks an ended run seen; a question's row opens itself.</summary>
 [Lane(TestLane.Unit)]
 public sealed class ShellRunLinkTests
 {
@@ -80,8 +80,7 @@ public sealed class ShellRunLinkTests
     [Theory]
     [InlineData("workflow-notify:morning-check@1:1:notify", "workflow-notify")]
     [InlineData("run-failed:morning-check@1:1", "run-failed")]
-    [InlineData("question:morning-check@1:1:ask", "question")]
-    public Task Opening_a_row_about_a_run_lands_on_that_run(string id, string kind) => UiThread.Run(async () =>
+    public Task Opening_a_note_or_a_failed_run_row_lands_on_that_run(string id, string kind) => UiThread.Run(async () =>
     {
         ServeRow(id, kind);
         var shell = await Shell();
@@ -93,6 +92,21 @@ public sealed class ShellRunLinkTests
         Assert.Equal((PageId.Workflows, false), (shell.CurrentPage, shell.IsSheetOpen));
         Assert.Equal((Slug, false), (shell.Workflows.Runs.Slug, shell.Workflows.Run.IsFailed));
         Assert.Equal(shell.Workflows.Rows.Single(static r => string.Equals(r.Slug, Slug, StringComparison.Ordinal)).NameText, shell.Workflows.CrumbText);   // the crumb goes back to the workflow's runs
+    }, Token);
+
+    [Fact]
+    public Task Opening_a_question_row_opens_the_row_and_not_its_run() => UiThread.Run(async () =>
+    {
+        const string id = "question:morning-check@1:1:ask";
+        ServeRow(id, "question");
+        var shell = await Shell();
+        await Until(() => shell.NeedsYou.Row(id) is not null);
+
+        shell.OpenNeedsYouRow(id);
+
+        Assert.Equal((PageId.Home, true, id), (shell.CurrentPage, shell.IsNeedsYouInbox, shell.NeedsYou.SelectedId));
+        Assert.Equal((false, 0), (shell.Workflows.HasLinkedRun, _server.WorkflowRunCalls));
+        Assert.Empty(_server.SeenWorkflowRuns);
     }, Token);
 
     [Fact]

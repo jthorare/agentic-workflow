@@ -563,7 +563,7 @@ U3'.
 - **Deep links.** `node/<key>`, `session/<id>`
   and `system/<dependency>` go to Context, Agents and System; `item/`, `decision/`, `service/` and
   `job/` open their sheet over the page shown; `needs-you/<row>` (the row's item, decision, service or job) opens that row's sheet;
-  `workflow-run/<run id>` opens that run's page on Workflows (the route of a workflow's note, question and failed-run row);
+  `workflow-run/<run id>` opens that run's page on Workflows (a workflow's note and failed-run rows open it; a question row opens itself in the Needs-you inbox, where its `sindri answer` command is);
   `home/needs-you` is Home. `ShellViewModel.Navigate` routes them and the
   sheet and its subject live in `ShellViewModel.Sheet.cs`.
 
