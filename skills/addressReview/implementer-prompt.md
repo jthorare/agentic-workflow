@@ -49,9 +49,19 @@ when you changed nothing in them. The orchestrator commits them.
 **A proof gate item** (its id or body names the proof, regression, sprawl or performance gate, per
 `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`): the fix is the evidence. Run the
 rule or path over the real artifact the item names, with negative controls, or replace the copy with the helper the item
-cites. A performance baseline is already at `{evidence_dir}/<id>.md`; if it is missing, report the item `unresolved`.
-Write the command output to `{evidence_dir}/<id>.md` and set `evidence` on the result. Never report such an item
-`answered` or `rejected` with "will monitor" or "follow-up".
+cites. Write the command output to `{evidence_dir}/<id>.md` and set `evidence` on the result. A `fixed` item whose
+evidence file is missing or empty stays open.
+
+A performance item's baseline is at `{evidence_dir}/<id>-baseline.md`. The orchestrator wrote it: read it, never write
+it, and never name it as your `evidence`. If it is missing, report the item `unresolved`. Your output shows the new
+path next to that baseline: the same query plan command, or the same timed run.
+
+Never report a gate item `answered`, and never `rejected` with "will monitor" or "follow-up". When the finding is
+wrong, report `rejected` with a reason a reader can check. Name one of these in exactly this form: a
+`path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks with what it found
+(``` `git log -S nestedTx -- src/db` found no commit ```). That needs no evidence file. When the gate does not apply (the path
+is no query, no loop over IO, no cron and no hot path), report `n/a` with a `reason` that names the `file:line`. No
+access to production is not `n/a`: measure on a local DB or time the old and the new path.
 
 **`action: question`**: change no code. Write the answer in `reply`: why the code is this way, the tradeoff, or
 that the code should change after all (then change it and report `fixed`).
@@ -101,7 +111,9 @@ Write this JSON to `{result_file}`:
 }
 ```
 
-`status` is `fixed`, `answered` or `rejected`; there is no skip or defer status. Each `reply` is the text for the
+`status` is `fixed`, `answered` or `rejected`, and for a proof gate item also `n/a`; there is no skip or defer status.
+`reason` is required for `rejected` and `n/a`: a result without one stays open, even with a `reply`. `evidence` is the
+absolute path, or a path relative to `$AW_DIR`. Each `reply` is the text for the
 GitHub reply: one or two sentences, concrete, no "Fixed in" prefix (the orchestrator adds the sha). Set
 `decision_needed` to a one-line question when an item needs the owner to choose; leave that item `unresolved`.
 

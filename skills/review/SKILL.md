@@ -205,6 +205,8 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 ## Step 5: Run the lenses
 
+Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-prevention.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
+
 **Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
 `duplication-and-simplification`. Run this once, before the dispatch:
 
@@ -397,6 +399,10 @@ total finding count. Then carry old findings over:
    `thread_id`, `fix_commit`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
+4. A gate finding raised again whose old entry has `outcome: n/a` or `outcome: rejected` keeps that close
+   (`_shared/review-proof-gates.md`, "Closed gate findings"). One exception, in `incremental` mode only: when
+   `{number}-files.txt` lists the finding's `path`, the code changed after the close. Then set `addressed: false` and
+   drop `outcome`, `rejected_reason`, `reply_body` and `replied_at`, so `/addressReview` takes it up again.
 
 Carried findings go under a reviewer entry with `agent: "earlier-runs"`, unless a new finding with the same `id`
 replaced them.

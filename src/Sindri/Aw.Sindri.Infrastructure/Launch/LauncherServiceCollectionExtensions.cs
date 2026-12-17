@@ -74,7 +74,7 @@ internal static class LauncherServiceCollectionExtensions
     private static LauncherOptions Options(Func<string, string?> environment, SindriSettings settings) => new(settings.Home)
     {
         SindriExecutable = SindriExecutable(environment),
-        SindriHome = LauncherStartup.NonEmpty(environment("AW_SINDRI_HOME")),
+        SindriHome = settings.Home,   // the sandbox needs a run directory under the resolved home even without an override
     };
 
     private static LauncherParts Parts(IServiceProvider sp, Func<AgentId, string?> builtinHash)
