@@ -27,7 +27,14 @@ public sealed class BoardPrSweepServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events);
+    // why: with no open revert PR and no card history the watch reads nothing it needs a card writer for
+    private BoardPrSweepService Service() => new(_v.Views, _index, _v.Slice.Store, _v.Slice.Events, new BoardRevertWatch(new NoOpenPulls(), _index, null!, _v.Views));
+
+    private sealed class NoOpenPulls : Aw.Sindri.Core.Reviews.IReviewFacts
+    {
+        public ValueTask<Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot>> Read(CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<Aw.Sindri.Core.Reviews.ReviewFactsSnapshot>>(new Aw.Sindri.Core.Reviews.ReviewFactsSnapshot([], Github: null, new Aw.Sindri.Core.Reviews.ReviewLibraryFacts(Reading: false, 0, 0, [])));
+    }
 
     private Task Track(string id, string? pr, string repo = BoardPulls.Repo) =>
         _v.Fold(EventTypes.WorktreeTracked, new WorktreeTracked(A.Worktree(id), repo, "/w/" + id, "feat/" + id, Session: null, Card: null, pr));

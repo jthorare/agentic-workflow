@@ -21,7 +21,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="index">Which bound PRs a stored record says closed, when the GitHub source can be trusted to say so.</param>
 /// <param name="ledger">Records the events.</param>
 /// <param name="events">Builds the entries.</param>
-internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events) : IScheduledService
+/// <param name="reverts">Links the open revert PRs of a card's fix and reopens the card when one merges (issue 5247); runs first on every tick.</param>
+internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them.";
@@ -36,6 +37,18 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
     public async ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+        var reopened = await reverts.Run(cancellationToken).ConfigureAwait(false);
+        if (reopened.IsError)
+        {
+            return reopened.Error;
+        }
+
+        var released = await Release(run, cancellationToken).ConfigureAwait(false);
+        return released.IsError || reopened.Value == 0 || !released.Value.Idle ? released : new ScheduledResult(Idle: false, string.Create(CultureInfo.InvariantCulture, $"ok: {reopened.Value} card(s) reopened by a merged revert"));
+    }
+
+    private async ValueTask<Result<ScheduledResult>> Release(ScheduledRun run, CancellationToken cancellationToken)
+    {
         var tracked = await views.Where<WorktreeRow>(ViewNames.Worktrees, ViewColumn.Reclaimable, "0", cancellationToken).ConfigureAwait(false);
         if (tracked.IsError)
         {
