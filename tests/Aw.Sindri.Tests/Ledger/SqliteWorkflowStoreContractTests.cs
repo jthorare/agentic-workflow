@@ -9,6 +9,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Graph.Blocks;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Ledger;
@@ -103,7 +104,7 @@ public sealed class SqliteWorkflowStoreContractTests : WorkflowStoreContract, ID
         };
         var before = store.FolderSha(block).Value;
         File.WriteAllText(Path.Combine(folder, "scripts", "test.sh"), "changed");
-        Assert.NotEqual(before, store.FolderSha(block).Value);
+        Assert.NotEqual(before, store.FolderSha(block).Value, StringComparer.Ordinal);
         File.WriteAllText(markdown, "changed");
         Assert.True(store.FolderSha(block).IsError);
     }
