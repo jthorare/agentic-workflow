@@ -54,6 +54,7 @@ internal static partial class BoardPipeline
         if (kind == Plan)
         {
             AddRevision(nodes, edges);
+            AddTimeout(nodes, edges);
         }
 
         return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
@@ -138,5 +139,18 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "approved", ["output"] = "false", ["to"] = "revise" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "revise", ["output"] = "true", ["to"] = "replan" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "replan", ["to"] = "revised" });
+    }
+
+    // why: without this edge the run ended in silence a day later and the owner never learned the plan had lapsed.
+    private static void AddTimeout(JsonArray nodes, JsonArray edges)
+    {
+        nodes.Add((JsonNode)new JsonObject
+        {
+            ["id"] = "expired",
+            ["type"] = "notify",
+            ["title"] = "Report the unanswered plan",
+            ["config"] = new JsonObject { ["title"] = "No answer for card {{card.cardId}} v{{card.version}} in one day. Nothing was built. Start a new plan run.", ["body"] = "{{work.summary}}" },
+        });
+        edges.Add((JsonNode)new JsonObject { ["from"] = "decision", ["output"] = "timeout", ["to"] = "expired" });
     }
 }

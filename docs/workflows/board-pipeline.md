@@ -5,7 +5,7 @@ These three starters run on demand. Each needs a stored card on a board scoped t
 | Template | When to run | Result |
 |---|---|---|
 | `board-project-stage` | Start a project or continue after accepting the last deliverable. | One local report for scope, technical design, system design, ticket breakdown or integrated QA. |
-| `board-plan-build` | Plan a tracker issue with a versioned brief. | A question in Needs-you. Build starts a local implementation and independent review. Revise returns another proposal. Stop and timeout end the run. |
+| `board-plan-build` | Plan a tracker issue with a versioned brief. | A question in Needs-you. Build starts a local implementation and independent review. Revise returns another proposal. Stop ends the run. A timeout sends a note and ends the run. |
 | `board-pr-follow-up` | Bring a failed check, conflict, queue ejection, written review or merged PR to the bound card. | A local diagnosis or a candidate regression test. An ignored event stops before the agent. |
 
 ## Bind a revision
@@ -34,6 +34,8 @@ sindri wf run app-plan --payload '{"cardId":"crd-1","version":2,"revision":"brie
 ```
 
 The card must have an issue key. Read the plan and source revision in Needs-you. Choose `build`, `revise` or `stop`. Only an answer attributed to a human can proceed. A one-day timeout has no build edge.
+
+After a timeout, a note on the Needs-you page says that nothing was built. It stays until you open the run or dismiss the note. The row cuts its title at 120 characters and its body at 300, so read the full plan in the run, not in the note.
 
 The workflow reads the card again before building. A version change, a different binding or hands-off stops it. If an external source changes without a card update, stop and start again with the accepted brief. There is no automatic cancellation after launch.
 
