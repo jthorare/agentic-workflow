@@ -8412,6 +8412,8 @@ Aw.Sindri.Core.Checks.AddedLine.<Clone>$() -> Aw.Sindri.Core.Checks.AddedLine!
 Aw.Sindri.Core.Checks.AddedLine.AddedLine(string! Path, int Line, string! Text) -> void
 Aw.Sindri.Core.Checks.AddedLine.Deconstruct(out string! Path, out int Line, out string! Text) -> void
 Aw.Sindri.Core.Checks.AddedLine.Equals(Aw.Sindri.Core.Checks.AddedLine? other) -> bool
+Aw.Sindri.Core.Checks.AddedLine.InBinaryFile.get -> bool
+Aw.Sindri.Core.Checks.AddedLine.InBinaryFile.init -> void
 Aw.Sindri.Core.Checks.AddedLine.Line.get -> int
 Aw.Sindri.Core.Checks.AddedLine.Line.init -> void
 Aw.Sindri.Core.Checks.AddedLine.Path.get -> string!

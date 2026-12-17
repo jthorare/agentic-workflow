@@ -2,14 +2,16 @@ using System.Text;
 using Aw.Redaction;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Features.Scrub;
+using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Text;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Scrub;
 
 /// <summary>
 /// The staged scan reads the lines of a binary file ('--text', issue 5190), where byte noise can look like a secret to a loose rule: a font file was refused because one of its lines read like a URL with a
-/// password (PR 5235 review). A file whose added lines hold a NUL byte goes through the fixed-prefix rules only.
+/// password (PR 5235 review). A file git calls binary, with a NUL byte on an added line, goes through the fixed-prefix rules only.
 /// </summary>
 public sealed class ScrubBinaryFileTests
 {
@@ -102,7 +104,7 @@ public sealed class ScrubBinaryFileTests
     public void Findings_keeps_every_rule_for_a_file_with_no_nul_byte_next_to_a_binary_one()
     {
         var finder = new RedactingSecretFinder(Redactor.Default);
-        AddedLine[] lines = [new("font.ttf", 1, "\0\0"), new("notes.txt", 1, _urlLikeNoise), new("notes.txt", 2, _passwordAssignment)];
+        AddedLine[] lines = [Binary("font.ttf", 1, "\0\0"), new("notes.txt", 1, _urlLikeNoise), new("notes.txt", 2, _passwordAssignment)];
 
         var found = SecretScan.Findings("X-1", lines, finder);
 
@@ -113,7 +115,7 @@ public sealed class ScrubBinaryFileTests
     public void Findings_has_none_for_a_file_with_a_nul_byte_whose_noise_reads_like_a_url_with_a_password()
     {
         var finder = new RedactingSecretFinder(Redactor.Default);
-        AddedLine[] lines = [new("font.ttf", 1, "\0\u0001\0\0"), new("font.ttf", 2, $"\u0002{_urlLikeNoise}"), new("font.ttf", 3, "\0\0")];
+        AddedLine[] lines = [Binary("font.ttf", 1, "\0\u0001\0\0"), Binary("font.ttf", 2, $"\u0002{_urlLikeNoise}"), Binary("font.ttf", 3, "\0\0")];
 
         var found = SecretScan.Findings("X-1", lines, finder);
 
@@ -134,6 +136,44 @@ public sealed class ScrubBinaryFileTests
         Assert.Equal("SND-SCRUB-002", done.Error.Code);
         Assert.EndsWith("\n" + where, done.Error.Message, StringComparison.Ordinal);
     }
+
+    // One sign alone is not enough: a NUL byte git calls text, or a file git calls binary with no NUL.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("x\0y", false)]
+    [InlineData("plain", true)]
+    public void Findings_keeps_every_rule_when_only_one_sign_says_binary(string other, bool gitSaysBinary)
+    {
+        var finder = new RedactingSecretFinder(Redactor.Default);
+        AddedLine[] lines = [new("a.sql", 1, _passwordAssignment) { InBinaryFile = gitSaysBinary }, new("a.sql", 2, other) { InBinaryFile = gitSaysBinary }];
+
+        var found = SecretScan.Findings("X-1", lines, finder);
+
+        Assert.Equal([("a.sql", 1)], found.Select(static f => (f.Path, f.Line)));
+    }
+
+    // Git prints '<added> TAB <deleted> TAB <path>' per file, NUL-terminated, the path raw; only '-' for both counts is binary, and a name that isn't UTF-8 never is.
+    [Fact, Trait("Lane", "unit")]
+    public void Mark_binary_marks_only_the_paths_git_lists_as_binary()
+    {
+        AddedLine[] lines = [new("a b\t\"c\n.bin", 1, "\0"), new("text.sql", 1, "\0"), new("odd\uFFFD.bin", 1, "\0"), new("unlisted.bin", 1, "\0")];
+
+        var marked = GitPreCommit.MarkBinary("repo", lines, new GitRun(0, "-\t-\ta b\t\"c\n.bin\0" + "402\t0\ttext.sql\0" + "-\t-\todd\uFFFD.bin\0", string.Empty));
+
+        Assert.Equal([true, false, false, false], marked.Value.Select(static l => l.InBinaryFile));
+    }
+
+    // Exit -1 is also what a git that didn't answer in time gives.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(128)]
+    [InlineData(-1)]
+    public void Mark_binary_fails_when_git_does(int exit)
+    {
+        var marked = GitPreCommit.MarkBinary("repo", [new AddedLine("a.bin", 1, "\0")], new GitRun(exit, string.Empty, "no answer"));
+
+        Assert.Equal("SND-SCRUB-005", marked.Error.Code);
+    }
+
+    private static AddedLine Binary(string path, int line, string text) => new(path, line, text) { InBinaryFile = true };
 
     // A file like a font: NUL bytes on its first and last lines, and the URL-like noise on a line with no NUL of its own.
     private static byte[] FontLike() => [0, 1, 0, 0, (byte)'\n', 2, .. Encoding.ASCII.GetBytes(_urlLikeNoise), (byte)'\n', 0, 0, (byte)'\n'];
