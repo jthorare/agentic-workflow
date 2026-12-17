@@ -69,7 +69,7 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
         Assert.Equal((0, $"created linear:project/{Id}  https://linear.app/acme/project/billing-0a1b2c3d4e5f\n", string.Empty), (code, Out, _error.ToString()));
         var sent = Body(api);
         Assert.Equal((ClientId, "Billing", "Sam Lee", "2026-01-12"), (Text(sent, "clientId"), Text(sent, "name"), Text(sent, "lead"), Text(sent, "startDate")));
-        Expect.Sequence(["ENG", "OPS"], sent.GetProperty("teams").EnumerateArray().Select(static t => t.GetString()!));
+        Expect.Sequence(["ENG", "OPS"], sent.GetProperty("teams").EnumerateArray().Select(static t => t.GetString()));
     }
 
     [Fact, Trait("Lane", "unit")]
