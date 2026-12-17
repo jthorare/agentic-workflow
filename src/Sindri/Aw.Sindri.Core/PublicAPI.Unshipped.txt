@@ -6288,6 +6288,7 @@ static Aw.Sindri.Core.Ids.SessionId.Parse(string! s, System.IFormatProvider? pro
 static Aw.Sindri.Core.Ids.SessionId.TryFrom(string? value, out Aw.Sindri.Core.Ids.SessionId vo) -> bool
 static Aw.Sindri.Core.Ids.SessionId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.SessionId result) -> bool
 static Aw.Sindri.Core.Sessions.PsStartTime.ToEpochSeconds(string? text) -> long?
+static Aw.Sindri.Core.Sessions.SessionLiveness.Current(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Sessions.FleetStateFile!>! files, Aw.Sindri.Core.Sessions.ProcessEntry! process) -> Aw.Sindri.Core.Sessions.FleetStateFile?
 static Aw.Sindri.Core.Sessions.SessionLiveness.Matches(string? procStart, long actualTicks) -> bool
 static Aw.Sindri.Core.Sessions.SessionLiveness.Runs(Aw.Sindri.Core.Sessions.FleetStateFile! file, Aw.Sindri.Core.Sessions.ProcessEntry! process) -> bool
 static Aw.Sindri.Core.Sessions.SessionProblem.operator !=(Aw.Sindri.Core.Sessions.SessionProblem? left, Aw.Sindri.Core.Sessions.SessionProblem? right) -> bool
