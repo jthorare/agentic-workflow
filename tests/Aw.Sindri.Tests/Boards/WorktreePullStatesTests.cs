@@ -86,6 +86,16 @@ public sealed class WorktreePullStatesTests
     }
 
     [Fact]
+    public async Task A_bound_pr_that_is_merged_wins_over_an_open_pr_of_the_same_branch()
+    {
+        await Bind("b", BoardPulls.Repo + "#42");
+        Open(BoardPulls.Open(50) with { HeadRef = "feat/b" });
+        _index.Answer = Results.Success<IReadOnlyDictionary<string, bool>?>(new Dictionary<string, bool>(StringComparer.Ordinal) { [BoardPulls.Repo + "#42"] = true });
+
+        Assert.Equal("merged", await State(Tree("b", "feat/b")));
+    }
+
+    [Fact]
     public async Task A_source_that_fails_or_cannot_say_leaves_the_state_out()
     {
         await Bind("b", BoardPulls.Repo + "#42");

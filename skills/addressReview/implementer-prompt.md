@@ -17,7 +17,8 @@ Focus: **{focus}**
 - Evidence folder: `{evidence_dir}` (`$AW_DIR/reviews/{number}-evidence`) for proof gate items.
 
 Each item has `severity`, `action` (`fix` or `question`), `path`, `line` (the new-file line, or null), `body`,
-`source` (`review` or `github`), `author` and `resolve_only`.
+`source` (`review` or `github`), `author` and `resolve_only`. A proof gate item also has `gate` (`proof`,
+`regression`, `sprawl` or `performance`).
 
 ## Steps
 
@@ -123,7 +124,7 @@ Write this JSON to `{result_file}`:
 
 `status` is `fixed`, `answered` or `rejected`, and for a proof gate item also `n/a`; there is no skip or defer status.
 `reason` is required for `rejected` and `n/a`: a result without one stays open, even with a `reply`. `evidence` is the
-absolute path, or a path relative to `$AW_DIR`. Each `reply` is the text for the
+evidence file's absolute path. Each `reply` is the text for the
 GitHub reply: one or two sentences, concrete, no "Fixed in" prefix (the orchestrator adds the sha). Set
 `decision_needed` to a one-line question when an item needs the owner to choose; leave that item `unresolved`.
 

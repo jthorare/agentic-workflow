@@ -15,7 +15,7 @@ internal static class ApiScenarios
     public static IReadOnlyList<(string Slug, string Scenario)> Core { get; } =
     [
         ("status", "running-unapproved"), ("status", "human-no-token"),
-        ("status", "human-stale-token"), ("status", "unknown-caller"), ("status", "prover-refused"),
+        ("status", "human-stale-token"), ("status", "unknown-caller"), ("status", "prover-refused"), ("status", SelfHealScenario),
         ("ping", "running"), ("commands", "catalog"), ("events", "process-started"), ("events-catalog", "catalog"),
         ("stop", "accepted"), ("stop", "refused-origin"),
         ("profile-approve", "removed"),
@@ -195,6 +195,7 @@ internal static class ApiScenarios
             ("status", "human-stale-token") => await Ask(host, Get("/sindri/status", Human("token-of-an-earlier-start"))),
             ("status", "unknown-caller") => await Ask(host, Get("/sindri/status", (SindriHeaders.Caller, "admin"))),
             ("status", "prover-refused") => await Ask(host, Get("/sindri/status", Human(token, client: "prover"))),
+            ("status", SelfHealScenario) => await SelfHealDrafts(host, ct),
             ("ping", "running") => await Ask(host, Get("/sindri/ping", Human(token))),
             ("commands", "catalog") => await Ask(host, Get("/sindri/commands", Human(token))),
             ("events", "process-started") => await FirstEventData(host, ct),
@@ -283,6 +284,25 @@ internal static class ApiScenarios
         return scenario == "removed"
             ? await Ask(host, Post("/sindri/profile/approve", "{\"hash\":null}", Human(host.Token.Value)))
             : throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "no such profile-approve scenario");
+    }
+
+    /// <summary>The status scenario with two self-heal drafts and a file that is not one (#5152).</summary>
+    public const string SelfHealScenario = "self-heal-drafts";
+
+    // Two drafts with fixed write times, a person's note and a half-written draft beside them: the status counts two and carries the later time.
+    private static async Task<string> SelfHealDrafts(GoldenHost host, CancellationToken ct)
+    {
+        var folder = host.SelfHealDrafts;
+        _ = Directory.CreateDirectory(folder);
+        (string Name, int Day)[] files = [(new string('a', 64) + ".md", 1), (new string('b', 64) + ".md", 2), ("notes.md", 3), (new string('c', 64) + ".md.tmp-4242", 4)];
+        foreach (var (name, day) in files)
+        {
+            var path = Path.Combine(folder, name);
+            await File.WriteAllTextAsync(path, "# Sindri self-heal could not fix this\n", ct);
+            File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, day, 3, 4, 5, DateTimeKind.Utc));
+        }
+
+        return await Ask(host, Get("/sindri/status", Human(host.Token.Value)));
     }
 
     private static async Task<string> Ask(GoldenHost host, HttpRequestMessage request) => (await host.Http.Ask(request)).Body;

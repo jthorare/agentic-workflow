@@ -18,11 +18,13 @@
 #
 # An older file has no `gate` field. There, a finding under the `proof-and-performance` lens is a gate item. Its gate
 # is read from the words of its summary and body (performance or baseline, then regression, else proof), because that
-# file has nothing better.
+# file has nothing better. The lens's own name in the text is no such word.
 # Two more kinds count there (#5296): a code-index duplicate (`from_index: true`) is a sprawl item under any lens, and
-# a finding /review carried under `earlier-runs` is read by the same words plus `proof`. With none of them it is no
-# gate item: an ordinary carried finding must not become a proof item.
-# Exit: 0 ok (also with no gate item), 2 usage or the file is not a review file. Needs jq.
+# a finding /review carried under `earlier-runs` whose text names its gate: "performance gate", "regression gate" or
+# "proof gate". One loose word is not enough (#5302): a carried defect titled "Regression: ..." is no gate item.
+# Exit: 0 ok (also with no gate item), 2 usage, the file is not a review file (no JSON, or no `reviewers` list), or an
+# entry it would list has a `gate` that is not one of the four (with --closed: a closed entry). stderr then names the
+# entry. Needs jq.
 set -u
 
 closed=false
@@ -34,17 +36,27 @@ if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
   exit 2
 fi
 
+# `input`, not a plain filter: jq prints nothing and exits 0 on an empty file.
+odd="$(jq -rn --argjson closed "$closed" 'input | if (.reviewers | type) != "array" then error("no reviewers list") else . end
+  | [.reviewers[].issues[]? | select(($closed | not) or .addressed == true) | select((.gate // "") != "" and (.gate | IN("proof", "regression", "sprawl", "performance") | not))
+      | "\(.id // "a finding with no id") (gate: \(.gate))"] | join(", ")' "$1" 2> /dev/null)" || { echo "gate-items: $1 is not a review file" >&2; exit 2; }
+if [ -n "$odd" ]; then
+  echo "gate-items: a gate is proof, regression, sprawl or performance, and $1 has: $odd" >&2
+  exit 2
+fi
+
 rows="$(jq -r --argjson closed "$closed" '
   def field: if (. // "") == "" then "-" else . end;   # never empty: a reader that splits on tabs joins two in a row
   .reviewers[]? | .agent as $lens | .issues[]?
   | (if (.gate // "") != "" then .gate
      elif .from_index == true then "sprawl"
-     elif $lens == "proof-and-performance" or $lens == "earlier-runs" then
-       ((.summary // "") + " " + (.body // "") | ascii_downcase) as $text
+     elif $lens == "proof-and-performance" then
+       ((.summary // "") + " " + (.body // "") | ascii_downcase | gsub("proof-and-performance"; "")) as $text
        | (if ($text | test("performance|baseline")) then "performance"
           elif ($text | test("regression")) then "regression"
-          elif $lens == "proof-and-performance" or ($text | test("proof")) then "proof"
-          else empty end)
+          else "proof" end)
+     elif $lens == "earlier-runs" then
+       ((.summary // "") + " " + (.body // "") | ascii_downcase | [match("\\b(performance|regression|proof) gate\\b").captures[0].string][0] // empty)
      else empty end) as $gate
   | if $closed then (select(.addressed == true)
       | [(.id | field), $gate, (.outcome // "fixed"), (.path | field), (.evidence | field), (.closed_head_sha | field), (.fix_commit | field), (if .line_gone then "gone" else (.line | field) end)])

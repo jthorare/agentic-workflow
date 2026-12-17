@@ -23,6 +23,15 @@ public sealed class ListWorktreeFieldsTests
 
     private static WorktreeView Row(ListWorktreesResponse list, string path) => Assert.Single(list.Worktrees, w => string.Equals(w.Path, path, StringComparison.Ordinal));
 
+    // the worktree root becomes a link to a folder on "another disk", so a record's path and its real path differ; call it before the first create
+    private static void LinkRoot(WorktreeRig rig)
+    {
+        var parent = Path.GetDirectoryName(rig.Root)!;   // why: the root is <home>/aw-wt/demo
+        var disk = Path.Combine(Path.GetDirectoryName(parent)!, "disk");   // why: <home>/aw-wt has a parent, the home
+        _ = Directory.CreateDirectory(disk);
+        _ = Directory.CreateSymbolicLink(parent, disk);
+    }
+
     [Fact]
     public async Task The_list_names_the_cap_and_a_row_no_source_knows_has_three_null_fields()
     {
@@ -75,6 +84,40 @@ public sealed class ListWorktreeFieldsTests
         Assert.True(row.Missing);
         Assert.Null(row.DiskBytes);
         Assert.Null(row.Session);
+    }
+
+    [Fact]
+    public async Task A_session_in_the_real_folder_of_a_tree_under_a_linked_root_is_the_tracked_rows()
+    {
+        using var rig = await WorktreeRig.Create();
+        LinkRoot(rig);
+        var made = await rig.Create(WorktreeRig.Human(), "feat/linked");
+        var real = CanonicalPath.Of(made.Value.Path);
+        Live(rig, "s-1", Path.Combine(real, "src"));   // a process reports its real working folder
+
+        var listed = await rig.List(WorktreeRig.Human());
+
+        Assert.NotEqual(real, made.Value.Path, StringComparer.Ordinal);
+        Assert.Equal("claude-code/s-1", Row(listed.Value, made.Value.Path).Session);   // the row keeps the registered path
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tracked_tree_under_a_linked_root_is_not_listed_again_as_untracked(bool gone)
+    {
+        using var rig = await WorktreeRig.Create();
+        LinkRoot(rig);
+        var made = await rig.Create(WorktreeRig.Human(), "feat/linked");
+        if (gone)
+        {
+            Directory.Delete(made.Value.Path, recursive: true);   // git still lists it, under its real path
+        }
+
+        var listed = await rig.List(WorktreeRig.Human());
+
+        var row = Assert.Single(listed.Value.Worktrees);
+        Assert.Equal((made.Value.Path, true, gone), (row.Path, row.Tracked, row.Missing));
     }
 
     [Fact]

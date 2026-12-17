@@ -198,6 +198,7 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
         }
 
         _marker = stored.LinearSince;
+        SetStripCollapsed(stored.LinearUpdatesCollapsed);
         if (stored.WorkView == UiPreferences.LinearView && !IsLinear)
         {
             IsLinear = true;

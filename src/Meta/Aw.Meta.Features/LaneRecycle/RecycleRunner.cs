@@ -9,8 +9,9 @@ using Aw.Meta.Core.Ports;
 namespace Aw.Meta.Features.LaneRecycle;
 
 /// <summary>
-/// Types /clear into the lane's pane, waits for Claude Code to report a new session id (that id, not the pane text, decides the clear went through, so a failed submit check alone ends the run only when no id shows up), records it in lane-sessions (so a relaunch resumes the
-/// new session, not the huge old one), types the line that continues from the digest and logs a note. If the new id never shows up nothing more is sent.
+/// Waits for a running turn to end, types /clear into the lane's pane, waits for Claude Code to report a new session id (that id, not the pane text, decides the clear went through, so a failed submit check alone ends the run only when no id shows up), records it in lane-sessions (so a relaunch resumes the
+/// new session, not the huge old one), types the line that continues from the digest and logs a note. If the new id never shows up nothing more is sent, and the error names the command to run again.
+/// A /clear that already went through (queued by an earlier run, or landed during the wait) is not typed again.
 /// </summary>
 /// <param name="pane">Types into the lane's tmux session and checks the line was submitted.</param>
 /// <param name="sessions">The session the lane's Claude runs now.</param>
@@ -27,14 +28,22 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
     private const string WaitSeconds = "180";
     internal static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
 
+    internal const string TurnStep = $"wait up to {LaneTurn.LimitText} for a running turn to end (no key goes into a turn; an open dialog ends the run)";
+
     internal static IReadOnlyList<string> Steps(RecyclePlan plan) =>
     [
         $"check tmux session {plan.Session} is at least {PaneSubmitter.MinPaneWidth} columns wide",
-        $"type {ClearLine} + Enter into tmux session {plan.Session} (the new session id, not the pane text, decides the clear went through)",
-        $"wait up to {WaitSeconds} s for the lane's Claude to report a session id other than {plan.OldSession.Value} (~/.claude/sessions)",
+        TurnStep,
+        .. plan.AlreadyCleared ? [$"no {ClearLine}: the lane is already cleared (lane-sessions/{plan.Lane} holds the old id {plan.OldSession.Value})"] : ClearSteps(plan),
         $"record the new id in lane-sessions/{plan.Lane}",
         $"type \"{plan.ContinueLine}\" + Enter (and check it was submitted)",
         "log a note to the running log",
+    ];
+
+    private static string[] ClearSteps(RecyclePlan plan) =>
+    [
+        $"type {ClearLine} + Enter into tmux session {plan.Session} (the new session id, not the pane text, decides the clear went through)",
+        $"wait up to {WaitSeconds} s for the lane's Claude to report a session id other than {plan.OldSession.Value} (~/.claude/sessions)",
     ];
 
     internal async ValueTask<Result<LaneRecycleResponse>> Run(RecyclePlan plan, CancellationToken cancellationToken)
@@ -46,29 +55,24 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
             return narrow.Error;
         }
 
-        var cleared = await pane.Submit(plan.Session, ClearLine, cancellationToken, exact: true).ConfigureAwait(false);
-        if (cleared.IsError && !IsInputBoxMisread(cleared.Error))
+        var turn = await LaneTurn.End(plan, sessions, delay, clock, cancellationToken).ConfigureAwait(false);
+        if (turn.IsError)
         {
-            // A tmux failure or a vanished pane: nothing was typed, so there is no new id to wait for.
-            return cleared.Error;
+            return turn.Error;
         }
 
-        var fresh = await NewSession(plan, cancellationToken).ConfigureAwait(false);
+        // A live id that is not the old one is the new session: a /clear already went through (the guard saw it, or it landed during the wait), and typing it again would be a second clear.
+        var fresh = IsOld(plan, turn.Value) ? await Clear(plan, cancellationToken).ConfigureAwait(false) : Results.Success(turn.Value.Value);
         if (fresh.IsError)
         {
             return fresh.Error;
         }
 
-        if (fresh.Value is not { } newSession)
-        {
-            // The new session id decides whether /clear went through; a failed submit check only matters when no id shows up.
-            return cleared.IsError ? cleared.Error : TimedOut(plan);
-        }
-
+        var newSession = fresh.Value;
         var recorded = await files.RecordSession(plan.Lane, SessionId.From(newSession), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         if (recorded.IsError)
         {
-            return recorded.Error;
+            return recorded.Error with { Message = $"{recorded.Error.Message}; {StillOld(plan)}" };
         }
 
         // The id is recorded, so the recycle worked; a continue line the pane check misreads is a warning, not a failure.
@@ -76,6 +80,30 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
         var outcome = await Settle(plan, started, continued.IsError ? ContinueWarning(newSession) : null, cancellationToken).ConfigureAwait(false);
         return await LogRecycle(plan, newSession, outcome, cancellationToken).ConfigureAwait(false);
     }
+
+    private async ValueTask<Result<string>> Clear(RecyclePlan plan, CancellationToken cancellationToken)
+    {
+        var cleared = await pane.Submit(plan.Session, ClearLine, cancellationToken, exact: true).ConfigureAwait(false);
+        if (cleared.IsError && !IsInputBoxMisread(cleared.Error))
+        {
+            // A tmux failure or a vanished pane: nothing was typed, so there is no new id to wait for.
+            return cleared.Error;
+        }
+
+        if (await NewSession(plan, cancellationToken).ConfigureAwait(false) is { } newSession)
+        {
+            return newSession;
+        }
+
+        // The new session id decides whether /clear went through; a failed submit check only matters when no id shows up.
+        return cleared.IsError ? cleared.Error with { Message = $"{cleared.Error.Message}; {StillOld(plan)}" } : TimedOut(plan);
+    }
+
+    private static bool IsOld(RecyclePlan plan, SessionId id) => string.Equals(id.Value, plan.OldSession.Value, StringComparison.Ordinal);
+
+    // What lane-sessions holds after a give-up, and the one command that puts it right: run again, it records the live id and continues.
+    private static string StillOld(RecyclePlan plan) =>
+        $"lane-sessions/{plan.Lane} still holds {plan.OldSession.Value}, the old session once the {ClearLine} goes through: a relaunch of the lane would open it. Run it again: {plan.Command} (it records the lane's live session id and sends the continue line; a session that was used after the {ClearLine} is cleared again only with a digest written since it started)";
 
     private readonly record struct Outcome(string? ContinueWarning, string? SettleWarning, IReadOnlyList<string> Settled);
 
@@ -105,29 +133,31 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
     }
 
     private static Error TimedOut(RecyclePlan plan) =>
-        MetaErrors.RecycleTimedOut.With(
-            $"lane {plan.Lane} did not report a new session id within {WaitSeconds} s of /clear; nothing more was sent. Once it is up, send the line by hand: tmux -L {plan.Team} send-keys -t '={plan.Session}:' -l '{plan.ContinueLine}' && tmux -L {plan.Team} send-keys -t '={plan.Session}:' Enter");
+        MetaErrors.RecycleTimedOut.With($"lane {plan.Lane} did not report a new session id within {WaitSeconds} s of {ClearLine} (time in a running turn not counted); nothing more was sent. {StillOld(plan)}");
 
-    // Polls the lane's Claude until it reports a session id other than the old one; null when the time runs out.
-    private async ValueTask<Result<string?>> NewSession(RecyclePlan plan, CancellationToken cancellationToken)
+    // Polls the lane's Claude until it reports a session id other than the old one; null when the time runs out. A turn that started under the /clear
+    // holds it in Claude Code's queue, so the time starts again while one may run (a read that fails can't rule one out), for at most LaneTurn.Limit.
+    private async ValueTask<string?> NewSession(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + Wait;
+        var last = clock.GetUtcNow() + LaneTurn.Limit;
         while (true)
         {
-            var found = await sessions.Current(plan.Session, cancellationToken).ConfigureAwait(false);
-            if (found.IsError)
+            var read = await sessions.Read(plan.Session, cancellationToken).ConfigureAwait(false);
+            if (read.IsSuccess && read.Value is { } claude && !IsOld(plan, claude.Session))
             {
-                return found.Error;
+                return claude.Session.Value;
             }
 
-            if (found.Value is { } current && !string.Equals(current.Value, plan.OldSession.Value, StringComparison.Ordinal))
+            var now = clock.GetUtcNow();
+            if (LaneTurn.MayRun(read) && now < last)
             {
-                return current.Value;
+                deadline = now + Wait;
             }
 
-            if (clock.GetUtcNow() >= deadline)
+            if (now >= deadline)
             {
-                return Results.Success<string?>(value: null);
+                return null;
             }
 
             await delay.Wait(Poll, cancellationToken).ConfigureAwait(false);

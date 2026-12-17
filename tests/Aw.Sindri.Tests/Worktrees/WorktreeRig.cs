@@ -8,6 +8,7 @@ using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Features.RemoveWorktree;
 using Aw.Sindri.Features.SweepWorktrees;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
@@ -91,7 +92,7 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates), Sessions, NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+        new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path)), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _worktrees, _registry, Inspector, Tracking).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);

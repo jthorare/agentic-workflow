@@ -67,6 +67,9 @@ public sealed class GoldenHost : IAsyncDisposable
     /// <summary>The temp home (normalized to '&lt;home&gt;' in the goldens).</summary>
     public string Home { get; }
 
+    /// <summary>The self-heal drafts folder the host reads, inside its home: never the box's own '$AW_STATE_DIR/self-heal/drafts', whose drafts would show in every status golden (#5152).</summary>
+    public string SelfHealDrafts => Path.Combine(Home, "state", "self-heal", "drafts");
+
     /// <summary>A client on the host's loopback address.</summary>
     public HttpClient Http { get; private set; } = new();
 
@@ -186,6 +189,7 @@ public sealed class GoldenHost : IAsyncDisposable
         {
             // why: the dense leg of a context query embeds the query through Ollama on 127.0.0.1:11434; a box without it reports 'records-dense' degraded (CI), a box with it does not, so every golden would depend on the machine; a test that needs the model down sets Failure on a fake of its own in 'extra'
             _ = services.Replace(ServiceDescriptor.Singleton<Context.Core.Vectors.IQueryEmbedder>(new Context.Testing.Vectors.FakeQueryEmbedder()));
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Health.ISelfHealDrafts>(new Infrastructure.Health.FileSelfHealDrafts(SelfHealDrafts)));
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));
             _ = services.Replace(ServiceDescriptor.Singleton<IProcessProbe>(new FakeProcessProbe(Pid)));
