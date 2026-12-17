@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
+             xmlns:lin="using:Aw.Sindri.Ui.Views.Linear"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearWorkView"
              x:DataType="lvm:LinearWorkViewModel">
   <!-- The Work page's Linear view (Linear hub spec §3): the since-you-looked strip as a band above the filter bar (owner's pick), the filter bar, the feed's
@@ -21,6 +22,20 @@
     </Style>
     <Style Selector="Border.badge.urgent TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    </Style>
+    <!-- #5228: a since-you-looked group's header on the panel's ground at rest, lifted (Surface2, as a selected row) while it is pinned over its rows;
+         what Mark all seen covers shows only then. -->
+    <Style Selector="Border.since-head">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    </Style>
+    <Style Selector="Border.since-head.pinned">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    </Style>
+    <Style Selector="Border.since-head TextBlock.since-covers">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.since-head.pinned TextBlock.since-covers">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
   </UserControl.Styles>
   <StackPanel Spacing="{StaticResource Size.PanelGap}">
@@ -55,13 +70,20 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="lvm:LinearSinceGroupViewModel">
               <StackPanel>
-                <Border x:Name="LinearSinceGroupHeader" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="24,4" MinHeight="{StaticResource Row.Height.Default}">
-                  <Grid ColumnDefinitions="*,Auto">
+                <!-- #5228: the header stays at the top of the page's viewport while its rows scroll under it (LinearWorkView.Pinned.cs moves it with a render transform),
+                     so it draws above the rows on its own ground. Pinned, it also says what Mark all seen covers: the card's action is out of view by then. -->
+                <Border x:Name="LinearSinceGroupHeader" Classes="since-head" ZIndex="1" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="24,4" MinHeight="{StaticResource Row.Height.Default}">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                      <TextBlock Classes="body-strong" Text="{Binding Heading}" />
-                      <TextBlock Classes="caption subtle" Text="{Binding Count}" />
+                      <TextBlock x:Name="LinearSinceGroupHeading" Classes="body-strong" Text="{Binding Heading}" />
+                      <StackPanel Orientation="Horizontal" Spacing="4" AutomationProperties.Name="{Binding CountName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                        <TextBlock x:Name="LinearSinceGroupCount" Classes="caption subtle" Text="{Binding Count}" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="LinearSinceGroupOf" Classes="caption subtle" Text="{Binding Of}" IsVisible="{Binding Of, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.AccessibilityView="Raw" />
+                      </StackPanel>
                     </StackPanel>
-                    <Button x:Name="LinearSinceGroupToggle" Grid.Column="1" MinHeight="0" Padding="8,2" VerticalAlignment="Center" IsVisible="{Binding HasMore}" Content="{Binding ToggleText}" Click="OnToggleGroup" AutomationProperties.Name="{Binding ToggleText}" />
+                    <TextBlock x:Name="LinearSinceGroupCovers" Grid.Column="1" Classes="caption subtle since-covers" Text="{Binding Covers}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Margin="12,0" AutomationProperties.Name="{Binding Covers}" />
+                    <Button x:Name="LinearSinceGroupToggle" Grid.Column="2" MinHeight="0" Padding="8,2" VerticalAlignment="Center" IsVisible="{Binding HasMore}" Content="{Binding ToggleText}" Click="OnToggleGroup" AutomationProperties.Name="{Binding ToggleText}" />
                   </Grid>
                 </Border>
                 <ItemsControl ItemsSource="{Binding ShownRows}">
@@ -70,26 +92,39 @@
                       <Border x:Name="LinearSinceRowFrame" Classes="item-row clickable">
                         <Button x:Name="LinearSinceRowOpen" Classes="row-title" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ClipToBounds="True"
                                 Click="OnOpenStripRow" AutomationProperties.Name="{Binding Name}">
-                          <Grid ColumnDefinitions="*,168,72,132,24,64" Margin="0,8">
-                            <StackPanel Spacing="4" VerticalAlignment="Center">
-                              <TextBlock x:Name="LinearSinceRowTitle" Classes="body-strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                              <TextBlock Classes="caption subtle" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                            </StackPanel>
-                            <Border x:Name="LinearSinceRowState" Grid.Column="1" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="160" IsVisible="{Binding HasStateChip}">
-                              <TextBlock Classes="caption" Text="{Binding StateChip}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <Border x:Name="LinearSinceRowPriority" Grid.Column="2" Classes="badge" Classes.urgent="{Binding IsUrgent}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasPriorityChip}">
-                              <TextBlock Classes="caption" Text="{Binding PriorityChip}" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <Border x:Name="LinearSinceRowProject" Grid.Column="3" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="124" IsVisible="{Binding HasProject}">
-                              <TextBlock Classes="caption" Text="{Binding Project}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <Border x:Name="LinearSinceRowAvatar" Grid.Column="4" Classes="avatar" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasInitials}">
-                              <TextBlock Classes="caption" Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                            </Border>
-                            <TextBlock x:Name="LinearSinceRowTime" Grid.Column="5" Classes="caption subtle" Text="{Binding TimeText}" TextAlignment="Right" VerticalAlignment="Center"
+                          <!-- #5228: one line at desktop widths: key, title, then the facts (state, note, time, priority, project, assignee) right after the title column.
+                               Each fact sits in a slot of fixed width, and a slot shows by the group's answer (Columns), not the row's: rows of a group line up, and a fact
+                               no shown row has gives its room back. SinceRowPanel puts the facts under the title when the title would get under Row.Col.TitleMin. -->
+                          <lin:SinceRowPanel x:Name="LinearSinceRowLine" Margin="0,4" TitleMinWidth="{StaticResource Row.Col.TitleMin}" TitleMaxWidth="560" LineSpacing="{StaticResource Space.XXS}">
+                            <TextBlock x:Name="LinearSinceRowKey" Classes="mono subtle" Width="{StaticResource Row.Col.Fact}" Margin="0,0,8,0" Text="{Binding Key}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                        AutomationProperties.AccessibilityView="Raw" />
-                          </Grid>
+                            <TextBlock x:Name="LinearSinceRowTitle" Classes="body-strong" Margin="0,0,12,0" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                            <WrapPanel x:Name="LinearSinceRowFacts" Orientation="Horizontal" VerticalAlignment="Center">
+                              <Panel Width="168" VerticalAlignment="Center" IsVisible="{Binding Columns.State}">
+                                <Border x:Name="LinearSinceRowState" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="160" IsVisible="{Binding HasStateChip}">
+                                  <TextBlock Classes="caption" Text="{Binding StateChip}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                              </Panel>
+                              <TextBlock x:Name="LinearSinceRowNote" Classes="caption subtle" Width="{StaticResource Row.Col.FactWide}" Margin="0,0,8,0" Text="{Binding Note}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                         IsVisible="{Binding Columns.Note}" AutomationProperties.AccessibilityView="Raw" />
+                              <TextBlock x:Name="LinearSinceRowTime" Classes="caption subtle" Width="64" Text="{Binding TimeText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                              <Panel Width="72" VerticalAlignment="Center" IsVisible="{Binding Columns.Priority}">
+                                <Border x:Name="LinearSinceRowPriority" Classes="badge" Classes.urgent="{Binding IsUrgent}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding HasPriorityChip}">
+                                  <TextBlock Classes="caption" Text="{Binding PriorityChip}" AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                              </Panel>
+                              <Panel Width="132" VerticalAlignment="Center" IsVisible="{Binding Columns.Project}">
+                                <Border x:Name="LinearSinceRowProject" Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="124" IsVisible="{Binding HasProject}">
+                                  <TextBlock Classes="caption" Text="{Binding Project}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                              </Panel>
+                              <Panel Width="24" VerticalAlignment="Center" IsVisible="{Binding Columns.Assignee}">
+                                <Border x:Name="LinearSinceRowAvatar" Classes="avatar" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding HasInitials}">
+                                  <TextBlock Classes="caption" Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                              </Panel>
+                            </WrapPanel>
+                          </lin:SinceRowPanel>
                         </Button>
                       </Border>
                     </DataTemplate>

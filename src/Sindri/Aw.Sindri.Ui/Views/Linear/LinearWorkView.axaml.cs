@@ -62,8 +62,13 @@ internal sealed partial class LinearWorkView : UserControl
 
     private void OnToggleGroup(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: LinearSinceGroupViewModel group })
+        if (sender is Control { DataContext: LinearSinceGroupViewModel group } toggle)
         {
+            if (group.IsExpanded)
+            {
+                RevealGroupTop(toggle);   // Show fewer on a header pinned mid-list: back to the group's top before it folds
+            }
+
             group.Toggle();
         }
     }
