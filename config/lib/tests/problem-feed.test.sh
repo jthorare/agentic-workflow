@@ -52,7 +52,7 @@ check "6 parallel writers all land (the lock holds)" "$(jq -r '.problems.k.failu
 update other s-2 "$ADD"
 check "each producer has its own folder and policy" "$(jq -r '.policy' "$AW_STATE_DIR/problem-feed/other/s-2.json" 2> /dev/null)" "other/1"
 update demo '../evil' "$ADD"; RC=$?
-check "a session id that names a path is refused and writes nothing" "$RC:$(ls "$AW_STATE_DIR/problem-feed" | paste -sd' ')" "1:demo other"
+check "a session id that names a path is refused and writes nothing" "$RC:$(ls "$AW_STATE_DIR/problem-feed" | paste -sd' ' -)" "1:demo other"
 
 # The sweep: turn-origin removes feed files older than 24 h and keeps newer ones.
 OLD="$AW_STATE_DIR/problem-feed/demo/s-old.json"; echo '{}' > "$OLD"
