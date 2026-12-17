@@ -6,6 +6,13 @@ namespace Aw.Forge.Infrastructure.GitHub;
 
 internal sealed partial class GitHubForge
 {
-    public ValueTask<Result<PullObservation>> Observe(ForgeRef pull, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("red: strict observation");
+    public async ValueTask<Result<PullObservation>> Observe(ForgeRef pull, CancellationToken cancellationToken)
+    {
+        if (_api.Guard(pull.Host) is { } refused)
+        {
+            return refused;
+        }
+
+        return await new GitHubObservation(_api, pull, _clock).Run(cancellationToken).ConfigureAwait(false);
+    }
 }

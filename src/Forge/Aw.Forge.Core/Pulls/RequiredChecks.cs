@@ -14,6 +14,11 @@ public sealed record RequiredChecks(bool Known, IReadOnlyList<RequiredContext> C
     /// </summary>
     /// <param name="checks">The checks on the head.</param>
     /// <returns>The unmatched contexts, in policy order.</returns>
-    public IReadOnlyList<RequiredContext> Unmatched(IReadOnlyList<ObservedCheck> checks) =>
-        throw new NotSupportedException("red: required context matching");
+    public IReadOnlyList<RequiredContext> Unmatched(IReadOnlyList<ObservedCheck> checks)
+    {
+        ArgumentNullException.ThrowIfNull(checks);
+        return [.. Contexts.Where(required => !checks.Any(check =>
+            string.Equals(check.Name, required.Context, StringComparison.Ordinal)
+            && (required.AppId is null || check.AppId == required.AppId)))];
+    }
 }
