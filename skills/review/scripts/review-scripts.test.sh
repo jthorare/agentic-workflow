@@ -176,6 +176,9 @@ exec "$REAL_AWK" "${args[@]}"
 SH
 chmod +x "$G/gawk-v/awk"
 if [ "$(PATH="$G/gawk-v:$PATH" awk -v re='a\.b' 'BEGIN { print re }')" = "a.b" ]; then ok; else bad "the gawk stand-in keeps the backslash of a -v value"; fi
+# Every escape gawk doesn't know, not only `\.` (#5393). A `\\` stays an escaped backslash, and so does what follows it.
+got="$(PATH="$G/gawk-v:$PATH" awk -v re='\(\w\$\-\[\/\y|\\.|\\\.' 'BEGIN { print re }')"
+if [ "$got" = '(w$-[/y|\.|\.' ]; then ok; else bad "the gawk stand-in drops the backslash of every unknown escape, got: $got"; fi
 while IFS='|' read -r path want; do
   printf '1\t0\t%s\n' "$path" > "$G/esc.stat"
   printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -0,0 +1 @@\n+password = read()\n' "$path" "$path" "$path" "$path" > "$G/esc.patch"
