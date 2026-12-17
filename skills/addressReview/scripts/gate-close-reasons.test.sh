@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# More rows for skills/addressReview/scripts/gate-close.sh, beside gate-close.test.sh: which reasons count as a
+# deferral, that an answer never closes a gate item, and the edges of the evidence and baseline checks.
+# A reason wrongly read as a deferral keeps the item open on every run (#5269), so the honest ones are pinned here.
+# Files live under one temp dir, removed on exit. No network, no git, no gh.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+G="$HERE/gate-close.sh"
+T="$(mktemp -d "${TMPDIR:-/tmp}/aw-gate-close-reasons.XXXXXX")"
+trap 'rm -r -f -- "$T"' EXIT
+
+fails=0 passes=0
+ok() { passes=$((passes + 1)); }
+bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
+expect() { # name, output, wanted line
+  if printf '%s\n' "$2" | grep -qx -- "$3"; then ok; else bad "$1: wanted line '$3' in:"; printf '%s\n' "$2" | sed 's/^/    /'; fi
+}
+gate() { bash "$G" "$@" 2>&1 || true; }
+closes() { # status, reason
+  expect "$1 closes on: $2" "$(gate --gate performance --status "$1" --reason "$2")" "decision=close"
+}
+stays_open() { # status, reason
+  expect "$1 stays open on: $2" "$(gate --gate performance --status "$1" --reason "$2")" "decision=open"
+}
+
+# --- honest reasons that hold a deferral word ----------------------------------------------------------------------
+closes rejected "no follow-up needed: the query is gone (src/db/tx.js:41 deleted)"
+closes rejected "No follow-up issue is needed, src/Cli/Program.cs:12 runs once per start"
+closes rejected "needs no follow up: git grep -n nestedTx found no caller"
+closes n/a "nothing to monitor: the diff renames a log field at src/log.js:9"
+closes n/a "the monitor command at src/Cli/Monitor.cs:30 is run by hand, not a hot path"
+closes rejected "the plan is the same as before the change: EXPLAIN QUERY PLAN prints SEARCH events USING INDEX for both"
+closes rejected "src/watch/follow.js:12 follows up to 3 redirects, no query runs there"
+
+# --- deferrals ------------------------------------------------------------------------------------------------------
+stays_open rejected "Will monitor in production"
+stays_open rejected "we'll monitor p95 after the release"
+stays_open rejected "we will watch the dashboard"
+stays_open rejected "to be done in a follow-up"
+stays_open rejected "left for a later follow up"
+stays_open rejected "tracked as a Follow-Up PR"
+stays_open rejected "follow-up issue filed"
+stays_open n/a "follow-up"
+stays_open rejected "Same as before."
+stays_open rejected "same as before, no change in behaviour"
+stays_open n/a "we will monitor"
+
+# --- an answer never closes a gate item ----------------------------------------------------------------------------
+E="$T/412-evidence"
+mkdir -p "$E"
+printf '$ sqlite3 ledger.db "EXPLAIN QUERY PLAN SELECT ..."\nSEARCH events USING INDEX ix_events_item\n' > "$E/item.md"
+printf 'Source: Local\ncommand: sqlite3 ledger.db "EXPLAIN QUERY PLAN SELECT ..."\nSCAN events\n' > "$E/item-baseline.md"
+o="$(gate --gate proof --status answered --reason "the detector ran, see the PR body" --evidence "$E/item.md")"
+expect "answered with an evidence file stays open" "$o" "decision=open"
+o="$(gate --gate sprawl --status answered)"
+expect "answered with nothing stays open" "$o" "decision=open"
+
+# --- evidence and baseline edges -----------------------------------------------------------------------------------
+o="$(gate --gate performance --status fixed --evidence "$E/item.md" --baseline "$E/item-baseline.md")"
+expect "a source line in another letter case counts" "$o" "baseline=local"
+expect "a closed fix names its outcome" "$o" "outcome=fixed"
+o="$(gate --gate proof --status fixed --evidence "$E/item-baseline.md")"
+expect "a -baseline.md evidence path stays open with no --baseline given" "$o" "decision=open"
+o="$(gate --gate proof --status fixed --evidence "$E")"
+expect "a directory as evidence stays open" "$o" "decision=open"
+o="$(gate --gate proof --status fixed --evidence "$E/item.md")"
+expect "a proof fix needs no baseline" "$o" "decision=close"
+if printf '%s\n' "$o" | grep -q '^baseline='; then bad "a proof fix prints no baseline line"; else ok; fi
+: > "$E/empty-baseline.md"
+o="$(gate --gate performance --status fixed --evidence "$E/item.md" --baseline "$E/empty-baseline.md")"
+expect "an empty baseline file stays open" "$o" "decision=open"
+o="$(gate --gate regression --status rejected --reason "old and new print the same 3 rows: diff out-old.txt out-new.txt is empty" --evidence "$E/never-written.md")"
+expect "a rejection closes even when it names a missing evidence file" "$o" "decision=close"
+rc=0; bash "$G" --gate proof > /dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "a missing --status is exit 2, got $rc"; fi
+rc=0; bash "$G" --gate proof --status > /dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "a flag with no value is exit 2, got $rc"; fi
+
+echo "gate-close-reasons: $passes passed, $fails failed"
+[ "$fails" -eq 0 ]

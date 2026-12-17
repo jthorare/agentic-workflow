@@ -9,12 +9,20 @@
 #   --evidence   the result's `evidence` path: the file the implementer wrote, <evidence dir>/<id>.md
 #   --baseline   the performance baseline the orchestrator wrote, <evidence dir>/<id>-baseline.md
 #
-# Prints `decision=close` or `decision=open`, then `reason=<one line>`.
-# Exit: 0 a decision was printed, 2 usage. Bash 3.2 safe; reads the two files, writes nothing.
+# The rule (issues #5268, #5269, #5270):
+#   unresolved, answered   stay open: a gate item is closed by evidence or by a reason, never by a reply alone.
+#   rejected, n/a          close on a reason that is not blank and does not defer the work. No file is needed.
+#   fixed                  closes on the implementer's own evidence file: it exists, is not empty and is not the
+#                          baseline file. On the performance gate the baseline file must also exist, not be empty
+#                          and hold a `source: production` or `source: local` line.
 #
-# STUB (issues #5268, #5269, #5270): this is the rule SKILL.md Step 7 states today, unchanged: an item with a file at
-# its evidence path closes, an item without one stays open, whatever was reported. The reason and the baseline are
-# not read yet.
+# A deferral is a reason that puts the work off: "will monitor", "in a follow-up", "follow-up PR", "same as before".
+# The match is narrow on purpose: "no follow-up needed: the query is gone" is a reason, not a deferral, and a
+# reason wrongly refused keeps the item open on every run.
+#
+# Prints `decision=close` or `decision=open`; on a close `outcome=fixed|rejected|n/a`, and for a performance fix
+# `baseline=production|local`; then `reason=<one line>`.
+# Exit: 0 a decision was printed, 2 usage. Bash 3.2 safe; reads the two files, writes nothing.
 set -u
 
 usage() {
@@ -45,13 +53,62 @@ case "$status" in
   *) usage ;;
 esac
 
-decide() { # decision, reason
-  printf 'decision=%s\nreason=%s\n' "$1" "$2"
+stay_open() { # reason
+  printf 'decision=open\nreason=%s\n' "$1"
+  exit 0
+}
+close() { # outcome, reason, [baseline source]
+  printf 'decision=close\noutcome=%s\n' "$1"
+  [ -n "${3:-}" ] && printf 'baseline=%s\n' "$3"
+  printf 'reason=%s\n' "$2"
   exit 0
 }
 
-[ "$status" = unresolved ] && decide open "the implementer reported the item unresolved"
-if [ -n "$evidence" ] && [ -f "$evidence" ]; then
-  decide close "an evidence file is at $evidence"
+# 0 when the reason puts the work off. A negated mention ("no follow-up needed") is taken out first.
+defers() {
+  local text
+  text="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr '\n\t' '  ' |
+    sed -E 's/(^|[^a-z])(no|not a|without a|without any|needs no|need no) follow[- ]?ups?/\1/g')"
+  printf '%s\n' "$text" | grep -Eq \
+    -e "(^|[^a-z])(will|we'll|we will|i'll|i will) (monitor|watch)([^a-z]|\$)" \
+    -e '(^|[^a-z])(in|as|for|to) (a|the|another|some) (later |separate )?follow[- ]?up([^a-z]|$)' \
+    -e '(^|[^a-z])follow[- ]?up (pr|issue|ticket|change|commit|later)([^a-z]|$)' \
+    -e '^ *(follow[- ]?up|same as before)[ .!]*$' \
+    -e '^ *same as before([^a-z]|$)'
+}
+
+blank() { [ -z "$(printf '%s' "$1" | tr -d '[:space:]')" ]; }
+
+if [ "$status" = unresolved ]; then stay_open "the implementer reported the item unresolved"; fi
+if [ "$status" = answered ]; then stay_open "a gate item is not closed by an answer: it needs evidence, a rejection with a reason or n/a with a reason"; fi
+
+if [ "$status" = rejected ] || [ "$status" = n/a ]; then
+  if blank "$reason"; then stay_open "$status needs a reason a reader can check"; fi
+  if defers "$reason"; then stay_open "the reason defers the work instead of closing the gate"; fi
+  close "$status" "$status with a reason"
 fi
-decide open "no evidence file at the item's path"
+
+# fixed
+if [ -z "$evidence" ]; then stay_open "fixed without an evidence path"; fi
+is_baseline=0
+if [ -n "$baseline" ]; then
+  if [ "$evidence" = "$baseline" ]; then is_baseline=1; fi
+  if [ -e "$evidence" ] && [ -e "$baseline" ] && [ "$evidence" -ef "$baseline" ]; then is_baseline=1; fi
+fi
+case "$evidence" in
+  *-baseline.md) is_baseline=1 ;;
+esac
+if [ "$is_baseline" -eq 1 ]; then stay_open "the evidence path is the baseline file, not the implementer's output"; fi
+if [ ! -f "$evidence" ]; then stay_open "no evidence file at $evidence"; fi
+if [ ! -s "$evidence" ]; then stay_open "the evidence file at $evidence is empty"; fi
+
+if [ "$gate" != performance ]; then close fixed "evidence at $evidence"; fi
+
+if [ -z "$baseline" ] || [ ! -f "$baseline" ]; then stay_open "performance fixed without a baseline file"; fi
+if [ ! -s "$baseline" ]; then stay_open "the baseline file at $baseline is empty"; fi
+src="$(sed -n 's/^[Ss]ource:[[:space:]]*//p' "$baseline" | sed -n 1p | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+if [ "$src" = production ] || [ "$src" = local ]; then
+  close fixed "evidence at $evidence, $src baseline at $baseline" "$src"
+fi
+if [ -z "$src" ]; then stay_open "the baseline names no source: its first lines need 'source: production' or 'source: local'"; fi
+stay_open "a baseline with source '$src' does not count: only production or local"
