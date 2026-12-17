@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","session_id":"selftest"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"CURSOR=\"$(jq -r '.human_comments_fetched_at // empty' \"$AW_DIR/reviews/77.json\" 2>/dev/null)\"; gh api repos/acme-kitchen/pantry-api/issues/77/comments --paginate > \"$AW_DIR/reviews/77-comments.json\""}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"/w/.aw-state/w/reviews/77-worklist.json","content":"[]"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"/w/.aw-state/w/reviews/77-triage.json","content":"[]"}}]}}

@@ -86,6 +86,15 @@ public sealed class WorktreeRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_kept_detached_worktree_names_the_done_sweep_with_its_own_path()
+    {
+        var verdict = Judge(new WorktreeFacts { Path = "/wt/check-tree" });
+
+        Assert.Equal(WorktreeDecision.Kept, verdict.Decision);
+        Assert.Contains("detached, not a gate tree: the owning lane runs worktree-sweep --path /wt/check-tree --done", verdict.Reasons, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_detached_worktree_marked_done_is_judged_by_the_other_rules()
     {
         var done = new WorktreeFacts { Path = "/wt/detached", Done = true };

@@ -9,7 +9,7 @@ namespace Aw.Sindri.Tests.Worktrees;
 
 /// <summary>
 /// The host's commit against a real repo whose own config tries to run code: a hook, an fsmonitor and a clean filter all write a marker file when they run, and none may. A symlinked worktree
-/// or a path through a symlink is refused, and the message reaches git on stdin, so text like '--amend' is only text.
+/// or a path through a symlink is refused (a path with a filter attribute too: HostGitCommitFilterTests). The message reaches git on stdin, so text like '--amend' is only text.
 /// </summary>
 [Lane(TestLane.Integration)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -48,14 +48,14 @@ public sealed class HostGitCommitTests : IAsyncLifetime
     [Fact]
     public async Task It_commits_the_named_paths_and_runs_nothing_the_repo_configures()
     {
-        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "a.txt"), "hello\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "a.md"), "hello\n", Token);
         await File.WriteAllTextAsync(Path.Combine(_repo.Path, "other.txt"), "left out\n", Token);
 
-        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: add a\n\n--amend is only text here", ["a.txt"]), Token);
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: add a\n\n--amend is only text here", ["a.md"]), Token);
 
         Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
         Assert.Equal(made.Value, await _repo.Git("rev-parse", "HEAD"));
-        Assert.Equal("a.txt", await _repo.Git("show", "--name-only", "--format=", "HEAD"));
+        Assert.Equal("a.md", await _repo.Git("show", "--name-only", "--format=", "HEAD"));
         Assert.Equal(2, int.Parse(await _repo.Git("rev-list", "--count", "HEAD"), System.Globalization.CultureInfo.InvariantCulture));   // a new commit, not an amended one
         Assert.Contains("--amend is only text here", await _repo.Git("log", "-1", "--format=%B"), StringComparison.Ordinal);
         Assert.False(File.Exists(_marker), "a hook, the fsmonitor or a filter of the repo ran on the host");
@@ -96,6 +96,14 @@ public sealed class HostGitCommitTests : IAsyncLifetime
         var made = await _commit.Commit(new HostGitCommitRequest(sub, "fix", ["a.txt"]), Token);
 
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, made.Error.Code);
+    }
+
+    [Fact]
+    public void Only_a_set_filter_attribute_counts_as_filtered()
+    {
+        var filtered = HostGitCommit.FilteredPaths("a b.bin\0filter\0lfs\0readme.md\0filter\0unspecified\0plain.bin\0filter\0unset\0c.key\0filter\0set\0").ToList();
+
+        Assert.Equal(new[] { ("a b.bin", "lfs"), ("c.key", "set") }, filtered);
     }
 
     [Fact]

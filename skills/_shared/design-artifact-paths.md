@@ -42,10 +42,13 @@ Legacy baselines `mockup-<screen>.png` / `mockup-ios.png` are still globbed by v
 
 ```json
 { "schema": "comparison-report/v1", "run_id": "...",
+  "pr": 12, "branch": "<head branch>", "head": "<full sha>",
   "screens": [ { "screen": "...", "viewport": "...", "baseline": "...", "capture": "...",
                  "diff_image": "...", "diff_pct": 0.0, "verdict": "PASS|WARN|FAIL" } ],
   "overall": { "max_diff_pct": 0.0, "verdict": "PASS|WARN|FAIL" } }
 ```
+
+`pr`, `branch` and `head` come from `evidence-select.sh stamp` and say which PR the run proves (`evidence-pack.md`, "The pack of a PR"); a report without them belongs to no PR.
 
 `diff_pct` is bound to the numeric diff-percentage field of the `mcp: design-comparison/compare_design` response. CD11 thresholds: `≤2%` PASS, `2–10%` WARN, `>10%` FAIL. design-implement completion gate: PASS or WARN (≤10%); FAIL ⇒ `[BLOCKED]`.
 

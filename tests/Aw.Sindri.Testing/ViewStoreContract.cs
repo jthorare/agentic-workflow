@@ -384,7 +384,7 @@ public abstract class ViewStoreContract
         {
             ViewNames.BoardCards => (await reader.Where<BoardCardRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
             ViewNames.SessionLinks => (await reader.Where<SessionLinkRow>(view, column, value, Token)).Value.Select(static r => r.Session.Value),
-            _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Id.Value),
+            _ => (await reader.Where<WorktreeRow>(view, column, value, Token)).Value.Select(static r => r.Path["/w/".Length..]),   // the id is A.Worktree(name); the path keeps the name
         };
     }
 
@@ -408,8 +408,8 @@ public abstract class ViewStoreContract
         (ViewNames.BoardCards, "miss", new BoardCardRow(BoardCardId.From("miss"), BoardId.From("miss-board"), "Todo", "t", "ENG-2", "miss/repo#2", HandsOff: false, 1, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "hit", new SessionLinkRow(SessionId.From("hit"), _hitProject, HitIssue, HitPr, Card: null, KnownInstants.Epoch)),
         (ViewNames.SessionLinks, "miss", new SessionLinkRow(SessionId.From("miss"), ProjectId: null, "ENG-2", "miss/repo#2", Card: null, KnownInstants.Epoch)),
-        (ViewNames.Worktrees, "hit", new WorktreeRow(WorktreeId.From("hit"), HitRepo, "/w/hit", "b", Session: null, Card: null, HitPr, Reclaimable: true, KnownInstants.Epoch)),
-        (ViewNames.Worktrees, "miss", new WorktreeRow(WorktreeId.From("miss"), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
+        (ViewNames.Worktrees, "hit", new WorktreeRow(A.Worktree("hit"), HitRepo, "/w/hit", "b", Session: null, Card: null, HitPr, Reclaimable: true, KnownInstants.Epoch)),
+        (ViewNames.Worktrees, "miss", new WorktreeRow(A.Worktree("miss"), "miss-repo", "/w/miss", "b", Session: null, Card: null, "miss/repo#2", Reclaimable: false, KnownInstants.Epoch)),
         ];
 
         public IReadOnlyList<string> Views => [ViewNames.Requests, ViewNames.Decisions, ViewNames.NeedsYou, ViewNames.Items, ViewNames.HomeRows, ViewNames.HomeLinks, ViewNames.BoardCards, ViewNames.SessionLinks, ViewNames.Worktrees];

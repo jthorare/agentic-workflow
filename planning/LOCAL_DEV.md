@@ -37,7 +37,7 @@ The setup script performs the following (per-provider steps live in `providers/<
 
 ### 3. MCP Servers
 
-`setup.sh` registers `serena` and, on macOS, `xcodebuildmcp` with every selected provider, and removes old `agentic-bridge`, `headroom` and `prism-mcp` registrations on re-run. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+`setup.sh` registers `serena` with every selected provider (`--with-ios` adds `xcodebuildmcp` on macOS, and a run without it removes that registration), and removes old `agentic-bridge`, `headroom` and `prism-mcp` registrations on re-run. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ## Running Tests
 

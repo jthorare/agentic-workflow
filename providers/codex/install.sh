@@ -37,6 +37,25 @@ codex_register_mcp() {
   aw_mcp_retire_cli "Codex" codex_mcp_present codex_mcp_remove
 }
 
+# Stock Codex plugins with no use in a coding session (#4940), each loaded into every session from the
+# openai-curated-remote cache. `./setup.sh --prune-plugins` removes their cache directories, by these exact names only;
+# every other plugin (warp and the user's own) stays.
+AW_CODEX_PLUGINS_PRUNE="work-pets sites pages openai-templates plugin-management visualize"
+
+codex_prune_plugins() {
+  [ "${AW_PRUNE_PLUGINS:-0}" = "1" ] || return 0
+  local root="$CODEX_HOME_DIR/plugins/cache/openai-curated-remote" config="$CODEX_HOME_DIR/config.toml" n
+  echo ""
+  echo "Pruning unused Codex plugins ($root)..."
+  for n in $AW_CODEX_PLUGINS_PRUNE; do
+    aw_prune_plugin_dir "$root/$n" "plugin $n"
+    # Codex fetches a plugin again while config.toml turns it on; that file is the user's, so it is only named.
+    if [ -f "$config" ] && grep -qE "^\\[plugins\\.\"$n@" "$config"; then
+      echo "  note: $config still has a [plugins.\"$n@...\"] table; turn the plugin off in codex (/plugins) so it stays gone"
+    fi
+  done
+}
+
 codex_install_hooks() {
   local hooks_script="$TOOLKIT_DIR/providers/codex/install-hooks.sh"
   echo ""
@@ -63,7 +82,7 @@ codex_install_agents() {
   echo "  codex: lean agent types → $(codex_agents_dir) (manifest: $manifest)"
 }
 
-codex_install_voice() { aw_retire_prism_block "$CODEX_HOME_DIR/AGENTS.md"; aw_install_voice "$CODEX_HOME_DIR/AGENTS.md"; }
+codex_install_voice() { aw_retire_prism_block "$CODEX_HOME_DIR/AGENTS.md"; aw_install_voice "$CODEX_HOME_DIR/AGENTS.md"; aw_install_worktree_rule "$CODEX_HOME_DIR/AGENTS.md"; }
 
 codex_install() {
   echo ""
@@ -73,4 +92,5 @@ codex_install() {
   codex_install_voice
   aw_install_levers codex
   codex_register_mcp
+  codex_prune_plugins
 }

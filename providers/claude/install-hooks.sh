@@ -53,14 +53,15 @@ fi
 
 if [ "$UNINSTALL" = 1 ]; then
   # Remove exactly the entries this installer writes (the canonical Bash
-  # safety group and the git-context/prism-context SessionStart commands).
+  # safety group, the EnterWorktree|Agent worktree guard and the
+  # git-context/prism-context SessionStart commands).
   # Script files in ~/.claude/hooks/ are left in place: lever installers
   # reference the same copies.
   if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
     jq --arg re "$HOOKS_PATH_RE" '
       def ours: test("/" + $re + "/(block-destructive|block-push-main|block-worktree-add|detect-secrets|rtk-rewrite|git-context|prism-context)\\.sh$");
       if .hooks then
-        .hooks.PreToolUse = [ .hooks.PreToolUse[]? | select((.matcher == "Bash" and ([.hooks[]? | (.command // "") | ours] | all)) | not) ]
+        .hooks.PreToolUse = [ .hooks.PreToolUse[]? | select(((.matcher == "Bash" or .matcher == "EnterWorktree|Agent") and ([.hooks[]? | (.command // "") | ours] | all)) | not) ]
         | .hooks.SessionStart = [ .hooks.SessionStart[]? | .hooks = [ .hooks[]? | select((.command // "") | ours | not) ] | select(.hooks | length > 0) ]
         | if (.hooks.PreToolUse | length) == 0 then .hooks |= del(.PreToolUse) else . end
         | if (.hooks.SessionStart | length) == 0 then .hooks |= del(.SessionStart) else . end
@@ -106,11 +107,14 @@ printf '%s\n' "${hooks_version:-unknown}" > "$HOOKS_DIR/lib/VERSION"
 if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
   # Replace any existing Bash matcher entry with the canonical one (fully idempotent, handles version drift)
   HOOK_BASH_ENTRY='{"matcher":"Bash","hooks":[{"type":"command","command":"'"$CMD_DIR"'/block-destructive.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-push-main.sh"},{"type":"command","command":"'"$CMD_DIR"'/block-worktree-add.sh"},{"type":"command","command":"'"$CMD_DIR"'/detect-secrets.sh"},{"type":"command","command":"'"$CMD_DIR"'/rtk-rewrite.sh"}]}'
-  jq --argjson entry "$HOOK_BASH_ENTRY" \
-    '.hooks.PreToolUse = ([.hooks.PreToolUse[]? | select(.matcher != "Bash")] + [$entry])' \
+  # Claude Code's own worktree tools (EnterWorktree, Agent with isolation: "worktree") go through the same
+  # block-worktree-add.sh, which denies them in a Sindri-profiled repo. Codex, Cursor and Antigravity have no such tools.
+  HOOK_WT_ENTRY='{"matcher":"EnterWorktree|Agent","hooks":[{"type":"command","command":"'"$CMD_DIR"'/block-worktree-add.sh"}]}'
+  jq --argjson entry "$HOOK_BASH_ENTRY" --argjson wt "$HOOK_WT_ENTRY" \
+    '.hooks.PreToolUse = ([.hooks.PreToolUse[]? | select(.matcher != "Bash" and .matcher != "EnterWorktree|Agent")] + [$entry, $wt])' \
     "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
     && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
-  echo "  hooks.PreToolUse: Bash safety hooks installed (idempotent replace)"
+  echo "  hooks.PreToolUse: Bash safety hooks and the EnterWorktree|Agent worktree guard installed (idempotent replace)"
 
   # Add git-context SessionStart hook if not already present
   if ! jq -e '.hooks.SessionStart[]? | select(.hooks[]?.command | test("git-context"))' "$SETTINGS_FILE" &>/dev/null; then

@@ -163,6 +163,26 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_PR_whose_only_check_is_dropped_by_its_when_globs_has_no_required_count()   // the page shows "No required checks" for it too, so opening the page doesn't flip the row (#5066)
+    {
+        var settings = new PrReviewSettings(
+            Settings: new Dictionary<string, PrReviewSettingsEntry>(StringComparer.Ordinal)
+            {
+                ["s"] = new(Checks: [new PrReviewCheck("docs", "Docs built", When: ["docs/**"], Need: new PrReviewNeed(Ci: "docs-build"))]),
+            },
+            Projects: [new PrReviewProject("prj_1", ["acme/api"], Settings: "s")]);
+        var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "success", Head));
+        pull.Files = [new PullFile("src/A.cs", PreviousPath: null, PullFileStatus.Modified, 1, 0, Patch: null)];
+
+        var read = await _reader.Read([Pull(number: 1, url: pull.Link)], settings, Token);
+
+        Assert.Null(read[("acme/api", 1)].RequiredOpen);
+        var stored = await _cache.Read(new ReviewPullRef("acme", "api", 1), Head, Token);
+        Assert.NotNull(stored.Value);
+        Assert.Null(stored.Value.RequiredOpen);
+    }
+
+    [Fact]
     public async Task A_forge_failure_keeps_the_newest_summary_of_an_older_head()   // the PR is not on the fake forge, so Get answers an error
     {
         var older = new ReviewSummary(Old, ReviewCi.Running, 3, KnownInstants.Epoch.AddDays(-1));

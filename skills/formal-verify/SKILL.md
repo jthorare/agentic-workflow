@@ -32,10 +32,13 @@ Not this skill: a bug you can reproduce (`/rootCause`), a prose review of a plan
 
 ```bash
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/formal-verify"
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$S" scripts/tlc.sh || exit 3
 bash "$S/scripts/tlc.sh" doctor
 ```
 
 It prints one line for java (11 or newer) and one for the pinned `tla2tools.jar` (`tla2tools.lock`: version, sha256, url), each with its fix when missing. `bash "$S/scripts/tlc.sh" fetch` downloads the jar into `${AW_STATE_DIR:-~/.agentic-workflow}/cache/bin/` and refuses a file whose sha256 differs. Fetching is a download: **Ask the user** before running it. When java or the jar is missing and not fetched, still write the model, config and properties (steps 1 to 4), then stop with verdict `blocked` and the fix line. Never call a model verified that TLC did not run.
+
+If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. A `No such file or directory` line for `require-scripts.sh` itself means the same thing: the toolkit is older. Stop: quote the lines it printed and go to the [Result block](#result-block) with them as the `summary` and `verdict` `blocked`.
 
 ## Output
 
