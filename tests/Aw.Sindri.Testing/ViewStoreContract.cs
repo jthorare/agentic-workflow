@@ -547,7 +547,7 @@ public abstract class ViewStoreContract
     {
         public IReadOnlyList<string> Views => [];
 
-        public bool Handles(string eventType) => eventType is PassOver or Fail;
+        public bool Handles(string eventType) => string.Equals(eventType, PassOver, StringComparison.Ordinal) || string.Equals(eventType, Fail, StringComparison.Ordinal);
 
         public ValueTask<Kernel.Result<Kernel.Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
         {
