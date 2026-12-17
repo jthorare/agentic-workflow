@@ -71,7 +71,7 @@ public static partial class ReviewReadiness
             Line(b, $"policy-error|{inputs.Policy.Error.Code}");
         }
 
-        Line(b, $"observation|{inputs.Observation.Digest}");
+        DigestObservation(b, inputs.Observation);
         Line(b, $"diff|{inputs.DiffDigest}");
         if (inputs.Receipt.IsSuccess)
         {
@@ -82,21 +82,33 @@ public static partial class ReviewReadiness
             Line(b, $"receipt-error|{inputs.Receipt.Error.Code}");
         }
 
-        if (inputs.Proof.IsError)
+        DigestProof(b, inputs.Proof);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(b.ToString())));
+    }
+
+    // why: the forge's digest covers what was read, never what couldn't be, so the gaps go in too
+    private static void DigestObservation(StringBuilder b, ObservedPull observation)
+    {
+        Line(b, $"observation|{observation.Digest}|{observation.Complete}");
+        foreach (var gap in observation.Gaps)
         {
-            Line(b, $"proof-error|{inputs.Proof.Error.Code}");
+            Line(b, $"gap|{gap.Kind}|{gap.Source}|{gap.Detail}");
         }
-        else
+    }
+
+    private static void DigestProof(StringBuilder b, Result<ProjectProof> proof)
+    {
+        if (proof.IsError)
         {
-            var proof = inputs.Proof.Value;
-            Line(b, $"proof|{proof.ScopeDigest}|{proof.AmendmentDigest}");
-            foreach (var r in proof.Requirements)
-            {
-                Line(b, $"requirement|{r.Requirement}|{r.State}|{r.ReasonCode}|{string.Join(',', r.ArtifactDigests)}");
-            }
+            Line(b, $"proof-error|{proof.Error.Code}");
+            return;
         }
 
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(b.ToString())));
+        Line(b, $"proof|{proof.Value.ScopeDigest}|{proof.Value.AmendmentDigest}");
+        foreach (var r in proof.Value.Requirements)
+        {
+            Line(b, $"requirement|{r.Requirement}|{r.State}|{r.ReasonCode}|{string.Join(',', r.ArtifactDigests)}");
+        }
     }
 
     private static void Line(StringBuilder b, FormattableString text) =>
