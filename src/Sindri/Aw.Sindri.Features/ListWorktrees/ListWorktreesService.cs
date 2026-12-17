@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
 using Microsoft.Extensions.Logging;
 
@@ -17,10 +16,10 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <param name="inspector">The disk and git reads.</param>
 /// <param name="sizes">The measured folder sizes; a read never walks a folder.</param>
 /// <param name="pulls">The PR state of each worktree's branch, from stored records.</param>
-/// <param name="sessions">The collector's snapshot of the live sessions.</param>
+/// <param name="folders">The folders' real paths and the live session in each.</param>
 /// <param name="logger">Where a PR read that threw is logged.</param>
 internal sealed partial class ListWorktreesService(
-    WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeSizes sizes, IWorktreePulls pulls, ISessionSnapshot sessions, ILogger<ListWorktreesService> logger)
+    WorktreeAccess access, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger)
     : IService<ListWorktreesRequest, ListWorktreesResponse>
 {
     public async ValueTask<Result<ListWorktreesResponse>> Handle(ListWorktreesRequest request, CancellationToken cancellationToken)
@@ -47,7 +46,7 @@ internal sealed partial class ListWorktreesService(
     private async ValueTask<List<WorktreeView>> Filled(List<WorktreeView> views, CancellationToken cancellationToken)
     {
         var states = await PrStates(views, cancellationToken).ConfigureAwait(false);
-        var live = WorktreeSessions.Of(sessions.Current?.Sessions ?? [], [.. views.Where(static v => !v.Missing).Select(static v => v.Path)]);
+        var live = folders.Sessions(views);
         return [.. views.Select(v => v with
         {
             DiskBytes = v.Missing ? null : sizes.Read(v.Path),
@@ -88,7 +87,7 @@ internal sealed partial class ListWorktreesService(
 
     private async ValueTask<List<WorktreeView>> Orphans(List<(string Name, string Root)> roots, List<ManagedWorktree> tracked, CancellationToken cancellationToken)
     {
-        var paths = tracked.Select(static w => w.Path).ToHashSet(StringComparer.Ordinal);
+        var paths = folders.Tracked(tracked);
         var views = new List<WorktreeView>();
         foreach (var (name, root) in roots)
         {

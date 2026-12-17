@@ -116,9 +116,9 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
         return slugs;
     }
 
-    // the open record of the PR the worktree is bound to, else the one its branch names
+    // the open record of the PR the worktree is bound to; the one its branch names only when it is bound to none
     private static ReviewPull? OpenPull(Dictionary<string, ReviewPull> open, string? bound, WorktreeView worktree, Dictionary<string, string> slugs) =>
-        (bound is null ? null : open.GetValueOrDefault(bound)) ?? ByBranch(open.Values, worktree, slugs);
+        bound is null ? ByBranch(open.Values, worktree, slugs) : open.GetValueOrDefault(bound);
 
     // the open PR of the worktree's repo whose head branch is the worktree's branch; the newest when a fork's PR shares the branch name
     private static ReviewPull? ByBranch(IEnumerable<ReviewPull> open, WorktreeView worktree, Dictionary<string, string> slugs) =>
