@@ -137,7 +137,7 @@ internal static partial class Labels
     internal static string LinearDiscardBody(IReadOnlyList<string> fields, IReadOnlyList<string> typed)
     {
         var edits = fields.Count == 0 ? string.Empty : "Your edits to " + (fields.Count == 1 ? fields[0] : string.Join(", ", fields.Take(fields.Count - 1)) + " and " + fields[^1]) + " aren't saved yet.";
-        IEnumerable<string> said = edits.Length == 0 ? typed : typed.Prepend(edits);
+        var said = edits.Length == 0 ? typed : typed.Prepend(edits);
         return string.Join(' ', said);
     }
 
