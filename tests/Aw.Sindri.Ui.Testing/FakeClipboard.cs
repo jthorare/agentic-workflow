@@ -11,17 +11,17 @@ internal sealed class FakeClipboard : IClipboard
     /// <summary>When true, every write is refused.</summary>
     public bool Refuse { get; set; }
 
-    /// <summary>When supplied, holds a successful write until the test releases it.</summary>
+    /// <summary>When supplied, delays the write until the test accepts or refuses it.</summary>
     internal TaskCompletionSource<bool>? WriteGate { get; set; }
 
-    public Task<bool> SetText(string text, CancellationToken cancellationToken)
+    public async Task<bool> SetText(string text, CancellationToken cancellationToken)
     {
-        if (Refuse)
+        if (Refuse || (WriteGate is { } gate && !await gate.Task.ConfigureAwait(false)))
         {
-            return Task.FromResult(false);
+            return false;
         }
 
         Text = text;
-        return WriteGate?.Task ?? Task.FromResult(true);
+        return true;
     }
 }
