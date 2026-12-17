@@ -205,7 +205,7 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 ## Step 5: Run the lenses
 
-Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-prevention.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
+Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
 
 **Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
 `duplication-and-simplification`. Run this once, before the dispatch:
@@ -233,6 +233,7 @@ reviewer, when assigned, runs in the same batch at the `default` tier. Each brie
 | `{number}`, `{title}` | From Step 2 |
 | `{lens}`, `{focus}` | The lens name and its file's "Focus" line. For a `--lens` name with no file, that name twice |
 | `{lens_files}` | The absolute path of `lenses/<lens>.md`. For `reviewer`: the paths of `logic-and-invariants.md`, `fault-handling.md`, `repo-standards.md`, `proof-and-performance.md` and `duplication-and-simplification.md` (the Look for and Proof sections only, no code index), plus `product-experience.md` when UI files changed |
+| `{prevention}` | The absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-proof-gates.md`, the same for every lens |
 | `{patch}`, `{diffstat}`, `{diff_index}` | The absolute paths from Step 3 |
 | `{rules}`, `{learnings}` | `$AW_DIR/reviews/{number}-rules.md` and `{number}-learnings.txt` |
 | `{evidence}` | The evidence paths from Step 3, or `none` |
