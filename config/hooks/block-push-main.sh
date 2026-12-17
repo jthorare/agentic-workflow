@@ -325,15 +325,21 @@ BEGIN {
 # of that name is rare, and `git push main` used to be blocked).
 # Blocks: git push origin main, git push -u origin master, git push origin HEAD:main, git push origin main:main
 # Allows: git push origin main:feature (pushing main TO a non-main refspec)
+# `git push --tags` with no refspec pushes tags only, so it is allowed on main (#5171).
 # push_judge <push command>: sets PUSH_MAIN (a refspec names main or master) and PUSH_HEAD (the push lands on the dir's branch)
 push_judge() {
   PUSH_MAIN=0; PUSH_HEAD=0
-  local -a W=(); local pos=0 w d skip=0 rest="${1#git push}"
+  local -a W=(); local pos=0 w d skip=0 tags=0 rest="${1#git push}"
   read -r -a W <<<"$rest"
   for w in "${W[@]+"${W[@]}"}"; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "$w" in
-      -o | --push-option | --repo | --receive-pack | --exec) skip=1; continue ;;
+      # `--repo <remote>` names the remote, so the word after it is not a refspec (#5171).
+      --repo) skip=1; pos=1; continue ;;
+      --repo=*) pos=1; continue ;;
+      -o | --push-option | --receive-pack | --exec) skip=1; continue ;;
+      # `--tags` moves tags only, never a branch (#5171). `--follow-tags` also pushes the branch, so it is not listed.
+      --tags) tags=1; continue ;;
       -*) continue ;;
     esac
     pos=$((pos + 1))
@@ -349,7 +355,7 @@ push_judge() {
       HEAD | @ | "") PUSH_HEAD=1 ;;
     esac
   done
-  if [ "$pos" -le 1 ]; then PUSH_HEAD=1; fi
+  if [ "$pos" -le 1 ] && [ "$tags" = 0 ]; then PUSH_HEAD=1; fi
 }
 
 # The branch check: a push with no refspec, or one to HEAD, lands on the current branch (git push, git push origin,
