@@ -267,6 +267,155 @@ test_bad_configuration_is_a_tool_error() {
   echo "PASS: test_bad_configuration_is_a_tool_error"
 }
 
+# #5309: under `set -o pipefail`, `producer | grep -q` fails at random. grep -q exits at the first match, the producer
+# dies on the closed pipe, and pipefail turns the match into a failure; a row that fails ON a match then passes.
+# pipes_into_grep_q ROOT: one `file:line` per statement of a tracked *.test.sh with pipefail that pipes into a quiet
+# grep: grep, egrep, fgrep or rg, also by path, with -q inside any flag group, --quiet or --silent, before or after the
+# pattern. In front of it may stand `(`, `{`, if, while, until, VAR=x, and command, exec, env, timeout, nice, nohup, time
+# or stdbuf with their flags and numbers. A statement is a line plus the lines it continues on (a trailing `\` or `|`);
+# the line is the statement's first. pipefail counts when `set` starts a statement or follows `;` or `&&`.
+# Not read, so a review has to catch them (#5384): a grep that is not the first command after the pipe
+# (`| { read -r x; grep -q y; }`), one named by a variable, a quoted path or a function, a prefix that takes a word
+# (`env -u NAME`, `timeout "$n"`), a redirect or a $(...) between grep and its -q, a pattern that spans lines, and other
+# readers that stop early (`head -1`, `sed q`). It is no shell parser: heredoc text, a quoted string and a trailing
+# comment count as code. Comment lines are skipped, and so is WATCHER_TEXT: one line of a PR watcher script that two hook
+# suites hand to the hooks as input and never run. (The '' below keeps this file's own copy of that line from being a hit.)
+WATCHER_TEXT='gh pr view 7 --repo acme/app --json state -q .state | ''grep -q MERGED'
+pipes_into_grep_q() {
+  local root="$1" f input
+  git -C "$root" ls-files '*.test.sh' | while IFS= read -r f; do
+    [ -f "$root/$f" ] || continue
+    input=""
+    case "$f" in config/hooks/tests/dup-script.test.sh | config/hooks/tests/retry-guard.test.sh) input="$WATCHER_TEXT" ;; esac
+    awk -v name="$f" -v input="$input" '
+      BEGIN {
+        sp = "[[:space:]]+"
+        # One shell word: plain characters and quoted parts. `first` is a plain character that can start a word that is no
+        # flag. A word is no flag, a flag, or a long flag; a lone `--` is none of them, for what follows it is no flag.
+        quoted = "\"[^\"]*\"|\047[^\047]*\047"
+        plain = "[^[:space:]|;&()<>`\"\047]"
+        first = "[^[:space:]|;&()<>`\"\047-]"
+        part = "(" plain "|" quoted ")"
+        word = "((" first "|" quoted ")" part "*|-((" first "|" quoted ")" part "*)?|--" part "+)"
+        prefix = "(([({]|if|while|until|command|exec|env|timeout|nice|nohup|time|stdbuf|[A-Za-z_][A-Za-z0-9_]*=" part "*|-" plain "+|[0-9.]+[smhd]?)" sp ")*"
+        quiet = "(^|[^|])[|]&?[[:space:]]*[({]?" prefix "([^[:space:]|;&()<>`\"\047=]*/)?([ef]?grep|rg)(" sp word ")*" sp "(-[A-Za-z0-9]*q[A-Za-z0-9]*|--quiet|--silent)([^A-Za-z0-9-]|$)"
+        # A comment after a trailing pipe. The pipe is outside quotes: `echo "| # |" | ...` holds no comment.
+        comment = "^([^\"\047]|" quoted ")*[|][[:space:]]+#"
+        setpf = "(^|;|&&)[[:space:]]*set" sp "[^;&|]*pipefail"
+      }
+      function flush(  at) {
+        if (input != "" && (at = index(stmt, input)) > 0) stmt = substr(stmt, 1, at - 1) substr(stmt, at + length(input))
+        if (stmt ~ setpf) pf = 1
+        if (stmt ~ quiet)
+          hits[++n] = name ":" start
+        stmt = ""
+      }
+      /^[[:space:]]*#/ { next }
+      {
+        line = $0
+        if (stmt == "") start = FNR
+        more = 0
+        while (match(line, comment)) { line = substr(line, 1, RLENGTH); sub(/[[:space:]]+#$/, "", line) }
+        if (line ~ /\\$/) { sub(/\\$/, " ", line); more = 1 }
+        else if (line ~ /\|&?[[:space:]]*$/ && line !~ /\|\|[[:space:]]*$/) more = 1
+        stmt = stmt line " "
+        if (!more) flush()
+      }
+      END { flush(); if (pf) for (i = 1; i <= n; i++) print hits[i] }' "$root/$f"
+  done
+}
+
+test_no_suite_with_pipefail_pipes_into_grep_q() {
+  local d hits want n
+  # The scan itself, on a planted repo: lines 3 to 18 are hits, one per form; the lines after them are safe. GREP stands
+  # for grep, so these lines are not hits in this file.
+  d="$(mktemp -d)"
+  git -C "$d" init -q . && mkdir -p "$d/t"
+  sed 's/GREP/grep/' > "$d/t/a.test.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$out" | GREP -q 'x'
+echo "$out" | GREP -Fq x
+echo "$out" | GREP -qF x
+echo "$out" | GREP -qE 'x|y'
+echo "$out" | GREP -qx -- "$want"
+echo "$out" | GREP --quiet x
+echo "$out" | GREP -i -q x || exit 1
+echo "$out" | GREP -m 1 -q x
+echo "$out" | LC_ALL=C GREP -q x
+echo "$out" | { GREP -q x; }
+if ! sed -n 1p f | fGREP -q"$x"; then exit 1; fi
+some_command |
+  GREP -q x
+some_command --flag \
+  | GREP -q x
+some_command |& GREP -q x
+# echo "$out" | GREP -q commented
+GREP -q x <<< "$out"
+echo "$out" | GREP x > /dev/null
+echo "$out" | GREP -c x
+echo "$out" | GREP -- --quieter
+true || GREP -q x file
+true ||
+  GREP -q x file
+SH
+  # The forms of #5384: lines 3 to 15 are hits, and so are the last three statements; the lines between are safe. RG stands for rg.
+  sed 's/GREP/grep/; s/RG/rg/' > "$d/t/b.test.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "$out" | GREP -m1q x
+echo "$out" | GREP x -q
+echo "$out" | GREP -e x -q
+echo "$out" | GREP -F 'x | y' --quiet
+echo "$out" | GREP -i "$want" -q
+echo "$out" | /usr/bin/GREP -q x
+echo "$out" | timeout 5 GREP -q x
+echo "$out" | timeout -k 1 5s GREP -q x
+echo "$out" | LC_ALL=C env -i GREP -q x
+echo "$out" | if GREP -q x; then :; fi
+echo "$out" | while GREP -q x; do break; done
+echo "$out" | RG -q x
+echo "$out" | RG x --quiet
+echo "$out" | GREP -- -q
+echo "$out" | GREP -c -- x -q
+echo "$out" | GREP 'x -q'
+echo "$out" | GREP x | sort -q
+echo "$out" | mygrep -q x
+echo "$out" | xargs GREP -q x
+echo "$out" | GREP x > f; GREP -q x f
+echo "$out" | GREP x > f && GREP x f -q
+echo "$out" | while read -r w; do GREP -q "$w" f; done
+[ "$(echo "$out" | GREP -c x)" -eq 1 ]
+[ `echo "$out" | GREP -c x` -eq 1 ]
+echo "a | # b"
+GREP -q x f
+echo "| # | x |" | GREP -q x
+some_command | # a note
+  GREP -q x
+some_command 'a | # b' | # a note | # and another
+  GREP -q x
+SH
+  printf '#!/usr/bin/env bash\ncd x && set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-and.test.sh"
+  printf '#!/usr/bin/env bash\nset -e \\\n  -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-continued.test.sh"
+  printf '#!/usr/bin/env bash\nset -e; set -o pipefail\necho x | %s -q x\n' grep > "$d/t/pf-semicolon.test.sh"
+  printf '#!/usr/bin/env bash\nset -eu\necho "set pipefail"\necho x | %s -q x\n' grep > "$d/t/pf-in-text.test.sh"
+  printf '#!/usr/bin/env bash\nset -eu\necho x | %s -q x\n' grep > "$d/t/no-pipefail.test.sh"
+  printf '#!/usr/bin/env bash\nset -euo pipefail\necho x | %s -q x\n' grep > "$d/t/not-a-suite.sh"
+  git -C "$d" add -A
+  hits="$(pipes_into_grep_q "$d")"
+  want="$(for n in 3 4 5 6 7 8 9 10 11 12 13 14 16 18; do echo "t/a.test.sh:$n"; done
+    for n in 3 4 5 6 7 8 9 10 11 12 13 14 15 29 30 32; do echo "t/b.test.sh:$n"; done
+    echo "t/pf-and.test.sh:3"; echo "t/pf-continued.test.sh:4"; echo "t/pf-semicolon.test.sh:3")"
+  [ "$hits" = "$want" ] || fail "the grep -q scan on the planted suite (< want, > got):
+$(diff <(printf '%s\n' "$want") <(printf '%s\n' "$hits") || true)"
+  # The tree: no tracked suite has one.
+  hits="$(pipes_into_grep_q "$ROOT")"
+  [ -z "$hits" ] || fail "a suite with pipefail pipes into grep -q (#5309): use a here-string (grep -q x <<< \"\$out\"), capture the command's output first, or pipe into \`has\` (scripts/lib/test-grep.sh).
+The scan reads heredoc text, quoted strings and trailing comments as code: if the line is only text, reword it or keep the pipe and the grep apart ('| ''grep').
+$hits"
+  echo "PASS: test_no_suite_with_pipefail_pipes_into_grep_q"
+}
+
 test_lists_every_tracked_suite_except_the_excluded
 test_suites_outside_the_old_globs_are_listed
 test_every_exclusion_is_tracked_and_has_a_reason
@@ -281,3 +430,4 @@ test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running
 test_the_sindri_home_and_local_bin_overrides_are_scrubbed_per_suite
 test_the_lane_environment_is_stripped_per_suite
 test_bad_configuration_is_a_tool_error
+test_no_suite_with_pipefail_pipes_into_grep_q
