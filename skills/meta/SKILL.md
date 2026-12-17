@@ -83,7 +83,7 @@ A lane queues a pull request with exactly `ready #N <sha>` on the **first line**
 4. `aw-meta merge-check N` again (head and main must not have moved since the gate), then `aw-meta merge-run N`.
 5. Send nothing about main moving: `merge-run` put it on the board for the lanes' prompt hooks. Re-gate every other queued pull request after a merge. A kept worktree in `merge-run`'s `WORKTREES` line is not an error.
 
-**GitHub merge queue.** `QUEUED #N` from `merge-run` is not merged yet: announce only on the watch's `MERGED #N` line. `QUEUE OUT #N`: send the lane `NOT OK #N` with its reason (reference, "GitHub merge queue").
+**GitHub merge queue.** `QUEUED #N` from `merge-run` is not merged yet: announce and re-gate the others only on the watch's `MERGED #N` line. `QUEUE OUT #N`: send the lane `NOT OK #N` with its reason (reference, "GitHub merge queue").
 
 **CI gate (`gate.mode` is `ci`).** `gate-run N` only records GitHub's required checks, review and merge state at the head. Re-run it only for a pending check. Skip `meta-gate-reserve` and step 3.
 - A red check, bot review thread or `QUEUE OUT` goes to the lane with `ACTION: run /prChampion <N>`. Only `review` red on an outside reviewer: the lane stacks ahead (cap 4), no owner question. `AW-META-024`: ask the owner, never merge. Detail: the reference, "CI gate mode".
