@@ -57,7 +57,9 @@ public sealed class SteeringMinerTests : IClassFixture<RoslynWarmup>
         Assert.Equal(["manual", "transcript_turns", "for_each", "transcript_batch", "code", "prompt", "code", "collect", "code", "prompt", "code", "notify"], spec.Nodes.Select(static n => n.Type), StringComparer.Ordinal);
         Assert.Equal("{{turns.batches}}", spec.Nodes.Single(static n => n.Type == "for_each").Config["items"]!.GetValue<string>());
         Assert.Equal("{{load.turns}}", spec.Nodes.Single(static n => n.Id.Value == "shape").Config["input"]!.GetValue<string>());
-        Assert.Equal(Spec.Nodes.Skip(3).Select(static n => n.Config.ToJsonString()), spec.Nodes.Skip(5).Select(static n => n.Config.ToJsonString()), StringComparer.Ordinal);   // after 'shape', both graphs are the same
+        // why: after 'shape' both graphs are the same but for 'rank', whose 'source' says where the turns came from (the transcripts' truncated and missing, or none)
+        Assert.Equal(Spec.Nodes.Skip(3).Where(static n => n.Id.Value != "rank").Select(static n => n.Config.ToJsonString()), spec.Nodes.Skip(5).Where(static n => n.Id.Value != "rank").Select(static n => n.Config.ToJsonString()), StringComparer.Ordinal);
+        Assert.Contains("\"source\":{\"truncated\":{{turns.truncated}}", spec.Nodes.Single(static n => n.Id.Value == "rank").Config["input"]!.GetValue<string>(), StringComparison.Ordinal);
         var result = Validator().Validate(spec, GraphMode.Activate);
         Assert.True(result.Passed, string.Join("; ", result.Findings));
         Assert.Empty(result.Findings);
@@ -136,6 +138,27 @@ public sealed class SteeringMinerTests : IClassFixture<RoslynWarmup>
         Assert.Equal(5, kept["turns"]!.GetValue<int>());
         Assert.Equal(4, kept["labeled"]!.GetValue<int>());   // why: 1, 2, 3 and 5 got a label from the set; 5 has no phrase, so it counts as dropped too
         Assert.Equal(5, kept["dropped"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Keep_stays_valid_json_when_shape_gives_only_refs_and_counts_no_cut()
+    {
+        var kept = Run("keep", Scope(
+            ("shape", new JsonObject { ["result"] = new JsonObject { ["refs"] = new JsonArray(Ref(1)) } }),
+            ("label", new JsonObject { ["labels"] = new JsonArray(Row(Ref(1), "restate", "repeated the ask")) })))!;
+
+        Assert.Equal(0, kept["cut"]!.GetValue<int>());
+        _ = Assert.Single(Corrections(kept));
+    }
+
+    [Fact]
+    public void Keep_reports_the_cut_count_shape_gives()
+    {
+        var kept = Run("keep", Scope(
+            ("shape", new JsonObject { ["result"] = new JsonObject { ["refs"] = new JsonArray(Ref(1)), ["dropped"] = 2 } }),
+            ("label", new JsonObject { ["labels"] = new JsonArray(Row(Ref(1), "restate", "repeated the ask")) })))!;
+
+        Assert.Equal(2, kept["cut"]!.GetValue<int>());
     }
 
     [Fact]
