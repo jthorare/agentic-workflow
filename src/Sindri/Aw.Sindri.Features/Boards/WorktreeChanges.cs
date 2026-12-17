@@ -12,6 +12,6 @@ internal sealed record WorktreeChanges(int Tracked, int Bound, int Released)
     public static WorktreeChanges None { get; } = new(0, 0, 0);
 
     /// <summary>The run's summary, or null when nothing was recorded.</summary>
-    /// <returns>'ok: 2 worktree(s) tracked, 1 bound to a PR, 0 released'.</returns>
-    public string? Words() => this == None ? null : string.Create(CultureInfo.InvariantCulture, $"ok: {Tracked} worktree(s) tracked, {Bound} bound to a PR, {Released} released");
+    /// <returns>'2 worktree(s) tracked, 1 bound to a PR, 0 released'.</returns>
+    public string? Words() => this == None ? null : string.Create(CultureInfo.InvariantCulture, $"{Tracked} worktree(s) tracked, {Bound} bound to a PR, {Released} released");
 }

@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Worktrees;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Keeps 'view_worktrees' in step with the registry and the stored PR records (issue 5328), first on every 'board-pr-sweep' tick. It records 'worktree.tracked' for a registered
+/// Keeps 'view_worktrees' in step with the registry and the stored PR records (issue 5328), on every 'board-pr-sweep' tick. It records 'worktree.tracked' for a registered
 /// worktree with no row (one made before the events existed, or whose event the ledger refused), 'worktree.released' for a row whose worktree left the registry, and
 /// 'worktree.pr.bound' when an open PR comes from a worktree's branch in the same repo (<see cref="WorktreeTrackingRules"/>). It removes no tree and calls no forge.
 /// A pass waits for the views: while they start, rebuild, stall or lag the ledger it does nothing, so it never decides again on what its last pass recorded.

@@ -21,7 +21,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="index">Which bound PRs a stored record says closed, when the GitHub source can be trusted to say so.</param>
 /// <param name="ledger">Records the events.</param>
 /// <param name="events">Builds the entries.</param>
-/// <param name="worktrees">Tracks the registered worktrees, binds them to their open PRs and drops the removed ones (issue 5328); runs first on every tick.</param>
+/// <param name="worktrees">Tracks the registered worktrees, binds them to their open PRs and drops the removed ones (issue 5328).</param>
 internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardWorktreeWatch worktrees) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
@@ -37,14 +37,20 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
     public async ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+        var released = await Release(run, cancellationToken).ConfigureAwait(false);
+        if (released.IsError)
+        {
+            return released.Error;
+        }
+
+        // why: after the closes. When a worktree's PR closed and its branch already has another open one, the binding is the later event, so the worktree ends up live
         var changed = await worktrees.Run(run, cancellationToken).ConfigureAwait(false);
         if (changed.IsError)
         {
             return changed.Error;
         }
 
-        var released = await Release(run, cancellationToken).ConfigureAwait(false);
-        return released.IsError || !released.Value.Idle || changed.Value.Words() is not { } words ? released : new ScheduledResult(Idle: false, words);
+        return changed.Value.Words() is { } words ? new ScheduledResult(Idle: false, released.Value.Idle ? "ok: " + words : $"{released.Value.Summary}, {words}") : released;
     }
 
     private async ValueTask<Result<ScheduledResult>> Release(ScheduledRun run, CancellationToken cancellationToken)
