@@ -86,17 +86,26 @@ internal sealed partial class LinearWorkView : UserControl
     private void OnUpdateInView(object? sender, RequestBringIntoViewEventArgs e)
     {
         if (e.Source is not Button { DataContext: LinearSinceRowViewModel } row ||
-            row.FindAncestorOfType<ScrollViewer>()?.Parent is not Grid group ||
+            row.FindAncestorOfType<ScrollViewer>() is not { Parent: Grid group } updates ||
             group.TranslatePoint(default, LinearStrip) is not { } origin)
         {
             return;
         }
 
         e.Handled = true;
+        // Opening an already visible issue must preserve the page position for the return from its sheet.
+        if (LinearScroll.Offset.Y > 0 && Fits(row, updates) && Fits(row, LinearScroll))
+        {
+            return;
+        }
+
         var bottom = origin.Y + group.Bounds.Height;
-        var top = LinearStrip.FindAncestorOfType<ScrollViewer>() is { } page && bottom > page.Viewport.Height ? origin.Y : 0;
+        var top = bottom > LinearScroll.Viewport.Height ? origin.Y : 0;
         LinearStrip.BringIntoView(new Rect(0, top, LinearStrip.Bounds.Width, bottom - top));
     }
+
+    private static bool Fits(Control row, ScrollViewer viewport) =>
+        row.TranslatePoint(default, viewport) is { Y: >= 0 } point && point.Y + row.Bounds.Height <= viewport.Viewport.Height;
 
     private void OnToggleGroup(object? sender, RoutedEventArgs e)
     {
