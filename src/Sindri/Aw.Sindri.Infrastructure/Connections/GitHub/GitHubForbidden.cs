@@ -3,7 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 
-namespace Aw.Sindri.Infrastructure.Connections;
+namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 
 /// <summary>
 /// The two GitHub 403s that are not a refused credential (#5150): the organization wants the token authorized for SAML SSO (an X-GitHub-SSO header), and a

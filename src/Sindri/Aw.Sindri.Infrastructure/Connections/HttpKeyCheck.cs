@@ -6,6 +6,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Infrastructure.Connections.GitHub;
 
 namespace Aw.Sindri.Infrastructure.Connections;
 
