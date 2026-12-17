@@ -1532,6 +1532,7 @@ Aw.Sindri.Core.Ledger.ILedgerSignal.Pulse(long sequence) -> void
 Aw.Sindri.Core.Ledger.ILedgerSignal.WaitAfter(long sequence, System.TimeSpan limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
 Aw.Sindri.Core.Ledger.ILedgerStore
 Aw.Sindri.Core.Ledger.ILedgerStore.Append(Aw.Sindri.Core.Ledger.LedgerEntry! entry, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
+Aw.Sindri.Core.Ledger.ILedgerStore.ByKey(string! idempotencyKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerEvent?>!>
 Aw.Sindri.Core.Ledger.ILedgerStore.Head(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Sindri.Core.Ledger.ILedgerStore.Latest(string! type, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerEvent?>!>
 Aw.Sindri.Core.Ledger.ILedgerStore.ReadAfter(long sequence, int max, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ledger.LedgerEvent!>!>!>
@@ -2072,6 +2073,7 @@ Aw.Sindri.Core.Views.IViewReader.Where<TRow>(string! view, Aw.Sindri.Core.Views.
 Aw.Sindri.Core.Views.IViewRows
 Aw.Sindri.Core.Views.IViewRows.Delete(string! view, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Views.IViewRows.Get<TRow>(string! view, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<TRow?>!>
+Aw.Sindri.Core.Views.IViewRows.PassOver(Aw.Sindri.Core.Ledger.LedgerEvent! recorded, string! detail) -> void
 Aw.Sindri.Core.Views.IViewRows.Put<TRow>(string! view, string! key, TRow! row, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Views.IViewRows.Where<TRow>(string! view, Aw.Sindri.Core.Views.ViewColumn column, string! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<TRow!>!>!>
 Aw.Sindri.Core.Views.IViewStore
@@ -2135,9 +2137,11 @@ Aw.Sindri.Core.Views.LastRun.Slot.get -> System.DateTimeOffset
 Aw.Sindri.Core.Views.LastRun.Slot.init -> void
 Aw.Sindri.Core.Views.PageApplied
 Aw.Sindri.Core.Views.PageApplied.<Clone>$() -> Aw.Sindri.Core.Views.PageApplied!
-Aw.Sindri.Core.Views.PageApplied.Deconstruct(out Aw.Sindri.Core.Views.ProjectorState! State, out Aw.Sindri.Core.Views.ViewStall? Stall, out int Unreadable) -> void
+Aw.Sindri.Core.Views.PageApplied.Deconstruct(out Aw.Sindri.Core.Views.ProjectorState! State, out Aw.Sindri.Core.Views.ViewStall? Stall, out int Unreadable, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Views.ViewSkip!>? Skipped) -> void
 Aw.Sindri.Core.Views.PageApplied.Equals(Aw.Sindri.Core.Views.PageApplied? other) -> bool
-Aw.Sindri.Core.Views.PageApplied.PageApplied(Aw.Sindri.Core.Views.ProjectorState! State, Aw.Sindri.Core.Views.ViewStall? Stall, int Unreadable = 0) -> void
+Aw.Sindri.Core.Views.PageApplied.PageApplied(Aw.Sindri.Core.Views.ProjectorState! State, Aw.Sindri.Core.Views.ViewStall? Stall, int Unreadable = 0, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Views.ViewSkip!>? Skipped = null) -> void
+Aw.Sindri.Core.Views.PageApplied.Skipped.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Views.ViewSkip!>?
+Aw.Sindri.Core.Views.PageApplied.Skipped.init -> void
 Aw.Sindri.Core.Views.PageApplied.Stall.get -> Aw.Sindri.Core.Views.ViewStall?
 Aw.Sindri.Core.Views.PageApplied.Stall.init -> void
 Aw.Sindri.Core.Views.PageApplied.State.get -> Aw.Sindri.Core.Views.ProjectorState!
@@ -2261,6 +2265,17 @@ Aw.Sindri.Core.Views.UnreadableRows
 Aw.Sindri.Core.Views.UnreadableRows.Count.get -> int
 Aw.Sindri.Core.Views.UnreadableRows.Note() -> void
 Aw.Sindri.Core.Views.UnreadableRows.UnreadableRows() -> void
+Aw.Sindri.Core.Views.ViewSkip
+Aw.Sindri.Core.Views.ViewSkip.<Clone>$() -> Aw.Sindri.Core.Views.ViewSkip!
+Aw.Sindri.Core.Views.ViewSkip.Deconstruct(out long Sequence, out string! Type, out string! Detail) -> void
+Aw.Sindri.Core.Views.ViewSkip.Detail.get -> string!
+Aw.Sindri.Core.Views.ViewSkip.Detail.init -> void
+Aw.Sindri.Core.Views.ViewSkip.Equals(Aw.Sindri.Core.Views.ViewSkip? other) -> bool
+Aw.Sindri.Core.Views.ViewSkip.Sequence.get -> long
+Aw.Sindri.Core.Views.ViewSkip.Sequence.init -> void
+Aw.Sindri.Core.Views.ViewSkip.Type.get -> string!
+Aw.Sindri.Core.Views.ViewSkip.Type.init -> void
+Aw.Sindri.Core.Views.ViewSkip.ViewSkip(long Sequence, string! Type, string! Detail) -> void
 Aw.Sindri.Core.Views.ViewStall
 Aw.Sindri.Core.Views.ViewStall.<Clone>$() -> Aw.Sindri.Core.Views.ViewStall!
 Aw.Sindri.Core.Views.ViewStall.Code.get -> string!
@@ -3890,6 +3905,9 @@ override Aw.Sindri.Core.Views.ServiceRow.ToString() -> string!
 override Aw.Sindri.Core.Views.TimelineRow.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Views.TimelineRow.GetHashCode() -> int
 override Aw.Sindri.Core.Views.TimelineRow.ToString() -> string!
+override Aw.Sindri.Core.Views.ViewSkip.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Views.ViewSkip.GetHashCode() -> int
+override Aw.Sindri.Core.Views.ViewSkip.ToString() -> string!
 override Aw.Sindri.Core.Views.ViewStall.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Views.ViewStall.GetHashCode() -> int
 override Aw.Sindri.Core.Views.ViewStall.ToString() -> string!
@@ -4718,6 +4736,8 @@ static Aw.Sindri.Core.Views.TimelineRow.operator !=(Aw.Sindri.Core.Views.Timelin
 static Aw.Sindri.Core.Views.TimelineRow.operator ==(Aw.Sindri.Core.Views.TimelineRow? left, Aw.Sindri.Core.Views.TimelineRow? right) -> bool
 static Aw.Sindri.Core.Views.ViewColumns.JsonPath(string! view, Aw.Sindri.Core.Views.ViewColumn column) -> System.Collections.Generic.IReadOnlyList<string!>?
 static Aw.Sindri.Core.Views.ViewNames.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Views.ViewSkip.operator !=(Aw.Sindri.Core.Views.ViewSkip? left, Aw.Sindri.Core.Views.ViewSkip? right) -> bool
+static Aw.Sindri.Core.Views.ViewSkip.operator ==(Aw.Sindri.Core.Views.ViewSkip? left, Aw.Sindri.Core.Views.ViewSkip? right) -> bool
 static Aw.Sindri.Core.Views.ViewStall.operator !=(Aw.Sindri.Core.Views.ViewStall? left, Aw.Sindri.Core.Views.ViewStall? right) -> bool
 static Aw.Sindri.Core.Views.ViewStall.operator ==(Aw.Sindri.Core.Views.ViewStall? left, Aw.Sindri.Core.Views.ViewStall? right) -> bool
 static Aw.Sindri.Core.Views.ViewsStatus.operator !=(Aw.Sindri.Core.Views.ViewsStatus? left, Aw.Sindri.Core.Views.ViewsStatus? right) -> bool
