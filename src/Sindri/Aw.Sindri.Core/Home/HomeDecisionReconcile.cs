@@ -4,13 +4,21 @@ namespace Aw.Sindri.Core.Home;
 
 /// <summary>
 /// The rule the decisions collector writes by (issue 5250). Sightings with one key (<see cref="HomeDecisionIdentity"/>) are one row that lists every surface.
-/// A decision leaves Home for every surface when one surface says it is answered, or stops reporting it while its source was read. It comes back only when its
-/// facts digest moved (<see cref="HomeDecisionFacts"/>) and a surface still reports it open. A source that was not read keeps its surfaces: its silence clears nothing.
+/// <list type="bullet">
+/// <item><description>One surface that says the decision is answered (<see cref="HomeSighting.Answered"/>) takes it off Home for every surface.</description></item>
+/// <item><description>A surface that only stops reporting it, with its source read, leaves the row's list of surfaces. The row stays while another surface asks and is cleared when none is left.</description></item>
+/// <item><description>A source that was not read keeps its surfaces and facts: its silence changes nothing.</description></item>
+/// <item><description>A surface that comes back while the row is open joins it again. An answered decision opens again only when a surface asks with a materially changed fact (<see cref="HomeDecisionFacts"/>).</description></item>
+/// </list>
+/// An answered row is kept for <see cref="AnsweredKeep"/> after the last surface left, so a surface that comes back with the old facts raises nothing.
 /// </summary>
 public static class HomeDecisionReconcile
 {
     /// <summary>The source name of every decision row.</summary>
     public const string SourceName = "home-decisions";
+
+    /// <summary>How long an answered decision is remembered once no surface asks for it.</summary>
+    public static TimeSpan AnsweredKeep { get; } = TimeSpan.FromDays(30);
 
     /// <summary>The plan for one pass.</summary>
     /// <param name="sightings">What the sources that were read report now, in source order; the first sighting of a key words its row.</param>
@@ -24,42 +32,27 @@ public static class HomeDecisionReconcile
         ArgumentNullException.ThrowIfNull(reads);
         ArgumentNullException.ThrowIfNull(held);
         var down = reads.Where(static r => !r.Ok).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
-        var seen = sightings.Where(s => !down.Contains(s.Surface.Source)).GroupBy(static s => s.Key, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.ToList(), StringComparer.Ordinal);
-        var heldByKey = new Dictionary<string, HomeRow>(StringComparer.Ordinal);
-        foreach (var row in held.Where(static r => r.Decision is not null))
+        var seen = sightings.Where(s => !down.Contains(s.Surface.Source)).ToLookup(static s => s.Key, StringComparer.Ordinal);
+        var pass = new Pass(now);
+        var heldKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in held)
         {
-            heldByKey[row.Decision!.Key] = row;   // why: the Where keeps only rows with a decision
-        }
-
-        var pass = new Pass(down, now);
-        foreach (var (key, list) in seen)
-        {
-            if (heldByKey.TryGetValue(key, out var current))
+            if (row.Decision is { } before && heldKeys.Add(before.Key))
             {
-                pass.Held(current, list);
-            }
-            else
-            {
-                pass.New(key, list);
+                pass.Held(row, before, HomeDecisionRead.Of(before, [.. seen[before.Key]], down));
             }
         }
 
-        foreach (var (key, current) in heldByKey.Where(h => !seen.ContainsKey(h.Key)))
+        foreach (var found in seen.Where(g => !heldKeys.Contains(g.Key)))
         {
-            pass.Held(current, []);
+            pass.New(found.Key, HomeDecisionRead.Of(before: null, [.. found], down));
         }
 
         return pass.Plan();
     }
 
-    private static IReadOnlyList<HomeSurface> Ordered(IEnumerable<HomeSurface> surfaces) =>
-        [.. surfaces.Distinct().OrderBy(static s => s.Source, StringComparer.Ordinal).ThenBy(static s => s.Ref, StringComparer.Ordinal)];
-
-    private static HomeDecisionFacts Facts(IReadOnlyList<HomeSighting> seen, HomeDecisionFacts? heldFacts) =>
-        seen.Aggregate(HomeDecisionFacts.None, static (facts, s) => facts.Over(s.Facts)).Over(heldFacts);
-
     // One pass's working lists.
-    private sealed class Pass(HashSet<string> down, DateTimeOffset now)
+    private sealed class Pass(DateTimeOffset now)
     {
         private readonly List<HomeRaise> _raised = [];
         private readonly List<HomeRaise> _changed = [];
@@ -69,17 +62,16 @@ public static class HomeDecisionReconcile
 
         internal HomePlan Plan() => new(_raised, _changed, _cleared) { Settled = _settled, Reopened = _reopened };
 
-        // A decision Home does not hold: raised, unless a surface already says it is answered or its key can't be a row id.
-        internal void New(string key, List<HomeSighting> seen)
+        // A decision Home does not hold: raised, unless no surface asks, one already says it is answered, or its key can't be a row id.
+        internal void New(string key, HomeDecisionRead read)
         {
-            if (seen.Exists(static s => s.Answered) || !HomeDecisionIdentity.TryRowId(key, out var id))
+            if (read.Asks.Count == 0 || read.AnsweredOn is not null || !HomeDecisionIdentity.TryRowId(key, out var id))
             {
                 return;
             }
 
-            var lead = seen[0];
-            var facts = Facts(seen, heldFacts: null);
-            var decision = Decision(key, facts, Ordered(seen.Select(static s => s.Surface)), seen, held: null, answeredOn: null);
+            var lead = read.Asks[0];
+            var blank = new HomeDecision(key, string.Empty, HomeDecisionFacts.None, [], [], lead.Urgency, lead.NextAction);
             _raised.Add(new HomeRaise(lead.Row with
             {
                 Id = id,
@@ -87,104 +79,129 @@ public static class HomeDecisionReconcile
                 State = HomeState.Open,
                 SnoozeUntil = null,
                 DoneAt = null,
-                Since = seen.Min(static s => s.Row.Since),
-                Links = Links(seen),
+                Since = read.Asks.Min(static s => s.Row.Since),
+                Links = Links(read.Asks),
                 Source = new HomeSource(SourceName, now, Connection: null),
-                Decision = decision,
+                Repo = read.Asks.Select(static s => s.Row.Repo).FirstOrDefault(static r => r is not null),
+                Decision = Merged(blank, read),
             }, Edges: []));
         }
 
-        // A decision Home holds, with what the read sources say of it now (nothing, when none reports it).
-        internal void Held(HomeRow current, List<HomeSighting> seen)
+        // A decision Home holds, with what the read sources say of it now.
+        internal void Held(HomeRow current, HomeDecision before, HomeDecisionRead read)
         {
-            var before = current.Decision!;   // why: the caller passes only rows with a decision
-            var kept = before.Surfaces.Where(s => down.Contains(s.Source)).ToList();
-            var surfaces = Ordered([.. seen.Select(static s => s.Surface), .. kept]);
-            if (surfaces.Count == 0)
+            var muted = current.State == HomeState.Muted;   // why: a muted row is the owner's; an answer neither marks it done nor opens it
+            if (!muted && (current.State == HomeState.Done || before.AnsweredOn is not null))
+            {
+                Closed(current, before, read);
+            }
+            else if (!muted && read.AnsweredOn is { } source)
+            {
+                Answer(current, before, read, source);
+            }
+            else if (read.Surfaces.Count == 0)
             {
                 _cleared.Add(current.Id);
-                return;
-            }
-
-            var read = new Read(seen, surfaces, Facts(seen, before.Facts), seen.Find(static s => s.Answered)?.Surface.Source, KeepWords: kept.Count > 0);
-            if (before.AnsweredOn is null)
-            {
-                StillOpen(current, before, read);
             }
             else
             {
-                Answered(current, before, read);
+                Change(current, before, read);
             }
         }
 
-        // An open decision: answered when a surface says so or one that held it stopped reporting it while its source was read; else changed when something moved.
-        private void StillOpen(HomeRow current, HomeDecision before, Read read)
+        // A decision that is still asked for: written only when something moved.
+        private void Change(HomeRow current, HomeDecision before, HomeDecisionRead read)
         {
-            var dropped = before.Surfaces.FirstOrDefault(s => !down.Contains(s.Source) && !read.Seen.Exists(x => x.Surface == s))?.Source;
-            var answeredOn = read.Explicitly ?? dropped;
-            var next = Next(current, read, Decision(before.Key, read.Facts, read.Surfaces, read.Seen, before, answeredOn));
-            if (answeredOn is not null)
-            {
-                _changed.Add(new HomeRaise(next, Edges: []));
-                _settled.Add(new HomeSettle(current.Id, next.Version + 1, now));
-            }
-            else if (Moved(current, next))
+            var next = Next(current, read, Merged(before, read));
+            if (Moved(current, next))
             {
                 _changed.Add(new HomeRaise(next, Edges: []));
             }
         }
 
-        // An answered decision: open again only when its facts digest moved and a surface reports it open; else only its list of surfaces is kept current.
-        private void Answered(HomeRow current, HomeDecision before, Read read)
+        // why: the change goes first and carries who answered; when the pass ends between the two events, the next one sees an open row with an answer and only settles it
+        private void Answer(HomeRow current, HomeDecision before, HomeDecisionRead read, string source)
         {
-            var reopen = read.Explicitly is null && read.Seen.Count > 0 && !string.Equals(read.Facts.Digest(), before.Digest, StringComparison.Ordinal);
-            if (reopen)
+            var decision = Merged(before, read) with { AnsweredOn = source, Surfaces = HomeDecisionRead.Ordered([.. before.Surfaces, .. read.Surfaces]) };
+            var next = Next(current, read, decision);
+            _changed.Add(new HomeRaise(next, Edges: []));
+            _settled.Add(new HomeSettle(current.Id, next.Version + 1, now));
+        }
+
+        // An answered decision, or one the owner marked done: open again only for a materially changed ask.
+        private void Closed(HomeRow current, HomeDecision before, HomeDecisionRead read)
+        {
+            var done = current.State == HomeState.Done;
+            if (read is { News: true, AnsweredOn: null })
             {
-                var next = Next(current, read, Decision(before.Key, read.Facts, read.Surfaces, read.Seen, before, answeredOn: null));
-                _changed.Add(new HomeRaise(next, Edges: []));
-                _reopened.Add(new HomeSettle(current.Id, next.Version + 1, now));
+                Reopen(current, done, read, Merged(before, read));
             }
-            else if (!before.Surfaces.SequenceEqual(read.Surfaces))
+            else if (!done)
             {
-                // why: an answered row keeps its words and facts, so the last surface leaving still clears it and a replay changes nothing the owner sees
-                _changed.Add(new HomeRaise(current with { Version = current.Version + 1, Decision = before with { Surfaces = read.Surfaces } }, Edges: []));
+                _settled.Add(new HomeSettle(current.Id, current.Version + 1, now));
+            }
+            else if (read.Surfaces.Count == 0 && now - (current.DoneAt ?? now) > AnsweredKeep)
+            {
+                _cleared.Add(current.Id);
+            }
+            else if (!before.Seen.SequenceEqual(read.Seen, StringComparer.Ordinal))
+            {
+                // why: only the facts are kept current, so a surface that reaches an already answered state later doesn't look new; the words and surfaces stay as they were answered
+                _changed.Add(new HomeRaise(current with { Version = current.Version + 1, Decision = before with { Facts = read.Facts, Digest = read.Facts.Digest(), Seen = read.Seen } }, Edges: []));
             }
         }
 
-        // The held row at its next version, in the first read surface's words. While a surface is kept for a source that was not read, the row keeps its words.
-        private static HomeRow Next(HomeRow current, Read read, HomeDecision decision)
+        // why: the revive goes first; when the pass ends before the change, the next one still sees the fact as new and writes the change
+        private void Reopen(HomeRow current, bool done, HomeDecisionRead read, HomeDecision decision)
         {
-            if (read.KeepWords || read.Seen.Count == 0)
+            var open = done ? current with { Version = current.Version + 1 } : current;
+            if (done)
             {
-                return current with { Version = current.Version + 1, Decision = decision };
+                _reopened.Add(new HomeSettle(open.Id, open.Version, now));
             }
 
-            var lead = read.Seen[0].Row;
-            return current with
+            _changed.Add(new HomeRaise(Next(open, read, decision), Edges: []));
+        }
+
+        // The held row at its next version, in the words of the first surface that asks.
+        private static HomeRow Next(HomeRow current, HomeDecisionRead read, HomeDecision decision)
+        {
+            var next = current with { Version = current.Version + 1, Decision = decision };
+            if (read.KeepWords || read.Asks.Count == 0)
             {
-                Version = current.Version + 1,
+                return next;
+            }
+
+            var lead = read.Asks[0].Row;
+            return next with
+            {
                 Title = lead.Title,
                 Facts = lead.Facts,
                 WaitsOn = lead.WaitsOn,
-                Links = Links(read.Seen),
+                Links = Links(read.Asks),
                 Actions = lead.Actions,
-                Decision = decision,
             };
         }
 
-        private static HomeDecision Decision(string key, HomeDecisionFacts facts, IReadOnlyList<HomeSurface> surfaces, List<HomeSighting> seen, HomeDecision? held, string? answeredOn) =>
-            new(
-                key,
-                facts.Digest(),
-                facts,
-                surfaces,
-                seen.Count > 0 ? seen.Min(static s => s.Urgency) : held?.Urgency ?? HomeUrgency.Waiting,
-                seen.Count > 0 ? seen[0].NextAction : held?.NextAction ?? string.Empty,
-                seen.Find(static s => s.Project is not null)?.Project ?? held?.Project,
-                seen.Find(static s => s.Card is not null)?.Card ?? held?.Card,
-                answeredOn);
+        // The open decision after this pass: the read's facts and surfaces, and the words of the surfaces that ask.
+        private static HomeDecision Merged(HomeDecision before, HomeDecisionRead read)
+        {
+            var merged = before with
+            {
+                Digest = read.Facts.Digest(),
+                Facts = read.Facts,
+                Surfaces = read.Surfaces,
+                Seen = read.Seen,
+                Project = read.Asks.Select(static s => s.Project).FirstOrDefault(static p => p is not null) ?? before.Project,
+                Card = read.Asks.Select(static s => s.Card).FirstOrDefault(static c => c is not null) ?? before.Card,
+                AnsweredOn = null,
+            };
+            return read.KeepWords || read.Asks.Count == 0
+                ? merged
+                : merged with { Urgency = read.Asks.Min(static s => s.Urgency), NextAction = read.Asks[0].NextAction };
+        }
 
-        private static IReadOnlyList<HomeLink> Links(List<HomeSighting> seen) => [.. seen.SelectMany(static s => s.Row.Links).Distinct()];
+        private static IReadOnlyList<HomeLink> Links(IReadOnlyList<HomeSighting> asks) => [.. asks.SelectMany(static s => s.Row.Links).Distinct()];
 
         // why: the same test as HomeReconcile (why chip, waits-on, actions, links), plus the decision record; a title or an age alone writes nothing
         private static bool Moved(HomeRow current, HomeRow next) =>
@@ -196,7 +213,4 @@ public static class HomeDecisionReconcile
 
         private static string? Why(HomeRow row) => row.Facts.FirstOrDefault(static f => f.Kind == HomeFactKind.Why)?.Text;
     }
-
-    // What the read sources say of one held decision in this pass.
-    private sealed record Read(List<HomeSighting> Seen, IReadOnlyList<HomeSurface> Surfaces, HomeDecisionFacts Facts, string? Explicitly, bool KeepWords);
 }

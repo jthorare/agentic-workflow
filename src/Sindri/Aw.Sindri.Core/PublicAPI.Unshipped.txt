@@ -26431,6 +26431,8 @@ Aw.Sindri.Core.Home.MetaBoardRead.Outcome.get -> Aw.Sindri.Core.Home.MetaReadOut
 Aw.Sindri.Core.Home.MetaBoardRead.Outcome.init -> void
 Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>!
 Aw.Sindri.Core.Home.MetaBoardRead.OwnerQuestions.init -> void
+Aw.Sindri.Core.Home.MetaBoardRead.AnsweredQuestions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.MetaOwnerQuestion!>!
+Aw.Sindri.Core.Home.MetaBoardRead.AnsweredQuestions.init -> void
 Aw.Sindri.Core.Home.MetaBoardRead.Problem.get -> string?
 Aw.Sindri.Core.Home.MetaBoardRead.Problem.init -> void
 Aw.Sindri.Core.Home.MetaBoardRead.Team.get -> string?
@@ -26873,9 +26875,12 @@ static Aw.Sindri.Core.Home.HomeDecisionFacts.operator ==(Aw.Sindri.Core.Home.Hom
 static Aw.Sindri.Core.Home.HomeDecisionFacts.None.get -> Aw.Sindri.Core.Home.HomeDecisionFacts!
 Aw.Sindri.Core.Home.HomeDecisionFacts.Over(Aw.Sindri.Core.Home.HomeDecisionFacts? other) -> Aw.Sindri.Core.Home.HomeDecisionFacts!
 Aw.Sindri.Core.Home.HomeDecisionFacts.Digest() -> string!
+Aw.Sindri.Core.Home.HomeDecisionFacts.Values() -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Home.HomeDecisionFacts.Conflicts(Aw.Sindri.Core.Home.HomeDecisionFacts! other) -> bool
+Aw.Sindri.Core.Home.HomeDecisionFacts.Moved(Aw.Sindri.Core.Home.HomeDecisionFacts! known, System.Collections.Generic.IReadOnlyList<string!>! seen) -> bool
 Aw.Sindri.Core.Home.HomeDecision
 Aw.Sindri.Core.Home.HomeDecision.<Clone>$() -> Aw.Sindri.Core.Home.HomeDecision!
-Aw.Sindri.Core.Home.HomeDecision.Deconstruct(out string! Key, out string! Digest, out Aw.Sindri.Core.Home.HomeDecisionFacts! Facts, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSurface!>! Surfaces, out Aw.Sindri.Core.Home.HomeUrgency Urgency, out string! NextAction, out string? Project, out Aw.Sindri.Core.Ids.HomeRowId? Card, out string? AnsweredOn) -> void
+Aw.Sindri.Core.Home.HomeDecision.Deconstruct(out string! Key, out string! Digest, out Aw.Sindri.Core.Home.HomeDecisionFacts! Facts, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSurface!>! Surfaces, out System.Collections.Generic.IReadOnlyList<string!>! Seen, out Aw.Sindri.Core.Home.HomeUrgency Urgency, out string! NextAction, out string? Project, out Aw.Sindri.Core.Ids.HomeRowId? Card, out string? AnsweredOn) -> void
 Aw.Sindri.Core.Home.HomeDecision.Equals(Aw.Sindri.Core.Home.HomeDecision? other) -> bool
 Aw.Sindri.Core.Home.HomeDecision.Key.get -> string!
 Aw.Sindri.Core.Home.HomeDecision.Key.init -> void
@@ -26885,6 +26890,8 @@ Aw.Sindri.Core.Home.HomeDecision.Facts.get -> Aw.Sindri.Core.Home.HomeDecisionFa
 Aw.Sindri.Core.Home.HomeDecision.Facts.init -> void
 Aw.Sindri.Core.Home.HomeDecision.Surfaces.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSurface!>!
 Aw.Sindri.Core.Home.HomeDecision.Surfaces.init -> void
+Aw.Sindri.Core.Home.HomeDecision.Seen.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Home.HomeDecision.Seen.init -> void
 Aw.Sindri.Core.Home.HomeDecision.Urgency.get -> Aw.Sindri.Core.Home.HomeUrgency
 Aw.Sindri.Core.Home.HomeDecision.Urgency.init -> void
 Aw.Sindri.Core.Home.HomeDecision.NextAction.get -> string!
@@ -26895,7 +26902,7 @@ Aw.Sindri.Core.Home.HomeDecision.Card.get -> Aw.Sindri.Core.Ids.HomeRowId?
 Aw.Sindri.Core.Home.HomeDecision.Card.init -> void
 Aw.Sindri.Core.Home.HomeDecision.AnsweredOn.get -> string?
 Aw.Sindri.Core.Home.HomeDecision.AnsweredOn.init -> void
-Aw.Sindri.Core.Home.HomeDecision.HomeDecision(string! Key, string! Digest, Aw.Sindri.Core.Home.HomeDecisionFacts! Facts, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSurface!>! Surfaces, Aw.Sindri.Core.Home.HomeUrgency Urgency, string! NextAction, string? Project = null, Aw.Sindri.Core.Ids.HomeRowId? Card = null, string? AnsweredOn = null) -> void
+Aw.Sindri.Core.Home.HomeDecision.HomeDecision(string! Key, string! Digest, Aw.Sindri.Core.Home.HomeDecisionFacts! Facts, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSurface!>! Surfaces, System.Collections.Generic.IReadOnlyList<string!>! Seen, Aw.Sindri.Core.Home.HomeUrgency Urgency, string! NextAction, string? Project = null, Aw.Sindri.Core.Ids.HomeRowId? Card = null, string? AnsweredOn = null) -> void
 override Aw.Sindri.Core.Home.HomeDecision.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeDecision.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeDecision.ToString() -> string!
@@ -26939,6 +26946,7 @@ override Aw.Sindri.Core.Home.HomeSighting.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Home.HomeSighting.GetHashCode() -> int
 override Aw.Sindri.Core.Home.HomeSighting.ToString() -> string!
 static Aw.Sindri.Core.Home.HomeSighting.operator !=(Aw.Sindri.Core.Home.HomeSighting? left, Aw.Sindri.Core.Home.HomeSighting? right) -> bool
+static Aw.Sindri.Core.Home.HomeSighting.AnsweredOf(Aw.Sindri.Core.Home.HomeRow! held, Aw.Sindri.Core.Home.HomeSurface! surface) -> Aw.Sindri.Core.Home.HomeSighting!
 static Aw.Sindri.Core.Home.HomeSighting.operator ==(Aw.Sindri.Core.Home.HomeSighting? left, Aw.Sindri.Core.Home.HomeSighting? right) -> bool
 Aw.Sindri.Core.Home.HomeSourceRead
 Aw.Sindri.Core.Home.HomeSourceRead.<Clone>$() -> Aw.Sindri.Core.Home.HomeSourceRead!
@@ -26974,6 +26982,7 @@ static Aw.Sindri.Core.Home.HomeSettle.operator !=(Aw.Sindri.Core.Home.HomeSettle
 static Aw.Sindri.Core.Home.HomeSettle.operator ==(Aw.Sindri.Core.Home.HomeSettle? left, Aw.Sindri.Core.Home.HomeSettle? right) -> bool
 Aw.Sindri.Core.Home.HomeDecisionReconcile
 const Aw.Sindri.Core.Home.HomeDecisionReconcile.SourceName = "home-decisions" -> string!
+static Aw.Sindri.Core.Home.HomeDecisionReconcile.AnsweredKeep.get -> System.TimeSpan
 static Aw.Sindri.Core.Home.HomeDecisionReconcile.Plan(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSighting!>! sightings, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSourceRead!>! reads, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! held, System.DateTimeOffset now) -> Aw.Sindri.Core.Home.HomePlan!
 Aw.Sindri.Core.Home.HomePlan.Settled.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSettle!>!
 Aw.Sindri.Core.Home.HomePlan.Settled.init -> void
@@ -27067,7 +27076,7 @@ static Aw.Sindri.Core.Home.HomeCardFact.operator !=(Aw.Sindri.Core.Home.HomeCard
 static Aw.Sindri.Core.Home.HomeCardFact.operator ==(Aw.Sindri.Core.Home.HomeCardFact? left, Aw.Sindri.Core.Home.HomeCardFact? right) -> bool
 Aw.Sindri.Core.Home.IHomeDecisionSource
 Aw.Sindri.Core.Home.IHomeDecisionSource.Name.get -> string!
-Aw.Sindri.Core.Home.IHomeDecisionSource.Read(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.HomeSourceResult!>
+Aw.Sindri.Core.Home.IHomeDecisionSource.Read(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRow!>! held, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.HomeSourceResult!>
 Aw.Sindri.Core.Home.HomeSourceResult
 Aw.Sindri.Core.Home.HomeSourceResult.<Clone>$() -> Aw.Sindri.Core.Home.HomeSourceResult!
 Aw.Sindri.Core.Home.HomeSourceResult.Deconstruct(out Aw.Sindri.Core.Home.HomeSourceRead! Read, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSighting!>! Sightings) -> void

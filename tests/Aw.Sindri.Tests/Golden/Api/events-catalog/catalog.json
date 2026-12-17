@@ -171,7 +171,7 @@
     },
     {
       "type": "home.row.done",
-      "keyShape": "home.row.done:<rowId>:v<version>",
+      "keyShape": "home.row.done:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
@@ -192,7 +192,7 @@
     },
     {
       "type": "home.row.revived",
-      "keyShape": "home.row.revived:<rowId>:v<version>",
+      "keyShape": "home.row.revived:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]

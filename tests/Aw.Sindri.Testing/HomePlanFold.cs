@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Home;
 
 namespace Aw.Sindri.Testing;
 
-/// <summary>Applies a collector's plan to a set of Home rows the way the Home projection folds the plan's events: raise, change, done, reopen, clear.</summary>
+/// <summary>Applies a collector's plan to a set of Home rows the way the Home projection folds the plan's events: raise, reopen, change, done, clear.</summary>
 public static class HomePlanFold
 {
     /// <summary>The rows after <paramref name="plan"/>.</summary>
@@ -17,6 +17,11 @@ public static class HomePlanFold
         foreach (var raise in plan.Raised)
         {
             rows[raise.Row.Id.Value] = raise.Row;
+        }
+
+        foreach (var open in plan.Reopened.Where(o => rows.ContainsKey(o.Id.Value)))
+        {
+            rows[open.Id.Value] = rows[open.Id.Value] with { Version = open.Version, State = HomeState.Open, DoneAt = null };
         }
 
         foreach (var change in plan.Changed.Where(c => rows.ContainsKey(c.Row.Id.Value)))
@@ -38,11 +43,6 @@ public static class HomePlanFold
         foreach (var done in plan.Settled.Where(d => rows.ContainsKey(d.Id.Value)))
         {
             rows[done.Id.Value] = rows[done.Id.Value] with { Version = done.Version, State = HomeState.Done, DoneAt = done.At };
-        }
-
-        foreach (var open in plan.Reopened.Where(o => rows.ContainsKey(o.Id.Value)))
-        {
-            rows[open.Id.Value] = rows[open.Id.Value] with { Version = open.Version, State = HomeState.Open, DoneAt = null };
         }
 
         foreach (var id in plan.Cleared)

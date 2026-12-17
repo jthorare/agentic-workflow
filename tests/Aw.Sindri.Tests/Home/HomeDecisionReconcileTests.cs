@@ -6,7 +6,8 @@ namespace Aw.Sindri.Tests.Home;
 
 /// <summary>
 /// One Needs You queue (issue 5250): the same decision from three surfaces is one row, one answer takes it off Home for all of them, an unchanged replay does not
-/// bring it back and a materially changed fact does. A source that can't be read clears nothing, and two blockers on one pull request stay two rows.
+/// bring it back and a materially changed fact does. A surface that only goes quiet leaves the row, a source that can't be read clears nothing, and two blockers on
+/// one pull request stay two rows.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class HomeDecisionReconcileTests
@@ -23,6 +24,9 @@ public sealed class HomeDecisionReconcileTests
 
     private static HomeSighting See(string key, string source, string? head = "abc123", bool answered = false, string title = "Review requested: the Home inbox spec") =>
         new(key, new HomeSurface(source, source + "-ref"), HomeRowSamples.Row($"{source}:x") with { Title = title }, new HomeDecisionFacts(Head: head), HomeUrgency.Waiting, "Review the PR", Answered: answered);
+
+    // Reviews says it is answered; the other two still show the old state.
+    private static HomeSighting[] AnsweredOnReviews() => [See(_review, Reviews, answered: true), See(_review, Boards), See(_review, Meta)];
 
     private static HomeSighting[] ThreeSurfaces(string? head = "abc123") => [See(_review, Reviews, head), See(_review, Boards, head), See(_review, Meta, head)];
 
@@ -54,7 +58,7 @@ public sealed class HomeDecisionReconcileTests
     {
         _ = Pass(ThreeSurfaces());
 
-        var answered = Pass([See(_review, Boards), See(_review, Meta)]);   // the Reviews list no longer has it: the owner reviewed there
+        var answered = Pass(AnsweredOnReviews());
 
         Assert.Equal("need:" + _review, Assert.Single(answered.Settled).Id.Value);
         Assert.Empty(Open());
@@ -66,6 +70,122 @@ public sealed class HomeDecisionReconcileTests
         Assert.Empty(replay.Reopened);
         Assert.Empty(replay.Raised);
         Assert.Empty(Open());
+    }
+
+    [Fact]
+    public void A_surface_that_goes_quiet_leaves_the_row_and_the_row_stays_for_the_others()
+    {
+        _ = Pass(ThreeSurfaces());
+
+        var plan = Pass([See(_review, Boards), See(_review, Meta)]);
+
+        Assert.Empty(plan.Settled);
+        Assert.Empty(plan.Cleared);
+        var row = Assert.Single(Open());
+        Assert.Equal([Meta, Boards], [.. row.Decision!.Surfaces.Select(static s => s.Source)]);
+        Assert.Null(row.Decision.AnsweredOn);
+
+        _ = Pass(ThreeSurfaces());   // it shows there again while the row is open: it just joins
+
+        Assert.Equal(3, Assert.Single(Open()).Decision!.Surfaces.Count);
+    }
+
+    [Fact]
+    public void An_answer_closes_the_row_for_a_surface_that_still_shows_the_old_state_and_it_stays_closed_on_replay()
+    {
+        _ = Pass([See(_review, Reviews), See(_review, Boards)]);
+
+        _ = Pass([See(_review, Reviews, answered: true), See(_review, Boards)]);
+
+        Assert.Empty(Open());
+        Assert.True(Pass([See(_review, Reviews, answered: true), See(_review, Boards)]).IsEmpty);
+        Assert.True(Pass([See(_review, Boards)]).IsEmpty);
+        Assert.True(Pass([]).IsEmpty);   // every surface is gone: the answer is still remembered
+        Assert.True(Pass([See(_review, Boards)]).IsEmpty);
+        Assert.Empty(Open());
+    }
+
+    [Fact]
+    public void A_surface_that_lags_behind_the_answered_head_does_not_reopen_it_and_a_newer_head_does()
+    {
+        _ = Pass([See(_review, Reviews), See(_review, Boards)]);
+
+        _ = Pass([See(_review, Reviews, head: "def456", answered: true), See(_review, Boards)]);   // answered at the new head, the board still shows the old one
+
+        Assert.Equal("def456", Assert.Single(_held).Decision!.Facts.Head);
+        Assert.Empty(Pass([See(_review, Boards)]).Reopened);
+        Assert.Empty(Pass([See(_review, Boards, head: "def456")]).Reopened);
+        Assert.Empty(Open());
+
+        _ = Pass([See(_review, Boards, head: "fff999")]);
+
+        Assert.Single(Open());
+    }
+
+    [Fact]
+    public void An_answer_to_an_older_head_does_not_close_the_new_ask()
+    {
+        _ = Pass([See(_review, Reviews), See(_review, Boards)]);
+
+        _ = Pass([See(_review, Reviews, answered: true), See(_review, Boards, head: "def456")]);
+
+        var row = Assert.Single(Open());
+        Assert.Equal(("def456", Boards), (row.Decision!.Facts.Head, Assert.Single(row.Decision.Surfaces).Source));
+    }
+
+    [Fact]
+    public void A_fact_learned_after_the_answer_is_not_a_change()
+    {
+        _ = Pass([See(_review, Reviews, head: null)]);
+        _ = Pass([See(_review, Reviews, head: null, answered: true)]);
+
+        Assert.Empty(Pass([See(_review, Boards)]).Reopened);
+        Assert.Empty(Open());
+    }
+
+    [Fact]
+    public void A_pass_that_ended_between_its_events_is_finished_by_the_next_one()
+    {
+        _ = Pass(ThreeSurfaces());
+        var answer = HomeDecisionReconcile.Plan(AnsweredOnReviews(), [], _held, _now);
+        _held = HomePlanFold.Apply(_held, answer with { Settled = [] });   // the change was written, the done was not
+
+        _ = Pass([See(_review, Boards), See(_review, Meta)]);
+
+        Assert.Equal((HomeState.Done, Reviews), (Assert.Single(_held).State, _held[0].Decision!.AnsweredOn));
+
+        var moved = HomeDecisionReconcile.Plan(ThreeSurfaces(head: "def456"), [], _held, _now);
+        _held = HomePlanFold.Apply(_held, moved with { Changed = [] });   // the revive was written, the change was not
+
+        _ = Pass(ThreeSurfaces(head: "def456"));
+
+        var row = Assert.Single(Open());
+        Assert.Equal(("def456", (string?)null), (row.Decision!.Facts.Head, row.Decision.AnsweredOn));
+        Assert.True(Pass(ThreeSurfaces(head: "def456")).IsEmpty);
+    }
+
+    [Fact]
+    public void An_answered_row_no_surface_asks_for_is_forgotten_after_the_keep_time()
+    {
+        _ = Pass(ThreeSurfaces());
+        _ = Pass(AnsweredOnReviews());
+
+        Assert.True(HomeDecisionReconcile.Plan([], [], _held, _now + HomeDecisionReconcile.AnsweredKeep).IsEmpty);
+        Assert.Single(HomeDecisionReconcile.Plan([], [], _held, _now + HomeDecisionReconcile.AnsweredKeep + TimeSpan.FromMinutes(1)).Cleared);
+        Assert.True(HomeDecisionReconcile.Plan([See(_review, Boards)], [], _held, _now.AddDays(90)).IsEmpty);
+    }
+
+    [Fact]
+    public void A_muted_row_is_neither_answered_nor_reopened()
+    {
+        _ = Pass(ThreeSurfaces());
+        _held = [_held[0] with { State = HomeState.Muted }];
+
+        var plan = Pass([See(_review, Reviews, answered: true), See(_review, Boards, head: "def456")]);
+
+        Assert.Empty(plan.Settled);
+        Assert.Empty(plan.Reopened);
+        Assert.Equal(HomeState.Muted, Assert.Single(_held).State);
     }
 
     [Fact]
@@ -84,7 +204,7 @@ public sealed class HomeDecisionReconcileTests
     public void A_materially_changed_fact_reopens_it_at_a_higher_version()
     {
         _ = Pass(ThreeSurfaces());
-        _ = Pass([See(_review, Boards), See(_review, Meta)]);
+        _ = Pass(AnsweredOnReviews());
         var settled = Assert.Single(_held);
 
         var plan = Pass(ThreeSurfaces(head: "def456"));   // new commits: the head moved
@@ -101,7 +221,7 @@ public sealed class HomeDecisionReconcileTests
     public void A_new_read_time_or_title_is_not_a_material_change()
     {
         _ = Pass(ThreeSurfaces());
-        _ = Pass([See(_review, Boards), See(_review, Meta)]);
+        _ = Pass(AnsweredOnReviews());
 
         var later = HomeDecisionReconcile.Plan([See(_review, Boards, title: "Review requested (edited)"), See(_review, Meta)], [], _held, _now.AddDays(2));
 
@@ -111,7 +231,7 @@ public sealed class HomeDecisionReconcileTests
     [Fact]
     public void A_rebuild_mid_way_replays_to_the_same_rows_and_the_next_pass_writes_nothing()
     {
-        var plans = new List<HomePlan> { Pass(ThreeSurfaces()), Pass([See(_review, Boards), See(_review, Meta)]) };
+        var plans = new List<HomePlan> { Pass(ThreeSurfaces()), Pass(AnsweredOnReviews()) };
         var before = _held;
 
         IReadOnlyList<HomeRow> rebuilt = [];
@@ -168,7 +288,7 @@ public sealed class HomeDecisionReconcileTests
 
         Assert.Equal(["need:" + _ci, "need:" + _review], [.. Open().Select(static r => r.Id.Value)]);
 
-        _ = Pass([See(_ci, Boards), See(_review, Boards)]);   // the review is answered, the red CI is not
+        _ = Pass([See(_review, Reviews, answered: true), See(_ci, Boards), See(_review, Boards)]);   // the review is answered, the red CI is not
 
         Assert.Equal("need:" + _ci, Assert.Single(Open()).Id.Value);
     }

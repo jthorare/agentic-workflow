@@ -8,10 +8,10 @@ namespace Aw.Sindri.Core.Home;
 /// <param name="Cleared">Rows Home holds whose trigger stopped holding.</param>
 public sealed record HomePlan(IReadOnlyList<HomeRaise> Raised, IReadOnlyList<HomeRaise> Changed, IReadOnlyList<HomeRowId> Cleared)
 {
-    /// <summary>Rows that were answered on one of their surfaces: each becomes done (issue 5250). Written after its change.</summary>
+    /// <summary>Rows a surface says are answered: each becomes done (issue 5250). Written after its change.</summary>
     public IReadOnlyList<HomeSettle> Settled { get; init; } = [];
 
-    /// <summary>Answered rows whose facts moved while a surface still reports them: each opens again (issue 5250). Written after its change.</summary>
+    /// <summary>Answered rows whose facts moved while a surface asks again: each opens again (issue 5250). Written before its change.</summary>
     public IReadOnlyList<HomeSettle> Reopened { get; init; } = [];
 
     /// <summary>True when the pass writes nothing.</summary>
