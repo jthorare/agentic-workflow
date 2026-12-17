@@ -7,13 +7,12 @@
 # `gate` field (proof | regression | sprawl | performance), which /review writes. Nothing in the id, the summary or
 # the body makes a finding a gate item: an ordinary finding titled "Regression: parse() drops the default" is not one.
 #
-# An older file has no `gate` field. There, three kinds of finding are gate items:
-#   - A code-index duplicate (`from_index: true`), under any lens: its gate is sprawl.
-#   - A finding under the `proof-and-performance` lens. Its gate is read from the words of its summary and body
-#     (performance or baseline, then regression, else proof), because that file has nothing better.
-#   - A finding /review carried under `earlier-runs`, where the lens name is gone. The same words decide it
-#     (performance or baseline, then regression, then proof). With none of them it is no gate item: an ordinary
-#     carried finding must not become a proof item.
+# An older file has no `gate` field. There, a finding under the `proof-and-performance` lens is a gate item. Its gate
+# is read from the words of its summary and body (performance or baseline, then regression, else proof), because that
+# file has nothing better.
+# Two more kinds count there (#5296): a code-index duplicate (`from_index: true`) is a sprawl item under any lens, and
+# a finding /review carried under `earlier-runs` is read by the same words plus `proof`. With none of them it is no
+# gate item: an ordinary carried finding must not become a proof item.
 # Exit: 0 ok (also with no gate item), 2 usage or the file is not a review file. Needs jq.
 set -u
 
