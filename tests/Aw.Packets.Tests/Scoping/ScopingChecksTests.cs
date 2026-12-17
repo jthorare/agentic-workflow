@@ -15,6 +15,10 @@ public sealed class ScopingChecksTests
     private static bool IsLensRule(CheckResult check) =>
         string.Equals(check.Rule, ScopingRules.LensesSchema, StringComparison.Ordinal) || string.Equals(check.Rule, ScopingRules.LensIds, StringComparison.Ordinal);
 
+    // The gold packet predates scope.json, so PKT-SCP-007 and -008 are unchecked on it; ScopeFileTests covers them.
+    private static bool IsScopeRule(CheckResult check) =>
+        string.Equals(check.Rule, ScopingRules.ScopeSchema, StringComparison.Ordinal) || string.Equals(check.Rule, ScopingRules.ScopeLineage, StringComparison.Ordinal);
+
     private static IEnumerable<CheckResult> Failures(IEnumerable<CheckResult> checks, string rule) =>
         checks.Where(c => c.Rule == rule && c.State == CheckState.Fail);
 
@@ -26,7 +30,8 @@ public sealed class ScopingChecksTests
         Assert.Equal(
             [ScopingRules.FilesPresent, ScopingRules.NoUnlisted, ScopingRules.WellFormed, ScopingRules.LensesSchema, ScopingRules.LensIds, ScopingRules.GraphShape, ScopingRules.ScopeSchema, ScopingRules.ScopeLineage],
             checks.Select(static c => c.Rule), StringComparer.Ordinal);
-        Assert.All(checks.Where(static c => c.Rule is not (ScopingRules.ScopeSchema or ScopingRules.ScopeLineage)), static c => Assert.Equal(CheckState.Pass, c.State));
+        Assert.All(checks.Where(static c => !IsScopeRule(c)), static c => Assert.Equal(CheckState.Pass, c.State));
+        Assert.All(checks.Where(static c => IsScopeRule(c)), static c => Assert.Equal(CheckState.Unchecked, c.State));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -129,7 +134,7 @@ public sealed class ScopingChecksTests
     {
         var checks = await Run(A.ScopingPacket().EditLenses(from, to).Build());
 
-        Assert.All(checks, static c => Assert.Equal(CheckState.Pass, c.State));
+        Assert.All(checks.Where(static c => !IsScopeRule(c)), static c => Assert.Equal(CheckState.Pass, c.State));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -161,7 +166,7 @@ public sealed class ScopingChecksTests
             .EditLenses("\"truncated\": []", "\"truncated\": [\"code\"]")
             .Build());
 
-        Assert.All(checks, static c => Assert.Equal(CheckState.Pass, c.State));
+        Assert.All(checks.Where(static c => !IsScopeRule(c)), static c => Assert.Equal(CheckState.Pass, c.State));
     }
 
     [Fact, Trait("Lane", "unit")]
