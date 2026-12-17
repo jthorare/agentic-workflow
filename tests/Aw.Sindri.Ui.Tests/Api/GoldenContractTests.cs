@@ -425,7 +425,7 @@ public sealed class GoldenContractTests
     {
         var list = Read<Ui.Api.Worktrees.WorktreeList>("worktrees", "listed");
 
-        Assert.Equal(12, list.Cap);
+        Assert.Equal(64, list.Cap);
         Assert.Equal(["wt_00000000000a", "wt_00000000000b", null], list.Worktrees.Select(static w => w.WorktreeId), StringComparer.Ordinal);
         Assert.Equal([true, true, false], list.Worktrees.Select(static w => w.Tracked));
         Assert.Equal((long?[])[4_294_967_296L, null, null], list.Worktrees.Select(static w => w.DiskBytes));
