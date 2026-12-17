@@ -12,14 +12,14 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri worktree create|list|remove|sweep' (D13), each with --json: clients of /sindri/worktrees. They start the control plane when it is down, so stopping 'serve' never blocks a create. A worktree is named by its
-/// id ('wt_…' from 'list'), never by a path. 'sweep' only lists unless --apply is given. Exit 0 ok, 1 attention (a tree with changes, SND-WT-004; the control plane is down), 2 invalid or refused.
+/// id ('wt_…' from 'list'), never by a path. 'create --base &lt;ref&gt;' starts the branch at a commit, a branch or 'origin/&lt;branch&gt;' in place of the repo's main branch; the server checks the ref. A control plane that still runs an older build drops the base without a word, so an answer with no baseCommit to a create with --base is SND-WT-002 (exit 2) naming the tree it made. 'sweep' only lists unless --apply is given. Exit 0 ok, 1 attention (a tree with changes, SND-WT-004; the control plane is down), 2 invalid or refused.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    internal const string Usage = "usage: sindri worktree create <branch> [--repo <r>] [--issue <key>] [--json] | list [--repo <r>] [--stale] [--json] | remove <worktreeId> [--json] | sweep [--repo <r>] [--dry-run | --apply] [--json]";
+    internal const string Usage = "usage: sindri worktree create <branch> [--base <ref>] [--repo <r>] [--issue <key>] [--json] | list [--repo <r>] [--stale] [--json] | remove <worktreeId> [--json] | sweep [--repo <r>] [--dry-run | --apply] [--json]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -41,12 +41,23 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
         var repo = values.GetValueOrDefault("--repo");
         return verb switch
         {
-            "create" => await Show(await client.Post<CreateWorktreeRequest, WorktreeView>("/sindri/worktrees", new CreateWorktreeRequest(operands[0], repo, values.GetValueOrDefault("--issue")), ct).ConfigureAwait(false), json, static w => "created " + One(w) + "\n").ConfigureAwait(false),
+            "create" => await Create(new CreateWorktreeRequest(operands[0], repo, values.GetValueOrDefault("--issue"), values.GetValueOrDefault("--base")), json, ct).ConfigureAwait(false),
             "list" => await Show(await client.Get<ListWorktreesResponse>("/sindri/worktrees" + Query(repo, flags.Contains("--stale")), ct).ConfigureAwait(false), json, Lines).ConfigureAwait(false),
             "remove" => await Show(await client.Delete<RemovedManagedWorktree>("/sindri/worktrees/" + Uri.EscapeDataString(operands[0]), ct).ConfigureAwait(false), json, static r => $"removed {r.WorktreeId} ({r.Path})\n").ConfigureAwait(false),
             _ => await Show(await client.Post<SweepWorktreesRequest, SweepWorktreesResponse>("/sindri/worktrees/sweep", new SweepWorktreesRequest(repo, flags.Contains("--apply")), ct).ConfigureAwait(false), json, Sweep).ConfigureAwait(false),
         };
     }
+
+    private async Task<int> Create(CreateWorktreeRequest request, bool json, CancellationToken ct)
+    {
+        var answer = await client.Post<CreateWorktreeRequest, WorktreeView>("/sindri/worktrees", request, ct).ConfigureAwait(false);
+        return request.Base is { } named && answer.IsSuccess && answer.Value.Value.BaseCommit is null
+            ? await output.Error(BaseDropped(answer.Value.Value, named)).ConfigureAwait(false)
+            : await Show(answer, json, static w => "created " + One(w) + "\n").ConfigureAwait(false);
+    }
+
+    private static Error BaseDropped(WorktreeView made, string named) => SindriErrors.WorktreeConflict.With(
+        $"the running Sindri is an older build that ignores --base, so {made.Path} is not known to start at {named}; don't work in it (fix: 1. sindri restart, which only a person may run; 2. sindri worktree remove {made.WorktreeId?.Value}, and git branch -d {made.Branch} when this create made the branch; then run the create again)");
 
     private async Task<int> Show<T>(Result<ApiAnswer<T>> answer, bool json, Func<T, string> render)
     {
@@ -95,14 +106,14 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
 
     private static readonly Dictionary<string, Shape> _shapes = new(StringComparer.Ordinal)
     {
-        ["create"] = new(1, ["--json"], ["--repo", "--issue"]),
+        ["create"] = new(1, ["--json"], ["--repo", "--issue", "--base"]),
         ["list"] = new(0, ["--json", "--stale"], ["--repo"]),
         ["remove"] = new(1, ["--json"], []),
         ["sweep"] = new(0, ["--json", "--dry-run", "--apply"], ["--repo"]),
     };
 
     private static readonly string[] _allSwitches = ["--json", "--stale", "--dry-run", "--apply"];
-    private static readonly string[] _allValues = ["--repo", "--issue"];
+    private static readonly string[] _allValues = ["--repo", "--issue", "--base"];
 
     private static Result<(string Verb, string[] Operands, HashSet<string> Flags, Dictionary<string, string> Values)> Parse(string[] args)
     {

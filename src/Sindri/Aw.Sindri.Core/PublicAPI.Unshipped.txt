@@ -26621,6 +26621,7 @@ static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.None.get -> Aw.Sindri.Core.Sand
 static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.operator !=(Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? left, Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? right) -> bool
 static Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts.operator ==(Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? left, Aw.Sindri.Core.Sandbox.Plan.WorktreeFacts? right) -> bool
 Aw.Sindri.Core.Worktrees.IWorktreeInspector
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.FolderExists(string! path) -> bool
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HeldBy(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.Inspect(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Worktrees.WorktreeState!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.IsBranchName(string! repoRoot, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
@@ -26693,11 +26694,13 @@ static Aw.Sindri.Core.Worktrees.ManagedWorktree.operator !=(Aw.Sindri.Core.Workt
 static Aw.Sindri.Core.Worktrees.ManagedWorktree.operator ==(Aw.Sindri.Core.Worktrees.ManagedWorktree? left, Aw.Sindri.Core.Worktrees.ManagedWorktree? right) -> bool
 static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator !=(Aw.Sindri.Core.Worktrees.UntrackedWorktree? left, Aw.Sindri.Core.Worktrees.UntrackedWorktree? right) -> bool
 static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator ==(Aw.Sindri.Core.Worktrees.UntrackedWorktree? left, Aw.Sindri.Core.Worktrees.UntrackedWorktree? right) -> bool
+static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckBase(string! reference) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckBranch(string! branch) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeNames.LooksLikePath(string! idOrPath) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeNames.Slug(string! branch, string? issue = null) -> string!
 static Aw.Sindri.Core.Worktrees.WorktreeState.operator !=(Aw.Sindri.Core.Worktrees.WorktreeState? left, Aw.Sindri.Core.Worktrees.WorktreeState? right) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeState.operator ==(Aw.Sindri.Core.Worktrees.WorktreeState? left, Aw.Sindri.Core.Worktrees.WorktreeState? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.WorktreeBaseUnknown -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorktreeInUse -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorktreeQuota -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorktreeUnknown -> Aw.Kernel.ErrorDefinition!
@@ -26707,6 +26710,8 @@ Aw.Sindri.Core.Worktrees.WorktreeAccess.Repo(string? requested, Aw.Sindri.Core.C
 Aw.Sindri.Core.Worktrees.WorktreeAccess.WorktreeAccess(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, Aw.Sindri.Core.Profile.IApprovedProfile! approvals) -> void
 Aw.Sindri.Core.Worktrees.WorktreeView
 Aw.Sindri.Core.Worktrees.WorktreeView.<Clone>$() -> Aw.Sindri.Core.Worktrees.WorktreeView!
+Aw.Sindri.Core.Worktrees.WorktreeView.BaseCommit.get -> string?
+Aw.Sindri.Core.Worktrees.WorktreeView.BaseCommit.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeView.Branch.get -> string!
 Aw.Sindri.Core.Worktrees.WorktreeView.Branch.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeView.Dirty.get -> bool
@@ -26736,9 +26741,9 @@ static Aw.Sindri.Core.Worktrees.WorktreeAccess.MayTouch(Aw.Sindri.Core.Worktrees
 static Aw.Sindri.Core.Worktrees.WorktreeAccess.View(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, Aw.Sindri.Core.Worktrees.WorktreeState! state) -> Aw.Sindri.Core.Worktrees.WorktreeView!
 static Aw.Sindri.Core.Worktrees.WorktreeView.operator !=(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeView.operator ==(Aw.Sindri.Core.Worktrees.WorktreeView? left, Aw.Sindri.Core.Worktrees.WorktreeView? right) -> bool
-Aw.Sindri.Core.Worktrees.WorktreeView.Deconstruct(out Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, out string! Path, out string! Repo, out string! Branch, out string! Strategy, out bool Reclaimable, out bool Tracked, out bool Dirty, out bool Merged, out bool Missing, out string! Owner) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.Deconstruct(out Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, out string! Path, out string! Repo, out string! Branch, out string! Strategy, out bool Reclaimable, out bool Tracked, out bool Dirty, out bool Merged, out bool Missing, out string! Owner, out string? BaseCommit) -> void
 Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeId.get -> Aw.Sindri.Core.Ids.WorktreeId?
-Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeView(Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, string! Path, string! Repo, string! Branch, string! Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string! Owner) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.WorktreeView(Aw.Sindri.Core.Ids.WorktreeId? WorktreeId, string! Path, string! Repo, string! Branch, string! Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string! Owner, string? BaseCommit = null) -> void
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.RunSkillBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
