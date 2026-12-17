@@ -87,12 +87,13 @@ internal sealed partial class SessionSheetViewModel
         if (!string.Equals(WorkingDirectory, view.Cwd, StringComparison.Ordinal))
         {
             ResetDirectoryAction();
+            DirectoryCopy = null;
         }
 
         WorkingDirectory = view.Cwd ?? string.Empty;
         OnChanged(nameof(DirectoryName));
         const string label = "Copy working directory";
-        DirectoryCopy = _catalog is { } catalog && !string.IsNullOrWhiteSpace(WorkingDirectory)
+        DirectoryCopy ??= _catalog is { } catalog && !string.IsNullOrWhiteSpace(WorkingDirectory)
             ? new CopyAction(catalog.Clipboard, _clock, label, label) : null;
     }
 
@@ -127,7 +128,9 @@ internal sealed partial class SessionSheetViewModel
     {
         Sections = Group((Labels.SheetWhereWorking, _whereLabels), (Labels.SheetTiming, _timingLabels));
         IsAsking = string.Equals(session.State, "asking", StringComparison.Ordinal);
-        InStatusText = Labels.SheetInStatusFor(Labels.Duration((long)Math.Max(0, (_clock.GetUtcNow() - session.Since).TotalSeconds)));
+        InStatusText = session.Since == DateTimeOffset.MinValue
+            ? string.Empty
+            : Labels.SheetInStatusFor(Labels.Duration((long)Math.Max(0, (_clock.GetUtcNow() - session.Since).TotalSeconds)));
         StartedText = session.StartedAt is { } started ? Labels.SheetStarted + " " + Labels.SheetTime(started) : string.Empty;
         DrawAttach(session.Host);
         RefCopy = _catalog is { } catalog ? new CopyAction(catalog.Clipboard, _clock, Labels.SheetCopyRef + " " + session.Ref, Labels.SheetCopyRef) : null;

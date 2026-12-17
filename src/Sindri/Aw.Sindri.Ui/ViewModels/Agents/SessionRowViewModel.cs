@@ -171,7 +171,7 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
     }
 
     /// <summary>Re-words the age (time passes without a read).</summary>
-    internal void Age() => SinceText = Labels.Age(_clock.GetUtcNow() - Row.Since);
+    internal void Age() => SinceText = Row.Since == DateTimeOffset.MinValue ? Labels.EmptyCell : Labels.Age(_clock.GetUtcNow() - Row.Since);
 
     /// <summary>True when the collector has no activity signal.</summary>
     public bool IsUnavailable { get; private set => Set(ref field, value); }
@@ -188,7 +188,8 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
         IsUnavailable = string.Equals(Row.State, "unknown", StringComparison.Ordinal);
         TitleText = title;
         (AskingText, EstimatedText) = (AskingOf(Row), EstimatedOf(Row));
-        (WorktreeText, SinceText) = (Row.Worktree ?? string.Empty, Labels.Age(_clock.GetUtcNow() - Row.Since));
+        WorktreeText = Row.Worktree ?? string.Empty;
+        Age();
         (HostText, LaneText) = (HostOf(Row), LaneOf(Row));
         StepText = Row.Launch is { } launch && launch.Instance is { Length: > 0 } ? Labels.SessionStep(launch.State, launch.Attempt) : string.Empty;
         StepName = Row.Launch is { } named && named.Instance is { Length: > 0 } ? Labels.SessionStepName(StepText, named.State) : string.Empty;

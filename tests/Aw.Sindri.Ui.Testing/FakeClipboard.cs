@@ -11,6 +11,9 @@ internal sealed class FakeClipboard : IClipboard
     /// <summary>When true, every write is refused.</summary>
     public bool Refuse { get; set; }
 
+    /// <summary>When supplied, holds a successful write until the test releases it.</summary>
+    internal TaskCompletionSource<bool>? WriteGate { get; set; }
+
     public Task<bool> SetText(string text, CancellationToken cancellationToken)
     {
         if (Refuse)
@@ -19,6 +22,6 @@ internal sealed class FakeClipboard : IClipboard
         }
 
         Text = text;
-        return Task.FromResult(true);
+        return WriteGate?.Task ?? Task.FromResult(true);
     }
 }

@@ -67,7 +67,7 @@ internal sealed class AvaloniaLauncher(Func<TopLevel?> window) : Platform.ILaunc
     {
         try
         {
-            if (window() is not { } top || LocalFolderPath(path) is not { } full)
+            if (LocalFolderPath(path) is not { } full || window() is not { } top)
             {
                 return false;
             }

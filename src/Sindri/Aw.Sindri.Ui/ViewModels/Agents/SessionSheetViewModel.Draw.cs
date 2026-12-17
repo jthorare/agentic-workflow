@@ -37,7 +37,7 @@ internal sealed partial class SessionSheetViewModel
             (Labels.SheetLaunch, session.LaunchId),
             .. StepFields(session),
             (Labels.SheetStarted, session.StartedAt is { } started ? Labels.SheetTime(started) : null),
-            (Labels.SheetSince, Labels.SheetTime(session.Since)),
+            (Labels.SheetSince, session.Since == DateTimeOffset.MinValue ? null : Labels.SheetTime(session.Since)),
             (Labels.SheetStateSource, Detection(session.StateSource)),
             (Labels.CellProcess, session.Pid is { } pid ? Number(pid) : null),
             (Labels.SheetWorkingDirectory, view.Cwd)]);
