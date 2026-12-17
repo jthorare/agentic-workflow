@@ -2,14 +2,14 @@ namespace Aw.Sindri.Ui.ViewModels.Toast;
 
 /// <summary>
 /// The shell's one toast slot (todo spec §3.3, D11). A newer toast replaces an older one, so only the newest Undo works, except
-/// that a pick's toast is never replaced: a newer toast waits behind it until its window closes. A background notice (<see
-/// cref="ToastMessage.WaitsForUndo"/>) also waits behind a plain toast that has Undo or says why one failed, and goes after every
-/// other waiting toast. While an Undo runs only a pick that can still be undone shows, at once: Sindri takes a pick's Undo for 10
-/// s after the pick, so it can't wait. The others wait in the order of <see cref="ToastQueue"/>. A pick counts down and never
-/// pauses, and the time it waited counts too: its toast ends when its window does. A pick whose window ended while it waited
-/// shows its words as a plain toast without Undo. A plain toast with Undo pauses while the pointer or focus is on it. Dismissing
-/// a pick's toast hides it and nothing else: its window still runs to the end. The timer is the injected clock's, one tick a
-/// second; its callback hops to the UI thread's context and a tick whose toast has gone is dropped (generation).
+/// that a pick's toast is never replaced: a newer toast waits behind it until its window closes. A background notice
+/// (<see cref="ToastMessage.WaitsForUndo"/>) also waits behind a plain toast that has Undo or says why one failed, and goes after
+/// every other waiting toast. While an Undo runs only a pick that can still be undone shows, at once: Sindri takes a pick's Undo
+/// for 10 s after the pick, so it can't wait. The others wait in the order of <see cref="ToastQueue"/>. A pick counts down and
+/// never pauses, and the time it waited counts too: its toast ends when its window does. A pick whose window ended while it
+/// waited shows its words as a plain toast without Undo. A plain toast with Undo pauses while the pointer or focus is on it.
+/// Dismissing a pick's toast hides it and nothing else: its window still runs to the end. The timer is the injected clock's, one
+/// tick a second; its callback hops to the UI thread's context and a tick whose toast has gone is dropped (generation).
 /// </summary>
 internal sealed class ToastHostViewModel : ObservableObject
 {
