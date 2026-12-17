@@ -112,7 +112,9 @@ ADDED="$(awk "$PATCH_AWK" "$PATCH" | awk -F'\t' -v test_re="$TEST_RE" -v doc_re=
   keep && $1 == "+" { print substr($0, 3) }
 ')"
 
-has() { printf '%s\n' "$ADDED" | grep -Eqi -- "$1"; }
+# A here-string, not a pipe: grep -q stops at the first match, printf then dies on the closed pipe, and pipefail turns the
+# match into a miss (#5350).
+has() { grep -Eqi -- "$1" <<< "$ADDED"; }
 has '\b(create|alter|drop)\s+(table|index|column)|add_column|remove_column|migrationbuilder' && risk migration
 has 'password|secret|api[_-]?key|jwt|bearer|authori[sz]e|permission|csrf|private[_-]?key' && risk auth
 has '\b(amount|price|currency|cents|balance|invoice|refund|payout|subtotal)\b' && risk money
