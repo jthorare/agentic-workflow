@@ -69,7 +69,7 @@ internal static class GitHubForbidden
                 && document.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String
                 && message.GetString() is { } text && text.Contains(SecondaryRateLimitWords, StringComparison.OrdinalIgnoreCase);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)   // GetString throws the second on text that is not valid Unicode
         {
             return false;
         }

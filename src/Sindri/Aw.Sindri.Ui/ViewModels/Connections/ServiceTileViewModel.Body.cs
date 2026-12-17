@@ -15,10 +15,10 @@ internal sealed partial class ServiceTileViewModel
             : new AddConnectionBody(name, Service.Id, Kind: "oauth", ClientId.Trim(), KeyEnv: null, Scopes: [], Wait: false, ClientSecret: ClientSecret.Take());
     }
 
-    // Forgets the token unless the check never judged it (SND-CONN-019 not reached, SND-CONN-020 rate limited); true when it stays.
+    // Forgets the token unless the check never judged it (see Unjudged); true when it stays.
     private bool KeepToken(Result<ConnectionAdded> added)
     {
-        var unjudged = added.IsError && (string.Equals(added.Error.Code, "SND-CONN-019", StringComparison.Ordinal) || string.Equals(added.Error.Code, "SND-CONN-020", StringComparison.Ordinal));
+        var unjudged = added.IsError && Unjudged(added.Error);
         if (!unjudged)
         {
             _ = Token.Take();
@@ -26,4 +26,7 @@ internal sealed partial class ServiceTileViewModel
 
         return unjudged;
     }
+
+    // The same token can work on the next try: SND-CONN-019 not reached, SND-CONN-020 rate limited, SND-CONN-021 the organization wants it authorized for SSO first.
+    private static bool Unjudged(Error error) => error.Code is "SND-CONN-019" or "SND-CONN-020" or "SND-CONN-021";
 }

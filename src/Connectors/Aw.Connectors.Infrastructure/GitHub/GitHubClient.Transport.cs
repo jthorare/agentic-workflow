@@ -106,7 +106,7 @@ internal sealed partial class GitHubClient
             || (response.StatusCode == HttpStatusCode.Forbidden && (GitHubWire.Header(response, "x-ratelimit-remaining") == "0" || GitHubWire.Header(response, "retry-after") is not null));
 
     // GitHub names a secondary rate limit in the error message and may send no rate-limit header at all (then the wait is a minute).
-    // Only the first MaxForbiddenBodyBytes are read; a longer or unreadable body is not a rate limit. The text goes nowhere but this test.
+    // At most MaxForbiddenBodyBytes are parsed; a longer or unreadable body is not a rate limit. The text goes nowhere but this test.
     private static async ValueTask<bool> NamesSecondaryRateLimit(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var buffer = new byte[MaxForbiddenBodyBytes + 1];
@@ -133,7 +133,7 @@ internal sealed partial class GitHubClient
                 && document.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String
                 && message.GetString() is { } text && text.Contains(SecondaryRateLimitWords, StringComparison.OrdinalIgnoreCase);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)   // GetString throws the second on text that is not valid Unicode
         {
             return false;
         }

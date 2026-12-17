@@ -111,7 +111,7 @@ internal sealed partial class ServiceTileViewModel
     {
         if (replaced.IsError)
         {
-            var unjudged = string.Equals(replaced.Error.Code, "SND-CONN-019", StringComparison.Ordinal) || string.Equals(replaced.Error.Code, "SND-CONN-020", StringComparison.Ordinal);
+            var unjudged = Unjudged(replaced.Error);
             if (!unjudged)
             {
                 _ = ReplaceToken.Take();
