@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Evolve;
@@ -19,9 +20,84 @@ internal sealed class CorrectionIngest(IProposalStore store, ICorrectionCursor c
     /// <summary>Runs one pass: the page after the cursor, regrouped with every earlier outcome of the corrections it touches.</summary>
     /// <param name="cancellationToken">Cancels the pass.</param>
     /// <returns>What the pass did, or the first error; the cursor is unchanged on any error.</returns>
-    public ValueTask<Result<CorrectionIngested>> Run(CancellationToken cancellationToken)
+    public async ValueTask<Result<CorrectionIngested>> Run(CancellationToken cancellationToken)
     {
-        _ = (store, cursor, log, cancellationToken);
-        throw new NotSupportedException("red: read after the cursor, regroup over the log, save, then advance");
+        var start = await cursor.Read(cancellationToken).ConfigureAwait(false);
+        if (start.IsError)
+        {
+            return start.Error;
+        }
+
+        var window = await Window(start.Value, cancellationToken).ConfigureAwait(false);
+        if (window.IsError)
+        {
+            return window.Error;
+        }
+
+        if (window.Value is not { } read)
+        {
+            return new CorrectionIngested(0, 0, 0, 0, start.Value);
+        }
+
+        var candidates = CorrectionGroups.Group(read.Outcomes);
+        var saved = await SaveAll(candidates, cancellationToken).ConfigureAwait(false);
+        if (saved.IsError)
+        {
+            return saved.Error;
+        }
+
+        var moved = await cursor.Advance(read.Next, cancellationToken).ConfigureAwait(false);
+        var (nominated, merged, rejected) = saved.Value;
+        return moved.IsError
+            ? moved.Error
+            : new CorrectionIngested(nominated, merged, candidates.Count(static c => c.Route == CorrectionRoute.Inspect), rejected, read.Next);
     }
+
+    // why: support counts across passes, so a fix on Monday and another on Thursday nominate on Thursday; null when nothing is new
+    private async ValueTask<Result<(IReadOnlyList<CorrectionOutcome> Outcomes, long Next)?>> Window(long start, CancellationToken cancellationToken)
+    {
+        var page = await log.After(start, PageSize, cancellationToken).ConfigureAwait(false);
+        if (page.IsError || page.Value.Count == 0)
+        {
+            return page.IsError ? page.Error : Results.Success<(IReadOnlyList<CorrectionOutcome>, long)?>(value: null);
+        }
+
+        var next = page.Value.Max(static o => o.Sequence);
+        var keys = page.Value.Select(static o => (o.Target, Title: ProposalTitles.Normalized(o.Title))).Distinct().ToList();
+        var history = await log.For(keys, next, cancellationToken).ConfigureAwait(false);
+        return history.IsError ? history.Error : Results.Success<(IReadOnlyList<CorrectionOutcome>, long)?>(([.. history.Value.Concat(page.Value)], next));
+    }
+
+    private async ValueTask<Result<(int Nominated, int Merged, int Rejected)>> SaveAll(IReadOnlyList<CorrectionCandidate> candidates, CancellationToken cancellationToken)
+    {
+        var outcomes = new List<ProposalSaveOutcome>();
+        foreach (var candidate in candidates.Where(static c => c.Route == CorrectionRoute.Nominate))
+        {
+            var saved = await store.Save(Draft(candidate), cancellationToken).ConfigureAwait(false);
+            if (saved.IsError)
+            {
+                return saved.Error;
+            }
+
+            outcomes.Add(saved.Value.Outcome);
+        }
+
+        return (outcomes.Count(static o => o == ProposalSaveOutcome.Saved), outcomes.Count(static o => o == ProposalSaveOutcome.Merged),
+            outcomes.Count(static o => o == ProposalSaveOutcome.PreviouslyRejected));
+    }
+
+    // why: only opaque refs and counts go in; the sessions are recorded by code from the refs, never from any text
+    private static ProposalToSave Draft(CorrectionCandidate candidate)
+    {
+        var rationale = string.Create(CultureInfo.InvariantCulture, $"{candidate.Support} independent reviews confirmed this fix.");
+        var proposal = new Proposal(KindOf(candidate.Target), candidate.Target, candidate.Title, rationale, new ProposalChange([], candidate.Title), candidate.SourceRefs);
+        var sources = candidate.SourceRefs.Select(static r => r.Split('#')[0]).Distinct(StringComparer.Ordinal).Select(static s => new LeakSource(s, []));
+        return new ProposalToSave(proposal, ProposalTiers.For(proposal).Tier, [.. sources], Origin);
+    }
+
+    private static ProposalKind KindOf(string target) =>
+        target.StartsWith("skill:", StringComparison.Ordinal) ? ProposalKind.SkillEdit
+        : target.StartsWith("rule:", StringComparison.Ordinal) ? ProposalKind.StyleRule
+        : target.StartsWith("doc:", StringComparison.Ordinal) ? ProposalKind.Docs
+        : ProposalKind.Code;
 }
