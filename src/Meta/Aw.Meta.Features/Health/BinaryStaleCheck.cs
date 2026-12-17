@@ -205,7 +205,8 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
     }
 
     // Runs git with the 10 s timeout, unless an earlier call of this run timed out (the cap on the run's wall time). Null for a skipped
-    // call, a timeout (which sets the cap) or a run that failed to start; otherwise the result, whatever its exit code.
+    // call, a timeout (which sets the cap), a run that failed to start or output over WholeOutput's cap (its start is missing, so it must
+    // not be parsed, as in RepoCommands); otherwise the result, whatever its exit code.
     private async ValueTask<CommandResult?> Git(string[] argv, CancellationToken cancellationToken)
     {
         if (_gitTimedOut)
@@ -213,13 +214,13 @@ internal sealed class BinaryStaleCheck(ICommandRunner runner, IInstalledBinaries
             return null;
         }
 
-        var run = await runner.Run(new CommandRequest(argv, _timeout), cancellationToken).ConfigureAwait(false);
+        var run = await runner.Run(WholeOutput.Request(argv, _timeout), cancellationToken).ConfigureAwait(false);
         if (run.IsSuccess && run.Value.TimedOut)
         {
             _gitTimedOut = true;
         }
 
-        return run.IsSuccess && !run.Value.TimedOut ? run.Value : null;
+        return run.IsSuccess && !run.Value.TimedOut && !WholeOutput.IsCut(run.Value) ? run.Value : null;
     }
 
     private static string Fingerprint(string revision, string main, IReadOnlyList<string> inputs)

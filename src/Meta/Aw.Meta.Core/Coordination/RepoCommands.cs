@@ -10,7 +10,8 @@ namespace Aw.Meta.Core.Coordination;
 /// <summary>
 /// The git and gh calls the gate, merge and watch make against the team's repo. Every call goes through ICommandRunner; a non-zero exit is AW-META-012.
 /// Every call here keeps its whole output, because callers parse it: the runner's default keeps the last 64 KB, and a longer answer cut
-/// at its start does not parse (`git worktree list`, issue 4604; `gh pr list` with comments, issue 5233).
+/// at its start does not parse (`git worktree list`, issue 4604; `gh pr list` with comments, issue 5233). Output that reaches
+/// <see cref="WholeOutput.CharacterCap"/> is refused with AW-META-012, never read cut.
 /// </summary>
 /// <param name="runner">Runs the programs.</param>
 /// <param name="paths">Names the gh program.</param>
@@ -237,9 +238,10 @@ public sealed partial class RepoCommands(ICommandRunner runner, MetaPaths paths)
         return json.IsError ? json.Error : GhJson.MergeCommit(json.Value) is { } sha ? sha : Unexpected("gh pr view --json mergeCommit");
     }
 
-    // The one place this class builds a request: the whole output is kept, never the runner's default 64 KB tail, because every
-    // caller parses what the command printed (issue 5233). A new git or gh call gets it by going through Run or Call(Whole(...)).
-    private CommandRequest Whole(string cwd, IReadOnlyList<string> argv) => new(argv, _limit) { Cwd = cwd, TailCharacters = int.MaxValue };
+    // The one place this class builds a request: the output is kept up to WholeOutput's cap, never the runner's default 64 KB tail,
+    // because every caller parses what the command printed (issue 5233). Call refuses output that reached the cap. A new git or gh
+    // call gets both by going through Run or Call(Whole(...)).
+    private CommandRequest Whole(string cwd, IReadOnlyList<string> argv) => WholeOutput.Request(argv, _limit) with { Cwd = cwd };
 
     private async ValueTask<Result<string>> Run(string cwd, IReadOnlyList<string> argv)
     {

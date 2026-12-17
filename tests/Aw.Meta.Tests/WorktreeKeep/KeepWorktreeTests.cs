@@ -79,7 +79,7 @@ public sealed class KeepWorktreeTests
         _ = await Run(Main + Tree(Lane), new KeepWorktreeRequest(Lane, "shots queued"));
 
         var list = Assert.Single(_world.Runner.Requests, static r => string.Join(' ', r.Argv).Contains("worktree list --porcelain", StringComparison.Ordinal));
-        Assert.Equal(int.MaxValue, list.TailCharacters);
+        Assert.Equal(WholeOutput.CharacterCap, list.TailCharacters);
     }
 
     [Fact, Trait("Lane", "unit")]

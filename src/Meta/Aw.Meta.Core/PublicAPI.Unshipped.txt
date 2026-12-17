@@ -3534,3 +3534,7 @@ override Aw.Meta.Core.Watch.PrComments.GetHashCode() -> int
 override Aw.Meta.Core.Watch.PrComments.ToString() -> string!
 static Aw.Meta.Core.Watch.PrComments.operator !=(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
 static Aw.Meta.Core.Watch.PrComments.operator ==(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
+Aw.Meta.Core.Commands.WholeOutput
+const Aw.Meta.Core.Commands.WholeOutput.CharacterCap = 16777216 -> int
+static Aw.Meta.Core.Commands.WholeOutput.IsCut(Aw.Meta.Core.Commands.CommandResult! result) -> bool
+static Aw.Meta.Core.Commands.WholeOutput.Request(System.Collections.Generic.IReadOnlyList<string!>! argv, System.TimeSpan timeout) -> Aw.Meta.Core.Commands.CommandRequest!
