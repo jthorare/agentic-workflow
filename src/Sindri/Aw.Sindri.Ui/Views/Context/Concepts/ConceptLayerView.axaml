@@ -61,7 +61,7 @@
                     <Button Content="{Binding EditPinText}" IsVisible="{Binding ShowEditPin}" Click="OnEditPin" AutomationProperties.AutomationId="{Binding EditPinAutomationId}" />
                   </StackPanel>
                 </Grid>
-                <Border IsVisible="{Binding HasFooter}" Padding="14,0,14,8">
+                <Border IsVisible="{Binding HasFooter}" Padding="14,4,14,8">
                   <StackPanel Spacing="4">
                     <ItemsControl ItemsSource="{Binding Lines}">
                       <ItemsControl.ItemTemplate>
