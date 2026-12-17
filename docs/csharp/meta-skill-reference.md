@@ -94,6 +94,7 @@ kept worktree with every reason.
 - `aw-meta events [--after N] [--kind K] [--lane L] [--max N]`: the event log after a cursor, oldest first (read-only; `--json` gives `next` to pass back as `--after`).
 - `aw-meta worktree-sweep [--dry-run] [--pr N]`: remove the removable ones. `--dry-run` first when unsure.
 - `aw-meta worktree-sweep --path <dir> --done`: you are finished with a detached leftover tree (kept otherwise as "detached, not a gate tree: the owning lane runs worktree-sweep --path <dir> --done"). It goes when its HEAD is in origin/main or on a pushed branch, it is clean and idle, and a sweep ran since it last changed; otherwise the output says why it stayed. Never forced.
+- A plain `aw-meta worktree-sweep` keeps every detached tree that is not a gate tree, on purpose. When a lane is done with such a tree, run `aw-meta worktree-sweep --path <dir> --done` once for each path it names and read each `KEPT` line: `--done` never forces, so a dirty tree, a tree with a process in it or one with unpushed commits stays. Send the lane the reasons.
 - A lane that finds its worktree kept for a reason it can clear (stop the process, commit and push) can ask you for a sweep.
 - `aw-meta worktree-keep <path> --reason <text>`: a lane runs it before it queues a job in its tree (screenshots, a gate script). `scripts/worktree-kept.sh --reason <text> -- <command...>` does the keep, the command and the release in one start, so tell lanes to queue jobs through it. The tree stays through every sweep, the `merge-run` one too, and the `WORKTREES` line reads "kept 1 (<path>: locked (git worktree lock): <text>)". That line is not an error: leave the tree alone. A lock older than a minute shows its age: "locked for 3 h (git worktree lock): <text>". The age is a note and no lock expires. Ask the lane about a keep that has stood for days. The reason is plain text on one line: the command refuses a control character, U+2028 or U+2029 with exit 2 and `AW-META-001`.
 - One keep per tree: a second `worktree-keep --reason` replaces the reason, and one `--release` frees the tree for every job. Two jobs in one tree share one reason, and the lane releases after the last job. The same reason again prints "unchanged".
@@ -159,6 +160,12 @@ closes (see Worktrees); a kept worktree is still holding disk, so ask its lane t
 process) and sweep again.
 
 **Board.** Lanes learn that main moved and that the lane map changed from `aw-meta board-line` in their prompt hook: one line, once per change. You don't send either, and neither opens an obligation.
+
+## Message tags
+
+A `STATUS:` line opens no reply even with a `?` in it, and the watch never wakes you for one: it prints `STATUS <n> new
+(lanes: a, b)` at most every 15 min, or adds it to the next `INBOX` line. Read them with `aw-meta inbox --status`, which
+marks them read.
 
 ## Lane context
 
@@ -234,6 +241,13 @@ Some pull requests are CI-green and wait only on a review the owner can't give: 
 - Don't let the lane idle until it merges. Send it `ACTION: #N waits on an outside review. Branch off its head and build the next stage; open that PR on #N's branch.`
 - Cap a stack at 4 open pull requests. At the cap, tell the lane to pause new stages and land the bottom of the stack first.
 - Ask the owner only when the stack should collapse into one merge.
+
+## GitHub merge queue
+
+When the base branch has a merge queue, `merge-run` prints `QUEUED #N in GitHub's merge queue (position P)` instead of
+`MERGED`. The pull request is not merged yet: don't announce it or re-gate the others. The watch prints `MERGED #N from
+GitHub's merge queue: main is now <sha>` when it lands; announce it as usual then. A `QUEUE OUT #N: <reason>` line means
+GitHub dropped or closed it: send the lane `NOT OK #N` with that reason.
 
 ## Gating several ready pull requests as a train
 
