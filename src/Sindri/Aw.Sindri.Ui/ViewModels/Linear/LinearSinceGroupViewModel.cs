@@ -33,12 +33,25 @@ internal sealed class LinearSinceGroupViewModel(string heading) : ObservableObje
     /// <summary>"Show all", or "Show fewer" once expanded.</summary>
     public string ToggleText => IsExpanded ? Labels.LinearShowFewer : Labels.LinearShowAll;
 
+    /// <summary>"of 361": how many issues the whole card holds, beside the group's own count; empty when the group is the whole card.</summary>
+    public string Of { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The count for a screen reader: "320 of 361 items".</summary>
+    public string CountName { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>"Mark all seen covers all 361": what the card's one action takes, shown on the header while it stays at the top of a long group.</summary>
+    public string Covers { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>Takes the rows of a new read, keeping the group's open state.</summary>
     /// <param name="rows">The group's rows, newest change first.</param>
-    internal void Update(IReadOnlyList<LinearSinceRowViewModel> rows)
+    /// <param name="total">How many issues the whole card holds: what Mark all seen covers.</param>
+    internal void Update(IReadOnlyList<LinearSinceRowViewModel> rows, int total)
     {
         Rows = rows;
         Count = rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Of = Labels.LinearSinceOf(rows.Count, total);
+        CountName = Labels.LinearSinceCountName(rows.Count, total);
+        Covers = Labels.LinearMarkAllSeenCovers(total);
         OnChanged(nameof(Rows));
         OnChanged(nameof(HasMore));
         Fit();
@@ -52,9 +65,23 @@ internal sealed class LinearSinceGroupViewModel(string heading) : ObservableObje
         Fit();
     }
 
+    /// <summary>
+    /// Gives every shown row the group's one answer on which optional columns show (#5228): a column no shown row fills gives its room back.
+    /// Called when the shown rows change and when the issue list brings their chips; it reads the rows' own values, nothing is measured.
+    /// </summary>
+    internal void FitColumns()
+    {
+        var columns = LinearSinceColumns.Of(ShownRows);
+        foreach (var row in ShownRows)
+        {
+            row.Columns = columns;
+        }
+    }
+
     private void Fit()
     {
         Patch.To(ShownRows, IsExpanded ? Rows : [.. Rows.Take(Cap)]);
+        FitColumns();
         OnChanged(nameof(ToggleText));
     }
 }

@@ -449,4 +449,109 @@ public sealed class LinearSinceCardTests
 
         Assert.Equal("High", row.PriorityChip);
     }
+
+    // #5228: the row is one line (key, title, what changed, when), so the key and the note are two columns of their own.
+    [Fact]
+    public async Task A_row_keeps_its_key_and_its_note_apart_and_a_row_with_nothing_more_to_say_has_no_note()
+    {
+        var work = await _f.Shown(Token);
+
+        var assigned = work.StripRows.Single(r => string.Equals(r.Key, "ENG-31", StringComparison.Ordinal));
+        var moved = work.StripRows.Single(r => string.Equals(r.Key, "ENG-12", StringComparison.Ordinal));
+        Assert.Equal((string.Empty, false, "Sam Lee mentioned you", true), (assigned.Note, assigned.HasNote, moved.Note, moved.HasNote));
+    }
+
+    [Fact]
+    public async Task A_round_trip_says_how_often_it_moved_in_the_note()
+    {
+        var work = await ShownWith(Since(
+            ("state", "ZZZ-3", "Away and back", "2025-12-31T20:00:00Z", "Todo", "In Progress"),
+            ("state", "ZZZ-3", "Away and back", "2025-12-31T23:00:00Z", "In Progress", "Todo")));
+
+        Assert.Equal("moved twice", Assert.Single(work.StripRows).Note);
+    }
+
+    [Fact]
+    public async Task A_group_with_no_transition_priority_project_or_assignee_gives_those_columns_back()
+    {
+        var work = await ShownWith(Since(
+            ("mentioned", "ZZZ-1", "Not in the list", "2025-12-31T23:00:00Z", null, null),
+            ("mentioned", "ZZZ-2", "Not in the list either", "2025-12-31T22:00:00Z", null, null)));
+
+        Assert.All(work.StripRows, r => Assert.Equal(new LinearSinceColumns(State: false, Note: true, Priority: false, Project: false, Assignee: false), r.Columns));
+    }
+
+    [Fact]
+    public async Task Every_row_of_a_group_keeps_room_for_a_column_one_of_them_fills_so_the_columns_line_up()
+    {
+        var work = await ShownWith(Since(
+            ("state", "ZZZ-1", "Moved and mentioned", "2025-12-31T23:00:00Z", "Todo", "Done"),
+            ("mentioned", "ZZZ-1", "Moved and mentioned", "2025-12-31T22:00:00Z", null, null),
+            ("state", "ZZZ-2", "Only moved", "2025-12-31T21:00:00Z", "Todo", "Done")));
+
+        var onlyMoved = work.StripRows.Single(r => string.Equals(r.Key, "ZZZ-2", StringComparison.Ordinal));
+        Assert.Equal((false, true, true), (onlyMoved.HasNote, onlyMoved.Columns.Note, onlyMoved.Columns.State));
+        _ = Assert.Single(work.StripRows.Select(r => r.Columns).Distinct());
+    }
+
+    [Fact]
+    public async Task Two_groups_answer_for_themselves_on_which_columns_show()
+    {
+        var work = await _f.Shown(Token);
+
+        var assigned = work.StripRows.Single(r => r.Group == LinearSinceGroup.Assigned);
+        var moved = work.StripRows.Single(r => r.Group == LinearSinceGroup.Moved);
+        Assert.Equal((false, false, true, true), (assigned.Columns.Note, assigned.Columns.Assignee, moved.Columns.Note, moved.Columns.Assignee));
+    }
+
+    [Fact]
+    public async Task Show_all_brings_back_a_column_that_only_a_row_past_the_first_five_fills()
+    {
+        var work = await ShownWith(Since(
+            ("state", "A-6", "Move 6", "2025-12-31T16:00:00Z", "Todo", "Done"),
+            ("state", "A-5", "Move 5", "2025-12-31T15:00:00Z", "Todo", "Done"),
+            ("state", "A-4", "Move 4", "2025-12-31T14:00:00Z", "Todo", "Done"),
+            ("state", "A-3", "Move 3", "2025-12-31T13:00:00Z", "Todo", "Done"),
+            ("state", "A-2", "Move 2", "2025-12-31T12:00:00Z", "Todo", "Done"),
+            ("state", "A-1", "Move 1", "2025-12-31T11:00:00Z", "Todo", "Done"),
+            ("mentioned", "A-1", "Move 1", "2025-12-31T10:00:00Z", null, null)));
+        var group = work.StripGroups.Single();
+        Assert.All(group.ShownRows, r => Assert.False(r.Columns.Note));
+
+        group.Toggle();
+
+        Assert.Equal(6, group.ShownRows.Count);
+        Assert.All(group.ShownRows, r => Assert.True(r.Columns.Note));
+    }
+
+    [Fact]
+    public async Task A_group_header_says_its_count_of_the_card_total_and_what_Mark_all_seen_covers()
+    {
+        var work = await _f.Shown(Token);
+
+        var group = work.StripGroups[0];
+        Assert.Equal(("Assigned to you", "1", "of 2", "1 of 2 items", "Mark all seen covers all 2"), (group.Heading, group.Count, group.Of, group.CountName, group.Covers));
+    }
+
+    [Fact]
+    public async Task A_group_that_is_the_whole_card_has_no_of_total()
+    {
+        var work = await ShownWith(Since(("mentioned", "OPS-40", "Rotate the staging deploy key", "2025-12-31T23:00:00Z", null, null)));
+
+        var group = work.StripGroups.Single();
+        Assert.Equal(("1", string.Empty, "1 item", "Mark all seen covers all 1"), (group.Count, group.Of, group.CountName, group.Covers));
+    }
+
+    [Fact]
+    public async Task The_accessible_name_of_a_row_still_says_the_key_the_title_every_change_and_the_time()
+    {
+        var work = await ShownWith(Since(
+            ("assigned", "FRN-6177", "Retry budget", "2025-12-31T22:00:00Z", null, null),
+            ("state", "FRN-6177", "Retry budget", "2025-12-31T23:00:00Z", "Todo", "In Progress")));
+
+        var name = Assert.Single(work.StripRows).Name;
+        Assert.StartsWith("FRN-6177, Retry budget, ", name, StringComparison.Ordinal);
+        Assert.Contains("moved from Todo to In Progress", name, StringComparison.Ordinal);
+        Assert.EndsWith(", 1h ago", name, StringComparison.Ordinal);
+    }
 }

@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.Api.Linear;
 namespace Aw.Sindri.Ui.ViewModels.Linear;
 
 /// <summary>
-/// One issue of the since-you-looked card: its title as the main line, everything that changed on it (newest first) as the second line, when, and the chips.
+/// One issue of the since-you-looked card, one line at desktop widths (#5228): its key, its title, what changed on it (the state chip and a note), when, and the chips.
 /// The state chip comes from the state change itself; priority, project and assignee come from the issue list once it holds the issue, so a row never prints a blank chip.
 /// </summary>
 internal sealed class LinearSinceRowViewModel : ObservableObject
@@ -33,7 +33,9 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
         var moves = newestFirst.Where(static c => string.Equals(c.Kind, "state", StringComparison.Ordinal)).ToList();
         var roundTrip = moves.Count > 1 && moves[0].To is { Length: > 0 } now0 && string.Equals(moves[^1].From, now0, StringComparison.Ordinal);
         var notShown = newestFirst.Where(c => !IsShownElsewhere(c)).Select(Labels.LinearSinceChange);
-        Detail = Labels.LinearSinceDetail(Key, roundTrip ? notShown.Prepend(Labels.LinearMovedTimes(moves.Count)) : notShown);
+        List<string> notes = [.. roundTrip ? notShown.Prepend(Labels.LinearMovedTimes(moves.Count)) : notShown];
+        Detail = Labels.LinearSinceDetail(Key, notes);
+        Note = string.Join(" · ", notes);
         TimeText = Labels.AgoWords(now - At);
         Name = NameOf(TimeText);
         _movedChip = moves.Count == 0 ? null : roundTrip ? moves[0].To : Labels.LinearStateChip(moves[^1].From, moves[0].To);
@@ -52,8 +54,17 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <summary>The issue's title: the row's main line.</summary>
     public string Title { get; }
 
-    /// <summary>The second line: the key, then only the changes the chips and the group don't show (a mention), newest first.</summary>
+    /// <summary>The key, then only the changes the chips and the group don't show (a mention), newest first. The row shows it as two columns (<see cref="Key"/>, <see cref="Note"/>); a re-read compares it to keep the row.</summary>
     public string Detail { get; }
+
+    /// <summary>The changes the chips and the group don't show ("Sam Lee mentioned you", "moved twice"), newest first; empty when there is none.</summary>
+    public string Note { get; }
+
+    /// <summary>True when there is a note.</summary>
+    public bool HasNote => Note.Length > 0;
+
+    /// <summary>The optional columns the row keeps room for: its group's answer, the same for every row of the group, so their columns line up.</summary>
+    public LinearSinceColumns Columns { get; internal set => Set(ref field, value); } = LinearSinceColumns.All;
 
     /// <summary>"2h ago".</summary>
     public string TimeText { get; private set => Set(ref field, value); } = string.Empty;

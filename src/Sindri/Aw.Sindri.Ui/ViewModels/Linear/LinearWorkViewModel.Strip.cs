@@ -140,7 +140,7 @@ internal sealed partial class LinearWorkViewModel
             }
 
             var reused = StripGroups.FirstOrDefault(g => string.Equals(g.Heading, heading, StringComparison.Ordinal)) ?? new LinearSinceGroupViewModel(heading);
-            reused.Update(inGroup);   // the group keeps its open state and its row containers across reads
+            reused.Update(inGroup, rows.Count);   // the group keeps its open state and its row containers across reads
             groups.Add(reused);
             flat.AddRange(inGroup);
         }
@@ -176,6 +176,11 @@ internal sealed partial class LinearWorkViewModel
         foreach (var row in StripRows)
         {
             row.Apply(_rows.TryGetValue(row.Key, out var listed) ? listed.Issue : null);
+        }
+
+        foreach (var group in StripGroups)
+        {
+            group.FitColumns();   // the chips just changed: a column no shown row fills gives its room back
         }
     }
 
