@@ -583,10 +583,11 @@ EOF2
             fi
           done
         }
+        # An entry that an earlier call of this run took is pinned too, or the pairs would depend on the call order (#5413).
         i=0 j=0 pi=0 pj=0
         while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
           if [ "${pl[i]}" -lt "${el[j]}" ]; then i=$((i + 1))
-          elif [ "${pl[i]}" -gt "${el[j]}" ] || ! free "${ei[j]}"; then j=$((j + 1))
+          elif [ "${pl[i]}" -gt "${el[j]}" ]; then j=$((j + 1))
           else
             gap "$pi" "$i" "$pj" "$j"
             pair[i]=$j i=$((i + 1)) j=$((j + 1)) pi=$i pj=$j
