@@ -17,17 +17,20 @@ export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
-# Codex: PreToolUse(.*) + UserPromptSubmit. Cursor: beforeShellExecution
-# (git push / gh pr) + beforeMCPExecution (Linear/Slack) + beforeSubmitPrompt.
-# Antigravity: PreToolUse (every tool, matcher "*") + PreInvocation (the adapter maps the first model call of a turn to
-# UserPromptSubmit for turn-origin).
+aw_hooks_init "$AW_PROVIDER"
+case "$AW_PROVIDER" in
+  claude|codex) GUARD_EVENTS="PreToolUse"; ORIGIN_EVENT=UserPromptSubmit ;;
+  antigravity) GUARD_EVENTS="PreToolUse"; ORIGIN_EVENT=PreInvocation ;;
+  *) GUARD_EVENTS="beforeShellExecution beforeMCPExecution"; ORIGIN_EVENT=beforeSubmitPrompt ;;
+esac
+if [ "${AW_DRY_RUN:-0}" = 1 ]; then
+  action=install
+  if [ "${1:-}" = --uninstall ]; then action=remove; fi
+  echo "  [dry-run] would $action external-write-guard ($GUARD_EVENTS), turn-origin ($ORIGIN_EVENT) for $AW_PROVIDER in $AW_HOOKS_CONFIG"
+  exit 0
+fi
+
 if [ "$AW_PROVIDER" != "claude" ]; then
-  aw_hooks_init "$AW_PROVIDER"
-  case "$AW_PROVIDER" in
-    codex) GUARD_EVENTS="PreToolUse"; ORIGIN_EVENT=UserPromptSubmit ;;
-    antigravity) GUARD_EVENTS="PreToolUse"; ORIGIN_EVENT=PreInvocation ;;
-    *) GUARD_EVENTS="beforeShellExecution beforeMCPExecution"; ORIGIN_EVENT=beforeSubmitPrompt ;;
-  esac
   if [ "${1:-}" = "--uninstall" ]; then
     for ev in $GUARD_EVENTS; do aw_hook_unset "$ev" aw:external-write-guard; done
     aw_hook_unset "$ORIGIN_EVENT" aw:turn-origin

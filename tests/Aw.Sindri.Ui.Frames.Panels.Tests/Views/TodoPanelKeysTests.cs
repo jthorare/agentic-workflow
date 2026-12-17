@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
@@ -204,6 +205,7 @@ public sealed class TodoPanelKeysTests : IDisposable
     public Task J_and_K_and_the_arrows_walk_the_panels_stops_and_stop_at_the_last_one() => OnUi(async () =>
     {
         Serve(Seven());
+        _server.LinearSinceAnswer = RouteAnswer.Api("linear-since", "empty");   // No cached activity stop after From elsewhere.
         var (window, _) = await Connected(needsYou: 2);
         FocusRow(window, 0);
 
@@ -230,6 +232,26 @@ public sealed class TodoPanelKeysTests : IDisposable
         Key(window, PhysicalKey.ArrowDown);
         Assert.Equal("ElsewhereFrame", Focused(window));   // never falls into Needs you
         Assert.False(InNeedsYou(window));
+    });
+
+    [Fact]
+    public Task Down_from_From_elsewhere_reaches_cached_activity_and_Space_opens_Linear() => OnUi(async () =>
+    {
+        Serve(Seven());
+        var (window, shell) = await Connected(needsYou: 1);
+        await Until(window, () => shell.HasLinearCachedChangesLine);
+        _ = Assert.Single(shell.NeedsYou.Rows);
+        Assert.True(Named<Control>(window, "ElsewhereFrame").Focus(NavigationMethod.Tab));
+
+        Key(window, PhysicalKey.ArrowDown);
+        Assert.Equal("LinearNewLink", Focused(window));
+        Key(window, PhysicalKey.J);
+        Assert.Equal("LinearNewLink", Focused(window));
+        Key(window, PhysicalKey.Space);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.Equal((PageId.Work, true), (shell.CurrentPage, shell.Linear.IsLinear));
     });
 
     [Fact]
@@ -314,7 +336,7 @@ public sealed class TodoPanelKeysTests : IDisposable
         FocusRow(window, 0);
         Key(window, PhysicalKey.X);
 
-        Key(window, PhysicalKey.Z, RawInputModifiers.Control);
+        Key(window, PhysicalKey.Z, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         await Until(window, () => _server.TodoWrites.Count == 2 && Focused(window) == "renew the staging cert");
 
         Assert.Equal("/sindri/todos/td_1/reopen", _server.TodoWrites[1].Route);
