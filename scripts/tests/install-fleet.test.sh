@@ -73,23 +73,46 @@ rm -r "$WORK/claude"
 bash "$INSTALL" --uninstall --provider claude >/dev/null 2>&1
 check "uninstall with no settings file: exit 0, none created" "$?:$([ -e "$CLAUDE_SETTINGS_FILE" ] && echo made || echo none)" "0:none"
 
-# Codex and Cursor are CO-1b: say so, write nothing.
-for p in codex cursor; do
+# Codex, Cursor and Antigravity: the staged hook and one entry per native event, other entries untouched, uninstall removes only ours.
+export ANTIGRAVITY_HOOKS_FILE="$WORK/agy/hooks.json"
+mkdir -p "$WORK/codex" "$WORK/cursor" "$WORK/agy"
+echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"theirs-codex.sh"}]}]}}' > "$CODEX_HOOKS_FILE"
+echo '{"version":1,"hooks":{"stop":[{"command":"theirs-cursor.sh"}]}}' > "$CURSOR_HOOKS_FILE"
+echo '{"theirs":{"Stop":[{"type":"command","command":"theirs-agy.sh"}]}}' > "$ANTIGRAVITY_HOOKS_FILE"
+for p in codex cursor antigravity; do
   OUT="$(bash "$INSTALL" --provider "$p" 2>&1)"; RC=$?
-  check "$p: exit 0 and says it is not installed yet" "$RC:$(printf '%s' "$OUT" | grep -c 'skipped for')" "0:1"
+  check "$p: exit 0 and says it installed" "$RC:$(printf '%s' "$OUT" | grep -c 'fleet: hook installed for')" "0:1"
 done
-check "codex and cursor: nothing written" "$([ -e "$CODEX_HOOKS_FILE" ] || [ -e "$CURSOR_HOOKS_FILE" ] || [ -e "$AW_HOOKS_DIR" ] && echo written || echo none)" "none"
+check "non-claude: the hook is staged and executable" "$([ -x "$AW_HOOKS_DIR/fleet-state.sh" ] && [ -x "$AW_HOOKS_DIR/adapters/codex.sh" ] && echo yes || echo no)" "yes"
+check "codex: 5 events, each with an aw:fleet entry through the adapter" "$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command | select(endswith("# aw:fleet"))] | length' "$CODEX_HOOKS_FILE")" "5"
+check "codex: the entry runs the codex adapter on fleet-state.sh" "$(jq -r '[.hooks.PermissionRequest[].hooks[].command | select(endswith("# aw:fleet"))][0] | (contains("adapters/codex.sh") and contains("fleet-state.sh"))' "$CODEX_HOOKS_FILE")" "true"
+check "codex: the other Stop hook survives" "$(jq -r '[.hooks.Stop[].hooks[].command] | map(select(. == "theirs-codex.sh")) | length' "$CODEX_HOOKS_FILE")" "1"
+check "cursor: 5 events, each with an aw:fleet entry" "$(jq -r '[.hooks | to_entries[] | .value[] | .command | select(endswith("# aw:fleet"))] | length' "$CURSOR_HOOKS_FILE")" "5"
+check "cursor: the other stop hook survives" "$(jq -r '[.hooks.stop[].command] | map(select(. == "theirs-cursor.sh")) | length' "$CURSOR_HOOKS_FILE")" "1"
+check "antigravity: SessionStart, PreInvocation, PostToolUse and Stop under the aw:fleet hook" "$(jq -r '.["aw:fleet"] | keys | join(",")' "$ANTIGRAVITY_HOOKS_FILE")" "PostToolUse,PreInvocation,SessionStart,Stop"
+check "antigravity: the other hook survives" "$(jq -r '.theirs.Stop[0].command' "$ANTIGRAVITY_HOOKS_FILE")" "theirs-agy.sh"
+for p in codex cursor antigravity; do bash "$INSTALL" --provider "$p" >/dev/null 2>&1; done
+check "install twice: codex and cursor still have 5 entries each" "$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command | select(endswith("# aw:fleet"))] | length' "$CODEX_HOOKS_FILE"):$(jq -r '[.hooks | to_entries[] | .value[] | .command | select(endswith("# aw:fleet"))] | length' "$CURSOR_HOOKS_FILE")" "5:5"
+for p in codex cursor antigravity; do bash "$INSTALL" --uninstall --provider "$p" >/dev/null 2>&1; done
+check "uninstall: codex has no aw:fleet entry, theirs stays" "$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command] | map(select(endswith("# aw:fleet"))) | length' "$CODEX_HOOKS_FILE"):$(jq -r '.hooks.Stop[0].hooks[0].command' "$CODEX_HOOKS_FILE")" "0:theirs-codex.sh"
+check "uninstall: cursor has no aw:fleet entry, theirs stays" "$(jq -r '[.hooks | to_entries[] | .value[] | .command] | map(select(endswith("# aw:fleet"))) | length' "$CURSOR_HOOKS_FILE"):$(jq -r '.hooks.stop[0].command' "$CURSOR_HOOKS_FILE")" "0:theirs-cursor.sh"
+check "uninstall: antigravity has no aw:fleet hook, theirs stays" "$(jq -r '(has("aw:fleet") | tostring) + ":" + .theirs.Stop[0].command' "$ANTIGRAVITY_HOOKS_FILE")" "false:theirs-agy.sh"
+OUT="$(AW_DRY_RUN=1 bash "$INSTALL" --provider cursor 2>&1)"
+check "dry run: prints, installs nothing new" "$(printf '%s' "$OUT" | grep -c 'would install aw:fleet')" "1"
 
 OUT="$(bash "$INSTALL" --provider bogus 2>&1)"; RC=$?
 check "unknown provider: exit 1" "$RC" "1"
 
-# --- setup.sh --with-fleet --dry-run prints the installs; without the flag it prints none ---
+# --- setup.sh: fleet is default-on for every provider; --no-fleet skips it; --with-fleet is still accepted ---
 mkdir -p "$WORK/shome"
-run_setup() { PATH="$PATH" HOME="$WORK/shome" AW_STATE_DIR="$WORK/sstate" AW_NO_SYSTEM_INSTALL=1 bash "$ROOT/setup.sh" --providers claude,codex,cursor --dry-run "$@" 2>&1; }
+run_setup() { PATH="$PATH" HOME="$WORK/shome" AW_STATE_DIR="$WORK/sstate" AW_NO_SYSTEM_INSTALL=1 bash "$ROOT/setup.sh" --providers claude,codex,cursor,antigravity --dry-run "$@" 2>&1; }
+OUT="$(run_setup)"; RC=$?
+check "setup.sh --dry-run: exit 0" "$RC" "0"
+check "setup.sh --dry-run: prints the fleet install for all four providers" "$(printf '%s' "$OUT" | grep -c 'would run scripts/install-fleet.sh --provider')" "4"
+check "setup.sh --dry-run: antigravity is one of them" "$(printf '%s' "$OUT" | grep -c 'install-fleet.sh --provider antigravity')" "1"
 OUT="$(run_setup --with-fleet)"; RC=$?
-check "setup.sh --with-fleet --dry-run: exit 0" "$RC" "0"
-check "setup.sh --with-fleet --dry-run: prints the install for each provider" "$(printf '%s' "$OUT" | grep -c 'would run scripts/install-fleet.sh --provider')" "3"
-OUT="$(run_setup)"
-check "setup.sh --dry-run without the flag: no fleet install" "$(printf '%s' "$OUT" | grep -c 'install-fleet')" "0"
+check "setup.sh --with-fleet --dry-run: still accepted, same four installs" "$RC:$(printf '%s' "$OUT" | grep -c 'would run scripts/install-fleet.sh --provider')" "0:4"
+OUT="$(run_setup --no-fleet)"; RC=$?
+check "setup.sh --no-fleet --dry-run: exit 0, no fleet install" "$RC:$(printf '%s' "$OUT" | grep -c 'install-fleet')" "0:0"
 check "setup.sh --dry-run wrote nothing under the temp HOME" "$([ -e "$WORK/shome/.claude/settings.json" ] && echo written || echo none)" "none"
 exit $fail

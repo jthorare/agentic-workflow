@@ -40,6 +40,7 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-INDEX-013` | A Slack channel is not in the profile, or is a direct message; no request was sent. | add the channel id to context.sources.slack.channels |
 | `SND-INDEX-014` | `sindri onyx down --purge` could not remove a container, volume, keychain entry or the onyx/ directory an old `onyx up` left. | start Docker (or fix the named step) and run `sindri onyx down --purge` again; it resumes from what is left |
 | `SND-INDEX-404` | No index has been built for this repo. | sindri index build --repo &lt;name&gt; |
+| `SND-BOARD-005` | Rex can't focus the session: `rex` isn't on the PATH, the Rex server doesn't answer `rex version`, the block is unknown, or Rex gave no session id. | Open the Rex app, or use the card's `>_ Peek` terminal. |
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |

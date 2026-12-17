@@ -59,6 +59,8 @@ internal static partial class Labels
         ["ConnectAccount"] = "Connect an account",
         ["DisconnectAccount"] = "Disconnect an account",
         ["ChangeLinearIssue"] = "Edit Linear issue",
+        ["FocusRexSession"] = "Open in Rex",
+        ["BindAgent"] = "Bind this agent to its work",
         ["SendReviewFix"] = "Send review fix",
         ["CommentLinearIssue"] = "Comment on Linear issue",
         ["CreateLinearIssue"] = "Create Linear issue",
