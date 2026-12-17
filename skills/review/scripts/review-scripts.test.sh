@@ -157,9 +157,9 @@ refund = 1|money,size
 plain = 1|size
 ROWS
 
-# The test and doc patterns reach awk with their backslashes (#5352). gawk turns `\.` in a -v value into `.`, so
-# `\.(md|...)$` matched bin/runcmd, the file counted as a doc, and its added lines were never scanned. mawk and BSD awk keep
-# the backslash, so each file also runs under an awk that treats -v the way gawk does: the rows fail on any box.
+# The test and doc patterns reach awk with their backslashes (#5352). gawk and BSD awk turn `\.` in a -v value into `.`, so
+# `\.(md|...)$` matched bin/runcmd, the file counted as a doc, and its added lines were never scanned. mawk keeps the
+# backslash, so each file also runs under an awk that treats -v the way gawk does: the rows fail on any box.
 mkdir -p "$G/gawk-v"
 cat > "$G/gawk-v/awk" <<SH
 #!/usr/bin/env bash
