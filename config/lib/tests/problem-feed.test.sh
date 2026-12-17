@@ -8,15 +8,17 @@ set -uo pipefail
 # makes the Linux run behave the same, so a bare `paste -sd' '` or `paste -s -d ' '` goes red here too (#5193, #5202).
 # Options: -s, -d X (two words), -dX, combined -sd X, and -- ends them. A lone - is a file operand (stdin).
 paste() {
-  local a
+  local a rest
   local args=("$@") i=0 n=$#
   while [ "$i" -lt "$n" ]; do
     a="${args[$i]}"
     case "$a" in
       --) i=$((i + 1)); break ;;
       -) break ;;
-      -*d) i=$((i + 1)) ;; # -d or -sd: the delimiter is the next word
-      -*) ;;
+      -*)
+        # A cluster like -sd: a "d" ends the cluster's flags; text after it is the delimiter, none means the next word is.
+        rest="${a#-}"; rest="${rest%%d*}"
+        if [ "$rest" != "${a#-}" ] && [ "${a#-"$rest"d}" = "" ]; then i=$((i + 1)); fi ;;
       *) break ;;
     esac
     i=$((i + 1))
@@ -39,6 +41,13 @@ export HOME="$WORK/home"; mkdir -p "$HOME"
 export AW_STATE_DIR="$WORK/state"
 unset AW_JUDGE_CHILD AW_PROVIDER
 F="$AW_STATE_DIR/problem-feed/demo/s-1.json"
+
+# The paste shim above: an inline delimiter that is the letter d is a delimiter, not the option (#5208).
+printf 'a\nb\n' > "$WORK/two-lines"
+check "paste shim: -sdd FILE joins with the letter d" "$(paste -sdd "$WORK/two-lines" 2>&1)" "adb"
+check "paste shim: -s -dd FILE joins with the letter d" "$(paste -s -dd "$WORK/two-lines" 2>&1)" "adb"
+check "paste shim: -sd d FILE joins with the letter d" "$(paste -sd d "$WORK/two-lines" 2>&1)" "adb"
+check "paste shim: a bare -sd' ' still prints usage" "$(paste -sd' ' 2>&1 < "$WORK/two-lines" | head -1)" "usage: paste [-s] [-d delimiters] file ..."
 
 # update <producer> <sid> <jq program> [jq args]: sources the lib in a subshell and runs one update.
 update() { ( . "$LIB" && pf_update "$@" ); }
@@ -73,7 +82,7 @@ check "a session id that names a path is refused and writes nothing" "$RC:$(ls "
 
 # The sweep: turn-origin removes feed files older than 24 h and keeps newer ones.
 OLD="$AW_STATE_DIR/problem-feed/demo/s-old.json"; echo '{}' > "$OLD"
-touch -d '-3 days' "$OLD" 2> /dev/null || touch -t "$(date -v-3d +%Y%m%d%H%M.%S 2> /dev/null)" "$OLD"
+touch -t 202001010000 "$OLD" # a fixed old date: GNU, BSD and busybox touch all take it (#5276)
 printf '%s' '{"prompt":"hi","session_id":"s-x"}' | bash "$TURN" > /dev/null 2>&1
 check "turn-origin sweeps a feed file older than 24 h" "$([ -e "$OLD" ] && echo kept || echo gone)" "gone"
 check "turn-origin keeps a fresh feed file" "$([ -e "$F" ] && echo kept || echo gone)" "kept"
@@ -81,7 +90,7 @@ check "turn-origin keeps a fresh feed file" "$([ -e "$F" ] && echo kept || echo 
 # Orphan temp files a killed writer leaves (<sid>.json.tmp.<pid>) go on the same 24 h rule.
 OT_OLD="$AW_STATE_DIR/problem-feed/demo/s-old.json.tmp.4242"; OT_NEW="$AW_STATE_DIR/problem-feed/demo/s-new.json.tmp.4243"
 echo '{}' > "$OT_OLD"; echo '{}' > "$OT_NEW"
-touch -d '-3 days' "$OT_OLD" 2> /dev/null || touch -t "$(date -v-3d +%Y%m%d%H%M.%S 2> /dev/null)" "$OT_OLD"
+touch -t 202001010000 "$OT_OLD" # a fixed old date: GNU, BSD and busybox touch all take it (#5276)
 printf '%s' '{"prompt":"hi","session_id":"s-x"}' | bash "$TURN" > /dev/null 2>&1
 check "turn-origin sweeps an orphan temp file older than 24 h" "$([ -e "$OT_OLD" ] && echo kept || echo gone)" "gone"
 check "turn-origin keeps a fresh temp file" "$([ -e "$OT_NEW" ] && echo kept || echo gone)" "kept"

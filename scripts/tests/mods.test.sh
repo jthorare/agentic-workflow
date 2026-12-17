@@ -77,13 +77,13 @@ SAFE_PATH="/usr/bin:/bin"
 
 # No claude on PATH: exit 0 with a note.
 out="$(PATH="$SAFE_PATH" bash "$INSTALL" 2>&1)" && rc=0 || rc=$?
-if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q 'claude is not on PATH'; then ok "install-mods.sh without claude exits 0 with a note"; else fail "install-mods.sh without claude (rc=$rc): $out"; fi
+if [ "$rc" -eq 0 ] && grep -q 'claude is not on PATH' <<< "$out"; then ok "install-mods.sh without claude exits 0 with a note"; else fail "install-mods.sh without claude (rc=$rc): $out"; fi
 
 run_install() { STUB_STATE="$STATE" PATH="$STUB:$SAFE_PATH" bash "$INSTALL" "$@" 2>&1; }
 
 out="$(run_install --dry-run)"
-if printf '%s\n' "$out" | grep -q 'dry-run.*marketplace add .*/mods' && printf '%s\n' "$out" | grep -q 'dry-run.*install pr-line@aw-mods' \
-   && printf '%s\n' "$out" | grep -q 'dry-run.*install my-prs@aw-mods' && ! grep -qE 'marketplace add|plugin install' "$STATE/calls" 2>/dev/null; then
+if grep -q 'dry-run.*marketplace add .*/mods' <<< "$out" && grep -q 'dry-run.*install pr-line@aw-mods' <<< "$out" \
+   && grep -q 'dry-run.*install my-prs@aw-mods' <<< "$out" && ! grep -qE 'marketplace add|plugin install' "$STATE/calls" 2>/dev/null; then
   ok "--dry-run prints the three commands and runs none"
 else
   fail "--dry-run: $out"
@@ -99,7 +99,7 @@ fi
 
 : >"$STATE/calls"
 out="$(run_install)"
-if ! grep -qE 'marketplace add|plugin install' "$STATE/calls" && printf '%s\n' "$out" | grep -q 'already installed'; then
+if ! grep -qE 'marketplace add|plugin install' "$STATE/calls" && grep -q 'already installed' <<< "$out"; then
   ok "second run changes nothing"
 else
   fail "second run: $out"; sed 's/^/      | /' "$STATE/calls"
@@ -111,7 +111,7 @@ if [ "$rc" -eq 2 ]; then ok "a bad --scope exits 2"; else fail "bad --scope exit
 # --- the skip path: the suite itself, on a PATH with no claude (the --no-claude run does not nest again) ---
 if [ "${1:-}" != "--no-claude" ]; then
   out="$(PATH="$SAFE_PATH" bash "$0" --no-claude 2>&1)" && rc=0 || rc=$?
-  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q 'SKIP claude is not on PATH'; then
+  if [ "$rc" -eq 0 ] && grep -q 'SKIP claude is not on PATH' <<< "$out"; then
     ok "the suite prints SKIP and exits 0 when claude is missing"
   else
     fail "no-claude run (rc=$rc): $out"

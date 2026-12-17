@@ -77,7 +77,7 @@ public sealed class LinearHubTickTests : IAsyncLifetime
     {
         _ = await _world.Tick();
         // an issue as ';f2' left it: its record at the old version and no side rows, and the cursor back at the start of Recent as migration 0032 puts it
-        _world.Sql($"UPDATE source_record SET version = replace(version, ';f3', ';f2') WHERE key = '{_key}'");
+        _world.Sql($"UPDATE source_record SET version = replace(version, ';f4', ';f2') WHERE key = '{_key}'");
         _world.Sql($"DELETE FROM linear_issue WHERE key = '{_key}'");
         _world.Sql("UPDATE source_cursor SET phase = 'recent', cursor = NULL, backfill_cursor = NULL, backfill_before = NULL WHERE source = 'linear' AND repo = 'records'");
 
@@ -89,7 +89,7 @@ public sealed class LinearHubTickTests : IAsyncLifetime
         Assert.Equal(1, _world.Count($"SELECT count(*) FROM linear_issue WHERE key = '{_key}' AND priority = 2"));
         Assert.Equal(1, _world.Count($"SELECT count(*) FROM linear_comment WHERE issue_key = '{_key}'"));
         Assert.Equal(0, _world.Count("SELECT count(*) FROM linear_issue_change"));
-        Assert.Equal(1, _world.Count($"SELECT count(*) FROM source_record WHERE key = '{_key}' AND version LIKE '%;f3'"));
+        Assert.Equal(1, _world.Count($"SELECT count(*) FROM source_record WHERE key = '{_key}' AND version LIKE '%;f4'"));
     }
 
     [Fact]

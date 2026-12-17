@@ -1,0 +1,91 @@
+using System.Globalization;
+using Aw.Kernel;
+using Aw.Kernel.Ids;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>
+/// Makes a board (issue 5044; desk, and an agent session may run it): the name is checked (<see cref="DefaultBoard.Name"/>) and scrubbed, a typed repo must be one of the live
+/// profile's (by its profile name or its origin's 'owner/name') with a usable origin, and no board reading the same repo may hold the name already (case ignored): SND-BOARD-409.
+/// It records 'board.created' with the default columns under a new 'brd_' id. Its catalog row reads the views, so the name check sees every board recorded before it.
+/// </summary>
+/// <param name="views">The boards.</param>
+/// <param name="repos">The live profile's repos.</param>
+/// <param name="writer">Records the board.</param>
+/// <param name="scrubber">Redacts the name.</param>
+/// <param name="callers">The caller: the command id.</param>
+/// <param name="ids">The id source for the board.</param>
+internal sealed class CreateBoardService(IViewReader views, BoardRepos repos, BoardWriter writer, ITextScrubber scrubber, ICallerContextAccessor callers, IIdGenerator ids)
+    : IService<CreateBoardRequest, CreateBoardResponse>
+{
+    public async ValueTask<Result<CreateBoardResponse>> Handle(CreateBoardRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (callers.Current is not { } caller)
+        {
+            return SindriErrors.AuthRefused.With("CreateBoard needs a caller");
+        }
+
+        if (DefaultBoard.Name(request.Name) is not { } typed || DefaultBoard.Name(scrubber.Scrub(typed)) is not { } name)
+        {
+            return SindriErrors.InvalidInput.With($"a board name is 1 to {DefaultBoard.MaxName} characters on one line");
+        }
+
+        var repo = await Repo(request.Repo, cancellationToken).ConfigureAwait(false);
+        if (repo.IsError)
+        {
+            return repo.Error;
+        }
+
+        var boards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
+        if (boards.IsError)
+        {
+            return boards.Error;
+        }
+
+        if (boards.Value.Any(b => DefaultBoard.Reads(b, repo.Value) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return SindriErrors.BoardNameTaken.With($"A board named '{name}' already exists for {repo.Value ?? "every repo"} (sindri board list shows them). Pick another name.");
+        }
+
+        var created = new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value);
+        var recorded = await writer.Record(created, cancellationToken).ConfigureAwait(false);
+        return recorded.IsError ? recorded.Error : new CreateBoardResponse(new CommandAccepted(caller.CommandId, recorded.Value.Sequence), recorded.Value.Board);
+    }
+
+    // the 'owner/name' a typed repo stands for: null when none was typed
+    private async ValueTask<Result<string?>> Repo(string? typed, CancellationToken cancellationToken)
+    {
+        if (typed is null)
+        {
+            return Results.Success<string?>(value: null);
+        }
+
+        var read = await repos.Read(cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        var wanted = typed.Trim();
+        var named = read.Value.Where(r => Same(r.Checkout.Name, wanted) || Same(r.Repo, wanted)).ToList();
+        if (named.Find(static r => r.Repo is not null).Repo is { } repo)
+        {
+            return repo;
+        }
+
+        return named.Count == 0
+            ? SindriErrors.InvalidInput.With($"'{wanted}' is not a repo of the profile (sindri setup lists them; add one with sindri repo add <path>)")
+            : SindriErrors.InvalidInput.With($"the repo '{named[0].Checkout.Name}' has no origin of the form owner/name, so a board can't read its PRs (make the board without --repo)");
+    }
+
+    private static bool Same(string? left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+}
