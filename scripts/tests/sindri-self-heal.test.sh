@@ -25,8 +25,8 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/sindri" <<'STUB'
 #!/usr/bin/env bash
-# The stub control plane. $STUB holds: up (running), status.json, headless (ok|fail|refuse), rebuild (ok|fail),
-# repo-status.json, onboard (ok|fail). Every call goes to $STUB/calls with the depth it saw.
+# The stub control plane. $STUB holds: up (running), status.json, headless (ok|fail|refuse), rebuild (ok|fail).
+# Every call goes to $STUB/calls with the depth it saw.
 printf '%s depth=%s\n' "$*" "${AW_SINDRI_SELF_HEAL_DEPTH:-unset}" >>"$STUB/calls"
 healthy='{"views":{"stalled":false,"stalledAt":null},"health":{"word":"healthy","problems":[],"sentence":null}}'
 case "$*" in
@@ -42,15 +42,11 @@ case "$*" in
   "views rebuild")
     if [ "$(cat "$STUB/rebuild" 2>/dev/null)" = ok ]; then printf '%s' "$healthy" >"$STUB/status.json"; echo "rebuilt to 9"; exit 0; fi
     echo "SND-VIEW-003 rebuild failed at 7" >&2; exit 1 ;;
-  "repo status "*" --json") cat "$STUB/repo-status.json"; exit 1 ;;
-  "repo onboard "*)
-    if [ "$(cat "$STUB/onboard" 2>/dev/null)" = ok ]; then echo '{"state":"onboarded","path":"/r","name":"demo"}' >"$STUB/repo-status.json"; exit 0; fi
-    echo "SND-SETUP-007 onboarding failed" >&2; exit 1 ;;
   "self-heal draft")
     cat >"$STUB/draft"
     if grep -q 'SND-AUTH-002' "$STUB/draft"; then echo "no draft: SND-AUTH-002 is an expected refusal, not a fault"; else echo "draft written: /state/self-heal/drafts/abc.md"; fi
     exit 0 ;;
-  *) exit 0 ;;   # restart, mcp register and the rest: logged, so a test can see they never ran
+  *) exit 0 ;;   # restart, mcp register, repo onboard and the rest: logged, so a test can see they never ran
 esac
 STUB
 chmod +x "$WORK/bin/sindri"
@@ -68,7 +64,6 @@ fresh() {
   mkdir -p "$STUB" "$STATE"
   : >"$STUB/calls"; touch "$STUB/up"
   printf '%s' "$HEALTHY" >"$STUB/status.json"
-  echo '{"state":"outside-git","path":null,"name":null}' >"$STUB/repo-status.json"
 }
 # run [args...]: runs the script on the stub; sets OUT (stdout+stderr) and RC.
 run() {
@@ -154,17 +149,6 @@ run
 check "a ledger that can't be read is not a rebuild: exit 1" "$RC" "1"
 check "a ledger that can't be read: no rebuild" "$(count "views rebuild")" "0"
 
-fresh
-echo '{"state":"not-onboarded","path":"/r","name":"demo"}' >"$STUB/repo-status.json"; echo ok >"$STUB/onboard"
-run --repo /r
-check "a profiled repo not onboarded: onboarded, exit 0" "$RC" "0"
-check "a profiled repo: sindri repo onboard /r ran once" "$(count "repo onboard /r")" "1"
-
-fresh
-echo '{"state":"not-onboarded","path":"/x","name":null}' >"$STUB/repo-status.json"
-run --repo /x
-check "a repo the profile doesn't name: exit 0" "$RC" "0"
-check "a repo the profile doesn't name: never onboarded" "$(count "repo onboard /x")" "0"
 
 fresh
 printf '%s' "$STALE_BUILD" >"$STUB/status.json"
@@ -173,16 +157,17 @@ check "a stale build (fix: restart) is not Tier 1: exit 1" "$RC" "1"
 contains "a stale build goes to a draft" "$(cat "$STUB/draft")" "SND-BUILD-001"
 
 # --- the allowlist ---
-for words in "--headless" "views rebuild" "repo onboard /r"; do
+for words in "--headless" "views rebuild"; do
   # shellcheck disable=SC2086
   OUT="$(bash "$HEAL" --check $words 2>&1)"; RC=$?
   check "--check allows sindri $words" "$RC" "0"
 done
-for words in "restart" "restart --wait" "mcp register --apply" "mcp register --apply --providers all" "views rebuild --no-start" "repo add /r" "stop"; do
+for words in "restart" "restart --wait" "mcp register --apply" "mcp register --apply --providers all" "views rebuild --no-start" "repo add /r" "repo onboard /r" "stop"; do
   # shellcheck disable=SC2086
   OUT="$(bash "$HEAL" --check $words 2>&1)"; RC=$?
   check "--check refuses sindri $words with exit 3" "$RC" "3"
 done
+lacks "no run ever called sindri repo onboard" "$(cat "$WORK"/stub*/calls)" "repo onboard"
 lacks "no run ever called sindri restart" "$(cat "$WORK"/stub*/calls)" "restart"
 lacks "no run ever called sindri mcp register" "$(cat "$WORK"/stub*/calls)" "mcp"
 
@@ -190,8 +175,8 @@ lacks "no run ever called sindri mcp register" "$(cat "$WORK"/stub*/calls)" "mcp
 fresh
 run --bogus
 check "an unknown flag is usage, exit 2" "$RC" "2"
-run --repo
-check "--repo without a path is usage, exit 2" "$RC" "2"
+run --repo /r
+check "--repo (dropped with the repo fix) is usage, exit 2" "$RC" "2"
 OUT="$(bash "$HEAL" --check 2>&1)"; RC=$?
 check "--check without words is usage, exit 2" "$RC" "2"
 

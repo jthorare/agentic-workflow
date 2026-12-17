@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # scripts/sindri-self-heal.sh — Tier-1 self-heal for a degraded Sindri (Boards spec PR 9 item 3, REQ-13).
 #
-# An agent, or the toolkit's scaffolding, runs it when Sindri looks degraded. It reads `sindri status --json` (and, with a
-# repo, `sindri repo status <repo> --json`), then runs at most these three fixes, each at most 3 times:
+# An agent, or the toolkit's scaffolding, runs it when Sindri looks degraded. It reads `sindri status --json`, then runs
+# at most these two fixes, each at most 3 times:
 #
 #   sindri --headless              the control plane is not running
 #   sindri views rebuild           the views stalled on an event
-#   sindri repo onboard <repo>     <repo> is in the live profile but not onboarded yet
+#
+# A repo that isn't onboarded is not a Tier-1 fix: `sindri repo status` reads `onboarded` for every repo in the profile,
+# so no answer tells this script a repo needs `sindri repo onboard` (review of #5162).
 #
 # The table HEAL_ALLOWED below is the whole allowlist. Nothing from the command line or from Sindri's answers becomes a
-# command: the script picks one of the three by name. `sindri restart` and `sindri mcp register --apply` are never run.
+# command: the script picks one of the two by name. `sindri restart` and `sindri mcp register --apply` are never run.
 # What it can't fix goes to Tier 2: `sindri self-heal draft` scrubs the failure with Aw.Redaction and writes a local
 # draft under $AW_STATE_DIR/self-heal/drafts/ (never posted). An expected policy refusal (SND-AUTH-002 and the rest of
 # SelfHealDraft.ExpectedRefusals) gets no draft.
@@ -19,7 +21,7 @@
 #   AW_SINDRI_SELF_HEAL_DEPTH >= 1    refuse (exit 3): a run never starts another; the script sets it to 1 for its children
 #   $AW_STATE_DIR/self-heal.lock      a second run within 5 minutes of the last one exits 3 at once
 #
-# Usage: sindri-self-heal.sh [--repo <path>]
+# Usage: sindri-self-heal.sh
 #        sindri-self-heal.sh --check <word...>   say whether the allowlist lets that command run (exit 0) or not (exit 3); runs nothing
 # Exit:  0 healed or nothing to do, 1 still degraded (a draft is written unless the failure is an expected refusal),
 #        2 usage, 3 refused (disabled is 0; lock, depth, or a command outside the allowlist)
@@ -27,17 +29,17 @@ set -uo pipefail
 
 LOCK_SECONDS=300
 MAX_TRIES=3
-# The allowlist: the only command lines this script may run, after `sindri`. `<repo>` is the one argument slot.
-HEAL_ALLOWED=("--headless" "views rebuild" "repo onboard <repo>")
+# The allowlist: the only command lines this script may run, after `sindri`.
+HEAL_ALLOWED=("--headless" "views rebuild")
 
 say() { printf 'sindri-self-heal: %s\n' "$*" >&2; }
 
 usage() {
-  echo "usage: sindri-self-heal.sh [--repo <path>] | --check <word...>" >&2
+  echo "usage: sindri-self-heal.sh | --check <word...>" >&2
   exit 2
 }
 
-# heal_allowed <word...>: 0 when the words are one of HEAL_ALLOWED (a <repo> slot takes any one word), else 1.
+# heal_allowed <word...>: 0 when the words are one of HEAL_ALLOWED, else 1.
 heal_allowed() {
   local entry want
   for entry in "${HEAL_ALLOWED[@]}"; do
@@ -45,7 +47,7 @@ heal_allowed() {
     [ "${#want[@]}" -eq "$#" ] || continue
     local i=0 ok=1 word
     for word in "$@"; do
-      if [ "${want[$i]}" != "<repo>" ] && [ "${want[$i]}" != "$word" ]; then ok=0; break; fi
+      if [ "${want[$i]}" != "$word" ]; then ok=0; break; fi
       i=$((i + 1))
     done
     [ "$ok" -eq 1 ] && return 0
@@ -57,7 +59,7 @@ heal_allowed() {
 # $LAST_OUT and $LAST_ERR; the exit code is the command's (3 when refused).
 heal() {
   if ! heal_allowed "$@"; then
-    say "refused: 'sindri $*' is not one of the 3 self-heal commands"
+    say "refused: 'sindri $*' is not one of the 2 self-heal commands"
     return 3
   fi
   say "running: sindri $*"
@@ -71,8 +73,8 @@ read_status() {
   if ! printf '%s' "$STATUS_JSON" | jq -e 'type == "object"' >/dev/null 2>&1; then STATUS_JSON=""; fi
 }
 
-# problem: sets PROBLEM to one word for what is wrong: down, views, repo, other or none. Only down, views and repo
-# have a fix here. Not run in a subshell: it also sets STATUS_JSON and STATUS_RC for the draft.
+# problem: sets PROBLEM to one word for what is wrong: down, views, other or none. Only down and views have a fix
+# here. Not run in a subshell: it also sets STATUS_JSON and STATUS_RC for the draft.
 problem() {
   read_status
   if [ -z "$STATUS_JSON" ]; then
@@ -80,21 +82,12 @@ problem() {
   # A view stall on an event is what a rebuild fixes. A ledger that can't be read (stalledAt null) is the doctor's.
   elif printf '%s' "$STATUS_JSON" | jq -e '.views.stalled == true and .views.stalledAt != null' >/dev/null 2>&1; then
     PROBLEM=views
-  elif [ -n "$REPO" ] && repo_needs_onboard; then
-    PROBLEM=repo
   else
     case "$(printf '%s' "$STATUS_JSON" | jq -r '.health.word // "healthy"')" in
       healthy | rebuilding) PROBLEM=none ;;
       *) PROBLEM=other ;;
     esac
   fi
-}
-
-# repo_needs_onboard: 0 when `sindri repo status` names $REPO in the live profile (a name) but not onboarded.
-repo_needs_onboard() {
-  local answer
-  answer="$(AW_SINDRI_SELF_HEAL_DEPTH=1 sindri repo status "$REPO" --json 2>/dev/null)"
-  printf '%s' "$answer" | jq -e '.state == "not-onboarded" and (.name // "") != ""' >/dev/null 2>&1
 }
 
 # fix <problem>: up to MAX_TRIES of the one command for it; 0 once the problem is gone.
@@ -104,7 +97,6 @@ fix() {
     case "$what" in
       down) heal --headless ;;
       views) heal views rebuild ;;
-      repo) heal repo onboard "$REPO" ;;
     esac
     LAST_RC=$?
     TRIES=$try
@@ -143,11 +135,9 @@ tier2() {
   exit 1
 }
 
-REPO=""
 CHECK=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --repo) [ $# -ge 2 ] && [ -n "$2" ] || usage; REPO="$2"; shift 2 ;;
     --check) CHECK=1; shift; break ;;
     -h | --help) usage ;;
     *) usage ;;
@@ -201,8 +191,8 @@ LAST_OUT="$SCRATCH/out" LAST_ERR="$SCRATCH/err" STATUS_ERR="$SCRATCH/status-err"
 : >"$LAST_OUT"; : >"$LAST_ERR"; : >"$STATUS_ERR"
 STATUS_JSON="" STATUS_RC=0 LAST_RC=0 TRIES=0 PROBLEM=""
 
-# Each fix can uncover the next (down -> views -> repo), so the loop runs at most once per kind of problem.
-for _ in 1 2 3; do
+# A fix can uncover the next (down -> views), so the loop runs at most once per kind of problem.
+for _ in 1 2; do
   problem
   what="$PROBLEM"
   case "$what" in
@@ -213,7 +203,7 @@ for _ in 1 2 3; do
   case $? in
     0) say "fixed: $what" ;;
     3) exit 3 ;;
-    *) tier2 "$(case "$what" in down) echo "sindri --headless" ;; views) echo "sindri views rebuild" ;; repo) echo "sindri repo onboard $REPO" ;; esac)" ;;
+    *) tier2 "$(case "$what" in down) echo "sindri --headless" ;; views) echo "sindri views rebuild" ;; esac)" ;;
   esac
 done
 problem

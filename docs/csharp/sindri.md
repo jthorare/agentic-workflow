@@ -984,15 +984,14 @@ summary, and `sandbox.denied` and `sandbox.limit-hit` are public events that inv
 
 ## Self-heal (Boards spec PR 9, REQ-13)
 
-Self-heal has two tiers. Tier 1 is `scripts/sindri-self-heal.sh [--repo <path>]`. An agent, or the toolkit's scaffolding, runs it when Sindri looks degraded. It reads `sindri status --json`, and with `--repo` also `sindri repo status <path> --json`. Then it runs at most 3 fixes, each at most 3 times:
+Self-heal has two tiers. Tier 1 is `scripts/sindri-self-heal.sh`. An agent, or the toolkit's scaffolding, runs it when Sindri looks degraded. It reads `sindri status --json`, then runs at most 2 fixes, each at most 3 times:
 
 | What is wrong | The fix |
 |---|---|
 | `status --json` gives no status (the control plane is down) | `sindri --headless` |
 | `views.stalled` with a `stalledAt` (the views stopped on an event) | `sindri views rebuild` |
-| the repo is in the live profile (`repo status` gives a name) but `not-onboarded` | `sindri repo onboard <path>` |
 
-That table is the whole allowlist (`HEAL_ALLOWED` in the script). The script picks a fix by name. No text from the command line or from Sindri's answers becomes a command. It never runs `sindri restart` or `sindri mcp register --apply`. `--check <word...>` says whether the allowlist lets a command line run (exit 0) or not (exit 3), and runs nothing. The guards, in order:
+That table is the whole allowlist (`HEAL_ALLOWED` in the script). The script picks a fix by name. No text from the command line or from Sindri's answers becomes a command. It never runs `sindri restart`, `sindri mcp register --apply` or `sindri repo onboard`. A repo that isn't onboarded has no Tier-1 fix: `sindri repo status` reads `onboarded` for every repo in the profile, so no answer names a repo to onboard. `--check <word...>` says whether the allowlist lets a command line run (exit 0) or not (exit 3), and runs nothing. The guards, in order:
 
 1. `AW_SINDRI_DISABLE=1`: one line, exit 0.
 2. `AW_SINDRI_SELF_HEAL_DEPTH` set and not 0: exit 3, so a run never starts another. The script sets it to 1 for every `sindri` it runs.
