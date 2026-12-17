@@ -80,8 +80,15 @@ internal sealed class WorktreeRig : IDisposable
 
     internal static CallerContext Session(string launch = Launch1, string repo = "demo") => new CallerContextBuilder().Launched(launch).InRepo(repo).Build();
 
-    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null) =>
-        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue), TestContext.Current.CancellationToken);
+    internal ValueTask<Result<WorktreeView>> Create(CallerContext caller, string branch, string? issue = null, string? repo = null, string? from = null) =>
+        new CreateWorktreeService(Access(caller), _worktrees, _registry, Inspector, Clock, Tracking).Handle(new CreateWorktreeRequest(branch, repo, issue, from), TestContext.Current.CancellationToken);
+
+    /// <summary>Commits an empty commit on the repo's checked-out branch and answers its sha.</summary>
+    internal async Task<string> CommitOnMain(string message)
+    {
+        _ = await Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", message);
+        return await Repo.Git("rev-parse", "HEAD");
+    }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
         new ListWorktreesService(Access(caller), _registry, Inspector, SizeSource, PullSource ?? new SetPulls(PrStates), Sessions, NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);

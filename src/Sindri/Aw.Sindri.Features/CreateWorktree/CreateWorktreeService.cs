@@ -10,12 +10,14 @@ namespace Aw.Sindri.Features.CreateWorktree;
 
 /// <summary>
 /// Makes a tracked worktree in the repo's one worktree root (D13). The branch passes the pure rules and git's own ref check; the folder is the sanitized branch under the root and must stay inside it once
-/// links are resolved; the base is the repo's main branch as it is now (nothing is fetched). A session is held to 3 worktrees, any repo to 12; asking again for a worktree the caller already made returns it, whatever was committed in it since.
+/// links are resolved; the base is the one the request names (a commit, a branch, 'origin/&lt;branch&gt;'), else the repo's main branch, as it is now (nothing is fetched). A branch that exists is checked out as it
+/// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 12, counting only the trees whose folder is still there; asking again for a worktree the caller already made returns it, whatever was
+/// committed in it since, unless the request names a base that is neither the one it was made from nor its head now (SND-WT-002).
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="worktrees">Makes the worktree through the profile's strategy.</param>
 /// <param name="registry">Tracks it.</param>
-/// <param name="inspector">The git ref check, the containment check and the state of a tree asked for again.</param>
+/// <param name="inspector">The git ref check, the containment check, the folder check of the quota and the state of a tree asked for again.</param>
 /// <param name="clock">The time of the record.</param>
 /// <param name="tracking">Tells the boards; it never fails the call.</param>
 internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking)
@@ -48,7 +50,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
 
         var tracked = await registry.List(cancellationToken).ConfigureAwait(false);
         var held = tracked.FirstOrDefault(w => string.Equals(w.Ref, spot.Value.Ref, StringComparison.Ordinal));
-        var refused = held is null ? Quota(tracked, spot.Value.Repo, caller.Value) : Ownership(held, caller.Value);
+        var refused = (held is null ? null : Ownership(held, caller.Value)) ?? Quota(tracked, held, spot.Value.Repo, caller.Value);
         if (refused is not null)
         {
             return refused;
@@ -76,13 +78,35 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
             return null;
         }
 
-        Result<WorktreeView> same = WorktreeAccess.View(held, state);
+        Result<WorktreeView> same = request.Base is { } named && await OtherBase(named, spot, held, cancellationToken).ConfigureAwait(false) is { } other
+            ? other
+            : WorktreeAccess.View(held, state);
         return same;
+    }
+
+    /// <summary>Why the held tree is not the one a request with a base asks for: the base is unknown, or it is neither the commit the tree was made from nor the tree's head now (a branch named as its own base moves with its commits). Null when it is the same tree.</summary>
+    private async ValueTask<Error?> OtherBase(string named, Spot spot, ManagedWorktree held, CancellationToken cancellationToken)
+    {
+        var asked = await Named(spot.RepoRoot, named, cancellationToken).ConfigureAwait(false);
+        if (asked.IsError)
+        {
+            return asked.Error;
+        }
+
+        if (string.Equals(asked.Value, held.BaseCommit, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var head = await worktrees.BaseOf(held.Path, "HEAD", cancellationToken).ConfigureAwait(false);
+        return head.IsSuccess && string.Equals(head.Value, asked.Value, StringComparison.Ordinal)
+            ? null
+            : SindriErrors.WorktreeConflict.With($"{held.Ref} already holds {held.Branch} from {held.BaseCommit}, not from {named} ({asked.Value}); it is not reset (fix: sindri worktree remove {held.Ref} first, or pick another branch)");
     }
 
     private async ValueTask<Result<Spot>> Place(CreateWorktreeRequest request, (string Name, string Root) repo, CancellationToken cancellationToken)
     {
-        var invalid = WorktreeNames.CheckBranch(request.Branch) ?? (request.Issue is { } issue ? WorktreeNames.CheckBranch(issue) : null);
+        var invalid = (request.Base is { } named ? WorktreeNames.CheckBase(named) : null) ?? WorktreeNames.CheckBranch(request.Branch) ?? (request.Issue is { } issue ? WorktreeNames.CheckBranch(issue) : null);
         if (invalid is not null)
         {
             return invalid;
@@ -107,20 +131,25 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
 
     private async ValueTask<Result<WorktreeView>> Make(CreateWorktreeRequest request, Spot spot, (CallerContext Caller, ManagedWorktree? Held) who, CancellationToken cancellationToken)
     {
-        var baseCommit = await BaseOf(spot.RepoRoot, cancellationToken).ConfigureAwait(false);
+        var baseCommit = request.Base is { } named
+            ? await Named(spot.RepoRoot, named, cancellationToken).ConfigureAwait(false)
+            : await BaseOf(spot.RepoRoot, cancellationToken).ConfigureAwait(false);
         if (baseCommit.IsError)
         {
             return baseCommit.Error;
         }
 
-        var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, who.Held?.BaseCommit ?? baseCommit.Value, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
+        // A record whose folder is gone is made again where it started, unless the request names its own base.
+        var start = request.Base is null ? who.Held?.BaseCommit ?? baseCommit.Value : baseCommit.Value;
+        var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
         }
 
-        var record = who.Held ?? new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, baseCommit.Value,
-            await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
+        var record = who.Held is { } held
+            ? held with { BaseCommit = start }
+            : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
         await registry.Add(record, cancellationToken).ConfigureAwait(false);
         await tracking.Track(record, cancellationToken).ConfigureAwait(false);
         return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
@@ -143,19 +172,47 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
         return last ?? SindriErrors.WorktreeGitFailed.With($"{repoRoot} has no commit to start from");
     }
 
+    /// <summary>
+    /// The commit a named base points at now. 'origin/&lt;branch&gt;' is read as the remote branch first, so a local branch of that name never stands in for it. A base git can't resolve is SND-WT-008;
+    /// SND-WT-001 (a base that could be an option) stays as it is.
+    /// </summary>
+    private async ValueTask<Result<string>> Named(string repoRoot, string named, CancellationToken cancellationToken)
+    {
+        string[] candidates = named.StartsWith("origin/", StringComparison.Ordinal) ? ["refs/remotes/" + named, named] : [named];
+        foreach (var candidate in candidates)
+        {
+            var sha = await worktrees.BaseOf(repoRoot, candidate, cancellationToken).ConfigureAwait(false);
+            if (sha.IsSuccess || !string.Equals(sha.Error.Code, SindriErrors.WorktreeGitFailed.Code, StringComparison.Ordinal))
+            {
+                return sha;
+            }
+        }
+
+        return SindriErrors.WorktreeBaseUnknown.With($"{named} is not a commit of {repoRoot} as it is now; nothing is fetched (fix: git fetch it first, or name a commit sha, a branch or origin/<branch>)");
+    }
+
     private static Error? Ownership(ManagedWorktree held, CallerContext caller) =>
         caller.Class == CallerClass.Session && !string.Equals(held.Owner, caller.Actor, StringComparison.Ordinal)
             ? SindriErrors.AuthRefused.With($"{held.Ref} was made by {held.Owner}")
             : null;
 
-    private static Error? Quota(IReadOnlyList<ManagedWorktree> tracked, string repo, CallerContext caller)
+    /// <summary>
+    /// Why one more tree is too many, or null. Only a record whose folder is there counts: a tree that 'git worktree remove' took away keeps its record until a sweep or a remove. So a tree the caller already
+    /// holds needs no room while its folder is there, and needs it again once the folder is gone.
+    /// </summary>
+    private Error? Quota(IReadOnlyList<ManagedWorktree> tracked, ManagedWorktree? held, string repo, CallerContext caller)
     {
-        if (tracked.Where(w => string.Equals(w.Repo, repo, StringComparison.Ordinal)).Skip(WorktreeNames.PerRepoCap - 1).Any())
+        if (held is not null && inspector.FolderExists(held.Path))
+        {
+            return null;
+        }
+
+        if (tracked.Where(w => string.Equals(w.Repo, repo, StringComparison.Ordinal) && inspector.FolderExists(w.Path)).Skip(WorktreeNames.PerRepoCap - 1).Any())
         {
             return SindriErrors.WorktreeQuota.With($"{repo} already holds {WorktreeNames.PerRepoCap} tracked worktrees (fix: sindri worktree sweep, or remove one)");
         }
 
-        return caller.Class == CallerClass.Session && tracked.Where(w => string.Equals(w.Owner, caller.Actor, StringComparison.Ordinal)).Skip(WorktreeNames.PerSessionCap - 1).Any()
+        return caller.Class == CallerClass.Session && tracked.Where(w => string.Equals(w.Owner, caller.Actor, StringComparison.Ordinal) && inspector.FolderExists(w.Path)).Skip(WorktreeNames.PerSessionCap - 1).Any()
             ? SindriErrors.WorktreeQuota.With($"this session already holds {WorktreeNames.PerSessionCap} worktrees (fix: worktree_release one)")
             : null;
     }

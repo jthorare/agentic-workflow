@@ -50,6 +50,68 @@ public sealed class WorktreeNamesTests
     public void A_plain_branch_passes(string branch) => Assert.Null(WorktreeNames.CheckBranch(branch));
 
     [Theory]
+    [InlineData("-b")]
+    [InlineData("--detach")]
+    [InlineData("--orphan=x")]
+    [InlineData("")]
+    [InlineData("a b")]
+    [InlineData("main\n--force")]
+    [InlineData("main..feat")]
+    [InlineData("main@{1}")]
+    [InlineData("HEAD:README.md")]
+    public void A_base_that_could_be_an_option_or_is_not_one_commit_is_refused(string reference) =>
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, WorktreeNames.CheckBase(reference)?.Code);
+
+    [Theory]
+    [InlineData("HEAD")]
+    [InlineData("head")]
+    [InlineData("HEAD~2")]
+    [InlineData("HEAD^")]
+    [InlineData("Head^2~1")]
+    [InlineData("HEAD^{commit}")]
+    [InlineData("HEAD@{1}")]
+    [InlineData("@")]
+    [InlineData("@~2")]
+    [InlineData("@^")]
+    [InlineData("@{1}")]
+    [InlineData("@{u}")]
+    [InlineData("ORIG_HEAD")]
+    [InlineData("orig_head~1")]
+    [InlineData("FETCH_HEAD")]
+    [InlineData("MERGE_HEAD")]
+    [InlineData("CHERRY_PICK_HEAD")]
+    [InlineData("REVERT_HEAD")]
+    [InlineData("REBASE_HEAD")]
+    [InlineData("BISECT_HEAD")]
+    public void A_base_each_worktree_has_its_own_of_is_refused_and_the_message_says_to_pass_a_sha(string reference)
+    {
+        var refused = WorktreeNames.CheckBase(reference);
+
+        Assert.Equal(SindriErrors.WorktreeInvalid.Code, refused?.Code);
+        Assert.Contains("--base \"$(git rev-parse HEAD)\"", refused?.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_base_over_200_characters_is_refused() => Assert.Equal(SindriErrors.WorktreeInvalid.Code, WorktreeNames.CheckBase(new string('a', 201))?.Code);
+
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("0123abc")]
+    [InlineData("main")]
+    [InlineData("feat/login")]
+    [InlineData("origin/feat/login")]
+    [InlineData("refs/remotes/origin/main")]
+    [InlineData("v1.2.0")]
+    [InlineData("main~2")]
+    [InlineData("v1.2.0^{commit}")]
+    [InlineData("origin/HEAD")]
+    [InlineData("feature/head")]
+    [InlineData("HEAD-fix")]
+    [InlineData("headless")]
+    [InlineData("a@b")]
+    public void A_commit_a_branch_a_remote_branch_and_a_tag_pass_as_a_base(string reference) => Assert.Null(WorktreeNames.CheckBase(reference));
+
+    [Theory]
     [InlineData("feat/Login Page", null, "feat-login-page")]
     [InlineData("a/b", "ENG-12", "eng-12-a-b")]
     [InlineData("---", null, "worktree")]
