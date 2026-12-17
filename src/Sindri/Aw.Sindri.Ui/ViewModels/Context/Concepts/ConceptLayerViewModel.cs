@@ -20,7 +20,38 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     }
 
     /// <summary>The concepts drawn, the concept of the unassigned nodes last; while a search is on, only the ones it kept.</summary>
-    public IReadOnlyList<ConceptTileViewModel> Tiles => _kept is null ? Composed : [.. Composed.Where(t => _kept.Contains(t.Id))];
+    public IReadOnlyList<ConceptTileViewModel> Tiles { get; private set; } = [];
+
+    /// <summary>The words of the list's column heads (#5229): the rows under them hold a name, two bare counts and a day.</summary>
+    public string ColumnNameText { get; } = Labels.ContextConceptsColumnName;
+
+    /// <summary>The head over the counts of new suggested pages.</summary>
+    public string ColumnNewPagesText { get; } = Labels.ContextConceptsColumnNewPages;
+
+    /// <summary>The head over the file counts.</summary>
+    public string ColumnFilesText { get; } = Labels.ContextConceptsColumnFiles;
+
+    /// <summary>The head over the days of the last change.</summary>
+    public string ColumnChangedText { get; } = Labels.ContextConceptsColumnChanged;
+
+    /// <summary>"Pages in no concept (12)", the link over the suggested pages column; empty when no page is in no concept or the server doesn't count them.</summary>
+    public string NoConceptLinkText { get; private set; } = string.Empty;
+
+    /// <summary>Whether the link shows.</summary>
+    public bool ShowNoConceptLink => NoConceptLinkText.Length > 0;
+
+    /// <summary>The page counted the pages in no concept: the link over the suggested pages column says how many, and goes when there is none.</summary>
+    /// <param name="count">How many pages relate to no concept.</param>
+    internal void SetPagesInNoConcept(int count)
+    {
+        var text = count > 0 ? Labels.ContextPagesNoConceptLink(count) : string.Empty;
+        if (!string.Equals(text, NoConceptLinkText, StringComparison.Ordinal))
+        {
+            NoConceptLinkText = text;
+            OnChanged(nameof(NoConceptLinkText));
+            OnChanged(nameof(ShowNoConceptLink));
+        }
+    }
 
     /// <summary>The line over the cards when the glossary has no terms yet; empty otherwise.</summary>
     public string TermsNote { get; private set; } = string.Empty;
@@ -204,9 +235,32 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
 
     private void ResetSearch() => (_kept, SearchActive, NoMatches) = (null, false, false);
 
+    // The rows as drawn: the search's matches, and the first row of each run with one source opens its group. "Set by a person" and "Suggested" then read once per group.
+    // Only with the pins route: without it the server's order mixes the sources, so a group head would sit over rows it isn't true of (the source stays in each row's tooltip and name).
+    private IReadOnlyList<ConceptTileViewModel> Shown()
+    {
+        IReadOnlyList<ConceptTileViewModel> kept = _kept is null ? Composed : [.. Composed.Where(t => _kept.Contains(t.Id))];
+        if (!PinsServed)
+        {
+            return kept;
+        }
+
+        var rows = new List<ConceptTileViewModel>(kept.Count);
+        string? previous = null;
+        foreach (var tile in kept)
+        {
+            var opens = previous is null ? tile.MarkText.Length > 0 : !string.Equals(previous, tile.MarkText, StringComparison.Ordinal);
+            rows.Add(opens ? tile.OpeningGroup(tile.MarkText) : tile);
+            previous = tile.MarkText;
+        }
+
+        return rows;
+    }
+
     private void Changed()
     {
         Compose();
+        Tiles = Shown();
         foreach (var name in (string[])[nameof(ShowNewPin), nameof(ShowAddSeveral), nameof(PinHeadText), nameof(HasPinHead), nameof(RebuildText), nameof(HasRebuildText), nameof(Tiles), nameof(IsLoading), nameof(Note), nameof(NoteTip), nameof(HasNote), nameof(SearchActive), nameof(NoMatches), nameof(TermsNote), nameof(HasTermsNote)])
         {
             OnChanged(name);

@@ -28,8 +28,9 @@ internal sealed partial class ContextPage : UserControl
         NoConceptPages.CloseRequested += (_, _) =>
         {
             _ = _page?.CloseNoConcept();
-            _ = ContextNoConceptLink.Focus(NavigationMethod.Tab);
+            ConceptLayer.FocusNoConceptLink();
         };
+        ConceptLayer.NoConceptRequested += (_, _) => OpenNoConcept();
     }
 
     /// <inheritdoc/>
@@ -163,8 +164,8 @@ internal sealed partial class ContextPage : UserControl
         }
     }
 
-    // The head's "Pages in no concept (N)": the panel opens and reads them; focus goes to its head.
-    private void OnNoConcept(object? sender, RoutedEventArgs e)
+    // The concept list's "Pages in no concept (N)" (over its suggested pages column, #5229): the panel opens and reads them; focus goes to its head.
+    private void OpenNoConcept()
     {
         _ = _page?.OpenNoConcept();
         NoConceptPages.FocusHead();

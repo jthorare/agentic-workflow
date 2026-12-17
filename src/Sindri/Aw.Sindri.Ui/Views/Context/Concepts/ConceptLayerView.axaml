@@ -31,45 +31,64 @@
       </Grid>
       <!-- The layer's one status line: a polite live region, so a screen reader hears "Rebuilding the map" and "The map is ready" (pattern: CommandControl's announcer). -->
       <TextBlock x:Name="RebuildLine" Classes="caption" Text="{Binding RebuildText}" IsVisible="{Binding HasRebuildText}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
-      <!-- One line per concept (#3677): the name, its file count and when it last changed. Pin shows under the pointer or the keyboard focus; the p key does the same. The summary and terms are the row's tooltip. -->
+      <!-- The list is a table (#5229): the name, the new suggested pages, the files and the last change each keep one column, with bare right-aligned counts under one head.
+           The head's columns and insets repeat the row's: 1 border + 14 padding on the left, and on the right 14 padding + the 104 the pin buttons keep + 1 border.
+           "Pages in no concept (N)" sits over the suggested pages column, the other place that counts pages nobody named. -->
+      <Grid x:Name="ConceptColumns" ColumnDefinitions="*,160,64,72" RowDefinitions="Auto,Auto" ColumnSpacing="16" Margin="15,0,119,4">
+        <Button x:Name="NoConceptLink" Grid.ColumnSpan="2" HorizontalAlignment="Right" IsVisible="{Binding ShowNoConceptLink}" Click="OnNoConcept" Padding="0,1" Margin="0,0,0,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="{Binding NoConceptLinkText}" AutomationProperties.AutomationId="PagesInNoConcept">
+          <TextBlock Classes="caption" Text="{Binding NoConceptLinkText}" TextDecorations="Underline" />
+        </Button>
+        <TextBlock Grid.Row="1" Classes="caption subtle" Text="{Binding ColumnNameText}" />
+        <TextBlock x:Name="ColumnNewPages" Grid.Row="1" Grid.Column="1" Classes="caption subtle" Text="{Binding ColumnNewPagesText}" TextAlignment="Right" />
+        <TextBlock x:Name="ColumnFiles" Grid.Row="1" Grid.Column="2" Classes="caption subtle" Text="{Binding ColumnFilesText}" TextAlignment="Right" />
+        <TextBlock x:Name="ColumnChanged" Grid.Row="1" Grid.Column="3" Classes="caption subtle" Text="{Binding ColumnChangedText}" />
+      </Grid>
+      <!-- One line per concept (#3677). Pin shows under the pointer or the keyboard focus, in room the row always keeps, so the columns don't move when it shows; the p key does the same.
+           The summary, the terms and the counts in words are the row's tooltip and accessible name. Who set a concept reads once, over the first row of its group. -->
       <ItemsControl x:Name="ConceptList" ctl:ResultListKeys.Arrows="True" ItemsSource="{Binding Tiles}" AutomationProperties.Name="{Binding ListName}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ConceptTileViewModel">
-            <Border Classes="concept-row" Margin="0,0,0,4" AutomationProperties.AutomationId="{Binding AutomationId}"
-                    Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.MD}"
-                    Classes.needs-you="{Binding NeedsYou}" ClipToBounds="True">
-              <StackPanel>
-                <Grid ColumnDefinitions="*,Auto">
-                  <Button Classes="result-open" Click="OnOpen" Padding="14,8" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Background="Transparent" BorderThickness="0"
-                          ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AutomationId="{Binding OpenAutomationId}">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="16">
-                      <TextBlock Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding MarkText}" IsVisible="{Binding HasMark}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Classes="caption" Text="{Binding NewSuggestedText}" IsVisible="{Binding HasNewSuggested}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Classes="caption subtle" Text="{Binding FilesText}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="4" Classes="caption subtle" Text="{Binding ChangedText}" IsVisible="{Binding HasChanged}" MinWidth="88" VerticalAlignment="Center" />
-                    </Grid>
-                  </Button>
-                  <!-- The pin buttons: out of sight until the pointer or the keyboard is on the row. -->
-                  <StackPanel Grid.Column="1" Classes="pin-slot" Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center">
-                    <Button Content="{Binding PinThisText}" IsVisible="{Binding ShowPinThis}" Click="OnPinThis" AutomationProperties.AutomationId="{Binding PinAutomationId}" />
-                    <Button Content="{Binding EditPinText}" IsVisible="{Binding ShowEditPin}" Click="OnEditPin" AutomationProperties.AutomationId="{Binding EditPinAutomationId}" />
-                  </StackPanel>
-                </Grid>
-                <Border IsVisible="{Binding HasFooter}" Padding="14,8" Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0">
-                  <StackPanel Spacing="4">
-                    <ItemsControl ItemsSource="{Binding Lines}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button Content="{Binding ActionText}" IsVisible="{Binding HasAction}" Click="OnAction" HorizontalAlignment="Left" />
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
+            <StackPanel>
+              <TextBlock Classes="caption subtle group-head" Text="{Binding GroupHead}" IsVisible="{Binding HasGroupHead}" Margin="15,8,0,4" />
+              <Border Height="{StaticResource Space.XS}" IsVisible="{Binding GroupGap}" />
+              <Border Classes="concept-row" Margin="0,0,0,4" AutomationProperties.AutomationId="{Binding AutomationId}"
+                      Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.MD}"
+                      Classes.needs-you="{Binding NeedsYou}" ClipToBounds="True">
+                <StackPanel>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <Button Classes="result-open" Click="OnOpen" Padding="14,8" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Background="Transparent" BorderThickness="0"
+                            ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AutomationId="{Binding OpenAutomationId}">
+                      <Grid ColumnDefinitions="*,160,64,72" ColumnSpacing="16">
+                        <TextBlock Classes="body-strong concept-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="caption concept-new-pages" FontFeatures="+tnum" Text="{Binding NewSuggestedCount}" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Classes="caption subtle concept-files" FontFeatures="+tnum" Text="{Binding FilesCount}" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Classes="caption subtle concept-changed" Text="{Binding ChangedDay}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
+                    <!-- The pin buttons: out of sight until the pointer or the keyboard is on the row. The panel keeps their room while they are hidden. -->
+                    <Panel Grid.Column="1" MinWidth="96" Margin="0,0,8,0">
+                      <StackPanel Classes="pin-slot" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="{Binding PinThisText}" IsVisible="{Binding ShowPinThis}" Click="OnPinThis" AutomationProperties.AutomationId="{Binding PinAutomationId}" />
+                        <Button Content="{Binding EditPinText}" IsVisible="{Binding ShowEditPin}" Click="OnEditPin" AutomationProperties.AutomationId="{Binding EditPinAutomationId}" />
+                      </StackPanel>
+                    </Panel>
+                  </Grid>
+                  <Border IsVisible="{Binding HasFooter}" Padding="14,8" Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0">
+                    <StackPanel Spacing="4">
+                      <ItemsControl ItemsSource="{Binding Lines}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Content="{Binding ActionText}" IsVisible="{Binding HasAction}" Click="OnAction" HorizontalAlignment="Left" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

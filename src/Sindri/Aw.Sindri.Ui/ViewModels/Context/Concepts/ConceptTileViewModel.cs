@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Api.Context;
 
 namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
@@ -17,8 +18,10 @@ internal sealed class ConceptTileViewModel
         SizeText = Labels.ContextConceptFiles(size.Code);
         Terms = terms ?? [];
         TermsText = Terms.Count == 0 ? string.Empty : Labels.ContextConceptTerms([.. Terms.Take(TermsShown)], Terms.Count - Math.Min(Terms.Count, TermsShown));
-        AccessibleName = Labels.ContextConceptTileName(name, SizeText);
     }
+
+    /// <summary>"40": the file count alone, for the list's Files column (#5229); "0" for a concept with no files.</summary>
+    public string FilesCount => Math.Max(Size.Code, 0).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>"40 files": the one unit a concept row counts in (#3677).</summary>
     public string FilesText => SizeText;
@@ -32,11 +35,14 @@ internal sealed class ConceptTileViewModel
     /// <summary>"changed 13 Nov"; empty when the server gave no date.</summary>
     public string ChangedText => LastChanged is { } at ? Labels.ContextConceptChanged(at, Zone) : string.Empty;
 
+    /// <summary>"13 Nov": the day alone, for the list's Changed column; empty when the server gave no date.</summary>
+    public string ChangedDay => LastChanged is { } at ? Labels.ContextConceptChangedDay(at, Zone) : string.Empty;
+
     /// <summary>Whether the row shows a change date.</summary>
     public bool HasChanged => LastChanged is not null;
 
-    /// <summary>What the row's tooltip says: the summary, the terms and the new suggested pages, so the row itself stays one line.</summary>
-    public string Tip => string.Join(Environment.NewLine, new[] { Summary, TermsText, NewSuggestedText }.Where(l => l.Length > 0));
+    /// <summary>What the row's tooltip says: the whole name (the row cuts a long one), the summary, the terms, the new suggested pages and who set the concept, so the row itself stays one line.</summary>
+    public string Tip => string.Join(Environment.NewLine, new[] { Name, Summary, TermsText, NewSuggestedText, MarkText }.Where(l => l.Length > 0));
 
     /// <summary>The concept's id: the value of the map read's concept parameter.</summary>
     public string Id { get; }
@@ -55,6 +61,9 @@ internal sealed class ConceptTileViewModel
 
     /// <summary>"2 new suggested pages"; empty when none is new.</summary>
     public string NewSuggestedText => NewSuggested > 0 ? Labels.ContextConceptNewSuggested(NewSuggested) : string.Empty;
+
+    /// <summary>"24": the count alone, for the list's New suggested pages column; empty when none is new.</summary>
+    public string NewSuggestedCount => NewSuggested > 0 ? NewSuggested.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
     /// <summary>Whether the card shows the new suggested pages line.</summary>
     public bool HasNewSuggested => NewSuggested > 0;
@@ -82,8 +91,8 @@ internal sealed class ConceptTileViewModel
     /// <summary>The words that say a person set it.</summary>
     public string SetByPersonText { get; } = Labels.ContextConceptSetByPerson;
 
-    /// <summary>The accessible name.</summary>
-    public string AccessibleName { get; }
+    /// <summary>The accessible name: the name and, in words, what the row's columns and group say (the columns hold bare numbers and the source reads once per group).</summary>
+    public string AccessibleName => Labels.ContextConceptTileName(Name, [SizeText, NewSuggestedText, MarkText]);
 
     /// <summary>The concept's terms, best first; empty until the glossary gives some.</summary>
     internal IReadOnlyList<string> Terms { get; }
@@ -119,6 +128,20 @@ internal sealed class ConceptTileViewModel
 
     /// <summary>Whether the card has a mark.</summary>
     public bool HasMark => Card.Mark.Length > 0;
+
+    /// <summary>The words over the first row of a run of rows with one source ("Set by a person", "Suggested"), so the list says it once per group and not on every row (#5229); empty on the other rows.</summary>
+    public string GroupHead { get; private init; } = string.Empty;
+
+    /// <summary>Whether the row opens a group that has words over it.</summary>
+    public bool HasGroupHead => GroupHead.Length > 0;
+
+    /// <summary>Whether the row opens a group with no words (the unassigned concept after the suggested ones): a gap is drawn over it.</summary>
+    public bool GroupGap { get; private init; }
+
+    /// <summary>The same card as the first row of its group.</summary>
+    /// <param name="head">The group's words; empty for a group that is only set apart.</param>
+    /// <returns>The new card.</returns>
+    internal ConceptTileViewModel OpeningGroup(string head) => new(Id, Name, Summary, Size, IsSetByPerson, Terms, _open) { Card = Card, Pages = Pages, SuggestedPages = SuggestedPages, NewSuggested = NewSuggested, LastChanged = LastChanged, Zone = Zone, GroupHead = head, GroupGap = head.Length == 0 };
 
     /// <summary>The footer's lines, one per row.</summary>
     public IReadOnlyList<string> Lines => Card.Lines;

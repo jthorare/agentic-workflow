@@ -61,8 +61,30 @@ internal static partial class Labels
     internal static string ContextConceptChanged(DateTimeOffset at, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        return "changed " + TimeZoneInfo.ConvertTime(at, zone).ToString("d MMM", CultureInfo.InvariantCulture);
+        return "changed " + ContextConceptChangedDay(at, zone);
     }
+
+    /// <summary>The day a concept's newest file changed, for the list's Changed column.</summary>
+    /// <param name="at">The time.</param>
+    /// <param name="zone">The zone the day is read in.</param>
+    /// <returns>"13 Nov".</returns>
+    internal static string ContextConceptChangedDay(DateTimeOffset at, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        return TimeZoneInfo.ConvertTime(at, zone).ToString("d MMM", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The concept list's column head over the names (#5229).</summary>
+    internal const string ContextConceptsColumnName = "Concept";
+
+    /// <summary>The concept list's column head over the counts of suggested pages the owner has not opened yet.</summary>
+    internal const string ContextConceptsColumnNewPages = "New suggested pages";
+
+    /// <summary>The concept list's column head over the file counts.</summary>
+    internal const string ContextConceptsColumnFiles = "Files";
+
+    /// <summary>The concept list's column head over the days of the last change.</summary>
+    internal const string ContextConceptsColumnChanged = "Changed";
 
     /// <summary>The line on a concept card when a rebuild found suggested pages the owner has not opened yet (pages spec §3.5).</summary>
     /// <param name="count">How many are new.</param>
@@ -81,9 +103,9 @@ internal static partial class Labels
 
     /// <summary>A concept's accessible name.</summary>
     /// <param name="name">The concept's name.</param>
-    /// <param name="size">The size line.</param>
-    /// <returns>"Self scheduling, 4 features. Press Enter to open."</returns>
-    internal static string ContextConceptTileName(string name, string size) => $"{name}, {size}. Press Enter to open.";
+    /// <param name="facts">What the row's columns and group say, in words: the file count, then the new suggested pages and who set the concept when the row has them.</param>
+    /// <returns>"Self scheduling, 40 files, 2 new suggested pages, Set by a person. Press Enter to open."</returns>
+    internal static string ContextConceptTileName(string name, IEnumerable<string> facts) => $"{name}, {string.Join(", ", facts.Where(static f => f.Length > 0))}. Press Enter to open.";
 
     /// <summary>The segment that draws the links from a drilled band to the other bands.</summary>
     internal const string ContextDrillCross = "Links to other bands";
