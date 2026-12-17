@@ -112,13 +112,9 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
         return Refusal(team, entry, repoRoot) is { } why ? MetaErrors.WorktreeNotKeepable.With($"{entry.Path} {why}") : entry;
     }
 
-    private static WorktreeEntry? Match(IReadOnlyList<WorktreeEntry> entries, string path)
-    {
-        var normalized = WorktreeRoots.Normalize(path);
-        return entries.FirstOrDefault(e => string.Equals(WorktreeRoots.Normalize(e.Path), normalized, StringComparison.Ordinal));
-    }
+    private WorktreeEntry? Match(IReadOnlyList<WorktreeEntry> entries, string path) => entries.FirstOrDefault(e => PhysicalPath.Same(files, e.Path, path));
 
-    // A path git lists under another spelling (through a symlink, or a directory inside the tree): git names the tree's top level.
+    // A directory inside the tree: git names the tree's top level.
     private async ValueTask<WorktreeEntry?> ByTopLevel(IReadOnlyList<WorktreeEntry> entries, string path)
     {
         var top = await repo.Git(path, "rev-parse", "--show-toplevel").ConfigureAwait(false);

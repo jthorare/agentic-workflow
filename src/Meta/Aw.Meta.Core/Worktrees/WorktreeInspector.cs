@@ -23,6 +23,11 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
     /// <returns>An inspector over them.</returns>
     public WorktreeInspector Using(RepoCommands github) => new(github, processes, paths, values, files, bugfix, clock);
 
+    /// <summary>A --path argument with its symbolic links followed: the spelling its sweep marker is kept under, whichever way the tree was named.</summary>
+    /// <param name="path">The path as given.</param>
+    /// <returns>The physical path.</returns>
+    internal string Physical(string path) => PhysicalPath.Of(files, path);
+
     private const string GateCommitter = "aw-meta@localhost";
     private static readonly string[] _gateCommands = ["gate-run", "gate-rerun", "merge-run"];
     private const string GateHost = "aw-meta";
@@ -50,7 +55,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             return since.Error;
         }
 
-        var treeSince = scope.Path is { } treePath ? await values.Get(KvKeys.WorktreesPathSweepStart(WorktreeRoots.Normalize(treePath)), cancellationToken).ConfigureAwait(false) : Results.Success<string?>(value: null);
+        var treeSince = scope.Path is { } treePath ? await values.Get(KvKeys.WorktreesPathSweepStart(Physical(treePath)), cancellationToken).ConfigureAwait(false) : Results.Success<string?>(value: null);
         if (treeSince.IsError)
         {
             return treeSince.Error;
@@ -95,7 +100,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
     {
         if (scope.Path is { } path)
         {
-            return Same(entry.Path, path);
+            return PhysicalPath.Same(files, entry.Path, path);
         }
 
         if (scope.Prs is not { } prs)
