@@ -154,7 +154,7 @@
                     <TextBlock Name="RowGroupHeader" Classes="caption subtle" Text="{Binding GroupHeader}" />
                     <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding GroupHint}" HorizontalAlignment="Right" />
                   </Grid>
-                  <Border Name="WorkflowRow" Classes="item-row clickable table-row" Focusable="True" KeyDown="OnWorkflowRowKey" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                  <Border Name="WorkflowRow" Classes="item-row clickable table-row" Focusable="True" KeyDown="OnWorkflowRowKey" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding TriggerText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                     <StackPanel Orientation="Horizontal" Spacing="16" MinHeight="{StaticResource Row.Height.Default}" VerticalAlignment="Center">
                       <Panel Name="WorkflowIcon" Width="{StaticResource Wf.Col.Lead}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
                         <TextBlock Text="{Binding LeadGlyph}" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Error}" IsVisible="{Binding LeadIsError}" />
@@ -172,7 +172,7 @@
                         <TextBlock Name="RowId" Grid.Column="1" Classes="caption subtle mono" Text="{Binding Slug}" IsVisible="{Binding ShowsId}" VerticalAlignment="Center" />
                       </Grid>
                       <Grid Name="WorkflowTrigger" ColumnDefinitions="*,Auto" Width="{Binding Columns.Trigger}" IsVisible="{Binding Columns.ShowsTrigger}" VerticalAlignment="Center">
-                        <TextBlock Classes="body muted" Text="{Binding TriggerText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Classes="body muted" Text="{Binding TriggerText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TriggerText}" VerticalAlignment="Center" />
                         <TextBlock Classes="caption subtle" Grid.Column="1" Margin="8,0,0,0" Text="{Binding NextRunText}" IsVisible="{Binding !Columns.ShowsNextRun}" VerticalAlignment="Center" />
                       </Grid>
                       <Panel Width="{Binding Columns.LastRun}" VerticalAlignment="Center">
