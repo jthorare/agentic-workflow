@@ -70,9 +70,9 @@ public sealed class ConnectionsTextFramesTests : FrameHost
             var bounds = BoundsInWindow(label, window);
             var owner = label.GetVisualAncestors().OfType<Control>().First(c => c is Button || string.Equals(c.Name, "ServiceTileFrame", StringComparison.Ordinal) || c == root);
             Assert.True(bounds.Width > 0 && bounds.Height > 0 && new Rect(window.ClientSize).Contains(bounds) && BoundsInWindow(owner, window).Contains(bounds), label.Text);
-            foreach (var other in seen)
+            foreach (var (otherBounds, otherText) in seen)
             {
-                Assert.False(other.Bounds.Intersects(bounds), $"{other.Text} overlaps {label.Text}");
+                Assert.False(otherBounds.Intersects(bounds), $"{otherText} overlaps {label.Text}");
             }
 
             seen.Add((bounds, label.Text));
