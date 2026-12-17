@@ -138,7 +138,7 @@ internal sealed class LinearEditFieldViewModel : ObservableObject
     /// <param name="text">The text.</param>
     internal void ShowFixed(string text)
     {
-        _fixedText = text;
+        _fixedText = UntrustedText.Line(text);
         OnChanged(nameof(Value));
         OnChanged(nameof(Name));
     }
@@ -180,12 +180,12 @@ internal sealed class LinearEditFieldViewModel : ObservableObject
         OnChanged(nameof(IsEnabled));
     }
 
-    /// <summary>Describes a value in words with this field's entries.</summary>
+    /// <summary>Describes a value in words with this field's entries, drawn plain (<see cref="Text"/> keeps the text as Linear holds it).</summary>
     /// <param name="value">A value of this field.</param>
     /// <returns>The words.</returns>
     internal string Describe(JsonNode? value) => Kind switch
     {
-        LinearEditKind.Text => value is JsonValue v && v.TryGetValue<string>(out var text) ? text : string.Empty,
+        LinearEditKind.Text => value is JsonValue v && v.TryGetValue<string>(out var text) ? UntrustedText.Block(text) : string.Empty,
         LinearEditKind.Ticks => DescribeTicks(value),
         LinearEditKind.Choice => Options.FirstOrDefault(o => JsonNode.DeepEquals(o.Value, value))?.Name ?? value?.ToString() ?? Labels.LinearFieldNone,
         LinearEditKind.Fixed => _fixedText,

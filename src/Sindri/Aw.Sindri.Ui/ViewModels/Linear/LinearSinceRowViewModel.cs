@@ -101,9 +101,9 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <param name="issue">The listed issue.</param>
     internal void Apply(LinearIssueRow? issue)
     {
-        StateChip = _movedChip ?? issue?.State.Name ?? string.Empty;
+        StateChip = UntrustedText.Line(_movedChip ?? issue?.State.Name ?? string.Empty);
         PriorityChip = PriorityOf(issue);
-        Project = issue?.Project?.Name ?? string.Empty;
+        Project = UntrustedText.Line(issue?.Project?.Name ?? string.Empty);
         Initials = InitialsOf(issue);
         IsUrgent = issue is { Priority: 1 };
         foreach (var name in _issueBound)
@@ -119,5 +119,5 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
 
     private static string PriorityOf(LinearIssueRow? issue) => issue is { Priority: > 0 } ? Labels.LinearPriority(issue.Priority) : string.Empty;
 
-    private static string InitialsOf(LinearIssueRow? issue) => issue?.Assignee is { } who ? Labels.LinearInitials(who.Name) : string.Empty;
+    private static string InitialsOf(LinearIssueRow? issue) => issue?.Assignee is { } who ? Labels.LinearInitials(UntrustedText.Line(who.Name)) : string.Empty;
 }

@@ -166,11 +166,11 @@ internal static partial class Labels
     /// <returns>"ENG-12 assigned to you", "Sam Lee mentioned you on ENG-12" or "ENG-12 moved from Todo to In Progress"; a row whose actor is known names them ("ENG-12 assigned to you by Sam Lee").</returns>
     internal static string LinearSinceRow(LinearSinceItem item)
     {
-        var by = item.Actor is { } actor ? " by " + actor.Name : string.Empty;
+        var by = item.Actor is { } actor ? " by " + UntrustedText.Line(actor.Name) : string.Empty;
         return item.Kind switch
         {
             "assigned" => $"{item.Key} assigned to you{by}",
-            "mentioned" when item.Actor is { } author => $"{author.Name} mentioned you on {item.Key}",
+            "mentioned" when item.Actor is { } author => $"{UntrustedText.Line(author.Name)} mentioned you on {item.Key}",
             "mentioned" => $"You were mentioned on {item.Key}",
             "state" => $"{item.Key} {StateMove(item)}{by}",
             _ => $"{item.Key} changed{by}",
@@ -180,8 +180,8 @@ internal static partial class Labels
     // why: a name the server could not find is null; the row says what it knows and never leaves a blank (#2536)
     private static string StateMove(LinearSinceItem item) => (item.From, item.To) switch
     {
-        ({ Length: > 0 } from, { Length: > 0 } to) => $"moved from {from} to {to}",
-        (_, { Length: > 0 } to) => $"moved to {to}",
+        ({ Length: > 0 } from, { Length: > 0 } to) => $"moved from {UntrustedText.Line(from)} to {UntrustedText.Line(to)}",
+        (_, { Length: > 0 } to) => $"moved to {UntrustedText.Line(to)}",
         _ => "moved to a new state",
     };
 
@@ -191,11 +191,11 @@ internal static partial class Labels
     internal static string LinearSinceChange(LinearSinceItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var by = item.Actor is { } actor ? " by " + actor.Name : string.Empty;
+        var by = item.Actor is { } actor ? " by " + UntrustedText.Line(actor.Name) : string.Empty;
         return item.Kind switch
         {
             "assigned" => "assigned to you" + by,
-            "mentioned" when item.Actor is { } author => author.Name + " mentioned you",
+            "mentioned" when item.Actor is { } author => UntrustedText.Line(author.Name) + " mentioned you",
             "mentioned" => "you were mentioned",
             "state" => StateMove(item) + by,
             _ => "changed" + by,
@@ -208,8 +208,8 @@ internal static partial class Labels
     /// <returns>"Todo → In Progress", "→ In Progress" or "New state".</returns>
     internal static string LinearStateChip(string? from, string? to) => (from, to) switch
     {
-        ({ Length: > 0 } a, { Length: > 0 } b) => a + " → " + b,
-        (_, { Length: > 0 } b) => "→ " + b,
+        ({ Length: > 0 } a, { Length: > 0 } b) => UntrustedText.Line(a) + " → " + UntrustedText.Line(b),
+        (_, { Length: > 0 } b) => "→ " + UntrustedText.Line(b),
         _ => "New state",
     };
 

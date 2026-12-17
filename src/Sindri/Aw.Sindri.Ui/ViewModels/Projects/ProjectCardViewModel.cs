@@ -169,7 +169,7 @@ internal sealed partial class ProjectCardViewModel : ObservableObject
 
         if (Card.Lead is { } lead)
         {
-            parts.Add(Labels.ProjectLead(lead.You, lead.Name));
+            parts.Add(Labels.ProjectLead(lead.You, lead.Name is { } name ? UntrustedText.Line(name) : null));
         }
 
         if (!finished && Card.Target is { } target)

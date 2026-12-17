@@ -12,8 +12,8 @@ internal sealed class LinearChoiceViewModel(JsonNode? value, string name) : Obse
     /// <summary>The value sent for this entry; null clears.</summary>
     public JsonNode? Value { get; } = value;
 
-    /// <summary>The entry's name.</summary>
-    public string Name { get; } = name;
+    /// <summary>The entry's name, drawn plain: it is Linear's text.</summary>
+    public string Name { get; } = UntrustedText.Line(name);
 
     /// <summary>For a label: true while it is ticked.</summary>
     public bool IsTicked

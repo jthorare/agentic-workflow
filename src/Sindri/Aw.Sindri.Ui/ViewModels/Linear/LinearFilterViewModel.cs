@@ -96,7 +96,7 @@ internal sealed class LinearFilterViewModel : ObservableObject
             return;
         }
 
-        Patch.To(Choices, [Off, .. _byValue.Values.OrderBy(c => _rank.GetValueOrDefault(c.Value ?? string.Empty, int.MaxValue)).ThenBy(c => c.Text, StringComparer.OrdinalIgnoreCase)]);
+        Patch.To(Choices, [Off, .. _byValue.Values.OrderBy(c => _rank.GetValueOrDefault(c.Value ?? string.Empty, int.MaxValue)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)]);
     }
 
     private LinearFilterChoice Off { get; }
