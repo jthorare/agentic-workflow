@@ -1,0 +1,322 @@
+{
+  "title": "Workflow observability",
+  "eyebrow": "Sindri / Design proposal",
+  "headline": "Which step keeps pulling you back in?",
+  "headline_em": "",
+  "lede": "Token totals and run counts hide retries and unfinished work. An automation can look cheaper simply by abandoning hard cases.",
+  "user_facing": true,
+  "stats": [
+    {
+      "value": "1",
+      "label": "card"
+    },
+    {
+      "value": "3",
+      "label": "proposed PRs"
+    },
+    {
+      "value": "At most 1",
+      "label": "proposed after baseline"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "experience",
+      "title": "The owner decision",
+      "summary": "Measure decisions and verified outcomes first. Avoid a separate analytics destination.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Where did people have to intervene?",
+          "lede": "",
+          "pains": [
+            {
+              "title": "What is missing",
+              "text": "Token totals and run counts hide retries and unfinished work."
+            },
+            {
+              "title": "Risk",
+              "text": "Survivorship bias"
+            }
+          ],
+          "image": {
+            "src": "shots/current.png",
+            "alt": "Archived Sindri design reference"
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why this needs a shared answer",
+          "rows": [
+            {
+              "text": "A run can be one retry of several.",
+              "evidence": "WorkflowRun.cs:22"
+            },
+            {
+              "text": "The cohort needs a fixed sequence boundary.",
+              "evidence": "ILedgerStore.cs:24"
+            },
+            {
+              "text": "Questions and answers arrive separately.",
+              "evidence": "EventCatalog.cs:9"
+            },
+            {
+              "text": "Pages of runs can omit unfinished cases.",
+              "evidence": "NeedsYouProjection.cs:39"
+            },
+            {
+              "text": "A single run cannot supply the denominator.",
+              "evidence": "ListWorkflowRunsService.cs:22"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "One decision follows the work",
+          "thesis": "Measure decisions and verified outcomes first. Avoid a separate analytics destination.",
+          "pieces": [
+            {
+              "title": "Contract",
+              "text": "Define denominators and missing data for outcome metrics"
+            },
+            {
+              "title": "Service",
+              "text": "Count eligible outcomes and explain missing measurements"
+            },
+            {
+              "title": "Card",
+              "text": "Trace owner decisions and retries to the original case"
+            }
+          ],
+          "not_building": [
+            "Another inbox",
+            "Unattended production writes"
+          ],
+          "building": [
+            "One versioned result",
+            "One question when needed"
+          ]
+        },
+        {
+          "type": "walkthrough",
+          "title": "Follow one scheduling bug",
+          "steps": [
+            {
+              "title": "Where did people have to intervene?",
+              "who": "Owner",
+              "note": "Ten bugs entered the sample. Eight reached verified completion, two remain open. Four retries belong to those same bugs.",
+              "image": "mockups/first.png"
+            },
+            {
+              "title": "Inspect questions and retries",
+              "who": "Owner",
+              "note": "10 eligible \u00b7 8 verified \u00b7 2 open \u00b7 0 excluded \u00b7 0 unknown statuses. Usage measured on 9 and missing on 1.",
+              "image": "mockups/detail.png"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "When facts change, check again",
+          "states": [
+            {
+              "name": "Pending",
+              "tone": "mute",
+              "desc": "Run and card events"
+            },
+            {
+              "name": "Held",
+              "tone": "warn",
+              "desc": "Join attempts by item"
+            },
+            {
+              "name": "Current",
+              "tone": "good",
+              "desc": "Open contributing work"
+            }
+          ],
+          "start": "Pending",
+          "actions": [
+            {
+              "actor": "Sindri",
+              "label": "Missing input",
+              "to": "Held",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Recheck",
+              "to": "Pending",
+              "from": [
+                "Held"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Verified inputs",
+              "to": "Current",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "New version",
+              "to": "Pending",
+              "from": [
+                "Current"
+              ]
+            }
+          ],
+          "rule": "A stale answer cannot authorize a write."
+        },
+        {
+          "type": "compare",
+          "title": "What the owner sees",
+          "before_label": "Today",
+          "after_label": "Proposed",
+          "before": [
+            {
+              "name": "Separate runs",
+              "sub": "Token totals and run counts hide retries and unfinished work"
+            }
+          ],
+          "after": [
+            {
+              "name": "Inspect questions and retries",
+              "sub": "The breakdown keeps unfinished work visible. Compare like cohorts before changing the workflow.",
+              "hi": true
+            }
+          ],
+          "side": [
+            {
+              "title": "Context",
+              "sub": "Same work item"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "How to ship it",
+      "summary": "Instrument alongside #4912 and #5222 from the first pilot. Reuse their case IDs. Distinguish verification, human acceptance and production outcomes.",
+      "sections": [
+        {
+          "type": "model",
+          "title": "Trace the result back to its inputs",
+          "tables": [
+            {
+              "name": "Work item",
+              "status": "exists",
+              "cols": [
+                {
+                  "name": "id",
+                  "type": "stable key",
+                  "key": true
+                }
+              ]
+            },
+            {
+              "name": "Logical result",
+              "status": "changed",
+              "note": "See PR 1 for storage.",
+              "cols": [
+                {
+                  "name": "Intake",
+                  "type": "Distinct bugs"
+                },
+                {
+                  "name": "Verified",
+                  "type": "Completed outcomes"
+                },
+                {
+                  "name": "Retry effort",
+                  "type": "Extra attempts"
+                },
+                {
+                  "name": "Attention",
+                  "type": "Questions across 10 bugs"
+                }
+              ]
+            }
+          ],
+          "rules": [
+            {
+              "title": "Version",
+              "text": "Invalidate on changed inputs."
+            },
+            {
+              "title": "Access",
+              "text": "Filter before rendering."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Where the decision comes from",
+          "src": "diagrams/overview.svg",
+          "alt": "Run and card events, Join attempts by item, Mark missing facts, Compare cohorts, Open contributing work"
+        },
+        {
+          "type": "decisions",
+          "title": "Proposed defaults",
+          "items": [
+            {
+              "q": "First use",
+              "a": "Measure decisions and verified outcomes first. Avoid a separate analytics destination.",
+              "text": "Agent default"
+            },
+            {
+              "q": "Owner attention",
+              "a": "Only for actionable exceptions",
+              "text": "Return to the same card."
+            },
+            {
+              "q": "Next decision",
+              "a": "Rank steps by distinct questions first.",
+              "text": "Proposed action"
+            }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Three reviewable changes",
+          "items": [
+            {
+              "title": "Define denominators and missing data for outcome metrics",
+              "text": "Count eligible opportunities independently of retries, missing receipts and the number of agent runs."
+            },
+            {
+              "title": "Count eligible outcomes and explain missing measurements",
+              "text": "Report rates, elapsed time and token consumption against a frozen population with explicit missing and excluded counts."
+            },
+            {
+              "title": "Trace owner decisions and retries to the original case",
+              "text": "Show six owner decisions and four retries across ten bugs."
+            }
+          ],
+          "done": [
+            "Count distinct actionable questions raised per eligible bug, including unanswered ones.",
+            "Pass performance and bug sweeps."
+          ],
+          "questions": [
+            "Which repository should pilot this first?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Start with the proposed pilot?",
+      "text": "Measure decisions and verified outcomes first. Avoid a separate analytics destination."
+    },
+    {
+      "q": "How should we measure it?",
+      "text": "Human questions per bug \u00b7 At most 1 (agent default)"
+    }
+  ]
+}

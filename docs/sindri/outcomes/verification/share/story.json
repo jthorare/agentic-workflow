@@ -1,0 +1,322 @@
+{
+  "title": "Verification engine",
+  "eyebrow": "Sindri / Design proposal",
+  "headline": "Which promise still lacks proof?",
+  "headline_em": "",
+  "lede": "A green suite can miss the behavior the customer reported. A reviewer has to reconstruct what the tests actually exercised.",
+  "user_facing": true,
+  "stats": [
+    {
+      "value": "1",
+      "label": "card"
+    },
+    {
+      "value": "3",
+      "label": "proposed PRs"
+    },
+    {
+      "value": "0%",
+      "label": "proposed after baseline"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "experience",
+      "title": "The owner decision",
+      "summary": "Start with fixture replay. Gate mutation on verified coverage.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "The second save lost a field",
+          "lede": "",
+          "pains": [
+            {
+              "title": "What is missing",
+              "text": "A green suite can miss the behavior the customer reported."
+            },
+            {
+              "title": "Risk",
+              "text": "False green"
+            }
+          ],
+          "image": {
+            "src": "shots/current.png",
+            "alt": "Archived Sindri design reference"
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why this needs a shared answer",
+          "rows": [
+            {
+              "text": "A test links to an artifact, not necessarily the right assertion.",
+              "evidence": "ProofLinks.cs:31"
+            },
+            {
+              "text": "Structural packet validation can pass on irrelevant evidence.",
+              "evidence": "LinePacketChecks.cs:26"
+            },
+            {
+              "text": "A retry creates another attempt for the same work.",
+              "evidence": "IWorkflowRunStore.cs:169"
+            },
+            {
+              "text": "The evidence must stay tied to its original inputs.",
+              "evidence": "EventCatalog.cs:9"
+            },
+            {
+              "text": "Verify producer and revision before showing a pass.",
+              "evidence": "NeedsYouProjection.cs:39"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "One decision follows the work",
+          "thesis": "Start with fixture replay. Gate mutation on verified coverage.",
+          "pieces": [
+            {
+              "title": "Contract",
+              "text": "Bind each verification result to one requirement"
+            },
+            {
+              "title": "Service",
+              "text": "Verify each requirement against the tested change"
+            },
+            {
+              "title": "Card",
+              "text": "Show the inputs that changed the result"
+            }
+          ],
+          "not_building": [
+            "Another inbox",
+            "Unattended production writes"
+          ],
+          "building": [
+            "One versioned result",
+            "One question when needed"
+          ]
+        },
+        {
+          "type": "walkthrough",
+          "title": "Follow one scheduling bug",
+          "steps": [
+            {
+              "title": "The second save lost a field",
+              "who": "Owner",
+              "note": "Both tabs saved. Only the second edit survived. Three of four checks passed on commit b72.",
+              "image": "mockups/first.png"
+            },
+            {
+              "title": "Inspect failed proof",
+              "who": "Owner",
+              "note": "Reference a61 keeps room 4 and time 09:00. In b72, save B then A restores room 2. Expected room 4.",
+              "image": "mockups/detail.png"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "When facts change, check again",
+          "states": [
+            {
+              "name": "Pending",
+              "tone": "mute",
+              "desc": "Approved criterion"
+            },
+            {
+              "name": "Held",
+              "tone": "warn",
+              "desc": "Select trusted checks"
+            },
+            {
+              "name": "Current",
+              "tone": "good",
+              "desc": "Attach proof"
+            }
+          ],
+          "start": "Pending",
+          "actions": [
+            {
+              "actor": "Sindri",
+              "label": "Missing input",
+              "to": "Held",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Recheck",
+              "to": "Pending",
+              "from": [
+                "Held"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Verified inputs",
+              "to": "Current",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "New version",
+              "to": "Pending",
+              "from": [
+                "Current"
+              ]
+            }
+          ],
+          "rule": "A stale answer cannot authorize a write."
+        },
+        {
+          "type": "compare",
+          "title": "What the owner sees",
+          "before_label": "Today",
+          "after_label": "Proposed",
+          "before": [
+            {
+              "name": "Separate runs",
+              "sub": "A green suite can miss the behavior the customer reported"
+            }
+          ],
+          "after": [
+            {
+              "name": "Inspect failed proof",
+              "sub": "Both save orders now preserve edits on c84. A fresh independent review is still required.",
+              "hi": true
+            }
+          ],
+          "side": [
+            {
+              "title": "Context",
+              "sub": "Same work item"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "How to ship it",
+      "summary": "Extends the proof contract in #5222. Keep its readiness decision as the sole authority. Start with fixture replay while the contract stabilizes.",
+      "sections": [
+        {
+          "type": "model",
+          "title": "Trace the result back to its inputs",
+          "tables": [
+            {
+              "name": "Work item",
+              "status": "exists",
+              "cols": [
+                {
+                  "name": "id",
+                  "type": "stable key",
+                  "key": true
+                }
+              ]
+            },
+            {
+              "name": "Logical result",
+              "status": "changed",
+              "note": "See PR 1 for storage.",
+              "cols": [
+                {
+                  "name": "Entry point",
+                  "type": "PUT /schedule"
+                },
+                {
+                  "name": "Caller parity",
+                  "type": "Editor and import"
+                },
+                {
+                  "name": "Interleaved saves",
+                  "type": "Tab B then tab A"
+                },
+                {
+                  "name": "Mutation",
+                  "type": "Remove version guard"
+                }
+              ]
+            }
+          ],
+          "rules": [
+            {
+              "title": "Version",
+              "text": "Invalidate on changed inputs."
+            },
+            {
+              "title": "Access",
+              "text": "Filter before rendering."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Where the decision comes from",
+          "src": "diagrams/overview.svg",
+          "alt": "Approved criterion, Select trusted checks, Compare real callers, Hold lost edit, Attach proof"
+        },
+        {
+          "type": "decisions",
+          "title": "Proposed defaults",
+          "items": [
+            {
+              "q": "First use",
+              "a": "Start with fixture replay. Gate mutation on verified coverage.",
+              "text": "Agent default"
+            },
+            {
+              "q": "Owner attention",
+              "a": "Only for actionable exceptions",
+              "text": "Return to the same card."
+            },
+            {
+              "q": "Next decision",
+              "a": "Route a broken runner to the tooling owner.",
+              "text": "Proposed action"
+            }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Three reviewable changes",
+          "items": [
+            {
+              "title": "Bind each verification result to one requirement",
+              "text": "Define immutable verification receipts for baseline comparisons, controlled mutations and missing proof."
+            },
+            {
+              "title": "Verify each requirement against the tested change",
+              "text": "Bind every approved requirement to executable evidence and distinguish a missed defect from a failed runner."
+            },
+            {
+              "title": "Show the inputs that changed the result",
+              "text": "Group proof by approved requirement and tested revision."
+            }
+          ],
+          "done": [
+            "Count independent verified reviews over all eligible intake.",
+            "Pass performance and bug sweeps."
+          ],
+          "questions": [
+            "Which repository should pilot this first?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Start with the proposed pilot?",
+      "text": "Start with fixture replay. Gate mutation on verified coverage."
+    },
+    {
+      "q": "How should we measure it?",
+      "text": "Requirements reaching review without valid proof \u00b7 0% (agent default)"
+    }
+  ]
+}

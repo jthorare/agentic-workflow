@@ -1,0 +1,11 @@
+flowchart TB
+  N0[Collect facts]
+  N1[Match flag cohort]
+  N2[Read observations]
+  N3[Check current version]
+  N4[Show result]
+  N0 --> N1
+  N1 --> N2
+  N2 --> N3
+  N3 --> N4
+  N3 --> H[Stale - inspect again]

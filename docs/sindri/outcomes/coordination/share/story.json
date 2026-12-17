@@ -1,0 +1,322 @@
+{
+  "title": "Cross-project coordination",
+  "eyebrow": "Sindri / Design proposal",
+  "headline": "Who else is changing this behavior?",
+  "headline_em": "",
+  "lede": "Independent projects can change the same API without ever editing the same line. Conflicts surface after implementation.",
+  "user_facing": true,
+  "stats": [
+    {
+      "value": "1",
+      "label": "card"
+    },
+    {
+      "value": "3",
+      "label": "proposed PRs"
+    },
+    {
+      "value": "Under 10%",
+      "label": "proposed after baseline"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "experience",
+      "title": "The owner decision",
+      "summary": "Suggest ordering first. Enforce only after compatibility proof exists.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Two projects need the same field",
+          "lede": "",
+          "pains": [
+            {
+              "title": "What is missing",
+              "text": "Independent projects can change the same API without ever editing the same line."
+            },
+            {
+              "title": "Risk",
+              "text": "False overlap"
+            }
+          ],
+          "image": {
+            "src": "shots/current.png",
+            "alt": "Archived Sindri design reference"
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why this needs a shared answer",
+          "rows": [
+            {
+              "text": "Workflow admission only sees the run in its scope.",
+              "evidence": "IWorkflowRunStore.cs:24"
+            },
+            {
+              "text": "The ledger can serialize competing decisions.",
+              "evidence": "SqliteLedger.cs:15"
+            },
+            {
+              "text": "Claims need explicit supersession events.",
+              "evidence": "EventCatalog.cs:9"
+            },
+            {
+              "text": "A project read alone cannot establish compatibility.",
+              "evidence": "NeedsYouProjection.cs:39"
+            },
+            {
+              "text": "Compare both projects against a canonical target.",
+              "evidence": "GetProjectService.cs:20"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "One decision follows the work",
+          "thesis": "Suggest ordering first. Enforce only after compatibility proof exists.",
+          "pieces": [
+            {
+              "title": "Contract",
+              "text": "Record cross-project claims on shared behavior"
+            },
+            {
+              "title": "Service",
+              "text": "Detect conflicting project plans before work starts"
+            },
+            {
+              "title": "Card",
+              "text": "Resolve a conflicting sibling claim"
+            }
+          ],
+          "not_building": [
+            "Another inbox",
+            "Unattended production writes"
+          ],
+          "building": [
+            "One versioned result",
+            "One question when needed"
+          ]
+        },
+        {
+          "type": "walkthrough",
+          "title": "Follow one scheduling bug",
+          "steps": [
+            {
+              "title": "Two projects need the same field",
+              "who": "Owner",
+              "note": "Two projects change the version field. One deletes it while the other still sends it.",
+              "image": "mockups/first.png"
+            },
+            {
+              "title": "Compare both plans",
+              "who": "Owner",
+              "note": "API plan r7 removes version. Import plan r3 reads version before every write.",
+              "image": "mockups/detail.png"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "When facts change, check again",
+          "states": [
+            {
+              "name": "Pending",
+              "tone": "mute",
+              "desc": "Approved project plans"
+            },
+            {
+              "name": "Held",
+              "tone": "warn",
+              "desc": "Resolve shared symbols"
+            },
+            {
+              "name": "Current",
+              "tone": "good",
+              "desc": "Revalidate consumer"
+            }
+          ],
+          "start": "Pending",
+          "actions": [
+            {
+              "actor": "Sindri",
+              "label": "Missing input",
+              "to": "Held",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Recheck",
+              "to": "Pending",
+              "from": [
+                "Held"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Verified inputs",
+              "to": "Current",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "New version",
+              "to": "Pending",
+              "from": [
+                "Current"
+              ]
+            }
+          ],
+          "rule": "A stale answer cannot authorize a write."
+        },
+        {
+          "type": "compare",
+          "title": "What the owner sees",
+          "before_label": "Today",
+          "after_label": "Proposed",
+          "before": [
+            {
+              "name": "Separate runs",
+              "sub": "Independent projects can change the same API without ever editing the same line"
+            }
+          ],
+          "after": [
+            {
+              "name": "Compare both plans",
+              "sub": "The producer keeps the field until the consumer proves compatibility. Its removal stays blocked.",
+              "hi": true
+            }
+          ],
+          "side": [
+            {
+              "title": "Context",
+              "sub": "Same work item"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "How to ship it",
+      "summary": "Consumes #5247 card identity and #5253 grouping. Start with two synthetic projects. Use verification receipts before releasing a blocked consumer.",
+      "sections": [
+        {
+          "type": "model",
+          "title": "Trace the result back to its inputs",
+          "tables": [
+            {
+              "name": "Work item",
+              "status": "exists",
+              "cols": [
+                {
+                  "name": "id",
+                  "type": "stable key",
+                  "key": true
+                }
+              ]
+            },
+            {
+              "name": "Logical result",
+              "status": "changed",
+              "note": "See PR 1 for storage.",
+              "cols": [
+                {
+                  "name": "Producer",
+                  "type": "Schedule API"
+                },
+                {
+                  "name": "Consumer",
+                  "type": "Bulk import"
+                },
+                {
+                  "name": "Conflict",
+                  "type": "Write contract"
+                },
+                {
+                  "name": "Unrelated",
+                  "type": "Calendar theme"
+                }
+              ]
+            }
+          ],
+          "rules": [
+            {
+              "title": "Version",
+              "text": "Invalidate on changed inputs."
+            },
+            {
+              "title": "Access",
+              "text": "Filter before rendering."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Where the decision comes from",
+          "src": "diagrams/overview.svg",
+          "alt": "Approved project plans, Resolve shared symbols, Compare contracts, Hold removal, Revalidate consumer"
+        },
+        {
+          "type": "decisions",
+          "title": "Proposed defaults",
+          "items": [
+            {
+              "q": "First use",
+              "a": "Suggest ordering first. Enforce only after compatibility proof exists.",
+              "text": "Agent default"
+            },
+            {
+              "q": "Owner attention",
+              "a": "Only for actionable exceptions",
+              "text": "Return to the same card."
+            },
+            {
+              "q": "Next decision",
+              "a": "Bulk import owns the next compatibility check on r3.",
+              "text": "Proposed action"
+            }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Three reviewable changes",
+          "items": [
+            {
+              "title": "Record cross-project claims on shared behavior",
+              "text": "Declare intended reads and writes against stable repository and contract identities before comparing plans."
+            },
+            {
+              "title": "Detect conflicting project plans before work starts",
+              "text": "Compare planned writes with active projects and explain the shared owner, incompatible behavior and possible order."
+            },
+            {
+              "title": "Resolve a conflicting sibling claim",
+              "text": "List the shared owner, planned writes, incompatible behaviors, sibling project and proposed order."
+            }
+          ],
+          "done": [
+            "Show confirmed late discoveries over all confirmed conflicts alongside the overlap rate.",
+            "Pass performance and bug sweeps."
+          ],
+          "questions": [
+            "Which repository should pilot this first?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Start with the proposed pilot?",
+      "text": "Suggest ordering first. Enforce only after compatibility proof exists."
+    },
+    {
+      "q": "How should we measure it?",
+      "text": "Late dependency surprises \u00b7 Under 10% (agent default)"
+    }
+  ]
+}

@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow composition</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head>
+<body>
+<!-- Layout: a sticky section nav beside the page (a jump bar on phones), then the reading flow.
+     Reading flow: plain words, paragraphs of 80 words or fewer, a worked example with real numbers, focused diagrams, tables
+     of 6 columns or fewer. Dense code-level spec goes in a PR card (prs/pr-NN.md) or a <details class="deep-ref"> below its
+     section, never inline. verify_page.mjs checks this. -->
+<div class="doc">
+<nav class="toc"><span class="eyebrow">Sindri</span><a href="#summary">Overview</a><a href="#roi">ROI and data-analysis plan</a><a href="#questions">Open decisions</a><a href="#experience">The owner experience</a><a href="#rules">Acceptance criteria</a><a href="#schema">Data contract</a><a href="#service">Execution and recovery</a><a href="#risk">Rollout and risks</a><a href="#order">PR order</a></nav><main class="wrap"><header class="exec" id="summary"><span class="eyebrow">Sindri / Workflow composition</span><h1>What will Sindri do if I approve?</h1><p class="problem">Owners have to remember which skills to run and which outputs each accepts. A plausible plan can also ask for permissions the task never needed.</p><p class="thesis">Offer a read-only preview first. Require explicit consent for execution.</p><div class="stats"><div class="stat"><b>1</b><span>work card</span></div><div class="stat"><b>3</b><span>proposed PRs</span></div><div class="stat"><b>Under 15%</b><span>proposed after baseline</span></div></div><p>Agent defaults apply to every proposed rule, example, number, budget and PR below. D1 covers app-first planning only. Repository facts use 46b9eed53d.</p><figure class="shot diagram"><img style="max-height:370px;object-fit:contain" src="diagrams/overview.svg" alt="Proposed path from the first input to a visible outcome."><figcaption>Proposed path from the first input to a visible outcome.</figcaption></figure><div class="open-decisions"><a href="#questions">Review the pilot and its exit conditions</a></div><details class="review-banner"><summary>What changed since the last review</summary><ul><li>Measure the pilot</li><li>UI handoff</li><li>Measure the entire cohort</li><li>UI decision and next owner</li><li>UI evidence at the selected version</li><li>UI offline and accessibility</li><li>Data · Reserve nested work before dispatch</li><li>Runtime · Enforcement</li><li>Formal check · Bounds</li></ul></details></header><section id="roi"><h2>ROI and data-analysis plan</h2><p>The bet is fewer interruptions with trustworthy outcomes. Measure manual workflow selection. The baseline is unknown. The proposed target is Under 15% (agent default).</p><div style="overflow:auto"><table><tr><th>Metric</th><th>Purpose</th><th>Source</th><th>Calculation</th><th>Baseline</th><th>Target</th></tr><tr><td>Manual workflow selection</td><td>Value</td><td>Research</td><td>Manual routing corrections / submitted intents</td><td>Unknown</td><td>Under 15%</td></tr><tr><td>False pass</td><td>Safety</td><td>Research</td><td>Invalid positive decisions / positives</td><td>Unknown</td><td>0</td></tr><tr><td>Recovery time</td><td>Friction</td><td>Research</td><td>Median minutes from hold to resolution</td><td>Unknown</td><td>Below baseline</td></tr></table></div><p>Research plan (agent default). Compare two consecutive four-week cohorts for the same template and risk band. Derive labels from receipts. The repository owner adjudicates ambiguous cases. Publish missing counts. With no observations, show unknown.</p><p>Plot a weekly line per metric by template revision. Add the target line. Keep the local worksheet and metrics.jsonl in $AW_DIR/roi/composition/. Use owner interview worksheets under that folder as the research source. No production data access.</p><h3>Measure the pilot</h3><p>Start with compile and preview of one bug-fix block. Disable execution, child calls and publishing. Record plan.routing_corrected on an owner edit to the selected route, keyed by intent and version. Replay prior rejections and reruns from baseline. A rerun alone proves no routing error. Before runtime require correction savings, no drop in valid completions and tested #5248, #5251, #5252 and #4964 contracts. Store plan consent as a signed ledger decision distinct from push permission.</p><h3>Measure the entire cohort</h3><p>Track every intake through valid preview, correction, executable plan, abandonment and completion. Report completion and compile failure over all intents. An all-rejected sample fails the pilot.</p></section><section id="questions"><h2>Open decisions</h2><div style="overflow:auto"><table><tr><th>Decision</th><th>Proposed pilot</th><th>Alternative</th></tr><tr><td>First use</td><td>Offer a read-only preview first. Require explicit consent for execution.</td><td>Observe without action</td></tr><tr><td>Rollout</td><td>One opt-in repository</td><td>Wider pilot after evidence</td></tr><tr><td>Baseline</td><td>Owner-reviewed local sample</td><td>Remain in observation until available</td></tr></table></div></section><section id="experience"><h2>The owner experience</h2><p>Start from the decision on Work. Keep the linked Linear issue, original scope and PR history on one card. Reuse Needs You for exceptions. The owner should never have to locate a run ID.</p><figure class="shot"><img src="mockups/first.png" alt="A request to fix a lost edit produces a diagnosis, a conditional fix, verification and review. No production writes are proposed."><figcaption>A request to fix a lost edit produces a diagnosis, a conditional fix, verification and review. No production writes are proposed.</figcaption></figure><p>Consumes #5248 bindings, #5251 decisions and #5252 continuation. Reuse the existing bug-fix-orchestrator as one block. Show its internal phases as explanations. #4964 owns push permission.</p><p>Scope excludes new top-level navigation, a second inbox and automatic production writes. Existing authorization checks stay authoritative.</p><h3>UI handoff</h3><p>Use ItemSheet until Boards ships. The Boards team owns card identity (#5247), bindings (#5248), decisions (#5251) and resumption (#5252). The readiness team owns scope and evidence (#5222). Treat each as pending contract verification. Block PR 2 live dispatch and PR 3 board rollout until the relevant card and inbox routes work.</p><h3>UI decision and next owner</h3><p>Plan r2 adds draft publication to example/schedule and changes the cap from 20k to 30k tokens. Review the difference before renewed consent. Separate the push grant.</p><h3>UI evidence at the selected version</h3><p>Preview only · No execution diagnose.report → verify.report · expected DiagnosticReport v1 · supplied DiagnosticReport v1. One local worktree. Two attempts maximum. Draft publication lacks the owner grant. No deployment permission. Launch disabled.</p><h3>UI offline and accessibility</h3><p>Before a first sync show No data yet and Retry. Distinguish an unavailable inbox from zero questions. With cached data, show the age. Announce changes, maintain logical reading order and restore focus. Require 4.5:1 body and 3:1 focus contrast.</p><details class="deep-ref"><summary>Card behavior and accessibility</summary><div class="body"><pre style="white-space:pre-wrap">## One decision on the existing item
+
+Mount **workflow preview** in ItemSheet until Boards (#4912) supplies the host. Move the same projection then. Keep only the current decision at the top. Use **Needs you** for the inbox and **Needs decision** for an actionable question. Link to Workflows for run history.
+
+Reuse the same SheetDetail entries in ItemSheet and the inbox. Put typed connections, allowed effects and missing grants in Card.PrimaryDetails. Put supporting evidence in Card.MoreDetails. Keep history collapsed.
+
+Replay the fixture first. Preview only until explicitly granted. No draft preview authorizes execution or publication. Needs you only opens the authenticated owner interaction. Viewing evidence or following a link never changes an outcome. Require an explicit authorized decision.
+
+### Question identity and order
+
+Add an optional card ID to NeedsYouRow for legacy compatibility. For a bound question use `&lt;card id&gt;:&lt;kind&gt;:&lt;decision id&gt;:&lt;revision&gt;` with escaped components. The revision identifies the decision inputs, never a poll. Upsert by that ID. Supersede an older revision atomically and reject its replies.
+
+Use one proposed mapping for all six features. Add these NeedsYouKind values only for human choices. Sort by existing Urgency then age. The highest ranked active decision leads the card. Keep remaining items reachable in the full inbox when Home truncates.
+
+| Choice | Proposed kind | Urgency |
+|---|---|---|
+| Confirmed production regression | DeploymentBreach | Pulse |
+| Conflicting plans | ClaimConflict | Colour |
+| Disputed proof | ProofDecision | Colour |
+| Validated preview | WorkflowPreview | Colour |
+| Rule change | GuidanceChange | Calm |
+| Measurement tradeoff | MetricDecision | Calm |
+
+### States and actions
+
+| State | Card and inbox |
+|---|---|
+| Loading | Show “Loading workflow preview…” and retain the last checked time if known. Disable decisions. |
+| Offline | Offer Retry. Keep cached evidence dated. Never invent a first timestamp. |
+| Current | Show the result. If no choice is due, show “No decisions” in the inbox. |
+
+Keep the full graph in Workflows. At the consuming node link back to the card for the sole explanation. Beside the disabled activation request show “diagnose.report supplies text. verify.report requires DiagnosticReport v1.” Provide a link to the offending binding.
+
+After a scope, catalog or compiler change show “This preview is out of date. Validate the new plan and review it again.” Disable activation until validation and fresh approval succeed.
+
+Set AutomationProperties.Name on the detail group and every action. Announce a new question once per row ID. Restore focus after closing details.
+
+### Independent design review
+
+Claude design findings in source order — 1 host, 2 shared details, 3 identity, 4 priority, 5 mismatch, 6 message location, 7 stale copy, 8 accessibility, 9 navigation.
+</pre></div></details></section><section id="rules"><h2>Acceptance criteria</h2><p>Allow the model to propose known blocks and edges. Compile them against pinned types, branch outcomes, permissions, bounds and budget. Render the preview from the compiled plan. Reject unknowns before launch.</p><ul><li>When Sindri evaluates a case, it shall apply this rule. Use one trigger and a directed acyclic graph. Prove every referenced output exists on every path to its consumer. Terminate unresolved branches safely.</li><li>When Sindri evaluates a case, it shall apply this rule. Bind approval to graph digest, input versions, tools, policy, repo and card version. Recheck before each side effect. Plan consent cannot mint a credential.</li><li>When Sindri evaluates a case, it shall apply this rule. Reserve the full worst-case budget including retries and fan-out. Reject unbounded calls, cycles, arbitrary shell and unauthorized network access.</li><li>When Sindri evaluates a case, it shall apply this rule. Reject a stale card version or a changed input digest before committing. Refresh from the authority after an uncertain response.</li><li>When Sindri evaluates a case, it shall apply this rule. Show one question only when a person can act. Do not send a second notice on replay.</li></ul><figure class="shot diagram"><img style="max-height:370px;object-fit:contain" src="diagrams/lifecycle.svg" alt="Recheck version and source freshness before showing a result."><figcaption>Recheck version and source freshness before showing a result.</figcaption></figure></section><section id="schema"><h2>Data contract</h2><p>The following is a logical example. PR 1 defines the storage contract and compatibility rules.</p><div style="overflow:auto"><table><tr><th>Fact</th><th>Example</th><th>Result</th></tr><tr><td>Investigate</td><td>Root cause and failing test</td><td>Local</td></tr><tr><td>Implement</td><td>Scoped edit in worktree</td><td>Local</td></tr><tr><td>Verify</td><td>Both save orders</td><td>Required</td></tr><tr><td>Publish</td><td>Draft on approved branch</td><td>Needs grant</td></tr></table></div><details class="deep-ref"><summary>Contract, references and sizing</summary><div class="body"><pre style="white-space:pre-wrap"># Data map for composition
+
+A proposed plan must have a reproducible meaning before anyone approves it. The existing workflow runtime already knows how to execute a validated graph.
+
+## Existing producers and consumers
+
+Baseline `46b9eed53d`. Each source anchor was checked with `git show 46b9eed53d:&lt;path&gt; | nl -ba`. Counts in the example are synthetic.
+
+| Source | Current record or operation | Proposed use |
+|---|---|---|
+| src/Sindri/Aw.Sindri.Core/Graph/GraphSpec.cs:15 | GraphSpec describes the runtime graph. | Lower approved plan elements into existing nodes and edges. Allow only registered block types. |
+| src/Sindri/Aw.Sindri.Core/Graph/Validation/GraphValidator.cs:17 | Validate checks structure, budgets, cycles and upstream references. | Reuse graph validation and map each returned finding to a source step. Add only plan-specific type and effect checks. |
+| src/Sindri/Aw.Sindri.Core/Graph/IWorkflowStore.cs:28 | Save accepts a base revision and a graph. | Define the draft handoff with the expected revision. Keep activation separate and require a matching digest. |
+| src/Sindri/Aw.Sindri.Core/Events/EventCatalog.cs:9 | The catalog binds payloads to event types and idempotency keys. | Register a private versioned event, deterministic key and generated JSON binding. Keep raw inputs out of public projections. |
+| src/Sindri/Aw.Sindri.Core/Boards/BoardCardRow.cs:18 | The card stores its identity, version and HandsOff flag. | Carry the existing card reference and expected version in the handoff. Never change its owner or pause state. |
+| src/Sindri/Aw.Sindri.Core/NeedsYou/NeedsYouProjection.cs:39 | Apply projects ledger events into the existing inbox. | Expose a stable subject only for a decision the owner can make. Rendering follows in PR 3. |
+
+## Proposed TypedPlan contract
+
+One plan version contains stable step IDs, typed ports, dependency edges, required capabilities, allowed effects, cost bounds and explicit approval boundaries. Pin the approved scope digest, compiler version and block catalog digest. A successful compilation returns one GraphSpec, a canonical digest and a source map from nodes to steps. A failure returns only diagnostics. Pin each child revision, input and output schema hashes, parent run, node and item index. Reuse the recorded child ID on replay.
+
+Store the approved source in the existing packet and the compiled draft in workflow_revision. Reference both digests from one ledger record. Keep source maps in the packet. No additional execution store or interpreter. Compilation itself has no persistence or launch capability.
+
+## Read and reconcile
+
+Resolve each step against the pinned block catalog. Check type compatibility, required inputs, resource bounds and approval dominance on every route to a write. Lower in deterministic dependency order with stable ID tie breaks. Run GraphValidator on the result. Recompute the digest before save. A changed scope, catalog or compiler requires fresh review.
+
+Use the board workflows in #5222 as first callers. A child resolves its own permissions. No parent approval travels across a typed call.
+
+## What the owner sees
+
+A read returns an optional string. A write requires a repository ID. Reject the connecting edge at the named input before storing any revision. Show the missing conversion on the existing card.
+
+Use the existing Boards card and Needs You inbox from #4912. Key questions by card and decision identity. Repeated delivery updates the same question. Respect HandsOff and discard stale answers. Routine status stays on the card.
+
+## Reversal
+
+Disable new compilation and keep prior validated revisions. Discard unapproved drafts through the existing workflow lifecycle. Never activate a fallback automatically.
+</pre></div></details><p>Use the existing workspace and repo access boundary on every read. Keep the raw ticket, transcript, secrets and customer identifiers out of shared proof. Project only fields authorized for the current viewer.</p><h3>Data · Reserve nested work before dispatch</h3><p>Compile a checked upper bound per resource. Sum sequential and parallel costs, take the maximum over exclusive branches and multiply nested child bounds by fan-out and maximum attempts including retries. Reject unknown limits, recursive calls and arithmetic overflow. Pin the budget to the reviewed graph. Parse references only in approved graph definitions.</p></section><section id="service"><h2>Execution and recovery</h2><p>Reject incompatible inputs and results before they reach another workflow and make retries reuse the existing child run.</p><p>Use a stable work ID and one versioned decision per input digest. A duplicate delivery returns the existing result. On timeout, inspect the recorded effect before retrying. Keep the UI read-only until the source catches up.</p><details class="deep-ref"><summary>Source reads and writers</summary><div class="body"><pre style="white-space:pre-wrap"># Check contracts when workflows call each other
+
+Source snapshot `46b9eed53d`. The anchors below exist today. Changes and test targets are proposed.
+
+| Current entry | Proposed runtime responsibility |
+|---|---|
+| `src/Sindri/Aw.Sindri.Core/Graph/Validation/GraphValidator.cs:17` · `Validate` | Validate versioned inputs, required fields, unknown keys, result types and call cycles at save and activation. Recheck dynamically supplied values at execution. |
+| `src/Sindri/Aw.Sindri.Core/Graph/Blocks/RunWorkflowBlock.cs:55` · `Execute` | Only dispatch compatible payloads. Preserve existing depth, cancellation and wait rules. Never inherit a parent permission. |
+| `src/Sindri/Aw.Sindri.Workflows/GraphWorkflowCaller.cs:37` · `Start` | Resolve the pinned child revision and digest. Include them in the durable parent run, node and item identity check before starting a child. |
+| `src/Sindri/Aw.Sindri.Core/Graph/Blocks/WorkflowResultBlock.cs:50` · `Execute` | Validate returned data before exposing it. Reject missing fields, incompatible versions and cut outputs. |
+
+## Callers and effects
+
+The parent passes the original card and immutable scope references into the called workflow. The child loads its own approved policy. Join the existing child by recorded run ID after a timeout. Never substitute the latest successful run. A changed contract stops dispatch and surfaces the mismatched field on the parent card.
+
+Use the board templates from #5222 positions 13–15 as the first consumers. Return a typed result or an explicit failure. A child waiting for an owner leaves a single answerable question linked to its parent. Cancel only children owned by that call. Keep replay deterministic by using the recorded revision.
+
+Use the records from PR 1. Recheck their version at commit and discard a superseded result. Return one result on the existing card. Use the #4912 inbox for a decision only when a person can act. PR 3 owns rendering. No second queue or automatic external writes.
+
+## Disable
+
+Disable typed calls, let pinned children finish and leave existing untyped graphs unchanged.
+</pre></div></details><figure class="shot"><img src="mockups/detail.png" alt="diagnose.report → verify.report · expected DiagnosticReport v1 · supplied DiagnosticReport v1."><figcaption>diagnose.report → verify.report · expected DiagnosticReport v1 · supplied DiagnosticReport v1.</figcaption></figure><p>Later example. A valid preview can start only under its pinned permissions. An edited plan needs fresh approval.</p><h3>Runtime · Enforcement</h3><p>Before dispatch the parent atomically reserves its full bound against the run allowance. Carve child allocations from that reservation using parent run, node, item and pinned child revision. Save allocation and child identity together before launch. Join that identity after a crash without charging again. Reject excess work before launch. Bind incoming strings once as literal values. Preserve their untrusted status on child return and fence them in prompts. Never parse interpolated values again.</p><h3>Formal check · Bounds</h3><p>TLC checked 5 distinct states to depth 3 in Composition.tla. Two child keys reserve six units each from ten. Repeated keys consume one allocation. Dispatch requires reservation and total reservations cannot exceed ten. The model excludes arithmetic overflow, cancellation and actual child process creation. This finite safety check does not test the implementation or establish liveness.</p><details class="deep-ref"><summary>Engineering contracts and security</summary><div class="body"><pre style="white-space:pre-wrap">## Pilot boundary
+
+Start with a read-only compiled preview for one existing bug-fix skill. Enable typed child dispatch only after budget, retry, authority and literal-binding tests pass.
+
+## Authority and trust
+
+**Execution consent.** Use an owner-only execution verb with the current per-start human token. Reject sessions with SND-AUTH-002. Needs You opens the compiled preview. Neither a generic AnswerQuestion nor the originating session can authorize dispatch.
+
+**Approval record.** Record human approval in the ledger against the compiled graph digest, versions, permissions, repository and card revision. Compare before dispatch and each effect. A frozen packet, even the first freeze labeled --by owner, carries no execution authority.
+
+## Integration contract
+
+**Baseline.** Boards code starts at 2c0b51e266 (#4916, marked unbuilt). Gate PR 1 on a passing build of that baseline integrated with 46b9eed53d. #4912 describes the product only.
+
+**Prerequisites.** Require #5248 bindings, #5251 decisions, #5252 continuation and #4964 push authorization before enabling execution. Add expectedDigest to IWorkflowStore.Save and compare the canonical submitted graph digest and expected base revision inside the save transaction. Reject a mismatch before saving. Use WorkflowsPage.axaml:206 WorkflowActivate for activation. The template picker cannot approve execution.
+
+**Ownership.** Merge the observability cohort contract first. Verification then owns EventCatalog.cs:9, NeedsYouProjection.cs:39, GetWorkflowRunService and ReviewPageView.axaml:87–101. Follow verification with observability runtime and UI, coordination, composition, knowledge and production in order. Rebase each extension on that owner. Coordination owns WorkflowsPage.axaml first. Composition rebases on it.
+
+**Version.** Verification adds PayloadVersion to EventCatalogEntry and validates it at decode separately from the envelope. Preserve known legacy formats. Quarantine unknown versions before any effect.
+
+**Commit.** Pass expectedSequence to Append. In SqliteLedger.Record compare the current head within the lease-checked write transaction. On drift reload the projected card through the new head, check revision and retry. Never rely on a view alone.
+
+**Pause.** RequireActiveCard checks HandsOff after projection catch-up in AnswerQuestionService, workflow start and RunWorkflowBlock dispatch. Refuse paused or unreadable cards before any answer or new effect.
+
+**Questions.** Key both the question and WorkflowAnswered by card ID, decision ID and revision. AnswerQuestionService checks actor, authority and revision before durable append. AlreadyRecorded must match the answer digest. Reject conflicting answers. Deliver only after commit. On restart replay pending signals with the same key and deduplicate at the Temporal receiver.
+
+**Switch.** The repository owner sets repos.demo.outcomes.composition true or false. Default off. Disabling stops new work and preserves history.
+
+**Rollback.** Disable first. Revert PR 3, then PR 2, then PR 1. Retain readers until dependent packets drain. PR 1 alone emits nothing and injects no guidance.
+
+**Defaults.** The budget test uses two children (agent default), six units each (agent default) and ten available units (agent default). Source lines, issue IDs and measured model counts are references.
+
+## Recovery
+
+Decision key `call(parentRun, node, item, childRevision, childDigest)`.
+
+| Crash point | Recovery |
+|---|---|
+| Before starter.Start | Persist the pinned child revision, slug, digest, occurrence and derived child ID on the parent node row. Use an additive nullable binding field because mutable output may truncate. |
+| After child creation | Lookup the pinned child ID. Never resolve ActiveRevision again or allocate another occurrence on uncertain delivery. |
+| After start reply | Persist the join once and resume watching that child. |
+| After result read | Validate and append the typed result digest once before exposing output. |
+
+## Claude review resolution
+
+- Security 1 — Execution consent. Test `SelfApproval`.
+- Security 2 — Approval record. Test `FreezeSpoof`.
+- Architecture 1 — Recovery.
+- Architecture 2 — Prerequisites.
+- Architecture 3 — Baseline.
+- Architecture 4 — Ownership.
+- Architecture 5 — Commit.
+- Architecture 6 — Questions.
+- Architecture 7 — Prerequisites.
+- Architecture 8 — Prerequisites.
+- Architecture 9 — Ownership.
+- Architecture 10 — Version.
+- Architecture 11 — Pause.
+- Architecture 12 — Recovery.
+- Architecture 13 — Rollback.
+- Architecture 14 — Defaults.
+- Architecture 15 — Switch.
+</pre></div></details><details class="deep-ref"><summary>Developer integration and tests</summary><div class="body"><pre style="white-space:pre-wrap"># Developer contract · TypedPlan
+
+Proposed changes against `46b9eed53d`. New paths start at line 1. These additions govern the three cards.
+
+## Landing order
+
+Merge one PR at a time. Observability 1 defines the cohort only. Then verification 1–3, observability 2–3, coordination 1–3, composition 1–3, knowledge 1–3 and production 1–3. Rebase before touching the event catalog, run store, run response or overlapping Workflows and Reviews panels. Verification owns shared edits once. Later packets register one extension each.
+
+## PR changes and tests
+
+| PR | Path | Contract |
+|---|---|---|
+| 1 | `src/Sindri/Aw.Sindri.Core/Outcomes/TypedPlan.cs:1` (new) | Pin version 1. Round-trip `tests/Aw.Sindri.Tests/Golden/Outcomes/TypedPlan.v1.json:1` (new). Reject unknown versions. |
+| 1 | `src/Sindri/Aw.Sindri.Core/Events/EventCatalog.cs:9` | Append this private contract in landing order. Defer observability runtime wiring to PR 2. |
+| 1 | `docs/csharp/sindri.md:1` | Document schema and rollback. Review `deps.yaml:336` on new edges. No new environment keys. |
+| 2 | `src/Sindri/Aw.Sindri.Core/Graph/Validation/GraphValidator.cs:17` | Produce the versioned response below. Test stale input and disabled state. |
+| 2 | `src/Sindri/Aw.Sindri.Infrastructure/Outcomes/OutcomeMetricsWriter.cs:1` (new in verification) | Append the local measures below. Replay twice and compare unique keys. |
+| 3 | `src/Sindri/Aw.Sindri.Ui/Views/Item/ItemSheet.axaml:59` | Open the linked result and compare each field against the captured response. Test offline return and stale answers. |
+
+Under `tests/Aw.Sindri.Tests/Outcomes/`, create these files at line 1. Apply the listed Lane trait and `Outcome=composition` to every test. Keep the pilot harness separate.
+
+- PR 1 · `TypedPlanContractTests.cs` · Lane=unit · CanonicalOrder · UnsafePath · BadBinding · NoSideEffects · ContractReplay · ParallelBudget · FreezeSpoof
+- PR 2 · `TypedPlanServiceTests.cs` · Lane=integration · RejectBeforeStart · RetryAfterStart · ChangedChild · CycleAndAccess · LiteralReference · SelfApproval
+- PR 3 · `TypedPlanPanelTests.cs` · Lane=integration · TypedPreviewPrimary · TypedPreviewBoundary · TypedPreviewInbox · TypedPreviewDesktop · TypedPreviewRollback · FirstOfflineVisit · NativeAccess · InspectEvidence · PilotReplay · DecisionState · CurrentDecision
+
+## Handoff and response
+
+Verification PR 1 adds `src/Sindri/Aw.Sindri.Core/Outcomes/OutcomeLink.cs:1` with caseId, itemId, optional cardId and cardVersion, resultId, revision, decisionId, inputDigest and handsOff. PR 2 binds the stable intake case to the item and any later card. PR 3 adds one non-positional link at `src/Sindri/Aw.Sindri.Core/Boards/BoardCardView.cs:8` and one shared question factory at `src/Sindri/Aw.Sindri.Core/NeedsYou/NeedsYouRows.Question.cs:19`. Project via `src/Sindri/Aw.Sindri.Core/NeedsYou/NeedsYouProjection.cs:39`. Needs You opens ItemSheet until Boards exists. Navigation never answers a question. Require the human token and current version for owner decisions.
+
+PR 2 extends `sindri wf run-show &lt;run&gt; --json` with nullable `outcomes.composition` containing `version,caseId,resultId,revision,state,reasonCode,graphDigest,bindings,invalidEdge,effects,budget,decisionVersion,continuation,childRunId,childRevision`. Missing or unsupported data displays unknown. Keep the read exit unchanged. PR 3 uses the same response through the API.
+
+## Switch
+
+Verification PR 1 defines `repos[].outcomes` at `docs/csharp/sindri-profile.md:35`. Each packet documents its keys and checks drift via `scripts/check-profile-doc.mjs:27`. Verification PR 2 extends `src/Sindri/Aw.Sindri.Infrastructure/Profile/ProfileKeyText.cs:20` with a named repo selector. Test one matching block-style entry and refuse missing or duplicate names without rewriting the list. In the isolated demo fixture only, after configuring required inputs, enable typed calls and later disable it with the second command. Default off.
+
+```sh
+sindri profile set repos.demo.outcomes.composition true
+sindri profile set repos.demo.outcomes.composition false
+```
+
+## Dependencies and recovery
+
+PR 1 creates `tests/Aw.Sindri.Tests/Outcomes/TypedPlanCatalog.cs:1` before BadBinding. Register fixture trigger, diagnose emitting DiagnosticReport.v1, verify requiring it and a final workflow_result. A string at verify.report must fail before launch. Production resolves only installed blocks.
+
+PR 2 pins binding {repositoryId, inputVersion, port, schemaDigest, valueDigest}, decision {decisionId, version, actor, graphDigest, capabilityDigest, expiresAt} and continuation {parentRunId, node, itemIndex, childRevision, childRunId, resumeTokenDigest}. Recheck the separate workflow and skill push grant before effects. Disable typed calls first. Only for a dedicated unused demo slug, `sindri wf delete &lt;slug&gt;` archives the whole workflow. For a shared slug leave the unapproved revision inert and keep the previous activation.
+
+## Measures
+
+PR 2 uses OutcomeMetricsWriter inside Sindri. Resolve the local state root and repo slug directly. The equivalent shell path is `$AW_DIR/roi/composition/metrics.jsonl`. Deduplicate by caseDigest, revision, metric and cutoff. Append schemaVersion, cohort, riskBand, templateRevision, eligible, observed, missing, numerator, denominator, positive, invalidPositive, heldAt, resolvedAt and labelStatus. Compute manual routing corrections / submitted intents and useful results / submitted intents including rejected drafts. Also report invalid positives per positive and median resolved hold minutes with pending counts. Zero denominators stay unknown.
+
+Start with a four-week baseline. ReceiptCheck reads signed or pinned results. EventReplay independently reconstructs outcomes from ordered events. The writer joins both keyed verdicts in the local worksheet automatically. Leave conflicts unknown. Only the repository owner adjudicates ambiguous corrections using the human-token action opened from Needs You. No manual calibration labels. Inspect with `jq -c &#x27;{metric,numerator,denominator,missing,labelStatus}&#x27; &quot;$AW_DIR/roi/composition/metrics.jsonl&quot;`. Record numbered exceptions with date, owner and reason in the packet’s `status.md` Decisions section.
+
+## Refusals
+
+PR 2 supplies these operation results. Exit is the status of the proposed fixture checker on unexpected refusal (0 on a match). An expected negative control passes its test. Keep `SND-OUT-103` as the fixture diagnostic and attach the domain code as structured detail. Authentication failures always return SND-AUTH-002 before domain checks. Existing read verbs and the .NET test runner keep their own exits.
+
+| Code | Reason | HTTP | Exit |
+|---|---|---|---|
+| SND-COMPOSE-001 | invalid binding before start | 422 | 2 |
+| SND-COMPOSE-002 | unknown capability | 403 | 2 |
+| SND-COMPOSE-003 | cycle | 422 | 2 |
+| SND-COMPOSE-004 | changed child | 409 | 2 |
+
+## Independent review mapping
+
+Claude developer experience findings in source order · 1/4/9 dependencies · 2 tests · 3/8 order · 5/6 switch · 7 response · 10 measures · 11 refusals.
+</pre></div></details><details class="deep-ref"><summary>Adoption and synthetic replay</summary><div class="body"><pre style="white-space:pre-wrap"># Workflow composition pilot
+
+**Proposed contract.** The new profile key, fixture, error code and test traits require implementation. Do not apply them to a released profile. Use the existing .NET 10 test runner for all six pilots. Use the proposed named repo selector in the developer contract after implementation. The pilot uses only the synthetic demo repository.
+
+## Register the synthetic fixture
+
+1. Add `diagnostic-call-v1.json` under `tests/Aw.Sindri.Tests/Outcomes/Fixtures/` in the proposed test harness.
+2. Register the case in `tests/Aw.Sindri.Tests/Outcomes/OutcomeReplayTests.cs` with the integration lane and xUnit trait `Outcome=composition`.
+3. Use a temporary Sindri home and an isolated checkout named demo. Inject a fake clock and recorded adapter responses. Deny external writes.
+4. Load the following case from the test catalog. The common harness supplies the synthetic repository and card IDs, revisions and hashes.
+
+```yaml
+caseId: diagnostic-call-v1
+inputs: { parent: diagnose@r4, child: verify@r2, output: DiagnosticReport.v1, input: DiagnosticReport.v1 }
+```
+
+Pin verify@r2 with input report of type DiagnosticReport.v1. Bind diagnose.report to verify.report. Substitute string for the upstream output. Reject the binding before dispatch. Restore DiagnosticReport.v1 and expect a valid preview with zero child runs. A retry after execution joins the recorded child ID.
+
+## Enable and replay
+
+The proposed setting `repos[].outcomes.composition` defaults to false. The harness first verifies that omission starts no work. Then it adds this fragment to the demo entry in its temporary `profile/profile.yaml` and validates the profile. Keep other entries unchanged.
+
+```yaml
+outcomes:
+  composition: true
+```
+
+Run from the toolkit root after the harness ships. The test owns registration, profile setup, validation and cleanup. A filter that matches no tests is a failure.
+
+```bash
+dotnet test --project tests/Aw.Sindri.Tests --filter-trait &quot;Outcome=composition&quot;
+```
+
+The test passes only if the service produces the expected result and the negative control below. A passing replay can describe a blocked card.
+
+## Inspect the evidence
+
+1. In the desktop fixture, open Work and select the DEMO-42 item in ItemSheet. Use the same result and revision as the service test.
+2. Choose **Inspect execution plan**. Show a matching report edge, one local worktree and two attempts. The draft publication step still needs a grant.
+3. Choose **Show effect boundary**. List the compound bug skill and the exact push effect separately. Preview grants no permission. Offer investigation only while push is unavailable.
+4. Close details and restore focus to the originating control. Keep a newer result separate until refresh. Reopening must never apply a decision.
+
+With no first response show “No data yet” and Retry. Display a cached timestamp only when a cached result exists. Disable decisions until refresh succeeds. Distinguish an empty inbox from an unavailable one. Announce expanded state and changed status to assistive technology. Test keyboard return, 390 px width, enlarged text and contrast of 4.5:1 for text and 3:1 for focus.
+
+## Negative control and recovery
+
+Expected redacted diagnostic from the proposed service
+
+```text
+SND-OUT-103 step=verify.report expected=DiagnosticReport.v1 supplied=string child=verify@r2
+```
+
+The workflow author corrects the binding or selects a compatible child, repins both schema hashes and requests fresh review. Repeat the same fixture and assert one result per revision. Never publish raw inputs in the diagnostic.
+
+## Owner controls
+
+Needs You opens the linked item. Only a human token can submit an owner decision. Check this fixture’s version before acting. After the proposed selector ships, use `sindri profile set repos.demo.outcomes.composition true` in the temporary home after preparing the inputs in the developer contract. Run `sindri profile validate` before replay.
+
+## Roll back
+
+Run `sindri profile set repos.demo.outcomes.composition false` and validate again. Confirm that no new work or prompts start and the panel disappears. Keep historical receipts and unanswered Needs You items. Remove the optional key before downgrading to a reader that predates it.
+
+The implementation PR must update `docs/csharp/sindri-profile.md` and `docs/csharp/sindri.md` with the setting, command, expected result and remedy.
+</pre></div></details></section><section id="risk"><h2>Rollout and risks</h2><div style="overflow:auto"><table><tr><th>Risk</th><th>Detect</th><th>Recover</th></tr><tr><td>Injected issue prose</td><td>Unknown action appears</td><td>Reject and name the block</td></tr><tr><td>Changed grant</td><td>Digest mismatch</td><td>Return to preview without executing</td></tr></table></div><p>Release the reader first. Replay synthetic cases. Compare the proposed result with an owner decision in observation mode. Stop on any unsafe positive or private data disclosure. Disable new starts, drain safe in-flight reads and preserve historical proof.</p><figure class="shot"><img src="shots/current.png" alt="Archived Sindri design reference. See map-screens.md for the source. The new card host depends on Boards."><figcaption>Archived Sindri design reference. See map-screens.md for the source. The new card host depends on Boards.</figcaption></figure></section><section id="order"><h2>PR order</h2><p>Start with the observability intake contract (PR 1) before measuring any pilot. Verification supplies shared event registration, the card adapter and the question factory. Ship observability PRs 2 and 3 next. Add coordination, composition, knowledge and production in that order. Serialize shared catalogs, profile readers and views. Parallelize isolated fixtures.</p><p>Agent defaults. Pilot in jthorare/agentic-workflow with synthetic scheduling fixtures in demo. Collect four weeks of local baseline first. No baseline means no claim of improvement. The repository owner signs a versioned acceptance decision against policy, inputs, card version and repo. Record it in the ledger under authenticated human authority. Needs You opens that decision. Session text never authorizes an effect.</p><p>Start with compile and preview of one bug-fix block. Disable execution, child calls and publishing. Record plan.routing_corrected on an owner edit to the selected route, keyed by intent and version. Replay prior rejections and reruns from baseline. A rerun alone proves no routing error. Before runtime require correction savings, no drop in valid completions and tested #5248, #5251, #5252 and #4964 contracts. Store plan consent as a signed ledger decision distinct from push permission.</p><figure class="shot diagram"><img style="max-height:370px;object-fit:contain" src="diagrams/pr-dag.svg" alt="Ship in dependency order. Roll back consumers before their dependencies."><figcaption>Ship in dependency order. Roll back consumers before their dependencies.</figcaption></figure><!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Data and contracts</h3><span class="tag">No automatic actions or visible changes</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>Compile typed plans into existing workflow graphs</b><span>Validate typed inputs, dependencies, effects and budgets before saving an inert workflow draft.</span></div><div class="rb"><b>Rollback</b>Disable new compilation and keep prior validated revisions. Discard unapproved drafts through the existing workflow lifecycle. Never activate a fallback automatically.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Runtime</h3><span class="tag">Consumes PR 1 records. UI follows in PR 3.</span></div><div class="prs">
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>Check contracts when workflows call each other</b><span>Reject incompatible inputs and results before they reach another workflow and make retries reuse the existing child run.</span></div><div class="rb"><b>Rollback</b>Disable typed calls, let pinned children finish and leave existing untyped graphs unchanged.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M3 · UI and rollout</h3><span class="tag">One card and the existing Needs you inbox</span></div><div class="prs">
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>Preview a typed workflow before activation</b><span>Inspect typed connections on the card and open the full graph in Workflows. Link a retry to its existing child run.</span></div><div class="rb"><b>Rollback</b>Disable this panel and new prompts. Preserve the underlying records and outstanding decisions.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END --><h3>Performance sweep</h3><p>Measure every changed view on the real app with small and large fixtures. Proposed p95 budgets are 200 ms for cached card display and 2 seconds for acknowledgement. Record remote timings separately. Pass only if every measured view meets its budget.</p><h3>Bug sweep</h3><p>Replay happy, denied, stale, offline and restart cases. Log every finding. Require a merged fix or written disposition for each before closing.</p></section></main></div><!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · Compile typed plans into existing workflow graphs"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Validate typed inputs, dependencies, effects and budgets before saving an inert workflow draft. A proposed plan must have a reproducible meaning before anyone approves it. The existing workflow runtime already knows how to execute a validated graph. Define the contract and test it with synthetic data. Runtime producers follow in PR 2. Rollback: Disable new compilation and keep prior validated revisions. Discard unapproved drafts through the existing workflow lifecycle. Never activate a fallback automatically.</p>
+<p>The repository owner sets repos.demo.outcomes.composition true or false. Default off. Disabling stops new work and preserves history. Disable first. Revert PR 3, then PR 2, then PR 1. Retain readers until dependent packets drain. PR 1 alone emits nothing and injects no guidance.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Core/Outcomes/TypedPlan.cs:1 (new)</td><td>One plan version contains stable step IDs, typed ports, dependency edges, required capabilities, allowed effects, cost bounds and explicit approval boundaries. Pin the approved scope digest, compiler version and block catalog digest. A successful compilation returns one GraphSpec, a canonical digest and a source map from nodes to steps. A failure returns only diagnostics. Pin each child revision, input and output schema hashes, parent run, node and item index. Reuse the recorded child ID on replay.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/GraphSpec.cs:15</td><td>Lower approved plan elements into existing nodes and edges. Allow only registered block types.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Validation/GraphValidator.cs:17</td><td>Reuse graph validation and map each returned finding to a source step. Add only plan-specific type and effect checks.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/IWorkflowStore.cs:28</td><td>Define the draft handoff with the expected revision. Keep activation separate and require a matching digest.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Events/EventCatalog.cs:9</td><td>Rebase the private event extension on the verification-owned registry. Keep raw inputs out of public projections.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Boards code starts at 2c0b51e266 (#4916, marked unbuilt). Gate PR 1 on a passing build of that baseline integrated with 46b9eed53d. #4912 describes the product only. Require #5248 bindings, #5251 decisions, #5252 continuation and #4964 push authorization before enabling execution. Add expectedDigest to IWorkflowStore.Save and compare the canonical submitted graph digest and expected base revision inside the save transaction. Reject a mismatch before saving. Use WorkflowsPage.axaml:206 WorkflowActivate for activation. The template picker cannot approve execution.</p>
+<p>Merge the observability cohort contract first. Verification then owns EventCatalog.cs:9, NeedsYouProjection.cs:39, GetWorkflowRunService and ReviewPageView.axaml:87–101. Follow verification with observability runtime and UI, coordination, composition, knowledge and production in order. Rebase each extension on that owner. Coordination owns WorkflowsPage.axaml first. Composition rebases on it. Verification adds PayloadVersion to EventCatalogEntry and validates it at decode separately from the envelope. Preserve known legacy formats. Quarantine unknown versions before any effect.</p>
+<p>The budget test uses two children (agent default), six units each (agent default) and ten available units (agent default). Source lines, issue IDs and measured model counts are references.</p>
+<p>Start with a read-only compiled preview for one existing bug-fix skill. Enable typed child dispatch only after budget, retry, authority and literal-binding tests pass.</p>
+<p>Use the board workflows in #5222 as first callers. A child resolves its own permissions. No parent approval travels across a typed call.</p>
+<p>Store the approved source in the existing packet and the compiled draft in workflow_revision. Reference both digests from one ledger record. Keep source maps in the packet. No additional execution store or interpreter. Compilation itself has no persistence or launch capability.</p>
+<p>Resolve each step against the pinned block catalog. Check type compatibility, required inputs, resource bounds and approval dominance on every route to a write. Lower in deterministic dependency order with stable ID tie breaks. Run GraphValidator on the result. Recompute the digest before save. A changed scope, catalog or compiler requires fresh review.</p>
+<p>A read returns an optional string. A write requires a repository ID. Reject the connecting edge at the named input before storing any revision. Show the missing conversion on the existing card.</p>
+<p>PR 3 uses the Boards card and Needs You inbox specified in #4912. Key questions by card and decision identity. Repeated delivery updates the same question. Respect HandsOff and discard stale answers. Routine status stays on the card.</p>
+<p>Compile a checked upper bound per resource. Sum sequential and parallel costs, take the maximum over exclusive branches and multiply nested child bounds by fan-out and maximum attempts including retries. Reject unknown limits, recursive calls and arithmetic overflow. Pin the budget to the reviewed graph. Parse references only in approved graph definitions.</p>
+<p>Record human approval in the ledger against the compiled graph digest, versions, permissions, repository and card revision. Compare before dispatch and each effect. A frozen packet, even the first freeze labeled --by owner, carries no execution authority.</p>
+<h2>Tests</h2>
+<ul><li>PayloadCompatibility: replay a supported old record and reject an unknown payload version before execution.</li><li>CanonicalOrder: produces identical bytes for reordered independent steps.</li><li>UnsafePath: rejects a write reachable around its required approval.</li><li>BadBinding: reports a missing required value, incompatible type or unknown capability at the source step.</li><li>NoSideEffects: observes zero saves, activations and launches during both successful and failed compilation.</li><li>ContractReplay: round-trip the versioned payload through the generated JSON context. Replay it twice and verify one logical result. Reject incompatible versions without publishing an action.</li><li>ParallelBudget: reject two concurrent six-unit calls under a ten-unit allowance. Cover nested retry overflow and replay after a committed reservation.</li><li>FreezeSpoof: freeze first under an owner label, then change the plan. Both attempts lack a matching consent event.</li></ul></template>
+<template id="pr-2" data-title="PR 2 · Check contracts when workflows call each other"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
+<p>Reject incompatible inputs and results before they reach another workflow and make retries reuse the existing child run. Enable for opted-in repositories only. Existing workflows continue using their current behavior until enabled. Rollback: Disable typed calls, let pinned children finish and leave existing untyped graphs unchanged.</p>
+<p>The repository owner sets repos.demo.outcomes.composition true or false. Default off. Disabling stops new work and preserves history. Disable first. Revert PR 3, then PR 2, then PR 1. Retain readers until dependent packets drain. PR 1 alone emits nothing and injects no guidance.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Validation/GraphValidator.cs:17</td><td>Validate versioned inputs, required fields, unknown keys, result types and call cycles at save and activation. Recheck dynamically supplied values at execution.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Blocks/RunWorkflowBlock.cs:55</td><td>Only dispatch compatible payloads. Preserve existing depth, cancellation and wait rules. Never inherit a parent permission.</td></tr><tr><td>src/Sindri/Aw.Sindri.Workflows/GraphWorkflowCaller.cs:37</td><td>Resolve the pinned child revision and digest. Include them in the durable parent run, node and item identity check before starting a child.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/Graph/Blocks/WorkflowResultBlock.cs:50</td><td>Validate returned data before exposing it. Reject missing fields, incompatible versions and cut outputs.</td></tr><tr><td>src/Sindri/Aw.Sindri.Host/Catalog/WorkflowRunRows.cs:29</td><td>Register a separate owner-only consent verb. Preserve existing unrelated question routing.</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Start with a read-only compiled preview for one existing bug-fix skill. Enable typed child dispatch only after budget, retry, authority and literal-binding tests pass.</p>
+<p>The parent passes the original card and immutable scope references into the called workflow. The child loads its own approved policy. Join the existing child by recorded run ID after a timeout. Never substitute the latest successful run. A changed contract stops dispatch and surfaces the mismatched field on the parent card.</p>
+<p>Use the board templates from #5222 positions 13–15 as the first consumers. Return a typed result or an explicit failure. A child waiting for an owner leaves a single answerable question linked to its parent. Cancel only children owned by that call. Keep replay deterministic by using the recorded revision.</p>
+<p>Use the records from PR 1. Recheck their version at commit and discard a superseded result. Return one result on the existing card. Use the #4912 inbox for a decision only when a person can act. PR 3 owns rendering. No second queue or automatic external writes.</p>
+<p>Before dispatch the parent atomically reserves its full bound against the run allowance. Carve child allocations from that reservation using parent run, node, item and pinned child revision. Save allocation and child identity together before launch. Join that identity after a crash without charging again. Reject excess work before launch. Bind incoming strings once as literal values. Preserve their untrusted status on child return and fence them in prompts. Never parse interpolated values again.</p>
+<p>Use an owner-only execution verb with the current per-start human token. Reject sessions with SND-AUTH-002. Needs You opens the compiled preview. Neither a generic AnswerQuestion nor the originating session can authorize dispatch.</p>
+<p>Pass expectedSequence to Append. In SqliteLedger.Record compare the current head within the lease-checked write transaction. On drift reload the projected card through the new head, check revision and retry. Never rely on a view alone. RequireActiveCard checks HandsOff after projection catch-up in AnswerQuestionService, workflow start and RunWorkflowBlock dispatch. Refuse paused or unreadable cards before any answer or new effect.</p>
+<p>Key both the question and WorkflowAnswered by card ID, decision ID and revision. AnswerQuestionService checks actor, authority and revision before durable append. AlreadyRecorded must match the answer digest. Reject conflicting answers. Deliver only after commit. On restart replay pending signals with the same key and deduplicate at the Temporal receiver.</p>
+<p>Decision key <code>call(parentRun, node, item, childRevision, childDigest)</code>.</p>
+<table><thead><tr><th>Crash point</th><th>Recovery</th></tr></thead><tbody><tr><td>Before starter.Start</td><td>Persist the pinned child revision, slug, digest, occurrence and derived child ID on the parent node row. Use an additive nullable binding field because mutable output may truncate.</td></tr><tr><td>After child creation</td><td>Lookup the pinned child ID. Never resolve ActiveRevision again or allocate another occurrence on uncertain delivery.</td></tr><tr><td>After start reply</td><td>Persist the join once and resume watching that child.</td></tr><tr><td>After result read</td><td>Validate and append the typed result digest once before exposing output.</td></tr></tbody></table>
+<h2>Tests</h2>
+<ul><li>ActivationDrift: crash at every child boundary and activate a different revision. Rejoin only the original child. Reject stale save digests.</li><li>DecisionReplay: pause between read and append, then repeat a prior answer against a new revision. Verify no stale effect or duplicate signal.</li><li>RejectBeforeStart — a missing required field starts zero child runs. Optional additive fields obey the declared version rules.</li><li>RetryAfterStart — simulate a crash after child creation. Replaying returns the same child for that item and a distinct child for the next item.</li><li>ChangedChild — activation drift and incompatible result types stop the parent without substituting another successful run.</li><li>CycleAndAccess — reject an indirect cycle and prove the child receives no parent push approval.</li><li>LiteralReference: supply a ticket string and child result containing a reference to a private output. Assert no secondary lookup and no disclosure.</li><li>SelfApproval: the proposing session answers an inbox question. No child starts.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · Preview a typed workflow before activation"><h3>Pages this touches, as they look today</h3><div class="shots"><figure class="shot"><img loading="lazy" src="mockups/first.png" alt="Work · Card detail · Review the proposed work"><figcaption>Work · Card detail · Review the proposed work</figcaption></figure></div><h2>Summary</h2>
+<p>Inspect typed connections on the card and open the full graph in Workflows. Link a retry to its existing child run. Display each source output, destination input, expected type and granted effect. Link the consuming node to the explanation on the card. Keep the active revision visible for comparison.</p>
+<p>Replay the fixture first. Preview only until explicitly granted. No draft preview authorizes execution or publication. Start read-only in one opted-in repository using a disabled draft with one incompatible edge and one valid edge. Compare the rendered state to the PR 2 response before exposing owner navigation. Rollback: Disable the panel and new prompts. Retain history and pending questions in Needs you.</p>
+<h2>Code changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>src/Sindri/Aw.Sindri.Ui/Views/Item/ItemSheet.axaml:67–84</td><td>Mount the current decision once. Show typed connections, allowed effects and missing grants.</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/ViewModels/NeedsYou/NeedsYouRowViewModel.Sheet.cs:7–10</td><td>Share SheetDetail entries across the item and inbox. Keep supporting evidence secondary.</td></tr><tr><td>src/Sindri/Aw.Sindri.Ui/Views/NeedsYou/NeedsYouPage.axaml:119–140</td><td>Bind Card.PrimaryDetails and Card.MoreDetails. Set AutomationProperties.Name on the group and actions.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/NeedsYou/NeedsYouRow.cs:32</td><td>Include the card ID on bound questions. PR 2 owns the question. PR 3 links to it.</td></tr><tr><td>src/Sindri/Aw.Sindri.Core/NeedsYou/NeedsYouProjection.cs:256</td><td>Reuse the existing row upsert. Apply the shared kind, urgency and revision key in the [interaction contract](../designfix.md).</td></tr></tbody></table>
+<h2>Graph context</h2>
+<p>Use ItemSheet until Boards (#4912) can host the same projection. Keep the shared review and outcome boundaries (#5222). PR 1 defines the record. PR 2 supplies the result and owns its transitions. The view renders that result without recomputing policy.</p>
+<p>An output containing free text feeds a revision input. Follow the mismatch to its source and preview a corrected binding.</p>
+<p>Needs you only navigates to the authenticated owner interaction. Only an explicit authorized action may change an outcome. Reuse one question per decision and revision. Refresh the source and card version before applying any response. A stale version, hands-off flag, timeout or unauthorized actor prevents automated action. The inbox stays usable if the panel is disabled.</p>
+<h2>Pilot and evidence controls</h2>
+<p>Follow the [proposed pilot walkthrough](adoption.md) for registration, the default-off setting, fixture command, diagnostic and rollback. Use the shared integration harness. No production connection is needed.</p>
+<p><b>Inspect execution plan</b> opens the evidence for the selected revision. <b>Show effect boundary</b> expands the supporting detail without mutating the record. List the compound bug skill and the exact push effect separately. Preview grants no permission. Offer investigation only while push is unavailable.</p>
+<h2>Tests</h2>
+<ul><li>TypedPreviewPrimary: An invalid edge identifies both endpoints and prevents activation.</li><li>TypedPreviewBoundary: Editing a validated revision invalidates the displayed approval.</li><li>TypedPreviewInbox: Replaying the same result leaves one card and at most one open question. An older reply cannot change a newer revision.</li><li>TypedPreviewDesktop: Open details with the keyboard, inspect the reason at narrow width and return to the original card. Capture both states.</li><li>TypedPreviewRollback: Disable the panel and verify that history and pending decisions remain accessible.</li><li>FirstOfflineVisit shows “No data yet” and Retry with no invented timestamp. A cached view shows age. The inbox distinguishes no decisions from offline sources. Reconnect refreshes before owner navigation.</li><li>NativeAccess uses the supported screen reader. Assert accessible names, reading order, announced changes, keyboard activation and focus return. Measure at least 4.5:1 body contrast and 3:1 focus contrast. Verify a 390 px viewport and enlarged text.</li><li>InspectEvidence opens the exact evidence for the visible version. Stale results never replace it with a later success. Restore focus to the originating card when the evidence closes.</li><li>PilotReplay: Run the proposed <code>Outcome=composition</code> fixture. Require SND-OUT-103 on its negative control and verify recovery without a second question.</li><li>DecisionState: Supply text instead of DiagnosticReport v1, then change the catalog. Verify the disabled action explains the mismatch once and the old approval cannot start a run.</li><li>CurrentDecision: Replay one question twice and confirm one announcement. Keep the current decision above secondary evidence while loading and preserve the last checked time.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body></html>

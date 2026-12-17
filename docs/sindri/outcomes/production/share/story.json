@@ -1,0 +1,322 @@
+{
+  "title": "Production feedback",
+  "eyebrow": "Sindri / Design proposal",
+  "headline": "Did the fix reach the affected users?",
+  "headline_em": "",
+  "lede": "A merge and a successful deployment cannot show which users received a fix. Low traffic can make a broken path appear healthy.",
+  "user_facing": true,
+  "stats": [
+    {
+      "value": "1",
+      "label": "card"
+    },
+    {
+      "value": "3",
+      "label": "proposed PRs"
+    },
+    {
+      "value": "0%",
+      "label": "proposed after baseline"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "experience",
+      "title": "The owner decision",
+      "summary": "Keep production access read-only. Require a release owner to set thresholds.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Too few eligible edits",
+          "lede": "",
+          "pains": [
+            {
+              "title": "What is missing",
+              "text": "A merge and a successful deployment cannot show which users received a fix."
+            },
+            {
+              "title": "Risk",
+              "text": "Telemetry gap"
+            }
+          ],
+          "image": {
+            "src": "shots/current.png",
+            "alt": "Archived Sindri design reference"
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why this needs a shared answer",
+          "rows": [
+            {
+              "text": "A green check does not identify a production cohort.",
+              "evidence": "CheckRun.cs:9"
+            },
+            {
+              "text": "Polling has a cursor, not a coverage guarantee.",
+              "evidence": "IPollCursors.cs:13"
+            },
+            {
+              "text": "Repeated observations can overlap.",
+              "evidence": "SqlitePollCursors.cs:36"
+            },
+            {
+              "text": "A deployment needs its own versioned evidence.",
+              "evidence": "EventCatalog.cs:9"
+            },
+            {
+              "text": "A network response alone cannot prove the outcome.",
+              "evidence": "NeedsYouProjection.cs:39"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "One decision follows the work",
+          "thesis": "Keep production access read-only. Require a release owner to set thresholds.",
+          "pieces": [
+            {
+              "title": "Contract",
+              "text": "Record what actually deployed and what followed"
+            },
+            {
+              "title": "Service",
+              "text": "Verify behavior after a release reaches its intended users"
+            },
+            {
+              "title": "Card",
+              "text": "Trace a merged PR to its deployment outcome"
+            }
+          ],
+          "not_building": [
+            "Another inbox",
+            "Unattended production writes"
+          ],
+          "building": [
+            "One versioned result",
+            "One question when needed"
+          ]
+        },
+        {
+          "type": "walkthrough",
+          "title": "Follow one scheduling bug",
+          "steps": [
+            {
+              "title": "Too few eligible edits",
+              "who": "Owner",
+              "note": "The release is in production. Only 8 of the required 30 edits ran in the affected cohort. The result remains unknown.",
+              "image": "mockups/first.png"
+            },
+            {
+              "title": "Inspect rollout evidence",
+              "who": "Owner",
+              "note": "Editor flag on \u00b7 8 distinct qualifying edits \u00b7 22 more needed. Window 15 Mar 00:00 to 16 Mar 00:00 UTC.",
+              "image": "mockups/detail.png"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "When facts change, check again",
+          "states": [
+            {
+              "name": "Pending",
+              "tone": "mute",
+              "desc": "Release manifest"
+            },
+            {
+              "name": "Held",
+              "tone": "warn",
+              "desc": "Match flag cohort"
+            },
+            {
+              "name": "Current",
+              "tone": "good",
+              "desc": "Verify outcome"
+            }
+          ],
+          "start": "Pending",
+          "actions": [
+            {
+              "actor": "Sindri",
+              "label": "Missing input",
+              "to": "Held",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Recheck",
+              "to": "Pending",
+              "from": [
+                "Held"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Verified inputs",
+              "to": "Current",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "New version",
+              "to": "Pending",
+              "from": [
+                "Current"
+              ]
+            }
+          ],
+          "rule": "A stale answer cannot authorize a write."
+        },
+        {
+          "type": "compare",
+          "title": "What the owner sees",
+          "before_label": "Today",
+          "after_label": "Proposed",
+          "before": [
+            {
+              "name": "Separate runs",
+              "sub": "A merge and a successful deployment cannot show which users received a fix"
+            }
+          ],
+          "after": [
+            {
+              "name": "Inspect rollout evidence",
+              "sub": "Thirty eligible edits preserved both fields through the full window. A rollback or later breach reopens the outcome.",
+              "hi": true
+            }
+          ],
+          "side": [
+            {
+              "title": "Context",
+              "sub": "Same work item"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "How to ship it",
+      "summary": "Reuse #5222 release receipts. Later opt-in work may route sanitized incidents to investigation, open a prevention proposal and propose retiring a flag. Each needs a separate decision.",
+      "sections": [
+        {
+          "type": "model",
+          "title": "Trace the result back to its inputs",
+          "tables": [
+            {
+              "name": "Work item",
+              "status": "exists",
+              "cols": [
+                {
+                  "name": "id",
+                  "type": "stable key",
+                  "key": true
+                }
+              ]
+            },
+            {
+              "name": "Logical result",
+              "status": "changed",
+              "note": "See PR 1 for storage.",
+              "cols": [
+                {
+                  "name": "Artifact",
+                  "type": "Build c84"
+                },
+                {
+                  "name": "Cohort",
+                  "type": "Editor flag enabled"
+                },
+                {
+                  "name": "Observed",
+                  "type": "8 of 30 edits"
+                },
+                {
+                  "name": "Guardrail",
+                  "type": "Lost writes"
+                }
+              ]
+            }
+          ],
+          "rules": [
+            {
+              "title": "Version",
+              "text": "Invalidate on changed inputs."
+            },
+            {
+              "title": "Access",
+              "text": "Filter before rendering."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Where the decision comes from",
+          "src": "diagrams/overview.svg",
+          "alt": "Release manifest, Match flag cohort, Read observations, Hold thin sample, Verify outcome"
+        },
+        {
+          "type": "decisions",
+          "title": "Proposed defaults",
+          "items": [
+            {
+              "q": "First use",
+              "a": "Keep production access read-only. Require a release owner to set thresholds.",
+              "text": "Agent default"
+            },
+            {
+              "q": "Owner attention",
+              "a": "Only for actionable exceptions",
+              "text": "Return to the same card."
+            },
+            {
+              "q": "Next decision",
+              "a": "At the deadline, ask once whether to open another approved window or leave this outcome unknown.",
+              "text": "Proposed action"
+            }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Three reviewable changes",
+          "items": [
+            {
+              "title": "Record what actually deployed and what followed",
+              "text": "Correlate a deployed artifact with its source, environment and bounded health observations."
+            },
+            {
+              "title": "Verify behavior after a release reaches its intended users",
+              "text": "Join deployment receipts to approved expectations and sample the intended environment and cohort using read-only probes."
+            },
+            {
+              "title": "Trace a merged PR to its deployment outcome",
+              "text": "Return to the same card after merge to inspect the deployed revision and measured outcome."
+            }
+          ],
+          "done": [
+            "Show qualified outcomes / all eligible deployments.",
+            "Pass performance and bug sweeps."
+          ],
+          "questions": [
+            "Which repository should pilot this first?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Start with the proposed pilot?",
+      "text": "Keep production access read-only. Require a release owner to set thresholds."
+    },
+    {
+      "q": "How should we measure it?",
+      "text": "Premature closure \u00b7 0% (agent default)"
+    }
+  ]
+}

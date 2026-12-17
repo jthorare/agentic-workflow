@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "NEEDS_WORK",
+      "finished": "2026-12-17T06:01:17Z",
+      "lenses": {
+        "productReview": "NEEDS_WORK",
+        "archReview": "NEEDS_WORK",
+        "planDesignReview": "NEEDS_WORK",
+        "planDevexReview": "NEEDS_WORK",
+        "cso": "PASS"
+      }
+    },
+    {
+      "round": 2,
+      "verdict": "PASS",
+      "finished": "2026-12-17T06:14:19Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "PASS",
+        "planDesignReview": "PASS",
+        "planDevexReview": "PASS",
+        "cso": "PASS"
+      }
+    },
+    {
+      "round": 3,
+      "verdict": "PASS",
+      "finished": "2026-12-17T06:15:28Z",
+      "lenses": {
+        "productReview": "CARRIED-PASS",
+        "archReview": "PASS",
+        "planDesignReview": "CARRIED-PASS",
+        "planDevexReview": "CARRIED-PASS",
+        "cso": "CARRIED-PASS"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "severity": "HIGH",
+      "lens": "productReview",
+      "location": "tdd.html#roi",
+      "finding": "P-OBS-01 — Answered decisions per eligible bug measures responses. An ignored queue can meet the one-decision goal while every bug is waiting for its owner.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-01",
+      "opened": 1,
+      "note": "tdd.html:144, Measure the entire cohort —  Count distinct actionable questions raised per eligible bug, including unanswered ones. Report pending age, response rate and verified throughput. An ignored queue cannot improve the metric."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "archReview, planDevexReview",
+      "location": "doc.md REQ-1 and REQ-2, prs/pr-01.md cohort identity and prs/pr-02.md PR counts, prs/pr-01.md:16, prs/pr-02.md:22, product-design.html:142",
+      "finding": "AO1, DX-OBS-1 — The owner example counts bugs while the pilot counts PRs. The plan gives no stable mapping from one intake to sibling PRs or abandoned work with no PR. A PR-only denominator can silently drop exactly the failures the product intends to show.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-02",
+      "opened": 1,
+      "note": "prs/pr-01.md:42, prs/pr-01.md:50. The frozen intake relation retains unlinked work and counts shared sessions once. adoption.md:7–17 — One bug with two PRs and four attempts counts once for verification and twice for readiness."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDesignReview",
+      "location": "mockups/card.html:6–7, prs/pr-03.md:12",
+      "finding": "D-OBS-1 — “Inspect the denominator” only toggles “Example follow-up”.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-03",
+      "opened": 1,
+      "note": "mockups/card.html:6–7 and prs/pr-03.md:49. The cutoff, intake, completed cases, missing usage and retry-to-case mapping are visible together."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "product-design.html and prs/pr-03.md",
+      "finding": "P-OBS-02 — The slowest run may be compute-bound while another step repeatedly asks for input. The drilldown can miss the source of interruptions.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-04",
+      "opened": 1,
+      "note": "tdd.html:144, UI decision and next owner —  Rank steps by distinct questions first. Example: verification asked four times and planning twice. Show compute time separately."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "product-design.html:142, prs/pr-03.md:14",
+      "finding": "D-OBS-2 — Offline behavior leaves a first visit without a timestamp or result undefined.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-05",
+      "opened": 1,
+      "note": "designfix.md:28–30 and prs/pr-03.md:47 distinguish loading, cached and first offline reads, empty inbox and retry."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "doc.md:87–88",
+      "finding": "D-OBS-3 — Narrow keyboard proof omits native reading order, status announcements and contrast.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-06",
+      "opened": 1,
+      "note": "prs/pr-03.md:48 specifies named controls, reading order, announcements, keyboard return and measured contrast at narrow width."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:11, prs/pr-03.md:14",
+      "finding": "DX-OBS-2 — Setup and docs. The pilot requires opt-in. Evidence: absent — searched setup, repository settings and rollout for the exact enable and disable steps.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-07",
+      "opened": 1,
+      "note": "adoption.md:21–40, 57–61 — Default-off setup, scoped replay, first visible result and disable check are explicit."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:22, tdd.html:144",
+      "finding": "DX-OBS-3 — Diagnostics. Evidence: absent — searched error codes, recovery and tests for a diagnostic example covering an incomplete page.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-08",
+      "opened": 1,
+      "note": "adoption.md:50–53 — The cutoff and page identify exactly which source to restore before recomputation."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "cso",
+      "location": "prs/pr-01.md:25–27 and prs/pr-03.md:12",
+      "finding": "SEC-O01 — Cached totals can reveal excluded activity after access changes. A viewer can lose access to a run after a snapshot freezes. Hiding the detail while still returning its time, tokens or contribution to the total leaks activity through a small cohort.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-09",
+      "opened": 1,
+      "note": "prs/pr-02.md:33 partitions caches by permission epoch and authority. Delivery rechecks access and withholds stale totals, counts and details."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "plan.diff:459,140,183",
+      "finding": "DX-OBS-4 — The developer contract assigns event registration to PR 1 despite the cohort-only scope.",
+      "status": "fixed",
+      "updated": 3,
+      "id": "R2-01",
+      "opened": 2,
+      "note": "Architecture verified DX-OBS-4 against developer.md:14 and tdd.html:322. Both assign EventCatalog.cs wiring to PR 2. The cohort contract excludes registration at tdd.html:249. Verification owns the registry first at tdd.html:263."
+    }
+  ],
+  "kind": "packet",
+  "source": "."
+}

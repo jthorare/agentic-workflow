@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "NEEDS_WORK",
+      "finished": "2026-12-17T06:01:15Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "NEEDS_WORK",
+        "planDesignReview": "NEEDS_WORK",
+        "planDevexReview": "NEEDS_WORK",
+        "cso": "NEEDS_WORK"
+      }
+    },
+    {
+      "round": 2,
+      "verdict": "PASS",
+      "finished": "2026-12-17T06:14:17Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "PASS",
+        "planDesignReview": "PASS",
+        "planDevexReview": "PASS",
+        "cso": "PASS"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "severity": "HIGH",
+      "lens": "archReview",
+      "location": "doc.md REQ-2 and REQ-3, prs/pr-01.md KnowledgeRevision, prs/pr-02.md promotion",
+      "finding": "AK1 — The proposed revision stores evidence hashes but omits a reproducible evaluation manifest. A candidate can appear better after a model change or by scoring another copy of the same incident in the holdout.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-01",
+      "opened": 1,
+      "note": "prs/pr-01.md:43, prs/pr-02.md:32. The manifest prevents incident leakage and binds comparable settings, paired results and instruction counts."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDesignReview",
+      "location": "mockups/card.html:6–7, prs/pr-03.md:12",
+      "finding": "D-KNO-1 — “Compare removal evidence” only toggles “Example follow-up”.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-02",
+      "opened": 1,
+      "note": "mockups/card.html:6–7 and prs/pr-03.md:49. The comparison shows both removal candidates, their replacement, the pending provider test and the retain choice."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDevexReview",
+      "location": "prs/pr-01.md:16, prs/pr-02.md:23, product-design.html:142",
+      "finding": "DX-KNO-1 — API adoption. Promotion requires a replay on every supported provider. A contributor cannot tell how to satisfy a pending provider evaluation. Evidence: absent — searched the data contract, acceptance criteria and PR tests for an end-to-end example of provider replay matrix.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-03",
+      "opened": 1,
+      "note": "adoption.md:7–17 — Lines 34–41 give all four provider commands. Paired lost-edit and valid-overwrite observations record versions and leave unsupported cases pending."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "cso",
+      "location": "prs/pr-01.md:27 and prs/pr-02.md:21",
+      "finding": "SEC-K01 — Source text and approved guidance need separate execution boundaries. A confirmed correction can contain quoted tool instructions. Hashing and approving the correction does not make the quoted content safe to replay as a privileged instruction across harnesses.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-04",
+      "opened": 1,
+      "note": "prs/pr-02.md:34,55–56 keeps even approved guidance untrusted. Quoted commands cannot grant tool permissions across providers."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "tdd.html#roi",
+      "finding": "P-KNW-01 — Ten duplicates in 100 rules become 7.5% after adding 34 unique rules. The ratio meets the reduction target without eliminating a duplicate.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-05",
+      "opened": 1,
+      "note": "tdd.html:144, Measure the entire cohort —  Freeze the starting inventory. Measure removed baseline duplicates / original duplicates. Track net maintained rules, additions and repeated errors. Adding unique rules earns no credit."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "product-design.html and prs/pr-03.md",
+      "finding": "P-KNW-02 — Missing provider evidence holds deletion but offers no cadence for revisiting it.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-06",
+      "opened": 1,
+      "note": "tdd.html:144, UI decision and next owner —  Cursor last tried the valid overwrite on 15 March. Reopen the same proposal when its fixture lands. After seven days, keep both instructions and surface one owner decision."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "product-design.html:142, prs/pr-03.md:14",
+      "finding": "D-KNO-2 — Offline behavior leaves a first visit without a timestamp or result undefined.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-07",
+      "opened": 1,
+      "note": "designfix.md:28–30 and prs/pr-03.md:47 distinguish loading, cached and first offline reads, empty inbox and retry."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "doc.md:87–88",
+      "finding": "D-KNO-3 — Narrow keyboard proof omits native reading order, status announcements and contrast.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-08",
+      "opened": 1,
+      "note": "prs/pr-03.md:48 specifies named controls, reading order, announcements, keyboard return and measured contrast at narrow width."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:11, prs/pr-03.md:14",
+      "finding": "DX-KNO-2 — Setup and docs. The pilot requires opt-in. Evidence: absent — searched setup, repository settings and rollout for the exact enable and disable steps.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-09",
+      "opened": 1,
+      "note": "adoption.md:21–49, 66–70 — Default-off setup, scoped replay, first visible result and disable check are explicit."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:23, tdd.html:144",
+      "finding": "DX-KNO-3 — Diagnostics. Evidence: absent — searched error codes, recovery and tests for a diagnostic example covering an unavailable adapter.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-10",
+      "opened": 1,
+      "note": "adoption.md:59–62 — The Cursor example names the missing control and isolates its retry."
+    }
+  ],
+  "kind": "packet",
+  "source": "."
+}

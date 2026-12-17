@@ -1,0 +1,322 @@
+{
+  "title": "Engineering knowledge maintenance",
+  "eyebrow": "Sindri / Design proposal",
+  "headline": "Can we delete this instruction?",
+  "headline_em": "",
+  "lede": "A fix often leaves another paragraph for every agent to remember. Some paragraphs duplicate executable checks and eventually disagree with them.",
+  "user_facing": true,
+  "stats": [
+    {
+      "value": "1",
+      "label": "card"
+    },
+    {
+      "value": "3",
+      "label": "proposed PRs"
+    },
+    {
+      "value": "At least 25%",
+      "label": "proposed after baseline"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "experience",
+      "title": "The owner decision",
+      "summary": "Offer a deletion diff before recommending a new skill.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Two reminders duplicate a test",
+          "lede": "",
+          "pains": [
+            {
+              "title": "What is missing",
+              "text": "A fix often leaves another paragraph for every agent to remember."
+            },
+            {
+              "title": "Risk",
+              "text": "Stale rule"
+            }
+          ],
+          "image": {
+            "src": "shots/current.png",
+            "alt": "Archived Sindri design reference"
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why this needs a shared answer",
+          "rows": [
+            {
+              "text": "Memory has a source.",
+              "evidence": "MemoryProvenance.cs:8"
+            },
+            {
+              "text": "A source can become stale.",
+              "evidence": "SqliteMemoryStore.cs:105"
+            },
+            {
+              "text": "Retirement needs a durable record.",
+              "evidence": "EventCatalog.cs:9"
+            },
+            {
+              "text": "Mining suggests corrections but does not prove them.",
+              "evidence": "NeedsYouProjection.cs:39"
+            },
+            {
+              "text": "An existing rejected suggestion must stay rejected.",
+              "evidence": "EvolutionService.cs:50"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "One decision follows the work",
+          "thesis": "Offer a deletion diff before recommending a new skill.",
+          "pieces": [
+            {
+              "title": "Contract",
+              "text": "Track the source and retirement of shared knowledge"
+            },
+            {
+              "title": "Service",
+              "text": "Track where guidance came from and when to retire it"
+            },
+            {
+              "title": "Card",
+              "text": "Review a proposed deletion with evidence"
+            }
+          ],
+          "not_building": [
+            "Another inbox",
+            "Unattended production writes"
+          ],
+          "building": [
+            "One versioned result",
+            "One question when needed"
+          ]
+        },
+        {
+          "type": "walkthrough",
+          "title": "Follow one scheduling bug",
+          "steps": [
+            {
+              "title": "Two reminders duplicate a test",
+              "who": "Owner",
+              "note": "Three separate corrections describe one stale save. An executable concurrency test now catches it. Two reminders may be redundant.",
+              "image": "mockups/first.png"
+            },
+            {
+              "title": "Compare removal evidence",
+              "who": "Owner",
+              "note": "Remove \u201cCheck the second save\u201d and \u201cVerify the previous field\u201d. Replace both with the concurrent save contract.",
+              "image": "mockups/detail.png"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "When facts change, check again",
+          "states": [
+            {
+              "name": "Pending",
+              "tone": "mute",
+              "desc": "Confirmed outcome"
+            },
+            {
+              "name": "Held",
+              "tone": "warn",
+              "desc": "Group by cause"
+            },
+            {
+              "name": "Current",
+              "tone": "good",
+              "desc": "Review deletion"
+            }
+          ],
+          "start": "Pending",
+          "actions": [
+            {
+              "actor": "Sindri",
+              "label": "Missing input",
+              "to": "Held",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Recheck",
+              "to": "Pending",
+              "from": [
+                "Held"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Verified inputs",
+              "to": "Current",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "New version",
+              "to": "Pending",
+              "from": [
+                "Current"
+              ]
+            }
+          ],
+          "rule": "A stale answer cannot authorize a write."
+        },
+        {
+          "type": "compare",
+          "title": "What the owner sees",
+          "before_label": "Today",
+          "after_label": "Proposed",
+          "before": [
+            {
+              "name": "Separate runs",
+              "sub": "A fix often leaves another paragraph for every agent to remember"
+            }
+          ],
+          "after": [
+            {
+              "name": "Compare removal evidence",
+              "sub": "The deletion stays a proposal until every affected provider passes the counterexamples and an owner reviews it.",
+              "hi": true
+            }
+          ],
+          "side": [
+            {
+              "title": "Context",
+              "sub": "Same work item"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "How to ship it",
+      "summary": "Build on #5222 learning and retirement. Add provenance and contradiction handling to its proposal queue. Reuse the existing skill proposer.",
+      "sections": [
+        {
+          "type": "model",
+          "title": "Trace the result back to its inputs",
+          "tables": [
+            {
+              "name": "Work item",
+              "status": "exists",
+              "cols": [
+                {
+                  "name": "id",
+                  "type": "stable key",
+                  "key": true
+                }
+              ]
+            },
+            {
+              "name": "Logical result",
+              "status": "changed",
+              "note": "See PR 1 for storage.",
+              "cols": [
+                {
+                  "name": "Evidence",
+                  "type": "Distinct confirmed fixes"
+                },
+                {
+                  "name": "Mechanism",
+                  "type": "Concurrent edit contract"
+                },
+                {
+                  "name": "Candidate",
+                  "type": "Repeated instructions"
+                },
+                {
+                  "name": "Holdout",
+                  "type": "Valid overwrite case"
+                }
+              ]
+            }
+          ],
+          "rules": [
+            {
+              "title": "Version",
+              "text": "Invalidate on changed inputs."
+            },
+            {
+              "title": "Access",
+              "text": "Filter before rendering."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Where the decision comes from",
+          "src": "diagrams/overview.svg",
+          "alt": "Confirmed outcome, Group by cause, Find existing guard, Replay removal, Review deletion"
+        },
+        {
+          "type": "decisions",
+          "title": "Proposed defaults",
+          "items": [
+            {
+              "q": "First use",
+              "a": "Offer a deletion diff before recommending a new skill.",
+              "text": "Agent default"
+            },
+            {
+              "q": "Owner attention",
+              "a": "Only for actionable exceptions",
+              "text": "Return to the same card."
+            },
+            {
+              "q": "Next decision",
+              "a": "Cursor last tried the valid overwrite on 15 March.",
+              "text": "Proposed action"
+            }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Three reviewable changes",
+          "items": [
+            {
+              "title": "Track the source and retirement of shared knowledge",
+              "text": "Attach evidence, applicability and revision history to learned rules before any harness can use them."
+            },
+            {
+              "title": "Track where guidance came from and when to retire it",
+              "text": "Group confirmed corrections by behavior, preserve source references and withdraw guidance when its supporting contract changes."
+            },
+            {
+              "title": "Review a proposed deletion with evidence",
+              "text": "Show the guidance revision, supporting corrections, changed contract, replacement and remaining consumers."
+            }
+          ],
+          "done": [
+            "Freeze the starting inventory.",
+            "Pass performance and bug sweeps."
+          ],
+          "questions": [
+            "Which repository should pilot this first?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Start with the proposed pilot?",
+      "text": "Offer a deletion diff before recommending a new skill."
+    },
+    {
+      "q": "How should we measure it?",
+      "text": "Retired duplicates \u00b7 At least 25% (agent default)"
+    }
+  ]
+}

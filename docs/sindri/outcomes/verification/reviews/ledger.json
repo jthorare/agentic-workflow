@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "NEEDS_WORK",
+      "finished": "2026-12-17T06:01:12Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "NEEDS_WORK",
+        "planDesignReview": "NEEDS_WORK",
+        "planDevexReview": "NEEDS_WORK",
+        "cso": "NEEDS_WORK"
+      }
+    },
+    {
+      "round": 2,
+      "verdict": "PASS",
+      "finished": "2026-12-17T06:14:14Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "PASS",
+        "planDesignReview": "PASS",
+        "planDevexReview": "PASS",
+        "cso": "PASS"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "severity": "HIGH",
+      "lens": "archReview",
+      "location": "doc.md REQ-1 and REQ-3, prs/pr-01.md receipt key",
+      "finding": "AV1 — A receipt names an attempt but the contract never pins the complete required scenario and mutant set or reconciles conflicting attempts. A last passing retry can hide a flaky failure, and a missing caller has no row to count.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-01",
+      "opened": 1,
+      "note": "prs/pr-01.md:43, prs/pr-01.md:56. The frozen inventory and left join preserve contradictory attempts, missing callers and unreviewed exemptions."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDesignReview",
+      "location": "mockups/card.html:6–7, prs/pr-03.md:12",
+      "finding": "D-VER-1 — “Inspect failed proof” only toggles “Example follow-up”.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-02",
+      "opened": 1,
+      "note": "mockups/card.html:6–7 and prs/pr-03.md:49. b72 expands the seed 42 assertion and shows expected room 4 versus actual room 2."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDevexReview",
+      "location": "prs/pr-01.md:16, prs/pr-02.md:23, product-design.html:142",
+      "finding": "DX-VER-1 — API adoption. The repo supplies test commands, but a bare failing exit cannot identify the expected assertion. Evidence: absent — searched the data contract, acceptance criteria and PR tests for an end-to-end example of runner registration and assertion identity.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-03",
+      "opened": 1,
+      "note": "adoption.md:7–17 — The save-order runner classifies RoomPreserved on M3 separately from compiler failures."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "cso",
+      "location": "prs/pr-02.md:23",
+      "finding": "SEC-V01 — The candidate can supply the check that certifies its own change. A repository-provided command or oracle from the candidate branch can return an expected result even when the production entry point was never called. Repeating it on two commits and hashing the result preserves the same bad check.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-04",
+      "opened": 1,
+      "note": "prs/pr-01.md:43 and prs/pr-02.md:34,38 pin the runner and oracle outside the candidate tree and attest the executed production entry point."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "tdd.html#roi",
+      "finding": "P-VER-01 — The zero missing-proof target can hold while no requirement reaches review.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-05",
+      "opened": 1,
+      "note": "tdd.html:144, Measure the entire cohort —  Count independent verified reviews over all eligible intake. Report outstanding holds and their oldest age. Zero reviews cannot satisfy the target."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "product-design.html and prs/pr-03.md",
+      "finding": "P-VER-02 — A surviving guard mutation and a broken runner both leave work open. The example gives only the test author a next step.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-06",
+      "opened": 1,
+      "note": "tdd.html:144, UI decision and next owner —  Route a broken runner to the tooling owner. A survivor needs the test author. Never approve either from the panel."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "product-design.html:142, prs/pr-03.md:14",
+      "finding": "D-VER-2 — Offline behavior leaves a first visit without a timestamp or result undefined.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-07",
+      "opened": 1,
+      "note": "designfix.md:28–30 and prs/pr-03.md:47 distinguish loading, cached and first offline reads, empty inbox and retry."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "doc.md:87–88",
+      "finding": "D-VER-3 — Narrow keyboard proof omits native reading order, status announcements and contrast.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-08",
+      "opened": 1,
+      "note": "prs/pr-03.md:48 specifies named controls, reading order, announcements, keyboard return and measured contrast at narrow width."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:11, prs/pr-03.md:14",
+      "finding": "DX-VER-2 — Setup and docs. The pilot requires opt-in. Evidence: absent — searched setup, repository settings and rollout for the exact enable and disable steps.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-09",
+      "opened": 1,
+      "note": "adoption.md:21–40, 57–61 — Default-off setup, scoped replay, first visible result and disable check are explicit."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:23, tdd.html:144",
+      "finding": "DX-VER-3 — Diagnostics. Evidence: absent — searched error codes, recovery and tests for a diagnostic example covering a runner timeout.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-10",
+      "opened": 1,
+      "note": "adoption.md:50–53 — Timeout reports the runner, case and budget. Retry preserves seed 42."
+    }
+  ],
+  "kind": "packet",
+  "source": "."
+}

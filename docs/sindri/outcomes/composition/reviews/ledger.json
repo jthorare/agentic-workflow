@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "NEEDS_WORK",
+      "finished": "2026-12-17T06:01:14Z",
+      "lenses": {
+        "productReview": "NEEDS_WORK",
+        "archReview": "NEEDS_WORK",
+        "planDesignReview": "NEEDS_WORK",
+        "planDevexReview": "NEEDS_WORK",
+        "cso": "NEEDS_WORK"
+      }
+    },
+    {
+      "round": 2,
+      "verdict": "PASS",
+      "finished": "2026-12-17T06:14:16Z",
+      "lenses": {
+        "productReview": "PASS",
+        "archReview": "PASS",
+        "planDesignReview": "PASS",
+        "planDevexReview": "PASS",
+        "cso": "PASS"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "severity": "HIGH",
+      "lens": "productReview",
+      "location": "tdd.html#roi",
+      "finding": "P-CMP-01 — Manual corrections per submitted intent can reach zero if every intent fails compilation. That fails the promised reduction in owner routing work.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-01",
+      "opened": 1,
+      "note": "tdd.html:144, Measure the entire cohort —  Track every intake through valid preview, correction, executable plan, abandonment and completion. Report completion and compile failure over all intents. An all-rejected sample fails the pilot."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "archReview",
+      "location": "doc.md REQ-2 and REQ-3, prs/pr-01.md typed plan and prs/pr-02.md child call",
+      "finding": "AP1 — The compiler pins child contracts but leaves the worst-case cost calculation and reservation owner undefined. Two parallel children can independently fit the same remaining parent allowance.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-02",
+      "opened": 1,
+      "note": "prs/pr-01.md:43, prs/pr-02.md:33. The compiler bounds nested retries and fan-out. The parent reserves once and persists child identity before launch."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDesignReview",
+      "location": "mockups/card.html:6–7, prs/pr-03.md:12",
+      "finding": "D-COM-1 — “Inspect execution plan” only toggles “Example follow-up”.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-03",
+      "opened": 1,
+      "note": "mockups/card.html:6–7 and prs/pr-03.md:49. The connection shows both ports, expected and supplied types, and the missing push grant."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "planDevexReview",
+      "location": "prs/pr-01.md:16, prs/pr-02.md:16,22, product-design.html:142",
+      "finding": "DX-COM-1 — API adoption. The parent sees a mismatched field but the author lacks a reproducible example of a rejected typed call. Evidence: absent — searched the data contract, acceptance criteria and PR tests for an end-to-end example of child schema pinning.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-04",
+      "opened": 1,
+      "note": "adoption.md:7–17 — The fixture rejects a string before dispatch and validates DiagnosticReport.v1 with no runs."
+    },
+    {
+      "severity": "HIGH",
+      "lens": "cso",
+      "location": "prs/pr-02.md:17–19 and prs/pr-01.md:27",
+      "finding": "SEC-W01 — A typed string can still carry an untrusted expression. A child result or external ticket can supply a valid string containing workflow reference syntax. Rendering it as a second template could resolve a different upstream field inside an approved operation. Schema checks alone do not distinguish data from references.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-05",
+      "opened": 1,
+      "note": "prs/pr-02.md:33,57 binds strings once as literals. The ticket and child-result test forbids secondary lookup and disclosure."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "productReview",
+      "location": "product-design.html and prs/pr-03.md",
+      "finding": "P-CMP-02 — The edited revision invalidates approval but the owner must rediscover which permissions changed.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-06",
+      "opened": 1,
+      "note": "tdd.html:144, UI decision and next owner —  Plan r2 adds draft publication to example/schedule and changes the cap from 20k to 30k tokens. Review the difference before renewed consent. Separate the push grant."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "product-design.html:142, prs/pr-03.md:14",
+      "finding": "D-COM-2 — Offline behavior leaves a first visit without a timestamp or result undefined.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-07",
+      "opened": 1,
+      "note": "designfix.md:28–30 and prs/pr-03.md:47 distinguish loading, cached and first offline reads, empty inbox and retry."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDesignReview",
+      "location": "doc.md:87–88",
+      "finding": "D-COM-3 — Narrow keyboard proof omits native reading order, status announcements and contrast.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-08",
+      "opened": 1,
+      "note": "prs/pr-03.md:48 specifies named controls, reading order, announcements, keyboard return and measured contrast at narrow width."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:11, prs/pr-03.md:14",
+      "finding": "DX-COM-2 — Setup and docs. The pilot requires opt-in. Evidence: absent — searched setup, repository settings and rollout for the exact enable and disable steps.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-09",
+      "opened": 1,
+      "note": "adoption.md:21–40, 57–61 — Default-off setup, scoped replay, first visible result and disable check are explicit."
+    },
+    {
+      "severity": "MEDIUM",
+      "lens": "planDevexReview",
+      "location": "prs/pr-02.md:16,22, tdd.html:144",
+      "finding": "DX-COM-3 — Diagnostics. Evidence: absent — searched error codes, recovery and tests for a diagnostic example covering a changed child schema.",
+      "status": "fixed",
+      "updated": 2,
+      "id": "R1-10",
+      "opened": 1,
+      "note": "adoption.md:50–53 — The diagnostic identifies verify.report and both types. Recovery repins the schema hashes."
+    }
+  ],
+  "kind": "packet",
+  "source": "."
+}

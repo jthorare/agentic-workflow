@@ -1,0 +1,322 @@
+{
+  "title": "Workflow composition",
+  "eyebrow": "Sindri / Design proposal",
+  "headline": "What will Sindri do if I approve?",
+  "headline_em": "",
+  "lede": "Owners have to remember which skills to run and which outputs each accepts. A plausible plan can also ask for permissions the task never needed.",
+  "user_facing": true,
+  "stats": [
+    {
+      "value": "1",
+      "label": "card"
+    },
+    {
+      "value": "3",
+      "label": "proposed PRs"
+    },
+    {
+      "value": "Under 15%",
+      "label": "proposed after baseline"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "experience",
+      "title": "The owner decision",
+      "summary": "Offer a read-only preview first. Require explicit consent for execution.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Review the proposed work",
+          "lede": "",
+          "pains": [
+            {
+              "title": "What is missing",
+              "text": "Owners have to remember which skills to run and which outputs each accepts."
+            },
+            {
+              "title": "Risk",
+              "text": "Injected issue prose"
+            }
+          ],
+          "image": {
+            "src": "shots/current.png",
+            "alt": "Archived Sindri design reference"
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why this needs a shared answer",
+          "rows": [
+            {
+              "text": "A graph has nodes and edges.",
+              "evidence": "GraphSpec.cs:15"
+            },
+            {
+              "text": "A valid graph can still have an effect the owner did not intend.",
+              "evidence": "GraphValidator.cs:17"
+            },
+            {
+              "text": "A saved draft differs from authorization.",
+              "evidence": "IWorkflowStore.cs:28"
+            },
+            {
+              "text": "Approval needs durable provenance.",
+              "evidence": "EventCatalog.cs:9"
+            },
+            {
+              "text": "A child must run the version the owner saw.",
+              "evidence": "NeedsYouProjection.cs:39"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "One decision follows the work",
+          "thesis": "Offer a read-only preview first. Require explicit consent for execution.",
+          "pieces": [
+            {
+              "title": "Contract",
+              "text": "Compile typed plans into existing workflow graphs"
+            },
+            {
+              "title": "Service",
+              "text": "Check contracts when workflows call each other"
+            },
+            {
+              "title": "Card",
+              "text": "Preview a typed workflow before activation"
+            }
+          ],
+          "not_building": [
+            "Another inbox",
+            "Unattended production writes"
+          ],
+          "building": [
+            "One versioned result",
+            "One question when needed"
+          ]
+        },
+        {
+          "type": "walkthrough",
+          "title": "Follow one scheduling bug",
+          "steps": [
+            {
+              "title": "Review the proposed work",
+              "who": "Owner",
+              "note": "A request to fix a lost edit produces a diagnosis, a conditional fix, verification and review. No production writes are proposed.",
+              "image": "mockups/first.png"
+            },
+            {
+              "title": "Inspect execution plan",
+              "who": "Owner",
+              "note": "diagnose.report \u2192 verify.report \u00b7 expected DiagnosticReport v1 \u00b7 supplied DiagnosticReport v1.",
+              "image": "mockups/detail.png"
+            }
+          ]
+        },
+        {
+          "type": "lifecycle",
+          "title": "When facts change, check again",
+          "states": [
+            {
+              "name": "Pending",
+              "tone": "mute",
+              "desc": "Card intent"
+            },
+            {
+              "name": "Held",
+              "tone": "warn",
+              "desc": "Choose installed blocks"
+            },
+            {
+              "name": "Current",
+              "tone": "good",
+              "desc": "Start pinned plan"
+            }
+          ],
+          "start": "Pending",
+          "actions": [
+            {
+              "actor": "Sindri",
+              "label": "Missing input",
+              "to": "Held",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Recheck",
+              "to": "Pending",
+              "from": [
+                "Held"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "Verified inputs",
+              "to": "Current",
+              "from": [
+                "Pending"
+              ]
+            },
+            {
+              "actor": "Sindri",
+              "label": "New version",
+              "to": "Pending",
+              "from": [
+                "Current"
+              ]
+            }
+          ],
+          "rule": "A stale answer cannot authorize a write."
+        },
+        {
+          "type": "compare",
+          "title": "What the owner sees",
+          "before_label": "Today",
+          "after_label": "Proposed",
+          "before": [
+            {
+              "name": "Separate runs",
+              "sub": "Owners have to remember which skills to run and which outputs each accepts"
+            }
+          ],
+          "after": [
+            {
+              "name": "Inspect execution plan",
+              "sub": "A valid preview can start only under its pinned permissions. An edited plan needs fresh approval.",
+              "hi": true
+            }
+          ],
+          "side": [
+            {
+              "title": "Context",
+              "sub": "Same work item"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "How to ship it",
+      "summary": "Consumes #5248 bindings, #5251 decisions and #5252 continuation. Reuse the existing bug-fix-orchestrator as one block. Show its internal phases as explanations. #4964 owns push permission.",
+      "sections": [
+        {
+          "type": "model",
+          "title": "Trace the result back to its inputs",
+          "tables": [
+            {
+              "name": "Work item",
+              "status": "exists",
+              "cols": [
+                {
+                  "name": "id",
+                  "type": "stable key",
+                  "key": true
+                }
+              ]
+            },
+            {
+              "name": "Logical result",
+              "status": "changed",
+              "note": "See PR 1 for storage.",
+              "cols": [
+                {
+                  "name": "Investigate",
+                  "type": "Root cause and failing test"
+                },
+                {
+                  "name": "Implement",
+                  "type": "Scoped edit in worktree"
+                },
+                {
+                  "name": "Verify",
+                  "type": "Both save orders"
+                },
+                {
+                  "name": "Publish",
+                  "type": "Draft on approved branch"
+                }
+              ]
+            }
+          ],
+          "rules": [
+            {
+              "title": "Version",
+              "text": "Invalidate on changed inputs."
+            },
+            {
+              "title": "Access",
+              "text": "Filter before rendering."
+            }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "Where the decision comes from",
+          "src": "diagrams/overview.svg",
+          "alt": "Card intent, Choose installed blocks, Validate typed graph, Preview effects, Start pinned plan"
+        },
+        {
+          "type": "decisions",
+          "title": "Proposed defaults",
+          "items": [
+            {
+              "q": "First use",
+              "a": "Offer a read-only preview first. Require explicit consent for execution.",
+              "text": "Agent default"
+            },
+            {
+              "q": "Owner attention",
+              "a": "Only for actionable exceptions",
+              "text": "Return to the same card."
+            },
+            {
+              "q": "Next decision",
+              "a": "Plan r2 adds draft publication to example/schedule and changes the cap from 20k to 30k tokens.",
+              "text": "Proposed action"
+            }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Three reviewable changes",
+          "items": [
+            {
+              "title": "Compile typed plans into existing workflow graphs",
+              "text": "Validate typed inputs, dependencies, effects and budgets before saving an inert workflow draft."
+            },
+            {
+              "title": "Check contracts when workflows call each other",
+              "text": "Reject incompatible inputs and results before they reach another workflow and make retries reuse the existing child run."
+            },
+            {
+              "title": "Preview a typed workflow before activation",
+              "text": "Inspect typed connections on the card and open the full graph in Workflows."
+            }
+          ],
+          "done": [
+            "Track every intake through valid preview, correction, executable plan, abandonment and completion.",
+            "Pass performance and bug sweeps."
+          ],
+          "questions": [
+            "Which repository should pilot this first?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Start with the proposed pilot?",
+      "text": "Offer a read-only preview first. Require explicit consent for execution."
+    },
+    {
+      "q": "How should we measure it?",
+      "text": "Manual workflow selection \u00b7 Under 15% (agent default)"
+    }
+  ]
+}
