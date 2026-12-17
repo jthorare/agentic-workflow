@@ -3,7 +3,7 @@
 #
 # owner-checks.sh run --repo DIR --base REF --head REF --gate FILE --dir DIR --number N
 #   Before the lenses. FILE is size-gate.sh's key=value output. A diff with test_only=true or source_lines=0 runs
-#   nothing (ran=no). Any other diff, tiny ones included, runs dup-index.sh and deps-check.sh into
+#   nothing (ran=no) and removes any answer an earlier run left. Any other diff, tiny ones included, runs dup-index.sh and deps-check.sh into
 #   DIR/N-duplicates.json and DIR/N-deps.json. The dispositions dup-index.sh reads come from the review state file
 #   DIR/N.json, the outcomes /addressReview recorded: a dup-* finding "rejected" with a rejected_reason is
 #   "intentional" with that reason, a "fixed" one is "reuse". They are written to DIR/N-dispositions.json.
@@ -50,6 +50,8 @@ case "$cmd" in
     test_only="$(sed -n 's/^test_only=//p' "$gate" | head -n 1)"
     source_lines="$(sed -n 's/^source_lines=//p' "$gate" | head -n 1)"
     case "$source_lines" in '' | *[!0-9]*) die "$gate has no source_lines line (is it size-gate.sh's output?)" ;; esac
+    # A rerun starts clean: an answer from an earlier head never stands in for this one.
+    rm -f -- "$dir/$number-duplicates.json" "$dir/$number-deps.json" "$dir/$number-dispositions.json"
     if [ "$test_only" = true ] || [ "$source_lines" -eq 0 ]; then
       printf 'ran=no\nreason=no non-test source lines changed\n'
       exit 0

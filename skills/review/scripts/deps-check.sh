@@ -8,19 +8,20 @@
 #   --out   where the answer goes ($AW_DIR/reviews/N-deps.json)
 #
 # The checker is the entry with id "check-deps" in the base's .agentic-workflow/commands.json
-# (schemas/repo-config/commands.schema.json). Only an entry with "effects": "read-only" and "cwd": "repo" runs, with
-# its argv as written; an entry with a {placeholder} in its argv is refused. It runs once in --repo, capped at 5 minutes
-# where `timeout` exists.
-# Trust boundary: the checker runs from the PR head's tree on the reviewer's box, so the PR must not change the code it
-# runs. It is refused (error, checker-changed) when the diff from the merge base, or the uncommitted tree, touches the
-# folder of any argv word that names a tracked file (that file alone when it sits at the root), or a root manifest an
-# interpreter reads (package.json, .npmrc, pyproject.toml, setup.cfg, Gemfile, go.mod). The head's data, such as the
-# dependency list and the source it checks, is what the checker reads; it never runs.
+# (schemas/repo-config/commands.schema.json). Only an entry with "effects": "read-only" and "cwd": "repo" runs.
+# Trust boundary: the PR must not change the code that runs on the reviewer's box. So the checker runs from an export of
+# the base commit (`git archive`, into a temp folder removed afterwards): the base's scripts, the helpers they import,
+# its Makefile and manifests, and none of the PR's tracked or untracked files. The PR's tree reaches it only as data,
+# through the {head} placeholder: the argv names it where the checker takes the folder to check, for example
+# ["node", "scripts/check-deps.mjs", "--root", "{head}"]. An argv with no {head}, or with any other placeholder, is
+# refused: without {head} the checker would check the base, not the PR. It runs once, capped at 5 minutes where
+# `timeout` exists.
 # Writes FILE in every case: {state, reason_code, reason, command, exit, output_tail}. "state" is one of:
 #   pass    the checker exited 0
 #   fail    the checker exited 1: the repository's rules found a problem (output_tail says which)
 #   absent  the base declares no check-deps entry: nothing to run, and the review says so
-#   error   the checker could not give an answer: refused entry, not runnable, another exit, timeout
+#   error   the checker could not give an answer: refused entry (refused, no-head-root), not runnable, another exit,
+#           timeout. A base with dependencies the export lacks (an ignored node_modules) ends here too, visibly
 # Prints key=value lines: state, reason_code, reason, exit, out.
 # Exit: 0 whatever the checker did, 2 usage or FILE can't be written.
 set -euo pipefail
@@ -60,48 +61,24 @@ printf '%s' "$entry" | jq -e '.effects == "read-only"' >/dev/null ||
   answer error refused "check-deps is not declared read-only" "$argv" null ""
 printf '%s' "$entry" | jq -e '(.run.cwd // "repo") == "repo"' >/dev/null ||
   answer error refused "check-deps does not run from the repo root" "$argv" null ""
-printf '%s' "$entry" | jq -e 'any(.run.argv[]; test("\\{[a-z_]+\\}")) | not' >/dev/null ||
-  answer error refused "check-deps needs arguments this script can't fill" "$argv" null ""
+printf '%s' "$entry" | jq -e '[.run.argv[] | scan("\\{[a-z_]+\\}")] | all(. == "{head}")' >/dev/null ||
+  answer error refused "check-deps names a placeholder other than {head}" "$argv" null ""
+printf '%s' "$entry" | jq -e 'any(.run.argv[]; contains("{head}"))' >/dev/null ||
+  answer error no-head-root "check-deps doesn't take the PR's tree: its argv has no {head}" "$argv" null ""
 
+head_root="$(cd "$repo" && pwd -P)"
 cmd=()
-while IFS= read -r a; do cmd+=("$a"); done < <(printf '%s' "$argv" | jq -r '.[]')
+while IFS= read -r a; do cmd+=("${a//\{head\}/$head_root}"); done < <(printf '%s' "$argv" | jq -r '.[]')
 
-# The guarded paths: each argv word that is a tracked file gives its folder (or itself at the root), plus the manifests.
-guards="package.json
-.npmrc
-pyproject.toml
-setup.cfg
-Gemfile
-go.mod
-"
-for a in "${cmd[@]}"; do
-  case "$a" in -* | /* | *..*) continue ;; esac
-  rel="${a#./}"
-  git -C "$repo" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1 || continue
-  case "$rel" in */*) guards="$guards${rel%/*}/
-" ;; *) guards="$guards$rel
-" ;; esac
-done
-mb="$(git -C "$repo" merge-base "$base" HEAD 2>/dev/null)" ||
-  answer error bad-ref "the head shares no merge base with $base" "$argv" null ""
-changed="$( { git -C "$repo" diff --name-only "$mb" HEAD; git -C "$repo" diff --name-only HEAD; } 2>/dev/null | sort -u)"
-hit=""
-while IFS= read -r g; do
-  [ -n "$g" ] && [ -z "$hit" ] || continue
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    case "$g" in
-      */) case "$c" in "$g"*) hit="$c"; break ;; esac ;;
-      *) if [ "$c" = "$g" ]; then hit="$c"; break; fi ;;
-    esac
-  done <<< "$changed"
-done <<< "$guards"
-[ -z "$hit" ] || answer error checker-changed "the PR changes $hit, which the checker runs or loads" "$argv" null ""
-command -v timeout >/dev/null 2>&1 && cmd=(timeout 300 "${cmd[@]}")
+# The base's code, exported: nothing the PR adds or edits can run.
+tree="$(mktemp -d "${TMPDIR:-/tmp}/aw-deps-base.XXXXXX")"
 log="$(mktemp "${TMPDIR:-/tmp}/aw-deps-check.XXXXXX")"
-trap 'rm -f -- "$log"' EXIT
+trap 'rm -r -f -- "$tree"; rm -f -- "$log"' EXIT
+git -C "$repo" archive --format=tar "$base" 2>/dev/null | tar -x -C "$tree" 2>/dev/null ||
+  answer error bad-ref "can't export the base $base" "$argv" null ""
+command -v timeout >/dev/null 2>&1 && cmd=(timeout 300 "${cmd[@]}")
 rc=0
-(cd "$repo" && "${cmd[@]}") > "$log" 2>&1 </dev/null || rc=$?
+(cd "$tree" && "${cmd[@]}") > "$log" 2>&1 </dev/null || rc=$?
 tail_text="$(tail -n 20 "$log")"
 
 case "$rc" in

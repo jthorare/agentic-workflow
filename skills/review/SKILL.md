@@ -172,7 +172,7 @@ source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
 R="$AW_DIR/reviews"
 bash "$S/size-gate.sh" --diffstat "$R/{number}-diffstat.txt" --patch "$R/{number}.patch" \
-  --files "$R/{number}-files.txt" --rules "$R/{number}-rules.md" | tee "$R/{number}-gate.txt"
+  --files "$R/{number}-files.txt" --rules "$R/{number}-rules.md" > "$R/{number}-gate.txt" && cat "$R/{number}-gate.txt"
 ```
 
 It prints `tier`, `lenses`, `risky` and `risky_reasons`:
@@ -229,8 +229,9 @@ It prints `ran=no` for a test-only diff. Otherwise it runs two scripts:
    - `uncovered`: 0 symbols checked while source lines changed.
    - `unavailable`: no answer for this target.
 2. `deps-check.sh` runs the repository's own dependency checker, the `check-deps` entry of the base's
-   `.agentic-workflow/commands.json`, and writes `{number}-deps.json`: `pass`, `fail`, `absent` or `error`. It refuses
-   to run code the PR changed (`checker-changed`).
+   `.agentic-workflow/commands.json`, and writes `{number}-deps.json`: `pass`, `fail`, `absent` or `error`. It runs the
+   base's code from an export of the base commit, and passes the PR's tree as data through `{head}`. It refuses an
+   entry without `{head}` (`no-head-root`).
 
 The dispositions come from this PR's review file: /addressReview's `rejected` outcome with a reason makes a duplicate
 `intentional`, and `fixed` makes it `reuse`. Any other duplicate the index marks blocking stays `open`.
