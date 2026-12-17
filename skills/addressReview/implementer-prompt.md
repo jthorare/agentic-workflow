@@ -52,7 +52,9 @@ with no `gate` field is never a gate item, whatever its title says. Run the
 rule or path over the real artifact the item names, with negative controls, or replace the copy with the helper the item
 cites. Write the command output to `{evidence_dir}/<id>.md` and set `evidence` on the result to that file's absolute path.
 `{evidence_dir}` is absolute already: never shorten it to a path that starts at `reviews/`. A `fixed` item whose
-evidence file is missing or empty stays open.
+evidence file is missing or empty stays open. When the evidence shows the code is right as it stands and you changed
+nothing for this item, report it `fixed` and add `"evidence_only": true` to its result. The orchestrator then names no
+commit in the reply. Never set it when a change of yours, or one already in the checkout, fixes the item.
 
 A performance item's baseline is at `{evidence_dir}/<id>-baseline.md`. The orchestrator wrote it: read it, never write
 it, and never name it as your `evidence`. If it is missing, report the item `unresolved`. Your output shows the new
@@ -100,6 +102,9 @@ Write this JSON to `{result_file}`:
     {"id": "parser-repeats-existing-helper", "status": "fixed",
      "reply": "Calls createX from shared/x.js; the copied matcher is gone.",
      "evidence": "{evidence_dir}/parser-repeats-existing-helper.md"},
+    {"id": "ledger-no-baseline", "status": "fixed", "evidence_only": true,
+     "reply": "The query uses ix_events_item on the old and the new path, 12 ms both.",
+     "evidence": "{evidence_dir}/ledger-no-baseline.md"},
     {"id": "gh-comment-7002", "status": "answered",
      "reply": "The API takes the typed text as-is (api/items.ts:30), so parsing has to happen here."},
     {"id": "gh-thread-5003", "status": "rejected",

@@ -196,9 +196,10 @@ if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in do
 mkdir -p "$T/aw/reviews"
 jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
   '{results: [{id: "other", status: "rejected", reason: "we will monitor it"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
+printf '{"reviewers": [{"issues": [{"id": "gate-x", "fix_commit": null}]}]}\n' > "$T/aw/reviews/412.json"
 {
   echo "set -eu; AW_DIR='$T/aw'"
-  sed -n -e '/^   F="\$AW_DIR/p' -e '/^   [RE]="\$(jq /p' -e '/^   bash .*gate-close\.sh" --gate/,/-baseline\.md"$/p' "$SKILL_MD" |
+  sed -n -e '/^   F="\$AW_DIR/p' -e '/^   [REC]="\$(jq /p' -e '/^   bash .*gate-close\.sh" --gate/,/-baseline\.md"$/p' "$SKILL_MD" |
     sed -e 's/{N}/412/g' -e 's/<module-slug>/db/' -e 's/<id>/gate-x/g' -e 's/<proof|[a-z|]*>/performance/' -e 's/<fixed|[a-z|/]*>/rejected/' \
       -e "s#\\\$A/scripts#$HERE#"
 } > "$T/step7.sh"

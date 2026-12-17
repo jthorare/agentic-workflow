@@ -3,13 +3,14 @@
 # One item per call: the gate, what the implementer reported and the two file paths.
 #
 #   gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a
-#                 [--reason TEXT] [--evidence PATH] [--baseline PATH]
+#                 [--reason TEXT] [--evidence PATH] [--baseline PATH] [--fix-commit SHA]
 #
 #   gate-close.sh head <branch>    the head sha a close saves as `closed_head_sha`; see "The saved head" below
 #
 #   --reason     the result's `reason` (a rejection or an n/a), one line
 #   --evidence   the result's `evidence` path: the file the implementer wrote, <evidence dir>/<id>.md
 #   --baseline   the performance baseline the orchestrator wrote, <evidence dir>/<id>-baseline.md
+#   --fix-commit the entry's saved `fix_commit`, or empty
 #
 # The rule (issues #5268, #5269, #5270):
 #   unresolved, answered   stay open: a gate item is closed by evidence or by a reason, never by a reply alone.
@@ -46,13 +47,14 @@
 # Then `on_pr=yes` when all of HEAD is on the PR, else `on_pr=no`.
 #
 # Prints `decision=close` or `decision=open`; on a close `outcome=fixed|rejected|n/a`, and for a performance fix
-# `baseline=production|local`; then `reason=<one line>`.
+# `baseline=production|local`; then `reason=<one line>`. A close as `fixed` ends with `fix_commit=<sha>` when the sha of
+# --fix-commit is on the branch, else with `fix_commit=none`: the evidence closes the item, and no commit is its fix.
 # Exit: 0 a decision or a head was printed, 1 `head` could not read the branch (it prints no sha: save none), 2 usage.
 # Bash 3.2 safe; reads the two files, writes nothing. Only `head` uses the network.
 set -u
 
 usage() {
-  echo "usage: gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a [--reason TEXT] [--evidence PATH] [--baseline PATH] | head <branch>" >&2
+  echo "usage: gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a [--reason TEXT] [--evidence PATH] [--baseline PATH] [--fix-commit SHA] | head <branch>" >&2
   exit 2
 }
 
@@ -67,7 +69,7 @@ if [ "${1:-}" = head ]; then
   exit 0
 fi
 
-gate="" status="" reason="" evidence="" baseline=""
+gate="" status="" reason="" evidence="" baseline="" fix=""
 while [ "$#" -gt 0 ]; do
   [ "$#" -ge 2 ] || usage
   case "$1" in
@@ -76,6 +78,7 @@ while [ "$#" -gt 0 ]; do
     --reason) reason="$2" ;;
     --evidence) evidence="$2" ;;
     --baseline) baseline="$2" ;;
+    --fix-commit) fix="$2" ;;
     *) usage ;;
   esac
   shift 2
@@ -98,6 +101,13 @@ close() { # outcome, reason, [baseline source]
   printf 'decision=close\noutcome=%s\n' "$1"
   [ -n "${3:-}" ] && printf 'baseline=%s\n' "$3"
   printf 'reason=%s\n' "$2"
+  if [ "$1" = fixed ]; then
+    if [[ "$fix" =~ ^[0-9a-f]{7,64}$ ]] && git merge-base --is-ancestor "$fix" HEAD 2> /dev/null; then
+      printf 'fix_commit=%s\n' "$fix"
+    else
+      printf 'fix_commit=none\n'
+    fi
+  fi
   exit 0
 }
 

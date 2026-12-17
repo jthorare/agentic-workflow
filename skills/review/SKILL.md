@@ -432,9 +432,9 @@ total finding count. Then carry old findings over:
    ```
    - `keep`: the code is the same since the close. The finding keeps its close.
    - `reopen`: the code changed since the close, or the script could not compare it. Set `addressed: false` and drop
-     `outcome`, `rejected_reason`, `reply_body`, `replied_at`, `evidence`, `closed_head_sha` and `addressed_by`, so
-     `/addressReview` takes it up again. Keep `fix_commit` and `addressed_at`: `/addressReview` Step 7.1 finds the
-     commit of the fix by them when the new run changes no code. Print the reason in the report.
+     `outcome`, `rejected_reason`, `reply_body`, `replied_at`, `evidence`, `closed_head_sha`, `addressed_at` and
+     `addressed_by`, so `/addressReview` takes it up again. Keep `fix_commit`: it names the commit of the fix when the
+     new run changes no code. With none, `/addressReview` closes the finding on its new evidence alone. Print the reason in the report.
    - Exit 2 is no decision. Treat each closed gate finding raised again as `reopen`, and quote the line the script
      printed in the report.
 
@@ -446,7 +446,7 @@ replaced them.
 Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
 modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
 `line: null` and `line_gone: true`. Keep `line_gone` on later runs until a new finding takes its id. Step 7 then never gives its id to another
-finding. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
+finding. Only a closed gate finding raised again takes it back. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
 
 ```bash
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"

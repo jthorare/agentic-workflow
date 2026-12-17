@@ -81,6 +81,9 @@ with the `file:line` that shows when the code runs.
 `/addressReview` closes a gate finding in one of three ways, and the review file records which as `outcome`:
 `fixed` with an evidence file, `rejected` with a reason a reader can check, or `n/a` with a reason.
 
+A `fixed` gate finding needs no commit. When the new evidence shows the code is right as it stands, the evidence closes
+it: `fix_commit` is `null`, `closed_head_sha` is set, and the reply names no sha. An ordinary finding still needs one.
+
 `/review` does not raise a closed gate finding again while its code is the same. When the code changed since the
 close, the lens checks the gate on the new code and may raise it, and the finding reopens. This holds for all three
 outcomes.
@@ -110,8 +113,9 @@ Two things hold the rule:
    the last 30 lines of `learnings.md`. The line holds the evidence file and `keep:` or `reopen:`. A lens raises a
    `reopen:` finding only when that evidence does not show the artifact for the code at this head.
 2. `gate-reopen.sh --ids` matches a raised gate finding to its closed entry by path, gate and slug, so it has the closed
-   `id` also when the fix edited the flagged line. When a lens raises one anyway, `/review` keeps the old entry's `addressed`, `outcome` and reason on `keep`. On
-   `reopen` it sets `addressed: false`, and the old `outcome`, reason, reply, `evidence` and `closed_head_sha` go.
-   `fix_commit` and `addressed_at` stay: when the next fix run only reruns the path, they name the commit of the fix.
+   `id` also when the fix edited the flagged line. When a lens raises one anyway, `/review` keeps the old entry's
+   `addressed`, `outcome` and reason on `keep`. On `reopen` it sets `addressed: false`, and the old `outcome`, reason,
+   reply, `evidence` and `closed_head_sha` go. `fix_commit` stays: it still names the fix when the next run only reruns
+   the path.
 
 Only gate findings follow this rule. An ordinary finding that is fixed and comes back gets a new id.
