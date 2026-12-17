@@ -315,8 +315,8 @@ When every implementer returns, check that every result file exists and isn't em
    A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
    bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$A" scripts/gate-close.sh || exit 3
    F="$AW_DIR/reviews/{N}-result-<module-slug>.json"   # never type a reason or a path into the call: bash runs what is in backticks
-   R="$(jq -r --arg id "<id>" '.results[] | select(.id == $id) | .reason // empty' "$F")"
-   E="$(jq -r --arg id "<id>" '.results[] | select(.id == $id) | .evidence // empty' "$F")"; case "$E" in /*) ;; ?*) E="$AW_DIR/$E" ;; esac   # absolute, or relative to $AW_DIR
+   R="$(jq -r --arg id "<id>" '.results | map(select(.id == $id)) | last | .reason // empty' "$F")"   # two entries with one id: the last one counts, its status too
+   E="$(jq -r --arg id "<id>" '.results | map(select(.id == $id)) | last | .evidence // empty' "$F")"; case "$E" in /*) ;; ?*) E="$AW_DIR/$E" ;; esac   # absolute, or relative to $AW_DIR
    C="$(jq -r --arg id "<id>" 'first(.reviewers[].issues[] | select(.id == $id)) | .fix_commit // empty' "$AW_DIR/reviews/{N}.json")"   # Step 7.1 saved it, on this run or an earlier one
    bash "$A/scripts/gate-close.sh" --gate <proof|regression|sprawl|performance> --status <fixed|answered|rejected|n/a> \
      --reason "$R" --evidence "$E" --fix-commit "$C" \
@@ -326,7 +326,7 @@ When every implementer returns, check that every result file exists and isn't em
    - `decision=close`: the item goes on to Steps 9 and 10 with the `outcome=` it printed. A `rejected` or `n/a` item closes on its reason, with no evidence file. A `fixed` item also gets `fix_commit=`: a sha that is on the branch, or `none`. With `none`, outside `readonly`, it is an evidence-only fix: no commit is its fix, and the evidence closes it. In `readonly`, `none` says only that nothing was committed, so the item is a `fixed` item like any other.
    - `decision=open`: the item stays open, also when the implementer reported `fixed`. The printed reason is its `unresolved_reason`. A `fixed` item stays open when its evidence file is missing or empty, or when its evidence path is the baseline file.
 
-A `fail` verdict keeps the items of the groups it names open. When you can't tie the failure to a group, every item stays open. Never mark an item addressed without a passing verdict.
+A `fail` verdict keeps the items of the groups it names open. When you can't tie the failure to a group, every item stays open. Never mark an item of a group addressed without a passing verdict. An `n/a` you set yourself has no group, so it needs none.
 
 ## Step 8: Push once
 

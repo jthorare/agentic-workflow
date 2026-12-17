@@ -180,7 +180,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var claude = Path.Combine(repoRoot, ".claude", "worktrees");
         if (Directory.Exists(claude))
         {
-            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => d.TrimEnd('/')).Where(d => !tracked.Contains(d)))
+            foreach (var folder in Directory.EnumerateDirectories(claude).Select(static d => d.TrimEnd('/')).Where(d => !IsTracked(d, tracked)))
             {
                 _ = found.TryAdd(folder, string.Empty);
             }
@@ -188,6 +188,9 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
         return [.. found.OrderBy(static f => f.Key, StringComparer.Ordinal).Select(static f => new UntrackedWorktree(f.Key, f.Value))];
     }
+
+    // git prints real paths and a folder may be reached through a link: the path counts as written or as it really is
+    private static bool IsTracked(string path, IReadOnlySet<string> tracked) => tracked.Contains(path) || tracked.Contains(RealPath.Of(path) ?? path);
 
     /// <summary>Reads 'git worktree list --porcelain': the first entry is the main checkout and is left out, so are tracked ones.</summary>
     private static void Listed(string output, IReadOnlySet<string> tracked, Dictionary<string, string> found)
@@ -199,7 +202,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
             if (line.StartsWith("worktree ", StringComparison.Ordinal))
             {
                 current = line["worktree ".Length..].TrimEnd('/');
-                if (!first && !tracked.Contains(current))
+                if (!first && !IsTracked(current, tracked))
                 {
                     found[current] = string.Empty;
                 }

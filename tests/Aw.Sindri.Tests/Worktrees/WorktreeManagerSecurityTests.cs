@@ -185,40 +185,37 @@ public sealed class WorktreeManagerSecurityTests
     }
 
     [Fact]
-    public async Task A_repo_holds_at_most_twelve_tracked_trees()
+    public async Task A_repo_accepts_64_tracked_trees_and_refuses_the_65th()
     {
         using var rig = await WorktreeRig.Create();
-        for (var i = 0; i < WorktreeNames.PerRepoCap; i++)
-        {
-            Assert.True((await rig.Create(WorktreeRig.Human(), "feat/n" + i.ToString(System.Globalization.CultureInfo.InvariantCulture))).IsSuccess);
-        }
+        const int expectedCap = 64;   // why: using WorktreeNames.PerRepoCap would let a change to the limit pass unnoticed.
+        await rig.SeedTrackedWorktrees(expectedCap - 1);
 
+        var last = await rig.Create(WorktreeRig.Human(), "feat/last");
         var over = await rig.Create(WorktreeRig.Human(), "feat/over");
 
+        Assert.True(last.IsSuccess);
         Assert.Equal(SindriErrors.WorktreeQuota.Code, over.Error.Code);
     }
 
     [Fact]
-    public async Task A_record_whose_folder_is_gone_does_not_count_against_the_twelve_of_a_repo()
+    public async Task A_record_whose_folder_is_gone_does_not_count_against_the_repo_quota()
     {
         using var rig = await WorktreeRig.Create();
         var human = WorktreeRig.Human();
-        var paths = new List<string>();
-        for (var i = 0; i < WorktreeNames.PerRepoCap; i++)
-        {
-            paths.Add((await rig.Create(human, "feat/n" + i.ToString(System.Globalization.CultureInfo.InvariantCulture))).Value.Path);
-        }
+        await rig.SeedTrackedWorktrees(WorktreeNames.PerRepoCap - 1);
+        var last = (await rig.Create(human, "feat/last")).Value;
 
         var full = await rig.Create(human, "feat/next");
-        _ = await rig.Repo.Git("worktree", "remove", paths[4]);   // why: what a meta sweep or a hand does; nobody tells Sindri, so the record stays
+        _ = await rig.Repo.Git("worktree", "remove", last.Path);   // why: what a meta sweep or a hand does; nobody tells Sindri, so the record stays
         var next = await rig.Create(human, "feat/next");
         var over = await rig.Create(human, "feat/over");
-        var listed = (await rig.List(human)).Value.Worktrees;
+        var tracked = await rig.Tracked();
 
         Assert.Equal(SindriErrors.WorktreeQuota.Code, full.Error.Code);
         Assert.True(next.IsSuccess, next.IsError ? next.Error.Message : null);
-        Assert.Equal(SindriErrors.WorktreeQuota.Code, over.Error.Code);   // twelve live trees again
-        Assert.Equal(paths[4], Assert.Single(listed, w => w.Missing).Path);   // the stale record is left for sweep and remove
+        Assert.Equal(SindriErrors.WorktreeQuota.Code, over.Error.Code);   // 64 live trees again
+        Assert.Equal(last.Path, Assert.Single(tracked, w => !Directory.Exists(w.Path)).Path);   // the stale record is left for sweep and remove
     }
 
     [Fact]
@@ -233,12 +230,14 @@ public sealed class WorktreeManagerSecurityTests
         var full = await rig.Create(session, "feat/4");
         _ = await rig.Repo.Git("worktree", "remove", first.Path);
         var fourth = await rig.Create(session, "feat/4");
+        var listed = (await rig.List(session)).Value.Worktrees;
         var firstAgain = await rig.Create(session, "feat/1");
         var held = await rig.Create(session, "feat/2");
 
         Assert.Equal(SindriErrors.WorktreeQuota.Code, full.Error.Code);
         Assert.True(fourth.IsSuccess, fourth.IsError ? fourth.Error.Message : null);
         Assert.Equal(SindriErrors.WorktreeQuota.Code, firstAgain.Error.Code);   // why: its folder would be a fourth live tree
+        Assert.Equal(first.Path, Assert.Single(listed, w => w.Missing).Path);
         Assert.False(Directory.Exists(first.Path));
         Assert.True(held.IsSuccess, held.IsError ? held.Error.Message : null);   // a tree that is there is returned at the limit too
     }
