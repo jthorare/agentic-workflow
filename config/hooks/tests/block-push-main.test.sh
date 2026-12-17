@@ -406,4 +406,17 @@ allowed_in "--tags --dry-run on main" "$MAIN_TREE" "git push --tags --dry-run"
 allowed_in "--tags -n origin on main" "$MAIN_TREE" "git push --tags -n origin"
 allowed_in "--tags --porcelain on main" "$MAIN_TREE" "git push --tags --porcelain"
 
+# A long option that takes its value as the next word: the value is never the remote. Each row ends in a remote and has no
+# --tags, so only the value skip decides it (review of #5185).
+blocked_in "-o ci.skip origin (value skip)" "$MAIN_TREE" "git push -o ci.skip origin"
+blocked_in "--push-option ci.skip origin (value skip)" "$MAIN_TREE" "git push --push-option ci.skip origin"
+blocked_in "--push-o ci.skip origin (prefix)" "$MAIN_TREE" "git push --push-o ci.skip origin"
+blocked_in "--pu x origin (two-letter prefix)" "$MAIN_TREE" "git push --pu x origin"
+blocked_in "--receive-pack git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --receive-pack git-receive-pack origin"
+blocked_in "--exec git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --exec git-receive-pack origin"
+blocked_in "--ex git-receive-pack origin (two-letter prefix)" "$MAIN_TREE" "git push --ex git-receive-pack origin"
+blocked_in "--rep fork origin (value skip)" "$MAIN_TREE" "git push --rep fork origin"
+blocked_in "--repo fork origin (value skip)" "$MAIN_TREE" "git push --repo fork origin"
+blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "git push --recurse-submodules on-demand origin"
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
