@@ -150,11 +150,11 @@ internal static partial class Labels
             _ => review,
         };
 
-    /// <summary>A row's accessible name.</summary>
+    /// <summary>A row's accessible name; Linear's text in it is plain.</summary>
     /// <param name="row">The issue.</param>
     /// <returns>"ENG-12, title, In Progress, Joi, Urgent, running"; the last part is left out when no item works the issue.</returns>
     internal static string LinearRowName(LinearIssueRow row) =>
-        $"{row.Key}, {row.Title}, {row.State.Name}, {row.Assignee?.Name ?? LinearUnassigned}, {LinearPriority(row.Priority)}" + (row.Link is { } link ? ", " + link.ItemState : string.Empty);
+        $"{row.Key}, {UntrustedText.Line(row.Title)}, {UntrustedText.Line(row.State.Name)}, {UntrustedText.Line(row.Assignee?.Name ?? LinearUnassigned)}, {LinearPriority(row.Priority)}" + (row.Link is { } link ? ", " + link.ItemState : string.Empty);
 
     /// <summary>The strip's region name.</summary>
     /// <param name="count">How many changes.</param>

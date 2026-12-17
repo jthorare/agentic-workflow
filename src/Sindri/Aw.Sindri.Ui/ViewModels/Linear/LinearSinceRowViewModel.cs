@@ -23,7 +23,8 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
         var latest = newestFirst[0];
         Key = latest.Key;
         At = latest.At;
-        Title = string.IsNullOrWhiteSpace(latest.Title) ? latest.Key : latest.Title;
+        var title = UntrustedText.Line(latest.Title ?? string.Empty);
+        Title = string.IsNullOrWhiteSpace(title) ? latest.Key : title;
         Group = changes.Any(static c => string.Equals(c.Kind, "assigned", StringComparison.Ordinal)) ? LinearSinceGroup.Assigned
             : changes.Any(static c => string.Equals(c.Kind, "state", StringComparison.Ordinal)) ? LinearSinceGroup.Moved
             : LinearSinceGroup.Other;
@@ -49,7 +50,7 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <summary>The newest change's instant.</summary>
     public DateTimeOffset At { get; }
 
-    /// <summary>The issue's title: the row's main line.</summary>
+    /// <summary>The issue's title, drawn plain: the row's main line; the key when the title has nothing to draw.</summary>
     public string Title { get; }
 
     /// <summary>The second line: the key, then only the changes the chips and the group don't show (a mention), newest first.</summary>

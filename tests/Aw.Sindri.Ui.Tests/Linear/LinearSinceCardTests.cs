@@ -85,6 +85,14 @@ public sealed class LinearSinceCardTests
     }
 
     [Fact]
+    public async Task A_title_with_nothing_to_draw_shows_the_key()
+    {
+        var work = await ShownWith(Since(("mentioned", "OPS-41", "\u202E\u2069", "2025-12-31T23:00:00Z", null, null)));
+
+        Assert.Equal("OPS-41", Assert.Single(work.StripRows).Title);
+    }
+
+    [Fact]
     public async Task Two_moves_on_one_issue_read_as_one_chip_from_the_first_state_to_the_last()
     {
         var work = await ShownWith(Since(

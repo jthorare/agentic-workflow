@@ -30,8 +30,8 @@ internal sealed partial class ProjectCardViewModel : ObservableObject
     /// <summary>The version a write sends.</summary>
     public long Version => Card.Version;
 
-    /// <summary>The name.</summary>
-    public string Name => Card.Name;
+    /// <summary>The name, drawn plain: a Linear project's name is Linear's text. Sorting and search read <see cref="Card"/>'s.</summary>
+    public string Name => UntrustedText.Line(Card.Name);
 
     /// <summary>"attached", "by hand", or null for a led project.</summary>
     public string? OriginChip { get; private set => Set(ref field, value); }
@@ -192,7 +192,7 @@ internal sealed partial class ProjectCardViewModel : ObservableObject
 
     private string Spoken()
     {
-        var parts = new List<string> { Card.Name, StateWord };
+        var parts = new List<string> { Name, StateWord };
         if (HealthWord is not null)
         {
             parts.Add(HealthWord);

@@ -133,7 +133,7 @@ internal sealed partial class ProjectCardViewModel
 
     private string SpokenRow()
     {
-        var parts = new List<string> { Card.Name };   // no origin: the frames draw none on a row
+        var parts = new List<string> { Name };   // no origin: the frames draw none on a row
 
         if (!FactsMissing)
         {
