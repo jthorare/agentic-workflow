@@ -12,6 +12,9 @@ public sealed class BoardEventCatalogTests
         "board.card.updated", "board.card.linked", "board.card.link.conflicted", "board.card.reopened",
     ];
 
+    // the four writes that bump a card's version share one key per version, so two of them at one version can't both be recorded (boards spec REQ-9)
+    private static readonly string[] _versioned = ["board.card.moved", "board.card.pr.bound", "board.card.flags.set", "board.card.reopened"];
+
     /// <summary>The sixteen type names.</summary>
     public static TheoryData<string> Types => [.. _types];
 
@@ -24,7 +27,7 @@ public sealed class BoardEventCatalogTests
         Assert.True(entry.Public);   // the public form carries the board and card ids; titles, paths and branches stay in the ledger
         Assert.Equal(typeof(BoardEventPublic), entry.PublicPayload);
         Assert.Equal([ApiViews.Boards], entry.Invalidates);
-        Assert.StartsWith(type + ":", entry.KeyShape, StringComparison.Ordinal);
+        Assert.StartsWith(_versioned.Contains(type, StringComparer.Ordinal) ? "board.card:<card>:v" : type + ":", entry.KeyShape, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
