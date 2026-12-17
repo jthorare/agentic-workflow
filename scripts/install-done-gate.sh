@@ -16,19 +16,18 @@ export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
+aw_hooks_init "$AW_PROVIDER"
+STOP_EVENT=Stop; [ "$AW_PROVIDER" = "cursor" ] && STOP_EVENT=stop
+extra=""
+if [ "$AW_PROVIDER" = claude ]; then extra=", done-gate-annotate (PostToolUse/Agent)"; fi
 if [ "${AW_DRY_RUN:-0}" = 1 ]; then
   action=install
   if [ "${1:-}" = --uninstall ]; then action=remove; fi
-  echo "  [dry-run] would $action done-gate for $AW_PROVIDER"
+  echo "  [dry-run] would $action done-gate ($STOP_EVENT)$extra for $AW_PROVIDER in $AW_HOOKS_CONFIG"
   exit 0
 fi
 
-# Codex / Cursor / Antigravity: done-gate on Stop / stop through the provider adapter (agy's Stop event: continuationActive
-# becomes stop_hook_active, and done-gate falls back to last_assistant_message when there's no transcript).
-# done-gate-annotate has no equivalent (see config/hooks/adapters/README.md).
 if [ "$AW_PROVIDER" != "claude" ]; then
-  aw_hooks_init "$AW_PROVIDER"
-  STOP_EVENT=Stop; [ "$AW_PROVIDER" = "cursor" ] && STOP_EVENT=stop
   if [ "${1:-}" = "--uninstall" ]; then
     aw_hook_unset "$STOP_EVENT" aw:done-gate
     echo "  done-gate: hook entry removed from $AW_HOOKS_CONFIG"
