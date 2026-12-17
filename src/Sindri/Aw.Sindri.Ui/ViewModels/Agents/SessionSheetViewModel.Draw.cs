@@ -114,14 +114,14 @@ internal sealed partial class SessionSheetViewModel
         return string.Join(" · ", words);
     }
 
+    private Func<CancellationToken, Task<Result<CommandAcceptedView>>>? FocusSender(string reference) =>
+        _catalog?.IsReady("FocusSession") == true && _sendFocus is { } sender && HostCanFocus && reference.Length > 0
+            ? token => sender(reference, token) : null;
+
     // Focus is the catalog's control, drawn pending until the send exists (U11a-f): a ready row with no sender reads as pending too, so the sheet never shows a dead button.
     private void DrawFocus()
     {
-        var reference = Ref;
-        Func<CancellationToken, Task<Result<CommandAcceptedView>>>? send =
-            _catalog?.IsReady("FocusSession") == true && _sendFocus is { } sender && HostCanFocus && reference.Length > 0
-                ? token => sender(reference, token) : null;
-        Focus = _catalog?.On("FocusSession", reference, send);
+        Focus = _catalog?.On("FocusSession", Ref, FocusSender(Ref));
         OnChanged(nameof(IsFocusEnabled));
         if (Focus is not { } focus)
         {
