@@ -127,6 +127,21 @@ One node run is one skill block's session (`skills/<name>/block.yaml`), launched
 
 **Run.** `GraphWorkflow` and `GraphIterationWorkflow` hand a `run_skill` node to `GraphAgentLoop.RunSkill` behind `Workflow.Patched("graph-run-skill-1")`; the marker is asked only when such a node is about to run, so a history from before it replays its old path. The `LaunchSkillNode` activity (`SkillNodeLaunching`) reads the node, fences each text input that read a reference (`FencedPrompt.Render` with the model port's fence) and marks it file-only (`SkillLaunch.FileOnly`, so `SkillSeed` names `$AW_SINDRI_RUN_DIR/<key>.json` and never the text), places the session as `run_agent` does and builds the request with `RunSkillLaunches.RequestFor`: turn markers on, every input a `<key>.json` fact, and the `github` host group and the push credential only when the block pushes and its push is approved (not built yet, so never today). The `WatchSkillNode` activity (`SkillNodeWatching`) reads the result file at each settled turn end through `SkillResultReader`, records `launch.owner-waiting` with the question redacted, and marks the launch `<id>.owner-waiting` so `IdleSessions` leaves a waiting session alone; the node's timeout still runs. A finished result closes the run and leaves by `out` and the outcome; a block-author bug or an end with no result fails the node. A test run without `--with-agents` gets a stand-in (`would have: run skill ...`) and starts nothing. A `run_skill` node's tokens count toward the run's budget (#5029). Over budget, the node fails `SND-GRAPH-135` and starts no session, behind `Workflow.Patched("graph-run-skill-budget-1")`.
 
+## The `linear_move_state` block (#4917)
+
+The page is [`linear_move_state`](../workflows/blocks/linear_move_state.md). `LinearMoveStateBlock` (Core) asks `ILinearStatePort`. `ScopedLinearStatePort` opens a scope per move, and `LinearStateMover` (Features) makes it.
+
+1. It reads the run and its card (`CardBoundRun.CardOf`). A run bound to no card is refused: with no card there is no hands-off flag to check.
+2. It runs the rest inside `ICardAutomationGate.Automated`, so the [hands-off](sindri.md#hands-off) check and the write are one step under the card's lock. Hands-off waits for a move in flight. No step under the lock takes it again, and hands-off only requests a run's cancel, so the two can't wait on each other.
+3. It reads Sindri's stored issue and the team's stored states. A Linear card's uuid must be the stored issue's.
+4. It calls `ChangeLinearIssueService`, the handler of `POST /sindri/linear/issues/{key}/change`, as `service:workflow`. That handler checks the write grant, reads Linear live, refuses a changed `opened` value and records `linear.issue.changed`.
+
+**Opened value.** A first attempt sends the state in Sindri's stored issue. A re-run sends the `seenStateId` that the newest earlier attempt stored (`LinearSeenStates` follows the trigger's `of`, at most 50 runs back). A failed step leaves the field through `BlockContext.LeaveFailureOutput`. An attempt that the process lost before it stored its row left nothing, so its re-run uses the stored issue again.
+
+**No client id.** A `LinearClientId` makes a create or a comment safe to send twice. A state change takes none: the handler compares values, and an issue already in the state gets no write.
+
+**Permissions.** The step writes as the workflow, so `RunSkillStartGuard` refuses a session or service that starts a revision that isn't active. `GraphFence.LinearState` is the test version.
+
 ## Flow blocks (agent-first PR 9, part C)
 
 Five more blocks, each with an example spec page under `docs/workflows/blocks/`: [`only_new`](../workflows/blocks/only_new.md), [`create_item`](../workflows/blocks/create_item.md), [`run_workflow`](../workflows/blocks/run_workflow.md), the [`workflow_call`](../workflows/blocks/workflow_call.md) trigger and [`http`](../workflows/blocks/http.md). Registered by `GraphBlockRegistry.FlowBlocks`.
