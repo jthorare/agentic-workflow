@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Aw.Context.Testing.Linear;
 using Aw.Sindri.Tests.ApiGoldens;
+using Aw.Sindri.Tests.Callers;
 
 namespace Aw.Sindri.Tests.LinearWrites;
 

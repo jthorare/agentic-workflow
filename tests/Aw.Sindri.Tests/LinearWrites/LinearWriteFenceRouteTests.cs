@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Tests.ApiGoldens;
+using Aw.Sindri.Tests.Callers;
 
 namespace Aw.Sindri.Tests.LinearWrites;
 
@@ -17,15 +18,15 @@ public sealed class LinearWriteFenceRouteTests
     {
         var ct = TestContext.Current.CancellationToken;
 
-        var session = await Answer(slug, "session", ct);
-        var owner = await Answer(slug, "applied", ct);
+        var (sessionStatus, sessionBody) = await Answer(slug, "session", ct);
+        var (ownerStatus, ownerBody) = await Answer(slug, "applied", ct);
 
-        Assert.Equal((status, status), (session.Status, owner.Status));
+        Assert.Equal((status, status), (sessionStatus, ownerStatus));
         foreach (var path in paths.Split(','))
         {
-            var plain = Text(owner.Body, path);
+            var plain = Text(ownerBody, path);
             Assert.DoesNotContain("<untrusted", plain, StringComparison.Ordinal);
-            Assert.Equal($"{Fence}{plain}</untrusted>", Text(session.Body, path));
+            Assert.Equal($"{Fence}{plain}</untrusted>", Text(sessionBody, path));
         }
     }
 

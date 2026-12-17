@@ -87,7 +87,7 @@ public sealed class LinearProjectWritesTests
         var call = Assert.Single(_writes.Calls);
         Assert.Equal(ClientId, call.ClientId?.Value);
         Expect.Sequence(["t-eng", "t-ops"], call.Draft!.TeamIds.Select(static t => t.Value));
-        Assert.Equal(("Billing", "One path", Sam, (DateOnly?)new DateOnly(2026, 1, 12), (DateOnly?)null), (call.Draft.Name, call.Draft.Description, call.Draft.LeadId?.Value, call.Draft.StartDate, call.Draft.TargetDate));
+        Assert.Equal(("Billing", "One path", Sam, new DateOnly(2026, 1, 12), null), (call.Draft.Name, call.Draft.Description, call.Draft.LeadId?.Value, call.Draft.StartDate, call.Draft.TargetDate));
         Assert.Equal(("applied", "linear:project/" + ClientId, false), (result.Value.Outcome, result.Value.Project.Project, result.Value.Slow));
         Assert.Equal(new LinearProjectWrite("linear.project.created", "linear:project/" + ClientId, ClientId, Fields: null), Assert.Single(_recorder.Projects));
     }
@@ -146,7 +146,7 @@ public sealed class LinearProjectWritesTests
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         var change = Assert.Single(_writes.Calls, static c => c.Method == "ChangeProject").Change!;
         Assert.Equal((false, true, true, false, true), (change.Name.IsSet, change.Description.IsSet, change.LeadId.IsSet, change.StartDate.IsSet, change.TargetDate.IsSet));
-        Assert.Equal(((string?)null, Sam, (DateOnly?)null), (change.Description.Value, change.LeadId.Value?.Value, change.TargetDate.Value));
+        Assert.Equal((null, Sam, null), (change.Description.Value, change.LeadId.Value?.Value, change.TargetDate.Value));
         Assert.Equal(("Sync worker", Sam, false), (result.Value.Applied!.Project.Name, result.Value.Applied.Project.LeadId, result.Value.Applied.AlreadyApplied));
         Assert.Equal(new LinearProjectWrite("linear.project.changed", "linear:project/" + ProjectId, ClientId: null, "description,lead,targetDate"), Assert.Single(_recorder.Projects));
     }
@@ -226,7 +226,7 @@ public sealed class LinearProjectWritesTests
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         var sent = Assert.Single(_writes.Calls);   // a Linear id costs no read of its own: Context reads the project itself
         Assert.Equal(("PostProjectUpdate", "offTrack", ClientId), (sent.Method, sent.Update!.Health, sent.Update.ClientId.Value));
-        Assert.Equal(("linear:project/" + ProjectId, ClientId, "offTrack", (string?)null), (result.Value.Project, result.Value.Update.Id, result.Value.Update.Health, result.Value.Warning));
+        Assert.Equal(("linear:project/" + ProjectId, ClientId, "offTrack", null), (result.Value.Project, result.Value.Update.Id, result.Value.Update.Health, result.Value.Warning));
         Assert.Equal(new LinearProjectWrite("linear.project.update.posted", "linear:project/" + ProjectId, ClientId, Fields: null), Assert.Single(_recorder.Projects));
     }
 
@@ -243,7 +243,7 @@ public sealed class LinearProjectWritesTests
 
         Assert.Equal(("SND-LINEAR-013", true), (late.Value.Warning, late.Value.Slow));
         Assert.Equal("SND-LINEAR-011", unknown.Error.Code);
-        Assert.Single(_recorder.Projects);
+        _ = Assert.Single(_recorder.Projects);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Core.Control;
@@ -64,7 +65,7 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
         _ = await Run(api, "create", "Billing", "--team", "ENG");
 
         Assert.True(Guid.TryParseExact(first, "D", out _));
-        Assert.NotEqual(first, Text(Body(api), "clientId"));
+        Assert.NotEqual(first, Text(Body(api), "clientId"), StringComparer.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -120,7 +121,7 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
     [InlineData("SND-LINEAR-011", HttpStatusCode.GatewayTimeout)]
     public async Task A_refusal_goes_to_stderr_with_exit_2(string code, HttpStatusCode status)
     {
-        var api = new RoutedApi().OnPostRaw(Projects, status, $$"""{"type":"about:blank","title":"{{code}}","status":{{(int)status}},"detail":"no (fix: read this)"}""");
+        var api = new RoutedApi().OnPostRaw(Projects, status, $$"""{"type":"about:blank","title":"{{code}}","status":{{((int)status).ToString(CultureInfo.InvariantCulture)}},"detail":"no (fix: read this)"}""");
 
         Assert.Equal((2, string.Empty), (await Run(api, "create", "Billing", "--team", "ENG"), Out));
         Assert.StartsWith(code + " ", _error.ToString(), StringComparison.Ordinal);
