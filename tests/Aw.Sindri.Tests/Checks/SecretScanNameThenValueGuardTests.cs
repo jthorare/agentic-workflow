@@ -100,7 +100,7 @@ public sealed class SecretScanNameThenValueGuardTests
     [Fact]
     public void Lines_of_a_binary_file_are_not_joined()
     {
-        var found = SecretScan.Findings(Rule, MadeUpKey.Added("blob.bin", 1, ["\0\u0001", _name, MadeUp]), _finder);
+        var found = SecretScan.Findings(Rule, [.. MadeUpKey.Added("blob.bin", 1, ["\0\u0001", _name, MadeUp]).Select(static l => l with { InBinaryFile = true })], _finder);
 
         Assert.Empty(found);
     }
