@@ -35,6 +35,14 @@ public static class ProjectCoverage
         }
 
         var judged = entries.Where(static e => e.Origin != ProofOrigin.AssignedSibling).Select(e => Proof(request, brief, requirement, e)).ToList();
+
+        // Any failing proof at this head (or a merged sibling's) holds, even beside a passing one: no "latest wins", since a
+        // proof entry carries no time to order by. A failure at another head is only stale and doesn't hold.
+        if (judged.FirstOrDefault(static p => string.Equals(p.ReasonCode, "PROOF-FAILED", StringComparison.Ordinal)) is { } failed)
+        {
+            return failed;
+        }
+
         if (judged.FirstOrDefault(static p => p.State == RequirementState.Verified) is { } verified)
         {
             return verified;
