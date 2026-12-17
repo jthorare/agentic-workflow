@@ -68,6 +68,9 @@ internal sealed partial class LinearWorkView : UserControl
         }
     }
 
+    // The fold button flips itself on a click and the view model flips with it, so the two always agree.
+    private void OnToggleStrip(object? sender, RoutedEventArgs e) => _ = Work?.ToggleStrip();
+
     private void OnMarkAllSeen(object? sender, RoutedEventArgs e) => _ = Work?.MarkAllSeen();
 
     private void OnReconnect(object? sender, RoutedEventArgs e) => Work?.Reconnect();

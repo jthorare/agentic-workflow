@@ -31,7 +31,7 @@ design.
 | `advance investigate --evidence <handoff.md>` | intake → investigate | Snapshots the `/rootCause` handoff: status `diagnosed`, a `## Root Cause` section, and a `confirmed` hypothesis or at least two hypotheses not ruled out (without a confirmed one the first attempt must be mode B) |
 | `run-test --check <file> [--cwd <dir>] -- <command…>` | any | Runs the test command on a clean tree and registers a run record (with the commit and the working directory) |
 | `run-ui --check <script.json> [--cwd <dir>]` | any | Runs the ui-evidence script on a clean tree and registers a run record |
-| `advance reproduce --evidence <run> --check <file> [--cwd <dir>]` | investigate → reproduce | Freezes the check and the failing baseline |
+| `advance reproduce --evidence <run> --check <file> [--cwd <dir>] [--red-base <rev>]` | investigate → reproduce | Freezes the check and the failing baseline; `--red-base` names the commit the red was cut from when its branch is stacked on another PR branch |
 | `start-attempt --mode <A\|B\|C> [--abandon-judge] [--abandon-unrun]` | reproduce, evaluate (fix with `--abandon-unrun`) → fix | Opens the next attempt (at most 5); `--abandon-judge` leaves behind a candidate whose judge question was asked twice without an answer, once no judge process is running; `--abandon-unrun` leaves behind a candidate of this attempt that has no recorded run (`record-run` refused it, so the phase never left fix), recorded in the history with the candidate ids |
 | `record-candidate --branch <b> [--cwd <dir>] [--hypothesis <n>] [--allow-test-changes [--reason <why>]]` | fix, evaluate | Records the worktree's commit as the next candidate (`c1`, `c2`, …) |
 | `record-run <candidate> --evidence <run>` | fix, evaluate → evaluate | Records the frozen check's run against the candidate |
@@ -127,12 +127,22 @@ history `command` (`advance report c1 --sweep <path>`), and the history `evidenc
   baseline plus what main added by a merge, as `record-candidate` and the judge diff use). A shared project file that main
   changes is no weakening of the check; the history step says so (`record-run c1; the check file … changed on main …`). A
   change the fix made, or one that can't be told from the fix's (no main ref, a merge conflict), is still AW-BUGFIX-008.
-- **The judge's diff.** It is the candidate's change from the net base, so what a main merge brought in stays out. It starts with the red commit's own change (what the baseline holds past main: the check and its wiring), whatever the ticket source. For a
+- **The judge's diff.** It is the candidate's change from the net base, so what a main merge brought in stays out. It starts with the red's own change, the check and its wiring, whatever the ticket source.
+  Without `--red-base` that is what the baseline holds past main. With it, the red starts at the named commit plus what main added to the
+  red by a merge, so neither the parent branch's files nor main's are in it (see "The red base"). For a
   `github` ticket (`id` is the issue number: `#1189`, `1189`, `owner/repo#1189` or the issue URL) it also starts with the diffs
   of main's own commits, from the baseline up to the net base, whose message says `Part of #N` or `Fixes #N` for that number
   (not `#N0`): a fix that main already had through a merged "Part of" PR is still the fix. Any other ticket gets the red commit's change and the net-base
   diff. The input also carries `checkSource`, the frozen check's own file as committed at the candidate's commit, so a
   candidate whose red commit already holds the test isn't judged "proofs missing". For a `.csproj` check (`dotnet test --project X.csproj`), `checkSource` is the test class files `--filter-class` and `--filter-method` name (the part after the last `.`, so `*.BugTests` names `BugTests`; for a method, its class; a name still holding a wildcard is skipped), found by `git grep` for the file under the project's directory that declares the class, record, struct or interface, and read at the baseline commit, each under a `// path` header, capped like the diff. `baselineFailure` holds the failure lines (`fail`, `error`, `exception`, `assert`, `expected`, `not ok`, `panic`) of the baseline run's log, capped at 8000 characters; absent when there are none.
+- **The red base.** A red on a branch stacked on another PR branch passes `advance reproduce --red-base <rev>`. The helper can't guess
+  that commit from the branches: a backup of the red looks the same as a parent branch. It resolves the revision in `--cwd` once and
+  stores the commit, so a later commit on the parent branch changes nothing. The commit must be below the baseline. An unknown revision,
+  the baseline itself, or a commit the baseline doesn't hold is refused with AW-BUGFIX-025, and the phase stays `investigate`. When the
+  parent branch already moved on, the message gives the last commit both hold, ready to type. The helper doesn't take that commit by
+  itself, because a wrong branch shares a commit with the red too. Without the option a stacked red starts at main, and the judge sees
+  the whole stack. When the red merged main and resolved a conflict by hand, its diff shows the resolved files from git's conflict
+  marks; main's other files stay out.
 - **A clean tree.** `run-test`, `run-ui`, `record-candidate` and `record-run` refuse a work tree with an uncommitted
   change, or with an untracked file (not ignored) that no registered run left behind: a new fixture or a module that
   shadows another could change what the check does while the commit stays the same. Each test run record keeps the
@@ -233,6 +243,7 @@ Everything else is one line on stderr ending with the catalogue code, and nothin
 | AW-BUGFIX-022 | unavailable | A state, run or log file can't be written or read |
 | AW-BUGFIX-023 | unavailable | The bug fix's `digest.key` is missing or malformed, so environment digests can't be made or compared |
 | AW-BUGFIX-024 | conflict | `advance report --candidate` has no usable sweep: no `--sweep` file, a "Where else we checked" table without a separator row or with a row that has no valid status, a missing or unreadable Prevention decision, or an empty table under a `new mechanism` decision |
+| AW-BUGFIX-025 | conflict | `--red-base` names no commit, the baseline itself, or a commit the baseline doesn't hold (the parent branch moved on: the message names the commit to type) |
 
 ## Files
 
@@ -245,7 +256,7 @@ Everything lives under the `--state` directory; nothing reads state a TypeScript
   records are only comparable under the key they were made with.
 - `state.json`: the state (`schemaVersion` 1), written to a temporary file and renamed, under `state.lock`. Fields: `ticket`, `phase`,
   `status`, `attempt`, `mode`, `investigation` (`handoff`, `rootCause`, `hypotheses`), `check` (`kind` test or ui,
-  `path`, `sha256`, `command`, `directory`, `programSha256`, `environment` (digests), `commandFiles`), `baseline` (`evidence`, `commit`), `candidates` (`id`, `attempt`, `mode`, `branch`,
+  `path`, `sha256`, `command`, `directory`, `programSha256`, `environment` (digests), `commandFiles`), `baseline` (`evidence`, `commit`, `redBase`: the commit `--red-base` named, null without it; absent in a state file written before the option, read as not given), `candidates` (`id`, `attempt`, `mode`, `branch`,
   `worktree`, `commit`, `hypothesis`, `changedFiles`, `run`, `verdict` (`decision`, `decisionId`, `reasonCode`, `inputSha256`, `reasons`: judge's reasons; absent in a state file written before they were kept, read as not recorded), `judgeAsked`), `runs` (`evidence`, `sha256`), `resolvedBy`,
   `history`.
 - `runs/<stamp>-<test|ui>-<n>.json`: a run record (`kind`, `outcome` passed, failed or broken, `commit`, `directory`,

@@ -7,7 +7,10 @@ using Aw.Kernel;
 
 namespace Aw.Connectors.Infrastructure.GitHub;
 
-/// <summary>The transport of <see cref="GitHubClient"/>: one GET, its status mapped to a value or an error, the rate limit, the body parsed.</summary>
+/// <summary>
+/// The transport of <see cref="GitHubClient"/>: one GET, its status mapped to a value or an error, the rate limit, the body parsed. A 403 is one of four things:
+/// a rate limit by header, the organization's SSO (an X-GitHub-SSO header, AW-CONNECTORS-010), a secondary rate limit named only in the body, or a token that may not read (AW-CONNECTORS-007).
+/// </summary>
 internal sealed partial class GitHubClient
 {
     private async ValueTask<Result<Step>> Fetch(Uri url, CancellationToken cancellationToken)
@@ -54,6 +57,21 @@ internal sealed partial class GitHubClient
             return new Step(Body: null, Next: null, RateLimitedUntil: RateLimitReset(response));
         }
 
+        if (status == 403)
+        {
+            // why (#5150): two 403s are not a token that may not read, and a new sign-in fixes neither
+            if (GitHubWire.Header(response, SsoHeader) is not null)
+            {
+                return ConnectorsErrors.SsoRequired.With("GitHub refused the request: the organization needs this token authorized for SSO. Authorize the token for the organization in GitHub's token settings; signing in again does not fix it.");
+            }
+
+            // why: no retry-after reaches here (IsRateLimit took it), and x-ratelimit-reset with requests left is the hourly limit's reset, not this wait
+            if (await NamesSecondaryRateLimit(response, cancellationToken).ConfigureAwait(false))
+            {
+                return new Step(Body: null, Next: null, RateLimitedUntil: _clock.GetUtcNow().AddSeconds(DefaultWaitSeconds));
+            }
+        }
+
         return status switch
         {
             401 => ConnectorsErrors.Unauthorized.With("GitHub rejected the token; check context.sources.github.token (a read-only token with Issues, Pull requests and Metadata read)."),
@@ -86,6 +104,40 @@ internal sealed partial class GitHubClient
     private static bool IsRateLimit(HttpResponseMessage response)
         => response.StatusCode == HttpStatusCode.TooManyRequests
             || (response.StatusCode == HttpStatusCode.Forbidden && (GitHubWire.Header(response, "x-ratelimit-remaining") == "0" || GitHubWire.Header(response, "retry-after") is not null));
+
+    // GitHub names a secondary rate limit in the error message and may send no rate-limit header at all (then the wait is a minute).
+    // At most MaxForbiddenBodyBytes are parsed; a longer or unreadable body is not a rate limit. The text goes nowhere but this test.
+    private static async ValueTask<bool> NamesSecondaryRateLimit(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[MaxForbiddenBodyBytes + 1];
+        var read = 0;
+        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            int got;
+            while (read < buffer.Length && (got = await stream.ReadAsync(buffer.AsMemory(read), cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                read += got;
+            }
+        }
+
+        if (read is 0 or > MaxForbiddenBodyBytes)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(buffer.AsMemory(0, read));
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String
+                && message.GetString() is { } text && text.Contains(SecondaryRateLimitWords, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)   // GetString throws the second on text that is not valid Unicode
+        {
+            return false;
+        }
+    }
 
     private DateTimeOffset RateLimitReset(HttpResponseMessage response)
     {
