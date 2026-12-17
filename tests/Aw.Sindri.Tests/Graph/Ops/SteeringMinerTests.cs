@@ -141,14 +141,41 @@ public sealed class SteeringMinerTests : IClassFixture<RoslynWarmup>
     }
 
     [Fact]
-    public void Keep_stays_valid_json_when_shape_gives_only_refs_and_counts_no_cut()
+    public void Keep_stays_valid_json_when_shape_gives_only_refs_and_marks_the_cut_unknown()
     {
         var kept = Run("keep", Scope(
             ("shape", new JsonObject { ["result"] = new JsonObject { ["refs"] = new JsonArray(Ref(1)) } }),
             ("label", new JsonObject { ["labels"] = new JsonArray(Row(Ref(1), "restate", "repeated the ask")) })))!;
 
-        Assert.Equal(0, kept["cut"]!.GetValue<int>());
+        Assert.True(kept.AsObject().ContainsKey("cut"));
+        Assert.Null(kept["cut"]);   // why: nobody knows how many turns shape cut, so it is not 0
         _ = Assert.Single(Corrections(kept));
+    }
+
+    [Fact]
+    public void Keep_marks_a_junk_cut_count_unknown()
+    {
+        var kept = Run("keep", Scope(
+            ("shape", new JsonObject { ["result"] = new JsonObject { ["refs"] = new JsonArray(Ref(1)), ["dropped"] = "many" } }),
+            ("label", new JsonObject { ["labels"] = new JsonArray(Row(Ref(1), "restate", "repeated the ask")) })))!;
+
+        Assert.Null(kept["cut"]);
+    }
+
+    [Fact]
+    public void A_batch_with_no_cut_count_never_reports_complete_coverage()
+    {
+        var known = Batch(3);
+        known["cut"] = 0;
+        var unknown = Batch(3);
+
+        var whole = Rank([known]);
+        var unsure = Rank([known, unknown]);
+
+        Assert.True(whole["coverage"]!["complete"]!.GetValue<bool>());
+        Assert.Equal((false, 1), (unsure["coverage"]!["complete"]!.GetValue<bool>(), unsure["coverage"]!["cutUnknown"]!.GetValue<int>()));
+        Assert.Contains("1 batch with unknown cut.", unsure["summary"]!.GetValue<string>(), StringComparison.Ordinal);   // why: the owner sees why coverage is incomplete
+        Assert.DoesNotContain("unknown cut", whole["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
