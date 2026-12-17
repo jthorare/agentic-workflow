@@ -95,10 +95,10 @@ for o in s10 s60; do
     want "shared line, no --run, open $o, saved $saved" "$(fid id a.sh x --line 23 $saved --addressed s23)" "$o"
   done
 done
-# A second finding up to 3 lines above must not take the open entry first: that left the finding on the line with the
-# addressed id, and hid it.
-want "shared line, vote, a finding 2 lines above too, run 17 19" "$(vote "s55=x@19 s48=x@19 s52=x@9 --addressed s48" "17 19")" "17:a-x 19:s55"
-want "shared line, vote, a finding 1 line above too, run 14 15" "$(vote "s12=x@15 s15=x@15 s35=x@2 --addressed s12 s35" "14 15")" "14:a-x 15:s15"
+# A second finding up to 3 lines above takes the open entry in the vote. The finding on the line then gets a new id and
+# is posted. It had the addressed id, and that hid it.
+want "shared line, vote, a finding 2 lines above too, run 17 19" "$(vote "s55=x@19 s48=x@19 s52=x@9 --addressed s48" "17 19")" "17:s55 19:a-x"
+want "shared line, vote, a finding 1 line above too, run 14 15" "$(vote "s12=x@15 s15=x@15 s35=x@2 --addressed s12 s35" "14 15")" "14:s15 15:a-x"
 # The closed id stays away from a shared line also when the open entry went to another finding.
 want "shared line, no --run, open s55 already went to 17, finding at 19" "$(fid id a.sh x --line 19 s55=x@19 s48=x@19 --addressed s48 --seen s55@17)" "a-x"
 want "shared line, diff path, open s55 already went to 17, finding at 19" \
