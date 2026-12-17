@@ -90,14 +90,27 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WfRerunRefused(Error error) => "Couldn't re-run from this step. " + InstanceRefused(error);
 
-    /// <summary>The line under a re-run's header: which run it re-ran and from which step. The run's own number opens that run.</summary>
-    /// <param name="number">The source run's number ("3" of "check@1:3").</param>
+    /// <summary>The line under a re-run's header: which run it re-ran and from which step. The run's own name opens that run.</summary>
+    /// <param name="runId">The source run's id.</param>
     /// <param name="step">The step's title.</param>
     /// <returns>The words.</returns>
-    internal static string WfRerunOf(string number, string step) => "Re-run of run #" + number + " from " + step;
+    internal static string WfRerunOf(string runId, string step) => "Re-run of " + WfRunName(runId) + " from " + step;
 
     /// <summary>The chip of a step a re-run took from its source run instead of running it again (#4785); pressing it opens that run.</summary>
-    /// <param name="number">The source run's number ("3" of "check@1:3").</param>
+    /// <param name="runId">The source run's id.</param>
     /// <returns>The words.</returns>
-    internal static string WfReusedFrom(string number) => "Reused from run #" + number;
+    internal static string WfReusedFrom(string runId) => "Reused from " + WfRunName(runId);
+
+    // why: Sindri numbers test runs from 1,000,000,000 to 1,999,999,999 (WorkflowRunNumbers.TestFirst and TestLast), above every live number; the app has no reference to that class
+    private const int FirstTestRun = 1_000_000_000;
+    private const int LastTestRun = 1_999_999_999;
+
+    // "run #3" of "check@1:3"; a test run reads by its place in the test numbers, "test run #1" of "check@1:1000000000" (#5360).
+    private static string WfRunName(string runId)
+    {
+        var number = runId[(runId.LastIndexOf(':') + 1)..];
+        return int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var occurrence) && occurrence is >= FirstTestRun and <= LastTestRun
+            ? string.Create(CultureInfo.InvariantCulture, $"test run #{occurrence - FirstTestRun + 1}")
+            : "run #" + number;
+    }
 }

@@ -36,7 +36,7 @@ internal sealed class NodeRunViewModel : ObservableObject
     /// <summary>The source run's id when the chip says "Reused from run #N", else empty; pressing the chip opens that run.</summary>
     public string ReusedFromId { get; private set; } = string.Empty;
 
-    /// <summary>"Reused from run #N" on a restored step, else empty.</summary>
+    /// <summary>"Reused from run #N", or "Reused from test run #N", on a restored step, else empty.</summary>
     public string ReusedText { get; private set; } = string.Empty;
 
     /// <summary>True when the reused chip shows in place of the status chip.</summary>

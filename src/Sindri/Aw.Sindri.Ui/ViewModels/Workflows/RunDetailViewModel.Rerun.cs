@@ -31,7 +31,7 @@ internal sealed partial class RunDetailViewModel
     /// <summary>The id of the run this one re-ran, or empty when it is no re-run; the line under the header opens it.</summary>
     public string RerunOfId { get; private set { Set(ref field, value); OnChanged(nameof(HasRerunOf)); } } = string.Empty;
 
-    /// <summary>"Re-run of run #3 from Check"; empty when this run is no re-run.</summary>
+    /// <summary>"Re-run of run #3 from Check", or "Re-run of test run #1 from Check"; empty when this run is no re-run.</summary>
     public string RerunOfText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True when the run is a re-run: the line shows.</summary>
@@ -203,10 +203,8 @@ internal sealed partial class RunDetailViewModel
 
         var node = trigger.TryGetProperty("fromNode", out var from) && from.ValueKind == JsonValueKind.String ? from.GetString() ?? string.Empty : string.Empty;
         RerunOfId = source;
-        RerunOfText = Labels.WfRerunOf(RunNumber(source), TitleOf(node));
+        RerunOfText = Labels.WfRerunOf(source, TitleOf(node));
     }
-
-    private static string RunNumber(string runId) => runId[(runId.LastIndexOf(':') + 1)..];
 
     // A step the re-run copied from its source run says so on its chip, and the chip opens that run (#4785).
     private void MarkReused()
@@ -218,7 +216,7 @@ internal sealed partial class RunDetailViewModel
 
         foreach (var row in Groups.SelectMany(static g => g.Runs).Where(static r => r.Restored))
         {
-            row.ShowReused(RerunOfId, Labels.WfReusedFrom(RunNumber(RerunOfId)));
+            row.ShowReused(RerunOfId, Labels.WfReusedFrom(RerunOfId));
         }
     }
 
