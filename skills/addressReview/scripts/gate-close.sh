@@ -35,7 +35,8 @@
 # and names nothing a reader can check: a `path/file.ext:LINE`, a commit sha, or a command. Any text in backticks is
 # a command; `git log`, `rg`, `EXPLAIN QUERY PLAN` and the like also count without them.
 # "the follow-up PR #5179 already merged the index; EXPLAIN QUERY PLAN shows SEARCH" is a reason.
-# A promise to watch ("we will monitor src/db.js:41") needs a sha or a command: the file alone doesn't back it.
+# A promise to watch ("we will monitor src/db.js:41") needs a sha or a command: the file alone doesn't back it,
+# also when it comes first. Code that says "we will watch" goes in backticks.
 # A reason wrongly refused keeps the item open on every run, so a doubtful one closes: "fix src/db.js:41 in a
 # follow-up" closes here, and the reply on the PR shows it.
 #
@@ -135,10 +136,8 @@ names_proof() {
 }
 # 0 when the reason names a file and line. The name holds a dot or a slash, so "at 12:30" is not one.
 names_line() { printf '%s\n' "$1" | grep -Eiq '[a-z0-9_-][./][a-z0-9_./-]+:[0-9]+'; }
-# 0 when the author promises to watch the path instead of proving it. A reason that opens with `path/file.ext:LINE:` tells
-# what that line does ("src/Watch.cs:30: we will watch for changes via inotify").
+# 0 when the author promises to watch the path instead of proving it.
 promises() {
-  printf '%s\n' "$1" | sed -n 1p | grep -Eiq '^ *`?[a-z0-9_-][a-z0-9_./-]*[./][a-z0-9_./-]+:[0-9]+`?: ' && return 1
   printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' |
     grep -Eq "(^ *|(^|[^a-z])(we|i) |(^|[^a-z])(we|i)')(will|ll) (monitor|watch)([^a-z]|\$)"
 }
@@ -157,7 +156,7 @@ if [ "$status" = rejected ] || [ "$status" = n/a ]; then
   if blank "$reason"; then stay_open "$status needs a reason a reader can check"; fi
   if defers "$reason" && ! backed "$reason"; then
     if names_line "$reason"; then
-      stay_open 'the reason promises to watch, and a file and line do not back that: name a sha of 7 or more hex characters, or the command in backticks'
+      stay_open 'the reason promises to watch, and a file and line do not back that: name a sha of 7 or more hex characters, or put the command or the quoted code in backticks'
     fi
     stay_open 'the reason defers the work: name a `path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks'
   fi
