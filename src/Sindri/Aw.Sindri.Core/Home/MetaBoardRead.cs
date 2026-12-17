@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Core.Home;
 
 /// <summary>What Boards reads of one aw-meta team (D12): the owner's open questions, the lane mail not yet settled and the newest events.</summary>
-/// <param name="Team">The team read, or null for the legacy flat layout ($AW_STATE_DIR/meta/meta.db).</param>
+/// <param name="Team">The team read: the one asked for, or the one aw-meta selected when none was. Null when nothing was read, or aw-meta did not say which team it selected.</param>
 /// <param name="Outcome">Where the read came from, or why it is empty.</param>
 /// <param name="OwnerQuestions">The open questions, oldest first.</param>
 /// <param name="LaneMail">The unsettled lane mail, oldest first. Empty when read through the program (aw-meta has no list command for it).</param>

@@ -27205,7 +27205,8 @@ const Aw.Sindri.Core.Home.HomeDecisionIdentity.RowPrefix = "need:" -> string!
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.RunNode(string! run, string! node, int? item = null) -> string!
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.Launch(string! launch) -> string!
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.PullRequest(string! repo, int number, string! blocker) -> string!
-static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaQuestion(string? team, int number) -> string!
+static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaQuestion(string! team, int number) -> string!
+static Aw.Sindri.Core.Home.HomeDecisionIdentity.MetaTeam(string! team) -> string!
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.Same(string! left, string! right) -> bool
 static Aw.Sindri.Core.Home.HomeDecisionIdentity.TryRowId(string! key, out Aw.Sindri.Core.Ids.HomeRowId id) -> bool
 Aw.Sindri.Core.Home.HomeSighting
@@ -27436,6 +27437,8 @@ static Aw.Sindri.Core.HomeReads.HomeServedRow.Of(Aw.Sindri.Core.Home.HomeRow! ro
 Aw.Sindri.Core.Home.HomeSourceState.NotSetUp = 3 -> Aw.Sindri.Core.Home.HomeSourceState
 Aw.Sindri.Core.Home.HomeSourceRead.NotSetUp.get -> bool
 Aw.Sindri.Core.Home.HomeSourceRead.NotSetUp.init -> void
+Aw.Sindri.Core.Home.HomeSourceRead.KeyPrefix.get -> string?
+Aw.Sindri.Core.Home.HomeSourceRead.KeyPrefix.init -> void
 static Aw.Sindri.Core.Home.HomeSourceResult.NotSetUp(string! name, string! reason) -> Aw.Sindri.Core.Home.HomeSourceResult!
 Aw.Sindri.Core.Home.MetaReadOutcome.NotSetUp = 4 -> Aw.Sindri.Core.Home.MetaReadOutcome
 Aw.Sindri.Core.Home.MetaTeamRead.NotSetUp.get -> bool
