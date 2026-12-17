@@ -1504,6 +1504,24 @@
       "confirm": null
     },
     {
+      "action": "RecordReviewReceipt",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/receipts",
+      "cli": "sindri review receipt write <pr>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RefreshContextMap",
       "class": "job",
       "allowedCallers": [
