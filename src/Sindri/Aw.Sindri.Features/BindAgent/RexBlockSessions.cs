@@ -31,13 +31,11 @@ internal sealed class RexBlockSessions(IFleetStates fleet, IProcessTable process
             return table.Error;
         }
 
-        var byPid = table.Value.ToDictionary(static p => p.Pid);
         var recorded = states.Value.Where(f => f.State != HookState.Ended && RecordsBlock(f, block)).ToList();
         // why: a file with no agent pid (the hook found no agent among its 8 ancestors) is NOT live here. Nothing tells it from a dead session's file, and counting it would bring back both failures:
         // a dead one blocks every bind in its block ("more than one") or takes the links itself. The cost is a refusal that says why, and the session can still bind once its hook records the pid.
-        var live = recorded.Where(f => f.AgentPid is { } pid && byPid.TryGetValue(pid, out var process) && SessionLiveness.Runs(f, process));
-        // why: one process can own several files. '/new' in Codex starts a session in the same process and nothing ends the old one's file, so only the newest file is the session the process runs now.
-        var mine = live.GroupBy(static f => (f.AgentPid, f.AgentStartTicks)).Select(static files => files.MaxBy(static f => f.At)!.Session).Distinct().ToList();
+        // why: one process can own several files ('/new' in Codex), so each process answers with the file of the session it runs now.
+        var mine = table.Value.Select(p => SessionLiveness.Current(recorded, p)).OfType<FleetStateFile>().Select(static f => f.Session).Distinct().ToList();
         return mine.Count switch
         {
             1 => mine[0],
