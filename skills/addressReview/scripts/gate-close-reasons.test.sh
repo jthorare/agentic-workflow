@@ -3,7 +3,9 @@
 # deferral, that an answer never closes a gate item, and the edges of the evidence and baseline checks.
 # A reason wrongly read as a deferral keeps the item open on every run (#5269), so the honest ones are pinned here.
 # Files live under one temp dir, removed on exit. No network, no git, no gh.
-set -euo pipefail
+# No pipefail: `printf ... | grep -q` ends grep at the first match, and printf then dies on the closed pipe now and
+# then. With pipefail that turned a matching row into a FAIL about 1 run in 7 (#5286).
+set -eu
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 G="$HERE/gate-close.sh"
@@ -166,7 +168,7 @@ if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in do
 # Run Step 7.3's own lines, read out of SKILL.md, on a result file whose reason holds a command in backticks.
 mkdir -p "$T/aw/reviews"
 jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
-  '{results: [{id: "other", reason: "wrong one"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
+  '{results: [{id: "other", status: "rejected", reason: "we will monitor it"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
 {
   echo "set -eu; AW_DIR='$T/aw'"
   sed -n -e '/^   F="\$AW_DIR/p' -e '/^   [RE]="\$(jq /p' -e '/^   bash .*gate-close\.sh" --gate/,/-baseline\.md"$/p' "$SKILL_MD" |
@@ -180,6 +182,101 @@ for form in '`path/file.ext:LINE`' 'a sha of 7 or more hex characters' 'the comm
   if grep -qF -- "$form" "$PROMPT_MD"; then ok; else bad "the prompt names the form: $form"; fi
 done
 if grep -qF '`reason` is required for `rejected` and `n/a`' "$PROMPT_MD"; then ok; else bad "the prompt requires a reason for rejected and n/a"; fi
+
+# --- rows that pin single lines of gate-close.sh (#5286: each one fails when its line is dropped) ---------------------
+closes rejected "same as before: EXPLAIN shows SEARCH events USING INDEX ix_events_item on old and new"
+stays_open rejected "tracked as follow-up issue #5300123"
+closes rejected "we will monitor p95, and commit 1a5ba911f3 already adds the index"
+closes n/a "we will watch it: \`rg -n nestedTx src\` finds no caller"
+# A hard link to the baseline has another name and another spelling: only the same-file check sees it.
+ln "$E/item-baseline.md" "$E/hard.md"
+o="$(gate --gate performance --status fixed --evidence "$E/hard.md" --baseline "$E/item-baseline.md")"
+expect "a hard link to the baseline as evidence stays open" "$o" "decision=open"
+# The same path for both, with no file there and no -baseline.md name: only the string compare says why.
+o="$(gate --gate performance --status fixed --evidence "$E/gone.md" --baseline "$E/gone.md")"
+expect "evidence path equal to the baseline path names the baseline" "$o" "reason=the evidence path is the baseline file, not the implementer's output"
+# A symlink is not the implementer's own file, with or without --baseline.
+ln -s item-baseline.md "$E/link.md"
+o="$(gate --gate proof --status fixed --evidence "$E/link.md")"
+expect "a symlink as evidence stays open with no --baseline" "$o" "decision=open"
+o="$(gate --gate performance --status fixed --evidence "$E/link.md" --baseline "$E/item-baseline.md")"
+expect "a symlink to the baseline as evidence stays open" "$o" "decision=open"
+printf '\n  \n' > "$E/newline.md"
+o="$(gate --gate proof --status fixed --evidence "$E/newline.md")"
+expect "an evidence file with only blank lines stays open" "$o" "decision=open"
+
+# --- the baseline's source line (#5286) -------------------------------------------------------------------------------
+base_row() { # name, wanted line, baseline text
+  printf '%b' "$3" > "$E/form-baseline.md"
+  expect "$1" "$(gate --gate performance --status fixed --evidence "$E/item.md" --baseline "$E/form-baseline.md")" "$2"
+}
+base_row "a source line with a list dash counts" "baseline=local" '- source: local\nSCAN events\n'
+base_row "a source line in capitals counts" "baseline=production" 'SOURCE: production\np95: 12 ms\n'
+base_row "a note after the source word counts" "baseline=local" 'source: local (EXPLAIN on the dev DB)\nSCAN events\n'
+base_row "the source line may come after a title" "baseline=local" '# Baseline\n\nsource: local\nSCAN events\n'
+base_row "the first source line decides" "decision=open" 'source: memory\nsource: local\nSCAN events\n'
+base_row "a word that only starts with local does not count" "decision=open" 'source: locally remembered\nSCAN events\n'
+base_row "a baseline with a source line and nothing else stays open" "decision=open" 'source: local\n\n'
+
+# --- gate-evidence-aside.sh: an old <id>.md can't close this run's item (#5286) ---------------------------------------
+AS="$HERE/gate-evidence-aside.sh"
+D="$T/77-evidence"
+mkdir -p "$D"
+printf 'old run: SEARCH events USING INDEX\n' > "$D/perf-item.md"
+printf 'source: local\nSCAN events\n' > "$D/perf-item-baseline.md"
+printf 'saved evidence of a resolved item\n' > "$D/kept-item.md"
+o="$(gate --gate performance --status fixed --evidence "$D/perf-item.md" --baseline "$D/perf-item-baseline.md")"
+expect "before the move, the old file would close the item" "$o" "decision=close"
+out="$(bash "$AS" "$D" perf-item never-had-a-file)"
+expect "the move is printed" "$out" "moved $D/perf-item.md $D/perf-item.prev-1.md"
+o="$(gate --gate performance --status fixed --evidence "$D/perf-item.md" --baseline "$D/perf-item-baseline.md")"
+expect "after the move, fixed with nothing written stays open" "$o" "decision=open"
+if [ "$(cat "$D/perf-item.prev-1.md")" = 'old run: SEARCH events USING INDEX' ]; then ok; else bad "the old evidence file keeps its text"; fi
+if [ -s "$D/perf-item-baseline.md" ]; then ok; else bad "the baseline file is not moved"; fi
+if [ -s "$D/kept-item.md" ]; then ok; else bad "an id that was not passed (a resolve_only item) keeps its file"; fi
+if [ "$(printf '%s\n' "$out" | grep -c .)" = 1 ]; then ok; else bad "an id with no file prints nothing: $out"; fi
+printf 'this run: SEARCH events USING INDEX\n' > "$D/perf-item.md"
+o="$(gate --gate performance --status fixed --evidence "$D/perf-item.md" --baseline "$D/perf-item-baseline.md")"
+expect "a file written after the move closes the item" "$o" "decision=close"
+out="$(bash "$AS" "$D" perf-item)"
+expect "a second move takes the next free number" "$out" "moved $D/perf-item.md $D/perf-item.prev-2.md"
+if [ "$(cat "$D/perf-item.prev-1.md")" = 'old run: SEARCH events USING INDEX' ]; then ok; else bad "the first old file is not overwritten"; fi
+rc=0; bash "$AS" "$D" > /dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "gate-evidence-aside with no id is exit 2, got $rc"; fi
+rc=0; bash "$AS" "$D" ../kept-item > /dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ] && [ -s "$D/kept-item.md" ]; then ok; else bad "an id with a slash is exit 2 and moves nothing, got $rc"; fi
+rc=0; out="$(bash "$AS" "$T/no-such-dir" perf-item)" || rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then ok; else bad "a missing evidence folder is exit 0 and silent, got $rc '$out'"; fi
+# SKILL.md runs the move before dispatch, and never for a resolve_only item.
+has_text() { if grep -qF -- "$2" "$SKILL_MD"; then ok; else bad "SKILL.md: $1"; fi; }
+has_text "Proof gate items calls gate-evidence-aside.sh" 'scripts/gate-evidence-aside.sh" "$AW_DIR/reviews/{N}-evidence"'
+has_text "the move leaves resolve_only items out" 'Never pass a `resolve_only` item'
+
+# --- gate-items.sh --closed: the closed gate findings of this PR, for the lenses (#5286) ------------------------------
+if command -v jq > /dev/null 2>&1; then
+  cat > "$T/closed.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": [
+    {"id": "parse-drops-default", "path": "src/parse.js", "addressed": true, "outcome": "fixed"}]},
+  {"agent": "proof-and-performance", "issues": [
+    {"id": "rule-no-real-run", "gate": "proof", "path": "src/rule.cs", "addressed": true, "outcome": "rejected"},
+    {"id": "perf-no-baseline", "gate": "performance", "path": null, "addressed": true, "outcome": "n/a"},
+    {"id": "tx-no-old-new-diff", "gate": "regression", "path": "src/tx.js", "addressed": true, "outcome": "fixed"},
+    {"id": "tx-no-baseline", "gate": "performance", "path": "src/tx.js", "addressed": false}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" --closed "$T/closed.json")"
+  expect "a rejected gate finding is on the closed list" "$items" "rule-no-real-run${tab}proof${tab}rejected${tab}src/rule.cs"
+  expect "a path-less n/a gate finding is on the closed list" "$items" "perf-no-baseline${tab}performance${tab}n/a${tab}-"
+  expect "a fixed gate finding is on the closed list" "$items" "tx-no-old-new-diff${tab}regression${tab}fixed${tab}src/tx.js"
+  if [ "$(printf '%s\n' "$items" | grep -c .)" = 3 ]; then ok; else bad "the closed list holds only addressed gate findings, got: $items"; fi
+  if [ "$(bash "$HERE/gate-items.sh" "$T/closed.json" | grep -c .)" = 4 ]; then ok; else bad "without --closed every gate item is listed"; fi
+  items="$(bash "$HERE/gate-items.sh" --closed-lines "$T/closed.json")"
+  expect "the closed list as a line a lens reads" "$items" "- CLOSED_GATE rule-no-real-run src/rule.cs — proof gate, closed as rejected on this PR"
+  if [ "$(printf '%s\n' "$items" | grep -c '^- CLOSED_GATE ')" = 3 ]; then ok; else bad "three CLOSED_GATE lines, got: $items"; fi
+  rc=0; bash "$HERE/gate-items.sh" --closed > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "--closed with no file is exit 2, got $rc"; fi
+fi
 
 echo "gate-close-reasons: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]

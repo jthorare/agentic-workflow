@@ -12,9 +12,16 @@
 # The rule (issues #5268, #5269, #5270):
 #   unresolved, answered   stay open: a gate item is closed by evidence or by a reason, never by a reply alone.
 #   rejected, n/a          close on a reason that is not blank and is not a deferral. No file is needed.
-#   fixed                  closes on the implementer's own evidence file: it exists, is not empty and is not the
-#                          baseline file. On the performance gate the baseline file must also exist, not be empty
-#                          and hold a `source: production` or `source: local` line.
+#   fixed                  closes on the implementer's own evidence file: a regular file, not a link, that holds
+#                          text and is not the baseline file. On the performance gate the baseline file must also
+#                          exist and hold a source line and at least one more line of text.
+#
+# The source line of a baseline is its first line that starts with `source:`, in any letter case, with or without a
+# list dash in front. The word after the colon must be `production` or `local`; text after that word is a note:
+# `source: local`, `- source: local`, `SOURCE: local`, `source: local (EXPLAIN on the dev DB)`.
+#
+# The script can't tell an evidence file of this run from one an earlier run left. The orchestrator moves an old
+# `<id>.md` aside before dispatch (gate-evidence-aside.sh), so a file at the path is this run's.
 #
 # A deferral is a reason that puts the work off ("will monitor", "in a follow-up", "follow-up PR", "same as before")
 # and names nothing a reader can check: a `path/file.ext:LINE`, a commit sha, or a command. Any text in backticks is
@@ -126,16 +133,22 @@ case "$evidence" in
   *-baseline.md) is_baseline=1 ;;
 esac
 if [ "$is_baseline" -eq 1 ]; then stay_open "the evidence path is the baseline file, not the implementer's output"; fi
+if [ -L "$evidence" ]; then stay_open "the evidence path $evidence is a link: write the output to a file of its own"; fi
 if [ ! -f "$evidence" ]; then stay_open "no evidence file at $evidence"; fi
-if [ ! -s "$evidence" ]; then stay_open "the evidence file at $evidence is empty"; fi
+if ! grep -q '[^[:space:]]' "$evidence"; then stay_open "the evidence file at $evidence is empty"; fi
 
 if [ "$gate" != performance ]; then close fixed "evidence at $evidence"; fi
 
 if [ -z "$baseline" ] || [ ! -f "$baseline" ]; then stay_open "performance fixed without a baseline file"; fi
-if [ ! -s "$baseline" ]; then stay_open "the baseline file at $baseline is empty"; fi
-src="$(sed -n 's/^[Ss]ource:[[:space:]]*//p' "$baseline" | sed -n 1p | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+if ! grep -q '[^[:space:]]' "$baseline"; then stay_open "the baseline file at $baseline is empty"; fi
+SOURCE_LINE='^[[:space:]]*([-*][[:space:]]*)?source[[:space:]]*:'
+src="$(grep -i -E "$SOURCE_LINE" "$baseline" | sed -n 1p | tr '[:upper:]' '[:lower:]' |
+  sed -E -e 's/^[^:]*:[[:space:]]*//' -e 's/^([a-z]*).*$/\1/')"
 if [ "$src" = production ] || [ "$src" = local ]; then
+  if ! grep -v -i -E "$SOURCE_LINE" "$baseline" | grep -q '[^[:space:]]'; then
+    stay_open "the baseline at $baseline holds a source line and no numbers: add the query, panel or command and what it printed"
+  fi
   close fixed "evidence at $evidence, $src baseline at $baseline" "$src"
 fi
-if [ -z "$src" ]; then stay_open "the baseline names no source: its first lines need 'source: production' or 'source: local'"; fi
+if [ -z "$src" ]; then stay_open "the baseline names no source: it needs a line 'source: production' or 'source: local'"; fi
 stay_open "a baseline with source '$src' does not count: only production or local"
