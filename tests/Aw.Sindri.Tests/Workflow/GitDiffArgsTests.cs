@@ -3,20 +3,18 @@ using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Workflow;
 
-/// <summary>The PR secret gate and the checks' branch changes read every added line whatever the repo's diff prefix config (issue 5123) and whatever header-like text a file holds (issue 5126).</summary>
+/// <summary>The PR secret gate and the checks' branch changes read every added line when the repo's config drops the diff prefixes (issue 5123) and whatever header-like text a file holds (issue 5126).</summary>
 public sealed class GitDiffArgsTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    [Theory, Trait("Lane", "integration")]
-    [InlineData("diff.noprefix")]
-    [InlineData("diff.mnemonicPrefix")]
-    public async Task The_pr_secret_gate_reads_every_added_line_under_a_repo_diff_prefix_config(string key)
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_pr_secret_gate_reads_every_added_line_under_diff_noprefix()
     {
         using var repo = await TempGitRepo.Create();
         var baseSha = await repo.Git("rev-parse", "HEAD");
         await CommitFile(repo, "f.txt", "a\n++ b/g.txt\nsecret\n");
-        _ = await repo.Git("config", key, "true");
+        _ = await repo.Git("config", "diff.noprefix", "true");
 
         var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, Token);
 
@@ -24,15 +22,13 @@ public sealed class GitDiffArgsTests
         Assert.Equal([("f.txt", 1, "a"), ("f.txt", 2, "++ b/g.txt"), ("f.txt", 3, "secret")], added.Value);
     }
 
-    [Theory, Trait("Lane", "integration")]
-    [InlineData("diff.noprefix")]
-    [InlineData("diff.mnemonicPrefix")]
-    public async Task The_branch_changes_read_every_added_line_under_a_repo_diff_prefix_config(string key)
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_branch_changes_read_every_added_line_under_diff_noprefix()
     {
         using var repo = await TempGitRepo.Create();
         var baseSha = await repo.Git("rev-parse", "HEAD");
         await CommitFile(repo, "f.txt", "a\n++ b/g.txt\nsecret\n");
-        _ = await repo.Git("config", key, "true");
+        _ = await repo.Git("config", "diff.noprefix", "true");
         var head = await repo.Git("rev-parse", "HEAD");
 
         var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);

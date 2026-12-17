@@ -173,7 +173,7 @@ public sealed class ScrubServiceTests
 
     private static async Task<TempGitRepo> CreateMergeRepo()
     {
-        // Git needs a committer even for merge --no-commit. A linked worktree shares this repo's local config.
+        // CommitFile needs an author, and git needs a committer even for merge --no-commit. A linked worktree shares this repo's local config.
         var repo = await TempGitRepo.Create();
         _ = await repo.Git("config", "--local", "user.email", "t@example.invalid");
         _ = await repo.Git("config", "--local", "user.name", "t");
@@ -184,7 +184,7 @@ public sealed class ScrubServiceTests
     {
         await File.WriteAllTextAsync(Path.Combine(repo.Path, name), content, Token);
         _ = await repo.Git("add", name);
-        _ = await repo.Git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--no-verify", "-m", message);
+        _ = await repo.Git("commit", "-q", "--no-verify", "-m", message);
     }
 
     [Fact, Trait("Lane", "integration")]
