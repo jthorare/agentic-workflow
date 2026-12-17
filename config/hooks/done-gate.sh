@@ -43,14 +43,15 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_JUDGE_CHILD:-}" ]; then
   _aw_wd=$!
   # Claude Code's host timeout sends TERM to the whole process group, so the wrapper logs `host-term` first, then ends as
   # before (exit 0). INT is not a host timeout and logs nothing.
-  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' INT
-  trap 'failopen host-term; _aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
+  trap '_aw_kill_tree "$_aw_child"; kill -9 "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' INT
+  trap 'failopen host-term; _aw_kill_tree "$_aw_child"; kill -9 "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
   # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.
   if [ -z "$_aw_tmp" ] || [ ! -e "$_aw_tmp/.wd-fired" ]; then
-    pkill -P "$_aw_wd" 2> /dev/null
-    kill "$_aw_wd" 2> /dev/null
+    # KILL, not TERM: when the host starts the hook with TERM ignored, the watchdog and its sleep ignore it too (#5356). STOP first, so
+    # it can't start its sleep in between. Reaped here with stderr closed, or bash prints the "Killed" notice.
+    { kill -STOP "$_aw_wd"; pkill -9 -P "$_aw_wd"; kill -9 "$_aw_wd"; wait "$_aw_wd"; } 2> /dev/null
   fi
   [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"
   if [ "$_aw_rc" -eq 137 ]; then _aw_rc=0; fi
