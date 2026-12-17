@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Testing.Workflow;
 
-/// <summary>An <see cref="IDiffContent"/> in memory: the added lines and deleted paths a test gave for a worktree, whatever the base; a worktree it was not told about is an error.</summary>
+/// <summary>An <see cref="IDiffContent"/> in memory: the added lines and deleted paths a test gave for a worktree, whatever the commits; a worktree it was not told about is an error.</summary>
 public sealed class FakeDiffContent : IDiffContent
 {
     private readonly Dictionary<string, List<(string Path, int Line, string Text)>> _added = new(StringComparer.Ordinal);
@@ -48,7 +48,7 @@ public sealed class FakeDiffContent : IDiffContent
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<IReadOnlyList<(string Path, int Line, string Text)>>> AddedLines(string worktree, string baseCommit, CancellationToken cancellationToken)
+    public ValueTask<Result<IReadOnlyList<(string Path, int Line, string Text)>>> AddedLines(string worktree, string baseCommit, string head, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Calls.Add($"{worktree} {baseCommit}");

@@ -2,15 +2,16 @@ using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Workflow.Engine.Runtime;
 
-/// <summary>What a committed change added and removed, for the PR gates (PB spec §10.1): the added lines for the secret scan and the test-weakening check, the deleted paths for the scope check.</summary>
+/// <summary>What a committed change added and removed. The secret scan of pushed commits ('sindri scrub --pushed') reads the added lines; nothing reads the deleted paths today.</summary>
 public interface IDiffContent
 {
-    /// <summary>The lines the commits from <paramref name="baseCommit"/> to the worktree's HEAD added.</summary>
+    /// <summary>The lines <paramref name="head"/> holds that <paramref name="baseCommit"/> does not.</summary>
     /// <param name="worktree">The worktree.</param>
-    /// <param name="baseCommit">The commit to compare with.</param>
+    /// <param name="baseCommit">The commit, or the tree, to compare with.</param>
+    /// <param name="head">The commit that added the lines.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>Each added line with its path (relative to the worktree, '/' separated) and its 1-based line number in the new file; an error when the worktree or the commit can't be read.</returns>
-    public ValueTask<Result<IReadOnlyList<(string Path, int Line, string Text)>>> AddedLines(string worktree, string baseCommit, CancellationToken cancellationToken);
+    /// <returns>Each added line with its path (relative to the worktree, '/' separated) and its 1-based line number in the new file; an error when the worktree or a commit can't be read, or when the diff ends before every added line has come.</returns>
+    public ValueTask<Result<IReadOnlyList<(string Path, int Line, string Text)>>> AddedLines(string worktree, string baseCommit, string head, CancellationToken cancellationToken);
 
     /// <summary>The paths the commits from <paramref name="baseCommit"/> to the worktree's HEAD deleted.</summary>
     /// <param name="worktree">The worktree.</param>

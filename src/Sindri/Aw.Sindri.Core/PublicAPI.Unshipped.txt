@@ -8482,6 +8482,22 @@ Aw.Sindri.Core.Checks.CheckRun.TimedOut.get -> bool
 Aw.Sindri.Core.Checks.CheckRun.TimedOut.init -> void
 Aw.Sindri.Core.Checks.IBranchChanges
 Aw.Sindri.Core.Checks.IBranchChanges.Between(string! worktree, string! baseSha, string! head, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Checks.BranchChanges!>!>
+Aw.Sindri.Core.Checks.IOutgoingCommits
+Aw.Sindri.Core.Checks.IOutgoingCommits.NotOnRemote(string! repo, string! sha, string? remoteSha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Checks.OutgoingCommit!>!>!>
+Aw.Sindri.Core.Checks.OutgoingCommit
+Aw.Sindri.Core.Checks.OutgoingCommit.<Clone>$() -> Aw.Sindri.Core.Checks.OutgoingCommit!
+Aw.Sindri.Core.Checks.OutgoingCommit.Deconstruct(out string! Sha, out System.Collections.Generic.IReadOnlyList<string!>! Parents) -> void
+Aw.Sindri.Core.Checks.OutgoingCommit.Equals(Aw.Sindri.Core.Checks.OutgoingCommit? other) -> bool
+Aw.Sindri.Core.Checks.OutgoingCommit.OutgoingCommit(string! Sha, System.Collections.Generic.IReadOnlyList<string!>! Parents) -> void
+Aw.Sindri.Core.Checks.OutgoingCommit.Parents.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Checks.OutgoingCommit.Parents.init -> void
+Aw.Sindri.Core.Checks.OutgoingCommit.Sha.get -> string!
+Aw.Sindri.Core.Checks.OutgoingCommit.Sha.init -> void
+override Aw.Sindri.Core.Checks.OutgoingCommit.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Checks.OutgoingCommit.GetHashCode() -> int
+override Aw.Sindri.Core.Checks.OutgoingCommit.ToString() -> string!
+static Aw.Sindri.Core.Checks.OutgoingCommit.operator !=(Aw.Sindri.Core.Checks.OutgoingCommit? left, Aw.Sindri.Core.Checks.OutgoingCommit? right) -> bool
+static Aw.Sindri.Core.Checks.OutgoingCommit.operator ==(Aw.Sindri.Core.Checks.OutgoingCommit? left, Aw.Sindri.Core.Checks.OutgoingCommit? right) -> bool
 Aw.Sindri.Core.Checks.ICheckCommands
 Aw.Sindri.Core.Checks.ICheckCommands.Run(Aw.Sindri.Core.Checks.CheckInvocation! command, string! workingDirectory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Checks.CheckRun!>!>
 const Aw.Sindri.Core.Checks.CheckRun.TailLimit = 4000 -> int
@@ -10373,7 +10389,7 @@ const Aw.Sindri.Core.Views.ViewNames.CodeIndex = "code-index" -> string!
 Aw.Sindri.Core.Worktrees.ITrackedFiles
 Aw.Sindri.Core.Worktrees.ITrackedFiles.Paths(string! checkout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Sindri.Core.Workflow.Engine.Runtime.IDiffContent
-Aw.Sindri.Core.Workflow.Engine.Runtime.IDiffContent.AddedLines(string! worktree, string! baseCommit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<(string! Path, int Line, string! Text)>!>!>
+Aw.Sindri.Core.Workflow.Engine.Runtime.IDiffContent.AddedLines(string! worktree, string! baseCommit, string! head, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<(string! Path, int Line, string! Text)>!>!>
 Aw.Sindri.Core.Workflow.Engine.Runtime.IDiffContent.DeletedPaths(string! worktree, string! baseCommit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 static readonly Aw.Sindri.Core.SindriErrors.LaunchPrePushForeign -> Aw.Kernel.ErrorDefinition!
 const Aw.Sindri.Core.Launch.LaunchEnvironment.GhConfigDirectory = "GH_CONFIG_DIR" -> string!
@@ -11499,6 +11515,8 @@ static Aw.Sindri.Core.Setup.RepoHookState.operator ==(Aw.Sindri.Core.Setup.RepoH
 static readonly Aw.Sindri.Core.SindriErrors.ScrubForeignHook -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ScrubGitFailed -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ScrubNotARepo -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ScrubPushedSecrets -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ScrubPushUnreadable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ScrubStagedSecrets -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Workflow.Engine.Runtime.ReportRefusals
 Aw.Sindri.Core.Workflow.Engine.Runtime.ReportRefusals.Take(Aw.Sindri.Core.Launch.LaunchId launch) -> string?
