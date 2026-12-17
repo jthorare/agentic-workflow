@@ -246,7 +246,7 @@ internal sealed partial class ItemsProjection(EventFactory events, ITextScrubber
 
         if (row.Value is null)
         {
-            rows.PassOver(recorded, $"{id} has no item row, so its link to {linked.Value.Record.Value} was not folded");
+            rows.PassOver(recorded, $"{id} has no item row this build can read, so its link to {linked.Value.Record.Value} was not folded");
             return Unit.Value;
         }
 

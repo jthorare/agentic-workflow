@@ -44,9 +44,11 @@ public sealed class UnknownItemLinkTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private WorkflowItemMaker Maker(ILedgerStore ledger) => new(new CreateItemService(_h.Profiles, _h.Held, ledger, _h.Events, _h.Ids, _h.Callers), _h.Callers, _runs);
+    private CreateItemService Items(ILedgerStore ledger) => new(_h.Profiles, _h.Held, ledger, _h.Events, _h.Ids, _h.Callers);
 
-    private RunItemRepair Repair() => new(_workflows, _runs, _h.Held, new RunItemLinker(_runs, _h.Store, _h.Held, _h.Events, _h.Callers, _h.Ids));
+    private WorkflowItemMaker Maker(ILedgerStore ledger) => new(Items(ledger), _h.Callers, _runs);
+
+    private RunItemRepair Repair(ILedgerStore? ledger = null) => new(_workflows, _runs, _h.Held, new RunItemLinker(_runs, ledger ?? _h.Store, _h.Held, _h.Events, _h.Callers, _h.Ids));
 
     private async Task Seed(string mode)
     {
@@ -88,6 +90,43 @@ public sealed class UnknownItemLinkTests
         Assert.Empty(Links());
         Assert.Null(await RunItem());
         Assert.Equal(0, repaired.Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_test_run_that_names_a_real_item_links_nothing_either()
+    {
+        // the guard: the item is there, so only the run's mode keeps the link out
+        await Seed(WorkflowRunMode.Test);
+        var real = (await Items(_h.Store).Handle(A.CreateItemRequest().Build(), Token)).Value.ItemId;
+        await NodeOutput(real);
+
+        var repaired = await Repair().RepairRun(_run, Token);
+
+        Assert.True(repaired.IsSuccess, repaired.IsError ? repaired.Error.ToString() : null);
+        Assert.Empty(Links());
+        Assert.Null(await RunItem());
+        Assert.Equal(0, repaired.Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_ledger_read_that_fails_fails_the_repair_and_is_not_taken_for_an_unknown_item()
+    {
+        await Seed(WorkflowRunMode.Live);
+        var real = (await Items(_h.Store).Handle(A.CreateItemRequest().Build(), Token)).Value.ItemId;
+        await NodeOutput(real);
+
+        var failed = await Repair(new ReadFailingLedger(_h.Store)).RepairRun(_run, Token);
+
+        Assert.True(failed.IsError);
+        Assert.Equal(ReadFailingLedger.Failure.Code, failed.Error.Code);
+        Assert.Empty(Links());
+        Assert.Null(await RunItem());
+
+        var repaired = await Repair().RepairRun(_run, Token);   // the ledger reads again
+
+        Assert.True(repaired.IsSuccess, repaired.IsError ? repaired.Error.ToString() : null);
+        Assert.Equal(real.Value, Assert.Single(Links()).Item);
+        Assert.Equal(real, await RunItem());
     }
 
     [Theory, Trait("Lane", "unit")]
