@@ -5,7 +5,7 @@ using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Testing;
 
-/// <summary>The in-memory ILanePane: sessions are scripted per test and the wake lines are kept.</summary>
+/// <summary>The in-memory ILanePane: sessions are scripted per test and the wake lines are kept. A scripted screen is what the port gives: plain text, without a prompt Claude only suggests.</summary>
 public sealed class InMemoryLanePane : ILanePane
 {
     private readonly Dictionary<string, PaneState> _panes = new(StringComparer.Ordinal);
@@ -69,6 +69,18 @@ public sealed class InMemoryLanePane : ILanePane
     /// <param name="line">The line that is submitted.</param>
     /// <param name="screen">What the pane shows once it is submitted.</param>
     public void ShowAfterSubmit(string session, string line, string screen) => _afterSubmit[(session, line)] = screen;
+
+    /// <summary>Puts text in the session's input box that nobody submitted, as an earlier command leaves it; what is typed next goes after it.</summary>
+    /// <param name="session">The session name.</param>
+    /// <param name="text">The text; each line is a row of the box.</param>
+    public void Draft(string session, string text) => _pending[session] = text;
+
+    private readonly Dictionary<string, string> _afterClear = new(StringComparer.Ordinal);
+
+    /// <summary>Makes the next <see cref="ClearInput"/> change what the session shows, as when something is drawn over the input box.</summary>
+    /// <param name="session">The session name.</param>
+    /// <param name="screen">What the pane shows after the clear.</param>
+    public void ShowAfterClear(string session, string screen) => _afterClear[session] = screen;
 
     /// <summary>When set, <see cref="ClearInput"/> leaves the input box as it is, as when the agent ignores Ctrl+U.</summary>
     public bool IgnoreClear { get; set; }
@@ -190,17 +202,34 @@ public sealed class InMemoryLanePane : ILanePane
         Clears++;
         if (!IgnoreClear)
         {
-            _ = _pending.Remove(session);
+            ClearLastRow(session);
+        }
+
+        if (_afterClear.Remove(session, out var screen))
+        {
+            _screens[session] = screen;
         }
 
         return Done.Unit();
     }
 
+    /// <summary>Runs after a pane was read, with its session name, as when the lane moves on right after the look.</summary>
+    public Action<string>? AfterCapture { get; set; }
+
     /// <inheritdoc />
-    public ValueTask<Result<string>> Capture(string session, CancellationToken cancellationToken) =>
-        !_panes.ContainsKey(session) ? Done.Failed<string>(MetaErrors.CommandFailed.With($"no such session: {session}"))
-        : _screens.TryGetValue(session, out var screen) ? Done.Of(WithTyped(screen, _pending.GetValueOrDefault(session, string.Empty)))
-        : Done.Of("some output\n" + new string('─', 20) + "\n❯ " + _pending.GetValueOrDefault(session, string.Empty) + "\n" + new string('─', 20) + "\n");
+    public ValueTask<Result<string>> Capture(string session, CancellationToken cancellationToken)
+    {
+        if (!_panes.ContainsKey(session))
+        {
+            return Done.Failed<string>(MetaErrors.CommandFailed.With($"no such session: {session}"));
+        }
+
+        var shown = _screens.TryGetValue(session, out var screen)
+            ? WithTyped(screen, InputBox(session))
+            : "some output\n" + new string('─', 20) + "\n" + Rows(InputBox(session)) + "\n" + new string('─', 20) + "\n";
+        AfterCapture?.Invoke(session);
+        return Done.Of(shown);
+    }
 
     /// <inheritdoc />
     public ValueTask<Result<Unit>> Wake(string session, string line, CancellationToken cancellationToken)
@@ -215,6 +244,24 @@ public sealed class InMemoryLanePane : ILanePane
         return Done.Unit();
     }
 
+    // One clear takes the row the cursor is on, the last one, and leaves the rows above it (#5410).
+    private void ClearLastRow(string session)
+    {
+        var text = InputBox(session);
+        var end = text.LastIndexOf('\n');
+        if (end < 0)
+        {
+            _ = _pending.Remove(session);
+        }
+        else
+        {
+            _pending[session] = text[..end];
+        }
+    }
+
+    // The box draws its first row after the mark and indents the others.
+    private static string Rows(string typed) => "❯ " + typed.Replace("\n", "\n  ", StringComparison.Ordinal);
+
     private static string WithTyped(string screen, string typed)
     {
         if (typed.Length == 0)
@@ -226,7 +273,7 @@ public sealed class InMemoryLanePane : ILanePane
         var at = Array.FindLastIndex(lines, static l => l.StartsWith('❯'));
         if (at >= 0)
         {
-            lines[at] = "❯ " + typed;
+            lines[at] = Rows(typed);
         }
 
         return string.Join('\n', lines);
