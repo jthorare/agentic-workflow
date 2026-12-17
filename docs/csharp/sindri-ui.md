@@ -892,6 +892,26 @@ Description and comments are plain text (`LinearText`). Only an http(s) address 
 
 **Tests.** `tests/Aw.Sindri.Ui.Tests/Linear/` on `FakeSindriApi.Linear.cs`, which answers from the hand-written goldens `tests/Aw.Sindri.Tests/Golden/Api/linear-*` (pending in `ApiGoldenTests` until the routes are served).
 
+## Home as rows: decisions, filters and sources (issue 5250)
+
+The rows page (`Views/Home/HomeRowsPage`) shows while Settings' "Home as rows" is on. The default panels and the Needs you inbox are unchanged.
+
+**Decision rows.** A row with `decision` shows its next action after the title, then its project when a source knows one. The why cell says "3 places ask" when more than one place asks. The object cell names the repo when the row has one. The app has no board card page, so a row with `card` has no link yet.
+
+**Filters.** A 40 px bar under the tabs holds three drop-downs: repo, project and urgency. Each offers only values the open rows have, and one that could not hide a row is left out. The app filters the rows it already holds (it reads every page of `/sindri/home`), so a pick shows at once. The tab counts and the top bar's count stay whole. While a filter is on, the bar says "2 of 6 shown" and shows Clear filters. A picked value stays picked when its last row leaves. Urgency follows the server's `HomeFilter.UrgencyOf`: a decision's own word, else Blocking when something waits behind the row, else Waiting.
+
+**The quiet line.** A source whose `state` is not `ok` is named over the list in plain words (`Labels.HomeSource`) with its last good read. The three empty lists read differently:
+
+| The list is empty because | Its line |
+|---|---|
+| nothing is there | "Nothing needs you." on All, "Nothing in Work" on a tab |
+| the filters hide every row | "No match: the filters hide 4 rows" |
+| a source could not be read | "Nothing waiting in what Sindri could read" |
+
+A Sindri that serves no `sources` and no `decision` gets the page as it was: no quiet line, no next action.
+
+**Keys.** `/` focuses the first filter. J or K focuses the first row; in the list, the list's own keys walk it. Esc clears the filters, as the last Esc layer, after an open sheet. Focus stays on the same row when a refresh reorders the list. The panels' row keys (A, X, Y, Enter) do nothing while the rows show, so they never act on a hidden row.
+
 ## PR 18a: the Connections and Memory pages
 
 Two list pages whose rows and actions are what the `connection_*` and `memory_*` MCP tools return and do: nothing on them that an agent can't do. Toolkits and Resources, the card's other two pages, wait on their API PRs and ship in a later part.
