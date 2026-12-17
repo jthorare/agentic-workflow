@@ -1,5 +1,4 @@
 using System.Globalization;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
@@ -24,8 +23,6 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
     /// <summary>The 'question' reason weight (home spec §4.2 defaults).</summary>
     internal const int Weight = 6;
 
-    private const string Prefix = "question:";
-
     public string Name => SourceName;
 
     public async ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
@@ -40,9 +37,9 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
         var sightings = new List<HomeSighting>();
         foreach (var question in questions)
         {
-            if (Ask.Of(question.Row.Id.Value) is { } ask)
+            if (QuestionRef.Of(question.Row.Id.Value) is { } ask)
             {
-                sightings.Add(Sighting(question, ask, await ItemOf(ask.Run, cancellationToken).ConfigureAwait(false), now));
+                sightings.Add(Sighting(question, ask, await RunItem.Of(runs, views, ask.Run, cancellationToken).ConfigureAwait(false), now));
             }
         }
 
@@ -57,7 +54,7 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
             .Where(s => string.Equals(s.Source, SourceName, StringComparison.Ordinal) && !open.Contains(s.Ref))
             .Select(s => HomeSighting.AnsweredOf(held, s));
 
-    private static HomeSighting Sighting(NeedsYouRowRecord question, Ask ask, ItemRow? item, DateTimeOffset now) =>
+    private static HomeSighting Sighting(NeedsYouRowRecord question, QuestionRef ask, ItemRow? item, DateTimeOffset now) =>
         new(
             HomeDecisionIdentity.RunNode(ask.Run, ask.Node, ask.Item),
             new HomeSurface(SourceName, question.Row.Id.Value),
@@ -68,7 +65,7 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
             CardHint: item?.Alias is { } alias ? new HomeCardHint(IssueKey: alias.Value) : null);
 
     // The question as a Home row: the needs-you row's own title (already scrubbed), the run as its object and its workflow as who asks.
-    private static HomeRow Row(NeedsYouRow asked, Ask ask, ItemRow? item, DateTimeOffset now) =>
+    private static HomeRow Row(NeedsYouRow asked, QuestionRef ask, ItemRow? item, DateTimeOffset now) =>
         new(
             HomeRowId.From("sindri:" + asked.Id.Value),
             Version: 1,
@@ -87,45 +84,4 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
             Actions: ["answer", "open-run"],
             new HomeSource(SourceName, now, Connection: null),
             asked.Repo ?? item?.Repo);
-
-    // The item the run works for; null when it works for none or it can't be read: the question shows all the same, without a repo.
-    private async ValueTask<ItemRow?> ItemOf(string run, CancellationToken cancellationToken)
-    {
-        if (!WorkflowRunId.TryFrom(run, out var runId))
-        {
-            return null;
-        }
-
-        var found = await runs.Get(runId, cancellationToken).ConfigureAwait(false);
-        if (found.IsError || found.Value.ItemId is not { } item)
-        {
-            return null;
-        }
-
-        var row = await views.Get<ItemRow>(ViewNames.Items, item.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError ? null : row.Value;
-    }
-
-    // What a question's row id names.
-    private sealed record Ask(string Run, string Workflow, string Node, int? Item)
-    {
-        // 'question:<slug>@<revision>:<occurrence>:<node>' and ':<item>' inside a loop; a row id of another shape names no question.
-        internal static Ask? Of(string rowId)
-        {
-            var parts = rowId.StartsWith(Prefix, StringComparison.Ordinal) ? rowId[Prefix.Length..].Split(':') : [];
-            var at = parts.Length is 3 or 4 ? parts[0].IndexOf('@', StringComparison.Ordinal) : -1;
-            if (at <= 0)
-            {
-                return null;
-            }
-
-            var run = $"{parts[0]}:{parts[1]}";
-            if (parts.Length == 3)
-            {
-                return new Ask(run, parts[0][..at], parts[2], Item: null);
-            }
-
-            return int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var item) ? new Ask(run, parts[0][..at], parts[2], item) : null;
-        }
-    }
 }

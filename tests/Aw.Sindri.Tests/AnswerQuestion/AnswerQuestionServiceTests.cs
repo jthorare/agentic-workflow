@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -31,7 +32,7 @@ public sealed class AnswerQuestionServiceTests
     public AnswerQuestionServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
-        _service = new AnswerQuestionService(_runs, _v.Views, _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default));
+        _service = new AnswerQuestionService(new QuestionDelivery(_runs, new QuestionAsks(_v.Views, _h.Store, _h.Events), _answerer, _h.Store, _h.Held, _h.Events, new RedactingScrubber(Redactor.Default)));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
