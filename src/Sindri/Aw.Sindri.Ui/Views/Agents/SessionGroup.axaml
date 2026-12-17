@@ -6,8 +6,11 @@
              x:DataType="ag:SessionGroupViewModel">
   <!-- One group of sessions ("Outside a workflow", "Started by Sindri"): a header with the count that collapses the rows, then the rows. -->
   <StackPanel>
-    <Button x:Name="AgentGroupToggle" Classes="group-toggle" Click="OnToggle" AutomationProperties.Name="{Binding ToggleName}">
-      <TextBlock Classes="body-strong" Text="{Binding Header}" AutomationProperties.AccessibilityView="Raw" />
+    <Button x:Name="AgentGroupToggle" Classes="group-toggle" Background="{DynamicResource Brush.Surface2}" Padding="24,4" Click="OnToggle" AutomationProperties.Name="{Binding ToggleName}">
+      <StackPanel Orientation="Horizontal" Spacing="16" AutomationProperties.AccessibilityView="Raw">
+        <TextBlock Classes="body-strong" Text="{Binding Header}" />
+        <TextBlock Classes="caption subtle" VerticalAlignment="Center" Text="{Binding LocationHint}" />
+      </StackPanel>
     </Button>
     <ItemsControl x:Name="AgentGroupRows" ItemsSource="{Binding Rows}" IsVisible="{Binding IsExpanded}">
       <ItemsControl.ItemTemplate>

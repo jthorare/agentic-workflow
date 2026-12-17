@@ -55,7 +55,7 @@ public sealed class AgentsPageViewModelTests
     {
         var page = await _f.Shown(Token);
 
-        Assert.Equal([Labels.AllStates, "Working", "Waiting on you", "Idle", "Unknown"], page.StateChoices.Take(5), StringComparer.Ordinal);
+        Assert.Equal([Labels.AllStates, "Working", "Waiting on you", "Idle", "No status"], page.StateChoices.Take(5), StringComparer.Ordinal);
         page.FilterState("Working");
         Assert.Equal("running", page.StateFilter);
         Assert.Equal([Claude], Providers(page.Groups.SelectMany(g => g.Rows)), StringComparer.Ordinal);

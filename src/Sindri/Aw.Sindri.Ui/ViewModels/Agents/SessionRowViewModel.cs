@@ -173,12 +173,19 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
     /// <summary>Re-words the age (time passes without a read).</summary>
     internal void Age() => SinceText = Labels.Age(_clock.GetUtcNow() - Row.Since);
 
+    /// <summary>True when the collector has no activity signal.</summary>
+    public bool IsUnavailable { get; private set => Set(ref field, value); }
+
+    /// <summary>Why the row lacks a status.</summary>
+    public string? StatusTip => IsUnavailable ? "Sindri has no activity information for this session." : null;
+
     private void Derive()
     {
         var chip = SessionChips.For(Row.State);
-        var title = TitleOf(Row);
+        var title = SessionPresentation.Title(Row);
         (Glyph, ChipText, StateWord) = (chip.Glyph, chip.Text, chip.Word);
         (IsWorking, IsWaiting) = (string.Equals(chip.Tone, "working", StringComparison.Ordinal), string.Equals(chip.Tone, "waiting", StringComparison.Ordinal));
+        IsUnavailable = string.Equals(Row.State, "unknown", StringComparison.Ordinal);
         TitleText = title;
         (AskingText, EstimatedText) = (AskingOf(Row), EstimatedOf(Row));
         (WorktreeText, SinceText) = (Row.Worktree ?? string.Empty, Labels.Age(_clock.GetUtcNow() - Row.Since));
@@ -186,11 +193,11 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
         StepText = Row.Launch is { } launch && launch.Instance is { Length: > 0 } ? Labels.SessionStep(launch.State, launch.Attempt) : string.Empty;
         StepName = Row.Launch is { } named && named.Instance is { Length: > 0 } ? Labels.SessionStepName(StepText, named.State) : string.Empty;
         WhereText = string.Join(" · ", new[] { HostText, LaneText }.Where(p => p.Length > 0));
-        RepoText = string.Join(" · ", new[] { Row.Repo ?? string.Empty, LastFolder(WorktreeText) }.Where(p => p.Length > 0)) is { Length: > 0 } repoText ? repoText : Labels.EmptyCell;
+        RepoText = string.Join(" · ", new[] { Row.Repo ?? string.Empty, SessionPresentation.Folder(WorktreeText) }.Where(p => p.Length > 0)) is { Length: > 0 } repoText ? repoText : Labels.EmptyCell;
         Name = Labels.SessionName(Row.ProviderLabel, title, chip.Word.ToLowerInvariant() + (EstimatedText.Length > 0 ? " (" + EstimatedText + ")" : string.Empty), string.Join(", ", new[] { AskingText, StepText }.Where(p => p.Length > 0)), HostText);
         Signature = string.Join('|', Row.State, AskingText, EstimatedText, title, WorktreeText, HostText, LaneText, StepText, Row.Focus.Method, Row.Repo);
         Focus.Show(Row.Ref);
-        foreach (var name in (string[])[nameof(IsAsking), nameof(HasAsking), nameof(IsEstimated), nameof(EstimatedTip), nameof(HasWorktree), nameof(HasLane), nameof(IsLaunched), nameof(HasStep), nameof(HasNoStep)])
+        foreach (var name in (string[])[nameof(StatusTip), nameof(IsAsking), nameof(HasAsking), nameof(IsEstimated), nameof(EstimatedTip), nameof(HasWorktree), nameof(HasLane), nameof(IsLaunched), nameof(HasStep), nameof(HasNoStep)])
         {
             OnChanged(name);
         }
@@ -200,23 +207,14 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
 
     private static string EstimatedOf(SessionRowView row) => row.Estimated && string.Equals(row.StateSource, "transcript", StringComparison.Ordinal) ? "estimated" : string.Empty;
 
-    private static string LastFolder(string path) => Path.GetFileName(path.TrimEnd('/', '\\'));
-
-    private static string HostOf(SessionRowView row) => row.Lane is null && row.Host.Session is { Length: > 0 } session ? row.Host.Label + " · " + session : row.Host.Label;
+    private static string HostOf(SessionRowView row)
+    {
+        var host = SessionPresentation.Host(row.Host);
+        return row.Lane is null && row.Host.Session is { Length: > 0 } session
+            ? (host.Length == 0 ? session : host + " · " + session)
+            : host;
+    }
 
     private static string LaneOf(SessionRowView row) =>
         row.Lane is { } lane ? Labels.LaneLine(lane.Team, lane.Lane) : row.LaunchId is { Length: > 0 } ? Labels.LaunchLine : string.Empty;
-
-    // #3082: a title as the human gave it; else the repo and the worktree's folder (the branch's name); else the provider. The id shows only in the sheet.
-    internal static string TitleOf(SessionRowView row)
-    {
-        if (row.Title is { Length: > 0 } title)
-        {
-            return title;
-        }
-
-        var folder = row.Worktree is { Length: > 0 } worktree ? LastFolder(worktree) : string.Empty;
-        var where = string.Join(' ', new[] { row.Repo ?? string.Empty, folder }.Where(p => p.Length > 0));
-        return where.Length > 0 ? where : row.ProviderLabel;
-    }
 }

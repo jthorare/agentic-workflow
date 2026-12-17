@@ -289,6 +289,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
         (Sections, IsAsking, InStatusText, RefCopy, StartedText) = ([], false, string.Empty, null, string.Empty);
         EndedResumeText = string.Empty;
         ClearSandbox();
+        (Repository, WorkingDirectory, DirectoryCopy) = (string.Empty, string.Empty, null);
         ClearHeader();
     }
 

@@ -8,7 +8,7 @@ internal sealed partial class SessionSheetViewModel
 {
     private static readonly string[] _whereLabels =
     [
-        Labels.ItemRepo, Labels.SheetWorktree, Labels.SheetLane, Labels.SheetLaunch, Labels.SheetInstance, Labels.SheetStep, Labels.SheetAttempt, Labels.CellProcess, Labels.SheetWorkingDirectory,
+        Labels.ItemRepo, Labels.SheetWorktree, Labels.SheetLane, Labels.SheetLaunch, Labels.SheetInstance, Labels.SheetStep, Labels.SheetAttempt, Labels.CellProcess,
     ];
 
     private static readonly string[] _timingLabels = [Labels.SheetStarted, Labels.SheetSince, Labels.SheetStateSource];
@@ -36,6 +36,30 @@ internal sealed partial class SessionSheetViewModel
 
     /// <summary>"Started 2025-10-09 08:55:00"; empty when the start is not known.</summary>
     public string StartedText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The repository and worktree, if known.</summary>
+    public string Repository { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The full working directory, including any worktree.</summary>
+    public string WorkingDirectory { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The directory's accessible label.</summary>
+    public string DirectoryName => Labels.SheetWorkingDirectory + ": " + WorkingDirectory;
+
+    /// <summary>Copies the working directory when it is known.</summary>
+    public CopyAction? DirectoryCopy { get; private set => Set(ref field, value); }
+
+    internal Task CopyDirectory(CancellationToken cancellationToken) => DirectoryCopy?.Run(WorkingDirectory, cancellationToken) ?? Task.CompletedTask;
+
+    private void DrawDirectory(SessionView view)
+    {
+        Repository = SessionPresentation.Repo(view.Session);
+        WorkingDirectory = view.Cwd ?? string.Empty;
+        OnChanged(nameof(DirectoryName));
+        const string label = "Copy working directory";
+        DirectoryCopy = _catalog is { } catalog && !string.IsNullOrWhiteSpace(WorkingDirectory)
+            ? new CopyAction(catalog.Clipboard, _clock, label, label) : null;
+    }
 
     /// <summary>The copy chip of the session's ref; null before a session is drawn.</summary>
     public CopyAction? RefCopy { get; private set => Set(ref field, value); }

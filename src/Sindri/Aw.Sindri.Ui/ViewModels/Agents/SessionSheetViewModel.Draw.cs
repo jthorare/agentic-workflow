@@ -10,7 +10,9 @@ internal sealed partial class SessionSheetViewModel
     {
         var session = view.Session;
         Ref = session.Ref;
-        Heading = session.ProviderLabel + " " + (session.Title ?? (session.Repo is { } repo ? repo + "/" + ShortId.Of(session.Id) : ShortId.Of(session.Id)));
+        var title = SessionPresentation.Title(session, view.Cwd);
+        Heading = string.Equals(title, session.ProviderLabel, StringComparison.Ordinal) ? title : session.ProviderLabel + " " + title;
+        DrawDirectory(view);
         StateLine = StateWords(session);
         Fields = Listed([
             (Labels.ItemRepo, session.Repo),
@@ -20,18 +22,10 @@ internal sealed partial class SessionSheetViewModel
             .. StepFields(session),
             (Labels.SheetStarted, session.StartedAt is { } started ? Labels.SheetTime(started) : null),
             (Labels.SheetSince, Labels.SheetTime(session.Since)),
-            (Labels.SheetStateSource, session.StateSource),
+            (Labels.SheetStateSource, SourceName(session.StateSource)),
             (Labels.CellProcess, session.Pid is { } pid ? Number(pid) : null),
             (Labels.SheetWorkingDirectory, view.Cwd)]);
-        var host = session.Host;
-        HostFields = Listed(
-            (Labels.SheetShownIn, host.Label),
-            (Labels.SheetTerminal, host.Terminal),
-            (Labels.SheetSocketKind, host.SocketKind),
-            (Labels.SheetTmuxSession, host.Session),
-            (Labels.SheetPane, host.Pane),
-            (Labels.SheetSocket, host.Socket),
-            (Labels.SheetAttachedClients, host.AttachedClients is { } clients ? Number(clients) : null));
+        HostFields = HostDetails(session.Host);
         var history = view.StateHistory ?? [];
         History = [.. history.Select((entry, i) => new StateHistoryEntryViewModel(SessionChips.For(entry.State), EntryWords(entry, isNow: i == history.Count - 1), IsNow: i == history.Count - 1))];
         (IsEnded, EndedText, EndedDetail, ProblemText, Note) = (false, string.Empty, string.Empty, string.Empty, string.Empty);
@@ -41,6 +35,27 @@ internal sealed partial class SessionSheetViewModel
         DrawSandbox(session);
         DrawFocus();
     }
+
+    private static List<SessionFieldViewModel> HostDetails(SessionHostView host)
+    {
+        var label = SessionPresentation.Host(host);
+        return Listed(
+            (Labels.SheetShownIn, label),
+            (Labels.SheetTerminal, host.Terminal is { Length: > 0 } terminal && !label.Contains(terminal, StringComparison.OrdinalIgnoreCase) ? terminal : null),
+            (Labels.SheetSocketKind, host.SocketKind),
+            (Labels.SheetTmuxSession, host.Session),
+            (Labels.SheetPane, host.Pane),
+            (Labels.SheetSocket, host.Socket),
+            (Labels.SheetAttachedClients, host.AttachedClients is { } clients ? Number(clients) : null));
+    }
+
+    private static string SourceName(string source) => source switch
+    {
+        "record" => "Session record",
+        "hook" => "Session hook",
+        "transcript" => "Session transcript",
+        _ => source,
+    };
 
     private static List<SessionFieldViewModel> Listed(params (string Label, string? Value)[] fields) =>
         [.. fields.Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => new SessionFieldViewModel(f.Label, f.Value!))];   // why: filtered to non-blank above
@@ -79,7 +94,7 @@ internal sealed partial class SessionSheetViewModel
             words.Add(Labels.SheetNow);
         }
 
-        words.Add(entry.Source);
+        words.Add(SourceName(entry.Source));
         return string.Join(" · ", words);
     }
 

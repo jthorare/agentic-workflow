@@ -18,8 +18,11 @@ internal sealed class SessionGroupViewModel(string name) : ObservableObject
     /// <summary>The header: the name and the row count.</summary>
     public string Header => Labels.GroupHeader(Name, Rows.Count);
 
+    /// <summary>One note for the whole group when no row provides a location.</summary>
+    public string LocationHint => Rows.Count > 0 && !Rows.Any(r => r.HasWhereValue) ? "Session locations unavailable" : string.Empty;
+
     /// <summary>The header button's name: the header and whether the rows show.</summary>
-    public string ToggleName => Header + ", " + (IsExpanded ? Labels.GroupExpanded : Labels.GroupCollapsed);
+    public string ToggleName => Header + (LocationHint.Length > 0 ? ", " + LocationHint : string.Empty) + ", " + (IsExpanded ? Labels.GroupExpanded : Labels.GroupCollapsed);
 
     /// <summary>Collapses the group to its header, or shows its rows again.</summary>
     internal void Toggle()
@@ -34,6 +37,7 @@ internal sealed class SessionGroupViewModel(string name) : ObservableObject
     {
         Patch.To(Rows, rows);
         OnChanged(nameof(Header));
+        OnChanged(nameof(LocationHint));
         OnChanged(nameof(ToggleName));
     }
 }

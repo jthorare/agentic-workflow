@@ -14,6 +14,14 @@ internal sealed partial class SessionSheetView : UserControl
     }
 
 
+    private void OnCopyDirectory(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SessionSheetViewModel sheet)
+        {
+            _ = sheet.CopyDirectory(CancellationToken.None);
+        }
+    }
+
     private void OnCopyRef(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SessionSheetViewModel sheet)
