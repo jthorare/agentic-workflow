@@ -292,6 +292,31 @@ public sealed class BoardHubViewModelTests
     }
 
     [Fact]
+    public async Task A_PR_link_the_system_refuses_shows_the_link_to_copy_on_the_board()
+    {
+        _launcher.Refuse = true;
+        var hub = await Shown(BoardSamples.Board([], [BoardSamples.PrOnly(BoardSamples.Pr(42))], leftBehind: 0, BoardSamples.Github));
+        var card = hub.Columns.SelectMany(c => c.Cards).Single(c => c.CanOpenLink);
+
+        var opened = await card.OpenLink(Token);
+
+        Assert.Equal((false, true, Labels.LaunchFailed("https://github.com/acme/app/pull/42")), (opened, hub.LinkLaunch.Failed, hub.LinkLaunch.FailedText));
+    }
+
+    [Fact]
+    public async Task Without_a_launcher_a_PR_link_opens_nothing_and_shows_no_refusal()
+    {
+        _server.SeedBoards(BoardSamples.Board([], [BoardSamples.PrOnly(BoardSamples.Pr(42))], leftBehind: 0, BoardSamples.Github));
+        var hub = new BoardHubViewModel(_server, new Preferences(_store));
+        await hub.Refresh(_url, Token);
+        var card = hub.Columns.SelectMany(c => c.Cards).Single(c => c.CanOpenLink);
+
+        var opened = await card.OpenLink(Token);
+
+        Assert.Equal((false, false), (opened, hub.LinkLaunch.Failed));
+    }
+
+    [Fact]
     public async Task The_PR_only_cards_come_after_the_stored_ones_and_none_can_be_dragged()
     {
         var hub = await Shown(BoardSamples.Board([BoardSamples.Card("crd_9", "In Review", "Stored")], [BoardSamples.PrOnly(BoardSamples.Pr(42))], leftBehind: 0, BoardSamples.Github));

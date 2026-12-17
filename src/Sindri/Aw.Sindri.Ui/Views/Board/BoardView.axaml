@@ -61,6 +61,7 @@
           <TextBlock Classes="caption subtle" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
       </StackPanel>
+      <SelectableTextBlock x:Name="BoardLinkLaunchFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LinkLaunch.FailedText}" />
       <Border x:Name="BoardRadarEmptyName" IsVisible="{Binding ShowsRadarEmpty}" AutomationProperties.Name="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock x:Name="BoardRadarEmpty" Classes="caption quiet" Text="{Binding RadarEmptyText}" AutomationProperties.AccessibilityView="Raw" />
       </Border>

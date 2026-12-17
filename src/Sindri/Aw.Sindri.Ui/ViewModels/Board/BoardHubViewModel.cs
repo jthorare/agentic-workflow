@@ -28,8 +28,12 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null)
     {
         (_api, _preferences) = (api, preferences);
-        _ports = new BoardCardPorts(FocusRex, (link, ct) => launcher is null ? Task.FromResult(false) : launcher.OpenUri(link, ct));
+        LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
+        _ports = new BoardCardPorts(FocusRex, (link, ct) => launcher is null ? Task.FromResult(false) : LinkLaunch.Open(link, ct));
     }
+
+    /// <summary>Opens a card's PR link and keeps the system's answer; <see cref="LinkLaunch.FailedText"/> is the line the board shows after a refusal.</summary>
+    public LinkLaunch LinkLaunch { get; }
 
     /// <summary>The control that opens the Connections page was pressed.</summary>
     internal event EventHandler? ConnectRequested;
