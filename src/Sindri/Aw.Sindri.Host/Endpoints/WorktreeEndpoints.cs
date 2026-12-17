@@ -8,7 +8,7 @@ using Aw.Sindri.Features.SweepWorktrees;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The worktree manager's routes (D13): GET /sindri/worktrees[?repo=&amp;stale=true] lists tracked worktrees and untracked ones, POST /sindri/worktrees '{branch, repo?, issue?}' makes one, DELETE /sindri/worktrees/{worktreeId}
+/// The worktree manager's routes (D13): GET /sindri/worktrees[?repo=&amp;stale=true] lists tracked worktrees and untracked ones, POST /sindri/worktrees '{branch, repo?, issue?, base?}' makes one (base: a commit, a branch or 'origin/&lt;branch&gt;'; SND-WT-008 when unknown), DELETE /sindri/worktrees/{worktreeId}
 /// removes one (never forced; SND-WT-004 for changes) and POST /sindri/worktrees/sweep '{repo?, apply}' lists or removes the clean merged ones (the person's only). A session works on its own repo and its own worktrees.
 /// </summary>
 internal static class WorktreeEndpoints

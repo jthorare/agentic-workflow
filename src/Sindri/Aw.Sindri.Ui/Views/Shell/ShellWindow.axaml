@@ -12,6 +12,7 @@
         xmlns:cxv="using:Aw.Sindri.Ui.Views.Connections"
         xmlns:mmv="using:Aw.Sindri.Ui.Views.Memory"
         xmlns:rsv="using:Aw.Sindri.Ui.Views.Resources"
+        xmlns:wtv="using:Aw.Sindri.Ui.Views.Worktrees"
         xmlns:wfv="using:Aw.Sindri.Ui.Views.Workflows"
         xmlns:pv="using:Aw.Sindri.Ui.Views.Projects"
         xmlns:lnv="using:Aw.Sindri.Ui.Views.Linear"
@@ -38,7 +39,7 @@
     <Style Selector="TextBlock.live-region.live">
       <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
     </Style>
-    <!-- A page that pins its own head and scrolls its own rows (Projects) gets the viewport's height: the pages' scroller stops scrolling while it shows. -->
+    <!-- A page that pins its own head and scrolls its own rows (Projects, Work on the Linear view) gets the viewport's height: the pages' scroller stops scrolling while it shows. -->
     <Style Selector="ScrollViewer#Pages.fixed-page">
       <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
     </Style>
@@ -214,7 +215,7 @@
             </Border>
 
             <!-- The pages (§3.3), each shown by the view model's page flag. -->
-            <ScrollViewer x:Name="Pages" IsVisible="{Binding IsPagesShown}" Classes.fixed-page="{Binding IsProjects}">
+            <ScrollViewer x:Name="Pages" IsVisible="{Binding IsPagesShown}" Classes.fixed-page="{Binding IsFixedPage}">
               <Panel x:Name="PageContent" Classes="page-content" Classes.edge="{Binding IsEdgeTabShown}">
                 <views:HomePage x:Name="HomePage" IsVisible="{Binding IsHomeShown}" />
                 <!-- Projects (Projects page spec §7): the owner's projects in state groups. -->
@@ -260,6 +261,10 @@
                     <Button x:Name="ResourcesLink" Classes="row-title" Click="OnResourcesLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.ResourcesLinkName}">
                       <TextBlock Classes="body" Text="{Binding Text.ResourcesLink}" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
+                    <!-- Worktrees is not a tab either: System leads to it (the palette too). -->
+                    <Button x:Name="WorktreesLink" Classes="row-title" Click="OnWorktreesLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorktreesLinkName}">
+                      <TextBlock Classes="body" Text="{Binding Text.WorktreesLink}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
                   </StackPanel>
                 </Panel>
                 <Panel IsVisible="{Binding IsConnections}">
@@ -282,6 +287,14 @@
                   <controls:Deferred DataContext="{Binding ResourcesPage}">
                     <controls:Deferred.Template>
                       <DataTemplate><rsv:ResourcesPage x:Name="ResourcesPage" /></DataTemplate>
+                    </controls:Deferred.Template>
+                  </controls:Deferred>
+                </Panel>
+                <!-- The Worktrees page (boards PR 4, D13): not a tab; the palette and System's Worktrees link open it. -->
+                <Panel IsVisible="{Binding IsWorktrees}">
+                  <controls:Deferred DataContext="{Binding WorktreesPage}">
+                    <controls:Deferred.Template>
+                      <DataTemplate><wtv:WorktreesPage x:Name="WorktreesPage" /></DataTemplate>
                     </controls:Deferred.Template>
                   </controls:Deferred>
                 </Panel>

@@ -45,6 +45,7 @@ deny() {
 
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || { failopen empty-input; allow; }
+command -v jq > /dev/null 2>&1 || { failopen jq-missing; allow; }
 
 SESSION_ID="$(printf '%s' "$INPUT" | jq -r '.session_id // "unknown"')"
 PROMPT_ID="$(printf '%s' "$INPUT" | jq -r '.prompt_id // "unknown"')"
