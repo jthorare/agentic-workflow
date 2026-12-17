@@ -82,23 +82,21 @@ var b=Box(rows[i]);
 Console.WriteLine($"row={i+1} focused={rows[i].IsFocused} bounds={b} offset={scroll.Offset} page={outer.Offset}");
 if(!rows[i].IsFocused||!clip.Contains(b)||outer.Offset!=origin||fixedItems.Any(c=>!c.IsEffectivelyVisible||!new Rect(window.ClientSize).Contains(Box(c))||Box(c).Intersects(clip)))throw new Exception($"focus or scope {i+1}");
 }
+void Capture(string filename, PngBitmapEncoderOptions options){
+using var frame=new RenderTargetBitmap(new PixelSize(width,960),new Vector(96,96));
+frame.Render(window);
+frame.Save(Path.Combine(argv[0],filename),options);
+}
 rows[0].Focus(NavigationMethod.Tab);
 for(int j=0;j<200;j++){
 if(j>0) Tab(rows[j-1]);
 await Task.Delay(18);
 Check(j);
-if(j==0){
-using var first=new RenderTargetBitmap(new PixelSize(width,960),new Vector(96,96));
-first.Render(window);
-first.Save(Path.Combine(argv[0],$"first-focus-{width}.png"),PngBitmapEncoderOptions.Default);
-}
+if(j==0) Capture($"first-focus-{width}.png",PngBitmapEncoderOptions.Default);
 }
 await Task.Delay(250);
 Check(199);
-using(var snap=new RenderTargetBitmap(new PixelSize(width,960),new Vector(96,96))){
-snap.Render(window);
-snap.Save(Path.Combine(argv[0],$"keyboard-{width}.png"),PngBitmapEncoderOptions.Default);
-}
+Capture($"keyboard-{width}.png",PngBitmapEncoderOptions.Default);
 Tab(rows[199],true);
 await Task.Delay(80);
 Check(198);
@@ -124,11 +122,7 @@ var p=c.TranslatePoint(default,window).Value;
 if(!c.IsEffectivelyVisible||p.Y<0||p.Y+c.Bounds.Height>960||p.X<0||p.X+c.Bounds.Width>width) throw new Exception(name);
 if(i==0)Console.WriteLine($"{name}: {p} {c.Bounds.Size} {(c as TextBlock)?.Text}");
 }
-if(i==0||i==4){
-using var frame=new RenderTargetBitmap(new PixelSize(width,960),new Vector(96,96));
-frame.Render(window);
-frame.Save(Path.Combine(argv[0],$"linear-updates-{width}{(i==0?"":"-end")}.png"),new PngBitmapEncoderOptions());
-}
+if(i==0||i==4) Capture($"linear-updates-{width}{(i==0?"":"-end")}.png",new PngBitmapEncoderOptions());
 }
 }
 window.Close();
