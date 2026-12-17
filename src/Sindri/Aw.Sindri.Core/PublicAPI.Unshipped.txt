@@ -26813,3 +26813,23 @@ Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Revie
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Undecided = 2 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 static Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpenFor(Aw.Sindri.Core.Reviews.RequiredChecksKnown known, int open, int? kept) -> int?
+Aw.Sindri.Core.Health.ISelfHealDrafts.Status(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Health.SelfHealDraftsStatus!>
+Aw.Sindri.Core.Health.SelfHealDraftsStatus
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.<Clone>$() -> Aw.Sindri.Core.Health.SelfHealDraftsStatus!
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Count.get -> int
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Count.init -> void
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Deconstruct(out int Count, out System.DateTimeOffset? NewestAt, out string! Folder, out bool Unreadable) -> void
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Equals(Aw.Sindri.Core.Health.SelfHealDraftsStatus? other) -> bool
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Folder.get -> string!
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Folder.init -> void
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.NewestAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.NewestAt.init -> void
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.SelfHealDraftsStatus(int Count, System.DateTimeOffset? NewestAt, string! Folder, bool Unreadable = false) -> void
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Unreadable.get -> bool
+Aw.Sindri.Core.Health.SelfHealDraftsStatus.Unreadable.init -> void
+override Aw.Sindri.Core.Health.SelfHealDraftsStatus.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Health.SelfHealDraftsStatus.GetHashCode() -> int
+override Aw.Sindri.Core.Health.SelfHealDraftsStatus.ToString() -> string!
+static Aw.Sindri.Core.Health.SelfHealDraft.IsName(string! fileName) -> bool
+static Aw.Sindri.Core.Health.SelfHealDraftsStatus.operator !=(Aw.Sindri.Core.Health.SelfHealDraftsStatus? left, Aw.Sindri.Core.Health.SelfHealDraftsStatus? right) -> bool
+static Aw.Sindri.Core.Health.SelfHealDraftsStatus.operator ==(Aw.Sindri.Core.Health.SelfHealDraftsStatus? left, Aw.Sindri.Core.Health.SelfHealDraftsStatus? right) -> bool

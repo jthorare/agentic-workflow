@@ -125,6 +125,14 @@
         </Border>
       </Border>
 
+      <!-- #5152: self-heal could not fix something and left local drafts: one line with the count, the newest one's time and the folder
+           (selectable, so the path copies). Nothing shows while there is no draft. It stays with the cards: no answer, no line. -->
+      <Border x:Name="SelfHealBox" Classes="panel" IsVisible="{Binding ShowSelfHealLine}">
+        <Border Classes="section last">
+          <SelectableTextBlock x:Name="SelfHealLineText" Classes="body" Text="{Binding SelfHealLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding SelfHealLine}" />
+        </Border>
+      </Border>
+
       <!-- Stopped answering: the last answer stays under an amber line. -->
       <Border x:Name="StaleLineBox" Classes="panel headline warn" IsVisible="{Binding ShowStaleLine}">
         <TextBlock x:Name="StaleLineText" Classes="body" Text="{Binding StaleLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StaleLine}" />

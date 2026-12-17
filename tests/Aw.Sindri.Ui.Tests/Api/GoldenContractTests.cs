@@ -278,6 +278,16 @@ public sealed class GoldenContractTests
     }
 
     [Fact]
+    public void The_self_heal_status_golden_carries_the_count_the_newest_time_and_the_folder()
+    {
+        var drafts = Read<StatusView>("status", "self-heal-drafts").SelfHeal;
+
+        Assert.Equal((2, DateTimeOffset.Parse("2026-01-02T03:04:05Z", CultureInfo.InvariantCulture), false), (drafts!.Count, drafts.NewestAt, drafts.Unreadable));
+        Assert.EndsWith("/self-heal/drafts", drafts.Folder, StringComparison.Ordinal);
+        Assert.Null(Read<StatusView>("status", "running-unapproved").SelfHeal);
+    }
+
+    [Fact]
     public void The_code_index_status_golden_carries_each_repos_health()
     {
         var status = Read<CodeIndexStatusView>("code-index-status", "all-repos");
@@ -311,7 +321,7 @@ public sealed class GoldenContractTests
     [Fact]
     public void The_fake_handler_writes_the_goldens_status_ping_and_event_shapes()
     {
-        foreach (var scenario in (string[])["running-unapproved"])
+        foreach (var scenario in (string[])["running-unapproved", "self-heal-drafts"])
         {
             var golden = GoldenFiles.Api("status", scenario);
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(golden), JsonNode.Parse(FakeSindriHandler.Status(Read<StatusView>("status", scenario)))), scenario);

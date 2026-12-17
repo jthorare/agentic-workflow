@@ -33,6 +33,37 @@ internal sealed class FileSelfHealDrafts(string folder) : ISelfHealDrafts
         }
     }
 
+    public ValueTask<SelfHealDraftsStatus> Status(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var count = 0;
+            DateTimeOffset? newest = null;
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!SelfHealDraft.IsName(file.Name))
+                {
+                    continue;
+                }
+
+                count++;
+                var written = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
+                newest = newest is { } seen && seen >= written ? seen : written;
+            }
+
+            return ValueTask.FromResult(new SelfHealDraftsStatus(count, newest, folder));
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return ValueTask.FromResult(new SelfHealDraftsStatus(0, NewestAt: null, folder));   // no run has written a draft yet
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return ValueTask.FromResult(new SelfHealDraftsStatus(0, NewestAt: null, folder, Unreadable: true));
+        }
+    }
+
     // why: a second writer of the same failure may land first; its draft holds the same text, so ours is dropped.
     private static SelfHealDraftSaved Move(string temp, string path)
     {
