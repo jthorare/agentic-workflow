@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Processes;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
@@ -41,6 +42,7 @@ internal static class SessionsServiceCollectionExtensions
                 ["~/.claude"] = AgentHomes.For(settings.Home, AgentId.From("claude-code")),
                 ["~/.codex"] = AgentHomes.For(settings.Home, AgentId.From("codex")),
             }))
+            .AddSingleton<IRexSessions>(new RexCliSessions(new ProcessToolRunner(), environment))   // Open in Rex (boards spec D6)
             .AddSingleton<ISessionSnapshot, SessionSnapshotStore>();
     }
 }
