@@ -272,6 +272,9 @@ want "near pairs, a stale entry" "$(near "$T/stale.json" "$K2" s23@26)" ""
 hand "$T/closed.json" '{"addressed":true}'
 want "near pairs, an addressed entry" "$(near "$T/closed.json" "$K2" s23@26)" ""
 want "near pairs, a new id" "$(near "$T/open.json" "$K2" a-b-x@26)" ""
+hand "$T/gone.json" '{"line":null,"line_gone":true}' '[{"id":"z9","line":30,"path":"b.sh"}]'
+want "near pairs, an entry whose line is gone" "$(near "$T/gone.json" "$K2" s23@26)" ""
+want "near pairs, an id of another path" "$(near "$T/gone.json" "$K2" z9@31)" ""
 # An entry from before #5134 is matched by its text, and --addressed does not change that.
 hand "$T/bare.json" '{"lens_id":null}'
 want "near pairs, an entry with no lens_id" "$(near "$T/bare.json" "$K2" s23@26)" ""
