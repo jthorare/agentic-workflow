@@ -214,6 +214,40 @@ public sealed class AnswerQuestionServiceTests
         Assert.Empty(_answerer.Answers);
     }
 
+    [Fact]
+    public async Task An_answer_to_the_very_question_the_caller_saw_is_delivered()
+    {
+        var run = await Insert(11, WorkflowRunStatus.Running);
+        var asked = await Asked(run);
+
+        var result = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked), Token);
+
+        Assert.True(result.IsSuccess);
+        _ = Assert.Single(_answerer.Answers);
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_question_that_was_answered_or_replaced_since_is_refused_right_before_it_is_sent()
+    {
+        var run = await Insert(12, WorkflowRunStatus.Running);
+        var asked = await Asked(run);
+
+        var replaced = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked + 5), Token);
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowAnswered, new WorkflowAnsweredPayload(run.Id, _ask, "no", "owner"), $"workflow.answered:{run.Id.Value}:ask"), _h.Held.Current!, Token);   // why: Asked took the lease
+        var answered = await _service.Handle(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner", Ask: asked), Token);
+
+        Assert.Equal(("SND-HOME-018", "SND-HOME-017"), (replaced.Error.Code, answered.Error.Code));
+        Assert.Empty(_answerer.Answers);
+    }
+
+    // The run's question in the ledger, and its version.
+    private async Task<long> Asked(WorkflowRun run)
+    {
+        var grant = await _h.HoldLease();
+        var question = new WorkflowQuestionPayload(run.Id, _ask, "Ship?", [], Default: null, TimeoutAt: null, "service:workflow");
+        return (await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, question, $"workflow.question:{run.Id.Value}:ask"), grant, Token)).Value.Sequence;
+    }
+
     private async Task<WorkflowRun> Insert(int occurrence, WorkflowRunStatus status)
     {
         var run = new WorkflowRun(WorkflowRunId.Of(_slug, 1, occurrence), _workflow, 1, "{\"kind\":\"manual\"}", status, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null);
