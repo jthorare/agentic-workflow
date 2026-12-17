@@ -133,6 +133,9 @@ decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 decision · note  Smoke request  since TIME
   note request from session:cli
   recorded; acted on once the workflow engine runs
@@ -144,6 +147,9 @@ decision · note  smoke  [smoke]  since TIME
   note request from session:mcp
   recorded; acted on once the workflow engine runs
   sindri decide DEC-ID accept
+workflow · note  hello-sindri  since TIME
+  Hello from Sindri
+  sindri wf seen hello-sindri@1:1
 ## sindri requests --state accepted
 REQ-ID  note  accepted  by session:cli  since TIME  decision DEC-ID
   Smoke request
