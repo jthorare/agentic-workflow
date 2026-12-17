@@ -211,4 +211,21 @@ public sealed class WorktreesRemoveTests
 
         Assert.Equal([false, true, false, false], page.Rows.Select(r => r.IsConfirming));
     }
+
+    [Fact]
+    public async Task A_read_during_a_refused_remove_does_not_ask_again()
+    {
+        var page = await Shown();
+        var gate = _server.RemoveWorktreeGate = new TaskCompletionSource();
+        _server.RemoveWorktreeError = new Error("SND-WT-004", ErrorKind.Conflict, "/wt/one has changes");
+        page.Rows[0].AskRemove();
+
+        var removing = page.Rows[0].ConfirmRemove(Token);
+        await page.Refresh(_url, Token);   // an event's re-read lands while the remove is on its way
+        gate.SetResult();
+        await removing;
+
+        Assert.Equal((true, "SND-WT-004"), (page.HasError, page.ErrorCode));
+        Assert.Equal([false, false, false, false], page.Rows.Select(r => r.IsConfirming));
+    }
 }

@@ -186,7 +186,8 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
 
         (IsFailed, FailedText, ShowRetry) = (false, string.Empty, false);
-        var asking = Rows.Where(static r => r.IsConfirming).Select(static r => r.View.Path).ToHashSet(StringComparer.Ordinal);
+        // a row whose remove is on its way is not asked again: its answer clears the question on the row it was sent from (#5199)
+        var asking = Rows.Where(r => r.IsConfirming && !(r.View.WorktreeId is { } id && _removing.Contains(id))).Select(static r => r.View.Path).ToHashSet(StringComparer.Ordinal);
         Rows.Clear();
         foreach (var worktree in read.Value.Worktrees)
         {
