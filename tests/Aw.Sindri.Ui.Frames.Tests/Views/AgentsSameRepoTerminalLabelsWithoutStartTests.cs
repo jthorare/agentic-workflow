@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -36,9 +37,31 @@ public sealed class AgentsSameRepoTerminalLabelsWithoutStartTests : FrameHost
         await Until(window, () => shell.Agents.Groups.Count > 0);
         Settle(window);
 
-        var names = window.GetVisualDescendants().OfType<SessionRow>().SelectMany(row => Named<Button>(row, "SessionRowOpen")
+        var rows = window.GetVisualDescendants().OfType<SessionRow>().ToList();
+        Assert.All(rows, CheckTextFitsWithoutOverlap);
+        var names = rows.SelectMany(row => Named<Button>(row, "SessionRowOpen")
             .GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)).ToList();
         Assert.Contains("api · main %3", names, StringComparer.Ordinal);
         Assert.Contains("api · release %3", names, StringComparer.Ordinal);
     });
+
+    private static void CheckTextFitsWithoutOverlap(SessionRow row)
+    {
+        var right = 0.0;
+        foreach (var name in new[] { "SessionRowChip", "SessionRowOpen", "SessionRowRepo" })
+        {
+            var cell = Named<Control>(row, name);
+            var words = cell.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).ToList();
+            Assert.NotEmpty(words);
+            foreach (var text in words)
+            {
+                Assert.False(text.TextLayout.TextLines.Any(line => line.HasCollapsed), text.Text + " is trimmed");
+                var width = text.TextLayout.WidthIncludingTrailingWhitespace;
+                Assert.InRange(width, 1, text.Bounds.Width + 0.5);
+                var left = text.TranslatePoint(default, row)!.Value.X; // why: all glyphs are descendants of the same row
+                Assert.InRange(left, right, row.Bounds.Width - width + 0.5);
+                right = left + width;
+            }
+        }
+    }
 }

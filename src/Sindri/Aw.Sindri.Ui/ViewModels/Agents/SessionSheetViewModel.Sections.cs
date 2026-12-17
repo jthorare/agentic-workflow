@@ -58,6 +58,7 @@ internal sealed partial class SessionSheetViewModel
         var worktree = view.Session.Worktree;
         RepoWorktreeSubtitle = string.Join(" · ", new[]
         {
+            string.Equals(Heading, view.Session.ProviderLabel, StringComparison.Ordinal) ? null : view.Session.ProviderLabel,
             string.IsNullOrWhiteSpace(repo) ? null : Labels.ItemRepo + " " + repo,
             string.IsNullOrWhiteSpace(worktree) ? null : Labels.SheetWorktree + " " + SessionPresentation.Folder(worktree),
         }.Where(p => p is not null));
