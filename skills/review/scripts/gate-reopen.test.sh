@@ -258,6 +258,7 @@ same "with both raised each gets its own" "$(raise "$K.two" "$B2" 9 40)" "db-no-
 ids_of() { bash "$GR" --ids "$K.gone" "$@" 2>&1 | tr '\n' ' ' | sed 's/ $//'; }
 same "another path, gate or slug does not match" "$(ids_of src/x.js performance no-baseline n1) $(ids_of src/db.js proof no-baseline n2) $(ids_of src/db.js performance slower-than-baseline n3)" "n1 n2 n3"
 same "two findings and one closed entry, both new: only the first takes it" "$(ids_of src/db.js performance no-baseline n1 n2)" "db-no-baseline n2"
+same "a closed id another finding of this run already has is not given twice" "$(ids_of src/db.js performance no-baseline n1 db-no-baseline)" "n1 db-no-baseline"
 rc=0; bash "$GR" --ids "$K" src/db.js performance > /dev/null 2>&1 || rc=$?
 same "--ids with no slug is exit 2" "$rc" 2
 
