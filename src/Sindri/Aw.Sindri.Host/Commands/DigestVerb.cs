@@ -1,21 +1,110 @@
+using System.Globalization;
+using System.Text;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Digests;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetDigest;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>'sindri digest [--json] [--fence|--no-fence]' (issue 5255).</summary>
-internal sealed class DigestVerb
+/// <summary>
+/// 'sindri digest [--json] [--fence|--no-fence]' (issue 5255): a client of GET /sindri/digest that never starts the control plane. Titles can hold text from outside, so they are fenced as
+/// untrusted when stdout isn't a terminal (an agent reading it) or with --fence.
+/// </summary>
+/// <param name="client">The API client.</param>
+/// <param name="output">Where the verb writes.</param>
+/// <param name="ensureRunning">Names why the control plane can't be asked; null: don't check.</param>
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
+internal sealed class DigestVerb(ControlPlaneClient client, Output output, Func<CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
-    internal DigestVerb(ControlPlaneClient client, Output output, Func<CancellationToken, Task<Error?>>? ensureRunning = null)
+    internal const string Usage = "usage: sindri digest [--json] [--fence|--no-fence]";
+
+    internal async Task<int> Run(string[] args, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(output);
-        _ = ensureRunning;
+        ArgumentNullException.ThrowIfNull(args);
+        if (Parse(args) is not { } line)
+        {
+            return await output.Error(SindriErrors.InvalidInput.With(Usage)).ConfigureAwait(false);
+        }
+
+        var down = ensureRunning is null ? null : await ensureRunning(ct).ConfigureAwait(false);
+        if (down is not null)
+        {
+            return await output.Error(down).ConfigureAwait(false);
+        }
+
+        var answer = await client.Get<GetDigestResponse>("/sindri/digest", ct).ConfigureAwait(false);
+        if (answer.IsError)
+        {
+            return await output.Error(answer.Error).ConfigureAwait(false);
+        }
+
+        var fence = line.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
+        return line.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Text(answer.Value.Value, fence), 0).ConfigureAwait(false);
     }
 
-    internal Task<int> Run(string[] args, CancellationToken ct) => throw new NotSupportedException(nameof(DigestVerb));
+    /// <summary>Parses the words after 'sindri', or null when one is unknown.</summary>
+    internal static (bool Json, bool? Fence)? Parse(string[] words)
+    {
+        var json = false;
+        bool? fence = null;
+        foreach (var word in words.Skip(1))
+        {
+            switch (word)
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--fence" or "--no-fence":
+                    fence = word == "--fence";
+                    break;
+                default:
+                    return null;
+            }
+        }
 
-    internal static (bool Json, bool? Fence)? Parse(string[] words) => throw new NotSupportedException();
+        return (json, fence);
+    }
 
-    internal static string Text(GetDigestResponse digest, bool fence) => throw new NotSupportedException();
+    internal static string Text(GetDigestResponse digest, bool fence)
+    {
+        ArgumentNullException.ThrowIfNull(digest);
+        var text = new StringBuilder(digest is { Enabled: true, NextDue: { } next } ? $"digest on, next {Time(next)} ({digest.Timezone})\n" : "digest off (turn it on: sindri profile set digest.enabled true)\n");
+        if (digest.Latest is not { } latest)
+        {
+            return text.Append("nothing delivered yet\n").ToString();
+        }
+
+        _ = text.Append(CultureInfo.InvariantCulture, $"delivered {Time(latest.At)}, since {Time(latest.Since)}\n");
+        foreach (var group in latest.Groups)
+        {
+            _ = text.Append(group.Project is { } project ? Untrusted(project, fence) : "no project").Append('\n');
+            Lines(text, "decision ", group.Decisions, fence);
+            Lines(text, "failure  ", group.Failures, fence);
+            Lines(text, "recovered", group.Recoveries, fence);
+        }
+
+        return (latest.Omitted > 0 ? text.Append(CultureInfo.InvariantCulture, $"{latest.Omitted} more not shown\n") : text).ToString();
+    }
+
+    private static void Lines(StringBuilder text, string what, IReadOnlyList<DigestEntry> lines, bool fence)
+    {
+        foreach (var line in lines)
+        {
+            _ = text.Append("  ").Append(what).Append(' ').Append(Untrusted(line.Title, fence));
+            _ = line.New ? text.Append("  (new)") : text;
+            _ = line.Failures > 1 ? text.Append(CultureInfo.InvariantCulture, $"  ({line.Failures} times)") : text;
+            _ = text.Append("  ").Append(SafeText.Line(SafeText.Escape(line.Route), 400)).Append('\n');
+        }
+    }
+
+    private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+
+    private static string Untrusted(string text, bool fence)
+    {
+        var safe = SafeText.Line(SafeText.Escape(text), 400);
+        return fence ? UntrustedFence.Wrap("digest", author: null, safe) : safe;
+    }
 }
