@@ -23,7 +23,7 @@ public sealed class TmuxPasteBufferTests
     public void One_pane_keeps_its_name_and_another_socket_gets_another()
     {
         Assert.Equal(TmuxPasteBuffer.Name(Pane("main", "%3")), TmuxPasteBuffer.Name(Pane("main", "%3")));
-        Assert.NotEqual(TmuxPasteBuffer.Name(Pane("main", "%3")), TmuxPasteBuffer.Name(Pane("main", "%3", socket: "team")));
+        Assert.NotEqual(TmuxPasteBuffer.Name(Pane("main", "%3")), TmuxPasteBuffer.Name(Pane("main", "%3", socket: "team")), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -49,8 +49,6 @@ public sealed class TmuxPasteBufferTests
     [InlineData("sindri-paste-0123456789abc")]
     [InlineData("sindri-paste-0123456789ab\n")]
     [InlineData("other-0123456789ab")]
-    public void Any_other_name_is_not_a_pane_buffer(string? name)
-    {
+    public void Any_other_name_is_not_a_pane_buffer(string? name) =>
         Assert.False(TmuxPasteBuffer.IsName(name));
-    }
 }

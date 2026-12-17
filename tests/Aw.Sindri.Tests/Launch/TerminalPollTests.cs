@@ -47,14 +47,10 @@ public sealed class TerminalPollTests
     }
 
     [Fact]
-    public void A_capture_a_key_woke_off_screen_still_goes_out_when_it_changed()
-    {
+    public void A_capture_a_key_woke_off_screen_still_goes_out_when_it_changed() =>
         Assert.True(TerminalPoll.Next(PaneAttention.Hidden, changed: true).Emit);
-    }
 
     [Fact]
-    public void An_attention_outside_the_three_is_paused()
-    {
+    public void An_attention_outside_the_three_is_paused() =>
         Assert.Null(TerminalPoll.Interval((PaneAttention)99));
-    }
 }

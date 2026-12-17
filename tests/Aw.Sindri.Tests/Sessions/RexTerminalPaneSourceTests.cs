@@ -16,6 +16,7 @@ namespace Aw.Sindri.Tests.Sessions;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class RexTerminalPaneSourceTests : IDisposable
 {
+#pragma warning disable MA0136 // a raw string with line ends is the readable form of this script
     private const string Stub = """
         dir=${0%/*}
         shift 3
@@ -29,6 +30,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
           *) exit 64 ;;
         esac
         """;
+#pragma warning restore MA0136
 
     private readonly string _bin = Directory.CreateTempSubdirectory("aw-rex-pane").FullName;
 
@@ -85,7 +87,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
 
         Assert.Equal(["Enter"], await File.ReadAllLinesAsync(Path.Combine(_bin, "keys"), Token));
         Assert.Equal(2, Calls.Count(static c => c == "send blk_1"));   // the text is never an argument
-        Assert.Contains("send-key blk_1 Enter", Calls);
+        Assert.Contains("send-key blk_1 Enter", Calls, StringComparer.Ordinal);
     }
 
     [Fact]
