@@ -348,8 +348,8 @@ push_judge() {
         # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
         # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
         # long options that take a value as the next word are matched by any prefix of two or more characters.
-        if [ "${#name}" -ge 3 ]; then
-          for opt in repo push-option receive-pack exec; do
+        if [ "${#name}" -ge 2 ]; then
+          for opt in repo push-option receive-pack exec recurse-submodules; do
             [[ $opt == "$name"* ]] && skip=1
           done
         fi
