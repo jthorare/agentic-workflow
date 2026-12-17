@@ -13,8 +13,8 @@ public sealed partial class SystemCardAndServiceScreenshotTests
     public Task Pausing_a_service_keeps_its_failed_run_visible_and_accessible() => OnUi(async () =>
     {
         Server.ServiceView = new RouteAnswer(System.Net.HttpStatusCode.OK,
-            """{"services":[{"name":"heartbeat","every":"5s","paused":true,"pausedBy":"human:owner","lastRun":{"slot":"2026-01-01T00:00:00Z","outcome":"failed","code":"SND-SCHED-001","ranAt":"2026-01-01T00:00:00Z"}}]}""");
-        var (window, shell) = await Connected(width: 1000);
+            """{"services":[{"name":"heartbeat","every":"5s","paused":true,"lastRun":{"slot":"2026-01-01T00:00:00.0000000Z","outcome":"failed","code":"SND-SCHED-001","ranAt":"2026-01-01T00:00:00.0000000Z"},"nextSlot":null,"job":null,"actions":["run","resume"],"description":"Records that Sindri is alive.","pausedBy":"human:cli","pausedAt":"2026-01-01T00:00:00.0000000Z"}],"empty":null,"asOf":{"cursor":2,"ledgerHead":2,"projectedAt":"2026-01-01T00:00:00.0000000Z","rebuilding":false,"stalled":false}}""");
+        var (window, shell) = await Connected(s => s.Health.ServiceCard is [{ IsPaused: true, HasFailed: true }], width: 1000);
         shell.GoTo(PageId.System);
         Settle(window);
         var list = Named<ItemsControl>(window, "ServicesList");
