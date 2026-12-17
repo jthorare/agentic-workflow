@@ -193,8 +193,16 @@ public sealed class SandboxGithubShimsTests : IDisposable
             _ = ExecutableScript.Write(area.Root + "/tools/gh", string.Empty);
         }
 
+        var stamp = area.Root + "/state/bin/cs/stamp-1";
+        Directory.CreateDirectory(stamp);
+        if (!File.Exists(stamp + "/sindri"))
+        {
+            _ = ExecutableScript.Write(stamp + "/sindri", "exit 0\n");   // the hook's secret scan finds nothing: SandboxPrePushScanTests has the rest
+        }
+
         return area.Plan with
         {
+            Mounts = [.. area.Plan.Mounts, new PlanMount(stamp, PlanMountKind.ReadOnly, Reason: "test")],
             Github = GithubCredentials.AgentApp,
             RunNamespace = Namespace,
             Environment =

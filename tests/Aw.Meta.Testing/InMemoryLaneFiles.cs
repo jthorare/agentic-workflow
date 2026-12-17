@@ -12,6 +12,9 @@ public sealed class InMemoryLaneFiles : ILaneFiles
     private readonly Dictionary<string, (int Pid, DateTimeOffset StartedAt)> _waiters = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LaneHookTrace> _traces = new(StringComparer.Ordinal);
 
+    /// <summary>When set, <see cref="RecordSession"/> fails with this error and the record keeps its old id.</summary>
+    public Error? RecordFailure { get; set; }
+
     /// <summary>Puts a lane's record in place.</summary>
     /// <param name="record">The record.</param>
     public void Put(LaneRecord record)
@@ -39,6 +42,11 @@ public sealed class InMemoryLaneFiles : ILaneFiles
         if (lane.Length == 0 || lane.All(static c => c == '.') || !lane.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
         {
             return Done.Failed<Unit>(MetaErrors.UnknownLane.With($"'{lane}' is not a lane name"));
+        }
+
+        if (RecordFailure is { } failure)
+        {
+            return Done.Failed<Unit>(failure);
         }
 
         _records[lane] = (_records.GetValueOrDefault(lane) ?? new LaneRecord(lane, Session: null, Agent: null)) with { Session = session, RecordedAt = at, Ambiguous = false };

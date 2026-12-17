@@ -15,7 +15,7 @@ public interface ILanePane
     /// <summary>Reads the pid of the process the session's pane started (tmux's pane_pid).</summary>
     /// <param name="session">The session name ("team-lane"); targeted exactly.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The pid, or null when there is no such session (or tmux is not available).</returns>
+    /// <returns>The pid, null when there is no such session, or an error when tmux can't be asked or doesn't answer in time.</returns>
     public ValueTask<Result<int?>> PanePid(string session, CancellationToken cancellationToken);
 
     /// <summary>Reads the session's pane width in columns (tmux's pane_width).</summary>

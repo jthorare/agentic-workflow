@@ -24,9 +24,9 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
     public async ValueTask<Result<ActivateWorkflowResponse>> Handle(ActivateWorkflowRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
+        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Session or CallerClass.Service))
         {
-            return SindriErrors.AuthRefused.With("Turning a workflow on is the owner's to do; a session can't (fix: ask the owner to press Activate)");
+            return SindriErrors.AuthRefused.With("Workflow activation requires a recognized caller");
         }
 
         var found = await FindActive(request.Slug, cancellationToken).ConfigureAwait(false);
