@@ -88,6 +88,13 @@ internal sealed class LinearWriteClient(LinearSourceParts parts) : ILinearWrites
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<LinearIssueView>> ReplyComment(LinearSettings settings, ExternalId issueId, LinearReplyDraft reply, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+        return Send<LinearCommentWriteData>(settings, LinearWriteRequests.CommentCreate, LinearWriteRequests.CreateComment(issueId, reply.Body, reply.ClientId, reply.ParentId), static d => Of(d.CommentCreate), cancellationToken);
+    }
+
+    /// <inheritdoc />
     public ValueTask<Result<LinearIssueView>> UpdateComment(LinearSettings settings, ExternalId commentId, string body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);

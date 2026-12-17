@@ -131,6 +131,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>memory_create: the new store's description.</summary>
     internal static FencePlan MemoryStore { get; } = new("sindri:memory", [new("store.description")]);
 
+    /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, and the issue keys and PR refs of cards and session links.</summary>
+    internal static FencePlan Boards { get; } = new("sindri:board",
+    [
+        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("sessions[].issueKey"), new("sessions[].primaryPr"),
+    ]);
+
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>
     internal static FencePlan Todos { get; } = new("sindri:todo", [new("todos[].text", "lastBy"), new("todos[].conflict.sindri.text"), new("todos[].conflict.obsidian.text")]);
 

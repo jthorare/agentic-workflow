@@ -1,0 +1,89 @@
+using Aw.Kernel;
+using Aw.Kernel.Json;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Projects.Facts;
+using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Views;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>'sindri board list|show' (boards spec D14): the list from the boards view, one board composed with the open PRs, SND-BOARD-404 for an id nobody has, and a read with no caller refused.</summary>
+public sealed class GetBoardsServiceTests
+{
+    private static readonly BoardId _board = BoardId.From("brd-1");
+
+    private readonly ViewsHarness _h = new();
+    private readonly FakeReviewFacts _facts = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private GetBoardsService Service(bool caller = true) => new(
+        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock), _h.Progress,
+        new FixedCallerContextAccessor(caller ? A.Caller().Human().Build() : null));
+
+    private async Task Board()
+    {
+        var profile = new SindriProfile(1, "thor", Review: new PrReviewSettings(Login: "thor"));
+        _h.Slice.Profiles.Live = new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml");
+        await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Work", ["Todo", "In Review", "Done"], Repo: null));
+        _h.Slice.Clock.Advance(TimeSpan.FromHours(30));   // the PR is idle past the default 24 h, so the radar counts it
+        _ = _facts.With(new ReviewFactsSnapshot([BoardPulls.Open(7)], new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_no_id_it_lists_the_boards_and_composes_none()
+    {
+        await Board();
+
+        var read = await Service().Handle(new GetBoardsRequest(), Token);
+
+        Assert.True(read.IsSuccess);
+        Assert.Equal("Work", Assert.Single(read.Value.Boards).Name);
+        Assert.Null(read.Value.Board);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task With_an_id_it_composes_the_board_with_its_open_pr_as_a_pr_only_card()
+    {
+        await Board();
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        var composed = read.Value.Board;
+        Assert.NotNull(composed);
+        _ = Assert.Single(composed.PrOnly);
+        Assert.Equal(1, composed.LeftBehind);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_board_nobody_has_is_SND_BOARD_404_and_a_bad_id_is_invalid_input()
+    {
+        await Board();
+
+        Assert.Equal(SindriErrors.BoardNotFound.Code, (await Service().Handle(new GetBoardsRequest("nope"), Token)).Error.Code);
+        Assert.Equal(SindriErrors.InvalidInput.Code, (await Service().Handle(new GetBoardsRequest("a..b"), Token)).Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_read_with_no_caller_is_refused()
+    {
+        var read = await Service(caller: false).Handle(new GetBoardsRequest(), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, read.Error.Code);
+    }
+
+    private sealed class NoSummaries : IReviewSummaries
+    {
+        public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
+    }
+}
