@@ -28301,3 +28301,5 @@ Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewReceipt(long RepoId, int Nu
 Aw.Sindri.Core.Reviews.Readiness.IReviewReceipts.Append(Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt! receipt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptKeysUnreadable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptRefused -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts
+static Aw.Sindri.Core.Reviews.Readiness.ReviewReceipts.Seal(Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string! mergeBase, string! diffDigest, string! reviewerSession) -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
