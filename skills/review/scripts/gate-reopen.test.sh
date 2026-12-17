@@ -32,7 +32,7 @@ decide() { bash "$GR" "$1" "$2" 2>&1 | awk -F'\t' -v id="$3" '$1 == id { print $
 why() { bash "$GR" "$1" "$2" 2>&1 | awk -F'\t' -v id="$3" '$1 == id { print $3 }'; }
 
 # The entry as /review Step 8 leaves it after a reopen. The fields that go are read out of SKILL.md, so a text that also
-# clears `fix_commit` or `addressed_at` turns the rows below red.
+# clears `fix_commit` turns the rows below red.
 reopened() { # review file: prints the first entry
   local gone
   gone="$(sed -n '/^   - `reopen`: /,/takes it up again/p' "$SKILLS/review/SKILL.md" | sed 's/takes it up again.*//' | grep -oE '`[a-z_]+(: null)?`' | tr -d '`' | sed 's/: null//' | grep -vx reopen || true)"
@@ -189,13 +189,111 @@ git checkout -q main; printf 'b2\n' > b.js; commit "main moves"; git checkout -q
 GIT_COMMITTER_DATE="2031-01-02T00:00:00Z" git rebase -q main
 one src/a.js "$OLD" "$OLD" fixed ""
 same "after a rebase with the same code it stays closed" "$(decide "$J" "$(sha)" g)" keep
-# /addressReview Step 7.1 for a finding that reopens later: the saved fix_commit is off the branch, and a local finding
-# has no comment date. The kept addressed_at (here 2031-01-01, a day before the rebase) finds the rebased fix.
-need "after a rebase the old fix_commit is off the branch" "$(git merge-base --is-ancestor "$OLD" HEAD || echo off)" off
-jq '.reviewers[].issues[].addressed_at = "2031-01-01T00:00:00Z"' "$J" > "$J.at"
-at="$(reopened "$J.at" | jq -r '.addressed_at // empty')"
-same "the kept addressed_at finds the rebased fix" "$([ -z "$at" ] || git log -1 --format=%H --since="$at" HEAD -- src/a.js)" "$(sha)"
-need "a start after the rebase finds nothing" "$(git log -1 --format=%H --since=2031-01-03T00:00:00Z HEAD -- src/a.js)" ""
+
+# --- the head a close saves: gate-close.sh head, after a push that landed and after a rejected one (#5327 round 2) --------
+GC="$SKILLS/addressReview/scripts/gate-close.sh" GI="$SKILLS/addressReview/scripts/gate-items.sh"
+field() { sed -n "s/^$1=//p" <<< "$2"; } # key, output
+mkdir -p "$T/push/src" && cd "$T/push" && git init -q -b feat . && git config commit.gpgsign false
+printf 'one query\n' > src/db.js; printf 'x\n' > b.js; commit base; BASE="$(sha)"
+git init -q --bare "$T/origin.git"; git remote add origin "$T/origin.git"; git push -q origin feat
+git clone -q -b feat "$T/origin.git" "$T/colleague"
+(cd "$T/colleague"; git config commit.gpgsign false; printf 'one query\na second query\n' > src/db.js; commit "a colleague's query"; git push -q origin feat)
+THEIRS="$(git -C "$T/colleague" rev-parse HEAD)"
+need "our push is rejected" "$(git push -q origin feat 2> /dev/null && echo landed || echo rejected)" rejected
+out="$(bash "$GC" head feat 2>&1 || true)"
+same "a rejected push saves the newest commit both sides have" "$(field closed_head_sha "$out")" "$BASE"
+same "nothing of ours is missing on the PR" "$(field on_pr "$out")" yes
+one src/db.js "$(field closed_head_sha "$out")" "" rejected ""
+same "the colleague's change to the path reopens the finding" "$(decide "$J" "$THEIRS" g)" reopen
+printf 'ours\n' > b.js; commit "our fix"
+out="$(bash "$GC" head feat 2>&1 || true)"
+same "with our own commit not pushed it is still that commit" "$(field closed_head_sha "$out")" "$BASE"
+same "and the code the evidence ran on is not on the PR" "$(field on_pr "$out")" no
+git pull -q --no-rebase --no-edit origin feat; git push -q origin feat; OURS="$(sha)"
+out="$(bash "$GC" head feat 2>&1 || true)"
+same "a push that landed saves our HEAD" "$(field closed_head_sha "$out")" "$OURS"
+same "and all of it is on the PR" "$(field on_pr "$out")" yes
+(cd "$T/colleague"; git pull -q origin feat; printf 'late\n' > src/db.js; commit "after our push"; git push -q origin feat)
+same "a colleague's push right after ours does not move it" "$(field closed_head_sha "$(bash "$GC" head feat 2>&1 || true)")" "$OURS"
+rc=0; out="$(bash "$GC" head no-such-branch 2> /dev/null)" || rc=$?
+same "a branch that can't be fetched saves nothing" "$rc:$out" "1:"
+rc=0; bash "$GC" head > /dev/null 2>&1 || rc=$?
+same "head with no branch is exit 2" "$rc" 2
+
+# --- a fix that edits the flagged line: finding-id.sh gives a new id, gate-reopen.sh --ids gives the closed one back ------
+new_repo edited
+mkdir src; seq 1 60 | sed 's/^/line /' > src/db.js; commit base; B0="$(sha)"
+sed -i.bak 's/^line 9$/line 9 fixed/' src/db.js; rm -f src/db.js.bak; commit "fix on the flagged line"; B1="$(sha)"
+K="$T/edited.json"
+jq -n --arg h "$B0" --arg f "$B1" '{commit_sha: $h, last_reviewed_sha: $h, reviewers: [{agent: "proof-and-performance", issues: [
+  {id: "db-no-baseline", lens_id: "no-baseline", gate: "performance", path: "src/db.js", line: 9, addressed: true, outcome: "fixed", fix_commit: $f, closed_head_sha: $f}]}]}' > "$K"
+raise() { # review file, head, lines of this run's no-baseline findings on src/db.js: the final ids, as /review Step 7.3 sets them
+  local f="$1" h="$2" l ids="" run="" seen="" saved from
+  shift 2
+  for l in "$@"; do run="$run no-baseline@$l"; done
+  saved="$(jq -r '.reviewers[].issues[] | select(.path == "src/db.js") | "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)"' "$f")"
+  from="$(jq -r .commit_sha "$f")"
+  for l in "$@"; do
+    # shellcheck disable=SC2086 # lists of words
+    ids="$ids $(bash "$HERE/finding-id.sh" id src/db.js no-baseline --line "$l" $saved --seen $seen --run $run --from "$from" --to "$h")"
+    seen="$seen ${ids##* }@$l"
+  done
+  # shellcheck disable=SC2086
+  bash "$GR" --ids "$f" src/db.js performance no-baseline $ids 2>&1 | tr '\n' ' ' | sed 's/ $//'
+}
+got="$(raise "$K" "$B1" 9)"
+same "edited line: the finding gets its closed id back" "$got" db-no-baseline
+same "edited line: keep at the fix, for the id the run ends with" "$(decide "$K" "$B1" "$got")" keep
+jq --arg h "$B1" '.commit_sha = $h | .reviewers[].issues[] |= (.line = null | .line_gone = true)' "$K" > "$K.gone"
+sed -i.bak 's/^line 9 fixed$/line 9 changed again/' src/db.js; rm -f src/db.js.bak; commit "a later change"; B2="$(sha)"
+got="$(raise "$K.gone" "$B2" 9)"
+same "line_gone: the finding gets its closed id back" "$got" db-no-baseline
+same "line_gone: reopen after a later change, for the id the run ends with" "$(decide "$K.gone" "$B2" "$got")" reopen
+got="$(raise "$K.gone" "$B2" 9 40)"
+same "two findings with one slug: one closed id, one new id" "$(tr ' ' '\n' <<< "$got" | sed -n 1p):$(tr ' ' '\n' <<< "$got" | sort -u | grep -c .)" "db-no-baseline:2"
+# An open finding of the same slug keeps its own id, whichever of the two a lens raises.
+jq '.reviewers[0].issues += [{id: "db-no-baseline-2", lens_id: "no-baseline", gate: "performance", path: "src/db.js", line: 40, addressed: false}]' "$K.gone" > "$K.two"
+same "an open finding never takes the closed id" "$(raise "$K.two" "$B2" 40)" db-no-baseline-2
+same "with both raised each gets its own" "$(raise "$K.two" "$B2" 9 40)" "db-no-baseline db-no-baseline-2"
+ids_of() { bash "$GR" --ids "$K.gone" "$@" 2>&1 | tr '\n' ' ' | sed 's/ $//'; }
+same "another path, gate or slug does not match" "$(ids_of src/x.js performance no-baseline n1) $(ids_of src/db.js proof no-baseline n2) $(ids_of src/db.js performance slower-than-baseline n3)" "n1 n2 n3"
+same "two findings and one closed entry, both new: only the first takes it" "$(ids_of src/db.js performance no-baseline n1 n2)" "db-no-baseline n2"
+rc=0; bash "$GR" --ids "$K" src/db.js performance > /dev/null 2>&1 || rc=$?
+same "--ids with no slug is exit 2" "$rc" 2
+
+# --- a close on evidence alone: nothing to stage, after each earlier outcome, with and without a comment ----------------
+EV="$T/ev.md"; printf 'SEARCH events USING INDEX\n' > "$EV"; printf 'source: local\nSCAN events\n' > "$T/ev-baseline.md"
+git init -q --bare "$T/edited.git"; git remote add origin "$T/edited.git"; git push -q origin main
+for outcome in fixed rejected n/a; do
+  for comment in 9001 null; do
+    case "$outcome" in fixed) f="\"$B1\"" want="$B1" ;; *) f=null want=none ;; esac
+    jq --arg o "$outcome" --argjson f "$f" --argjson c "$comment" '.reviewers[].issues[] |= (. + {outcome: $o, fix_commit: $f, posted_comment_id: $c, reply_body: "old", replied_at: "t"})' "$K.gone" > "$K.was"
+    reopened "$K.was" > "$K.entry"
+    saved="$(jq -r '.fix_commit // empty' "$K.entry")"
+    out="$(bash "$GC" --gate performance --status fixed --evidence "$EV" --baseline "$T/ev-baseline.md" --fix-commit "$saved" 2>&1 || true)"
+    same "evidence alone closes after $outcome (comment $comment)" "$(field decision "$out")" close
+    same "and names the fix, never the later change, after $outcome (comment $comment)" "$(field fix_commit "$out")" "$want"
+    out2="$(bash "$GC" head main 2>&1 || true)"
+    jq -c --arg f "$(field fix_commit "$out")" --arg h "$(field closed_head_sha "$out2")" --slurpfile e "$K.entry" \
+      '.reviewers[0].issues = [$e[0] + {addressed: true, outcome: "fixed", fix_commit: (if $f == "none" then null else $f end), closed_head_sha: $h}]' "$K.was" > "$K.closed"
+    same "and stays closed after $outcome (comment $comment)" "$(decide "$K.closed" "$B2" db-no-baseline)" keep
+    if [ "$want" = none ]; then w=db-no-baseline; else w=""; fi
+    same "Step 4.3 can tell it from a readonly leftover after $outcome (comment $comment)" "$(bash "$GI" --evidence-only "$K.closed" 2>&1)" "$w"
+  done
+done
+# A rebase took the saved fix off the branch: the close names no dead sha.
+out="$(bash "$GC" --gate proof --status fixed --evidence "$EV" --fix-commit "$OLD" 2>&1 || true)"
+same "a fix_commit that is not on the branch is not named" "$(field decision "$out"):$(field fix_commit "$out")" "close:none"
+cat > "$J" <<'JSON'
+{"reviewers": [{"agent": "x", "issues": [
+  {"id": "readonly-left", "gate": "proof", "addressed": true, "outcome": "fixed", "fix_commit": null},
+  {"id": "ordinary", "addressed": true, "outcome": "fixed", "fix_commit": null, "closed_head_sha": "abcdef1"},
+  {"id": "with-commit", "gate": "proof", "addressed": true, "outcome": "fixed", "fix_commit": "abcdef1", "closed_head_sha": "abcdef1"},
+  {"id": "rejected-one", "gate": "proof", "addressed": true, "outcome": "rejected", "fix_commit": null, "closed_head_sha": "abcdef1"},
+  {"id": "still-open", "gate": "proof", "addressed": false, "outcome": "fixed", "fix_commit": null, "closed_head_sha": "abcdef1"},
+  {"id": "on-evidence", "gate": "proof", "addressed": true, "outcome": "fixed", "fix_commit": null, "closed_head_sha": "abcdef1"}]}]}
+JSON
+same "--evidence-only lists a gate fix with a close head and no commit, and nothing else" "$(bash "$GI" --evidence-only "$J" 2>&1)" on-evidence
 
 # --- output and usage -------------------------------------------------------------------------------------------------
 cat > "$J" <<'JSON'
@@ -220,9 +318,15 @@ same "a file that is not JSON is exit 2" "$rc" 2
 # --- the skill text uses the script and keeps the fields it reads -------------------------------------------------------
 doc_has "/review Step 3 writes the lines with the script" review/SKILL.md 'gate-reopen.sh" --lines "$R/{number}.json" "{head_sha}"'
 doc_has "/review Step 8 decides with the script" review/SKILL.md 'gate-reopen.sh" "$AW_DIR/reviews/{number}.json" "{head_sha}"'
-doc_has "/review keeps fix_commit on a reopen" review/SKILL.md 'Keep `fix_commit` and `addressed_at`'
+doc_has "/review keeps fix_commit on a reopen" review/SKILL.md 'Keep `fix_commit`:'
 doc_has "/addressReview saves the head of the close" addressReview/SKILL.md '`closed_head_sha`'
-doc_has "/addressReview finds a rebased fix by addressed_at" addressReview/SKILL.md "for a gate item that reopened, the entry's \`addressed_at\`"
+doc_has "/review Step 7.3 gives a closed id back" review/SKILL.md 'gate-reopen.sh" --ids "$R/{number}.json" "<path>" <gate> <slug>'
+doc_has "/addressReview Step 8 reads the head with the script" addressReview/SKILL.md 'gate-close.sh" head {branch}'
+doc_has "/addressReview Step 7.3 passes the saved commit" addressReview/SKILL.md '--fix-commit "$C"'
+doc_has "/addressReview Step 4.3 asks the script" addressReview/SKILL.md 'gate-items.sh" --evidence-only "$AW_DIR/reviews/{N}.json"'
+doc_has "an ordinary fixed item with no commit stays open" addressReview/SKILL.md 'an ordinary item has no commit and stays open'
+doc_has "the implementer says when a gate item needed no code" addressReview/implementer-prompt.md '"evidence_only": true'
+doc_has "a group commit is not the fix of an evidence-only item" addressReview/SKILL.md 'never into one with `evidence_only: true`'
 doc_has "the review file names the field" _shared/review-file.md '| `closed_head_sha` |'
 # One rule in every file (#5327 round 2): the old ones said "changed since the last review" and "only rejected or n/a".
 doc_lacks() { if grep -qF -- "$3" "$SKILLS/$2"; then bad "$1: '$3' still in $2"; else ok; fi; } # name, file, fixed string
