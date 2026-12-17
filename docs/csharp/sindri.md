@@ -1023,7 +1023,7 @@ The rules of the count:
 2. Each eligible unit is in exactly one of four counts: `success`, `failure`, `unknown` (no confirmed outcome, horizon passed) or `pending` (no confirmed outcome, still within the horizon). The latest confirmed outcome by sequence decides.
 3. A retry adds to `attempts` and never to `eligible`. A session shared by two units adds 1 to `sessions`.
 4. `rate` is the numerator over the confirmed units. It is null when no unit is confirmed, when fewer are confirmed than the minimum sample, or when the result is incomplete. `coverage` is the confirmed units over the eligible ones.
-5. A non-empty `missing` list makes the result incomplete: it keeps the counts of what was read and has no rate.
+5. A non-empty `missing` list makes the result incomplete: it keeps the counts of what was read and has no `rate` and no `coverage`.
 6. Evidence above the cutoff is not read, so a count at the same cutoff gives the same result after late evidence arrives. A later cutoff gives a result with another `Key`.
 
 Example: 20 eligible pull requests, 16 with a confirmed review, 2 of those corrected. With the numerator `failure` the result has `rate` 2 of 16 and `coverage` 16 of 20, and the 4 unreviewed ones stay in `unknown`.
