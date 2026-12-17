@@ -94,6 +94,10 @@ public static partial class ReviewReadiness
         {
             yield return ReadinessHolds.For("REVIEW-RECEIPT-STALE", "the receipt reviewed another head, base or diff");
         }
+        else if (!r.AuthorsVerified)
+        {
+            yield return ReadinessHolds.For("REVIEW-AUTHORS-UNVERIFIED", "nothing yet proves the reviewer session authored no commit in the diff");
+        }
     }
 
     private static bool Same(string? a, string? b) => a is not null && string.Equals(a, b, StringComparison.Ordinal);
