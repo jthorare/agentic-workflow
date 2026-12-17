@@ -4,6 +4,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
@@ -12,7 +13,7 @@ namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
 /// <summary>With both status endpoints available, the warning appears once and the indexed commit remains inspectable.</summary>
 [Lane(TestLane.Integration)]
-public sealed class SystemPublicationFramesTests : FrameHost
+public sealed partial class SystemPublicationFramesTests : FrameHost
 {
     private const string Lag = "orchard: code index is behind main; code-index-main-move rebuilds it on its next tick";
     private const string Code = "SND-CODEIDX-014";
@@ -22,12 +23,19 @@ public sealed class SystemPublicationFramesTests : FrameHost
     [InlineData(1728, true)]
     [InlineData(1000, false)]
     [InlineData(1728, false)]
-    public Task A_live_repo_keeps_its_build_details_separate_from_the_map(int width, bool dated) => OnUi(async () =>
+    public Task Synthetic_repo_and_session_names_remain_readable_across_index_recovery(int width, bool dated) => OnUi(async () =>
     {
         var publication = dated ? "\"2026-12-16T16:15:00Z\"" : "null";
         Server.MapPublishAnswer = new RouteAnswer(HttpStatusCode.OK,
             $$"""{"state":"published","word":"published","reason":"TimedOut","stale":false,"staleRepos":[],"version":14,"publishedAt":{{publication}},"until":null,"lines":["Map v14 waited out its wait; the code index has caught up."]}""");
-        Server.Current = A.Status() with { Health = new HealthView("degraded", [new HealthProblemView(Code, Lag)]) };
+        // System exposes session names through the collector's diagnostic text, alongside the session counts.
+        var source = new SessionProblemView("codex-records", "SND-SESSION-001", "Cannot read sessions orchard-build and orchard-review.");
+        Server.Current = A.Status() with
+        {
+            Health = new HealthView("degraded", [new HealthProblemView(Code, Lag)]),
+            Sessions = new SessionCountsView(2, 1, 1, Running: 1, ProblemRows: [source]),
+        };
+        Server.IndexStatusAnswer = CleanIndex(typical: true);
         Server.CodeIndexStatusAnswer = Index(stale: true);
         var (window, shell) = await Connected(s => s.Health.ContextMap.IsVisible, width, 1000);
         window.RequestedThemeVariant = ThemeVariant.Dark;
@@ -45,11 +53,20 @@ public sealed class SystemPublicationFramesTests : FrameHost
         var history = Words(Named<Border>(overview, "ContextMapPanel"));
         Assert.Contains(dated ? "2026-12-16 16:15 UTC" : "Publication time unknown", history, StringComparison.Ordinal);
 
-        Server.Current = A.Status() with { Health = new HealthView("healthy", []) };
+        var agents = Named<Border>(overview, "AgentsCard");
+        agents.BringIntoView();
+        Frame(window, name + "-sessions", prefix: "");
+        Assert.Contains("orchard-build", Words(agents), StringComparison.Ordinal);
+        Assert.Contains("orchard-review", Words(agents), StringComparison.Ordinal);
+        var scroll = overview.FindAncestorOfType<ScrollViewer>();
+        Assert.NotNull(scroll);
+        scroll.Offset = default;
+        Server.Current = A.Status() with { Health = new HealthView("healthy", []), Sessions = new SessionCountsView(2, 1, 0, Running: 1) };
         Server.CodeIndexStatusAnswer = Index(stale: false);
         await shell.Health.Refresh(Token);
         await shell.Health.RefreshViews(A.Record().Url, Token);
         Frame(window, name + "-recovered", prefix: "");
+        Assert.False(shell.Health.ToneWarn);
         Assert.Equal(history, Words(Named<Border>(overview, "ContextMapPanel")));
         Assert.DoesNotContain(Code, Words(overview), StringComparison.Ordinal);
         Assert.DoesNotContain("behind main", Words(overview), StringComparison.Ordinal);
@@ -68,8 +85,9 @@ public sealed class SystemPublicationFramesTests : FrameHost
         var list = Named<ItemsControl>(window, "ServicesList");
         var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
         Assert.Contains("heartbeat", Words(Assert.IsType<Panel>(tick.Parent)), StringComparison.Ordinal);
-        tick.BringIntoView();
+        Assert.IsType<Panel>(tick.Parent).BringIntoView();
         Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");
+        CheckScreenshot(window, pixels => pixels.CheckTick(tick, 2, 10, lit: true));
     });
 
     private static string Words(Control root) =>

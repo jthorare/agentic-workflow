@@ -317,7 +317,7 @@
               </Grid>
               <!-- An empty track, without inventing a record for the tick scale. -->
               <StackPanel IsVisible="{Binding IsEmptyBacklog}" Spacing="{StaticResource Space.XS}" Margin="0,8">
-                <Border Background="{DynamicResource Brush.Chart.TickDim}" Height="{StaticResource Size.Tick.W}" />
+                <Border x:Name="EmptyBacklogTrack" Background="{DynamicResource Brush.Chart.TickDim}" Height="{StaticResource Size.Tick.W}" />
                 <TextBlock Classes="mono subtle" Text="{Binding EmptyBacklogText}" AutomationProperties.Name="{Binding EmptyBacklogText}" />
               </StackPanel>
               <StackPanel x:Name="ContextIndexBacklog" Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasBacklog}"
