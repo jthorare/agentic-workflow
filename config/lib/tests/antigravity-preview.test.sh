@@ -22,3 +22,16 @@ for hook in done-gate external-write-guard; do
   cmp "$work/original" "$ANTIGRAVITY_HOOKS_FILE"
   test ! -e "$AW_HOOKS_DIR"
 done
+
+# Both hook installers run before fleet. Verify setup resumes with every provider.
+export AW_STATE_DIR="$work/state" AW_NO_SYSTEM_INSTALL=1
+export CLAUDE_SETTINGS_FILE="$work/claude/settings.json" CLAUDE_HOOKS_DIR="$work/claude/hooks"
+export CODEX_HOOKS_FILE="$work/codex/hooks.json" CURSOR_HOOKS_FILE="$work/cursor/hooks.json"
+out="$(bash "$ROOT/setup.sh" --providers claude,codex,cursor,antigravity --dry-run)"
+for provider in claude codex cursor antigravity; do
+  [[ "$out" == *"would run scripts/install-fleet.sh --provider $provider"* ]] || { echo "FAIL: missing $provider"; exit 1; }
+done
+cmp "$work/original" "$ANTIGRAVITY_HOOKS_FILE"
+for file in "$CLAUDE_SETTINGS_FILE" "$CODEX_HOOKS_FILE" "$CURSOR_HOOKS_FILE" "$AW_HOOKS_DIR"; do
+  test ! -e "$file" || { echo "FAIL: preview wrote $file"; exit 1; }
+done
