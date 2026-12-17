@@ -230,7 +230,7 @@ internal sealed class LinearWriteClient(LinearSourceParts parts) : ILinearWrites
     private static Result<TView> View<TView>(LinearCalls calls, string operation, LinearSettings settings, Answer<TView>? written)
         where TView : class
     {
-        if (written is null || written is { Success: true, Returned: false })
+        if (written is null or { Success: true, Returned: false })
         {
             return calls.Failed(operation, calls.Unexpected($"answered {operation} without the mutation's payload"), status: null);
         }

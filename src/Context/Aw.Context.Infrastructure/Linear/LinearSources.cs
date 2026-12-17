@@ -54,5 +54,5 @@ internal sealed class LinearSources(LinearSourceParts parts)
 
     /// <summary>The Linear hub's write client: every mutation, on issues and on projects, with the write key. A host keeps one, so both ports share its resolved key.</summary>
     /// <returns>The client.</returns>
-    public LinearWriteClient CreateWrites() => new LinearWriteClient(parts);
+    public LinearWriteClient CreateWrites() => new(parts);
 }

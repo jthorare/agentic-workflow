@@ -128,8 +128,8 @@ public abstract class ContextLinearProjectWritesContract<TWrites>
         var changed = ContractCheck.Ok(_owner, await writes.ChangeProject(id, Rename("Q4 billing") with { TargetDate = LinearFieldChange.Set<DateOnly?>(new DateOnly(2026, 12, 18)) }, human, Ct)) as LinearProjectWriteApplied;
         var live = ContractCheck.Ok(_owner, await writes.LiveProject(id, human, Ct));
 
-        ContractCheck.That(_owner, created?.Project is { Name: "Q3 billing" } project && project.Id == id, "the created project has its name and the client id");
-        ContractCheck.That(_owner, changed?.Project is { Name: "Q4 billing" } after && after.TargetDate == new DateOnly(2026, 12, 18), "the edit answers the new name and end date");
+        ContractCheck.That(_owner, created?.Project is { } project && string.Equals(project.Name, "Q3 billing", StringComparison.Ordinal) && project.Id == id, "the created project has its name and the client id");
+        ContractCheck.That(_owner, changed?.Project is { } after && string.Equals(after.Name, "Q4 billing", StringComparison.Ordinal) && after.TargetDate == new DateOnly(2026, 12, 18), "the edit answers the new name and end date");
         ContractCheck.That(_owner, live.Name == "Q4 billing", "the live read sees the edit");
     }
 
@@ -145,7 +145,7 @@ public abstract class ContextLinearProjectWritesContract<TWrites>
         _ = ContractCheck.Ok(_owner, await writes.CreateProject(Draft(), _projectClientId, human, Ct));
         var posted = ContractCheck.Ok(_owner, await writes.PostProjectUpdate(project, Update(), human, Ct)) as LinearProjectUpdatePosted;
 
-        ContractCheck.That(_owner, posted is { Stored: true, FoundOnReread: false, Update: { Health: "atRisk", Body: "Waiting on the vendor." } }, "the update was posted and stored");
+        ContractCheck.That(_owner, posted is { Stored: true, FoundOnReread: false, Update: var row } && string.Equals(row.Health, "atRisk", StringComparison.Ordinal) && string.Equals(row.Body, "Waiting on the vendor.", StringComparison.Ordinal), "the update was posted and stored");
         ContractCheck.That(_owner, posted?.Update.Id.Value == _updateClientId.Value && posted.Update.ProjectId == project, "the row has the client id and the project");
         ContractCheck.That(_owner, ClientIdsSent(writes).SequenceEqual([_projectClientId, _updateClientId]), "each create sent its own client id, in order");
     }
