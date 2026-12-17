@@ -45,6 +45,12 @@ internal sealed class ObserveServer : HttpMessageHandler
     /// <summary>The check runs on the head, as JSON objects.</summary>
     internal List<string> CheckRuns { get; } = [Run("build", BuildApp, "success")];
 
+    /// <summary>The commit statuses on the head, as JSON objects, newest first.</summary>
+    internal List<string> Statuses { get; } = [];
+
+    /// <summary>When set, the n-th pull read (0-based) from 1 on answers a pull with no head sha.</summary>
+    internal bool HeadlessReread { get; set; }
+
     /// <summary>The reviews, as JSON objects.</summary>
     internal List<string> Reviews { get; } = [];
 
@@ -101,7 +107,7 @@ internal sealed class ObserveServer : HttpMessageHandler
             Repo + "/rules/branches/main" => List(request.RequestUri, "rules/branches/main", Items(Rules), page),
             _ when path.StartsWith(Repo + "/compare/", StringComparison.Ordinal) => Reply(HttpStatusCode.OK, Inv($"{{\"merge_base_commit\":{{\"sha\":\"{MergeBase}\"}}}}")),
             _ when path.EndsWith("/check-runs", StringComparison.Ordinal) => Checks(request.RequestUri, page),
-            _ when path.EndsWith("/statuses", StringComparison.Ordinal) => List(request.RequestUri, "statuses", [], page),
+            _ when path.EndsWith("/statuses", StringComparison.Ordinal) => List(request.RequestUri, "statuses", Statuses, page),
             _ => Reply(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}"),
         };
     }
@@ -124,7 +130,8 @@ internal sealed class ObserveServer : HttpMessageHandler
 
     private HttpResponseMessage Pull()
     {
-        var head = HeadAt(_pullReads++);
+        var read = _pullReads++;
+        var head = HeadlessReread && read > 0 ? string.Empty : HeadAt(read);
         var json = "{\"number\":7,\"state\":\"open\",\"draft\":true,\"mergeable\":true,\"html_url\":\"https://github.com/acme/widgets/pull/7\","
             + "\"head\":{\"ref\":\"feature\",\"sha\":\"" + head + "\",\"repo\":{\"full_name\":\"acme/widgets\"}},"
             + "\"base\":{\"ref\":\"main\",\"sha\":\"" + BaseTip + "\",\"repo\":{\"id\":" + RepoId.ToString(CultureInfo.InvariantCulture) + ",\"full_name\":\"acme/widgets\"}}}";
@@ -161,8 +168,10 @@ internal sealed class ObserveServer : HttpMessageHandler
             return Faulted(url, fault.Fault, page);
         }
 
-        var body = Inv($"{{\"total_count\":{CheckRuns.Count},\"check_runs\":[{string.Join(',', CheckRuns)}]}}");
-        return Reply(HttpStatusCode.OK, body);
+        var pages = Math.Max(1, (CheckRuns.Count + PageSize - 1) / PageSize);
+        var slice = string.Join(',', CheckRuns.Skip((page - 1) * PageSize).Take(PageSize));
+        var body = Inv($"{{\"total_count\":{CheckRuns.Count},\"check_runs\":[{slice}]}}");
+        return page < pages ? Reply(HttpStatusCode.OK, body, ("Link", NextLink(url, page + 1))) : Reply(HttpStatusCode.OK, body);
     }
 
     private HttpResponseMessage List(Uri url, string key, List<string> items, int page)
@@ -189,6 +198,8 @@ internal sealed class ObserveServer : HttpMessageHandler
         ObserveFault.ForeignLink => Reply(HttpStatusCode.OK, "[]", ("Link", "<https://evil.example/steal?page=2>; rel=\"next\"")),
         ObserveFault.Throttle => Reply(HttpStatusCode.TooManyRequests, "{\"message\":\"slow down\"}", ("Retry-After", "42")),
         ObserveFault.Forbidden => Reply(HttpStatusCode.Forbidden, "{\"message\":\"Resource not accessible\"}"),
+        ObserveFault.NotFound => Reply(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}"),
+        ObserveFault.OtherPath => Reply(HttpStatusCode.OK, "[]", ("Link", "<https://api.github.com/repos/other/secret/pulls/7/comments?page=2>; rel=\"next\"")),
         ObserveFault.PartialGraphQl => Reply(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"totalCount\":1,\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null},\"nodes\":[]}}}},\"errors\":[{\"message\":\"timeout\"}]}"),
         _ => throw new ArgumentOutOfRangeException(nameof(fault)),
     };

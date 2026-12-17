@@ -311,6 +311,80 @@ public sealed class GitHubForgeObserveTests
         Assert.All(server.Seen, s => Assert.Equal("api.github.com", s.Url.Host));
     }
 
+    // review of #5321: a 404 means "no statuses" on the first page only
+    [Fact]
+    public async Task A_404_after_the_first_statuses_page_is_a_gap_not_the_end()
+    {
+        var server = new ObserveServer();
+        server.Statuses.AddRange(Enumerable.Range(0, 150).Select(i => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{{\"id\":{i + 1},\"context\":\"ctx{i}\",\"state\":\"success\",\"updated_at\":\"2026-12-01T10:00:00Z\"}}")));
+        server.Faults["statuses"] = (2, ObserveFault.NotFound);
+
+        var observation = await Observe(server);
+
+        Assert.False(observation.Complete);
+        Assert.Contains(observation.Gaps, g => g.Source == "statuses");
+    }
+
+    [Fact]
+    public async Task A_404_on_the_first_statuses_page_means_no_statuses()
+    {
+        var server = new ObserveServer();
+        server.Faults["statuses"] = (1, ObserveFault.NotFound);
+
+        var observation = await Observe(server);
+
+        Assert.True(observation.Complete, string.Join("; ", observation.Gaps));
+    }
+
+    // review of #5321: a re-read that can't say where the head is must not pass as "unmoved"
+    [Fact]
+    public async Task A_target_reread_without_a_head_is_a_gap()
+    {
+        var server = new ObserveServer { HeadlessReread = true };
+
+        var observation = await Observe(server);
+
+        Assert.False(observation.Complete);
+        Assert.Contains(observation.Gaps, g => g.Source == "target");
+    }
+
+    // review of #5321: a next link on the API host but into another repository is not this list
+    [Fact]
+    public async Task A_next_link_into_another_path_is_not_followed()
+    {
+        var server = new ObserveServer { Threads = 3 };
+        server.Faults["pulls/7/comments"] = (1, ObserveFault.OtherPath);
+
+        var observation = await Observe(server);
+
+        Assert.False(observation.Complete);
+        _ = Gap(observation, ObservationGapKind.ForeignContinuation);
+        Assert.DoesNotContain(server.Seen, s => s.Url.AbsolutePath.Contains("/other/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_thread_cursor_page_limit_is_a_truncation_gap()
+    {
+        var server = new ObserveServer { Threads = (GitHubObservation.PageLimit * ObserveServer.PageSize) + 1 };
+
+        var observation = await Observe(server);
+
+        Assert.False(observation.Complete);
+        Assert.Contains(observation.Gaps, g => g.Kind == ObservationGapKind.PageLimit && g.Source == "threads");
+    }
+
+    [Fact]
+    public async Task The_check_runs_page_limit_is_a_truncation_gap()
+    {
+        var server = new ObserveServer();
+        server.CheckRuns.AddRange(Enumerable.Range(0, GitHubObservation.PageLimit * ObserveServer.PageSize).Select(i => ObserveServer.Run("c" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), ObserveServer.BuildApp, "success")));
+
+        var observation = await Observe(server);
+
+        Assert.False(observation.Complete);
+        Assert.Contains(observation.Gaps, g => g.Kind == ObservationGapKind.PageLimit && g.Source == "check-runs");
+    }
+
     private sealed class Credentials : ICredentialSource
     {
         public ValueTask<Result<string>> Token(string host, bool refresh, CancellationToken cancellationToken) =>
