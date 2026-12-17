@@ -64,7 +64,7 @@ need "walk 2: the second review is incremental" "$(sed -n 1p <<< "$d2")" "mode=i
 need "walk 2: its file list names the fixed path" "$(cat "$R/77-files.txt")" "M${tab}src/csv.js"
 # Steps 3 and 4: the lens reads that the code is unchanged and where the evidence is, and Step 8 keeps the close.
 line="$(bash "$GR" --lines "$R/77.json" "$F" 2>&1 || true)"
-holds "walk 3: the CLOSED_GATE line names the finding" "$line" "- CLOSED_GATE $id src/csv.js — proof gate, closed as fixed on this PR"
+holds "walk 3: the CLOSED_GATE line names the finding and its line" "$line" "- CLOSED_GATE $id src/csv.js:1 — proof gate, closed as fixed on this PR"
 holds "walk 3: the CLOSED_GATE line names the evidence file" "$line" "evidence: $R/77-evidence/$id.md"
 holds "walk 3: the CLOSED_GATE line says keep" "$line" "; keep: "
 same "walk 4: the fix commit does not reopen its own finding" "$(decide "$R/77.json" "$F" "$id")" keep
@@ -228,18 +228,24 @@ K="$T/edited.json"
 jq -n --arg h "$B0" --arg f "$B1" '{commit_sha: $h, last_reviewed_sha: $h, reviewers: [{agent: "proof-and-performance", issues: [
   {id: "db-no-baseline", lens_id: "no-baseline", gate: "performance", path: "src/db.js", line: 9, addressed: true, outcome: "fixed", fix_commit: $f, closed_head_sha: $f}]}]}' > "$K"
 raise() { # review file, head, lines of this run's no-baseline findings on src/db.js: the final ids, as /review Step 7.3 sets them
-  local f="$1" h="$2" l ids="" run="" seen="" saved from
+  local f="$1" h="$2" l ids="" run="" seen="" saved addressed from
   shift 2
   for l in "$@"; do run="$run no-baseline@$l"; done
   saved="$(jq -r '.reviewers[].issues[] | select(.path == "src/db.js") | "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)"' "$f")"
-  from="$(jq -r .commit_sha "$f")"
+  addressed="$(jq -r '.reviewers[].issues[] | select(.path == "src/db.js" and .addressed == true) | .id' "$f")"
+  from="$(jq -r '.commit_sha // empty' "$f")"
   for l in "$@"; do
     # shellcheck disable=SC2086 # lists of words
-    ids="$ids $(bash "$HERE/finding-id.sh" id src/db.js no-baseline --line "$l" $saved --seen $seen --run $run --from "$from" --to "$h")"
+    ids="$ids $(bash "$HERE/finding-id.sh" id src/db.js no-baseline --line "$l" $saved --addressed $addressed --seen $seen --run $run ${from:+--from "$from" --to "$h"})"
     seen="$seen ${ids##* }@$l"
   done
   # shellcheck disable=SC2086
-  bash "$GR" --ids "$f" src/db.js performance no-baseline $ids 2>&1 | tr '\n' ' ' | sed 's/ $//'
+  ids "$f" "$h" src/db.js performance no-baseline $(paste -d@ <(printf '%s\n' $ids) <(printf '%s\n' "$@"))
+}
+ids() { # review file, head, path, gate, slug, ID@LINE...: gate-reopen.sh --ids, on one line
+  local f="$1" p="$3" g="$4" s="$5"
+  shift 5
+  bash "$GR" --ids "$f" "$p" "$g" "$s" "${@%@*}" 2>&1 | tr '\n' ' ' | sed 's/ $//'
 }
 got="$(raise "$K" "$B1" 9)"
 same "edited line: the finding gets its closed id back" "$got" db-no-baseline
@@ -261,6 +267,96 @@ same "two findings and one closed entry, both new: only the first takes it" "$(i
 same "a closed id another finding of this run already has is not given twice" "$(ids_of src/db.js performance no-baseline n1 db-no-baseline)" "n1 db-no-baseline"
 rc=0; bash "$GR" --ids "$K" src/db.js performance > /dev/null 2>&1 || rc=$?
 same "--ids with no slug is exit 2" "$rc" 2
+
+# --- only the closed spot gets the closed id: a new finding elsewhere in the file stays live (#5327 round 3) ---------------
+new_repo spots
+mkdir src; seq 1 100 | sed 's/^/line /' > src/db.js; commit base; S0="$(sha)"
+A=db-no-baseline
+put() { # name, awk program: src/db.js of S0 changed by it, as a commit on its own branch; prints the sha
+  git checkout -q -b "$1" "$S0"; awk "$2" src/db.js > "$T/new.js"; cat "$T/new.js" > src/db.js; commit "$1"; sha
+}
+shut() { # outcome, closed_head_sha, "ID@LINE..."; @- is line_gone, @ no line. Review file in $P, its lines are at S0
+  jq -n --arg o "$1" --arg h "$2" --arg e "$3" --arg c "$S0" '{commit_sha: $c, last_reviewed_sha: $c, reviewers: [{agent: "proof-and-performance", issues:
+    ($e | split(" ") | map(split("@") as $x | {id: $x[0], lens_id: "no-baseline", gate: "performance", path: "src/db.js", addressed: true, outcome: $o, closed_head_sha: $h}
+      + (if $x[1] == "-" then {line: null, line_gone: true} elif $x[1] == "" then {line: null} else {line: ($x[1] | tonumber)} end)))}]}' > "$P"
+}
+P="$T/spots.json"
+live() { # name, head, the one line raised: its id has no closed entry
+  local got; got="$(raise "$P" "$2" "$3")"
+  same "$1" "$(jq -r --arg i "$got" '[.reviewers[].issues[] | select(.id == $i)] | length' "$P"):$(grep -c "^$A" <<< "$got")" "0:1"
+}
+for o in rejected fixed; do
+  shut "$o" "$S0" "$A@9"
+  need "nothing changed since the close ($o)" "$(decide "$P" "$S0" "$A")" keep
+  live "unchanged file, closed $o on 9: a new finding on 80 stays live" "$S0" 80
+  same "unchanged file, closed $o on 9: raised again on 9 it keeps the closed id" "$(raise "$P" "$S0" 9)" "$A"
+  same "unchanged file, closed $o: new on 3, again on 9, only 9 gets the closed id" "$(raise "$P" "$S0" 3 9)" "$A-2 $A"
+done
+FX="$(put fix-adds '{ print ($0 == "line 9" ? "line 9 fixed" : $0) } $0 == "line 79" { print "a new query" }')"
+shut fixed "$FX" "$A@9"
+need "the fix does not reopen its finding" "$(decide "$P" "$FX" "$A")" keep
+live "the fix for 9 adds line 80: the finding on 80 stays live" "$FX" 80
+same "the fix for 9 adds line 80: 9 gets the closed id, 80 its own" "$(raise "$P" "$FX" 9 80)" "$A $A-3"
+same "the fix edited 9, new on 3: only 9 gets the closed id" "$(raise "$P" "$FX" 3 9)" "$A-2 $A"
+MV="$(put moved 'NR == 1 { print "top 1"; print "top 2" } $0 == "line 9" { print "nine a"; print "nine b"; next } { print }')"
+shut fixed "$MV" "$A@9"
+same "lines added above: the second line of the fix, now 12, gets the closed id" "$(raise "$P" "$MV" 12)" "$A"
+live "lines added above: a finding on 9, the old number, stays live" "$MV" 9
+live "a finding right below the fixed lines stays live" "$MV" 13
+UP="$(put only-moved 'NR == 1 { print "top 1"; print "top 2" } { print }')"
+shut rejected "$UP" "$A@9"
+same "the closed line only moved: raised again on it, 11, it keeps the closed id" "$(raise "$P" "$UP" 11)" "$A"
+live "the closed line only moved: a finding on the added line 1 stays live" "$UP" 1
+DEL="$(put deleted '$0 == "line 9" { next } { print }')"
+shut fixed "$DEL" "$A@9"
+live "the fix deleted the line: the line now in its place stays live" "$DEL" 9
+live "the fix deleted the line: the line above stays live" "$DEL" 8
+TWO="$(put two '{ print ($0 == "line 9" || $0 == "line 40" ? $0 " fixed" : $0) }')"
+shut fixed "$TWO" "$A@9 $A-2@40"
+same "two closed, both edited: raised on 40 it gets the id closed on 40" "$(raise "$P" "$TWO" 40)" "$A-2"
+same "two closed, both edited: each gets its own id" "$(raise "$P" "$TWO" 9 40)" "$A $A-2"
+same "two closed, both edited, new on 80: 80 gets neither" "$(raise "$P" "$TWO" 9 40 80)" "$A $A-2 $A-5"
+BIG="$(put big '$0 == "line 9" { for (i = 1; i <= 6; i++) print "batch " i; next } { print }')"
+shut fixed "$BIG" "$A@9"
+same "two findings in the lines that replaced one closed line: can't tell, both stay live" "$(raise "$P" "$BIG" 9 14)" "$A-2 $A-3"
+shut fixed "$FX" "$A@-"
+live "line_gone and keep: the old line is not known, the finding stays live" "$FX" 9
+shut fixed "$FX" "$A@"
+live "a closed finding with no line and keep: the finding on 80 stays live" "$FX" 80
+shut fixed "$FX" "$A@9"; jq 'del(.commit_sha)' "$P" > "$P.one"; mv "$P.one" "$P"
+live "no commit_sha, so the closed line can't be found: the finding stays live" "$FX" 9
+NEAR="$(put near '{ print ($0 == "line 9" ? "line 9 fixed" : $0) } $0 == "line 11" { print "a new query" }')"
+shut fixed "$NEAR" "$A@9"
+git config diff.interHunkContext 10
+live "diff.interHunkContext joins the fix and a query 3 lines below: 12 stays live" "$NEAR" 12
+same "diff.interHunkContext: 9 still gets the closed id" "$(raise "$P" "$NEAR" 9)" "$A"
+git config --unset diff.interHunkContext
+git checkout -q -b renamed "$S0"; git mv src/db.js src/store.js; sed -i.bak 's/^line 9$/line 9 fixed/' src/store.js; rm -f src/store.js.bak; commit rename; RN="$(sha)"
+shut fixed "$RN" "$A@9"
+same "a renamed file: no closed id on the new path" "$(ids "$P" "$RN" src/store.js performance no-baseline store-no-baseline@9)" store-no-baseline
+# One closed entry keeps and one reopens: the finding outside the kept one's spot takes the reopened id, which is live.
+shut fixed "$FX" "$A@9 $A-2@40"; jq --arg h "$S0" '.reviewers[].issues[1].closed_head_sha = $h' "$P" > "$P.one"; mv "$P.one" "$P"
+need "the second one reopens" "$(decide "$P" "$FX" "$A") $(decide "$P" "$FX" "$A-2")" "keep reopen"
+same "a finding elsewhere takes the reopened id, never the kept one" "$(raise "$P" "$FX" 80)" "$A-2"
+same "and the kept one goes to its own spot" "$(raise "$P" "$FX" 3 9)" "$A-2 $A"
+
+# The CLOSED_GATE line says where the closed finding sits at this head, so a lens can tell a second spot from it.
+spot() { bash "$GR" --lines "$P" "$1" 2>&1 | sed -n 's/^- CLOSED_GATE [^ ]* \(.*\) — performance gate.*/\1/p'; }
+shut fixed "$UP" "$A@9"
+same "the line number at this head" "$(spot "$UP")" "src/db.js:11"
+shut fixed "$BIG" "$A@9"
+same "the lines that replaced it" "$(spot "$BIG")" "src/db.js:9-14"
+shut fixed "$FX" "$A@9"
+same "one line replaced by one" "$(spot "$FX")" "src/db.js:9"
+shut fixed "$DEL" "$A@9"
+same "a deleted line" "$(spot "$DEL")" "src/db.js (its line is gone)"
+shut fixed "$FX" "$A@-"
+same "line_gone" "$(spot "$FX")" "src/db.js (its line is gone)"
+shut fixed "$FX" "$A@"
+same "no line" "$(spot "$FX")" "src/db.js"
+shut fixed "$FX" "$A@9"; jq --arg g "$gone" '.commit_sha = $g' "$P" > "$P.one"; mv "$P.one" "$P"
+same "the line's commit is gone" "$(spot "$FX")" "src/db.js (line 9 at the last review)"
+cd "$T/edited"
 
 # --- a close on evidence alone: nothing to stage, after each earlier outcome, with and without a comment ----------------
 EV="$T/ev.md"; printf 'SEARCH events USING INDEX\n' > "$EV"; printf 'source: local\nSCAN events\n' > "$T/ev-baseline.md"
