@@ -43,6 +43,16 @@ closes n/a "same as before the diff: src/x.js:3 is a rename only"
 closes rejected "there is no need for a follow-up: git log -S foo found no commit"
 closes rejected "the reviewer asked for a follow-up; none is needed, src/a.js:3 runs at start"
 
+# The exact forms the printed reason asks for: path/file.ext:LINE, a sha, the command in backticks (round 2).
+closes rejected 'same as before: `dotnet test --filter-class LedgerTests` passes 12 of 12 on old and new'
+closes rejected "the follow-up PR already landed: src/Cli/Program.cs:12 runs once per start"
+closes rejected 'the follow-up PR merged it: `explain analyze select 1` on the dev db shows Index Scan'
+stays_open rejected "we will monitor it"
+stays_open rejected "in a follow-up PR"
+stays_open rejected 'in a follow-up PR, nothing ran: ` `'
+o="$(gate --gate proof --status rejected --reason "in a follow-up PR")"
+expect "the printed reason names the exact forms" "$o" 'reason=the reason defers the work: name a `path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks'
+
 # A file and line alone does not back a promise to watch it, and neither does a PR number or a word in hex letters.
 stays_open rejected "we will monitor src/db.js:41 after the release"
 stays_open rejected "Will watch src/db.js:41 in production"
@@ -152,6 +162,23 @@ SKILL_MD="$HERE/../SKILL.md"
 PROMPT_MD="$HERE/../implementer-prompt.md"
 if grep -qF -- '--evidence "$AW_DIR/<the result' "$SKILL_MD"; then bad "Step 7 puts \$AW_DIR in front of an absolute evidence path"; else ok; fi
 if grep -qF 'case "$E" in /*)' "$SKILL_MD"; then ok; else bad "Step 7 takes an absolute and a relative evidence path"; fi
+if grep -qF -- '--reason "<' "$SKILL_MD"; then bad "Step 7 puts the reason in double quotes, where bash runs a command in backticks"; else ok; fi
+# Run Step 7.3's own lines, read out of SKILL.md, on a result file whose reason holds a command in backticks.
+mkdir -p "$T/aw/reviews"
+jq -n --arg r "same as before: \`touch $T/ran\` prints 3 rows on old and new, and it's \$HOME" \
+  '{results: [{id: "other", reason: "wrong one"}, {id: "gate-x", status: "rejected", reason: $r}]}' > "$T/aw/reviews/412-result-db.json"
+{
+  echo "set -eu; AW_DIR='$T/aw'"
+  sed -n -e '/^   F="\$AW_DIR/p' -e '/^   [RE]="\$(jq /p' -e '/^   bash .*gate-close\.sh" --gate/,/-baseline\.md"$/p' "$SKILL_MD" |
+    sed -e 's/{N}/412/g' -e 's/<module-slug>/db/' -e 's/<id>/gate-x/g' -e 's/<proof|[a-z|]*>/performance/' -e 's/<fixed|[a-z|/]*>/rejected/' \
+      -e "s#\\\$A/scripts#$HERE#"
+} > "$T/step7.sh"
+o="$(bash "$T/step7.sh" 2>&1 || true)"
+expect "Step 7.3 closes on a reason with a command in backticks" "$o" "decision=close"
+if [ -e "$T/ran" ]; then bad "Step 7.3 ran the command in the reason"; else ok; fi
+for form in '`path/file.ext:LINE`' 'a sha of 7 or more hex characters' 'the command in backticks'; do
+  if grep -qF -- "$form" "$PROMPT_MD"; then ok; else bad "the prompt names the form: $form"; fi
+done
 if grep -qF '`reason` is required for `rejected` and `n/a`' "$PROMPT_MD"; then ok; else bad "the prompt requires a reason for rejected and n/a"; fi
 
 echo "gate-close-reasons: $passes passed, $fails failed"

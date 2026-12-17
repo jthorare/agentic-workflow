@@ -17,8 +17,9 @@
 #                          and hold a `source: production` or `source: local` line.
 #
 # A deferral is a reason that puts the work off ("will monitor", "in a follow-up", "follow-up PR", "same as before")
-# and names nothing a reader can check: a file and line, a commit sha, or a command such as `git log` or
-# `EXPLAIN QUERY PLAN`. "the follow-up PR #5179 already merged the index; EXPLAIN QUERY PLAN shows SEARCH" is a reason.
+# and names nothing a reader can check: a `path/file.ext:LINE`, a commit sha, or a command. Any text in backticks is
+# a command; `git log`, `rg`, `EXPLAIN QUERY PLAN` and the like also count without them.
+# "the follow-up PR #5179 already merged the index; EXPLAIN QUERY PLAN shows SEARCH" is a reason.
 # A promise to watch ("we will monitor src/db.js:41") needs a sha or a command: the file alone doesn't back it.
 # A reason wrongly refused keeps the item open on every run, so a doubtful one closes: "fix src/db.js:41 in a
 # follow-up" closes here, and the reply on the PR shows it.
@@ -80,8 +81,10 @@ defers() {
     -e '^ *same as before([^a-z]|$)'
 }
 
-# 0 when the reason names a command or a commit sha (7 to 40 hex characters with a digit, so "defaced" is a word).
+# 0 when the reason names a command (any text in backticks, or one of a few known ones) or a commit sha
+# (7 to 40 hex characters with a digit, so "defaced" is a word).
 names_proof() {
+  printf '%s\n' "$1" | grep -Eq '`[^`]*[^`[:space:]][^`]*`' && return 0
   printf '%s\n' "$1" | grep -Eiq '(^|[^a-z])(git (log|grep|blame|show|diff)|explain query plan|rg|grep) ' && return 0
   printf '%s\n' "$1" | grep -Eq '(^|[^A-Za-z])EXPLAIN ' && return 0   # upper case only: "will explain in a follow-up" is prose
   printf '%s\n' "$1" | tr -c '0-9a-zA-Z#\n' '\n' | grep -Eix '[0-9a-f]{7,40}' | grep -q '[0-9]'
@@ -107,7 +110,7 @@ if [ "$status" = answered ]; then stay_open "a gate item is not closed by an ans
 if [ "$status" = rejected ] || [ "$status" = n/a ]; then
   if blank "$reason"; then stay_open "$status needs a reason a reader can check"; fi
   if defers "$reason" && ! backed "$reason"; then
-    stay_open "the reason defers the work and names nothing a reader can check (a file and line, a sha or a command)"
+    stay_open 'the reason defers the work: name a `path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks'
   fi
   close "$status" "$status with a reason"
 fi

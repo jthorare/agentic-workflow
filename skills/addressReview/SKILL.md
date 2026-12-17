@@ -288,12 +288,14 @@ When every implementer returns, check that every result file exists and isn't em
    ```bash
    A="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/addressReview"
    bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/require-scripts.sh" "$A" scripts/gate-close.sh || exit 3
-   E="<the result's evidence>"; case "$E" in /*) ;; ?*) E="$AW_DIR/$E" ;; esac   # absolute, or relative to $AW_DIR
+   F="$AW_DIR/reviews/{N}-result-<module-slug>.json"   # never type a reason or a path into the call: bash runs what is in backticks
+   R="$(jq -r --arg id "<id>" '.results[] | select(.id == $id) | .reason // empty' "$F")"
+   E="$(jq -r --arg id "<id>" '.results[] | select(.id == $id) | .evidence // empty' "$F")"; case "$E" in /*) ;; ?*) E="$AW_DIR/$E" ;; esac   # absolute, or relative to $AW_DIR
    bash "$A/scripts/gate-close.sh" --gate <proof|regression|sprawl|performance> --status <fixed|answered|rejected|unresolved|n/a> \
-     --reason "<the result's reason>" --evidence "$E" \
+     --reason "$R" --evidence "$E" \
      --baseline "$AW_DIR/reviews/{N}-evidence/<id>-baseline.md"
    ```
-   `--gate` is the item's gate from `gate-items.sh`. Leave out `--evidence` when the result has none, and `--reason` when it has none. Exit 3 means the toolkit checkout is older than this skill: stop and quote the lines it printed. The script prints `decision=close` or `decision=open`, then `reason=`.
+   `--gate` is the item's gate from `gate-items.sh`. A result with no reason or no evidence passes an empty value, and the script reads it as none. For an item you gave `n/a` yourself under Proof gate items, first write its result in the same shape to `$AW_DIR/reviews/{N}-result-orchestrator.json` with the Write tool, and read that file. Exit 3 means the toolkit checkout is older than this skill: stop and quote the lines it printed. The script prints `decision=close` or `decision=open`, then `reason=`.
    - `decision=close`: the item goes on to Steps 9 and 10 with the `outcome=` it printed. A `rejected` or `n/a` item closes on its reason, with no evidence file.
    - `decision=open`: the item stays open, also when the implementer reported `fixed`. The printed reason is its `unresolved_reason`. A `fixed` item stays open when its evidence file is missing or empty, or when its evidence path is the baseline file.
 
