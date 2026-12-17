@@ -65,6 +65,7 @@ public abstract class ForgeReadContract
 
         _ = Expect.Fails(await run.Forge.GetPull(pull, ct), "AW-FORGE-002", "GetPull");
         _ = Expect.Fails(await run.Forge.ListThreads(pull, ct), "AW-FORGE-002", "ListThreads");
+        _ = Expect.Fails(await run.Forge.Observe(pull, ct), "AW-FORGE-002", "Observe");
         _ = Expect.Fails(await run.Forge.CheckLog(pull, "build", ct), "AW-FORGE-002", "CheckLog");
         _ = Expect.Fails(await run.Forge.DefaultBranch(repo, ct), "AW-FORGE-002", "DefaultBranch");
         _ = Expect.Fails(await run.Forge.FindPull(new FindPullQuery(repo, "feature", Author: null, Marker: null), ct), "AW-FORGE-002", "FindPull");
@@ -87,6 +88,7 @@ public abstract class ForgeReadContract
 
         _ = Expect.Fails(await run.Forge.GetPull(pull, ct), "AW-FORGE-004", "GetPull of a missing pull");
         _ = Expect.Fails(await run.Forge.ListThreads(pull, ct), "AW-FORGE-004", "ListThreads of a missing pull");
+        _ = Expect.Fails(await run.Forge.Observe(pull, ct), "AW-FORGE-004", "Observe of a missing pull");
         _ = Expect.Fails(await run.Forge.CheckLog(pull, "build", ct), "AW-FORGE-004", "CheckLog of a missing pull");
         _ = Expect.Fails(await run.Forge.Files(pull, ct), "AW-FORGE-004", "Files of a missing pull");
     }

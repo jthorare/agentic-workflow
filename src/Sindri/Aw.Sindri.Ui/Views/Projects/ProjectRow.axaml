@@ -3,12 +3,8 @@
              xmlns:pvm="using:Aw.Sindri.Ui.ViewModels.Projects"
              x:Class="Aw.Sindri.Ui.Views.Projects.ProjectRow"
              x:DataType="pvm:ProjectCardViewModel">
-  <!-- One project as a 40 px row (issue 3717, frames round 11): state square | name, then the health dot and the served reason | PRs by state | Items |
-       Agents | Blocked on | Target | Active. The name keeps its width and trims last; the reason trims first (a DockPanel gives the name what it needs, the reason
-       the rest). The fact cells are fixed widths with a 12 px gap; the page hides Agents, then Items, Target and the reason, as it narrows (ProjectsPage.axaml
-       styles on the col-* wrappers). The frame takes focus and draws the app's 2 px ring inside itself (QueueStyles Border.item-row); a click opens the
-       project's sheet (ProjectRow.axaml.cs), Enter and the arrows are the page's. Every named cell is a Border wrapper (a TextBlock's peer ignores
-       AutomationProperties.Name). -->
+  <!-- Reserve health and PR columns before the name gets the remaining space. The PR total and the distinct
+       blocked count use the same 144 px cell as the fallback glyphs for older non-risk rows and draft-only rows. -->
   <UserControl.Styles>
     <!-- The hover and pressed looks are the shared clickable class's (ClickableStateTests); the row only sets its 40 px height. -->
     <Style Selector="Border.project-row">
@@ -62,52 +58,69 @@
               ToolTip.Tip="{Binding StateWord}" AutomationProperties.AccessibilityView="Raw" />
 
       <DockPanel x:Name="ProjectRowTitle" Grid.Column="1" LastChildFill="True" VerticalAlignment="Center" ClipToBounds="True">
+        <Border DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding ShowsFacts}" AutomationProperties.AccessibilityView="Raw">
+          <Ellipse Classes="health" Classes.off="{Binding IsOffTrack}" Classes.risk="{Binding IsAtRisk}" Classes.unk="{Binding IsNotChecked}" Classes.ok="{Binding IsOnTrack}" IsVisible="{Binding HasHealth}" ToolTip.Tip="{Binding HealthReason}" />
+        </Border>
         <Border x:Name="ProjectRowName" DockPanel.Dock="Left" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="ProjectRowNameText" Classes="body" Foreground="{DynamicResource Brush.Ink}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
         </Border>
         <Border Classes="col-reason" Margin="10,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
-          <!-- A Grid, not a horizontal StackPanel: a StackPanel measures its children without a width limit, so the reason never trimmed (#4158). The reason column takes
-               what the name leaves and trims with an ellipsis; under 80 px (ProjectRow.axaml.cs) the words go and the dot says the level. -->
-          <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFacts}">
-            <Ellipse Classes="health" Classes.off="{Binding IsOffTrack}" Classes.risk="{Binding IsAtRisk}" Classes.unk="{Binding IsNotChecked}" Classes.ok="{Binding IsOnTrack}" IsVisible="{Binding HasHealth}" />
-            <TextBlock x:Name="ProjectRowReason" Grid.Column="1" Classes="caption subtle" Text="{Binding HealthReason}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock x:Name="ProjectRowMatchedInNote" Grid.Column="2" Classes="caption" Foreground="{DynamicResource Brush.PrimaryHover}" Margin="8,0,0,0" Text="{Binding MatchedInNoteText}" IsVisible="{Binding MatchedInNote}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsFacts}">
+            <TextBlock x:Name="ProjectRowReason" IsVisible="{Binding !ShowsPrSummary}" Classes="caption subtle" Text="{Binding HealthReason}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock x:Name="ProjectRowMatchedInNote" Grid.Column="1" Classes="caption" Foreground="{DynamicResource Brush.PrimaryHover}" Margin="8,0,0,0" Text="{Binding MatchedInNoteText}" IsVisible="{Binding MatchedInNote}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
           </Grid>
         </Border>
       </DockPanel>
 
-      <Border x:Name="ProjectRowPrs" Grid.Column="2" Width="144" Margin="12,0,0,0" VerticalAlignment="Center" ClipToBounds="True" AutomationProperties.AccessibilityView="Raw">
-        <ItemsControl ItemsSource="{Binding Prs}" IsVisible="{Binding ShowsFacts}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="pvm:ProjectPrGlyph">
-              <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="{Binding Name}">
-                <Border Width="1" Height="12" Margin="2,0,2,0" Background="{DynamicResource Brush.HairlineTertiary}" IsVisible="{Binding AfterHairline}" VerticalAlignment="Center" />
-                <Panel Width="14" Height="14" VerticalAlignment="Center">
-                  <Panel IsVisible="{Binding IsCiRed}">
-                    <Ellipse Fill="{DynamicResource Brush.Error}" />
-                    <Path Data="M4.2,4.2 L9.8,9.8 M9.8,4.2 L4.2,9.8" Stroke="{DynamicResource Brush.Canvas}" StrokeThickness="1.5" />
-                  </Panel>
-                  <Panel IsVisible="{Binding IsWaiting}">
-                    <Ellipse Classes="ring" Stroke="{DynamicResource Brush.PrimaryHover}" />
-                    <Path Data="M7,7 L7,3.5 A3.5,3.5 0 1 1 3.5,7 Z" Fill="{DynamicResource Brush.PrimaryHover}" />
-                  </Panel>
-                  <Panel IsVisible="{Binding IsUnknown}">
-                    <Path Data="M1.25,7 A5.75,5.75 0 1 1 12.75,7 A5.75,5.75 0 1 1 1.25,7 Z" Stroke="{DynamicResource Brush.InkSubtle}" StrokeThickness="1.5" />
-                    <Path Data="M5.4,5.6 c0,-1 0.7,-1.6 1.6,-1.6 s1.6,0.6 1.6,1.4 c0,1.1 -1.6,1.2 -1.6,2.4" Stroke="{DynamicResource Brush.InkSubtle}" StrokeThickness="1.3" StrokeLineCap="Round" />
-                    <Path Data="M6.2,10 A0.8,0.8 0 1 1 7.8,10 A0.8,0.8 0 1 1 6.2,10 Z" Fill="{DynamicResource Brush.InkSubtle}" />
-                  </Panel>
-                  <Panel IsVisible="{Binding IsReady}">
-                    <Ellipse Classes="ring" Stroke="{DynamicResource Brush.Success}" />
-                    <Ellipse Width="4" Height="4" Fill="{DynamicResource Brush.Success}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  </Panel>
-                  <Ellipse Classes="ring" Stroke="{DynamicResource Brush.InkSubtle}" StrokeDashArray="2,2" IsVisible="{Binding IsDraft}" />
-                </Panel>
-                <TextBlock Classes="caption" Foreground="{DynamicResource Brush.InkMuted}" Text="{Binding CountText}" VerticalAlignment="Center" />
+      <Border x:Name="ProjectRowPrs" Grid.Column="2" Width="144" Margin="12,0,0,0" VerticalAlignment="Center" ClipToBounds="True">
+        <Panel IsVisible="{Binding ShowsFacts}">
+          <Grid ColumnDefinitions="44,*" IsVisible="{Binding ShowsPrSummary}">
+            <TextBlock Classes="body" Text="{Binding OpenPrText}" ToolTip.Tip="{Binding PrDetails}" VerticalAlignment="Center" />
+            <Button x:Name="ProjectRowDetails" Grid.Column="1" HorizontalAlignment="Left" Padding="6,2" Height="26"
+                    AutomationProperties.Name="{Binding BlockedPrText}" AutomationProperties.HelpText="{Binding HealthReason}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock x:Name="ProjectRowBlocked" Classes="caption" Text="{Binding BlockedPrText}" ToolTip.Tip="{Binding HealthReason}" VerticalAlignment="Center" />
+                <TextBlock Classes="caption subtle" Text="▾" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
               </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard">
+                  <TextBlock x:DataType="pvm:ProjectCardViewModel" Classes="body" Text="{Binding HealthReason}" TextWrapping="Wrap" MaxWidth="320" Focusable="True" />
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Prs}" IsVisible="{Binding !ShowsPrSummary}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="pvm:ProjectPrGlyph">
+                <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="{Binding Name}">
+                  <Border Width="1" Height="12" Margin="2,0,2,0" Background="{DynamicResource Brush.HairlineTertiary}" IsVisible="{Binding AfterHairline}" VerticalAlignment="Center" />
+                  <Panel Width="14" Height="14" VerticalAlignment="Center">
+                    <Panel IsVisible="{Binding IsCiRed}">
+                      <Ellipse Fill="{DynamicResource Brush.Error}" />
+                      <Path Data="M4.2,4.2 L9.8,9.8 M9.8,4.2 L4.2,9.8" Stroke="{DynamicResource Brush.Canvas}" StrokeThickness="1.5" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsWaiting}">
+                      <Ellipse Classes="ring" Stroke="{DynamicResource Brush.PrimaryHover}" />
+                      <Path Data="M7,7 L7,3.5 A3.5,3.5 0 1 1 3.5,7 Z" Fill="{DynamicResource Brush.PrimaryHover}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsUnknown}">
+                      <Path Data="M1.25,7 A5.75,5.75 0 1 1 12.75,7 A5.75,5.75 0 1 1 1.25,7 Z" Stroke="{DynamicResource Brush.InkSubtle}" StrokeThickness="1.5" />
+                      <Path Data="M5.4,5.6 c0,-1 0.7,-1.6 1.6,-1.6 s1.6,0.6 1.6,1.4 c0,1.1 -1.6,1.2 -1.6,2.4" Stroke="{DynamicResource Brush.InkSubtle}" StrokeThickness="1.3" StrokeLineCap="Round" />
+                      <Path Data="M6.2,10 A0.8,0.8 0 1 1 7.8,10 A0.8,0.8 0 1 1 6.2,10 Z" Fill="{DynamicResource Brush.InkSubtle}" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsReady}">
+                      <Ellipse Classes="ring" Stroke="{DynamicResource Brush.Success}" />
+                      <Ellipse Width="4" Height="4" Fill="{DynamicResource Brush.Success}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Panel>
+                    <Ellipse Classes="ring" Stroke="{DynamicResource Brush.InkSubtle}" StrokeDashArray="2,2" IsVisible="{Binding IsDraft}" />
+                  </Panel>
+                  <TextBlock Classes="caption" Foreground="{DynamicResource Brush.InkMuted}" Text="{Binding CountText}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
       </Border>
 
       <Border Grid.Column="3" Classes="col-items" Width="56" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
@@ -117,7 +130,7 @@
         <TextBlock Classes="caption subtle" Text="{Binding AgentsText}" IsVisible="{Binding ShowsFacts}" />
       </Border>
       <Border Grid.Column="5" Width="112" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
-        <TextBlock Classes="caption subtle" Classes.you="{Binding IsBlockedOnYou}" Text="{Binding BlockedOnCell}" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowsFacts}" />
+        <TextBlock x:Name="ProjectRowReviewer" Classes="caption subtle" Classes.you="{Binding IsBlockedOnYou}" Text="{Binding BlockedOnCell}" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowsFacts}" />
       </Border>
       <Border Grid.Column="6" Classes="col-target" Width="96" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
         <TextBlock x:Name="ProjectRowTarget" Classes="caption subtle" Classes.passed="{Binding TargetPassed}" Text="{Binding TargetText}" TextTrimming="CharacterEllipsis" />

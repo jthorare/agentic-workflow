@@ -13,7 +13,7 @@ public interface IMetaTeamReader
     public ValueTask<MetaTeamRead> Read(CancellationToken cancellationToken);
 
     /// <summary>The owner's open questions, the newest answered ones, the unsettled lane mail and the newest events of one team. A team that fails <see cref="MetaQueryRules.TeamProblem"/> is refused before anything is opened.</summary>
-    /// <param name="team">The team, or null for the legacy flat layout.</param>
+    /// <param name="team">The team, or null for the one aw-meta selects (the legacy flat layout included); <see cref="MetaBoardRead.Team"/> then names it.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The read.</returns>
     public ValueTask<MetaBoardRead> ReadBoard(string? team, CancellationToken cancellationToken);

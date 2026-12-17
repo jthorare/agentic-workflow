@@ -1,0 +1,71 @@
+using Aw.Sindri.Infrastructure.Processes;
+
+namespace Aw.Sindri.Infrastructure.Sessions;
+
+/// <summary>
+/// Runs the `rex` CLI for <see cref="RexCliSessions"/> (Open in Rex) and <see cref="RexTerminalPaneSource"/> (the embedded pane). `rex` is found on a safe PATH (absolute
+/// entries only, then the system folders), never on a relative or empty entry or the repo's, and run by its full path with the same PATH. The argument lists come from <see cref="RexArgv"/>.
+/// </summary>
+/// <param name="runner">Runs `rex`.</param>
+/// <param name="environment">Reads an environment variable (PATH).</param>
+/// <param name="systemFolders">The folders after the inherited PATH; null: <see cref="SystemFolders"/> (a test passes none).</param>
+internal sealed class RexCli(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null)
+{
+    internal static readonly string[] SystemFolders = ["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/bin"];
+    private static readonly TimeSpan _callTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>The PATH `rex` is looked up on and run with: the absolute entries of <paramref name="inherited"/> without a '.' or '..' step, then the system folders; no relative, empty or duplicate entry.</summary>
+    /// <param name="inherited">This process's PATH, or null.</param>
+    /// <param name="system">The folders that follow it; null: <see cref="SystemFolders"/>.</param>
+    /// <returns>The folders, in order.</returns>
+    internal static IReadOnlyList<string> SafePath(string? inherited, IReadOnlyList<string>? system = null)
+    {
+        var folders = new List<string>();
+        foreach (var entry in (inherited ?? string.Empty).Split(Path.PathSeparator).Concat(system ?? SystemFolders))
+        {
+            if (entry.Length > 0 && Path.IsPathRooted(entry) && !entry.Split('/', '\\').Contains("..", StringComparer.Ordinal) && !folders.Contains(entry, StringComparer.Ordinal))
+            {
+                folders.Add(entry);
+            }
+        }
+
+        return folders;
+    }
+
+    /// <summary>Finds `rex` on the safe PATH; null when it is not installed. The answer is kept by the caller for its calls, so one operation runs one binary.</summary>
+    /// <returns>The binary and the PATH it runs with, or null.</returns>
+    internal RexBinary? Locate()
+    {
+        var path = SafePath(environment("PATH"), systemFolders);
+        var rex = path.Select(static folder => Path.Combine(folder, "rex")).FirstOrDefault(static candidate => File.Exists(candidate));
+        return rex is null ? null : new RexBinary(rex, new ToolRunOptions(Environment: new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = string.Join(Path.PathSeparator, path) }));
+    }
+
+    /// <summary>Standard output when `rex` ran and exited 0, else null.</summary>
+    /// <param name="rex">The binary from <see cref="Locate"/>.</param>
+    /// <param name="arguments">An argument list from <see cref="RexArgv"/>.</param>
+    /// <param name="standardInput">Text for the tool's standard input (typed text), or null for none.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>What it printed, or null when it failed, timed out or was cancelled.</returns>
+    internal string? Call(RexBinary rex, string[] arguments, string? standardInput, CancellationToken cancellationToken)
+    {
+        var options = standardInput is null ? rex.Options : rex.Options with { StandardInput = standardInput };
+        var run = runner.Run(rex.File, arguments, _callTimeout, options, cancellationToken);
+        return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 } ? run.Output : null;
+    }
+
+    /// <summary>True when a Rex server answered `rex version` with some text.</summary>
+    /// <param name="rex">The binary.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>Whether Rex answers.</returns>
+    internal bool Answers(RexBinary rex, CancellationToken cancellationToken) =>
+        Call(rex, RexArgv.Version(), standardInput: null, cancellationToken) is { } probe && probe.Trim().Length > 0;
+
+    /// <summary>The facts of a block, or null when Rex does not know it or its answer names no session.</summary>
+    /// <param name="rex">The binary.</param>
+    /// <param name="block">The block id, already checked with <see cref="Core.Sessions.RexBlockId"/>.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>The facts, or null.</returns>
+    internal RexBlockFacts? Inspect(RexBinary rex, string block, CancellationToken cancellationToken) =>
+        Call(rex, RexArgv.Inspect(block), standardInput: null, cancellationToken) is { } inspected ? RexBlockFacts.Parse(inspected) : null;
+}

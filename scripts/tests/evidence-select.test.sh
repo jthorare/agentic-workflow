@@ -164,7 +164,8 @@ bash "$SEL" pick --root "$T/empty/verification" > /dev/null 2>&1;       expect "
 bash "$SEL" pick --root "$T/empty/verification" --pr abc > /dev/null 2>&1; expect "a --pr that is no number is usage" "$?" "2"
 bash "$SEL" > /dev/null 2>&1;                                           expect "no command is usage" "$?" "2"
 
-# 7. stamp: the three fields of the checkout at hand, with a stub gh for the PR.
+# 7. stamp: the fields of the checkout at hand, with a stub gh for the PR. This repo has no main, master or origin, so
+# base is null here; evidence-check.test.sh covers a real base, a stacked one included.
 G="$T/repo"; BIN="$T/bin"; mkdir -p "$G" "$BIN"
 git -C "$G" init -q 2> /dev/null
 git -C "$G" checkout -q -b feat/b
@@ -178,13 +179,13 @@ exit "${GH_STUB_RC:-0}"
 SH
 chmod +x "$BIN/gh"
 stamp() { PATH="$BIN:$PATH" bash "$SEL" stamp --cwd "$G" 2>&1; }
-expect "stamp with an open PR"            "$(GH_STUB_OUT=12 stamp)"          "{\"pr\":12,\"branch\":\"feat/b\",\"head\":\"$sha\"}"
-expect "stamp with no PR (gh fails)"      "$(GH_STUB_RC=1 stamp)"            "{\"pr\":null,\"branch\":\"feat/b\",\"head\":\"$sha\"}"
-expect "stamp when gh prints no number"   "$(GH_STUB_OUT='no pull requests' stamp)" "{\"pr\":null,\"branch\":\"feat/b\",\"head\":\"$sha\"}"
+expect "stamp with an open PR"            "$(GH_STUB_OUT=12 stamp)"          "{\"pr\":12,\"branch\":\"feat/b\",\"head\":\"$sha\",\"base\":null}"
+expect "stamp with no PR (gh fails)"      "$(GH_STUB_RC=1 stamp)"            "{\"pr\":null,\"branch\":\"feat/b\",\"head\":\"$sha\",\"base\":null}"
+expect "stamp when gh prints no number"   "$(GH_STUB_OUT='no pull requests' stamp)" "{\"pr\":null,\"branch\":\"feat/b\",\"head\":\"$sha\",\"base\":null}"
 git -C "$G" checkout -q --detach
-expect "stamp on a detached HEAD has no branch and asks for no PR" "$(GH_STUB_OUT=12 stamp)" "{\"pr\":null,\"branch\":null,\"head\":\"$sha\"}"
+expect "stamp on a detached HEAD has no branch and asks for no PR" "$(GH_STUB_OUT=12 stamp)" "{\"pr\":null,\"branch\":null,\"head\":\"$sha\",\"base\":null}"
 mkdir -p "$T/norepo"
-expect "stamp outside a repository" "$(PATH="$BIN:$PATH" GIT_CEILING_DIRECTORIES="$T" bash "$SEL" stamp --cwd "$T/norepo" 2>&1)" '{"pr":null,"branch":null,"head":null}'
+expect "stamp outside a repository" "$(PATH="$BIN:$PATH" GIT_CEILING_DIRECTORIES="$T" bash "$SEL" stamp --cwd "$T/norepo" 2>&1)" '{"pr":null,"branch":null,"head":null,"base":null}'
 # A stamped record is found again by the same checkout's PR.
 git -C "$G" checkout -q feat/b
 R="$T/round/verification"

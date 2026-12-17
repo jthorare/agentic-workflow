@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Home;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.ListHome;
 using Aw.Sindri.Testing;
@@ -20,7 +21,10 @@ public sealed class ListHomeTests
 
     private readonly HomeSourceBoard _board;
 
-    public ListHomeTests() => _board = new HomeSourceBoard(_slice.Clock);
+    public ListHomeTests()
+    {
+        _board = new HomeSourceBoard(_slice.Clock);
+    }
 
     private ListHomeService Service() => new(_view, _views.Progress, _slice.Callers, _board);
 
@@ -215,14 +219,14 @@ public sealed class ListHomeTests
         _view.Put(HomeFixture.Row("gh:review:jthorare/other#7", position: 7, repo: "other"));
         using (_slice.Callers.Enter(A.Caller().Human().Build()))
         {
-            var page = (await Service().Handle(new ListHomeRequest(Filter: new HomeFilter(Repo: Aw.Sindri.Core.Ids.RepoName.From("other"))), Token)).Value;
+            var page = (await Service().Handle(new ListHomeRequest(Filter: new HomeFilter(Repo: RepoName.From("other"))), Token)).Value;
 
             Assert.Equal("gh:review:jthorare/other#7", Assert.Single(page.NeedsYou).Id.Value);
             Assert.Equal(7, page.Counts.NeedsYou);
         }
 
         using var session = _slice.Callers.Enter(A.Caller().Session().InRepo("demo").Build());
-        var cut = (await Service().Handle(new ListHomeRequest(Filter: new HomeFilter(Repo: Aw.Sindri.Core.Ids.RepoName.From("other"))), Token)).Value;
+        var cut = (await Service().Handle(new ListHomeRequest(Filter: new HomeFilter(Repo: RepoName.From("other"))), Token)).Value;
 
         Assert.Empty(cut.NeedsYou);
     }

@@ -8,7 +8,7 @@ using Aw.Meta.Core.Ports;
 namespace Aw.Meta.Features.LaneRecycle;
 
 /// <summary>
-/// Moves a lane to the agent routing.lanes assigns it: types /exit into its Claude, waits for the Claude to be gone, then runs aw-meta-launch
+/// Moves a lane to the agent routing.lanes assigns it: waits for a running turn to end, types /exit into its Claude, waits for the Claude to be gone, then runs aw-meta-launch
 /// for that lane, which restarts the exited pane on the routed agent and model. The new agent starts from the kickoff prompt, not the digest.
 /// </summary>
 /// <param name="pane">Types into the lane's tmux session and checks the line was submitted.</param>
@@ -30,6 +30,7 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
     internal static IReadOnlyList<string> Steps(RecyclePlan plan) =>
     [
         $"check tmux session {plan.Session} is at least {PaneSubmitter.MinPaneWidth} columns wide",
+        RecycleRunner.TurnStep,
         $"type {ExitLine} + Enter into tmux session {plan.Session}: routing.lanes assigns the lane to {plan.SwitchTo}, so it is not cleared",
         $"wait up to {WaitSeconds} s for the lane's Claude to be gone",
         $"run {string.Join(' ', Launch(plan))} (restarts the exited pane on {plan.SwitchTo}{(plan.SwitchModel is { } m ? $" with model {m}" : string.Empty)})",
@@ -44,23 +45,29 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
             return narrow.Error;
         }
 
+        var turn = await LaneTurn.End(plan, sessions, delay, clock, cancellationToken).ConfigureAwait(false);
+        if (turn.IsError)
+        {
+            return turn.Error;
+        }
+
         var typed = await pane.Submit(plan.Session, ExitLine, cancellationToken).ConfigureAwait(false);
         if (typed.IsError && !typed.Error.Message.Contains("still in the input box", StringComparison.Ordinal))
         {
             return MetaErrors.RecycleRefused.With($"{typed.Error.Message}; if the lane's Claude did exit, run {string.Join(' ', Launch(plan))} once its pane is at a shell");
         }
 
-        var gone = await ClaudeGone(plan, cancellationToken).ConfigureAwait(false);
-        if (gone.IsError)
+        if (!await ClaudeGone(plan, cancellationToken).ConfigureAwait(false))
         {
-            return gone.Error;
+            return MetaErrors.RecycleTimedOut.With($"lane {plan.Lane}'s Claude did not exit within {WaitSeconds} s of {ExitLine} (time in a running turn not counted); nothing was launched. Look at the pane, then run {string.Join(' ', Launch(plan))} once it is at its shell");
         }
 
-        if (!gone.Value)
-        {
-            return MetaErrors.RecycleTimedOut.With($"lane {plan.Lane}'s Claude did not exit within {WaitSeconds} s of {ExitLine}; nothing was launched. Look at the pane, then run {string.Join(' ', Launch(plan))} once it is at its shell");
-        }
+        return await StartRouted(plan, cancellationToken).ConfigureAwait(false);
+    }
 
+    // The Claude is gone: the launcher restarts the pane on the routed agent, and the log says so.
+    private async ValueTask<Result<LaneRecycleResponse>> StartRouted(RecyclePlan plan, CancellationToken cancellationToken)
+    {
         var launch = Launch(plan);
         var started = await commands.Run(new CommandRequest(launch, _launchTimeout) { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_META_TEAM"] = plan.Team } }, cancellationToken).ConfigureAwait(false);
         if (started.IsError)
@@ -79,24 +86,27 @@ internal sealed class SwitchRunner(PaneSubmitter pane, ILaneSessions sessions, I
         return logged.IsError ? logged.Error : new LaneRecycleResponse(plan.Lane, DryRun: false, plan.OldSession.Value, NewSession: null, plan.OldTokens, plan.Digest, Steps(plan), warning);
     }
 
-    // True once the pane shows no Claude session; false when the time runs out.
-    private async ValueTask<Result<bool>> ClaudeGone(RecyclePlan plan, CancellationToken cancellationToken)
+    // True once the pane shows no Claude session; false when the time runs out. As after a /clear, the time starts again while a turn may run, and a
+    // read that fails is not a Claude that ended: the launcher would start the routed agent too early.
+    private async ValueTask<bool> ClaudeGone(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + Wait;
+        var last = clock.GetUtcNow() + LaneTurn.Limit;
         while (true)
         {
-            var found = await sessions.Current(plan.Session, cancellationToken).ConfigureAwait(false);
-            if (found.IsError)
-            {
-                return found.Error;
-            }
-
-            if (found.Value is null)
+            var read = await sessions.Read(plan.Session, cancellationToken).ConfigureAwait(false);
+            if (read.IsSuccess && read.Value is null)
             {
                 return true;
             }
 
-            if (clock.GetUtcNow() >= deadline)
+            var now = clock.GetUtcNow();
+            if (LaneTurn.MayRun(read) && now < last)
+            {
+                deadline = now + Wait;
+            }
+
+            if (now >= deadline)
             {
                 return false;
             }

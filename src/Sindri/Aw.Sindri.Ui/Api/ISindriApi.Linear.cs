@@ -53,6 +53,14 @@ internal partial interface ISindriApi
     /// <returns><see cref="LinearCommentPosted"/>, <see cref="LinearWriteUnknown"/> (with the client id), <see cref="LinearWriteRateLimited"/>, or the refusal as the error.</returns>
     public Task<Result<LinearWriteOutcome>> LinearComment(Uri api, string key, string clientId, string body, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/linear/issues/{key}/comments with a parent (boards spec D5): answer a comment in its thread.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="key">The issue key.</param>
+    /// <param name="reply">The reply: its client id (a retry sends the same one), its text and the Linear id of the comment answered (its thread's first comment).</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>As <see cref="LinearComment"/>: posted, unknown, rate-limited, or the refusal as the error.</returns>
+    public Task<Result<LinearWriteOutcome>> LinearReply(Uri api, string key, LinearCommentBody reply, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/linear/issues (Linear hub 1b contract §3): create an issue.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="body">The new issue's fields.</param>

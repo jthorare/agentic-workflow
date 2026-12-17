@@ -142,7 +142,7 @@ public sealed class CreateBoardTests
     [Fact, Trait("Lane", "unit")]
     public void The_catalog_row_is_a_desk_post_a_session_may_run_and_it_waits_for_the_views()
     {
-        var row = Assert.Single(BoardRows.All);
+        var row = Assert.Single(BoardRows.All, static r => r.Action == ActionId.From("CreateBoard"));
 
         Assert.Equal(
             (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>]", "ready"),

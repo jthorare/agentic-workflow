@@ -550,7 +550,8 @@ if command -v script > /dev/null 2>&1; then
 for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
     signal.signal(s, signal.SIG_DFL)
 os.execvp(sys.argv[1], sys.argv[1:])')
-  if script --version 2>&1 | grep -q util-linux; then "${dfl[@]}" script -qfec "$pty_cmd" /dev/null < /dev/null > /dev/null 2>&1 &   # util-linux
+  script_version="$(script --version 2>&1 || true)"
+  if grep -q util-linux <<< "$script_version"; then "${dfl[@]}" script -qfec "$pty_cmd" /dev/null < /dev/null > /dev/null 2>&1 &   # util-linux
   else "${dfl[@]}" script -q /dev/null bash -c "$pty_cmd" < /dev/null > /dev/null 2>&1 & fi   # BSD (macOS)
   sp=$!
   waitfor '[ "$(pgrep -f "^bash $DIR/meta-lane.sh t1 api$" | wc -l | tr -d " ")" -ge 2 ] && pgrep -f "^codex 60$" > /dev/null'

@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
+             xmlns:ctl="using:Aw.Sindri.Ui.Views.Controls"
+             x:Class="Aw.Sindri.Ui.Views.Terminal.EmbeddedTerminalPane"
+             x:DataType="ag:TerminalViewViewModel">
+  <!-- The live pane with no chrome (boards spec PR 4): the framed screen, its card states, the ended banner and the read-only strip. No header, list or footer: the host
+       (the terminal view, a drawer, the wall) brings its own. The focused pane has the accent border; card states put the ring on a button. -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="CardButtonTemplate" x:DataType="ag:TerminalCardButtonItem">
+      <Border Classes="button-ring" Classes.focused="{Binding IsFocused}" Margin="-2,-2,6,-2">
+        <Button Classes="card-button" Content="{Binding Label}" Click="OnCardButton" />
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Border.frame">
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Border.frame.accent">
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
+    </Style>
+    <!-- DG2 buttons: 24 high, 12 px medium, Surface2 face, HairlineStrong border (the terminal view's header buttons have the same style). -->
+    <Style Selector="Button">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="{StaticResource Type.Caption.Size}" />
+      <Setter Property="FontWeight" Value="{StaticResource Type.Button.Weight}" />
+      <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    </Style>
+    <Style Selector="Button.card-button">
+      <Setter Property="Foreground" Value="{StaticResource Brush.InkMuted}" />
+    </Style>
+    <!-- The card's focus ring: 2 px PrimaryHover outside the button, so focus moves no layout. -->
+    <Style Selector="Border.button-ring">
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Border.button-ring.focused">
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
+    </Style>
+  </UserControl.Styles>
+  <Border x:Name="PaneFrame" Classes="frame" Classes.accent="{Binding IsPaneAccented}" Background="{StaticResource Brush.Canvas}" ClipToBounds="True">
+    <Grid>
+      <ctl:TerminalPaneControl x:Name="Pane" Margin="12" HasPaneFocus="{Binding IsPaneAccented}" Dimmed="{Binding IsDimmed}" />
+      <!-- A Rex block Sindri may not type into (not a live agent block): the screen still shows, and the strip says why no key lands and where to type. -->
+      <Border x:Name="ReadOnlyStrip" IsVisible="{Binding IsReadOnly}" VerticalAlignment="Top" Padding="12,6"
+              Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="ReadOnlyText" Classes="caption" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding ReadOnlyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="1" x:Name="OpenInRexButton" IsVisible="{Binding CanOpenInRex}" Click="OnOpenInRex" Margin="12,0,0,0"
+                  AutomationProperties.AutomationId="TerminalOpenInRex" />
+        </Grid>
+      </Border>
+      <Border x:Name="Card" IsVisible="{Binding HasCard}" Width="420" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,304,0,0" Padding="16"
+              Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="CardTitle" FontSize="15" LineHeight="22" FontWeight="SemiBold" Text="{Binding CardTitle}" />
+          <TextBlock x:Name="CardBody" Classes="body" Foreground="{StaticResource Brush.InkMuted}" TextWrapping="Wrap" Text="{Binding CardBody}" Margin="0,0,0,8" />
+          <Border IsVisible="{Binding HasCardTail}" Background="{StaticResource Brush.Canvas}" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1"
+                  CornerRadius="6" Padding="12,8" Margin="0,4,0,8">
+            <TextBlock x:Name="CardTail" Classes="caption mono" TextWrapping="Wrap" Text="{Binding CardTail}" />
+          </Border>
+          <ItemsControl x:Name="CardButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
+              Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
+        <StackPanel Spacing="8">
+          <TextBlock x:Name="BannerText" Classes="body" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding EndedText}" />
+          <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

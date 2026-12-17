@@ -45,14 +45,15 @@ public sealed class PullFactsStoreTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task Mergeable_and_a_reviews_state_round_trip_through_the_store()
+    public async Task Mergeable_the_head_branch_and_repo_and_a_reviews_state_round_trip_through_the_store()
     {
-        var pr = Pr(new PullFacts(["bob"], "headC", [new ReviewedCommit("bob", "c2", 1, "CHANGES_REQUESTED")], Mergeable: false));
+        var pr = Pr(new PullFacts(["bob"], "headC", [new ReviewedCommit("bob", "c2", 1, "CHANGES_REQUESTED")], Mergeable: false, HeadRef: "feat/x", HeadRepo: "someone/widgets"));
         _ = await _world.Store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(pr, "words")), Ct);
 
         var read = (await _world.Store.Get(pr.Key, Ct)).Value!.Pull!;
 
         Assert.False(read.Mergeable);
+        Assert.Equal(("feat/x", "someone/widgets"), (read.HeadRef, read.HeadRepo));
         Assert.Equal([new ReviewedCommit("bob", "c2", 1, "CHANGES_REQUESTED")], read.Reviews);
     }
 

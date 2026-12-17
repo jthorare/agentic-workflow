@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Linear;
@@ -13,12 +14,46 @@ namespace Aw.Sindri.Ui.Views.Linear;
 /// <summary>The Work page's Linear view: its buttons call the view model, and "Show more" moves focus to the first new row.</summary>
 internal sealed partial class LinearWorkView : UserControl
 {
+    private readonly TranslateTransform _stripOffset = new();
     private LinearWorkViewModel? _subscribed;
 
     public LinearWorkView()
     {
         InitializeComponent();
+        LinearStripGroups.AddHandler(RequestBringIntoViewEvent, OnUpdateInView, handledEventsToo: true);
+        LinearStripTop.RenderTransform = _stripOffset;
+        LinearStripGroups.ContainerPrepared += (_, e) => e.Container.MaxHeight = GroupHeight;
+        LinearStripTop.SizeChanged += (_, _) => SizeGroups();
+        LinearStrip.SizeChanged += (_, _) => PinStripTop();
+        LinearScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.ViewportProperty)
+            {
+                SizeGroups();
+            }
+            else if (e.Property == ScrollViewer.OffsetProperty)
+            {
+                PinStripTop();
+            }
+        };
     }
+
+    // The action and any refresh error share the same space above every group.
+    private double GroupHeight => Math.Max(0, LinearScroll.Viewport.Height - LinearStripTop.Bounds.Height);
+
+    private void SizeGroups()
+    {
+        foreach (var container in LinearStripGroups.GetRealizedContainers())
+        {
+            container.MaxHeight = GroupHeight;
+        }
+
+        PinStripTop();
+    }
+
+    // The card starts at the top of the page. Its header leaves with it before the issue list.
+    private void PinStripTop() =>
+        _stripOffset.Y = Math.Clamp(LinearScroll.Offset.Y, 0, Math.Max(0, LinearStrip.Bounds.Height - LinearStripTop.Bounds.Height));
 
     private LinearWorkViewModel? Work => DataContext as LinearWorkViewModel;
 
@@ -60,6 +95,33 @@ internal sealed partial class LinearWorkView : UserControl
             .FirstOrDefault(b => string.Equals(b.Name, "LinearRowTitle", StringComparison.Ordinal) && b.DataContext is LinearIssueRowViewModel row && string.Equals(row.Key, key, StringComparison.Ordinal))
             ?.Focus();
 
+    // The inner scroller has already received the request. Reveal the group below the pinned header
+    // without returning to the top of the card when focus moves to a later group.
+    private void OnUpdateInView(object? sender, RequestBringIntoViewEventArgs e)
+    {
+        if (e.Source is not Button button ||
+            button.GetVisualAncestors().OfType<Grid>().FirstOrDefault(g => g.Name == "LinearUpdateGroup") is not { } group ||
+            group.TranslatePoint(default, LinearStrip) is not { } origin)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var top = origin.Y;
+        var bottom = top + group.Bounds.Height;
+        // When the group heading has already scrolled away, anchor the inner viewport instead.
+        // Its position stays stable across sheet resizes even if a row wraps at the new width.
+        if (button.DataContext is LinearSinceRowViewModel &&
+            button.FindAncestorOfType<ScrollViewer>()?.TranslatePoint(default, LinearStrip) is { } viewport &&
+            LinearScroll.Offset.Y + LinearStripTop.Bounds.Height >= viewport.Y)
+        {
+            top = viewport.Y;
+        }
+
+        top -= LinearStripTop.Bounds.Height;
+        LinearStrip.BringIntoView(new Rect(0, top, LinearStrip.Bounds.Width, bottom - top));
+    }
+
     private void OnToggleGroup(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: LinearSinceGroupViewModel group })
@@ -67,6 +129,9 @@ internal sealed partial class LinearWorkView : UserControl
             group.Toggle();
         }
     }
+
+    // The fold button flips itself on a click and the view model flips with it, so the two always agree.
+    private void OnToggleStrip(object? sender, RoutedEventArgs e) => _ = Work?.ToggleStrip();
 
     private void OnMarkAllSeen(object? sender, RoutedEventArgs e) => _ = Work?.MarkAllSeen();
 

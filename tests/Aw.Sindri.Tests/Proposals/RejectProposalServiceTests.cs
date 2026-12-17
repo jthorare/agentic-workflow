@@ -25,6 +25,8 @@ public sealed class RejectProposalServiceTests
 
         public ValueTask<Result<StoredProposal?>> Find(ProposalId id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public ValueTask<Result<StoredProposal?>> Hold(string target, string title, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<StoredProposal>> Reject(ProposalId id, CancellationToken cancellationToken)
         {
             Rejects++;

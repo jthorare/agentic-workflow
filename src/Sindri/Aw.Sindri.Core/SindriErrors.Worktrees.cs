@@ -20,7 +20,7 @@ public static partial class SindriErrors
     /// <summary>SND-WT-004: the worktree has uncommitted or untracked files, or commits that are not pushed; it is left as it is, never discarded.</summary>
     public static readonly ErrorDefinition WorktreeDirty = new("SND-WT-004", ErrorKind.Conflict, "The worktree has uncommitted changes");
 
-    /// <summary>SND-WT-005: a session already holds 3 tracked worktrees, or the repo holds 12; remove one first.</summary>
+    /// <summary>SND-WT-005: a session already holds 3 tracked worktrees, or the repo holds 64; remove one first. A record whose folder is gone does not count.</summary>
     public static readonly ErrorDefinition WorktreeQuota = new("SND-WT-005", ErrorKind.Conflict, "The worktree quota is used up");
 
     /// <summary>SND-WT-006: no tracked worktree has that id (a path is never an id).</summary>
@@ -28,4 +28,7 @@ public static partial class SindriErrors
 
     /// <summary>SND-WT-007: a process still works in the worktree, so it is not removed.</summary>
     public static readonly ErrorDefinition WorktreeInUse = new("SND-WT-007", ErrorKind.Conflict, "A process still works in the worktree");
+
+    /// <summary>SND-WT-008: the base a worktree create names ('--base', MCP 'base') is not a commit of the repo as it is now; nothing is fetched and nothing is made.</summary>
+    public static readonly ErrorDefinition WorktreeBaseUnknown = new("SND-WT-008", ErrorKind.NotFound, "The base is not a commit of the repo");
 }

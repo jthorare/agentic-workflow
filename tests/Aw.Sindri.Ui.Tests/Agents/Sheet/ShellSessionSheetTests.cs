@@ -60,6 +60,7 @@ public sealed class ShellSessionSheetTests
 
         Assert.Equal((PageId.Agents, true, false, Ref, FramePhase.Loading), (shell.CurrentPage, shell.IsSessionSheet, shell.IsSheetPlaceholderShown, shell.AgentSheet.Ref, shell.AgentSheet.Phase));
         Assert.Equal("Session " + Ref, shell.SheetName);
+        Assert.True(shell.SheetTitleIsMono);
     }, Token);
 
     [Fact]
@@ -76,8 +77,9 @@ public sealed class ShellSessionSheetTests
     [Fact]
     public Task A_session_sheet_title_is_set_in_the_UI_face_and_an_item_stays_mono_3872() => UiThread.Run(async () =>
     {
-        var shell = await Shell(connect: false);
+        var shell = await Shell(connect: true);
         shell.Navigate(Link("session/" + Ref));
+        await Until(() => shell.AgentSheet.Phase == FramePhase.Shown);
         var session = shell.SheetTitleIsMono;
 
         shell.Navigate(Link("item/ITM-1"));

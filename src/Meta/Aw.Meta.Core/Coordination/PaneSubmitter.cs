@@ -22,6 +22,8 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
 
     private const int LastLineCount = 5;
 
+    private const int SpareClears = 3;
+
     /// <summary>
     /// The narrowest pane lane-recycle and lane-model type into. At a few columns Claude's frame and prompt row break up and keys get lost (a typed /clear
     /// arrived as /clea/clea/clear, #4598). 40 is a safe floor, not a measured limit.
@@ -100,7 +102,7 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
 
     // The lane's prompt can eat the first keys ("/cl" of "/clear" read as vim keys, #3443): the rest would go in as a prompt. Before any Enter,
     // the input box must hold exactly the line. When it doesn't, or no prompt line can be read even after a second look, no Enter is pressed and
-    // the typed text is cleared (Ctrl+U), so the next line sent to the pane doesn't append to it and submit both (#3521).
+    // the box is cleared, so the next line sent to the pane doesn't append to it and submit both (#3521).
     private async ValueTask<Result<Unit>> CheckTyped(string session, string line, CancellationToken cancellationToken)
     {
         var shown = await Look(session, cancellationToken).ConfigureAwait(false);
@@ -126,7 +128,7 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
             return Results.Ok();
         }
 
-        var cleared = await Clear(session, box, cancellationToken).ConfigureAwait(false);
+        var cleared = await Clear(session, shown.Value, cancellationToken).ConfigureAwait(false);
         return box is null
             ? MetaErrors.CommandFailed.With($"no input box (a line starting with ❯) shows in {session} after typing '{line}', so it can't be checked; no Enter was pressed. {cleared} The pane's last lines: {LastLines(shown.Value)}")
             : MetaErrors.CommandFailed.With($"the input box of {session} shows '{box.Trim()}' instead of '{line}' after typing; no Enter was pressed, so nothing was submitted. {cleared}");
@@ -138,27 +140,45 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
         return await pane.Capture(session, cancellationToken).ConfigureAwait(false);
     }
 
-    // Clears the input line and reads it back: the box no longer holding the text means it cleared. An empty box shows Claude's placeholder
-    // ("Try ..."), so "cleared" can't mean "nothing after the mark". With no box to compare, the clear is sent and reported as unchecked.
-    private async ValueTask<string> Clear(string session, string? box, CancellationToken cancellationToken)
+    // Clears the box and says what became of it. With no box on the screen there is nothing to compare: one clear is sent and reported as unchecked.
+    private async ValueTask<string> Clear(string session, string capture, CancellationToken cancellationToken)
     {
+        if (InputRows(capture) is { } rows)
+        {
+            return await ClearRows(session, rows.Count, cancellationToken).ConfigureAwait(false);
+        }
+
         var sent = await pane.ClearInput(session, cancellationToken).ConfigureAwait(false);
-        if (sent.IsError)
-        {
-            return $"Clearing the input line failed ({sent.Error.Message}): clear it in the pane by hand, then run it again.";
-        }
-
-        if (box is null)
-        {
-            return "It sent Ctrl+U to clear what was typed; look at the pane before you run it again.";
-        }
-
-        var after = await Look(session, cancellationToken).ConfigureAwait(false);
-        var junk = Squeeze(box);
-        return after.IsSuccess && (InputBox(after.Value) is not { } now || junk.Length == 0 || !Squeeze(now).StartsWith(junk, StringComparison.Ordinal))
-            ? "It cleared the input box; run it again."
-            : "It could not clear the input box: clear that input line in the pane by hand, then run it again.";
+        return sent.IsError ? ClearFailed(sent.Error) : "It sent Ctrl+U to clear what was typed; look at the pane before you run it again.";
     }
+
+    // One clear takes one row, so a line an earlier command left above the typed one stays (#5410). The box is read back after every clear and
+    // only an empty one counts as cleared. It gets one clear per row it shows and a few more, for rows scrolled out of its view.
+    private async ValueTask<string> ClearRows(string session, int rows, CancellationToken cancellationToken)
+    {
+        string? left = null;
+        for (var clear = 0; clear < rows + SpareClears; clear++)
+        {
+            var sent = await pane.ClearInput(session, cancellationToken).ConfigureAwait(false);
+            if (sent.IsError)
+            {
+                return ClearFailed(sent.Error);
+            }
+
+            var after = await Look(session, cancellationToken).ConfigureAwait(false);
+            left = after.IsSuccess ? InputBox(after.Value) : null;
+            if (left is not null && PromptRow.IsEmpty(left))
+            {
+                return "It cleared the input box; run it again.";
+            }
+        }
+
+        return left is null
+            ? "It sent Ctrl+U to clear the input box but can't read the box back: look at the pane and clear by hand what is left."
+            : $"It could not clear the input box, which still shows '{left.Trim()}': clear it in the pane by hand.";
+    }
+
+    private static string ClearFailed(Error error) => $"Clearing the input box failed ({error.Message}): clear it in the pane by hand.";
 
     /// <summary>The last non-empty lines of a pane capture, joined with " | ", for an error that has to show what the pane held.</summary>
     /// <param name="capture">The captured pane text.</param>
@@ -187,8 +207,11 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
         return Squeeze(box).Contains(probe[..Math.Min(ProbeLength, probe.Length)], StringComparison.Ordinal);
     }
 
-    // The input box's text: from the last prompt-mark line right under a rule (the box's frame; else the last prompt-mark line) to the next rule, without the mark. Null when no line starts with it.
-    private static string? InputBox(string capture)
+    // The input box's text without the mark; null when no line starts with it.
+    private static string? InputBox(string capture) => InputRows(capture) is { } rows ? string.Concat(rows).TrimStart('❯') : null;
+
+    // The input box's rows: from the last prompt-mark line right under a rule (the box's frame; else the last prompt-mark line) to the next rule. Null when no line starts with it.
+    private static List<string>? InputRows(string capture)
     {
         var lines = capture.Split('\n');
         var start = PromptRow.Find(lines);
@@ -203,7 +226,7 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
             box.Add(lines[i]);
         }
 
-        return string.Concat(box).TrimStart('❯');
+        return box;
     }
 
     private static string Squeeze(string text) => new([.. text.Where(static c => !char.IsWhiteSpace(c))]);

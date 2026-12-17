@@ -6,7 +6,7 @@ using Aw.Sindri.Features.MarkWorkflowRunSeen;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/workflow-runs/{run}/seen: the owner opened a failed run, so its Home row clears.</summary>
+/// <summary>POST /sindri/workflow-runs/{run}/seen: the owner opened a run, so a failed run's Home row and any run's notes clear.</summary>
 internal static class MarkWorkflowRunSeenEndpoint
 {
     internal static RouteGroupBuilder MapMarkWorkflowRunSeen(this RouteGroupBuilder group)

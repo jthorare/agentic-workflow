@@ -35,7 +35,7 @@ public enum NeedsYouKind
     [JsonStringEnumMemberName("connection")]
     Connection,
 
-    /// <summary>A note a graph 'notify' node posted; it clears when its run ends.</summary>
+    /// <summary>A note a graph 'notify' node posted; it clears when the owner opens its run or dismisses it, or when the run is cancelled.</summary>
     [JsonStringEnumMemberName("workflow-notify")]
     WorkflowNotify,
 

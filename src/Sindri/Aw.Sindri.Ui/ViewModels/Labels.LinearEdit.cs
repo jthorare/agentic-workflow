@@ -27,6 +27,15 @@ internal static partial class Labels
     /// <summary>The discard question's line for a typed comment.</summary>
     internal const string LinearCommentNotPosted = "Your comment isn't posted yet.";
 
+    /// <summary>The discard question's line for a comment with no answer.</summary>
+    internal const string LinearCommentMayBePosted = "Your comment may already be in Linear.";
+
+    /// <summary>The line beside an unconfirmed comment's Discard button.</summary>
+    internal const string LinearCommentDiscardNote = LinearCommentMayBePosted + " Discard only clears it here.";
+
+    /// <summary>The button that drops an unconfirmed comment.</summary>
+    internal const string LinearDiscardComment = "Discard comment";
+
     /// <summary>The comment box's accessible name.</summary>
     internal const string LinearCommentName = "Comment";
 
@@ -123,12 +132,13 @@ internal static partial class Labels
 
     /// <summary>The discard question's body.</summary>
     /// <param name="fields">The names of the changed fields.</param>
-    /// <param name="comment">True when a typed comment is not posted.</param>
+    /// <param name="typed">A sentence for each typed text that leaving drops (<see cref="LinearCommentNotPosted"/>, <see cref="LinearReplyMayBePosted"/>, ...).</param>
     /// <returns>"Your edits to State and Priority aren't saved yet.", "Your comment isn't posted yet." or both, the edits first.</returns>
-    internal static string LinearDiscardBody(IReadOnlyList<string> fields, bool comment)
+    internal static string LinearDiscardBody(IReadOnlyList<string> fields, IReadOnlyList<string> typed)
     {
         var edits = fields.Count == 0 ? string.Empty : "Your edits to " + (fields.Count == 1 ? fields[0] : string.Join(", ", fields.Take(fields.Count - 1)) + " and " + fields[^1]) + " aren't saved yet.";
-        return comment ? (edits.Length == 0 ? LinearCommentNotPosted : edits + " " + LinearCommentNotPosted) : edits;
+        var said = edits.Length == 0 ? typed : typed.Prepend(edits);
+        return string.Join(' ', said);
     }
 
     /// <summary>A picker that cannot offer choices yet.</summary>
@@ -162,4 +172,12 @@ internal static partial class Labels
         "SND-LINEAR-010" => "Couldn't reach Linear, so nothing was changed. Try again.",
         _ => error.Message,
     };
+
+    /// <summary>The banner for a refused Retry. The first send may have landed, so no text here says that nothing changed.</summary>
+    /// <param name="error">The refusal of the Retry.</param>
+    /// <param name="team">The issue's team key.</param>
+    /// <param name="key">The issue.</param>
+    /// <returns>"Couldn't reach Linear. Try again." when Linear was unreachable; otherwise <see cref="LinearWriteError"/>'s text.</returns>
+    internal static string LinearRetryError(Error error, string team, string key) =>
+        string.Equals(error.Code, "SND-LINEAR-010", StringComparison.Ordinal) ? "Couldn't reach Linear. Try again." : LinearWriteError(error, team, key);
 }

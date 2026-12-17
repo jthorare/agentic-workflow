@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.SweepWorktrees;
 /// <param name="worktrees">Removes through the strategy that made it.</param>
 /// <param name="registry">The tracked worktrees.</param>
 /// <param name="inspector">The disk and git reads.</param>
-internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector) : IService<SweepWorktreesRequest, SweepWorktreesResponse>
+/// <param name="tracking">Tells the boards; it never fails the call.</param>
+internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, IWorktreeTracking tracking) : IService<SweepWorktreesRequest, SweepWorktreesResponse>
 {
     public async ValueTask<Result<SweepWorktreesResponse>> Handle(SweepWorktreesRequest request, CancellationToken cancellationToken)
     {
@@ -51,7 +52,7 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
             var state = await inspector.Inspect(worktree, cancellationToken).ConfigureAwait(false);
             if (state.Missing && apply)
             {
-                await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+                await Forget(worktree, cancellationToken).ConfigureAwait(false);
             }
 
             if (!state.Reclaimable)
@@ -91,7 +92,13 @@ internal sealed class SweepWorktreesService(WorktreeAccess access, ILaunchWorktr
             return removed.Error;
         }
 
-        await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        await Forget(worktree, cancellationToken).ConfigureAwait(false);
         return null;
+    }
+
+    private async ValueTask Forget(ManagedWorktree worktree, CancellationToken cancellationToken)
+    {
+        await registry.Remove(worktree, cancellationToken).ConfigureAwait(false);
+        await tracking.Release(worktree, cancellationToken).ConfigureAwait(false);
     }
 }

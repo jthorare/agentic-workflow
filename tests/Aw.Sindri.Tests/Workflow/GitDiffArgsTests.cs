@@ -18,7 +18,7 @@ public sealed class GitDiffArgsTests
         await CommitFile(repo, "f.txt", "a\n++ b/g.txt\nsecret\n");
         _ = await repo.Git("config", key, "true");
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, Token);
+        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal([("f.txt", 1, "a"), ("f.txt", 2, "++ b/g.txt"), ("f.txt", 3, "secret")], added.Value);
