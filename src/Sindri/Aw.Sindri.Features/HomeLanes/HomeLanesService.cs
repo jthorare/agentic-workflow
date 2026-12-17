@@ -41,7 +41,7 @@ internal sealed class HomeLanesService(IMetaTeamReader team, IForgeRepos repos, 
     {
         ArgumentNullException.ThrowIfNull(run);
         var read = await team.Read(cancellationToken).ConfigureAwait(false);
-        board.Record(new HomeSourceRead(HomeLaneRows.SourceName, read.Unavailable is null, read.Unavailable is { } reason ? scrubber.Scrub(reason) : null));
+        board.Record(new HomeSourceRead(HomeLaneRows.SourceName, read.Unavailable is null, read.Unavailable is { } reason ? scrubber.Scrub(reason) : null) { NotSetUp = read.NotSetUp });
         if (read.Unavailable is { } why)
         {
             return new ScheduledResult(Idle: true, $"ok: {Unavailable}: {scrubber.Scrub(why)}");

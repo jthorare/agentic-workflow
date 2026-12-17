@@ -39,10 +39,10 @@ internal sealed class ListHomeService(IHomeViewReader view, IProjectorStatus sta
         var asOf = status.Current.AsOf;
         var owner = caller.Class != CallerClass.Session;
         IReadOnlyList<HomeSourceHealth> sources = [.. board.Current().Select(s => owner ? s : s with { Reason = null })];
-        return new ListHomeResponse(asOf, page.Value.Counts, [.. rows.Where(static r => r.Group == HomeGroup.NeedsYou)], [.. rows.Where(static r => r.Group == HomeGroup.Moving)], page.Value.Cursor, Degraded(asOf.LedgerHead - asOf.Cursor, sources)) { Sources = sources };
+        return new ListHomeResponse(asOf, page.Value.Counts, [.. rows.Where(static r => r.Group == HomeGroup.NeedsYou).Select(HomeServedRow.Of)], [.. rows.Where(static r => r.Group == HomeGroup.Moving).Select(HomeServedRow.Of)], page.Value.Cursor, Degraded(asOf.LedgerHead - asOf.Cursor, sources)) { Sources = sources };
     }
 
-    // What makes the page less than whole: the events the views trail by, then each source that is not ok.
+    // What makes the page less than whole: the events the views trail by, then each source that is stale or could not be read (one that is not set up takes nothing from the page).
     private static List<HomeDegraded> Degraded(long behind, IReadOnlyList<HomeSourceHealth> sources)
     {
         var notes = new List<HomeDegraded>();
@@ -52,7 +52,7 @@ internal sealed class ListHomeService(IHomeViewReader view, IProjectorStatus sta
         }
 
         notes.AddRange(sources
-            .Where(static s => s.State != HomeSourceState.Ok)
+            .Where(static s => s.State is HomeSourceState.Stale or HomeSourceState.Unavailable)
             .Select(static s => new HomeDegraded(s.State == HomeSourceState.Stale ? "source-stale" : "source-unavailable", s.Reason is null ? s.Name : $"{s.Name}: {s.Reason}")));
         return notes;
     }

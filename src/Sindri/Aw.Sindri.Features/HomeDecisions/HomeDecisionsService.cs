@@ -56,7 +56,7 @@ internal sealed class HomeDecisionsService(IEnumerable<IHomeDecisionSource> sour
         var now = clock.GetUtcNow();
         var (reads, sightings) = await ReadSources(held.Value, now, cancellationToken).ConfigureAwait(false);
         var plan = HomeDecisionReconcile.Plan(await WithCards(sightings, cancellationToken).ConfigureAwait(false), reads, held.Value, now);
-        var down = reads.Count(static r => !r.Ok);
+        var down = reads.Count(static r => r is { Ok: false, NotSetUp: false });   // why: a source that is not set up has nothing to read
         if (plan.IsEmpty)
         {
             return down == 0 ? ScheduledResult.Quiet : new ScheduledResult(Idle: true, string.Create(CultureInfo.InvariantCulture, $"ok: {down} source(s) not read, their rows kept"));

@@ -120,6 +120,24 @@ public sealed class MetaDbReaderTests : MetaTeamReaderContract, IDisposable
     }
 
     [Fact]
+    public async Task Without_the_program_a_missing_db_is_not_set_up_and_one_that_cannot_be_read_is_a_failure()
+    {
+        var program = new FakeMetaTeamReader(Team) { Board = MetaBoardRead.Empty(team: null, MetaReadOutcome.NotSetUp, "no aw-meta") };
+
+        var none = await Reader(program).ReadBoard(team: null, Token);
+        await using (var db = await Create("meta.db"))
+        {
+            await Exec(db, "INSERT INTO schema_version (version, name, checksum, applied_at) VALUES ($v, 'future', 'x', $at)", ("$v", MetaDbReader.KnownVersion + 1), ("$at", Stamp(_at)));
+        }
+
+        var unread = await Reader(program).ReadBoard(team: null, Token);
+
+        Assert.Equal((MetaReadOutcome.NotSetUp, "no aw-meta"), (none.Outcome, none.Problem));
+        Assert.Equal(MetaReadOutcome.Unavailable, unread.Outcome);   // a team's db is there: its questions are unread
+        Assert.Contains("is at schema", unread.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_invalid_team_is_refused_before_any_file_or_program()
     {
         var program = new FakeMetaTeamReader(Team);

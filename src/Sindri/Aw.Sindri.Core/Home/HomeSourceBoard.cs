@@ -19,11 +19,11 @@ public sealed class HomeSourceBoard(TimeProvider clock)
     {
         lock (_gate)
         {
-            _ = _entries.TryAdd(name, new Entry(LastGood: null, Failure: null));
+            _ = _entries.TryAdd(name, new Entry(LastGood: null, Failure: null, NotSetUp: false));
         }
     }
 
-    /// <summary>Records one read of <paramref name="read"/>'s source: a good one moves its last good read, a failed one keeps it and stores the reason.</summary>
+    /// <summary>Records one read of <paramref name="read"/>'s source: a good one moves its last good read, a failed one and one of a source that is not set up keep it and store the reason.</summary>
     /// <param name="read">How the read went.</param>
     public void Record(HomeSourceRead read)
     {
@@ -31,7 +31,7 @@ public sealed class HomeSourceBoard(TimeProvider clock)
         lock (_gate)
         {
             var before = _entries.GetValueOrDefault(read.Name);
-            _entries[read.Name] = read.Ok ? new Entry(clock.GetUtcNow(), Failure: null) : new Entry(before?.LastGood, read.Reason ?? "the read failed");
+            _entries[read.Name] = read.Ok ? new Entry(clock.GetUtcNow(), Failure: null, NotSetUp: false) : new Entry(before?.LastGood, read.Reason ?? "the read failed", read.NotSetUp);
         }
     }
 
@@ -50,7 +50,7 @@ public sealed class HomeSourceBoard(TimeProvider clock)
     {
         if (entry.Failure is { } failure)
         {
-            return new HomeSourceHealth(name, HomeSourceState.Unavailable, entry.LastGood, failure);
+            return new HomeSourceHealth(name, entry.NotSetUp ? HomeSourceState.NotSetUp : HomeSourceState.Unavailable, entry.LastGood, failure);
         }
 
         if (entry.LastGood is not { } good)
@@ -63,5 +63,5 @@ public sealed class HomeSourceBoard(TimeProvider clock)
             : new HomeSourceHealth(name, HomeSourceState.Ok, good);
     }
 
-    private sealed record Entry(DateTimeOffset? LastGood, string? Failure);
+    private sealed record Entry(DateTimeOffset? LastGood, string? Failure, bool NotSetUp);
 }

@@ -47,6 +47,11 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
         }
 
         var fallback = await program.ReadBoard(team, cancellationToken).ConfigureAwait(false);
+        if (fallback.Outcome == MetaReadOutcome.NotSetUp && File.Exists(PathOf(team)))
+        {
+            return MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, problem ?? fallback.Problem ?? "aw-meta could not be read");   // why: a team's db is there and nothing could read it, so its questions are unread
+        }
+
         return fallback.Outcome == MetaReadOutcome.Cli ? fallback with { Problem = problem } : fallback;
     }
 

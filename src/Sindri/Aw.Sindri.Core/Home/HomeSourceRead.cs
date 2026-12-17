@@ -4,4 +4,8 @@ namespace Aw.Sindri.Core.Home;
 /// <param name="Name">The source's name.</param>
 /// <param name="Ok">True when the read gave the source's whole current list.</param>
 /// <param name="Reason">Why it could not be read, in one line; null when <paramref name="Ok"/>.</param>
-public sealed record HomeSourceRead(string Name, bool Ok, string? Reason = null);
+public sealed record HomeSourceRead(string Name, bool Ok, string? Reason = null)
+{
+    /// <summary>True when <see cref="Ok"/> is false because the source is not set up on this box: nothing failed, and its rows still stay as they were.</summary>
+    public bool NotSetUp { get; init; }
+}
