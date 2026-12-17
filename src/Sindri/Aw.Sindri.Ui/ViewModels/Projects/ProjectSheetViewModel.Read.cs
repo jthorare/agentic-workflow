@@ -74,6 +74,7 @@ internal sealed partial class ProjectSheetViewModel
         TargetText = card.Target is { } target ? Labels.ProjectTarget(target) : null;
         IssuesText = card.Counting ? Labels.ProjectIssuesCounting : card.OpenIssues is { } issues ? Labels.ProjectOpenIssues(issues) : null;
         PrsText = card.OpenPrs is { } prs ? Labels.ProjectOpenPrs(prs) + (card.PrScope is { Length: > 0 } scope ? " " + scope : string.Empty) : null;
+        PrHealthText = card.Truth?.Health?.Reason is { Length: > 0 } reason ? reason : null;
         ActivityText = card.LastActivity is { } at ? Labels.ProjectActiveOn(_clock.GetUtcNow() - at) : null;
         FinishedText = card.FinishedAt is { } finished ? Labels.ProjectFinishedOn(card.State, finished) : null;
     }
@@ -150,7 +151,7 @@ internal sealed partial class ProjectSheetViewModel
     {
         _one = null;
         (Heading, StateText, ProblemText, Note, SaveError, RemoveQuestion, Announcement) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
-        (OriginChip, HealthWord, LeadText, TargetText, IssuesText, PrsText, ActivityText, FinishedText, Description, Notes) = (null, null, null, null, null, null, null, null, null, null);
+        (OriginChip, HealthWord, LeadText, TargetText, IssuesText, PrsText, PrHealthText, ActivityText, FinishedText, Description, Notes) = (null, null, null, null, null, null, null, null, null, null, null);
         (Links, Repos, Sources, SelectedState) = ([], [], [], null);
         (CanEdit, CanEditName, CanSetState, CanClearState, CanRemove, CanHide, CanUnhide) = (false, false, false, false, false, false, false);
         (CanEditSources, EditsInLinear) = (false, false);

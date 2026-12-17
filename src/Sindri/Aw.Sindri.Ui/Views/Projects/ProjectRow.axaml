@@ -3,12 +3,14 @@
              xmlns:pvm="using:Aw.Sindri.Ui.ViewModels.Projects"
              x:Class="Aw.Sindri.Ui.Views.Projects.ProjectRow"
              x:DataType="pvm:ProjectCardViewModel">
-  <!-- One project as a 40 px row (issue 3717, frames round 11): state square | name, then the health dot and the served reason | PRs by state | Items |
-       Agents | Blocked on | Target | Active. The name keeps its width and trims last; the reason trims first (a DockPanel gives the name what it needs, the reason
-       the rest). The fact cells are fixed widths with a 12 px gap; the page hides Agents, then Items, Target and the reason, as it narrows (ProjectsPage.axaml
-       styles on the col-* wrappers). The frame takes focus and draws the app's 2 px ring inside itself (QueueStyles Border.item-row); a click opens the
-       project's sheet (ProjectRow.axaml.cs), Enter and the arrows are the page's. Every named cell is a Border wrapper (a TextBlock's peer ignores
-       AutomationProperties.Name). -->
+  <!-- One project as a 40 px row (issue 3717, frames round 11; issue 5226): state square | name | PR health (the dot, then the served reason) | PRs by state |
+       Items | Agents | Waiting on | Target | Active. The name and the PR health each have a column, so every name starts on one edge and every reason starts on
+       one edge beside the PRs cell: the two share what the fixed cells leave, half each, the health at most 300 px and the name at least 120 px. Both trim
+       with an ellipsis and say their whole text in a tooltip; the project's sheet (a click, Enter) has the whole reason as a line. The fact cells are fixed
+       widths with a 12 px gap; the page hides Agents, then Items and Target, as it narrows (ProjectsPage.axaml styles on the col-* wrappers); the PR health
+       stays at every width, and its dot stays when its words have no room (#4186). The frame takes focus and draws the app's 2 px ring inside itself
+       (QueueStyles Border.item-row); a click opens the project's sheet (ProjectRow.axaml.cs), Enter and the arrows are the page's. Every named cell is a
+       Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
   <UserControl.Styles>
     <!-- The hover and pressed looks are the shared clickable class's (ClickableStateTests); the row only sets its 40 px height. -->
     <Style Selector="Border.project-row">
@@ -50,7 +52,9 @@
     <Grid x:Name="ProjectRowGrid" VerticalAlignment="Center">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="16" />
-        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" MinWidth="120" />
+        <ColumnDefinition Width="*" MaxWidth="312" />
+        <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
@@ -61,22 +65,22 @@
       <Border Classes="state" Classes.doing="{Binding IsInProgress}" Classes.paused="{Binding IsPaused}" HorizontalAlignment="Left" VerticalAlignment="Center"
               ToolTip.Tip="{Binding StateWord}" AutomationProperties.AccessibilityView="Raw" />
 
-      <DockPanel x:Name="ProjectRowTitle" Grid.Column="1" LastChildFill="True" VerticalAlignment="Center" ClipToBounds="True">
-        <Border x:Name="ProjectRowName" DockPanel.Dock="Left" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock x:Name="ProjectRowNameText" Classes="body" Foreground="{DynamicResource Brush.Ink}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-        <Border Classes="col-reason" Margin="10,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
-          <!-- A Grid, not a horizontal StackPanel: a StackPanel measures its children without a width limit, so the reason never trimmed (#4158). The reason column takes
-               what the name leaves and trims with an ellipsis; under 80 px (ProjectRow.axaml.cs) the words go and the dot says the level. -->
-          <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFacts}">
-            <Ellipse Classes="health" Classes.off="{Binding IsOffTrack}" Classes.risk="{Binding IsAtRisk}" Classes.unk="{Binding IsNotChecked}" Classes.ok="{Binding IsOnTrack}" IsVisible="{Binding HasHealth}" />
-            <TextBlock x:Name="ProjectRowReason" Grid.Column="1" Classes="caption subtle" Text="{Binding HealthReason}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock x:Name="ProjectRowMatchedInNote" Grid.Column="2" Classes="caption" Foreground="{DynamicResource Brush.PrimaryHover}" Margin="8,0,0,0" Text="{Binding MatchedInNoteText}" IsVisible="{Binding MatchedInNote}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-          </Grid>
-        </Border>
-      </DockPanel>
+      <Border x:Name="ProjectRowName" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+        <TextBlock x:Name="ProjectRowNameText" Classes="body" Foreground="{DynamicResource Brush.Ink}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
 
-      <Border x:Name="ProjectRowPrs" Grid.Column="2" Width="144" Margin="12,0,0,0" VerticalAlignment="Center" ClipToBounds="True" AutomationProperties.AccessibilityView="Raw">
+      <!-- PR health: the dot keeps its place whatever the width; the words are the served reason, trimmed, whole in the tooltip. A Grid, not a horizontal
+           StackPanel: a StackPanel measures its children without a width limit, so the reason never trimmed (#4158). Under 80 px (ProjectRow.axaml.cs) the
+           words go and the dot says the level. -->
+      <Border x:Name="ProjectRowHealth" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding HealthTip}" AutomationProperties.AccessibilityView="Raw">
+        <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFacts}">
+          <Ellipse x:Name="ProjectRowHealthDot" Classes="health" Classes.off="{Binding IsOffTrack}" Classes.risk="{Binding IsAtRisk}" Classes.unk="{Binding IsNotChecked}" Classes.ok="{Binding IsOnTrack}" IsVisible="{Binding HasHealth}" />
+          <TextBlock x:Name="ProjectRowReason" Grid.Column="1" Classes="caption subtle" Text="{Binding HealthReason}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock x:Name="ProjectRowMatchedInNote" Grid.Column="2" Classes="caption" Foreground="{DynamicResource Brush.PrimaryHover}" Margin="8,0,0,0" Text="{Binding MatchedInNoteText}" IsVisible="{Binding MatchedInNote}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        </Grid>
+      </Border>
+
+      <Border x:Name="ProjectRowPrs" Grid.Column="3" Width="144" Margin="12,0,0,0" VerticalAlignment="Center" ClipToBounds="True" AutomationProperties.AccessibilityView="Raw">
         <ItemsControl ItemsSource="{Binding Prs}" IsVisible="{Binding ShowsFacts}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -110,19 +114,19 @@
         </ItemsControl>
       </Border>
 
-      <Border Grid.Column="3" Classes="col-items" Width="56" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+      <Border Grid.Column="4" Classes="col-items" Width="56" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
         <TextBlock Classes="caption subtle" Text="{Binding ItemsText}" IsVisible="{Binding ShowsFacts}" />
       </Border>
-      <Border Grid.Column="4" Classes="col-agents" Width="48" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+      <Border Grid.Column="5" Classes="col-agents" Width="48" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
         <TextBlock Classes="caption subtle" Text="{Binding AgentsText}" IsVisible="{Binding ShowsFacts}" />
       </Border>
-      <Border Grid.Column="5" Width="112" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+      <Border Grid.Column="6" Width="112" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
         <TextBlock Classes="caption subtle" Classes.you="{Binding IsBlockedOnYou}" Text="{Binding BlockedOnCell}" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowsFacts}" />
       </Border>
-      <Border Grid.Column="6" Classes="col-target" Width="96" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+      <Border Grid.Column="7" Classes="col-target" Width="96" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
         <TextBlock x:Name="ProjectRowTarget" Classes="caption subtle" Classes.passed="{Binding TargetPassed}" Text="{Binding TargetText}" TextTrimming="CharacterEllipsis" />
       </Border>
-      <Border Grid.Column="7" Width="44" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+      <Border Grid.Column="8" Width="44" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
         <TextBlock x:Name="ProjectRowAge" Classes="caption subtle" Text="{Binding AgeText}" HorizontalAlignment="Right" />
       </Border>
     </Grid>

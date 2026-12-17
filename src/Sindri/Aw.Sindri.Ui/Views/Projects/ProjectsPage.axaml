@@ -6,8 +6,8 @@
              x:DataType="pvm:ProjectsPageViewModel">
   <!-- The Projects page (Projects page spec §3, issue 3717 frames round 11): the title, the views' tabs (keys 1 to 4), Sort (O) and Group (B) and Add project
        on one bar, the freshness line, the served sentence as an empty block or a banner, a view's own empty state, the column heads, the groups of 40 px rows,
-       the Finished and Hidden folds (on Projects only), and the key hints. As the page narrows, Agents goes first, then Items, Target and the health reason
-       (the col-* styles below, set from ShowsAgents and ShowsWide). Add opens the Add project sheet. Every named line is a Border wrapper (a TextBlock's peer
+       the Finished and Hidden folds (on Projects only), and the key hints. As the page narrows, Agents goes first, then Items and Target
+       (the col-* styles below, set from ShowsAgents and ShowsWide); the name and the PR health share what is left (ProjectRow.axaml). Add opens the Add project sheet. Every named line is a Border wrapper (a TextBlock's peer
        ignores AutomationProperties.Name). -->
   <UserControl.Styles>
     <Style Selector="ItemsControl.rows">
@@ -18,7 +18,7 @@
       </Setter>
     </Style>
     <Style Selector="Grid.no-agents Border.col-agents"><Setter Property="IsVisible" Value="False" /></Style>
-    <Style Selector="Grid.narrow Border.col-agents, Grid.narrow Border.col-items, Grid.narrow Border.col-target, Grid.narrow Border.col-reason">
+    <Style Selector="Grid.narrow Border.col-agents, Grid.narrow Border.col-items, Grid.narrow Border.col-target">
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <!-- The banner over the rows (#4588): red for an error the server names (data unavailable, the Linear key missing), the plain card with a hairline and a grey dot for a note (still syncing). -->
@@ -243,7 +243,9 @@
       <Grid VerticalAlignment="Center">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="16" />
-          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" MinWidth="120" />
+          <ColumnDefinition Width="*" MaxWidth="312" />
+          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
@@ -251,13 +253,15 @@
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
+        <!-- The same columns as a row (ProjectRow.axaml): the name and the PR health are two equal shares, the health at most 300 px. -->
         <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding ColumnProject}" />
-        <Border Grid.Column="2" Width="144" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnPrs}" /></Border>
-        <Border Grid.Column="3" Classes="col-items" Width="56" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnItems}" /></Border>
-        <Border Grid.Column="4" Classes="col-agents" Width="48" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnAgents}" /></Border>
-        <Border Grid.Column="5" Width="112" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnBlockedOn}" /></Border>
-        <Border Grid.Column="6" Classes="col-target" Width="96" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnTarget}" /></Border>
-        <Border Grid.Column="7" Width="44" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnActive}" HorizontalAlignment="Right" /></Border>
+        <Border x:Name="ProjectsHeadHealth" Grid.Column="2" Margin="12,0,0,0" ClipToBounds="True"><TextBlock Classes="caption subtle" Text="{Binding ColumnHealth}" /></Border>
+        <Border Grid.Column="3" Width="144" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnPrs}" /></Border>
+        <Border Grid.Column="4" Classes="col-items" Width="56" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnItems}" /></Border>
+        <Border Grid.Column="5" Classes="col-agents" Width="48" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnAgents}" /></Border>
+        <Border Grid.Column="6" Width="112" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnBlockedOn}" /></Border>
+        <Border Grid.Column="7" Classes="col-target" Width="96" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnTarget}" /></Border>
+        <Border Grid.Column="8" Width="44" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnActive}" HorizontalAlignment="Right" /></Border>
       </Grid>
     </Border>
 

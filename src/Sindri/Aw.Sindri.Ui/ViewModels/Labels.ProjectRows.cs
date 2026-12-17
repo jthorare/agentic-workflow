@@ -106,8 +106,11 @@ internal static partial class Labels
     /// <summary>The Agents column's head.</summary>
     internal const string ProjectsColumnAgents = "Agents";
 
-    /// <summary>The Blocked on column's head.</summary>
-    internal const string ProjectsColumnBlockedOn = "Blocked on";
+    /// <summary>The PR health column's head: the dot and the served reason, which counts the project's blocked PRs (issue 5226).</summary>
+    internal const string ProjectsColumnHealth = "PR health";
+
+    /// <summary>The head of the column that names who a PR waits on ("you", a reviewer). It said "Blocked on", which read as a second list of blocked PRs or as another project this one depends on (issue 5226).</summary>
+    internal const string ProjectsColumnBlockedOn = "Waiting on";
 
     /// <summary>The Target column's head.</summary>
     internal const string ProjectsColumnTarget = "Target";
@@ -115,10 +118,10 @@ internal static partial class Labels
     /// <summary>The Active column's head.</summary>
     internal const string ProjectsColumnActive = "Active";
 
-    /// <summary>The Blocked on cell when the server says a PR waits on the owner.</summary>
+    /// <summary>The Waiting on cell when the server says a PR waits on the owner.</summary>
     internal const string ProjectBlockedOnYou = "you";
 
-    /// <summary>The Blocked on cell in Needs me when a PR waits on the owner's review: the ask after "you".</summary>
+    /// <summary>The Waiting on cell in Needs me when a PR waits on the owner's review: the ask after "you".</summary>
     internal const string ProjectBlockedOnYouReview = "you · review";
 
     /// <summary>The search field's placeholder.</summary>
@@ -187,7 +190,7 @@ internal static partial class Labels
     /// <summary>The page width from which the Agents column shows (issue 3717 qa: 868 and up keeps every column).</summary>
     internal const double ProjectsAgentsFrom = 868;
 
-    /// <summary>The page width from which Items, Target and the health reason show (808 to 867 drops Agents only; under 808 the 1000-wide set: name, PRs, Blocked on, Active).</summary>
+    /// <summary>The page width from which Items and Target show (808 to 867 drops Agents only; under 808 the 1000-wide set: name, PR health, PRs, Waiting on, Active).</summary>
     internal const double ProjectsWideFrom = 808;
 
     /// <summary>The page width from which the Sort and Group buttons keep their label words; narrower, only the values show and the search box gets the width (issue 4153).</summary>

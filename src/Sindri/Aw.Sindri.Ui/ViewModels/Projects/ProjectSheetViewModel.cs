@@ -90,6 +90,9 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>"3 open PRs (updated in the last 30 days)"; null when unknown.</summary>
     public string? PrsText { get; private set => Set(ref field, value); }
 
+    /// <summary>The PR health reason as served, whole ("At risk: 3 of 9 PRs blocked: 2 with conflicts, 1 changes requested, 2 not checked yet"): the row trims it, the sheet never does (issue 5226); null with no open PR that is not a draft.</summary>
+    public string? PrHealthText { get; private set => Set(ref field, value); }
+
     /// <summary>"Active 2h ago", or null.</summary>
     public string? ActivityText { get; private set => Set(ref field, value); }
 

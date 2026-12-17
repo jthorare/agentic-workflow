@@ -46,6 +46,10 @@
         <Border x:Name="ProjectPrs" IsVisible="{Binding PrsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding PrsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body" Text="{Binding PrsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
+        <!-- Issue 5226: the PR health reason whole (blocked, conflicts, changes requested, not checked), which the page's row trims. -->
+        <Border x:Name="ProjectPrHealth" IsVisible="{Binding PrHealthText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding PrHealthText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="body" Text="{Binding PrHealthText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
         <Border x:Name="ProjectFinished" IsVisible="{Binding FinishedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding FinishedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body" Text="{Binding FinishedText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
