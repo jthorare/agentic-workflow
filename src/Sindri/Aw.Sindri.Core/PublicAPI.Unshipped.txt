@@ -26838,6 +26838,14 @@ Aw.Sindri.Core.Launch.TmuxPasteBuffer
 const Aw.Sindri.Core.Launch.TmuxPasteBuffer.Prefix = "sindri-paste-" -> string!
 static Aw.Sindri.Core.Launch.TmuxPasteBuffer.Name(Aw.Sindri.Core.Launch.TerminalTarget! target) -> string!
 static Aw.Sindri.Core.Launch.TmuxPasteBuffer.IsName(string? name) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.BoardNameTaken -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.DefaultBoard
+const Aw.Sindri.Core.Boards.DefaultBoard.MaxName = 80 -> int
+static Aw.Sindri.Core.Boards.DefaultBoard.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.DefaultBoard.IdOf(string! repo) -> Aw.Sindri.Core.Ids.BoardId
+static Aw.Sindri.Core.Boards.DefaultBoard.For(string! repo) -> Aw.Sindri.Core.Events.BoardCreated!
+static Aw.Sindri.Core.Boards.DefaultBoard.Reads(Aw.Sindri.Core.Boards.BoardRow! board, string? repo) -> bool
+static Aw.Sindri.Core.Boards.DefaultBoard.Name(string? typed) -> string?
 Aw.Sindri.Core.Health.ISelfHealDrafts
 Aw.Sindri.Core.Health.ISelfHealDrafts.Save(string! name, string! body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Health.SelfHealDraftSaved!>!>
 Aw.Sindri.Core.Health.SelfHealDraft
