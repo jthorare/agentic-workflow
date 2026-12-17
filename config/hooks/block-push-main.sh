@@ -342,6 +342,9 @@ push_judge() {
       -o) odd=1; skip=1; continue ;;
       -*) odd=1 ;;
     esac
+    # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
+    # attached value (`-ofoo`) takes no next word.
+    if [[ $w =~ ^-[vqnfdu46]*o$ ]]; then skip=1; continue; fi
     case "$w" in
       --*)
         name="${w#--}"
@@ -360,8 +363,6 @@ push_judge() {
           [[ mirror == "$name"* ]] && PUSH_MAIN=1
         fi
         continue ;;
-      # A bundled short flag that ends in `o` (`-qo`) takes the next word as its push-option value.
-      -*o) skip=1; continue ;;
       -*) continue ;;
     esac
     pos=$((pos + 1))
