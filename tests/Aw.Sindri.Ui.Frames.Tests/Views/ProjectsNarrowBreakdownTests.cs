@@ -33,22 +33,22 @@ public sealed class ProjectsNarrowBreakdownTests : FrameHost
     private static void AddDependency(JsonNode card, JsonNode prerequisite)
     {
         card["notes"] = Dependency;
-        card["links"]!.AsArray().Add(new JsonObject
+        card["links"]!.AsArray().Add(new JsonObject // why: both dependent projects have links arrays in the mixed golden
         {
             ["label"] = Prerequisite,
-            ["url"] = prerequisite["links"]![0]!["url"]!.DeepClone(),
+            ["url"] = prerequisite["links"]![0]!["url"]!.DeepClone(), // why: Mobile app has a URL on its first link
         });
     }
 
     private static string Served()
     {
         var list = JsonNode.Parse(GoldenFiles.Api("projects", "mixed"))!; // why: the golden is a JSON document
-        var card = list["projects"]![0]!;
+        var card = list["projects"]![0]!; // why: the mixed golden starts with Checkout rewrite
         card["name"] = LongName;
-        var projects = list["projects"]!.AsArray();
-        AddDependency(card, projects[2]!);
-        AddDependency(projects[1]!, projects[2]!);
-        var truth = card["truth"]!;
+        var projects = list["projects"]!.AsArray(); // why: the mixed golden contains a projects array
+        AddDependency(card, projects[2]!); // why: Mobile app is the third project
+        AddDependency(projects[1]!, projects[2]!); // why: Kitchen and Mobile app occupy the next two slots after Checkout rewrite
+        var truth = card["truth"]!; // why: Checkout rewrite includes its truth object
         truth["health"] = new JsonObject { ["level"] = "offTrack", ["blocked"] = 1, ["reason"] = Reason };
         truth["openPrs"] = new JsonArray(new JsonObject
         {
@@ -141,7 +141,7 @@ public sealed class ProjectsNarrowBreakdownTests : FrameHost
         var list = Served();
         Server.ProjectsAnswer = new RouteAnswer(HttpStatusCode.OK, list);
         var project = JsonNode.Parse(list)!["projects"]![1]!; // why: the fixture above is a JSON list
-        var id = project["id"]!.GetValue<string>();
+        var id = project["id"]!.GetValue<string>(); // why: Served preserves Kitchen's ID from the mixed golden
         var sheet = JsonNode.Parse(GoldenFiles.Api("projects-id", "attached"))!; // why: the golden is a JSON document
         sheet["project"] = project.DeepClone();
         Server.ProjectAnswers[id] = new RouteAnswer(HttpStatusCode.OK, sheet.ToJsonString());
@@ -171,15 +171,15 @@ public sealed class ProjectsNarrowBreakdownTests : FrameHost
     private static string LegacyData()
     {
         var list = JsonNode.Parse(Served())!; // why: the synthetic list above is JSON
-        var projects = list["projects"]!.AsArray();
-        var card = projects[0]!;
+        var projects = list["projects"]!.AsArray(); // why: Served retains the projects array from the mixed golden
+        var card = projects[0]!; // why: Served keeps Checkout rewrite first
         projects.Clear();
         for (var i = 0; i < 12; i++)
         {
             var copy = card.DeepClone();
             copy["id"] = string.Create(CultureInfo.InvariantCulture, $"linear:project/00000000-0000-4000-8000-{i + 201:D12}");
             copy["name"] = string.Create(CultureInfo.InvariantCulture, $"{LongName} {i}");
-            var truth = copy["truth"]!;
+            var truth = copy["truth"]!; // why: each copy inherits the truth object populated by Served
             if (i < 2)
             {
                 AddLegacyHealth(truth, i);
@@ -200,10 +200,10 @@ public sealed class ProjectsNarrowBreakdownTests : FrameHost
     {
         var level = i == 0 ? "atRisk" : "offTrack";
         truth["health"] = new JsonObject { ["level"] = level, ["reason"] = i == 0 ? LegacyRisk : Reason };
-        var pulls = truth["openPrs"]!.AsArray();
+        var pulls = truth["openPrs"]!.AsArray(); // why: Served assigns an openPrs array to the template
         for (var n = 2; i == 0 && n <= 5; n++)
         {
-            var pull = pulls[0]!.DeepClone();
+            var pull = pulls[0]!.DeepClone(); // why: Served seeds the array with PR 17
             pull["number"] = n;
             pull["url"] = string.Create(CultureInfo.InvariantCulture, $"https://github.com/acme/search/pull/{n}");
             pull["state"] = n == 2 ? "ciRed" : "ready";

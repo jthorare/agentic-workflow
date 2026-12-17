@@ -26,8 +26,8 @@ public sealed class ProjectsBlockedFramesTests : FrameHost
     private static string Served()
     {
         var list = JsonNode.Parse(GoldenFiles.Api("projects", "mixed"))!; // why: the golden is a JSON document
-        var projects = list["projects"]!.AsArray();
-        var template = projects[0]!;
+        var projects = list["projects"]!.AsArray(); // why: the mixed golden contains a projects array
+        var template = projects[0]!; // why: Checkout rewrite is the first project
         projects.Clear();
         for (var i = 0; i < 12; i++)
         {
@@ -42,7 +42,7 @@ public sealed class ProjectsBlockedFramesTests : FrameHost
             card["target"] = i < 2 ? "2024-09-25" : null;
             if (i < 2)
             {
-                var truth = card["truth"]!;
+                var truth = card["truth"]!; // why: the template includes Checkout rewrite's truth object
                 truth["health"] = new JsonObject { ["level"] = "atRisk", ["blocked"] = 2 - i, ["reason"] = i == 0 ? Mixed : Conflict };
                 truth["openPrs"] = Pulls(i);
             }
