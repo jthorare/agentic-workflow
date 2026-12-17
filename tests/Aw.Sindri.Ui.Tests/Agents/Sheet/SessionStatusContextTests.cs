@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -17,7 +18,7 @@ public sealed class SessionStatusContextTests
         var sheet = new SessionSheetViewModel(new FakeSindriApi());
         await sheet.Open(_api, reference, TestContext.Current.CancellationToken);
         Assert.Equal("/work/web", sheet.WorkingDirectory);
-        sheet.DirectoryOpened(sheet.WorkingDirectory, opened: false);
+        await sheet.OpenDirectory();
         await sheet.Refresh(_api, TestContext.Current.CancellationToken);
         Assert.NotEmpty(sheet.DirectoryProblem);
 
@@ -25,6 +26,48 @@ public sealed class SessionStatusContextTests
 
         Assert.Empty(sheet.DirectoryProblem);
         Assert.Equal("/work/web", sheet.WorkingDirectory);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_late_folder_failure_cannot_overwrite_a_reopen_or_a_newer_success(bool reopen)
+    {
+        const string reference = "codex/bbbbbbbb-0000-4000-8000-000000000002";
+        var launcher = new DelayedFolders();
+        var sheet = new SessionSheetViewModel(new FakeSindriApi(), launcher);
+        await sheet.Open(_api, reference, TestContext.Current.CancellationToken);
+
+        var pending = sheet.OpenDirectory();
+        Assert.Equal("/work/web", launcher.Path);
+        if (reopen)
+        {
+            await sheet.Open(_api, reference, TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            await sheet.OpenDirectory();
+            Assert.NotEmpty(sheet.DirectoryProblem);
+            await sheet.OpenDirectory();
+            Assert.Empty(sheet.DirectoryProblem);
+        }
+
+        launcher.First.SetResult(false);
+        await pending;
+        Assert.Empty(sheet.DirectoryProblem);
+    }
+
+    private sealed class DelayedFolders : IFolderLauncher
+    {
+        private int _calls;
+        internal TaskCompletionSource<bool> First { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal string? Path { get; private set; }
+
+        public Task<bool> OpenFolder(string path)
+        {
+            Path = path;
+            return ++_calls == 1 ? First.Task : Task.FromResult(_calls > 2);
+        }
     }
 
     [Theory]

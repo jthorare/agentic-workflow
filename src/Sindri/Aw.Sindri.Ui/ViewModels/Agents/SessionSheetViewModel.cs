@@ -10,7 +10,8 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// U11a-f's. It reads the session on open and again on every event while the sheet is open (the shell gates that).
 /// </summary>
 /// <param name="api">The API.</param>
-internal sealed partial class SessionSheetViewModel(ISindriApi api) : ObservableObject
+/// <param name="folders">The host's folder launcher, when supported.</param>
+internal sealed partial class SessionSheetViewModel(ISindriApi api, Platform.IFolderLauncher? folders = null) : ObservableObject
 {
     private Uri? _url;
     private int _generation;
@@ -172,7 +173,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
     /// <param name="reference">The session's ref, provider/id.</param>
     internal void Show(string reference)
     {
-        DirectoryProblem = string.Empty;
+        ResetDirectoryAction();
         if (string.Equals(reference, Ref, StringComparison.Ordinal))
         {
             return;
@@ -291,7 +292,6 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api) : Observable
         EndedResumeText = string.Empty;
         ClearSandbox();
         (RepoWorktreeSubtitle, WorkingDirectory, DirectoryCopy) = (string.Empty, string.Empty, null);
-        DirectoryProblem = string.Empty;
         HostCanFocus = false;
         ClearHeader();
     }

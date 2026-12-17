@@ -49,9 +49,19 @@ internal sealed partial class SessionSheetViewModel
     /// <summary>The outcome of asking the desktop to open this folder.</summary>
     public string DirectoryProblem { get; private set => Set(ref field, value); } = string.Empty;
 
-    internal void DirectoryOpened(string path, bool opened)
+    private int _directoryAction;
+
+    private void ResetDirectoryAction()
     {
-        if (string.Equals(WorkingDirectory, path, StringComparison.Ordinal))
+        _directoryAction++;
+        DirectoryProblem = string.Empty;
+    }
+
+    internal async Task OpenDirectory()
+    {
+        var action = ++_directoryAction;
+        var opened = folders is not null && await folders.OpenFolder(WorkingDirectory).ConfigureAwait(true);
+        if (action == _directoryAction)
         {
             DirectoryProblem = opened ? string.Empty : "Couldn’t open this folder. Check that it still exists on this computer.";
         }
@@ -76,7 +86,7 @@ internal sealed partial class SessionSheetViewModel
         }.Where(p => p is not null));
         if (!string.Equals(WorkingDirectory, view.Cwd, StringComparison.Ordinal))
         {
-            DirectoryProblem = string.Empty;
+            ResetDirectoryAction();
         }
 
         WorkingDirectory = view.Cwd ?? string.Empty;

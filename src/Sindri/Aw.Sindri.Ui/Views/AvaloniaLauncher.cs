@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Views;
 /// resolved through the storage provider first, so a path that is not there is answered false, not thrown.
 /// </summary>
 /// <param name="window">The top-level the request goes through, or null before it shows.</param>
-internal sealed class AvaloniaLauncher(Func<TopLevel?> window) : Platform.ILauncher
+internal sealed class AvaloniaLauncher(Func<TopLevel?> window) : Platform.ILauncher, Platform.IFolderLauncher
 {
     public async Task<bool> OpenUri(Uri uri, CancellationToken cancellationToken)
     {
@@ -46,6 +46,37 @@ internal sealed class AvaloniaLauncher(Func<TopLevel?> window) : Platform.ILaunc
             return file is not null && await top.Launcher.LaunchFileAsync(file).ConfigureAwait(true);
         }
         catch (Exception e) when (e is InvalidOperationException or NotSupportedException or UriFormatException or IOException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    // Reject network prefixes before normalization, then check the same path that reaches the provider.
+    internal static string? LocalFolderPath(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path is ['/' or '\\', '/' or '\\', ..])
+        {
+            return null;
+        }
+
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        return full.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? null : full;
+    }
+
+    public async Task<bool> OpenFolder(string path)
+    {
+        try
+        {
+            if (window() is not { } top || LocalFolderPath(path) is not { } full)
+            {
+                return false;
+            }
+
+            using var folder = await top.StorageProvider.TryGetFolderFromPathAsync(FileUri(full)).ConfigureAwait(true);
+            return folder is not null && await top.Launcher.LaunchFileAsync(folder).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or UriFormatException or IOException
+            or UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception)
         {
             return false;
         }

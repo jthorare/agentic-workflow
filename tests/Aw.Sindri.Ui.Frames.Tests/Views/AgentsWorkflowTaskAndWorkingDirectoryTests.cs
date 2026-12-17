@@ -8,6 +8,7 @@ using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views;
 using Aw.Sindri.Ui.Views.Agents;
 
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
@@ -81,7 +82,19 @@ public sealed class AgentsWorkflowTaskAndWorkingDirectoryTests : FrameHost
     [InlineData("//server/share")]
     [InlineData("relative/path")]
     [InlineData("/Applications/Synthetic.app")]
-    public void Open_only_accepts_local_folder_paths(string path) => Assert.False(SessionSheetView.IsLocalFolderPath(path));
+    [InlineData("/Applications/Synthetic.app/.")]
+    [InlineData("/Applications/Synthetic.app/Contents/..")]
+    [InlineData("/Applications/Synthetic.APP///")]
+    [InlineData(@"/\server.invalid/share")]
+    [InlineData(@"\/server.invalid/share")]
+    public void Open_only_accepts_local_folder_paths(string path) => Assert.Null(AvaloniaLauncher.LocalFolderPath(path));
+
+    [Fact]
+    public void Open_normalizes_an_ordinary_folder()
+    {
+        var expected = Path.GetFullPath("synthetic work");
+        Assert.Equal(expected, AvaloniaLauncher.LocalFolderPath(Path.Combine(expected, "child", "..")));
+    }
 
     private static void Fits(TextBlock text, Control parent)
     {
