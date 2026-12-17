@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.DeliverDigest;
 /// <param name="ledger">The ledger.</param>
 /// <param name="events">Reads the payloads.</param>
 /// <param name="home">The Home rows.</param>
-/// <param name="views">The needs-you rows.</param>
+/// <param name="views">The needs-you rows, and what started each workflow run.</param>
 internal sealed class DigestReads(ILedgerReader ledger, EventFactory events, IHomeViewReader home, IViewReader views)
 {
     private const int Page = 500;
@@ -58,7 +58,7 @@ internal sealed class DigestReads(ILedgerReader ledger, EventFactory events, IHo
 
             foreach (var recorded in scan.Value.Events.Where(e => e.Sequence <= cursor))
             {
-                var outcome = Outcome(recorded);
+                var outcome = await Outcome(recorded, cancellationToken).ConfigureAwait(false);
                 if (outcome.IsError)
                 {
                     return outcome.Error;
@@ -122,8 +122,8 @@ internal sealed class DigestReads(ILedgerReader ledger, EventFactory events, IHo
         return found.Values.ToList();
     }
 
-    // A service's or a live run's end; null for a test run, which did no real work.
-    private Result<DigestOutcome?> Outcome(LedgerEvent recorded)
+    // How a service's run or a scheduled live run ended; null for any other run, and for a test run, which did no real work.
+    private async ValueTask<Result<DigestOutcome?>> Outcome(LedgerEvent recorded, CancellationToken cancellationToken)
     {
         if (string.Equals(recorded.Envelope.Type, EventTypes.ServiceRan, StringComparison.Ordinal))
         {
@@ -137,8 +137,16 @@ internal sealed class DigestReads(ILedgerReader ledger, EventFactory events, IHo
             return finished.Error;
         }
 
-        return Results.Success(string.Equals(finished.Value.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
-            ? null
-            : DigestOutcome.OfRun(finished.Value.RunId, trigger: null, string.Equals(finished.Value.Status, "succeeded", StringComparison.Ordinal), recorded.Envelope.OccurredAt));
+        if (string.Equals(finished.Value.Mode, WorkflowRunMode.Test, StringComparison.Ordinal))
+        {
+            return Results.Success<DigestOutcome?>(value: null);
+        }
+
+        // why: the finished event does not say what started the run; the view does, for old runs too, since it is folded from 'workflow.run.started'
+        var run = finished.Value.RunId;
+        var row = await views.Get<WorkflowRunRow>(ViewNames.WorkflowRuns, run.Value, cancellationToken).ConfigureAwait(false);
+        return row.IsError
+            ? row.Error
+            : Results.Success(DigestOutcome.OfRun(run, row.Value?.Trigger, string.Equals(finished.Value.Status, "succeeded", StringComparison.Ordinal), recorded.Envelope.OccurredAt));
     }
 }

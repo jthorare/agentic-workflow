@@ -47,7 +47,7 @@ public static class DigestOpens
         if (row.Kind == HomeKind.RunFailed)
         {
             var run = HomeRunRows.RunOf(row.Id);
-            return new DigestOpen(row.Id.Value, Mark(row.Id.Value, Stamp(row.Since)), run is { } failed ? DigestOutcome.WorkflowKey(failed) : row.Id.Value, row.Title, row.Repo, Project: null, row.Since,
+            return new DigestOpen(row.Id.Value, Mark(row.Id.Value, Stamp(row.Since)), FailureOf(row, run), row.Title, row.Repo, Project: null, row.Since,
                 run is { } shown ? NeedsYouRoutes.WorkflowRun(shown) : HomeRoute);
         }
 
@@ -55,6 +55,10 @@ public static class DigestOpens
         var route = row.Decision?.Surfaces.Select(s => listed.GetValueOrDefault(s.Ref)?.Open.Route).FirstOrDefault(static r => r is not null);
         return new DigestOpen(row.Id.Value, Mark(row.Id.Value, row.Decision?.Digest ?? Stamp(row.Since)), FailureOf: null, row.Title, row.Repo, row.Decision?.Project, row.Since, route ?? HomeRoute);
     }
+
+    // why: the scheduled runs of a workflow do one job, so they share a key and a later success ends them; any other run, or one whose row does not say what started it, is a failure of its own
+    private static string FailureOf(HomeRow row, WorkflowRunId? run) =>
+        run is { } failed && row.Facts.Any(static f => f.Kind == HomeFactKind.From && DigestOutcome.IsSchedule(f.Text)) ? DigestOutcome.WorkflowKey(failed) : row.Id.Value;
 
     private static DigestOpen OfNeedsYou(NeedsYouRow row)
     {

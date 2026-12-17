@@ -10,7 +10,7 @@ namespace Aw.Sindri.Core.Digests;
 /// <param name="Since">When it started to need someone; for a recovery, when it worked again.</param>
 /// <param name="Route">The deep link to the place to act on it.</param>
 /// <param name="New">True when no earlier digest had it as it stands now.</param>
-/// <param name="Failures">How many times it failed in the digest's window; 0 on a decision and left out then.</param>
+/// <param name="Failures">How many times it failed in the digest's window; 0, and left out, on a decision and on a failed run that no schedule started.</param>
 public sealed record DigestEntry(
     string Id,
     string Title,

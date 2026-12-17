@@ -12,7 +12,7 @@ namespace Aw.Sindri.Core.Digests;
 /// <param name="Since">The start of what the digest covers: the delivery before it, or when the digest was turned on.</param>
 /// <param name="Cursor">The last ledger sequence it covers.</param>
 /// <param name="Timezone">The timezone the due time was read in.</param>
-/// <param name="Failing">What was failing at <paramref name="Cursor"/> ('service:&lt;name&gt;', 'workflow:&lt;slug&gt;').</param>
+/// <param name="Failing">What was failing at <paramref name="Cursor"/> ('service:&lt;name&gt;', 'workflow:&lt;slug&gt;'); only what a later success can end, so no single run.</param>
 /// <param name="Recovered">What failed before and works again, so its old rows are not listed as failures.</param>
 /// <param name="Known">The marks of every open decision and failure, so the next digest knows which are new.</param>
 /// <param name="Digest">What was delivered; null (left out) on a mark.</param>

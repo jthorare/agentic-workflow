@@ -16,7 +16,7 @@ public static class DigestPlan
     {
         ArgumentNullException.ThrowIfNull(moment);
         ArgumentNullException.ThrowIfNull(open);
-        IReadOnlyList<string> failing = [.. open.Select(static o => o.FailureOf).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        IReadOnlyList<string> failing = [.. open.Select(static o => o.FailureOf).OfType<string>().Where(DigestOutcome.CanRecover).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         return new DigestRecord(moment.Due, moment.Now, Since: moment.Now, moment.Cursor, moment.Timezone, failing, Recovered: [], Known: []);
     }
 
