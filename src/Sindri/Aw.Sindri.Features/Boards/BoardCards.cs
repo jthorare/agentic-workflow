@@ -84,7 +84,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         return lines.IsError ? lines.Error : BoardCardDetail.Of(row.Value, lines.Value);
     }
 
-    // one read and one decision: the card, or null when the update lost its version to another writer
+    // one read and one decision: the card, or null when another writer recorded the add or the update first
     private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var board = await Fresh<BoardRow>(ViewNames.Boards, upsert.Board.Value, cancellationToken).ConfigureAwait(false);
@@ -116,7 +116,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             : new BoardCardWritten(card.Value with { Title = update.Title, IssueKey = update.IssueKey, Version = update.Version, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence, Changed: true);
     }
 
-    // the add is keyed by the card's id alone: a delivery that finds it recorded answers the same card and writes nothing
+    // the add is keyed by the card's id alone: a delivery that finds it recorded is null, so the caller reads the card that won and updates it
     private async ValueTask<Result<BoardCardWritten?>> Add(BoardCardUpsert upsert, BoardCardId id, BoardRow board, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var wanted = upsert.Column?.Trim();
@@ -129,10 +129,10 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         var added = new BoardCardAdded(id, board.Id, column, upsert.Title, upsert.IssueKey, PrimaryPr: null, upsert.Source);
         var entry = events.Entry(EventTypes.BoardCardAdded, added, $"{EventTypes.BoardCardAdded}:{id.Value}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError
-            ? appended.Error
+        return appended.IsError ? appended.Error
+            : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
             : new BoardCardWritten(new BoardCardRow(id, board.Id, column, upsert.Title, upsert.IssueKey, PrimaryPr: null, HandsOff: false, Version: 1, entry.Envelope.OccurredAt, upsert.Source),
-                appended.Value.Sequence, Changed: !appended.Value.AlreadyRecorded);
+                appended.Value.Sequence, Changed: true);
     }
 
     // waits for the views to hold every recorded event, then reads one row
