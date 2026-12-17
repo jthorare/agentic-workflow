@@ -119,10 +119,11 @@ first, the sha is the newest commit both sides have. So their change counts as a
 - **A finding with a path** reopens when that file differs between the close and the reviewed head.
 - **A finding with no path** reopens when a source line changed anywhere in the tree. Tests and docs don't count, by the
   rule of `size-gate.sh`. The finding is about what the PR does when it runs, and the lens that raises it only runs on a
-  source change. So a README-only commit can't make its evidence stale.
+  source change. So a README-only commit can't make its evidence stale. A changed binary that is no image and a
+  `requirements*.txt` count as a source change. A change of the file mode alone does not.
 - **An entry with no `closed_head_sha`** (closed by an older toolkit, or by a `readonly` run) starts at its `fix_commit`
   when its outcome is `fixed`. Without one it starts at the last reviewed head. That start is older than the close, so
-  the finding can reopen once. The next close writes the field.
+  the finding can reopen once. The next close outside `readonly` writes the field.
 - **A sha the clone no longer has** (a force-push or a rebase, after git's cleanup) is named in the reason. The
   comparison then starts at the next sha of that list. With none left, or when `git diff` fails, the answer is
   `reopen`: "can't compare" is never read as "unchanged". The lens still reads the evidence file before it raises the
@@ -144,6 +145,7 @@ Two things hold the rule:
    `reopen` the line doesn't matter. When a lens raises one anyway, `/review` keeps the old entry's
    `addressed`, `outcome` and reason on `keep`. On `reopen` it sets `addressed: false`, and the old `outcome`, reason,
    reply, `evidence` and `closed_head_sha` go. `fix_commit` stays: it still names the fix when the next run only reruns
-   the path.
+   the path. `/review` also sets `reopened_at`. The thread of the old comment is resolved on GitHub, so `/postReview`
+   posts the finding once more, as a new comment.
 
 Only gate findings follow this rule. An ordinary finding that is fixed and comes back gets a new id.

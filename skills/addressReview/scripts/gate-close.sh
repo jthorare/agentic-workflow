@@ -111,11 +111,12 @@ close() { # outcome, reason, [baseline source]
   exit 0
 }
 
-# 0 when the reason puts the work off. A negated mention ("no follow-up needed") is taken out first.
+# 0 when the reason puts the work off. A negated mention ("no follow-up needed") and a
+# past one ("this was a follow-up issue and it is closed") are taken out first.
 defers() {
   local text
   text="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr '\n\t' '  ' |
-    sed -E 's/(^|[^a-z])(no|not a|without a|without any|needs no|need no) follow[- ]?ups?/\1/g')"
+    sed -E -e 's/(^|[^a-z])was (a|an|the) follow[- ]?ups?/\1/g' -e 's/(^|[^a-z])(no|not a|without a|without any|needs no|need no) follow[- ]?ups?/\1/g')"
   printf '%s\n' "$text" | grep -Eq \
     -e "(^|[^a-z])(will|we'll|we will|i'll|i will) (monitor|watch)([^a-z]|\$)" \
     -e '(^|[^a-z])(in|as|for|to) (a|the|another|some) (later |separate )?follow[- ]?up([^a-z]|$)' \
@@ -125,17 +126,19 @@ defers() {
 }
 
 # 0 when the reason names a command (any text in backticks, or one of a few known ones) or a commit sha
-# (7 to 40 hex characters with a digit, so "defaced" is a word).
+# (7 to 40 hex characters with a digit, so "defaced" is a word; from 10 characters on no word is all hex letters).
 names_proof() {
-  printf '%s\n' "$1" | grep -Eq '`[^`]*[^`[:space:]][^`]*`' && return 0
+  printf '%s\n' "$1" | tr '\n' ' ' | grep -Eq '`[^`]*[^`[:space:]][^`]*`' && return 0   # a command can span two lines
   printf '%s\n' "$1" | grep -Eiq '(^|[^a-z])(git (log|grep|blame|show|diff)|explain query plan|rg|grep) ' && return 0
   printf '%s\n' "$1" | grep -Eq '(^|[^A-Za-z])EXPLAIN ' && return 0   # upper case only: "will explain in a follow-up" is prose
-  printf '%s\n' "$1" | tr -c '0-9a-zA-Z#\n' '\n' | grep -Eix '[0-9a-f]{7,40}' | grep -q '[0-9]'
+  printf '%s\n' "$1" | tr -c '0-9a-zA-Z#\n' '\n' | grep -Eix '[0-9a-f]{7,40}' | grep -Eq '[0-9]|.{10}'
 }
 # 0 when the reason names a file and line. The name holds a dot or a slash, so "at 12:30" is not one.
 names_line() { printf '%s\n' "$1" | grep -Eiq '[a-z0-9_-][./][a-z0-9_./-]+:[0-9]+'; }
-# 0 when the author promises to watch the path instead of proving it.
+# 0 when the author promises to watch the path instead of proving it. A reason that opens with `path/file.ext:LINE:` tells
+# what that line does ("src/Watch.cs:30: we will watch for changes via inotify").
 promises() {
+  printf '%s\n' "$1" | sed -n 1p | grep -Eiq '^ *`?[a-z0-9_-][a-z0-9_./-]*[./][a-z0-9_./-]+:[0-9]+`?: ' && return 1
   printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' |
     grep -Eq "(^ *|(^|[^a-z])(we|i) |(^|[^a-z])(we|i)')(will|ll) (monitor|watch)([^a-z]|\$)"
 }
@@ -153,6 +156,9 @@ if [ "$status" = answered ]; then stay_open "a gate item is not closed by an ans
 if [ "$status" = rejected ] || [ "$status" = n/a ]; then
   if blank "$reason"; then stay_open "$status needs a reason a reader can check"; fi
   if defers "$reason" && ! backed "$reason"; then
+    if names_line "$reason"; then
+      stay_open 'the reason promises to watch, and a file and line do not back that: name a sha of 7 or more hex characters, or the command in backticks'
+    fi
     stay_open 'the reason defers the work: name a `path/file.ext:LINE`, a sha of 7 or more hex characters, or the command in backticks'
   fi
   close "$status" "$status with a reason"
@@ -187,7 +193,7 @@ SOURCE_LINE='^[[:space:]]*([-*][[:space:]]*)?source[[:space:]]*:'
 src="$(LC_ALL=C grep -a -i -E "$SOURCE_LINE" "$baseline" | LC_ALL=C sed -n 1p | LC_ALL=C tr '[:upper:]' '[:lower:]' |
   LC_ALL=C sed -E -e 's/^[^:]*:[[:space:]]*//' -e 's#^([a-z0-9_/-]*).*$#\1#')"
 if [ "$src" = production ] || [ "$src" = local ]; then
-  if ! LC_ALL=C grep -a -v -i -E "$SOURCE_LINE" "$baseline" | LC_ALL=C grep -a -q '[^[:space:]]'; then
+  if [ "$(LC_ALL=C grep -a -c '[^[:space:]]' "$baseline")" -lt 2 ]; then   # only the first source line is no number
     stay_open "the baseline at $baseline holds a source line and no numbers: add the query, panel or command and what it printed"
   fi
   close fixed "evidence at $evidence, $src baseline at $baseline" "$src"

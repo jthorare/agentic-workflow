@@ -79,7 +79,7 @@ When no file matches, `EVIDENCE` is empty and the body has no Evidence section. 
 What the script does, in order:
 
 1. Merges the issues of every lens into one list. Two issues with the same `id` are one finding, and the summary table names every lens that raised it. An issue with no `id` uses `path`, `line` and `summary` as its key.
-2. Skips a finding that has `addressed: true` or a `posted_comment_id`. It also skips a finding whose `id` an earlier review body from this skill lists. That list is the `<!-- aw-review ... ids=... -->` marker in `.reviews` of the PR file.
+2. Skips a finding that has `addressed: true` or a `posted_comment_id`. It also skips a finding whose `id` an earlier review body from this skill lists. That list is the `<!-- aw-review ... ids=... -->` marker in `.reviews` of the PR file. One kind goes up again: a gate finding that `/review` reopened (`reopened_at`) after the last review that lists its `id`. Its old comment sits in a resolved thread, where nobody sees that it is open again.
 3. Places each finding:
    - `line` inside a diff hunk of its file: an inline comment `{path, line, side: "RIGHT", body}`.
    - `line` outside every hunk (an unchanged line): the review body, under "Findings not on a diff line".

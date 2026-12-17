@@ -128,7 +128,7 @@ reviews() { # <submittedAt>...: the PR file with one review per time, each listi
   jq --arg b "<!-- aw-review sha=$SHA ids=orders-missing-file,no-tests,pr-title -->" '.reviews = [$ARGS.positional[] | {body: $b, submittedAt: .}]' \
     "$FIX/pr.json" --args "$@" > "$TMPROOT/reopened.pr.json"
 }
-jq '(.reviewers[].issues[] | select(.id == "orders-missing-file")) |= . + {posted_comment_id: 9001, thread_id: "OLD"}
+jq '(.reviewers[].issues[] | select(.id == "orders-missing-file")) |= . + {posted_comment_id: 8001, thread_id: "OLD"}
     | (.reviewers[0].issues[] | select(.id == "orders-missing-file" or .id == "no-tests")) |= . + {reopened_at: "2026-12-12T08:00:00Z"}' \
   "$FIX/state.json" > "$TMPROOT/reopened.json"
 reviews 2026-12-10T08:00:00Z
@@ -138,7 +138,7 @@ eq "true" "$(plan 'any(.body[]; .id == "no-tests")')" "and so is one an earlier 
 eq "in an earlier review body" "$(plan '.skipped[] | select(.id == "pr-title") | .reason')" "one that did not reopen is still skipped"
 cp "$TMPROOT/reopened.json" "$TMPROOT/reopened.after.json"
 bash "$SCRIPT" backfill --state "$TMPROOT/reopened.after.json" --plan "$PLAN" --comments "$FIX/post-comments.rest.json" --threads "$FIX/post-threads.json" > /dev/null
-eq "0" "$(jq '[.reviewers[].issues[] | select(.posted_comment_id == 9001 or .thread_id == "OLD")] | length' "$TMPROOT/reopened.after.json")" "the new comment and thread replace the old ones"
+eq "0" "$(jq '[.reviewers[].issues[] | select(.posted_comment_id == 8001 or .thread_id == "OLD")] | length' "$TMPROOT/reopened.after.json")" "the new comment and thread replace the old ones"
 reviews 2026-12-10T08:00:00Z 2026-12-12T09:00:00Z
 build_with "$TMPROOT/reopened.json" "$TMPROOT/reopened.pr.json"
 eq "already posted|in an earlier review body" "$(plan '[.skipped[] | select(.id == "orders-missing-file" or .id == "no-tests") | .reason] | join("|")')" "posted once after the reopen, it is skipped again"

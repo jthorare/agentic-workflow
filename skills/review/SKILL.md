@@ -470,7 +470,8 @@ total finding count. Then carry old findings over:
 1. `unchanged`: keep every old finding as it is. Update `commit_sha`, `last_reviewed_sha` and `reviewed_at` only.
 2. `incremental`: keep every old finding. A new finding with an old `id` replaces its text, severity, `line` and
    `lens_id`, and drops `line_gone` and `stale`: it has a live line again. It takes the new finding's `gate`. It keeps `addressed`, `posted_comment_id`,
-   `thread_id`, `fix_commit`, `closed_head_sha`, `evidence`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`.
+   `thread_id`, `fix_commit`, `closed_head_sha`, `evidence`, `outcome`, `rejected_reason`, `reply_body`, `replied_at` and
+   `reopened_at`.
 3. `full`: keep an old finding only when it is `addressed`, or has a `posted_comment_id`, `thread_id` or `fix_commit`.
    Matching ids merge as in 2.
 4. A closed gate finding raised again is the one exception to "keeps `addressed`" in 2 and 3
@@ -486,6 +487,8 @@ total finding count. Then carry old findings over:
      `outcome`, `rejected_reason`, `reply_body`, `replied_at`, `evidence`, `closed_head_sha`, `addressed_at` and
      `addressed_by`, so `/addressReview` takes it up again. Keep `fix_commit`: it names the commit of the fix when the
      new run changes no code. With none, `/addressReview` closes the finding on its new evidence alone. Print the reason in the report.
+     Set `reopened_at` to the time now (`date -u +%Y-%m-%dT%H:%M:%SZ`). `/postReview` then posts the finding again: the
+     thread of its old comment is resolved.
    - Exit 2 is no decision. Treat each closed gate finding raised again as `reopen`, and quote the line the script
      printed in the report.
 

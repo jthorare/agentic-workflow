@@ -10,6 +10,7 @@
 #       Write the one review to POST to --out and print the plan on stdout:
 #       {event, commit_id, head_moved, blocking, inline:[...], body:[...], skipped:[...]}.
 #       <pr.json> is `gh pr view N --json number,title,url,headRefOid,baseRefName,author,reviews`; a missing field reads as empty.
+#       A finding with `reopened_at` (a gate finding /review reopened) goes up again when no review with its id is newer.
 #       --body-only puts every finding in the review body (the retry after an HTTP 422).
 #       --evidence goes under "### Evidence" without its front matter. When its `head:` is a sha that does not start
 #       the PR's headRefOid, the section opens with "Proved at <sha>; the PR head is now <sha>." (7 characters each).
@@ -101,9 +102,10 @@ $ev"
       def cell: tostring | gsub("\\|"; "\\|") | gsub("\n"; " ");
       ($s[0]) as $st | ($p[0] // {}) as $pr
       | ($st.last_reviewed_sha // $st.commit_sha) as $sha
-      # ids already in an earlier /postReview review body: never post them twice
-      | ([($pr.reviews // [])[] | (.body // "") | scan("<!-- aw-review [^>]*ids=([^ >]*)") | .[0] | split(",")[]]
-         | map(select(length > 0))) as $seen
+      # id -> when the last /postReview review body that lists it went up: never post an id twice
+      | (reduce (($pr.reviews // [])[] | (.submittedAt // "") as $at | (.body // "")
+          | scan("<!-- aw-review [^>]*ids=([^ >]*)") | .[0] | split(",")[] | select(length > 0) | {id: ., at: $at}) as $e
+          ({}; .[$e.id] = ([.[$e.id] // "", $e.at] | max))) as $seen
       | [ $st.reviewers[]? as $r | $r.issues[]? | . + {lens: $r.agent}
           | .type = (if .type == "top-level" then "general" else (.type // "inline") end)
           | .key = (.id // "\(.path // "general"):\(.line // .diff_position // "-"):\(.summary // "")") ]
@@ -111,12 +113,16 @@ $ev"
           if .by[$i.key] then .by[$i.key].lenses += [$i.lens]
             | .by[$i.key].addressed = (.by[$i.key].addressed or ($i.addressed == true))
             | .by[$i.key].posted_comment_id = (.by[$i.key].posted_comment_id // $i.posted_comment_id)
+            | .by[$i.key].reopened_at = (.by[$i.key].reopened_at // $i.reopened_at)
           else .order += [$i.key] | .by[$i.key] = ($i + {lenses: [$i.lens], addressed: ($i.addressed == true)}) end)
          | [.order[] as $k | .by[$k]]) as $all
       | [ $all[]
+          # /review reopened it after it last went up: its old comment sits in a resolved thread, so it goes up again
+          | (.reopened_at != null and .reopened_at > ($seen[.id // ""] // "")) as $again
           | .skip = (if .addressed then "addressed"
+                     elif $again then null
                      elif .posted_comment_id != null then "already posted"
-                     elif (.id != null and (.id as $id | $seen | index($id))) then "in an earlier review body"
+                     elif (.id != null and $seen[.id] != null) then "in an earlier review body"
                      else null end) ] as $marked
       | [ $marked[] | select(.skip == null) ] as $todo
       | [ $todo[]
