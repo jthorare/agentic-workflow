@@ -9,6 +9,7 @@ internal sealed partial class AgentsPageViewModel
     private TerminalSession? _session;
     private CancellationTokenSource? _sessionEnds;
     private (int Cols, int Rows)? _fit;
+    private TerminalAttention? _attention;
 
     // What a socket opens with until the pane has fitted its own size.
     private const int DefaultCols = 120;
@@ -51,6 +52,15 @@ internal sealed partial class AgentsPageViewModel
 
         _fit = size;   // clamped to what the server accepts, so the next hello never opens with a size it would refuse
         return _session?.FitSize(size.Cols, size.Rows, CancellationToken.None) ?? Task.FromResult(false);
+    }
+
+    /// <summary>The pane got or lost the keys, showed or hid: the open socket gets it as an `attention` message, and a later socket starts with it (boards spec PR 4).</summary>
+    /// <param name="attention">Focused, visible or hidden.</param>
+    /// <returns>True when an attention message went out.</returns>
+    internal Task<bool> AttendPane(TerminalAttention attention)
+    {
+        _attention = attention;
+        return _session?.Attend(attention, CancellationToken.None) ?? Task.FromResult(false);
     }
 
     /// <summary>The terminal view's state.</summary>
@@ -182,12 +192,23 @@ internal sealed partial class AgentsPageViewModel
 #pragma warning restore CA2000
         var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid));
         (_sessionEnds, _session) = (ends, session);
-        if (_fit is { } fit)
-        {
-            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);   // the pane fitted before this socket opened: Serve ignores the hello's size, so it goes out after ready
-        }
+        Prime(session);
 
         _ = Pump(session, new TerminalOpen(api, row.Row.Provider, row.Row.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
+    }
+
+    // What the pane already knew before this socket opened goes out after ready: its attention, and its fit (Serve ignores the hello's size).
+    private void Prime(TerminalSession session)
+    {
+        if (_attention is { } attention)
+        {
+            _ = session.Attend(attention, CancellationToken.None);
+        }
+
+        if (_fit is { } fit)
+        {
+            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);
+        }
     }
 
     private static async Task Pump(TerminalSession session, TerminalOpen open, CancellationToken token)
