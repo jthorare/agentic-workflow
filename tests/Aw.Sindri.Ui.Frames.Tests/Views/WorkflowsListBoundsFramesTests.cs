@@ -78,12 +78,45 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
 
         var heads = Named<StackPanel>(window, "WorkflowColumns");
         Assert.Equal(width == 1728, Words(heads).Any(t => t.Text == "Next run"));
-        Assert.Equal(width == 1728, Words(rows).Any(t => t.Text == "Not scheduled"));
-        Assert.Equal(width == 1728 && mixed, Words(failed).Any(t => t.Text == next.ToString("H:mm", CultureInfo.InvariantCulture)));
+        CheckColumns(window, heads, rows, width, mixed, next);
         CheckBounds(window, heads, rows);
         var count = CheckControls(window, Named<StackPanel>(window, "WorkflowsRoot"));
         await RecordCapture(window, name, count);
     });
+
+    private static void CheckColumns(Window window, StackPanel heads, ItemsControl rows, int width, bool mixed, DateTimeOffset next)
+    {
+        var gutter = InWindow(window, Named<TextBlock>(heads, "WorkflowIconGutter"));
+        var name = InWindow(window, Words(heads).Single(t => t.Text == "Name"));
+        Assert.Equal(24, gutter.Width);
+        Assert.Equal(16, name.Left - gutter.Right);
+        foreach (var row in rows.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "WorkflowRow"))
+        {
+            var icon = Named<Panel>(row, "WorkflowIcon");
+            var cell = InWindow(window, icon);
+            Assert.Equal(gutter.Left, cell.Left);
+            Assert.Equal(gutter.Width, cell.Width);
+            var glyph = InWindow(window, Assert.Single(Words(icon)));
+            Assert.InRange(Math.Abs(glyph.Center.X - cell.Center.X), 0, 1);
+
+            var model = Assert.IsType<WorkflowRowViewModel>(row.DataContext);
+            Assert.Equal(name.Left, InWindow(window, Words(row).Single(t => t.Text == model.NameText)).Left);
+            var expected = mixed && model.Slug == "task-0" ? next.ToString("H:mm", CultureInfo.InvariantCulture) : "Not scheduled";
+            var value = InWindow(window, Words(row).Single(t => t.Text == expected));
+            var column = InWindow(window, Words(heads).Single(t => t.Text == (width == 1000 ? "Trigger" : "Next run")));
+            Assert.InRange(value.Left, column.Left, column.Right - value.Width);
+            if (width == 1000)
+            {
+                var trigger = Named<Grid>(row, "WorkflowTrigger");
+                Assert.Contains(Words(trigger), t => t.Text == expected);
+                Assert.True(InWindow(window, Words(trigger).Single(t => t.Text == model.TriggerText)).Right < value.Left);
+            }
+            else
+            {
+                Assert.Equal(column.Left, value.Left);
+            }
+        }
+    }
 
     private static IEnumerable<TextBlock> Words(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text));
