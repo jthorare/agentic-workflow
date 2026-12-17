@@ -78,6 +78,26 @@ public sealed class ActOnDecisionTests
         AssertNothingHappened();
     }
 
+    [Theory]
+    [InlineData("choose", "yes", "only after lunch", null, "'text'", "'clarify'")]
+    [InlineData("accept", "yes", null, null, "'choice'", "'choose'")]
+    [InlineData("accept", null, "only after lunch", null, "'text'", "'clarify'")]
+    [InlineData("defer", null, "only after lunch", 2, "'text'", "'clarify'")]
+    [InlineData("clarify", "yes", "Which two tests?", null, "'choice'", "'choose'")]
+    [InlineData("accept", null, null, 2, "'until'", "'defer'")]
+    public async Task A_field_the_action_does_not_use_is_refused_by_name_and_never_dropped(string action, string? choice, string? text, int? hours, string field, string instead)
+    {
+        await _h.Ask();
+
+        var refused = await Act(action, choice, text, hours is { } h ? _h.Slice.Clock.GetUtcNow().AddHours(h) : null);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("SND-HOME-004", refused.Error.Code);
+        Assert.Contains(field, refused.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(instead, refused.Error.Message, StringComparison.Ordinal);
+        AssertNothingHappened();
+    }
+
     [Fact]
     public async Task Accepting_without_a_recommendation_is_refused()
     {
