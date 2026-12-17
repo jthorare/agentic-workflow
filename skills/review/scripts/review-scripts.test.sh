@@ -841,6 +841,12 @@ expect_in_file "SKILL.md Step 7 runs near-pairs.sh" "$HERE/../SKILL.md" 'bash "$
 for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
   expect_in_file "a different problem: one more call for that finding only" "$f" 'once more for that finding only'
 done
+# The call can repeat, and each text says so. An answer that is already in --seen ends it (round 2 of #5420).
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
+  expect_in_file "a different problem: the call can repeat" "$f" 'a different problem too'
+  # shellcheck disable=SC2016 # a backtick, not a command: the .md files write `--seen`
+  if grep -qF -- 'already in --seen' <<< "$(tr -d '`' < "$f")"; then ok; else bad "a different problem: an answer in --seen ends it: not in $f"; fi
+done
 if grep -qF -- 'until each pair' "$HERE/../SKILL.md"; then bad "SKILL.md Step 7 still runs the whole path until each pair fits"; else ok; fi
 expect_in_file "SKILL.md Step 3 requires near-pairs.sh" "$HERE/../SKILL.md" 'gate-reopen.sh near-pairs.sh || exit 3'
 expect_in_file "SKILL.md Step 8 sets stale" "$HERE/../SKILL.md" 'gets `stale: true`'

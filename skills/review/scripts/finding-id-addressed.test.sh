@@ -355,6 +355,20 @@ want "lost commit, two different findings, two new ids" "$(step7 "$T/lost3.json"
 # as well, and the third call gives a new id. When 24 is s20's problem, the second answer is right.
 want "the second answer is a different problem too" "$(step7 "$T/open.json" "$K2" "24 42" s20 s23)" "24:a-b-x 42:s40"
 want "the second answer is the same problem" "$(step7 "$T/open.json" "$K2" "24 42" s23)" "24:s20 42:s40"
+# Two lens ids that read as one problem, both findings on line 25 (round 2 of #5420). sh-x keeps its id, and test-x is a
+# different problem from its saved one. The second call gives test-x the id that sh-x has, because a seen id on one line
+# comes first (rule 1). `@-` can't stop that, so the same call again never ends: Step 7 merges the two and stops.
+jq -n '{commit_sha: "0123456789abcdef0123456789abcdef01234567", reviewers: [{issues: [
+  {id: "a-test-test-x", lens_id: "test-x", path: "a.test.sh", line: 22, addressed: false},
+  {id: "a-test-sh-x", lens_id: "sh-x", path: "a.test.sh", line: 23, addressed: false}]}]}' >"$T/merge.json"
+merge() { # LENS TEST-X-LINE SH-X-LINE [SEEN]: one call of Step 7 for a finding on line 25
+  fid id a.test.sh "$1" --line 25 "a-test-test-x=test-x@$2" "a-test-sh-x=sh-x@$3" --addressed --seen ${4:+"$4"} \
+    --run test-x@25 sh-x@25 --from "$(jq -r .commit_sha "$T/merge.json")" --to "$K2" --repo "$k"
+}
+want "one line, two lens ids: first pass" "$(merge test-x 22 23) $(merge sh-x 22 23 a-test-test-x@25)" "a-test-test-x a-test-sh-x"
+want "one line, two lens ids: the second call gives the id in --seen" "$(merge test-x - 23 a-test-sh-x@25)" "a-test-sh-x"
+want "one line, two lens ids: near-pairs.sh would print that id" "$(p=a.test.sh near "$T/merge.json" "$K2" a-test-sh-x@25)" "a-test-sh-x 23>25"
+want "one line, two lens ids: taking it out changes nothing" "$(merge test-x - - a-test-sh-x@25)" "a-test-sh-x"
 for args in "$T/none.json $K2 a s23@26" "$T/open.json $K2 a" "$T/open.json $K2 a s23" "$T/open.json $K2 a s23@x"; do
   rc=0
   # shellcheck disable=SC2086 # args is a list of words
