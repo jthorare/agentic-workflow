@@ -10,7 +10,7 @@
 #
 # What it does:
 #  1. Finds the tree: --tree (a subdirectory names its worktree), else the worktree of the current directory.
-#  2. Writes a holder file <git-dir>/aw-kept/<pid> for this run, then reads `git worktree list --porcelain`.
+#  2. Writes a holder file <git-dir>/aw-kept/<pid> for this run, then reads the tree's lock from <git-dir>/locked.
 #     A tree with no lock: runs `aw-meta worktree-keep <tree> --reason <text>` and notes the lock in aw-kept/by-wrapper.
 #     A tree a wrapper locked: adds no lock and shares the keep. Several jobs in one tree share the keep; the last one
 #     to end releases it (`aw-meta worktree-keep <tree> --release`), also on TERM, INT and HUP.
@@ -140,8 +140,9 @@ steps_begin() {
     if read_line "$f" && [ -n "$REPLY" ] && [ "$REPLY" -gt "$n" ]; then n=$REPLY; fi
   done
   n=$((n + 1))
-  # A full disk: no number, so let the others pass and go on unlocked.
-  { echo "$n" > "$kd/q.$$"; } 2> /dev/null || { rm -f "$kd/q.$$"; return 0; }
+  # A full disk: the empty file can be made, the number can't be written. The run removes its file, so nobody waits for its
+  # number, waits until no live run is in the queue, and then goes on unlocked.
+  { echo "$n" > "$kd/q.$$"; } 2> /dev/null || { rm -f "$kd/q.$$"; while ahead; do sleep 0.1; done; return 0; }
   while ahead "$n"; do sleep 0.1; done
   in_steps=1
 }
