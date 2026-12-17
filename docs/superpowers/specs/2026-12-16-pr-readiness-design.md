@@ -280,7 +280,7 @@ Dotted codes are decision reasons. `SND-REVIEW-0NN` codes are tool errors. Main 
 | `scope.unapproved` | Read what changes in the brief, then approve |
 | `policy.changed` | Read the old and the new block, then approve |
 | `bot.adverse` | Have an agent fix Bugbot's findings and push. When every finding is wrong, request a new Bugbot review on GitHub |
-| `checks.required.missing` | Wait for the run, or rerun it on GitHub. When no workflow reports it any more, remove it from the branch rules or from `requiredContexts` |
+| `checks.required.missing` | Wait for the run, or rerun it on GitHub. When no workflow reports it any more, remove it from GitHub's branch rules, or from `requiredContexts` in `.agentic-workflow/repo.json` |
 
 - **The app** shows `nextOwner` when a reason has one, and `next` for every other reason.
 - **A session** gets `next` only: the routes and the MCP tool leave `nextOwner` out for a session caller. The CLI leaves it out too when the harness probe (below) finds an agent above it, since a lane session can read the person's token.
@@ -336,7 +336,7 @@ What the policy query answers about the mode with serve up (agent default):
 | The same three, and the record can't be read, or it has no row while the views hold a decision for the repository | that `SND-REVIEW` code, exit 2. A lost row never hides a repository that was on |
 | GitHub is connected, and the read of the base tip fails | the mode of the record's row, with the exit of a good read. With no row: hold, `observation.pending` |
 
-The bad case this stops: a repository on `enforce` drops out of `context.sources.github.repos`, and its gate turns off with no word to anyone. So Sindri keeps a repository's row when the repository leaves the sync list. The 24 h limit of the serve-down rule does not apply here: it never turns a recorded `enforce` or `observe` into `off`. The notes are `sync.none` (Sindri doesn't sync it), `connection.none` (no GitHub connection) and `connection.signin` (sign in again). The line on stderr says the same in words: "readiness is off for <repo>: Sindri doesn't sync it".
+The bad case this stops: a repository on `enforce` drops out of `context.sources.github.repos`, and its gate turns off with no word to anyone. So Sindri keeps a repository's row when the repository leaves the sync list. The 24 h limit of the serve-down rule does not apply here: it never turns a recorded `enforce` or `observe` into `off`. The notes are `sync.none` (Sindri doesn't sync it), `connection.none` (no GitHub connection) and `connection.signin` (sign in again). The line on stderr says the same in words: "readiness is off for <repo>: Sindri doesn't sync it". For a recorded `observe` it says "readiness is on observe for <repo>, from the last good read: Sindri doesn't sync it".
 
 To turn a repository off, the owner removes the block on the base branch while the repository is in the sync list. The next discovery read then writes `off`. For an `enforce` repository that left the list on purpose: add it to the list again, remove the block, and wait for one discovery read. Removing the block after it left the list changes nothing, since Sindri no longer reads it.
 
