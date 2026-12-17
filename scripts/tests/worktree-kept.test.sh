@@ -29,7 +29,8 @@ has() {
 }
 WORK="$(mktemp -d)"
 WORK="$(cd "$WORK" && pwd -P)"
-trap 'find "$WORK" -delete 2> /dev/null; exit $fail' EXIT
+# An abort (an unset variable) keeps its own exit code: with a bare `exit $fail` it ended 0.
+trap 'rc=$?; find "$WORK" -delete 2> /dev/null; [ "$fail" -eq 0 ] || rc=1; exit "$rc"' EXIT
 unset AW_WORKTREE_KEPT_SOFT
 . "$DIR/lib/test-portable.sh"   # timeout for macOS (no GNU timeout)
 
