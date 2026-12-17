@@ -86,8 +86,10 @@
 #         An --addressed entry pairs only with the finding on its line plus the shift, and no open entry takes that
 #         finding from it. It gives one candidate shift, 0, when a finding is on its own LINE, and that pair counts
 #         at shift 0. So with s23 addressed at 23, s60 open at 60 and one finding at 23, the shift is 0 and 23 keeps
-#         s23. At any other shift its pair is not counted: the open entries pick the shift. A shift with more pairs
-#         than shift 0 still wins, and the exact line is then LINE plus that shift. With no candidate the shift is 0.
+#         s23. At any other shift its pair counts only when that shift puts every finding of the run with LENS_ID
+#         exactly on an entry. So with s10 open at 10, s20 addressed at 20 and a run at 20 and 30, the shift is 10: 20
+#         keeps s10 and 30 keeps s20. Otherwise the open entries alone are counted there. A shift with more pairs than
+#         shift 0 wins, and the exact line is then LINE plus that shift. With no candidate the shift is 0.
 #         A finding added between two saved ones (10, 15, 20) gets a new id, and the two keep theirs (shift 0).
 #         With --from, no vote: `git diff -U0 FROM TO -- :(literal)PATH` moves each entry's line. An entry moves by the lines
 #         added minus the lines removed in every hunk that ends above it. An entry on a line the diff removed or
@@ -445,17 +447,22 @@ ${ei[j]}
       # otherwise the lower of the two is skipped. Each is used once and no two pairs cross. The d with the most pairs
       # wins; a tie goes to the least summed distance, then the smaller |d|, then the smaller d. An addressed entry
       # gives one candidate, d = 0, and only when a finding is on its own line. That exact pair counts at d = 0 (a fixed
-      # finding flagged again in a file that didn't move). At any other d the open entries alone are counted.
+      # finding flagged again in a file that didn't move). At any other d it counts only when d puts every finding
+      # exactly on an entry (the whole file moved by d). Otherwise the open entries alone are counted there.
       vote() { # d -> "count distance", and pair[finding index] = entry index for that d
-        local d=$1 i=0 j=0 n=0 dist=0 g x hit
+        local d=$1 i=0 j=0 n=0 dist=0 ex=0 g x hit # ex: the addressed pairs at a d other than 0
         pair=()
         while [ "$i" -lt "$np" ] && [ "$j" -lt "$ne" ]; do
           g=$((pl[i] - el[j] - d))
           if [ "${ea[j]}" = 1 ]; then
-            # An addressed entry pairs only with the finding on its line plus d, and that pair counts at d = 0 only.
+            # An addressed entry pairs only with the finding on its line plus d. That pair counts in n at d = 0 and
+            # in ex at any other d.
             # A finding above that line in the file is skipped when the exact one comes later. Else the entry is
             # skipped.
-            if [ "$g" -eq 0 ]; then pair[i]=$j n=$((n + (d == 0 ? 1 : 0))) i=$((i + 1)) j=$((j + 1)); continue; fi
+            if [ "$g" -eq 0 ]; then
+              if [ "$d" -eq 0 ]; then n=$((n + 1)); else ex=$((ex + 1)); fi
+              pair[i]=$j i=$((i + 1)) j=$((j + 1)); continue
+            fi
             hit="" x=$((i + 1))
             while [ "$g" -lt 0 ] && [ "$x" -lt "$np" ] && [ $((pl[x] - el[j] - d)) -le 0 ]; do
               if [ $((pl[x] - el[j] - d)) -eq 0 ]; then hit=1; break; fi
@@ -478,6 +485,8 @@ ${ei[j]}
           else j=$((j + 1))
           fi
         done
+        # Every finding is exactly on an entry at this d: the addressed pairs count too.
+        if [ "$dist" -eq 0 ] && [ $((n + ex)) -eq "$np" ]; then n=$((n + ex)); fi
         printf '%s %s' "$n" "$dist"
       }
       best="" best_n=-1 best_dist=0 i=0
