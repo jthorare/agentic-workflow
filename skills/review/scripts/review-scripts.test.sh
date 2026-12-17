@@ -157,6 +157,39 @@ refund = 1|money,size
 plain = 1|size
 ROWS
 
+# The test and doc patterns reach awk with their backslashes (#5352). gawk turns `\.` in a -v value into `.`, so
+# `\.(md|...)$` matched bin/runcmd, the file counted as a doc, and its added lines were never scanned. mawk and BSD awk keep
+# the backslash, so each file also runs under an awk that treats -v the way gawk does: the rows fail on any box.
+mkdir -p "$G/gawk-v"
+cat > "$G/gawk-v/awk" <<SH
+#!/usr/bin/env bash
+REAL_AWK='$(command -v awk)'
+SH
+cat >> "$G/gawk-v/awk" <<'SH'
+args=() value=0
+for a in "$@"; do
+  case "$value$a" in 1* | 0-v?*) a="$(printf '%s' "$a" | sed 's/\\\././g')" ;; esac
+  value=0; [ "$a" = -v ] && value=1
+  args+=("$a")
+done
+exec "$REAL_AWK" "${args[@]}"
+SH
+chmod +x "$G/gawk-v/awk"
+if [ "$(PATH="$G/gawk-v:$PATH" awk -v re='a\.b' 'BEGIN { print re }')" = "a.b" ]; then ok; else bad "the gawk stand-in keeps the backslash of a -v value"; fi
+while IFS='|' read -r path want; do
+  printf '1\t0\t%s\n' "$path" > "$G/esc.stat"
+  printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -0,0 +1 @@\n+password = read()\n' "$path" "$path" "$path" "$path" > "$G/esc.patch"
+  g4="$(bash "$HERE/size-gate.sh" --diffstat "$G/esc.stat" --patch "$G/esc.patch")"
+  expect "$path with this box's awk" "$g4" "risky_reasons=$want"
+  g4="$(PATH="$G/gawk-v:$PATH" bash "$HERE/size-gate.sh" --diffstat "$G/esc.stat" --patch "$G/esc.patch")"
+  expect "$path with gawk's -v" "$g4" "risky_reasons=$want"
+done <<'ROWS'
+bin/runcmd|auth
+bin/contest-sh|auth
+bin/notes.md|
+bin/run.test.sh|
+ROWS
+
 # Fallback shape (#5125): `gh pr diff` path-only list, counts must come from the patch.
 printf 'src/auth/login.py\n' > "$G/fb.stat"
 {
