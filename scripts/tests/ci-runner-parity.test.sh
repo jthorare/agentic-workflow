@@ -32,7 +32,8 @@ native_skip() { echo "SKIP: $1 (native on this box; bash-tests.sh runs the suite
 # on that line stops matching too: a space becomes `_`, and inside single quotes so does `$`. Code inside "$( ... )"
 # and an expansion inside double quotes ("${v,,}") stay as they are, because bash runs them.
 # The state starts new on each line. A string or a heredoc body that spans lines is read as code, as before: a
-# heredoc often holds a script that the runner executes, so its lines must keep hitting.
+# heredoc often holds a script that the runner executes, so its lines must keep hitting. A line that ends inside an open
+# quote gets only its comment cut: on the line that closes a multi-line string, the closing quote looks like an opening one.
 # -v fill=C masks with C instead of `_`. -v join=1 reads a line that ends in `\` or `||` together with the next one,
 # under the first one's number.
 MASK_AWK='
@@ -62,6 +63,7 @@ function mask(s,    out, i, c, n, sp, top, prev, nx) {
     else if (top == "cmd" && c == ")") { if (dep[sp] == 0) sp--; else dep[sp]-- }
     out = out c; prev = c
   }
+  if (sp > 0 && quoted) { quoted = 0; out = mask(s); quoted = 1 }
   return out
 }
 BEGIN { if (fill == "") fill = "_" }
@@ -599,6 +601,7 @@ sample "the 5f scans pass declare -a, my-declare -A, readonly -a, \${v%,} and \$
 #     or `||`. Inside touch -t "$(...)" a fallback is a hit too: busybox date (the bash:3.2 image) refuses both forms, so
 #     touch gets '' and the file silently keeps today's time. Write touch_ago (scripts/lib/test-portable.sh) or
 #     touch -t 202001010000 there. `date -d "@N"` is not relative. Not seen: a relative date held in a variable.
+#     A date -d in one branch of an if/else is a hit even when the other branch uses date -v: join the two with || instead.
 SQ="'"
 DATE_WORD='(ago|yesterday|tomorrow|last|next|(sec|second|min|minute|hour|day|week|fortnight|month|year)s?)'
 DATE_ARG="(\"([^\"]*[^\"A-Za-z_\${])?|$SQ([^$SQ]*[^${SQ}A-Za-z_\${])?|([^][:space:]\"$SQ;|&()]*[^][:space:]\"$SQ;|&()A-Za-z_\${])?)$DATE_WORD([^A-Za-z_]|\$)"
