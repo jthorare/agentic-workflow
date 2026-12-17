@@ -11626,6 +11626,7 @@ Aw.Context.Core.Records.RecordBatch.Guard.init -> void
 Aw.Context.Core.Records.RecordBatch.Position.get -> Aw.Context.Core.Records.SyncPosition?
 Aw.Context.Core.Records.RecordBatch.RecordBatch(Aw.Context.Core.Sources.SourceId Source, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.RecordWrite!>! Records, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! Removed, Aw.Context.Core.Records.SyncPosition? Position, System.DateTimeOffset At, bool Guard = false) -> void
 static Aw.Context.Core.Sync.RecordBatches.From(Aw.Context.Core.Sources.SourceId source, Aw.Context.Core.Sync.RecordPage! page, Aw.Context.Core.Trust.Scrubbers! scrubbers, System.DateTimeOffset at) -> Aw.Context.Core.Records.RecordBatch!
+static Aw.Context.Core.Sync.RecordBatches.Stored(string! title, string? description, string! withheld, Aw.Context.Core.Trust.Scrubbers! scrubbers) -> (string! Title, string? Description)
 virtual Aw.Context.Core.Sync.RecordFeed.Guard.get -> bool
 Aw.Context.Core.Linear.LinearHubErrors
 Aw.Context.Core.Sync.ILinearIssueReads

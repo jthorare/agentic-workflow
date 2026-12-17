@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Edits a Linear project as the owner (boards spec D5, #4980), in this order: the owner check (SND-AUTH-002 for a session); the fields (SND-CLI-003); Linear's live read (SND-LINEAR-005); the lead among the project's teams' members
-/// (SND-LINEAR-006); a change Linear already holds is applied with nothing sent; an opened value Linear has changed since is a conflict with nothing sent (an opened lead may be the name Sindri stores, see <see cref="LinearProjectLeads.Opened"/>); then Context's change. An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning.
+/// (SND-LINEAR-006); a change Linear already holds is applied with nothing sent; an opened value Linear has changed since is a conflict with nothing sent (an opened lead is a Linear id; an opened name or description is also compared with Linear's cleaned the way Sindri stores it, <see cref="IContextLinearProjectWrites.AsStored"/>, so the clean alone is no conflict); then Context's change. An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning.
 /// </summary>
 /// <param name="callers">The current caller.</param>
 /// <param name="scopes">The owner's scope.</param>
@@ -43,11 +43,31 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
             return new LinearProjectChangeResult(new LinearProjectChangeApplied("applied", AlreadyApplied: true, LinearProjectWriteView.Of(edit.Live), Slow: false), Conflict: null);
         }
 
-        var differing = edit.Opened.Where(f => !Holds(edit.Live, f)).ToList();
-        return differing.Count > 0
-            ? new LinearProjectChangeResult(Applied: null, Conflict(edit.Live, differing))
+        var differing = Differing(edit);
+        if (differing.IsError)
+        {
+            return differing.Error;
+        }
+
+        return differing.Value.Count > 0
+            ? new LinearProjectChangeResult(Applied: null, Conflict(edit.Live, differing.Value))
             : await Send(edit, cancellationToken).ConfigureAwait(false);
     }
+
+    // why: Sindri stores a name and a description after the ingest clean (a link keeps only its text), so the value a form opened with is that text, and Linear's raw one differs with nobody having changed it
+    private Result<List<KeyValuePair<string, string?>>> Differing(Edit edit)
+    {
+        var differing = edit.Opened.Where(f => !Holds(edit.Live, f)).ToList();
+        if (!differing.Exists(static f => IsText(f.Key)))
+        {
+            return differing;
+        }
+
+        var stored = engine.AsStored(edit.Live, edit.Owner);
+        return stored.IsError ? LinearWriteFailures.Of(stored.Error) : differing.Where(f => !IsText(f.Key) || !Holds(stored.Value, f)).ToList();
+    }
+
+    private static bool IsText(string field) => string.Equals(field, LinearProjectFields.Name, StringComparison.Ordinal) || string.Equals(field, LinearProjectFields.Description, StringComparison.Ordinal);
 
     private async ValueTask<Result<LinearProjectChangeResult>> Send(Edit edit, CancellationToken cancellationToken)
     {
@@ -91,11 +111,9 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
             return LinearWriteFailures.Of(live.Error);
         }
 
-        var lookups = LeadOf(set) is null && LeadOf(opened) is null ? ([], null) : await Lookups(live.Value, cancellationToken).ConfigureAwait(false);
+        var lookups = LeadOf(set) is null ? ([], null) : await Lookups(live.Value, cancellationToken).ConfigureAwait(false);
         var resolved = Resolved(set, lookups);
-        return resolved.IsError
-            ? resolved.Error
-            : new Edit(live.Value, resolved.Value, WithLead(opened, lead => LinearProjectLeads.Opened(lead, live.Value.LeadId?.Value, lookups.Teams)), scope.Value);
+        return resolved.IsError ? resolved.Error : new Edit(live.Value, resolved.Value, opened, scope.Value);
     }
 
     private static Result<(ExternalId Project, IReadOnlyList<KeyValuePair<string, string?>> Set, IReadOnlyList<KeyValuePair<string, string?>> Opened)> Fields(ChangeLinearProjectRequest request)

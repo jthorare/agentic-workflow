@@ -27,6 +27,7 @@ using Aw.Context.Core.Subgraph;
 using Aw.Context.Core.Surfaces;
 using Aw.Context.Core.Symbols;
 using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
 using Aw.Context.Core.Walks;
 using Aw.Context.Core.WholeMap;
 using Aw.Context.Features.ApplyReviewFile;
@@ -133,7 +134,8 @@ public static partial class ContextFeaturesServiceCollectionExtensions
 
     private static IContextLinearProjectWrites LinearProjectWritesOf(IServiceProvider services) =>
         services.GetService<ILinearProjectWrites>() is { } writes && services.GetService<ILinearProjectLiveReads>() is { } reads && services.GetService<ILinearProjectUpdateStore>() is { } updates
-            ? new ContextLinearProjectWrites(writes, reads, updates)
+            && services.GetService<IScrubberFactory>() is { } scrubbers
+            ? new ContextLinearProjectWrites(writes, reads, updates, scrubbers)
             : new UnconfiguredContextLinearProjectWrites();
 
     private static IServiceCollection AddMapCaches(this IServiceCollection services) =>

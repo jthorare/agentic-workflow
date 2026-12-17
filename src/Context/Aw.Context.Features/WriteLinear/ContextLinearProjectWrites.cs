@@ -3,6 +3,8 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
+using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 
 namespace Aw.Context.Features.WriteLinear;
@@ -16,7 +18,8 @@ namespace Aw.Context.Features.WriteLinear;
 /// <param name="writes">The mutations, sent with the write key.</param>
 /// <param name="reads">The live reads, sent with the read key.</param>
 /// <param name="updates">The store of status updates.</param>
-internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, ILinearProjectLiveReads reads, ILinearProjectUpdateStore updates) : IContextLinearProjectWrites
+/// <param name="scrubbers">Builds the ingest clean <see cref="AsStored"/> uses, with the profile's extra patterns.</param>
+internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, ILinearProjectLiveReads reads, ILinearProjectUpdateStore updates, IScrubberFactory scrubbers) : IContextLinearProjectWrites
 {
     /// <inheritdoc />
     public async ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken)
@@ -29,8 +32,15 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
     public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope)
     {
         ArgumentNullException.ThrowIfNull(live);
-        var settings = Settings(scope);
-        return settings.IsError ? settings.Error : live;
+        var settings = Read(scope);
+        var made = settings.IsError ? settings.Error : scrubbers.For(settings.Value.ExtraPatterns);
+        if (made.IsError)
+        {
+            return made.Error;
+        }
+
+        var (name, description) = RecordBatches.Stored(live.Name, live.Description, LinearRecordKeys.Project(live.Id)?.Value ?? live.Id.Value, made.Value);
+        return live with { Name = name, Description = description };
     }
 
     /// <inheritdoc />
@@ -144,15 +154,17 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
         return project.IsError ? project.Error : (settings.Value, project.Value);
     }
 
-    private static Result<LinearSettings> Settings(ContextScope scope)
+    private static Result<ContextSettings> Read(ContextScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        if (scope.Caller.Kind == ContextCallerKind.Session)
-        {
-            return ContextErrors.SessionsDisabled.With("Linear writes are the owner's, not an agent session's");
-        }
+        return scope.Caller.Kind == ContextCallerKind.Session
+            ? ContextErrors.SessionsDisabled.With("Linear writes are the owner's, not an agent session's")
+            : SettingsReader.Read(scope.Settings);
+    }
 
-        var settings = SettingsReader.Read(scope.Settings);
+    private static Result<LinearSettings> Settings(ContextScope scope)
+    {
+        var settings = Read(scope);
         if (settings.IsError)
         {
             return settings.Error;

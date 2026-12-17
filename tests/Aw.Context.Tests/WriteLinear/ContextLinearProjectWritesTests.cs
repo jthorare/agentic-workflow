@@ -4,6 +4,7 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
 using Aw.Context.Features.WriteLinear;
+using Aw.Context.Testing.Engine;
 using Aw.Context.Testing.Records;
 using Aw.Kernel;
 
@@ -24,7 +25,7 @@ public sealed class ContextLinearProjectWritesTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ContextLinearProjectWrites Facade(ILinearProjectUpdateStore? store = null) => new(_writes, _reads, store ?? _store);
+    private ContextLinearProjectWrites Facade(ILinearProjectUpdateStore? store = null) => new(_writes, _reads, store ?? _store, new FakeScrubberFactory());
 
     private static ContextScope Human(JsonElement? settings = null) => new(settings ?? _linear, [], new ContextCaller(ContextCallerKind.Human, Repo: null, ContextClient.Cli));
 
