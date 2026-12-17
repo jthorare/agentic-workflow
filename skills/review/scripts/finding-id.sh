@@ -165,7 +165,8 @@ diff_hunks() {
 map_lines() { # hunks, "LINE TAG" lines -> each LINE moved through the hunks, as "LINE TAG"
   # A line the diff removed or changed is left out: its code is gone, and any line given to it could be a live
   # neighbor finding's line, which would then hand that finding this one's id.
-  printf '%s\n' "$1" | awk -v ents="$2" '
+  # The entries go through ENVIRON, not -v: BSD awk (macOS) exits 2 on a newline in a -v value (#5342).
+  printf '%s\n' "$1" | ENTS="$2" awk '
     # @@ -a,b +c,d @@: old lines a..a+b-1 became d new lines. A missing count is 1; b=0 adds lines after line a.
     /^@@ -/ {
       split($2, o, ","); split($3, n, ",")
@@ -173,7 +174,7 @@ map_lines() { # hunks, "LINE TAG" lines -> each LINE moved through the hunks, as
       hd[h] = (2 in n) ? n[2] + 0 : 1
     }
     END {
-      m = split(ents, e, "\n")
+      m = split(ENVIRON["ENTS"], e, "\n")
       for (k = 1; k <= m; k++) {
         if (e[k] == "") continue
         split(e[k], f, " "); l = f[1] + 0; net = 0; gone = 0
