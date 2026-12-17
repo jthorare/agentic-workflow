@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <summary>
 /// Makes a tracked worktree in the repo's one worktree root (D13). The branch passes the pure rules and git's own ref check; the folder is the sanitized branch under the root and must stay inside it once
 /// links are resolved; the base is the one the request names (a commit, a branch, 'origin/&lt;branch&gt;'), else the repo's main branch, as it is now (nothing is fetched). A branch that exists is checked out as it
-/// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 12, counting only the trees whose folder is still there; asking again for a worktree the caller already made returns it, whatever was
+/// is when the base is its own tip, and is SND-WT-002 at any other base: nothing is reset. A session is held to 3 worktrees, any repo to 64, counting only the trees whose folder is still there; asking again for a worktree the caller already made returns it, whatever was
 /// committed in it since, unless the request names a base that is neither the one it was made from nor its head now (SND-WT-002).
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
@@ -19,7 +19,8 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// <param name="registry">Tracks it.</param>
 /// <param name="inspector">The git ref check, the containment check, the folder check of the quota and the state of a tree asked for again.</param>
 /// <param name="clock">The time of the record.</param>
-internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock)
+/// <param name="tracking">Tells the boards; it never fails the call.</param>
+internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktrees worktrees, IWorktreeRegistry registry, IWorktreeInspector inspector, TimeProvider clock, IWorktreeTracking tracking)
     : IService<CreateWorktreeRequest, WorktreeView>
 {
     private static readonly string[] _bases = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master", "HEAD"];   // why: full refs, so a local branch named 'origin/main' never stands in for the remote one
@@ -140,6 +141,7 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
 
         // A record whose folder is gone is made again where it started, unless the request names its own base.
         var start = request.Base is null ? who.Held?.BaseCommit ?? baseCommit.Value : baseCommit.Value;
+        var gone = !inspector.FolderExists(spot.Path);
         var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
@@ -147,11 +149,18 @@ internal sealed class CreateWorktreeService(WorktreeAccess access, ILaunchWorktr
         }
 
         var record = who.Held is { } held
-            ? held with { BaseCommit = start }
+            ? Renewed(held with { BaseCommit = start }, request.Branch, gone)
             : new ManagedWorktree(spot.Ref, spot.Repo, spot.RepoRoot, request.Branch, spot.Path, who.Caller.Actor, start, await worktrees.Strategy(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
         await registry.Add(record, cancellationToken).ConfigureAwait(false);
+        await tracking.Track(record, cancellationToken).ConfigureAwait(false);
         return WorktreeAccess.View(record, new WorktreeState(Exists: true, Dirty: false, Merged: false));
     }
+
+    /// <summary>
+    /// The record of a tree that had one already. Made again in place of a gone one it is a new tree: it gets its own time and the branch of the request, so the boards don't keep the old tree's PR
+    /// (issue 5328). With its folder still there it is the same tree, and a new time would track it twice.
+    /// </summary>
+    private ManagedWorktree Renewed(ManagedWorktree held, string branch, bool gone) => gone ? held with { Branch = branch, CreatedAt = clock.GetUtcNow() } : held;
 
     private async ValueTask<Result<string>> BaseOf(string repoRoot, CancellationToken cancellationToken)
     {

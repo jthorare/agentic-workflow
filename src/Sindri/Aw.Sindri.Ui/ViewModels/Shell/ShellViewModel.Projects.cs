@@ -21,8 +21,10 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the sheet is the Add project sheet.</summary>
     public bool IsProjectAddSheet => SheetLink?.Kind == DeepLinkKind.ProjectAdd;
 
-    /// <summary>True when the sheet's title is an id, not a name (a project's, "Add project", or a session's provider and title, #3872): a name is not set in mono.</summary>
-    public bool SheetTitleIsMono => !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet && !IsSessionSheet;
+    /// <summary>The session reference is an identifier during loading. The resolved session name uses the UI face.</summary>
+    public bool SheetTitleIsMono => IsSessionSheet
+        ? string.Equals(SheetTitle, AgentSheet.Ref, StringComparison.Ordinal)
+        : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
 
     /// <summary>True when the sheet's subject is a project.</summary>
     public bool IsProjectSheet => SheetLink?.Kind == DeepLinkKind.Project;

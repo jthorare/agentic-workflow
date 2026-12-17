@@ -39,6 +39,29 @@ public sealed class NeedsYouDispatcherTests
     }
 
     [Fact]
+    public async Task Dismissing_a_note_marks_its_run_seen()
+    {
+        var note = NeedsYouRows.Note();
+
+        var result = await Dispatcher().Run(note, note.Actions[0]);
+
+        Assert.Equal(["nightly@3:12"], _server.SeenWorkflowRuns, StringComparer.Ordinal);   // the run's own id: the row's subject spells '@' as '.'
+        Assert.Equal(DispatchOutcome.Sent, result.Outcome);
+    }
+
+    [Fact]
+    public async Task A_refused_dismiss_is_said_as_served()
+    {
+        _server.MarkWorkflowRunSeenAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.ServiceUnavailable, "SND-CLI-001", "not running");
+        var note = NeedsYouRows.Note();
+
+        var result = await Dispatcher().Run(note, note.Actions[0]);
+
+        Assert.Equal(DispatchOutcome.Refused, result.Outcome);
+        Assert.Contains("SND-CLI-001", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_action_the_app_cannot_send_says_so_and_sends_nothing()
     {
         var other = new NeedsYouAction("SomethingNew", "Something new", ActionReadiness.Ready, "sindri something new", RejectLike: false);

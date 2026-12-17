@@ -106,19 +106,33 @@
 #                                  drop the hold and resume the service first; every other state removes the index file again;
 #                                  pause and resume only toggle the service
 #
-#   sindri-ui-fixture.sh linear-catchup [empty|typical|error|read-error]
+#   sindri-ui-fixture.sh linear-catchup [empty|typical|many|error|read-error]
 #                                  the Work > Linear "Since you last looked" strip (Linear hub spec 3, #2536; run after 'context up'; needs
 #                                  the migrations through 0036). Seeds 25 SPL issues (audience linear:SPL, ids fxc-N, 3+ projects, priorities
 #                                  1 to 4, titles up to 85 characters, 12 over 60) into <home>/context/context.db: linear_issue, linear_issue_change
 #                                  (assignments to the viewer and state moves with names, via 'feed') and linear_comment (5 comments that
 #                                  @-mention the viewer), 37 strip rows in all, spread over the last 71 hours, 10 issues with 2 or 3 of them.
-#                                  typical (default) clears the marker; empty sets the marker to now (nothing new); error records a failed
+#                                  typical (default) clears the marker; many adds 295 more issues, each assigned to the viewer within the last
+#                                  71 hours, so the strip holds 320 issues (#5256: the pinned filter row over a long strip); empty sets the
+#                                  marker to now (nothing new); error records a failed
 #                                  Linear sync on the feed's source_cursor row (source 'linear', repo 'records': last_error SND-CONTEXT-071,
 #                                  failures 3, last_sync 4 minutes ago, last_error_text 'Linear refused the key (401)'), rows kept: the
 #                                  Reconnect card; read-error renames linear_issue_change so the strip's stored read fails (it says it could
 #                                  not read, with Retry). The other states put the cursor and the table back. The marker lives in
 #                                  <home>/ui/preferences.json (linearSince): restart the app after a run, it keeps preferences in memory.
 #                                  Idempotent: a repeat replaces the fxc rows and puts a renamed table back; 'projects' leaves them alone
+#
+#   sindri-ui-fixture.sh linear-thread [empty|typical|read-only]
+#                                  the issue sheet's comment threads (boards spec D5, #4916; run after 'linear-catchup'; needs migration
+#                                  0038). typical (default) adds five comments (ids fxt-N) to SPL-208, which already holds Dana's mention:
+#                                  two replies under the mention (the second answers the first, so it joins the same thread), a comment by
+#                                  Sindri with a web link and a picture, a reply under that one, and a reply whose parent was not read (the
+#                                  "Replies to an earlier comment" thread). It also names a write key on the profile's Linear line
+#                                  (writeToken: "env:FIXTURE_LINEAR_WRITE_KEY"; an env pointer is allowed because the url is loopback), so
+#                                  start sindri with FIXTURE_LINEAR_WRITE_KEY set to any word and the Reply buttons show; the url is a dead
+#                                  port, so a posted reply is refused and its text stays (the error state). read-only keeps the comments
+#                                  and takes the write key off: the threads show with no Reply button. empty removes the fxt rows; SPL-203
+#                                  is an issue with no comments. Restart sindri after a change to the write key. Idempotent
 #
 #   sindri-ui-fixture.sh projects  (run after 'context up')
 #                                  the Projects page's data (projects page spec 4.1, 5, 12 Ph5, 13.1): seeds six Linear projects into
@@ -235,9 +249,9 @@ need() { command -v "$1" >/dev/null 2>&1 || die "$1 is needed for '$verb'"; }
 use_cli() { [ "${SINDRI_UI_FIXTURE_SQL:-}" != python ] && command -v sqlite3 >/dev/null 2>&1; }
 need_sql() { use_cli || { command -v python3 >/dev/null 2>&1 && python3 -I -c 'import sqlite3' >/dev/null 2>&1; } || die "sqlite3 (or python3) is needed for '$verb'"; }
 
-# $1 db file, $2 statements.
+# $1 db file, $2 statements. They go in on stdin: Linux takes 128 KB in one argument, and 'linear-catchup many' writes more.
 sql_on() {
-  if use_cli; then sqlite3 -bail "$1" "$2"; else python_sql "$1" "$2"; fi
+  if use_cli; then sqlite3 -batch -bail "$1" <<< "$2"; else python_sql "$1" <<< "$2"; fi
 }
 
 ledger() {
@@ -250,7 +264,7 @@ python_sql() {
 import sqlite3, sys
 con = sqlite3.connect(sys.argv[1], isolation_level=None)
 pending = ""
-for part in sys.argv[2].split(";"):
+for part in sys.stdin.read().split(";"):
     pending += part
     if not sqlite3.complete_statement(pending + ";"):
         pending += ";"
@@ -258,7 +272,7 @@ for part in sys.argv[2].split(";"):
     for row in con.execute(pending):
         print("|".join("" if v is None else str(v) for v in row))
     pending = ""
-' "$1" "$2"
+' "$1"
 }
 
 profile_path() { printf '%s\n' "$AW_SINDRI_HOME/profile/profile.yaml"; }
@@ -952,7 +966,7 @@ lc_connect() {
 
 linear_catchup() {
   local mode="${1:-typical}" db now
-  case "$mode" in empty | typical | error | read-error) ;; *) die "linear-catchup: '$mode' is not a state (empty, typical, error, read-error)" ;; esac
+  case "$mode" in empty | typical | many | error | read-error) ;; *) die "linear-catchup: '$mode' is not a state (empty, typical, many, error, read-error)" ;; esac
   need_sql
   need jq
   db="$(context_db)"
@@ -998,6 +1012,13 @@ DELETE FROM source_record WHERE key LIKE 'linear:issue/fxc-%';
   lc_issue 23 platform   4 other  'Update the API reference for the new pagination parameters' 'M@30'
   lc_issue 24 checkout   1 viewer 'Handle expired sessions on the checkout confirmation page without losing the cart' 'A@64' 'S:Todo>In Progress@63'
   lc_issue 25 mobile     3 other  'Mobile: cache the last 50 shifts for offline viewing' 'M@7'
+  # many: 295 more issues, one assignment each, so the strip holds 320 issues (#5256).
+  if [ "$mode" = many ]; then
+    local n lc_projects=(checkout billing search mobile platform onboarding)
+    for n in $(seq 26 320); do
+      lc_issue "$n" "${lc_projects[$((n % 6))]}" "$((n % 4 + 1))" viewer "Rollout checklist follow-up $n" "A@$((n % 71 + 1))"
+    done
+  fi
   lc_sql+="INSERT OR REPLACE INTO source_identity (source, user_ref, name, read_at) VALUES ('linear', 'linear:user/$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', $(projects_ts '+0 seconds'));
 INSERT OR REPLACE INTO linear_team (id, key, name, synced_at) VALUES ('$LC_TEAM_ID', '$PROJECTS_TEAM', 'Spline', $(projects_ts '-3 minutes'));
 INSERT OR REPLACE INTO linear_member (team_id, id, name, display_name, active) VALUES ('$LC_TEAM_ID', '$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', 'sam', 1), ('$LC_TEAM_ID', 'fx-dana', 'Dana Okafor', 'dana', 1);
@@ -1008,7 +1029,7 @@ UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
 
   now="$(date -u +%s)"
   case "$mode" in
-    typical) lc_set_marker "" ;;
+    typical | many) lc_set_marker "" ;;
     # the marker is now: newer than every change, so the strip says nothing is new
     empty) lc_set_marker "$(lc_marker "$now")" ;;
     # the feed's last tick failed: Linear refused the key (SND-CONTEXT-071, a 401), three ticks in a row; the earlier rows stay, which is what the Reconnect card sits beside
@@ -1020,6 +1041,65 @@ UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
   printf 'linear-catchup %s: %s changes and mentions on %s issues in %s. Restart the app (it keeps its preferences in memory).\n' "$mode" \
     "$(sql_on "$db" "SELECT (SELECT COUNT(*) FROM $([ "$mode" = read-error ] && echo "$LC_SQL_BAK" || echo linear_issue_change) WHERE issue_key LIKE 'linear:issue/fxc-%') + (SELECT COUNT(*) FROM linear_comment WHERE issue_key LIKE 'linear:issue/fxc-%')")" \
     "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key LIKE 'linear:issue/fxc-%'")" "$db"
+}
+
+# --- linear-thread: the issue sheet's comment threads (boards spec D5; #4916) ---
+# The sheet builds its threads from linear_comment.parent_id (migration 0038). The rows go on SPL-208 (fxc-8), the issue 'linear-catchup'
+# gives one top-level comment (fxc-c-8, Dana's mention), so the sheet shows a thread with replies, a second thread by Sindri and a thread
+# whose first comment was not read. No body has an '@', so the "Since you last looked" strip keeps its 37 rows.
+LT_ISSUE="linear:issue/fxc-8"
+LT_WRITE_KEY='writeToken: "env:FIXTURE_LINEAR_WRITE_KEY"'
+
+# Names or removes the write key on the profile's Linear line ($1: on or off). The line is the one lc_connect wrote.
+lt_write_key() {
+  local profile
+  profile="$(profile_path)"
+  if [ "$1" = on ]; then
+    grep -qF "$LT_WRITE_KEY" "$profile" && return 0
+    sed "s|url: \"http://127.0.0.1:9/graphql\" }|url: \"http://127.0.0.1:9/graphql\", $LT_WRITE_KEY }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" \
+      || die "linear-thread: can't add the write key pointer to $profile"
+    grep -qF "$LT_WRITE_KEY" "$profile" || die "linear-thread: the profile's Linear line isn't the one 'linear-catchup' writes; run 'linear-catchup' first"
+  else
+    grep -qF "$LT_WRITE_KEY" "$profile" || return 0
+    sed "s|, $LT_WRITE_KEY }| }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "linear-thread: can't take the write key pointer out of $profile"
+  fi
+}
+
+# One comment on the issue. $1 id suffix, $2 author id, $3 hours ago, $4 sindri (0 or 1), $5 parent id or NULL, $6 body (no single quote).
+lt_comment() {
+  local parent="NULL"
+  [ "$5" = NULL ] || parent="'$5'"
+  printf "INSERT INTO linear_comment (id, issue_key, author_id, created_at, body, sindri, parent_id) VALUES ('fxt-%s', '%s', '%s', %s, '%s', %s, %s);\n" \
+    "$1" "$LT_ISSUE" "$2" "$(projects_ts "-$3 hours")" "$6" "$4" "$parent"
+}
+
+linear_thread() {
+  local mode="${1:-typical}" db sql
+  need_sql
+  db="$(context_db)"
+  [ -f "$db" ] || die "no context store at $db: run 'context up' first"
+  sql_on "$db" "SELECT parent_id FROM linear_comment LIMIT 1" >/dev/null 2>&1 || die "the context store at $db has no linear_comment.parent_id (migration 0038): rebuild sindri and run 'context up' first"
+  [ "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key = '$LT_ISSUE'")" = 1 ] || die "linear-thread: $db has no issue SPL-208: run 'linear-catchup' first"
+  sql="DELETE FROM linear_comment WHERE id LIKE 'fxt-%';
+"
+  if [ "$mode" != empty ]; then
+    sql+="$(lt_comment 1 "$PROJECTS_VIEWER" 9 0 fxc-c-8 'Yes. I can take the signing change, the retry policy needs a second pair of eyes.')
+$(lt_comment 2 fx-dana 8 0 fxt-1 'Thanks. Thursday still works for the cutover.')
+$(lt_comment 3 "$PROJECTS_VIEWER" 30 1 NULL 'Opened the migration branch. Runbook: https://example.com/runbooks/webhooks and the flow ![delivery flow](https://example.com/flow.png)')
+$(lt_comment 4 fx-dana 29 0 fxt-3 'Does the branch cover the retry headers too?')
+$(lt_comment 5 fx-dana 60 0 fxt-not-read 'Following up on the question above: the old endpoint goes away on the 14th.')
+UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
+"
+  fi
+  sql_on "$db" "$sql" >/dev/null || die "linear-thread: can't write the comments to $db"
+  case "$mode" in
+    typical) lt_write_key on ;;
+    read-only) lt_write_key off ;;
+    empty) ;;
+  esac
+  printf 'linear-thread %s: %s comment(s) on SPL-208 in %s (%s). Open Work > Linear and the issue; SPL-203 has no comments. Restart sindri after a write key change.\n' "$mode" \
+    "$(sql_on "$db" "SELECT COUNT(*) FROM linear_comment WHERE issue_key = '$LT_ISSUE'")" "$db" \
+    "$(grep -qF "$LT_WRITE_KEY" "$(profile_path)" && echo 'write key named: start sindri with FIXTURE_LINEAR_WRITE_KEY set' || echo 'no write key: no Reply buttons')"
 }
 
 # --- reviews: a review page on a fixture PR (PR review page spec 8.2) ---
@@ -1552,7 +1632,8 @@ case "$verb" in
   items) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = "--large" ]; } || die "usage: items [--large]" ;;
   close) [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = "--cancelled" ]; } || die "usage: close <item> [--cancelled]" ;;
   projects) [ "$#" -eq 1 ] || die "'projects' takes no arguments" ;;
-  linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|error|read-error]" ;;
+  linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | many | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|many|error|read-error]" ;;
+  linear-thread) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | read-only) true ;; *) false ;; esac; }; } || die "usage: linear-thread [empty|typical|read-only]" ;;
   todos) [ "$#" -eq 1 ] || die "'todos' takes no arguments" ;;
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;
   resources) [ "$#" -eq 1 ] || die "'resources' takes no arguments" ;;

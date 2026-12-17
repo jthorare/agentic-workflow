@@ -213,7 +213,7 @@ public sealed class FakeGitHubServer : HttpMessageHandler
             ["merged_at"] = d.MergedAt?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
             ["requested_reviewers"] = new JsonArray([.. (d.RequestedReviewers ?? []).Select(static l => (JsonNode)new JsonObject { ["login"] = l })]),
             ["requested_teams"] = new JsonArray(new JsonObject { ["slug"] = "core" }),
-            ["head"] = new JsonObject { ["sha"] = d.HeadSha, ["ref"] = d.HeadRef },
+            ["head"] = new JsonObject { ["sha"] = d.HeadSha, ["ref"] = d.HeadRef, ["repo"] = d.HeadRepo is null ? null : new JsonObject { ["full_name"] = d.HeadRepo } },
         };
         if (d.Mergeable is { } mergeable)
         {

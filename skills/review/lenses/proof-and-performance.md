@@ -12,7 +12,10 @@ Runs when any non-test source changes. Rules, evidence and severity: `skills/_sh
 2. **Regression.** For each changed path, name the old result and the new result on the same input. Read the removed
    lines, not only the added ones: what did the old code do that the new code drops (a default, a retry, an ordering, a
    null case)? Report each unexplained difference.
-3. **Performance.** The diff changes a query shape, an index use, a transaction boundary, a loop that calls the
+3. **Guard coverage.** The diff adds or changes a guard: a check, a limit or a permission. Find the test that calls the
+   public entry point (the route, command or exported function) and would fail with the guard removed. A test that
+   calls only the helper proves the helper, not the shipped path. Name the entry point and the guard's `file:line`.
+4. **Performance.** The diff changes a query shape, an index use, a transaction boundary, a loop that calls the
    database, a cron or a hot path. Find the production baseline (latency, transaction duration, query plan, row counts)
    in the PR body or evidence, and the expected delta. A baseline labeled `source: local` counts for a repo with no
    production metrics (`review-proof-gates.md`, "Baseline"). Name the observability source the repo has (metrics,

@@ -899,7 +899,9 @@
             "batches": "array",
             "sessions": "number",
             "turns": "number",
-            "truncated": "boolean"
+            "truncated": "boolean",
+            "providers": "object",
+            "missing": "array"
           },
           "branches": [
             "out"

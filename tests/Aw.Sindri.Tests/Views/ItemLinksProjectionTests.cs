@@ -77,6 +77,13 @@ public sealed class ItemLinksProjectionTests
     private async Task Link(RecordKey record, ItemAlias? alias, long sequence)
     {
         _ = (await _views.Open(ViewSchema.Version, Token)).Value;
+        if ((await _views.Get<ItemRow>(ViewNames.Items, A.FirstItemId.Value, Token)).Value is null)
+        {
+            // why: a link has a row only for an item the views know (issue 5259), so the item is made first, as the ledger has it
+            var created = Recorded.Of(_h.Events, EventTypes.ItemCreated, new ItemCreated(_h.Ids.New<CommandId>(), A.FirstItemId, "Ship it", Repo: null, Link: null, Body: null, Owner: null), 0, A.FirstItemId);
+            Assert.Null((await _views.Apply([created], [new ItemsProjection(_h.Events, new PassThroughScrubber())], _h.Clock.GetUtcNow(), Token)).Value.Stall);
+        }
+
         var linked = Recorded.Of(_h.Events, EventTypes.ItemLinked, new ItemLinked(_h.Ids.New<CommandId>(), A.FirstItemId, record, alias), sequence, A.FirstItemId);
         var applied = (await _views.Apply([linked], [new ItemLinksProjection(_h.Events)], _h.Clock.GetUtcNow(), Token)).Value;
         Assert.Null(applied.Stall);

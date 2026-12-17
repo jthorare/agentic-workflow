@@ -32,6 +32,7 @@ internal static partial class Labels
             "SND-CONN-018" => $"{service} refused the new token, so the old one is still in use. Check it was copied whole and hasn't expired, then paste it again.",
             "SND-CONN-019" => $"Couldn't reach {service} to check the new token, so the old one is still in use. Check your network, then try again.",
             "SND-CONN-020" => $"{service} is limiting requests right now, so the new token wasn't checked and the old one is still in use. Wait a minute, then try again.",
+            "SND-CONN-021" => $"{service} needs the new token authorized for your organization's SSO, so the old one is still in use. Authorize it there, then try again.",
             _ => "Couldn't replace the token; the old one is still in use. " + InstanceRefused(error),
         };
     }

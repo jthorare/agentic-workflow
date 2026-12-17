@@ -118,7 +118,7 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
     {
         var member = comment.AuthorId is { } id ? team?.Members.FirstOrDefault(m => m.Id == id) : null;
         var author = comment.AuthorId is { } who ? new LinearPersonView(who.Value, member?.DisplayName ?? member?.Name ?? who.Value) : new LinearPersonView(string.Empty, "Unknown");
-        return new LinearCommentView(comment.Id.Value, author, comment.CreatedAt, comment.Body, comment.Sindri);
+        return new LinearCommentView(comment.Id.Value, author, comment.CreatedAt, comment.Body, comment.Sindri, comment.ParentId?.Value);
     }
 
     private static LinearFeedView Feed(Context.Core.Sync.SourceProgress row)

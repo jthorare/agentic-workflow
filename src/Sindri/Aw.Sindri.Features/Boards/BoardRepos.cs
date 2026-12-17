@@ -25,13 +25,17 @@ internal sealed class BoardRepos(IApprovedProfile approvals, IRepoScanTree tree,
         var read = new List<(RepoEntry Checkout, string? Repo)>();
         foreach (var checkout in profile.Value?.Profile.Repos ?? [])
         {
-            read.Add((checkout, await Repo(checkout.Path, cancellationToken).ConfigureAwait(false)));
+            read.Add((checkout, await Of(checkout.Path, cancellationToken).ConfigureAwait(false)));
         }
 
         return Results.Success<IReadOnlyList<(RepoEntry Checkout, string? Repo)>>(read);
     }
 
-    private async ValueTask<string?> Repo(string checkout, CancellationToken cancellationToken)
+    /// <summary>The 'owner/name' of one checkout's origin.</summary>
+    /// <param name="checkout">A main checkout's path.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>'owner/name', or null when it has no usable origin.</returns>
+    public async ValueTask<string?> Of(string checkout, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         if (seen.Knows(checkout, now, out var repo))

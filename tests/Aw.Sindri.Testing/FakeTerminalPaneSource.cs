@@ -61,7 +61,10 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
         }
     }
 
-    /// <summary>What the streams were sent, in order: 'key:Enter', 'text:hi', 'paste:…', 'size:120x36', 'scroll:5' (the offset after the clamp).</summary>
+    /// <summary>When true, the streams are read-only previews: keys, text and paste are refused and nothing is recorded in <see cref="Sent"/>.</summary>
+    public bool ReadOnly { get; set; }
+
+    /// <summary>What the streams were sent, in order: 'key:Enter', 'text:hi', 'paste:…', 'size:120x36', 'scroll:5' (the offset after the clamp), 'attention:Visible'.</summary>
     public IList<string> Sent { get; } = [];
 
     /// <summary>The number of streams disposed (a dispose detaches only).</summary>
@@ -129,6 +132,10 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
 
         public TerminalHost Host => _owner.Host;
 
+        public bool ReadOnly => _owner.ReadOnly;
+
+        public void Attend(PaneAttention attention) => _owner.Sent.Add("attention:" + attention.ToString());
+
         public async IAsyncEnumerable<TerminalFrame> Frames([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             while (await _frames.Reader.WaitToReadAsync(cancellationToken))
@@ -151,6 +158,11 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
 
         public ValueTask<Result<Unit>> SendKey(string key, CancellationToken cancellationToken)
         {
+            if (_owner.ReadOnly)
+            {
+                return Refuse("the pane is a read-only preview");
+            }
+
             if (_owner.SendTimesOut)
             {
                 throw new OperationCanceledException("the send hit its call budget");
@@ -167,6 +179,11 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
 
         public ValueTask<Result<Unit>> SendText(string text, CancellationToken cancellationToken)
         {
+            if (_owner.ReadOnly)
+            {
+                return Refuse("the pane is a read-only preview");
+            }
+
             if (_owner.SendTimesOut)
             {
                 throw new OperationCanceledException("the send hit its call budget");
@@ -193,7 +210,7 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
         }
 
         public ValueTask<Result<Unit>> Paste(string text, CancellationToken cancellationToken) =>
-            text.Length > 256 * 1024 ? Refuse("paste is over 256 KiB") : Sent($"paste:{text}");
+            _owner.ReadOnly ? Refuse("the pane is a read-only preview") : text.Length > 256 * 1024 ? Refuse("paste is over 256 KiB") : Sent($"paste:{text}");
 
         public ValueTask<Result<Unit>> Resize(HostSize size, CancellationToken cancellationToken)
         {

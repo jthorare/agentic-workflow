@@ -171,7 +171,7 @@
     },
     {
       "type": "home.row.done",
-      "keyShape": "home.row.done:<rowId>:v<version>",
+      "keyShape": "home.row.done:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
@@ -192,7 +192,7 @@
     },
     {
       "type": "home.row.revived",
-      "keyShape": "home.row.revived:<rowId>:v<version>",
+      "keyShape": "home.row.revived:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
@@ -624,6 +624,13 @@
       ]
     },
     {
+      "type": "workflow.notes.cleared",
+      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>",
+      "invalidates": [
+        "needs-you"
+      ]
+    },
+    {
       "type": "workflow.question",
       "keyShape": "workflow.question:<run id>:<node id>[:<item index>]",
       "invalidates": [
@@ -632,21 +639,21 @@
     },
     {
       "type": "worktree.pr.bound",
-      "keyShape": "worktree.pr.bound:<worktree>:<ulid>",
+      "keyShape": "worktree.pr.bound:<worktree>:<slotTicks>",
       "invalidates": [
         "boards"
       ]
     },
     {
       "type": "worktree.released",
-      "keyShape": "worktree.released:<worktree>",
+      "keyShape": "worktree.released:<worktree>:<trackedAtTicks>",
       "invalidates": [
         "boards"
       ]
     },
     {
       "type": "worktree.tracked",
-      "keyShape": "worktree.tracked:<worktree>",
+      "keyShape": "worktree.tracked:<worktree>:<madeAtTicks>",
       "invalidates": [
         "boards"
       ]
