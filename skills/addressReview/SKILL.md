@@ -321,7 +321,7 @@ For each item, by its result:
 
 Outside `readonly`, a `fixed` item gets the reply and the resolve only when it has a commit from Step 7 and the Step 8 push succeeded. That commit is the group's commit of this run, or the one Step 7 found for an item with nothing to stage. A `fixed` item without both gets no reply and no resolve. Step 10 keeps it `addressed: false`.
 
-A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. A gate item whose entry has a saved `evidence` path adds ``Evidence: `<path>` `` to that reply, like a `fixed` item of this run. Without one (its `outcome` is `answered`, `rejected` or `n/a`) it gets the resolve alone: its `replied_at` or the thread's `replied_by` shows the reply is already on GitHub. A `reply_pending` item gets its reply, then the resolve.
+A `resolve_only` item has no result from this run. With a `fix_commit` it gets the reply ``Fixed in `<fix_commit>` `` and the resolve. A gate item whose entry has a saved `evidence` path adds ``Evidence: `<path>` `` to that reply, like a `fixed` item of this run. Without a `fix_commit` (its `outcome` is `answered`, `rejected` or `n/a`) it gets the resolve alone: its `replied_at` or the thread's `replied_by` shows the reply is already on GitHub. A `reply_pending` item gets its reply, then the resolve.
 
 Never resolve a thread whose reply call failed. This holds for every item with a reply: `fixed`, `answered`, `rejected`, `n/a`, `reply_pending` and a `resolve_only` item with a `fix_commit`. Skip the resolve and go on to the next item. Step 2 reads only open threads, so a thread resolved without its reply never comes back. Commands:
 
