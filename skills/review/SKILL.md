@@ -205,6 +205,8 @@ that file. Any other name becomes a reviewer whose focus is that name, with the 
 
 ## Step 5: Run the lenses
 
+Give every reviewer the absolute path of `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/review-prevention.md` as `{prevention}`. Include the approved requirement references available in the PR or stage brief. Keep the assigned lens and diff scope.
+
 **Code index duplicate check.** Only when the lenses to run (with any `--lens` names) hold
 `duplication-and-simplification`. Run this once, before the dispatch:
 
