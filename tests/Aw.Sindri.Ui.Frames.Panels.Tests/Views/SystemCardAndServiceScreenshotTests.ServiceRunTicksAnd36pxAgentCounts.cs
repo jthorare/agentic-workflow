@@ -1,0 +1,67 @@
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Testing;
+
+namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
+
+public sealed partial class SystemCardAndServiceScreenshotTests
+{
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1280)]
+    public Task Service_run_tick_pixels_at_1000_and_1280_appear_only_on_the_service_with_a_run(int width) => OnUi(async () =>
+    {
+        Server.IndexStatusAnswer = CleanIndex(typical: true);
+        Server.ServiceView = RouteAnswer.Api("services", "ran-ok");
+        var (window, shell) = await Connected(width: width);
+        shell.GoTo(PageId.System);
+        Settle(window);
+        var list = Named<ItemsControl>(window, "ServicesList");
+        var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
+        Assert.Contains("heartbeat", SystemPublicationFramesTests.Words(Assert.IsType<Grid>(tick.Parent)), StringComparison.Ordinal);
+        var rows = list.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("data-row")).ToList();
+        Assert.All(rows, row => Assert.Equal(36, row.Bounds.Height));
+        var noRun = Assert.Single(rows, row => SystemPublicationFramesTests.Words(row).Contains("context-upkeep", StringComparison.Ordinal));
+        Assert.Contains("not run yet", SystemPublicationFramesTests.Words(noRun), StringComparison.Ordinal);
+        var blank = Assert.Single(Assert.IsType<Grid>(noRun.Parent).Children.OfType<Border>());
+        Assert.False(blank.IsEffectivelyVisible);
+        Assert.IsType<Grid>(tick.Parent).BringIntoView();
+        Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");
+        CheckScreenshot(window, pixels => pixels.CheckTick(tick, 2, 10, lit: true));
+    });
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1280)]
+    public Task Agent_counts_are_visible_numbers_in_stronger_ink_on_36px_rows(int width) => OnUi(async () =>
+    {
+        Server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 16, Asking: 3, Problems: 0, Running: 12) };
+        Server.IndexStatusAnswer = CleanIndex(typical: true);
+        var (window, shell) = await Connected(width: width);
+        shell.GoTo(PageId.System);
+        Settle(window);
+        var card = Named<Border>(window, "AgentsCard");
+        card.BringIntoView();
+        Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-agent-counts-{width}"), prefix: "");
+        var rows = Named<ItemsControl>(window, "AgentsRows").GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("data-row"));
+        Assert.Collection(rows, row => CheckCount(row, "Working", "12"), row => CheckCount(row, "Asking you", "3"), row => CheckCount(row, "Problems", "0"));
+        Assert.Contains("30 of 60 records embedded", SystemPublicationFramesTests.Words(Named<Border>(window, "ContextIndexPanel")), StringComparison.Ordinal);
+    });
+
+    private static void CheckCount(Grid row, string name, string count)
+    {
+        Assert.Equal(36, row.Bounds.Height);
+        var label = Assert.IsType<TextBlock>(row.Children[0]);
+        var number = Assert.IsType<TextBlock>(row.Children[1]);
+        Assert.True(label.IsEffectivelyVisible && number.IsEffectivelyVisible);
+        Assert.Equal(name, label.Text);
+        Assert.Equal(count, number.Text);
+        Assert.True(number.FontSize > label.FontSize);
+        Assert.Equal(FontWeight.Medium, number.FontWeight);
+        Assert.Equal(FontWeight.Normal, label.FontWeight);
+        Assert.NotEqual(label.Foreground, number.Foreground);
+    }
+}

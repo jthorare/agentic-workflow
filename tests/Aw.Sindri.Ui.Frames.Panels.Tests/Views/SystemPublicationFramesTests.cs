@@ -15,7 +15,7 @@ namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
 /// <summary>With both status endpoints available, the warning appears once and the indexed commit remains inspectable.</summary>
 [Lane(TestLane.Integration)]
-public sealed class SystemPublicationFramesTests : FrameHost
+public sealed partial class SystemPublicationFramesTests : FrameHost
 {
     private const string Lag = "orchard: code index is behind main; code-index-main-move rebuilds it on its next tick";
     private const string Code = "SND-CODEIDX-014";
@@ -65,8 +65,10 @@ public sealed class SystemPublicationFramesTests : FrameHost
         await ChangeLiveRepoAndRebuild(shell.Health, window, overview, name);
         Assert.Equal(history, Words(Named<Border>(overview, "ContextMapPanel")));
 
-        Server.Current = A.Status() with { Health = new HealthView("healthy", []), Sessions = new SessionCountsView(2, 1, 0, Running: 1) };
-        Server.CodeIndexStatusAnswer = Index(stale: false);
+        await shell.Health.ContextMap.Refresh(A.Record().Url, Token);
+        Assert.Contains("harbor: code index is 3 commits behind main", Words(overview), StringComparison.Ordinal);
+        Server.Current = Server.Current with { Health = new HealthView("healthy", []) };
+        Server.CodeIndexStatusAnswer = Index(stale: false, repo: "harbor");
         await shell.Health.Refresh(Token);
         await shell.Health.RefreshViews(A.Record().Url, Token);
         Frame(window, name + "-recovered", prefix: "");
@@ -74,7 +76,7 @@ public sealed class SystemPublicationFramesTests : FrameHost
         Assert.Equal(history, Words(Named<Border>(overview, "ContextMapPanel")));
         Assert.DoesNotContain(Code, Words(overview), StringComparison.Ordinal);
         Assert.DoesNotContain("behind main", Words(overview), StringComparison.Ordinal);
-        Assert.Contains("orchard @ 1234567", Words(overview), StringComparison.Ordinal);
+        Assert.Contains("harbor @ 1234567", Words(overview), StringComparison.Ordinal);
     });
 
     private static void CheckSyntheticSessions(Window window, StackPanel overview, string name)

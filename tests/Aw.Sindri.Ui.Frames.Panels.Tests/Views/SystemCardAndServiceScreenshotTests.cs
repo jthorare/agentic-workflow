@@ -15,7 +15,7 @@ namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
 /// <summary>Compare actual Skia pixels at both 1000 and 1280 for typical, empty and recorded service runs.</summary>
 [Lane(TestLane.Integration)]
-public sealed class SystemCardAndServiceScreenshotTests : FrameHost
+public sealed partial class SystemCardAndServiceScreenshotTests : FrameHost
 {
     internal static RouteAnswer CleanIndex(bool typical) => new(HttpStatusCode.OK, typical
         ? """{"sources":[{"source":"github","phase":"live","usable":true,"complete":true,"lastSync":null,"lastCode":null,"pull":"idle","records":60,"lastCommit":"2026-12-16T16:00:00Z"}],"concepts":{"enabled":true,"embedded":30,"pending":30}}"""
@@ -59,24 +59,6 @@ public sealed class SystemCardAndServiceScreenshotTests : FrameHost
                 pixels.CheckTick(Named<Border>(window, "EmptyBacklogTrack"), 12, 2, lit: false);
             }
         });
-    });
-
-    [Theory]
-    [InlineData(1000)]
-    [InlineData(1280)]
-    public Task Service_run_tick_pixels_at_1000_and_1280_appear_only_on_the_service_with_a_run(int width) => OnUi(async () =>
-    {
-        Server.IndexStatusAnswer = CleanIndex(typical: true);
-        Server.ServiceView = RouteAnswer.Api("services", "ran-ok");
-        var (window, shell) = await Connected(width: width);
-        shell.GoTo(PageId.System);
-        Settle(window);
-        var list = Named<ItemsControl>(window, "ServicesList");
-        var tick = Assert.Single(list.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("run-tick") && b.IsEffectivelyVisible);
-        Assert.Contains("heartbeat", SystemPublicationFramesTests.Words(Assert.IsType<Grid>(tick.Parent)), StringComparison.Ordinal);
-        Assert.IsType<Grid>(tick.Parent).BringIntoView();
-        Frame(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"system-service-run-{width}"), prefix: "");
-        CheckScreenshot(window, pixels => pixels.CheckTick(tick, 2, 10, lit: true));
     });
 
     // The default headless build has no pixels. The Skia proof run must produce a bitmap for every saved frame.
