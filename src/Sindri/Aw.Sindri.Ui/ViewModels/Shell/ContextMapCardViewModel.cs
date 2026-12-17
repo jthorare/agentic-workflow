@@ -47,8 +47,17 @@ internal sealed class ContextMapCardViewModel(ISindriApi api) : ObservableObject
         var word = Labels.MapPublishWord(view.State, view.Word);
         State = word;
         Glyph = GlyphOf(view.State);
-        Lines = view.Lines;
-        Name = Labels.ContextMapCard + ": " + word + (view.Lines.Count == 0 ? string.Empty : ". " + string.Join(' ', view.Lines));
+        // A settled map compares two snapshots, never the index with the live branch tip.
+        Lines = view.State switch
+        {
+            // Only the timed-out publication ends with a catch-up claim. Keep any notices before it.
+            "published" when string.Equals(view.Reason, "TimedOut", StringComparison.Ordinal) =>
+                [.. view.Lines.SkipLast(1), Labels.MapPublication(view.Version, view.PublishedAt)],
+            "published" or "published-stale" or "published-without-waiting" or "published-by-hand" when view.PublishedAt.HasValue =>
+                [Labels.MapPublication(view.Version, view.PublishedAt), .. view.Lines],
+            _ => view.Lines,
+        };
+        Name = Labels.ContextMapCard + ": " + word + (Lines.Count == 0 ? string.Empty : ". " + string.Join(' ', Lines));
         IsVisible = true;
     }
 

@@ -199,7 +199,7 @@
     },
     {
       "type": "home.row.done",
-      "keyShape": "home.row.done:<rowId>:v<version>",
+      "keyShape": "home.row.done:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
@@ -220,7 +220,7 @@
     },
     {
       "type": "home.row.revived",
-      "keyShape": "home.row.revived:<rowId>:v<version>",
+      "keyShape": "home.row.revived:<rowId>:v<version>:<slot>",
       "invalidates": [
         "home"
       ]
@@ -647,6 +647,13 @@
     {
       "type": "workflow.answered",
       "keyShape": "workflow.answered:<run id>:<node id>[:<item index>]",
+      "invalidates": [
+        "needs-you"
+      ]
+    },
+    {
+      "type": "workflow.notes.cleared",
+      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>",
       "invalidates": [
         "needs-you"
       ]

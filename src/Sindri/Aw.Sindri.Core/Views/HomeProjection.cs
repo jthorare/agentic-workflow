@@ -132,6 +132,7 @@ internal sealed class HomeProjection(EventFactory events) : IProjection
         Links = p.Links ?? row.Links,
         Actions = p.Actions ?? row.Actions,
         Source = p.Source ?? row.Source,
+        Decision = p.Decision ?? row.Decision,
     };
 
     private async ValueTask<Result<Unit>> Cleared(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)

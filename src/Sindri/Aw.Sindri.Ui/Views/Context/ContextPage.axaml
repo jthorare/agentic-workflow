@@ -73,11 +73,6 @@
       <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
         <TextBlock x:Name="ContextTitle" Classes="page-title" Text="{Binding Title}" />
         <TextBlock x:Name="ContextHead" Classes="caption subtle" Text="{Binding HeadDetail}" IsVisible="{Binding HasHead}" VerticalAlignment="Center" />
-        <!-- The pages no concept takes (pages spec §3.4): counted by the concepts read, read only when pressed. -->
-        <Button x:Name="ContextNoConceptLink" IsVisible="{Binding ShowNoConceptLink}" Click="OnNoConcept" Padding="0,1" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
-                AutomationProperties.Name="{Binding NoConceptLinkText}">
-          <TextBlock Classes="caption" Text="{Binding NoConceptLinkText}" TextDecorations="Underline" />
-        </Button>
         <TextBlock x:Name="ContextItemNote" Classes="caption" Text="{Binding ItemNote}" IsVisible="{Binding HasItemNote}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                    AutomationProperties.Name="{Binding ItemNote}" />
         <Button x:Name="ItemRetry" Content="{Binding ItemRetryText}" IsVisible="{Binding IsItemFailed}" Click="OnRetryItem" AutomationProperties.Name="{Binding ItemRetryText}" />
@@ -178,9 +173,22 @@
       <!-- The stage: the page scrolls, so the stage is given the height the window leaves (ContextPage.axaml.cs). -->
       <Panel x:Name="ContextStageHost" Grid.Row="1" MinHeight="420" VerticalAlignment="Top">
         <!-- The concept band: the first layer, over the whole map; a concept opens the bands scoped to it. -->
-        <Panel x:Name="ConceptsHost" IsVisible="{Binding ShowConcepts}">
-          <cv2:ConceptLayerView x:Name="ConceptLayer" DataContext="{Binding Concepts}" />
-        </Panel>
+        <Grid x:Name="ConceptsHost" IsVisible="{Binding ShowConcepts}" RowDefinitions="Auto,*" Grid.IsSharedSizeScope="True">
+          <!-- Match the row's padding and reserved pin slot. Shared sizes align the link with the suggestions. -->
+          <Grid Margin="14,0,110,4" ColumnSpacing="16" IsVisible="{Binding ShowNoConceptLink}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="ConceptSuggestions" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="ConceptFiles" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="ConceptChanged" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="ContextNoConceptLink" Grid.Column="1" Click="OnNoConcept" Padding="0,1" Background="Transparent" BorderThickness="0" HorizontalAlignment="Left"
+                    AutomationProperties.Name="{Binding NoConceptLinkText}">
+              <TextBlock Classes="caption" Text="{Binding NoConceptLinkText}" TextDecorations="Underline" />
+            </Button>
+          </Grid>
+          <cv2:ConceptLayerView x:Name="ConceptLayer" Grid.Row="1" DataContext="{Binding Concepts}" />
+        </Grid>
         <!-- The pages in no concept, over the concept cards on the right; the close button and Esc close it. -->
         <Panel IsVisible="{Binding ShowNoConcept}" HorizontalAlignment="Right">
           <wv:PagesSectionView x:Name="NoConceptPages" DataContext="{Binding NoConceptPages}" Width="440" VerticalAlignment="Stretch" Margin="14" />
