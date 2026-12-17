@@ -245,6 +245,9 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     private void Fail(Error error)
     {
         IsLoading = false;   // the last good rows stay under the line
+        (StaleText, StaleDetail) = (null, null);
+        SubLine = Groups.Count > 0 ? Labels.ReviewsCachedRows : string.Empty;
+        EmptyLines = Groups.Count == 0 && !IsLoginPrompt && !IsConnect ? [Labels.ReviewsUnverified] : null;
         (Error, ErrorDetail) = (Labels.ReviewsFailed(error), $"{error.Code}: {error.Message}");
     }
 
@@ -253,9 +256,8 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         (IsLoading, Error, ErrorDetail) = (false, string.Empty, null);
         var now = _clock.GetUtcNow();
         var shown = ShowGroups(list, now);
-        ShowHeader(list, shown.Count);
+        ShowReadState(list, shown.Count);
         (Notice, LibraryText, WaitingCount) = (list.Notice, list.Library.Text, list.WaitingCount);
-        ShowStale(list.Stale);
         _libraryState = list.Library.State;
         OnChanged(nameof(ShowLibrary));
         LibraryWarns = list.Library.WithErrors > 0 || list.Library.UnreadableRoots > 0;
@@ -269,17 +271,16 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
 
         ShowConnect(list.Connect);
         ShowLoginReason(list.LoginPrompt);
-        EmptyLines = list.Empty is { } empty ? [empty.Text, empty.Hint, empty.Teams] : null;
         Patch.To(Groups, shown);
         OnChanged(nameof(ShowHints));
     }
 
     // "GitHub synced 14 min ago · reviews as joi-example · 4 open PRs in 2 repos": the parts that exist.
-    private void ShowHeader(ReviewList list, int groupCount)
+    private void ShowHeader(ReviewList list, int groupCount, ReviewFreshnessView? github)
     {
         var rows = list.Groups.SelectMany(g => g.Sections).SelectMany(s => s.Rows).ToList();
         var parts = new List<string>();
-        if (list.Freshness.FirstOrDefault(f => string.Equals(f.Source, "github", StringComparison.Ordinal)) is { } github)
+        if (github is not null)
         {
             parts.Add(Labels.ReviewsSource(github.Text));
         }

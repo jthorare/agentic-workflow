@@ -38,11 +38,29 @@ public static class HomeDecisionIdentity
     }
 
     /// <summary>A question a lane asked the owner through aw-meta: 'meta:&lt;team&gt;/q&lt;number&gt;'.</summary>
-    /// <param name="team">The team's name; null is the box's one team ('default').</param>
+    /// <param name="team">The name of the team the question was read from.</param>
     /// <param name="number">The question's number.</param>
     /// <returns>The key.</returns>
-    public static string MetaQuestion(string? team, int number) =>
-        string.Create(CultureInfo.InvariantCulture, $"meta:{team ?? "default"}/q{number}");
+    public static string MetaQuestion(string team, int number) =>
+        string.Create(CultureInfo.InvariantCulture, $"{MetaTeam(team)}q{number}");
+
+    /// <summary>What the key of every question of one aw-meta team starts with: 'meta:&lt;team&gt;/'.</summary>
+    /// <param name="team">The team's name.</param>
+    /// <returns>The prefix.</returns>
+    public static string MetaTeam(string team)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(team);
+        return $"meta:{team}/";
+    }
+
+    /// <summary>The team named in the key of an aw-meta question.</summary>
+    /// <param name="key">Any decision's key.</param>
+    /// <returns>The name; null for the key of another kind of decision.</returns>
+    public static string? MetaTeamOf(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key.Split('/') is [var head, _] && head.StartsWith("meta:", StringComparison.Ordinal) ? head["meta:".Length..] : null;
+    }
 
     /// <summary>Whether two keys name the same decision.</summary>
     /// <param name="left">One key.</param>

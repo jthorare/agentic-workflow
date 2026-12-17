@@ -1,15 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
-using Aw.Context.Core.Audience;
-using Aw.Context.Core.ConceptSynthesis;
-using Aw.Context.Core.Engine;
-using Aw.Context.Core.Facade;
 using Aw.Context.Core.Records;
-using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
-using Aw.Context.Core.Sync;
 using Aw.Context.Testing.Records;
-using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
@@ -203,7 +196,7 @@ public sealed class ContextOpenPrIndexTests
         _grant ??= await _v.Slice.HoldLease();
         _v.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
         var before = (await Closed()).Count;
-        var result = await new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events).Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
+        var result = await new BoardPrSweepService(_v.Views, Index(), _v.Slice.Store, _v.Slice.Events, _v.Watch(Index())).Run(new ScheduledRun(_grant, _v.Slice.Clock.GetUtcNow()), Ct);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         foreach (var closed in (await Closed()).Skip(before))
         {
@@ -216,51 +209,4 @@ public sealed class ContextOpenPrIndexTests
 
     private async Task<string[]> Reclaimable() =>
         [.. (await _v.Views.Where<WorktreeRow>(ViewNames.Worktrees, ViewColumn.Reclaimable, "1", Ct)).Value.Select(static w => w.Path["/w/".Length..]).Order(StringComparer.Ordinal)];
-
-    /// <summary>
-    /// Context's two reads the index makes, answered from a record store the way the engine answers them: <c language="text">StoredPulls</c> as ContextReads does (one Get per key),
-    /// <c language="text">Progress</c> as IndexSync.ProgressRow does (the stored phase, the last outcome's code and the persisted failure count). Every other call goes to the fake engine.
-    /// </summary>
-    private sealed class StoreContext(FakeRecordStore store) : IContextPulls, IIndexSync
-    {
-        public ValueTask<Result<IReadOnlyList<StoredRecord>>> OpenPulls(AudienceScope audience, CancellationToken cancellationToken) =>
-            throw new NotSupportedException("the sweep must not read the open list: a PR missing from it is not a closed PR");
-
-        public async ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken)
-        {
-            var pulls = new List<StoredRecord>();
-            foreach (var key in keys)
-            {
-                if ((await store.Get(key, cancellationToken)).Value is { Kind: RecordKind.Pr, RemovedAt: null } pull && audience.Allows(pull.Audience, pull.Key))
-                {
-                    pulls.Add(pull);
-                }
-            }
-
-            return pulls;
-        }
-
-        public async ValueTask<Result<IReadOnlyList<SourceProgress>>> Progress(ContextScope scope, CancellationToken cancellationToken)
-        {
-            var position = await store.Position(RecordSamples.Github, cancellationToken);
-            var last = (await store.LastOutcome(RecordSamples.Github, cancellationToken)).Value;
-            var backoff = (await store.Backoff(RecordSamples.Github, cancellationToken)).Value;
-            return new[]
-            {
-                SourceProgress.From(RecordSamples.Github, position.Value.Phase, last?.At, last?.Code) with { LastError = last?.Code, Failures = backoff.Failures, NextTry = backoff.NextTry },
-            };
-        }
-
-        public ValueTask<Result<SyncReport>> Tick(ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<SyncReport>> Tick(ContextScope scope, SourceId source, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<DecisionReport>> Decide(ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<ConceptStatus>> ConceptStatus(ContextScope scope, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<SourceCounts>> Counts(SourceId source, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<int>> Purge(SourceId source, CancellationToken cancellationToken) => throw new NotSupportedException();
-    }
 }

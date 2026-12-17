@@ -13,6 +13,7 @@ namespace Aw.Sindri.Infrastructure.Meta;
 /// <item><see cref="Read"/> goes to the program: lanes-context counts tokens from the lanes' transcripts and usage reads the agents, neither of which is in the db.</item>
 /// <item><see cref="ReadBoard"/> and <see cref="ReadPrGate"/> read the db first, and the program when the db is missing, has a schema_version below
 /// <see cref="MinimumVersion"/> or above <see cref="KnownVersion"/>, or fails to read; the fallback's Problem says why.</item>
+/// <item>A <see cref="ReadBoard"/> that names no team goes to the program: only aw-meta knows which team is selected, and the flat meta.db does not hold its team's name.</item>
 /// </list>
 /// A team name or pull request number that fails <see cref="MetaQueryRules"/> is refused before any path is built, file opened or program run.
 /// </summary>
@@ -40,7 +41,7 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
             return MetaBoardRead.Empty(team, MetaReadOutcome.Refused, refused);
         }
 
-        var (read, problem) = await FromDatabase(team, BoardFrom, cancellationToken).ConfigureAwait(false);
+        var (read, problem) = team is null ? default : await FromDatabase(team, BoardFrom, cancellationToken).ConfigureAwait(false);
         if (read is not null)
         {
             return read;

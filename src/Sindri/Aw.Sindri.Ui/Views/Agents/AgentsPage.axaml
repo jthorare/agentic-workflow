@@ -91,7 +91,7 @@
           <Grid x:Name="AgentsColumnsGrid">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" MinWidth="136" SharedSizeGroup="AgStatus" />
-              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" MaxWidth="264" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgRepo" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgWhere" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgDoing" />

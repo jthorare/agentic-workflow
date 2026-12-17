@@ -46,6 +46,26 @@ internal static class AwMetaJson
         }
     }
 
+    /// <summary>The name of the team 'team-list --json' marks as selected, which is the team every command without '--team' acts on.</summary>
+    /// <param name="teamList">The answer.</param>
+    /// <returns>The name; null when no team is marked, its name is not a valid one, or this build can't read the JSON.</returns>
+    public static string? SelectedName(string teamList)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(teamList);
+            var name = Items(document.RootElement, "teams")
+                .Where(static t => t.TryGetProperty("selected", out var selected) && selected.ValueKind == JsonValueKind.True)
+                .Select(static t => Text(t, "name"))
+                .FirstOrDefault();
+            return MetaQueryRules.TeamProblem(name) is null ? name : null;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)   // boundary: aw-meta's JSON is outside text
+        {
+            return null;
+        }
+    }
+
     /// <summary>The questions from 'owner --json --all': {questions[]} with number, askedBy, text, askedAt, answer and answeredAt.</summary>
     /// <param name="owner">The answer.</param>
     /// <returns>The questions, in the order aw-meta printed them.</returns>

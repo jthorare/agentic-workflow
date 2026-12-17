@@ -56,6 +56,19 @@
   "description": "<untrusted source=\"sindri:linear\">The sync worker retries forever on a 500. Cap it at 5 tries per hour.\n\nSee https://example.com/runbooks/sync and the graph ![p95](https://example.com/p95.png).\nOld link: sindri://items/ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a301</untrusted>",
   "comments": [
     {
+      "id": "00000000-0000-4000-8000-0000000000f4",
+      "author": {
+        "id": "00000000-0000-4000-8000-0000000000a1",
+        "name": "<untrusted source=\"sindri:linear\">Joi Example</untrusted>",
+        "trust": "untrusted"
+      },
+      "createdAt": "2025-12-31T23:45:00.0000000Z",
+      "body": "<untrusted source=\"sindri:linear\">Agreed, midnight UTC.</untrusted>",
+      "sindri": false,
+      "parentId": "00000000-0000-4000-8000-0000000000f2",
+      "trust": "untrusted"
+    },
+    {
       "id": "00000000-0000-4000-8000-0000000000f2",
       "author": {
         "id": "00000000-0000-4000-8000-0000000000a2",

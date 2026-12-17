@@ -426,7 +426,7 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
 
     /// <summary>A status body as this handler writes it.</summary>
     internal static string Status(StatusView s) => string.Create(CultureInfo.InvariantCulture,
-        $$"""{"running":{{Bool(s.Running)}},"pid":{{s.Pid}},"epoch":{{s.Epoch}},"leaseExpiresAt":{{Quoted(s.LeaseExpiresAt)}},"profile":{"live":{{Quoted(s.Profile.Live)}},"problem":{{Quoted(s.Profile.Problem)}},"source":{{Quoted(s.Profile.Source)}},"modelPick":{{Quoted(s.Profile.ModelPick)}},"labelPick":{{Quoted(s.Profile.LabelPick)}},"surfacePick":{{Quoted(s.Profile.SurfacePick)}},"problemKind":{{Quoted(s.Profile.ProblemKind)}}},"services":[{{string.Join(',', s.Services.Select(Service))}}]{{ApiVersion(s.ApiVersion)}}{{Views(s.Views)}}{{Health(s.Health)}}{{Sessions(s.Sessions)}}}""");
+        $$"""{"running":{{Bool(s.Running)}},"pid":{{s.Pid}},"epoch":{{s.Epoch}},"leaseExpiresAt":{{Quoted(s.LeaseExpiresAt)}},"profile":{"live":{{Quoted(s.Profile.Live)}},"problem":{{Quoted(s.Profile.Problem)}},"source":{{Quoted(s.Profile.Source)}},"modelPick":{{Quoted(s.Profile.ModelPick)}},"labelPick":{{Quoted(s.Profile.LabelPick)}},"surfacePick":{{Quoted(s.Profile.SurfacePick)}},"problemKind":{{Quoted(s.Profile.ProblemKind)}}},"services":[{{string.Join(',', s.Services.Select(Service))}}]{{ApiVersion(s.ApiVersion)}}{{Views(s.Views)}}{{Health(s.Health)}}{{Sessions(s.Sessions)}}{{SelfHeal(s.SelfHeal)}}}""");
 
     // Absent before API P1 (the field doesn't exist on S1's status), so the app must read a status without it.
     private static string ApiVersion(int? version) => version is { } v ? string.Create(CultureInfo.InvariantCulture, $",\"apiVersion\":{v}") : string.Empty;
@@ -440,6 +440,10 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
 
     // Absent before CO-3 (the spec-shaped status goldens carry none), so a null count is left out.
     private static string Sessions(SessionCountsView? c) => c is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $",\"sessions\":{{\"live\":{c.Live},\"asking\":{c.Asking},\"problems\":{c.Problems}{Running(c.Running)}{ProblemRows(c.ProblemRows)}{Watching(c.Watching)}}}");
+
+    // Left out while there is no draft (#5152), as Sindri leaves it out.
+    private static string SelfHeal(SelfHealView? d) => d is null ? string.Empty : string.Create(CultureInfo.InvariantCulture,
+        $$""","selfHeal":{"count":{{d.Count}},"newestAt":{{Quoted(d.NewestAt)}},"folder":{{Quoted(d.Folder)}},"unreadable":{{Bool(d.Unreadable)}}}""");
 
     // Absent on a Sindri that predates the running count, so a null one is left out.
     private static string Running(int? n) => n is { } v ? string.Create(CultureInfo.InvariantCulture, $",\"running\":{v}") : string.Empty;

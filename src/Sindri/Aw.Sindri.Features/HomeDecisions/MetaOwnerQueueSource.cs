@@ -7,9 +7,9 @@ namespace Aw.Sindri.Features.HomeDecisions;
 
 /// <summary>
 /// The 'aw-meta-owner' source (issue 5250, issue 4918): the questions lanes asked the owner through aw-meta, read-only (the team's meta.db, or 'aw-meta owner --json --all').
-/// A question Home holds is reported as answered when aw-meta has an answer for it; one aw-meta no longer lists at all is only not reported. It reads the box's selected
-/// team (the legacy layout or the program's own pick), so its keys say 'default'; the facts version is when the question was asked, so the same number of another team is
-/// another ask. When aw-meta can't be read the read fails with aw-meta's reason, and the questions Home holds stay. They stay too when aw-meta is missing or has no team, which is not set up and not a failed read.
+/// A question Home holds is reported as answered when aw-meta has an answer for it; one aw-meta no longer lists at all is only not reported. It reads the team
+/// aw-meta selected, and its keys name that team. Of every other team Home holds a question of, it reads only the answers to those questions: their other questions are not
+/// reported, and when such a team can't be read its questions stay as they are. The facts version is when the question was asked. A read that does not name its team is a failed read. When aw-meta can't be read the read fails with aw-meta's reason, and the questions Home holds stay. They stay too when aw-meta is missing or has no team, which is not set up and not a failed read.
 /// </summary>
 /// <param name="team">Reads aw-meta.</param>
 /// <param name="scrubber">Scrubs aw-meta's text before it reaches a row.</param>
@@ -35,13 +35,40 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
             return board.Outcome == MetaReadOutcome.NotSetUp ? HomeSourceResult.NotSetUp(SourceName, reason) : HomeSourceResult.Failed(SourceName, reason);
         }
 
-        return HomeSourceResult.Good(SourceName, [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(q, now)), .. held.SelectMany(h => Answered(h, board.AnsweredQuestions))]);
+        if (string.IsNullOrEmpty(board.Team))
+        {
+            return HomeSourceResult.Failed(SourceName, "aw-meta did not say which team it read");
+        }
+
+        var name = board.Team;
+        var elsewhere = await AnsweredElsewhere(held, name, cancellationToken).ConfigureAwait(false);
+        return new HomeSourceResult(
+            new HomeSourceRead(SourceName, Ok: true) { KeyPrefix = HomeDecisionIdentity.MetaTeam(name) },
+            [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(name, q, now)), .. held.SelectMany(h => Answered(h, name, board.AnsweredQuestions)), .. elsewhere]);
     }
 
-    // The held row's report when aw-meta has the answer to that very ask (number and time asked).
-    private static IEnumerable<HomeSighting> Answered(HomeRow held, IReadOnlyList<MetaOwnerQuestion> answered) =>
+    // The answers to the held questions of every team but the selected one, each team read once. A team that can't be read has no answers, so its rows stay.
+    private async ValueTask<List<HomeSighting>> AnsweredElsewhere(IReadOnlyList<HomeRow> held, string selected, CancellationToken cancellationToken)
+    {
+        var answers = new List<HomeSighting>();
+        var others = held
+            .Select(static h => h.Decision is { } decision ? HomeDecisionIdentity.MetaTeamOf(decision.Key) : null)
+            .OfType<string>()
+            .Where(t => !string.Equals(t, selected, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal);
+        foreach (var other in others)
+        {
+            var board = await team.ReadBoard(other, cancellationToken).ConfigureAwait(false);
+            answers.AddRange(held.SelectMany(h => Answered(h, other, board.AnsweredQuestions)));
+        }
+
+        return answers;
+    }
+
+    // The held row's report when aw-meta has the answer to that very ask (team, number and time asked).
+    private static IEnumerable<HomeSighting> Answered(HomeRow held, string name, IReadOnlyList<MetaOwnerQuestion> answered) =>
         answered
-            .Where(q => string.Equals(held.Decision?.Key, HomeDecisionIdentity.MetaQuestion(team: null, q.Number), StringComparison.Ordinal) && string.Equals(held.Decision?.Facts.Version, Asked(q), StringComparison.Ordinal))
+            .Where(q => string.Equals(held.Decision?.Key, HomeDecisionIdentity.MetaQuestion(name, q.Number), StringComparison.Ordinal) && string.Equals(held.Decision?.Facts.Version, Asked(q), StringComparison.Ordinal))
             .Select(q => HomeSighting.AnsweredOf(held, new HomeSurface(SourceName, Ref(q))));
 
     private static string Ref(MetaOwnerQuestion question) => "q" + question.Number.ToString(CultureInfo.InvariantCulture);
@@ -49,7 +76,7 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
     // why: whole seconds, so meta.db and the program's JSON give the same value
     private static string Asked(MetaOwnerQuestion question) => question.AskedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
 
-    private HomeSighting Sighting(MetaOwnerQuestion question, DateTimeOffset now)
+    private HomeSighting Sighting(string name, MetaOwnerQuestion question, DateTimeOffset now)
     {
         var number = Ref(question);
         var lane = SafeText.Clean(scrubber, question.AskedBy, 64);
@@ -71,7 +98,7 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
             Actions: ["answer", "open-session"],
             new HomeSource(SourceName, now, Connection: null));
         return new HomeSighting(
-            HomeDecisionIdentity.MetaQuestion(team: null, question.Number),
+            HomeDecisionIdentity.MetaQuestion(name, question.Number),
             new HomeSurface(SourceName, number),
             row,
             new HomeDecisionFacts(Version: Asked(question)),

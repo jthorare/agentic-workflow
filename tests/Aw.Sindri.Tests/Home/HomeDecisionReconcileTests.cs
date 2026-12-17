@@ -127,7 +127,7 @@ public sealed class HomeDecisionReconcileTests
 
         _ = Pass([See(_review, Boards, head: "fff999")]);
 
-        Assert.Single(Open());
+        _ = Assert.Single(Open());
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public sealed class HomeDecisionReconcileTests
         _ = Pass(AnsweredOnReviews());
 
         Assert.True(HomeDecisionReconcile.Plan([], [], _held, _now + HomeDecisionReconcile.AnsweredKeep).IsEmpty);
-        Assert.Single(HomeDecisionReconcile.Plan([], [], _held, _now + HomeDecisionReconcile.AnsweredKeep + TimeSpan.FromMinutes(1)).Cleared);
+        _ = Assert.Single(HomeDecisionReconcile.Plan([], [], _held, _now + HomeDecisionReconcile.AnsweredKeep + TimeSpan.FromMinutes(1)).Cleared);
         Assert.True(HomeDecisionReconcile.Plan([See(_review, Boards)], [], _held, _now.AddDays(90)).IsEmpty);
     }
 
@@ -236,7 +236,7 @@ public sealed class HomeDecisionReconcileTests
 
         var plan = Pass([See(_review, Reviews), See(_review, Boards), See(_review, Meta, answered: true)]);
 
-        Assert.Single(plan.Settled);
+        _ = Assert.Single(plan.Settled);
         Assert.Equal(Meta, Assert.Single(_held).Decision!.AnsweredOn);
         Assert.Empty(Open());
     }
@@ -254,7 +254,7 @@ public sealed class HomeDecisionReconcileTests
         var row = Assert.Single(Open());
         Assert.True(row.Version > settled.Version);
         Assert.Null(row.Decision!.AnsweredOn);
-        Assert.NotEqual(settled.Decision!.Digest, row.Decision.Digest);
+        Assert.NotEqual(settled.Decision!.Digest, row.Decision.Digest, StringComparer.Ordinal);
         Assert.Null(row.DoneAt);
     }
 
@@ -307,7 +307,7 @@ public sealed class HomeDecisionReconcileTests
         var plan = Pass([], new HomeSourceRead(Reviews, Ok: false, "down"), new HomeSourceRead(Boards, Ok: false, "down"), new HomeSourceRead(Meta, Ok: false, "down"));
 
         Assert.True(plan.IsEmpty);
-        Assert.Single(Open());
+        _ = Assert.Single(Open());
     }
 
     [Fact]
@@ -364,10 +364,10 @@ public sealed class HomeDecisionReconcileTests
     {
         Assert.Equal("pr:jthorare/agentic-workflow#3120/review-requested", HomeDecisionIdentity.PullRequest("JThorare/Agentic-Workflow", 3120, "review-requested"));
         Assert.Equal("run:nightly@7/ask/2", HomeDecisionIdentity.RunNode("nightly@7", "ask", 2));
-        Assert.Equal("meta:default/q12", HomeDecisionIdentity.MetaQuestion(team: null, 12));
+        Assert.Equal("meta:aw-dec17/q12", HomeDecisionIdentity.MetaQuestion("aw-dec17", 12));
         Assert.False(HomeDecisionIdentity.Same(_review, _ci));
         Assert.Equal(new HomeDecisionFacts("1", "abc", ["no", "yes"]).Digest(), new HomeDecisionFacts("1", "abc", ["yes", "no"]).Digest());
-        Assert.NotEqual(new HomeDecisionFacts("1", "abc").Digest(), new HomeDecisionFacts("2", "abc").Digest());
+        Assert.NotEqual(new HomeDecisionFacts("1", "abc").Digest(), new HomeDecisionFacts("2", "abc").Digest(), StringComparer.Ordinal);
         Assert.Equal("abc", HomeDecisionFacts.None.Over(new HomeDecisionFacts(Head: "abc")).Head);
     }
 }

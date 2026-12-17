@@ -16,7 +16,8 @@ internal static partial class BoardPipeline
         + "Report summary (string) with requirement IDs, source locations, decisions, tests, gaps and next step. ";
 
     private const string Proof =
-        "Use skills/_shared/review-prevention.md in the toolkit. Check shared owners, duplicate calculations, deployment order, denied requests, stale writes and actual production entry points. "
+        "Apply the checks that fit the change: one owner per shared rule with no duplicate calculation, deployment order and rollback, stale writes, "
+        + "denied and mixed-role requests, a cancel or retry during a write, a query per row and the actual production entry point. "
         + "Show before/after evidence for changed behavior. Identify anything you could not run. ";
 
     internal static string Json(string kind)
@@ -54,6 +55,7 @@ internal static partial class BoardPipeline
         if (kind == Plan)
         {
             AddRevision(nodes, edges);
+            AddTimeout(nodes, edges);
         }
 
         return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
@@ -126,7 +128,7 @@ internal static partial class BoardPipeline
             ["id"] = "replan",
             ["type"] = "run_agent",
             ["title"] = "Propose an alternative for a new approval",
-            ["config"] = Agent(Context + "The owner rejected this proposal: {{work.summary}}. Give a revised plan and tradeoffs. No implementation."),
+            ["config"] = Agent(Context + Instructions(Plan) + "The owner rejected this proposal: {{work.summary}}. Give a revised plan and tradeoffs. No implementation."),
         });
         nodes.Add((JsonNode)new JsonObject
         {
@@ -138,5 +140,18 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "approved", ["output"] = "false", ["to"] = "revise" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "revise", ["output"] = "true", ["to"] = "replan" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "replan", ["to"] = "revised" });
+    }
+
+    // why: without this edge the run ended in silence a day later and the owner never learned the plan had lapsed.
+    private static void AddTimeout(JsonArray nodes, JsonArray edges)
+    {
+        nodes.Add((JsonNode)new JsonObject
+        {
+            ["id"] = "expired",
+            ["type"] = "notify",
+            ["title"] = "Report the unanswered plan",
+            ["config"] = new JsonObject { ["title"] = "No answer for card {{card.cardId}} v{{card.version}} in one day. Nothing was built. Start a new plan run.", ["body"] = "{{work.summary}}" },
+        });
+        edges.Add((JsonNode)new JsonObject { ["from"] = "decision", ["output"] = "timeout", ["to"] = "expired" });
     }
 }

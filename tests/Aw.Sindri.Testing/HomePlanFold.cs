@@ -26,19 +26,7 @@ public static class HomePlanFold
 
         foreach (var change in plan.Changed.Where(c => rows.ContainsKey(c.Row.Id.Value)))
         {
-            var row = rows[change.Row.Id.Value];
-            rows[row.Id.Value] = row with
-            {
-                Version = change.Row.Version,
-                Title = change.Row.Title,
-                Facts = change.Row.Facts,
-                WaitsOn = change.Row.WaitsOn,
-                Links = change.Row.Links,
-                Actions = change.Row.Actions,
-                Source = change.Row.Source,
-                Decision = change.Row.Decision ?? row.Decision,
-                Repo = row.Repo ?? change.Row.Repo,
-            };
+            rows[change.Row.Id.Value] = Change(rows[change.Row.Id.Value], change.Row);
         }
 
         foreach (var done in plan.Settled.Where(d => rows.ContainsKey(d.Id.Value)))
@@ -53,4 +41,17 @@ public static class HomePlanFold
 
         return [.. rows.Values.OrderBy(static r => r.Id.Value, StringComparer.Ordinal)];
     }
+
+    private static HomeRow Change(HomeRow row, HomeRow change) => row with
+    {
+        Version = change.Version,
+        Title = change.Title,
+        Facts = change.Facts,
+        WaitsOn = change.WaitsOn,
+        Links = change.Links,
+        Actions = change.Actions,
+        Source = change.Source,
+        Decision = change.Decision ?? row.Decision,
+        Repo = row.Repo ?? change.Repo,
+    };
 }

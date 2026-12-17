@@ -159,7 +159,7 @@ internal sealed partial class AgentsPageViewModel
             return true;
         }
 
-        var haystack = string.Join('\n', SessionRowViewModel.TitleOf(row), row.Repo, row.Worktree, row.Lane?.Team, row.Lane?.Lane);
+        var haystack = string.Join('\n', SessionPresentation.Title(row), row.Repo, row.Worktree, row.Lane?.Team, row.Lane?.Lane);
         return SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => haystack.Contains(w, StringComparison.OrdinalIgnoreCase));
     }
 

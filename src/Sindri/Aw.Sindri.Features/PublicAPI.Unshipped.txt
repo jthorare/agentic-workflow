@@ -3007,19 +3007,22 @@ Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.Deconstruct(out string
 Aw.Sindri.Features.ContextCalls.GetContextWholeMapRequest.GetContextWholeMapRequest(string? Detail = null, System.Collections.Generic.IReadOnlyList<string!>? Locate = null, bool Draft = false, string? MapVersion = null, string? Repo = null, string? Area = null, string? Concept = null) -> void
 Aw.Sindri.Features.Scrub.ScrubMode
 Aw.Sindri.Features.Scrub.ScrubMode.InstallPreCommit = 2 -> Aw.Sindri.Features.Scrub.ScrubMode
+Aw.Sindri.Features.Scrub.ScrubMode.Pushed = 3 -> Aw.Sindri.Features.Scrub.ScrubMode
 Aw.Sindri.Features.Scrub.ScrubMode.Staged = 1 -> Aw.Sindri.Features.Scrub.ScrubMode
 Aw.Sindri.Features.Scrub.ScrubMode.Stdin = 0 -> Aw.Sindri.Features.Scrub.ScrubMode
 Aw.Sindri.Features.Scrub.ScrubRequest
 Aw.Sindri.Features.Scrub.ScrubRequest.<Clone>$() -> Aw.Sindri.Features.Scrub.ScrubRequest!
 Aw.Sindri.Features.Scrub.ScrubRequest.Bin.get -> string?
 Aw.Sindri.Features.Scrub.ScrubRequest.Bin.init -> void
-Aw.Sindri.Features.Scrub.ScrubRequest.Deconstruct(out Aw.Sindri.Features.Scrub.ScrubMode Mode, out string! Text, out string? Repo, out string? Bin) -> void
+Aw.Sindri.Features.Scrub.ScrubRequest.Deconstruct(out Aw.Sindri.Features.Scrub.ScrubMode Mode, out string! Text, out string? Repo, out string? Bin, out System.Collections.Generic.IReadOnlyList<string!>? Pushed) -> void
 Aw.Sindri.Features.Scrub.ScrubRequest.Equals(Aw.Sindri.Features.Scrub.ScrubRequest? other) -> bool
 Aw.Sindri.Features.Scrub.ScrubRequest.Mode.get -> Aw.Sindri.Features.Scrub.ScrubMode
 Aw.Sindri.Features.Scrub.ScrubRequest.Mode.init -> void
+Aw.Sindri.Features.Scrub.ScrubRequest.Pushed.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.Scrub.ScrubRequest.Pushed.init -> void
 Aw.Sindri.Features.Scrub.ScrubRequest.Repo.get -> string?
 Aw.Sindri.Features.Scrub.ScrubRequest.Repo.init -> void
-Aw.Sindri.Features.Scrub.ScrubRequest.ScrubRequest(Aw.Sindri.Features.Scrub.ScrubMode Mode, string! Text = "", string? Repo = null, string? Bin = null) -> void
+Aw.Sindri.Features.Scrub.ScrubRequest.ScrubRequest(Aw.Sindri.Features.Scrub.ScrubMode Mode, string! Text = "", string? Repo = null, string? Bin = null, System.Collections.Generic.IReadOnlyList<string!>? Pushed = null) -> void
 Aw.Sindri.Features.Scrub.ScrubRequest.Text.get -> string!
 Aw.Sindri.Features.Scrub.ScrubRequest.Text.init -> void
 Aw.Sindri.Features.Scrub.ScrubResponse
@@ -3854,17 +3857,19 @@ Aw.Sindri.Features.GetProject.GetProjectResponse
 Aw.Sindri.Features.GetProject.GetProjectResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.GetProject.GetProjectResponse.AsOf.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.<Clone>$() -> Aw.Sindri.Features.GetProject.GetProjectResponse!
-Aw.Sindri.Features.GetProject.GetProjectResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out string? Viewer, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, out Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, out bool Hidden) -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.Deconstruct(out Aw.Sindri.Core.Views.AsOf! AsOf, out string? Viewer, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, out Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, out bool Hidden, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>! Updates) -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Equals(Aw.Sindri.Features.GetProject.GetProjectResponse? other) -> bool
 Aw.Sindri.Features.GetProject.GetProjectResponse.Freshness.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>!
 Aw.Sindri.Features.GetProject.GetProjectResponse.Freshness.init -> void
-Aw.Sindri.Features.GetProject.GetProjectResponse.GetProjectResponse(Aw.Sindri.Core.Views.AsOf! AsOf, string? Viewer, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, bool Hidden) -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.GetProjectResponse(Aw.Sindri.Core.Views.AsOf! AsOf, string? Viewer, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow!>! Freshness, Aw.Sindri.Core.Projects.Cards.ProjectCard! Project, bool Hidden, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>! Updates) -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Hidden.get -> bool
 Aw.Sindri.Features.GetProject.GetProjectResponse.Hidden.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Project.get -> Aw.Sindri.Core.Projects.Cards.ProjectCard!
 Aw.Sindri.Features.GetProject.GetProjectResponse.Project.init -> void
 Aw.Sindri.Features.GetProject.GetProjectResponse.Viewer.get -> string?
 Aw.Sindri.Features.GetProject.GetProjectResponse.Viewer.init -> void
+Aw.Sindri.Features.GetProject.GetProjectResponse.Updates.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!
+Aw.Sindri.Features.GetProject.GetProjectResponse.Updates.init -> void
 Aw.Sindri.Features.ListProjects.ListProjectsRequest
 Aw.Sindri.Features.ListProjects.ListProjectsRequest.All.get -> bool
 Aw.Sindri.Features.ListProjects.ListProjectsRequest.All.init -> void
@@ -6364,3 +6369,5 @@ Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.get -> Aw.Sindri.Core.Home.Ho
 Aw.Sindri.Features.ListHome.ListHomeRequest.Filter.init -> void
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSourceHealth!>!
 Aw.Sindri.Features.ListHome.ListHomeResponse.Sources.init -> void
+Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.get -> Aw.Sindri.Core.Health.SelfHealDraftsStatus?
+Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.init -> void
