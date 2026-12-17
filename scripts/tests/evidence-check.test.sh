@@ -180,6 +180,37 @@ bash "$SEL" check --head "$HEAD" > /dev/null 2>&1; expect "check without --dir i
 bash "$SEL" check --dir "$T/good" --head "$HEAD" --require-suite > /dev/null 2>&1
 expect "an empty --require-suite is usage" "$?" "2"
 
+# Stacked PRs: stamp records the merge base with the PR's own base branch, the base /review computes (prepare-diff.sh),
+# so a pack made on a branch stacked on another branch checks ok, and one made against the default branch holds.
+S="$T/stack" && mkdir -p "$S" && git -C "$S" init -q -b main
+sg() { git -C "$S" -c user.name=t -c user.email=t@example.invalid "$@"; }
+printf '1\n' > "$S/f" && sg add f && sg commit -q -m m1
+sg checkout -q -b featA && printf 'a\n' > "$S/a" && sg add a && sg commit -q -m a1
+sg checkout -q -b featB && printf 'b\n' > "$S/b" && sg add b && sg commit -q -m b1
+sg checkout -q main && printf '2\n' >> "$S/f" && sg commit -q -am m2 && sg checkout -q featB
+sg update-ref refs/remotes/origin/HEAD main && sg update-ref refs/remotes/origin/featA featA
+GB="$T/stack-bin" && mkdir -p "$GB"
+cat > "$GB/gh" <<'SH'
+#!/bin/bash
+# gh pr view: the base branch name when asked for baseRefName, else the PR number.
+case "$*" in *baseRefName*) printf 'featA\n' ;; *) printf '12\n' ;; esac
+SH
+chmod +x "$GB/gh"
+stamped="$(PATH="$GB:$PATH" bash "$SEL" stamp --cwd "$S")"
+want_base="$(git -C "$S" merge-base origin/featA HEAD)"
+main_base="$(git -C "$S" merge-base origin/HEAD HEAD)"
+expect "stamp records the merge base with the PR's base branch" "$(printf '%s' "$stamped" | jq -r .base)" "$want_base"
+sh_head="$(git -C "$S" rev-parse HEAD)"
+d="$T/stacked" && mkdir -p "$d" && printf 'png' > "$d/01-orders-desktop.png"
+printf '%s' "$good" | jq --argjson st "$stamped" '.head = $st.head | .base = $st.base | .regression = []' > "$d/pack.json"
+expect "a stacked pack checks ok against review's base" \
+  "$(bash "$SEL" check --dir "$d" --head "$sh_head" --base "$want_base" | sed -n 's/^state=//p')" "ok"
+printf '%s' "$good" | jq --arg h "$sh_head" --arg b "$main_base" '.head = $h | .base = $b | .regression = []' > "$d/pack.json"
+expect "a pack made against the default branch holds for a stacked PR" \
+  "$(bash "$SEL" check --dir "$d" --head "$sh_head" --base "$want_base" | sed -n 's/^reasons=//p')" "stale-base"
+grep -q 'merge-base origin/HEAD HEAD' "$ROOT/skills/verify-web/SKILL.md" && bad "verify-web still computes the base itself" ||
+  ok "verify-web takes the base from stamp"
+
 # The consumers run check after pick, and verify-web records what check reads.
 grep -q 'evidence-select.sh" check' "$ROOT/skills/review/SKILL.md" && ok "review runs check" || bad "review does not run check"
 grep -q '"preconditions"' "$ROOT/skills/_shared/evidence-pack.md" && ok "evidence-pack.md documents preconditions" ||
