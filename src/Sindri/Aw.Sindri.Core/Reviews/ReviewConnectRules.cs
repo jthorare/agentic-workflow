@@ -6,11 +6,11 @@ namespace Aw.Sindri.Core.Reviews;
 /// <summary>When the Reviews list shows its one connect action (#2499): no GitHub connection to read with (and no profile token, or one GitHub refused), or a connection GitHub refused or that needs sign-in again.</summary>
 public static class ReviewConnectRules
 {
-    private static readonly HashSet<string> _signInCodes = new(StringComparer.Ordinal) { "AW-CONNECTORS-006", "AW-CONNECTORS-007", "SND-REVIEW-009" };
+    private static readonly HashSet<string> _signInCodes = new(StringComparer.Ordinal) { "AW-CONNECTORS-002", "AW-CONNECTORS-007", "SND-REVIEW-009" };
 
     /// <summary>Whether a GitHub source's last code means the credential was refused or must be signed in again.</summary>
     /// <param name="code">The source's last error code, or null.</param>
-    /// <returns>True for AW-CONNECTORS-006, AW-CONNECTORS-007 and SND-REVIEW-009.</returns>
+    /// <returns>True for AW-CONNECTORS-002 (token rejected, 401), AW-CONNECTORS-007 (token may not read, 403) and SND-REVIEW-009.</returns>
     public static bool IsSignInCode(string? code) => _signInCodes.Contains(code ?? string.Empty);
 
     /// <summary>Whether the profile's 'context.sources.github.token' is set: the feed can then read without a connection, so a missing connection is no reason to ask for one.</summary>

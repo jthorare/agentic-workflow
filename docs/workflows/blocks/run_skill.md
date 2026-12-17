@@ -25,6 +25,8 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 
 **Pushes.** A session gets the GitHub hosts and the push credential only for a block with `pushes: true` and the owner's approval of that push. That approval is not built yet, so no `run_skill` session pushes today.
 
+**Token budget.** The session's tokens count toward the run's token budget, as a `run_agent` session's do. A `run_skill` node that would start once the run has used its budget fails with `SND-GRAPH-135` and starts no session ([token budget](../spec.md#token-budget)).
+
 **Test runs.** `sindri wf test` starts no session unless `--with-agents`: the node hands on `(test) <output>` for each block output, takes `out` and the success outcome, and says `would have: run skill <id> in <repo> with <inputs>`.
 
 **Checking.** `sindri wf validate <file> --skills <dir>` checks `run_skill` nodes against that skills folder; without `--skills` the folder is `AW_SINDRI_SKILLS_DIR` or the toolkit's `skills/`.

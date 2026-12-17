@@ -84,8 +84,10 @@ Optional fields, present only when their writer had a reason:
 | `addressed_at`, `addressed_by` | The time, and the module whose implementer did the work | `addressReview` | No skill |
 | `fix_commit` | The sha of the fix. `null` for an answer, and under `AW_GIT_MODE=readonly` | `addressReview` | `addressReview` (the reply on a still-open thread whose finding has a fix) |
 | `outcome` | The result of an addressed item: `fixed`, `answered` or `rejected` | `addressReview` | No skill |
+| `reply_body` | The reply text of an `answered` or `rejected` item | `addressReview` | `addressReview` (posts it when `replied_at` is unset) |
+| `replied_at` | The time the reply went out on GitHub. A `readonly` run never writes it, and neither does a failed reply call. A missing value means the reply may not be on GitHub | `addressReview` | `addressReview` (an `answered` or `rejected` thread is `resolve_only` only with this field) |
 | `rejected_reason` | Why a rejected finding was wrong | `addressReview` | No skill |
-| `unresolved_reason` | Why an item is still open. The item keeps `addressed: false` | `addressReview` | No skill |
+| `unresolved_reason` | Why an item is still open. The item keeps `addressed: false`, except after a failed reply call: then it keeps `addressed: true` and its thread stays open for the next run's reply | `addressReview` | No skill |
 
 ## Rules for readers
 
@@ -115,7 +117,8 @@ A GitHub thread that matches a local finding by `thread_id` or `posted_comment_i
 ## What a `review` re-run keeps
 
 `review` writes the file in full on every run. These fields of an old finding survive: `addressed`,
-`posted_comment_id`, `thread_id`, `fix_commit` and `outcome`. A new finding with an old `id` replaces the text, the severity and the `line`.
+`posted_comment_id`, `thread_id`, `fix_commit`, `outcome`, `rejected_reason`, `reply_body` and `replied_at`. Without the
+last three, a rejection that only got printed would be replied to as ``Not changed:`` with no reason. A new finding with an old `id` replaces the text, the severity and the `line`.
 
 - Diff unchanged: every old finding stays as it is.
 - New commits: every old finding stays.

@@ -241,6 +241,32 @@ public sealed class GetReviewPageServiceTests : IDisposable
         Assert.Null(page.Offline);
     }
 
+    [Fact]
+    public async Task A_page_read_of_a_project_with_no_checks_stores_no_required_count_so_the_list_keeps_No_required_checks()
+    {
+        await Approve();
+
+        _ = (await Read()).Value;
+
+        var summary = (await _summaries.Read(new ReviewPullRef("acme", "api", 2071), Head, Token)).Value;
+        Assert.NotNull(summary);
+        Assert.Null(summary.RequiredOpen);
+    }
+
+    [Fact]
+    public async Task A_page_read_whose_files_read_fails_keeps_the_stored_required_count()
+    {
+        var pull = new ReviewPullRef("acme", "api", 2071);
+        _ = await _summaries.Write(pull, new ReviewSummary(Head, ReviewCi.Fail, RequiredOpen: 2, _h.Clock.GetUtcNow()), Token);
+        await Approve();
+        _forge.FilesFailure = SindriErrors.ForgeUnavailable.With("github returned 502");
+
+        _ = (await Read()).Value;
+
+        var summary = (await _summaries.Read(pull, Head, Token)).Value;
+        Assert.Equal(2, summary?.RequiredOpen);
+    }
+
     private sealed class Status : IProjectorStatus
     {
         public ViewsStatus Current { get; } = new(1, 1, ProjectedAt: null, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null);

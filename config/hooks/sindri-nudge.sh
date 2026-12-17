@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# aw:sindri-nudge — SessionStart hook. Prints one line when the session's repo is not in the
-# sindri profile ("run: sindri repo onboard"). Silent outside git, when sindri isn't
+# aw:sindri-nudge — SessionStart hook. Prints one line when the session's repo is not onboarded:
+# "run: sindri repo add <path>" when the profile doesn't name it, "run: sindri repo onboard" when it
+# does (the CLI writes the line). Silent outside git, when sindri isn't
 # installed, when there is no profile yet, when the repo is onboarded, and in child sessions
 # (AW_JUDGE_CHILD, AW_SINDRI_CHILD). Fails open: always exits 0, and the CLI is killed after
 # AW_SINDRI_NUDGE_BUDGET_MS (default 4000). The CLI reads the live profile read-only: it never
