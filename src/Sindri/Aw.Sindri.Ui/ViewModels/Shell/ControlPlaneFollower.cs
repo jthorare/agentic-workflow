@@ -27,6 +27,7 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
     private long _epoch;
     private int _pid;
     private bool _again;   // the last refresh found the views behind: read again on the next throttle beat
+    private bool _stalled;   // the last status said the projector is stalled: each ping asks for a re-read, as its own retry sends no event (#5259)
 
     /// <summary>Follows the control plane until cancelled.</summary>
     /// <param name="cancellationToken">Stops following.</param>
@@ -162,7 +163,7 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
 #pragma warning disable CA2025 // all three tasks are awaited together in the finally below, before 'using' disposes stop
         var refresher = RefreshOnSignal(url, dirty, stop);
         var watcher = WatchRecord(stop);
-        var pinger = PingWhileFollowing(url, stop);
+        var pinger = PingWhileFollowing(url, dirty.Writer, stop);
 #pragma warning restore CA2025
         try
         {
@@ -243,7 +244,9 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
     // heard; a failed ping or another process's answer isn't, so 30 s of them reads as stale. Ending the follow stays
     // with the stream, the refresh and the record watch, except for a refusal (Sindri's 403, e.g. SND-AUTH-001 once the
     // token is removed or replaced): a definite answer, so it ends the follow and the next connect says why.
-    private async Task PingWhileFollowing(Uri url, CancellationTokenSource stop)
+    // While the last status said the projector is stalled, each ping also asks for a re-read (#5259): the projector retries by itself
+    // every 30 s and a retry that works sends no event, so the views would otherwise stay as they were until the next one. Not stalled: no extra read.
+    private async Task PingWhileFollowing(Uri url, ChannelWriter<bool> dirty, CancellationTokenSource stop)
     {
         using var beat = new PeriodicTimer(HealthViewModel.PingEvery, clock);
         try
@@ -254,6 +257,10 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
                 if (ping.IsSuccess && ping.Value.Pid == _pid && ping.Value.Epoch == _epoch)
                 {
                     health.Answered();
+                    if (_stalled)
+                    {
+                        _ = dirty.TryWrite(item: true);
+                    }
                 }
                 else if (ping.IsError && ping.Error.Kind == ErrorKind.Forbidden)
                 {

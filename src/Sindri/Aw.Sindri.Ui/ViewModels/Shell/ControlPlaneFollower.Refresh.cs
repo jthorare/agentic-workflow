@@ -12,7 +12,8 @@ internal sealed partial class ControlPlaneFollower
     // what Sindri says (stalled, rebuilding). Should that be behind too, the last data stays and the next beat reads
     // again. A projection that is still
     // catching up (cursor behind the ledger head) or rebuilding is read again too, since no further event need come; a
-    // stalled one won't move by itself, so it waits for an event. A failed status ends the follow. A services read that
+    // stalled one is read again on the next event or the next ping (every 10 s, #5259), because the projector's own retry
+    // sends no event when it works. A failed status ends the follow. A services read that
     // fails for any reason but "no such route" (SND-UI-003, before P2) leaves the banner as Sindri last said it.
     private async Task<Refreshed> Refresh(Uri url, CancellationToken cancellationToken)
     {
@@ -33,6 +34,7 @@ internal sealed partial class ControlPlaneFollower
         health.Show(url, status.Value);
         StartAtHead(status.Value);
         _again = status.Value.Views is { Stalled: false } views && (views.Rebuilding || views.Cursor < views.LedgerHead);
+        _stalled = status.Value.Views is { Stalled: true };
         if (health.Catalog.Controls.Count == 0 && await api.Commands(url, cancellationToken).ConfigureAwait(true) is { IsSuccess: true } catalog)
         {
             health.ShowCatalog(url, catalog.Value);   // the read on connect failed: try again, so Rebuild views shows once Sindri answers
