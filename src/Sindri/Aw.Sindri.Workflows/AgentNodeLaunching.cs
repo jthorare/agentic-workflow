@@ -50,6 +50,12 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return Failed(input, parsed.Error);
         }
 
+        var address = NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex);
+        if (GraphTestWalk.StubAgent(row))
+        {
+            return new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), input.Text, parsed.Value.Timeout, InputCut: input.Cut, TestOutput: GraphTestWalk.AgentOutput(parsed.Value, address.WorkBranch));
+        }
+
         var task = read.Prompt is { } fenced ? parsed.Value with { Prompt = fenced } : parsed.Value;
 
         var placed = await Place(parsed.Value, row, cancellationToken).ConfigureAwait(false);
@@ -58,7 +64,6 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return Failed(input, placed.Error);
         }
 
-        var address = NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex);
         var token = RunAgentWire.TokenOf(read.Spec, node.Node, node.ItemIndex) ?? throw new ApplicationFailureException($"the spec has no node '{node.Node.Value}'", nonRetryable: true);
         var brief = RunAgentBrief.Render(address, token, task);
         var groups = RunAgentLaunches.GroupsFor(parsed.Value, static _ => []);   // why: a connection's host group comes with the connection presets (PR 10); until then only the repo's 'github' applies

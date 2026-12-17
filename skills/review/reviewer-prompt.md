@@ -11,6 +11,7 @@ Read these files yourself. The orchestrator does not paste them.
 | Input | Path |
 |-------|------|
 | Your lens checklist | {lens_files} |
+| Applicable checks and reviewer proof rules | {prevention} |
 | The diff to review | `{patch}` |
 | Changed-line counts | `{diffstat}` |
 | Where each file's section starts in the diff | `{diff_index}` |
