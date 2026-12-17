@@ -368,7 +368,7 @@ public abstract class ViewStoreContract
             ViewColumn.Kind => string.Equals(view, ViewNames.HomeRows, StringComparison.Ordinal) ? "run-failed" : "failure",
             ViewColumn.State => view switch { ViewNames.Requests => "accepted", ViewNames.Items => "running", ViewNames.HomeRows => "done", _ => "decided" },
             ViewColumn.Reason or ViewColumn.Instance => throw new InvalidOperationException("the launches view's columns are pinned by SqliteLaunchViewsTests"),
-            ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable => throw new InvalidOperationException("only the views.db 0018 views index these"),
+            ViewColumn.Board or ViewColumn.HandsOff or ViewColumn.PrimaryPr or ViewColumn.IssueKey or ViewColumn.ProjectId or ViewColumn.Reclaimable or ViewColumn.Card or ViewColumn.Target => throw new InvalidOperationException("only the views.db 0018 and 0019 views index these"),
             _ => throw new ArgumentOutOfRangeException(nameof(column), column, "not a view column"),
         };
         var found = view switch
@@ -462,20 +462,7 @@ public abstract class ViewStoreContract
             ];
             foreach (var (view, key, row) in rows)
             {
-                var put = row switch
-                {
-                    RequestRow r => await target.Put(view, key, r, cancellationToken).ConfigureAwait(false),
-                    HumanDecisionRow d => await target.Put(view, key, d, cancellationToken).ConfigureAwait(false),
-                    NeedsYouRowRecord n => await target.Put(view, key, n, cancellationToken).ConfigureAwait(false),
-                    ItemRow i => await target.Put(view, key, i, cancellationToken).ConfigureAwait(false),
-                    HomeRow h => await target.Put(view, key, h, cancellationToken).ConfigureAwait(false),
-                    HomeEdge e => await target.Put(view, key, e, cancellationToken).ConfigureAwait(false),
-                    BoardCardRow c => await target.Put(view, key, c, cancellationToken).ConfigureAwait(false),
-                    SessionLinkRow l => await target.Put(view, key, l, cancellationToken).ConfigureAwait(false),
-                    WorktreeRow w => await target.Put(view, key, w, cancellationToken).ConfigureAwait(false),
-                    BoardCardHistoryRow b => await target.Put(view, key, b, cancellationToken).ConfigureAwait(false),
-                    _ => throw new InvalidOperationException("not a row of these views"),
-                };
+                var put = await PutRow(target, view, key, row, cancellationToken).ConfigureAwait(false);
                 if (put.IsError)
                 {
                     return put.Error;
@@ -484,6 +471,21 @@ public abstract class ViewStoreContract
 
             return Kernel.Unit.Value;
         }
+
+        private static async ValueTask<Kernel.Result<Kernel.Unit>> PutRow(IViewRows target, string view, string key, object row, CancellationToken cancellationToken) => row switch
+        {
+            RequestRow r => await target.Put(view, key, r, cancellationToken).ConfigureAwait(false),
+            HumanDecisionRow d => await target.Put(view, key, d, cancellationToken).ConfigureAwait(false),
+            NeedsYouRowRecord n => await target.Put(view, key, n, cancellationToken).ConfigureAwait(false),
+            ItemRow i => await target.Put(view, key, i, cancellationToken).ConfigureAwait(false),
+            HomeRow h => await target.Put(view, key, h, cancellationToken).ConfigureAwait(false),
+            HomeEdge e => await target.Put(view, key, e, cancellationToken).ConfigureAwait(false),
+            BoardCardRow c => await target.Put(view, key, c, cancellationToken).ConfigureAwait(false),
+            SessionLinkRow l => await target.Put(view, key, l, cancellationToken).ConfigureAwait(false),
+            WorktreeRow w => await target.Put(view, key, w, cancellationToken).ConfigureAwait(false),
+            BoardCardHistoryRow b => await target.Put(view, key, b, cancellationToken).ConfigureAwait(false),
+            _ => throw new InvalidOperationException("not a row of these views"),
+        };
     }
 
     private sealed class PutDecisions(Dictionary<string, HumanDecisionRow> rows) : IProjection

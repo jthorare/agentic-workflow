@@ -54,7 +54,7 @@ public abstract class BoardCardFoldContract
         Assert.Equal(before, await Snapshot(reader, card));
         var row = (await reader.Get<BoardCardRow>(ViewNames.BoardCards, card.Value, Token)).Value!;
         var history = (await reader.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Value, Token)).Value;
-        Assert.Equal((Pr2, "In Progress", 5L, source.Id), (row.PrimaryPr, row.Column, row.Version, row.Source?.Id));
+        Assert.Equal((Pr2, "In Progress", 5L, source.Identity), (row.PrimaryPr, row.Column, row.Version, row.Source?.Identity));
         Assert.Equal([2L, 3L, 4L, 5L, 6L, 7L, 8L], history.Select(static l => l.Sequence));   // keyed '<card>/<sequence:D19>', so they read in order
         Assert.Equal([Pr1, "r1", Pr2], BoardCardDetail.Of(row, history).Links.Select(static l => l.Reference));
         var holders = (await reader.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, "pr:" + Pr2, Token)).Value;

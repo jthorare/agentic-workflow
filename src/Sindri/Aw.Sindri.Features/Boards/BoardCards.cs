@@ -120,7 +120,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
     private async ValueTask<Result<BoardCardWritten?>> Add(BoardCardUpsert upsert, BoardCardId id, BoardRow board, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var wanted = upsert.Column?.Trim();
-        var column = wanted is null ? board.Columns.FirstOrDefault() : board.Columns.FirstOrDefault(c => string.Equals(c, wanted, StringComparison.OrdinalIgnoreCase));
+        var column = board.Columns.FirstOrDefault(c => wanted is null || string.Equals(c, wanted, StringComparison.OrdinalIgnoreCase));
         if (column is null)
         {
             return SindriErrors.InvalidInput.With($"the board {board.Id.Value} has no column '{SafeText.Line(SafeText.Escape(wanted ?? string.Empty), 80)}' (its columns: {string.Join(", ", board.Columns)})");

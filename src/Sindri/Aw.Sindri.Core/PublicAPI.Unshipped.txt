@@ -27244,14 +27244,14 @@ static Aw.Sindri.Core.Boards.BoardCardReopening.operator !=(Aw.Sindri.Core.Board
 static Aw.Sindri.Core.Boards.BoardCardReopening.operator ==(Aw.Sindri.Core.Boards.BoardCardReopening? left, Aw.Sindri.Core.Boards.BoardCardReopening? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardSource
 Aw.Sindri.Core.Boards.BoardCardSource.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardSource!
-Aw.Sindri.Core.Boards.BoardCardSource.BoardCardSource(string! Kind, string! Id, string? Workspace = null) -> void
+Aw.Sindri.Core.Boards.BoardCardSource.BoardCardSource(string! Kind, string! Identity, string? Workspace = null) -> void
 Aw.Sindri.Core.Boards.BoardCardSource.Kind.get -> string!
 Aw.Sindri.Core.Boards.BoardCardSource.Kind.init -> void
-Aw.Sindri.Core.Boards.BoardCardSource.Id.get -> string!
-Aw.Sindri.Core.Boards.BoardCardSource.Id.init -> void
+Aw.Sindri.Core.Boards.BoardCardSource.Identity.get -> string!
+Aw.Sindri.Core.Boards.BoardCardSource.Identity.init -> void
 Aw.Sindri.Core.Boards.BoardCardSource.Workspace.get -> string?
 Aw.Sindri.Core.Boards.BoardCardSource.Workspace.init -> void
-Aw.Sindri.Core.Boards.BoardCardSource.Deconstruct(out string! Kind, out string! Id, out string? Workspace) -> void
+Aw.Sindri.Core.Boards.BoardCardSource.Deconstruct(out string! Kind, out string! Identity, out string? Workspace) -> void
 Aw.Sindri.Core.Boards.BoardCardSource.Equals(Aw.Sindri.Core.Boards.BoardCardSource? other) -> bool
 override Aw.Sindri.Core.Boards.BoardCardSource.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardCardSource.GetHashCode() -> int

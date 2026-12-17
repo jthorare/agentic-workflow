@@ -32,7 +32,7 @@ public static class BoardCardTarget
     /// <summary>The target of a PR the card is bound to.</summary>
     /// <param name="pr">The PR, 'owner/name#42'.</param>
     /// <returns>Its target; a name that is not a PR name is kept as written.</returns>
-    public static string OfPr(string pr) => Of(BoardCardLinkKind.Pr, pr) ?? "pr:" + pr;
+    public static string OfPr(string pr) => Of(BoardCardLinkKind.Pr, pr) ?? ("pr:" + pr);
 
     /// <summary>The reference inside <paramref name="target"/>.</summary>
     /// <param name="target">A target.</param>

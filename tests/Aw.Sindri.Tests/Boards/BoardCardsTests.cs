@@ -74,7 +74,7 @@ public sealed class BoardCardsTests
         Assert.Equal((card, true, false), (moved.Card.Id, moved.Changed, same.Changed));
         Assert.Equal(card, Assert.Single(await h.AllCards()).Id);
         Assert.Equal(("PLAT-7", "Login times out on SSO", "In Review", true, Pr1, 4L), (detail.Card.IssueKey, detail.Card.Title, detail.Card.Column, detail.Card.HandsOff, detail.Card.PrimaryPr, detail.Card.Version));
-        Assert.Equal(BoardCardsHarness.Issue, detail.Card.Source?.Id);
+        Assert.Equal(BoardCardsHarness.Issue, detail.Card.Source?.Identity);
         Assert.Equal(("pr", Pr1, true), (Assert.Single(detail.Links).Kind, detail.Links[0].Reference, detail.Links[0].Primary));
         Assert.Equal(1, h.Count(EventTypes.BoardCardUpdated));
     }

@@ -32,7 +32,7 @@ public sealed class BoardCardSlicesTests
         Assert.True(first.IsSuccess, first.IsError ? first.Error.ToString() : null);
         Assert.Equal((true, false, first.Value.Card.Id), (first.Value.Changed, retry.Value.Changed, retry.Value.Card.Id));
         Assert.NotEqual(first.Value.Card.Id, other.Value.Card.Id);
-        Assert.Equal((BoardCardSource.Local, BoardCardIds.Local("tidy-logs").Id), (first.Value.Card.Source?.Kind, first.Value.Card.Source?.Id));
+        Assert.Equal((BoardCardSource.Local, BoardCardIds.Local("tidy-logs").Identity), (first.Value.Card.Source?.Kind, first.Value.Card.Source?.Identity));
         Assert.Null(first.Value.Card.IssueKey);
         Assert.Equal(2, (await h.AllCards()).Count);
         Assert.True(first.Value.Accepted.Sequence > 0);
@@ -65,7 +65,7 @@ public sealed class BoardCardSlicesTests
 
         Assert.All(new[] { byKey, both, badBoard }, static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
         Assert.Contains("not by its key", byKey.Error.Message, StringComparison.Ordinal);
-        Assert.Equal((BoardCardsHarness.Issue, "acme", "AW-12"), (byId.Value.Card.Source?.Id, byId.Value.Card.Source?.Workspace, byId.Value.Card.IssueKey));
+        Assert.Equal((BoardCardsHarness.Issue, "acme", "AW-12"), (byId.Value.Card.Source?.Identity, byId.Value.Card.Source?.Workspace, byId.Value.Card.IssueKey));
     }
 
     [Fact, Trait("Lane", "unit")]
