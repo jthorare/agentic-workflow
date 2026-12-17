@@ -5,18 +5,68 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Home;
+using Aw.Sindri.Ui.Views.Controls;
+using Aw.Sindri.Ui.Views.Controls.Rows;
 
 namespace Aw.Sindri.Ui.Views.Home;
 
-/// <summary>Home as rows (home spec §7.1, U1): a click on a tab selects its split, and the tab keeps keyboard focus when the tabs are drawn again.</summary>
+/// <summary>Home as rows (home spec §7.1, U1): a click on a tab selects its split, and the tab keeps keyboard focus when the tabs are drawn again. `/` focuses the first filter, J or K the first row, and Esc in the list clears the filters.</summary>
 #pragma warning disable MA0182 // why: ShellWindow.axaml places it, which the analyzer cannot see
 [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All)]
 internal sealed partial class HomeRowsPage : UserControl
 {
+    private HomeRowsViewModel? _followed;
+
     public HomeRowsPage()
     {
         InitializeComponent();
+        HomeRowList.BackRequested += OnBack;
     }
+
+    /// <inheritdoc />
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_followed is { } old)
+        {
+            old.FiltersFocusRequested -= OnFiltersFocus;
+            old.RowsFocusRequested -= OnRowsFocus;
+            old.Clearing -= OnClearing;
+        }
+
+        _followed = DataContext as HomeRowsViewModel;
+        if (_followed is { } home)
+        {
+            home.FiltersFocusRequested += OnFiltersFocus;
+            home.RowsFocusRequested += OnRowsFocus;
+            home.Clearing += OnClearing;
+        }
+    }
+
+    private void OnFiltersFocus(object? sender, EventArgs e) => _ = FirstFilter()?.Focus(NavigationMethod.Tab);
+
+    // The first row under the first head, or the list itself when it has none, so Esc still reaches it.
+    private void OnRowsFocus(object? sender, EventArgs e)
+    {
+        if (HomeRowList.IsRowIndex(1))
+        {
+            RowKeys.FocusRow(HomeRowList, 1);
+        }
+        else
+        {
+            _ = HomeRowList.Focus(NavigationMethod.Directional);
+        }
+    }
+
+    // Clear filters hides itself: focus on it goes to the first filter, not to nothing.
+    private void OnClearing(object? sender, EventArgs e) => FocusHandOff.Before(HomeClearFilters, FirstFilter() ?? (Control)HomeRowList);
+
+    // Esc on a row, or in the empty list.
+    private void OnBack(object? sender, RowRequestEventArgs e) => _ = _followed?.ClearFilters();
+
+    private void OnClearFilters(object? sender, RoutedEventArgs e) => _ = _followed?.ClearFilters();
+
+    private ComboBox? FirstFilter() => HomeFilters.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(static c => c.IsEffectivelyVisible);
 
     // A selected split replaces the tabs (their counts and the selected one are new values), so the button that was clicked is gone: focus goes to
     // the new button of the same split once it is built.

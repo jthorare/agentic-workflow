@@ -67,4 +67,25 @@ internal sealed partial class ShellViewModel
 
         HomeRows.Show(pages, _clock.GetLocalNow());
         ShowHomeCounts();
-    }}
+    }
+    // While Home shows as rows its keys are the page's own: / focuses the filters and J or K enters the list. A, X, Y and Enter outside the list do
+    // nothing, so a row selected on the hidden panels is never approved or opened unseen.
+    private bool HomeRowsKeyPressed(string key, bool inSheet)
+    {
+        if (inSheet || !IsHomeRowsShown)
+        {
+            return false;
+        }
+
+        switch (key)
+        {
+            case "/":
+                return HomeRows.FocusFilters();
+            case "J" or "K":
+                HomeRows.FocusRows();
+                return true;
+            default:
+                return key is "A" or "X" or "Y" or "Enter";
+        }
+    }
+}

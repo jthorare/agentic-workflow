@@ -1,12 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hvm="using:Aw.Sindri.Ui.ViewModels.Home"
+             xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:rows="using:Aw.Sindri.Ui.Views.Controls.Rows"
              x:Class="Aw.Sindri.Ui.Views.Home.HomeRowsPage"
              x:DataType="hvm:HomeRowsViewModel">
   <!-- Home as rows (home spec §7.1, U1; #3733 frames): one 48 px header with the title and the five tabs as pills with their open counts (the Projects page's
        header), then the selected tab's rows in the API's ranked order, grouped Needs you and Moving. A tab with no rows keeps the Needs you head with its 0
-       and shows its one plain line under it (§7.3). The list scrolls itself. Tokens only. -->
+       and shows its one plain line under it (§7.3). The list scrolls itself. Between the header and the list (issue 5250): a 40 px bar with the repo, project and
+       urgency filters, how many rows they let through and Clear filters, shown while a filter is offered; and one quiet line that names the sources Sindri could not
+       read, shown while there is one. Tokens only. -->
   <UserControl.Styles>
     <!-- The tabs: one segmented control; the tab shown sits on Surface3 with its word in ink. A pill is 24 px: the 18 px caption line and 3 px above and below
          (#3733 frame); the word (weight 500) and its count share that line, so they share a baseline. -->
@@ -28,7 +31,7 @@
     </Style>
     <Style Selector="ToggleButton.home-tab:checked TextBlock.tab-word"><Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" /></Style>
   </UserControl.Styles>
-  <Grid x:Name="HomeRows" RowDefinitions="48,*" Background="{DynamicResource Brush.Canvas}">
+  <Grid x:Name="HomeRows" RowDefinitions="48,Auto,Auto,*" Background="{DynamicResource Brush.Canvas}">
     <Border x:Name="HomeRowsHeader" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}" Padding="{StaticResource Row.Inset.Thickness}">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock x:Name="HomeRowsTitle" Classes="section-title" Text="{x:Static hvm:HomeRowsViewModel.Title}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.Title}" />
@@ -52,9 +55,42 @@
       </StackPanel>
     </Border>
 
-    <rows:RowList x:Name="HomeRowList" Grid.Row="1" ItemsSource="{Binding Groups}" Columns="{x:Static hvm:HomeRowsViewModel.Columns}" />
+    <Border x:Name="HomeFilterBar" Grid.Row="1" Height="40" IsVisible="{Binding HasFilters}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}"
+            Padding="{StaticResource Row.Inset.Thickness}" AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.FiltersName}" AutomationProperties.AccessibilityView="Control"
+            AutomationProperties.ControlTypeOverride="Group">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- The gap is each drop-down's own margin, so one that is not offered leaves none. -->
+        <ItemsControl x:Name="HomeFilters" ItemsSource="{Binding Filters}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="hvm:HomeRowFilter">
+              <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay}" IsVisible="{Binding IsOffered}" MinWidth="110" MaxWidth="240" Height="28" Margin="0,0,8,0"
+                        AutomationProperties.Name="{Binding Name}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="hvm:HomeFilterChoice"><TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="HomeShownLine" Classes="caption subtle" Margin="4,0,12,0" VerticalAlignment="Center" Text="{Binding ShownLine}"
+                   IsVisible="{Binding ShownLine, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding ShownLine}" />
+        <Button x:Name="HomeClearFilters" Content="{x:Static hvm:HomeRowsViewModel.ClearFiltersText}" IsVisible="{Binding IsFiltered}" Click="OnClearFilters" VerticalAlignment="Center"
+                AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.ClearFiltersText}" />
+      </StackPanel>
+    </Border>
+
+    <!-- On the rows' edges: the glyph in their glyph column, the words on their text edge. It wraps rather than cut a source's name. -->
+    <Grid x:Name="HomeSourceLine" Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="24,8,24,0" IsVisible="{Binding SourceLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <icons:StateIcon Glyph="Stale" VerticalAlignment="Top" />
+      <TextBlock x:Name="HomeSourceText" Grid.Column="1" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding SourceLine}" AutomationProperties.Name="{Binding SourceLine}" />
+    </Grid>
+
+    <rows:RowList x:Name="HomeRowList" Grid.Row="3" ItemsSource="{Binding Groups}" Columns="{x:Static hvm:HomeRowsViewModel.Columns}" />
     <!-- The empty tab's line: where the first row would be (8 px list padding, the 28 px Needs you head, then centred in a 32 px row), on the rows' text edge (inset 24 + glyph 16 + gap 12 = 52), in body ink. -->
-    <TextBlock x:Name="HomeEmptyLine" Grid.Row="1" Classes="body" Margin="52,42,24,0" VerticalAlignment="Top" Text="{Binding EmptyLine}"
+    <TextBlock x:Name="HomeEmptyLine" Grid.Row="3" Classes="body" Margin="52,42,24,0" VerticalAlignment="Top" Text="{Binding EmptyLine}"
                IsVisible="{Binding EmptyLine, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding EmptyLine}" />
   </Grid>
 </UserControl>
