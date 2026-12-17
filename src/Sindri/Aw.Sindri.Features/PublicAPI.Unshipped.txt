@@ -6373,9 +6373,11 @@ Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.get -> Aw.Sindri.Core.He
 Aw.Sindri.Features.GetStatus.GetStatusResponse.SelfHeal.init -> void
 Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest
 Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.<Clone>$() -> Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest!
-Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Deconstruct(out string! Link) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Deconstruct(out string! Link, out Aw.Sindri.Core.Reviews.Recheck.RecheckGuard? Guard) -> void
 Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Equals(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? other) -> bool
-Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.GetReviewReadinessRequest(string! Link) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.GetReviewReadinessRequest(string! Link, Aw.Sindri.Core.Reviews.Recheck.RecheckGuard? Guard = null) -> void
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Guard.get -> Aw.Sindri.Core.Reviews.Recheck.RecheckGuard?
+Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Guard.init -> void
 Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Link.get -> string!
 Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.Link.init -> void
 Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse
@@ -6397,3 +6399,5 @@ static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator 
 static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessRequest? right) -> bool
 static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator !=(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
 static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
+Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions
+static Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions.AddSindriRecheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

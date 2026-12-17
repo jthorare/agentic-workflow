@@ -278,6 +278,7 @@ public static partial class SindriErrors
         SkillResultUnreadable, SkillResultWrongSkill, SkillVerdictUnmapped, SkillOutputInvalid, SkillRequirementMissing, SkillPrInputInvalid, SkillAgentCopyDiffers, SkillPrFetchFailed,
         ReviewInvalid, ReviewProjectUnknown, ReviewCommandCheck, ReviewNotSynced, ReviewFixNotPosted, ReviewRepoUnsynced, ReviewNoLogin, ReviewNoConnection, ReviewSignInAgain, ReviewPrNotFound, ReviewOfflineUncached,
         ReadyPolicyInvalid, ReadyProofUnavailable, ReadyReceiptsUnavailable, ReadyRecordFailed, ReadyProofNotRead,
+        RecheckStale, RecheckTargetMoved, RecheckCardChanged, RecheckSlotRace, RecheckUnavailable, RecheckSlotUnreadable,
         LibraryDocNotFound, LinearTeamNotPicked, LinearNothingStored, LinearNoWriteKey, LinearBadValue, LinearNoAnswer, LinearWriteKeySameAsRead, LinearNoKeychain,
         ConnectionNotFound, ConnectionNeedsSignIn, ConnectionSignInTimeout, ConnectionStateMismatch, ConnectionRefreshFailed, ConnectionSecretUnavailable, ConnectionNeedsClientId, ConnectionNameInvalid, ConnectionConsentDenied, ConnectionExists, ConnectionKindNoSignIn,
         ConnectionRateLimited, ConnectionProviderChanged, ConnectionCursorRejected, ConnectionRunIdsHeld, ConnectionWatched, ConnectionPresetMissing, ConnectionNameReserved, ConnectionKeyRefused, ConnectionKeyUnchecked, ConnectionKeyRateLimited, ConnectionSsoRequired,

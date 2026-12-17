@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews.Readiness;
+using Aw.Sindri.Core.Reviews.Recheck;
 
 namespace Aw.Sindri.Features.GetReviewReadiness;
 
@@ -11,12 +12,17 @@ namespace Aw.Sindri.Features.GetReviewReadiness;
 /// strict reading and the changed files. A forge that reads nothing is an error; every other missing input is a hold. The
 /// decision is appended to the private record once per input digest; a decision that can't be recorded is returned as a hold.
 /// </summary>
-internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessPolicySource policy, IReviewReceipts receipts, IProjectProofReader proof, IReadinessDecisions decisions, TimeProvider clock)
+internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessPolicySource policy, IReviewReceipts receipts, IProjectProofReader proof, IReadinessDecisions decisions, TimeProvider clock, IRecheckGate? gate = null)
     : IService<GetReviewReadinessRequest, GetReviewReadinessResponse>
 {
     public async ValueTask<Result<GetReviewReadinessResponse>> Handle(GetReviewReadinessRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.Guard is not null && gate is null)
+        {
+            return SindriErrors.RecheckUnavailable.With(request.Link);
+        }
+
         var observed = await pulls.Observe(request.Link, cancellationToken).ConfigureAwait(false);
         if (observed.IsError)
         {
@@ -35,6 +41,11 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
             await Proof(target, diff, cancellationToken).ConfigureAwait(false),
             clock.GetUtcNow());
         var decision = ReviewReadiness.Decide(inputs);
+        if (request.Guard is { } guard && gate is not null)
+        {
+            return await Fenced(guard, inputs, decision, gate, cancellationToken).ConfigureAwait(false);
+        }
+
         var recorded = await decisions.Append(decision, cancellationToken).ConfigureAwait(false);
         return recorded.IsSuccess
             ? new GetReviewReadinessResponse(decision, recorded.Value)
@@ -46,6 +57,24 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
         target.MergeBase is { } mergeBase && diff is not null
             ? await proof.Read(new ProjectProofRequest(target.RepoId, target.Number, target.BaseTip, mergeBase, target.Head, diff), cancellationToken).ConfigureAwait(false)
             : SindriErrors.ReadyProofNotRead.With(target.MergeBase is null ? "the merge base is unreadable" : "the diff is unreadable");
+
+    // why: a fenced read records only through the gate (PR 14), which checks the token, the target after the last page and the card
+    private async ValueTask<Result<GetReviewReadinessResponse>> Fenced(RecheckGuard guard, ReadinessInputs inputs, ReadinessDecision decision, IRecheckGate fence, CancellationToken cancellationToken)
+    {
+        var t = inputs.Observation.Target;
+        var after = new TargetSnapshot(t.BaseTip, t.MergeBase, t.Head, inputs.DiffDigest, inputs.Proof.IsSuccess ? inputs.Proof.Value.AmendmentDigest : null, decision.PolicyRevision);
+        var appended = await fence.Append(guard, after, decision, decisions, cancellationToken).ConfigureAwait(false);
+        if (appended.IsError)
+        {
+            return appended.Error;
+        }
+
+        // why: false is "this input is already recorded" (an unchanged re-read), not a failure; only an error holds
+        var result = appended.Value;
+        return result.Recorded.IsSuccess
+            ? new GetReviewReadinessResponse(result.Decision, result.Recorded.Value)
+            : new GetReviewReadinessResponse(Unrecorded(result.Decision, result.Recorded.Error), Recorded: false);
+    }
 
     private static ReadinessDecision Unrecorded(ReadinessDecision decision, Error error)
     {
