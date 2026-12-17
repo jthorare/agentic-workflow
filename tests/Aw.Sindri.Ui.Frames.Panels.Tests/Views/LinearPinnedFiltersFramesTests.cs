@@ -151,14 +151,18 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
     });
 
     [Fact]
-    public Task In_a_narrow_window_the_filters_wrap_and_a_picked_value_and_Clear_filters_stay_whole() => OnUi(async () =>
+    public Task In_a_narrow_row_the_filters_wrap_and_a_picked_value_and_Clear_filters_stay_whole() => OnUi(async () =>
     {
-        var (window, shell) = await OnLinear(Updates(320), width: 900);
+        var (window, shell) = await OnLinear(Updates(320), width: 1000);
         await Pick(window, shell.Linear, "ENG");
 
         var bar = Named<Grid>(window, "LinearFilterBar");
         var filters = Filters(window);
         Assert.Equal(shell.Linear.Filters.Count, filters.Count);
+        // The window can't go below 1000, so the row itself is made too narrow for one line, whatever the box's font makes of the widths.
+        var clear = Named<Button>(window, "LinearClearFilters");
+        bar.Width = bar.Bounds.Width - (clear.TranslatePoint(default, bar)!.Value.X - Right(filters[^1], bar)) - filters[^1].Bounds.Width;
+        Settle(window);
         foreach (var filter in filters)
         {
             Assert.True(filter.IsEffectivelyVisible, "every filter is reachable");
@@ -168,12 +172,11 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
 
         Assert.Same(shell.Linear.Filter("team").Selected, filters[0].SelectedItem);
         Assert.True(filters.Select(f => Math.Round(Top(f, bar), MidpointRounding.AwayFromZero)).Distinct().Skip(1).Any(), "the filters wrap onto a second line");
-        var clear = Named<Button>(window, "LinearClearFilters");
         Assert.True(clear.IsEffectivelyVisible && clear.Bounds.Width >= clear.DesiredSize.Width - 0.5, "Clear filters shows whole");
         Assert.True(Right(clear, bar) <= bar.Bounds.Width + 0.5 && Right(clear, window) <= window.ClientSize.Width, "Clear filters is inside the row and the window");
         Assert.All(filters, f => Assert.True(Right(f, bar) <= clear.TranslatePoint(default, bar)!.Value.X + 0.5, "no filter runs under Clear filters"));
         Assert.True(Top(Named<Border>(window, "LinearStrip"), window) >= Top(bar, window) + bar.Bounds.Height, "the wrapped row pushes the updates down, never over them");
-        Frame(window, "linear-filters-narrow-900", "l5256-");
+        Frame(window, "linear-filters-narrow-1000", "l5256-");
     });
 
     [Fact]
