@@ -16,7 +16,7 @@ public sealed class LinearWorkspaceLookupsServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static GetLinearWorkspaceLookupsService Service() => new();
+    private GetLinearWorkspaceLookupsService Service() => new(_facts, _slice.Callers);
 
     [Fact]
     public async Task The_owner_gets_the_stored_choices_with_the_parts_that_failed()

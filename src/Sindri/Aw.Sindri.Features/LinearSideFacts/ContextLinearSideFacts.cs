@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
@@ -49,15 +48,9 @@ internal sealed partial class ContextLinearSideFacts(IApprovedProfile approvals,
             return Results.Success<LinearLookupsResponse?>(value: null);
         }
 
-        var now = clock.GetUtcNow();
-        // why: a picked team never synced has no id, name or sync time (and empty lists); inactive members stay, because older issues are still assigned to them
+        // why: a picked team never synced has no id, name or sync time (and empty lists)
         return new LinearLookupsResponse(
-            new LinearTeamRef(stored.TeamId?.Value, stored.TeamKey, stored.Name),
-            stored.SyncedAt,
-            [.. stored.States.Select(static s => new LinearStateOption(s.Id.Value, s.Name, s.Type, s.Position))],
-            [.. stored.Members.Select(static m => new LinearMemberOption(m.Id.Value, m.Name, m.Active))],
-            [.. stored.Labels.Select(static l => new LinearLabelOption(l.Id.Value, l.Name, l.Color))],
-            [.. stored.Cycles.Select(c => new LinearCycleOption(c.Id.Value, c.Number, c.Name ?? $"Cycle {c.Number.ToString(CultureInfo.InvariantCulture)}", c.StartsAt, c.EndsAt, c.StartsAt <= now && now < c.EndsAt))]);
+            new LinearTeamRef(stored.TeamId?.Value, stored.TeamKey, stored.Name), stored.SyncedAt, States(stored), Members(stored), Labels(stored), Cycles(stored, clock.GetUtcNow()));
     }
 
     public async ValueTask<Result<bool>> TeamsPicked(CancellationToken cancellationToken)

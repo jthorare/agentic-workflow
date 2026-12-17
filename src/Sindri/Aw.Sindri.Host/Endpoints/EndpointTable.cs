@@ -69,7 +69,7 @@ internal static class EndpointTable
         _ = queries.MapGetProjects();
         _ = queries.MapMessagesReads();
         _ = queries.MapResolveLinks();
-        _ = queries.MapGetLinearLookups();
+        _ = queries.MapGetLinearLookups().MapGetLinearWorkspaceLookups();
         _ = queries.MapGetLinearSince();
         _ = queries.MapGetLinearConnection();
         return queries;
