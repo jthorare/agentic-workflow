@@ -336,7 +336,7 @@ public sealed class TodoPanelKeysTests : IDisposable
         FocusRow(window, 0);
         Key(window, PhysicalKey.X);
 
-        Key(window, PhysicalKey.Z, RawInputModifiers.Control);
+        Key(window, PhysicalKey.Z, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         await Until(window, () => _server.TodoWrites.Count == 2 && Focused(window) == "renew the staging cert");
 
         Assert.Equal("/sindri/todos/td_1/reopen", _server.TodoWrites[1].Route);
