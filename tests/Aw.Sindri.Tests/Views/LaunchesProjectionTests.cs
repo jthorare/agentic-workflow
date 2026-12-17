@@ -190,6 +190,23 @@ public sealed class LaunchesProjectionTests
     }
 
     [Fact]
+    public async Task The_last_turn_end_that_needs_the_owner_is_on_the_row_with_its_sequence()
+    {
+        await _v.Request();
+        await _v.Start();
+        Assert.Null((await Row())!.OwnerWait);
+
+        await _v.WaitOnOwner("Which branch?");
+        var first = (await Row())!.OwnerWait!;
+        await _v.WaitOnOwner(question: null);
+        var second = (await Row())!.OwnerWait!;
+
+        Expect.Equal(("question", "Which branch?"), (first.Reason, first.Text));
+        Expect.Equal(("noResult", (string?)null), (second.Reason, second.Text));
+        Assert.True(second.Sequence > first.Sequence);
+    }
+
+    [Fact]
     public async Task The_first_outcome_wins()
     {
         await _v.Item(_repo);

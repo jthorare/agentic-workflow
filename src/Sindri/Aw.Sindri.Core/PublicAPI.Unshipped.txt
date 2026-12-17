@@ -27096,3 +27096,23 @@ static Aw.Sindri.Core.Home.HomeSourceResult.operator !=(Aw.Sindri.Core.Home.Home
 static Aw.Sindri.Core.Home.HomeSourceResult.operator ==(Aw.Sindri.Core.Home.HomeSourceResult? left, Aw.Sindri.Core.Home.HomeSourceResult? right) -> bool
 static Aw.Sindri.Core.Home.HomeSourceResult.Failed(string! name, string! reason) -> Aw.Sindri.Core.Home.HomeSourceResult!
 static Aw.Sindri.Core.Home.HomeSourceResult.Good(string! name, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeSighting!>! sightings) -> Aw.Sindri.Core.Home.HomeSourceResult!
+Aw.Sindri.Core.Launches.LaunchOwnerWait
+Aw.Sindri.Core.Launches.LaunchOwnerWait.<Clone>$() -> Aw.Sindri.Core.Launches.LaunchOwnerWait!
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Deconstruct(out string! Reason, out string? Text, out System.DateTimeOffset At, out long Sequence) -> void
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Equals(Aw.Sindri.Core.Launches.LaunchOwnerWait? other) -> bool
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Reason.get -> string!
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Reason.init -> void
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Text.get -> string?
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Text.init -> void
+Aw.Sindri.Core.Launches.LaunchOwnerWait.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Launches.LaunchOwnerWait.At.init -> void
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Sequence.get -> long
+Aw.Sindri.Core.Launches.LaunchOwnerWait.Sequence.init -> void
+Aw.Sindri.Core.Launches.LaunchOwnerWait.LaunchOwnerWait(string! Reason, string? Text, System.DateTimeOffset At, long Sequence) -> void
+override Aw.Sindri.Core.Launches.LaunchOwnerWait.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.LaunchOwnerWait.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.LaunchOwnerWait.ToString() -> string!
+static Aw.Sindri.Core.Launches.LaunchOwnerWait.operator !=(Aw.Sindri.Core.Launches.LaunchOwnerWait? left, Aw.Sindri.Core.Launches.LaunchOwnerWait? right) -> bool
+static Aw.Sindri.Core.Launches.LaunchOwnerWait.operator ==(Aw.Sindri.Core.Launches.LaunchOwnerWait? left, Aw.Sindri.Core.Launches.LaunchOwnerWait? right) -> bool
+Aw.Sindri.Core.Launches.LaunchRow.OwnerWait.get -> Aw.Sindri.Core.Launches.LaunchOwnerWait?
+Aw.Sindri.Core.Launches.LaunchRow.OwnerWait.init -> void

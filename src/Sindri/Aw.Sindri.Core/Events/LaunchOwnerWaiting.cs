@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Events;
 
-/// <summary>The 'launch.owner-waiting' payload (skill flows spec §7): a skill block's session ended a turn without finishing, so the owner is needed. Key 'launch.owner-waiting:&lt;launchId&gt;:&lt;turnEndedAtMs&gt;', one per turn end; history only, the needs-you row is computed live.</summary>
+/// <summary>The 'launch.owner-waiting' payload (skill flows spec §7): a skill block's session ended a turn without finishing, so the owner is needed. Key 'launch.owner-waiting:&lt;launchId&gt;:&lt;turnEndedAtMs&gt;', one per turn end. The 'launches' row keeps the last one; whether the session still waits is read from its files.</summary>
 /// <param name="Launch">The launch.</param>
 /// <param name="Item">The item.</param>
 /// <param name="Reason">'question', 'noResult', 'unreadable' or 'skillUpdated'.</param>

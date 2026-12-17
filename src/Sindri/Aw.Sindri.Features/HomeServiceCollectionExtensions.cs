@@ -32,7 +32,7 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen
             .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
             .AddSingleton(static sp => SourceBoard(sp.GetRequiredService<TimeProvider>()))
-            .AddScoped<IHomeDecisionSource, WorkflowQuestionSource>().AddScoped<IHomeDecisionSource, MetaOwnerQueueSource>()   // the decision sources, in the order their words win (issue 5250)
+            .AddScoped<IHomeDecisionSource, WorkflowQuestionSource>().AddScoped<IHomeDecisionSource, SkillSessionSource>().AddScoped<IHomeDecisionSource, MetaOwnerQueueSource>()   // the decision sources, in the order their words win (issue 5250)
             .AddScoped<IScheduledService, HomeDecisionsService>().AddSingleton(HomeDecisionsService.BuiltIn);   // 'home-decisions' (issue 5250): one row per decision across its surfaces
     }
 
@@ -40,7 +40,7 @@ internal static class HomeServiceCollectionExtensions
     private static HomeSourceBoard SourceBoard(TimeProvider clock)
     {
         var board = new HomeSourceBoard(clock);
-        foreach (var name in (string[])[HomeRunRows.SourceName, HomeLaneRows.SourceName, WorkflowQuestionSource.SourceName, MetaOwnerQueueSource.SourceName])
+        foreach (var name in (string[])[HomeRunRows.SourceName, HomeLaneRows.SourceName, WorkflowQuestionSource.SourceName, SkillSessionSource.SourceName, MetaOwnerQueueSource.SourceName])
         {
             board.Expect(name);
         }
