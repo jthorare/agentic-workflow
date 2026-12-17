@@ -63,6 +63,18 @@ public static class ViewNames
     /// <summary>The edges between Home objects the rank reads (home spec §4.1), keyed '&lt;from&gt;|&lt;to&gt;|&lt;edge&gt;'.</summary>
     public const string HomeLinks = "home-links";
 
+    /// <summary>The boards (views.db 0018), keyed by board id, folded from 'board.created'.</summary>
+    public const string Boards = "boards";
+
+    /// <summary>The cards on the boards (views.db 0018), keyed by card id, folded from the 'board.card.*' events.</summary>
+    public const string BoardCards = "board-cards";
+
+    /// <summary>What each agent session works on (views.db 0018), keyed by session id, folded from 'session.linked' and 'session.unlinked'.</summary>
+    public const string SessionLinks = "session-links";
+
+    /// <summary>The worktrees Sindri tracks (views.db 0018), keyed by worktree id, folded from the 'worktree.*' events and 'board.pr.closed'.</summary>
+    public const string Worktrees = "worktrees";
+
     /// <summary>Every view that has a table.</summary>
-    public static IReadOnlyList<string> All { get; } = [CodeIndex, Services, Profile, Items, ItemAliases, ItemTimeline, Requests, Decisions, NeedsYou, Jobs, Launches, ModelHistory, ModelRuns, ProjectAttached, ProjectHidden, WorkflowRuns, ItemLinks, Todo, HomeRows, HomeLinks];
+    public static IReadOnlyList<string> All { get; } = [CodeIndex, Services, Profile, Items, ItemAliases, ItemTimeline, Requests, Decisions, NeedsYou, Jobs, Launches, ModelHistory, ModelRuns, ProjectAttached, ProjectHidden, WorkflowRuns, ItemLinks, Todo, HomeRows, HomeLinks, Boards, BoardCards, SessionLinks, Worktrees];
 }

@@ -21,6 +21,12 @@ public static class A
     /// <summary>The launch id the launch builders default to.</summary>
     public static LaunchId FirstLaunchId { get; } = LaunchId.From("LCH-00000000000000000000000000000001");
 
+    /// <summary>A tracked worktree's id the way the D13 manager shapes it ('wt_' and 12 lower-case hex digits), derived from a readable test name.</summary>
+    /// <param name="name">The name the test uses for the tree.</param>
+    /// <returns>The same id for the same name.</returns>
+    public static WorktreeId Worktree(string name) =>
+        WorktreeId.From("wt_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)))[..12]);
+
     /// <summary>A LaunchRequest builder: the first launch of the first item, an attended open of claude-code.</summary>
     /// <returns>A new builder.</returns>
     public static Launch.LaunchRequestBuilder LaunchRequest() => new();
