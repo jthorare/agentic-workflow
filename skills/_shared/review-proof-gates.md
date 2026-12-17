@@ -110,10 +110,16 @@ Two things hold the rule:
 
 1. The lens and the verifier read this PR's closed gate findings as `CLOSED_GATE` lines in their review outcomes.
    `gate-reopen.sh --lines` writes one line per closed gate finding of `{number}.json`, so the list does not depend on
-   the last 30 lines of `learnings.md`. The line holds the evidence file and `keep:` or `reopen:`. A lens raises a
-   `reopen:` finding only when that evidence does not show the artifact for the code at this head.
+   the last 30 lines of `learnings.md`. The line holds the place of the finding at this head (`src/db.js:9`, or
+   `src/db.js:9-14` for the lines that replaced it), the evidence file and `keep:` or `reopen:`. A lens raises a
+   `reopen:` finding only when that evidence does not show the artifact for the code at this head. The same problem on
+   another line of the file is a new finding, also on `keep:`.
 2. `gate-reopen.sh --ids` matches a raised gate finding to its closed entry by path, gate and slug, so it has the closed
-   `id` also when the fix edited the flagged line. When a lens raises one anyway, `/review` keeps the old entry's
+   `id` also when the fix edited the flagged line. On `keep` only a finding inside the lines that replaced the closed
+   entry's own line gets that `id`. Any other finding, and one the script can't place (the line was deleted, or
+   `line_gone`), keeps its new `id` and stays live. A repeated finding costs one more close, and a live one behind a
+   closed `id` is lost. Inside those lines the script can't tell the old problem from a new one of the same slug. On
+   `reopen` the line doesn't matter. When a lens raises one anyway, `/review` keeps the old entry's
    `addressed`, `outcome` and reason on `keep`. On `reopen` it sets `addressed: false`, and the old `outcome`, reason,
    reply, `evidence` and `closed_head_sha` go. `fix_commit` stays: it still names the fix when the next run only reruns
    the path.

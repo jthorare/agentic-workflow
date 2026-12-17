@@ -243,9 +243,7 @@ raise() { # review file, head, lines of this run's no-baseline findings on src/d
   ids "$f" "$h" src/db.js performance no-baseline $(paste -d@ <(printf '%s\n' $ids) <(printf '%s\n' "$@"))
 }
 ids() { # review file, head, path, gate, slug, ID@LINE...: gate-reopen.sh --ids, on one line
-  local f="$1" p="$3" g="$4" s="$5"
-  shift 5
-  bash "$GR" --ids "$f" "$p" "$g" "$s" "${@%@*}" 2>&1 | tr '\n' ' ' | sed 's/ $//'
+  bash "$GR" --ids "$@" 2>&1 | tr '\n' ' ' | sed 's/ $//'
 }
 got="$(raise "$K" "$B1" 9)"
 same "edited line: the finding gets its closed id back" "$got" db-no-baseline
@@ -261,12 +259,14 @@ same "two findings with one slug: one closed id, one new id" "$(tr ' ' '\n' <<< 
 jq '.reviewers[0].issues += [{id: "db-no-baseline-2", lens_id: "no-baseline", gate: "performance", path: "src/db.js", line: 40, addressed: false}]' "$K.gone" > "$K.two"
 same "an open finding never takes the closed id" "$(raise "$K.two" "$B2" 40)" db-no-baseline-2
 same "with both raised each gets its own" "$(raise "$K.two" "$B2" 9 40)" "db-no-baseline db-no-baseline-2"
-ids_of() { bash "$GR" --ids "$K.gone" "$@" 2>&1 | tr '\n' ' ' | sed 's/ $//'; }
-same "another path, gate or slug does not match" "$(ids_of src/x.js performance no-baseline n1) $(ids_of src/db.js proof no-baseline n2) $(ids_of src/db.js performance slower-than-baseline n3)" "n1 n2 n3"
-same "two findings and one closed entry, both new: only the first takes it" "$(ids_of src/db.js performance no-baseline n1 n2)" "db-no-baseline n2"
-same "a closed id another finding of this run already has is not given twice" "$(ids_of src/db.js performance no-baseline n1 db-no-baseline)" "n1 db-no-baseline"
-rc=0; bash "$GR" --ids "$K" src/db.js performance > /dev/null 2>&1 || rc=$?
-same "--ids with no slug is exit 2" "$rc" 2
+ids_of() { ids "$K.gone" "$B2" "$@"; } # the file changed since the close: reopen
+same "another path, gate or slug does not match" "$(ids_of src/x.js performance no-baseline n1@9) $(ids_of src/db.js proof no-baseline n2@9) $(ids_of src/db.js performance slower-than-baseline n3@9)" "n1 n2 n3"
+same "two findings and one reopened entry, both new: only the first takes it" "$(ids_of src/db.js performance no-baseline n1@9 n2@40)" "db-no-baseline n2"
+same "a closed id another finding of this run already has is not given twice" "$(ids_of src/db.js performance no-baseline n1@3 db-no-baseline@9)" "n1 db-no-baseline"
+rc=0; bash "$GR" --ids "$K" "$B1" src/db.js performance no-baseline > /dev/null 2>&1 || rc=$?
+same "--ids with no finding is exit 2" "$rc" 2
+rc=0; bash "$GR" --ids "$K" "$B1" src/db.js performance no-baseline n1 > /dev/null 2>&1 || rc=$?
+same "--ids with a finding that has no @<line> is exit 2, never a guess" "$rc" 2
 
 # --- only the closed spot gets the closed id: a new finding elsewhere in the file stays live (#5327 round 3) ---------------
 new_repo spots
@@ -324,7 +324,8 @@ live "line_gone and keep: the old line is not known, the finding stays live" "$F
 shut fixed "$FX" "$A@"
 live "a closed finding with no line and keep: the finding on 80 stays live" "$FX" 80
 shut fixed "$FX" "$A@9"; jq 'del(.commit_sha)' "$P" > "$P.one"; mv "$P.one" "$P"
-live "no commit_sha, so the closed line can't be found: the finding stays live" "$FX" 9
+live "no commit_sha, so the closed line can't be found: a finding on 80 stays live" "$FX" 80
+same "no commit_sha: nor does --ids guess for a finding on 9" "$(ids "$P" "$FX" src/db.js performance no-baseline n1@9)" n1
 NEAR="$(put near '{ print ($0 == "line 9" ? "line 9 fixed" : $0) } $0 == "line 11" { print "a new query" }')"
 shut fixed "$NEAR" "$A@9"
 git config diff.interHunkContext 10
@@ -417,7 +418,7 @@ doc_has "/review Step 3 writes the lines with the script" review/SKILL.md 'gate-
 doc_has "/review Step 8 decides with the script" review/SKILL.md 'gate-reopen.sh" "$AW_DIR/reviews/{number}.json" "{head_sha}"'
 doc_has "/review keeps fix_commit on a reopen" review/SKILL.md 'Keep `fix_commit`:'
 doc_has "/addressReview saves the head of the close" addressReview/SKILL.md '`closed_head_sha`'
-doc_has "/review Step 7.3 gives a closed id back" review/SKILL.md 'gate-reopen.sh" --ids "$R/{number}.json" "<path>" <gate> <slug>'
+doc_has "/review Step 7.3 gives a closed id back" review/SKILL.md 'gate-reopen.sh" --ids "$R/{number}.json" "{head_sha}" "<path>" <gate> <slug> <id@line ...>'
 doc_has "/addressReview Step 8 reads the head with the script" addressReview/SKILL.md 'gate-close.sh" head {branch}'
 doc_has "/addressReview Step 7.3 passes the saved commit" addressReview/SKILL.md '--fix-commit "$C"'
 doc_has "/addressReview Step 4.3 asks the script" addressReview/SKILL.md 'gate-items.sh" --evidence-only "$AW_DIR/reviews/{N}.json"'

@@ -319,17 +319,17 @@ if command -v jq > /dev/null 2>&1; then
   {"agent": "logic-and-invariants", "issues": [
     {"id": "parse-drops-default", "path": "src/parse.js", "addressed": true, "outcome": "fixed"}]},
   {"agent": "proof-and-performance", "issues": [
-    {"id": "rule-no-real-run", "gate": "proof", "path": "src/rule.cs", "addressed": true, "outcome": "rejected"},
+    {"id": "rule-no-real-run", "gate": "proof", "path": "src/rule.cs", "line": null, "line_gone": true, "addressed": true, "outcome": "rejected"},
     {"id": "perf-no-baseline", "gate": "performance", "path": null, "addressed": true, "outcome": "n/a"},
-    {"id": "tx-no-old-new-diff", "gate": "regression", "path": "src/tx.js", "addressed": true, "outcome": "fixed",
+    {"id": "tx-no-old-new-diff", "gate": "regression", "path": "src/tx.js", "line": 12, "addressed": true, "outcome": "fixed",
      "evidence": "/e/tx-no-old-new-diff.md", "fix_commit": "aaaaaaa", "closed_head_sha": "bbbbbbb"},
     {"id": "tx-no-baseline", "gate": "performance", "path": "src/tx.js", "addressed": false}]}
 ]}
 JSON
   items="$(bash "$HERE/gate-items.sh" --closed "$T/closed.json")"
-  expect "a rejected gate finding is on the closed list" "$items" "rule-no-real-run${tab}proof${tab}rejected${tab}src/rule.cs${tab}-${tab}-${tab}-"
-  expect "a path-less n/a gate finding is on the closed list" "$items" "perf-no-baseline${tab}performance${tab}n/a${tab}-${tab}-${tab}-${tab}-"
-  expect "a fixed gate finding is on the closed list" "$items" "tx-no-old-new-diff${tab}regression${tab}fixed${tab}src/tx.js${tab}/e/tx-no-old-new-diff.md${tab}bbbbbbb${tab}aaaaaaa"
+  expect "a rejected gate finding is on the closed list" "$items" "rule-no-real-run${tab}proof${tab}rejected${tab}src/rule.cs${tab}-${tab}-${tab}-${tab}gone"
+  expect "a path-less n/a gate finding is on the closed list" "$items" "perf-no-baseline${tab}performance${tab}n/a${tab}-${tab}-${tab}-${tab}-${tab}-"
+  expect "a fixed gate finding is on the closed list" "$items" "tx-no-old-new-diff${tab}regression${tab}fixed${tab}src/tx.js${tab}/e/tx-no-old-new-diff.md${tab}bbbbbbb${tab}aaaaaaa${tab}12"
   if [ "$(printf '%s\n' "$items" | grep -c .)" = 3 ]; then ok; else bad "the closed list holds only addressed gate findings, got: $items"; fi
   if [ "$(bash "$HERE/gate-items.sh" "$T/closed.json" | grep -c .)" = 4 ]; then ok; else bad "without --closed every gate item is listed"; fi
   rc=0; bash "$HERE/gate-items.sh" --closed > /dev/null 2>&1 || rc=$?

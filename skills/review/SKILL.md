@@ -333,12 +333,14 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    - A gate finding with a `path` then gets its closed id back. A fix often edits the flagged line, and `finding-id.sh`
      gives the finding a new id then, so Step 8 rule 4 would find no closed entry for it. When `{number}.json` exists,
      first finish the calls above for every finding on that `path`. Then run this once per gate and slug, with those
-     findings' ids in line order, and store the ids it prints, in the same order:
+     findings' ids in line order, each with its line (`<id>@` for none), and store the ids it prints, in the same order:
      ```bash
-     bash "$S/gate-reopen.sh" --ids "$R/{number}.json" "<path>" <gate> <slug> <id ...>
+     bash "$S/gate-reopen.sh" --ids "$R/{number}.json" "{head_sha}" "<path>" <gate> <slug> <id@line ...>
      ```
-     An id the file already holds stays. A new one takes a free closed entry of the same path, gate and slug. With two
-     findings and one closed entry, the first takes it and the other keeps its own id.
+     An id the file already holds stays. While the closed entry says `keep`, only a finding inside the lines that
+     replaced the entry's own line gets the closed id. A finding anywhere else in the file keeps its new id and stays
+     live, and so does one the script can't place. On `reopen` a new finding takes the closed entry of the same path,
+     gate and slug on any line, because it is live either way. On exit 2 keep the ids you passed.
    - A `from_index` finding keeps the index's `dup-<new>-matches-<existing>` id as it is, so re-runs match it. Don't
      run the script on it.
 4. Sort by severity (`blocking`, `issue`, `suggestion`, `nit`), and at one severity put a defect finding before a
@@ -450,7 +452,7 @@ replaced them.
 Before you save, move the `line` of each old finding that no new finding replaced to the new head, in all three
 modes. Skip a finding with no `path` or no line. An empty answer means the fix removed or changed that line: save
 `line: null` and `line_gone: true`. Keep `line_gone` on later runs until a new finding takes its id. Step 7 then never gives its id to another
-finding. Only a closed gate finding raised again takes it back. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
+finding. Only a closed gate finding raised again takes it back, and only when `gate-reopen.sh` says `reopen`. A real no-line finding has `line: null` and no `line_gone`. Then every saved line is a line at the saved `commit_sha`, and the next run's diff moves it right:
 
 ```bash
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"

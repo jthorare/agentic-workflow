@@ -3,8 +3,9 @@
 #
 #   gate-items.sh <reviews/N.json>            `<id><TAB><gate>` for each gate item, addressed or not
 #   gate-items.sh --closed <reviews/N.json>   one line for each gate item with `addressed: true` (issue #5286):
-#                                             `<id> <gate> <outcome> <path> <evidence> <closed_head_sha> <fix_commit>`,
-#                                             tab-separated; a field the entry does not have prints `-`.
+#                                             `<id> <gate> <outcome> <path> <evidence> <closed_head_sha> <fix_commit> <line>`,
+#                                             tab-separated; a field the entry does not have prints `-`, and the line
+#                                             of an entry with `line_gone` prints `gone`.
 #                                             skills/review/scripts/gate-reopen.sh reads it
 #   gate-items.sh --evidence-only <reviews/N.json>   the id of each gate item that closed as `fixed` on its evidence, with
 #                                             no commit: `fix_commit` is null and `closed_head_sha` is set. A
@@ -46,7 +47,7 @@ rows="$(jq -r --argjson closed "$closed" '
           else empty end)
      else empty end) as $gate
   | if $closed then (select(.addressed == true)
-      | [(.id | field), $gate, (.outcome // "fixed"), (.path | field), (.evidence | field), (.closed_head_sha | field), (.fix_commit | field)])
+      | [(.id | field), $gate, (.outcome // "fixed"), (.path | field), (.evidence | field), (.closed_head_sha | field), (.fix_commit | field), (if .line_gone then "gone" else (.line | field) end)])
     else [.id, $gate] end
   | @tsv' "$1")" || { echo "gate-items: $1 is not a review file" >&2; exit 2; }
 if [ "$evidence_only" -eq 1 ]; then
