@@ -52,6 +52,37 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
         Assert.Equal(string.Empty, _tmux.Run("list-buffers")?.Trim());   // '-d' dropped each pane's buffer after its paste
     }
 
+    // The buffer is loaded before tmux looks for the pane, so a paste that fails there must take its text back out of the server.
+    [Fact]
+    public async Task A_paste_into_a_pane_that_is_gone_leaves_no_text_in_the_server()
+    {
+        await using var left = await Open(Left);
+        await using var right = await Open(Right);   // keeps the server up
+        Assert.NotNull(_tmux.Run("kill-session", "-t", "=" + Left));
+
+        Assert.True((await left.Paste("a-token-in-the-clipboard", Token)).IsError);
+
+        Assert.Equal(string.Empty, _tmux.Run("list-buffers")?.Trim());
+    }
+
+    [Fact]
+    public async Task A_cancelled_paste_leaves_no_text_in_the_server()
+    {
+        var pasting = Path.Combine(_tmux.Scratch, "pasting");
+        var slow = Path.Combine(_tmux.Scratch, "slow-tmux");
+        await File.WriteAllTextAsync(slow, "#!/bin/sh\ncase \" $* \" in *\" paste-buffer \"*) : > '" + pasting + "'; exec sleep 30;; esac\nexec tmux \"$@\"\n", Token);
+        File.SetUnixFileMode(slow, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        await using var pane = await Open(Left, options: _tmux.Options with { Executable = slow });
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var paste = pane.Paste("a-token-in-the-clipboard", cancel.Token).AsTask();
+        await Until(() => File.Exists(pasting), Token);
+        await cancel.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => paste);
+        Assert.Equal(string.Empty, _tmux.Run("list-buffers")?.Trim());
+    }
+
     [Fact]
     public async Task A_pane_off_screen_is_not_captured_until_it_shows_again()
     {
@@ -130,7 +161,7 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
         }
     }
 
-    private async Task<IOpenTerminalPane> Open(string name, string prompt = "ready> ")
+    private async Task<IOpenTerminalPane> Open(string name, string prompt = "ready> ", TmuxHostOptions? options = null)
     {
         var host = new TmuxSessionHost(_tmux.Options);
         var session = new HostSession(name, _tmux.Scratch, ["sh", "-c", "printf '" + prompt + "'; cat"], new Dictionary<string, string>(StringComparer.Ordinal))
@@ -138,7 +169,7 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
             Size = new HostSize(120, 36),
         };
         Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
-        var source = new TmuxTerminalPaneSource(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, name, name, Foreign: false)));
+        var source = new TmuxTerminalPaneSource(options ?? _tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, name, name, Foreign: false)));
         return (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token)).Value;
     }
 
