@@ -20195,7 +20195,7 @@ Aw.Sindri.Core.Events.WorkflowNotifyPayload.Body.init -> void
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.By.get -> string!
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.By.init -> void
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.<Clone>$() -> Aw.Sindri.Core.Events.WorkflowNotifyPayload!
-Aw.Sindri.Core.Events.WorkflowNotifyPayload.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string! Title, out string? Body, out string! By) -> void
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string! Title, out string? Body, out string! By, out bool Quiet) -> void
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Equals(Aw.Sindri.Core.Events.WorkflowNotifyPayload? other) -> bool
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Node.init -> void
@@ -20203,7 +20203,7 @@ Aw.Sindri.Core.Events.WorkflowNotifyPayload.Run.get -> Aw.Sindri.Core.Graph.Ids.
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Run.init -> void
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Title.get -> string!
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Title.init -> void
-Aw.Sindri.Core.Events.WorkflowNotifyPayload.WorkflowNotifyPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, string! Title, string? Body, string! By) -> void
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.WorkflowNotifyPayload(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, string! Title, string? Body, string! By, bool Quiet = false) -> void
 Aw.Sindri.Core.NeedsYou.NeedsYouKind.WorkflowNotify = 7 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
 Aw.Sindri.Core.NeedsYou.NeedsYouKind.RunFailed = 9 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
 Aw.Sindri.Core.NeedsYou.SubjectKind.WorkflowRun = 9 -> Aw.Sindri.Core.NeedsYou.SubjectKind
@@ -26414,8 +26414,8 @@ static Aw.Sindri.Core.Profile.BoardPrSyncSettings.operator ==(Aw.Sindri.Core.Pro
 static Aw.Sindri.Core.Profile.BoardSettings.operator !=(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
 static Aw.Sindri.Core.Profile.BoardSettings.operator ==(Aw.Sindri.Core.Profile.BoardSettings? left, Aw.Sindri.Core.Profile.BoardSettings? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.BoardNotFound -> Aw.Kernel.ErrorDefinition!
-Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards) -> void
-Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null) -> void
+Aw.Sindri.Core.Profile.SindriProfile.Deconstruct(out int SchemaVersion, out string! User, out string! Tenant, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services, out Aw.Sindri.Core.Profile.ApiSettings? Api, out Aw.Sindri.Core.Profile.WorkflowSettings? Workflow, out System.Text.Json.JsonElement? Context, out Aw.Sindri.Core.Profile.IndexSettings? Index, out Aw.Sindri.Core.Profile.LaunchSettings? Launch, out Aw.Sindri.Core.Profile.AgentSettings? Agents, out Aw.Sindri.Core.Profile.SetupSettings? Setup, out Aw.Sindri.Core.Profile.SandboxSettings? Sandbox, out Aw.Sindri.Core.Profile.PrReviewSettings? Review, out Aw.Sindri.Core.Profile.TodoSettings? Todo, out Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees, out Aw.Sindri.Core.Profile.BoardSettings? Boards, out Aw.Sindri.Core.Profile.DigestSettings? Digest) -> void
+Aw.Sindri.Core.Profile.SindriProfile.SindriProfile(int SchemaVersion, string! User, string! Tenant = "local", System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? Repos = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.ServiceSettings!>? Services = null, Aw.Sindri.Core.Profile.ApiSettings? Api = null, Aw.Sindri.Core.Profile.WorkflowSettings? Workflow = null, System.Text.Json.JsonElement? Context = null, Aw.Sindri.Core.Profile.IndexSettings? Index = null, Aw.Sindri.Core.Profile.LaunchSettings? Launch = null, Aw.Sindri.Core.Profile.AgentSettings? Agents = null, Aw.Sindri.Core.Profile.SetupSettings? Setup = null, Aw.Sindri.Core.Profile.SandboxSettings? Sandbox = null, Aw.Sindri.Core.Profile.PrReviewSettings? Review = null, Aw.Sindri.Core.Profile.TodoSettings? Todo = null, Aw.Sindri.Core.Profile.WorktreeSettings? Worktrees = null, Aw.Sindri.Core.Profile.BoardSettings? Boards = null, Aw.Sindri.Core.Profile.DigestSettings? Digest = null) -> void
 Aw.Sindri.Core.Home.IMetaTeamReader.ReadBoard(string? team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaBoardRead!>
 Aw.Sindri.Core.Home.IMetaTeamReader.ReadPrGate(string? team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaPrGate!>
 Aw.Sindri.Core.Home.MetaBoardRead
@@ -27151,3 +27151,37 @@ Aw.Sindri.Core.Home.MetaReadOutcome.NotSetUp = 4 -> Aw.Sindri.Core.Home.MetaRead
 Aw.Sindri.Core.Home.MetaTeamRead.NotSetUp.get -> bool
 Aw.Sindri.Core.Home.MetaTeamRead.NotSetUp.init -> void
 static Aw.Sindri.Core.Home.MetaTeamRead.NoTeam(string! reason) -> Aw.Sindri.Core.Home.MetaTeamRead!
+Aw.Sindri.Core.Profile.DigestSettings
+Aw.Sindri.Core.Profile.DigestSettings.<Clone>$() -> Aw.Sindri.Core.Profile.DigestSettings!
+Aw.Sindri.Core.Profile.DigestSettings.Deconstruct(out bool? Enabled, out string? Timezone, out string? At, out string? QuietHours, out System.Collections.Generic.IReadOnlyList<string!>? Quiet) -> void
+Aw.Sindri.Core.Profile.DigestSettings.Equals(Aw.Sindri.Core.Profile.DigestSettings? other) -> bool
+Aw.Sindri.Core.Profile.DigestSettings.Enabled.get -> bool?
+Aw.Sindri.Core.Profile.DigestSettings.Enabled.init -> void
+Aw.Sindri.Core.Profile.DigestSettings.Timezone.get -> string?
+Aw.Sindri.Core.Profile.DigestSettings.Timezone.init -> void
+Aw.Sindri.Core.Profile.DigestSettings.At.get -> string?
+Aw.Sindri.Core.Profile.DigestSettings.At.init -> void
+Aw.Sindri.Core.Profile.DigestSettings.QuietHours.get -> string?
+Aw.Sindri.Core.Profile.DigestSettings.QuietHours.init -> void
+Aw.Sindri.Core.Profile.DigestSettings.Quiet.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.DigestSettings.Quiet.init -> void
+Aw.Sindri.Core.Profile.DigestSettings.DigestSettings(bool? Enabled = null, string? Timezone = null, string? At = null, string? QuietHours = null, System.Collections.Generic.IReadOnlyList<string!>? Quiet = null) -> void
+override Aw.Sindri.Core.Profile.DigestSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.DigestSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.DigestSettings.ToString() -> string!
+static Aw.Sindri.Core.Profile.DigestSettings.operator !=(Aw.Sindri.Core.Profile.DigestSettings? left, Aw.Sindri.Core.Profile.DigestSettings? right) -> bool
+static Aw.Sindri.Core.Profile.DigestSettings.operator ==(Aw.Sindri.Core.Profile.DigestSettings? left, Aw.Sindri.Core.Profile.DigestSettings? right) -> bool
+static Aw.Sindri.Core.Profile.DigestSettings.IsOn(Aw.Sindri.Core.Profile.DigestSettings? settings) -> bool
+Aw.Sindri.Core.Digests.QuietNotices
+static Aw.Sindri.Core.Digests.QuietNotices.IsEntry(string? entry) -> bool
+static Aw.Sindri.Core.Digests.QuietNotices.Holds(System.Collections.Generic.IReadOnlyList<string!>? quiet, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node) -> bool
+Aw.Sindri.Core.Digests.DigestSchedule
+const Aw.Sindri.Core.Digests.DigestSchedule.DefaultAt = "09:00" -> string!
+Aw.Sindri.Core.Digests.DigestSchedule.Timezone.get -> string!
+static Aw.Sindri.Core.Digests.DigestSchedule.From(string? timezone, string? at, string? quietHours, string! machineZone) -> Aw.Kernel.Result<Aw.Sindri.Core.Digests.DigestSchedule!>!
+Aw.Sindri.Core.Digests.DigestSchedule.Due(System.DateTimeOffset handled, System.DateTimeOffset now) -> System.DateTimeOffset?
+Aw.Sindri.Core.Digests.DigestSchedule.Next(System.DateTimeOffset after) -> System.DateTimeOffset
+Aw.Sindri.Core.Profile.SindriProfile.Digest.get -> Aw.Sindri.Core.Profile.DigestSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Digest.init -> void
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Quiet.get -> bool
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Quiet.init -> void
