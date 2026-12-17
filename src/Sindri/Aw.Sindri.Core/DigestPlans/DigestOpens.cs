@@ -65,5 +65,5 @@ public static class DigestOpens
 
     private static string Stamp(DateTimeOffset since) => since.UtcTicks.ToString(CultureInfo.InvariantCulture);
 
-    private static string Mark(string id, string version) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id + '' + version)))[..16];
+    private static string Mark(string id, string version) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id + '\u001f' + version)))[..16];
 }
