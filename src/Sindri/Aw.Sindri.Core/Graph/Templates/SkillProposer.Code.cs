@@ -89,7 +89,8 @@ internal static partial class SkillProposer
     /// <summary>
     /// 'entry', once per draft: the skill, the agent's report (malformed files dropped, at most 20) and the branch and commit the draft is on. The draft is
     /// 'ready' only when the report has a failing example, a counterexample, an owner and a retirement condition ('missing' names the absent ones) and no
-    /// text field carries a local path, a session ref, an email address or a token ('leaks' names the field and the kind); else it is 'held'.
+    /// text field it returns (the files included) carries a local path, a session ref, an email address or a token ('leaks' names the field and the
+    /// kind); else it is 'held'. It reads the agent's report only, never the commit, so 'ready' says nothing about the diff: the owner reads that first.
     /// Output: skill, title, rationale, description, files, checks, failing_example, counterexample, owner, retire_when, branch, commit, status, missing, leaks.
     /// </summary>
     public static string EntryCode { get; } = Lines(
@@ -115,13 +116,24 @@ internal static partial class SkillProposer
         "}",
         "",
         """(string Kind, string Pattern)[] kinds = [("path", @"(?:/Users/|/home/)"), ("session", @"transcript:"), ("address", @"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"), ("token", @"\b(?:ghp_|gho_|ghs_|github_pat_|sk-)[A-Za-z0-9_-]{8,}")];""",
-        "var leaks = new JsonArray();",
-        "foreach (var field in new[] { \"title\", \"rationale\", \"description\", \"failing_example\", \"counterexample\" })",
+        "var texts = new List<(string Field, string Text)>();",
+        "foreach (var field in new[] { \"title\", \"rationale\", \"description\", \"checks\", \"failing_example\", \"counterexample\", \"owner\", \"retire_when\" })",
         "{",
-        "    var text = Str(report?[field]) ?? string.Empty;",
+        "    texts.Add((field, Str(report?[field]) ?? string.Empty));",
+        "}",
+        "",
+        "foreach (var file in files)",
+        "{",
+        "    texts.Add((\"files\", Str(file) ?? string.Empty));",
+        "}",
+        "",
+        "var leaks = new JsonArray();",
+        "var seen = new HashSet<string>(StringComparer.Ordinal);",
+        "foreach (var (field, text) in texts)",
+        "{",
         "    foreach (var (kind, pattern) in kinds)",
         "    {",
-        "        if (Regex.IsMatch(text, pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))",
+        "        if (Regex.IsMatch(text, pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)) && seen.Add($\"{field}: {kind}\"))",
         "        {",
         "            leaks.Add((JsonNode)$\"{field}: {kind}\");",
         "        }",
@@ -153,8 +165,9 @@ internal static partial class SkillProposer
     ]);
 
     /// <summary>
-    /// 'summary', once at the end: one line per draft, a held one marked with what it lacks or leaks, how many of the looped findings had no skill, and how
-    /// many findings were past the top ones. Output: count (the ready drafts only: a held draft is never counted as a proposal), held, text.
+    /// 'summary', once at the end: one line per draft, how many of the looped findings had no skill, and how many findings were past the top ones. Only a
+    /// draft marked 'ready' counts; any other status, or none, is held, and its line names the skill, why and the branch but never the title, which may be
+    /// the leak (the text is the notify body). Output: count (ready drafts), held, text.
     /// </summary>
     public static string SummaryCode { get; } = Lines(
     [
@@ -166,11 +179,11 @@ internal static partial class SkillProposer
         "foreach (var draft in drafts)",
         "{",
         "    var row = draft as JsonObject;",
-        "    if (string.Equals(Str(row?[\"status\"]), \"held\", StringComparison.Ordinal))",
+        "    if (!string.Equals(Str(row?[\"status\"]), \"ready\", StringComparison.Ordinal))",
         "    {",
         "        held++;",
         "        var why = string.Join(\"; \", new[] { List(row?[\"missing\"], \"missing \"), List(row?[\"leaks\"], \"leaks \") }.Where(static w => w.Length > 0));",
-        "        lines.Add($\"- held, {Str(row?[\"skill\"])}: {Str(row?[\"title\"])} ({why}; branch {Str(row?[\"branch\"])})\");",
+        "        lines.Add($\"- held, {Str(row?[\"skill\"])} ({(why.Length > 0 ? why : \"not marked ready\")}; branch {Str(row?[\"branch\"])})\");",
         "        continue;",
         "    }",
         "",

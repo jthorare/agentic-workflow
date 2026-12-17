@@ -43,14 +43,16 @@ The agent's report must carry four more fields, each made up, never copied from 
 | `owner` | Who keeps the change: a team or a skill, never a person. |
 | `retire_when` | What would make the change unneeded. |
 
-`entry` holds the draft when one of the four is missing (`missing` names it). It also holds the draft when `title`, `rationale`, `description`, `failing_example` or `counterexample` carries any of these (`leaks` names the field and the kind):
+`entry` holds the draft when one of the four is missing (`missing` names it). It also holds the draft when any text field of the report carries any of these (`leaks` names the field and the kind). That covers `title`, `rationale`, `description`, `checks`, the four fields above and each entry of `files`:
 
 - a local path (`/Users/`, `/home/`);
 - a `transcript:` ref;
 - an email address;
 - a token (`ghp_`, `gho_`, `ghs_`, `github_pat_`, `sk-`).
 
-A held draft stays on its branch and isn't counted as a proposal.
+A held draft stays on its branch and isn't counted as a proposal. Only a draft marked `ready` counts. The notification's line for a held draft names the skill, the reason and the branch, never the title, since the title may be the leak.
+
+`ready` covers the agent's report only. `entry` never reads the commit, so a path written into the skill's files still comes back `ready`. Read the diff on the draft branch before you promote it.
 
 ## review-learning-v1
 
