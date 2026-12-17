@@ -286,8 +286,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
    addressed="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path == $p and .addressed == true) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
-    gate_ids="$(bash "$S/gate-slug.sh" ids)"
-    bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --addressed $addressed --seen <id@line ...> --other $other $gate_ids <id ...> \
+   gate_ids="$(bash "$S/gate-slug.sh" ids)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --addressed $addressed --seen <id@line ...> --other $other $gate_ids <id ...> \
      --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
    ```
 
@@ -300,8 +300,11 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      saved run moved them to. So a fix commit that moves lines keeps each id, also with a new finding beside them. A finding from an older file has no `lens_id` and goes in as its bare id. The script prints it as it is when its text names the same problem, whatever file part it has. In
      both cases the script keeps the old id and never renames it, and Step 8 matches it.
    - `--addressed` lists the saved ids of that `path` with `addressed: true`. Keep the word in the call when the list
-     is empty. A fixed finding's line often stays as it was, because the fix changed other lines. The script gives such
-     an id only to a finding on that exact line. A live or new finding 1 to 3 lines away gets its own id, and `postReview` posts it.
+     is empty. The list holds every outcome: `fixed`, `rejected`, `answered` and `n/a`. The line of such a finding often
+     stays as it was, because the fix changed other lines or nothing changed. The script gives such an id only to a
+     finding on that exact line. A live or new finding 1 to 3 lines away gets its own id, and `postReview` posts it.
+     So a rejected finding that a lens flags again 1 line away is posted a second time. That is the choice: the old id
+     could hide a live finding behind its `addressed` flag.
    - Store the lens's id you passed to the script as the finding's `lens_id`. A merged finding keeps the `lens_id` of
      the lens whose `id` it kept.
    - After `--seen`, add each id the script printed earlier in this run for the same `path`, as `<id>@<line>` with
