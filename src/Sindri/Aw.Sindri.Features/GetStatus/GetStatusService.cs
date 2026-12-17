@@ -7,14 +7,13 @@ using Aw.Sindri.Core.Health;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.GetStatus;
 
 internal sealed class GetStatusService(HeldLease held, ProfileReads profiles, ILedgerReader ledger,
-    IProjectorStatus projector, HealthServiceRows healthRows, ISessionSnapshot sessions, LiveSchedule? live = null)
+    IProjectorStatus projector, HealthServiceRows healthRows, ISessionSnapshot sessions, StatusSideReads? side = null)
     : IService<GetStatusRequest, GetStatusResponse>
 {
     public async ValueTask<Result<GetStatusResponse>> Handle(GetStatusRequest request, CancellationToken cancellationToken)
@@ -30,7 +29,7 @@ internal sealed class GetStatusService(HeldLease held, ProfileReads profiles, IL
         health = healthRows.WithStaleBuild(health);
         health = HealthSummary.WithProfileProblem(health, string.Equals(profile.ProblemKind, "invalid", StringComparison.Ordinal) || string.Equals(profile.ProblemKind, "unreadable", StringComparison.Ordinal), ProfileFix(loaded));   // #3436: a profile that won't load is not healthy
         var status = new GetStatusResponse(grant is not null, grant?.Holder.Pid ?? 0, grant?.Epoch ?? 0, grant?.ExpiresAt, profile, services);
-        return status with { ApiVersion = SindriApi.Version, Views = views, Health = health, Sessions = SessionCounts() };
+        return status with { ApiVersion = SindriApi.Version, Views = views, Health = health, Sessions = SessionCounts(), SelfHeal = side is null ? null : await side.SelfHeal(cancellationToken).ConfigureAwait(false) };
     }
 
     /// <summary>The collector's last pass in numbers and its counted problems (#4012: a test override is none; #4316: a turned-off collector is none, it reads watching off); zeros before the first pass (collector spec CA-8).</summary>
@@ -87,7 +86,7 @@ internal sealed class GetStatusService(HeldLease held, ProfileReads profiles, IL
     private async ValueTask<IReadOnlyList<ServiceStatus>> Services(LoadedProfile? approved, CancellationToken cancellationToken)
     {
         var services = new List<ServiceStatus>();
-        foreach (var schedule in live?.Schedules ?? healthRows.Scheduled(approved))   // what the scheduler runs, built-ins too, so the count agrees with the services list (#3623)
+        foreach (var schedule in side?.Live?.Schedules ?? healthRows.Scheduled(approved))   // what the scheduler runs, built-ins too, so the count agrees with the services list (#3623)
         {
             var last = await ledger.Latest(EventTypes.ServiceRun(schedule.Name), cancellationToken).ConfigureAwait(false);
             services.Add(new ServiceStatus(schedule.Name, schedule.Cadence.ToString(), last.IsSuccess ? last.Value?.Envelope.OccurredAt : null));

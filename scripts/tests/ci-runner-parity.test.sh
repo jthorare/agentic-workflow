@@ -34,7 +34,10 @@ native_skip() { echo "SKIP: $1 (native on this box; bash-tests.sh runs the suite
 # The quote state goes on from line to line. A line that starts or ends inside an open quote gets only its comment cut:
 # bash may run code there (`' "${v,,}"; awk '`, or SQL in a multi-line "..." string). So text inside a multi-line string is
 # read as code and can be a false hit. A heredoc body is read as code too, for it often holds a script the runner executes.
-# An apostrophe in one leaves the state wrong until the next quote, and then less is masked, never more.
+# An apostrophe in one leaves the state wrong until the next quote, and then less is masked, never more. So after such a
+# heredoc, a plain `echo "use declare -A here"` can be a false hit.
+# Not seen with quoted=1: code that a quoted word on one line holds for another shell, as in `bash -c 'echo ${v,,}'`,
+# `trap '...' EXIT` or `eval "declare -A m"`.
 # -v fill=C masks with C instead of `_`. -v join=1 reads a line that ends in `\` or `||` together with the next one,
 # under the first one's number.
 MASK_AWK='
@@ -43,6 +46,12 @@ function mask(s, carry,    out, i, c, n, sp, top, prev, nx, st, dep) {
   for (i = 1; i <= n; i++) {
     c = substr(s, i, 1); nx = substr(s, i + 1, 1); top = (sp > 0) ? st[sp] : "code"
     if (top == "sq") {
+      if (c == "\047") sp--
+      else if (quoted && (c == " " || c == "\t" || c == "$")) c = fill
+      out = out c; prev = "x"; continue
+    }
+    if (top == "asq") {
+      if (c == "\\" && i < n) { out = out c nx; i++; continue }
       if (c == "\047") sp--
       else if (quoted && (c == " " || c == "\t" || c == "$")) c = fill
       out = out c; prev = "x"; continue
@@ -56,6 +65,8 @@ function mask(s, carry,    out, i, c, n, sp, top, prev, nx, st, dep) {
       out = out c; prev = "x"; continue
     }
     if (c == "#" && (prev == " " || prev == "\t")) break
+    if (c == "$" && nx == "$") { out = out "$$"; i++; prev = "x"; continue } # the PID: a quote after it starts a plain string
+    if (c == "$" && nx == "\047") { st[++sp] = "asq"; out = out c nx; i++; prev = "x"; continue }
     if (c == "\047") st[++sp] = "sq"
     else if (c == "\"") st[++sp] = "dq"
     else if (c == "`") { if (top == "bq") sp--; else st[++sp] = "bq" }
@@ -78,12 +89,23 @@ FNR == 1 { buf = ""; csp = 0 }
   buf = ""
   if (m ~ /[^ \t]/) print FILENAME ":" at ":" m
 }'
+# mask_files AWK_ARG... -- FILE...: MASK_AWK over the files. A file that is gone (tracked, deleted, not committed yet) is left
+# out, because awk stops at a file it can't open and never reads the ones after it. When awk fails, a line `MASK-FAILED ...`
+# follows the code that it printed, and both scans print that line as a hit.
+mask_files() {
+  local args=() files=() f rc=0
+  while [ "$1" != -- ]; do args+=("$1"); shift; done
+  shift
+  for f in "$@"; do [ ! -f "$f" ] || files+=("$f"); done
+  [ "${#files[@]}" -gt 0 ] || return 0
+  awk "${args[@]}" "$MASK_AWK" "${files[@]}" 2> /dev/null || { rc=$?; echo "MASK-FAILED: awk exit $rc, the scan did not read every file"; }
+}
 # scan_hits ERE QUOTED FILE...: the `FILE:LINE:code` lines whose code matches ERE (QUOTED: 1 also masks quoted text)
 scan_hits() {
   local re="$1" quoted="$2"
   shift 2
   [ "$#" -gt 0 ] || return 0
-  awk -v quoted="$quoted" "$MASK_AWK" "$@" 2> /dev/null | grep -E -- "$re" || true
+  mask_files -v quoted="$quoted" -- "$@" | grep -E -- "^MASK-FAILED|$re" || true
 }
 # scan LABEL ERE [QUOTED]: no code line of FILES matches ERE
 scan() {
@@ -515,6 +537,15 @@ bad "bash 3.2 has no declare -A m"
 echo 'write ${v,,} or ${v@U}'
 n="${#arr[@]} ${arr[@]} ${v#x} $#"
 SAMPLE
+cat > "$SAMPLES/ansi.sh" <<'SAMPLE'
+a=$'it\'s'
+echo "use declare -A here"
+SAMPLE
+cat > "$SAMPLES/ansi-bad.sh" <<'SAMPLE'
+a=$'it\'s'; declare -A m
+b="$'"; c=${v,,}; d="'"'"'
+p=$$'\'; declare -A m; q="'" # "
+SAMPLE
 cat > "$SAMPLES/at.sh" <<'SAMPLE'
 u=${v@U}
 l="${v@L}"
@@ -563,6 +594,8 @@ sample() {
 sample "the 5f scans skip a trailing comment (x=1  # declare -A m)" comment.sh 0
 sample "the 5f scans skip quoted text on one line (echo \"use declare -A here\", 'write \${v,,}')" quoted.sh 0
 sample "the case-change scan hits \${v@U}, \${v@L} and \${v@u}" at.sh 3
+sample "the 5f scans read \$'it\\'s' as one closed string, so quoted text on a later line is skipped" ansi.sh 0
+sample "the 5f scans hit code after \$'it\\'s', after a \$' inside double quotes and after \$\$'...'" ansi-bad.sh 3
 sample "the 5f scans still hit every planted bad form" bad.sh 10
 sample "a declare -A after a quoted string on the same line still hits" after-quote.sh 1
 sample "code after the quote that closes a multi-line string still hits" close-quote.sh 2
@@ -612,9 +645,11 @@ sample_re "the case-change scan hits a pattern, \${1,,}, \${@^^}, \${*,}, \${!re
 sample "the 5f scans pass declare -a, my-declare -A, readonly -a, \${v%,} and \${a[\${b[0]}]}," near.sh 0
 # 5g (#5300, #5291). A relative `date -d '5 minutes ago'` is GNU only: BSD date refuses it. A deliberate fallback passes:
 #     the GNU form and a BSD one (date -v, or date -r N) joined by `||`, in either order, also over a line ending in `\`
-#     or `||`. Inside touch -t "$(...)" a fallback is a hit too: busybox date (the bash:3.2 image) refuses both forms, so
+#     or `||`, and with other commands between the two (`date -v ... || gdate -d ... || date -d ...`). Inside touch -t "$(...)" a fallback is a hit too: busybox date (the bash:3.2 image) refuses both forms, so
 #     touch gets '' and the file silently keeps today's time. Write touch_ago (scripts/lib/test-portable.sh) or
 #     touch -t 202001010000 there. `date -d "@N"` is not relative. Not seen: a relative date held in a variable.
+#     A fallback ends at the first `)` after a `||`, so a `$(...)` in a command between the two dates makes it a false hit.
+#     A file name that is a date word is a false hit: `date -d "$(cat last)"`.
 #     A date -d in one branch of an if/else is a hit even when the other branch uses date -v: join the two with || instead.
 SQ="'"
 DATE_WORD='(ago|yesterday|tomorrow|last|next|(sec|second|min|minute|hour|day|week|fortnight|month|year)s?)'
@@ -626,8 +661,8 @@ TOUCH_REL="${DATE_B}touch[^;|&()]*[[:space:]]-[A-Za-z]*t[[:space:]]*\"?(\\\$\\(|
 # date_hits FILE...: the `FILE:LINE:code` statements with a relative date that has no fallback, or one inside touch -t
 date_hits() {
   [ "$#" -gt 0 ] || return 0
-  awk -v quoted=1 -v fill='~' -v join=1 "$MASK_AWK" "$@" 2> /dev/null | sed -nE -e "/$TOUCH_REL/{p;d;}" -e h \
-    -e "s/$DATE_B$DATE_REL[^;|]*\|\|[^;|]*$DATE_B$DATE_BSD/ /g" -e "s/$DATE_B$DATE_BSD[^;|]*\|\|[^;|]*$DATE_B$DATE_REL/ /g" \
+  mask_files -v quoted=1 -v fill='~' -v join=1 -- "$@" | sed -nE -e "/^MASK-FAILED/{p;d;}" -e "/$TOUCH_REL/{p;d;}" -e h \
+    -e "s/$DATE_B$DATE_REL[^;|]*(\|\|[^;|)]*)+$DATE_B$DATE_BSD/ /g" -e "s/$DATE_B$DATE_BSD[^;|]*(\|\|[^;|)]*)+$DATE_B$DATE_REL/ /g" \
     -e "/$DATE_B$DATE_REL/{g;p;}"
 }
 cat > "$SAMPLES/date-bad.sh" <<'SAMPLE'
@@ -638,6 +673,7 @@ a=$(date -d yesterday +%F)
 a=$(date -d '1 day ago' +%F || echo none)
 a=$(date -d '1 day ago'); b=$(date -v-1d || date -d '1 day ago')
 touch -t "$(date -d '5 minutes ago' +%Y%m%d%H%M)" "$f"
+a=$(date -v-1d +%F || gdate -d '1 day ago' +%F || true) c=$(date -d '2 days ago' +%F)
 SAMPLE
 cat > "$SAMPLES/date-touch.sh" <<'SAMPLE'
 touch -t "$(date -v-5M +%Y%m%d%H%M 2> /dev/null || date -d '5 minutes ago' +%Y%m%d%H%M)" "$f"
@@ -651,6 +687,8 @@ date -u -d "$d days ago $t" +%F 2> /dev/null \
   || date -u -v-"${d}"d +%F
 date -d '1 day ago' +%F 2> /dev/null ||
   date -v-1d +%F
+a=$(date -v-1d +%F 2> /dev/null || gdate -d '1 day ago' +%F 2> /dev/null || date -d '1 day ago' +%F)
+a=$(date -d '1 day ago' +%F || gdate -d '1 day ago' +%F || date -v-1d +%F)
 a=$(date -d "@$epoch" +%F) b=$(date -d "$day" +%F) c=$(date -d "$last_day" +%F)
 touch_ago "$f" '5 minutes ago'; touch -t 202001010000 "$f" && a=$(date -d '1 day ago' || date -v-1d)
 echo "write date -d '5 minutes ago'"  # date -d '5 minutes ago'
@@ -662,10 +700,22 @@ sample_date() {
   got="$(date_hits "$SAMPLES/$2" | grep -c . || true)"
   if [ "$got" = "$3" ]; then ok "$1"; else bad "$1 (hit $got statements of $2, want $3)"; fi
 }
-sample_date "the date scan hits every relative date -d with no BSD fallback" date-bad.sh 7
+sample_date "the date scan hits every relative date -d with no BSD fallback" date-bad.sh 8
 sample_date "the date scan hits touch -t \"\$(date -d ...)\" even with a date -v fallback" date-touch.sh 2
 sample_date "the date scan passes a date -d || date -v fallback, date -d @N, touch_ago, quoted text and comments" date-ok.sh 0
-command rm -f "$SAMPLES"/*.sh; rmdir "$SAMPLES"
+# A tracked file that is deleted but not committed is skipped, and the files after it are still read. awk stops at a file it
+# can't open, so without this every later file goes unscanned. An awk that fails for another reason is a hit, not a pass.
+got="$(scan_hits "$CASE_RE" 1 "$SAMPLES/gone.sh" "$SAMPLES/at.sh" | grep -c 'at\.sh' || true)"
+if [ "$got" = 3 ]; then ok "a scan goes on after a file that is gone"; else bad "a scan goes on after a file that is gone (hit $got lines of at.sh, want 3)"; fi
+got="$(date_hits "$SAMPLES/gone.sh" "$SAMPLES/date-bad.sh" | grep -c . || true)"
+if [ "$got" = 8 ]; then ok "the date scan goes on after a file that is gone"; else bad "the date scan goes on after a file that is gone (hit $got statements, want 8)"; fi
+mkdir "$SAMPLES/bin"; printf '#!/bin/bash\nexit 2\n' > "$SAMPLES/bin/awk"; chmod +x "$SAMPLES/bin/awk"
+for f in "scan_hits $CASE_RE 1" date_hits; do
+  # shellcheck disable=SC2086  # f is a command and its arguments; CASE_RE holds no space
+  got="$(PATH="$SAMPLES/bin:$PATH"; hash -r; set -f; $f "$SAMPLES/near.sh")"
+  if [ -n "$got" ]; then ok "${f%% *} reports an awk that fails"; else bad "${f%% *} reports an awk that fails (it printed nothing)"; fi
+done
+command rm -f "$SAMPLES"/*.sh "$SAMPLES/bin/awk"; rmdir "$SAMPLES/bin" "$SAMPLES"
 # shellcheck disable=SC2086  # FILES is a space-separated list of tracked paths
 hits="$(cd "$ROOT" && date_hits $FILES)"
 DATE_LABEL="BSD date has no -d 'N minutes ago' (add a || date -v fallback; in touch -t use touch_ago or a fixed date)"

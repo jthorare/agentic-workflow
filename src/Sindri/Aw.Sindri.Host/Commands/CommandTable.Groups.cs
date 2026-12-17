@@ -60,4 +60,15 @@ internal static partial class CommandTable
         ["memory" or "memories", ..] => new MemoryVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         _ => new ItemVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
     };
+
+    /// <summary>'sindri linear show|comment|edit', 'sindri board list|show|create', 'sindri session links', 'sindri session focus-rex' and 'sindri session bind'.</summary>
+    private static async Task<int> LinearOrBoard(string[] args, ControlPlaneClient client, Output output, StartCommand start, CancellationToken ct) => args switch
+    {
+        ["linear", "show" or "comment" or "reply" or "edit", ..] => await new LinearVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["session", "links", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["session", "bind", .. var rest] => await new BindAgentVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+        ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+        ["board", "list" or "show" or "create", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        _ => await UnknownVerb(args, output).ConfigureAwait(false),
+    };
 }
