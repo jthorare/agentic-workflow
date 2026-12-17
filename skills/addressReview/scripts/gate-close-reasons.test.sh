@@ -363,7 +363,7 @@ printf '{"results": []}\n' > "$T/aw/reviews/412-result-orchestrator.json"
 if [ ! -e "$T/aw/reviews/412-result-orchestrator.json" ] && [ -e "$T/aw/reviews/412-result-db.json" ]; then ok; else bad "the clear takes the orchestrator's file and no other"; fi
 
 # --- gate-items.sh --closed: the closed gate findings of this PR, for the lenses (#5286) ------------------------------
-if jq_rows 6 "gate-items.sh --closed"; then
+if jq_rows 8 "gate-items.sh --closed"; then
   cat > "$T/closed.json" <<'JSON'
 {"reviewers": [
   {"agent": "logic-and-invariants", "issues": [
@@ -384,6 +384,11 @@ JSON
   if [ "$(bash "$HERE/gate-items.sh" "$T/closed.json" | grep -c .)" = 4 ]; then ok; else bad "without --closed every gate item is listed"; fi
   rc=0; bash "$HERE/gate-items.sh" --closed > /dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 2 ]; then ok; else bad "--closed with no file is exit 2, got $rc"; fi
+  # An open finding with a gate that does not exist stops the open list, not the closed one: gate-reopen.sh reads that (PR #5436 round 1).
+  jq '(.reviewers[].issues[] | select((.addressed // false) == false) | .gate) |= "Performance"' "$T/closed.json" > "$T/closed-odd.json"
+  if [ "$(bash "$HERE/gate-items.sh" --closed "$T/closed-odd.json" 2> /dev/null)" = "$items" ]; then ok; else bad "an open finding with an unknown gate changes the closed list"; fi
+  rc=0; bash "$HERE/gate-items.sh" "$T/closed-odd.json" > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "an open finding with an unknown gate: the open list is exit $rc, want 2"; fi
   jq_rows_end
 fi
 
