@@ -77,5 +77,57 @@ if [ "$rc" -eq 2 ]; then ok; else bad "a missing --status is exit 2, got $rc"; f
 rc=0; bash "$G" --gate proof --status > /dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "a flag with no value is exit 2, got $rc"; fi
 
+# --- gate-items.sh: a gate item is a finding with a `gate` field, never a keyword (#5180) --------------------------
+if command -v jq > /dev/null 2>&1; then
+  cat > "$T/new.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": [
+    {"id": "parse-regression-drops-default", "summary": "Regression: parse() drops the 30s default",
+     "body": "**[issue] Regression: parse() drops the 30s default** the performance of the proof is a baseline"}]},
+  {"agent": "proof-and-performance", "issues": [
+    {"id": "rule-no-real-run", "gate": "proof", "summary": "no run over the real bad code", "body": "x"},
+    {"id": "perf-no-baseline", "gate": "performance", "summary": "no baseline", "body": "x", "addressed": true}]},
+  {"agent": "duplication-and-simplification", "issues": [
+    {"id": "tracker-repeats-existing-helper", "gate": "sprawl", "summary": "repeats createX", "body": "x"},
+    {"id": "tracker-dead-branch", "summary": "dead branch after return", "body": "x"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/new.json")"
+  tab="$(printf '\t')"
+  expect "a finding with gate: proof is a gate item" "$items" "rule-no-real-run${tab}proof"
+  expect "an addressed gate finding is still listed" "$items" "perf-no-baseline${tab}performance"
+  expect "a sprawl finding of the duplication lens is a gate item" "$items" "tracker-repeats-existing-helper${tab}sprawl"
+  if printf '%s\n' "$items" | grep -q 'parse-regression-drops-default'; then bad "an ordinary finding titled Regression is not a gate item"; else ok; fi
+  if printf '%s\n' "$items" | grep -q 'tracker-dead-branch'; then bad "a duplication finding with no gate field is not a gate item"; else ok; fi
+  if [ "$(printf '%s\n' "$items" | grep -c .)" = 3 ]; then ok; else bad "the new file has 3 gate items, got: $items"; fi
+
+  # An older file has no gate field: the proof-and-performance lens's findings still count.
+  cat > "$T/old.json" <<'JSON'
+{"reviewers": [
+  {"agent": "logic-and-invariants", "issues": [
+    {"id": "parse-regression-drops-default", "summary": "Regression: parse() drops the 30s default", "body": "x"}]},
+  {"agent": "proof-and-performance", "issues": [
+    {"id": "rule-no-real-artifact-run", "summary": "no run of the rule over the real bad code", "body": "proof gate"},
+    {"id": "ledger-query-baseline-missing", "summary": "the production baseline is missing", "body": "x"},
+    {"id": "parse-old-new-diff-missing", "summary": "no old vs new result", "body": "regression gate"}]}
+]}
+JSON
+  items="$(bash "$HERE/gate-items.sh" "$T/old.json")"
+  expect "old file: a proof-and-performance finding is a gate item" "$items" "rule-no-real-artifact-run${tab}proof"
+  expect "old file: a baseline finding is a performance item" "$items" "ledger-query-baseline-missing${tab}performance"
+  expect "old file: a regression gate finding is a regression item" "$items" "parse-old-new-diff-missing${tab}regression"
+  if printf '%s\n' "$items" | grep -q 'parse-regression-drops-default'; then bad "old file: another lens's finding titled Regression is not a gate item"; else ok; fi
+  printf '{"reviewers": []}\n' > "$T/none.json"
+  rc=0; items="$(bash "$HERE/gate-items.sh" "$T/none.json")" || rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$items" ]; then ok; else bad "a file with no finding: exit $rc, printed '$items'"; fi
+  printf 'not json\n' > "$T/bad.json"
+  rc=0; bash "$HERE/gate-items.sh" "$T/bad.json" > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "a file that is not JSON: exit $rc, want 2"; fi
+  rc=0; bash "$HERE/gate-items.sh" "$T/never-written.json" > /dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 2 ]; then ok; else bad "a missing file: exit $rc, want 2"; fi
+else
+  echo "SKIP: gate-items.sh rows (no jq on PATH)"
+fi
+
 echo "gate-close-reasons: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
