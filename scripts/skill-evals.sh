@@ -7,6 +7,7 @@
 #                          [--threshold T] [--max-cost-usd N] [--jobs N] [--gate warn|block]
 #                          [--family a,b] [--family-max-cost-usd N] [--preamble on|off] [--lane NAME] [--keep-temp] [--root DIR]
 #                          [--dry-run | --selftest | --lint-descriptions | --status]
+#   scripts/skill-evals.sh --matrix-plan PLAN | --matrix-check PLAN LEDGER
 #
 # Lane leads and the owner run the real thing; builders run --selftest, --dry-run and --lint-descriptions only (they call no
 # model and cost nothing). A hand-typed `claude plugin eval` skips the tally and the environment below.
@@ -65,6 +66,16 @@
 # a partial run. A case is never started when the money left is less than the costliest call so far ("stopped before"); one CLI
 # call can still pass its cap, since the CLI checks it only between its runs: that is "over the ceiling by", not PARTIAL, and not exit 2.
 # A --dry-run prints FAMILY SKIPPED when the family would be refused but exits 0.
+# The paired provider matrix (issue 5222, plan position 10): before a shared skill change is adopted, a frozen plan replays the
+# held-out cases on every provider, baseline against candidate, three repeats each (ten cases are 240 runs). Both modes read
+# JSON only: no model, no network, no spend.
+#   --matrix-plan PLAN           the plan's lineage split and cost: exit 1 MATRIX-LINEAGE when one lineage sits in both the
+#                                discovery and the evaluation split, exit 2 MATRIX-BUDGET when cells x est_cost_per_run_usd
+#                                passes budget_usd (refused before launch); names the providers with no adapter yet
+#   --matrix-check PLAN LEDGER   the run ledger (one JSON row per run) against the plan: exit 1 on any MATRIX-MISSING,
+#                                -DUPLICATE, -LEAK (a discovery case was run), -MODEL (not the pinned model), -OVER (spend
+#                                passed the budget), -VIOLATION (readiness, privacy or write), -REGRESSION (more candidate
+#                                failures than baseline on one provider) or -NO-GAIN (no fewer candidate failures overall)
 # Bash 3.2 compatible.
 set -uo pipefail
 
@@ -107,6 +118,10 @@ while [ $# -gt 0 ]; do
     --selftest) ACTION=selftest; shift ;;
     --lint-descriptions) ACTION=lint; shift ;;
     --status) ACTION=status; shift ;;
+    --matrix-plan) ACTION=matrix-plan; MATRIX_PLAN="${2:?--matrix-plan needs a plan file}"; shift 2 ;;
+    --matrix-check) ACTION=matrix-check; MATRIX_PLAN="${2:-}"; MATRIX_LEDGER="${3:-}"
+      { [ -n "$MATRIX_PLAN" ] && [ -n "$MATRIX_LEDGER" ]; } || { echo "skill-evals: --matrix-check needs a plan and a ledger" >&2; exit 64; }
+      shift 3 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "skill-evals: unknown argument: $1" >&2; usage; exit 64 ;;
   esac
@@ -1244,7 +1259,69 @@ do_run() {
   exit 0
 }
 
+# why: the providers whose eval adapter exists; a provider outside it has no runs, so its cells show up as MATRIX-MISSING
+MATRIX_ADAPTERS="claude-code"
+
+matrix_plan() {
+  need jq
+  local out rc
+  out="$(jq -r --arg adapters "$MATRIX_ADAPTERS" '
+    def money: (. * 100 | round) / 100;
+    ([.cases | group_by(.lineage)[] | select((map(.split) | unique | length) > 1) | "MATRIX-LINEAGE \(.[0].lineage): \(map(.id) | join(", ")) cross the discovery and evaluation split"]) as $lin
+    | ([.cases[] | select(.split == "evaluation")] | length) as $n
+    | ($n * (.providers | length) * (.arms | length) * .repeats) as $cells
+    | ($cells * .est_cost_per_run_usd) as $need
+    | ([.providers[] | select(. as $p | ($adapters | split(" ")) | index($p) | not)]) as $todo
+    | if ($lin | length) > 0 then ($lin[], "EXIT 1")
+      elif $need > .budget_usd then "MATRIX-BUDGET \($cells) runs need \($need | money) USD, over the plan budget of \(.budget_usd) USD", "EXIT 2"
+      else "matrix: \($n) cases x \(.providers | length) providers x \(.arms | length) arms x \(.repeats) repeats = \($cells) runs, about \($need | money) of \(.budget_usd) USD",
+           (if ($todo | length) > 0 then "matrix: no adapter yet for \($todo | join(", ")); their cells stay missing and the check holds" else empty end),
+           "EXIT 0" end' "$MATRIX_PLAN")" || die 64 "--matrix-plan: $MATRIX_PLAN is not a readable plan"
+  rc="$(tail -1 <<<"$out" | sed 's/^EXIT //')"
+  sed '$d' <<<"$out"
+  return "$rc"
+}
+
+matrix_check() {
+  need jq
+  local out rc
+  out="$(jq -rs --slurpfile plan "$MATRIX_PLAN" '
+    def money: (. * 100 | round) / 100;
+    def key: "\(.case)/\(.provider)/\(.arm)/\(.repeat)";
+    $plan[0] as $p | . as $rows
+    | ([$p.cases[] | select(.split == "evaluation") | .id]) as $eval
+    | ([$p.cases[] | select(.split != "evaluation") | .id]) as $held
+    | ([$eval[] as $c | $p.providers[] as $v | $p.arms[] as $a | range(1; $p.repeats + 1) as $r | "\($c)/\($v)/\($a)/\($r)"]) as $want
+    | ($rows | map(select(.case as $c | $eval | index($c)))) as $in
+    | ($in | map(key)) as $have
+    | ([$want[] | select(. as $k | $have | index($k) | not)]) as $missing
+    | ([$in | group_by(key)[] | select(length > 1) | .[0] | key]) as $dups
+    | ([$rows[] | select(.case as $c | $held | index($c)) | .case] | unique) as $leak
+    | ([$rows[] | select(.case as $c | ($eval + $held) | index($c) | not) | .case] | unique) as $unknown
+    | ([$in[] | select(.model != $p.models[.provider]) | "\(.provider) wants \($p.models[.provider]) got \(.model)"] | unique) as $models
+    | ([$rows[] | .cost_usd // 0] | add // 0) as $spent
+    | ([$in[] | select((.violations // []) | length > 0) | "\(.case)/\(.provider): \(.violations | join(","))"] | unique) as $viol
+    | def fails($arm; $prov): [$in[] | select(.arm == $arm and (.provider == $prov or $prov == null) and .outcome != "pass")] | length;
+      ([$p.providers[] as $v | select(fails("candidate"; $v) > fails("baseline"; $v)) | "\($v) baseline \(fails("baseline"; $v)) candidate \(fails("candidate"; $v))"]) as $regress
+    | fails("baseline"; null) as $fb | fails("candidate"; null) as $fc
+    | ([$missing[0:20][] | "MATRIX-MISSING \(.)"]
+       + (if ($missing | length) > 20 then ["MATRIX-MISSING and \(($missing | length) - 20) more"] else [] end)
+       + [$dups[] | "MATRIX-DUPLICATE \(.)"] + [$leak[] | "MATRIX-LEAK \(.) is a discovery case"] + [$unknown[] | "MATRIX-UNKNOWN \(.) is not in the plan"]
+       + [$models[] | "MATRIX-MODEL \(.)"]
+       + (if $spent > $p.budget_usd then ["MATRIX-OVER spent \($spent | money) USD of a \($p.budget_usd) USD budget"] else [] end)
+       + [$viol[] | "MATRIX-VIOLATION \(.)"] + [$regress[] | "MATRIX-REGRESSION \(.)"]
+       + (if $fc >= $fb then ["MATRIX-NO-GAIN baseline \($fb) failures, candidate \($fc)"] else [] end)) as $findings
+    | "matrix: \(($want | length) - ($missing | length)) of \($want | length) cells, baseline \($fb) failures, candidate \($fc), spent \($spent | money) of \($p.budget_usd) USD",
+      $findings[], (if ($findings | length) > 0 then "EXIT 1" else "EXIT 0" end)' "$MATRIX_LEDGER")" \
+    || die 64 "--matrix-check: $MATRIX_PLAN or $MATRIX_LEDGER is not readable JSON"
+  rc="$(tail -1 <<<"$out" | sed 's/^EXIT //')"
+  sed '$d' <<<"$out"
+  return "$rc"
+}
+
 case "$ACTION" in
+  matrix-plan) matrix_plan; exit $? ;;
+  matrix-check) matrix_check; exit $? ;;
   selftest) do_selftest; exit $? ;;
   lint) do_lint; exit $? ;;
   status) do_status; exit $? ;;
