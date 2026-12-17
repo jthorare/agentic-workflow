@@ -1,0 +1,227 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Terminal;
+using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Terminal;
+
+namespace Aw.Sindri.Ui.Tests.Agents.Terminal;
+
+/// <summary>
+/// The chrome-free pane (boards spec PR 4): it reports its attention as it shows, takes the keys, hides and shows again; it draws the read-only strip with Open in Rex;
+/// and the terminal view hosts it, so the view's pane, card and banner are the embedded pane's.
+/// </summary>
+[Lane(TestLane.Integration)]
+public sealed class EmbeddedTerminalPaneTests
+{
+    private static readonly string[] _chrome = ["HeaderName", "Footer", "ListFrame"];
+
+    private static void Settle(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public async Task The_pane_reports_visible_then_focused_then_hidden_and_visible_again()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var seen = new List<TerminalAttention>();
+            pane.AttentionChanged += (_, e) => seen.Add(e.Attention);
+            var host = new Border { Child = pane };
+            var window = new Window { Content = host, Width = 900, Height = 600 };
+            var before = pane.Attention;
+            try
+            {
+                TerminalAttention After(Action step)
+                {
+                    step();
+                    Settle(window);
+                    return pane.Attention;
+                }
+
+                var (shown, typing) = (After(window.Show), After(f.View.ClickPane));
+                var (hidden, back) = (After(() => host.IsVisible = false), After(() => host.IsVisible = true));
+                _ = After(f.View.ClickList);
+                // Hidden before it is in a window; then each state as the pane shows, takes the keys, hides and shows again; only a change is reported.
+                Assert.Equal(
+                    (TerminalAttention.Hidden, TerminalAttention.Visible, TerminalAttention.Focused, TerminalAttention.Hidden, TerminalAttention.Focused),
+                    (before, shown, typing, hidden, back));
+                Assert.Equal((TerminalAttention.Visible, TerminalAttention.Visible), (seen[^1], pane.Attention));
+                Assert.DoesNotContain(seen.Zip(seen.Skip(1)), static pair => pair.First == pair.Second);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    // A pane left open with the keys is not captured 15 times a second while its window is in the background, and not at all while the window is minimized.
+    [Fact]
+    public async Task A_pane_with_the_keys_is_only_visible_in_a_window_that_is_not_active_and_hidden_in_a_minimized_one()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                f.View.ClickPane();
+                Settle(window);
+                pane.WindowChanged(active: true, minimized: false);
+                var typing = pane.Attention;
+                pane.WindowChanged(active: false, minimized: false);
+                var background = pane.Attention;
+                pane.WindowChanged(active: false, minimized: true);
+                var minimized = pane.Attention;
+                pane.WindowChanged(active: true, minimized: false);
+
+                Assert.Equal((TerminalAttention.Focused, TerminalAttention.Visible, TerminalAttention.Hidden, TerminalAttention.Focused), (typing, background, minimized, pane.Attention));
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Hidden_wins_over_the_keys_and_a_pane_out_of_its_viewport_is_hidden()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            Assert.Equal(TerminalAttention.Focused, EmbeddedTerminalPane.AttentionOf(shown: true, inViewport: true, hasKeys: true));
+            Assert.Equal(TerminalAttention.Visible, EmbeddedTerminalPane.AttentionOf(shown: true, inViewport: true, hasKeys: false));
+            Assert.Equal(TerminalAttention.Hidden, EmbeddedTerminalPane.AttentionOf(shown: false, inViewport: true, hasKeys: true));
+            Assert.Equal(TerminalAttention.Hidden, EmbeddedTerminalPane.AttentionOf(shown: true, inViewport: false, hasKeys: true));
+            Assert.Equal(TerminalAttention.Hidden, EmbeddedTerminalPane.AttentionOf(shown: false, inViewport: false, hasKeys: false));
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    // The viewport is in the pane's own coordinates, so a pane that is scrolled away still gets one with a size: only where it lies says the pane is out of sight.
+    [Fact]
+    public async Task A_pane_scrolled_out_of_sight_is_hidden_and_a_partly_visible_one_is_not()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View, Height = 300 };
+            var scroller = new ScrollViewer { Content = new StackPanel { Children = { pane, new Border { Height = 2000 } } } };
+            var window = new Window { Content = scroller, Width = 900, Height = 600 };
+            try
+            {
+                TerminalAttention At(double offset)
+                {
+                    scroller.Offset = new Vector(0, offset);
+                    Settle(window);
+                    return pane.Attention;
+                }
+
+                window.Show();
+                Settle(window);
+                var (top, partly, away, back) = (At(0), At(150), At(1000), At(0));
+                Assert.Equal(
+                    (TerminalAttention.Visible, TerminalAttention.Visible, TerminalAttention.Hidden, TerminalAttention.Visible),
+                    (top, partly, away, back));
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_read_only_pane_shows_the_strip_and_its_button_asks_for_the_Rex_block()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane() with { RexBlock = "blk_1" });
+            var asked = new List<string>();
+            f.View.OpenInRexRequested += (_, e) => asked.Add(e.Block);
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                var strip = pane.FindControl<Border>("ReadOnlyStrip") ?? throw new InvalidOperationException("no ReadOnlyStrip");
+                var button = pane.FindControl<Button>("OpenInRexButton") ?? throw new InvalidOperationException("no OpenInRexButton");
+                var text = pane.FindControl<TextBlock>("ReadOnlyText") ?? throw new InvalidOperationException("no ReadOnlyText");
+                var attached = strip.IsVisible;
+
+                f.View.ReadOnlyPreview(readOnly: true);
+                Settle(window);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+                Assert.Equal((false, true, true, "Open in Rex"), (attached, strip.IsVisible, button.IsVisible, button.Content as string));
+                Assert.Equal("Read-only preview. Sindri can't type into this Rex block.", text.Text);
+                Assert.Equal(["blk_1"], asked);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task The_terminal_view_hosts_the_embedded_pane_with_its_card_and_passes_its_attention_on()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        {
+            var f = new TerminalFixture();
+            f.View.Open(TerminalFixture.Warp(), TerminalOpenIntent.Look);   // a can't-attach card
+            var view = new TerminalView { DataContext = f.View };
+            var seen = new List<TerminalAttention>();
+            view.PaneAttentionChanged += (_, e) => seen.Add(e.Attention);
+            var window = new Window { Content = view, Width = 1440, Height = 900 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                var pane = view.GetVisualDescendants().OfType<EmbeddedTerminalPane>().Single();
+                var card = pane.FindControl<Border>("Card") ?? throw new InvalidOperationException("no Card");
+                var title = pane.FindControl<TextBlock>("CardTitle") ?? throw new InvalidOperationException("no CardTitle");
+
+                Assert.Same(pane.PaneDrawing, view.PaneDrawing);
+                Assert.Equal((true, "Can't attach"), (card.IsVisible, title.Text));
+                Assert.Equal((TerminalAttention.Visible, TerminalAttention.Visible), (pane.Attention, seen[^1]));
+                Assert.DoesNotContain(pane.GetVisualDescendants().OfType<Control>(), static c => c.Name is { } name && _chrome.Contains(name, StringComparer.Ordinal));   // no chrome inside the pane
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+}
