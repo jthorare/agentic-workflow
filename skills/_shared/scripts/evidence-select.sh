@@ -278,10 +278,11 @@ case "$cmd" in
                (($p.access // {}) as $x
                 | if ($x.identity // "") == "" or $x.status != "ok" then "inaccessible" else empty end)
              end),
-          (($present | lines) as $ok
+          # why: one object of the present names, looked up per file; "$ok | index(.)" searched the list for itself
+          (($present | lines | map({(.): true}) | add // {}) as $ok
            | [(.artifacts // [])[], ((.cross_checks // [])[]? | .raw_output_file? | select(. != null))] as $files
            | if ($files | length) == 0 then "no-artifacts"
-             else $files[] | if type == "string" and ($ok | index(.)) != null then empty else "missing-attachment" end end),
+             else $files[] | if type == "string" and $ok[.] == true then empty else "missing-attachment" end end),
           (($suites | lines)[] as $n
            | [(.regression // [])[] | select(type == "object" and .suite == $n)] as $rows
            | if ($rows | length) == 0 then "suite-missing"
