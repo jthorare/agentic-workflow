@@ -18,4 +18,7 @@ public static partial class SindriErrors
 
     /// <summary>SND-RECHECK-005: a fenced read was asked for but no recheck gate is registered; nothing was recorded.</summary>
     public static readonly ErrorDefinition RecheckUnavailable = new("SND-RECHECK-005", ErrorKind.Unavailable, "No recheck gate is registered");
+
+    /// <summary>SND-RECHECK-006: a recheck slot file could not be read or written; nothing was recorded.</summary>
+    public static readonly ErrorDefinition RecheckSlotUnreadable = new("SND-RECHECK-006", ErrorKind.Unavailable, "The recheck slot could not be read or written");
 }

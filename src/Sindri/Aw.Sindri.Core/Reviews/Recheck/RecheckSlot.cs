@@ -18,4 +18,14 @@ public sealed record RecheckSlot(RecheckKey Key, long Generation, RecheckPhase P
     /// <param name="key">The key.</param>
     /// <returns>The idle slot at generation 0.</returns>
     public static RecheckSlot Empty(RecheckKey key) => new(key, 0, RecheckPhase.Idle, MoreQueued: false, [], CardVersion: null);
+
+    /// <summary>Whether <paramref name="other"/> holds the same state, field by field (the delivery ids in order).</summary>
+    /// <param name="other">The other slot.</param>
+    /// <returns>True when every field matches.</returns>
+    public bool Matches(RecheckSlot other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Key == other.Key && Generation == other.Generation && Phase == other.Phase && MoreQueued == other.MoreQueued
+            && CardVersion == other.CardVersion && Seen.SequenceEqual(other.Seen);
+    }
 }
