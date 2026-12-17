@@ -77,7 +77,7 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
     // The lines that are new against every parent: what a merge brings in from a parent belongs to that parent's commits, which are scanned themselves or are on the remote already.
     private async ValueTask<Result<IReadOnlyList<AddedLine>>> OwnLines(string folder, OutgoingCommit commit, CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> against = commit.Parents.Count == 0 ? [commit.Sha.Length == EmptyTreeSha256.Length ? EmptyTreeSha256 : EmptyTreeSha1] : commit.Parents;
+        var against = commit.Parents.Count == 0 ? [commit.Sha.Length == EmptyTreeSha256.Length ? EmptyTreeSha256 : EmptyTreeSha1] : commit.Parents;
         IReadOnlyList<AddedLine>? own = null;
         foreach (var parent in against)
         {
