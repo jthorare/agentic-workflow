@@ -32,7 +32,7 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_SINDRI_CHILD:-}" ]; then
   type _aw_kill_tree > /dev/null 2>&1 || _aw_kill_tree() { local _c _k; kill -STOP "$1" 2> /dev/null; _k="$(pgrep -P "$1" 2> /dev/null)"; kill -9 "$1" 2> /dev/null; for _c in $_k; do _aw_kill_tree "$_c"; done; return 0; }
   # The trap is set before anything it cleans up exists: a TERM right after the script starts must find it (#5391).
   _aw_tmp=""; _aw_child=""; _aw_wd=""
-  trap '[ -z "$_aw_child" ] || _aw_kill_tree "$_aw_child"; [ -z "$_aw_wd" ] || kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM INT
+  trap '[ -z "$_aw_child" ] || _aw_kill_tree "$_aw_child"; [ -z "$_aw_wd" ] || kill -9 "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM INT
   # The script's temp files go in a dir this bash owns and removes on every path: a killed script runs no EXIT trap.
   _aw_tmp="$(mktemp -d 2> /dev/null)" || _aw_tmp=""
   AW_HOOK_WD_INNER=1 AW_HOOK_WD_TMP="$_aw_tmp" "$BASH" "${BASH_SOURCE[0]}" "$@" 0<&0 &
