@@ -5,6 +5,7 @@ using Aw.Context.Testing.Linear;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.LinearIssues;
@@ -256,6 +257,88 @@ public sealed class LinearProjectWritesTests
         _ = await Update(Slug);
 
         Expect.Sequence(["LiveProject", "PostProjectUpdate"], _writes.Calls.Select(static c => c.Method));
+    }
+
+    [Fact]
+    public async Task A_create_the_ledger_could_not_record_is_applied_with_a_warning_so_nobody_sends_it_twice()
+    {
+        _recorder.Failing = SindriErrors.NotRunning.With("the control plane doesn't hold the lease");
+        using var entered = Owner();
+
+        var result = await Create(new CreateLinearProjectRequest(ClientId, "Billing", ["ENG"]));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(("applied", "linear:project/" + ClientId, "SND-API-001"), (result.Value.Outcome, result.Value.Project.Project, result.Value.Warning));
+    }
+
+    [Fact]
+    public async Task An_edit_the_ledger_could_not_record_is_applied_with_a_warning()
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live());
+        _recorder.Failing = SindriErrors.NotRunning.With("the control plane doesn't hold the lease");
+        using var entered = Owner();
+
+        var result = await Change("""{"name":"Sync v2"}""");
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(("applied", "Sync v2", "SND-API-001"), (result.Value.Applied!.Outcome, result.Value.Applied.Project.Name, result.Value.Applied.Warning));
+    }
+
+    [Fact]
+    public async Task An_update_the_ledger_could_not_record_is_applied_with_a_warning_so_nobody_posts_it_twice()
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live());
+        _recorder.Failing = SindriErrors.NotRunning.With("the control plane doesn't hold the lease");
+        using var entered = Owner();
+
+        var result = await Update();
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(("applied", ClientId, "SND-API-001"), (result.Value.Outcome, result.Value.Update.Id, result.Value.Warning));
+    }
+
+    [Fact]
+    public async Task A_caller_that_hangs_up_never_cancels_the_record_of_a_write_Linear_took()
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live());
+        using var entered = Owner();
+        Assert.True(Token.CanBeCanceled);   // the services get a token a caller could cancel
+
+        _ = await Create(new CreateLinearProjectRequest(ClientId, "Billing", ["ENG"]));
+        _ = await Change("""{"name":"Sync v2"}""");
+        _ = await Update();
+
+        Expect.Sequence([false, false, false], _recorder.ProjectsCancellable);
+    }
+
+    [Theory]
+    [InlineData(Joi, "Joi Example")]      // the stored lead's name, as the Projects page shows it
+    [InlineData("u-left", "Max Left")]    // the lead left the team, so no lookup names them: Sindri can't tell, and must not refuse every edit
+    public async Task An_opened_lead_is_compared_by_name(string liveLead, string opened)
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { LeadId = ExternalId.From(liveLead) });
+        using var entered = Owner();
+
+        var result = await Change("""{"lead":"Sam Lee"}""", $$"""{"lead":"{{opened}}"}""");
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Null(result.Value.Conflict);
+        Assert.Equal(Sam, result.Value.Applied!.Project.LeadId);
+    }
+
+    [Theory]
+    [InlineData(Joi, "Sam Lee")]          // somebody else leads it now
+    [InlineData("u-left", "Joi Example")] // a member led it, and somebody Sindri can't name does now
+    [InlineData(null, "Joi Example")]     // nobody leads it now
+    public async Task An_opened_lead_that_is_not_Linears_is_a_conflict(string? liveLead, string opened)
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { LeadId = liveLead is null ? null : ExternalId.From(liveLead) });
+        using var entered = Owner();
+
+        var result = await Change("""{"name":"x"}""", $$"""{"lead":"{{opened}}"}""");
+
+        Assert.Equal("lead", Assert.Single(result.Value.Conflict!.Fields).Field);
+        Assert.DoesNotContain(_writes.Calls, static c => c.Method == "ChangeProject");
     }
 
     [Fact]
