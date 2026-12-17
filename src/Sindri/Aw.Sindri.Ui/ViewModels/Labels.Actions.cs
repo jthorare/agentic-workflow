@@ -27,6 +27,7 @@ internal static partial class Labels
         ["SignInConnection"] = "Sign in to connection",
         ["ReplaceConnectionKey"] = "Replace connection key",
         ["CreateMemory"] = "Create memory",
+        ["CreateBoard"] = "Create board",
         ["WriteMemoryFact"] = "Write memory fact",
         ["ForgetMemoryFact"] = "Forget memory facts",
         ["PurgeResources"] = "Purge resources",

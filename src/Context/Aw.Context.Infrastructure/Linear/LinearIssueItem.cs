@@ -17,7 +17,7 @@ internal static class LinearIssueItem
     private const string KeyPrefix = "linear:issue-key/";
 
     // why: a replay with the same version writes nothing, so issues stored before they carried a project link (;f2) or their fields and comments (;f3) must change version to be re-saved once with them; bump this when the feed's output changes shape
-    private const string FeedFormat = ";f3";
+    private const string FeedFormat = ";f4";
 
     /// <summary>The item for an issue.</summary>
     /// <param name="issue">The issue.</param>
@@ -62,7 +62,7 @@ internal static class LinearIssueItem
     private static LinearCommentRow Row(LinearComment comment, ExternalId id, ExternalId? writeUserId)
     {
         var author = LinearExternalIds.Of(comment.User);
-        return new LinearCommentRow(id, author, comment.CreatedAt, comment.Body, LinearMarker.IsSindri(comment.Body, author, writeUserId));
+        return new LinearCommentRow(id, author, comment.CreatedAt, comment.Body, LinearMarker.IsSindri(comment.Body, author, writeUserId)) { ParentId = LinearExternalIds.Of(comment.Parent) };
     }
 
     private static RecordState? State(string? type) => type switch

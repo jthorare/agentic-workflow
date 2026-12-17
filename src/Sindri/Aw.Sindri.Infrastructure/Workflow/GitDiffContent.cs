@@ -18,6 +18,17 @@ internal sealed class GitDiffContent : IDiffContent
             : WorkflowErrors.EffectFailed.With($"git diff {baseCommit} {head} failed in {worktree}: {run.Error.Trim()}");
     }
 
+    public async ValueTask<Result<IReadOnlySet<string>>> BinaryPaths(string worktree, string baseCommit, string head, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        ArgumentNullException.ThrowIfNull(baseCommit);
+        ArgumentNullException.ThrowIfNull(head);
+        var run = await GitProcess.Run(worktree, ["--no-replace-objects", .. DiffAddedLines.BinaryArgs("--end-of-options", baseCommit, head, "--")], cancellationToken).ConfigureAwait(false);
+        return run.Exit == 0
+            ? Results.Success<IReadOnlySet<string>>(DiffAddedLines.BinaryPaths(run.Output))
+            : WorkflowErrors.EffectFailed.With($"git diff --numstat {baseCommit} {head} failed in {worktree}: {run.Error.Trim()}");
+    }
+
     public async ValueTask<Result<IReadOnlyList<string>>> DeletedPaths(string worktree, string baseCommit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);
