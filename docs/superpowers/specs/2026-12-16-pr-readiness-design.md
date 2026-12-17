@@ -236,6 +236,11 @@ No caller knows the key. A caller sends host, owner, repository and number. The 
 | `review.open` | an agent | `skill: addressReview` | `<n>` blocking findings are open | Fix each finding and rerun its failing case |
 | `review.recurring` | you | `ask` | A finding came back after two fixes | Decide: fix by hand, accept, or drop the finding |
 | `duplicates.unknown` | you | `ask` | The duplicate scan could not run: the repository has no code index | Run `sindri repo onboard <path>`, or set `duplicates.notIndexed: pass` on the base branch |
+| `duplicates.stale` | you | `ask` | The duplicate scan read a code index older than this PR's merge base | Refresh the repository's code index, then run `/review` again |
+| `duplicates.uncovered` | you | `ask` | The duplicate scan checked 0 symbols while source lines changed | Check that the code index covers the changed files, then run `/review` again |
+| `duplicates.failed` | an agent | `skill: review` | The duplicate scan failed, timed out or did not run | Run `/review` again |
+| `boundary.failed` | an agent | `skill: prChampion` | The dependency check failed | Fix the edges the check names |
+| `boundary.unknown` | you | `ask` | The dependency check could not run | Run the repository's `boundaryCommand` by hand and fix what stops it |
 | `proof.missing` | an agent | `skill: specToProvenPR` | No proof for `<item>` | Produce the evidence for `<item>` |
 | `proof.stale` | an agent | `skill: specToProvenPR` | Proof for `<item>` ran on an older diff | Re-run the evidence for `<item>` |
 | `proof.inaccessible` | an agent | `skill: ui-evidence` | A reviewer can't open the evidence for `<item>` | Publish the artifact where the reviewer can read it |
@@ -305,9 +310,11 @@ target         repo, number, baseTip, mergeBase, head, diffDigest, reviewableDif
 reviewer       provider, sessionId, sessionIdSource, worktree, startedAt, finishedAt
 authors        the session ids and worktrees recorded for this branch
 lenses         each lens run, and each skipped with its reason
-duplicates     ok(n findings) | notIndexed | toolError | timedOut | notRun, with the index commit
-boundary       ok | failed | notConfigured
-findings       id, severity, disposition, failingCase, fixCommit, rerun, threadId, remoteState, fixAttempts
+duplicates     ok(n findings) | stale | uncovered | notIndexed | toolError | timedOut | notRun,
+               with the index commit and the count of symbols checked
+boundary       ok | failed | error | notConfigured
+findings       id, severity, disposition (value, reason, setBy, agreedBy), failingCase, fixCommit, rerun,
+               threadId, remoteState, fixAttempts
 ```
 
 Rules:
@@ -318,6 +325,9 @@ Rules:
 4. A blocking finding with no `fixCommit` and `rerun`, or whose remote thread is unresolved, holds with `review.open`. A local fix does not close a remote thread.
 5. A finding with `fixAttempts` of 2 that is open again holds with `review.recurring` (issue 5222, PR 3: escalate after two correction attempts).
 6. When the freeze fails, `/review` reports a blocker and the decision stays `review.missing`.
+7. Only `duplicates: ok` is a clean scan. `stale` means the index commit is older than the merge base, or is not in the checkout. `uncovered` means the scan checked 0 symbols while source lines changed. Each of the other six values holds (§3.2). An empty finding list under any of them proves nothing.
+8. `boundary: error` means the dependency check could not run or ended with an exit it does not document. It holds. `failed` holds too. `notConfigured` does not.
+9. A blocking duplicate finding stays open until it has a disposition. The author session may set `reuse`: the code now calls the existing owner. `intentional` needs a reason, and it counts only when `agreedBy` names a reviewer session that is not in `authors`. Until then the finding is open and holds with `review.open`. Any other value is no disposition (default, owner to confirm: open decision 13).
 
 **The session id.** One reader, `skills/_shared/session-id.sh`, prints the id and where it came from:
 
@@ -460,8 +470,8 @@ The defaults. Absence holds unless the base branch's policy opts out:
 | `bot.cleanFormats` | list of format ids | none | `policy.unknown`. Ph0 records the formats and Ph2 ships them under ids |
 | `brief` | `required` or `optional` | `required` | A PR with no frozen brief holds with `scope.missing` |
 | `requiredContexts` | list of names | empty | GitHub's own set decides. When GitHub's set is `unknown` and this list is empty: `checks.required.unknown` |
-| `duplicates.notIndexed` | `hold` or `pass` | `hold` | A receipt with `notIndexed` holds with `duplicates.unknown` |
-| `boundaryCommand` | catalog id or null | null | `/review` runs none. The receipt says `notConfigured`. No hold |
+| `duplicates.notIndexed` | `hold` or `pass` | `hold` | A receipt with `notIndexed` holds with `duplicates.unknown`. `pass` covers `notIndexed` only. `stale`, `uncovered`, a tool error, a timeout and a scan that did not run always hold, and no key turns one into a pass |
+| `boundaryCommand` | catalog id or null | null | `/review` runs none. The receipt says `notConfigured`. No hold. With a command named, `failed` and `error` both hold |
 | `regression` | list | empty | No regression gate. The decision notes "No regression commands named" |
 | any key the schema doesn't list, or a bad value | | | `policy.unknown`, with the key path in `source` |
 
@@ -775,12 +785,25 @@ Makes existing reads fail loudly when GitHub cuts them. No port change.
 
 ### Ph5 Skills: find the existing owner
 
-What PR 5179 left open:
+**Being built in draft PR 5288** (branch `proof5222/05-dup-owner`, read at `f6c987e54d`, from outside the team). Nobody else starts Ph5.
 
-- Changes: `dup-index.sh` runs for every diff with a logic change, and its four failure states stay distinct in the receipt's `duplicates` field. `/review` asks Sindri for `boundaryCommand`, runs it, and records each owner and caller it found. `review-proof-gates.md` stays the owner of the rules. `review-prevention.md` from PR 5209 keeps only the per-change table and links to it.
-- Tests: OwnerAndCallerCoverage, DuplicateScanUnavailable, the import cycle case.
+What PR 5179 left open, and what PR 5288 builds of it:
+
+- Built there: `dup-index.sh` runs for every diff with a logic change. Its answer has a state per failure: `stale`, `uncovered`, and a reason code for not indexed, tool error, timeout and malformed output. A blocking duplicate stays open until it has a `reuse` or `intentional` disposition. A new `deps-check.sh` runs the repository's dependency checker.
+- Tests there: `skills/review/scripts/review-scripts.test.sh` covers the stale, uncovered and unavailable states (the issue's DuplicateScanUnavailable), the dispositions and the import cycle case. OwnerAndCallerCoverage is open: item 4 below.
+
+Open work after PR 5288. Each line is a difference from this spec, to settle in that PR or in a follow-up:
+
+1. **It blocks as soon as it merges.** The lens holds a finding as blocking in every repository. This spec logs first (§4 rule 2) and holds only where the base branch's `readiness` block turned the gate on. Open decision 14.
+2. **It always runs the catalog entry `check-deps`** of the base branch. This spec names the command in `readiness.boundaryCommand` (§3.6), so a repository picks its own entry or none.
+3. **Its `/review` call does not pass `--dispositions`.** The script takes the flag, and the skill never fills it. So no disposition reaches the scan, and rule 9 of §3.3 has no input.
+4. **It does not record each owner and caller it found.** The receipt needs them for OwnerAndCallerCoverage.
+5. The receipt's `duplicates` and `boundary` fields (§3.3) wait for Ph3. Ph3 maps the script's states to them one to one.
+
+`review-proof-gates.md` stays the owner of the rules. `review-prevention.md` from PR 5209 keeps only the per-change table and links to it.
+
 - Needs: nothing to build. A repository with no index gets `notIndexed`, and `duplicates.notIndexed` decides (§3.6).
-- Rollback: set `duplicates.notIndexed: pass`. The report stays.
+- Rollback: set `duplicates.notIndexed: pass` and `boundaryCommand: null`. The report stays.
 
 ### Ph6 Skills: run the application's regression checks
 
@@ -881,7 +904,7 @@ Five tracks. A track's phases are serial. Tracks run side by side.
 | Track | Code | Phases in order |
 |---|---|---|
 | A | `src/Forge`, `src/Sindri` | Ph1a, Ph1b, Ph2, Ph2b, Ph14, Ph15 |
-| B | `skills/` | Ph5, Ph6, Ph3, Ph4a, Ph4b |
+| B | `skills/` | Ph5 (in draft PR 5288, taken), Ph6, Ph3, Ph4a, Ph4b |
 | C | `src/Packets` | Ph7, Ph8, Ph13 |
 | D | learning | Ph9, Ph11, Ph10, Ph12 |
 | E | pilot, production, sweeps | Ph0, Ph16, Ph17, Ph18, Ph19 |
@@ -916,7 +939,7 @@ What builds at the same time:
 
 | Wave | Building together | Waits for |
 |---|---|---|
-| 1 | Ph0's baseline script, Ph1a, Ph5, Ph7, Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11) |
+| 1 | Ph0's baseline script, Ph1a, Ph5 (in draft PR 5288, nobody else starts it), Ph7, Ph16 | nothing. Ph0's Bugbot check waits for a repository with Bugbot (open decision 11) |
 | 2 | Ph1b, Ph6, Ph3 | Ph1a, Ph5, the session-id table |
 | 3 | Ph2 | Ph1b |
 | 4 | Ph2b, Ph4a | Ph2, Ph3 |
@@ -930,7 +953,7 @@ What builds at the same time:
 
 **The v1 line.** Ph0, Ph1a, Ph1b, Ph2, Ph2b, Ph3, Ph4a and the pilot are the first useful version. After them the owner sees one decision per PR in the app, with its reasons, and the skills log where it disagrees with their gates. It is safe to stop there. Everything after the line is a second milestone with its own go.
 
-Wave 1 has four builders with no shared file. Ph2 is the one narrow point: three tracks wait for it, so it gets the first free builder and the first review slot.
+Wave 1 has four builders with no shared file, and PR 5288's author on Ph5. Ph2 is the one narrow point: three tracks wait for it, so it gets the first free builder and the first review slot.
 
 Files two phases both touch, and the order: `skills/prChampion/SKILL.md` (Ph4a then Ph4b), `skills/addressReview/SKILL.md` (Ph3 then Ph9), `skills/review/SKILL.md` (Ph5 then Ph3), `GraphTemplates.cs` (PR 5209, then Ph11, Ph12, Ph14, Ph15, Ph17, each one line).
 
@@ -989,7 +1012,7 @@ No file in the tree settles these. Each is a risk to the phase named.
 
 ## 12. Open decisions for the owner
 
-Work proceeds on the written default of every decision below. Nine carry the tag `agent default`: the agent took the default, and review can change it. Three carry **default, owner to confirm**: decisions 1, 7 and 11. Work proceeds on their defaults too, and each names the phase that waits for the owner.
+Work proceeds on the written default of every decision below. Ten carry the tag `agent default`: the agent took the default, and review can change it. Four carry **default, owner to confirm**: decisions 1, 7, 11 and 13. Work proceeds on their defaults too, and each names the phase that waits for the owner.
 
 1. **Who may move a PR out of draft once enforcement is on?** (default, owner to confirm) Default: only a person, by typing `--ready`, pressing the button on GitHub, or using "Ready for review" in the Reviews page. Sindri never does it by itself. The other option lets a board workflow do it for a card the owner marked "auto". Ph4b waits for the owner's answer.
 2. **What if Bugbot ignores drafts?** (`agent default`) Then "stay a draft until Bugbot is clean" can never finish. Ph0 finds out. Recommended: stay in observation and report it. The other option: a skill posts the comment that asks Bugbot to run on the draft. That is a GitHub write and needs the owner's yes.
@@ -1003,6 +1026,8 @@ Work proceeds on the written default of every decision below. Nine carry the tag
 10. **20 PRs and one check, not 17.** (`agent default`) Recommended: take the split in §7. The other option keeps the issue's 17 and accepts one large Forge PR, a decision writer with no fence until Ph14, and no decision on screen until wave 6.
 11. **Which repository is the pilot?** (default, owner to confirm) Facts: this repository has no `.agentic-workflow/repo.json` and no `reviewBots`, and its last 60 PRs have owner comments only. So no bot reviews here. Default: this repository, with `mode: observe`, `bot: "none"` and `brief: optional`. It opens many PRs a day, so 20 PRs take days, and it exercises checks, threads, conflicts, the receipt, the fence and the poll. The other pick is a repository where Bugbot already runs. Until such a repository takes part, the Bugbot rule (§3.2) stays untested outside fixtures, and Ph0's Bugbot check waits for one. Ph4b does not turn on for a repository that names a bot before that check ran there.
 12. **Stop at the v1 line?** (`agent default`) Recommended: build to the line in §8, run the pilot, then decide the second milestone with the pilot's table in hand.
+13. **Who may set a duplicate finding's disposition?** (default, owner to confirm) Default: the author sets `reuse`. `intentional` needs a reason and counts only after a reviewer who is not the author agrees (§3.3 rule 9). The other option lets the author set both alone, which makes "intentional" a way past the gate.
+14. **Does the duplicate and dependency gate block as soon as its PR merges?** (`agent default`) Draft PR 5288 blocks in every repository from its merge. Default: as this spec has it. The scan runs and reports everywhere. It holds a PR only where the base branch's `readiness` block is in `enforce` mode. The other option takes PR 5288's behavior and accepts a hold in repositories that never opted in.
 
 ## 13. Where each number and rule comes from
 
