@@ -37,13 +37,14 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
     public async ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+        // why: every part runs whatever another part met, and the first error is the pass's: a failing watch must not keep the worktrees of closed PRs
         var reopened = await reverts.Run(cancellationToken).ConfigureAwait(false);
+        var released = await Release(run, cancellationToken).ConfigureAwait(false);
         if (reopened.IsError)
         {
             return reopened.Error;
         }
 
-        var released = await Release(run, cancellationToken).ConfigureAwait(false);
         return released.IsError || reopened.Value == 0 || !released.Value.Idle ? released : new ScheduledResult(Idle: false, string.Create(CultureInfo.InvariantCulture, $"ok: {reopened.Value} card(s) reopened by a merged revert"));
     }
 

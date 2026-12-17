@@ -34,7 +34,7 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
         var read = await facts.Read(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
-            return read.Error;
+            return NoProfile(read.Error) ? Unit.Value : read.Error;
         }
 
         foreach (var pull in read.Value.Pulls)
@@ -64,6 +64,10 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
         return Unit.Value;
     }
 
+    // why: the sweep runs with no profile entry, so a box with no profile, or an invalid one (doctor names it), has nothing to watch, as in ContextOpenPrIndex
+    private static bool NoProfile(Error error) =>
+        string.Equals(error.Code, SindriErrors.ProfileMissing.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.ProfileInvalid.Code, StringComparison.Ordinal);
+
     private async ValueTask<Result<IReadOnlyList<BoardCardId>>> Holders(string pr, CancellationToken cancellationToken)
     {
         var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, BoardCardTarget.OfPr(pr), cancellationToken).ConfigureAwait(false);
@@ -81,7 +85,9 @@ internal sealed class BoardRevertWatch(IReviewFacts facts, IOpenPrIndex index, I
 
         // why: the filter keeps only links that have both a target and a source, and the compiler does not carry that into the Select
         var pairs = all.Value.Where(static l => l.Change == BoardCardChange.Linked && l.Target is not null && l.From?.StartsWith(FromPrefix, StringComparison.Ordinal) == true)
-            .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..])).Distinct().ToList();
+            .Select(static l => (Revert: BoardCardTarget.Reference(l.Target!), Reverted: l.From![FromPrefix.Length..]))
+            .Where(static p => BoardPr.TryParse(p.Reverted, out _, out _))   // why: a person may type 'revert of #101' as a link's note, and that names no PR
+            .Distinct().ToList();
         if (pairs.Count == 0)
         {
             return 0;
