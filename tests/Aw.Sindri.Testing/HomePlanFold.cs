@@ -37,6 +37,7 @@ public static class HomePlanFold
                 Actions = change.Row.Actions,
                 Source = change.Row.Source,
                 Decision = change.Row.Decision ?? row.Decision,
+                Repo = row.Repo ?? change.Row.Repo,
             };
         }
 

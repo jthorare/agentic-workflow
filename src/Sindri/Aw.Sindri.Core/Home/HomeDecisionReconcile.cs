@@ -9,6 +9,7 @@ namespace Aw.Sindri.Core.Home;
 /// <item><description>A surface that only stops reporting it, with its source read, leaves the row's list of surfaces. The row stays while another surface asks and is cleared when none is left.</description></item>
 /// <item><description>A source that was not read keeps its surfaces and facts: its silence changes nothing.</description></item>
 /// <item><description>A surface that comes back while the row is open joins it again. An answered decision opens again only when a surface asks with a materially changed fact (<see cref="HomeDecisionFacts"/>).</description></item>
+/// <item><description>A row with no repo takes the first one a surface knows; a repo, once set, never changes.</description></item>
 /// </list>
 /// An answered row is kept for <see cref="AnsweredKeep"/> after the last surface left, so a surface that comes back with the old facts raises nothing.
 /// </summary>
@@ -82,7 +83,7 @@ public static class HomeDecisionReconcile
                 Since = read.Asks.Min(static s => s.Row.Since),
                 Links = Links(read.Asks),
                 Source = new HomeSource(SourceName, now, Connection: null),
-                Repo = read.Asks.Select(static s => s.Row.Repo).FirstOrDefault(static r => r is not null),
+                Repo = RepoOf(read),
                 Decision = Merged(blank, read),
             }, Edges: []));
         }
@@ -163,10 +164,10 @@ public static class HomeDecisionReconcile
             _changed.Add(new HomeRaise(Next(open, read, decision), Edges: []));
         }
 
-        // The held row at its next version, in the words of the first surface that asks.
+        // The held row at its next version, in the words of the first surface that asks. A repo that was not known is filled in; a known one stays, since it decides which sessions read the row.
         private static HomeRow Next(HomeRow current, HomeDecisionRead read, HomeDecision decision)
         {
-            var next = current with { Version = current.Version + 1, Decision = decision };
+            var next = current with { Version = current.Version + 1, Decision = decision, Repo = current.Repo ?? RepoOf(read) };
             if (read.KeepWords || read.Asks.Count == 0)
             {
                 return next;
@@ -201,14 +202,18 @@ public static class HomeDecisionReconcile
                 : merged with { Urgency = read.Asks.Min(static s => s.Urgency), NextAction = read.Asks[0].NextAction };
         }
 
+        // The first repo a surface that asks knows.
+        private static RepoName? RepoOf(HomeDecisionRead read) => read.Asks.Select(static s => s.Row.Repo).FirstOrDefault(static r => r is not null);
+
         private static IReadOnlyList<HomeLink> Links(IReadOnlyList<HomeSighting> asks) => [.. asks.SelectMany(static s => s.Row.Links).Distinct()];
 
-        // why: the same test as HomeReconcile (why chip, waits-on, actions, links), plus the decision record; a title or an age alone writes nothing
+        // why: the same test as HomeReconcile (why chip, waits-on, actions, links), plus the repo and the decision record; a title or an age alone writes nothing
         private static bool Moved(HomeRow current, HomeRow next) =>
             !string.Equals(Why(current), Why(next), StringComparison.Ordinal)
             || !string.Equals(current.WaitsOn, next.WaitsOn, StringComparison.Ordinal)
             || !current.Actions.SequenceEqual(next.Actions, StringComparer.Ordinal)
             || !current.Links.SequenceEqual(next.Links)
+            || !Nullable.Equals(current.Repo, next.Repo)
             || !next.Decision!.Same(current.Decision);   // why: Next always sets the decision
 
         private static string? Why(HomeRow row) => row.Facts.FirstOrDefault(static f => f.Kind == HomeFactKind.Why)?.Text;
