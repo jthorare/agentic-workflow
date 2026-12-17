@@ -7,7 +7,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri session focus-rex &lt;block&gt; [--json] [--no-start]' (boards spec D6): a client of POST /sindri/rex/focus, the owner's. The block id is checked here first, so a flag or a path never leaves the CLI.
-/// It starts the control plane unless --no-start. Exit 0 when Rex focused the block, 1 on SND-BOARD-005 (Rex can't; use the card's Peek) or another refusal.
+/// It starts the control plane unless --no-start. Exit 0 when Rex focused the block, 1 not running, 2 refused or invalid (SND-BOARD-005: Rex can't, use the card's Peek; SND-AUTH-002: not the owner).
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
