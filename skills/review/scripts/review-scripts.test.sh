@@ -47,6 +47,8 @@ if grep -q 'package-lock.json\|gen/out.py' "$OUT/7.patch"; then bad "excluded fi
 expect_in_file "patch has the source change" "$OUT/7.patch" "+    return 2"
 expect_in_file "diff index names the file" "$OUT/7-diff-index.txt" "src/a.py"
 id1="$(val "$r1" diff_id)" sha1="$(val "$r1" head_sha)"
+# issue 5222, position 03: the base tip the merge base came from, for the reviewer's own record
+expect "base tip is printed" "$r1" "base_tip=$(git rev-parse main)"
 
 # A new commit on main and a rebase that changes nothing in the PR: same patch-id.
 git checkout -q main && printf 'y\n' > README.md && commit "main moves" && git checkout -q feat
@@ -708,6 +710,10 @@ rc=0; bash "$HERE/finding-id.sh" file-slug >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "file-slug with no path: exit $rc, want 2"; fi
 rc=0; bash "$HERE/finding-id.sh" nope x >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "unknown subcommand: exit $rc, want 2"; fi
+
+# issue 5222, position 03: the skill writes a receipt only as a Sindri-launched reviewer, and says why when it doesn't
+SKILL="$HERE/../SKILL.md"
+if grep -q 'sindri review receipt write' "$SKILL" && grep -q 'AW_SINDRI_LAUNCH' "$SKILL" && grep -q 'not a Sindri-launched reviewer' "$SKILL"; then ok; else bad "review SKILL.md writes the receipt only under AW_SINDRI_LAUNCH and names the skip"; fi
 
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
