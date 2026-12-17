@@ -5,6 +5,8 @@
 #   gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a
 #                 [--reason TEXT] [--evidence PATH] [--baseline PATH]
 #
+#   gate-close.sh head <branch>    the head sha a close saves as `closed_head_sha`; see "The saved head" below
+#
 #   --reason     the result's `reason` (a rejection or an n/a), one line
 #   --evidence   the result's `evidence` path: the file the implementer wrote, <evidence dir>/<id>.md
 #   --baseline   the performance baseline the orchestrator wrote, <evidence dir>/<id>-baseline.md
@@ -36,15 +38,34 @@
 # A reason wrongly refused keeps the item open on every run, so a doubtful one closes: "fix src/db.js:41 in a
 # follow-up" closes here, and the reply on the PR shows it.
 #
+# The saved head. /review compares a closed finding's code with `closed_head_sha`, so that sha must hold our fix and
+# nothing the gates did not see. `head <branch>` runs after the push, whether it landed or not. It fetches the branch
+# from origin and prints `closed_head_sha=<the merge base of HEAD and that branch>`: the newest commit both sides have.
+#   the push landed     that is our HEAD, also when somebody pushed right after us.
+#   it was rejected     somebody else's commit is on the PR and not in it, so /review sees that commit as a change.
+# Then `on_pr=yes` when all of HEAD is on the PR, else `on_pr=no`.
+#
 # Prints `decision=close` or `decision=open`; on a close `outcome=fixed|rejected|n/a`, and for a performance fix
 # `baseline=production|local`; then `reason=<one line>`.
-# Exit: 0 a decision was printed, 2 usage. Bash 3.2 safe; reads the two files, writes nothing.
+# Exit: 0 a decision or a head was printed, 1 `head` could not read the branch (it prints no sha: save none), 2 usage.
+# Bash 3.2 safe; reads the two files, writes nothing. Only `head` uses the network.
 set -u
 
 usage() {
-  echo "usage: gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a [--reason TEXT] [--evidence PATH] [--baseline PATH]" >&2
+  echo "usage: gate-close.sh --gate proof|regression|sprawl|performance --status fixed|answered|rejected|unresolved|n/a [--reason TEXT] [--evidence PATH] [--baseline PATH] | head <branch>" >&2
   exit 2
 }
+
+if [ "${1:-}" = head ]; then
+  if [ "$#" -ne 2 ] || [ -z "$2" ]; then usage; fi
+  if ! git fetch -q --no-tags origin "refs/heads/$2" || ! base="$(git merge-base HEAD FETCH_HEAD)"; then
+    echo "gate-close: no common commit of HEAD and origin's $2" >&2
+    exit 1
+  fi
+  if [ "$base" = "$(git rev-parse HEAD)" ]; then on_pr=yes; else on_pr=no; fi
+  printf 'closed_head_sha=%s\non_pr=%s\n' "$base" "$on_pr"
+  exit 0
+fi
 
 gate="" status="" reason="" evidence="" baseline=""
 while [ "$#" -gt 0 ]; do

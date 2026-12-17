@@ -10,8 +10,8 @@
 # reopen  the code changed, or the script could not compare it: the finding reopens if a lens raises it again.
 #
 # The start of the comparison is the first of these shas that the entry has and this clone holds:
-#   1. `closed_head_sha`, the PR head when /addressReview closed the finding, after its push. The fix commit is part of
-#      that head, so a fix never reopens its own finding.
+#   1. `closed_head_sha`, what /addressReview pushed when it closed the finding (gate-close.sh head). The fix commit is
+#      part of it, so a fix never reopens its own finding. A commit somebody else pushed first is not part of it.
 #   2. `fix_commit`, for an entry closed as `fixed` before `closed_head_sha` existed.
 #   3. `last_reviewed_sha`, then `commit_sha` of the file. A review that ran before the close makes this reopen a finding
 #      once too often. One that ran after it already looked at what had changed by then.

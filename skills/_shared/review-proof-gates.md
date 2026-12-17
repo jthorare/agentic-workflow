@@ -86,9 +86,10 @@ close, the lens checks the gate on the new code and may raise it, and the findin
 outcomes.
 
 `skills/review/scripts/gate-reopen.sh` decides whether the code changed, the same way in every review mode. It prints
-`keep` or `reopen` with a reason. The comparison starts at `closed_head_sha`: the PR head when `/addressReview` closed
-the finding, after its push. That head holds the fix commit, so a fix never reopens its own finding. It also holds the
-other fixes of that run, so a rejection does not reopen on them.
+`keep` or `reopen` with a reason. The comparison starts at `closed_head_sha`: the head `/addressReview` pushed
+when it closed the finding. That head holds the fix commit, so a fix never reopens its own finding. It also holds the
+other fixes of that run, so a rejection does not reopen on them. When the push was rejected because somebody else pushed
+first, the sha is the newest commit both sides have. So their change counts as a change after the close.
 
 - **A finding with a path** reopens when that file differs between the close and the reviewed head.
 - **A finding with no path** reopens when a source line changed anywhere in the tree. Tests and docs don't count, by the
