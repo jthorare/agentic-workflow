@@ -153,7 +153,7 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
 
         var code = await Run(api, args);
 
-        Assert.Equal((1, string.Empty, "SND-LINEAR-409 the project changed in Linear at 10:01; nothing was sent\n"), (code, Out, Err));
+        Assert.Equal((1, string.Empty, "SND-LINEAR-409 the project changed in Linear at 10:01; nothing was sent\nif you made the last edit yourself, wait for the next projects sync and try again\n"), (code, Out, Err));
     }
 
     [Fact, Trait("Lane", "unit")]

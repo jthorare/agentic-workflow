@@ -20,6 +20,9 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
 {
     private const string Route = "/sindri/linear/projects";
 
+    // why: Sindri stores a project edit only at the projects feed's next tick, so a second edit of the same field before then conflicts with the owner's own first one (#5489)
+    internal const string SecondEdit = "if you made the last edit yourself, wait for the next projects sync and try again";
+
     /// <summary>Runs one verb.</summary>
     /// <param name="args">The arguments after 'linear project'.</param>
     /// <param name="ct">Cancels the call.</param>
@@ -71,7 +74,13 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
         var sent = await client.Post<ChangeLinearProjectBody, LinearProjectChangeApplied>(Of(command) + "/change", new ChangeLinearProjectBody(opened, set), ct).ConfigureAwait(false);
         if (sent.IsError)
         {
-            return await LinearVerbs.Refused(output, sent.Error).ConfigureAwait(false);
+            var code = await LinearVerbs.Refused(output, sent.Error).ConfigureAwait(false);
+            if (string.Equals(sent.Error.Code, LinearVerbs.ConflictCode, StringComparison.Ordinal))
+            {
+                await output.Notice(SecondEdit).ConfigureAwait(false);
+            }
+
+            return code;
         }
 
         if (opened.Count < set.Count && !sent.Value.Value.AlreadyApplied)
