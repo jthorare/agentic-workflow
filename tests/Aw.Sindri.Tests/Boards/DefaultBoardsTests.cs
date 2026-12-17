@@ -23,9 +23,9 @@ public sealed class DefaultBoardsTests
 
         var boards = await List(h);
 
-        Assert.Equal([BoardsHarness.AwBoard, BoardsHarness.WebBoard], boards.Select(static b => b.Id.Value).Order(StringComparer.Ordinal));
+        Assert.Equal([BoardsHarness.AwBoard, BoardsHarness.WebBoard], boards.Select(static b => b.Id.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         var recorded = h.Slice.Store.Events;
-        Assert.Equal(["board.created:" + BoardsHarness.AwBoard, "board.created:" + BoardsHarness.WebBoard], recorded.Select(static e => e.IdempotencyKey));
+        Assert.Equal(["board.created:" + BoardsHarness.AwBoard, "board.created:" + BoardsHarness.WebBoard], recorded.Select(static e => e.IdempotencyKey), StringComparer.Ordinal);
         var aw = h.Created()[0];
         Assert.Equal((BoardsHarness.AwBoard, "Agentic-Workflow", "JThorare/Agentic-Workflow"), (aw.Board.Value, aw.Name, aw.Repo));
         Assert.Equal(["To Do", "In Progress", "Drafts", "In Review", "Done"], aw.Columns);
@@ -43,7 +43,7 @@ public sealed class DefaultBoardsTests
 
         Assert.Equal(2, h.Slice.Store.Events.Count);
         Assert.Equal(2, lagging.Count);
-        Assert.Equal([BoardsHarness.AwBoard, BoardsHarness.WebBoard], caughtUp.Select(static b => b.Id.Value).Order(StringComparer.Ordinal));
+        Assert.Equal([BoardsHarness.AwBoard, BoardsHarness.WebBoard], caughtUp.Select(static b => b.Id.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -84,7 +84,7 @@ public sealed class DefaultBoardsTests
 
         var boards = await List(h);
 
-        Assert.Equal(["brd-1", BoardsHarness.WebBoard], boards.Select(static b => b.Id.Value).Order(StringComparer.Ordinal));
+        Assert.Equal(["brd-1", BoardsHarness.WebBoard], boards.Select(static b => b.Id.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(BoardsHarness.WebBoard, Assert.Single(h.Created()).Board.Value);
     }
 
@@ -157,7 +157,7 @@ public sealed class DefaultBoardsTests
         Assert.Equal(BoardsHarness.AwBoard, composed.Board.Id.Value);
         List<(string, string)> expected = [(BoardPulls.Repo + "#7", BoardPrOnlyCard.InReview), (BoardPulls.Repo + "#8", BoardPrOnlyCard.Drafts)];
         Assert.Equal(expected, composed.PrOnly.Select(static o => (o.Pr.Pr, o.Column)).Order());
-        Assert.All(composed.PrOnly, o => Assert.Contains(o.Column, composed.Board.Columns));
+        Assert.All(composed.PrOnly, o => Assert.Contains(o.Column, composed.Board.Columns, StringComparer.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -185,7 +185,7 @@ public sealed class DefaultBoardsTests
 
         Assert.Matches("^repo:[0-9a-f]{32}$", id);
         Assert.Equal(id, DefaultBoard.IdOf("Acme/A..B").Value);
-        Assert.NotEqual(id, DefaultBoard.IdOf("acme/a..c").Value);
+        Assert.NotEqual(id, DefaultBoard.IdOf("acme/a..c").Value, StringComparer.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]
