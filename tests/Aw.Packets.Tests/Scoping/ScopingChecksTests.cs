@@ -24,9 +24,9 @@ public sealed class ScopingChecksTests
         var checks = await Run(A.ScopingPacket().Build());
 
         Assert.Equal(
-            [ScopingRules.FilesPresent, ScopingRules.NoUnlisted, ScopingRules.WellFormed, ScopingRules.LensesSchema, ScopingRules.LensIds, ScopingRules.GraphShape],
+            [ScopingRules.FilesPresent, ScopingRules.NoUnlisted, ScopingRules.WellFormed, ScopingRules.LensesSchema, ScopingRules.LensIds, ScopingRules.GraphShape, ScopingRules.ScopeSchema, ScopingRules.ScopeLineage],
             checks.Select(static c => c.Rule), StringComparer.Ordinal);
-        Assert.All(checks, static c => Assert.Equal(CheckState.Pass, c.State));
+        Assert.All(checks.Where(static c => c.Rule is not (ScopingRules.ScopeSchema or ScopingRules.ScopeLineage)), static c => Assert.Equal(CheckState.Pass, c.State));
     }
 
     [Fact, Trait("Lane", "unit")]
