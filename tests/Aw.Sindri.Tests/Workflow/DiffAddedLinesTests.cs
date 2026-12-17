@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Tests.Workflow;
@@ -5,6 +6,8 @@ namespace Aw.Sindri.Tests.Workflow;
 /// <summary>The added lines read out of a zero-context unified diff.</summary>
 public sealed class DiffAddedLinesTests
 {
+    private static readonly ErrorDefinition _unplaced = new("TEST-DIFF-001", ErrorKind.Unavailable, "unplaced");
+
     private static readonly string _diff = string.Join(
         "\n",
         "diff --git a/src/A.cs b/src/A.cs",
@@ -33,7 +36,7 @@ public sealed class DiffAddedLinesTests
     [Fact, Trait("Lane", "unit")]
     public void Each_added_line_carries_its_file_and_its_line_number_in_the_new_file()
     {
-        var added = DiffAddedLines.Parse(_diff);
+        var added = Parse(_diff);
 
         Assert.Equal([("src/A.cs", 4, "first"), ("src/A.cs", 5, "second"), ("src/A.cs", 12, "replaced"), ("new.txt", 1, "hello")], added);
     }
@@ -51,7 +54,7 @@ public sealed class DiffAddedLinesTests
             "+++ b/g.txt",
             "+secret");
 
-        var added = DiffAddedLines.Parse(diff);
+        var added = Parse(diff);
 
         Assert.Equal([("f.txt", 2, "++ b/g.txt"), ("f.txt", 3, "secret")], added);
     }
@@ -70,7 +73,7 @@ public sealed class DiffAddedLinesTests
             "+++ x",
             "+secret");
 
-        var added = DiffAddedLines.Parse(diff);
+        var added = Parse(diff);
 
         Assert.Equal([("n.txt", 1, "++ x"), ("n.txt", 2, "secret")], added);
     }
@@ -90,7 +93,7 @@ public sealed class DiffAddedLinesTests
             "@@ -5,0 +6 @@",
             "+after");
 
-        var added = DiffAddedLines.Parse(diff);
+        var added = Parse(diff);
 
         Assert.Equal([("f.txt", 2, "++ b/evil"), ("f.txt", 6, "after")], added);
     }
@@ -116,11 +119,72 @@ public sealed class DiffAddedLinesTests
             "@@ -0,0 +1 @@",
             "+z");
 
-        var added = DiffAddedLines.Parse(diff);
+        var added = Parse(diff);
 
         Assert.Equal([("f.txt", 1, "++ b/x"), ("f.txt", 2, "secret"), ("h.txt", 1, "z")], added);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void An_empty_diff_adds_nothing() => Assert.Empty(DiffAddedLines.Parse(string.Empty));
+    public void An_empty_diff_adds_nothing() => Assert.Empty(Parse(string.Empty));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_quoted_new_file_header_is_unquoted_to_its_path()
+    {
+        var diff = string.Join(
+            "\n",
+            "diff --git \"a/q\\\"x\\tc\\\\d\\303\\251.txt\" \"b/q\\\"x\\tc\\\\d\\303\\251.txt\"",
+            "new file mode 100644",
+            "--- /dev/null",
+            "+++ \"b/q\\\"x\\tc\\\\d\\303\\251.txt\"",
+            "@@ -0,0 +1 @@",
+            "+secret");
+
+        var added = Parse(diff);
+
+        Assert.Equal([("q\"x\tc\\d\u00e9.txt", 1, "secret")], added);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_added_line_under_a_new_file_header_the_parser_does_not_read_fails_the_parse()
+    {
+        var diff = string.Join(
+            "\n",
+            "diff --git a/w b/w",
+            "--- a/w",
+            "+++ weird",
+            "@@ -0,0 +1 @@",
+            "+x");
+
+        var added = DiffAddedLines.Parse(diff, _unplaced);
+
+        Assert.True(added.IsError);
+        Assert.Equal(_unplaced.Code, added.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_added_line_in_a_file_with_no_new_file_header_fails_the_parse()
+    {
+        var diff = string.Join(
+            "\n",
+            "diff --git a/w b/w",
+            "index 111..222 100644",
+            "@@ -0,0 +1 @@",
+            "+x");
+
+        var added = DiffAddedLines.Parse(diff, _unplaced);
+
+        Assert.True(added.IsError);
+        Assert.Equal(_unplaced.Code, added.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_deleted_file_with_no_added_line_still_parses() =>
+        Assert.Empty(Parse(string.Join("\n", "diff --git a/g b/g", "deleted file mode 100644", "--- a/g", "+++ /dev/null", "@@ -1 +0,0 @@", "-bye")));
+
+    private static IReadOnlyList<(string Path, int Line, string Text)> Parse(string diff)
+    {
+        var added = DiffAddedLines.Parse(diff, _unplaced);
+        Assert.False(added.IsError, added.IsError ? added.Error.Message : null);
+        return added.Value;
+    }
 }

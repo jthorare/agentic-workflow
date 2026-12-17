@@ -111,7 +111,13 @@ internal sealed class GitPreCommit : IPreCommitGit
             return SindriErrors.ScrubGitFailed.With($"{command} failed in {Path.GetFullPath(folder)}: {diff.Error.Trim()}");
         }
 
-        IReadOnlyList<AddedLine> lines = [.. DiffAddedLines.Parse(diff.Output).Select(static l => new AddedLine(l.Path, l.Line, l.Text))];
+        var added = DiffAddedLines.Parse(diff.Output, SindriErrors.ScrubGitFailed);
+        if (added.IsError)
+        {
+            return added.Error;
+        }
+
+        IReadOnlyList<AddedLine> lines = [.. added.Value.Select(static l => new AddedLine(l.Path, l.Line, l.Text))];
         return Results.Success(lines);
     }
 }

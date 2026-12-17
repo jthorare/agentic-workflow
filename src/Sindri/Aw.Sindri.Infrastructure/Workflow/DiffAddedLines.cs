@@ -1,30 +1,42 @@
 using System.Globalization;
+using System.Text;
+using Aw.Kernel;
 
 namespace Aw.Sindri.Infrastructure.Workflow;
 
 /// <summary>
 /// Reads the added lines out of a zero-context unified diff made with <see cref="GitArgs"/>. A '--- ' or '+++ ' line is a file header only between a 'diff --git' line and that file's first '@@'; inside a hunk the
-/// old and new line counts of '@@ -a,b +c,d @@' say how many '-', '+' and ' ' lines are content, whatever text follows the first character (issue 5126).
+/// old and new line counts of '@@ -a,b +c,d @@' say how many '-', '+' and ' ' lines are content, whatever text follows the first character (issue 5126). An added line it can't place in a file fails the
+/// parse, so a header shape it doesn't know never becomes a scan that passes (issue 5190).
 /// </summary>
 internal static class DiffAddedLines
 {
     /// <summary>
     /// The git arguments every Sindri reader of this parser runs, followed by the caller's own (issue 5123): the prefixes are pinned so 'diff.noprefix' or 'diff.mnemonicPrefix' can't change the headers, and no
-    /// textconv or external driver rewrites the content the scan sees.
+    /// textconv or external driver rewrites the content the scan sees. '--text' gives the lines of a file git calls binary (a NUL byte, or the 'binary' or '-diff' attribute) and '--no-relative' keeps
+    /// 'diff.relative' from cutting the diff to the caller's subfolder and its paths to that folder (issue 5190).
     /// </summary>
     internal static string[] GitArgs(params ReadOnlySpan<string> tail) =>
-        ["-c", "core.quotepath=false", "diff", "--no-color", "--unified=0", "--no-renames", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", .. tail];
+        ["-c", "core.quotepath=false", "diff", "--no-color", "--unified=0", "--no-renames", "--no-ext-diff", "--no-textconv", "--text", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", .. tail];
 
-    internal static IReadOnlyList<(string Path, int Line, string Text)> Parse(string diff)
+    /// <summary>The added lines of <paramref name="diff"/>, or <paramref name="unplaced"/> when an added line comes with no file header the parser can read.</summary>
+    internal static Result<IReadOnlyList<(string Path, int Line, string Text)>> Parse(string diff, ErrorDefinition unplaced)
     {
         ArgumentNullException.ThrowIfNull(diff);
+        ArgumentNullException.ThrowIfNull(unplaced);
         var reader = new Reader();
+        var number = 0;
         foreach (var raw in diff.Split('\n'))
         {
+            number++;
             var text = raw.TrimEnd('\r');
             if (!reader.Content(text))
             {
                 reader.Structure(text);
+            }
+            else if (reader.Unplaced)
+            {
+                return unplaced.With(string.Create(CultureInfo.InvariantCulture, $"diff line {number} adds a line with no file: the file header before it is missing or has a shape the parser doesn't read ({reader.Header ?? "no '+++' line"})"));
             }
         }
 
@@ -40,6 +52,12 @@ internal static class DiffAddedLines
         private int _newLeft;
 
         internal List<(string Path, int Line, string Text)> Added { get; } = [];
+
+        // True once an added line arrived with no file to put it in.
+        internal bool Unplaced { get; private set; }
+
+        // The current file's '+++' line, or null before one.
+        internal string? Header { get; private set; }
 
         // A line inside a hunk while its counts last: true when it was content (or '\ No newline at end of file', which counts on neither side).
         internal bool Content(string text)
@@ -74,7 +92,11 @@ internal static class DiffAddedLines
         private void AddLine(string text)
         {
             _newLeft--;
-            if (_path is not null)
+            if (_path is null)
+            {
+                Unplaced = true;
+            }
+            else
             {
                 Added.Add((_path, _line, text[1..]));
             }
@@ -87,11 +109,13 @@ internal static class DiffAddedLines
             if (text.StartsWith("diff --git ", StringComparison.Ordinal))
             {
                 _path = null;
+                Header = null;
                 _inHeader = true;
             }
             else if (_inHeader && text.StartsWith("+++ ", StringComparison.Ordinal))
             {
-                _path = text.StartsWith("+++ b/", StringComparison.Ordinal) ? text[6..].TrimEnd('\t') : null;   // '+++ /dev/null' is a deleted file
+                Header = text;
+                _path = NewPath(text[4..]);   // null for '+++ /dev/null', a deleted file, which has no added line
             }
             else if (text.StartsWith("@@ ", StringComparison.Ordinal))
             {
@@ -100,6 +124,80 @@ internal static class DiffAddedLines
             }
         }
     }
+
+    // The path of a '+++ ' header: 'b/<path>', or git's C-quoted '"b/<path>"' for a name with '"', '\\', a tab or a newline. Null for any other shape.
+    private static string? NewPath(string name)
+    {
+        if (name.StartsWith('"'))
+        {
+            var unquoted = Unquote(name);
+            return unquoted is not null && unquoted.StartsWith("b/", StringComparison.Ordinal) ? unquoted[2..] : null;
+        }
+
+        return name.StartsWith("b/", StringComparison.Ordinal) ? name[2..].TrimEnd('\t') : null;
+    }
+
+    // Git's C quoting (quote.c): '\"', '\\', '\a \b \f \n \r \t \v', and '\NNN' octal bytes; the bytes are UTF-8. Null when the quotes don't close or an escape is unknown.
+    private static string? Unquote(string quoted)
+    {
+        var raw = Encoding.UTF8.GetBytes(quoted);   // every escape is ASCII, so walking the UTF-8 bytes keeps a raw non-ASCII name whole
+        var bytes = new List<byte>(raw.Length);
+        for (var i = 1; i < raw.Length; i++)
+        {
+            switch (raw[i])
+            {
+                case (byte)'"':
+                    return Encoding.UTF8.GetString([.. bytes]);
+                case (byte)'\\':
+                    if (Escape(raw, ref i) is not { } escaped)
+                    {
+                        return null;
+                    }
+
+                    bytes.Add(escaped);
+                    break;
+                default:
+                    bytes.Add(raw[i]);
+                    break;
+            }
+        }
+
+        return null;
+    }
+
+    // The byte of the escape whose backslash is at raw[i], moving i to its last character; null for an unknown or cut-off escape.
+    private static byte? Escape(byte[] raw, ref int i)
+    {
+        if (i + 3 < raw.Length && IsOctal(raw[i + 1]) && IsOctal(raw[i + 2]) && IsOctal(raw[i + 3]))
+        {
+            i += 3;
+            return (byte)(((raw[i - 2] - '0') << 6) | ((raw[i - 1] - '0') << 3) | (raw[i] - '0'));
+        }
+
+        if (i + 1 >= raw.Length)
+        {
+            return null;
+        }
+
+        i++;
+        return Escaped(raw[i]);
+    }
+
+    private static byte? Escaped(byte escape) => escape switch
+    {
+        (byte)'"' => (byte)'"',
+        (byte)'\\' => (byte)'\\',
+        (byte)'a' => 0x07,
+        (byte)'b' => 0x08,
+        (byte)'f' => 0x0C,
+        (byte)'n' => 0x0A,
+        (byte)'r' => 0x0D,
+        (byte)'t' => 0x09,
+        (byte)'v' => 0x0B,
+        _ => null,
+    };
+
+    private static bool IsOctal(byte c) => c is >= (byte)'0' and <= (byte)'7';
 
     // '@@ -a[,b] +c[,d] @@': a missing count is 1, and 0 is allowed.
     private static (int OldCount, int NewStart, int NewCount) Hunk(string hunk)
