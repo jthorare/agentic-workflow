@@ -435,6 +435,8 @@ blocked_in "--receive-pack git-receive-pack origin (value skip)" "$MAIN_TREE" "g
 blocked_in "--exec git-receive-pack origin (value skip)" "$MAIN_TREE" "git push --exec git-receive-pack origin"
 blocked_in "--ex git-receive-pack origin (two-letter prefix)" "$MAIN_TREE" "git push --ex git-receive-pack origin"
 blocked_in "--e git-receive-pack origin (one-letter prefix of --exec)" "$MAIN_TREE" "git push --e git-receive-pack origin"
+blocked_in "origin -- main from a feature tree (a bare -- is no --exec prefix)" "$WT" "git push origin -- main"
+allowed_in "origin -- feature on a main checkout (a bare -- skips no word)" "$MAIN_TREE" "git push origin -- feature"
 blocked_in "--exe git-receive-pack origin (prefix)" "$MAIN_TREE" "git push --exe git-receive-pack origin"
 allowed_in "--exec=git-receive-pack origin feature (= form takes no next word)" "$WT" "git push --exec=git-receive-pack origin feature"
 blocked_in "--e=git-receive-pack on main (= form, bare push)" "$MAIN_TREE" "git push --e=git-receive-pack"
