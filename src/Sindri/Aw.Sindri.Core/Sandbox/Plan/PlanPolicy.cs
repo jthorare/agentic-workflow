@@ -12,7 +12,7 @@ internal static class PlanPolicy
     {
         var r = c.Request;
         var allows = r.Attended ? AttendedAllows() : StepAllows(c, r.Policy!);   // why: Build checks that a Step carries its policy
-        return new InnerPolicy(r.Attended ? InnerMode.Ask : InnerMode.Refuse, [.. allows, .. DenyRuleExpansion.Expand(DenyRules(c), hooks)]);
+        return new InnerPolicy(r.Attended ? InnerMode.Ask : InnerMode.Refuse, [.. allows, .. PushRules.Allows(c, hooks), .. DenyRuleExpansion.Expand(DenyRules(c), hooks)]);
     }
 
     private static List<InnerRule> DenyRules(PlanContext c)
@@ -26,7 +26,7 @@ internal static class PlanPolicy
             rules.Add(new InnerRule(InnerRuleEffect.Deny, "Bash", $"cat {path}*"));
         }
 
-        foreach (var pattern in new[] { "env", "printenv*", "git push:*", "gh:*", "rm -rf /*", $"rm * {state}/locks*", $"mv * {state}/locks*", $"rm * {state}/judge*", $"mv * {state}/judge*" })
+        foreach (var pattern in (string[])["env", "printenv*", .. PushRules.Denies(c), "rm -rf /*", $"rm * {state}/locks*", $"mv * {state}/locks*", $"rm * {state}/judge*", $"mv * {state}/judge*"])
         {
             rules.Add(new InnerRule(InnerRuleEffect.Deny, "Bash", pattern));
         }

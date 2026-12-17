@@ -47,7 +47,7 @@ public static class HookInventory
         Keep("dup-script-gate", "PreToolUse Bash|Write", "points at a catalog helper as context (advisory) or denies a duplicate script (exit 2, block mode): a guard that tightens; answers no permission"),
         Keep("evolution-agy", "PostToolUse run_command (Antigravity)", "runs the python aw-evolution worker to record a sample; never blocks, prints nothing, answers nothing"),
         new("external-write-guard", Hook("external-write-guard"), "PreToolUse *", AnswersPermissions: true, RewritesInput: false, HookTreatment.Drop,
-            "answers 'allow' to every tool call it doesn't match, so with it every tool would pass 'dontAsk'; its external writes stay refused by the deny rule 'gh:*' and by 'dontAsk' for tools outside the Step's list"),
+            "answers 'allow' to every tool call it doesn't match, so with it every tool would pass 'dontAsk'; its external writes stay refused by the deny rules for 'gh' (with an approved push, all but the pull request commands a Step needs) and by 'dontAsk' for tools outside the Step's list"),
         Keep("fleet-state", "SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Notification, Stop, SessionEnd", "writes this session's state file for Sindri's session collector; answers nothing"),
         Keep("git-context", "SessionStart", "prints git context; answers nothing"),
         Keep("hook-run", "in front of each wrapped hook (Claude Code)", "the cost wrapper: runs the wrapped hook, passes its output and exit code through unchanged and appends one cost record; answers nothing itself"),
