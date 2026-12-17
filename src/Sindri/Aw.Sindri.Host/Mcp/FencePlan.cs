@@ -61,8 +61,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("projects[].truth.openPrs[].title"), new("finished[].truth.openPrs[].title"), new("hidden[].truth.openPrs[].title"),
     ]);
 
-    /// <summary>sindri_projects for one project: the card's Linear-sourced text, the owner's notes and the viewer's name.</summary>
-    internal static FencePlan OneProject { get; } = new("sindri:project", [new("viewer"), new("project.name"), new("project.description"), new("project.lead.name"), new("project.notes"), new("project.truth.openPrs[].title")]);
+    /// <summary>sindri_projects for one project: the card's Linear-sourced text, the owner's notes, the viewer's name and each Linear project update's text.</summary>
+    internal static FencePlan OneProject { get; } =
+        new("sindri:project", [new("viewer"), new("project.name"), new("project.description"), new("project.lead.name"), new("project.notes"), new("project.truth.openPrs[].title"), new("updates[].body")]);
 
     /// <summary>GET /sindri/projects/linear for a session: each row's Linear name and lead's name.</summary>
     internal static FencePlan LinearProjects { get; } = new("sindri:project", [new("projects[].name"), new("projects[].lead")]);
