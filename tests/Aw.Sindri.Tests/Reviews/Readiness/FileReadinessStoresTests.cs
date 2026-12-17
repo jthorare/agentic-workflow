@@ -1,0 +1,93 @@
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Reviews.Readiness;
+using Aw.Sindri.Infrastructure.Reviews.Readiness;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
+
+namespace Aw.Sindri.Tests.Reviews.Readiness;
+
+/// <summary>The readiness decision record (append-only, owner-only JSON lines) and the policy file, on a temp Sindri home.</summary>
+public sealed class FileReadinessStoresTests : IDisposable
+{
+    private readonly TempHome _home = new();
+
+    public void Dispose() => _home.Dispose();
+
+    private string DecisionsFile => Path.Combine(_home.Path, "reviews", "readiness", "decisions.jsonl");
+
+    private string PolicyFile => Path.Combine(_home.Path, "reviews", "readiness-policy.json");
+
+    private static ReadinessDecision Decision(string digest) =>
+        new(digest, 4242, 7, new string('b', 40), new string('c', 40), new string('a', 40), new string('d', 64), 1, Ready: false, [new ReadinessHold("THREADS-UNRESOLVED", "author", "resolve", "1 open")], "obs", BotVerdict: null, new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Decisions_append_once_per_input_digest_and_never_rewrite()
+    {
+        var store = new FileReadinessDecisions(new FakeSindriHome(_home.Path));
+        var ct = TestContext.Current.CancellationToken;
+
+        var first = await store.Append(Decision("digest-1"), ct);
+        var again = await store.Append(Decision("digest-1"), ct);
+        var second = await store.Append(Decision("digest-2"), ct);
+        var lines = await File.ReadAllLinesAsync(DecisionsFile, ct);
+
+        Assert.True(first.Value);
+        Assert.False(again.Value);
+        Assert.True(second.Value);
+        Assert.Equal(2, lines.Length);
+        Assert.Contains("digest-1", lines[0], StringComparison.Ordinal);
+        Assert.Contains("THREADS-UNRESOLVED", lines[0], StringComparison.Ordinal);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(DecisionsFile));
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task No_policy_file_is_the_unconfigured_policy()
+    {
+        var policy = await new FileReadinessPolicySource(new FakeSindriHome(_home.Path)).Read(TestContext.Current.CancellationToken);
+
+        Assert.Equal(ReadinessPolicy.Unconfigured, policy.Value);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_policy_file_is_read()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PolicyFile)!);   // why: the path always has a directory
+        await File.WriteAllTextAsync(PolicyFile, "{\"revision\":3,\"botAccountIds\":[900],\"cleanFormats\":[\"^clean$\"]}", TestContext.Current.CancellationToken);
+
+        var policy = await new FileReadinessPolicySource(new FakeSindriHome(_home.Path)).Read(TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, policy.Value.Revision);
+        Assert.Equal([900L], policy.Value.BotAccountIds);
+        Assert.Equal(["^clean$"], policy.Value.CleanFormats);
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("not json")]
+    [InlineData("{\"revision\":0,\"botAccountIds\":[900],\"cleanFormats\":[\"^clean$\"]}")]
+    [InlineData("{\"revision\":1,\"botAccountIds\":[-1],\"cleanFormats\":[\"^clean$\"]}")]
+    [InlineData("{\"revision\":1,\"botAccountIds\":[900],\"cleanFormats\":[\"(unclosed\"]}")]
+    public async Task An_invalid_policy_file_is_SND_READY_001(string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PolicyFile)!);   // why: the path always has a directory
+        await File.WriteAllTextAsync(PolicyFile, text, TestContext.Current.CancellationToken);
+
+        var policy = await new FileReadinessPolicySource(new FakeSindriHome(_home.Path)).Read(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.ReadyPolicyInvalid.Code, policy.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_stub_receipt_store_and_proof_reader_say_they_are_unavailable()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var receipt = await new UnavailableReviewReceipts().Newest(4242, 7, ct);
+        var proof = await new UnavailableProjectProofReader().Read(new ProjectProofRequest(4242, 7, "b", "c", "a", "d"), ct);
+
+        Assert.Equal(SindriErrors.ReadyReceiptsUnavailable.Code, receipt.Error.Code);
+        Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, proof.Error.Code);
+    }
+}
