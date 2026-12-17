@@ -171,7 +171,8 @@ internal sealed class HomeRowsViewModel : ObservableObject
 
     private static string? Behind(IReadOnlyList<HomeSourceHealthView> sources, DateTimeOffset now)
     {
-        var behind = sources.Where(static s => !string.Equals(s.State, "ok", StringComparison.Ordinal)).Select(s => Labels.HomeSourceRead(s.Name, s.LastGoodRead, now)).Distinct(StringComparer.Ordinal).ToList();
+        // A source that is not set up on this box has nothing to read. A state this app does not know counts as behind, so the page never claims more than was read.
+        var behind = sources.Where(static s => s.State is not ("ok" or "not-set-up")).Select(s => Labels.HomeSourceRead(s.Name, s.LastGoodRead, now)).Distinct(StringComparer.Ordinal).ToList();
         return behind.Count == 0 ? null : Labels.HomeSourcesBehind(behind);
     }
 

@@ -71,8 +71,8 @@ internal sealed partial class HomeRowItem : IRowItem
     /// <summary>The urgencies, most urgent first.</summary>
     internal static IReadOnlyList<string> Urgencies { get; } = ["blocking", "waiting", "later"];
 
-    /// <summary>How much waits on the row, by the server's rule for its urgency filter: a decision's own urgency, else 'blocking' when something waits behind the row and 'waiting' when nothing does.</summary>
-    internal string Urgency => Row.Decision?.Urgency ?? (Row.Rank.Blocks > 0 ? Urgencies[0] : Urgencies[1]);
+    /// <summary>How much waits on the row, as Sindri serves it. An older Sindri sends none: then a decision's own urgency, else 'blocking' when something waits behind the row and 'waiting' when nothing does.</summary>
+    internal string Urgency => Row.Urgency ?? Row.Decision?.Urgency ?? (Row.Rank.Blocks > 0 ? Urgencies[0] : Urgencies[1]);
 
     /// <summary>Maps an API row.</summary>
     /// <param name="row">The row as served.</param>

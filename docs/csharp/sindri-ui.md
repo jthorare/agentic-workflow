@@ -898,9 +898,9 @@ The rows page (`Views/Home/HomeRowsPage`) shows while Settings' "Home as rows" i
 
 **Decision rows.** A row with `decision` shows its next action after the title, then its project when a source knows one. The why cell says "3 places ask" when more than one place asks. The object cell names the repo when the row has one. The app has no board card page, so a row with `card` has no link yet.
 
-**Filters.** A 40 px bar under the tabs holds three drop-downs: repo, project and urgency. Each offers only values the open rows have, and one that could not hide a row is left out. The app filters the rows it already holds (it reads every page of `/sindri/home`), so a pick shows at once. The tab counts and the top bar's count stay whole. While a filter is on, the bar says "2 of 6 shown" and shows Clear filters. A picked value stays picked when its last row leaves. Urgency follows the server's `HomeFilter.UrgencyOf`: a decision's own word, else Blocking when something waits behind the row, else Waiting.
+**Filters.** A 40 px bar under the tabs holds three drop-downs: repo, project and urgency. Each offers only values the open rows have, and one that could not hide a row is left out. The app filters the rows it already holds (it reads every page of `/sindri/home`), so a pick shows at once. The tab counts and the top bar's count stay whole. While a filter is on, the bar says "2 of 6 shown" and shows Clear filters. A picked value stays picked when its last row leaves. Urgency is the `urgency` each row is served with. Only for an older Sindri that sends none does the app work it out: a decision's own word, else Blocking when something waits behind the row, else Waiting.
 
-**The quiet line.** A source whose `state` is not `ok` is named over the list in plain words (`Labels.HomeSource`) with its last good read. The three empty lists read differently:
+**The quiet line.** A source that is `stale` or `unavailable` is named over the list in plain words (`Labels.HomeSource`) with its last good read. So is one in a state the app does not know. A source that is `not-set-up` (a box without aw-meta) is left out, and an empty list then says "Nothing needs you." The three empty lists read differently:
 
 | The list is empty because | Its line |
 |---|---|
