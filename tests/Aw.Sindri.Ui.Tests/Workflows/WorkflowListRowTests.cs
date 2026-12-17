@@ -89,6 +89,24 @@ public sealed class WorkflowListRowTests
         Assert.Equal(expected, page.Rows[0].NextRunText);
     }
 
+    [Theory]
+    [InlineData(null, "Unavailable")]
+    [InlineData("", "Not scheduled")]
+    [InlineData("By hand", "Not scheduled")]
+    [InlineData("Every day 8:00", "Time unknown")]
+    public async Task An_active_workflow_without_a_next_time_distinguishes_an_omitted_trigger_from_a_known_trigger(string? trigger, string expected)
+    {
+        var row = Row("digest", "Daily digest", trigger: trigger);
+        if (trigger is null)
+        {
+            row.Remove("trigger");
+        }
+
+        var page = await Serve(row);
+
+        Assert.Equal(expected, page.Rows[0].NextRunText);
+    }
+
     [Fact]
     public async Task The_strip_holds_ten_slots_oldest_first_with_a_tall_failed_bar_and_a_hollow_cancelled_one()
     {

@@ -202,7 +202,17 @@ internal sealed class WorkflowRowViewModel : ObservableObject
 
         if (row.NextRunAt is not { } next)
         {
-            return row.ActiveRevision is not null && IsSchedule(row.Trigger ?? string.Empty) ? "Time unknown" : "Not scheduled";
+            if (row.ActiveRevision is null)
+            {
+                return "Not scheduled";
+            }
+
+            return row.Trigger switch
+            {
+                null => "Unavailable",
+                var trigger when IsSchedule(trigger) => "Time unknown",
+                _ => "Not scheduled",
+            };
         }
 
         var (nowLocal, nextLocal) = (clock.GetLocalNow(), TimeZoneInfo.ConvertTime(next, clock.LocalTimeZone));
