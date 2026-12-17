@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Guards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -15,9 +16,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <summary>
 /// Starts the workflow a 'run_workflow' node names (agent-first PR 9) and, with 'wait', polls its run until it ends. The callee's run id is made from the caller's run, node and index
 /// (<see cref="CallOccurrence"/>), so a node that runs twice for one run starts one callee run; an id held by a different call is retried with a salt. The callee must declare a 'workflow_call' trigger.
+/// The callee inherits its caller's board card (boards spec REQ-9), so a hands-off card refuses it and hands-off finds it; a caller that can't be read starts nothing.
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
-/// <param name="runs">The runs; a waiting node reads its called run here.</param>
+/// <param name="runs">The runs; the caller's card is read here, and a waiting node reads its called run.</param>
 /// <param name="starter">Starts, queues or skips the run.</param>
 /// <param name="profile">The approved profile, for 'workflow.callDepth'.</param>
 /// <param name="clock">The clock a wait sleeps on.</param>
@@ -37,17 +39,17 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
     public async ValueTask<Result<GraphCalled>> Start(GraphCall call, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(call);
-        var callee = await Callee(call.Target, cancellationToken).ConfigureAwait(false);
-        if (callee.IsError)
+        var asked = await Asked(call, cancellationToken).ConfigureAwait(false);
+        if (asked.IsError)
         {
-            return callee.Error;
+            return asked.Error;
         }
 
-        var (record, revision) = callee.Value;
+        var (record, revision, trigger) = asked.Value;
         for (var attempt = 0; attempt < MaxIdTries; attempt++)
         {
             var occurrence = CallOccurrence.Of(call.Caller.Value, call.Node.Value, call.Index, attempt);
-            var request = new GraphStartRequest(record.Id, record.Slug, revision.Revision, occurrence, Trigger(call), Concurrency(revision.Spec.Concurrency));
+            var request = new GraphStartRequest(record.Id, record.Slug, revision.Revision, occurrence, trigger, Concurrency(revision.Spec.Concurrency));
             var started = await starter.Start(request, cancellationToken).ConfigureAwait(false);
             if (started.IsSuccess)
             {
@@ -101,6 +103,26 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
         }
     }
 
+    // what to start: the callee's active revision, and the trigger with the card of the run that calls it
+    private async ValueTask<Result<(WorkflowRecord Record, WorkflowRevision Revision, string Trigger)>> Asked(GraphCall call, CancellationToken cancellationToken)
+    {
+        var callee = await Callee(call.Target, cancellationToken).ConfigureAwait(false);
+        if (callee.IsError)
+        {
+            return callee.Error;
+        }
+
+        // why: without the caller's trigger nobody knows its card, and a child bound to none would run on a hands-off card
+        var caller = await runs.Get(call.Caller, cancellationToken).ConfigureAwait(false);
+        if (caller.IsError)
+        {
+            return caller.Error;
+        }
+
+        var asked = (callee.Value.Record, callee.Value.Revision, Trigger: Trigger(call, CardBoundRun.CardOf(caller.Value.Trigger)));
+        return asked;
+    }
+
     private async ValueTask<Result<(WorkflowRecord Record, WorkflowRevision Revision)>> Callee(WorkflowSlug slug, CancellationToken cancellationToken)
     {
         var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
@@ -149,17 +171,26 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
         }
     }
 
-    private static string Trigger(GraphCall call) => new JsonObject
+    private static string Trigger(GraphCall call, BoardCardId? card)
     {
-        ["kind"] = TriggerKind,
-        ["payload"] = call.Payload?.DeepClone(),
-        ["callDepth"] = call.Depth,
-        ["parentRun"] = call.Caller.Value,
-        ["ancestors"] = new JsonArray([.. call.Ancestors.Select(static a => (JsonNode?)JsonValue.Create(a))]),
-        ["node"] = call.Node.Value,
-        ["index"] = call.Index,
-        ["by"] = "workflow:" + CallDepth.SlugOf(call.Caller.Value),
-    }.ToJsonString();
+        var trigger = new JsonObject
+        {
+            ["kind"] = TriggerKind,
+            ["payload"] = call.Payload?.DeepClone(),
+            ["callDepth"] = call.Depth,
+            ["parentRun"] = call.Caller.Value,
+            ["ancestors"] = new JsonArray([.. call.Ancestors.Select(static a => (JsonNode?)JsonValue.Create(a))]),
+            ["node"] = call.Node.Value,
+            ["index"] = call.Index,
+            ["by"] = "workflow:" + CallDepth.SlugOf(call.Caller.Value),
+        };
+        if (card is { } bound)
+        {
+            trigger[CardBoundRun.Field] = bound.Value;
+        }
+
+        return trigger.ToJsonString();
+    }
 
     private static string Status(GraphStartKind kind) => kind switch
     {

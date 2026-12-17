@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// concurrency mode, and starts the Temporal workflow through <see cref="IGraphRunLauncher"/>. A launch that fails because Temporal is unreachable leaves nothing behind
 /// (a first run's row is removed, a promoted queued run goes back to queued), so a schedule's next pass or a retried finish tries again; any other launch failure ends the
 /// run as failed and appends 'workflow.run.started' and 'workflow.run.finished' so the run shows in the view and the ledger.
-/// A trigger whose payload names a board card ('cardId', <see cref="CardBoundRun"/>) starts through <see cref="ICardAutomationGate.Automated"/>: a hands-off card refuses it with
+/// A trigger bound to a board card (its payload's 'cardId', else the calling run's card: <see cref="CardBoundRun"/>) starts through <see cref="ICardAutomationGate.Automated"/>: a hands-off card refuses it with
 /// SND-BOARD-003 and an unknown card with SND-CARD-404, and nothing is recorded. A queued run meets the same check again when its turn comes; a refused one ends cancelled.
 /// </summary>
 /// <param name="runs">Where runs are recorded.</param>

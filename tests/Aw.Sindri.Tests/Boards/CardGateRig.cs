@@ -1,6 +1,9 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -95,6 +98,22 @@ internal sealed class CardGateRig
         var run = new WorkflowRun(Run(occurrence), Workflow, 1, Trigger(card), WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, H.Boards.Slice.Clock.GetUtcNow(), EndedAt: null);
         return (await Runs.Insert(run, Token)).Value.Id;
     }
+
+    /// <summary>An active workflow other workflows may call.</summary>
+    internal async Task<WorkflowId> Callable(string slug, int number)
+    {
+        var id = WorkflowId.From("WF-" + number.ToString("D32", CultureInfo.InvariantCulture));
+        var spec = new GraphSpec(Version: 1, Name: slug, Description: null, Concurrency: "unlimited", Resources: null,
+            Nodes: [new GraphNode(NodeId.From("start"), "workflow_call", Title: null, [])], Edges: []);
+        _ = (await Workflows.Create(id, WorkflowSlug.From(slug), spec, "owner", Token)).Value;
+        _ = (await Workflows.Activate(id, 1, Token)).Value;
+        return id;
+    }
+
+    /// <summary>What a 'run_workflow' node of <paramref name="caller"/> does: the real caller over the real starter.</summary>
+    internal ValueTask<Result<GraphCalled>> Call(WorkflowRunId caller, string target, JsonObject? payload = null) =>
+        new GraphWorkflowCaller(Workflows, Runs, Starter, H.Boards.Slice.Profiles, H.Boards.Slice.Clock)
+            .Start(new GraphCall(caller, NodeId.From("call"), Index: 0, WorkflowSlug.From(target), payload, Depth: 1), Token);
 
     /// <summary>The real starter over the rig's run rows, with a card gate of the test's choice.</summary>
     internal GraphRunStarter StarterOn(ICardAutomationGate gate) =>
