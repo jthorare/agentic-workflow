@@ -1,10 +1,14 @@
+using Aw.Sindri.Core.Commands;
+
 namespace Aw.Sindri.Core.Graph.Templates;
 
 internal static partial class BoardPipeline
 {
+    // why: the node's code is compiled on its own and can't call CallerContext, so the prefix is written into it from the one copy.
     private const string Human =
+        "const string human = \"" + CallerContext.HumanPrefix + "\";\n" +
         "var actor = input?.GetValue<string>();\n" +
-        "if (actor is null || !actor.StartsWith(\"human:\", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(actor[6..]))\n" +
+        "if (actor is null || !actor.StartsWith(human, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(actor[human.Length..]))\n" +
         "    throw new InvalidOperationException(\"A human must decide the plan\");\n" +
         "return JsonValue.Create(true);";
 
