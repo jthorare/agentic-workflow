@@ -157,6 +157,7 @@ public sealed class NavTabClickTests : IDisposable
         PageId.Memory => "MemoryPage",
         PageId.Workflows => "WorkflowsPage",
         PageId.Resources => "ResourcesPage",
+        PageId.Worktrees => "WorktreesPage",
         PageId.Settings => throw new ArgumentOutOfRangeException(nameof(page), page, message: null),
         _ => throw new ArgumentOutOfRangeException(nameof(page), page, message: null),
     };
