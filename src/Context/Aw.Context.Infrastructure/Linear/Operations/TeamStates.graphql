@@ -1,0 +1,6 @@
+query TeamStates($id: String!, $after: String!) {
+  team(id: $id) {
+    id key
+    states(first: 250, after: $after) { nodes { id name type position } pageInfo { hasNextPage endCursor } }
+  }
+}
