@@ -19,6 +19,7 @@ Nothing. Later nodes cannot read from a notify node.
 - Only you can clear a note: an agent session gets `SND-AUTH-002`.
 - A cancelled run takes its notes with it.
 - A workflow that runs every day adds one row a day, so rows you never open pile up.
+- After `sindri views rebuild`, notes of older finished runs that were never cleared show up once. **Dismiss** or `sindri wf seen <run>` clears them.
 
 ## Notes
 
