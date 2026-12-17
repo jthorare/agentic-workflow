@@ -95,6 +95,11 @@ for o in s10 s60; do
     want "shared line, no --run, open $o, saved $saved" "$(fid id a.sh x --line 23 $saved --addressed s23)" "$o"
   done
 done
+# A second finding up to 3 lines above must not take the open entry first: that left the finding on the line with the
+# addressed id, and hid it.
+want "shared line, vote, a finding 2 lines above too, run 17 19" "$(vote "s55=x@19 s48=x@19 s52=x@9 --addressed s48" "17 19")" "17:a-x 19:s55"
+want "shared line, vote, a finding 1 line above too, run 14 15" "$(vote "s12=x@15 s15=x@15 s35=x@2 --addressed s12 s35" "14 15")" "14:a-x 15:s15"
+want "shared line guard, two open entries and an addressed one, run 22 23" "$(vote "s10=x@23 s60=x@23 s23=x@23 --addressed s23" "22 23")" "22:s10 23:s60"
 # Guard. Two open entries on one line: the id decides in the pairing, as before.
 want "shared line guard, two open entries, vote" "$(vote "s60=x@23 s10=x@23 --addressed" "23")" "23:s10"
 
