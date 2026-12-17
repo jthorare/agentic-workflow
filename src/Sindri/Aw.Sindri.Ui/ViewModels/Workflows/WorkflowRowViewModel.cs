@@ -20,10 +20,8 @@ internal sealed class WorkflowRowViewModel : ObservableObject
         TriggerText = row.Trigger ?? string.Empty;
         IsPaused = row.Paused == true;
         StateText = IsArchived ? "Archived" : StateOf(IsPaused, IsActive);
-        // Older responses can supply only the strip. Its first entry is the newest run.
-        var last = row.LastRun ?? (row.Recent is [var newest, ..] ? new WorkflowLastRunView(newest.Run, newest.Status, newest.StartedAt) : null);
-        HasHistory = row.Recent is { Count: > 0 };
-        HistoryNote = HasHistory ? string.Empty : row.Recent is null || last is not null ? "Unavailable" : "Never run";
+        var last = LatestRun(row);
+        HistoryNote = HistoryNoteOf(row, last);
         NeedsLook = NeedsLookOf(last, IsPaused, TriggerText);
         (LastRunText, LastRunToneWord) = LastRunOf(last, IsPaused, clock);
         NextRunText = NextRunOf(row, IsPaused, clock);
@@ -48,7 +46,7 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     public bool ShowsLastRun => LastRunText.Length > 0;
 
     /// <summary>True when there are runs to draw in the history strip.</summary>
-    public bool HasHistory { get; }
+    public bool HasHistory => HistoryNote.Length == 0;
 
     /// <summary>Explains a missing strip in Last run, or beside the chip when it already gives a result.</summary>
     public string HistoryNote { get; }
@@ -150,6 +148,17 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     /// <summary>Always false: a workflow's chip has no error tone.</summary>
     public bool IsError => false;
 #pragma warning restore CA1822, MA0041
+
+    // A response can supply only the strip. Its first entry is the newest run.
+    private static WorkflowLastRunView? LatestRun(WorkflowRowView row) =>
+        row.LastRun ?? (row.Recent is [var newest, ..] ? new WorkflowLastRunView(newest.Run, newest.Status, newest.StartedAt) : null);
+
+    private static string HistoryNoteOf(WorkflowRowView row, WorkflowLastRunView? last) => row.Recent switch
+    {
+        { Count: > 0 } => string.Empty,
+        [] when last is null => "Never run",
+        _ => "Unavailable",
+    };
 
     private static (string Text, string Tone) LastRunOf(WorkflowLastRunView? last, bool paused, TimeProvider clock)
     {
