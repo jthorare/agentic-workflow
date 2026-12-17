@@ -7,9 +7,13 @@
 # `gate` field (proof | regression | sprawl | performance), which /review writes. Nothing in the id, the summary or
 # the body makes a finding a gate item: an ordinary finding titled "Regression: parse() drops the default" is not one.
 #
-# An older file has no `gate` field. There, a finding under the `proof-and-performance` lens is a gate item. Its gate
-# is read from the words of its summary and body (performance or baseline, then regression, else proof), because that
-# file has nothing better.
+# An older file has no `gate` field. There, three kinds of finding are gate items:
+#   - A code-index duplicate (`from_index: true`), under any lens: its gate is sprawl.
+#   - A finding under the `proof-and-performance` lens. Its gate is read from the words of its summary and body
+#     (performance or baseline, then regression, else proof), because that file has nothing better.
+#   - A finding /review carried under `earlier-runs`, where the lens name is gone. The same words decide it
+#     (performance or baseline, then regression, then proof). With none of them it is no gate item: an ordinary
+#     carried finding must not become a proof item.
 # Exit: 0 ok (also with no gate item), 2 usage or the file is not a review file. Needs jq.
 set -u
 
@@ -21,10 +25,12 @@ fi
 jq -r '
   .reviewers[]? | .agent as $lens | .issues[]?
   | if (.gate // "") != "" then [.id, .gate]
-    elif $lens == "proof-and-performance" then
+    elif .from_index == true then [.id, "sprawl"]
+    elif $lens == "proof-and-performance" or $lens == "earlier-runs" then
       ((.summary // "") + " " + (.body // "") | ascii_downcase) as $text
-      | [.id, (if ($text | test("performance|baseline")) then "performance"
-               elif ($text | test("regression")) then "regression"
-               else "proof" end)]
+      | if ($text | test("performance|baseline")) then [.id, "performance"]
+        elif ($text | test("regression")) then [.id, "regression"]
+        elif $lens == "proof-and-performance" or ($text | test("proof")) then [.id, "proof"]
+        else empty end
     else empty end
   | @tsv' "$1" || { echo "gate-items: $1 is not a review file" >&2; exit 2; }

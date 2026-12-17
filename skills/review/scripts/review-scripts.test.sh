@@ -753,6 +753,31 @@ rc=0; gs id style x >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "an unknown gate: exit $rc, want 2"; fi
 rc=0; gs >/dev/null 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then ok; else bad "gate-slug with no arguments: exit $rc, want 2"; fi
+# A path-less gate id is the text finding-id.sh gives a finding on a file named perf.*, proof.*, regression.* or
+# sprawl.* (#5296 review round 1). Step 7.3 of SKILL.md reserves every path-less gate id: it reads them with one
+# command and passes them after --other on every finding-id.sh call. The command is read out of SKILL.md, so the text
+# an agent runs is the text under test.
+SKILL="$HERE/../SKILL.md"
+# shellcheck disable=SC2016 # the text of the command, not an expansion
+gate_line="$(grep -F 'gate_ids="$(bash "$S/gate-slug.sh" ids)"' "$SKILL" | sed -n '1s/^ *//p' || true)"
+gate_ids="" S="$HERE"
+if [ -n "$gate_line" ]; then eval "$gate_line" 2>/dev/null || true; fi
+if [ "$(printf '%s\n' "$gate_ids" | sort)" = "$(printf '%s\n' "$all_ids" | sort)" ] && [ -n "$gate_ids" ]; then ok; else
+  bad "SKILL.md Step 7.3 gate_ids command: got '$(printf '%s' "$gate_ids" | tr '\n' ' ')', want every path-less gate id"; fi
+# shellcheck disable=SC2016
+if grep -qF -- '--other $other $gate_ids' "$SKILL"; then ok; else bad "SKILL.md Step 7.3 call: no '--other \$other \$gate_ids'"; fi
+# shellcheck disable=SC2086 # gate_ids is a list of words
+got="$(fid id src/bench/perf.cs no-baseline --line 12 --other $gate_ids --run no-baseline@12)"
+if [ "$got" = bench-perf-no-baseline ]; then ok; else bad "perf.cs with Step 7.3's --other list: got '$got', want 'bench-perf-no-baseline'"; fi
+# shellcheck disable=SC2086
+got="$(fid id tests/regression.sh no-old-new-diff --line 3 --other $gate_ids --run no-old-new-diff@3)"
+if [ "$got" = tests-regression-no-old-new-diff ]; then ok; else bad "regression.sh with Step 7.3's --other list: got '$got', want 'tests-regression-no-old-new-diff'"; fi
+# A file with another name is not renamed by the list.
+# shellcheck disable=SC2086
+got="$(fid id src/bench/query.cs no-baseline --line 12 --other $gate_ids --run no-baseline@12)"
+if [ "$got" = query-no-baseline ]; then ok; else bad "query.cs with Step 7.3's --other list: got '$got', want 'query-no-baseline'"; fi
+rc=0; gs ids extra >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then ok; else bad "gate-slug ids with an argument: exit $rc, want 2"; fi
 # The gates doc shows the same list: every slug of the script is in it.
 GATES_DOC="$HERE/../../_shared/review-proof-gates.md"
 missing="$(gs list | cut -f2 | while read -r s; do grep -qF -- "\`$s\`" "$GATES_DOC" || echo "$s"; done)"

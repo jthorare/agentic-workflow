@@ -285,7 +285,8 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      | if .lens_id then "\(.id)=\(.lens_id)@\(if .line_gone then "-" else .line // "" end)" else .id // empty end' "$R/{number}.json" 2>/dev/null || true)"
    other="$(jq -r --arg p "<path>" '.reviewers[].issues[] | select(.path != $p) | .id // empty' "$R/{number}.json" 2>/dev/null || true)"
    from="$(jq -r '.commit_sha // empty' "$R/{number}.json" 2>/dev/null || true)"
-   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other <id ...> \
+   gate_ids="$(bash "$S/gate-slug.sh" ids)"
+   bash "$S/finding-id.sh" id "<path>" "<the lens's id>" ${line:+--line "$line"} $saved --seen <id@line ...> --other $other $gate_ids <id ...> \
      --run <lens id@line ...> ${from:+--from "$from" --to "{head_sha}"}
    ```
 
@@ -312,6 +313,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      script printed earlier in this run for another `path`. Two files with one base name (`src/a/index.ts`,
      `src/b/index.ts`) have one file slug. The second file's finding then gets its folder in front
      (`b-index-missing-null-check`), so the review file keeps both findings and Step 8 never writes one over the other.
+   - `$gate_ids` holds every id a gate finding with no `path` can get (`perf-no-baseline`). Pass it after `--other`
+     on every call, also when this run has no such finding. A finding on `src/bench/perf.cs` then gets
+     `bench-perf-no-baseline`, never the id and the evidence file of the path-less `perf-no-baseline`.
    - First drop a line number or a sha from the problem part of the lens's id.
    - A finding with `path: null` has no file part: keep the lens's id, in kebab-case.
    - A gate finding (it has a `gate` field) takes its problem part from the gate's fixed list, so a reworded claim
