@@ -69,6 +69,8 @@ STAGE_DIR="$AW_DIR/proof/<stage-slug>" && mkdir -p "$STAGE_DIR"
 
 Read `$SHARED_DIR/review-prevention.md` now. Apply its stage author rules to stages.md and steps 2 through 6. Give the verification subagent the same file and the stage’s requirement references. A required check without proof blocks the stage. Pass those references and the tested revision to the review.
 
+Give every accepted outcome in stages.md a stable requirement id (`REQ-<n>`, never reused). Name its code owner, the file or symbol that enforces it, and its planned proof. When the spec came from a tracker export, use the ids in the scope packet's `scope.json`, and add a change only as an owner-approved amendment there.
+
 **The closing sweeps are not stages.** A system-design `doc.md` ends with two phases, `Performance sweep` and `Bug sweep` (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/closing-sweeps.md`). They are checks at the end of the project, not PRs. Give them no `## Ph<n>` stage, branch or PR. List them under one `## Closing checks` heading after the last stage, with each exit check, and run them in order once the last stage merges. The epic ends only when both exit checks pass.
 
 **1. Plan the stage.** Expand this stage's stages.md entry into an implementation plan. Use superpowers:writing-plans when installed, scoped to this stage only.
