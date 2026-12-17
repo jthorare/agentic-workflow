@@ -74,7 +74,9 @@ bounded_sync() {
   wd=$!
   { wait "$child"; } 2> /dev/null || rc=$?
   pkill -P "$wd" 2> /dev/null
-  kill "$wd" 2> /dev/null
+  # Reaped here with stderr closed: the hook goes on after this, and bash 3.2 (macOS) prints the ended job's notice
+  # ("Terminated: 15 ( sleep ... )") on the hook's stderr wherever it reaps it later (#5193). TERM ends the subshell at once.
+  { kill "$wd"; wait "$wd"; } 2> /dev/null
   return "$rc"
 }
 # Issue 4664: a session that has a problem feed file (problem-feed/<producer>/<session>.json) counts as one that has a guard file.

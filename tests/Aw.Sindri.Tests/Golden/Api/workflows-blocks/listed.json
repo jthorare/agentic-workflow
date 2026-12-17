@@ -391,6 +391,61 @@
       "group": "Data",
       "blocks": [
         {
+          "type": "board_card",
+          "title": "Board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "cardId": "string",
+            "boardId": "string",
+            "boardRepo": "string?",
+            "version": "number",
+            "handsOff": "boolean",
+            "issueKey": "string?",
+            "primaryPr": "string?",
+            "column": "string",
+            "snapshot": "object"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "cardId": "{{start.payload.cardId}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Read a board card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "card",
+                "type": "board_card",
+                "config": {
+                  "cardId": "{{start.payload.cardId}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "card"
+              }
+            ]
+          }
+        },
+        {
           "type": "http",
           "title": "HTTP request",
           "isTrigger": false,

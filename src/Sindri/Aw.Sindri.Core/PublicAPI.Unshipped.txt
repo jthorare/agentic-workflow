@@ -26871,6 +26871,27 @@ static Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.MayMerge(System.Text.Json.No
 static Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.NoTeam(string! why) -> Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict!
 static Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.operator !=(Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? left, Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict.operator ==(Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? left, Aw.Sindri.Core.Graph.Blocks.MetaGateVerdict? right) -> bool
+Aw.Sindri.Core.Projects.Facts.IProjectFacts.Updates(string! linearKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.Facts.ProjectUpdate!>!>!>
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.<Clone>$() -> Aw.Sindri.Core.Projects.Facts.ProjectUpdate!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.AuthorRef.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.AuthorRef.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Body.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Body.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.CreatedAt.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Deconstruct(out string! Key, out string! Health, out string! Body, out string! AuthorRef, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Equals(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? other) -> bool
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Health.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Health.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Key.get -> string!
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Key.init -> void
+Aw.Sindri.Core.Projects.Facts.ProjectUpdate.ProjectUpdate(string! Key, string! Health, string! Body, string! AuthorRef, System.DateTimeOffset CreatedAt) -> void
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.GetHashCode() -> int
+override Aw.Sindri.Core.Projects.Facts.ProjectUpdate.ToString() -> string!
+static Aw.Sindri.Core.Projects.Facts.ProjectUpdate.operator !=(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? left, Aw.Sindri.Core.Projects.Facts.ProjectUpdate? right) -> bool
+static Aw.Sindri.Core.Projects.Facts.ProjectUpdate.operator ==(Aw.Sindri.Core.Projects.Facts.ProjectUpdate? left, Aw.Sindri.Core.Projects.Facts.ProjectUpdate? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.BoardNameTaken -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.DefaultBoard
 const Aw.Sindri.Core.Boards.DefaultBoard.MaxName = 80 -> int
@@ -26906,3 +26927,14 @@ Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Revie
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Undecided = 2 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 static Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpenFor(Aw.Sindri.Core.Reviews.RequiredChecksKnown known, int open, int? kept) -> int?
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
