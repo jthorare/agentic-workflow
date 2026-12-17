@@ -17,6 +17,8 @@ namespace Aw.Sindri.Ui.Frames.Tests.Views;
 [Collection(HeadlessWindows.Name)]
 public sealed class ConnectionsTextFramesTests : FrameHost
 {
+    private const string LongAccount = "international-platform-developer-experience-and-engineering";
+
     [Theory]
     [InlineData(1728, false)]
     [InlineData(1000, false)]
@@ -24,7 +26,7 @@ public sealed class ConnectionsTextFramesTests : FrameHost
     [InlineData(1000, true)]
     public Task Page_labels_fit_without_overlapping(double width, bool multiple) => OnUi(async () =>
     {
-        _ = Server.SeedConnection(FakeSindriApi.ConnectionRow(multiple ? "github:international-platform-developer-experience-and-engineering" : "github:work", kind: "rest"));
+        _ = Server.SeedConnection(FakeSindriApi.ConnectionRow(multiple ? "github:" + LongAccount : "github:work", kind: "rest"));
         _ = Server.SeedConnection(FakeSindriApi.ConnectionRow(multiple ? "slack:work" : "linear:work", kind: "rest"));
         if (multiple)
         {
@@ -43,7 +45,41 @@ public sealed class ConnectionsTextFramesTests : FrameHost
             card => CheckService(card, "Slack", multiple ? "Replace token" : "Add token"),
             card => CheckService(card, "Google", "Connect"),
             card => CheckService(card, "Spotify", "Connect"));
+        if (multiple)
+        {
+            CheckLongAccount(cards[0]);
+            CheckAccountRow(cards[2], "slack:work");
+            CheckAccountRow(cards[2], "slack:personal");
+        }
     });
+
+    private static void CheckLongAccount(Border github)
+    {
+        var subtitle = Named<TextBlock>(github, "ServiceTileSubtitle");
+        Assert.True(subtitle.IsEffectivelyVisible);
+        Assert.Equal(LongAccount, subtitle.Text);
+        Assert.Equal(TextWrapping.Wrap, subtitle.TextWrapping);
+        Assert.Equal(TextTrimming.None, subtitle.TextTrimming);
+        var text = subtitle.TextLayout;
+        Assert.True(text.TextLines.Count > 1, "The full GitHub account should wrap");
+        Assert.Equal(LongAccount.Length, text.TextLines.Sum(line => line.Length));
+        Assert.DoesNotContain(text.TextLines, line => line.HasCollapsed || line.HasOverflowed);
+        Assert.True(text.WidthIncludingTrailingWhitespace <= subtitle.Bounds.Width + 0.5);
+        Assert.True(text.Height <= subtitle.Bounds.Height + 0.5);
+        Assert.True(new Rect(github.Bounds.Size).Contains(BoundsIn(subtitle, github)));
+    }
+
+    private static void CheckAccountRow(Border slack, string account)
+    {
+        var label = Assert.Single(slack.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, account, StringComparison.Ordinal));
+        Assert.DoesNotContain(label.TextLayout.TextLines, line => line.HasCollapsed || line.HasOverflowed);
+        var row = label.GetVisualAncestors().OfType<Grid>().First();
+        var rename = Assert.Single(row.GetVisualDescendants().OfType<Button>());
+        Assert.Equal("Rename", rename.Content);
+        Assert.True(rename.IsEffectivelyVisible && rename.IsEffectivelyEnabled);
+        Assert.True(BoundsIn(label, slack).Right <= BoundsIn(rename, slack).Left);
+        Assert.True(new Rect(slack.Bounds.Size).Contains(BoundsIn(rename, slack)));
+    }
 
     private static void CheckHeader(Window window, ItemsControl list, Border[] cards)
     {
