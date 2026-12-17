@@ -95,7 +95,8 @@ internal sealed class ObserveServer : HttpMessageHandler
             return ThreadPage(body);
         }
 
-        var path = request.RequestUri.AbsolutePath;
+        // why: GitHub's next links name the repository by id (/repositories/<id>/...); route them like /repos/acme/widgets/...
+        var path = request.RequestUri.AbsolutePath.Replace(Inv($"/repositories/{RepoId}/"), Repo + "/", StringComparison.Ordinal);
         var page = Page(request.RequestUri);
         return path switch
         {
@@ -187,8 +188,9 @@ internal sealed class ObserveServer : HttpMessageHandler
         return Reply(HttpStatusCode.OK, "[" + string.Join(',', slice) + "]", link is null ? [] : [("Link", link)]);
     }
 
+    // As GitHub does: the next link names the repository by its id, not its owner and name.
     private static string NextLink(Uri url, int page) =>
-        Inv($"<https://api.github.com{url.AbsolutePath}?per_page={PageSize}&page={page}>; rel=\"next\"");
+        Inv($"<https://api.github.com{url.AbsolutePath.Replace(Repo + "/", Inv($"/repositories/{RepoId}/"), StringComparison.Ordinal)}?per_page={PageSize}&page={page}>; rel=\"next\"");
 
     private static HttpResponseMessage Faulted(Uri url, ObserveFault fault, int page) => fault switch
     {
@@ -200,6 +202,7 @@ internal sealed class ObserveServer : HttpMessageHandler
         ObserveFault.Forbidden => Reply(HttpStatusCode.Forbidden, "{\"message\":\"Resource not accessible\"}"),
         ObserveFault.NotFound => Reply(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}"),
         ObserveFault.OtherPath => Reply(HttpStatusCode.OK, "[]", ("Link", "<https://api.github.com/repos/other/secret/pulls/7/comments?page=2>; rel=\"next\"")),
+        ObserveFault.OtherRepoId => Reply(HttpStatusCode.OK, "[]", ("Link", "<https://api.github.com/repositories/999/pulls/7/comments?page=2>; rel=\"next\"")),
         ObserveFault.PartialGraphQl => Reply(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"totalCount\":1,\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null},\"nodes\":[]}}}},\"errors\":[{\"message\":\"timeout\"}]}"),
         _ => throw new ArgumentOutOfRangeException(nameof(fault)),
     };
