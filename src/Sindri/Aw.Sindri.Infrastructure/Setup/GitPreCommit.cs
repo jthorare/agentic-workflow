@@ -120,7 +120,7 @@ internal sealed class GitPreCommit : IPreCommitGit
     private static async ValueTask<Result<IReadOnlyList<AddedLine>>> StagedDiff(string folder, string? parent, CancellationToken cancellationToken)
     {
         var args = parent is null ? DiffAddedLines.GitArgs("--cached") : DiffAddedLines.GitArgs("--cached", parent, "--");
-        var diff = await GitProcess.Run(folder, args, cancellationToken).ConfigureAwait(false);
+        var diff = await GitProcess.Run(folder, args, cancellationToken, raw: true).ConfigureAwait(false);
         if (diff.Exit != 0)
         {
             var command = parent is null ? "git diff --cached" : $"git diff --cached {parent}";

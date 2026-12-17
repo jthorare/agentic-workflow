@@ -30,7 +30,7 @@ internal sealed class GitBranchChanges : IBranchChanges
 
     private static async ValueTask<Result<string>> Git(string worktree, string command, string[] args, CancellationToken cancellationToken)
     {
-        var run = await GitProcess.Run(worktree, args, cancellationToken).ConfigureAwait(false);
+        var run = await GitProcess.Run(worktree, args, cancellationToken, raw: true).ConfigureAwait(false);
         return run.Exit == 0 ? run.Output : WorkflowErrors.EffectFailed.With($"git {command} failed in {worktree}: {run.Error.Trim()}");
     }
 

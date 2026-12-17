@@ -11,7 +11,7 @@ internal sealed class GitDiffContent : IDiffContent
     {
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(baseCommit);
-        var run = await GitProcess.Run(worktree, DiffAddedLines.GitArgs("--end-of-options", baseCommit, "HEAD", "--"), cancellationToken).ConfigureAwait(false);
+        var run = await GitProcess.Run(worktree, DiffAddedLines.GitArgs("--end-of-options", baseCommit, "HEAD", "--"), cancellationToken, raw: true).ConfigureAwait(false);
         return run.Exit == 0
             ? DiffAddedLines.Parse(run.Output, WorkflowErrors.EffectFailed)
             : WorkflowErrors.EffectFailed.With($"git diff {baseCommit} HEAD failed in {worktree}: {run.Error.Trim()}");

@@ -12,8 +12,9 @@ internal static class GitProcess
     /// <summary>
     /// Runs git in <paramref name="repository"/>. <paramref name="hardened"/> is for a folder the owner just picked and Sindri has not trusted: no fsmonitor and no hooks path ('-c core.fsmonitor= -c core.hooksPath=/dev/null') and no
     /// system config, so reading it runs nothing the folder brings. <paramref name="budget"/> replaces the 30 s bound (<see cref="Timeout.InfiniteTimeSpan"/> for a checkout that must never be cut off half-made).
+    /// <paramref name="raw"/> keeps the output as git wrote it; without it the output is trimmed. A diff needs it: its last line can be a blank context line, which is one space (issue 5282).
     /// </summary>
-    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null)
+    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null, bool raw = false)
     {
         string[] guard = hardened ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
         var start = ChildEnvironment.Start("git", ["-C", repository, .. guard, .. args]);
@@ -38,11 +39,11 @@ internal static class GitProcess
 
         using (git)
         {
-            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget ?? _budget, cancellationToken).ConfigureAwait(false);
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget ?? _budget, raw, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task<GitRun> Answer(Process git, TimeSpan budget, CancellationToken cancellationToken)
+    private static async Task<GitRun> Answer(Process git, TimeSpan budget, bool raw, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(budget);
@@ -51,7 +52,8 @@ internal static class GitProcess
             var output = git.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = git.StandardError.ReadToEndAsync(deadline.Token);
             await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            return new GitRun(git.ExitCode, (await output.ConfigureAwait(false)).Trim(), await error.ConfigureAwait(false));
+            var text = await output.ConfigureAwait(false);
+            return new GitRun(git.ExitCode, raw ? text : text.Trim(), await error.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
