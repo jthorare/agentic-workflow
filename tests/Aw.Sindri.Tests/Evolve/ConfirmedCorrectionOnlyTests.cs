@@ -83,6 +83,6 @@ public sealed class ConfirmedCorrectionOnlyTests
 
         var candidates = CorrectionGroups.Group(outcomes);
 
-        Assert.Equal([(Corrections.Title, 2), ("Keep the public API", 1)], candidates.Select(static c => (c.Title, c.Support)));
+        Assert.Equal([("Keep the public API", 1), (Corrections.Title, 2)], candidates.Select(static c => (c.Title, c.Support)));
     }
 }

@@ -44,12 +44,13 @@ public sealed class ReplayAfterSaveTests : IDisposable
         var cursor = new CrashingCursor(crashes: 1);
 
         var crashed = await new CorrectionIngest(_store, cursor).Run(_page, Token);
+        var cursorAfterCrash = cursor.Position;
         var afterCrash = Assert.Single((await _store.List(state: null, Token)).Value);
         var replayed = await new CorrectionIngest(_store, cursor).Run(_page, Token);
         var afterReplay = Assert.Single((await _store.List(state: null, Token)).Value);
 
         Assert.True(crashed.IsError);
-        Assert.Equal(0, cursor.Position);
+        Assert.Equal(0, cursorAfterCrash);
         Assert.Equal(1, replayed.Value.Nominated);
         Assert.Equal(2, replayed.Value.Cursor);
         Assert.Equal(2, cursor.Position);
