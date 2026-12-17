@@ -131,7 +131,7 @@ public sealed class GetReviewReadinessTests
     private static async Task<string> DiffOf(FakePullRequests pulls)
     {
         var files = await pulls.Files(Link, TestContext.Current.CancellationToken);
-        return ReadinessDiff.Digest(files.Value) ?? string.Empty;
+        return PullDiff.Digest(files.Value) ?? string.Empty;
     }
 
     private sealed class Policy(ReadinessPolicy policy) : IReadinessPolicySource
