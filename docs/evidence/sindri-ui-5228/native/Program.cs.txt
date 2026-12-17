@@ -72,9 +72,9 @@ seen.Add(b);
 }
 }
 Console.WriteLine($"text geometry checked {rows.Length} rows, clip={clip}");
-void Tab(Button from,bool back=false){
+void Tab(Button from,Button[] group,bool back=false){
 foreach(var ev in new[]{InputElement.KeyDownEvent,InputElement.KeyUpEvent})
-(from.IsFocused?from:rows.First(r=>r.IsFocused)).RaiseEvent(new KeyEventArgs{RoutedEvent=ev,Key=Key.Tab,PhysicalKey=PhysicalKey.Tab,KeyModifiers=back?KeyModifiers.Shift:KeyModifiers.None});
+(from.IsFocused?from:group.First(r=>r.IsFocused)).RaiseEvent(new KeyEventArgs{RoutedEvent=ev,Key=Key.Tab,PhysicalKey=PhysicalKey.Tab,KeyModifiers=back?KeyModifiers.Shift:KeyModifiers.None});
 }
 void Check(int i){
 window.UpdateLayout();
@@ -89,7 +89,7 @@ frame.Save(Path.Combine(argv[0],filename),options);
 }
 rows[0].Focus(NavigationMethod.Tab);
 for(int j=0;j<200;j++){
-if(j>0) Tab(rows[j-1]);
+if(j>0) Tab(rows[j-1],rows);
 await Task.Delay(18);
 Check(j);
 if(j==0) Capture($"first-focus-{width}.png",PngBitmapEncoderOptions.Default);
@@ -97,16 +97,16 @@ if(j==0) Capture($"first-focus-{width}.png",PngBitmapEncoderOptions.Default);
 await Task.Delay(250);
 Check(199);
 Capture($"keyboard-{width}.png",PngBitmapEncoderOptions.Default);
-Tab(rows[199],true);
+Tab(rows[199],rows,true);
 await Task.Delay(80);
 Check(198);
-Tab(rows[198]);
+Tab(rows[198],rows);
 await Task.Delay(80);
 Check(199);
 scroll.Offset=new Vector(0,scroll.Offset.Y+80);
 await Task.Delay(120);
 Check(199);
-Tab(rows[199]);
+Tab(rows[199],rows);
 await Task.Delay(100);
 Check(200);
 Named<Button>("LinearSinceGroupToggle").Focus();
@@ -116,14 +116,39 @@ scroll.Offset=new Vector(0,y);
 await Task.Delay(160);
 Console.WriteLine($"offset={scroll.Offset.Y} expected={y}");
 if(Math.Abs(scroll.Offset.Y-y)>1)throw new Exception("offset");
-foreach(string name in new[]{"LinearStripHeading","LinearStripScope","LinearStripMarkAllSeen","LinearSinceGroupHeader"}){
-var c=Named<Control>(name);
+foreach(var c in fixedItems){
+var name=c.Name;
 var p=c.TranslatePoint(default,window).Value;
 if(!c.IsEffectivelyVisible||p.Y<0||p.Y+c.Bounds.Height>960||p.X<0||p.X+c.Bounds.Width>width) throw new Exception(name);
 if(i==0)Console.WriteLine($"{name}: {p} {c.Bounds.Size} {(c as TextBlock)?.Text}");
 }
 if(i==0||i==4) Capture($"linear-updates-{width}{(i==0?"":"-end")}.png",new PngBitmapEncoderOptions());
 }
+var otherToggle=window.GetVisualDescendants().OfType<Button>().Last(b=>b.Name=="LinearSinceGroupToggle");
+otherToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+await Task.Delay(180);
+var otherHeading=window.GetVisualDescendants().OfType<Border>().Last(b=>b.Name=="LinearSinceGroupHeader");
+var otherRows=window.GetVisualDescendants().OfType<Button>().Where(b=>b.Name=="LinearSinceRowOpen").Skip(320).ToArray();
+if(otherRows.Length!=41)throw new Exception("expected 41 more updates");
+var otherScroll=otherRows[0].FindAncestorOfType<ScrollViewer>();
+var page=new Rect(Box(outer).Position,outer.Viewport);
+otherRows[0].Focus(NavigationMethod.Tab);
+for(int j=0;j<otherRows.Length;j++){
+if(j>0) Tab(otherRows[j-1],otherRows);
+await Task.Delay(j==0?150:25);
+window.UpdateLayout();
+var rowBox=Box(otherRows[j]);
+var headingBox=Box(otherHeading);
+if(!otherRows[j].IsFocused||!page.Contains(rowBox)||!new Rect(Box(otherScroll).Position,otherScroll.Viewport).Contains(rowBox)
+    ||!page.Contains(headingBox)||headingBox.Bottom>rowBox.Top
+    ||fixedItems.Take(3).Any(c=>!c.IsEffectivelyVisible||!page.Contains(Box(c))||Box(c).Bottom>headingBox.Top))
+    throw new Exception($"later group row {j+321}, heading={headingBox}, action={Box(fixedItems[2])}, row={rowBox}, page={page}");
+}
+Console.WriteLine($"APP-321 through APP-361 focused, action={Box(fixedItems[2])}, heading={Box(otherHeading)}, offset={outer.Offset}");
+Capture($"other-{width}.png",PngBitmapEncoderOptions.Default);
+otherToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+outer.Offset=default;
+await Task.Delay(200);
 }
 window.Close();
 rc=0;
