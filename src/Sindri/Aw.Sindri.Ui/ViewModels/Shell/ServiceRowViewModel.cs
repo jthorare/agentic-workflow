@@ -184,13 +184,14 @@ internal sealed class ServiceRowViewModel(string name) : ObservableObject
         };
     }
 
-    private static string WhyOf(ServiceRowView view)
+    private string WhyOf(ServiceRowView view)
     {
         if (view.Paused)
         {
-            return Labels.ServicePausedBy(view.PausedBy, view.PausedAt is { } at ? StatusText.Clock(at) : string.Empty);
+            var pause = Labels.ServicePausedBy(view.PausedBy, view.PausedAt is { } at ? StatusText.Clock(at) : string.Empty);
+            return HasFailed ? pause + ". " + Labels.ServiceLastRunFailed + "." : pause;
         }
 
-        return view.LastRun is { } run && string.Equals(run.Outcome, "failed", StringComparison.Ordinal) ? Labels.ServiceFailedWhy(run.Detail) : string.Empty;
+        return HasFailed ? Labels.ServiceFailedWhy(view.LastRun?.Detail) : string.Empty;
     }
 }

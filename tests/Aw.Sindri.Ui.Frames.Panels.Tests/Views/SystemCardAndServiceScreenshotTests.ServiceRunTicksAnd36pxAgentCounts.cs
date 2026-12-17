@@ -9,6 +9,24 @@ namespace Aw.Sindri.Ui.Frames.Panels.Tests.Views;
 
 public sealed partial class SystemCardAndServiceScreenshotTests
 {
+    [Fact]
+    public Task Pausing_a_service_keeps_its_failed_run_visible_and_accessible() => OnUi(async () =>
+    {
+        Server.ServiceView = new RouteAnswer(System.Net.HttpStatusCode.OK,
+            """
+            {"services":[{"name":"heartbeat","every":"5s","paused":true,"pausedBy":"human:owner",
+            "lastRun":{"slot":"2026-01-01T00:00:00Z","outcome":"failed","code":"SND-SCHED-001","ranAt":"2026-01-01T00:00:00Z"}}]}
+            """);
+        var (window, shell) = await Connected(width: 1000);
+        shell.GoTo(PageId.System);
+        Settle(window);
+        var list = Named<ItemsControl>(window, "ServicesList");
+        var why = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(),
+            text => text.IsEffectivelyVisible && text.Text?.StartsWith("Paused by you", StringComparison.Ordinal) == true);
+        Assert.Contains("Last run failed", why.Text, StringComparison.Ordinal);
+        Assert.Equal(why.Text, Avalonia.Automation.AutomationProperties.GetName(why));
+    });
+
     [Theory]
     [InlineData(1000)]
     [InlineData(1280)]
