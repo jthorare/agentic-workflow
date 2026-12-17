@@ -88,6 +88,20 @@ public sealed class TmuxLanePaneTests
         Assert.Equal(["tmux -L t1 send-keys -t =t1-api: -l Read and continue from /x -y; $(date)", "tmux -L t1 send-keys -t =t1-api: Enter"], _runner.Lines);
     }
 
+    // #5410: Ctrl+U clears only the row the cursor is on; the Backspace joins it to the row above, where the next clear goes on. Sent in one burst
+    // the two keys can reach Claude Code as one piece of text, so they go one at a time.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Clearing_sends_Ctrl_U_and_then_after_a_pause_a_Backspace()
+    {
+        _ = _runner.When("send-keys");
+
+        var cleared = await (await TeamPane()).ClearInput("t1-api", CancellationToken.None);
+
+        Assert.True(cleared.IsSuccess);
+        Assert.Equal(["tmux -L t1 send-keys -t =t1-api: C-u", "tmux -L t1 send-keys -t =t1-api: BSpace"], _runner.Lines);
+        _ = Assert.Single(_delay.Waits);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Capture_reads_the_visible_pane_of_the_exact_session()
     {
