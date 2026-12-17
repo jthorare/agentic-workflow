@@ -10,6 +10,7 @@ namespace Aw.BugFix.Infrastructure;
 internal sealed class GitProcess : IGit
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(2);
+    private static readonly string[] _mainRefs = ["origin/HEAD", "origin/main", "main"];
 
     public Result<string> Head(string directory) => Value(directory, "rev-parse", "HEAD");
 
@@ -101,49 +102,57 @@ internal sealed class GitProcess : IGit
     // before the baseline stays out. No such ref, or any git failure: the merge base with main.
     private static string RedBase(string directory, string baseline, string main, string mergeBase)
     {
-        // One process for every ref: tips reachable from the baseline and not from main.
-        var listed = Run(directory, "for-each-ref", $"--merged={baseline}", $"--no-merged={main}", "--format=%(objectname) %(refname)", "refs/heads", "refs/remotes");
-        if (listed.ExitCode != 0)
-        {
-            return mergeBase;
-        }
-
-        var refs = listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(static l => l.TrimEnd('\r').Split(' ', 2))
-            .Where(static f => f.Length == 2 && !f[1].EndsWith("/HEAD", StringComparison.Ordinal))
-            .Select(static f => (Sha: f[0], Name: BranchName(f[1])))
-            .ToList();
-        // The red's own branch names: every ref that holds the baseline (the branch usually has fix commits past it by judge time).
-        var holding = Run(directory, "for-each-ref", $"--contains={baseline}", "--format=%(refname)", "refs/heads", "refs/remotes");
-        if (holding.ExitCode != 0)
-        {
-            return mergeBase;
-        }
-
-        var own = holding.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static l => BranchName(l.Trim())).ToHashSet(StringComparer.Ordinal);
-        var tips = refs.Where(r => !string.Equals(r.Sha, baseline, StringComparison.Ordinal) && !own.Contains(r.Name)).Select(static r => r.Sha).Distinct(StringComparer.Ordinal).ToList();
-        if (tips.Count == 0)
-        {
-            return mergeBase;
-        }
-
-        // The tips no other tip sits above: the ones nearest the baseline. Usually one.
-        List<string> nearest = tips.Count == 1 ? tips : Run(directory, ["merge-base", "--independent", .. tips]) is { ExitCode: 0 } independent
-            ? [.. independent.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static l => l.Trim())]
-            : [];
-        var tip = nearest.Count switch
-        {
-            0 => null,
-            1 => nearest[0],
-            _ => nearest.MinBy(candidate => Run(directory, "rev-list", "--count", $"{candidate}..{baseline}") is { ExitCode: 0 } count && int.TryParse(count.Output.Trim(), CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue),
-        };
-        if (tip is null)
+        if (NearestTip(directory, baseline, ParentTips(directory, baseline, main)) is not { } tip)
         {
             return mergeBase;
         }
 
         var merged = Run(directory, "merge-tree", "--write-tree", tip, mergeBase);
         return merged.ExitCode == 0 && merged.Output.Split('\n')[0].Trim() is { Length: > 0 } tree ? tree : tip;
+    }
+
+    // The tips that can be the red's parent branch; none on a git failure.
+    private static List<string> ParentTips(string directory, string baseline, string main)
+    {
+        // One process for every ref: tips reachable from the baseline and not from main.
+        var below = Refs(directory, $"--merged={baseline}", $"--no-merged={main}");
+        // The red's own branch names: every ref that holds the baseline (the branch usually has fix commits past it by judge time).
+        if (below is not { Count: > 0 } || Refs(directory, $"--contains={baseline}") is not { } holding)
+        {
+            return [];
+        }
+
+        var own = holding.Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
+        return [.. below.Where(r => !string.Equals(r.Sha, baseline, StringComparison.Ordinal) && !own.Contains(r.Name)).Select(static r => r.Sha).Distinct(StringComparer.Ordinal)];
+    }
+
+    // The tip no other tip sits above. Usually one; of several, the one with the fewest commits up to the baseline.
+    private static string? NearestTip(string directory, string baseline, List<string> tips)
+    {
+        if (tips.Count <= 1)
+        {
+            return tips.FirstOrDefault();
+        }
+
+        var independent = Run(directory, ["merge-base", "--independent", .. tips]);
+        return independent.ExitCode == 0
+            ? independent.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static l => l.Trim()).MinBy(tip => CommitsBetween(directory, tip, baseline))
+            : null;
+    }
+
+    private static int CommitsBetween(string directory, string from, string to) =>
+        Run(directory, "rev-list", "--count", $"{from}..{to}") is { ExitCode: 0 } count && int.TryParse(count.Output.Trim(), CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue;
+
+    // Branches and remote branches that pass the filters, without a remote's HEAD; null on a git failure.
+    private static List<(string Sha, string Name)>? Refs(string directory, params string[] filters)
+    {
+        var listed = Run(directory, ["for-each-ref", .. filters, "--format=%(objectname) %(refname)", "refs/heads", "refs/remotes"]);
+        return listed.ExitCode != 0
+            ? null
+            : [.. listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(static l => l.TrimEnd('\r').Split(' ', 2))
+                .Where(static f => f.Length == 2 && !f[1].EndsWith("/HEAD", StringComparison.Ordinal))
+                .Select(static f => (f[0], BranchName(f[1])))];
     }
 
     // refs/heads/a/b -> a/b; refs/remotes/origin/a/b -> a/b (a remote's name has no '/').
@@ -194,7 +203,7 @@ internal sealed class GitProcess : IGit
 
     // The first of origin/HEAD, origin/main and main that exists, or null.
     private static string? MainRefOf(string directory) =>
-        new[] { "origin/HEAD", "origin/main", "main" }.FirstOrDefault(main => Run(directory, "rev-parse", "--verify", "--quiet", $"{main}^{{commit}}").ExitCode == 0);
+        _mainRefs.FirstOrDefault(main => Run(directory, "rev-parse", "--verify", "--quiet", $"{main}^{{commit}}").ExitCode == 0);
 
     private static string? MergeBaseWith(string directory, string commit, string main)
     {
