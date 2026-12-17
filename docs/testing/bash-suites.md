@@ -182,6 +182,7 @@ bash scripts/tests/meta-teams.test.sh
 bash config/hooks/tests/codex-adapter.test.sh
 bash config/hooks/tests/cursor-adapter.test.sh
 bash config/hooks/tests/antigravity-adapter.test.sh   # config/hooks/adapters/antigravity.sh on agy 1.x payloads: run_command -> Bash, deny/ask/allow always as a decision (agy denies on {}), the rtk rewrite as overwrite.CommandLine, fail-open allow, a 200 KB command, SessionStart and the first PreInvocation as injectSteps, later PreInvocations skipped, Stop
+bash config/hooks/tests/adapter-unread-stdin.test.sh   # a hook that never reads its stdin, on a 200 KB payload, through the Antigravity, Codex and Cursor adapters (issue 5399): its ask, its deny (JSON and exit 2) and its SessionStart text arrive, nothing is logged as a crash, and a hook that does crash is logged with its own exit code
 bash config/hooks/tests/provider-install-hooks.test.sh
 bash config/hooks/tests/probe-log.test.sh
 bash config/hooks/tests/judge-health.test.sh
