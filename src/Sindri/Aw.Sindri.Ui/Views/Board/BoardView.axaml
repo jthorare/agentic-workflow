@@ -7,6 +7,7 @@
   <!-- Work's board (boards spec PR 4, D14): the metrics strip with the "PRs left behind (N)" pill (or "Connect GitHub for PR Radar" when no GitHub source can be used) and the
        radar buckets as words with an icon; then the columns side by side, each under its accent bar and scrolling its own cards. A card that is an open PR and nothing else says
        "PR only" and can't be moved; its actions are Open in Rex and the Open PR popover (a flyout: Enter or Space opens it, focus goes in, Esc gives focus back).
+       Every card takes focus, so Tab reaches and scrolls to a card whose actions are all off; a card without a PR has no Open PR.
        With two boards or more a picker sits left of the strip; it stays while the picked board can't be read.
        Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
   <Grid x:Name="BoardRoot" RowDefinitions="Auto,Auto,*" RowSpacing="12">
@@ -98,7 +99,7 @@
                     <ItemsControl ItemsSource="{Binding Cards}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="board:BoardCardViewModel">
-                          <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}" Classes.pinned="{Binding IsPrOnly}"
+                          <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}" Classes.pinned="{Binding IsPrOnly}" Focusable="True"
                                   AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                             <StackPanel Spacing="6">
                               <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
@@ -120,10 +121,10 @@
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
                               <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
-                              <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasPr}">
+                              <WrapPanel Orientation="Horizontal">
                                 <Button Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True"
                                         AutomationProperties.HelpText="{Binding RexTip}" AutomationProperties.Name="{Binding OpenInRexText}" />
-                                <Button Content="{Binding OpenPrText}" AutomationProperties.Name="{Binding OpenPrText}">
+                                <Button Content="{Binding OpenPrText}" IsVisible="{Binding HasPr}" AutomationProperties.Name="{Binding OpenPrText}">
                                   <Button.Flyout>
                                     <Flyout Placement="BottomEdgeAlignedLeft">
                                       <StackPanel Spacing="8" MaxWidth="360" AutomationProperties.Name="{Binding Name}">

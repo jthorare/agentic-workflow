@@ -48,6 +48,16 @@
   <Style Selector="Border.board-card.failed">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
   </Style>
+  <!-- The card draws its own ring (2 px PrimaryHover, as Queue's item-row does: the adorner layer is above the sheet). After the state borders, so it wins over them;
+       the padding gives up what the border takes, so the content does not move. -->
+  <Style Selector="Border.board-card">
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+  <Style Selector="Border.board-card:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Padding" Value="11,9" />
+  </Style>
   <Style Selector="Border.board-card Button">
     <Setter Property="Padding" Value="8,2" />
     <Setter Property="MinHeight" Value="24" />

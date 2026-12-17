@@ -58,7 +58,7 @@ internal static partial class Labels
     internal const string BoardLinkRefused = "Couldn't open the link.";
 
     /// <summary>Why Open in Rex is off.</summary>
-    internal const string BoardRexOff = "No Rex block is linked to this PR.";
+    internal const string BoardRexOff = "No Rex block is linked to this card.";
 
     /// <summary>The card action that starts the PR babysitter.</summary>
     internal const string BoardStartBabysitter = "Start babysitter";
