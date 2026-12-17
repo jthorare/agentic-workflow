@@ -937,6 +937,7 @@ const Aw.Packets.Core.Kinds.Line.LineRules.PhaseAmends = 9 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PhaseHoldout = 12 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PhaseId = 7 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PhaseSchema = 8 -> int
+const Aw.Packets.Core.Kinds.Line.LineRules.ProofEvidence = 9 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.PullRequestSchema = 7 -> int
 const Aw.Packets.Core.Kinds.Line.LineRules.TasksSchema = 7 -> int
 const Aw.Packets.Core.Kinds.PacketKind.ManifestFile = "packet.json" -> string!
