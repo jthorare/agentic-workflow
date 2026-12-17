@@ -64,7 +64,8 @@ A `CLOSED_GATE` line in `{learnings}` names a proof gate finding this PR already
 (`path:line`) and its evidence file. Do not raise it again when the line says `keep:`, also when this diff changed that path: the change is
 the fix. When the line says `reopen:`, read the evidence file, and raise the finding under the same id only when that
 file does not show the artifact for the code at this head. The same problem on another line of that file is not closed:
-raise it as a new finding.
+raise it as a new finding. When a `FALSE_POSITIVE` line names the same id, the `CLOSED_GATE` line wins: the other one
+only holds the reason of the close.
 
 `{learnings}` lists recent outcomes from this repo, one per line: `CAUGHT` (a finding was right and got fixed) or
 `FALSE_POSITIVE` (a finding was wrong, with the reason). Do not repeat a finding shape a `FALSE_POSITIVE` line
