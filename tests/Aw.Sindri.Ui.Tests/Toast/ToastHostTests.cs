@@ -255,6 +255,125 @@ public sealed class ToastHostTests
     }
 
     [Fact]
+    public async Task A_second_pick_shows_as_soon_as_Undo_is_pressed_and_the_failure_after_it()
+    {
+        var host = Host();
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.None);
+        host.Show(PickUndoneBy(answer));
+        host.Show(Pick("Kept B."));
+        host.Show(Plain("Done."));
+        host.Show(Notice());
+
+        var undo = host.Undo();
+
+        Assert.Equal(("Kept B.", true, 10), (host.Text, host.CanUndo, host.Remaining));   // Sindri takes a pick's Undo for 10 s only, so its toast never waits for another's Undo
+        answer.SetResult("Changed since.");
+        Assert.True(await undo);
+        Assert.Equal(("Kept B.", 3), (host.Text, host.PendingCount));
+        Wait(10);
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+        Wait(9);
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+        Wait(1);
+        Assert.Equal(("Done.", true), (host.Text, host.CanUndo));
+        Wait(10);
+        Assert.Equal(("Background.", 0), (host.Text, host.PendingCount));
+    }
+
+    [Fact]
+    public async Task A_pick_that_arrives_while_a_failing_Undo_runs_shows_at_once_and_the_failure_after_it()
+    {
+        var host = Host();
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.None);
+        host.Show(PickUndoneBy(answer));
+
+        var undo = host.Undo();
+        host.Show(Plain("Done."));
+        host.Show(Pick("Kept B."));
+
+        Assert.Equal(("Kept B.", true), (host.Text, host.CanUndo));
+        answer.SetResult("Changed since.");
+        Assert.True(await undo);
+        Assert.Equal("Kept B.", host.Text);
+        Wait(10);
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+        Wait(10);
+        Assert.Equal(("Done.", 0), (host.Text, host.PendingCount));
+    }
+
+    [Fact]
+    public async Task A_pick_whose_window_ends_while_an_Undo_runs_lets_nothing_else_show_before_the_answer()
+    {
+        var host = Host();
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.None);
+        host.Show(PickUndoneBy(answer));
+        var undo = host.Undo();
+        host.Show(Pick("Kept B."));
+        host.Show(Plain("Done."));
+
+        Wait(10);
+        Assert.Equal((false, 1), (host.IsShown, host.PendingCount));
+
+        answer.SetResult("Changed since.");
+        Assert.True(await undo);
+        Assert.Equal(("Couldn't undo: Changed since.", 1), (host.Text, host.PendingCount));
+    }
+
+    [Fact]
+    public async Task Two_Undos_that_run_at_once_and_fail_both_say_why()
+    {
+        var host = Host();
+        var first = new TaskCompletionSource<string?>(TaskCreationOptions.None);
+        var second = new TaskCompletionSource<string?>(TaskCreationOptions.None);
+        host.Show(PickUndoneBy(first));
+        host.Show(PickUndoneBy(second));
+        var one = host.Undo();
+        var two = host.Undo();
+
+        first.SetResult("first reason");
+        Assert.True(await one);
+        Assert.False(host.IsShown);   // the second Undo still runs
+        second.SetResult("second reason");
+        Assert.True(await two);
+
+        Assert.Equal("Couldn't undo: first reason", host.Text);
+        Wait(10);
+        Assert.Equal("Couldn't undo: second reason", host.Text);
+    }
+
+    [Fact]
+    public async Task A_waiting_failure_is_not_replaced_by_a_newer_toast()
+    {
+        var host = Host();
+        host.Show(new ToastMessage("Kept A.", () => Task.FromResult<string?>("Changed since."), ToastKind.Pick, 10));
+        host.Show(Pick("Kept B."));
+        Assert.True(await host.Undo());
+
+        host.Show(Plain("Done."));
+
+        Wait(10);
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+        Wait(10);
+        Assert.Equal("Done.", host.Text);
+    }
+
+    [Fact]
+    public async Task A_notice_that_comes_after_a_failure_waits_for_its_full_time()
+    {
+        var host = Host();
+        host.Show(new ToastMessage("Done.", () => Task.FromResult<string?>("Changed since.")));
+        Assert.True(await host.Undo());
+        Wait(1);
+
+        host.Show(Notice());
+
+        Wait(8);
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+        Wait(1);
+        Assert.Equal("Background.", host.Text);
+    }
+
+    [Fact]
     public async Task A_notice_that_comes_while_another_one_waits_behind_a_failure_shows_once()
     {
         var host = Host();
@@ -268,6 +387,8 @@ public sealed class ToastHostTests
         Wait(10);
         Assert.Equal(("Background.", 0), (host.Text, host.PendingCount));
     }
+
+    private static ToastMessage PickUndoneBy(TaskCompletionSource<string?> answer) => new("Kept A.", () => answer.Task, ToastKind.Pick, 10);
 
     private static ToastMessage Notice() => new("Background.") { WaitsForUndo = true };
 
