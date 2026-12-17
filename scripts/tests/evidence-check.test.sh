@@ -80,6 +80,19 @@ expect "an explicit zero expectation passes" \
 d="$T/gone" && mkdir -p "$d" && printf '%s' "$good" > "$d/pack.json"
 expect "a listed screenshot that is missing" \
   "$(bash "$SEL" check --dir "$d" --head "$HEAD" --base "$BASE" | sed -n 's/^reasons=//p')" "missing-attachment"
+d="$T/onegone" && mkdir -p "$d" && printf '%s' "$good" | jq '.artifacts += ["02-missing.png"]' > "$d/pack.json"
+printf 'png' > "$d/01-orders-desktop.png"
+expect "one present and one missing artifact" \
+  "$(bash "$SEL" check --dir "$d" --head "$HEAD" --base "$BASE" | sed -n 's/^reasons=//p')" "missing-attachment"
+# 1000 artifacts check in linear time: the old lookup took about 28 s here.
+d="$T/many" && mkdir -p "$d"
+i=0; while [ "$i" -lt 1000 ]; do printf 'x' > "$d/a$i.png"; i=$((i + 1)); done
+printf '%s' "$good" | jq '.artifacts = [range(1000) | "a\(.).png"]' > "$d/pack.json"
+t0=$(date +%s)
+many="$(bash "$SEL" check --dir "$d" --head "$HEAD" --base "$BASE" | sed -n 's/^state=//p')"
+t1=$(date +%s)
+expect "1000 artifacts pass" "$many" "ok"
+if [ $((t1 - t0)) -le 5 ]; then ok "1000 artifacts in $((t1 - t0)) s"; else bad "1000 artifacts took $((t1 - t0)) s, want 5 or less"; fi
 expect "an attachment outside the folder" "$(run escape '.artifacts = ["../good/pack.json"]')" "1 missing-attachment"
 
 # Regression suites the application declares: missing, failed or run at another head.
