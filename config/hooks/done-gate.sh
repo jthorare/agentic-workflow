@@ -43,8 +43,8 @@ if [ -z "${AW_HOOK_WD_INNER:-}" ] && [ -z "${AW_JUDGE_CHILD:-}" ]; then
   _aw_wd=$!
   # Claude Code's host timeout sends TERM to the whole process group, so the wrapper logs `host-term` first, then ends as
   # before (exit 0). INT is not a host timeout and logs nothing.
-  trap '_aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' INT
-  trap 'failopen host-term; _aw_kill_tree "$_aw_child"; kill "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
+  trap '_aw_kill_tree "$_aw_child"; kill -9 "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' INT
+  trap 'failopen host-term; _aw_kill_tree "$_aw_child"; kill -9 "$_aw_wd" 2> /dev/null; [ -z "$_aw_tmp" ] || rm -rf "$_aw_tmp"; exit 0' TERM
   _aw_rc=0
   { wait "$_aw_child"; } 2> /dev/null || _aw_rc=$?
   # A watchdog that fired is left to finish killing the tree under the script; any other is ended here.
