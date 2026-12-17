@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Host.Commands;
@@ -16,6 +17,7 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
     private const string Id = "00000000-0000-4000-8000-0000000000b1";
     private const string Key = "linear:project/" + Id;
     private const string ClientId = "5d0a4f6e-3b1c-4c0e-9a57-2f1d8c9b7e02";
+    private const string LeadId = "00000000-0000-4000-8000-0000000000a9";
     private const string View = $$"""{"project":"linear:project/{{Id}}","name":"Billing","description":"","url":"https://linear.app/acme/project/billing-0a1b2c3d4e5f","state":"backlog","leadId":null,"startDate":null,"targetDate":null,"teams":["ENG"],"updatedAt":"2026-01-01T00:00:00Z"}""";
     private static readonly FakeControlPlaneProbe _probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3));
     private readonly StringWriter _out = new();
@@ -38,7 +40,14 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
     private static string Served(string slug, string scenario) => File.ReadAllText(Golden.SourcePath(typeof(CliLinearProjectVerbsTests).Assembly, ApiGolden.PathOf(slug, scenario)));
 
     // the page's card of the project: what Sindri stores ('led' is the owner's own, 'attached' is led by Sam Lee and has no description)
-    private static RoutedApi Stored(string typed, string scenario = "led") => new RoutedApi().OnRaw("/sindri/projects/" + Uri.EscapeDataString(typed), HttpStatusCode.OK, Served("projects-id", scenario));
+    private static RoutedApi Stored(string typed, string scenario = "led", string? leadId = LeadId) => new RoutedApi().OnRaw("/sindri/projects/" + Uri.EscapeDataString(typed), HttpStatusCode.OK, Card(scenario, leadId));
+
+    private static string Card(string scenario, string? leadId)
+    {
+        var answer = JsonNode.Parse(Served("projects-id", scenario))!;
+        answer["project"]!["lead"]!["id"] = leadId;
+        return answer.ToJsonString();
+    }
 
     private static string Created(string clientId) => $$"""{"outcome":"applied","clientId":"{{clientId}}","project":{{View}},"slow":false}""";
 
@@ -100,8 +109,8 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData("led", """{"name":"Checkout rewrite","description":"Rebuild checkout on the new payments API.","lead":"Jo Smith","targetDate":"2026-01-31"}""")]
-    [InlineData("attached", """{"name":"Mobile app","description":"","lead":"Sam Lee","targetDate":null}""")]
+    [InlineData("led", """{"name":"Checkout rewrite","description":"Rebuild checkout on the new payments API.","lead":"00000000-0000-4000-8000-0000000000a9","targetDate":"2026-01-31"}""")]
+    [InlineData("attached", """{"name":"Mobile app","description":"","lead":"00000000-0000-4000-8000-0000000000a9","targetDate":null}""")]
     public async Task Edit_sends_the_stored_value_of_every_field_it_changes_so_Linears_newer_one_is_a_conflict(string stored, string opened)
     {
         var api = Stored(Key, stored).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
@@ -110,6 +119,18 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
 
         Assert.Equal((0, string.Empty), (code, _error.ToString()));
         Assert.Equal(opened, Opened(api));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("led")]
+    [InlineData("attached")]
+    public async Task Edit_says_it_could_not_compare_a_lead_whose_id_Sindri_does_not_have(string stored)
+    {
+        var api = Stored(Key, stored, leadId: null).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
+
+        var code = await Run(api, "edit", Key, "--clear-lead");
+
+        Assert.Equal((0, "{}", "not compared with Linear, Sindri has no stored value: lead\n"), (code, Opened(api), Err));
     }
 
     [Fact, Trait("Lane", "unit")]

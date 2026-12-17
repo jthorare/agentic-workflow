@@ -14166,11 +14166,13 @@ Aw.Sindri.Core.Projects.Cards.ProjectHealth.OffTrack = 2 -> Aw.Sindri.Core.Proje
 Aw.Sindri.Core.Projects.Cards.ProjectHealth.OnTrack = 0 -> Aw.Sindri.Core.Projects.Cards.ProjectHealth
 Aw.Sindri.Core.Projects.Cards.ProjectLead
 Aw.Sindri.Core.Projects.Cards.ProjectLead.<Clone>$() -> Aw.Sindri.Core.Projects.Cards.ProjectLead!
-Aw.Sindri.Core.Projects.Cards.ProjectLead.Deconstruct(out bool You, out string? Name) -> void
+Aw.Sindri.Core.Projects.Cards.ProjectLead.Deconstruct(out bool You, out string? Name, out string? Uuid) -> void
 Aw.Sindri.Core.Projects.Cards.ProjectLead.Equals(Aw.Sindri.Core.Projects.Cards.ProjectLead? other) -> bool
 Aw.Sindri.Core.Projects.Cards.ProjectLead.Name.get -> string?
 Aw.Sindri.Core.Projects.Cards.ProjectLead.Name.init -> void
-Aw.Sindri.Core.Projects.Cards.ProjectLead.ProjectLead(bool You, string? Name) -> void
+Aw.Sindri.Core.Projects.Cards.ProjectLead.ProjectLead(bool You, string? Name, string? Uuid = null) -> void
+Aw.Sindri.Core.Projects.Cards.ProjectLead.Uuid.get -> string?
+Aw.Sindri.Core.Projects.Cards.ProjectLead.Uuid.init -> void
 Aw.Sindri.Core.Projects.Cards.ProjectLead.You.get -> bool
 Aw.Sindri.Core.Projects.Cards.ProjectLead.You.init -> void
 Aw.Sindri.Core.Projects.Cards.ProjectLink

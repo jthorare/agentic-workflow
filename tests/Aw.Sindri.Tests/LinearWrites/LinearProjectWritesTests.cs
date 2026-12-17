@@ -23,6 +23,7 @@ public sealed class LinearProjectWritesTests
     private const string ProjectId = LinearProjectWriteScenarios.ProjectId;
     private const string Joi = LinearProjectWriteScenarios.Joi;
     private const string Sam = LinearProjectWriteScenarios.Sam;
+    private const string OtherSam = "00000000-0000-4000-8000-0000000000a3";
 
     private readonly SliceHarness _slice = new();
     private readonly InMemoryProfiles _profiles = new();
@@ -31,6 +32,7 @@ public sealed class LinearProjectWritesTests
     private readonly FakeLinearSideFacts _side = new FakeLinearSideFacts()
         .WithTeam(Team("ENG", "t-eng", new(Joi, "Joi Example", Active: true), new(Sam, "Sam Lee", Active: true), new("u-gone", "Ana Gone", Active: false)))
         .WithTeam(Team("OPS", "t-ops", new(Sam, "Sam Lee", Active: true), new("u-joi-2", "joi example", Active: true)))
+        .WithTeam(Team("DUP", "t-dup", new(Sam, "Sam Lee", Active: true), new(OtherSam, "Sam Lee", Active: true), new(Joi, "Joi Example", Active: true)))
         .WithTeam(Team("NEW", id: null));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -312,14 +314,14 @@ public sealed class LinearProjectWritesTests
     }
 
     [Theory]
-    [InlineData(Joi, "Joi Example")]      // the stored lead's name, as the Projects page shows it
-    [InlineData("u-left", "Max Left")]    // the lead left the team, so no lookup names them: Sindri can't tell, and must not refuse every edit
-    public async Task An_opened_lead_is_compared_by_name(string liveLead, string opened)
+    [InlineData(Joi)]
+    [InlineData("u-left")]    // the lead left the team, so no lookup names them
+    public async Task An_opened_lead_that_is_still_Linears_is_no_conflict(string lead)
     {
-        _writes.SetLive(LinearProjectWriteScenarios.Live() with { LeadId = ExternalId.From(liveLead) });
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { LeadId = ExternalId.From(lead) });
         using var entered = Owner();
 
-        var result = await Change("""{"lead":"Sam Lee"}""", $$"""{"lead":"{{opened}}"}""");
+        var result = await Change("""{"lead":"Sam Lee"}""", $$"""{"lead":"{{lead}}"}""");
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Null(result.Value.Conflict);
@@ -327,17 +329,48 @@ public sealed class LinearProjectWritesTests
     }
 
     [Theory]
-    [InlineData(Joi, "Sam Lee")]          // somebody else leads it now
-    [InlineData("u-left", "Joi Example")] // a member led it, and somebody Sindri can't name does now
-    [InlineData(null, "Joi Example")]     // nobody leads it now
+    [InlineData(Joi, Sam)]             // somebody else leads it now
+    [InlineData(null, Joi)]            // nobody leads it now
+    [InlineData(OtherSam, Sam)]        // a member with the same name leads it now
+    [InlineData(OtherSam, "Sam Lee")]  // a name can't tell the two apart, so it never counts as unchanged
+    [InlineData("u-new", "u-left")]    // the lookups know neither of them
     public async Task An_opened_lead_that_is_not_Linears_is_a_conflict(string? liveLead, string opened)
     {
-        _writes.SetLive(LinearProjectWriteScenarios.Live() with { LeadId = liveLead is null ? null : ExternalId.From(liveLead) });
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { LeadId = liveLead is null ? null : ExternalId.From(liveLead), TeamKeys = ["DUP"] });
         using var entered = Owner();
 
         var result = await Change("""{"name":"x"}""", $$"""{"lead":"{{opened}}"}""");
 
         Assert.Equal("lead", Assert.Single(result.Value.Conflict!.Fields).Field);
+        Assert.DoesNotContain(_writes.Calls, static c => c.Method == "ChangeProject");
+    }
+
+    [Theory]
+    [InlineData("""{"description":"Read the plan first."}""")]
+    [InlineData("""{"name":"Sync worker","description":"Read the plan first."}""")]
+    public async Task An_opened_text_Sindri_cleaned_when_it_stored_it_is_no_conflict(string opened)
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { Name = "Sync  worker", Description = "Read [the plan](https://docs.example/plan) first." });
+        using var entered = Owner();
+
+        var result = await Change("""{"description":"Done."}""", opened);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Null(result.Value.Conflict);
+        Assert.Equal("Done.", Assert.Single(_writes.Calls, static c => c.Method == "ChangeProject").Change!.Description.Value);
+    }
+
+    [Fact]
+    public async Task An_opened_description_whose_words_Linear_changed_is_a_conflict_with_Linears_own_text()
+    {
+        const string Live = "Read [the new plan](https://docs.example/plan) first.";
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { Description = Live });
+        using var entered = Owner();
+
+        var result = await Change("""{"description":"Done."}""", """{"description":"Read the plan first."}""");
+
+        var differing = Assert.Single(result.Value.Conflict!.Fields);
+        Assert.Equal(("description", "Read the plan first.", Live), (differing.Field, differing.Opened.GetString(), differing.Linear.GetString()));
         Assert.DoesNotContain(_writes.Calls, static c => c.Method == "ChangeProject");
     }
 

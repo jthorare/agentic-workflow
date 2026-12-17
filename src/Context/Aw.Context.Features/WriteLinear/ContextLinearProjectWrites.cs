@@ -26,6 +26,14 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
     }
 
     /// <inheritdoc />
+    public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        var settings = Settings(scope);
+        return settings.IsError ? settings.Error : live;
+    }
+
+    /// <inheritdoc />
     public async ValueTask<Result<LinearProjectWriteOutcome>> CreateProject(LinearProjectDraft draft, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
