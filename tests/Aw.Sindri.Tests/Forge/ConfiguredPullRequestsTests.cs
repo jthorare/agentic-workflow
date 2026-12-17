@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
@@ -65,15 +66,33 @@ public sealed class ConfiguredPullRequestsTests : IDisposable
         Assert.Equal("SND-FORGE-002", result.Error.Code);
     }
 
+    [Fact]
+    public async Task A_profile_with_no_forge_falls_back_to_github_when_a_github_connection_exists()
+    {
+        var pulls = await Configured(forge: null, new ConnectedGitHub("gho_connected"));
+
+        // Asking for a host other than github.com proves the default github.com adapter was built instead of SND-FORGE-001.
+        var result = await pulls.Get("https://elsewhere.test/acme/widgets/pull/1", TestContext.Current.CancellationToken);
+
+        Assert.Equal("SND-FORGE-002", result.Error.Code);
+    }
+
     public void Dispose() => _state.Delete(recursive: true);
 
     private string? Environment(string name) => name == "AW_STATE_DIR" ? _state.FullName : null;
 
-    private async Task<ConfiguredPullRequests> Configured(ForgeSettings? forge)
+    private async Task<ConfiguredPullRequests> Configured(ForgeSettings? forge, IConnectionCredentials? connections = null)
     {
         var profiles = new InMemoryProfiles();
         var profile = new SindriProfile(1, "thor", Workflow: forge is null ? null : new WorkflowSettings(Forge: forge));
         _ = await profiles.Save(new LoadedProfile(profile, ProfileHash.From(new string('b', 64)), "/home/profile.yaml"), TestContext.Current.CancellationToken);
-        return new ConfiguredPullRequests(profiles, Environment, TimeProvider.System);
+        return new ConfiguredPullRequests(profiles, Environment, TimeProvider.System, connections);
+    }
+
+    private sealed class ConnectedGitHub(string token) : IConnectionCredentials
+    {
+        public string? TokenFor(string preset, string? profilePointer) => string.Equals(preset, "github", StringComparison.Ordinal) ? token : null;
+
+        public string? TokenOf(Connection connection) => null;
     }
 }

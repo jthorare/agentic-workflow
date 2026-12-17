@@ -119,6 +119,23 @@ public sealed class ReviewsPageViewTests : FrameHost
     });
 
     [Fact]
+    public Task Clicking_a_PR_row_opens_its_review_page_and_right_click_does_not() => OnUi(async () =>
+    {
+        var (window, shell) = await OnReviews();
+        var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
+        var model = (ViewModels.Reviews.ReviewRowViewModel)row.DataContext!;
+        var pointer = new Pointer(0, PointerType.Mouse, isPrimary: true);
+
+        row.RaiseEvent(new PointerPressedEventArgs(row, pointer, row, default, 0, new PointerPointProperties(RawInputModifiers.RightMouseButton, PointerUpdateKind.RightButtonPressed), KeyModifiers.None));
+        Assert.False(shell.IsReviewPageShown);
+
+        row.RaiseEvent(new PointerPressedEventArgs(row, pointer, row, default, 0, new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        await Until(window, () => shell.IsReviewPageShown, "clicking the PR row never opened the review page");
+
+        Assert.Equal(model.Ref, shell.ReviewPage.Ref);
+    });
+
+    [Fact]
     public Task The_column_headings_read_the_labels() => OnUi(async () =>
     {
         var (window, _) = await OnReviews();

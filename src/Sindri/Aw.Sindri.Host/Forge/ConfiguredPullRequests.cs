@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Profile;
 using Results = Aw.Kernel.Results;
@@ -7,15 +8,18 @@ namespace Aw.Sindri.Host.Forge;
 
 /// <summary>
 /// The <see cref="IPullRequests"/> Sindri registers: each call reads the approved profile's 'workflow.forge' block and goes to the adapter it names
-/// (<see cref="ForgePullRequests"/>), or to <see cref="NoForgePullRequests"/> when the block names none, so approving a profile switches the forge
-/// without a restart. The adapter is built once per distinct block.
+/// (<see cref="ForgePullRequests"/>). When the profile names no forge adapter but a connected GitHub connection exists, it defaults to GitHub on
+/// github.com using that connection's token (via <see cref="ForgeEnvironment"/>); otherwise it falls back to <see cref="NoForgePullRequests"/>.
+/// Approving a profile or connecting GitHub switches the forge without a restart, and the adapter is built once per distinct block.
 /// </summary>
 /// <param name="approved">The approved profile.</param>
 /// <param name="environment">Reads an environment variable.</param>
 /// <param name="clock">The clock.</param>
-internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<string, string?> environment, TimeProvider clock) : IPullRequests
+/// <param name="connections">Connected credentials used to fall back to GitHub when no forge adapter is configured.</param>
+internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<string, string?> environment, TimeProvider clock, IConnectionCredentials? connections = null) : IPullRequests
 {
     private static readonly NoForgePullRequests _none = new();
+    private static readonly ForgeSettings _connectedGitHub = new(Adapter: "github", Hosts: ["github.com"]);
 
     private readonly Lock _gate = new();
     private (string Key, IPullRequests Adapter)? _built;
@@ -91,7 +95,8 @@ internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<str
             return latest.Error;
         }
 
-        if (latest.Value?.Profile.Workflow?.Forge is not { Adapter: not null } settings)
+        var settings = EffectiveSettings(latest.Value?.Profile.Workflow?.Forge);
+        if (settings is null)
         {
             return _none;
         }
@@ -119,4 +124,9 @@ internal sealed class ConfiguredPullRequests(IApprovedProfile approved, Func<str
 
         return Results.Success(adapter);
     }
+
+    private ForgeSettings? EffectiveSettings(ForgeSettings? configured) =>
+        configured is { Adapter: not null } ? configured
+        : connections?.TokenFor("github", profilePointer: null) is { Length: > 0 } ? _connectedGitHub
+        : null;
 }

@@ -69,6 +69,12 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
         var read = await reader.Read(ask.Link, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
+            // why: a missing forge config isn't an offline failure — surface it directly instead of claiming "Offline"
+            if (string.Equals(read.Error.Code, SindriErrors.NoForge.Code, StringComparison.Ordinal))
+            {
+                return read.Error;
+            }
+
             // why: a refused credential or host still serves the cache, but says so; "offline" alone would send the owner looking at their network
             return read.Error.Kind == ErrorKind.NotFound
                 ? SindriErrors.ReviewPrNotFound.With("PR not found")

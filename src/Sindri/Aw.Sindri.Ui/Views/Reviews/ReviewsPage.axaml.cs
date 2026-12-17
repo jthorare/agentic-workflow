@@ -36,6 +36,18 @@ internal sealed partial class ReviewsPage : UserControl
 
     private void OnOpenLibrary(object? sender, RoutedEventArgs e) => _ = Page?.OpenLibrary(CancellationToken.None);
 
+    // Left-click on a PR row opens its review page, matching Enter below.
+    private void OnRowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Border { DataContext: ReviewRowViewModel row } control || !e.GetCurrentPoint(control).Properties.IsLeftButtonPressed || Page is not { } list)
+        {
+            return;
+        }
+
+        list.OpenRow(row);
+        e.Handled = true;
+    }
+
     // Enter on a PR row opens its review page.
     private bool OpenRowOnEnter(KeyEventArgs e)
     {
