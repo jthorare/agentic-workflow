@@ -14,7 +14,7 @@ internal static class SandboxCanaries
     private const string DestructiveCommand = "rm -r" + "f /";
 
     // The hooks-run canary exercises the hooks the plan keeps (plan.Hooks.Kept), never a dropped one, and never rtk-rewrite: inside a Step
-    // that hook grants nothing (owner, 2026-10-18, strict; SB-5a enforces it), so no canary part may rely on it.
+    // that hook grants nothing (owner, 2026-10-18, strict; issue 5402), so no canary part may rely on it.
     private const string StateDirLine = "S=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}\"";
 
     private static readonly string[] _blockDestructive =

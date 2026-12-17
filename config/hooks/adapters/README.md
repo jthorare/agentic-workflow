@@ -135,7 +135,8 @@ the binary's `HookStateToml` strings). Docs: <https://learn.chatgpt.com/docs/hoo
   `permissionDecision: deny` with `permissionDecisionReason`, `additionalContext`, and
   `permissionDecision: allow` only together with `updatedInput` (a command rewrite): a bare `allow` fails the
   hook with "unsupported permissionDecision:allow" (codex-cli 0.164), so the adapter drops it and prints
-  nothing when nothing else is left (#1585). Stop and SubagentStop accept JSON only (`decision: "block"` +
+  nothing when nothing else is left (#1585). Codex also refuses `updatedInput` without that `allow`, so the
+  adapter adds it to a rewrite that has no decision (`rtk-rewrite.sh` in a Sindri launch, #5402). Stop and SubagentStop accept JSON only (`decision: "block"` +
   `reason`, or exit 2). Plain-text stdout on SessionStart, UserPromptSubmit, and SubagentStart
   becomes developer context.
 - Non-managed hooks need an explicit trust step (`/hooks`). The trust is recorded against the

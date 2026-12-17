@@ -38,10 +38,8 @@ public static class DenyRuleExpansion
         return expanded;
     }
 
-    /// <summary>What each kept hook that rewrites commands puts in front of one ('rtk ').</summary>
-    /// <param name="hooks">The session's hooks.</param>
-    /// <returns>The prefixes; empty when no kept hook rewrites.</returns>
-    internal static IReadOnlyList<string> RewritePrefixes(PlanHooks hooks) =>
+    // What each kept hook that rewrites commands puts in front of one ('rtk ').
+    private static IReadOnlyList<string> RewritePrefixes(PlanHooks hooks) =>
     [
         .. hooks.Kept.Select(HookInventory.Find)
             .Select(static h => h is { Treatment: HookTreatment.KeepDenyRewrites, RewritePrefix: { Length: > 0 } prefix } ? prefix : null)

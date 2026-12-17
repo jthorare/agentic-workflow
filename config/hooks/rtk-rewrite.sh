@@ -14,6 +14,15 @@ COMMAND=$(printf '%s\n' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/n
 # Only rewrite if rtk is available
 command -v rtk &>/dev/null || exit 0
 
+# Inside a Sindri launch the rewrite carries no permission decision: an "allow" here covers the whole command line, so
+# `git status && <anything>` would run in a Step that lists only `git status` (#5402). The Step's own list names the rtk
+# forms (AllowRuleExpansion.cs: keep its table the same as the cases below). An attended session has the variable too, and
+# nothing else here tells it from a Step, so it is treated the same.
+# eslint stays as typed there: `rtk lint <name>` runs any program of that name, so no Step's list may name it.
+if [ -n "${AW_SINDRI_LAUNCH:-}" ]; then
+  case "$COMMAND" in eslint* | "npx eslint"*) exit 0 ;; esac
+fi
+
 REWRITTEN=""
 NL=$'\n'
 
@@ -41,5 +50,7 @@ esac
 [ -z "$REWRITTEN" ] && exit 0
 
 # Output updated input JSON for Claude Code to apply
-jq -n --rawfile c <(printf '%s' "$REWRITTEN") '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "allow", updatedInput: {command: $c}}}'
+FILTER='{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "allow", updatedInput: {command: $c}}}'
+[ -n "${AW_SINDRI_LAUNCH:-}" ] && FILTER="$FILTER | del(.hookSpecificOutput.permissionDecision)"
+jq -n --rawfile c <(printf '%s' "$REWRITTEN") "$FILTER"
 exit 0

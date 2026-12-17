@@ -96,11 +96,14 @@ case "$AW_RC" in
       fi
       # Codex accepts permissionDecision "allow" only with updatedInput; a bare one fails the hook with "unsupported
       # permissionDecision:allow" (#1585). Without a rewrite, allow means "no objection", which is what no decision means
-      # to Codex, so drop it, and print nothing when nothing else is left.
+      # to Codex, so drop it, and print nothing when nothing else is left. The other way round, a rewrite with no decision
+      # (rtk-rewrite in a Sindri launch, #5402) fails with "updatedInput without permissionDecision:allow", so it gets one.
       OUT_JSON="$(printf '%s' "$OUT_JSON" | jq -c '
         if (.hookSpecificOutput.permissionDecision // "") == "allow" and ((.hookSpecificOutput | has("updatedInput")) | not) then
           del(.hookSpecificOutput.permissionDecision, .hookSpecificOutput.permissionDecisionReason)
           | if (.hookSpecificOutput | keys) == ["hookEventName"] then del(.hookSpecificOutput) else . end
+        elif (.hookSpecificOutput | type) == "object" and (.hookSpecificOutput | has("updatedInput")) and .hookSpecificOutput.permissionDecision == null then
+          .hookSpecificOutput.permissionDecision = "allow"
         else . end')"
       [ "$OUT_JSON" = "{}" ] || printf '%s\n' "$OUT_JSON"
     elif [ -n "$AW_OUT" ]; then

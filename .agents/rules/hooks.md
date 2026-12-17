@@ -46,6 +46,8 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 
 `rtk-rewrite.sh` runs last in the Bash chain — after the safety hooks — so safety checks always see the original unmodified command.
 
+Its answer is `permissionDecision: allow` with the rewrite, and that `allow` covers the whole command line. Inside a Sindri launch (`AW_SINDRI_LAUNCH` is set) it prints the rewrite with no decision, so the Step's own list decides, and it leaves `eslint` as typed. The list gets the `rtk` forms from `AllowRuleExpansion.cs`: change its table together with the script's cases (#5402).
+
 ## SessionStart Hooks
 
 | Hook | Outputs |

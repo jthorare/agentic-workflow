@@ -12,7 +12,7 @@ internal static class PlanPolicy
     {
         var r = c.Request;
         var allows = r.Attended ? AttendedAllows() : StepAllows(c, r.Policy!);   // why: Build checks that a Step carries its policy
-        return new InnerPolicy(r.Attended ? InnerMode.Ask : InnerMode.Refuse, [.. allows, .. PushRules.Allows(c, hooks), .. DenyRuleExpansion.Expand(DenyRules(c), hooks)]);
+        return new InnerPolicy(r.Attended ? InnerMode.Ask : InnerMode.Refuse, [.. AllowRuleExpansion.Expand([.. allows, .. PushRules.Allows(c)], hooks), .. DenyRuleExpansion.Expand(DenyRules(c), hooks)]);
     }
 
     private static List<InnerRule> DenyRules(PlanContext c)

@@ -64,7 +64,7 @@ public static class HookInventory
         Keep("retry-gate", "PreToolUse *", "denies a call that already failed while its cause stands (exit 2) or adds advice: a guard that tightens; answers no permission"),
         Keep("retry-record", "PostToolUse *, PostToolUseFailure *", "records and clears the session's failed calls; prints nothing, answers nothing"),
         new("rtk-rewrite", Hook("rtk-rewrite"), "PreToolUse Bash", AnswersPermissions: true, RewritesInput: true, HookTreatment.KeepDenyRewrites,
-            "rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'",
+            "rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; in a Sindri launch it rewrites and answers no permission, and the Step's list also names the 'rtk' form of each command it allows",
             RewritePrefix: "rtk "),
         new("scope-gate", Hook("scope-gate"), "PreToolUse Agent", AnswersPermissions: true, RewritesInput: false, HookTreatment.Drop,
             "answers 'allow' to an Agent dispatch with a good brief, so dispatches would pass 'dontAsk'"),

@@ -14,7 +14,7 @@ internal static class PushRules
         "git push origin:*", "gh pr create:*", "gh pr view:*", "gh pr list:*", "gh pr diff:*", "gh pr checks:*", "gh pr comment:*", "gh repo view:*",
     ];
 
-    // why: the allow list alone doesn't stop these. The kept rtk-rewrite hook answers 'allow' to a whole command line that starts with 'git status' or 'git push', and only a deny rule beats that answer.
+    // why: '--no-verify' sits inside the allowed 'git push origin'. The rest are on no allow list; a deny also beats an 'allow' from the repo's own settings or from an older rtk-rewrite hook, which answers for a whole command line (issue 5402).
     // why: they end in ' *', not ':*', so DenyRuleExpansion adds no '*gh issue*' form, which would also deny a commit message with 'high issue' in it.
     private static readonly string[] _pushDenies =
     [
@@ -32,14 +32,11 @@ internal static class PushRules
     /// <returns>The patterns, before the rewritten forms are added.</returns>
     internal static string[] Denies(PlanContext c) => MayPush(c) ? _pushDenies : _denied;
 
-    /// <summary>The Bash rules a Step that may push gets on top of its own list, with the form a kept rewriting hook turns each into; empty for every other session.</summary>
+    /// <summary>The Bash rules a Step that may push gets on top of its own list; empty for every other session.</summary>
     /// <param name="c">The plan's context.</param>
-    /// <param name="hooks">The session's hooks.</param>
-    /// <returns>The allow rules.</returns>
-    internal static IEnumerable<InnerRule> Allows(PlanContext c, PlanHooks hooks) =>
-        MayPush(c)
-            ? _pushAllows.Concat(DenyRuleExpansion.RewritePrefixes(hooks).SelectMany(static prefix => _pushAllows.Select(p => prefix + p))).Select(static p => new InnerRule(InnerRuleEffect.Allow, "Bash", p))
-            : [];
+    /// <returns>The allow rules, before the rewritten forms are added (<see cref="AllowRuleExpansion"/>).</returns>
+    internal static IEnumerable<InnerRule> Allows(PlanContext c) =>
+        MayPush(c) ? _pushAllows.Select(static p => new InnerRule(InnerRuleEffect.Allow, "Bash", p)) : [];
 
     // why: the credential is already None for an attended session, an unapproved ask and a skill that never pushes (GithubCredentialResolver); a Step that can't write its worktree has nothing to push.
     private static bool MayPush(PlanContext c) => c is { Github: GithubCredentials.AgentApp, WriteScope: true };
