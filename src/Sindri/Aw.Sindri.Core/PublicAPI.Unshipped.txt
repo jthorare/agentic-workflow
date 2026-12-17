@@ -24064,9 +24064,11 @@ Aw.Sindri.Core.Graph.Blocks.HumanTurnRef
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.At.get -> System.DateTimeOffset
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.At.init -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.HumanTurnRef!
-Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Deconstruct(out string! Ref, out string! Session, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Deconstruct(out string! Ref, out string! Session, out System.DateTimeOffset At, out string? Provider) -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Equals(Aw.Sindri.Core.Graph.Blocks.HumanTurnRef? other) -> bool
-Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.HumanTurnRef(string! Ref, string! Session, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.HumanTurnRef(string! Ref, string! Session, System.DateTimeOffset At, string? Provider = null) -> void
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Provider.get -> string?
+Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Provider.init -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Ref.get -> string!
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Ref.init -> void
 Aw.Sindri.Core.Graph.Blocks.HumanTurnRef.Session.get -> string!
