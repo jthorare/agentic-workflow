@@ -181,6 +181,8 @@ public sealed class ReviewWaitSourceTests
         Stored(waiting);
         Login(login: null);
         Assert.Contains("review.login", await Problem(), StringComparison.Ordinal);
+        Stored(github: null, waiting);
+        Assert.Equal("the profile has no GitHub source", await Problem());   // nothing is connected: that comes before the missing login
     }
 
     [Fact]

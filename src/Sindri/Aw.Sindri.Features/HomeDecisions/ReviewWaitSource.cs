@@ -39,16 +39,17 @@ internal sealed class ReviewWaitSource(IReviewFacts reviews, IOpenPrIndex index,
     public async ValueTask<HomeSourceResult> Read(IReadOnlyList<HomeRow> held, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(held);
-        var (login, unknown) = await Login(cancellationToken).ConfigureAwait(false);
-        if (login is null)
-        {
-            return HomeSourceResult.Failed(SourceName, unknown);
-        }
-
         var (pulls, unread) = await Pulls(cancellationToken).ConfigureAwait(false);
         if (pulls is null)
         {
             return HomeSourceResult.Failed(SourceName, unread);
+        }
+
+        // why: after the records, so a box with no GitHub source says that and not that a login is missing
+        var (login, unknown) = await Login(cancellationToken).ConfigureAwait(false);
+        if (login is null)
+        {
+            return HomeSourceResult.Failed(SourceName, unknown);
         }
 
         List<HomeSighting> asks = [.. pulls.SelectMany(p => Ask(p, login, now))];
