@@ -27116,3 +27116,7 @@ static Aw.Sindri.Core.Launches.LaunchOwnerWait.operator !=(Aw.Sindri.Core.Launch
 static Aw.Sindri.Core.Launches.LaunchOwnerWait.operator ==(Aw.Sindri.Core.Launches.LaunchOwnerWait? left, Aw.Sindri.Core.Launches.LaunchOwnerWait? right) -> bool
 Aw.Sindri.Core.Launches.LaunchRow.OwnerWait.get -> Aw.Sindri.Core.Launches.LaunchOwnerWait?
 Aw.Sindri.Core.Launches.LaunchRow.OwnerWait.init -> void
+Aw.Sindri.Core.Boards.IOpenPrIndex
+Aw.Sindri.Core.Boards.IOpenPrIndex.Closed(System.Collections.Generic.IReadOnlyList<string!>! prs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, bool>?>!>
+Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.get -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.init -> void

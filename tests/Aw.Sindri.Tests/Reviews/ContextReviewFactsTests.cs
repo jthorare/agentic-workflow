@@ -64,7 +64,7 @@ public sealed class ContextReviewFactsTests
         using var caller = _h.Callers.EnterService("reviews-test");
         _context.Pulls =
         [
-            Pull("github:pr/acme/api/7", RecordState.Open, new PullFacts(["joi-example"], "abc123", [new ReviewedCommit("kim-dev", "def456", NewCommits: 2)])),
+            Pull("github:pr/acme/api/7", RecordState.Open, new PullFacts(["joi-example"], "abc123", [new ReviewedCommit("kim-dev", "def456", NewCommits: 2)])) with { Repo = ContextRepoName.From("api") },
             Pull("github:pr/acme/web/3", RecordState.Draft),
             Pull("github:pr/acme/lib/9", RecordState.Open),          // not a synced repo
             Pull("github:issue/acme/api/5", RecordState.Open),       // not a PR key
@@ -76,6 +76,7 @@ public sealed class ContextReviewFactsTests
 
         Assert.Equal(["acme/api#7", "acme/web#3"], snapshot.Pulls.Select(static p => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{p.Repo}#{p.Number}")), StringComparer.Ordinal);
         var api = snapshot.Pulls[0];
+        Assert.Equal(("api", null), (api.ProfileRepo?.Value, snapshot.Pulls[1].ProfileRepo?.Value));
         Assert.Equal(("Title of github:pr/acme/api/7", "sam-dev", false, "abc123", true, "https://github.com/github:pr/acme/api/7"), (api.Title, api.Author, api.Draft, api.HeadSha, api.ReviewersRead, api.Url));
         Assert.Equal(["joi-example"], api.RequestedReviewers, StringComparer.Ordinal);
         Assert.Equal(("kim-dev", "def456", 2), (api.Reviews[0].Login, api.Reviews[0].Commit, api.Reviews[0].NewCommits));

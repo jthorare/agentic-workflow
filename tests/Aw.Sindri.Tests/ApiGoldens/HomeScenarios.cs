@@ -62,7 +62,7 @@ internal static class HomeScenarios
         });
     }
 
-    // Three sources read and two that could not be. Whether the host's scheduler ran a collector before the read must not show, so a collector that runs writes what is already here:
+    // Four sources read and two that could not be. Whether the host's scheduler ran a collector before the read must not show, so a collector that runs writes what is already here:
     // aw-meta is missing for 'home-lanes' too, and the decision collector has no source.
     private static void FixSources(IServiceCollection services)
     {
@@ -76,6 +76,7 @@ internal static class HomeScenarios
             board.Record(new HomeSourceRead("home-runs", Ok: true));
             board.Record(new HomeSourceRead("workflow-questions", Ok: true));
             board.Record(new HomeSourceRead("skill-sessions", Ok: true));
+            board.Record(new HomeSourceRead("reviews", Ok: true));
             board.Record(new HomeSourceRead("home-lanes", Ok: false, NoMeta));
             board.Record(new HomeSourceRead("aw-meta-owner", Ok: false, NoMeta));
             return board;

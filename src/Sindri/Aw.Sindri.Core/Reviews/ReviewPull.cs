@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Ids;
+
 namespace Aw.Sindri.Core.Reviews;
 
 /// <summary>An open stored PR record of a synced repo, with what the Reviews list needs of it (PR review page spec §5.6, §6.1).</summary>
@@ -31,4 +33,8 @@ public sealed record ReviewPull(
     IReadOnlyList<ReviewClaim> Claims,
     string? Url = null,
     bool? Mergeable = null,
-    string? HeadRef = null);
+    string? HeadRef = null)
+{
+    /// <summary>The profile's name for the checkout of <see cref="Repo"/>, which scopes what a session may read (issue 5250); null when the record was stored without one.</summary>
+    public RepoName? ProfileRepo { get; init; }
+}

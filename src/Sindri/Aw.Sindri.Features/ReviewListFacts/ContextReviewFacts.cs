@@ -88,8 +88,13 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
         var (head, requested, reviews) = Reviewers(record.Pull);
         return new ReviewPull(
             repo, number, record.Title, record.Author ?? string.Empty, record.State == RecordState.Draft, record.CreatedAt ?? record.SyncedAt, record.UpdatedAt ?? record.CreatedAt ?? record.SyncedAt,
-            head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, record.Pull?.Mergeable, record.Pull?.HeadRef);
+            head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, record.Pull?.Mergeable, record.Pull?.HeadRef)
+        {
+            ProfileRepo = Named(record),
+        };
     }
+
+    private static Core.Ids.RepoName? Named(StoredRecord record) => Core.Ids.RepoName.TryFrom(record.Repo?.Value, out var name) ? name : null;
 
     private static (string? Head, IReadOnlyList<string> Requested, IReadOnlyList<ReviewedAt> Reviews) Reviewers(PullFacts? facts) =>
         facts is null ? (null, [], []) : (facts.HeadSha, facts.RequestedReviewers, [.. facts.Reviews.Select(static r => new ReviewedAt(r.Login, r.Commit, r.NewCommits, r.State))]);

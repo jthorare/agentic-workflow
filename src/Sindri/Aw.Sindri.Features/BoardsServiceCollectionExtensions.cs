@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
