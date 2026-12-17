@@ -14,9 +14,9 @@ internal sealed class GitBranchChanges : IBranchChanges
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(baseSha);
         ArgumentNullException.ThrowIfNull(head);
-        var names = await Git(worktree, ["-c", "core.quotepath=false", "diff", "--name-status", "--no-renames", "--no-relative", "--no-color", baseSha, head], cancellationToken).ConfigureAwait(false);
-        var patch = await Git(worktree, DiffAddedLines.GitArgs(baseSha, head), cancellationToken).ConfigureAwait(false);
-        var log = await Git(worktree, ["-c", "core.quotepath=false", "log", "--reverse", $"--format=%H{FieldSeparator}%P{FieldSeparator}%s", $"{baseSha}..{head}"], cancellationToken).ConfigureAwait(false);
+        var names = await Git(worktree, "diff --name-status", ["diff", "--name-status", "-z", "--no-renames", "--no-relative", "--no-color", baseSha, head], cancellationToken).ConfigureAwait(false);
+        var patch = await Git(worktree, "diff", DiffAddedLines.GitArgs(baseSha, head), cancellationToken).ConfigureAwait(false);
+        var log = await Git(worktree, "log", ["-c", "core.quotepath=false", "log", "--reverse", $"--format=%H{FieldSeparator}%P{FieldSeparator}%s", $"{baseSha}..{head}"], cancellationToken).ConfigureAwait(false);
         if (names.IsError || patch.IsError || log.IsError)
         {
             return names.IsError ? names.Error : patch.IsError ? patch.Error : log.Error;
@@ -28,15 +28,16 @@ internal sealed class GitBranchChanges : IBranchChanges
             : new BranchChanges(Files(names.Value), [.. added.Value.Select(static l => new AddedLine(l.Path, l.Line, l.Text))], Commits(log.Value));
     }
 
-    private static async ValueTask<Result<string>> Git(string worktree, string[] args, CancellationToken cancellationToken)
+    private static async ValueTask<Result<string>> Git(string worktree, string command, string[] args, CancellationToken cancellationToken)
     {
         var run = await GitProcess.Run(worktree, args, cancellationToken).ConfigureAwait(false);
-        return run.Exit == 0 ? run.Output : WorkflowErrors.EffectFailed.With($"git {args[2]} failed in {worktree}: {run.Error.Trim()}");
+        return run.Exit == 0 ? run.Output : WorkflowErrors.EffectFailed.With($"git {command} failed in {worktree}: {run.Error.Trim()}");
     }
 
+    // With -z the output is status, NUL, path, NUL for each file, and git never quotes the path.
     private static List<ChangedFile> Files(string nameStatus) =>
-        [.. nameStatus.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(static line => line.Split('\t', 2))
+        [.. nameStatus.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Chunk(2)
             .Where(static f => f.Length == 2)
             .Select(static f => new ChangedFile(f[1], f[0][0] switch { 'A' => ChangeKind.Added, 'D' => ChangeKind.Deleted, _ => ChangeKind.Modified }))
             .OrderBy(static f => f.Path, StringComparer.Ordinal)];
