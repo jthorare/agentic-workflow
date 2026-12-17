@@ -13,11 +13,16 @@ namespace Aw.Context.Features.GetProjects;
 /// <summary>
 /// The stored projects with their open-issue counts, the owner and where the feeds stand (projects page spec §6.1). It reads the record store only: the audience rule is the one the query's lexical leg applies
 /// (the profile's repos and Linear teams; a session sees only its own repo's), counts are SQL in the store, and nothing calls Linear.
+/// With 'UpdatesOf' set, the answer also carries that project's newest stored project updates (at most <see cref="UpdatesLimit"/>), only when the project is in the caller's catalog.
 /// 'FirstReadDone' is the stored projects cursor having moved past its Recent phase, whether or not a feed is configured; 'Counting' is the Linear issue feed not having (its one-time re-read for project links, spec §4.3), the same for every project.
 /// </summary>
-internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentityStore identities, IIndexSync sync) : IService<GetProjectFactsRequest, ProjectFactsAnswer>
+internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentityStore identities, IIndexSync sync, ILinearProjectUpdateStore updates) : IService<GetProjectFactsRequest, ProjectFactsAnswer>
 {
+    /// <summary>The most project updates one answer carries.</summary>
+    internal const int UpdatesLimit = 20;
+
     private const string UserPrefix = "linear:user/";
+    private const string ProjectPrefix = "linear:project/";
 
     public async ValueTask<Result<ProjectFactsAnswer>> Handle(GetProjectFactsRequest request, CancellationToken cancellationToken)
     {
@@ -47,7 +52,20 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
         var catalog = rows.Value.Select(row => Fact(row, owner, counting, prs)).ToList();
         var byKey = catalog.ToDictionary(f => f.Key);
         var attached = request.Request.Attached.Distinct().Where(byKey.ContainsKey).Select(k => byKey[k]).ToList();
-        return new ProjectFactsAnswer(owner, attached, catalog, settings.Value.LinearTeams, firstReadDone, prs ? settings.Value.Index.WindowDays : null);
+        var answer = new ProjectFactsAnswer(owner, attached, catalog, settings.Value.LinearTeams, firstReadDone, prs ? settings.Value.Index.WindowDays : null);
+        var posted = await UpdatesOf(request.Request.UpdatesOf, byKey, cancellationToken).ConfigureAwait(false);
+        return posted.Map(updates => answer with { Updates = updates });
+    }
+
+    // why: the catalog is already under the audience rule, so a project the caller can't see (or the store doesn't hold) reads no updates
+    private async ValueTask<Result<IReadOnlyList<LinearProjectUpdateRow>>> UpdatesOf(RecordKey? key, Dictionary<RecordKey, ProjectFact> visible, CancellationToken cancellationToken)
+    {
+        if (key is not { } asked || !visible.ContainsKey(asked) || !asked.Value.StartsWith(ProjectPrefix, StringComparison.Ordinal) || LinearRecordKeys.BareId(asked) is not { } id)
+        {
+            return Results.Success<IReadOnlyList<LinearProjectUpdateRow>>([]);
+        }
+
+        return await updates.ForProject(id, UpdatesLimit, cancellationToken).ConfigureAwait(false);
     }
 
     private static ProjectFact Fact(ProjectRow row, UserRef? owner, bool counting, bool prs)
