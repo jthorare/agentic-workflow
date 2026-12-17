@@ -22,8 +22,8 @@ contract: bump `v`.
 - **Retention.** A file or marker older than 14 days (by mtime) is removed. A `SessionStart` (Cursor `sessionStart`)
   record runs that sweep, and so does the first record of each UTC day on the box, so a box whose sessions run for weeks
   still sweeps. An empty stamp file `.swept.<day>` (days since 1970) in `hook-costs/` marks the day as swept; every
-  other record costs one `[ -e ]` test. The day comes from the record's time, so on bash below 4.2 (no `EPOCHREALTIME` and no
-  `printf '%(%s)T'`, so `ts` is null) only a `SessionStart` sweeps.
+  other record costs one `[ -e ]` test. The day comes from the record's time. bash below 4.2 has no
+  clock builtin, so there it comes from `date +%s`. Only when that fails too is `ts` null, and then only a `SessionStart` sweeps.
 - `AW_JUDGE_CHILD` set (a hook run by the judge's own model call): nothing is written. `AW_HOOK_COST_DISABLE=1`: nothing is
   written. The writer never calls judge, aw-meta or any other toolkit CLI.
 - **A Sindri Step keeps no records.** The sandbox plan lists `hook-costs` as absent (`HookInventory`, `StatePathKind.Absent`): the
@@ -40,7 +40,7 @@ contract: bump `v`.
 | Field | Type | Meaning |
 |---|---|---|
 | `v` | integer | The record format, `1`. |
-| `ts` | integer or null | Unix seconds when the call ended. `null` on a bash with no clock builtin (bash 3.2, macOS `/bin/bash`). |
+| `ts` | integer or null | Unix seconds when the call ended. On bash 3.2 (macOS `/bin/bash`), which has no clock builtin, one `date +%s` reads it; `null` only when that fails too. |
 | `hook` | string | The hook: the owner tag without `aw:` (`trait-check-edit`, `trait-check-stop`) when the command carries one, else the script name without `.sh`. Only `[A-Za-z0-9._:-]`, at most 64 characters. |
 | `hv` | string or null | The installed hooks' version: the first line of `<hooks>/lib/VERSION`, which the installers write (the toolkit commit, 8 hex characters, or `unknown`). `null` when the file is missing, as in a repo checkout. |
 | `provider` | string | `claude`, `codex` or `cursor`. |
@@ -153,7 +153,7 @@ apply: `mkdir` the first time the folder is missing, and the sampled `wc -c` of 
    `hooks.json` do not change, so the hash Codex trusts a hook by stays the same.
 2. **Claude Code: the wrapped hooks only.** `config/hooks/hook-run.sh <id> <script> [args...]` sits in front of the script in
    the command line. It reads stdin once, runs the script with that text on its stdin, and passes stdout, stderr and the exit
-   code through unchanged. A missing script still exits 127 (126 on bash 3.2, where `exec` reports it that way).
+   code through unchanged. A missing script still exits 127 (the wrapper tests for it first, because bash 3.2's `exec` says 126).
 
 ### How the wrapper passes output
 
@@ -185,13 +185,17 @@ Limits:
   `/dev/null` or a file. A `TERM` or `INT` after the script has exited still ends the wrapper at once (exit `143` or `130`,
   record written), whatever child holds the streams.
 - On bash older than 4.1 a NUL byte ends the text read at that point (the rest of that stream is lost, not skipped).
+- A hook can end on `TERM` or `INT` while a background child still holds its stderr. bash 3.2 does that to a redirected `&`
+  job: its saved descriptors stay open. The wrapper then waits 1 s for the result and ends with the hook's exit code, with `err` null. When
+  the child holds stdout, the wrapper ends with `143` or `130` after that 1 s, and `out` and `err` are null. The hook's stderr
+  can then arrive after the wrapper has exited.
 - bash older than 4.1 (macOS `/bin/bash` 3.2) reads the payload one byte per call. That takes about 0.35 s for 1 MiB,
   against 0.05 s.
 - On bash 3.2 the script starts with `INT` and `QUIT` ignored, because bash 3.2 starts a process substitution that way. A
   shell can't trap a signal it inherits as ignored, so an `INT` never reaches the script's trap and the script runs on.
   `TERM` works. At a timeout the host sends only `TERM`, so a timeout works the same as on bash 5.
 - bash 3.2.57 (the `bash:3.2` Docker image, on Linux) ran eight checks by hand. They were passthrough, a NUL in the payload
-  and in the output, closed stdin, 1 MiB of stdin, a missing script (exit 126), `TERM` and `INT`. All match bash 5.2 except the missing script's exit code and `INT`, both
+  and in the output, closed stdin, 1 MiB of stdin, a missing script, `TERM` and `INT`. All match bash 5.2 except `INT`,
   above. Nobody has run them on a Mac yet.
 
 ### Which Claude hooks are wrapped
