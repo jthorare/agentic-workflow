@@ -4,9 +4,9 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Core.Checks;
 
 /// <summary>
-/// The secret scan of staged lines (SND-SCRUB-002) and of pushed commits (SND-SCRUB-007): a line the scrubber would change holds a secret. A hit names the file and line, never the match. A file is binary when one of its added lines holds a NUL byte;
-/// its lines go through the fixed-prefix rules only, so byte noise that reads like a URL with a password doesn't refuse a font or an image. What git or .gitattributes calls the file plays no part: a
-/// plain-text file marked 'binary' gets every rule.
+/// The secret scan of staged lines (SND-SCRUB-002) and of pushed commits (SND-SCRUB-007): a line the scrubber would change holds a secret. A hit names the file and line, never the match. A file counts as binary when git
+/// calls it binary and one of its added lines holds a NUL byte; its lines go through the fixed-prefix rules only, so byte noise that reads like a URL with a password doesn't refuse a font or an image. Neither
+/// sign is enough alone: a plain-text file marked 'binary' in .gitattributes has no NUL, and a text file with a stray NUL after git's first 8000 bytes is text to git. Both get every rule.
 /// </summary>
 public static class SecretScan
 {
@@ -19,7 +19,7 @@ public static class SecretScan
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(finder);
-        var binary = lines.Where(static l => l.Text.Contains('\0', StringComparison.Ordinal)).Select(static l => l.Path).ToHashSet(StringComparer.Ordinal);
+        var binary = lines.Where(static l => l.InBinaryFile && l.Text.Contains('\0', StringComparison.Ordinal)).Select(static l => l.Path).ToHashSet(StringComparer.Ordinal);
         return [.. lines
             .Where(l => HoldsSecret(finder, l.Text, binary.Contains(l.Path)))
             .Select(l => new RuleFinding(rule, string.Create(CultureInfo.InvariantCulture, $"a secret on an added line of {l.Path}:{l.Line} (remove it and rotate it; nothing is pushed)"), l.Path, l.Line))];

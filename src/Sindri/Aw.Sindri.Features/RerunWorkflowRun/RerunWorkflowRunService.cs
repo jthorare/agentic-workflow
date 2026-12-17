@@ -19,6 +19,7 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// runs the chosen step and everything after it again, and carries the source run's id in its trigger. Refuses an unknown run (SND-GRAPH-101), a deleted workflow (SND-GRAPH-008),
 /// a step the revision lacks or a loop body step (SND-GRAPH-001), a run that has not ended (SND-GRAPH-125), a step before the chosen one that did not succeed (SND-GRAPH-126),
 /// a step whose every parent was skipped on a branch nobody took (SND-GRAPH-127), an output the store cut at 64 KB (SND-GRAPH-108) and an input that is not a JSON object (SND-GRAPH-106).
+/// The new run keeps the source run's mode: a test run's re-run is a test run with the same test options. A session may not re-run a test that ran the model or agents (SND-AUTH-002).
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The source run and its node runs; the next occurrence comes from them.</param>
@@ -81,7 +82,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         var restored = RerunPlan.Restored(spec, from, rows.Value);
-        var refused = SkillRefusal(spec, record.ActiveRevision != source.Revision) ?? Refusal(spec, from, restored, rows.Value);
+        var refused = TestRefusal(source) ?? SkillRefusal(spec, record.ActiveRevision != source.Revision) ?? Refusal(spec, from, restored, rows.Value);
         return refused is { } error ? error : Split(record, spec, from, restored, rows.Value);
     }
 
@@ -173,7 +174,10 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
 
     private async ValueTask<Result<RerunWorkflowRunResponse>> Start(RerunWorkflowRunRequest request, WorkflowRun source, Plan plan, JsonObject? input, CancellationToken cancellationToken)
     {
-        var next = await WorkflowRunNumbers.Next(runs, source.WorkflowId, cancellationToken).ConfigureAwait(false);
+        // why: the live count can't see test runs, so a test re-run numbered there would take the number the next live run needs; it counts in the test band, as every test run does.
+        var next = string.Equals(source.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
+            ? await runs.NextTestOccurrence(source.WorkflowId, source.Revision, cancellationToken).ConfigureAwait(false)
+            : await WorkflowRunNumbers.Next(runs, source.WorkflowId, cancellationToken).ConfigureAwait(false);
         if (next.IsError)
         {
             return next.Error;
@@ -187,7 +191,9 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         {
             var id = WorkflowRunId.Of(plan.Record.Slug, source.Revision, occurrence);
             var restored = plan.Rows.Select(r => r with { RunId = id }).ToList();
-            var started = await starter.Start(new GraphStartRequest(source.WorkflowId, plan.Record.Slug, source.Revision, occurrence, trigger, concurrency, Restored: restored), cancellationToken).ConfigureAwait(false);
+            // why: a re-run keeps the source run's mode and test options, so re-running a test never makes a live run that launches agents and pushes (#5218).
+            var start = new GraphStartRequest(source.WorkflowId, plan.Record.Slug, source.Revision, occurrence, trigger, concurrency, source.Mode, restored, source.TestOptions);
+            var started = await starter.Start(start, cancellationToken).ConfigureAwait(false);
             if (started.IsSuccess)
             {
                 return Answer(started.Value, request.Run, plan);
@@ -276,6 +282,14 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
 
     private static Error? Refusal(GraphSpec spec, NodeId from, IReadOnlyList<NodeId> restored, IReadOnlyList<NodeRun> rows) =>
         LoopRefusal(spec, from) ?? UpstreamRefusal(spec, from, restored) ?? BranchRefusal(spec, from, rows);
+
+    // why: the re-run keeps the test options, so a session re-running the owner's test would start the model or agents that the test route refuses it (#5218)
+    private Error? TestRefusal(WorkflowRun source) =>
+        callers?.Current?.Class is CallerClass.Session
+        && string.Equals(source.Mode, WorkflowRunMode.Test, StringComparison.Ordinal)
+        && !string.Equals(TestedMode.Of(source.TestOptions), TestedMode.Fenced, StringComparison.Ordinal)
+            ? SindriErrors.AuthRefused.With("That test ran the model or agents, so its re-run spends the owner's usage; a session can re-run a fenced test only (fix: ask the owner to re-run it)")
+            : null;
 
     // why: D7 holds on every start path (#4915): a session may not re-run a draft or a pushing run_skill workflow
     private Error? SkillRefusal(GraphSpec spec, bool draft) =>
