@@ -126,7 +126,7 @@ public sealed class HostGitCommitTests : IAsyncLifetime
     {
         var filtered = HostGitCommit.FilteredPaths("a b.bin\0filter\0lfs\0readme.md\0filter\0unspecified\0plain.bin\0filter\0unset\0c.key\0filter\0set\0d.dat\0filter\0\0e.key\0filter\0git-crypt\0").ToList();
 
-        Assert.Equal(new[] { ("a b.bin", "lfs"), ("e.key", "git-crypt") }, filtered);
+        Assert.Equal(new[] { ("a b.bin", "lfs"), ("d.dat", string.Empty), ("e.key", "git-crypt") }, filtered);
     }
 
     [Fact]
@@ -139,5 +139,16 @@ public sealed class HostGitCommitTests : IAsyncLifetime
         Assert.Contains("filter.lfs.process=", guard, StringComparer.Ordinal);
         Assert.Contains("filter.lfs.required=false", guard, StringComparer.Ordinal);
         Assert.Equal(16, guard.Count);
+    }
+
+    [Fact]
+    public void A_driver_with_the_empty_name_is_emptied_too()
+    {
+        // '[filter ""]' lists as 'filter..clean'; a two-part key such as 'filter.clean' names no driver.
+        var guard = HostGitCommit.FilterGuard("filter..clean\nfilter.clean\n").ToList();
+
+        Assert.Contains("filter..clean=", guard, StringComparer.Ordinal);
+        Assert.Contains("filter..required=false", guard, StringComparer.Ordinal);
+        Assert.Equal(8, guard.Count);
     }
 }

@@ -11,6 +11,6 @@ public interface IHostGitCommit
     /// <summary>Commits the named paths of the launch's worktree.</summary>
     /// <param name="request">The verified worktree, the message and the paths.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
-    /// <returns>The new commit's 40-hex sha; SND-WT-001 for a request that is refused (a bad message, path or worktree, or a file with a filter attribute); SND-WT-003 when git fails.</returns>
+    /// <returns>The new commit's 40-hex sha; SND-WT-001 for a request that is refused (a bad message, path or worktree, or a file whose filter attribute names a driver, 'filter=' included); SND-WT-003 when git fails.</returns>
     public ValueTask<Result<string>> Commit(HostGitCommitRequest request, CancellationToken cancellationToken);
 }

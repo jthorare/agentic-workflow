@@ -202,21 +202,35 @@ public sealed class HostGitCommitFilterTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_empty_or_bare_filter_and_a_symlink_under_a_filter_still_commit()
+    public async Task A_bare_filter_and_a_symlink_under_a_filter_still_commit()
     {
-        // 'filter=' and a bare 'filter' name no driver, and git never filters a symlink: git would store each of them as it is, so nothing raw lands.
+        // A bare 'filter' names no driver, and git never filters a symlink: git would store each of them as it is, so nothing raw lands.
         _ = Directory.CreateDirectory(Path.Combine(_repo.Path, "odd"));
-        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "odd", ".gitattributes"), "empty.dat filter=\nbare.dat filter\n", Token);
-        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "odd", "empty.dat"), "as is\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "odd", ".gitattributes"), "bare.dat filter\n", Token);
         await File.WriteAllTextAsync(Path.Combine(_repo.Path, "odd", "bare.dat"), "as is\n", Token);
-        _ = File.CreateSymbolicLink(Path.Combine(_repo.Path, "odd", "link.bin"), "empty.dat");
+        _ = File.CreateSymbolicLink(Path.Combine(_repo.Path, "odd", "link.bin"), "bare.dat");
 
         var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "chore: odd", ["odd"]), Token);
 
         Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
-        Assert.Equal("odd/.gitattributes\nodd/bare.dat\nodd/empty.dat\nodd/link.bin", await _repo.Git("show", "--name-only", "--format=", "HEAD"));
-        Assert.Equal("empty.dat", await _repo.Git("show", "HEAD:odd/link.bin"));
+        Assert.Equal("odd/.gitattributes\nodd/bare.dat\nodd/link.bin", await _repo.Git("show", "--name-only", "--format=", "HEAD"));
+        Assert.Equal("bare.dat", await _repo.Git("show", "HEAD:odd/link.bin"));
         Assert.False(File.Exists(_marker), "the repo's clean filter ran on the host");
+    }
+
+    [Fact]
+    public async Task An_empty_filter_with_a_driver_of_the_empty_name_is_refused_and_the_driver_never_runs()
+    {
+        // git 2.43 runs a '[filter ""]' driver for 'filter=': it is a driver name like any other, so the empty value is refused and the guard empties that driver too.
+        await File.AppendAllTextAsync(Path.Combine(_repo.Path, ".git", "config"), $"[filter \"\"]\n\tclean = \"touch '{_marker}'; cat\"\n", Token);
+        _ = Directory.CreateDirectory(Path.Combine(_repo.Path, "nameless"));
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "nameless", ".gitattributes"), "* filter=\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(_repo.Path, "nameless", "data.dat"), "RAWDATA\n", Token);
+
+        var made = await _commit.Commit(new HostGitCommitRequest(_repo.Path, "feat: nameless", ["nameless"]), Token);
+
+        await AssertRefused(made, path: null);
+        Assert.Contains("has the git attribute filter=;", made.Error.Message, StringComparison.Ordinal);
     }
 
     private async Task CommitQuietly(string name, string text)
