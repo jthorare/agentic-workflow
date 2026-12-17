@@ -358,6 +358,71 @@ public sealed class ToastHostTests
     }
 
     [Fact]
+    public async Task A_pick_that_arrives_while_Couldnt_undo_is_on_screen_shows_at_once_with_its_Undo()
+    {
+        var host = Host();
+        host.Show(new ToastMessage("Done.", () => Task.FromResult<string?>("Changed since.")));
+        Assert.True(await host.Undo());
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+
+        host.Show(Pick("Kept B."));
+
+        Assert.Equal(("Kept B.", "Undo (10 s)", true, 0), (host.Text, host.UndoLabel, host.CanUndo, host.PendingCount));
+    }
+
+    [Fact]
+    public async Task An_Undo_that_works_while_a_second_pick_is_on_screen_shows_no_failure_and_leaves_that_pick_alone()
+    {
+        var host = Host();
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.None);
+        host.Show(PickUndoneBy(answer));
+        var undo = host.Undo();
+        host.Show(Pick("Kept B."));
+        Wait(2);
+
+        answer.SetResult(null);
+        Assert.True(await undo);
+
+        Assert.Equal(("Kept B.", "Undo (8 s)", true, 0), (host.Text, host.UndoLabel, host.CanUndo, host.PendingCount));
+        Wait(8);
+        Assert.False(host.IsShown);
+    }
+
+    [Fact]
+    public void A_newer_plain_toast_never_drops_a_waiting_pick_whose_window_ended()
+    {
+        var host = Host();
+        host.Show(Pick("Kept A."));
+        host.Show(Pick("Kept B.", 3));
+        Wait(5);
+        host.Show(Plain("Done."));
+
+        Wait(5);
+        Assert.Equal(("Kept B.", false, 1), (host.Text, host.HasUndo, host.PendingCount));
+        Wait(10);
+        Assert.Equal(("Done.", true), (host.Text, host.CanUndo));
+    }
+
+    [Fact]
+    public async Task While_an_Undo_runs_a_waiting_pick_whose_window_ended_stays_behind_it()
+    {
+        var host = Host();
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.None);
+        host.Show(PickUndoneBy(answer));
+        host.Show(Pick("Kept B.", 3));
+        Wait(5);
+
+        var undo = host.Undo();
+        Assert.Equal((false, 1), (host.IsShown, host.PendingCount));
+        answer.SetResult("Changed since.");
+        Assert.True(await undo);
+
+        Assert.Equal(("Kept B.", false, 1), (host.Text, host.HasUndo, host.PendingCount));
+        Wait(10);
+        Assert.Equal("Couldn't undo: Changed since.", host.Text);
+    }
+
+    [Fact]
     public async Task A_notice_that_comes_after_a_failure_waits_for_its_full_time()
     {
         var host = Host();
