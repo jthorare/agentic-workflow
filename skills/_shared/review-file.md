@@ -139,6 +139,8 @@ keeps only `posted_comment_id`, `thread_id` and `fix_commit` of these fields, an
 On the first run after a fix by hand, the old entry has no flag yet, and a new finding near it can get its `id`.
 `near-pairs.sh` prints such pairs, and `review` compares the texts. For a different problem it runs `finding-id.sh`
 once more for that finding only, with the old entry as `<id>=<lens_id>@-`. Every other finding keeps its `id`.
+When the new answer is a saved finding with a different problem too, `review` takes that entry out and makes the call
+again. An answer that is already in `--seen` ends it: `review` merges the two findings.
 
 ## `$AW_DIR/reviews/learnings.md`
 

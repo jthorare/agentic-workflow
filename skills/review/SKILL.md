@@ -361,9 +361,12 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
        2. After `--seen`, pass each id that stays and each new id, as `<id>@<line>`. So two different findings get two
           new ids.
 
-       Then run `near-pairs.sh` on the new answer alone. No output, or the same problem: done. If that saved id is a
-       different problem too, add it to `fixed` and make the call again. Each call takes one more saved id out, so one
-       finding never needs more calls than the `path` has saved ids.
+       When the new answer is an id that is already in `--seen`, stop: the two findings sit on one line, so merge them
+       by item 2. Don't run `near-pairs.sh` on that answer, because the same call prints it every time.
+
+       Any other answer: run `near-pairs.sh` on it alone. No output, or the same problem: done. If that saved id is
+       a different problem too, add it to `fixed` and make the call again. Each repeat takes one more saved id out, so
+       the calls end.
 
      On exit 2, keep the ids you have and quote the line it printed in the report.
    - A gate finding with a `path` then gets its closed id back. A fix often edits the flagged line, and `finding-id.sh`

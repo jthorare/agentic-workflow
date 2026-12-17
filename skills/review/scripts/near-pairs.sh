@@ -8,8 +8,10 @@
 # next to it then gets its id and its posted thread. The lines can't tell the two apart, only the texts can.
 # Pass the ids finding-id.sh printed for this run's findings on <path>, each with its finding's line (`<id>@` for none).
 # When the texts show a different problem, run finding-id.sh once more for that finding only: the saved entry goes in as
-# ID=LENS@-, and the ids that stay go in --seen. Then run this script on the new answer alone. Step 7 of SKILL.md has
-# the call. Never run the whole path again: without the saved commit that can move an id that was right.
+# ID=LENS@-, and the ids that stay go in --seen. An answer that is already in --seen ends it: the two findings are
+# one. Else run this script on the new answer alone. When that is a different problem too, take its entry out as well and
+# make the call again. Step 7 of SKILL.md has the call. Never run the whole path again: without the saved commit that can
+# move an id that was right.
 # One JSON line per pair to compare, in the order given:
 #   {"id", "saved_line", "line", "summary", "body"}
 #   saved_line is the entry's line moved to the head (`finding-id.sh map`). It is null for an entry with no line, and for a
