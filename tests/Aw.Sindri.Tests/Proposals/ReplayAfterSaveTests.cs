@@ -22,7 +22,7 @@ public sealed class ReplayAfterSaveTests : IDisposable
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly LedgerDatabase _database;
     private readonly SqliteProposalStore _store;
-    private readonly CorrectionOutcome[] _page = [Corrections.Fix(1, "aa01"), Corrections.Fix(2, "bb02", provider: "codex")];
+    private readonly FakeCorrectionLog _log = new(Corrections.Fix(1, "aa01"), Corrections.Fix(2, "bb02", provider: "codex"));
 
     public ReplayAfterSaveTests()
     {
@@ -43,15 +43,16 @@ public sealed class ReplayAfterSaveTests : IDisposable
     {
         var cursor = new CrashingCursor(crashes: 1);
 
-        var crashed = await new CorrectionIngest(_store, cursor).Run(_page, Token);
+        var crashed = await new CorrectionIngest(_store, cursor, _log).Run(Token);
         var cursorAfterCrash = cursor.Position;
         var afterCrash = Assert.Single((await _store.List(state: null, Token)).Value);
-        var replayed = await new CorrectionIngest(_store, cursor).Run(_page, Token);
+        var replayed = await new CorrectionIngest(_store, cursor, _log).Run(Token);
         var afterReplay = Assert.Single((await _store.List(state: null, Token)).Value);
 
         Assert.True(crashed.IsError);
         Assert.Equal(0, cursorAfterCrash);
-        Assert.Equal(1, replayed.Value.Nominated);
+        Assert.Equal(0, replayed.Value.Nominated);   // why: the crashed pass saved it; the replay merges into it and counts no new nomination
+        Assert.Equal(1, replayed.Value.Merged);
         Assert.Equal(2, replayed.Value.Cursor);
         Assert.Equal(2, cursor.Position);
         Assert.Equal(afterCrash.Id, afterReplay.Id);
@@ -64,11 +65,11 @@ public sealed class ReplayAfterSaveTests : IDisposable
     public async Task A_replay_after_the_owner_rejected_the_proposal_leaves_it_rejected_and_writes_nothing()
     {
         var cursor = new CrashingCursor(crashes: 1);
-        _ = await new CorrectionIngest(_store, cursor).Run(_page, Token);
+        _ = await new CorrectionIngest(_store, cursor, _log).Run(Token);
         var saved = Assert.Single((await _store.List(state: null, Token)).Value);
         _ = await _store.Reject(saved.Id, Token);
 
-        var replayed = await new CorrectionIngest(_store, cursor).Run(_page, Token);
+        var replayed = await new CorrectionIngest(_store, cursor, _log).Run(Token);
         var after = Assert.Single((await _store.List(state: null, Token)).Value);
 
         Assert.Equal(0, replayed.Value.Nominated);
@@ -79,9 +80,37 @@ public sealed class ReplayAfterSaveTests : IDisposable
     }
 
     [Fact]
+    public async Task Two_independent_fixes_in_two_passes_nominate_on_the_second_pass()
+    {
+        var log = new FakeCorrectionLog(Corrections.Fix(1, "aa01"));
+        var cursor = new CrashingCursor(crashes: 0);
+
+        var monday = await new CorrectionIngest(_store, cursor, log).Run(Token);
+        log.Rows.Add(Corrections.Fix(2, "bb02", provider: "codex"));
+        var thursday = await new CorrectionIngest(_store, cursor, log).Run(Token);
+
+        Assert.Equal((0, 1L), (monday.Value.Nominated, monday.Value.Cursor));
+        Assert.Equal((1, 2L), (thursday.Value.Nominated, thursday.Value.Cursor));
+        Assert.Equal(["transcript:aa010000#1", "transcript:bb020000#2"], Assert.Single((await _store.List(state: null, Token)).Value).Original.Evidence);
+    }
+
+    [Fact]
+    public async Task A_pass_after_a_clean_pass_reads_nothing_new_and_saves_nothing()
+    {
+        var cursor = new CrashingCursor(crashes: 0);
+        _ = await new CorrectionIngest(_store, cursor, _log).Run(Token);
+        var before = Assert.Single((await _store.List(state: null, Token)).Value);
+
+        var again = await new CorrectionIngest(_store, cursor, _log).Run(Token);
+
+        Assert.Equal(new CorrectionIngested(0, 0, 0, 0, 2), again.Value);
+        Assert.Equal(before.UpdatedAt, Assert.Single((await _store.List(state: null, Token)).Value).UpdatedAt);
+    }
+
+    [Fact]
     public async Task The_saved_proposal_holds_only_opaque_refs_and_needs_approval()
     {
-        var result = await new CorrectionIngest(_store, new CrashingCursor(crashes: 0)).Run(_page, Token);
+        var result = await new CorrectionIngest(_store, new CrashingCursor(crashes: 0), _log).Run(Token);
         var saved = Assert.Single((await _store.List(state: null, Token)).Value);
 
         Assert.Equal(1, result.Value.Nominated);

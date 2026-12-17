@@ -9,7 +9,7 @@ internal enum CorrectionDisposition
     /// <summary>The owner kept the behavior on purpose; counted against the correction, never for it.</summary>
     AcceptedTradeoff,
 
-    /// <summary>The finding was wrong.</summary>
+    /// <summary>The finding was wrong; counted against the correction.</summary>
     FalsePositive,
 
     /// <summary>The reply to the finding failed to post or to resolve its thread.</summary>

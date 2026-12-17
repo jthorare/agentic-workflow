@@ -70,6 +70,8 @@ public sealed partial class SteeringMinerRunTests
         Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
         Assert.False(coverage?["complete"]?.GetValue<bool>() ?? true);
         Assert.Equal(["codex", "cursor", "antigravity"], (coverage?["missing"] as JsonArray ?? []).Select(static p => p!.GetValue<string>()), StringComparer.Ordinal);
+        var summary = JsonNode.Parse((await rig.ItemRuns(started.RunId, "rank"))[0].Output!)!["result"]!["summary"]!.GetValue<string>();   // why: rank runs once
+        Assert.Contains("No turns from codex, cursor, antigravity.", summary, StringComparison.Ordinal);
     }
 
     private static async Task<JsonNode?> Coverage(GraphRig rig, WorkflowRunId runId) =>
