@@ -230,6 +230,95 @@ run_case "outbox-flush: outbox unreadable" outbox-flush.sh '{"session_id":"s1","
 run_case "outbox-flush: unparsable stdin" outbox-flush.sh "$SECRET" "outbox-flush input-unparsable"
 run_case "outbox-flush: empty stdin" outbox-flush.sh "" "outbox-flush empty-input"
 
+# --- jq missing (#5297) ---
+# Not a run_case: the baseline copies print "jq: command not found" on stderr, which is the bug. Each hook lets the call through,
+# prints nothing on stderr and logs one jq-missing row. The PreToolUse hooks still answer allow on stdout.
+NO_JQ="$(path_without jq)"
+no_jq() { # <hook> <stdin> <expected stdout> [expected log, default one jq-missing row]   Env: LOCKS (default 1)
+  local cur st t got want="${4-$1 jq-missing}" name="$1: jq missing"
+  [ "${LOCKS:-1}" = 1 ] || name="$name, locks.sh missing too"
+  cur="$(stage_current "${LOCKS:-1}")"; st="$(mktemp -d)"; t="$(mktemp -d)"
+  printf '%s' "$2" > "$t/in"
+  bounded "$t/1" "$t/in" env AW_STATE_DIR="$st" PATH="$FAKE_BIN:$NO_JQ" bash "$cur/$1.sh"
+  got="rc=$(cat "$t/1.r") out=$(cat "$t/1.o") err=$(cat "$t/1.e") log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null | paste -sd';' -)"
+  if [ "$got" = "rc=0 out=$3 err= log=$want" ]; then echo "PASS: $name"; else
+    echo "FAIL: $name — expected exit 0, stdout '$3', empty stderr and the log '$want'"; echo "  got: $got"; fail=1
+  fi
+}
+ALLOW='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}'
+no_jq done-gate "{\"session_id\":\"s1\",\"transcript_path\":\"$CLAIM\"}" ""
+no_jq outbox-flush '{"session_id":"s1","teammate_name":"t"}' ""
+no_jq send-gate "$SEND" "$ALLOW"
+no_jq scope-gate "$AGENT" "$ALLOW"
+no_jq external-write-guard '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"gh pr merge 1"}}' "$ALLOW"
+# #5356: these two have no logger, so they log nothing.
+no_jq done-gate-annotate '{"tool_use_id":"tu1","tool_response":{"result":"done"}}' "" ""
+no_jq subagent-start-map '{"agent_id":"a1","agent_type":"builder","session_id":"s1","prompt_id":"p1"}' "" ""
+# Without locks.sh send-gate answers before its own jq check, with the same allow and warning as on a box that has jq.
+LOCKS=0 no_jq send-gate "$SEND" "${ALLOW%\}},\"systemMessage\":\"send-gate: locks.sh missing, wake gating disabled\"}" "send-gate locks-lib-missing"
+
+# --- A host that starts the hook with TERM ignored (#5356) ---
+# The watchdog and its sleep inherit the ignored TERM, so only a KILL ends them. The stub sleep records its own pid and its parent's
+# (the watchdog) when it gets the 60 s budget; the stub jq waits for that record, so the watchdog is up before the hook ends it.
+# Both must be gone within 1 s of the hook's end: a watchdog that is gone can't write its `timeout` row later.
+WD_BIN="$(mktemp -d)"
+printf '#!/usr/bin/env bash\n[ "$1" != 60.000 ] || echo "$$ $PPID" > "$WD_PIDS"\nexec "%s" "$@"\n' "$(type -P sleep)" > "$WD_BIN/sleep"
+printf '#!/usr/bin/env bash\nfor _ in {1..100}; do [ ! -s "$WD_PIDS" ] || break; sleep 0.05; done\nexec "%s" "$@"\n' "$(type -P jq)" > "$WD_BIN/jq"
+chmod +x "$WD_BIN/sleep" "$WD_BIN/jq"
+term_ignored() { # <hook> <budget variable> <stdin>
+  local cur st t got sl="" wd="" left=none i
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; t="$(mktemp -d)"
+  printf '%s' "$3" > "$t/in"
+  ( trap '' TERM; bounded "$t/1" "$t/in" env AW_STATE_DIR="$st" WD_PIDS="$t/pids" "$2=60000" PATH="$WD_BIN:$FAKE_BIN:$BASE_PATH" bash "$cur/$1.sh" )
+  read -r sl wd < "$t/pids" 2> /dev/null
+  if [ -z "$sl" ] || [ -z "$wd" ]; then left="not started"; else
+    for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$wd" 2> /dev/null || kill -0 "$sl" 2> /dev/null || break; sleep 0.1; done
+    if kill -0 "$wd" 2> /dev/null; then left="watchdog"; kill -9 "$wd"; fi
+    if kill -0 "$sl" 2> /dev/null; then left="$left+sleep"; kill -9 "$sl"; fi
+  fi
+  got="rc=$(cat "$t/1.r") out=$(cat "$t/1.o") err=$(cat "$t/1.e") left=$left log=$(cat "$st/logs/failopen.log" 2> /dev/null)"
+  if [ "$got" = "rc=0 out= err= left=none log=" ]; then echo "PASS: $1: TERM ignored by the host, the watchdog ends with the hook"; else
+    echo "FAIL: $1: TERM ignored by the host — expected exit 0, no output, no process left and no log row"; echo "  got: $got"; fail=1
+  fi
+}
+term_ignored done-gate AW_DONE_GATE_BUDGET_MS '{"session_id":"s1"}'
+term_ignored prompt-sort AW_PROMPT_SORT_BUDGET_MS '{"session_id":"s1","prompt":"hi"}'
+term_ignored sindri-tasks AW_SINDRI_TASKS_BUDGET_MS '{"session_id":"s1"}'
+
+# A TERM while the hook ends its watchdog (#5356): bash runs the trap once `pkill` returns, when the watchdog is stopped and not yet
+# killed. A stopped process doesn't act on TERM, so the trap must KILL it, or it stays for good. The stub pkill makes that gap 0.5 s.
+# The hook runs in its own session: in a group of this session, the kernel would end the stopped process itself (HUP and CONT to a
+# group that loses its last parent here) and hide the leak.
+WD_SLOW="$(mktemp -d)"
+printf '#!/usr/bin/env bash\n: > "$WD_PIDS.pkill"\nsleep 0.5\nexec "%s" "$@"\n' "$(type -P pkill)" > "$WD_SLOW/pkill"; chmod +x "$WD_SLOW/pkill"
+term_in_gap() { # <hook> <budget variable> <stdin> <group|pid> <expected log>
+  local cur st t p got sl="" wd="" left=none gap=no i=0
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; t="$(mktemp -d)"
+  printf '%s' "$3" > "$t/in"
+  perl -MPOSIX=setsid -e 'setsid(); exec @ARGV' env AW_STATE_DIR="$st" WD_PIDS="$t/pids" "$2=60000" PATH="$WD_SLOW:$WD_BIN:$FAKE_BIN:$BASE_PATH" bash "$cur/$1.sh" < "$t/in" > "$t/o" 2> "$t/e" &
+  p=$!
+  while [ ! -e "$t/pids.pkill" ] && [ "$i" -lt 400 ] && kill -0 "$p" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
+  [ ! -e "$t/pids.pkill" ] || gap=yes
+  if [ "$4" = group ]; then kill -TERM -- "-$p" 2> /dev/null; else kill -TERM "$p" 2> /dev/null; fi
+  i=0; while kill -0 "$p" 2> /dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -9 "$p" 2> /dev/null; wait "$p" 2> /dev/null; got="rc=$?"
+  read -r sl wd < "$t/pids" 2> /dev/null
+  if [ -z "$wd" ]; then left="not started"; else
+    for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$wd" 2> /dev/null || kill -0 "$sl" 2> /dev/null || break; sleep 0.1; done
+    if kill -0 "$wd" 2> /dev/null; then left="watchdog"; kill -9 "$wd"; fi
+    if kill -0 "$sl" 2> /dev/null; then left="$left+sleep"; kill -9 "$sl"; fi
+  fi
+  got="$got gap=$gap out=$(cat "$t/o") err=$(cat "$t/e") left=$left log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null)"
+  if [ "$got" = "rc=0 gap=yes out= err= left=none log=$5" ]; then echo "PASS: $1: TERM to the $4 while it ends its watchdog leaves no process"; else
+    echo "FAIL: $1: TERM to the $4 while it ends its watchdog — expected exit 0, no output, no process left and the log '$5'"; echo "  got: $got"; fail=1
+  fi
+}
+for to in group pid; do
+  term_in_gap done-gate AW_DONE_GATE_BUDGET_MS '{"session_id":"s1"}' "$to" "done-gate host-term"
+  term_in_gap prompt-sort AW_PROMPT_SORT_BUDGET_MS '{"session_id":"s1","prompt":"hi"}' "$to" ""
+  term_in_gap sindri-tasks AW_SINDRI_TASKS_BUDGET_MS '{"session_id":"s1"}' "$to" ""
+done
+
 # --- meta-stop-gate.sh (Stop) and meta-outbox.sh (PostToolUse SendMessage), against a stub aw-meta ---
 printf '#!/usr/bin/env bash\ncat > /dev/null\nexit "${META_MODE:-0}"\n' > "$FAKE_BIN/aw-meta"
 chmod +x "$FAKE_BIN/aw-meta"
@@ -367,45 +456,99 @@ INJECT=': "${AW_NOPE_UNSET:?}"' WANT_RC=1 run_case "scope-gate: unbound abort ke
 # send TERM to a hook running in its own group, with every foreground command slow (stub jq and judge, 4 s).
 # The first rows measure the four trap/target combinations on a plain script and pin the finding.
 GROUP_BIN="$(mktemp -d)"; REAL_JQ="$(PATH="$BASE_PATH" command -v jq)"
-printf '#!/usr/bin/env bash\nsleep 4\nexec "%s" "$@"\n' "$REAL_JQ" > "$GROUP_BIN/jq"
-printf '#!/usr/bin/env bash\ncat > /dev/null\nsleep 4\necho "{\\"decision\\":\\"send\\"}"\n' > "$GROUP_BIN/judge"
+printf '#!/usr/bin/env bash\n: > "$TERM_MARK"\nsleep 4\nexec "%s" "$@"\n' "$REAL_JQ" > "$GROUP_BIN/jq"
+printf '#!/usr/bin/env bash\n: > "$TERM_MARK"\ncat > /dev/null\nsleep 4\necho "{\\"decision\\":\\"send\\"}"\n' > "$GROUP_BIN/judge"
 chmod +x "$GROUP_BIN/jq" "$GROUP_BIN/judge"
-# term_run <script> <stdin text> <group|pid> — runs <script> in its own process group, sends TERM at 0.5 s to the
-# group or to the bash pid only, and sets T_MS, T_RC, T_OUT (stdout bytes) and T_ROWS (host-term rows logged).
+# term_run <script> <stdin text> <group|pid> — runs <script> in its own process group and sends TERM to the group or to
+# the bash pid only, 0.5 s after the start and not before a slow command runs (the stub writes $TERM_MARK, waited for up
+# to 10 s: on a loaded box 0.5 s can end before the hook has set its trap). Sets T_MS (TERM to exit, so a slow start
+# isn't counted), T_ALL (start to exit), T_RC, T_OUT (stdout bytes) and T_ROWS (host-term rows logged).
+now_ms() { perl -MTime::HiRes=time -e 'printf "%d", time*1000'; }
 term_run() {
-  local in st of p t0 t1 i=0; in="$(mktemp)"; printf '%s' "$2" > "$in"; st="$(mktemp -d)"; of="$(mktemp)"
-  t0="$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')"
-  perl -e 'setpgrp(0,0); exec @ARGV' env PATH="$GROUP_BIN:$BASE_PATH" AW_STATE_DIR="$st" LOGF="$st/m.log" bash "$1" < "$in" > "$of" 2>/dev/null &
+  local in st of p t0 t1 t2 i=0; in="$(mktemp)"; printf '%s' "$2" > "$in"; st="$(mktemp -d)"; of="$(mktemp)"
+  t0="$(now_ms)"
+  perl -e 'setpgrp(0,0); exec @ARGV' env PATH="$GROUP_BIN:$BASE_PATH" AW_STATE_DIR="$st" LOGF="$st/m.log" TERM_MARK="$st/mark" bash "$1" < "$in" > "$of" 2>/dev/null &
   p=$!
   sleep 0.5
+  while [ ! -e "$st/mark" ] && [ "$i" -lt 200 ] && kill -0 "$p" 2>/dev/null; do sleep 0.05; i=$((i + 1)); done
+  i=0; t1="$(now_ms)"
   if [ "$3" = group ]; then kill -TERM -- "-$p" 2>/dev/null; else kill -TERM "$p" 2>/dev/null; fi
   while kill -0 "$p" 2>/dev/null; do
     [ "$i" -ge 200 ] && { kill -9 -- "-$p" 2>/dev/null; break; }
     sleep 0.05; i=$((i + 1))
   done
   { wait "$p"; } 2>/dev/null; T_RC=$?
-  t1="$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')"
-  T_MS=$((t1 - t0)); T_OUT="$(wc -c < "$of" | tr -d ' ')"
+  t2="$(now_ms)"
+  T_MS=$((t2 - t1)); T_ALL=$((t2 - t0)); T_OUT="$(wc -c < "$of" | tr -d ' ')"
   T_ROWS="$(cat "$st/logs/failopen.log" "$st/m.log" 2>/dev/null | grep -c 'host-term\|^row$')"
+}
+# term_pair <trapped script> <script with no trap> <stdin text> <exit code> — TERM to the group of each. Returns 0 when
+# the trapped script has that exit code, no stdout and one host-term row, its baseline exits 143, and it ends at most
+# 300 ms after the baseline does. One late scheduling slice on a loaded box can add more than 300 ms to one sample
+# (#5371), so a miss on time alone measures BOTH again, up to TERM_TRIES times. A hook that really waits misses each
+# time. A wrong exit code, stdout or row count returns 1 at once. Sets P_TRIES, P_WHY (result|time) and P_SEEN.
+TERM_RUN=term_run; TERM_TRIES=3
+term_pair() {
+  local ms rc out rows
+  P_TRIES=0; P_WHY=""; P_SEEN=""
+  while [ "$P_TRIES" -lt "$TERM_TRIES" ]; do
+    P_TRIES=$((P_TRIES + 1))
+    "$TERM_RUN" "$1" "$3" group; ms=$T_MS; rc=$T_RC; out=$T_OUT; rows=$T_ROWS
+    "$TERM_RUN" "$2" "$3" group
+    P_SEEN="${P_SEEN:+$P_SEEN; }$ms ms vs $T_MS ms, rc=$rc out=$out rows=$rows, baseline rc=$T_RC"
+    if [ "$rc" != "$4" ] || [ "$out" != 0 ] || [ "$rows" != 1 ] || [ "$T_RC" != 143 ]; then P_WHY=result; return 1; fi
+    if [ "$ms" -le $((T_MS + 300)) ]; then P_WHY=""; return 0; fi
+    P_WHY="time"
+  done
+  return 1
 }
 MEAS="$(mktemp -d)"
 printf '#!/usr/bin/env bash\nout="$(judge < /dev/null)"\necho "$out"\n' > "$MEAS/notrap.sh"
 printf '#!/usr/bin/env bash\ntrap '"'"'echo row >> "$LOGF"; trap - TERM; kill -TERM $$'"'"' TERM\nout="$(judge < /dev/null)"\necho "$out"\n' > "$MEAS/trap.sh"
-term_run "$MEAS/notrap.sh" "" group; A_MS=$T_MS; A_RC=$T_RC
-term_run "$MEAS/trap.sh" "" group; B_MS=$T_MS; B_RC=$T_RC; B_ROWS=$T_ROWS; B_OUT=$T_OUT
-term_run "$MEAS/trap.sh" "" pid; C_MS=$T_MS; C_ROWS=$T_ROWS
-term_run "$MEAS/notrap.sh" "" pid; D_MS=$T_MS
-echo "MEASURED (ms): a no-trap/group ${A_MS}, b trap/group ${B_MS}, c trap/pid ${C_MS}, d no-trap/pid ${D_MS}"
-if [ "$B_MS" -le $((A_MS + 300)) ] && [ "$B_RC" = "$A_RC" ] && [ "$B_RC" = 143 ] && [ "$B_ROWS" = 1 ] && [ "$B_OUT" = 0 ]; then
-  echo "PASS: a log-and-re-raise TERM trap is as fast as no trap when the group gets TERM (${B_MS} ms vs ${A_MS} ms), one row, exit 143"
+if term_pair "$MEAS/trap.sh" "$MEAS/notrap.sh" "" 143; then
+  echo "PASS: a log-and-re-raise TERM trap is as fast as no trap when the group gets TERM, one row, exit 143 (try $P_TRIES: $P_SEEN)"
 else
-  echo "FAIL: TERM trap under a group TERM — trap ${B_MS} ms rc=$B_RC rows=$B_ROWS out=$B_OUT, no trap ${A_MS} ms rc=$A_RC"; fail=1
+  echo "FAIL: TERM trap under a group TERM — $P_WHY, try $P_TRIES: $P_SEEN"; fail=1
 fi
+# The trapped script must wait for the 4 s command: T_ALL has no upper limit, so load can't fail it. The one with no
+# trap must not: its upper limit gets the same 3 tries.
+term_run "$MEAS/trap.sh" "" pid; C_MS=$T_ALL; C_ROWS=$T_ROWS
+D_TRY=0; D_MS=2000
+while [ "$D_MS" -ge 2000 ] && [ "$D_TRY" -lt 3 ]; do D_TRY=$((D_TRY + 1)); term_run "$MEAS/notrap.sh" "" pid; D_MS=$T_MS; done
 if [ "$C_MS" -ge 3000 ] && [ "$C_ROWS" = 1 ] && [ "$D_MS" -lt 2000 ]; then
   echo "PASS: TERM to the bash pid alone still waits for the foreground command under a trap (${C_MS} ms; no trap ${D_MS} ms)"
 else
-  echo "FAIL: TERM to the pid alone — trap ${C_MS} ms rows=$C_ROWS, no trap ${D_MS} ms"; fail=1
+  echo "FAIL: TERM to the pid alone — trap ${C_MS} ms rows=$C_ROWS, no trap ${D_MS} ms (try $D_TRY)"; fail=1
 fi
+
+# term_pair itself. First a real wait: the foreground command ignores TERM for 2.5 s, so the trap runs late (one try, to
+# keep the suite short). Then canned samples "ms:rc:out:rows", trapped script and baseline in turn.
+printf '#!/usr/bin/env bash\ntrap '"'"'echo row >> "$LOGF"; trap - TERM; kill -TERM $$'"'"' TERM\nout="$(trap "" TERM; : > "$TERM_MARK"; sleep 2.5)"\necho "$out"\n' > "$MEAS/waits.sh"
+TERM_TRIES=1
+if ! term_pair "$MEAS/waits.sh" "$MEAS/notrap.sh" "" 143 && [ "$P_WHY" = time ]; then
+  echo "PASS: term_pair: a trap that waits for its foreground command misses on time ($P_SEEN)"
+else
+  echo "FAIL: term_pair: a trap that waits for its foreground command must miss on time — '$P_WHY': $P_SEEN"; fail=1
+fi
+TERM_TRIES=3
+canned_run() { local s="${SAMPLES%% *}"; SAMPLES="${SAMPLES#* }"; IFS=: read -r T_MS T_RC T_OUT T_ROWS <<< "$s"; }
+# pair_case <name> <want: ok|time|result> <want tries> <samples>
+pair_case() {
+  local got=ok; SAMPLES="$4 "
+  TERM_RUN=canned_run
+  term_pair x y "" 143 || got="$P_WHY"
+  TERM_RUN=term_run
+  if [ "$got $P_TRIES" = "$2 $3" ]; then echo "PASS: term_pair: $1"; else
+    echo "FAIL: term_pair: $1 — want $2 at try $3, got $got at try $P_TRIES: $P_SEEN"; fail=1
+  fi
+}
+B=115:143:0:0
+pair_case "one slow sample, then a normal one, passes" ok 2 "509:143:0:1 $B 139:143:0:1 $B"
+pair_case "a slow sample on every try fails" time 3 "509:143:0:1 $B 509:143:0:1 $B 509:143:0:1 $B 139:143:0:1 $B"
+pair_case "a wrong exit code fails at once" result 1 "139:0:0:1 $B 139:143:0:1 $B"
+pair_case "stdout fails at once" result 1 "139:143:5:1 $B 139:143:0:1 $B"
+pair_case "a missing row fails at once, on a slow sample too" result 1 "509:143:0:0 $B 139:143:0:1 $B"
+pair_case "a wrong exit code on the second try fails there" result 2 "509:143:0:1 $B 139:0:0:1 $B 139:143:0:1 $B"
 
 # The five hooks with a TERM trap: the real hook against the baseline copy (no trap), TERM to the group.
 # done-gate's wrapper (absent from the old baseline copy) already exits 0 on TERM, so it must exit 0 and is not compared on status.
@@ -415,13 +558,11 @@ for pair in "send-gate.sh:$SEND" "scope-gate.sh:$AGENT" \
             "outbox-flush.sh:{\"session_id\":\"s1\"}"; do
   h="${pair%%:*}"; payload="${pair#*:}"
   cur="$(stage_current 1)"; base="$(stage_baseline 1)"
-  term_run "$cur/$h" "$payload" group; c_ms=$T_MS; c_rc=$T_RC; c_out=$T_OUT; c_rows=$T_ROWS
-  term_run "$base/$h" "$payload" group; b_ms=$T_MS; b_rc=$T_RC
   want_rc=143; [ "$h" = done-gate.sh ] && want_rc=0
-  if [ "$c_ms" -le $((b_ms + 300)) ] && [ "$c_rc" = "$want_rc" ] && [ "$c_out" = 0 ] && [ "$c_rows" = 1 ]; then
-    echo "PASS: $h: TERM to the group exits like the baseline (${c_ms} ms vs ${b_ms} ms, rc $c_rc), no stdout, one host-term row"
+  if term_pair "$cur/$h" "$base/$h" "$payload" "$want_rc"; then
+    echo "PASS: $h: TERM to the group ends as fast as the baseline, no stdout, one host-term row (try $P_TRIES: $P_SEEN)"
   else
-    echo "FAIL: $h: TERM to the group — current ${c_ms} ms rc=$c_rc out=$c_out rows=$c_rows; baseline ${b_ms} ms rc=$b_rc"; fail=1
+    echo "FAIL: $h: TERM to the group — $P_WHY, try $P_TRIES: $P_SEEN"; fail=1
   fi
 done
 run_case "block-destructive: deny logs nothing" block-destructive.sh '{"tool_input":{"command":"rm -rf /tmp/x"}}' "-"

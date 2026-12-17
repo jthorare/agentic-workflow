@@ -14,12 +14,18 @@ internal sealed class GitBranchChanges : IBranchChanges
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(baseSha);
         ArgumentNullException.ThrowIfNull(head);
-        var names = await Git(worktree, ["-c", "core.quotepath=false", "diff", "--name-status", "--no-renames", "--no-color", baseSha, head], cancellationToken).ConfigureAwait(false);
+        var names = await Git(worktree, ["-c", "core.quotepath=false", "diff", "--name-status", "--no-renames", "--no-relative", "--no-color", baseSha, head], cancellationToken).ConfigureAwait(false);
         var patch = await Git(worktree, DiffAddedLines.GitArgs(baseSha, head), cancellationToken).ConfigureAwait(false);
         var log = await Git(worktree, ["-c", "core.quotepath=false", "log", "--reverse", $"--format=%H{FieldSeparator}%P{FieldSeparator}%s", $"{baseSha}..{head}"], cancellationToken).ConfigureAwait(false);
-        return names.IsError || patch.IsError || log.IsError
-            ? (names.IsError ? names.Error : patch.IsError ? patch.Error : log.Error)
-            : new BranchChanges(Files(names.Value), AddedLines(patch.Value), Commits(log.Value));
+        if (names.IsError || patch.IsError || log.IsError)
+        {
+            return names.IsError ? names.Error : patch.IsError ? patch.Error : log.Error;
+        }
+
+        var added = DiffAddedLines.Parse(patch.Value, WorkflowErrors.EffectFailed);
+        return added.IsError
+            ? added.Error
+            : new BranchChanges(Files(names.Value), [.. added.Value.Select(static l => new AddedLine(l.Path, l.Line, l.Text))], Commits(log.Value));
     }
 
     private static async ValueTask<Result<string>> Git(string worktree, string[] args, CancellationToken cancellationToken)
@@ -34,10 +40,6 @@ internal sealed class GitBranchChanges : IBranchChanges
             .Where(static f => f.Length == 2)
             .Select(static f => new ChangedFile(f[1], f[0][0] switch { 'A' => ChangeKind.Added, 'D' => ChangeKind.Deleted, _ => ChangeKind.Modified }))
             .OrderBy(static f => f.Path, StringComparer.Ordinal)];
-
-    // The '+' lines of the zero-context patch, read by the one hunk-counting parser the scrub and the PR secret gate use.
-    private static List<AddedLine> AddedLines(string patch) =>
-        [.. DiffAddedLines.Parse(patch).Select(static l => new AddedLine(l.Path, l.Line, l.Text))];
 
     private static List<ChangedCommit> Commits(string log) =>
         [.. log.Split('\n', StringSplitOptions.RemoveEmptyEntries)
