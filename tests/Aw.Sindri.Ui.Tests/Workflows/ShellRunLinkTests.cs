@@ -154,6 +154,24 @@ public sealed class ShellRunLinkTests
     }, Token);
 
     [Fact]
+    public Task A_link_followed_on_another_workflows_run_that_did_not_start_opens_the_linked_run() => UiThread.Run(async () =>
+    {
+        const string other = "other-flow@1:5";
+        var shell = await Shell();
+        shell.GoTo(PageId.Workflows);
+        await Until(() => !shell.Workflows.IsReading);
+        await shell.Workflows.OpenWorkflow("other-flow", Token);
+        shell.Workflows.Run.ExpectStarting(other);
+        await shell.Workflows.OpenRun(other, Token);
+        shell.Workflows.Run.MarkDidNotStart(other);
+        Assert.True(shell.Workflows.Run.DidNotStart);
+
+        shell.Navigate(Link(RunId));
+
+        await Landed(shell, RunId);
+    }, Token);
+
+    [Fact]
     public Task A_link_followed_before_Sindri_answers_opens_the_run_once_it_does() => UiThread.Run(async () =>
     {
         var shell = await Restored();

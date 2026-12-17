@@ -1,15 +1,8 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Core.NeedsYou;
-using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.MarkWorkflowRunSeen;
 
@@ -19,13 +12,10 @@ namespace Aw.Sindri.Features.MarkWorkflowRunSeen;
 /// and answers ok; an unknown run is SND-GRAPH-101.
 /// </summary>
 /// <param name="runs">The run store.</param>
-/// <param name="views">Reads the run's notes on Needs you.</param>
 /// <param name="callers">The current caller.</param>
 /// <param name="clock">The clock the mark's time comes from.</param>
-/// <param name="ledger">Appends 'workflow.notes.cleared'.</param>
-/// <param name="held">The lease this process holds.</param>
-/// <param name="events">Builds the entry.</param>
-internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, IViewReader views, ICallerContextAccessor callers, TimeProvider clock, ILedgerStore ledger, HeldLease held, EventFactory events) : IService<MarkWorkflowRunSeenRequest, MarkWorkflowRunSeenResponse>
+/// <param name="notes">Clears the run's notes.</param>
+internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, ICallerContextAccessor callers, TimeProvider clock, WorkflowRunNotes notes) : IService<MarkWorkflowRunSeenRequest, MarkWorkflowRunSeenResponse>
 {
     public async ValueTask<Result<MarkWorkflowRunSeenResponse>> Handle(MarkWorkflowRunSeenRequest request, CancellationToken cancellationToken)
     {
@@ -48,7 +38,7 @@ internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, IViewRe
             return marked.Error;
         }
 
-        var cleared = await ClearNotes(request.Run, caller.Actor, cancellationToken).ConfigureAwait(false);
+        var cleared = await notes.Clear(request.Run, caller.Actor, cancellationToken).ConfigureAwait(false);
         return cleared.IsError ? cleared.Error : new MarkWorkflowRunSeenResponse(request.Run, marked.Value || cleared.Value);
     }
 
@@ -62,32 +52,5 @@ internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, IViewRe
 
         var marked = await runs.MarkSeen(run.Id, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         return marked.IsError ? marked.Error : true;
-    }
-
-    /// <summary>Records that the owner saw the run's notes, up to the newest one on Needs you: true when there was one. A run with no note records nothing.</summary>
-    private async ValueTask<Result<bool>> ClearNotes(WorkflowRunId run, string by, CancellationToken cancellationToken)
-    {
-        var notes = await views.Where<NeedsYouRowRecord>(ViewNames.NeedsYou, ViewColumn.Kind, "workflow-notify", cancellationToken).ConfigureAwait(false);
-        if (notes.IsError)
-        {
-            return notes.Error;
-        }
-
-        var route = NeedsYouRoutes.WorkflowRun(run);
-        var newest = notes.Value.Where(r => string.Equals(r.Row.Open.Route, route, StringComparison.Ordinal)).Select(static r => r.Sequence).DefaultIfEmpty(0).Max();
-        if (newest == 0)
-        {
-            return false;
-        }
-
-        if (held.Current is not { } grant)
-        {
-            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
-        }
-
-        // why: the key names the newest note, so a second press before the view catches up records nothing, and a note posted later can still be cleared
-        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotesCleared}:{run.Value}:{newest}");
-        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotesCleared, new WorkflowNotesClearedPayload(run, newest, by), key), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : true;
     }
 }

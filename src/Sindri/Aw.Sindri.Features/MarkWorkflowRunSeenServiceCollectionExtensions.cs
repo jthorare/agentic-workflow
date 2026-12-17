@@ -14,6 +14,6 @@ internal static class MarkWorkflowRunSeenServiceCollectionExtensions
     internal static IServiceCollection AddMarkWorkflowRunSeen(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<MarkWorkflowRunSeenRequest>, AcceptAllValidator<MarkWorkflowRunSeenRequest>>().AddCommand<MarkWorkflowRunSeenRequest, MarkWorkflowRunSeenResponse, MarkWorkflowRunSeenService>();
+        return services.AddScoped<WorkflowRunNotes>().AddScoped<IValidator<MarkWorkflowRunSeenRequest>, AcceptAllValidator<MarkWorkflowRunSeenRequest>>().AddCommand<MarkWorkflowRunSeenRequest, MarkWorkflowRunSeenResponse, MarkWorkflowRunSeenService>();
     }
 }

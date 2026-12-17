@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.MarkWorkflowRunSeen;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
@@ -21,20 +22,25 @@ public sealed class MarkWorkflowRunSeenServiceTests
     private static readonly WorkflowId _id = WorkflowId.From("WF-00000000000000000000000000000001");
     private static readonly WorkflowSlug _slug = WorkflowSlug.From("nightly");
 
+    private static readonly ViewsStatus _caughtUp = new(1000, 1000, ProjectedAt: null, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null);   // ahead of every event these tests append
+
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly InMemoryWorkflowRunStore _runs;
     private readonly SliceHarness _h = new();
     private readonly ViewsHarness _v = new();
+    private readonly ProjectorProgress _progress;
     private long _sequence;
 
     public MarkWorkflowRunSeenServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_clock);
+        _progress = new ProjectorProgress(_clock);
+        _progress.Publish(_caughtUp);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private MarkWorkflowRunSeenService As(CallerContext caller) => new(_runs, _v.Views, new FixedCallerContextAccessor(caller), _clock, _h.Store, _h.Held, _h.Events);
+    private MarkWorkflowRunSeenService As(CallerContext caller) => new(_runs, new FixedCallerContextAccessor(caller), _clock, new WorkflowRunNotes(_v.Views, _progress, _h.Store, _h.Held, _h.Events));
 
     private async Task<long> Note(WorkflowRunId run, string node = "notify")
     {
@@ -132,6 +138,32 @@ public sealed class MarkWorkflowRunSeenServiceTests
 
         Assert.False(result.Value.Marked);
         Assert.Empty(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task Marking_during_a_views_rebuild_says_so_instead_of_nothing_to_mark()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(1, WorkflowRunStatus.Succeeded);   // its note is not replayed into the view yet
+        _progress.Publish(_caughtUp with { Cursor = 0, Rebuilding = true });
+
+        var result = await As(A.Caller().Human().Build()).Handle(new MarkWorkflowRunSeenRequest(run), Token);
+
+        Assert.Equal(SindriErrors.ViewsRebuilding.Code, result.Error.Code);
+        Assert.Empty(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task A_stalled_view_refuses_the_notes_and_still_marks_the_failed_run()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(1, WorkflowRunStatus.Failed);
+        _progress.Publish(_caughtUp with { Cursor = 3, Stalled = true, StalledAt = 4, StalledType = "item.created" });
+
+        var result = await As(A.Caller().Human().Build()).Handle(new MarkWorkflowRunSeenRequest(run), Token);
+
+        Assert.Equal(SindriErrors.ViewsStalled.Code, result.Error.Code);
+        _ = Assert.NotNull((await _runs.Get(run, Token)).Value.SeenAt);
     }
 
     [Fact]
