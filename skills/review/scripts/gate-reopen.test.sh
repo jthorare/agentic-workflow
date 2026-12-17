@@ -325,6 +325,23 @@ shut fixed "$TWO" "$A@9 $A-2@40"
 same "two closed, both edited: raised on 40 it gets the id closed on 40" "$(raise "$P" "$TWO" 40)" "$A-2"
 same "two closed, both edited: each gets its own id" "$(raise "$P" "$TWO" 9 40)" "$A $A-2"
 same "two closed, both edited, new on 80: 80 gets neither" "$(raise "$P" "$TWO" 9 40 80)" "$A $A-2 $A-5"
+# An open entry of the same gate and slug in the lines that replaced the closed one: the finding can be the open one, still live (#5412).
+also_open() { # ID, line, lens id: one more entry in $P, not addressed
+  jq --arg i "$1" --argjson l "$2" --arg s "$3" '.reviewers[0].issues += [{id: $i, lens_id: $s, gate: "performance", path: "src/db.js", addressed: false, line: $l}]' "$P" > "$P.one"; mv "$P.one" "$P"
+}
+PAIR="$(put pair '{ print ($0 == "line 9" || $0 == "line 10" ? $0 " fixed" : $0) }')"
+on_pair() { ids "$P" "$PAIR" src/db.js performance no-baseline "$@"; }
+for at in 9 10; do
+  shut fixed "$PAIR" "$A@9"; also_open "$A-2" "$at" no-baseline
+  same "closed on 9, open on $at, one commit rewrote both lines: a new id on $at stays live" "$(on_pair "n1@$at")" n1
+  same "closed on 9, open on $at: the closed id goes back when the open one has its own finding" "$(on_pair n1@9 "$A-2@10")" "$A $A-2"
+done
+shut fixed "$PAIR" "$A@9 $A-3@9"; also_open "$A-2" 10 no-baseline
+same "two closed and one open in the rewritten lines: a new id stays live" "$(on_pair n1@9)" n1
+shut fixed "$PAIR" "$A@9"; also_open "$A-2" 40 no-baseline
+same "an open entry outside the rewritten lines changes nothing" "$(on_pair n1@9)" "$A"
+shut fixed "$PAIR" "$A@9"; also_open "$A-2" 10 slower-than-baseline
+same "an open entry of another slug changes nothing" "$(on_pair n1@9)" "$A"
 BIG="$(put big '$0 == "line 9" { for (i = 1; i <= 6; i++) print "batch " i; next } { print }')"
 shut fixed "$BIG" "$A@9"
 same "two findings in the lines that replaced one closed line: can't tell, both stay live" "$(raise "$P" "$BIG" 9 14)" "$A-2 $A-3"
