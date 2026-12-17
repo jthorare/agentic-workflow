@@ -57,6 +57,8 @@ public static class EventCatalog
         new(EventTypes.ProjectDetached, Public: true, typeof(ProjectDetached), "project.detached:<projectId>:v<version>") { Invalidates = [ApiViews.Projects] },
         new(EventTypes.ProjectHidden, Public: true, typeof(ProjectHidden), "project.hidden:<linear>:v<version>") { Invalidates = [ApiViews.Projects] },
         new(EventTypes.ProjectLedNoted, Public: true, typeof(ProjectLedNoted), "project.led.noted:<linear>:v<version>") { Invalidates = [ApiViews.Projects] },
+        new(EventTypes.DigestDelivered, Public: false, PublicPayload: null, "digest:<due time, UTC>"),   // issue 5255: private until the app has a digest page to refresh; one key for both, so a due time ends once
+        new(EventTypes.DigestMarked, Public: false, PublicPayload: null, "digest:<due time, UTC>"),
         new(EventTypes.MessagesSynced, Public: false, PublicPayload: null, "messages.synced:<epoch>:<slot>"),   // messages spec §5.3 (M1e writes it): counts only; private until a page reads it
         new(EventTypes.LinearIssueCreated, Public: false, PublicPayload: null, "linear.issue.created:<clientId>"),
         new(EventTypes.LinearCommentPosted, Public: false, PublicPayload: null, "linear.comment.posted:<clientId>"),
