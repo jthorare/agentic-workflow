@@ -86,13 +86,6 @@ internal sealed class SqliteWorkflowStore(LedgerDatabase database, TimeProvider 
             (session, token) => RecipeSessions.List(session, new SqlStatement(includeArchived ? WorkflowSql.ListAll : WorkflowSql.ListLive), WorkflowRecordMapper.Instance, token), cancellationToken);
 
     public ValueTask<Result<WorkflowRecord>> Activate(WorkflowId id, int revision, CancellationToken cancellationToken) =>
-        Pin(id, revision, firstOnly: false, cancellationToken);
-
-    /// <inheritdoc/>
-    public ValueTask<Result<WorkflowRecord>> ActivateFirst(WorkflowId id, int revision, CancellationToken cancellationToken) =>
-        Pin(id, revision, firstOnly: true, cancellationToken);
-
-    private ValueTask<Result<WorkflowRecord>> Pin(WorkflowId id, int revision, bool firstOnly, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<WorkflowRecord>> (session, token) =>
         {
             var exists = await FindRevision(session, id, revision, token).ConfigureAwait(false);
@@ -105,11 +98,6 @@ internal sealed class SqliteWorkflowStore(LedgerDatabase database, TimeProvider 
             if (record.IsError || record.Value.ArchivedAt is not null)
             {
                 return record.IsError ? record.Error : SindriErrors.GraphArchived.With($"'{id.Value}' is archived; create a new workflow from its spec under another slug (an archived slug stays reserved) to run it again");
-            }
-
-            if (firstOnly && !record.Value.CanActivateFirst(revision))
-            {
-                return SindriErrors.AuthRefused.With("The workflow was already activated or edited");
             }
 
             var pinned = await RecipeSessions.Execute(session, new SqlStatement(WorkflowSql.Pin, c => c.Bind("$id", id.Value).Bind("$revision", revision)), token).ConfigureAwait(false);

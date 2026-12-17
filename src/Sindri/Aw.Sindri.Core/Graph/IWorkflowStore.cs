@@ -53,13 +53,6 @@ public interface IWorkflowStore
     /// <returns>The record after the change, SND-GRAPH-008 or SND-GRAPH-011.</returns>
     public ValueTask<Result<WorkflowRecord>> Activate(WorkflowId id, int revision, CancellationToken cancellationToken);
 
-    /// <summary>Pin only the newest revision of a never-activated workflow. Check both conditions inside the write transaction.</summary>
-    /// <param name="id">The workflow.</param>
-    /// <param name="revision">The authorized revision.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>The pinned record, or SND-AUTH-002 if an edit or activation won the race.</returns>
-    public ValueTask<Result<WorkflowRecord>> ActivateFirst(WorkflowId id, int revision, CancellationToken cancellationToken);
-
     /// <summary>Turns a workflow off: no revision is active, so no trigger runs it. Pausing a workflow that is already off changes nothing.</summary>
     /// <param name="id">The workflow.</param>
     /// <param name="cancellationToken">Cancels the write.</param>

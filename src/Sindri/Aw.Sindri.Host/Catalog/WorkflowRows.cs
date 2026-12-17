@@ -12,7 +12,7 @@ using Aw.Sindri.Features.ValidateWorkflow;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The workflow write commands (issue 2258, PR 8b): create, edit by ops, replace, validate, activate, pause and archive. Desk class, and an agent session may run every one but pause (activation requires an exact owner grant in the service); the run and cancel rows are <see cref="WorkflowRunRows"/>.</summary>
+/// <summary>The workflow write commands (issue 2258, PR 8b): create, edit by ops, replace, validate, activate, pause and archive. Desk class, and an agent session may run every one but pause (owner only, SND-AUTH-002); the run and cancel rows are <see cref="WorkflowRunRows"/>.</summary>
 internal static class WorkflowRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Ids;
@@ -10,7 +9,6 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.PauseWorkflow;
 using Aw.Sindri.Host;
@@ -22,7 +20,7 @@ using HostWorkflowTools = Aw.Sindri.Host.Mcp.WorkflowTools;
 
 namespace Aw.Sindri.Tests.ActivateWorkflow;
 
-/// <summary>Activate and Pause are the owner's (workflows page spec §8): a session is refused with SND-AUTH-002 in the service and in the MCP tools, and nothing changes; the owner still activates and pauses.</summary>
+/// <summary>Sessions can activate workflows through the service and MCP. Only the owner can pause them.</summary>
 [Lane(TestLane.Unit)]
 public sealed class SessionRefusalTests : IDisposable
 {
@@ -41,7 +39,7 @@ public sealed class SessionRefusalTests : IDisposable
     private IDisposable EnterHuman() =>
         _rig.Harness.Callers.Enter(new CallerContext(CallerClass.Human, Terminal: true, "human:cli", _rig.Harness.Ids.New<CommandId>(), _rig.Harness.Ids.New<CorrelationId>(), Repo: null));
 
-    private ActivateWorkflowService Activate() => new(_rig.Workflows, _rig.Checker, _rig.Log, _rig.Harness.Callers, profiles: _rig.Harness.Profiles);
+    private ActivateWorkflowService Activate() => new(_rig.Workflows, _rig.Checker, _rig.Log, _rig.Harness.Callers);
 
     private PauseWorkflowService Pause() => new(_rig.Workflows, _rig.Log, _rig.Harness.Callers);
 
@@ -55,67 +53,21 @@ public sealed class SessionRefusalTests : IDisposable
     private static ValueTask<CallToolResult> Call(IServiceProvider services, string tool) =>
         HostWorkflowTools.Call(tool, services, new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["slug"] = JsonSerializer.SerializeToElement(Slug.Value) }, Token);
 
-    private async Task Grant(string slug = "drift-check", int revision = 1, string suffix = "")
-    {
-        var hash = (await _rig.Workflows.GetRevision(Id, 1, Token)).Value.SpecHash;
-        var loaded = SliceHarness.Profile();
-        var permission = string.Create(CultureInfo.InvariantCulture, $"{slug}@{revision}:{hash}{suffix}");
-        var settings = new WorkflowSettings { SessionActivation = permission };
-        _rig.Harness.Profiles.Live = loaded with { Profile = loaded.Profile with { Workflow = settings } };
-    }
-
     [Fact]
-    public async Task An_exact_live_grant_allows_first_activation_through_MCP_but_cannot_undo_a_pause()
-    {
-        await _rig.Seed();
-        await using var services = Services();
-        using var caller = EnterSession();
-        await Grant();
-        var args = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-        {
-            ["slug"] = JsonSerializer.SerializeToElement(Slug.Value),
-            ["revision"] = JsonSerializer.SerializeToElement(1),
-        };
-
-        var result = await HostWorkflowTools.Call(HostWorkflowTools.Activate, services, args, Token);
-
-        Assert.False(result.IsError);
-        Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
-        _ = (await _rig.Workflows.Pause(Id, Token)).Value;
-        var retry = await HostWorkflowTools.Call(HostWorkflowTools.Activate, services, args, Token);
-        Assert.Equal("SND-AUTH-002", Structured(retry)["code"]!.GetValue<string>());
-        Assert.Null((await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
-        _ = Assert.Single(_rig.Recorded(EventTypes.WorkflowActivated));
-    }
-
-    [Theory]
-    [InlineData("other", 1, "", 1)]
-    [InlineData("drift-check", 2, "", 1)]
-    [InlineData("drift-check", 1, "x", 1)]
-    [InlineData("drift-check", 1, "", null)]
-    public async Task Session_needs_the_exact_slug_revision_and_hash(string slug, int revision, string suffix, int? requested)
-    {
-        await _rig.Seed();
-        await Grant(slug, revision, suffix);
-        using var caller = EnterSession();
-
-        var result = await Activate().Handle(new ActivateWorkflowRequest(Slug, requested, "session:s1"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Null((await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
-    }
-
-    [Fact]
-    public async Task A_session_that_activates_is_refused_and_the_workflow_stays_off()
+    public async Task A_session_can_activate_the_latest_revision_and_resume_after_a_pause()
     {
         await _rig.Seed();
         using var caller = EnterSession();
 
         var result = await Activate().Handle(new ActivateWorkflowRequest(Slug, Revision: null, "session:s1"), Token);
 
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Null((await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
-        Assert.Empty(_rig.Recorded(EventTypes.WorkflowActivated));
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
+        _ = (await _rig.Workflows.Pause(Id, Token)).Value;
+        var resumed = await Activate().Handle(new ActivateWorkflowRequest(Slug, 1, "session:s1"), Token);
+        Assert.True(resumed.IsSuccess);
+        Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
+        Assert.Equal(2, _rig.Recorded(EventTypes.WorkflowActivated).Count);
     }
 
     [Fact]
@@ -147,7 +99,7 @@ public sealed class SessionRefusalTests : IDisposable
     }
 
     [Fact]
-    public async Task workflow_activate_and_workflow_pause_refuse_a_session_with_SND_AUTH_002()
+    public async Task workflow_activate_allows_a_session_but_workflow_pause_still_refuses_it()
     {
         await _rig.Seed();
         await using var services = Services();
@@ -156,7 +108,10 @@ public sealed class SessionRefusalTests : IDisposable
         var activate = await Call(services, HostWorkflowTools.Activate);
         var pause = await Call(services, HostWorkflowTools.Pause);
 
-        Assert.All([activate, pause], static r => Assert.True(r.IsError));
-        Assert.All([activate, pause], static r => Assert.Equal("SND-AUTH-002", Structured(r)["code"]!.GetValue<string>()));
+        Assert.False(activate.IsError);
+        Assert.True(pause.IsError);
+        Assert.Equal("SND-AUTH-002", Structured(pause)["code"]!.GetValue<string>());
+        Assert.Equal(1, (await _rig.Workflows.Get(Id, Token)).Value.ActiveRevision);
+        _ = Assert.Single(_rig.Recorded(EventTypes.WorkflowActivated));
     }
 }

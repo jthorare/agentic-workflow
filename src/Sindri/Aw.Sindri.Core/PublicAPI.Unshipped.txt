@@ -17784,7 +17784,6 @@ Aw.Sindri.Core.Graph.GraphSpec.Version.get -> int
 Aw.Sindri.Core.Graph.GraphSpec.Version.init -> void
 Aw.Sindri.Core.Graph.IWorkflowStore
 Aw.Sindri.Core.Graph.IWorkflowStore.Activate(Aw.Sindri.Core.Graph.Ids.WorkflowId id, int revision, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.WorkflowRecord!>!>
-Aw.Sindri.Core.Graph.IWorkflowStore.ActivateFirst(Aw.Sindri.Core.Graph.Ids.WorkflowId id, int revision, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.WorkflowRecord!>!>
 Aw.Sindri.Core.Graph.IWorkflowStore.Archive(Aw.Sindri.Core.Graph.Ids.WorkflowId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.WorkflowRecord!>!>
 Aw.Sindri.Core.Graph.IWorkflowStore.Create(Aw.Sindri.Core.Graph.Ids.WorkflowId id, Aw.Sindri.Core.Graph.Ids.WorkflowSlug slug, Aw.Sindri.Core.Graph.GraphSpec! spec, string! createdBy, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.WorkflowRevision!>!>
 Aw.Sindri.Core.Graph.IWorkflowStore.Get(Aw.Sindri.Core.Graph.Ids.WorkflowId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.WorkflowRecord!>!>
@@ -23491,8 +23490,6 @@ override Aw.Sindri.Core.Graph.Templates.StockTemplate.ToString() -> string!
 static Aw.Sindri.Core.Graph.Templates.StockTemplate.operator !=(Aw.Sindri.Core.Graph.Templates.StockTemplate? left, Aw.Sindri.Core.Graph.Templates.StockTemplate? right) -> bool
 static Aw.Sindri.Core.Graph.Templates.StockTemplate.operator ==(Aw.Sindri.Core.Graph.Templates.StockTemplate? left, Aw.Sindri.Core.Graph.Templates.StockTemplate? right) -> bool
 static Aw.Sindri.Core.Graph.Templates.StockTemplates.Find(string! key) -> Aw.Sindri.Core.Graph.Templates.StockTemplate?
-Aw.Sindri.Core.Profile.WorkflowSettings.SessionActivation.get -> string?
-Aw.Sindri.Core.Profile.WorkflowSettings.SessionActivation.init -> void
 Aw.Sindri.Core.Profile.WorkflowSettings.Editor.get -> string?
 Aw.Sindri.Core.Profile.WorkflowSettings.Editor.init -> void
 Aw.Sindri.Core.Graph.GraphContinueRule
@@ -26816,4 +26813,3 @@ Aw.Sindri.Core.Reviews.RequiredChecksKnown.NoneNamed = 0 -> Aw.Sindri.Core.Revie
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Decided = 1 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 Aw.Sindri.Core.Reviews.RequiredChecksKnown.Undecided = 2 -> Aw.Sindri.Core.Reviews.RequiredChecksKnown
 static Aw.Sindri.Core.Reviews.ReviewSummary.RequiredOpenFor(Aw.Sindri.Core.Reviews.RequiredChecksKnown known, int open, int? kept) -> int?
-Aw.Sindri.Core.Graph.WorkflowRecord.CanActivateFirst(int revision) -> bool

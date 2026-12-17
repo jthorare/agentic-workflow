@@ -67,10 +67,6 @@ public sealed record WorkflowSettings(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Editor { get; init; }
 
-    /// <summary>Owner permission for a session's first activation, exactly slug@revision:sha256:digest. Unset denies every session.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? SessionActivation { get; init; }
-
     /// <summary>The 'budget:' section (#3805): the token budget of a run whose workflow spec sets none (<see cref="RunBudgetSettings"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RunBudgetSettings? Budget { get; init; }
