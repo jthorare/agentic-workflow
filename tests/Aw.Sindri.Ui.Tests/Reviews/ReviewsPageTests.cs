@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using static Aw.Sindri.Ui.Tests.Reviews.ReviewsFixture;
@@ -163,14 +164,14 @@ public sealed class ReviewsPageTests
     public async Task No_successful_read_means_no_all_clear(string state, string text)
     {
         var list = Golden("empty");
-        var source = list["freshness"]![0]!;
+        var source = Assert.IsType<JsonObject>(list["freshness"]?[0]);
         source["state"] = state;
         source["text"] = text;
         source["at"] = null;
         if (state == "failing")
         {
             list["stale"] = Golden("github-failing")["stale"]?.DeepClone();
-            list["stale"]!["text"] = "PR list was never read. GitHub didn't answer.";
+            Assert.IsType<JsonObject>(list["stale"])["text"] = "PR list was never read. GitHub didn't answer.";
         }
 
         _f.Serve(list);

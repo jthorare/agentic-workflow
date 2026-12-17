@@ -24,12 +24,7 @@ public sealed class ReviewsRefreshLayoutTests : FrameHost
     [InlineData(1000)]
     public Task The_Library_error_and_GitHub_retry_fit_without_overlap(int width) => OnUi(async () =>
     {
-        var list = Golden("empty");
-        var failure = Golden("github-failing");
-        list["stale"] = failure["stale"]?.DeepClone();
-        list["freshness"] = failure["freshness"]?.DeepClone();
-        list["library"] = Golden("library-unreadable")["library"]?.DeepClone();
-        Server.ReviewsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+        Server.ReviewsAnswer = ReviewsRefreshFixture.EmptyCache();
         var (window, shell) = await Connected(width: width, height: 900);
         shell.GoTo(PageId.Reviews);
         await Until(window, () => !shell.Reviews.IsLoading);
@@ -68,17 +63,17 @@ public sealed class ReviewsRefreshLayoutTests : FrameHost
     [InlineData(true, true)]
     public Task Freshness_and_stale_share_one_warning_until_a_failed_Retry_replaces_it(bool populated, bool neverRead) => OnUi(async () =>
     {
-        var list = Golden("github-failing");
+        var list = ReviewsRefreshFixture.Golden("github-failing");
         var warning = neverRead ? "PR list was never read. GitHub didn't answer." : "PR list is from 23:45. GitHub didn't answer.";
-        list["stale"]!["text"] = warning;
+        Assert.IsType<JsonObject>(list["stale"])["text"] = warning;
         if (neverRead)
         {
-            list["freshness"]![0]!["at"] = null;
+            Assert.IsType<JsonObject>(list["freshness"]?[0])["at"] = null;
         }
 
         if (!populated)
         {
-            var empty = Golden("empty");
+            var empty = ReviewsRefreshFixture.Golden("empty");
             list["groups"] = empty["groups"]?.DeepClone();
             list["empty"] = empty["empty"]?.DeepClone();
             list["waitingCount"] = 0;
@@ -128,8 +123,6 @@ public sealed class ReviewsRefreshLayoutTests : FrameHost
         Assert.Equal(transportFailed ? "ReviewsRetry" : "ReviewsStaleRetry", retry.Name);
         return retry;
     }
-
-    private static JsonNode Golden(string scenario) => JsonNode.Parse(GoldenFiles.Api("reviews", scenario))!;   // why: the golden is a JSON document
 
     private static Rect Within(Window window, Control control)
     {

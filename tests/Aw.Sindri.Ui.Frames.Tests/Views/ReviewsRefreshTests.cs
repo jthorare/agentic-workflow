@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Aw.Kernel.Testing;
@@ -19,18 +18,6 @@ public sealed class ReviewsRefreshTests : FrameHost
 {
     private const string AllClear = "Nothing waiting on you and no open PRs of yours.";
 
-    private static JsonNode ListFor(string scenario) => JsonNode.Parse(GoldenFiles.Api("reviews", scenario))!;   // why: the golden is a JSON document
-
-    private static RouteAnswer EmptyCache()
-    {
-        var list = ListFor("empty");
-        var failure = ListFor("github-failing");
-        list["freshness"] = failure["freshness"]?.DeepClone();
-        list["stale"] = failure["stale"]?.DeepClone();
-        list["library"] = ListFor("library-unreadable")["library"]?.DeepClone();
-        return new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
-    }
-
     private async Task<(ShellWindow Window, ReviewsPageViewModel Page)> Show(RouteAnswer answer, int width)
     {
         Server.ReviewsAnswer = answer;
@@ -45,7 +32,7 @@ public sealed class ReviewsRefreshTests : FrameHost
     [InlineData(1000, "some")]
     public Task An_empty_cache_is_unverified_until_Retry_succeeds(int width, string recovery) => OnUi(async () =>
     {
-        var (window, page) = await Show(EmptyCache(), width);
+        var (window, page) = await Show(ReviewsRefreshFixture.EmptyCache(), width);
         Frame(window, "reviews-unverified-" + width.ToString(CultureInfo.InvariantCulture), "ph7-");
 
         Assert.DoesNotContain(AllClear, page.EmptyLines ?? [], StringComparer.Ordinal);
