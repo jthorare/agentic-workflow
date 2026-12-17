@@ -2,7 +2,11 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.MarkWorkflowRunSeen;
 
@@ -11,13 +15,18 @@ namespace Aw.Sindri.Features.MarkWorkflowRunSeen;
 /// A run that did not fail or is a test run is left alone and answers ok; an unknown run is SND-GRAPH-101.
 /// </summary>
 /// <param name="runs">The run store.</param>
+/// <param name="views">Reads the run's notes on Needs you.</param>
 /// <param name="callers">The current caller.</param>
 /// <param name="clock">The clock the mark's time comes from.</param>
-internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, ICallerContextAccessor callers, TimeProvider clock) : IService<MarkWorkflowRunSeenRequest, MarkWorkflowRunSeenResponse>
+/// <param name="ledger">Appends 'workflow.notes.cleared'.</param>
+/// <param name="held">The lease this process holds.</param>
+/// <param name="events">Builds the entry.</param>
+internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, IViewReader views, ICallerContextAccessor callers, TimeProvider clock, ILedgerStore ledger, HeldLease held, EventFactory events) : IService<MarkWorkflowRunSeenRequest, MarkWorkflowRunSeenResponse>
 {
     public async ValueTask<Result<MarkWorkflowRunSeenResponse>> Handle(MarkWorkflowRunSeenRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _ = (views, ledger, held, events);   // red (#5368): the notes are not cleared yet
         if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
         {
             return SindriErrors.AuthRefused.With("Marking a failed run seen is the owner's to do; a session can't (fix: ask the owner to open the run)");

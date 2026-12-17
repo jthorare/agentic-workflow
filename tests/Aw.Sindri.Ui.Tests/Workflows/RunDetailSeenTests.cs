@@ -5,7 +5,7 @@ using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
 
-/// <summary>Opening a failed live run marks it seen once, so its Home row clears (#3753); a read alone sends no write.</summary>
+/// <summary>Opening an ended run marks it seen once, so a failed run leaves Home (#3753) and a run's notes leave Needs you (#5368); a read alone sends no write.</summary>
 [Lane(TestLane.Unit)]
 public sealed class RunDetailSeenTests
 {
@@ -24,11 +24,24 @@ public sealed class RunDetailSeenTests
     }
 
     [Fact]
-    public async Task Opening_a_succeeded_run_sends_no_seen_mark()
+    public async Task Opening_a_succeeded_run_sends_the_seen_mark_once_so_its_notes_clear()
     {
         var run = await _f.OpenedRun(Token);
 
         Assert.Equal("✓ Succeeded", run.ChipGlyph + " " + run.ChipWord);
+        Assert.Equal([RunId], _f.Server.SeenWorkflowRuns, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Opening_a_run_that_is_still_going_sends_no_seen_mark()
+    {
+        var served = Golden("workflow-runs-run", "finished");
+        served["status"] = "running";
+        served["endedAt"] = null;
+        _f.ServeRun(served);
+
+        _ = await _f.OpenedRun(Token);
+
         Assert.Empty(_f.Server.SeenWorkflowRuns);
     }
 
