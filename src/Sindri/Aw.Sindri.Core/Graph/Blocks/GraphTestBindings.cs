@@ -27,6 +27,7 @@ public static class GraphTestBindings
     public static IReadOnlySet<Type> ReadOnly { get; } = new HashSet<Type>
     {
         typeof(TimeProvider),
+        typeof(Views.IViewReader),
         typeof(ICodeRunPort),
         typeof(IGraphResultPort),
         typeof(IForEachLimitSource),
