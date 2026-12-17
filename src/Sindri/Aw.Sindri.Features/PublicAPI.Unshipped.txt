@@ -6401,3 +6401,29 @@ static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator
 static Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse.operator ==(Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? left, Aw.Sindri.Features.GetReviewReadiness.GetReviewReadinessResponse? right) -> bool
 Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions
 static Aw.Sindri.Features.Recheck.RecheckServiceCollectionExtensions.AddSindriRecheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.<Clone>$() -> Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Deconstruct(out string! Link) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Equals(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? other) -> bool
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Link.get -> string!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Link.init -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.RecordReviewReceiptRequest(string! Link) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.<Clone>$() -> Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Deconstruct(out Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt! Receipt, out bool Recorded) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Equals(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? other) -> bool
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Receipt.get -> Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt!
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Receipt.init -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.RecordReviewReceiptResponse(Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt! Receipt, bool Recorded) -> void
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Recorded.get -> bool
+Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Recorded.init -> void
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.GetHashCode() -> int
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.ToString() -> string!
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.GetHashCode() -> int
+override Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.ToString() -> string!
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.operator !=(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? right) -> bool
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest.operator ==(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptRequest? right) -> bool
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.operator !=(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? right) -> bool
+static Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse.operator ==(Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? left, Aw.Sindri.Features.RecordReviewReceipt.RecordReviewReceiptResponse? right) -> bool

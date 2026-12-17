@@ -28298,3 +28298,6 @@ Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.AuthorsVerified.get -> bool
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.AuthorsVerified.init -> void
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.Deconstruct(out long RepoId, out int Number, out string! BaseTip, out string! MergeBase, out string! Head, out string! DiffDigest, out string! ReviewerSession, out string! Digest, out bool AuthorsVerified) -> void
 Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt.ReviewReceipt(long RepoId, int Number, string! BaseTip, string! MergeBase, string! Head, string! DiffDigest, string! ReviewerSession, string! Digest, bool AuthorsVerified = false) -> void
+Aw.Sindri.Core.Reviews.Readiness.IReviewReceipts.Append(Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt! receipt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptKeysUnreadable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ReadyReceiptRefused -> Aw.Kernel.ErrorDefinition!
