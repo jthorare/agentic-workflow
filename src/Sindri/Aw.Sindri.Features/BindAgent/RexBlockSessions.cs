@@ -12,6 +12,7 @@ internal sealed class RexBlockSessions(IFleetStates fleet, IProcessTable process
     /// <summary>
     /// The one live session whose state file records <paramref name="block"/> as its REX_BLOCK. A file's state alone can't say live: only SessionEnd writes 'ended', Codex has no SessionEnd and a killed
     /// session writes nothing, so a dead session's file says 'idle' or 'working' until the prune takes it (up to 24 hours). Live is the collector's rule: the file's agent process still runs.
+    /// Of the live files one process wrote, only the one with the newest event counts, so the block is refused as shared only when two or more processes record it.
     /// </summary>
     /// <param name="block">The REX_BLOCK the request carries.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -34,7 +35,9 @@ internal sealed class RexBlockSessions(IFleetStates fleet, IProcessTable process
         var recorded = states.Value.Where(f => f.State != HookState.Ended && RecordsBlock(f, block)).ToList();
         // why: a file with no agent pid (the hook found no agent among its 8 ancestors) is NOT live here. Nothing tells it from a dead session's file, and counting it would bring back both failures:
         // a dead one blocks every bind in its block ("more than one") or takes the links itself. The cost is a refusal that says why, and the session can still bind once its hook records the pid.
-        var mine = recorded.Where(f => f.AgentPid is { } pid && byPid.TryGetValue(pid, out var process) && SessionLiveness.Runs(f, process)).Select(static f => f.Session).Distinct().ToList();
+        var live = recorded.Where(f => f.AgentPid is { } pid && byPid.TryGetValue(pid, out var process) && SessionLiveness.Runs(f, process));
+        // why: one process can own several files. '/new' in Codex starts a session in the same process and nothing ends the old one's file, so only the newest file is the session the process runs now.
+        var mine = live.GroupBy(static f => (f.AgentPid, f.AgentStartTicks)).Select(static files => files.MaxBy(static f => f.At)!.Session).Distinct().ToList();
         return mine.Count switch
         {
             1 => mine[0],
