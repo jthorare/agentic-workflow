@@ -7,4 +7,5 @@ namespace Aw.Sindri.Infrastructure.Reviews.Readiness;
 [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
 [JsonSerializable(typeof(ReadinessDecision))]
 [JsonSerializable(typeof(ReadinessPolicy))]
+[JsonSerializable(typeof(ReviewReceipt))]
 internal sealed partial class ReadinessJsonContext : JsonSerializerContext;
