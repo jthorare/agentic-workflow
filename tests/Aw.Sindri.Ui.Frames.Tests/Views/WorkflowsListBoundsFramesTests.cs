@@ -67,7 +67,7 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
         Frame(window, (mixed ? "mixed-" : "manual-") + width.ToString(CultureInfo.InvariantCulture), "wf-bounds-");
 
         var rows = Named<ItemsControl>(window, "WorkflowRows");
-        var failed = rows.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "WorkflowRow" && b.DataContext is WorkflowRowViewModel { Slug: "task-0" });
+        var failed = rows.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "WorkflowRow" && b.DataContext is WorkflowRowViewModel model && model.Slug == "task-0");
         Assert.Contains(Words(failed), t => t.Text == "Active");
         Assert.Contains(Words(Named<Control>(failed, "RowLastRun")), t => t.Text == "Failed 3m ago");
 
@@ -90,11 +90,11 @@ public sealed class WorkflowsListBoundsFramesTests : FrameHost
             Assert.True(text.TextLayout.Width <= text.Bounds.Width + 1, text.Text + " clips horizontally");
             Assert.True(text.TextLayout.Height <= text.Bounds.Height + 1, text.Text + " clips vertically");
             var bounds = InWindow(window, text);
-            Assert.DoesNotContain(occupied, other => bounds.Intersects(other));
+            Assert.DoesNotContain(occupied, bounds.Intersects);
             occupied.Add(bounds);
         }
 
-        foreach (var control in rows.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && (c is Button || c.Name is "RowLastRun" or "RowStrip")))
+        foreach (var control in rows.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && (c is Button || c.Name == "RowLastRun" || c.Name == "RowStrip")))
         {
             var bounds = InWindow(window, control);
             Assert.DoesNotContain(occupied, other => bounds.Intersects(other) && !bounds.Contains(other));
