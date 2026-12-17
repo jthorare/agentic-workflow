@@ -2,9 +2,18 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Interpolation;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Templates;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.NeedsYou;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.GetNeedsYou;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Views;
 using Aw.Sindri.Tests.Workflow.Code;
 
 namespace Aw.Sindri.Tests.Graph.Ops;
@@ -148,25 +157,48 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(Execute(Plan, "human", _ => CallerContext.ActorOf(CallerClass.Human, ClientLabel.Cli)[..^3]).IsError);
 
     [Fact]
-    public void Stops_the_build_when_the_card_moved_to_another_column()
+    public void Stops_the_build_when_only_the_column_changed()
     {
-        // A move is one BoardCardMoved event: the projection takes its column and its version together.
+        // A move raises the version too, and the test below covers the version. This one holds the version still.
         var moved = Card;
         moved["column"] = "Doing";
-        moved["version"] = 3;
         Assert.True(Execute(Plan, "verify", key => key == "fresh.snapshot" ? moved : Card).IsError);
     }
 
     [Fact]
-    public void Tells_the_owner_when_the_decision_times_out_and_builds_nothing()
+    public async Task Still_tells_the_owner_after_a_timed_out_run_has_ended()
     {
+        var ct = TestContext.Current.CancellationToken;
         var spec = GraphTemplates.Find(Plan)!.Spec;
         var timeout = Assert.Single(spec.Edges, static edge => edge.Output == "timeout");
         Assert.Equal("decision", timeout.From.Value);
-        var told = spec.Nodes.Single(node => node.Id == timeout.To);
-        Assert.Equal("notify", told.Type);
-        Assert.Contains("Nothing was built", told.Config["title"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.DoesNotContain(spec.Edges, edge => edge.From == told.Id);
+        Assert.DoesNotContain(spec.Edges, edge => edge.From == timeout.To);
+        var last = spec.Nodes.Single(node => node.Id == timeout.To);
+        var run = WorkflowRunId.From("app-plan@2:1");
+        var views = new ViewsHarness();
+        string? error = null;
+
+        // The last step as the engine runs it: a notify step records its note and the run succeeds, a code step that throws fails the run.
+        if (last.Type == "notify")
+        {
+            await views.Fold(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(run, last.Id, last.Config["title"]!.GetValue<string>(), Body: null, "service:workflow"));
+        }
+        else
+        {
+            var ended = Execute(Plan, last.Id.Value, static _ => Card);
+            Assert.True(ended.IsError);
+            error = ended.Error.Message;
+        }
+
+        var status = error is null ? WorkflowRunStatus.Succeeded : WorkflowRunStatus.Failed;
+        var runs = new InMemoryWorkflowRunStore(views.Slice.Clock);
+        _ = (await runs.Insert(new WorkflowRun(run, WorkflowId.From("WF-00000000000000000000000000000001"), 2, """{"kind":"manual"}""", status, Outputs: null, error, ItemId: null, KnownInstants.Epoch, KnownInstants.Epoch.AddDays(1), WorkflowRunMode.Live, TestOptions: null, SeenAt: null), ct)).Value;
+        await views.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, error is null ? "succeeded" : "failed", error, "service:workflow", WorkflowRunMode.Live));
+
+        var folded = (await views.Views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, ct)).Value.Select(static record => record.Row);
+        var row = Assert.Single([.. folded, .. await NeedsYouLiveRows.FailedRunRows(runs, new PassThroughScrubber(), ct)]);
+
+        Assert.Contains("No answer for card crd-1 v2 in one day. Nothing was built. Start a new plan run.", row.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
