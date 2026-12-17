@@ -25,6 +25,7 @@ internal static class ReviewServiceCollectionExtensions
         return services
             .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>().AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
             .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>().AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()
+            .AddScoped<IValidator<RecordReviewReceipt.RecordReviewReceiptRequest>, AcceptAllValidator<RecordReviewReceipt.RecordReviewReceiptRequest>>().AddCommand<RecordReviewReceipt.RecordReviewReceiptRequest, RecordReviewReceipt.RecordReviewReceiptResponse, RecordReviewReceipt.RecordReviewReceiptService>()
             .AddScoped<FixThreadPoster>().AddScoped<FixRoute>().AddScoped<FixSentRecorder>().AddScoped<FixTargets>()
             .AddScoped<IFixItems, FixItemMaker>().AddScoped<IReviewRepos, ContextReviewRepos>();
     }

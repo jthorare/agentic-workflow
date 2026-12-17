@@ -39,8 +39,8 @@ public sealed class ReviewReadinessTests
             new ObservedPullPolicy(Known: true, [new ObservedPullRequirement("build", 15368)]),
             digest);
 
-    private static ReviewReceipt Receipt(string? head = null, string? mergeBase = null) =>
-        new(4242, 7, _base, mergeBase ?? _mergeBase, head ?? _head, _diff, "reviewer-session", "receipt-1");
+    private static ReviewReceipt Receipt(string? head = null, string? mergeBase = null, bool authorsVerified = true) =>
+        new(4242, 7, _base, mergeBase ?? _mergeBase, head ?? _head, _diff, "reviewer-session", "receipt-1", authorsVerified);
 
     private static ProjectProof Proof(RequirementState state = RequirementState.Verified, string? code = null, string artifact = "art-1") =>
         new("scope-1", "scope-1", [new RequirementProof("REQ-1", state, "author", PullLink: null, [artifact], code, code is null ? null : "not proven")]);
@@ -238,6 +238,16 @@ public sealed class ReviewReadinessTests
 
         Assert.Contains("PROOF-NOT-READ", Codes(decision), StringComparer.Ordinal);
         Assert.DoesNotContain("PROOF-READER-UNAVAILABLE", Codes(decision), StringComparer.Ordinal);
+    }
+
+    // position 03: no commit names its session yet, so no receipt can prove its reviewer authored nothing in the diff
+    [Fact, Trait("Lane", "unit")]
+    public void A_current_receipt_whose_authors_are_unverified_holds()
+    {
+        var decision = ReviewReadiness.Decide(Inputs(receipt: Results.Success<ReviewReceipt?>(Receipt(authorsVerified: false))));
+
+        Assert.False(decision.Ready);
+        Assert.Equal(["REVIEW-AUTHORS-UNVERIFIED"], Codes(decision));
     }
 
     [Fact, Trait("Lane", "unit")]
