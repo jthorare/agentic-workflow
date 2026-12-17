@@ -110,7 +110,7 @@ internal static class SandboxShims
 
     /// <summary>
     /// The agent-app pre-push hook: allows a push only to the run branch or under it, and never a delete, then only when <paramref name="sindri"/> scanned every commit the push sends and exited 0 (issue 5377).
-    /// A sindri that is missing, does not start or ends any other way refuses the push.
+    /// A sindri that is missing, does not start or ends any other way refuses the push. One that is too old to know 'scrub --pushed' is named as such, with the command that fixes it.
     /// </summary>
     /// <param name="runNamespace">The run's branch namespace.</param>
     /// <param name="sindri">The absolute path of the installed sindri the box can see, or null when the plan binds none.</param>
@@ -128,8 +128,12 @@ internal static class SandboxShims
         + "done\n"
         + "[ $# -gt 0 ] || exit 0\n"
         + "[ -x \"$sindri\" ] || unscanned \"the secret scan can't run, because this sandbox has no installed sindri (${sindri:-no path}). " + SandboxStatusLine.Refusal + "\"\n"
-        + "\"$sindri\" scrub --pushed \"$@\" </dev/null >&2 || unscanned \"the secret scan did not pass; its reason is above.\"\n"
-        + "exit 0\n";
+        + "\"$sindri\" scrub --pushed \"$@\" </dev/null >&2 && exit 0\n"
+        + "code=$?\n"   // 1 is a finding; with any other code the scan did not run, and a sindri whose help has no '--pushed' is older than the scan
+        + "if [ \"$code\" -ne 1 ] && help=$(\"$sindri\" --help </dev/null 2>/dev/null); then\n"
+        + "  case $help in *--pushed*) ;; *) unscanned \"the installed sindri ($sindri) is too old for 'scrub --pushed'. Run scripts/install-cs.sh in the toolkit checkout, then start the Step again.\" ;; esac\n"
+        + "fi\n"
+        + "unscanned \"the secret scan did not pass; its reason is above.\"\n";
 
     /// <summary>The sh script of one shim.</summary>
     internal static string Script(string tool, string realPath, string heavyPath)
