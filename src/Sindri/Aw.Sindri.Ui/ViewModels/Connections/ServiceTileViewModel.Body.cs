@@ -28,5 +28,8 @@ internal sealed partial class ServiceTileViewModel
     }
 
     // The same token can work on the next try: SND-CONN-019 not reached, SND-CONN-020 rate limited, SND-CONN-021 the organization wants it authorized for SSO first.
-    private static bool Unjudged(Error error) => error.Code is "SND-CONN-019" or "SND-CONN-020" or "SND-CONN-021";
+    private static bool Unjudged(Error error) =>
+        string.Equals(error.Code, "SND-CONN-019", StringComparison.Ordinal)
+        || string.Equals(error.Code, "SND-CONN-020", StringComparison.Ordinal)
+        || string.Equals(error.Code, "SND-CONN-021", StringComparison.Ordinal);
 }
