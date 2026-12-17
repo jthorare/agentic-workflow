@@ -17,7 +17,7 @@ namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
 /// "Open in Rex" on a board card (#5045): each card, stored or PR-only, serves the Rex blocks its live linked sessions run in, read from their aw:fleet state files' REX_BLOCK.
-/// A session with no fleet state, or whose session ended, serves none.
+/// A session with no fleet state, whose session ended, or that the session collector doesn't see running (killed, rebooted, or no pass yet) serves none.
 /// </summary>
 public sealed class OpenPrBoardRexBlocksTests
 {
@@ -27,6 +27,7 @@ public sealed class OpenPrBoardRexBlocksTests
     private readonly ViewsHarness _h = new();
     private readonly FakeReviewFacts _facts = new();
     private readonly FakeFleetStates _fleet = new();
+    private readonly InMemorySessionSnapshot _snapshot = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -36,7 +37,12 @@ public sealed class OpenPrBoardRexBlocksTests
         new(AgentId.From("claude-code"), SessionId.From(session), state, DateTimeOffset.UnixEpoch) { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = rexBlock } };
 
     private async Task<ComposedBoard> Compose() =>
-        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet).Compose(_board, Token)).Value!;
+        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot).Compose(_board, Token)).Value!;
+
+    // the collector's pass: these sessions run, as claude-code like State()
+    private void Running(params string[] sessions) => _snapshot.Publish(new SessionSnapshot(
+        [.. sessions.Select(static s => new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(s)), 1, 1, SessionState.Idle, StateSource.Record, DateTimeOffset.UnixEpoch))],
+        [], [], DateTimeOffset.UnixEpoch));
 
     private async Task Board(params ReviewPull[] pulls)
     {
@@ -56,6 +62,7 @@ public sealed class OpenPrBoardRexBlocksTests
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Radar", IssueKey: null, PrimaryPr: null));
         await Link("ses_3", pr: null, _card);
         _ = _fleet.With(State("ses_3", "blk_3"));
+        Running("ses_3");
 
         var card = Assert.Single((await Compose()).Cards);
 
@@ -70,6 +77,7 @@ public sealed class OpenPrBoardRexBlocksTests
         await Link("ses_1", Pr(7), card: null);
         await Link("ses_2", Pr(7), card: null);
         _ = _fleet.With(State("ses_1", "blk_1")).With(State("ses_2", "blk_2", HookState.Ended));
+        Running("ses_1", "ses_2");
 
         var card = Assert.Single((await Compose()).PrOnly);
 
@@ -82,6 +90,34 @@ public sealed class OpenPrBoardRexBlocksTests
     {
         await Board(BoardPulls.Open(7));
         await Link("ses_1", Pr(7), card: null);
+        Running("ses_1");
+
+        var card = Assert.Single((await Compose()).PrOnly);
+
+        Assert.Equal(["ses_1"], card.Sessions);
+        Assert.Empty(card.RexBlocks);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_idle_fleet_file_with_no_live_session_serves_no_block()
+    {
+        await Board(BoardPulls.Open(7));
+        await Link("ses_1", Pr(7), card: null);
+        _ = _fleet.With(State("ses_1", "blk_1"));
+        Running("ses_other");
+
+        var card = Assert.Single((await Compose()).PrOnly);
+
+        Assert.Equal(["ses_1"], card.Sessions);
+        Assert.Empty(card.RexBlocks);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task No_block_is_served_before_the_first_collector_pass()
+    {
+        await Board(BoardPulls.Open(7));
+        await Link("ses_1", Pr(7), card: null);
+        _ = _fleet.With(State("ses_1", "blk_1"));
 
         var card = Assert.Single((await Compose()).PrOnly);
 

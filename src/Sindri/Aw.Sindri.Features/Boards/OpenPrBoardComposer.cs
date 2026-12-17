@@ -19,8 +19,10 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="summaries">The per-head review summaries (CI), read from the cache only.</param>
 /// <param name="approvals">The profile: 'boards.prSync' and 'review.login'.</param>
 /// <param name="clock">The read time the radar measures idle time against.</param>
-/// <param name="fleet">The aw:fleet state files: the Rex block each live session runs in.</param>
-internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet)
+/// <param name="fleet">The aw:fleet state files: the Rex block each session runs in.</param>
+/// <param name="collector">The session collector's latest pass: a fleet file's block is served only while its session runs in it.</param>
+internal sealed class OpenPrBoardComposer(
+    IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet, ISessionSnapshot collector)
 {
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
@@ -44,17 +46,24 @@ internal sealed class OpenPrBoardComposer(IViewReader views, IReviewFacts facts,
         return inputs.IsError ? inputs.Error : await Build(row.Value, local.Value, inputs.Value, RexBlocks(cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
-    // why: the Rex block of each live session lives only in its aw:fleet state file (REX_BLOCK, checked by the reader); an unreadable fleet dir serves no blocks, never a failed board
+    // why: the Rex block of a session lives only in its aw:fleet state file (REX_BLOCK, checked by the reader), and a killed or rebooted session never writes Ended there, so
+    // liveness is the collector's: a block is served only for a session its latest pass sees running. Before the first pass, or with an unreadable fleet dir, no blocks, never a failed board
     private Dictionary<string, string> RexBlocks(CancellationToken cancellationToken)
     {
-        var read = fleet.Read(cancellationToken);
         var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (collector.Current is not { } snapshot)
+        {
+            return blocks;
+        }
+
+        var read = fleet.Read(cancellationToken);
         if (read.IsError)
         {
             return blocks;
         }
 
-        foreach (var file in read.Value.Where(static f => f.State != HookState.Ended))
+        var live = snapshot.Sessions.Select(static s => s.Ref).ToHashSet();
+        foreach (var file in read.Value.Where(f => f.State != HookState.Ended && live.Contains(new SessionRef(f.Provider, f.Session))))
         {
             if (file.Env.TryGetValue("REX_BLOCK", out var block) && !string.IsNullOrWhiteSpace(block))
             {
