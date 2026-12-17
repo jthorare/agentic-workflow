@@ -348,6 +348,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      lines away gets its id. Pass the ids the script printed for that `path`, each with the line of its finding
      (`<id>@` for none):
      ```bash
+     source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+     S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+     R="$AW_DIR/reviews"
      bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>
      ```
      It prints one JSON line per open saved finding whose id went to a finding on another line, with the saved
@@ -380,6 +383,9 @@ Read the lens JSON files and, when present, the verifier's file. They are short:
      first finish the calls above for every finding on that `path`. Then run this once per gate and slug, with those
      findings' ids in line order, each with its line (`<id>@` for none), and store the ids it prints, in the same order:
      ```bash
+     source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+     S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+     R="$AW_DIR/reviews"
      bash "$S/gate-reopen.sh" --ids "$R/{number}.json" "{head_sha}" "<path>" <gate> <slug> <id@line ...>
      ```
      An id the file already holds stays. While the closed entry says `keep`, only a finding inside the lines that
@@ -479,6 +485,7 @@ total finding count. Then carry old findings over:
    has `addressed: true`, with any `outcome`: `fixed`, `rejected` or `n/a`. A script decides, the same way in every
    mode. Run it on the old file, before you write the new one:
    ```bash
+   source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
    bash "$S/gate-reopen.sh" "$AW_DIR/reviews/{number}.json" "{head_sha}"   # <id><TAB>keep|reopen<TAB><reason>
    ```

@@ -1001,6 +1001,40 @@ doc_slugs="$(awk -F' *[|] *' '/^## / { on = ($0 == "## Problem slugs") } on && $
 if [ "$doc_slugs" = "$(gs list)" ]; then ok; else
   bad "the slugs of review-proof-gates.md and gate-slug.sh differ:"; diff <(printf '%s\n' "$doc_slugs") <(gs list) | sed 's/^/    /' || true; fi
 
+# Every ```bash block of the two skills runs in its own shell, so it sets $AW_DIR (a line with repo-slug.sh, which sources it), $S and $R before
+# it uses them (#5302, PR #5436 round 1). An unset one reads "/reviews/...", and gate-evidence-aside.sh then exits 0 and moves nothing.
+unset_vars() { # file -> "<line of the block> <variable>" per variable a block uses before it sets it
+  awk '
+    function used(v) { return $0 ~ ("[$]([{]" v "[^A-Za-z0-9_]|" v "([^A-Za-z0-9_]|$))") }
+    /^[ ]*```/ { if (on) on = 0; else if ($0 ~ /^[ ]*```(bash|sh)[ ]*$/) { on = 1; start = NR; split("", set) } ; next }
+    !on || /^[ ]*#/ { next }
+    /repo-slug[.]sh/ { set["AW_DIR"] = 1 }
+    { n = split("AW_DIR S R", v, " ")
+      for (i = 1; i <= n; i++) {
+        if ($0 ~ ("(^|[ ;])" v[i] "=")) set[v[i]] = 1
+        if (!(v[i] in set) && used(v[i])) { print start, v[i]; set[v[i]] = 1 }
+      } }' "$1"
+}
+cat > "$D/blocks.md" <<'MD'
+```bash
+bash "$S/x.sh" "${R}/1.json" "$AW_DIR/reviews"
+```
+  ```bash
+  source "$SHARED_DIR/repo-slug.sh"
+  S=a; R="$AW_DIR/reviews"
+  bash "$S/x.sh" "$R" "$RC" "$SHARED_DIR"
+  ```
+```
+$AW_DIR in a text block
+```
+MD
+got="$(unset_vars "$D/blocks.md" | tr '\n' ',')"
+if [ "$got" = "1 AW_DIR,1 S,1 R," ]; then ok; else bad "unset_vars on the sample: got '$got', want '1 AW_DIR,1 S,1 R,'"; fi
+for f in "$HERE/../SKILL.md" "$HERE/../../addressReview/SKILL.md"; do
+  got="$(unset_vars "$f")"
+  if [ -z "$got" ]; then ok; else bad "$f: bash blocks that use a variable they don't set (line, variable): $(printf '%s' "$got" | tr '\n' ',')"; fi
+done
+
 done_=1
 echo "review-scripts: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
