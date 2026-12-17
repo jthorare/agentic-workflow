@@ -156,7 +156,7 @@ internal static class EndpointTable
         _ = commands.MapOnboardRepo();
         _ = commands.MapIssueAppChallenge();
         _ = commands.MapIssueChallenge();
-        _ = commands.MapCompleteStep().MapLinearCommentCreate();
+        _ = commands.MapCompleteStep().MapLinearCommentCreate().MapLinearProjectWrites();
         _ = commands.MapSessionHeartbeat();
         _ = commands.MapSessionExit().MapRecordLimitHit();   // the wrap's calls, proven by the launch secret
         return commands;

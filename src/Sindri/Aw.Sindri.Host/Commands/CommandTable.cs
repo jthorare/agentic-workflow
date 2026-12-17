@@ -121,12 +121,12 @@ internal static partial class CommandTable
         };
     }
 
-    /// <summary>'sindri linear show|comment|edit' and 'sindri board list|show|create'.</summary>
+    /// <summary>'sindri linear show|comment|reply|edit', 'sindri linear project create|edit|update', 'sindri session links' and 'sindri board list|show|create'.</summary>
     private static async Task<int> LinearOrBoard(string[] args, ControlPlaneClient client, Output output, StartCommand start, CancellationToken ct) => args switch
     {
         ["linear", "show" or "comment" or "reply" or "edit", ..] => await new LinearVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
-        ["session", "links", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
-        ["board", "list" or "show" or "create", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["linear", "project", .. var rest] => await new LinearProjectVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+        ["session", "links", ..] or ["board", "list" or "show" or "create", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };
 

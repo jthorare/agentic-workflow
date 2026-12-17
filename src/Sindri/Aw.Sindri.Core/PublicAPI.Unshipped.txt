@@ -22002,6 +22002,23 @@ static Aw.Sindri.Core.Events.LinearWriteRecorded.operator ==(Aw.Sindri.Core.Even
 const Aw.Sindri.Core.Events.EventTypes.LinearIssueCreated = "linear.issue.created" -> string!
 const Aw.Sindri.Core.Events.EventTypes.LinearCommentPosted = "linear.comment.posted" -> string!
 const Aw.Sindri.Core.Events.EventTypes.LinearIssueChanged = "linear.issue.changed" -> string!
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.<Clone>$() -> Aw.Sindri.Core.Events.LinearProjectWriteRecorded!
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Deconstruct(out string! Project, out string? Fields) -> void
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Equals(Aw.Sindri.Core.Events.LinearProjectWriteRecorded? other) -> bool
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Fields.get -> string?
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Fields.init -> void
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.LinearProjectWriteRecorded(string! Project, string? Fields) -> void
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Project.get -> string!
+Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Project.init -> void
+override Aw.Sindri.Core.Events.LinearProjectWriteRecorded.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.LinearProjectWriteRecorded.GetHashCode() -> int
+override Aw.Sindri.Core.Events.LinearProjectWriteRecorded.ToString() -> string!
+static Aw.Sindri.Core.Events.LinearProjectWriteRecorded.operator !=(Aw.Sindri.Core.Events.LinearProjectWriteRecorded? left, Aw.Sindri.Core.Events.LinearProjectWriteRecorded? right) -> bool
+static Aw.Sindri.Core.Events.LinearProjectWriteRecorded.operator ==(Aw.Sindri.Core.Events.LinearProjectWriteRecorded? left, Aw.Sindri.Core.Events.LinearProjectWriteRecorded? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.LinearProjectChanged = "linear.project.changed" -> string!
+const Aw.Sindri.Core.Events.EventTypes.LinearProjectCreated = "linear.project.created" -> string!
+const Aw.Sindri.Core.Events.EventTypes.LinearProjectUpdatePosted = "linear.project.update.posted" -> string!
 Aw.Sindri.Core.Linear.ILinearSideFacts.LookupsForWrite(string! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Linear.LinearLookupsResponse?>!>
 Aw.Sindri.Core.Graph.Blocks.ItemMade
 Aw.Sindri.Core.Graph.Blocks.ItemMade.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.ItemMade!
