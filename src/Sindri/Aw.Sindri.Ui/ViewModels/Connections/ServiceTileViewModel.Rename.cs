@@ -21,8 +21,14 @@ internal sealed partial class ServiceTileViewModel
     /// <summary>True while the inline name field is open.</summary>
     public bool IsRenaming { get; private set { Set(ref field, value); OnChanged(nameof(CanSaveRename)); OnChanged(nameof(ShowSubtitle)); OnChanged(nameof(RenameReason)); OnChanged(nameof(HasRenameReason)); } }
 
-    /// <summary>True when the tile shows its subtitle line (the account label when connected): not while the rename field takes its place.</summary>
-    public bool ShowSubtitle => !IsRenaming;
+    /// <summary>The line under the chip: what the service is for, or the account once the tile has a connection, whatever its status (#5223: a tile that needs a reconnect still says which account).</summary>
+    public string Subtitle => IsOffered ? Service.Blurb : Account;
+
+    /// <summary>The whole connection name ('github:work') for the account line's tooltip, which a long account name needs; null on a tile with no connection, so no empty tooltip box opens.</summary>
+    public string? SubtitleTip => IsOffered ? null : ConnectionName;
+
+    /// <summary>True when the tile shows its subtitle line (the account label once it has a connection): not while the rename field takes its place, and not when the connection list already names every account (#5223).</summary>
+    public bool ShowSubtitle => !IsRenaming && !HasMany;
 
     /// <summary>The label typed in the field.</summary>
     public string RenameText { get; set { if (_refusedLabel is not null && !string.Equals(value?.Trim(), _refusedLabel, StringComparison.Ordinal)) { _refusedLabel = null; RenameError = string.Empty; } Set(ref field, value ?? string.Empty); OnChanged(nameof(CanSaveRename)); OnChanged(nameof(RenameReason)); OnChanged(nameof(HasRenameReason)); } } = string.Empty;
@@ -155,7 +161,7 @@ internal sealed partial class ServiceTileViewModel
         }
 
         row.Update(row.View with { Name = renamed.Value.Name });
-        Raise(nameof(ConnectionName), nameof(Account), nameof(Subtitle), nameof(AccessibleName));
+        Raise(nameof(ConnectionName), nameof(Account), nameof(Subtitle), nameof(SubtitleTip), nameof(AccessibleName));
         IsRenaming = false;
         _target = null;
         OnChanged(nameof(RenamingName));
@@ -194,7 +200,7 @@ internal sealed partial class ServiceTileViewModel
             _target = same;   // the read made a fresh row object for the same connection
         }
 
-        Raise(nameof(IsOffered), nameof(IsConnected), nameof(NeedsAttention), nameof(ConnectionName), nameof(Account), nameof(LastUsedText), nameof(Subtitle), nameof(AccessibleName), nameof(HasMany));
+        Raise(nameof(IsOffered), nameof(IsConnected), nameof(NeedsAttention), nameof(ConnectionName), nameof(Account), nameof(LastUsedText), nameof(Subtitle), nameof(SubtitleTip), nameof(ShowSubtitle), nameof(AccessibleName), nameof(HasMany));
         RaiseState();
         if (IsReplacing && !CanReplace)
         {

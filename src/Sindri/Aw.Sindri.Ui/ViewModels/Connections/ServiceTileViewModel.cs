@@ -34,9 +34,6 @@ internal sealed partial class ServiceTileViewModel : ObservableObject
     /// <summary>The service in words ('GitHub').</summary>
     public string Title => Service.Title;
 
-    /// <summary>The line under the title: what Connect does, or the account once connected.</summary>
-    public string Subtitle => IsConnected ? Account : Service.Blurb;
-
     /// <summary>The pasted token (Slack).</summary>
     public SecretField Token { get; } = new();
 

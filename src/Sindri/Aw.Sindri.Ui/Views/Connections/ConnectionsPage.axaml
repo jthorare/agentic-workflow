@@ -14,7 +14,8 @@
     </Style>
   </UserControl.Styles>
   <StackPanel x:Name="ConnectionsRoot" Spacing="{StaticResource Size.PanelGap}">
-    <Grid x:Name="ConnectionsHeadRegion" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+    <!-- #5223: the head is as wide as the tiles' longest line (and never narrower than its own content), so "Custom connection" ends where the tiles end instead of at the window's far edge. -->
+    <Grid x:Name="ConnectionsHeadRegion" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.SM}" VerticalAlignment="Center" HorizontalAlignment="Left" MinWidth="{Binding #ConnectionTiles.Bounds.Width}">
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}" VerticalAlignment="Center">
         <TextBlock Classes="page-title" Text="{Binding Text.Title}" AutomationProperties.Name="{Binding Text.Title}" />
         <Border x:Name="ConnectionsHeadName" AutomationProperties.Name="{Binding HeadName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" VerticalAlignment="Center">
@@ -27,7 +28,7 @@
       <TextBlock Classes="body muted" Text="{Binding Text.Purpose}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
     </Border>
 
-    <ItemsControl x:Name="ConnectionTiles" ItemsSource="{Binding Tiles}">
+    <ItemsControl x:Name="ConnectionTiles" ItemsSource="{Binding Tiles}" HorizontalAlignment="Left">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><WrapPanel ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.SM}" /></ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
