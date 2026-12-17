@@ -19,11 +19,12 @@ WORK="$(mktemp -d)"
 token="rtgtest-$$-$(date +%s%N)"
 
 with_token() {  # every PID of this user whose command line carries the token (the daemonized sleep is renamed to it)
-  local p
+  local p cmdline
   for p in /proc/[0-9]*; do
     p=${p#/proc/}
     [ -O "/proc/$p" ] || continue
-    { tr '\0' ' ' < "/proc/$p/cmdline"; } 2>/dev/null | grep -q -- "$token" && echo "$p"
+    cmdline="$({ tr '\0' ' ' < "/proc/$p/cmdline"; } 2>/dev/null)" || continue   # the process is gone
+    grep -q -- "$token" <<< "$cmdline" && echo "$p"
   done
 }
 cleanup() {
