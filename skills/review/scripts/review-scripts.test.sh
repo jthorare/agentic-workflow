@@ -832,6 +832,17 @@ for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
   # shellcheck disable=SC2016 # the literal doc text
   expect_in_file "the merge drops line_gone when a new finding takes the id" "$f" 'and drops `line_gone`'
 done
+# A carried finding no finding paired with in a full run is stale (#5298). Step 7's command passes its id with the
+# addressed ones, Step 8 writes and drops the flag, and the field has its row in the contract.
+# shellcheck disable=SC2016 # the literal SKILL.md text, up to the end of the loop
+expect_in_file "SKILL.md Step 7 passes stale ids in --addressed" "$HERE/../SKILL.md" 'select(.path == $p and (.addressed == true or .stale == true)) | .id // empty'
+expect_in_file "SKILL.md Step 7 runs near-pairs.sh" "$HERE/../SKILL.md" 'bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>'
+expect_in_file "SKILL.md Step 3 requires near-pairs.sh" "$HERE/../SKILL.md" 'gate-reopen.sh near-pairs.sh || exit 3'
+expect_in_file "SKILL.md Step 8 sets stale" "$HERE/../SKILL.md" 'gets `stale: true`'
+expect_in_file "review-file.md has a stale row" "$HERE/../../_shared/review-file.md" '| `stale` | `true`'
+for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
+  expect_in_file "the merge drops stale when a new finding takes the id" "$f" 'drops `line_gone` and `stale`'
+done
 # A gone entry's id is never printed: not for a no-line finding (with or without --run), not by the nearest-line
 # rule, and not by rule 3, which would print it as text.
 got="$(fid id a.sh x s10=x@- --run x@) $(fid id a.sh x s10=x@-) $(fid id a.sh x --line 5 s10=x@-) $(fid id a.sh x a-x=x@-) $(fid id a.sh x --line 5 a-x=x@- --run x@5)"
