@@ -590,6 +590,50 @@ sleep 1
 term_early done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}' 1
 term_early prompt-sort '{"session_id":"s1","prompt":"hi"}' 0
 term_early sindri-tasks '{"session_id":"s1"}' 0
+# bash sets $! at the fork, and the wrapper copies it into _aw_child (or _aw_wd) one command later. A TERM between the two must
+# still end what was forked. The copy under test waits there without end, and the TERM goes to the wrapper's pid only: a script
+# forked a moment ago can miss the host's group TERM, so the wrapper has to kill it. `scripts` counts the hook's own bashes still
+# running in its session up to 5 s after the hook ended. A watchdog's sleep is no bash and ends by itself.
+HANG_BIN="$(mktemp -d)"
+printf '#!/usr/bin/env bash\n: > "$TERM_MARK"\nexec sleep 60\n' > "$HANG_BIN/jq"; chmod +x "$HANG_BIN/jq"
+hook_scripts() { ps -Aww -o pgid= -o pid= -o stat= -o args= | awk -v g="$1" -v f="$2" '$1 == g && $3 !~ /^Z/ && index($0, f) { n++ } END { print n + 0 }'; }
+term_unset() { # <hook> <_aw_child|_aw_wd> <stdin> <host-term rows>
+  local cur st p q i rc=hang n mark=no got
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; mkdir "$st/tmp"; printf '%s' "$3" > "$st/in"
+  sed -i.bak '/^  '"$2"'=\$!$/i\
+while :; do : > "$TERM_PAUSE"; sleep 0.05; done
+' "$cur/$1.sh"
+  if [ "$(grep -c '^while :; do : > "$TERM_PAUSE"' "$cur/$1.sh")" != 1 ]; then echo "FAIL: $1: no place for the pause before $2 is set"; fail=1; return; fi
+  perl -MPOSIX=setsid -e 'setsid() > 0 or die; exec @ARGV' env PATH="$HANG_BIN:$BASE_PATH" AW_STATE_DIR="$st" TMPDIR="$st/tmp" TERM_MARK="$st/mark" TERM_PAUSE="$st/pause" \
+    AW_DONE_GATE_BUDGET_MS=60000 AW_PROMPT_SORT_BUDGET_MS=60000 AW_SINDRI_TASKS_BUDGET_MS=60000 bash "$cur/$1.sh" < "$st/in" > "$st/out" 2> "$st/err" &
+  p=$!
+  i=0; while { [ ! -e "$st/mark" ] || [ ! -e "$st/pause" ]; } && [ "$i" -lt 400 ] && kill -0 "$p" 2>/dev/null; do sleep 0.05; i=$((i + 1)); done
+  [ ! -e "$st/mark" ] || mark=yes
+  kill -TERM "$p" 2>/dev/null
+  i=0; while kill -0 "$p" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  if ! kill -0 "$p" 2>/dev/null; then { wait "$p"; } 2>/dev/null; rc=$?; fi
+  i=0; while n="$(hook_scripts "$p" "$cur/$1.sh")"; [ "$n" != 0 ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  for q in $(ps -A -o pgid= -o pid= | awk -v g="$p" '$1 == g { print $2 }'); do kill -9 "$q" 2>/dev/null; done
+  { wait "$p"; } 2>/dev/null
+  got="rc=$rc out=$(wc -c < "$st/out" | tr -d ' ') err=$(wc -c < "$st/err" | tr -d ' ') rows=$(cat "$st/logs/failopen.log" 2>/dev/null | grep -c host-term) left=$(find "$st/tmp" -mindepth 1 | wc -l | tr -d ' ') scripts=$n mark=$mark"
+  if [ "$got" = "rc=0 out=0 err=0 rows=$4 left=0 scripts=0 mark=yes" ]; then echo "PASS: $1: TERM after the fork and before $2 is set leaves no script ($got)"; else
+    echo "FAIL: $1: TERM after the fork and before $2 is set — want rc=0 out=0 err=0 rows=$4 left=0 scripts=0 mark=yes, got $got"; fail=1
+  fi
+}
+for v in _aw_child _aw_wd; do
+  term_unset done-gate "$v" '{"session_id":"s1","last_assistant_message":"Still working on the parser."}' 1
+  term_unset prompt-sort "$v" '{"session_id":"s1","prompt":"hi"}' 0
+  term_unset sindri-tasks "$v" '{"session_id":"s1"}' 0
+done
+# bash 5.2 runs a trap inside its parser when the signal lands as it reads a $(...) to expand it: the trap's text then ends in
+# "unexpected EOF" and the TERM is lost. A signal can't be aimed at that moment without a debugger, so this row reads the wrapper
+# from its trap to its closing fi (scripts/worktree-kept.sh has the same rule).
+for h in done-gate prompt-sort sindri-tasks; do
+  got="$(awk '/^  trap / { on = 1; seen = 1 } /^fi$/ { on = 0 } on && !/^ *#/ && (/\$\([^(]/ || /[<>]\(/ || /`/) { printf "line %d ", NR } END { if (!seen) print "no trap" }' "$HOOKS/$h.sh")"
+  if [ -z "$got" ]; then echo "PASS: $h: no command substitution in the wrapper once its TERM trap is set"; else
+    echo "FAIL: $h: a command substitution in the wrapper after its TERM trap, where bash 5.2 can lose the TERM: $got"; fail=1
+  fi
+done
 run_case "block-destructive: deny logs nothing" block-destructive.sh '{"tool_input":{"command":"rm -rf /tmp/x"}}' "-"
 
 # --- The logger can never change a decision, even when it can't run ---
