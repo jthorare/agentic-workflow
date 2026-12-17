@@ -55,6 +55,7 @@ internal sealed partial class BoardHubViewModel
     private void ShowNone()
     {
         (_board, _shown) = (null, null);
+        _cards.Clear();
         Columns.Clear();
         Buckets.Clear();
         LeftBehind = 0;
@@ -72,8 +73,13 @@ internal sealed partial class BoardHubViewModel
         }
 
         _shown = signature;
-        var prOnly = (composed.PrOnly ?? []).Select(c => new BoardCardViewModel(c, _ports)).ToList();
-        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(c => new BoardCardViewModel(c, _ports)), .. prOnly];
+        var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
+        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly];
+        foreach (var gone in _cards.Values.Except(cards).ToList())
+        {
+            _ = _cards.Remove((gone.IsPrOnly, gone.Id));
+        }
+
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
         ShowSource(composed.Github);
@@ -83,16 +89,41 @@ internal sealed partial class BoardHubViewModel
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
     }
 
-    // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one).
+    // A card already drawn is updated in place, so its note, its focus and an open popover stay when something else on the board changes.
+    private BoardCardViewModel Card(BoardCardView served)
+    {
+        if (!_cards.TryGetValue((false, served.Card.Id), out var card))
+        {
+            return _cards[(false, served.Card.Id)] = new BoardCardViewModel(served, _ports);
+        }
+
+        card.Update(served);
+        return card;
+    }
+
+    private BoardCardViewModel Card(BoardPrOnlyCardView served)
+    {
+        if (!_cards.TryGetValue((true, served.Pr.Pr), out var card))
+        {
+            return _cards[(true, served.Pr.Pr)] = new BoardCardViewModel(served, _ports);
+        }
+
+        card.Update(served);
+        return card;
+    }
+
+    // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one). A column already drawn stays, with its scroll position.
     private void ShowColumns(IReadOnlyList<string> named, List<BoardCardViewModel> cards)
     {
-        Columns.Clear();
+        var columns = new List<BoardColumnViewModel>();
         foreach (var name in named.Concat(cards.Select(static c => c.Column)).Distinct(StringComparer.Ordinal))
         {
-            var column = new BoardColumnViewModel(name);
+            var column = Columns.FirstOrDefault(c => string.Equals(c.Key, name, StringComparison.Ordinal)) ?? new BoardColumnViewModel(name);
             column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), IsRadarOn);
-            Columns.Add(column);
+            columns.Add(column);
         }
+
+        Patch.To(Columns, columns);
     }
 
     // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.

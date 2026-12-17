@@ -16,6 +16,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject
     private readonly ISindriApi _api;
     private readonly Preferences _preferences;
     private readonly BoardCardPorts _ports;
+    private readonly Dictionary<(bool PrOnly, string Id), BoardCardViewModel> _cards = [];
     private Uri? _url;
     private string? _board;
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay

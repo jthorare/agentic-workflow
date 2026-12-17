@@ -62,16 +62,11 @@ internal sealed class BoardColumnViewModel : ObservableObject
         Filter(leftBehindOnly);
     }
 
-    /// <summary>Shows the cards the filter lets through.</summary>
+    /// <summary>Shows the cards the filter lets through; a card that was shown and still is keeps its controls.</summary>
     /// <param name="leftBehindOnly">True while the radar filter is on: only the PRs left behind show.</param>
     internal void Filter(bool leftBehindOnly)
     {
-        Cards.Clear();
-        foreach (var card in _all.Where(c => !leftBehindOnly || c.IsLeftBehind))
-        {
-            Cards.Add(card);
-        }
-
+        Patch.To(Cards, [.. _all.Where(c => !leftBehindOnly || c.IsLeftBehind)]);
         IsEmpty = Cards.Count == 0;
         CountText = Cards.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         AccessibleName = Labels.BoardColumnName(Name, Cards.Count);
