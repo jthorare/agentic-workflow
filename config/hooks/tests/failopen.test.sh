@@ -428,15 +428,16 @@ chmod +x "$GROUP_BIN/jq" "$GROUP_BIN/judge"
 # term_run <script> <stdin text> <group|pid> — runs <script> in its own process group and sends TERM to the group or to
 # the bash pid only, 0.5 s after the start and not before a slow command runs (the stub writes $TERM_MARK, waited for up
 # to 10 s: on a loaded box 0.5 s can end before the hook has set its trap). Sets T_MS (TERM to exit, so a slow start
-# isn't counted), T_ALL (start to exit), T_RC, T_OUT (stdout bytes) and T_ROWS (host-term rows logged).
+# isn't counted), T_RC, T_OUT (stdout bytes), T_ROWS (host-term rows logged), T_MARK (yes when a slow command ran before the
+# TERM; no means the script was stuck somewhere else, so the sample proves nothing) and T_LEFT (files left in its TMPDIR).
 now_ms() { perl -MTime::HiRes=time -e 'printf "%d", time*1000'; }
 term_run() {
-  local in st of p t0 t1 t2 i=0; in="$(mktemp)"; printf '%s' "$2" > "$in"; st="$(mktemp -d)"; of="$(mktemp)"
-  t0="$(now_ms)"
-  perl -e 'setpgrp(0,0); exec @ARGV' env PATH="$GROUP_BIN:$BASE_PATH" AW_STATE_DIR="$st" LOGF="$st/m.log" TERM_MARK="$st/mark" bash "$1" < "$in" > "$of" 2>/dev/null &
+  local in st of p t1 t2 i=0; in="$(mktemp)"; printf '%s' "$2" > "$in"; st="$(mktemp -d)"; of="$(mktemp)"; mkdir "$st/tmp"
+  perl -e 'setpgrp(0,0); exec @ARGV' env PATH="$GROUP_BIN:$BASE_PATH" AW_STATE_DIR="$st" LOGF="$st/m.log" TERM_MARK="$st/mark" TMPDIR="$st/tmp" bash "$1" < "$in" > "$of" 2>/dev/null &
   p=$!
   sleep 0.5
   while [ ! -e "$st/mark" ] && [ "$i" -lt 200 ] && kill -0 "$p" 2>/dev/null; do sleep 0.05; i=$((i + 1)); done
+  T_MARK=no; [ ! -e "$st/mark" ] || T_MARK=yes
   i=0; t1="$(now_ms)"
   if [ "$3" = group ]; then kill -TERM -- "-$p" 2>/dev/null; else kill -TERM "$p" 2>/dev/null; fi
   while kill -0 "$p" 2>/dev/null; do
@@ -445,23 +446,26 @@ term_run() {
   done
   { wait "$p"; } 2>/dev/null; T_RC=$?
   t2="$(now_ms)"
-  T_MS=$((t2 - t1)); T_ALL=$((t2 - t0)); T_OUT="$(wc -c < "$of" | tr -d ' ')"
+  T_MS=$((t2 - t1)); T_OUT="$(wc -c < "$of" | tr -d ' ')"
   T_ROWS="$(cat "$st/logs/failopen.log" "$st/m.log" 2>/dev/null | grep -c 'host-term\|^row$')"
+  T_LEFT="$(find "$st/tmp" -mindepth 1 | wc -l | tr -d ' ')"
 }
 # term_pair <trapped script> <script with no trap> <stdin text> <exit code> — TERM to the group of each. Returns 0 when
 # the trapped script has that exit code, no stdout and one host-term row, its baseline exits 143, and it ends at most
 # 300 ms after the baseline does. One late scheduling slice on a loaded box can add more than 300 ms to one sample
 # (#5371), so a miss on time alone measures BOTH again, up to TERM_TRIES times. A hook that really waits misses each
-# time. A wrong exit code, stdout or row count returns 1 at once. Sets P_TRIES, P_WHY (result|time) and P_SEEN.
+# time. A wrong exit code, stdout or row count returns 1 at once, and so does a script that never ran a slow command (P_WHY
+# mark). Sets P_TRIES, P_WHY (mark|result|time) and P_SEEN.
 TERM_RUN=term_run; TERM_TRIES=3
 term_pair() {
-  local ms rc out rows
+  local ms rc out rows mark
   P_TRIES=0; P_WHY=""; P_SEEN=""
   while [ "$P_TRIES" -lt "$TERM_TRIES" ]; do
     P_TRIES=$((P_TRIES + 1))
-    "$TERM_RUN" "$1" "$3" group; ms=$T_MS; rc=$T_RC; out=$T_OUT; rows=$T_ROWS
+    "$TERM_RUN" "$1" "$3" group; ms=$T_MS; rc=$T_RC; out=$T_OUT; rows=$T_ROWS; mark=$T_MARK
     "$TERM_RUN" "$2" "$3" group
-    P_SEEN="${P_SEEN:+$P_SEEN; }$ms ms vs $T_MS ms, rc=$rc out=$out rows=$rows, baseline rc=$T_RC"
+    P_SEEN="${P_SEEN:+$P_SEEN; }$ms ms vs $T_MS ms, rc=$rc out=$out rows=$rows mark=$mark, baseline rc=$T_RC mark=$T_MARK"
+    if [ "$mark$T_MARK" != yesyes ]; then P_WHY=mark; return 1; fi
     if [ "$rc" != "$4" ] || [ "$out" != 0 ] || [ "$rows" != 1 ] || [ "$T_RC" != 143 ]; then P_WHY=result; return 1; fi
     if [ "$ms" -le $((T_MS + 300)) ]; then P_WHY=""; return 0; fi
     P_WHY="time"
@@ -476,19 +480,20 @@ if term_pair "$MEAS/trap.sh" "$MEAS/notrap.sh" "" 143; then
 else
   echo "FAIL: TERM trap under a group TERM — $P_WHY, try $P_TRIES: $P_SEEN"; fail=1
 fi
-# The trapped script must wait for the 4 s command: T_ALL has no upper limit, so load can't fail it. The one with no
-# trap must not: its upper limit gets the same 3 tries.
-term_run "$MEAS/trap.sh" "" pid; C_MS=$T_ALL; C_ROWS=$T_ROWS
+# The trapped script must wait for the 4 s command, which began up to about 0.5 s before the TERM: 2500 ms from TERM to exit
+# shows the wait. The one with no trap must not wait. Load can delay the TERM or the exit, so each limit gets the same 3 tries.
+C_TRY=0; C_MS=0
+while [ "$C_MS" -lt 2500 ] && [ "$C_TRY" -lt 3 ]; do C_TRY=$((C_TRY + 1)); term_run "$MEAS/trap.sh" "" pid; C_MS=$T_MS; C_ROWS=$T_ROWS; done
 D_TRY=0; D_MS=2000
 while [ "$D_MS" -ge 2000 ] && [ "$D_TRY" -lt 3 ]; do D_TRY=$((D_TRY + 1)); term_run "$MEAS/notrap.sh" "" pid; D_MS=$T_MS; done
-if [ "$C_MS" -ge 3000 ] && [ "$C_ROWS" = 1 ] && [ "$D_MS" -lt 2000 ]; then
+if [ "$C_MS" -ge 2500 ] && [ "$C_ROWS" = 1 ] && [ "$D_MS" -lt 2000 ]; then
   echo "PASS: TERM to the bash pid alone still waits for the foreground command under a trap (${C_MS} ms; no trap ${D_MS} ms)"
 else
-  echo "FAIL: TERM to the pid alone — trap ${C_MS} ms rows=$C_ROWS, no trap ${D_MS} ms (try $D_TRY)"; fail=1
+  echo "FAIL: TERM to the pid alone — trap ${C_MS} ms rows=$C_ROWS (try $C_TRY), no trap ${D_MS} ms (try $D_TRY)"; fail=1
 fi
 
 # term_pair itself. First a real wait: the foreground command ignores TERM for 2.5 s, so the trap runs late (one try, to
-# keep the suite short). Then canned samples "ms:rc:out:rows", trapped script and baseline in turn.
+# keep the suite short). Then canned samples "ms:rc:out:rows[:no]" (no = no slow command ran), trapped script and baseline in turn.
 printf '#!/usr/bin/env bash\ntrap '"'"'echo row >> "$LOGF"; trap - TERM; kill -TERM $$'"'"' TERM\nout="$(trap "" TERM; : > "$TERM_MARK"; sleep 2.5)"\necho "$out"\n' > "$MEAS/waits.sh"
 TERM_TRIES=1
 if ! term_pair "$MEAS/waits.sh" "$MEAS/notrap.sh" "" 143 && [ "$P_WHY" = time ]; then
@@ -497,8 +502,8 @@ else
   echo "FAIL: term_pair: a trap that waits for its foreground command must miss on time — '$P_WHY': $P_SEEN"; fail=1
 fi
 TERM_TRIES=3
-canned_run() { local s="${SAMPLES%% *}"; SAMPLES="${SAMPLES#* }"; IFS=: read -r T_MS T_RC T_OUT T_ROWS <<< "$s"; }
-# pair_case <name> <want: ok|time|result> <want tries> <samples>
+canned_run() { local s="${SAMPLES%% *}"; SAMPLES="${SAMPLES#* }"; IFS=: read -r T_MS T_RC T_OUT T_ROWS T_MARK <<< "$s"; T_MARK="${T_MARK:-yes}"; }
+# pair_case <name> <want: ok|time|result|mark> <want tries> <samples>
 pair_case() {
   local got=ok; SAMPLES="$4 "
   TERM_RUN=canned_run
@@ -514,6 +519,8 @@ pair_case "a slow sample on every try fails" time 3 "509:143:0:1 $B 509:143:0:1 
 pair_case "a wrong exit code fails at once" result 1 "139:0:0:1 $B 139:143:0:1 $B"
 pair_case "stdout fails at once" result 1 "139:143:5:1 $B 139:143:0:1 $B"
 pair_case "a missing row fails at once, on a slow sample too" result 1 "509:143:0:0 $B 139:143:0:1 $B"
+pair_case "a hook that never ran a slow command fails at once" mark 1 "139:143:0:1:no $B 139:143:0:1 $B"
+pair_case "a baseline that never ran a slow command fails at once" mark 1 "139:143:0:1 $B:no 139:143:0:1 $B"
 pair_case "a wrong exit code on the second try fails there" result 2 "509:143:0:1 $B 139:0:0:1 $B 139:143:0:1 $B"
 
 # The five hooks with a TERM trap: the real hook against the baseline copy (no trap), TERM to the group.
@@ -531,6 +538,24 @@ for pair in "send-gate.sh:$SEND" "scope-gate.sh:$AGENT" \
     echo "FAIL: $h: TERM to the group — $P_WHY, try $P_TRIES: $P_SEEN"; fail=1
   fi
 done
+# The hooks with a watchdog start the inner script and then need their TERM trap. A TERM right after that start must find the
+# trap: the copy under test pauses 1 s there, and the TERM comes in that pause. The hook exits 0 and removes its temp dir.
+term_early() { # <hook> <stdin> <host-term rows>
+  local cur got
+  cur="$(stage_current 1)"
+  sed -i.bak '/^  _aw_child=\$!$/a\
+sleep 1
+' "$cur/$1.sh"
+  if [ "$(grep -c '^sleep 1$' "$cur/$1.sh")" != 1 ]; then echo "FAIL: $1: no place for the pause after the start of the inner script"; fail=1; return; fi
+  term_run "$cur/$1.sh" "$2" group
+  got="rc=$T_RC out=$T_OUT rows=$T_ROWS left=$T_LEFT mark=$T_MARK"
+  if [ "$got" = "rc=0 out=0 rows=$3 left=0 mark=yes" ]; then echo "PASS: $1: TERM right after the inner script starts finds the trap ($got)"; else
+    echo "FAIL: $1: TERM right after the inner script starts — want rc=0 out=0 rows=$3 left=0 mark=yes, got $got"; fail=1
+  fi
+}
+term_early done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}' 1
+term_early prompt-sort '{"session_id":"s1","prompt":"hi"}' 0
+term_early sindri-tasks '{"session_id":"s1"}' 0
 run_case "block-destructive: deny logs nothing" block-destructive.sh '{"tool_input":{"command":"rm -rf /tmp/x"}}' "-"
 
 # --- The logger can never change a decision, even when it can't run ---
