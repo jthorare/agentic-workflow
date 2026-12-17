@@ -24,7 +24,7 @@ internal sealed class GetReviewReadinessService(IPullRequests pulls, IReadinessP
 
         var pull = observed.Value;
         var files = await pulls.Files(request.Link, cancellationToken).ConfigureAwait(false);
-        var diff = files.IsSuccess ? ReadinessDiff.Digest(files.Value) : null;
+        var diff = files.IsSuccess ? PullDiff.Digest(files.Value) : null;
         var target = pull.Target;
         var inputs = new ReadinessInputs(
             await policy.Read(cancellationToken).ConfigureAwait(false),

@@ -1,11 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
-using Aw.Sindri.Core.Forge;
 
-namespace Aw.Sindri.Core.Reviews.Readiness;
+namespace Aw.Sindri.Core.Forge;
 
-/// <summary>The diff's digest: every changed file with its status, rename source, line counts and patch, in forge order.</summary>
-public static class ReadinessDiff
+/// <summary>A pull request's diff digest (the readiness decision's diff key, issue 5222): every changed file with its status, rename source, line counts and patch, in forge order.</summary>
+public static class PullDiff
 {
     /// <summary>The digest, or null when the forge's file cap cut the list (the diff can't be read whole).</summary>
     /// <param name="files">The changed files.</param>
