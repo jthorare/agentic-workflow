@@ -100,6 +100,22 @@ internal static class NeedsYouRows
         Cli = "sindri services run index",
     };
 
+    /// <summary>A workflow's note (issue 5368): its one action dismisses it, and its open target names the run.</summary>
+    internal static NeedsYouEntry Note(string run = "nightly@3:12") => new("workflow-notify:" + run + ":notify", NeedsYouUrgency.Pulse)
+    {
+        Kind = "workflow-notify",
+        Chip = new StateChip("WORKFLOW-NOTIFY", ChipTone.Attn),
+        Title = "Daily digest",
+        Label = "workflow · note",
+        Reason = "3 pull requests merged",
+        Since = A.Noon.AddHours(-1),
+        PrimaryAction = "MarkWorkflowRunSeen",
+        Actions = [new NeedsYouAction("MarkWorkflowRunSeen", "Dismiss", ActionReadiness.Ready, "sindri wf seen " + run, RejectLike: false)],
+        Subject = new NeedsYouSubject("workflow-run", run.Replace('@', '.')),
+        Cli = "sindri wf seen " + run,
+        Open = new NeedsYouOpenView("workflow-run/" + run, "Open the run"),
+    };
+
     /// <summary>A calm settings row (a generic fixture row the list tests share; the server no longer sends a profile approval): the subject optional.</summary>
     internal static NeedsYouEntry Profile(NeedsYouSubject? subject = null) => new("profile:drift", NeedsYouUrgency.Calm)
     {

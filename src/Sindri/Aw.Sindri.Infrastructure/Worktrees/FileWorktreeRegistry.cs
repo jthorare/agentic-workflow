@@ -5,7 +5,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
 /// The tracked worktrees in one JSON file under the Sindri home ('&lt;home&gt;/worktrees/registry.json'), never in a repo. One writer at a time inside the process (a semaphore) and each write goes to a temp
-/// file first and is moved over the old one, so a crash leaves the old file whole. A file that is missing or unreadable reads as no worktrees (the folders on disk stay; 'worktree list' shows them as untracked).
+/// file first and is moved over the old one, so a crash leaves the old file whole. A file that is missing or unreadable lists no worktrees (the folders on disk stay; 'worktree list' shows them as untracked).
 /// </summary>
 /// <param name="file">The registry file's path.</param>
 internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDisposable
@@ -16,7 +16,9 @@ internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDi
 
     public void Dispose() => _gate.Dispose();
 
-    public async ValueTask<IReadOnlyList<ManagedWorktree>> List(CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<ManagedWorktree>> List(CancellationToken cancellationToken) => await Known(cancellationToken).ConfigureAwait(false) ?? [];
+
+    public async ValueTask<IReadOnlyList<ManagedWorktree>?> Known(CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -57,7 +59,7 @@ internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDi
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var list = Read();
+            var list = Read() ?? [];
             edit(list);
             _ = Directory.CreateDirectory(Path.GetDirectoryName(file) ?? ".");
             var temp = file + ".tmp";
@@ -70,16 +72,16 @@ internal sealed class FileWorktreeRegistry(string file) : IWorktreeRegistry, IDi
         }
     }
 
-    private List<ManagedWorktree> Read()
+    private List<ManagedWorktree>? Read()
     {
         try
         {
             var parsed = AwJson.Deserialize<WorktreeRegistryFile>(File.ReadAllBytes(file), _json);
-            return parsed.IsSuccess ? [.. parsed.Value.Worktrees] : [];
+            return parsed.IsSuccess ? [.. parsed.Value.Worktrees] : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return [];   // boundary: no file yet (or one that can't be read) is an empty registry
+            return null;   // boundary: no file yet, or one that can't be read
         }
     }
 }

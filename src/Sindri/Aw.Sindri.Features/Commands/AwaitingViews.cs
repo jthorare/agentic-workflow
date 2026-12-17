@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -26,9 +25,6 @@ internal sealed class AwaitingViews<TRequest, TResponse>(IService<TRequest, TRes
     : Decorated<TRequest, TResponse>(inner)
     where TRequest : notnull
 {
-    /// <summary>How long a command waits for the views.</summary>
-    internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(2);
-
     public override async ValueTask<Result<TResponse>> Handle(TRequest request, CancellationToken cancellationToken)
     {
         if (!ActionClassifier.Classify(catalog, request).ReadsViews)
@@ -36,35 +32,7 @@ internal sealed class AwaitingViews<TRequest, TResponse>(IService<TRequest, TRes
             return await Inner.Handle(request, cancellationToken).ConfigureAwait(false);
         }
 
-        var ready = await Ready(cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(views, ledger, "the command wasn't run", cancellationToken).ConfigureAwait(false);
         return ready.IsError ? ready.Error : await Inner.Handle(request, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<Unit>> Ready(CancellationToken cancellationToken)
-    {
-        if (Blocked() is { } blocked)
-        {
-            return blocked;
-        }
-
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        var waited = await views.WaitFor(head.Value, Limit, cancellationToken).ConfigureAwait(false);
-        return waited.IsError ? Blocked() ?? waited.Error : waited;   // a stall or rebuild that began during the wait is named, not SND-API-011
-    }
-
-    private Error? Blocked()
-    {
-        var status = views.Current;
-        if (status.Stalled)
-        {
-            return SindriErrors.ViewsStalled.With($"views {status.StalledPhrase()}; the command wasn't run (fix: {status.StalledFix()})");
-        }
-
-        return status.Rebuilding ? SindriErrors.ViewsRebuilding.With("views are rebuilding; the command wasn't run, retry in a moment") : null;
     }
 }

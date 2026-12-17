@@ -45,6 +45,19 @@ public sealed class GetLinearIssueTests
     }
 
     [Fact]
+    public async Task A_reply_carries_the_id_of_the_comment_it_answers_and_a_top_level_comment_carries_none()
+    {
+        var first = new LinearCommentView("c1", Sam, KnownInstants.Epoch.AddHours(-2), "A comment", Sindri: false);
+        var reply = new LinearCommentView("c2", Viewer, KnownInstants.Epoch.AddHours(-1), "An answer", Sindri: true, ParentId: "c1");
+        _ = _facts.WithDetails(Detail("ENG-12", removed: false, reply, first));
+
+        var one = await Ask("ENG-12");
+
+        Expect.Equal("c1", one.Comments[0].ParentId);
+        Assert.Null(one.Comments[1].ParentId);
+    }
+
+    [Fact]
     public async Task A_key_typed_in_lower_case_finds_the_issue()
     {
         _ = _facts.WithDetails(Detail("ENG-12"));

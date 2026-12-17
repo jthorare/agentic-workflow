@@ -15,14 +15,14 @@ internal sealed class ProjectLinearRowViewModel(ProjectLinearChoice choice) : Ob
     /// <summary>The key Attach sends: "linear:project/&lt;uuid&gt;".</summary>
     public string Key { get; } = choice.Key;
 
-    /// <summary>Linear's name.</summary>
-    public string Name { get; } = choice.Name;
+    /// <summary>Linear's name, drawn plain: escape sequences, control characters and bidirectional marks dropped.</summary>
+    public string Name { get; } = UntrustedText.Line(choice.Name);
 
     /// <summary>"Lead: Ana Ruiz · In progress · 6 open issues"; the lead and the state are left out when Linear has none.</summary>
-    public string Detail { get; } = Labels.ProjectLinearDetail(choice.Lead, choice.State, choice.OpenIssues);
+    public string Detail { get; } = Labels.ProjectLinearDetail(choice.Lead is { } lead ? UntrustedText.Line(lead) : null, choice.State, choice.OpenIssues);
 
     /// <summary>The button's accessible name: "Attach Mobile push settings".</summary>
-    public string AttachName { get; } = Labels.ProjectAddAttachName(choice.Name);
+    public string AttachName { get; } = Labels.ProjectAddAttachName(UntrustedText.Line(choice.Name));
 
     /// <summary>True while this row's Attach is in flight.</summary>
     public bool IsAttaching

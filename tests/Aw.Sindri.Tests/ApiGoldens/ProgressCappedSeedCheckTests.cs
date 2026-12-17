@@ -57,6 +57,8 @@ public sealed class ProgressCappedSeedCheckTests
 
         public ValueTask<Result<LedgerEvent?>> Latest(string type, CancellationToken cancellationToken) => inner.Latest(type, cancellationToken);
 
+        public ValueTask<Result<LedgerEvent?>> ByKey(string idempotencyKey, CancellationToken cancellationToken) => inner.ByKey(idempotencyKey, cancellationToken);
+
         public ValueTask<Result<long>> Head(CancellationToken cancellationToken) => inner.Head(cancellationToken);
 
         public ValueTask<Result<SchemaStatus>> Schema(CancellationToken cancellationToken) => inner.Schema(cancellationToken);

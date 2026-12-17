@@ -30,6 +30,23 @@ internal sealed partial class ShellViewModel
         }
     }
 
+    // A run's link (a Needs-you row's "Open the run", the tray, a second launch): entering the page reads it, and that read goes to the linked run. The page
+    // already shown is not entered again, so it is read here. With no Sindri yet the page keeps the run and opens it on the first read after connect.
+    private void OpenWorkflowRun(string run)
+    {
+        var shown = IsWorkflows;
+        Workflows.LinkTo(run);
+        GoTo(PageId.Workflows);
+        if (shown && Health.ApiUrl() is { } url)
+        {
+            _ = Workflows.Show(url, CancellationToken.None);
+        }
+    }
+
+    /// <summary>The window came forward or went away: the run page marks a run that ended meanwhile once it is in front.</summary>
+    /// <param name="inFront">True while the window is shown, not minimised and active.</param>
+    internal void SetWindowInFront(bool inFront) => _ = Workflows.Run.SetInFront(inFront);
+
     [MemberNotNull(nameof(Workflows))]
     private void InitWorkflows(IClipboard clipboard, WindowPorts ports)
     {
@@ -51,7 +68,7 @@ internal sealed partial class ShellViewModel
             var heard = Health.WorkflowEvents;
             var moved = heard != seen;
             seen = heard;
-            return IsWorkflows && (Workflows.IsReading || moved) ? Workflows.Show(url, token) : Task.CompletedTask;   // shown before connect: its first read; shown and a run moved: read again
+            return IsWorkflows && (Workflows.IsReading || Workflows.HasLinkedRun || moved) ? Workflows.Show(url, token) : Task.CompletedTask;   // shown before connect: its first read, or the run a link asked for; shown and a run moved: read again
         });
         PropertyChanged += (_, e) =>
         {
