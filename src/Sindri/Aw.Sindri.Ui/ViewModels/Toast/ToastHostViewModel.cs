@@ -79,10 +79,7 @@ internal sealed class ToastHostViewModel : ObservableObject
     internal void Show(ToastMessage toast)
     {
         ArgumentNullException.ThrowIfNull(toast);
-        var waits = IsPickOpen
-            || (_undosRunning > 0 && toast.Kind != ToastKind.Pick)
-            || (toast.WaitsForUndo && (HasUndo || _current is { IsUndoFailure: true } || _pending.Count > 0));
-        if (!waits)
+        if (!MustWait(toast))
         {
             if (_undosRunning == 0 && !toast.WaitsForUndo)
             {
@@ -95,6 +92,11 @@ internal sealed class ToastHostViewModel : ObservableObject
 
         _pending.Add(toast, replacePlain: _undosRunning == 0);   // while an Undo runs nobody has seen the waiting ones yet
     }
+
+    private bool MustWait(ToastMessage toast) =>
+        IsPickOpen
+        || (_undosRunning > 0 && toast.Kind != ToastKind.Pick)
+        || (toast.WaitsForUndo && (HasUndo || _current is { IsUndoFailure: true } || _pending.Count > 0));
 
     /// <summary>The pointer is on the toast, or left it. The flags outlive a toast: the view says what is true when the next one shows.</summary>
     /// <param name="over">True while it is on.</param>
